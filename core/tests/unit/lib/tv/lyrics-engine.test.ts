@@ -131,21 +131,41 @@ test('TV-21: keyframe offsets are each word start and end over the row span; the
 	const { wipe, fill } = rowKeyframes({ start: 10, end: 14, words }, edges, 80);
 	expect(wipe.map((k) => k.offset)).toEqual([0, 0, 0.25, 0.5, 1, 1]);
 	expect(wipe.map((k) => k.transform)).toEqual([
-		'translateX(-80px)',
-		'translateX(-80px)',
-		'translateX(-50px)',
-		'translateX(-40px)',
-		'translateX(0px)',
-		'translateX(0px)'
+		'translateX(-100%)',
+		'translateX(-100%)',
+		'translateX(-62.5%)',
+		'translateX(-50%)',
+		'translateX(0%)',
+		'translateX(0%)'
 	]);
 	expect(fill.map((k) => k.transform)).toEqual([
-		'translateX(80px)',
-		'translateX(80px)',
-		'translateX(50px)',
-		'translateX(40px)',
-		'translateX(0px)',
-		'translateX(0px)'
+		'translateX(100%)',
+		'translateX(100%)',
+		'translateX(62.5%)',
+		'translateX(50%)',
+		'translateX(0%)',
+		'translateX(0%)'
 	]);
+});
+
+test('#3678: a row measured one line ahead at the dim size wipes the same at the sung size, from none of it lit', () => {
+	const words = [
+		{ start: 10, end: 11, from: 0, to: 3 },
+		{ start: 12, end: 14, from: 4, to: 8 }
+	];
+	const row = { start: 10, end: 14, words };
+	// The same words at 32 px (one line ahead) and 48 px (sung): every edge and the width grow by 1.5.
+	const edges = (k: number) => [
+		{ left: 0, right: 40 * k },
+		{ left: 48 * k, right: 96 * k }
+	];
+	const dim = rowKeyframes(row, edges(1), 96, 0.5);
+	const sung = rowKeyframes(row, edges(1.5), 144, 0.5);
+	expect(dim).toEqual(sung);
+	// The line starts with nothing lit (the wipe hides the whole row) and ends with all of it.
+	expect(dim.wipe[0]!.transform).toBe('translateX(-100%)');
+	expect(dim.fill[0]!.transform).toBe('translateX(100%)');
+	expect(dim.wipe.at(-1)!.transform).toBe('translateX(0%)');
 });
 
 test('#3611: a hold past the last word keeps the row wiped; the words keep their times', () => {
@@ -160,8 +180,8 @@ test('#3611: a hold past the last word keeps the row wiped; the words keep their
 	// 4 s of words and 1 s held: each offset is its time over the 5 s.
 	const { wipe, fill } = rowKeyframes({ start: 10, end: 14, words }, edges, 80, 1);
 	expect(wipe.map((k) => k.offset)).toEqual([0, 0, 0.2, 0.4, 0.8, 0.8, 1]);
-	expect(wipe.slice(-3).map((k) => k.transform)).toEqual(['translateX(0px)', 'translateX(0px)', 'translateX(0px)']);
-	expect(fill.at(-1)!.transform).toBe('translateX(0px)');
+	expect(wipe.slice(-3).map((k) => k.transform)).toEqual(['translateX(0%)', 'translateX(0%)', 'translateX(0%)']);
+	expect(fill.at(-1)!.transform).toBe('translateX(0%)');
 });
 
 test('TV-22: drift is corrected only past 50 ms', () => {

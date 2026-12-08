@@ -169,7 +169,10 @@ export interface WordEdge {
 
 /** TV-21: the wipe's keyframes for one row of `width` px: the clip reaches each word's left edge at its start and
  *  its right edge at its end, as offsets of the row's span; the fill holds still by the mirror. `hold` seconds past
- *  the last word, the row stays fully wiped (the offsets are then of the span and the hold). */
+ *  the last word, the row stays fully wiped (the offsets are then of the span and the hold).
+ *  In % of the row, not px (#3678): a row is measured one line ahead at the dim size and wiped at the current line's
+ *  bigger one, and a word's share of its row is the same at both. In px the clip started a third of the row in and ran
+ *  at two thirds of the words' pace. */
 export function rowKeyframes(
 	row: RowTiming,
 	edges: readonly WordEdge[],
@@ -190,9 +193,11 @@ export function rowKeyframes(
 	let o = 0;
 	let x = 0;
 	const steps = points.map(([offset, px]) => [(o = Math.max(o, offset)), (x = Math.max(x, px))] as const);
+	// The uncovered share of the row, as a % shift: -100% hides it all, 0 shows it all.
+	const left = (px: number) => +((Math.min(px, width) / Math.max(width, 0.001) - 1) * 100).toFixed(3) || 0;
 	return {
-		wipe: steps.map(([offset, px]) => ({ offset, transform: `translateX(${px - width}px)` })),
-		fill: steps.map(([offset, px]) => ({ offset, transform: `translateX(${width - px}px)` }))
+		wipe: steps.map(([offset, px]) => ({ offset, transform: `translateX(${left(px)}%)` })),
+		fill: steps.map(([offset, px]) => ({ offset, transform: `translateX(${-left(px) || 0}%)` }))
 	};
 }
 

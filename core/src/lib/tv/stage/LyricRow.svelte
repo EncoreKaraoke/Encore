@@ -138,8 +138,12 @@
 		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
 		color: var(--enc-color-text-primary);
 	}
+	/* As wide as its words, not the column (#3678): the wipe and its keyframes are in % of the row, so the row's box is
+	   the text's. A row the column can't hold stays the column's width, so the fit still sees it overflow (TV-08). */
 	.row {
 		position: relative;
+		justify-self: var(--ly-row-align, start);
+		max-inline-size: 100%;
 		white-space: nowrap;
 	}
 	/* ENC-TVF-010: the row clips its own moving wipe, so the compositor reads the animation's bounds as the row's

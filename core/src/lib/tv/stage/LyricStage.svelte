@@ -17,6 +17,10 @@
 	import { ON_SCREEN_DEFAULT } from '../on-screen';
 	import { LYRICS_DEFAULT, lookStyle, shownLines } from './lyric-look';
 	import StageViz from './StageViz.svelte';
+	import { motion } from '$lib/design/motion';
+
+	/** `--enc-motion-easing-out`: the TV bundle animates by WAAPI (no svelte/transition, #3638), which takes no var(). */
+	const GLIDE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 	let {
 		now,
@@ -125,6 +129,36 @@
 	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one, then fold further
 	// (below) so the sung words never clip. Runs on resize, a line change, a pause or either switch, never per frame.
 	let region: HTMLElement | undefined = $state();
+
+	// #3678: a line change moves the stack by the fold above (each row keeps its element), so each row that stays
+	// glides from where it was, and grows from the dim size as it becomes the sung line; a row new to the stack fades in
+	// with it. FLIP on the row's own transform and opacity (T-04 §8), from the layout box, not the moving one: a change
+	// mid-glide starts from that row's laid-out place. None under reduced motion, nor for a stack all new (a first mount
+	// or a look re-make).
+	const placed = new WeakMap<Element, { top: number; height: number }>();
+	const glide = (el: HTMLElement) => {
+		const rows = [...el.children].filter((r): r is HTMLElement => r instanceof HTMLElement && r.matches('.ly'));
+		const now = rows.map((r) => ({ r, top: r.offsetTop, height: r.offsetHeight, was: placed.get(r) }));
+		for (const p of now) placed.set(p.r, { top: p.top, height: p.height });
+		const ms = motion.ms('ui');
+		const kept = now.filter((p) => p.was && p.height && p.was.height);
+		if (!ms || !kept.length) return;
+		const opts = { duration: ms, easing: GLIDE_EASING };
+		let shift = 0;
+		for (const { r, top, height, was } of kept) {
+			const dy = was!.top - top;
+			const s = was!.height / height;
+			if (Math.abs(dy) < 0.5 && Math.abs(s - 1) < 0.01) continue;
+			shift = dy;
+			r.animate([{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
+		}
+		if (!shift) return;
+		const enter = [
+			{ transform: `translateY(${shift}px)`, opacity: 0 },
+			{ transform: 'none', opacity: 1 }
+		];
+		for (const { r, height, was } of now) if (!was && height) r.animate(enter, opts);
+	};
 	$effect(() => {
 		void shown;
 		// Paused, the lines sit closer (no size change for the observer to see), so a pause or a resume fits again; a TV
@@ -190,6 +224,7 @@
 			if (now === size) return;
 			size = now;
 			fit();
+			glide(el);
 		});
 		ro.observe(el);
 		return () => ro.disconnect();
@@ -359,6 +394,15 @@
 		gap: var(--enc-space-xl);
 		justify-items: center;
 		text-align: center;
+		/* A row is as wide as its words (LyricRow), so a two-row line's rows centre themselves. */
+		--ly-row-align: center;
+	}
+	/* A line's glide grows it from its top start (#3678); centred words grow from their top middle. */
+	.lyrics > :global(.ly) {
+		transform-origin: 0 0;
+	}
+	[data-variant='words'] .lyrics > :global(.ly) {
+		transform-origin: 50% 0;
 	}
 	.lyrics :global(.ly[data-fit='hidden']),
 	.lyrics :global(.ly[data-sub='hidden'] .sub) {
