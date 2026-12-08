@@ -2,8 +2,36 @@
 // sink): the page's first paint, then the socket's snapshot, then deltas through the coalescer. Nothing lives only
 // here: a reload rebuilds it from the server.
 import type { Delta, TvSnapshot } from '$lib/contract';
+import type { PersonView, TvNoticeView, TvTurnView } from '$lib/party/types';
 import { patch } from '$lib/party/store.svelte';
+import { noticeViews } from './notices/queue';
+import { hostIdOf, personOf } from './person';
+import { turnViewOf } from './screens/t04';
 import { applyTvDelta } from './tv-apply';
+
+/** #3840: the views every TV screen reads, derived once per change of the snapshot, not once per screen. */
+export class TvViews {
+	readonly #tv: () => TvSnapshot | null;
+	constructor(tv: () => TvSnapshot | null) {
+		this.#tv = tv;
+	}
+	readonly notices: TvNoticeView[] = $derived.by(() => {
+		const tv = this.#tv();
+		return tv ? noticeViews(tv.notices, tv.people, hostIdOf(tv)) : [];
+	});
+	readonly host: PersonView | null = $derived.by(() => {
+		const tv = this.#tv();
+		return tv ? this.person(hostIdOf(tv)) : null;
+	});
+	readonly nextUp: TvTurnView | null = $derived.by(() => {
+		const tv = this.#tv();
+		return tv ? turnViewOf(tv.nextUp, tv.people, hostIdOf(tv)) : null;
+	});
+	person(id: string | undefined): PersonView | null {
+		const tv = this.#tv();
+		return tv ? personOf(tv.people, id, hostIdOf(tv)) : null;
+	}
+}
 
 /** What `/tv`'s server load hands over (TV-41): the snapshot and the moment it is of. */
 export interface TvFirstPaint {
@@ -15,6 +43,7 @@ export interface TvFirstPaint {
 export class TvStore {
 	/** Null only until the first snapshot, when the page load had none (prerender). */
 	tv = $state<TvSnapshot | null>(null);
+	readonly views = new TvViews(() => this.tv);
 	#epoch: string | null = null;
 	#rev = -1;
 

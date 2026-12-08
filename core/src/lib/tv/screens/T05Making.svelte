@@ -13,22 +13,22 @@
 	import TvCorner from '../qr/TvCorner.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
 	import { fitCol, watchFit } from '../fit';
-	import { personOf } from './attract';
 	import { makingView } from './making';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	const views = tvViews(() => tv);
 
 	// The scene's payload carries the card; a `making` scene always has one (D-47).
 	const EMPTY: TvMaking = { songId: '', title: '', artist: '', for: { singerId: '' }, steps: [], pct: 0 };
 	const making = $derived(tv.scenePayload.scene === 'making' ? tv.scenePayload.making : EMPTY);
 
 	const view = $derived(makingView(tv, making));
-	const singer = $derived(personOf(tv, making.for.singerId));
-	const partner = $derived(making.partner ? personOf(tv, making.partner.singerId) : null);
-	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const singer = $derived(views.person(making.for.singerId));
+	const partner = $derived(making.partner ? views.person(making.partner.singerId) : null);
+	const host = $derived(views.host);
+	const notices = $derived(views.notices);
 	const ICON = { done: Check, working: Music, next: Clock, failed: Alert };
 
 	// T-05 §3 at font scale 1.3: the footer folds first, then the song line; the hero and the steps always stay.

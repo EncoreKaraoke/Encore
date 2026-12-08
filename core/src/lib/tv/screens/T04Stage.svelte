@@ -8,13 +8,14 @@
 	import type { TelemetryFrame } from '../telemetry';
 	import { pageAudio, quietStageAudio } from '../stage/page-audio';
 	import type { TvSnapshot } from '$lib/contract';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
+	import { hostIdOf } from '../person';
 	import LyricStage from '../stage/LyricStage.svelte';
 	import { buildLines, CHECK_FPS, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
 	import { lookScale, nudgedClock } from '../stage/lyric-look';
 	import { extraOn } from '../extras-guard.svelte';
-	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
+	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf } from './t04';
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { onFrame } from '../frame';
@@ -50,9 +51,10 @@
 		onCheck?: () => void;
 	} = $props();
 
-	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
-	const nextUp = $derived(turnViewOf(tv.nextUp, tv.people));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const views = tvViews(() => tv);
+	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people, hostIdOf(tv)) : null);
+	const nextUp = $derived(views.nextUp);
+	const notices = $derived(views.notices);
 	const room = $derived(stageRoomOf(tv.room));
 	// D-06 on the TV feed: the lane floats the song's new bursts, named from the snapshot's people.
 	const cheers = $derived({

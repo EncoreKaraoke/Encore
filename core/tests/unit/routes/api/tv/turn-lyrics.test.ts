@@ -1,5 +1,5 @@
-// ENC-API-147 (03 D-47): GET /api/tv/turns/{turnId}/lyrics, the TV's `now.lyricsUrl`. Only for the turn on stage or
-// the next one (403), 404 when the song has no lyrics (the TV's no-lyrics state), else the turn's LyricDoc.
+// ENC-API-147 (03 D-47): GET /api/tv/turns/{turnId}/lyrics, the TV's `now.lyricsUrl`. Only for the turn on stage
+// (403), 404 when the song has no lyrics (the TV's no-lyrics state), else the turn's LyricDoc.
 import { afterEach, expect, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import { GET } from '$routes/api/tv/turns/[turnId]/lyrics/+server';
@@ -63,25 +63,27 @@ test('the turn on stage gets its LyricDoc, each line stamped with this turn’s 
 	expect(typeof doc.version).toBe('number');
 });
 
-test('a turn neither on stage nor next is refused with 403; the next one with no lyrics is 404', async () => {
+test('a turn not on stage is refused with 403, the next one included (#3840: the TV reads only the stage turn)', async () => {
 	install();
 	const later = await call('e-later');
 	expect(later.status).toBe(403);
 	expect(await later.json()).toMatchObject({ ok: false, code: 'forbidden' });
-	const next = await call('e-next');
-	expect(next.status).toBe(404);
-	expect(await next.json()).toMatchObject({ ok: false, code: 'not_found' });
+	// The next turn, with lyrics, and a surprise one: neither is served, so no next turn's words leave the box.
+	for (const next of [entry('e-next', 'm3', 'queued', 1), { ...entry('e-next', 'm3', 'queued', 1), surprise: true }]) {
+		install(next as QueueEntry);
+		const res = await call('e-next');
+		expect(res.status).toBe(403);
+		expect(JSON.stringify(await res.json())).not.toContain('hello');
+	}
 });
 
-test('the next turn that is a surprise still hidden from the room is 403: its song and words stay hidden', async () => {
-	// The same next turn, not a surprise, is served: the refusal is the surprise's alone.
-	install(entry('e-next', 'm3', 'queued', 1));
-	expect((await call('e-next')).status).toBe(200);
-
-	install({ ...entry('e-next', 'm3', 'queued', 1), surprise: true } as QueueEntry);
+test('the turn on stage with no lyrics is 404, the no-lyrics state', async () => {
+	install();
+	const app = (globalThis as Record<PropertyKey, unknown>)[APP_KEY] as {
+		state: { playback: { currentEntryId: string } };
+	};
+	app.state.playback.currentEntryId = 'e-next';
 	const res = await call('e-next');
-	expect(res.status).toBe(403);
-	const body = await res.json();
-	expect(body).toMatchObject({ ok: false, code: 'forbidden' });
-	expect(JSON.stringify(body)).not.toContain('hello');
+	expect(res.status).toBe(404);
+	expect(await res.json()).toMatchObject({ ok: false, code: 'not_found' });
 });

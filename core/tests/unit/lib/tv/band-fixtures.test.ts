@@ -1,11 +1,14 @@
 // T-06 (#2115, §2): the fixture's band states as the hub sends them to a TV, read through the one band rule. The page
 // half (layout, lifetimes, the scene offset, budgets) is tests/playwright/specs/tv/T-06.spec.ts.
+import '../party/svelte-module';
 import { expect, test } from 'bun:test';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import type { Moment, STATES } from '$lib/server/dev/fixture-registry';
 import { buildTvSnapshot, TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
-import { bandAt, noticeViews, personOf } from '$lib/tv/notices/queue';
+import { bandAt } from '$lib/tv/notices/queue';
+
+const { TvViews } = await import('$lib/tv/tv-store.svelte');
 
 const NOW = Date.parse('2026-12-05T21:00:00Z');
 function tvAt(at: Moment, state: keyof typeof STATES): TvSnapshot {
@@ -20,13 +23,16 @@ function tvAt(at: Moment, state: keyof typeof STATES): TvSnapshot {
 		...(f.tv.last && { payload: { last: f.tv.last } })
 	});
 }
-const bandOf = (s: TvSnapshot, screen: 'T-02' | 'T-04') =>
-	bandAt({
+// The band reads the page's views, as TvApp hands them over.
+const bandOf = (s: TvSnapshot, screen: 'T-02' | 'T-04') => {
+	const v = new TvViews(() => s);
+	return bandAt({
 		screen,
 		now: NOW,
-		notices: noticeViews(s.notices, s.people),
-		pausedBy: s.now?.state === 'paused' ? personOf(s.now.pausedBy?.singerId, s.people) : null
+		notices: v.notices,
+		pausedBy: s.now?.state === 'paused' ? v.person(s.now.pausedBy?.singerId) : null
 	});
+};
 
 test('`T-06/skipped`: T-02 with no "Nice one", and a skipped band naming someone here who was not singing', () => {
 	const s = tvAt('jo', 'T-06/skipped');

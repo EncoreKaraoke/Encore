@@ -18,19 +18,19 @@
 	import SignPlate from '../signs/SignPlate.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
 	import { fitCol, fitCorner, fitRow, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
 	import { extraOn } from '../extras-guard.svelte';
 	import { glowFlicker } from '../glow-flicker';
-	import { personOf } from './attract';
 	import { countText, introLeft, introView, nextStep } from './intro';
 	import { onFrame } from '../frame';
 	import { prepareStageAudio } from '../stage/page-audio';
 
 	/** `quiet`: a copy, which never builds the graph (only the room's TV plays). */
 	let { tv, quiet = false }: { tv: TvSnapshot; quiet?: boolean } = $props();
+	const views = tvViews(() => tv);
 	// D-48 `glow-flicker`: the singer's dot ring flickers once as the screen arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	// #3077: the stage's audio graph is built during the intro, a task after its first frame, so T-04's arrival doesn't
@@ -43,10 +43,10 @@
 	});
 
 	const view = $derived(introView(tv));
-	const singer = $derived(personOf(tv, tv.now?.singer.singerId));
-	const partner = $derived(personOf(tv, tv.now?.partner?.singerId));
-	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const singer = $derived(views.person(tv.now?.singer.singerId));
+	const partner = $derived(views.person(tv.now?.partner?.singerId));
+	const host = $derived(views.host);
+	const notices = $derived(views.notices);
 	const glow = $derived(view.kind === 'room' ? 'phase' : (singer?.slot ?? 'phase'));
 	const spill = $derived(view.kind === 'room' ? undefined : singer?.slot);
 
@@ -163,7 +163,7 @@
 		{#if view.kind === 'room'}
 			<div class="chips" data-region="room-chips" bind:this={roomRow}>
 				{#each view.room as ref (ref.singerId)}
-					{@const p = personOf(tv, ref.singerId)}
+					{@const p = views.person(ref.singerId)}
 					{#if p}<span class="slot" data-room-chip><TvChip person={p} size="md" /></span>{/if}
 				{/each}
 				<span class="more" bind:this={roomMore} hidden></span>
@@ -178,10 +178,10 @@
 							<!-- The chips that fit and "+ n more"; the label and the host chip beside it are never shrunk. -->
 							<span class="fit" bind:this={row}>
 								{#each view.then as turn (turn.id)}
-									{@const p = personOf(tv, turn.singer.singerId)}
+									{@const p = views.person(turn.singer.singerId)}
 									{#if p}
 										<span class="slot" data-then-chip
-											><TvChip person={p} partner={personOf(tv, turn.partner?.singerId) ?? undefined} size="md" /></span
+											><TvChip person={p} partner={views.person(turn.partner?.singerId) ?? undefined} size="md" /></span
 										>
 									{/if}
 								{/each}

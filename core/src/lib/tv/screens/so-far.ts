@@ -2,7 +2,7 @@
 import type { PersonView } from '$lib/party/types';
 import type { RecapSong, RecapTotals, TvSnapshot } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
-import { personOf } from './attract';
+import { personIn } from '../person';
 
 export interface SoFar {
 	songs: { stat: number; sub: string };
@@ -25,9 +25,9 @@ const EMPTY: RecapTotals = {
 export function soFarOf(tv: TvSnapshot): SoFar {
 	const r = tv.recap ?? EMPTY;
 	const lo = r.loud && r.loud.cheers > 0 ? r.loud : null;
-	const singer = lo ? personOf(tv, lo.singer.singerId) : null;
+	const singer = lo ? personIn(tv, lo.singer.singerId) : null;
 	// A duet's partner is named only with the singer, never alone.
-	const partner = singer && lo?.partner ? personOf(tv, lo.partner.singerId) : null;
+	const partner = singer && lo?.partner ? personIn(tv, lo.partner.singerId) : null;
 	return {
 		songs: { stat: r.songs, sub: r.songs ? t.tv.recap.bySingers(r.singers) : t.tv.recap.firstToCome },
 		loud: lo && {

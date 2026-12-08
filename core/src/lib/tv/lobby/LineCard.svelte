@@ -6,7 +6,7 @@
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
 	import TvChip from '../chips/TvChip.svelte';
-	import { personOf } from '../notices/queue';
+	import { personOf } from '../person';
 
 	let {
 		turns,
@@ -25,8 +25,8 @@
 	<h2 class="title">{title}</h2>
 	<ol class="rows">
 		{#each rows as turn, i (turn.id)}
-			{@const singer = personOf(turn.singer.singerId, people)}
-			{@const partner = turn.partner ? personOf(turn.partner.singerId, people) : undefined}
+			{@const singer = personOf(people, turn.singer.singerId)}
+			{@const partner = (turn.partner && personOf(people, turn.partner.singerId)) || undefined}
 			<li class="row" data-line-row data-status={turn.status}>
 				<span class="n" aria-hidden="true">{i + 1}</span>
 				{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}

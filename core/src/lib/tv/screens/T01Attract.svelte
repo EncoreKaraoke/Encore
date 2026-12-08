@@ -11,13 +11,14 @@
 	import TvChip from '../chips/TvChip.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
 	import { fitCol, watchFit } from '../fit';
 	import { extraOn } from '../extras-guard.svelte';
 	import { glowFlicker, warmFlicker } from '../glow-flicker';
-	import { attractCopy, attractState, EXPIRED_MS, JOINED_MS, lit, personOf, type AttractState } from './attract';
+	import { attractCopy, attractState, EXPIRED_MS, JOINED_MS, lit, type AttractState } from './attract';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	const views = tvViews(() => tv);
 
 	// -- The holds: a newcomer while on T-01 (the newest in each batch only), and a code change (D-19). --
 	let newcomer = $state<string | null>(null);
@@ -61,12 +62,12 @@
 		expired: 'expired',
 		full: 'full'
 	} as const;
-	const arriving = $derived(mode === 'joined' ? personOf(tv, newcomer ?? undefined) : null);
+	const arriving = $derived(mode === 'joined' ? views.person(newcomer ?? undefined) : null);
 	// D-48 `glow-flicker` (T-01 §Extras): the Joined plate and the newcomer's chip flicker as they light; base, lit and still.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	$effect(() => warmFlicker(flicker));
-	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const host = $derived(views.host);
+	const notices = $derived(views.notices);
 
 	// -- TVS-14 at font scale 1.3: the hero, the code and the QR always stay. --
 	let col = $state<HTMLElement>();
