@@ -1,7 +1,8 @@
 // #3893: D-13 "Phones can join" reads `startupAddress()` (saved address, env, else the first LAN IP), and the TV's QR
 // encodes `liveJoinOrigin(fallbackJoinOrigin(request))`: with nothing saved, the Host the TV was opened at. A TV opened
 // at a single-label name (`http://karaoke:3000/tv`) now gets the LAN address, as a loopback one does. Before, its QR
-// named `http://karaoke:3000`, which `joinFact` itself calls unreachable, while the check said ready.
+// named `http://karaoke:3000`, which `joinFact` itself calls unreachable, while the check said ready. The QR now
+// asks `isUnreachableJoinOrigin` itself, so `[::]` is swapped too (#3971 review).
 import { expect, test } from 'bun:test';
 import { buildChecks, type CheckFacts } from '$lib/server/checks/build';
 import { joinFact } from '$lib/server/checks/facts';
@@ -43,15 +44,16 @@ function bare<T>(fn: () => T): T {
 	}
 }
 
-test('"Phones can join" is not ready when the QR the TV shows names a host no phone can open', () =>
-	bare(() => {
-		const tvUrl = new URL('http://karaoke:3000/tv');
-		const request = new Request(tvUrl, { headers: { host: 'karaoke:3000' } });
-		// What the TV's socket keeps at upgrade and its snapshot's QR encodes (ws/room.ts `liveJoinOrigin`).
-		const qr = liveJoinOrigin(fallbackJoinOrigin(request, tvUrl, HOME));
-		const qrUnreachable = isUnreachableJoinOrigin(qr);
-		// The check's own reading of the same box (checks/facts.ts `gatherFacts`).
-		const check = buildChecks(facts(joinFact(startupAddress(HOME))), new Map()).find((c) => c.id === 'join')!;
-		// The check and the QR must agree: an unreachable QR is never "Phones can join: ready".
-		expect({ qr, check: check.state }).toEqual({ qr, check: qrUnreachable ? 'not-ready' : 'ready' });
-	}));
+for (const host of ['karaoke:3000', '0.0.0.0:3000', '[::]:3000'])
+	test(`"Phones can join" is not ready when the QR the TV shows names a host no phone can open (${host})`, () =>
+		bare(() => {
+			const tvUrl = new URL(`http://${host}/tv`);
+			const request = new Request(tvUrl, { headers: { host } });
+			// What the TV's socket keeps at upgrade and its snapshot's QR encodes (ws/room.ts `liveJoinOrigin`).
+			const qr = liveJoinOrigin(fallbackJoinOrigin(request, tvUrl, HOME));
+			const qrUnreachable = isUnreachableJoinOrigin(qr);
+			// The check's own reading of the same box (checks/facts.ts `gatherFacts`).
+			const check = buildChecks(facts(joinFact(startupAddress(HOME))), new Map()).find((c) => c.id === 'join')!;
+			// The check and the QR must agree: an unreachable QR is never "Phones can join: ready".
+			expect({ qr, check: check.state }).toEqual({ qr, check: qrUnreachable ? 'not-ready' : 'ready' });
+		}));
