@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
 	DEVICE_KEY,
 	applyPrefs,
@@ -80,11 +78,5 @@ describe('device prefs', () => {
 		expect(readPrefs(store)).toEqual({ textSize: 100, reduceMotion: false });
 		expect(() => savePrefs(store, fakeRoot(), { textSize: 130, reduceMotion: true })).not.toThrow();
 	});
-
-	test("app.html's pre-paint script reads the same key, version and values (AR-44)", () => {
-		const html = readFileSync(resolve(import.meta.dir, '../../../../src/app.html'), 'utf8');
-		expect(html).toContain(`localStorage.getItem('${DEVICE_KEY}')`);
-		expect(html).toContain('d.v === 1 && d.textSize === 130');
-		expect(html).toContain("setAttribute('data-motion', 'reduce')");
-	});
+	// app.html's pre-paint script reads the same record: the device-layout probe reloads with it set (AR-44).
 });

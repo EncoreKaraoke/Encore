@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
+import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
 
 plugin({
 	name: 'svelte-server',
@@ -24,7 +25,7 @@ const KeyStepper = ((await import('$lib/client/turn/KeyStepper.svelte')) as Mod)
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
 const html = (props: Record<string, unknown>) =>
 	strip(render(Button, { props: { children: undefined, ...props } }).body);
-const classOf = (markup: string) => markup.match(/class="([^"]*)"/)?.[1] ?? '';
+const classOf = (markup: string) => (markup.match(/class="([^"]*)"/)?.[1] ?? '').replaceAll('&amp;', '&');
 
 describe('the Encore button (02 C8)', () => {
 	test('one set, with no context to pick it: secondary and icon are the Encore ones', () => {
@@ -58,6 +59,24 @@ describe('the Encore button (02 C8)', () => {
 		expect(out).toMatch(/<button[^>]*\sdisabled(?=[\s>=/])[^>]*>/);
 		expect(out).toContain('>Why not</span>');
 		expect(html({ disabledReason: 'Why not' })).not.toContain('Why not');
+	});
+
+	test('a disabled LINK looks and acts as a disabled <button> does: no href, out of the tab order, inert', () => {
+		// "Pick another" in the hold is a link Button.
+		const link = html({ href: '/song/m1', disabled: true }).match(/<a\b[^>]*>/)?.[0] ?? '';
+		expect(link).not.toContain('href=');
+		expect(link).toContain('aria-disabled="true"');
+		expect(link).toContain('tabindex="-1"');
+		expect(classOf(link)).toContain('[&:is(a)[aria-disabled=true]]:pointer-events-none');
+		// The C8 inert look keys off aria-disabled, which the <button> sets beside `disabled`, so both read alike.
+		expect(classOf(link)).toContain('aria-disabled:text-text-dim');
+		expect(html({ disabled: true }).match(/<button\b[^>]*>/)?.[0]).toContain('aria-disabled="true"');
+		expect(html({ href: '/song/m1' })).toContain('href="/song/m1"');
+	});
+
+	test("CLAIM 13: the error page's own action classes are exactly a primary action block Button's", () => {
+		// The error page loads on every route, so it writes the classes out instead of importing the Button.
+		expect(ERROR_ACTION_CLASS).toBe(classOf(html({ variant: 'primary', size: 'action', block: true })));
 	});
 
 	test('loading and done swap the label in place, keeping the label for width', () => {

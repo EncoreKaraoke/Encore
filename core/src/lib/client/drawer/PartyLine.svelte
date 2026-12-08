@@ -50,8 +50,8 @@
 		mineIdsOf,
 		mineSubOf,
 		movedLine,
-		someoneBehind,
-		undoneLine
+		reorderLine,
+		someoneBehind
 	} from './line';
 
 	const online = $derived(party.connection === 'online');
@@ -102,13 +102,8 @@
 		return turn ? mineSubOf(turn, firstRound, partnerOf(id)) : undefined;
 	};
 
-	/** A change to the line order, applied at once; the rollback puts back only `ids`, the turns it moved or took out,
-	 *  so another phone's change that landed meanwhile stays (#4026). */
-	const reorderTo = (next: TurnId[], ids: TurnId[]) => () => {
-		const before = party.lineOrder;
-		party.lineOrder = next;
-		return () => (party.lineOrder = undoneLine(party.lineOrder, before, next, ids, (id) => party.turns.has(id)));
-	};
+	/** A change to the line order, applied at once, whose rollback keeps other phones' changes (line.ts). */
+	const reorderTo = (next: TurnId[], ids: TurnId[]) => reorderLine(party, next, ids);
 
 	// H-06 §6: a change to someone else's song says what the TV says about it; your own moves tell no one (D-04).
 	const meId = $derived(party.me?.singerId);
