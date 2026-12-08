@@ -227,6 +227,22 @@ PRUNE_AFTER_SEC = 7 * 24 * 3600.0
 
 #: The statuses DBOS never leaves by itself. PENDING and ENQUEUED runs are left alone whatever their age.
 _FINISHED = ["SUCCESS", "ERROR", "CANCELLED"]
+#: A run still under way: one launch recovered, or one waiting its turn.
+_UNDER_WAY = ["PENDING", "ENQUEUED"]
+
+
+async def live_jobs() -> frozenset[str]:
+    """The jobs with a run of this build still under way, so the scratch sweep keeps theirs: a run launch
+    recovered has no `cli.tokens` entry until core sends its job again. Another build's is never resumed."""
+    if _align_flow is None and _stems_flow is None:
+        return frozenset()
+    from dbos import DBOS  # noqa: PLC0415
+
+    runs = await DBOS.list_workflows_async(status=_UNDER_WAY, load_input=False, load_output=False)
+    mine = _app_version()
+    return frozenset(r.workflow_id.split(_REQUEUE, 1)[0] for r in runs if r.app_version == mine)
+
+
 _PRUNE_BATCH = 200
 
 

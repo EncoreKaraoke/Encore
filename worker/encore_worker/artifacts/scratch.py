@@ -84,8 +84,8 @@ def sweep(
     """Reclaim every job directory that has been quiet for `min_age_sec`, except the jobs named in `keep`.
 
     Idempotent and safe on a timer; `now` is injectable. Age is the NEWEST file's mtime (`_newest_mtime`).
-    `keep` is the jobs this worker is running: a separation writes nothing between decode and its stems,
-    which can take over an hour (#3850).
+    `keep` is the jobs this worker runs or DBOS recovered: a separation writes nothing between decode and its
+    stems, which can take over an hour (#3850).
     shortcut: another worker's jobs on a shared volume are judged by age alone; upgrade if that bites.
     """
     root = work_root(media_dir)

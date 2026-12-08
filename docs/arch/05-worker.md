@@ -579,8 +579,10 @@ hook, and retries **exhausting** is terminal but the worker cannot see that it w
 there is no attempt count on the wire. It is safe on a shared volume because it only removes a directory
 whose **newest** file is older than a threshold. Most of a live job writes continuously, but a separation
 writes nothing between its decoded input and its stems, which can take more than the hour. So the sweep also
-skips every job this worker is running (`cli.tokens`, #3850). A quiet separation on another worker sharing
-the volume is still judged by age alone.
+skips every job this worker is running (`cli.tokens`, #3850), and every job with a run of this build DBOS
+has not finished (`durable.live_jobs`): a run launch recovered has no token until core sends its job again,
+and its decoded input is older than the crash. A quiet separation on another worker sharing the volume is
+still judged by age alone.
 
 A job's scratch is `work/<jobId>`, and the id is data off the socket like a key. So `scratch.job_dir` refuses
 an id that is not one plain path segment (empty, `.`, `..`, a separator, an absolute path or a drive) with a
