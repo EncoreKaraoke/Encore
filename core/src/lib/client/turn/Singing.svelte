@@ -22,6 +22,7 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
+	import TurnLyric from './TurnLyric.svelte';
 	import { lyricAt, positionAt, turnLyricsUrl } from './singing';
 	import { party } from '$lib/party/store.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -152,12 +153,13 @@
 			{:else if !lines.length}
 				<p class="line">{t.turn.singing.noLyrics}</p>
 			{:else}
-				<p class="line" style:--f={lyric.fill} data-mask="lyric">
-					<span class="base">{lyric.current?.text ?? ''}</span><span class="fill" aria-hidden="true"
-						>{lyric.current?.text ?? ''}</span
-					>
-				</p>
-				{#if lyric.next}<p class="next" data-mask="lyric">{lyric.next.text}</p>{/if}
+				<TurnLyric
+					current={lyric.current}
+					next={lyric.next}
+					songMs={() => positionAt(now, party.serverNow()) * 1000}
+					playing={now.state === 'playing'}
+					tick={clock}
+				/>
 			{/if}
 		</div>
 
@@ -282,8 +284,8 @@
 		width: var(--enc-size-icon-xs);
 		height: var(--enc-size-icon-xs);
 	}
-	.line,
-	.next {
+	/* The card's lines, here and in TurnLyric (the sung line's pink fill, §3.3 row 5). */
+	.lyrics :global(:is(.line, .next)) {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
@@ -291,40 +293,23 @@
 		line-height: var(--enc-font-line-height-snug);
 		font-stretch: condensed;
 		overflow-wrap: anywhere;
-	}
-	/* G-35's Bigger lyrics on my phone: the line you're singing at × 1.35. */
-	.big .line {
-		font-size: calc(var(--enc-font-size-phone-title) * 1.35);
-	}
-	/* The current line's pink fill, clipped to how far through it the song is (§3.3 row 5). */
-	.line {
-		position: relative;
-		display: grid;
-	}
-	/* A line's height even empty: the loading box, and the gap before a song's first line. */
-	.line,
-	.next {
+		/* A line's height even empty: the loading box, and the gap before a song's first line. */
 		min-height: 1lh;
 	}
-	.base,
-	.fill {
-		grid-area: 1 / 1;
+	/* G-35's Bigger lyrics on my phone: the line you're singing at × 1.35. */
+	.big :global(.line) {
+		font-size: calc(var(--enc-font-size-phone-title) * 1.35);
 	}
-	.fill {
-		color: var(--enc-color-accent-primary);
-		clip-path: inset(0 calc((1 - var(--f, 0)) * 100%) 0 0);
-		transition: clip-path var(--enc-motion-duration-ui) linear;
-	}
-	.next {
+	.lyrics :global(.next) {
 		color: var(--enc-color-text-dim);
 	}
 	/* 320 wide or 130 % text: one line shows (R4A-05). */
 	@media (max-width: 22.5em) {
-		.next {
+		.lyrics :global(.next) {
 			display: none;
 		}
 	}
-	:global(html[data-text='130']) .next {
+	:global(html[data-text='130']) .lyrics :global(.next) {
 		display: none;
 	}
 	.progress .bar {
@@ -366,12 +351,10 @@
 		color: var(--enc-color-accent-cheer);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fill,
 		.progress i {
 			transition: none;
 		}
 	}
-	:global(html[data-motion='reduce']) .fill,
 	:global(html[data-motion='reduce']) .progress i {
 		transition: none;
 	}
