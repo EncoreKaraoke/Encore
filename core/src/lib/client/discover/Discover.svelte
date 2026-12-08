@@ -583,9 +583,12 @@
 		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
+	/* A 63-character curator name wraps here, so See all and ⋯ stay in the row (#3722). */
 	h3 {
+		min-width: 0;
 		margin: 0 0 var(--enc-space-sm);
 		font-size: var(--enc-font-size-phone-title);
+		overflow-wrap: anywhere;
 	}
 	/* H-10 §3 (a): a crate's ⋯, after See all; borderless, 44 px. */
 	.acts {

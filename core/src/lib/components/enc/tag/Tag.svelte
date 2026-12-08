@@ -1,5 +1,6 @@
 <!-- C15 Tag (02 C15): a short status pill, icon + at most 18 characters. Shared by the song card (C2), shelves and
-  admin's StatusChip; callers pass catalogue copy. -->
+  admin's StatusChip; callers pass catalogue copy. The label is its own `.t` span, so a caller can cap it (Shelf's
+  "Picked by {name}", #3722). -->
 <script lang="ts" module>
 	export const TAG_VARIANTS = ['neutral', 'warn', 'no', 'ok', 'info', 'host'] as const;
 	export type TagVariant = (typeof TAG_VARIANTS)[number];
@@ -19,9 +20,9 @@
 </script>
 
 <span class="tag" data-variant={variant}>
-	{#if Icon}<Icon aria-hidden="true" />{/if}{#if spoken}<span aria-hidden="true">{label}</span><span class="vh"
-			>{spoken}</span
-		>{:else}{label}{/if}
+	{#if Icon}<Icon aria-hidden="true" />{/if}{#if spoken}<span class="t" aria-hidden="true">{label}</span><span
+			class="vh">{spoken}</span
+		>{:else}<span class="t">{label}</span>{/if}
 </span>
 
 <style>

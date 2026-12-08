@@ -158,9 +158,9 @@
 		animation: enc-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 		touch-action: pan-y;
 	}
-	/* Half grows to fit its content, up to the 94dvh cap, so a short phone at 130 % never squeezes the body below a row. */
+	/* Half fits its content, with no floor, up to 90 % of the viewport; past that its body scrolls (DL-BLD-75, #3738). */
 	:global(.enc-sheet[data-sheet='half']) {
-		min-height: 50dvh;
+		max-height: 90dvh;
 	}
 	:global(.enc-sheet[data-sheet='tall']) {
 		height: 92dvh;
