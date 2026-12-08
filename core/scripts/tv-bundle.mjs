@@ -45,6 +45,15 @@ const EXTRA_SRC = /^src\/lib\/tv\/extras\//;
 
 const root = resolve(arg('--root') ?? join(import.meta.dirname, '..'));
 const rel = (p) => relative(root, p).replaceAll('\\', '/');
+// #3799: the screens a night shows once or never load with a dynamic import() (`tv/screens-load.svelte.ts`), fetched
+// a moment after the first paint, so their JS is listed and summed apart, off the boot path. Their CSS stays counted:
+// SvelteKit links a lazy component's CSS in the page's head.
+const SCREENS_LOAD = join(root, 'src/lib/tv/screens-load.svelte.ts');
+const LAZY_SCREEN = new Set(
+	(existsSync(SCREENS_LOAD) ? [...readFileSync(SCREENS_LOAD, 'utf8').matchAll(/import\('\.\/([^']+)'\)/g)] : [])
+		.map((m) => `src/lib/tv/${m[1]}`)
+		.map((f) => ['', '.ts', '.js'].map((ext) => f + ext).find((p) => existsSync(join(root, p))) ?? f)
+);
 const client = join(root, '.svelte-kit/output/client');
 const manifestPath = join(client, '.vite/manifest.json');
 if (!existsSync(manifestPath)) {
@@ -74,11 +83,14 @@ const entries = Object.keys(manifest).filter(
 );
 const rows = new Map();
 const seen = new Set();
+const LAZY_MARK = 'lazy screen, JS not counted';
 const visit = (key, how) => {
 	const chunk = manifest[key];
 	if (seen.has(key) || !chunk) return;
 	seen.add(key);
 	const extra = EXTRA_SRC.test(chunk.src ?? key);
+	if (LAZY_SCREEN.has(chunk.src)) how = LAZY_MARK;
+	const lazy = how === LAZY_MARK;
 	const mark = extra ? 'extra, not counted' : how;
 	const from = `${nodes.get(key)?.join(', ') ?? chunk.name ?? key}${mark ? `; ${mark}` : ''}`;
 	for (const [kind, file] of [['js', chunk.file], ...(chunk.css ?? []).map((f) => ['css', f])]) {
@@ -91,12 +103,12 @@ const visit = (key, how) => {
 			raw: bytes.length,
 			gz: gzipSync(bytes).length
 		};
-		rows.set(file, { ...row, counted: !extra });
+		rows.set(file, { ...row, counted: !extra && !(lazy && kind === 'js'), lazy: lazy && kind === 'js' });
 	}
 	for (const next of chunk.imports ?? []) visit(next, extra ? 'extra, not counted' : how);
 	// The app entry lazily imports every route's node; only /tv's own (and the error page's) are /tv's.
 	for (const next of chunk.dynamicImports ?? [])
-		if (!NODE_KEY.test(next) || nodes.has(next)) visit(next, extra ? 'extra, not counted' : 'lazy');
+		if (!NODE_KEY.test(next) || nodes.has(next)) visit(next, extra ? 'extra, not counted' : lazy ? LAZY_MARK : 'lazy');
 };
 const NODE_KEY = /^\.svelte-kit\/generated\/client(-optimized)?\/nodes\/\d+\.js$/;
 // The nodes first, so a chunk is marked by the first node that needs it rather than by the entry's lazy route table.
@@ -191,6 +203,8 @@ for (const kind of ['js', 'css']) {
 	say(`${kind} total ${kb(total[kind])} KB gz, budget < ${kb(BUDGET[kind])} KB: ${ok ? 'ok' : 'OVER'}`);
 	if (!ok) over(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
 }
+const lazyJs = sorted.filter((r) => r.lazy).reduce((n, r) => n + r.gz, 0);
+if (lazyJs) say(`lazy screens' js ${kb(lazyJs)} KB gz, fetched after the first paint: not counted`);
 /** A WebP's canvas sides from its header: VP8X (alpha, what Chromium writes), VP8L (lossless) or VP8 (lossy). */
 function webpSides(b) {
 	const kind = b.toString('ascii', 12, 16);
@@ -259,6 +273,7 @@ if (arg('--json'))
 		JSON.stringify({
 			js: kb(total.js),
 			css: kb(total.css),
+			lazyJs: kb(lazyJs),
 			rows: sorted.map((r) => ({ kind: r.kind, gz: kb(r.gz), raw: kb(r.raw), file: r.file })),
 			fails
 		})

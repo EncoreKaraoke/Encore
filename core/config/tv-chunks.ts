@@ -48,3 +48,16 @@ export const tvSharedGroup = {
 		return [...info.importers, ...info.dynamicImporters].some((i) => EXTRA.test(i)) ? 'tv-shared' : null;
 	}
 };
+
+/** #3799: the client's route nodes may export more than SvelteKit's own names (its `strict` is for the server's
+ *  entries). /tv's lazy screens share about 20 of the route's own modules; under `strict` each became a chunk of its
+ *  own (its own request and gzip frame, about 9 KB gz more on /tv), since the node may not export them. Extended, the
+ *  bundler merges a common chunk into the node that already loads it, when that is safe. */
+export function entryExtensionPlugin(): Plugin {
+	return {
+		name: 'encore-entry-extension',
+		enforce: 'post',
+		configEnvironment: (name) =>
+			name === 'client' ? { build: { rollupOptions: { preserveEntrySignatures: 'allow-extension' } } } : undefined
+	};
+}
