@@ -7,7 +7,6 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { MeNights } from '$lib/contract/nights';
-	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -17,7 +16,7 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
-	import { loadNights } from './nights';
+	import { loadNights, saveKeep } from './nights';
 	import NightRow from './NightRow.svelte';
 
 	const n = t.you.nights;
@@ -37,9 +36,7 @@
 	const online = $derived(party.connection === 'online');
 
 	async function setKeep(keep: boolean): Promise<void> {
-		const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep });
-		if (!res.ok) throw res;
-		if (data) data = { ...data, keep: res.data.keep };
+		if (data) data = await saveKeep(party.me?.singerId, keep, data);
 	}
 
 	// Back (AR-42): the entry before when it is /you, else /you in this one's place.

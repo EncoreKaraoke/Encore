@@ -3,6 +3,7 @@
 import { writable, type Readable } from 'svelte/store';
 import type { ApiOk } from '$lib/contract';
 import type { MeNights } from '$lib/contract/nights';
+import { api } from '$lib/party/api';
 
 /** What G-29 shows until an answer is in, and after a `not_joined` / `internal`: never a 0 it does not know. */
 export const NIGHTS_COUNT_UNKNOWN = '–';
@@ -38,4 +39,18 @@ export async function loadNights(singer: string | undefined, f: typeof fetch = f
 export function forgetNights(): void {
 	asking = null;
 	store.set(null);
+}
+
+/** G-33's switch: `PUT /api/me/nights/keep`. Keep off answered the list empty while the kept nights stayed, so Keep
+ *  back on reads it again (#4018). A refusal throws, for C13's optimistic toggle to undo. */
+export async function saveKeep(
+	singer: string | undefined,
+	keep: boolean,
+	shown: MeNights,
+	f: typeof fetch = fetch
+): Promise<MeNights> {
+	const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep }, f);
+	if (!res.ok) throw res;
+	const now = { ...shown, keep: res.data.keep };
+	return (res.data.keep && (await loadNights(singer, f))) || now;
 }
