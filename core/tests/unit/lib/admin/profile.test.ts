@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test';
 import { CEILINGS, noneHave, usageDiffers, usageParts } from '$lib/admin/profile';
 import type { Worker } from '$lib/contract/state';
 
-test('A-09-AT-01, R5-105: a line says how many workers use it and changed it, only when they differ', () => {
-	expect(usageParts({ using: 2, of: 3, changed: 1 }).join('')).toBe('2 of 3 workers use this · 1 changed');
+test('A-09-AT-01, R5-105: a line says how many workers use it and set their own, only when they differ', () => {
+	expect(usageParts({ using: 2, of: 3, changed: 1 }).join('')).toBe('2 of 3 workers use this · 1 set their own');
 	expect(usageParts({ using: 2, of: 3, changed: 0 })).toEqual(['2 of 3', ' workers use this', '']);
 	expect(usageDiffers({ using: 2, of: 3, changed: 0 })).toBe(true);
 	expect(usageDiffers({ using: 3, of: 3, changed: 1 })).toBe(true);

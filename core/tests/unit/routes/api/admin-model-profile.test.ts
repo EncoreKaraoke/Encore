@@ -274,6 +274,24 @@ test('a pick equal to the profile value is kept, so it stays when the profile mo
 	expect(back.effective.align.asrModel).toBe('large-v3');
 });
 
+test('Reset of a stem model or the upgrade model drops its engine too, so nothing is left counted', async () => {
+	const { hub, admin } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	const { engine, upgradeEngine, upgradeModel } = DEFAULT_MODEL_PROFILE.stems;
+	const set = await ok<WorkerSettings>(
+		await putSettings(
+			event(admin, { id: 'w1' }, { stems: { engine, model: 'htdemucs_6s', upgradeEngine, upgradeModel } }, 'PUT')
+		)
+	);
+	expect(set.overrides.stems).toEqual({ engine, model: 'htdemucs_6s', upgradeEngine, upgradeModel });
+	await ok<WorkerSettings>(await reset(event(admin, { id: 'w1', key: 'stems.model' }, undefined, 'DELETE')));
+	const back = await ok<WorkerSettings>(
+		await reset(event(admin, { id: 'w1', key: 'stems.upgradeModel' }, undefined, 'DELETE'))
+	);
+	expect(back.overrides).toEqual({});
+	expect((await ok<Worker[]>(await list(event(admin))))[0]?.differs).toBe(0);
+});
+
 test('a stored value that is no longer valid is no pick: it falls back to the profile and follows it', async () => {
 	const { app, hub, admin } = boot();
 	hub.handle(hello('w1', ['stems', 'align']));
