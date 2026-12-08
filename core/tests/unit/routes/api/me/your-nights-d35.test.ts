@@ -255,6 +255,19 @@ test('with Keep off the list is empty: G-33’s switch-off block', async () => {
 	expect(await data<MeNights>(await list(theo.p))).toEqual({ keep: false, count: 0, nights: [] });
 });
 
+test('#4018: with Keep off a kept night is 404 too, as the list hides it; Keep back on shows it again', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	sing(app, theo.id, 'm1');
+	nextNight(app);
+	const id = (await data<MeNights>(await list(theo.p))).nights[0]!.id;
+	await data(await keep(theo.p, { keep: false }));
+	await refused(await night(theo.p, id), 404, 'not_found');
+	await data(await keep(theo.p, { keep: true }));
+	expect((await data<NightRecap>(await night(theo.p, id))).id).toBe(id);
+	expect((await data<MeNights>(await list(theo.p))).count).toBe(1);
+});
+
 // PUT /api/me/nights/keep
 
 test('Keep my nights is the recording flag inverted: keep false ⇔ a night_opt_outs row for the subject', async () => {

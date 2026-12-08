@@ -1749,8 +1749,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   `encore_singer`, and the kept person only when the device cookie names them too, as for Delete me
   (`historyOwner`). A copied singer cookie is not the person: once the owner's device token rotates, the copy
   reads and deletes only its own night. A night you sang nothing in, one still going, one deleted and the
-  reserved id `tonight` are all 404. `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as
-  `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that
+  reserved id `tonight` are all 404, and with Keep off every night is, as the list hides them (#4018).
+  `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that
   pass, oldest first; a failed turn (D-11) is not one.
   The phone reads them on G-33 (`/you/nights`) and G-34 (`/you/nights/[id]`); the old You pages that loaded them on
   the server went with ENC-YOU-090.
