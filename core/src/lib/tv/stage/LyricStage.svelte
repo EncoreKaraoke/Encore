@@ -136,7 +136,15 @@
 	// mid-glide starts from that row's laid-out place. None under reduced motion, nor for a stack all new (a first mount
 	// or a look re-make).
 	const placed = new WeakMap<Element, { top: number; height: number }>();
+	const gliding = new Set<Animation>();
+	const play = (r: HTMLElement, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
+		const a = r.animate(frames, opts);
+		gliding.add(a);
+		a.onfinish = a.oncancel = () => gliding.delete(a);
+	};
 	const glide = (el: HTMLElement, move: boolean) => {
+		// A resize snaps (#3796): a glide still running from the last line change ends at once, its old sizes stale.
+		if (!move) [...gliding].forEach((a) => a.cancel());
 		const rows = [...el.children].filter((r): r is HTMLElement => r instanceof HTMLElement && r.matches('.ly'));
 		const now = rows.map((r) => ({ r, top: r.offsetTop, height: r.offsetHeight, was: placed.get(r) }));
 		for (const p of now) placed.set(p.r, { top: p.top, height: p.height });
@@ -150,14 +158,14 @@
 			const s = was!.height / height;
 			if (Math.abs(dy) < 0.5 && Math.abs(s - 1) < 0.01) continue;
 			shift = dy;
-			r.animate([{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
+			play(r, [{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
 		}
 		if (!shift) return;
 		const enter = [
 			{ transform: `translateY(${shift}px)`, opacity: 0 },
 			{ transform: 'none', opacity: 1 }
 		];
-		for (const { r, height, was } of now) if (!was && height) r.animate(enter, opts);
+		for (const { r, height, was } of now) if (!was && height) play(r, enter, opts);
 	};
 	$effect(() => {
 		void shown;
