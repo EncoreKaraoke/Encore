@@ -238,7 +238,7 @@ function confirmOne(d: ModelSettingsDeps, workerId: string, before: ModelProfile
 
 /**
  * `PUT /api/admin/workers/{id}/settings` `{ stems?, align?, fetch?, does? }`: a partial patch over its overrides. A
- * field set to the profile's value stops being an override. A changed model must be one THIS worker reported, and a
+ * field set to the profile's value is still the worker's own; only Reset drops it. A changed model must be one THIS worker reported, and a
  * connected worker must take the change.
  */
 export async function putWorkerSettings(
