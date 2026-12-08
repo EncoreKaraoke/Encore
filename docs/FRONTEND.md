@@ -3343,6 +3343,10 @@ the one its deadlines are on, not the monotonic `serverAt`) adds a sample to `Cl
   resizes, the root font size or the visual viewport moves (font scale) or the faces load (`loadingdone`, and
   `fonts.ready` only when it mounts mid-load: Chrome updates style for that getter, #3067); membership and name
   changes call its `refit`. Nothing runs while nothing changes. The parent must be sized by the frame, not by the row.
+  The passes due after one frame run in one task: every pass reads, then the writes each one gave `afterReads` run,
+  only where they change something, so one pass's hides never force the next one's layout (#3798). A column fit by
+  its own overflow (T-02, T-13) reads `overflowOf` and each hide's `shortening` in that one read and works out what
+  to hide (`cutsToFit`, `foldRows`).
 - **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
   widths. `clearMeasured()` (faces, font scale) also marks element sizes stale, so the next pass shows and measures
   the hidden items again: one layout then, never on an ordinary pass.

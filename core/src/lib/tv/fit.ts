@@ -28,6 +28,22 @@ function sizeOf(el: HTMLElement): { w: number; h: number } {
 function unhideStale(els: HTMLElement[]): void {
 	for (const el of els) if (el.hidden && sizes.get(el)?.gen !== gen) el.hidden = false;
 }
+/** A pass's writes, made only when they change something: a write that changes nothing still dirties the layout
+ *  (a new text node), so the next pass's first read would force it (#3798). */
+export function setHidden(el: HTMLElement, hidden: boolean): void {
+	if (el.hidden !== hidden) el.hidden = hidden;
+}
+function setText(el: HTMLElement, text: string): void {
+	if (el.textContent !== text) el.textContent = text;
+}
+/** The writes of the passes `watchFit` runs together, held until every one of them has read (#3798). */
+let held: (() => void)[] | null = null;
+/** A pass's writes: inside `watchFit`'s batch they wait until every pass due after that frame has read, so one
+ *  pass's hides never force the layout of the next one's reads; outside it they run now. */
+export function afterReads(write: () => void): void {
+	if (held) held.push(write);
+	else write();
+}
 const gapOf = (el: HTMLElement, axis: 'column' | 'row') =>
 	parseFloat(getComputedStyle(el)[axis === 'column' ? 'columnGap' : 'rowGap']) || 0;
 
@@ -61,11 +77,12 @@ export function fitRow(row: HTMLElement, o: FitRowOptions): number {
 	};
 	let shown = o.items.length;
 	while (shown > 1 && !fits(shown)) shown--;
-	// Writes.
-	o.items.forEach((el, i) => (el.hidden = i >= shown));
-	const rest = o.total - shown;
-	o.more.textContent = rest > 0 ? label(rest) : '';
-	o.more.hidden = rest <= 0;
+	afterReads(() => {
+		o.items.forEach((el, i) => setHidden(el, i >= shown));
+		const rest = o.total - shown;
+		setText(o.more, rest > 0 ? label(rest) : '');
+		setHidden(o.more, rest <= 0);
+	});
 	return shown;
 }
 
@@ -101,13 +118,72 @@ export function fitCol(col: HTMLElement, o: FitColOptions): number {
 		if (o.items.includes(el) && count() <= 1) break;
 		visible.delete(el);
 	}
-	for (const el of all) el.hidden = !visible.has(el);
-	if (o.more) {
-		const rest = total - count();
-		o.more.textContent = rest > 0 ? label(rest) : '';
-		o.more.hidden = rest <= 0;
+	const shown = count();
+	afterReads(() => {
+		for (const el of all) setHidden(el, !visible.has(el));
+		if (o.more) {
+			const rest = total - shown;
+			setText(o.more, rest > 0 ? label(rest) : '');
+			setHidden(o.more, rest <= 0);
+		}
+	});
+	return shown;
+}
+
+// -- TVS-14 by height, read once: a column's own overflow and what each hide takes off it ------------------------
+// A pass shows everything, reads the overflow and every candidate's shortening in one batch, works out what to hide,
+// and writes the hides once (#3798): a read after each hide would force a layout per item.
+
+/** How far `col` runs past its own height; 0.5 px or less is a fit. */
+export const overflowOf = (col: HTMLElement): number => col.scrollHeight - col.clientHeight;
+
+const shownSibling = (el: Element | null, next: boolean): Element | null => {
+	while (el && (el as HTMLElement).hidden) el = next ? el.nextElementSibling : el.previousElementSibling;
+	return el;
+};
+/** How far hiding `el` shortens the flow it is in, read while it shows: from its top to the next shown sibling's top
+ *  (its height and the gap after it), or, when it is last or `fromEnd`, from the previous one's bottom to its own. A run
+ *  hidden from the start, or (`fromEnd`) from the end, adds up. It counts only where `el`'s box sets its parent's
+ *  height, up to the column (a flex column, no taller sibling beside it). */
+export function shortening(el: HTMLElement, fromEnd = false): number {
+	const r = el.getBoundingClientRect();
+	const next = fromEnd ? null : shownSibling(el.nextElementSibling, true);
+	if (next) return next.getBoundingClientRect().top - r.top;
+	const prev = shownSibling(el.previousElementSibling, false);
+	return prev ? r.bottom - prev.getBoundingClientRect().bottom : r.height;
+}
+
+/** How many of `cuts` (each hide's shortening, in hiding order), at most `most`, bring `over` to a fit, and what
+ *  overflow is left. */
+export function cutsToFit(over: number, cuts: readonly number[], most = cuts.length): { k: number; over: number } {
+	let k = 0;
+	while (k < most && over > 0.5) over -= cuts[k++]!;
+	return { k, over };
+}
+
+/** The line card's fold (T-02, T-13): rows from `k` on hidden, "+ n more" counting them with the rest of `total`. */
+export function showRows(rows: readonly HTMLElement[], more: HTMLElement, total: number, k: number): void {
+	rows.forEach((r, i) => setHidden(r, i >= k));
+	setText(more, total > k ? t.tv.t02.more(total - k) : '');
+	setHidden(more, total <= k);
+}
+
+/** TVS-14: folds the line card's `rows` from the bottom into "+ n more" until `col` fits, `keep` kept. `over` and
+ *  `cuts` (each row's `shortening(row, true)`) were read with every row shown. A "+ n more" that shows only once a row
+ *  folds wasn't in that read, so then that first fold is written and the overflow read again. Returns the rows shown. */
+export function foldRows(
+	col: HTMLElement,
+	o: { rows: readonly HTMLElement[]; more: HTMLElement; total: number; keep: number; over: number; cuts: number[] }
+): number {
+	let { over } = o;
+	let k = o.rows.length;
+	if (k > o.keep && over > 0.5 && o.more.hidden) {
+		showRows(o.rows, o.more, o.total, --k);
+		over = overflowOf(col);
 	}
-	return count();
+	while (k > o.keep && over > 0.5) over -= o.cuts[--k]!;
+	showRows(o.rows, o.more, o.total, k);
+	return k;
 }
 
 /** The corner plate's "Join" / code column (TvCorner) folds when any of `boxes` runs under it, so a sign that fills
@@ -169,6 +245,29 @@ const textHeight = (font: string) => parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.
 
 // -- TVS-15: once per change ------------------------------------------------------------------------------------
 
+/** The passes due after the frame, run in one task: every pass reads, then every pass's `afterReads` writes run. */
+const due = new Set<() => void>();
+let batch: ReturnType<typeof setTimeout> | undefined;
+function runDue(): void {
+	batch = undefined;
+	const passes = [...due];
+	due.clear();
+	const writes: (() => void)[] = (held = []);
+	for (const p of passes) guarded(p);
+	held = null;
+	for (const w of writes) guarded(w);
+}
+/** One pass's error doesn't stop the others; it is thrown on its own, as when each pass had its own task. */
+function guarded(f: () => void): void {
+	try {
+		f();
+	} catch (e) {
+		queueMicrotask(() => {
+			throw e;
+		});
+	}
+}
+
 /**
  * Runs `pass` once, just after the next frame, now and on every change that can alter what fits `row`: its parent's size, the
  * visual viewport (a font-scale change), and the faces loading. Membership and name changes call the returned
@@ -178,15 +277,16 @@ const textHeight = (font: string) => parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.
  */
 export function watchFit(row: HTMLElement, pass: () => void): { refit: () => void; stop: () => void } {
 	let off: (() => void) | null = null;
-	let after: ReturnType<typeof setTimeout> | undefined;
+	const run = () => {
+		off = null;
+		pass();
+	};
 	const refit = () => {
 		off ??= onFrame(
 			() => {
 				// The reads wait until that frame is laid out, so a pass never forces a layout inside rAF (TVS-38).
-				after = setTimeout(() => {
-					off = null;
-					pass();
-				}, 0);
+				due.add(run);
+				batch ??= setTimeout(runDue, 0);
 			},
 			{ once: true }
 		);
@@ -210,7 +310,7 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 		refit,
 		stop: () => {
 			off?.();
-			clearTimeout(after);
+			due.delete(run);
 			ro?.disconnect();
 			fonts?.removeEventListener('loadingdone', remeasure);
 			globalThis.visualViewport?.removeEventListener('resize', remeasure);

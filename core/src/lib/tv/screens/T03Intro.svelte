@@ -19,7 +19,7 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { tvViews } from '../views';
-	import { fitCol, fitCorner, fitRow, watchFit } from '../fit';
+	import { afterReads, fitCol, fitCorner, fitRow, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
 	import { extraOn } from '../extras-guard.svelte';
@@ -121,7 +121,10 @@
 		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its label folds (#3721).
 		colFit = watchFit(c, () => {
 			fitCol(c, { items: keep, dropOrder: drop });
-			if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'));
+			// It reads the lines where the column's drops leave them, so after those writes.
+			afterReads(() => {
+				if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'));
+			});
 		});
 		return () => colFit?.stop();
 	});
