@@ -78,10 +78,10 @@
 		min-width: 0;
 		overflow: hidden;
 	}
-	/* Past the song, the chip gives way too, down to 8 em, its names cut with "…" (TvChip's `.name`). */
+	/* Only once the song is gone does the chip give way, its names cut with "…" (TvChip's `.name`): a floor here
+	   would push a short name's On hold out of the row at 1.3. */
 	.rows .row > :global(.chip) {
 		flex: 0 1 auto;
-		min-width: 8em;
 	}
 	.n {
 		flex: none;
