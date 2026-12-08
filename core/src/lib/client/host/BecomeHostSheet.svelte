@@ -13,10 +13,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import SumRows from './SumRows.svelte';
 	import { answerInvite, inviteLeftSec, type InviteOutcome } from './become-host';
 
@@ -66,10 +64,7 @@
 	const expired = $derived(refused || left === 0);
 	// One polite announcement at 30 s left (C-25 §6), not one a second.
 	const thirty = $derived(!expired && left <= 30 ? k.thirty(from.firstName) : '');
-	const rows = $derived([
-		{ icon: Lock, ...(locks ? k.locked(from.firstName, locks) : k.nothingLocked) },
-		{ icon: Mic, lead: '', text: k.still }
-	]);
+	const rows = $derived([{ icon: Lock, lead: locks ? k.locked(from.firstName, locks) : k.nothingLocked, text: '' }]);
 
 	function finish(): void {
 		open = false;
@@ -104,20 +99,19 @@
 <ResponsiveSheet
 	bind:open={open}
 	title={expired ? k.expiredTitle : k.title}
-	subtitle={expired ? undefined : k.from(from.firstName)}
 	size="auto"
 	onclose={close}
+	aria-description={expired ? undefined : k.question(from.firstName)}
 	data-region="become-host"
 	data-view={expired ? 'expired' : 'invite'}
 >
+	<!-- R5-66: no subtitle or question line (the title, the chip and the time say it); R5-67: Expired has no body. -->
 	<div class="body" data-region="become-host-body">
-		{#if expired}
-			{@const body = k.expiredBody(from.firstName)}
-			<p class="warn"><Clock aria-hidden="true" /><span><b>{body.lead}</b>{body.text}</span></p>
-		{:else}
+		{#if !expired}
 			<div class="chip"><SingerChip person={from} size="lg" showHost /></div>
-			<p class="question">{k.question(from.firstName)}</p>
 			<SumRows rows={rows} />
+			<!-- shortcut: the lean countdown chip ("1:42" beside the chip) is the disclosure kit's (#3670); until it
+			  merges the time stays a line. -->
 			<p class="small">{k.expiresLead}<b class="num">{mmss(left)}</b>{k.expiresEnd}</p>
 		{/if}
 		<p class="sr" aria-live="polite">{thirty}</p>
@@ -168,37 +162,12 @@
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
 	}
-	.question {
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-title);
-		line-height: var(--enc-font-line-height-snug);
-		color: var(--enc-color-text-primary);
-	}
 	.small {
 		font-size: var(--enc-font-size-phone-small);
 	}
 	.num {
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-primary);
-	}
-	/* The warn plate (C-25 §3 Expired), as the prototype's .warnplate: the warn tint, dashed. */
-	.warn {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-status-warn-plate);
-		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
-		color: var(--enc-color-text-primary);
-	}
-	.warn :global(svg) {
-		flex: none;
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		margin-top: var(--enc-space-3xs);
-		color: var(--enc-color-status-warn-fg);
 	}
 	.sr {
 		position: absolute;

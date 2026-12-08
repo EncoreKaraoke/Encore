@@ -105,11 +105,9 @@ test('C1d: each state says what it is, and the keyboard path toggles Pause and R
 	for (const [i, label] of ['Restart', 'Pause', 'Skip'].entries())
 		await expect(noHost.nth(i)).toHaveAccessibleName(`${label}: locked by the host`);
 
-	// Offline and pre-party: disabled, and the row is described by its one-line reason.
-	for (const [name, reason] of [
-		['offline', "Reconnecting… Changes wait until you're back."],
-		['pre-party', 'Pause and Skip start working once the party does.']
-	] as const) {
+	// Pre-party: disabled, with no reason under it (lean). Offline: disabled, and described by its one-line reason.
+	for (const b of await state('pre-party').getByRole('button').all()) await expect(b).toBeDisabled();
+	for (const [name, reason] of [['offline', "Reconnecting… Changes wait until you're back."]] as const) {
 		const g = state(name);
 		for (const b of await g.getByRole('button').all()) await expect(b).toBeDisabled();
 		await expect(g).toHaveAccessibleDescription(reason);

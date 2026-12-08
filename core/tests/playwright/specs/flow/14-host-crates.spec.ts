@@ -308,7 +308,6 @@ for (const size of SIZES)
 			await expectScreen(alex, 'H-10');
 			const sheet = alex.getByRole('dialog', { name: f.title });
 			await expect(sheet.getByRole('heading', { name: f.emptyTitle })).toBeVisible();
-			await expect(sheet).toContainText(f.emptyBody);
 
 			// Make a crate → C-12's starters → one tap makes it and opens the editor.
 			await sheet.getByRole('link', { name: f.make }).click();

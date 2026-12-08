@@ -122,7 +122,7 @@ test.describe('Flow 11 · on a real room', () => {
 		await expectScreen(alex, 'H-08');
 		await expect(prompt(sam, 'peak'), 'only the host is asked').toHaveCount(0);
 		await alex.getByRole('button', { name: en.toast.phase.notYet }).click();
-		await expect(alex.getByText(en.toast.phase.held(20))).toBeVisible();
+		await expect(alex.getByText(en.toast.phase.held)).toBeVisible();
 		await expect(prompt(alex, 'peak')).toHaveCount(0);
 		await allIn('warmup', [alex, sam], tv);
 	});

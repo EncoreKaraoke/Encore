@@ -27,7 +27,8 @@
 		/** A head button before the ×, drawn as it is, e.g. G-10's ⋯ More (R5-18). */
 		more?: Snippet;
 		footer?: Snippet;
-		children: Snippet;
+		/** None for a sheet that is its title and footer (H-07's gone sheet, lean). */
+		children?: Snippet;
 		onclose?: () => void;
 		/** Confirm's working state: closing is blocked and × is disabled (S-06 §5). */
 		busy?: boolean;
@@ -110,7 +111,7 @@
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class="body" data-region="sheet-body" bind:this={body} tabindex={scrolls ? 0 : undefined}>
-		{@render children()}
+		{@render children?.()}
 	</div>
 	{#if footer}<footer class="foot" data-region="sheet-foot">{@render footer()}</footer>{/if}
 {/snippet}

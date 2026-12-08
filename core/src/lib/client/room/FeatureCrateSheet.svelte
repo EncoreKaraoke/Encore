@@ -70,7 +70,6 @@
 		{:else if crates && !crates.length}
 			<div class="empty">
 				<h3>{f.emptyTitle}</h3>
-				<p>{f.emptyBody}</p>
 				<Button variant="primary" size="action" block href={resolve('/room/crates')}
 					><Plus aria-hidden="true" />{f.make}</Button
 				>
@@ -91,7 +90,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="note">{offline ? t.state.offlineLine : f.note}</p>
+			{#if offline}<p class="note">{t.state.offlineLine}</p>{/if}
 		{/if}
 	</Loading>
 	{#snippet footer()}
@@ -120,8 +119,7 @@
 		padding: 0;
 		list-style: none;
 	}
-	.note,
-	.empty p {
+	.note {
 		margin: var(--enc-space-sm) 0 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
@@ -134,8 +132,7 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	.empty h3,
-	.empty p {
+	.empty h3 {
 		margin: 0;
 	}
 </style>

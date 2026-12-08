@@ -154,7 +154,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await page.goto('/room?at=theo&state=take-host');
 			await expectScreen(page, 'C-22');
 			await expect(page.locator('[data-region="take-host"]')).toContainText(
-				'Being the host locks nothing by itself.',
+				'Nothing is locked until you lock it.',
 				QUICK
 			);
 		});

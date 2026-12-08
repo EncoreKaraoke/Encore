@@ -69,22 +69,31 @@
 					<Button variant="danger" size="action" block onclick={onremove}>{t.line.sheetRemove}</Button>
 				{/if}
 				{#if can.removePerson === 'yes'}
-					<Button variant="quiet" size="action" block onclick={onremoveperson}
-						>{t.line.sheetRemovePerson(turn.singer.firstName)}</Button
+					<Button
+						variant="quiet"
+						size="action"
+						block
+						aria-label={t.line.sheetRemovePersonAria(turn.singer.firstName)}
+						onclick={onremoveperson}>{t.line.sheetRemovePerson}</Button
 					>
 				{:else if can.removePerson === 'locked'}
-					<Button variant="quiet" size="action" block onclick={onlocked}
-						>{t.line.sheetRemovePerson(turn.singer.firstName)}
+					<Button
+						variant="quiet"
+						size="action"
+						block
+						aria-label={t.line.sheetRemovePersonAria(turn.singer.firstName)}
+						onclick={onlocked}
+						>{t.line.sheetRemovePerson}
 						<Tag label={t.line.sheetLockedTag} icon={Lock} /></Button
 					>
 				{/if}
 			</div>
-			<p class="note">{turn.mine ? t.line.sheetOwn : t.line.sheetNote(turn.singer.firstName)}</p>
+			<!-- Lean: only your own song keeps a note. -->
+			{#if turn.mine}<p class="note">{t.line.sheetOwn}</p>{/if}
 		</div>
 	</ResponsiveSheet>
 {:else}
 	<ResponsiveSheet bind:open={open} title={t.line.sheetGone} data-region="row-sheet" onclose={onclose}>
-		<p class="gone">{t.line.sheetGoneBody}</p>
 		{#snippet footer()}
 			<Button variant="secondary" size="action" block onclick={onclose}>{t.line.sheetBack}</Button>
 		{/snippet}
@@ -107,11 +116,6 @@
 	.note {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	/* The prototype's gone sheet says it at body size (`p.muted`, app.js:1327). */
-	.gone {
-		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
 	.acts {

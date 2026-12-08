@@ -54,14 +54,7 @@
 		/>
 	</div>
 	<div data-state-name="pre-party">
-		<PlaybackRow
-			paused={false}
-			{...all('none')}
-			mySong={false}
-			disabledReason={t.drawer.preBody}
-			ontogglepause={noop}
-			{...on}
-		/>
+		<PlaybackRow paused={false} {...all('none')} mySong={false} ontogglepause={noop} {...on} />
 	</div>
 </div>
 

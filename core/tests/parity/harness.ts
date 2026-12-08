@@ -109,7 +109,18 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	// PR 8, Room hub.
 	'C-01',
 	'H-03',
-	'H-04'
+	'H-04',
+	// PR 9, Host.
+	'H-05',
+	'H-06',
+	'H-07',
+	'H-08',
+	'H-09',
+	'H-10',
+	'C-22',
+	'C-23',
+	'C-24',
+	'C-25'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);

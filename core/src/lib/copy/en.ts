@@ -352,7 +352,6 @@ export const en = {
 		beFirst: 'Be first.',
 		upNext: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} up next.`,
 		preParty: 'Party not started',
-		preBody: 'Pause and Skip start working once the party does.',
 		setupFix: (n: number) => `Setup: ${n} to fix`,
 		startParty: 'Start the party',
 		cardMoreAria: "Show the song's controls: reactions, Restart, Pause, Skip",
@@ -436,18 +435,18 @@ export const en = {
 		menuRemoveFromLine: 'Remove from the line',
 		menuRemovePerson: (name: string) => `Remove ${name} from the room…`,
 		menuRemoveFromList: (list: string) => `Remove from ${list}`,
-		menuLockedOwn: (host: string) => `${host} locked the line. Your own song can still come out.`,
+		menuLockedOwn: (host: string) => `${host} locked the line`,
 		sheetLabel: (title: string) => `Options for ${title}`,
 		sheetPlace: (n: number) => `${ord(n)} in line`,
 		sheetPlayNext: 'Play next',
 		sheetRemove: 'Remove from line',
-		sheetRemovePerson: (name: string) => `Remove ${name} from the room`,
+		// R5-54: the sheet's subtitle names them; screen readers hear the name (`sheetRemovePersonAria`).
+		sheetRemovePerson: 'Remove from room',
+		sheetRemovePersonAria: (name: string) => `Remove ${name} from the room`,
 		sheetLockedTag: 'Locked',
 		sheetFirst: "It's already next.",
-		sheetNote: (name: string) => `${name}'s phone is told, and the TV names who did it. Each one has Undo.`,
 		sheetOwn: 'This is your own song.',
 		sheetGone: 'That song has left the line',
-		sheetGoneBody: 'It may have just been sung or removed.',
 		sheetBack: 'Back to the line',
 		rmPersonTitle: (name: string) => `Remove ${name} from the room?`,
 		rmPersonBody: (name: string) =>
@@ -513,19 +512,22 @@ export const en = {
 			youHost: "You're the host",
 			back: 'Back to the drawer',
 			settings: 'Room settings',
-			settingsHint: 'Turns, TV look, phases, people, crates',
 			toFix: (n: number) => `${n} to fix`,
 			hostControls: 'Host controls',
+			// The hub's Host row (hub.ts) still reads these four helpers; the room hub group (#3548 PR 8) trims them.
 			hostLocked: (n: number) => `${n} locked · hand over, stop being host`,
 			hostNone: 'Nothing locked yet · lock controls, hand over',
-			otherHost: (name: string) => `${name} is the host`,
 			otherHostHint: (n: number) => (n === 0 ? 'Nothing locked' : `${n} room ${controls(n)} locked`),
 			quietSuffix: ' · phone quiet',
-			takeHost: 'Take host',
 			takeHostHint: 'Nobody is the host: everyone can change everything',
+			// Lean (#3548): the Room sheet's rows are their labels; Host controls counts its locks, and another host's row
+			// says only a quiet phone (R5-65).
+			nLocked: (n: number) => `${n} locked`,
+			otherQuiet: 'Phone quiet',
+			otherHost: (name: string) => `${name} is the host`,
+			takeHost: 'Take host',
 			tonight: 'Tonight',
 			endNight: 'End the night',
-			endHint: 'Asks first. The TV plays the highlights.',
 			endLocked: (host: string) => `Locked by ${host}`
 		},
 		// C-01 §8: the hub's titles, its host card and its area list. The Host row reuses the Room sheet's words above.
@@ -1052,22 +1054,18 @@ export const en = {
 		// C-22 Take host. The rows' leads are bold, so each row is its lead and the rest.
 		take: {
 			title: 'Take host?',
-			body: 'Being the host locks nothing by itself. On Host controls you lock room controls one at a time, or all at once, so only you can change them.',
-			still: { lead: 'Everyone can still', text: ' pick songs, sing, cheer, and move or skip their own songs.' },
-			choose: { lead: 'You choose what to lock:', text: ' skip, the line, the TV look and more.' },
+			// Lean (#3548, R5-63): the paragraph says nothing is locked, so its one row is Hand it over.
+			body: 'Nothing is locked until you lock it.',
 			handOver: { lead: 'Hand it over', text: ' or stop being host any time.' },
+			// R5-133
 			quietLift: (n: number) =>
-				`If your phone goes quiet for ${n} min, your locks lift and everyone can change things again.`,
+				`If your phone goes quiet for ${n} min, your locks turn off and anyone can change things.`,
 			yes: 'Take host',
 			otherTitle: (host: string) => `${host} is the host`,
-			oneHost: 'One host per room',
 			locked: (host: string, n: number) => `${host} locked ${plural(n, 'room control', 'room controls')}`,
 			nothingLocked: 'Nothing is locked',
-			otherBody: (host: string) =>
-				`Everything else is open to everyone. ${host} can hand host to you, or stop being host.`,
 			youTitle: "You're the host",
-			youBody: (time: string) =>
-				`You've been the host since ${time}. Lock controls, hand over or stop on Host controls.`,
+			youBody: (time: string) => `Since ${time}`,
 			openControls: 'Open Host controls',
 			beingHost: 'being the host'
 		},
@@ -1075,43 +1073,33 @@ export const en = {
 		// C-23 Host controls. A plate whose start is bold is its lead and the rest.
 		ctl: {
 			title: 'Host controls',
-			youAre: (time: string) => ({ lead: "You're the host.", text: ` Since ${time}.` }),
-			nLocked: (n: number, total: number) =>
-				` ${n} of ${total} room controls locked: only you can change ${n === 1 ? 'it' : 'them'}.`,
-			nothingLocked: ' Nothing is locked: everyone can change everything.',
-			pending: (name: string) => ({
-				lead: `Waiting for ${name} to accept.`,
-				text: ' The invite expires in 2 min. You stay the host until they say yes.'
-			}),
+			// Lean (#3548): one status line, "You're the host · since 22:35 · 1 of 9 locked".
+			youAre: (time: string) => ({ lead: "You're the host", text: ` · since ${time} · ` }),
+			nLocked: (n: number, total: number) => `${n} of ${total} locked`,
+			nothingLocked: 'Nothing locked',
+			pending: (name: string) => ({ lead: `Waiting for ${name} to accept.`, text: '' }),
 			groupHost: 'Host',
 			handLabel: 'Hand over host',
-			handHint: 'They get an invite to accept or decline',
+			// C-11's Make host reason; Host controls' own row says it with the pending plate (R5-62).
 			handWaiting: 'An invite is waiting for an answer',
 			stopLabel: 'Stop being host',
-			stopHint: 'Every lock lifts and room controls open to everyone',
 			groupLocks: 'Lock room controls',
 			allLabel: 'Lock everything',
-			allHint: 'Every room control below, in one go',
-			byAll: 'Locked by Lock everything',
+			// R5-61: a switch says what it stops; C-24's sheet titles keep the control's own label.
+			lockLabel: (control: string): string | undefined =>
+				({ line: 'Editing the line', people: 'Removing people' })[control],
 			locksNote: (me: string) =>
 				`Guests still see a locked control, with a lock and “Ask ${me}”. It's a friendly “please don't touch”, not a password.`,
 			groupLine: 'The line',
 			lineLabel: 'The line',
-			lineHint: 'Move, play next or remove songs',
 			waiting: (n: number) => `${n} waiting`,
 			announceLocked: (label: string) => `Locked ${label}`,
 			announceUnlocked: (label: string) => `Unlocked ${label}`,
-			nobody: {
-				lead: 'Nobody is the host.',
-				text: ' Everyone can change every room control. Take host to lock some of them.'
-			},
-			otherBody: (host: string) => `Only the host sees these switches. ${host} can hand host to you.`
+			nobody: 'Nobody is the host'
 		},
 		// C-23's Hand over host sheet
 		hand: {
 			title: 'Hand over host',
-			sub: 'Your locks stay as they are',
-			body: 'They get an invite on their phone. Nothing changes until they accept, and it expires after 2 min.',
 			here: 'here'
 		},
 		control: {
@@ -1131,13 +1119,13 @@ export const en = {
 		// C-24 Locked by the host (C13 `lock`, C1d, C6)
 		locked: {
 			title: (label: string) => `${label} is locked`,
+			// Not on C-24's sheet (R5-68). The refused-op toast and the hub's and Screens' own locked sheets still say it.
 			body: (host: string) => `${host} locked it. Your own songs still work.`,
-			// "{lead}{text}{mins}{end}" with the lead and the minutes bold, as the prototype's plate.
+			// "{lead}{text}{mins}" with the lead and the minutes bold, as the prototype's plate (R5-135).
 			quiet: {
-				lead: (host: string) => `${host}'s phone is quiet.`,
-				text: ' If it stays quiet, this opens to everyone in ',
-				mins: (n: number) => `${n} min`,
-				end: '.'
+				lead: (host: string) => `${host}'s phone is quiet`,
+				text: ' · unlocks in ',
+				mins: (n: number) => `${n} min`
 			},
 			openTitle: (label: string) => `${label} is open`,
 			openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
@@ -1156,23 +1144,15 @@ export const en = {
 		invite: {
 			thirty: (name: string) => `The host invite from ${name} expires in 30 seconds.`,
 			title: 'Become the host?',
-			from: (name: string) => `An invite from ${name}`,
+			// Lean (R5-66): read by screen readers as the sheet's description, not shown.
 			question: (name: string) => `${name} wants to make you the host`,
-			locked: (name: string, n: number) => ({
-				lead: `${name} locked ${plural(n, 'control', 'controls')}`,
-				text: ' right now. You can change that on Host controls.'
-			}),
-			nothingLocked: { lead: 'Nothing is locked', text: ' right now. You can change that on Host controls.' },
-			still: 'You still pick, sing and cheer like everyone else.',
+			locked: (name: string, n: number) => `${name} locked ${plural(n, 'control', 'controls')}`,
+			nothingLocked: 'Nothing is locked',
 			expiresLead: 'Expires in ',
 			expiresEnd: '. No answer counts as no thanks.',
 			accept: 'Accept',
 			noThanks: 'No thanks',
-			expiredTitle: 'This invite expired',
-			expiredBody: (name: string) => ({
-				lead: '2 minutes passed.',
-				text: ` ${name} is still the host and has been told you didn't answer.`
-			})
+			expiredTitle: 'This invite expired'
 		},
 		endNight: {
 			nightLine: (r: { songs: number; singers: number; cheers: number; people: number }) =>
@@ -1341,9 +1321,7 @@ export const en = {
 			onEveryPhone: 'Featured · on every phone now',
 			needs3: 'Needs 3 ready songs',
 			ready: (n: number) => `${n} ready`,
-			note: 'First on every phone and on the TV.',
 			emptyTitle: 'No crates yet',
-			emptyBody: 'Start from Duets, Warm-up, Belters or Last call.',
 			make: 'Make a crate',
 			edit: 'Edit crates',
 			stop: 'Stop featuring',
@@ -1607,7 +1585,7 @@ export const en = {
 		keyOnTv: (key: string) => `Key ${key} on the TV now`,
 		restarted: (title: string) => `Restarted ${title} from the top.`,
 		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
-		skipRule: 'Tonight only the singer can skip their song. Change it in Room settings › Turns.',
+		skipRule: 'Only the singer can skip tonight',
 		skipRuleAction: 'Turns',
 		endNight: 'The TV is playing the finale.',
 		lastSong: 'Next song is the last.',
@@ -1618,7 +1596,7 @@ export const en = {
 		partyBack: "The party's back on. The line is kept.",
 		restored: "You're back in the room.",
 		// H-10
-		crateFeatured: (name: string) => `Featured ${name}. On every phone now, and on the TV.`,
+		crateFeatured: (name: string) => `Featured ${name}`,
 		crateStopped: 'Stopped featuring.',
 		add: {
 			placed: (title: string, n: number, min: number) => `Added ${title}. You're ${ord(n)}, about ${min} min.`,
@@ -1641,28 +1619,29 @@ export const en = {
 		phase: {
 			soon: (phase: string) => `${phase} in 1 min · changes between songs`,
 			notYet: 'Not yet',
-			held: (min: number) => `Staying put for ${min} min`,
-			switched: (phaseLower: string) => `It's ${phaseLower} now.`
+			// Lean (#3548): no minutes, no full stop.
+			held: 'Staying put',
+			switched: (phaseLower: string) => `It's ${phaseLower} now`
 		},
 		host: {
-			took: "You're the host. Nothing is locked until you choose.",
+			took: "You're the host",
 			expired: (name: string) => `${name} didn't answer. You're still the host.`,
 			askedYou: (name: string, what: string) => `${name} asked about ${what}.`,
 			asked: (host: string, me: string, what: string) => `Asked ${host}. Their phone shows: ${me} asked about ${what}.`,
-			open: (host: string) => `${host}'s phone stayed quiet, so room controls are open again.`,
-			youAreNow: (name: string) => `You're the host now. ${name}'s locks stayed; change them on Host controls.`,
+			open: (host: string) => `${host}'s phone went quiet: room controls are open`,
+			youAreNow: (name: string) => `You're the host now. ${name}'s locks stayed.`,
 			controls: 'Host controls',
 			toldNo: (name: string) => `Told ${name}: no thanks. ${name} is still the host.`,
 			inviteExpired: (name: string) => `${name}'s host invite expired.`,
 			// C-23
-			allOn: (me: string) => `Everything is locked. Guests see a lock and “Ask ${me}”.`,
-			allOff: 'Lock everything is off. Your single locks are back as they were.',
-			inviteSent: (name: string) => `Invite sent to ${name}. You're the host until they accept.`,
+			allOn: 'Everything is locked',
+			allOff: 'Lock everything is off',
+			inviteSent: (name: string) => `Invite sent to ${name}`,
 			inviteCancelled: (name: string) => `Invite to ${name} cancelled.`,
-			accepted: (name: string) => `${name} accepted and is the host now. Your locks stayed.`,
-			declined: (name: string) => `${name} said no thanks. You're still the host.`,
+			accepted: (name: string) => `${name} accepted and is the host now`,
+			declined: (name: string) => `${name} said no thanks`,
 			askElse: 'Ask someone else',
-			stopped: "You're not the host any more. Room controls are open to everyone."
+			stopped: "You're not the host any more"
 		},
 		check: {
 			ready: (name: string) => `${name}: ready`,

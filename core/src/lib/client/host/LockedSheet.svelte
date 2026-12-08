@@ -35,16 +35,16 @@
 	title={locked ? l.title(label) : l.openTitle(label)}
 	size="auto"
 	onclose={onclose}
+	aria-description={locked ? l.by(host) : undefined}
 	data-region="locked"
 	data-locked={control}
 >
+	<!-- R5-68: no body line; Ask names who locked it, and screen readers hear "Locked by {host}". -->
 	{#if locked}
-		<p>{l.body(host)}</p>
 		{#if lock?.away}
 			<p class="quiet">
 				<Clock aria-hidden="true" /><span
-					><b>{l.quiet.lead(host)}</b>{l.quiet.text}<b class="num">{l.quiet.mins(lock.away.opensInMin)}</b>{l.quiet
-						.end}</span
+					><b>{l.quiet.lead(host)}</b>{l.quiet.text}<b class="num">{l.quiet.mins(lock.away.opensInMin)}</b></span
 				>
 			</p>
 		{/if}
@@ -68,12 +68,11 @@
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
 	}
-	/* The prototype's .warnplate (app.js `#locked/quiet`): the warn tint, dashed, a `.sbody` gap under the line. */
+	/* The prototype's .warnplate (app.js `#locked/quiet`): the warn tint, dashed. */
 	.quiet {
 		display: flex;
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		margin-top: var(--enc-space-base);
 		padding: var(--enc-space-md);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-warn-plate);

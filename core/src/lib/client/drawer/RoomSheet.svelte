@@ -67,14 +67,10 @@
 	const s = t.room.sheet;
 	const hostRow = $derived(
 		host.kind === 'me'
-			? { label: s.hostControls, helper: locks ? s.hostLocked(locks) : s.hostNone, icon: Host }
+			? { label: s.hostControls, helper: locks ? s.nLocked(locks) : undefined, icon: Host }
 			: host.kind === 'other'
-				? {
-						label: s.otherHost(host.name),
-						helper: s.otherHostHint(locks) + (host.quiet ? s.quietSuffix : ''),
-						icon: Lock
-					}
-				: { label: s.takeHost, helper: s.takeHostHint, icon: Host }
+				? { label: s.otherHost(host.name), helper: host.quiet ? s.otherQuiet : undefined, icon: Lock }
+				: { label: s.takeHost, helper: undefined, icon: Host }
 	);
 	const endNight = $derived({
 		title: t.confirm.endNight.title,
@@ -103,7 +99,6 @@
 		<SettingsGroup>
 			<SettingsRow
 				label={s.settings}
-				helper={warnCount ? undefined : s.settingsHint}
 				icon={warnCount ? Alert : Settings}
 				control={{ kind: 'navigate', href: '/room', badge: warnCount ? s.toFix(warnCount) : undefined, onnavigate }}
 			/>
@@ -118,7 +113,6 @@
 		<SettingsGroup title={s.tonight}>
 			<SettingsRow
 				label={s.endNight}
-				helper={s.endHint}
 				icon={Moon}
 				lock={endLock}
 				onlocked={onlocked}

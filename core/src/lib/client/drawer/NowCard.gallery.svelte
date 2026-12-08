@@ -69,7 +69,7 @@
 	const on = { onrestart: noop, ontogglepause: noop, onskip: noop, onlocked: noop };
 	const yes = { ...caps('yes'), ...on };
 	const offline = { ...caps('offline'), ...on, disabledReason: t.state.offlineLine };
-	const preParty = { ...caps('none'), ...on, disabledReason: t.drawer.preBody };
+	const preParty = { ...caps('none'), ...on };
 	const base = { elapsedSec: 84, mine: false, onreact: noop, onfind: noop, onsetup: noop, onexpand: noop };
 
 	const brightside = now(theo, null, 'Mr Brightside', 'The Killers');
