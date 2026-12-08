@@ -182,6 +182,16 @@ test.describe('a minted key', () => {
 		await expect(asRuth.getByText(a.browser.viaLogin('Ruth'))).toBeVisible();
 		await expect(asRuth.getByRole('button', { name: signOutHere })).toHaveCount(0);
 		await expect(asRuth.getByRole('link', { name: new RegExp(`^${a.browser.stopLogin}`) })).toBeVisible();
+		// #3812: the link and a new key are the key session's alone. The reason shows once, under Make a new admin
+		// key; Show and Copy give it as a tap toast.
+		const linkRow = asRuth.locator('[data-region="admin-link"]');
+		for (const name of [a.key.show, a.key.copy])
+			await expect(linkRow.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+		await expect(asRuth.getByText(a.key.keyOnly).filter({ visible: true })).toHaveCount(1);
+		if (SHOTS) {
+			await asRuth.setViewportSize({ width: 1280, height: 900 });
+			await asRuth.screenshot({ path: join(SHOTS, 'a20-login-1280.png'), fullPage: true });
+		}
 
 		// Off, on the key's browser: the self-off confirm, then Undo puts it back.
 		await toggle.click();

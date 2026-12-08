@@ -283,6 +283,23 @@ test('D-03 Sign out everywhere from a login ends that login on its phones and le
 	expect(app.hostKey.openCount(T0)).toBe(1);
 });
 
+test('#3812 a login admin gets 403 need:key from link and rotate; the key stays, and so do the key sessions', async () => {
+	const app = installApp(true);
+	const minted = app.hostKey.mintedKey()!;
+	const keyed = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const login = adminLogin(app);
+	const refused = { ok: false, code: 'forbidden', retryable: false, detail: { need: 'key' } };
+	const link = await getLink(event('/api/admin/link', 'GET', login));
+	expect(link.status).toBe(403);
+	expect(await link.json()).toEqual(refused);
+	const res = await rotate(event('/api/admin/key/rotate', 'POST', login, {}));
+	expect(res.status).toBe(403);
+	expect(await res.json()).toEqual(refused);
+	expect(app.hostKey.mintedKey()).toBe(minted);
+	expect(app.hostKey.isHost(keyed.get(ADMIN_COOKIE), T0)).toBe(true);
+	expect((await getLink(event('/api/admin/link', 'GET', keyed))).status).toBe(200);
+});
+
 test('D-30 signing out this browser leaves another browser signed in', async () => {
 	const app = installApp(true);
 	const mine = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });

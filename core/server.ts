@@ -36,6 +36,7 @@ import {
 } from './src/lib/server/public-origin';
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
+import { MAX_BODY_BYTES, MAX_FRAME_BYTES } from './src/lib/server/http/limits';
 import { adminLinkLine, adminTokenProblem } from './src/lib/server/host-key';
 import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
 import { startMdns } from './src/lib/server/mdns';
@@ -100,6 +101,7 @@ const server = Bun.serve<SocketData>({
 	port: ASKED_PORT,
 	hostname: HOST,
 	idleTimeout: 30,
+	maxRequestBodySize: MAX_BODY_BYTES,
 
 	async fetch(req, server) {
 		const url = requestUrl(req);
@@ -178,6 +180,7 @@ const server = Bun.serve<SocketData>({
 	},
 
 	websocket: {
+		maxPayloadLength: MAX_FRAME_BYTES,
 		open(ws) {
 			if (ws.data.role === 'worker') return;
 			if (ws.data.role === 'admin') return admin.open(ws, ws.data.admin ?? {});

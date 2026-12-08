@@ -97,11 +97,19 @@
 					variant="quiet"
 					size="tap"
 					aria-pressed={link ? 'true' : 'false'}
+					disabled={!!disabledReason}
 					disabledReason={disabledReason}
+					reasonToast
 					onclick={toggle}>{link ? k.hide : k.show}</Button
 				>
-				<Button variant="quiet" size="tap" disabledReason={disabledReason} onclick={copy}
-					><span aria-live="polite">{copyLabel}</span></Button
+				<!-- The reason is a tap toast, not a line: A-20 says it once, under Make a new admin key (#3812). -->
+				<Button
+					variant="quiet"
+					size="tap"
+					disabled={!!disabledReason}
+					disabledReason={disabledReason}
+					reasonToast
+					onclick={copy}><span aria-live="polite">{copyLabel}</span></Button
 				>
 			</span>
 		</span>
