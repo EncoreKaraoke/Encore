@@ -225,7 +225,7 @@ test('T-08 parity (QA-07): the title, body, kicker, smallest sentence and sample
 	world,
 	browser
 }) => {
-	const design = join(import.meta.dirname, '../../../parity/design/prototypes/app');
+	const design = join(import.meta.dirname, '../../../parity/design-lean/prototypes/app');
 	const js = readFileSync(join(design, 'tv/tv.js'), 'utf8');
 	const r = /R\['T-08'\] = function \(\) \{([\s\S]*?)\n {2}\};/.exec(js)![1]!;
 	const words = [...r.matchAll(/>([^<>'+]{8,})</g)].map((m) => m[1]!.replace(/\\'/g, "'"));
