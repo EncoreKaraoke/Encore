@@ -238,6 +238,18 @@ def _routes_described(config: Config) -> str:
     return "; ".join(out)
 
 
+def _reclaim_scratch(media_dir: str, job_id: str, resumable: bool) -> None:
+    """Reclaim a finished job's scratch — unless a retry could RESUME it.
+
+    Every checkpointed step returns paths INTO scratch, so a requeue replays into those files and deleting
+    them would break the one case durability exists for. `artifacts/scratch.py` has the outcome table.
+    """
+    if resumable:
+        return
+    # In a thread: the walk is hundreds of MB, and on the loop it would stall the other jobs' keepalives.
+    asyncio.get_running_loop().run_in_executor(None, _release, media_dir, job_id)
+
+
 def _release(media_dir: str, job_id: str) -> None:
     """Reclaim a settled job's scratch (`scratch.release` never raises, so nothing need await this)."""
     freed = scratch.release(media_dir, job_id)
@@ -359,17 +371,6 @@ async def main() -> None:
         warm=warm,
     )
 
-    def settled(job_id: str, resumable: bool) -> None:
-        """Reclaim a finished job's scratch — unless a retry could RESUME it.
-
-        Every checkpointed step returns paths INTO scratch, so a requeue replays into those files and deleting
-        them would break the one case durability exists for. `artifacts/scratch.py` has the outcome table.
-        """
-        if resumable:
-            return
-        # In a thread: the walk is hundreds of MB, and on the loop it would stall the other jobs' keepalives.
-        asyncio.get_running_loop().run_in_executor(None, _release, config.media_dir, job_id)
-
     client = Client(
         config=config,
         connect=_connect,
@@ -386,7 +387,7 @@ async def main() -> None:
         warnings=notes,
         # The same providers every song asks, so a green row means songs will get their sheets.
         lyrics_check=lambda: readiness.lyrics_check(adapters.providers),
-        on_settled=settled,
+        on_settled=functools.partial(_reclaim_scratch, config.media_dir),
         stop_job=_stop,
         # Enumerated OFF the event loop after registration — 4.8 s cold, and a picker's contents must not
         # delay the handshake. None on a box without the `audiosep` extra, which skips the frame entirely.
