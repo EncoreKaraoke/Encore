@@ -243,9 +243,10 @@ for (const size of SIZES)
 			await test.step('nobody is host → Take host: its sheet', async () => {
 				await page.goto('/room');
 				// The hub's one Take host is the host card's button (lean); the split view's area list keeps its Host row.
+				// The text, not /^…/: the card button's raw text starts with the space after its icon.
 				await page
 					.locator('[data-region="host-card"] button, [data-region="room-areas"] a')
-					.filter({ hasText: new RegExp(`^${en.room.sheet.takeHost}`), visible: true })
+					.filter({ hasText: en.room.sheet.takeHost, visible: true })
 					.first()
 					.click();
 				await expect(page.locator('[data-region="take-host"]')).toBeVisible();

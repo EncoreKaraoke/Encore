@@ -23,6 +23,8 @@ async function admin(world: World, browser: Browser, viewport = PHONE): Promise<
 const rows = (page: Page) => page.locator('[data-worker]');
 const row = (page: Page, id: string) => page.locator(`li:has([data-worker="${id}"])`);
 const heading = (page: Page) => page.getByRole('heading', { level: 1, name: w.title });
+// The text, not /^…/: a regex tests the raw textContent, which starts with the space after the banner's icon.
+const blockedBanner = (page: Page) => page.getByRole('status').filter({ hasText: w.blocked.title('').trim() });
 
 test('A-07-AT-01: the default box lists Stage GPU, Kitchen laptop, Old mini, with the exact summary', async ({
 	world,
@@ -60,7 +62,7 @@ test('A-07-AT-02, AT-04: no worker: the command copies, the token reads only "--
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(w.empty.cmd);
 	await expect(page.locator('.note code').last()).toHaveText('---- 7f3a');
 	// With no worker at all the pill says so; the page has no banner (as the prototype).
-	await expect(page.getByRole('status').filter({ hasText: /^No online worker/ })).toHaveCount(0);
+	await expect(blockedBanner(page)).toHaveCount(0);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-first-p390.png'), fullPage: true });
 });
 
@@ -75,6 +77,8 @@ test('A-07-AT-04: the one online worker doesn’t split voices: the red banner, 
 		await expect(rows(page)).toHaveCount(1);
 		const banner = page.getByRole('status').filter({ hasText: w.blocked.title(t.admin.queue.jobs.stems) });
 		await expect(banner).toHaveText(w.blocked.title(t.admin.queue.jobs.stems));
+		// The no-worker test's toHaveCount(0) uses this matcher, so it must find the banner when there is one.
+		await expect(blockedBanner(page)).toHaveCount(1);
 		const box = page.getByRole('navigation', { name: t.admin.shell.tabsLabel }).getByRole('link', { name: /^Box/ });
 		await expect(box).toContainText(t.admin.shell.dot.cantMake);
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-blocked-p390.png'), fullPage: true });
