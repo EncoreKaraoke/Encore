@@ -33,6 +33,10 @@ for line in sys.stdin:
         sys.exit(3)
     if "oomkill" in argv:
         os.kill(os.getpid(), 9)
+    if "pooloom" in argv:
+        why = "BrokenProcessPool: gone (a -j pool worker was SIGKILLed: out of memory)"
+        print(DONE + " " + json.dumps({"ok": False, "why": why}), flush=True)
+        continue
     if "fail" in argv:
         print(DONE + " " + json.dumps({"ok": False, "why": "boom"}), flush=True)
         continue
@@ -160,6 +164,13 @@ def test_a_warm_child_the_kernel_sigkills_is_out_of_memory() -> None:
     """#3829: the OOM killer's SIGKILL leaves no output; the exit code is the only witness."""
     with pytest.raises(cli.OutOfMemory):
         song("oomkill")
+    assert demucs_warm._idle is None
+
+
+def test_a_warm_child_whose_pool_worker_was_sigkilled_is_out_of_memory() -> None:
+    """The #3829 review: the child lives on and says in its `why` that a `-j` worker was SIGKILLed."""
+    with pytest.raises(cli.OutOfMemory):
+        song("pooloom")
     assert demucs_warm._idle is None
 
 

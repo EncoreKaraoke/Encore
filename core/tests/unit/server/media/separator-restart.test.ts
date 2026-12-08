@@ -33,6 +33,12 @@ test('the separator a song was made with survives a restart', () => {
 	expect(restart(repo).get('a1')?.separator).toEqual({ engine: 'demucs', model: 'htdemucs' });
 });
 
+test('a row with only the engine set comes back with no separator, never half of one', () => {
+	const repo = new MediaRepository(migratedDb());
+	repo.upsert({ ...song('a1'), separator: { engine: 'demucs', model: '' } });
+	expect(restart(repo).get('a1')?.separator).toBeUndefined();
+});
+
 test('after a restart the bulk remake still finds songs made with an older model', () => {
 	const repo = new MediaRepository(migratedDb());
 	repo.upsert(song('a1'));

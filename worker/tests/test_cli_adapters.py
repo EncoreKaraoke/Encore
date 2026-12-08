@@ -303,17 +303,38 @@ def test_a_child_the_kernel_sigkills_is_out_of_memory_not_a_retryable_tool_error
     assert oom.value.retryable is False
 
 
-def test_a_broken_process_pool_is_out_of_memory() -> None:
-    """#3829: a `-j` pool worker the OOM killer took shows only as the parent's broken pool."""
+def test_a_broken_process_pool_is_out_of_memory_only_when_its_worker_was_sigkilled() -> None:
+    """#3829's review: a pool breaks on a segfault too, so `pool_death`'s line decides, not the break."""
+    broke = 'echo "concurrent.futures.process.BrokenProcessPool: A child process terminated"; '
     with pytest.raises(cli.OutOfMemory):
-        cli.run(
-            [
-                "sh",
-                "-c",
-                'echo "concurrent.futures.process.BrokenProcessPool: A child process terminated"; exit 1',
-            ],
-            timeout_sec=10.0,
-        )
+        cli.run(["sh", "-c", broke + 'echo "a -j pool worker was SIGKILLed: out of memory"; exit 1'])
+    with pytest.raises(cli.ToolFailed) as failed:
+        cli.run(["sh", "-c", broke + 'echo "a -j pool worker died, exit codes [-11]"; exit 1'])
+    assert not isinstance(failed.value, cli.OutOfMemory)
+
+
+def _die(how: str) -> None:
+    import resource  # noqa: PLC0415 - POSIX only, like the test that uses it
+
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # no core file left in the checkout
+    os.kill(os.getpid(), signal.SIGKILL if how == "kill" else signal.SIGSEGV)
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGKILL"), reason="POSIX signals")
+@pytest.mark.parametrize(("how", "said"), [("kill", "out of memory"), ("segv", "exit codes [-11]")])
+def test_pool_death_reads_what_the_pool_worker_died_of(how: str, said: str) -> None:
+    from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+    from concurrent.futures.process import BrokenProcessPool  # noqa: PLC0415
+
+    from encore_worker.adapters.demucs_pool import pool_death  # noqa: PLC0415
+
+    pool = ProcessPoolExecutor(1)
+    try:
+        with pytest.raises(BrokenProcessPool):
+            pool.submit(_die, how).result(timeout=30)
+        assert said in pool_death([pool])
+    finally:
+        pool.shutdown()
 
 
 def test_an_ordinary_non_zero_exit_stays_a_retryable_tool_error() -> None:
