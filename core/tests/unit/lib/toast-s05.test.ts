@@ -7,17 +7,19 @@ import { read } from '$test';
 
 const TOKEN = 'tok' as unknown as UndoToken;
 
-function harness(status = 200) {
+// `body` null: a page that isn't an API answer (a proxy's, while core starts); 'offline': no network at all.
+function harness(status = 200, body: unknown = status < 300 ? { ok: true, data: {} } : null) {
 	const sent: UndoToken[] = [];
 	const calls: { url: string; method?: string; body?: unknown }[] = [];
 	let stage: string | null = 't1';
 	const send = undoSender({
 		line: async (token) => (sent.push(token), { ok: true }),
 		onStage: () => stage,
-		fetch: async (url, init) => {
+		fetch: (async (url: string, init: RequestInit) => {
 			calls.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });
-			return new Response('{}', { status });
-		}
+			if (body === 'offline') throw new TypeError('Failed to fetch');
+			return new Response(body === null ? '<html>' : JSON.stringify(body), { status });
+		}) as unknown as typeof fetch
 	});
 	return { send, sent, calls, setStage: (s: string | null) => void (stage = s) };
 }
@@ -64,11 +66,17 @@ test('S-05 §7: a playlist, crate, person or screen Undo posts its undo token to
 });
 
 test('S-05 §5: a restore past its window (410) is too late; any other failure is the toast’s Couldn’t save', async () => {
-	expect(await harness(410).send({ kind: 'crate', id: 'c', undo: 'u' })).toEqual({
+	const expired = { ok: false, code: 'undo_expired', retryable: false };
+	expect(await harness(410, expired).send({ kind: 'crate', id: 'c', undo: 'u' })).toEqual({
 		ok: false,
 		why: 'the song has changed'
 	});
 	expect(harness(500).send({ kind: 'crate', id: 'c', undo: 'u' })).rejects.toThrow();
+	// #3979: no network, or a page that isn't an API answer while core starts, is Couldn't save too.
+	for (const h of [harness(200, 'offline'), harness(503)]) {
+		await expect(h.send({ kind: 'playlist', id: 'p', undo: 'u' })).rejects.toThrow();
+		await expect(h.send({ kind: 'phase', phase: 'peak' })).rejects.toThrow();
+	}
 	// The night's Undo is H-09's own button (D-23), never a toast's.
 	expect(harness().send({ kind: 'night', undo: 'u' })).rejects.toThrow();
 });

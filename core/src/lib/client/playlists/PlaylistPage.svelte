@@ -25,7 +25,8 @@
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openAddAll, openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
-	import type { ApiError, ApiOk, PlaylistItemOp } from '$lib/contract';
+	import type { PlaylistItemOp } from '$lib/contract';
+	import { api } from '$lib/party/api';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
@@ -139,12 +140,11 @@
 	pressOnLoad('confirm-delpl', '[data-delete-playlist]', () => pl);
 	async function deletePlaylist(): Promise<void> {
 		const name = pl?.name ?? '';
-		const res = await fetch(`/api/me/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' });
-		const body = (await res.json().catch(() => null)) as ApiOk<{ undo: string }> | ApiError | null;
+		const body = await api.delete<{ undo: string }>(`/api/me/playlists/${encodeURIComponent(id)}`);
 		// Deleted on another phone first: My playlists, no toast (§11).
-		if (body && !body.ok && body.code === 'not_found') return void (await toMyPlaylists());
+		if (!body.ok && body.code === 'not_found') return void (await toMyPlaylists());
 		// The confirm stays open and says Couldn't save.
-		if (!body?.ok) throw { code: body?.code ?? 'internal' };
+		if (!body.ok) throw { code: body.code };
 		const undo = body.data.undo;
 		// Read now: once My playlists takes the page's place, `id` is whatever the prop last read (#2828).
 		const listId = id;
@@ -162,12 +162,8 @@
 	}
 	/** Undo: the list back at its old place in My playlists (D-08's restore, within the toast's 5 s). */
 	async function restore(listId: string, undo: string): Promise<void> {
-		const res = await fetch(`/api/me/playlists/${encodeURIComponent(listId)}/restore`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ undo })
-		}).catch(() => null);
-		if (!res?.ok) toast.fail(t.state.couldntSave);
+		const res = await api.post(`/api/me/playlists/${encodeURIComponent(listId)}/restore`, { undo });
+		if (!res.ok) toast.fail(t.state.couldntSave);
 		await playlists.load();
 	}
 </script>
