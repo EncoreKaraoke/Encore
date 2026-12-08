@@ -86,6 +86,23 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
  *  `<screen> <name>`. Each group PR adds its screens with its copy; a pair that draws two groups (a sheet over a
  *  page) joins with the later one. Every other pair compares against design/. */
 export const LEAN: ReadonlySet<string> = new Set<string>([
+	// PR 11, TV.
+	'T-01',
+	'T-02',
+	'T-03',
+	'T-04',
+	'T-05',
+	'T-06',
+	'T-07',
+	'T-08',
+	'T-09',
+	'T-10',
+	'T-11',
+	'T-12',
+	'T-13',
+	'T-14',
+	'T-15',
+	'T-16',
 	// PR 3, Find.
 	'G-05',
 	'G-06',

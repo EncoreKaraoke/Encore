@@ -37,7 +37,7 @@ test('the real relay: the copy hears the main TV; 600 ms off shows Catching up, 
 				{ shift, shown }
 			);
 		const on = await timed(-0.6, true);
-		await expect(sync).toHaveText('Catching up with the song...');
+		await expect(sync).toHaveText('Catching up...');
 		const off = await timed(0, false);
 		console.log(`sync chip: on ${Math.round(on)} ms, off ${Math.round(off)} ms`);
 		expect(on).toBeLessThanOrEqual(1_300);

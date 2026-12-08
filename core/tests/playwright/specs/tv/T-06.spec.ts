@@ -48,8 +48,8 @@ test('T-06-AT-01, AT-05: the band 0 → 75 across the frame, its row in the safe
 
 		await tv.load('jo', 'T-06/failed');
 		await expect(tv.page.locator(BAND)).toHaveAttribute('data-band', 'failed');
-		await expect(tv.page.locator(BAND)).toContainText("song couldn't play.");
-		await expect(tv.page.locator(BAND)).toContainText('is picking another.');
+		await expect(tv.page.locator(BAND)).toContainText("song couldn't play");
+		await expect(tv.page.locator(BAND)).not.toContainText('picking another');
 		// With the band gone, the scene is back at the safe frame's top.
 		await tv.load('jo', 'T-02');
 		await expect(tv.page.locator(BAND)).toHaveCount(0);
@@ -139,7 +139,7 @@ test('T-06-AT-03: a skipped band goes at its expiresAt (± 100 ms); Connected ag
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 10_000 });
 		await tv.page.context().setOffline(false);
 		await expect(tv.page.locator(BAND)).toHaveAttribute('data-band', 'back', { timeout: 15_000 });
-		await expect(tv.page.locator(BAND)).toContainText('Connected again.');
+		await expect(tv.page.locator(BAND)).toContainText('Connected again');
 		await expect(tv.page.locator(BAND)).toHaveCount(0, { timeout: 4_000 });
 		const back = (await bands()).back!;
 		expect(Math.abs(back.to! - back.from! - 2_000)).toBeLessThanOrEqual(150);

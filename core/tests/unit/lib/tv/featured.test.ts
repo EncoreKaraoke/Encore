@@ -50,7 +50,7 @@ test("AT-04: the card lasts the server's 10 s, then the room is back on the lobb
 });
 
 test('§9: the kicker names who picked it, else just "Tonight\'s crate"', () => {
-	expect(t.tv.t10.kicker('Alex')).toBe("Tonight's crate, picked by Alex");
+	expect(t.tv.t10.kicker('Alex')).toBe('Picked by Alex');
 	expect(t.tv.t10.kicker(undefined)).toBe("Tonight's crate");
 	const tv = tvAt('arrive', 'T-10');
 	const by = tv.featuredCrate!.by;

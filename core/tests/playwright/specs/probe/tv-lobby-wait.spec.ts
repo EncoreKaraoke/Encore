@@ -1,6 +1,6 @@
 // T-05 NAMES THE SONG BEING MADE AND ITS WAIT (proposal 44 PR 2, #1425, on the new TV since #2154's switch): three
-// songs are made first so the room has history, then Maya's song hangs on its stems step: T-05 reads "Usually about a
-// minute." while her turn on her phone's wire is on time (the fixture tracks are 8 s and the fake worker is quick), and
+// songs are made first so the room has history, then Maya's song hangs on its stems step: T-05 reads "About a
+// minute" while her turn on her phone's wire is on time (the fixture tracks are 8 s and the fake worker is quick), and
 // later both say it is overdue (`Turn.overdue`). Without history T-05 names no wait;
 // with two songs being made it names the soonest and who sings first; a failed turn at the front is not passed over
 // for the next song being made. `LOBBY_WAIT_OUT=<dir>` writes TV frames of each at 1920 and 1280.
@@ -17,7 +17,7 @@ import { mkdirSync } from 'node:fs';
 const OUT = process.env.LOBBY_WAIT_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
 
-/** Three songs made end to end, quickly: the fewest T-05's "Usually about…" is worked out from (SPEED_MIN_SONGS). */
+/** Three songs made end to end, quickly: the fewest T-05's "About…" is worked out from (SPEED_MIN_SONGS). */
 async function makeHistory(world: World): Promise<void> {
 	const quick = await startFakeWorker(world, { workerId: 'box', slowMs: 150, ranAsAsked: true });
 	const theo = await world.openPhone('Theo');
@@ -122,12 +122,12 @@ test("T-05 names the singer's song and its wait, then the overdue line the singe
 		const song = await sing(maya, world, 'caroline');
 		await expect.poll(async () => (await wireOf(maya, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
-		await expect(foot(tv)).toHaveText('Usually about a minute.', { timeout: 15_000 });
+		await expect(foot(tv)).toHaveText('About a minute', { timeout: 15_000 });
 		// On time on both, sampled together.
 		for (let i = 0; i < 8; i++) {
 			const [phone, line] = await Promise.all([phoneOverdue(maya, song), foot(tv).textContent()]);
 			expect(phone, `sample ${i}: the phone`).toBe(false);
-			expect(line, `sample ${i}: T-05`).toBe('Usually about a minute.');
+			expect(line, `sample ${i}: T-05`).toBe('About a minute');
 			await tv.waitForTimeout(250);
 		}
 		await frames(tv, 'making-known');
@@ -195,7 +195,7 @@ test('with two songs being made, T-05 names the soonest in rotation and who sing
 		await sing(maya, world, 'caroline');
 		await sing(ana, world, 'bohemian');
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 30_000 });
-		await expect(foot(tv)).toHaveText('Ana sings first if it takes longer.', { timeout: 15_000 });
+		await expect(foot(tv)).toHaveText('If longer, Ana goes first', { timeout: 15_000 });
 		await frames(tv, 'making-two-pending');
 	} finally {
 		await slow.stop();
@@ -213,7 +213,7 @@ test('a failed turn at the front shows no wait, while the next song is still bei
 		await sing(maya, world, 'caroline');
 		// Nothing else being made: the screen is the stuck turn's way out.
 		await expect(hero(tv)).toHaveText("Maya's song can't be made", { timeout: 60_000 });
-		await expect(foot(tv)).toHaveText('Maya keeps their spot and can pick another.');
+		await expect(foot(tv)).toHaveText('Maya keeps their spot and picks another.');
 	} finally {
 		await failing.stop();
 	}

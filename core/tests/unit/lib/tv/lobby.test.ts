@@ -48,7 +48,7 @@ test('signs (section 5, test 6): UP NEXT with someone next, else OPEN; late none
 
 test('the line card title counts down the end of the night', () => {
 	expect(lineTitle('peak', 4)).toBe('The line');
-	expect(lineTitle('late', 4)).toBe('Songs left tonight');
+	expect(lineTitle('late', 4)).toBe('Songs left');
 	expect(lineTitle('last-call', 1)).toBe('The last song');
 	expect(lineTotal({ turns: [turn('a'), turn('b')], more: 197 })).toBe(199);
 });
@@ -81,10 +81,12 @@ test('the open duet card names its song, and with no song drops the clause, neve
 });
 
 test('the phase card: warm-up and late; peak has the ticker instead', () => {
-	expect(phaseCardOf('warmup', 8, 0)).toEqual(['Come on in.', ' 8 people are here. Pick an easy one to start.']);
-	expect(phaseCardOf('late', 8, 4)).toEqual(['One more?', ' Last call is coming. 4 songs left tonight.']);
-	expect(phaseCardOf('last-call', 8, 1)?.[1]).toBe(' Last call: no new songs. This is the last song of the night.');
-	expect(phaseCardOf('peak', 8, 4)).toBeNull();
+	expect(phaseCardOf('warmup', 0)).toEqual(['Come on in.', ' Pick an easy one.']);
+	expect(phaseCardOf('late', 4)).toEqual(['One more?', ' Last call soon. 4 songs left.']);
+	expect(phaseCardOf('late', 1)?.[1]).toBe(' Last call soon. Last song.');
+	expect(phaseCardOf('last-call', 1)?.[1]).toBe(' No new songs. Last song.');
+	expect(phaseCardOf('last-call', 3)?.[1]).toBe(' No new songs. 3 songs left.');
+	expect(phaseCardOf('peak', 4)).toBeNull();
 });
 
 test('the box line: the maker first, words this build knows, no alarm', () => {
@@ -97,7 +99,7 @@ test('the box line: the maker first, words this build knows, no alarm', () => {
 		])
 	).toEqual({
 		key: 'maker',
-		text: 'New songs are on hold. Ready songs still play.'
+		text: 'New songs on hold'
 	});
 	expect(boxLineOf([{ id: '1', key: 'box.unknown' }])).toBeNull();
 });

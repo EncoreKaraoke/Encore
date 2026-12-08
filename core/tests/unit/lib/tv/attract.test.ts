@@ -42,36 +42,37 @@ test("§9: each state its hero, address and live line; the cap is the server's",
 	expect(attractCopy(doors, 'default')).toEqual({
 		hero: 'Scan to sing',
 		address: ['Or go to ', 'encore.local', ' and enter'],
-		live: 'Alex is setting up. Be the first in.'
+		live: 'Alex is setting up'
 	});
 	expect(attractCopy(tvAt('doors', 'T-01/waiting'), 'waiting')).toMatchObject({
 		hero: 'Almost ready',
-		live: 'Starting up. Scan in a moment.'
+		address: ['Go to ', 'encore.local', ' and enter'],
+		live: 'Starting up'
 	});
-	expect(attractCopy(doors, 'expired').hero).toBe('New code coming');
+	expect(attractCopy(doors, 'expired')).toMatchObject({ hero: 'New code coming', live: 'Joined phones stay in' });
 	const full = tvAt('doors', 'T-01/full');
 	expect(attractCopy(full, 'full')).toMatchObject({
 		hero: 'The party is full',
 		address: ['When a spot opens, go to ', 'encore.local', ' and enter'],
-		live: '20 phones are in. A spot opens when someone leaves.'
+		live: '20 phones in'
 	});
 });
 
 test('§5, §12: the live line by headcount, singer, duet and the line', () => {
 	expect(liveLine(tvAt('doors', undefined, '0'))).toBe('Be the first in.');
-	expect(liveLine(tvAt('doors'))).toBe('Alex is setting up. Be the first in.');
+	expect(liveLine(tvAt('doors'))).toBe('Alex is setting up');
 	const theo = tvAt('theo');
-	expect(liveLine(theo)).toBe(`${theo.here.count} people are here - Theo is singing`);
+	expect(liveLine(theo)).toBe(`${theo.here.count} here - Theo is singing`);
 	const duet = { ...theo, now: { ...theo.now!, partner: { singerId: 'jo' } } };
 	expect(liveLine({ ...duet, people: { ...theo.people, jo: { firstName: 'Jo', slot: 4 } } })).toBe(
-		`${theo.here.count} people are here - Theo & Jo are singing`
+		`${theo.here.count} here - Theo & Jo are singing`
 	);
 	const queued = { ...theo, now: null };
 	expect(liveLine(queued)).toBe(
-		`${theo.here.count} people are here - ${personOf(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`
+		`${theo.here.count} here - ${personOf(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`
 	);
 	expect(liveLine({ ...queued, line: { turns: [], more: 0 } })).toBe(
-		`${theo.here.count} people are here - pick a song on your phone`
+		`${theo.here.count} here - pick a song on your phone`
 	);
 });
 

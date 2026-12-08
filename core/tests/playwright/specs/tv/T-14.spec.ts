@@ -153,7 +153,7 @@ test('AT-03: a main TV 600 ms behind the room shows Catching up, at the right, b
 }, testInfo) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&drift=600');
 	try {
-		await expect(page.locator(SYNC)).toHaveText('Catching up with the song...', { timeout: 3_000 });
+		await expect(page.locator(SYNC)).toHaveText('Catching up...', { timeout: 3_000 });
 		const chip = (await page.locator(SYNC).boundingBox())!;
 		const copy = (await page.locator(`${ROOT} .copychip`).boundingBox())!;
 		expect(chip.x).toBeGreaterThan(copy.x + copy.width);

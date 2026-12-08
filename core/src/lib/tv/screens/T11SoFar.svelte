@@ -51,7 +51,7 @@
 		{:else}
 			<RecapCard kind="loud" title={t.tv.t11.loudTitle} sub={t.tv.t11.noCheers} />
 		{/if}
-		<RecapCard kind="cheers" title={t.tv.recap.cheersTitle} stat={cards.cheers.stat} sub={cards.cheers.sub} />
+		<RecapCard kind="cheers" title={t.tv.recap.cheersTitle} stat={cards.cheers.stat} />
 	</div>
 	<div class="bottom">
 		<RoomNotice notices={notices}>

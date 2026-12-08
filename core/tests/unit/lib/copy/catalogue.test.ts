@@ -122,7 +122,7 @@ const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string,
 	['notice.crate', { by: 'Sam', what: 'feature', name: 'Duets' }, 'Sam featured Duets'],
 	['notice.crate', { by: 'Sam', what: 'unfeature' }, 'Sam stopped featuring a crate'],
 	['notice.crate', { by: 'Sam', what: 'delete', name: 'Duets' }, 'Sam deleted the Duets crate'],
-	['notice.open', { by: 'Sam' }, 'Room controls are open again'],
+	['notice.open', { by: 'Sam' }, 'Room controls are open again', 'Room controls are open'],
 	['notice.duetSolo', { by: 'Sam' }, 'Sam is singing solo now', 'Sam is singing this one solo'],
 	['notice.duetDeclined', { by: 'Mina' }, 'Mina said not this time.', 'Mina said not this time'],
 	['notice.endNight', { by: 'Alex' }, 'Alex ended the night']

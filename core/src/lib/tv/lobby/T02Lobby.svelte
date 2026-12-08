@@ -1,7 +1,7 @@
 <!-- T-02 Lobby / between songs (TV-09 to TV-12, TV-16): who's here, who's next, a song idea and the night's facts,
   laid out at 960 x 540 in rem (section 3), every state read from the TvSnapshot by `lobby.ts`. Two columns over Who's
   here; each column fits by height once per change on frame.ts (left drops "Nice one", right folds line rows into
-  "+ n more in the line" and drops Up for grabs songs from the bottom). Nothing here takes focus (section 6).
+  "+ n more" and drops Up for grabs songs from the bottom). Nothing here takes focus (section 6).
   The ideas are the room's Up for grabs (`tvIdeasOf`); with none there is no Up for grabs section at all
   (owner ruling: less text, so no "Ideas empty" row).
   shortcut: the ticker (Rotator b) waits for its feed (the server sends none yet: D-17's recap). -->
@@ -51,7 +51,7 @@
 	const last = $derived(tv.scenePayload.scene === 'lobby' ? tv.scenePayload.last : undefined);
 	const niceOne = $derived(niceOneOf(last, tv.people));
 	const total = $derived(lineTotal(tv.line));
-	const card = $derived(phaseCardOf(look, tv.here.count, total));
+	const card = $derived(phaseCardOf(look, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const duet = $derived(openDuetOf(tv.line.turns, look));
 	const duetBody = $derived(
@@ -67,7 +67,7 @@
 	let right = $state<HTMLElement>();
 	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
 	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the
-	// bottom into "+ n more in the line", and Up for grabs drops songs from the bottom, at least one kept. Both read
+	// bottom into "+ n more", and Up for grabs drops songs from the bottom, at least one kept. Both read
 	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
 	// (TVS-15).
 	$effect(() => {
@@ -92,7 +92,7 @@
 		const n = total;
 		const w = watchFit(col, () => {
 			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px: at 1.3 the card may fold to
-			// its title and "+ n more in the line" rather than be cut (#2761).
+			// its title and "+ n more" rather than be cut (#2761).
 			const keep = col.closest('.scene[data-band]') ? 0 : 1;
 			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
 			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
@@ -103,7 +103,7 @@
 			if (!rows.length || !more) return;
 			const show = (k: number) => {
 				rows.forEach((r, i) => (r.hidden = i >= k));
-				more.textContent = n > k ? t.tv.t02.moreInLine(n - k) : '';
+				more.textContent = n > k ? t.tv.t02.more(n - k) : '';
 				more.hidden = n <= k;
 			};
 			let k = rows.length;
@@ -135,8 +135,9 @@
 			<p class="name sub">{t.tv.t02.micFreeSub}</p>
 		{:else if next}
 			{#if niceOne}<p class="name dim" data-drop data-nice-one>{niceOne}</p>{/if}
-			<!-- Dropped after "Nice one" when the column still can't fit (1.3): the lit UP NEXT sign says it too. -->
-			<p class="name dim" data-drop>{t.tv.t02.nextUp}</p>
+			<!-- R5-94: only with no lit UP NEXT sign (late, last call), which would say it too. Dropped after "Nice one"
+			     when the column still can't fit (1.3). -->
+			{#if sign !== 'up-next'}<p class="name dim" data-drop>{t.tv.t02.nextUp}</p>{/if}
 			<p class="hero" data-hero><NeonWord text={namesOf(next, tv.people)} size="lyric" glow={nextSlot} /></p>
 			<!-- One text box clamped at 2 lines: the artist is the title's `::after`, in the secondary colour, so a wrapped
 			     line is one box and the clamp is that box's own (no line hidden past it reads as cut or overlapping). -->

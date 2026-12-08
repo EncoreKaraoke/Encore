@@ -62,11 +62,9 @@
 			{#each card.who as p (p.id)}<span data-first><TvChip person={p} size="md" /></span>{/each}
 			<span class="more" bind:this={more} hidden></span>
 		</div>
-		<p class="sub" data-tv-text="body">{t.tv.t12.firstsSub}</p>
 	{:else if card.kind === 'cheers'}
 		<h2 class="title">{t.tv.recap.cheersTitle}</h2>
 		<p class="stat">{card.stat}</p>
-		<p class="sub" data-tv-text="body">{t.tv.t12.cheersSub}</p>
 	{:else}
 		<p class="thanks"><NeonWord text={t.tv.t12.thanks} size="lyric" glow="pink" /></p>
 		<p class="title">{t.tv.t12.onPhone}</p>

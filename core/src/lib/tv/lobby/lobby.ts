@@ -45,8 +45,8 @@ export const openDuetOf = (line: readonly TvTurn[], look: LobbyLook): TvTurn | n
 export const lineTotal = (line: TvSnapshot['line']): number => line.turns.length + line.more;
 
 /** The left column's phase card at warm-up and late, in its two parts (the first bold); null at peak (the ticker). */
-export function phaseCardOf(look: LobbyLook, here: number, total: number): readonly [string, string] | null {
-	if (look === 'warmup') return t.tv.t02.warmCard(here);
+export function phaseCardOf(look: LobbyLook, total: number): readonly [string, string] | null {
+	if (look === 'warmup') return t.tv.t02.warmCard;
 	if (look === 'late') return t.tv.t02.late.coming(total);
 	if (look === 'last-call') return t.tv.t02.late.lastCall(total);
 	return null;

@@ -131,10 +131,7 @@ for (const scale of TV_SCALES)
 		}
 	});
 
-test('T-02 tests 4 and 6: the rows and "+ n more in the line" add up; the signs follow the phase', async ({
-	world,
-	browser
-}) => {
+test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the phase', async ({ world, browser }) => {
 	for (const [q, word] of [
 		['at=jo', 'Up next'],
 		['at=jo&line=0', 'Open'],
@@ -153,7 +150,7 @@ test('T-02 tests 4 and 6: the rows and "+ n more in the line" add up; the signs 
 			}
 			const shown = await page.locator('[data-line-row]:not([hidden])').count();
 			const more = (await page.locator('[data-line-more]').textContent()) ?? '';
-			const rest = Number(/\+ (\d+) more in the line/.exec(more)?.[1] ?? 0);
+			const rest = Number(/\+ (\d+) more/.exec(more)?.[1] ?? 0);
 			const total = await page.evaluate(() => {
 				const s = document.querySelector('[data-line-card]');
 				return s ? s.querySelectorAll('[data-line-row]').length : 0;
@@ -200,8 +197,8 @@ test('T-02 test 8: maker=off says the maker sentence once, in the info colour, n
 	const { ctx, page } = await open(browser, world.baseURL, 'at=jo&maker=off');
 	try {
 		const line = page.locator('[data-box-line="maker"]');
-		await expect(line).toHaveText('New songs are on hold. Ready songs still play.');
-		await expect(page.getByText('New songs are on hold.')).toHaveCount(1);
+		await expect(line).toHaveText('New songs on hold');
+		await expect(page.getByText('New songs on hold')).toHaveCount(1);
 	} finally {
 		await ctx.close();
 	}

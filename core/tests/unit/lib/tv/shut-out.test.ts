@@ -39,7 +39,7 @@ test("too many: no remover, and the prototype's cap of 3, whatever the box's lim
 	expect(tv.screen).toMatchObject({ status: 'too-many', limit: 3 });
 	expect(tv.screen.removedBy).toBeUndefined();
 	expect(screenOf(tv, { offlineMs: 0, audio: 'unknown' })).toBe('T-15');
-	// "1 screen", never "1 screens" (a box set to ENCORE_MAX_SCREENS=1).
-	expect(t.tv.t15.tooMany.body(1)).toStartWith('This party already shows on 1 screen. ');
-	expect(t.tv.t15.tooMany.body(4)).toStartWith('This party already shows on 4 screens. ');
+	// The box's own limit (ENCORE_MAX_SCREENS), not a fixed 3.
+	expect(t.tv.t15.tooMany.body(1)).toStartWith('Limit: 1. ');
+	expect(t.tv.t15.tooMany.body(4)).toStartWith('Limit: 4. ');
 });

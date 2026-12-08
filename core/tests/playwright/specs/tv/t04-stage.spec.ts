@@ -881,7 +881,7 @@ test('T-04 no lyrics: the title, Sing your heart out, and the no-lyrics line', a
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/nolyrics');
 	try {
 		await expect(page.locator(`${STAGE} .none-sing`)).toHaveText('Sing your heart out');
-		await expect(page.locator(`${STAGE} .none-line`)).toHaveText('No lyrics for this one.');
+		await expect(page.locator(`${STAGE} .none-line`)).toHaveText('No lyrics');
 		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
 	} finally {
 		await ctx.close();
@@ -901,7 +901,7 @@ test('T-04: a lyrics document that fails to load (an error, or no answer) is the
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next&at=theo');
-			await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics for this one.');
+			await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics');
 			await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
 		} finally {
 			await ctx.close();

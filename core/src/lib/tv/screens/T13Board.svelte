@@ -46,7 +46,7 @@
 		fit?.refit();
 	});
 
-	// The right column folds line rows from the bottom into "+ n more in the line", one row kept (T-02's rule).
+	// The right column folds line rows from the bottom into "+ n more", one row kept (T-02's rule).
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const total = $derived(lineTotal(tv.line));
 	let right = $state<HTMLElement>();
@@ -60,7 +60,7 @@
 			if (!rows.length || !more) return;
 			const show = (k: number) => {
 				rows.forEach((r, i) => (r.hidden = i >= k));
-				more.textContent = n > k ? t.tv.t02.moreInLine(n - k) : '';
+				more.textContent = n > k ? t.tv.t02.more(n - k) : '';
 				more.hidden = n <= k;
 			};
 			let k = rows.length;
