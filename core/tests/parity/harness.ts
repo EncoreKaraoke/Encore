@@ -129,7 +129,8 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'S-04 Tiles grid (crates)',
 	// PR 5, Lists: the pages, the sheets (the page under G-14's, G-16's and G-17's is blanked, PAIR_MASKS), and the
 	// Now bar, drawer and line over Discover, the playlists and the room hub. The Now bar's pairs over Waiting and
-	// Singing, and G-19's on You, join with those screens.
+	// Singing join with the Sing group (lean PR 6, #3693), G-19's on You with G-29 (#3685) and on /room/turns with
+	// C-02 (lean PR 10, #3695).
 	'G-12',
 	'G-13',
 	'G-14',

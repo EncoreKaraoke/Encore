@@ -496,7 +496,8 @@ const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the p
 // group owns, it waits for that one. Each mark goes when its owner lands.
 const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
-const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
+const UNDER_DRAWER =
+	"the app opens the Room sheet from the drawer (/now), the prototype's over Discover, so the drawer peeks above it (#3707)";
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
