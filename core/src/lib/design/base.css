@@ -1,10 +1,10 @@
-/* The new design system's base layer (02 §2.3). Phases 2–8: everything is scoped to [data-ui='enc'] (DS-13), so
-   old screens keep app.css's own look; phase 9 (ENC-CLN-004) lifts these rules to :root. */
+/* The design system's base layer (02 §2.3). Everything is scoped to [data-ui='enc'] (DS-13), the phone, join and
+   admin roots; the TV's root is `enc-tv`, so none of it reaches /tv. Phase 9 (ENC-CLN-004) lifts these rules to :root. */
 :root {
 	color-scheme: dark;
 }
 /* A new screen scrolls under the Now bar and tab bar, so a scroll into view (C-01's first fix) or a focus scroll
-   counts only the area above them, as the prototype's body ends above its dock. Old screens keep theirs (DS-13). */
+   counts only the area above them, as the prototype's body ends above its dock. The TV keeps the browser's (DS-13). */
 html:has([data-ui='enc']) {
 	scroll-padding-bottom: var(--dock-h, 0px);
 }
@@ -53,7 +53,7 @@ html:has([data-ui='enc']) {
 	outline: none;
 }
 
-/* Bigger text (G-35) and Reduce motion (DS-14). 130% only while a new screen is up, so old screens never grow. */
+/* Bigger text (G-35) and Reduce motion (DS-14). 130% only while a [data-ui='enc'] root is up, so the TV never grows. */
 html[data-text='130']:has([data-ui='enc']) {
 	font-size: 130%;
 }

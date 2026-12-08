@@ -154,7 +154,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		retryTimer = setTimeout(() => {
 			if (retried || !now) return;
 			// A first fetch still open with nothing in is a slow cold start, not a hiccup: a reload would restart it from
-			// zero, so it is left to land before the 8 s failure (as the old TV's watchdog does).
+			// zero, so it is left to land before the 8 s failure (as the old TV's watchdog did).
 			if (el.networkState === HTMLMediaElement.NETWORK_LOADING && el.readyState === HTMLMediaElement.HAVE_NOTHING)
 				return;
 			retried = true;

@@ -55,7 +55,7 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 
 	app.settings.setRoom(toStoredPatch(patch as RoomSettingsPatch), roomId);
 	const settings = app.settings.getEffective(roomId);
-	// One broadcast: the old screens' `settings:changed`, and the D-01 `room.patch { settings }` its rebuild sends.
+	// One broadcast: `settings:changed`, and the D-01 `room.patch { settings }` its rebuild sends.
 	app.publish({ type: 'settings:changed', settings });
 	// Up for grabs rides the sync, so the switch re-sends one: the lobby gains or loses its songs at once.
 	if ('upForGrabs' in patch) app.publish(roomSyncOf(app, true));

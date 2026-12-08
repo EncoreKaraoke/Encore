@@ -194,7 +194,7 @@ function fallBack(deps: HubDeps, hold: number): void {
  * paused at 0, for their Start (`play.resume`). At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC`
  * when the room says "tap only") the server starts it itself, so a phone asleep in a pocket never stalls the room (the
  * conductor's default while EncoreUI rules on it; D-37 has the phone send it). Every other song starts at once, as it
- * always has, so the old TV and phones see no change. One intro per room state, numbered like the failure hold.
+ * always has. One intro per room state, numbered like the failure hold.
  */
 const introFor = new WeakMap<object, { id: string; n: number }>();
 let introCount = 0;
@@ -423,7 +423,7 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return;
 	}
-	// The night is ending (D-23): an old phone's play or restart starts nothing; Undo is what plays the song on.
+	// The night is ending (D-23): a play or restart starts nothing; Undo is what plays the song on.
 	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.

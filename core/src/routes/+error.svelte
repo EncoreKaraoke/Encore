@@ -17,7 +17,8 @@
 	// rendered on the client; it is not static because the client loads this page on every route.
 	void import('../error-page.css');
 
-	// shortcut: /tv keeps the old page until it ships (04). /admin has its own +error.svelte (ENC-ADMA-090).
+	// shortcut: an error under /tv or /admin draws the plain top-bar page; /tv has no error screen of its own yet, and
+	// /admin's own pages use its +error.svelte (ENC-ADMA-090).
 	const old = $derived(/^\/(tv|admin)(\/|$)/.test(page.url.pathname));
 	const notFound = $derived(page.status === 404);
 	// shortcut: with no party store here the page cannot read your place, so only a phone on /join (not joined) drops

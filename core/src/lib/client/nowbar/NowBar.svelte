@@ -75,8 +75,8 @@
 		};
 	});
 
-	// C-NOW-02: one ResizeObserver writes the measured height, 0rem while hidden. The old phone layout is the other
-	// writer of --dock-h, and the two never share a page.
+	// C-NOW-02: one ResizeObserver writes the measured height, 0rem while hidden. AdminShell is the other writer of
+	// --dock-h, and the two never share a page.
 	$effect(() => {
 		if (!dock || !bar) return;
 		const el = bar;

@@ -1,7 +1,7 @@
 <!-- shadcn-svelte@1.6.1, vendored as toggle-group's registry dependency and patched with it (ENC-DS-008, 02 §7
   deviations): no transition, shadow or focus-visible ring (the [data-ui='enc'] ring is the one ring), pill radius,
   token surfaces, the tap floor, and text-phone-label outside cn()/tv() because twMerge reads it as a colour (README
-  §6). Not used by the old UI. -->
+  §6). -->
 <script lang="ts" module>
 	import { type VariantProps, tv } from 'tailwind-variants';
 

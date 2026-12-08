@@ -1,6 +1,6 @@
-// GET /api/search?q=... — the old phone's search: ONE search across every source, partitioned by readiness (ready,
-// processing, still to make), each song once. `source` survives as an optional narrowing filter. D-36's
-// `GET /api/songs/search` is the new client's; both materialise online hits through `media/online-search.ts`.
+// GET /api/search?q=... — ONE search across every source, partitioned by readiness (ready, processing, still to
+// make), each song once. `source` survives as an optional narrowing filter. No screen calls it now (the flow specs
+// do); D-36's `GET /api/songs/search` is the phone's; both materialise online hits through `media/online-search.ts`.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';

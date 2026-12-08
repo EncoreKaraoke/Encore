@@ -63,7 +63,7 @@
 	setScreenBanner(bannerPlate);
 
 	// AR-40: the room's phase, held on the singer's own phone until the song ends. Left on <html> when the shell
-	// unmounts: the other group's shell takes it over, and the old screens read no --enc-phase-* token.
+	// unmounts, so the other group's shell takes it over.
 	const singing = $derived(
 		!!party.me && !!party.now && [party.now.singer.singerId, party.now.partner?.singerId].includes(party.me.singerId)
 	);

@@ -301,7 +301,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
 		return app.nights.turnsFor(owner).findLast((t) => t.mediaId === songId && t.end === 'finished');
 	}
-	/** The key the singer last finished this song in, as the old phone's Your songs row has it. */
+	/** The key the singer last finished this song in; 0 when none. */
 	const rememberedKey = (singerId: string, songId: string): number => lastSung(singerId, songId)?.keyShift ?? 0;
 	/** The guide they last finished it with; null when none (the room's default then applies). */
 	const rememberedGuide = (singerId: string, songId: string): number | null =>
@@ -526,14 +526,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;
 	app.showsStart = (ids) => showsStartIn(roomSockets, ids);
-	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`
-	// for the old screens, which is what a room-wide re-read costs; Delete me is rare.
+	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`,
+	// re-diffed for every socket, which is what a room-wide re-read costs; Delete me is rare.
 	app.forgetCheerer = (keys) => {
 		if (cheers.forget(keys)) broadcast(syncNow());
 	};
 
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced, with
-	 *  the event riding along for the old stores. */
+	 *  the event riding along. */
 	function broadcast(e: ServerEvent | null): void {
 		// D-39: One more song's turn sung or gone moves the night on before anyone is told the line changed.
 		settleEndAfter(app);
@@ -548,7 +548,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		tvView = nextTv;
 		const entry = ring.append({ d: roomWide, event: e }, secret);
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
-		// (`startedId`, the old phone's moment too), once per turn; to every phone of its singer and of a joined partner
+		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
 		// (`partnerId` is set only by an accept), never anyone else or the TV.
 		const started = (state.playback.introUntil ? state.playback.currentEntryId : state.playback.startedId) ?? null;
 		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
