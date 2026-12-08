@@ -225,9 +225,15 @@ test('after the window, joining with the old code returns code_expired; the line
 	expect(ended).toMatchObject({ ok: true, when: 'now', undoUntil: iso(T0 + END_UNDO_MS) });
 	expect(timers.map((t) => t.ms)).toEqual([END_UNDO_MS + 1]);
 
+	const left = joined(app, 'Left', 5);
+	app.presence.connect(maya.id, T0);
+	app.presence.connect(left.id, T0);
+	app.presence.disconnect(left.id, T0 + 1);
 	clock.now = T0 + END_UNDO_MS + 1;
 	timers[0]!.run();
 	expect(app.rooms.endedAt(room.id)).toBeNull();
+	// A phone that left tonight is forgotten at the close, so the next party's roster and duet check never name it.
+	expect(app.presence.known()).toEqual([maya.id]);
 	expect(app.rooms.byId(room.id)!.code).not.toBe(room.code);
 	const res = await joinRoom(event(jar(), 'POST', '/api/join', joinBody(room.code, { name: 'Jo', slot: 4 })));
 	expect(res.status).toBe(410);

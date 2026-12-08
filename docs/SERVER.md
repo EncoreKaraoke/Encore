@@ -511,7 +511,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   Pending songs hold a singer at every setting, which is what makes the clock meaningful at all.
 - **The roster every sync carries is tonight's** (#3954, `tonightSingers` in `app.ts`): the singers who joined since
   Start the party (`rooms.started_at`), plus any singer a turn names (its duet partner too) and any presence has a
-  record of. Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
+  record of (the night's close forgets every record with no open socket). Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
   their name; their row stays for history, recaps and Your nights, which read `nights`/`performances` and the
   singers table directly. The room's order reads this same roster's sing-history, so the server and the phones
   order alike, even for a singer adding their first turn of the night after singing earlier.
