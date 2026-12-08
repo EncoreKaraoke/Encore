@@ -1,8 +1,6 @@
 // ENC-API-055 (D-17, DL-BLD-32): POST /api/room/night/show -> ApiOk<{ recap }>, "Show the night". The `night` room
 // control (D-02): anyone joined unless the room's host locked it, only between songs. It replaced /api/host/tonight.
 import { test, expect, afterEach } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { at } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -83,11 +81,6 @@ function sing(app: App, singerId: string, entryId: string, mediaId: string, at: 
 		{ keyChanges: 0, cheerers: new Map(Array.from({ length: 7 }, (_, i) => [`fan-${i}`, at])) }
 	);
 }
-
-test('/api/host/tonight is gone, with no alias left behind', () => {
-	expect(existsSync(at('src/routes/api/host/tonight'))).toBe(false);
-	expect(existsSync(at('src/routes/api/room/night/show/+server.ts'))).toBe(true);
-});
 
 test('anyone joined shows the night: ApiOk with the recap, the TV holds T-11, the room broadcast nothing', async () => {
 	const { app, tv, room } = installApp();

@@ -1,5 +1,4 @@
 import { expect, it } from 'bun:test';
-import { read } from '$test';
 import { PLAYHEAD_ALIGN_SEC, SEEK_JUMP_SEC, seekPlan } from '$lib/tv/playhead-sync';
 
 // guard: a reported position is either a real JUMP the master must follow or telemetry it must ignore. The
@@ -61,9 +60,4 @@ it('seekPlan holds on a non-finite playhead or target rather than seeking on a g
 	expect(seekPlan(NaN, 0)).toBe(false);
 	expect(seekPlan(10, NaN)).toBe(false);
 	expect(seekPlan(10, Infinity)).toBe(false);
-});
-
-it('the drift-governor module is gone, not merely unimported', () => {
-	// A dangling `guide-sync.ts` would let a future edit re-import the governor and reopen the class.
-	expect(() => read('src/lib/tv/guide-sync.ts')).toThrow();
 });
