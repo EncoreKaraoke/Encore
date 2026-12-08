@@ -57,7 +57,14 @@
 			<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={!!keyWhy} disabledReason={keyWhy} />
 		</section>
 		<section class="block">
-			<h3 class="lab"><Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} /></h3>
+			<h3 class="lab">
+				<Guide aria-hidden="true" /><InfoPop
+					label={s.guide}
+					text={s.guideHint}
+					labelId={guideId}
+					about={s.guideAbout}
+				/>
+			</h3>
 			<GuideSwitch
 				value={guideName(guideLevel)}
 				onchange={(g) => onguide(LEVEL[g])}

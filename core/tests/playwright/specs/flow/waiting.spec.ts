@@ -50,6 +50,17 @@ test('G-22-AT-06: theo shows Your song, 3rd, the coach mark and Before you: Theo
 	});
 });
 
+test('G-22 R5-28: Got it puts the coach mark away for good on this phone, across a reload', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const coach = page.locator(`${WAITING} [data-region="turn-coach"]`);
+	await expect(coach).toBeVisible();
+	await coach.getByRole('button', { name: 'Got it' }).click();
+	await expect(coach).toHaveCount(0);
+	await page.reload();
+	await expect(page.locator(WAITING)).toBeVisible();
+	await expect(coach).toHaveCount(0);
+});
+
 test('G-22 §5: the duet says "with Priya"; out of the line offers Get back in line', async ({ room }) => {
 	const page = await samOnTurn(room);
 	const screen = page.locator(WAITING);

@@ -452,12 +452,7 @@ const BAR_FIRST =
 	"the wide Now bar names the singer and who's next by first name ('Anne-Marie', 'Bartholomew'); the prototype's by full name, so its middle stacks";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
-// shortcut: these sheets' own lean copy isn't in the app yet, so they compare against design/ while Find's page beside
-// them has the lean copy (#3679); each joins LEAN (harness.ts) with its own group's copy PR, and drops this mark.
-const FIND_UNDER =
-	"Find's page beside the sheet has its lean copy (#3679: no room-loves caption, the crates' sub lines gone, Search's pill), where design/ keeps the old";
-const findUnder = (...vps: (keyof typeof VIEWPORTS)[]) => Object.fromEntries(vps.map((vp) => [vp, FIND_UNDER]));
-const G28_CHIP = `the invite's countdown chip (CountdownChip) and its decline at 0:00 come with the kit's wiring, a PR of their own; and ${G28_WAIT}`;
+const G28_CHIP = `the invite's countdown chip (CountdownChip) and its decline at 0:00 come with the kit's wiring (#3706); and ${G28_WAIT}`;
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
@@ -563,7 +558,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: SING_START,
 		w1440: SING_START
 	},
-	// G-28 joins LEAN with its own copy, so Find's page beside it matches (no FIND_UNDER).
 	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_CHIP },
 	// Discover at theo with the hint seen (HINT_SEEN). G-27 isn't in BAR_BAND, so its bar is compared whole.
 	'G-27 Pill Clap': {

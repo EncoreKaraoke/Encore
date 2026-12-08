@@ -1447,6 +1447,7 @@ export const en = {
 			guide: 'Guide voice',
 			// R5-36: the (i) popover's sentence on Guide voice.
 			guideHint: 'The singer, quietly underneath you.',
+			guideAbout: 'About the guide voice',
 			remember: (title: string) => `We'll use these next time you sing ${title}.`,
 			done: 'Done',
 			keyOff: 'Key change is off on this TV.',
