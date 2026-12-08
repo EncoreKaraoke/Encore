@@ -1,5 +1,5 @@
-<!-- G-13 Playlist (D-08): one of your lists. Back and the name, "6 songs · only you see this list", Add all and its
-  note, the songs as C6 rows (open the song, ⋯, the grip; swipe left to remove), then Rename and Delete playlist. Move
+<!-- G-13 Playlist (D-08): one of your lists. Back and the name, "6 songs" with an (i) that says only you see the list
+  (P1), Add all, the songs as C6 rows (open the song, ⋯, the grip; swipe left to remove), then Rename and Delete playlist. Move
   and remove show at once and toast with Undo; offline they wait on this phone (AR-23c). An unknown or someone
   else's list is the in-page gone state. Never locked: the list is yours.
   Rename opens G-14's sheet, Add all G-16's and Delete G-17's confirm. Songs refresh on show and reconnect, not on
@@ -29,6 +29,7 @@
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import InfoPop from '$lib/components/enc/disclosure/InfoPop.svelte';
 	import { rowsOf, type PlaylistRow } from './playlist';
 	import { OnePlaylist } from './playlist.svelte';
 	import { playlists } from './playlists.svelte';
@@ -183,7 +184,6 @@
 		{#if one.status === 'gone'}
 			<div class="plate" data-region="songs">
 				<h3>{p.page.goneTitle}</h3>
-				<p>{p.page.goneBody}</p>
 				<Button variant="secondary" size="action" block href={resolve('/')}>{p.page.goneBack}</Button>
 			</div>
 		{:else if !pl}
@@ -192,7 +192,9 @@
 				<span><Button variant="secondary" size="tap" onclick={() => void one.load()}>{t.state.tryAgain}</Button></span>
 			</div>
 		{:else}
-			<p class="meta">{p.page.meta(p.count(pl.count))}</p>
+			<div class="meta">
+				<InfoPop label={p.count(pl.count)} about={p.page.whoSeesName} text={p.page.whoSees} />
+			</div>
 			{#if rows.length}
 				<div class="actions" data-region="actions">
 					<Button
@@ -203,7 +205,6 @@
 						disabledReason={online ? undefined : t.state.conn.wait}
 						onclick={addAll}><Queue aria-hidden="true" />{p.page.addAll}</Button
 					>
-					<p class="reason">{p.page.addAllNote}</p>
 				</div>
 				<section class="songs" data-region="songs" aria-labelledby="g13-songs">
 					<h3 id="g13-songs">{p.page.songs}</h3>
@@ -298,15 +299,13 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The count and its (i) are a chip row in the prototype (R5-23): the row's gap before the (i)'s own margin. */
+	.meta :global(.dp-lab) {
+		gap: var(--enc-space-xs);
+	}
 	.actions {
 		display: grid;
 		gap: var(--enc-space-xs);
-	}
-	.reason {
-		margin: 0;
-		text-align: center;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* The prototype's `.grp` with its `.lbl h3`: a title-size section heading, the rows a small step under it. */
 	.songs {
@@ -415,9 +414,6 @@
 		.actions > :global(button) {
 			width: auto;
 			max-width: var(--enc-size-phone);
-		}
-		.reason {
-			text-align: left;
 		}
 		.twin {
 			justify-content: flex-start;

@@ -94,8 +94,7 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-09',
 	'G-10',
 	'G-11',
-	// They end on Discover under its swap plate, which is Find's copy.
-	'G-21 Swap flow',
+	// It ends on Discover under its swap plate, which is Find's copy.
 	'G-25 Discover turn-swap plate',
 	// PR 4, Join. G-01 Room full is S-11's page: #3676 (Shared states) adds it.
 	'G-01 Default (name empty)',
@@ -124,17 +123,34 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	// Find's page shows beside or under their own part (Discover in the wide column, All crates), so Find's lean copy
 	// is in their shot (#3679); their own part's lean copy matches the app's already. They join ahead of their group.
 	// A sheet whose own lean copy the app doesn't have yet stays on design/ and carries FIND_UNDER (pairs.spec.ts).
-	'G-15 last call',
-	'G-18 In line, 2nd',
-	'G-18 Nobody singing, empty',
-	'G-20 Everyone, Sam 3rd',
-	'G-20 Mine (3 songs + failed Zombie)',
-	'G-20 Packed, scrolled to 8th',
-	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
 	'G-27 Accordion closed',
 	'G-27 Pill Clap',
 	'G-27 Compact Clap',
-	'S-04 Tiles grid (crates)'
+	'S-04 Tiles grid (crates)',
+	// PR 5, Lists: the pages, the sheets (the page under G-14's, G-16's and G-17's is blanked, PAIR_MASKS), and the
+	// Now bar, drawer and line over Discover, the playlists and the room hub. The Now bar's pairs over Waiting and
+	// Singing, and G-19's on You, join with those screens.
+	'G-12',
+	'G-13',
+	'G-14',
+	'G-15',
+	'G-16',
+	'G-17',
+	'G-18 Browsing, a song plays',
+	'G-18 In line, 3rd',
+	'G-18 In line, 2nd',
+	"G-18 You're next (pink, Get ready)",
+	'G-18 Nobody singing, in line',
+	'G-18 Nobody singing, empty',
+	'G-18 Packed (long names, budget) 2',
+	'G-18 Drawer open at The line',
+	'G-19 Discover current',
+	'G-19 Playlists current',
+	'G-19 Playlists current 2',
+	'G-19 Covered by the drawer',
+	'G-19 You current (also Room settings pages) 2',
+	'G-20',
+	'G-21'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
@@ -337,6 +353,8 @@ const LOCKED_OVER = {
 	proto: ['body:has([data-scroll="sb-lk"]) #view'],
 	app: ['body:has([data-region="locked"]) .page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
 };
+/** G-16's and G-17's sheets over a playlist: the page under them is G-13's pairs to compare. */
+const LIST_UNDER: PairMask = { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] };
 /** A worker's machine line without the prototype's OS hostname (DL-OWN-09), so it wraps as the app's does. On its
  *  own page (`at`), only that worker's line is there to edit. */
 const NO_HOST = (sel: string, own = false): [string, string, string, string?][] =>
@@ -412,21 +430,23 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoDrop: ['.setcard > div.setr .val:not(.code)'],
 		appDrop: ['[data-row="version"] .val']
 	},
-	// G-16 copy (less text): no "when" line, which G-13's own "They go in one per turn." already says under Add all,
-	// and the need-prep row without "Nobody waits on them.", so that row leaves both layouts.
+	// G-16 and G-17: the playlist under the sheet is G-13's, whose own pairs compare it; the sheet, portalled out of the
+	// page, stays. G-16 copy: the need-prep row ends at "to get ready", where the lean prototype adds a full stop, so
+	// that row leaves both layouts.
 	'G-16': {
-		proto: [],
-		app: [],
-		protoDrop: ['.sheet .when', '.sumrows p:has(use[href="#i-cloud"])'],
+		...LIST_UNDER,
+		protoDrop: ['.sumrows p:has(use[href="#i-cloud"])'],
 		appDrop: ['[data-row="prep"]']
 	},
+	'G-17': LIST_UNDER,
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.
 	'S-06': { proto: ['.scr > .bd'], app: ['[data-screen="G-29"]'] },
-	// G-10, G-11 and G-15 (last call is G-10's sheet; Save opens over Discover too): Discover under the sheet's scrim is
-	// G-05's, whose own pairs compare it (its search bar and dock too); the sheet, portalled out of the page, stays.
+	// G-10, G-11, G-14 and G-15 (last call is G-10's sheet; New playlist and Save open over Discover too): Discover under
+	// the sheet's scrim is G-05's, whose own pairs compare it (its search bar and dock too); the sheet, portalled out of
+	// the page, stays.
 	...Object.fromEntries(
-		['G-10', 'G-11', 'G-15'].map((s) => [s, { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] }])
+		['G-10', 'G-11', 'G-14', 'G-15'].map((s) => [s, { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] }])
 	),
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).

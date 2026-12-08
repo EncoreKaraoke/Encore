@@ -175,7 +175,6 @@
 			disabledReason={online ? undefined : t.state.conn.wait}
 			onclick={() => openPlaylistNameFor(songId, cold)}><Plus aria-hidden="true" />{t.playlist.list.new}</Button
 		>
-		<p class="note">{s.note}</p>
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" size="action" block onclick={onclose}><Check aria-hidden="true" />{s.done}</Button>
@@ -200,22 +199,15 @@
 	}
 	.empty h3,
 	.empty p,
-	.note,
 	.error p {
 		margin: 0;
 	}
 	.empty p,
-	.note,
 	.error p {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
 	.error p {
 		margin-bottom: var(--enc-space-2xs);
-	}
-	/* app.css `p`: a reading measure, and no last word left alone. */
-	.note {
-		max-width: var(--enc-size-measure);
-		text-wrap: pretty;
 	}
 </style>

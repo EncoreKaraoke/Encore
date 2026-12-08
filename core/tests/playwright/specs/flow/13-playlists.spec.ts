@@ -93,30 +93,28 @@ test('flow 13: a song worth keeping → Song sheet → Save to playlist → no l
 		await page.getByRole('button', { name: 'Done' }).click();
 	});
 
-	await test.step('not kept on this phone → My playlists: lasts for tonight, Keep them for next time', async () => {
+	await test.step('not kept on this phone → My playlists: Tonight only, Keep for next time', async () => {
 		await page.goto('/playlists');
 		await expectScreen(page, 'G-12');
 		const foot = page.locator('[data-screen="G-12"] [data-region="footnote"]');
-		await expect(foot).toContainText('These last for tonight.');
-		await expect(foot.getByRole('link', { name: 'Keep them for next time' })).toBeVisible();
+		await expect(foot).toContainText('Tonight only');
+		await expect(foot.getByRole('link', { name: 'Keep for next time' })).toBeVisible();
 	});
 
-	await test.step('kept on this phone → lasts for next time', async () => {
+	await test.step('kept on this phone → kept with your account', async () => {
 		expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 		await page.reload();
-		await expect(page.locator('[data-screen="G-12"] [data-region="footnote"]')).toContainText(
-			'Kept with your account, so they last for next time.'
-		);
+		await expect(page.locator('[data-screen="G-12"] [data-region="footnote"]')).toContainText('Kept with your account');
 	});
 	await worker.stop();
 });
 
-test('flow 13: Playlists with no lists → Save songs you love for next time, New playlist', async ({ world }) => {
+test('flow 13: Playlists with no lists → No playlists yet, New playlist', async ({ world }) => {
 	const page = await world.openPhone('Priya');
 	await page.setViewportSize(PHONE);
 	await page.goto('/playlists');
 	await expectScreen(page, 'G-12');
-	await expect(page.locator('[data-screen="G-12"]')).toContainText('Save songs you love for next time');
+	await expect(page.locator('[data-screen="G-12"]')).toContainText('No playlists yet');
 	await expect(page.getByRole('button', { name: 'New playlist' })).toBeVisible();
 });
 
@@ -153,7 +151,6 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 		await page.getByRole('button', { name: 'Add all' }).click();
 		await expectScreen(page, 'G-16');
 		await expect(page.getByRole('heading', { level: 2, name: 'Add all of Road trip?' })).toBeFocused();
-		await expect(page.locator('[data-screen="G-16"]')).toContainText('songs in this playlist');
 		await page
 			.locator('[data-screen="G-16"]')
 			.getByRole('button', { name: /^Add \d+ songs?$/ })

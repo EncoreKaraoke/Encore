@@ -29,7 +29,6 @@ test.describe('previewed', () => {
 		await create.click();
 		const plate = page.getByRole('alert');
 		await expect(plate).toContainText('Give it a name');
-		await expect(plate).toContainText("Something you'll recognise later.");
 		await expect(field).toHaveAttribute('aria-invalid', 'true');
 		await expect(field).toBeFocused();
 		// Typing clears the error; a 25th character is refused.

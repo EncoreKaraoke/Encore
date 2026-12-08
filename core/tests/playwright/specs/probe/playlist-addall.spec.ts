@@ -42,9 +42,9 @@ test.describe('previewed', () => {
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await open(page);
 		await expect(page.getByRole('heading', { level: 2, name: 'Add all of Road trip?' })).toBeFocused();
-		await expect(page.locator(SHEET)).toContainText('4 songs in this playlist');
+		await expect(page.locator(SHEET)).not.toContainText('in this playlist');
 		// None ready: no "0 ready" row.
-		await expect(page.locator(SHEET)).not.toContainText('ready to sing now');
+		await expect(page.locator(SHEET)).not.toContainText('0 ready');
 		await expect(page.locator(SHEET)).toContainText('4 need about 2 min to get ready');
 		// The room's pick limit is 3, so one doesn't fit (AT-05's limit case) and the button counts what does.
 		await expect(page.locator(SHEET)).toContainText('Only 3 fit your picks right now');

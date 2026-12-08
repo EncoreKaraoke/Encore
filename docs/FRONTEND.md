@@ -2220,14 +2220,14 @@ and the countdown and answers are `become-host.ts`.
   channel: it reads again when the page shows, after a reconnect, and when this phone becomes someone else.
 - **The page:** "Your playlists"; one `PlaylistLine` per list (the first three songs' art overlapped, one at 320 and
   130 %; the name and count; a chevron), named "Road trip, 6 songs"; New playlist; then the footnote (kept with your
-  account, tonight only, or offline) with Keep them for next time when they don't last. A first-time guest gets the
+  account, tonight only, or offline) with Keep for next time when they don't last. A first-time guest gets the
   empty box with the one primary, New playlist. Loading is S-04's rows; a failed read with nothing saved is one line
   and Try again.
 - **Offline**, New playlist waits with its reason (a list needs a server id, AR-23c).
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
   64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
-- shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep them goes to `/you` until G-31's
+- shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep for next time goes to `/you` until G-31's
   `/you/account`.
 
 ### Playlist (G-13)
@@ -2238,6 +2238,8 @@ and the countdown and answers are `become-host.ts`.
   list for its owner, as G-12's copy is, and so are the offline edits below. An unknown id or someone else's list is
   the in-page gone state, not S-03. The rows and their one tag
   (can't-make, then in your songs, prep, held) come from `rowsOf` in `playlist.ts`, which is unit-tested.
+- **Under the name** (lean, R5-23): the count, then a P1 `InfoPop` (i), "Who sees this list", that opens "Only you
+  see this list.". Add all has no note under it.
 - **Edits:** move and remove show at once (AR-22), then go as `PUT …/items` with an `Idempotency-Key`; the reply's
   order wins, a failure rolls back with Couldn't save. A grip drop and a remove toast with Undo (`op: 'undo'` with the
   reply's token); ⋯'s Move up and Move down only announce. After a remove, focus goes to the next row's open button.
@@ -2256,7 +2258,7 @@ and the countdown and answers are `become-host.ts`.
 - Songs refresh on show and reconnect, not on `song.upsert`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide. Its songs stay one column, as
   the prototype renders them (DL-00-34). From 64em it starts at the content column's left edge, the title is the
-  display size at 130 % too, and Add all and Rename take their natural width with the note left-aligned. Delete
+  display size at 130 % too, and Add all and Rename take their natural width. Delete
   playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
   keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
 
@@ -2267,10 +2269,10 @@ and the countdown and answers are `become-host.ts`.
 cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename opens it for that list.
 
 - **The sheet:** "New playlist" or "Rename playlist", the Name field (24 UTF-16 code units, as `maxlength` and the
-  server count; 24 px, so iOS doesn't zoom), its help line, and for a new one the four Ideas chips (`IdeaChips`, plain
+  server count; 24 px, so iOS doesn't zoom), and for a new one the four Ideas chips (`IdeaChips`, plain
   buttons that fill the field). One primary in the footer: Create playlist or Save name. Enter submits.
-- **Checks:** `nameOf` in `name.ts` (unit-tested) trims and checks the length. An empty name is the error plate, the
-  field `aria-invalid` and focused; typing clears it.
+- **Checks:** `nameOf` in `name.ts` (unit-tested) trims and checks the length. An empty name is the error plate ("Give
+  it a name"), the field `aria-invalid` and focused; typing clears it.
 - **Create:** `POST /api/me/playlists`, "Made {name}", then the new list. The sheet's entry is taken back first and
   the list is a plain navigation from the page under it, so Back from the list is that page, never the sheet. A
   `replaceState` goto over the shallow entry left SvelteKit showing the list when Back popped it.
@@ -2301,7 +2303,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET
 /api/me/playlists?songId=` order. Each row is a pressed button named "{name}, {count}", in a group "Your playlists",
   and `containsItemId` says whether it is ticked. With no lists: "No playlists yet". Then New playlist (G-14 in song
-  mode), the note, and Done.
+  mode) and Done.
 - **Ticks:** each one shows at once (`ticked` in `save.ts`, unit-tested), then goes as `PUT …/items` `add` or
   `remove`. The answer settles the item id, and a failure puts the tick back with Couldn't save. `duplicate`
   (already in it from another phone) reads the lists again. Each toasts with Undo: "Saved to {name}" (Undo removes the
@@ -2317,7 +2319,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 `src/lib/client/playlists/AddAllSheet.svelte` (ENC-PL-116), mounted by the `(client)` layout when `page.state.sheet` is
 `add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page.
 
-- **Before it adds:** "Add all of {name}?", "{n} songs in this playlist", then `AddAllSummary`'s rows from `POST
+- **Before it adds:** "Add all of {name}?", then `AddAllSummary`'s rows from `POST
 …/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your
   songs, and "Only N fit your picks right now" when the pick limit cuts some (only while something still fits).
   `fitsOf` and `rowsOf` in `addall.ts` are unit-tested.
@@ -2330,8 +2332,8 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   the pick-limit sentence.
 - **Failures** toast Couldn't save and keep the sheet.
 - **Offline**, Add waits with its reason: the server decides what fits.
-- **Copy:** each row's count is its bold part ("**5 ready** to sing now", §3). Less text than the prototype: no "when"
-  line (G-13 already says "They go in one per turn." under Add all), and the need-prep row ends at "to get ready".
+- **Copy** (lean, #3548): each row's count is its bold part ("**5 ready**", §3), with no subtitle, since the rows add up
+  to it (R5-24), and no "when" line. The need-prep row ends at "to get ready".
 - **Parity** (D-32): `/playlists/<id>?state=add-all` opens it on load, and the fixture room answers the preview as
   the prototype's sheet counts.
 - **Tablet and wide**: as G-14's sheet.

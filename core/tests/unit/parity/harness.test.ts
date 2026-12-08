@@ -107,12 +107,15 @@ describe('the lean copy (#3548)', () => {
 	});
 
 	test('a lean pair loads its prototype from /lean/, by screen or by name; any other stays on the pinned copy', () => {
-		const pinned = { screen: 'G-13', name: 'default', proto: 'prototypes/app/client/index.html#playlist/pl-road' };
+		const pinned = { screen: 'G-29', name: 'default', proto: 'prototypes/app/client/index.html#you' };
 		expect(isLean(pinned)).toBe(false);
 		expect(protoPath(pinned)).toBe(pinned.proto);
 		const find = { screen: 'G-06', name: 'No match', proto: 'prototypes/app/client/index.html#search/zzpop' };
 		expect(LEAN.has('G-06')).toBe(true);
 		expect(protoPath(find)).toBe(`lean/${find.proto}`);
+		// By a pair's own name: the Now bar over Discover is lean, over Singing it waits for Sing.
+		expect(isLean({ screen: 'G-18', name: 'In line, 3rd' })).toBe(true);
+		expect(isLean({ screen: 'G-18', name: 'Singing (pill only)' })).toBe(false);
 	});
 
 	test('each LEAN entry names a screen or a pair', async () => {

@@ -48,7 +48,12 @@ test.describe('previewed', () => {
 		const { page } = await roadTrip(world, 'Sam', 320);
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(page.getByRole('heading', { level: 1, name: 'Road trip' })).toBeVisible();
-		await expect(page.getByText('4 songs · only you see this list')).toBeVisible();
+		await expect(page.getByText('4 songs', { exact: true })).toBeVisible();
+		// R5-23 (P1): who sees the list is behind the count's (i).
+		await page.getByRole('button', { name: 'Who sees this list' }).click();
+		await expect(page.getByRole('note')).toHaveText('Only you see this list.');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('note')).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Add all' })).toBeInViewport({ ratio: 1 });
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		// 320: the art drops so the title keeps its width (R4A-09).
@@ -120,7 +125,7 @@ test.describe('previewed', () => {
 		await toast.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => order(page)).toEqual(titles);
 		expect(await serverCount(page, id)).toBe(4);
-		await expect(page.getByText('4 songs · only you see this list')).toBeVisible();
+		await expect(page.getByText('4 songs', { exact: true })).toBeVisible();
 	});
 
 	test('G-13 §6: ⋯ › Move down moves the row and hands focus to its grip, where it now is; announced, no toast', async ({
