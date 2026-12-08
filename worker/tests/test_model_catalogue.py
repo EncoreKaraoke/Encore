@@ -32,8 +32,10 @@ def test_the_stems_list_is_the_models_of_the_engines_this_box_proved() -> None:
     assert set(plain) == {"htdemucs", "htdemucs_ft", "htdemucs_6s"}
     both = {m.id for m in catalogue.stems({"stems", "stems:roformer"}, "")}
     assert "bs-roformer-1297" in both
-    # The MLX melband is not a model core can name, so it is never offered.
-    assert "melband-kim-vocal-2" not in {m.id for m in catalogue.stems({"stems", "stems:melband-mlx"}, "")}
+    # The MLX melband is offered only by a box that proved it, at roformer's rank (core's ladder, #3965).
+    assert "melband-kim-vocal-2" not in {m.id for m in catalogue.stems({"stems"}, "")}
+    mac = {m.id: m for m in catalogue.stems({"stems", "stems:melband-mlx"}, "")}
+    assert mac["melband-kim-vocal-2"].rank == 35
     assert plain["htdemucs_ft"].rank > plain["htdemucs"].rank
 
 

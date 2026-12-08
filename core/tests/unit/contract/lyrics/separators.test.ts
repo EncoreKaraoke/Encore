@@ -7,7 +7,8 @@ import {
 	DEFAULT_ENGINE,
 	DEFAULT_MODEL,
 	separatorCost,
-	qualityRank
+	qualityRank,
+	isQualityUpgrade
 } from '$lib/contract/lyrics/separators';
 import {
 	normalizeGlobalSettings,
@@ -125,6 +126,36 @@ describe('separator registry', () => {
 		expect(ids.filter((id) => id.includes('mel'))).toEqual([]);
 		expect(isValidSeparator('roformer', 'mel-roformer-inst-v2')).toBe(false);
 		expect(qualityRank('roformer', 'mel-roformer-inst-v2')).toBe(0); // unranked ⇒ never an upgrade
+	});
+});
+
+describe('the MLX melband engine (#3965)', () => {
+	const melband = { engine: 'melband', model: 'melband-kim-vocal-2' };
+	const roformer = { engine: 'roformer', model: 'bs-roformer-1297' };
+
+	it('is a live pairing routed by the capability only a Mac with mlx-audio advertises', () => {
+		expect(isLiveSelectable(melband.engine, melband.model)).toBe(true);
+		expect(getEngine('melband')!.capability).toBe('stems:melband-mlx');
+		// Not re-measured through the worker yet (#3955), so its cost may not be cited as evidence.
+		expect(separatorCost(melband.engine, melband.model)!.provenance).toBe('estimated');
+	});
+
+	it('ties roformer on the ladder, so neither re-separates over the other, and both beat demucs', () => {
+		expect(isQualityUpgrade(roformer, melband)).toBe(false);
+		expect(isQualityUpgrade(melband, roformer)).toBe(false);
+		expect(isQualityUpgrade({ engine: 'demucs', model: 'htdemucs_ft' }, melband)).toBe(true);
+	});
+
+	it('a quality ceiling never moves a fleet onto it, which only a Mac could serve', () => {
+		const stems = { engine: 'roformer' as const, model: 'bs-roformer-1297' };
+		for (let cap = 1; cap <= 50; cap++) {
+			const profile = {
+				...DEFAULT_MODEL_PROFILE,
+				stems: { ...DEFAULT_MODEL_PROFILE.stems, ...stems },
+				maxQualityRank: cap
+			};
+			expect(resolveProcessSeparator({ profile }).engine).not.toBe('melband');
+		}
 	});
 });
 
