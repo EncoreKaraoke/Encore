@@ -624,10 +624,11 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
             )
 
 
-async def _kept_scratch() -> frozenset[str]:
+async def _kept_scratch(*, timeout_sec: float = 120.0) -> frozenset[str]:
     """The jobs whose scratch no sweep takes, however quiet: the ones this process runs (#3850), and the
-    ones DBOS recovered at launch that core has not sent again yet."""
-    return frozenset(cli.tokens) | await durable.live_jobs()
+    ones DBOS recovered at launch that core has not sent again yet. Bounded as `_prune_durable` is: past it
+    the sweep skips a pass rather than sweep without knowing what is live."""
+    return frozenset(cli.tokens) | await asyncio.wait_for(durable.live_jobs(), timeout_sec)
 
 
 async def _prune_durable(*, timeout_sec: float = 120.0) -> None:
