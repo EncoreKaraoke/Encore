@@ -34,10 +34,17 @@ export interface ShelfSource {
 	hasPlaylists: () => boolean;
 	/** Can anything in the room make songs now (`WorkerHub.canMake`)? Absent is yes. */
 	canMake?: () => boolean;
+	/** Did making this song fail, with nothing queued again (`jobs.songFailed`)? Absent is no. */
+	songFailed?: (mediaId: string) => boolean;
 }
 
-/** A shelf's song as the room sees it now: held while nothing can make it (D-12). */
-const songIn = (src: ShelfSource, m: Media): Song => heldWithoutMaker(songOf(m), src.canMake?.() ?? true);
+/** A shelf's song as the room sees it now: can't when its making failed (D-11), held while nothing can make it
+ *  (D-12), as Search and a crate say (#3944). */
+const songIn = (src: ShelfSource, m: Media): Song =>
+	heldWithoutMaker(
+		songOf(m, () => src.songFailed?.(m.id) ?? false),
+		src.canMake?.() ?? true
+	);
 
 /** A shelf's whole list, as songs still in the library. A song may be on several shelves: no dedupe (D-10). */
 export function listFor(src: ShelfSource, id: SeeAllShelfId): Song[] {

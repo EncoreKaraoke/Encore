@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { placeLine, primaryOf, type SheetFacts } from '$lib/client/song/song';
+import { placeLine, previewOf, primaryOf, type SheetFacts } from '$lib/client/song/song';
+import { etaOf } from '$lib/party/derive';
 import { t } from '$lib/copy';
 import { SEP } from '$lib/copy/sep';
 
@@ -54,4 +55,23 @@ test('G-10-AT-07: a song the box can’t make has no place line, a disabled prim
 test('G-10 §8: the sub line drops what it doesn’t have', () => {
 	expect(t.song.sub('Amy Winehouse', 2007, '3:53')).toBe(`Amy Winehouse${SEP}2007${SEP}3:53`);
 	expect(t.song.sub('', undefined, '0:08')).toBe('0:08');
+});
+
+test("#3902: the preview counts each song ahead's intro card, as the server's etaMin for the same place does", () => {
+	// Two 3-min songs ahead, 1 min left on stage, a 30 s intro card: 1 + 3.5 + 3.5 = 8 min, not 7.
+	const line = {
+		lineOrder: ['t1', 't2'],
+		turns: new Map([
+			['t1', { songId: 's1' }],
+			['t2', { songId: 's2' }]
+		]),
+		songs: new Map([
+			['s1', { durationSec: 180 }],
+			['s2', { durationSec: 180 }]
+		]),
+		now: { durationSec: 200, positionSec: 140 }
+	};
+	expect(previewOf(line, 30_000)).toEqual({ place: 3, etaMin: 8 });
+	expect(previewOf(line, 30_000).etaMin).toBe(etaOf(line, 2, 30_000));
+	expect(previewOf(line, 0)).toEqual({ place: 3, etaMin: 7 });
 });

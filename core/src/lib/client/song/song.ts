@@ -2,6 +2,7 @@
 // reads the party store and hands these their inputs.
 import { t } from '$lib/copy';
 import type { SongState } from '$lib/contract';
+import { etaOf } from '$lib/party/derive';
 
 export interface SheetFacts {
 	state: SongState;
@@ -14,6 +15,13 @@ export interface SheetFacts {
 	left: number;
 	/** A preview for a song not in the line (AR-12a, R13): you'd be `place`, about `etaMin` min. */
 	preview: { place: number; etaMin: number };
+}
+
+/** The preview for a song not in the line: last in it, after every song ahead and its intro card, as the server counts
+ *  each turn's `etaMin` (D-25, the room's `handoffMs`). `line.now` is the song on stage at this moment (app.js `etaMin`). */
+export function previewOf(line: Parameters<typeof etaOf>[0], handoffMs: number): SheetFacts['preview'] {
+	const ahead = line.lineOrder.length;
+	return { place: ahead + 1, etaMin: etaOf(line, ahead, handoffMs) };
 }
 
 /** The footer's primary (§5): Add, See it in the line for your own pick, disabled for a song that can't be made, and

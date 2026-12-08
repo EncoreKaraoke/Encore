@@ -33,12 +33,13 @@
 		if (control) void sheet.load();
 	});
 
-	// The quiet host's minutes, re-read every 15 s while the sheet shows (C-24 §7).
-	let nowMs = $state(Date.now());
+	// The quiet host's minutes, re-read every 15 s while the sheet shows (C-24 §7), on core's clock: `opensAt` is core's,
+	// so a phone whose own clock is off reads the Now card's number here too (#3903).
+	let nowMs = $state(party.serverNow());
 	$effect(() => {
 		if (!control) return;
-		nowMs = Date.now();
-		const id = setInterval(() => (nowMs = Date.now()), 15_000);
+		nowMs = party.serverNow();
+		const id = setInterval(() => (nowMs = party.serverNow()), 15_000);
 		return () => clearInterval(id);
 	});
 	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), nowMs));
