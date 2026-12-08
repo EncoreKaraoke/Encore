@@ -51,7 +51,14 @@ const isMine = (turn: QueueEntry | undefined, actor: string) =>
 
 export function createPlayback(signer: Signer, now: () => number) {
 	// One per room (D-38): the skip the Undo can take back, and the turn that started after it.
-	let lastSkip: { undoId: string; skipped: QueueEntry; successorId: string | null; until: number } | null = null;
+	// `stage`: the store's `stageTurns` just after the skip, so an idle stage after a whole turn reads changed (#3886).
+	let lastSkip: {
+		undoId: string;
+		skipped: QueueEntry;
+		successorId: string | null;
+		stage: number;
+		until: number;
+	} | null = null;
 
 	return {
 		/** One playback op from `deps.actorSingerId`, applied or refused. */
@@ -92,6 +99,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 				undoId: id,
 				skipped: turn,
 				successorId: deps.state.playback.currentEntryId,
+				stage: deps.state.stageTurns,
 				until: at + SKIP_UNDO_MS
 			};
 			const undo: UndoToken = {
@@ -105,7 +113,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 			return { ok: true, ...(notice ? { notice } : {}), undo };
 		},
 
-		/** `line.undo` of kind `skip`: the skipped turn back on stage while the one after it is still the song on stage. Its
+		/** `line.undo` of kind `skip`: the skipped turn back on stage while the stage hasn't changed hands since. Its
 		 *  maker or anyone who may skip; anything else that changed the stage reads `undo_expired`. */
 		undo(token: UndoToken, opId: string, deps: HubDeps): { ok: true } | { ok: false; code: ErrorCode } {
 			const actor = deps.actorSingerId;
@@ -116,7 +124,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 			let refused: ErrorCode = 'undo_expired';
 			const data = signer.take<{ turnId: string; by: string }>(token.id, SKIP_UNDO_USE, (d) => {
 				if (!last || last.undoId !== token.id || last.until <= now()) return false;
-				if (deps.state.playback.currentEntryId !== last.successorId) return false;
+				if (deps.state.stageTurns !== last.stage) return false;
 				if (!deps.mediaById.has(last.skipped.mediaId) || deps.isDeleting?.(last.skipped.mediaId)) return false;
 				const skipRefusal = roomRefusal(deps, 'skip');
 				if (d.by !== actor && skipRefusal) {

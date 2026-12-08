@@ -246,7 +246,13 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				run(false);
 			} else if (seekPlan(el.currentTime, at)) seek(at);
 			apply();
-			if (next.state === 'paused') el.pause();
+			// A pause isn't a stall (the watchdog never counts one, player.ts): one mid-stall drops its timers, so nothing
+			// reloads the song or reports it failed while the room is paused (#3885). The resume starts the watch again.
+			if (next.state === 'paused') {
+				clearStall();
+				retried = false;
+				el.pause();
+			}
 			// shortcut: a refused play() (no gesture yet) stays silent here; telling the room (`tv:audio`, scene T-07)
 			// is T-07's task (#2117), whose tap then calls `play()` again.
 			else if (el.paused) {
