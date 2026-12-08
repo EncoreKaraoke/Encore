@@ -45,9 +45,9 @@ export async function seedRoster(baseURL: string, names: string[]): Promise<Rost
 			});
 		let res = await join();
 		// Paced like a real client: only a fixture build exempts loopback joins (#3937), so on a plain build (the
-		// measured gate's) the 11th join in a burst gets 429 and waits out its Retry-After (one try back every 6 s).
+		// measured gate's) a burst past the join bucket gets 429 and waits out the Retry-After core sends with it.
 		for (let tries = 0; res.status === 429 && tries < 3; tries++) {
-			await new Promise((r) => setTimeout(r, Number(res.headers.get('retry-after') ?? 6) * 1000 + 100));
+			await new Promise((r) => setTimeout(r, Number(res.headers.get('retry-after') ?? 1) * 1000 + 100));
 			res = await join();
 		}
 		if (!res.ok) {
