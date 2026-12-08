@@ -3119,8 +3119,9 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
 - **`qr/TvQr`** (C14): draws `snapshot.room.qrSvg` by reading its viewBox and path back (`tv-qr.ts`), on a cyan-Ringed
   plate whose squares never glow (TV-18); the attract, mid and corner sizes are frame boxes; overlays for success,
   expired, waiting and full. **`qr/TvCorner`** is the corner QR plate: the "Join" / code label column beside the
-  `tv-corner` plate, top-right in the safe frame, on T-02, T-03, T-05, T-09 and T-11 (#3721). T-03's fit pass folds
-  the label (`fitCorner`) where a long duet's sign runs under it at 1.3; the plate stays.
+  `tv-corner` plate, on a bordered booth plate (about 170 x 77), top-right in the safe frame, on T-02, T-03, T-05,
+  T-09 and T-11 (#3721). T-03's fit pass folds the label (`fitCorner`) where a long duet's sign runs under it at
+  1.3; the plate stays.
 - **`signs/SignPlate`** and **`signs/NeonWord`**: a lit sign is the Ring in its colour, an unlit one its dim border.
   NeonWord's static 4 px text glow is only at `sign` or `heading` size and never with `stage` (T-04, T-14), so no lyric
   computes a text-shadow (TV-70).

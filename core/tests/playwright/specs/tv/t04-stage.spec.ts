@@ -75,6 +75,16 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 			return dash.getBoundingClientRect().left - song.getBoundingClientRect().right;
 		});
 		expect(gap, 'a space before the dash').toBeGreaterThan(2);
+		// A long artist is the one cut, with "…"; the song stays whole (the text is put back after).
+		const cut = await page.locator(`${STAGE} header .title`).evaluate((el) => {
+			const [song, artist] = [el.querySelector<HTMLElement>('.song')!, el.querySelector<HTMLElement>('.artist')!];
+			const was = artist.textContent;
+			artist.textContent = ` - ${'The Long Named Orchestra '.repeat(4)}`;
+			const r = { song: song.scrollWidth > song.clientWidth, artist: artist.scrollWidth > artist.clientWidth };
+			artist.textContent = was;
+			return r;
+		});
+		expect(cut, 'only the artist is cut').toEqual({ song: false, artist: true });
 		const row = await box(page, `${STAGE} footer .row`);
 		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
 		const lane = await box(page, `${STAGE} .lane`);

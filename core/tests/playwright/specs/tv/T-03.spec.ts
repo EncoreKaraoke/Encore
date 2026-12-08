@@ -100,6 +100,10 @@ for (const scale of TV_SCALES)
 				// The sign, kicker, song and count never drop (§3).
 				for (const sel of ['.kicker', '[data-region="sign"]', '.song', '.pill'])
 					if (!(await tv.page.locator(sel).first().isVisible())) failures.push(`${where}: ${sel} hidden`);
+				// fitCorner: the long duet's sign folds the corner's label at 1.3 only; at 1 the label shows (#3721).
+				const folded = await tv.page.locator('[data-corner-label]').isHidden();
+				if (state.name === 'duet' && folded !== (scale === 1.3))
+					failures.push(`${where}: corner label folded=${folded}`);
 			}
 			expect(failures, failures.join('\n')).toEqual([]);
 		} finally {
