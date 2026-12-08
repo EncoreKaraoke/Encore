@@ -281,12 +281,13 @@ export function getApp(): EncoreApp {
 	const rooms = new RoomRepository(db);
 	// Minted on first boot, reused after — gives the QR a code and a bare `/join` a room.
 	const activeRoomId = rooms.ensureActive(Date.now()).id;
-	// The room's order, read live each time: the state's rotation and On deck (below) both take it. Only queued
-	// singers' sing-history moves it, so it reads just them; hydrate orders the boot rows before state holds them.
+	const presence = new PresenceTracker();
+	// The room's order, read live each time: the state's rotation and On deck (below) both take it. It reads the
+	// sync's roster, so phones order alike; hydrate orders the boot rows before state holds them.
 	const ordering = (): Ordering =>
 		orderingOf({
 			getSettings: () => settings.getEffective(activeRoomId),
-			listSingers: () => singers.listTonight(activeRoomId, null, singerIdsOf([...state.entries, ...booted]))
+			listSingers: () => rosterOf(singers, rooms, activeRoomId, [...state.entries, ...booted], presence)
 		});
 	const state = new AuthoritativeState(sqlitePersistence(db, activeRoomId), 250, ordering);
 	const { entries, playback } = hydrate(db, activeRoomId);
@@ -535,7 +536,7 @@ export function getApp(): EncoreApp {
 		hostKey,
 		rooms,
 		activeRoomId,
-		presence: new PresenceTracker(),
+		presence,
 		plays,
 		jobs,
 		attempts,
@@ -630,9 +631,19 @@ export function getApp(): EncoreApp {
 }
 
 /** The live roster (#3954): tonight's joiners, plus anyone a turn or presence still names, so past parties stay out. */
-export function tonightSingers(app: EncoreApp): ReturnType<EncoreApp['singers']['listTonight']> {
-	const since = app.rooms.startedAt(app.activeRoomId);
-	return app.singers.listTonight(app.activeRoomId, since, [...singerIdsOf(app.state.entries), ...app.presence.known()]);
+export function tonightSingers(app: EncoreApp): ReturnType<SingerRepository['listTonight']> {
+	return rosterOf(app.singers, app.rooms, app.activeRoomId, app.state.entries, app.presence);
+}
+
+/** {@link tonightSingers} from its parts: the room's ordering reads it before `app` exists. */
+export function rosterOf(
+	singers: SingerRepository,
+	rooms: RoomRepository,
+	roomId: string,
+	entries: readonly QueueEntry[],
+	presence: PresenceTracker
+): ReturnType<SingerRepository['listTonight']> {
+	return singers.listTonight(roomId, rooms.startedAt(roomId), [...singerIdsOf(entries), ...presence.known()]);
 }
 
 /** Every singer a turn names, its duet partner included. */

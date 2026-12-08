@@ -6,8 +6,9 @@ import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { orderingOf } from '$lib/server/realtime/hub';
-import { tonightSingers, type EncoreApp } from '$lib/server/app';
-import type { QueueEntry } from '$lib/contract';
+import { rosterOf, tonightSingers, type EncoreApp } from '$lib/server/app';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { singHistoryFrom, type QueueEntry } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const START = T0 + 86_400_000;
@@ -55,3 +56,35 @@ test('the ordering still reads the sing-history of a past guest whose turn is qu
 	const ordering = orderingOf({ listSingers: () => singers.listTonight(room, START, [old.id]) });
 	expect([...ordering.lastSungAt!.entries()]).toEqual([[old.id, T0 + 10]]);
 });
+
+test('a singer who sang tonight and adds again keeps their sing-history in the order, as on main', () => {
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0).id;
+	const singers = new SingerRepository(db);
+	const presence = new PresenceTracker();
+	rooms.start(room, START);
+	const ann = singers.create('Ann', 1, START + 1, room);
+	const bea = singers.create('Bea', 2, START + 2, room);
+	singers.markSang(ann.id, START + 10);
+	singers.markSang(bea.id, START + 20);
+	presence.connect(ann.id, START + 30);
+	presence.connect(bea.id, START + 30);
+	const order = (listSingers: () => ReturnType<SingerRepository['listPublic']>) => {
+		const state = new AuthoritativeState(undefined, 250, () => ({
+			order: 'least-recently-sung' as const,
+			lastSungAt: singHistoryFrom(listSingers())
+		}));
+		state.applyQueueOp({ op: 'line.add', entry: turn('a1', ann.id, 1) });
+		state.applyQueueOp({ op: 'line.add', entry: turn('b1', bea.id, 2) });
+		return state.entries.map((e) => e.singerId);
+	};
+	const main = order(() => singers.listPublic(room));
+	const pr = order(() => rosterOf(singers, rooms, room, [], presence));
+	// Ann sang longer ago, so she goes first; read as never sung, Bea would jump ahead.
+	expect(main).toEqual([ann.id, bea.id]);
+	expect(pr).toEqual(main);
+});
+
+const turn = (id: string, singerId: string, addedAt: number): QueueEntry =>
+	({ id, mediaId: 'm1', singerId, status: 'queued', rotationSeq: -1, addedAt }) as QueueEntry;
