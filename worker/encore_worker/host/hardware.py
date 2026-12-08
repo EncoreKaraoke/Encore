@@ -97,9 +97,12 @@ def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
     return (done.stderr or done.stdout).strip()[-400:] or f"exited {done.returncode}"
 
 
-#: What each mlx capability must import to run: demucs-mlx reads and writes audio through mlx_audio_io.
+#: What each mlx capability must import to run: demucs-mlx reads and writes audio through mlx_audio_io; the
+#: in-process Mel-Band separator (`adapters/melband.py`) needs mlx and the model module it loads, whose
+#: package imports the rest of mlx-audio's speech stack with it.
 MLX_IMPORTS: dict[str, tuple[str, ...]] = {
     "stems": ("mlx.core", "mlx_audio_io"),
+    "stems:melband-mlx": ("mlx.core", "mlx_audio.sts.models.mel_roformer"),
 }
 
 
@@ -721,6 +724,10 @@ def capabilities(
     # Gated on the CLI and not the module, which was a real bug (docs/arch/05-worker.md §9.1).
     if binary_available(beside_python("bs-roformer-infer")):
         caps.add("stems:roformer")
+    # The runtime being INSTALLED, never the accelerator being Apple Silicon
+    # (docs/arch/05-worker.md §9.1).
+    if module_available("mlx_audio"):
+        caps.add("stems:melband-mlx")
     # The module is sufficient here in a way it was NOT for roformer, the zoo running in-process
     # (docs/arch/05-worker.md §9.1).
     if module_available("audio_separator"):

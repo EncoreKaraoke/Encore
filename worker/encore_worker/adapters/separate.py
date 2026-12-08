@@ -1,4 +1,6 @@
-"""Source separation: demucs (torch), demucs-mlx (Apple Silicon), and the mix-minus derivation.
+"""Source separation: demucs (torch), demucs-mlx (Apple Silicon), and the mix-minus derivation. The other
+engines a job can name (`roformer` here; `audiosep` and `melband` in their own modules) come from
+`build_separator`.
 
 THREE ENGINES, ONE CONTRACT. Each produces an instrumental and a vocals stem at known paths, and nothing
 downstream knows which ran. Their CLIs genuinely differ, which is why this is not one function with
@@ -564,6 +566,13 @@ def build_separator(
             return None
         # An explicit unknown token RAISES in the resolver; only "named none" takes the default (#3830).
         return Roformer(model=model, device=device, bin=roformer_bin, threads=threads)
+    if engine == "melband":
+        # The import `capabilities` gates `stems:melband-mlx` on; `mlx_blocked` has tried it at boot.
+        if not module_available("mlx_audio"):
+            return None
+        from encore_worker.adapters.melband import MelBand  # noqa: PLC0415
+
+        return MelBand(model=model)
     if backend == "mlx":
         if not binary_available(mlx_bin):
             return None

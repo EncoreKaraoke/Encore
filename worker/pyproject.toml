@@ -56,9 +56,6 @@ ml = [
     # separation had to run in a sidecar virtualenv behind a subprocess. The rc removes the bound, which
     # removes the sidecar, the `ENCORE_MLX_AUDIO_PYTHON` knob and its probe.
     #
-    # `mlx-audio` itself is gone (#3917), but the darwin/arm64 lock still resolves huggingface-hub 1.33
-    # without it, so going back to 3.8.6 is its own change, verified with `-m ml` on Apple Silicon.
-    #
     # 3.8.6 is still the newest STABLE; the rc has sat since 2026-06-26 with no final, so "wait for 3.8.7"
     # is not a short wait. Verified rather than assumed: all 10 `-m ml` tests — real whisper transcription
     # and real wav2vec2 forced alignment — pass on it, and pass with the two major bumps it pulls in
@@ -92,8 +89,14 @@ ml = [
 # rather than failing.
 mlx = [
     "demucs-mlx==1.4.14; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    # `mlx-audio` (and the `sentencepiece` its import dragged in) were here for an in-process Mel-Band
-    # separator no adapter ever ran; removed with its capability (#3917).
+    # Mel-Band RoFormer on Metal: the fastest separator measured on this project — 0.55x realtime against
+    # roughly 3x for the CPU roformer path on the same clip — and MIT end to end (Apache-2.0 package, MIT
+    # architecture code, MIT weights). IN-PROCESS, which only became possible with the whisperx rc above.
+    "mlx-audio>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # Required to IMPORT A SEPARATOR, which is an upstream packaging wart rather than a real need:
+    # `mlx_audio/sts/models/__init__.py` eagerly imports Moshi, so the TTS stack comes along. Declared here
+    # so it fails at install time rather than as a ModuleNotFoundError on the first stems job.
+    "sentencepiece; sys_platform == 'darwin' and platform_machine == 'arm64'",
     # mlx-audio-io is built from source against the newest mlx<0.33 (0.32.5 then) and refuses any other
     # runtime, so demucs-mlx exited 1 on every stems job while the lock held mlx 0.32.2. [tool.uv]'s
     # `extra-build-dependencies` now builds it against the locked mlx.
@@ -395,6 +398,9 @@ module = [
     "huggingface_hub.errors",
     "imageio_ffmpeg",
     "lingua",
+    "mlx",
+    "mlx.*",
+    "mlx_audio.*",
     "opencc",
     "pyannote.*",
     "pyphen",
