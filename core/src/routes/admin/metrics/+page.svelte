@@ -10,6 +10,7 @@
 	import type { AttemptRow, FailurePage, JobKind, Metrics } from '$lib/contract';
 	import { ASR_MODELS, SEPARATOR_ENGINES } from '$lib/contract';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import { adminRequest, expiredSignInHref } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { queueLine } from '$lib/admin/pulse';
@@ -201,7 +202,7 @@
 	function queueSub(j: (typeof jobs)[number], line: ReturnType<typeof queueLine>) {
 		const who = j.forName ? t.admin.queue.forName(j.forName) : t.admin.queue.nobody;
 		const since = line.running ? mt.queue.started(sinceText(j.since)) : mt.queue.waiting(sinceText(j.since));
-		return [who, line.sub, since].filter(Boolean).join(' · ');
+		return [who, line.sub, since].filter(Boolean).join(SEP);
 	}
 </script>
 
@@ -344,7 +345,7 @@
 					{@const line = queueLine(j, s.workerList, s.blocked)}
 					<li>
 						<span class="tx">
-							<b>{j.title} · {t.admin.jobs.name[j.kind]}</b>
+							<b>{j.title}{SEP}{t.admin.jobs.name[j.kind]}</b>
 							<small>{queueSub(j, line)}</small>
 							{#if line.running && j.pct != null}
 								<span class="meter" role="img" aria-label={t.admin.drawer.pct(j.pct)}
@@ -364,7 +365,7 @@
 
 {#snippet failedCard()}
 	<p class="card" role="alert">
-		{mt.loadFailed} · <Button variant="quiet" onclick={() => void load()}>{mt.retry}</Button>
+		{mt.loadFailed}{SEP}<Button variant="quiet" onclick={() => void load()}>{mt.retry}</Button>
 	</p>
 {/snippet}
 

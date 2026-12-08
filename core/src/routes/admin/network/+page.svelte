@@ -11,6 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import type { NetworkInfo } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
@@ -125,7 +126,7 @@
 <AdminPage title={n.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if failed}
 		<p role="alert">
-			{n.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{n.retry}</Button>
+			{n.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{n.retry}</Button>
 		</p>
 	{:else if info}
 		<!-- §4: two C12 check rows, the state word beside the words and the fix under them. Until this browser's answer

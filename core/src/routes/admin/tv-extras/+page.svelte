@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import type { TvExtraKey, TvExtraState, TvExtrasAdmin } from '$lib/contract';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
@@ -94,7 +95,7 @@
 
 	{#if failed}
 		<p role="alert">
-			{t.admin.storage.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}
+			{t.admin.storage.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}
 				>{t.admin.storage.retry}</Button
 			>
 		</p>

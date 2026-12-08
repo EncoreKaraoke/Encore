@@ -10,6 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import type { SourcesInfo } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
@@ -86,7 +87,7 @@
 
 	{#if failed}
 		<p role="alert">
-			{so.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{so.retry}</Button>
+			{so.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{so.retry}</Button>
 		</p>
 	{:else}
 		<ul class="checks" aria-busy={!info}>

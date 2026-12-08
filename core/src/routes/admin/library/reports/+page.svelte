@@ -7,6 +7,7 @@
 	import type { LibraryPage, LyricsReportRow } from '$lib/contract/admin-http';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import { t as phone } from '$lib/copy';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
@@ -92,7 +93,7 @@
 	<LibraryViews value="reports" />
 	{#if failed && !items}
 		<p role="alert">
-			{c.loadError} · <Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
+			{c.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
 		</p>
 	{:else if !items}
 		<SkeletonRows count={3} />
