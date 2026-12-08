@@ -250,6 +250,16 @@ test('durationSec rides along to narrow the match', () => {
 	expect(assignParams('align', media({ artistCanonical: 'a', titleCanonical: 'b' })).durationSec).toBe(211);
 });
 
+test('a first separation carries the lookup keys, so the worker looks the lyrics up while it separates', () => {
+	const song = media({ artistCanonical: 'a', titleCanonical: 'b' });
+	expect(assignParams('stems', song)).toMatchObject({ artist: 'a', track: 'b', durationSec: 211 });
+	// A re-separation is not followed by an align, so it would only be a wasted lookup.
+	expect(assignParams('stems-upgrade', song).artist).toBeUndefined();
+	expect(assignParams('stems-remake', song).artist).toBeUndefined();
+	// The same refusal as align's: no confident key, no lookup.
+	expect(assignParams('stems', media()).artist).toBeUndefined();
+});
+
 test('a low-confidence parse OMITS the field rather than sending a guess', () => {
 	// Omitting artistCanonical/titleCanonical is how the worker learns no authoritative lookup is
 	// possible and goes straight to transcription.
