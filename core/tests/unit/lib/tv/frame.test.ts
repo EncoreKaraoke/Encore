@@ -14,6 +14,8 @@ const saved = {
 let queue = new Map<number, (t: number) => void>();
 /** #3921: the chain's sleeps, on the same fake clock as the frames. */
 let timers = new Map<number, { at: number; fn: () => void }>();
+/** How late every timer fires, ms: a busy TV's main thread runs them behind. */
+let late = 0;
 let nextId = 1;
 let requests = 0;
 let maxPending = 0;
@@ -21,6 +23,7 @@ let now = 0;
 
 beforeEach(() => {
 	queue = new Map();
+	late = 0;
 	requests = 0;
 	maxPending = 0;
 	now = 0;
@@ -33,7 +36,7 @@ beforeEach(() => {
 	g.cancelAnimationFrame = (id: number) => queue.delete(id);
 	timers = new Map();
 	g.setTimeout = (fn: () => void, ms = 0) => {
-		timers.set(nextId, { at: now + ms, fn });
+		timers.set(nextId, { at: now + ms + late, fn });
 		return nextId++;
 	};
 	g.clearTimeout = (id: number) => timers.delete(id);
@@ -170,10 +173,23 @@ describe('fps', () => {
 		frames(600, 1000 / 60, 1);
 		expect(n.f10).toBe(100);
 		expect(n.f1).toBe(10);
-		// About one frame per call (held T-04's 60 a second were ~6 of them per call), never two pending at once.
-		expect(requests).toBeLessThanOrEqual(110);
+		// At most two frames per call, the early one and the due one (held T-04's 60 a second were ~6 per call), never two
+		// pending at once.
+		expect(requests).toBeLessThanOrEqual(220);
 		expect(maxPending).toBe(1);
 		expect(frameStats()).toEqual({ users: 2, scheduled: true });
+	});
+
+	test('#3921: with the sleep timers firing 5 ms late, the capped users still get their whole rate', () => {
+		late = 5;
+		const n = { f10: 0, f1: 0 };
+		sub(() => n.f10++, { fps: 10 });
+		sub(() => n.f1++, { fps: 1 });
+		frames(600, 1000 / 60, 1);
+		// Woken at the due time, a late timer's frame was the next one and every call slipped a frame (87 in 10 s).
+		expect(n.f10).toBe(100);
+		expect(n.f1).toBe(10);
+		expect(maxPending).toBe(1);
 	});
 
 	test('#3921: a user joining a sleep runs on the next frame, and one that runs every frame ends the sleeping', () => {

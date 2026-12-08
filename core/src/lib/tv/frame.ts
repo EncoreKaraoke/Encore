@@ -104,10 +104,12 @@ function schedule(now?: number): void {
 		return;
 	}
 	lastTick = null; // a sleep is no frame time (D-48)
+	// A frame early: the frame it asks for is then the one the user is due in, not the next, so a 10 fps check keeps
+	// 10 a second (waking at the due time ran it a frame late each time, ~9.3 a second).
 	sleep = setTimeout(() => {
 		sleep = null;
 		schedule();
-	}, wait);
+	}, wait - FRAME_MS);
 }
 
 function cancel(): void {
