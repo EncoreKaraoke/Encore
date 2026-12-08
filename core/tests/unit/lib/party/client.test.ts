@@ -509,6 +509,30 @@ test('01 §4.4: on a gap, deltas queued under the old rev are cleared and never 
 	expect(store.rev).toBe(5);
 });
 
+for (const [why, ask] of [
+	['a rev gap', (f: (d: ServerFrame) => void) => f(delta(4, 4, [{ type: 'tv.status', status: 'none' }]))],
+	["TVS-34's resync()", (_f: unknown, c: InstanceType<typeof PartyClient>) => c.resync()]
+] as const)
+	test(`#3833: ${why} clears the waiting deltas; a drop before the snapshot says hello with the rev the store holds`, () => {
+		const h = holdingCoalescer();
+		const { client, last, store, c } = setup({ coalesce: h.coalesce });
+		client.open();
+		last().open();
+		last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+		// Rev 2 waits in the coalescer, then the resync drops it unapplied.
+		last().frame(delta(2, 2, [{ type: 'tv.status', status: 'none' }]));
+		ask((f) => last().frame(f), client);
+		expect(last().sent.at(-1)).toEqual({ t: 'resync' });
+		// The socket drops before the snapshot; the next one says hello.
+		last().drop();
+		c.advance(c.nextIn());
+		last().open();
+		h.flush();
+		expect(store.tv).toBe(S.tv.status);
+		// Rev 2 never reached the store, so the hello asks from rev 1, and the server sends rev 2 again.
+		expect(last().sent[0]).toMatchObject({ t: 'hello', epoch: EPOCH, rev: 1 });
+	});
+
 test('#2980: the next turn going on stage keeps its song through the real coalescer, so the card can name it', async () => {
 	const { createCoalescer } = await import('$lib/party/coalesce');
 	const { client, last, store } = setup({ coalesce: (a) => createCoalescer(250, a) });

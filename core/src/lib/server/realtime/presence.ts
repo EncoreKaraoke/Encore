@@ -78,12 +78,13 @@ export class PresenceTracker {
 	}
 
 	/** @returns true when this took them from here to away. */
-	disconnect(singerId: string, now: number): boolean {
+	disconnect(singerId: string, now: number, quietAfterMs = QUIET_AFTER_MS): boolean {
 		const r = this.#rec.get(singerId);
 		if (!r || r.sockets === 0) return false; // unknown singer, or already away — no-op, not a zero entry
 		r.sockets -= 1;
 		if (r.sockets > 0) return false;
-		r.awaySince = now;
+		// A quiet socket already read away since its last beat (#3823): its close keeps that, not a fresh minute of here.
+		r.awaySince = this.#quiet(r, now, quietAfterMs) ? r.lastBeat : now;
 		r.lastBeat = undefined;
 		// NOT started here: it starts on the first sweep finding them with no pending songs.
 		return true;

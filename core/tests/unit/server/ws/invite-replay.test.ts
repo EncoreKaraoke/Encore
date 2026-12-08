@@ -1,0 +1,144 @@
+// #3822: a host's pending hand-over invite (D-40) is on the host's own sockets only, but the delta ring logs the room
+// as a TV sees it. A host whose phone drops while the invite is answered, then says `hello {epoch, rev}`, gets a
+// replay that must clear the ended invite, not only re-add a still-pending one. The real room channel on loopback.
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'bun';
+import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+
+const envBefore = { data: process.env.DATA_DIR };
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-invite-replay-'));
+process.env.DATA_DIR = dataDir;
+
+const { getApp } = await import('$lib/server/app');
+const { createTvChannel } = await import('$lib/server/ws/tv');
+const { createRoomChannel } = await import('$lib/server/ws/room');
+const { sendInvite, answerInvite } = await import('$lib/server/rooms/handover');
+
+type Host = { invite?: unknown } | null;
+type Frame = {
+	t?: string;
+	epoch?: string;
+	rev?: number;
+	room?: { room?: { host?: Host } };
+	d?: { type: string; patch?: { host?: Host } }[];
+};
+
+let server: Server<SocketData>;
+let room: ReturnType<typeof createRoomChannel>;
+let ana: { id: string; sessionToken: string };
+let ben: { id: string; sessionToken: string };
+
+beforeAll(() => {
+	const app = getApp();
+	room = createRoomChannel(app, createTvChannel(app));
+	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
+	ben = app.singers.create('Ben', 2, app.now(), app.activeRoomId);
+	// One process runs many room tests on the one app: whoever another file left as host steps down first.
+	app.rooms.releaseHost(app.activeRoomId);
+	app.rooms.takeHost(app.activeRoomId, ana.id, app.now());
+	server = Bun.serve<SocketData>({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req, srv) {
+			const data: SocketData = {
+				role: 'phone',
+				singerId: ana.id,
+				sessionToken: ana.sessionToken,
+				roomId: app.activeRoomId
+			};
+			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
+		},
+		websocket: {
+			open(ws: Ws) {
+				room.open(ws);
+				room.join(ws);
+				room.present(ws);
+			},
+			message(ws: Ws, raw) {
+				room.envelope(ws, JSON.parse(String(raw)), room.depsFor(ws));
+			},
+			close(ws: Ws) {
+				room.close(ws);
+			}
+		}
+	});
+	room.bind(server);
+});
+
+afterAll(() => {
+	getApp().rooms.releaseHost(getApp().activeRoomId);
+	void server?.stop(true);
+	if (envBefore.data === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = envBefore.data;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+
+async function connect(frames: Frame[]): Promise<WebSocket> {
+	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
+	ws.onmessage = (m) => void frames.push(JSON.parse(String(m.data)) as Frame);
+	await new Promise<void>((resolve, reject) => {
+		ws.onopen = () => resolve();
+		ws.onerror = () => reject(new Error('the socket did not open'));
+	});
+	return ws;
+}
+
+/** Polls until `ok` holds, failing by name after 2 s. */
+async function until(what: string, ok: () => boolean): Promise<void> {
+	for (let i = 0; i < 100; i++) {
+		if (ok()) return;
+		await Bun.sleep(20);
+	}
+	throw new Error(`timed out waiting for ${what}`);
+}
+
+/** The host as the phone holds it after applying these frames, from `start`. */
+function hostAfter(start: Host, frames: Frame[]): Host {
+	let host = start;
+	for (const f of frames) {
+		if (f.t === 'snapshot') host = f.room?.room?.host ?? null;
+		if (f.t === 'delta')
+			for (const d of f.d ?? [])
+				if (d.type === 'room.patch' && d.patch && 'host' in d.patch) host = d.patch.host ?? null;
+	}
+	return host;
+}
+
+const hasMe = (f: Frame) => f.t === 'delta' && !!f.d?.some((d) => d.type === 'me.patch');
+
+test('a host who reconnects after their hand-over invite was declined no longer holds the invite', async () => {
+	const app = getApp();
+	const first: Frame[] = [];
+	const phone = await connect(first);
+	phone.send(JSON.stringify({ t: 'hello' }));
+	await until('the snapshot', () => first.some((f) => f.t === 'snapshot'));
+
+	const sent = sendInvite(app, ana.id, ben.id);
+	expect(sent.ok).toBe(true);
+	await until('the invite on the host phone', () => !!hostAfter(null, first)?.invite);
+	const held = hostAfter(null, first);
+	const epoch = first.find((f) => f.t === 'snapshot')!.epoch!;
+	const rev = Math.max(...first.map((f) => f.rev ?? 0));
+
+	// The host's phone drops (a wifi blip), and the invitee declines meanwhile.
+	const closed = new Promise<void>((resolve) => (phone.onclose = () => resolve()));
+	phone.close();
+	await closed;
+	await until('the server to see the close', () => app.presence.sockets(ana.id) === 0);
+	const inviteId = (sent as { ok: true; data: { invite: { id: string } } }).data.invite.id;
+	expect(answerInvite(app, ben.id, inviteId, 'decline').ok).toBe(true);
+
+	// Back: the phone asks for what it missed from the rev it had, naming whose room it holds (#3901), as PartyClient does.
+	const second: Frame[] = [];
+	const again = await connect(second);
+	again.send(JSON.stringify({ t: 'hello', epoch, rev, viewer: ana.id }));
+	await until('the replay or a snapshot', () => second.some((f) => f.t === 'snapshot' || hasMe(f)));
+	again.close();
+
+	// The server's own view of this socket has no invite; the phone must not either.
+	expect(held?.invite).toBeDefined();
+	expect(hostAfter(held, second)?.invite).toBeUndefined();
+});

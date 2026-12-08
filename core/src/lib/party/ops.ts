@@ -97,6 +97,8 @@ export class OpQueue {
 	#newId: () => OpId;
 	#pending = new Map<OpId, Pending>();
 	#replaying = false;
+	/** A replay was asked for while a pass ran. */
+	#again = false;
 	#settleMs: number;
 
 	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack. */
@@ -270,37 +272,45 @@ export class OpQueue {
 
 	/** After the socket opens and after each snapshot: the queue in order, one op at a time, each with its own opId,
 	 *  skipping one already on its way on this socket. Ops made on another night are dropped first. One pass at a
-	 *  time. A network failure stops the pass and keeps that op and the rest for the next one. */
+	 *  time: one asked for during a pass (a socket that dropped and reopened under it, #3834) runs when it ends. A
+	 *  network failure stops the pass and keeps that op and the rest for the next one. */
 	async replay(): Promise<void> {
-		if (this.#replaying) return;
+		if (this.#replaying) return void (this.#again = true);
 		this.#replaying = true;
 		try {
-			const nightId = this.#nightId();
-			if (!nightId) return;
-			const all = this.#queued();
-			const here = all.filter((q) => q.nightId === nightId);
-			if (here.length !== all.length) this.#save(here);
-			for (const q of here) {
-				if (q.kind === 'cmd') {
-					// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
-					if (this.#pending.has(q.opId)) continue;
-					// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
-					this.#pending.set(q.opId, { rollback: () => {}, replayed: true, op: q.op, title: q.title });
-					if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) {
-						this.#pending.delete(q.opId);
-						return;
-					}
-					continue;
-				}
-				const res = await this.#http(q);
-				if (res.ok) continue;
-				if (res.code === 'network') return;
-				// AR-23c: a real refusal (a stale or gone list) is dropped with Couldn't save.
-				this.#unqueue(q.opId);
-				this.#sink.fail(en.state.couldntSave);
-			}
+			do {
+				this.#again = false;
+				await this.#pass();
+			} while (this.#again);
 		} finally {
 			this.#replaying = false;
+		}
+	}
+
+	async #pass(): Promise<void> {
+		const nightId = this.#nightId();
+		if (!nightId) return;
+		const all = this.#queued();
+		const here = all.filter((q) => q.nightId === nightId);
+		if (here.length !== all.length) this.#save(here);
+		for (const q of here) {
+			if (q.kind === 'cmd') {
+				// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
+				if (this.#pending.has(q.opId)) continue;
+				// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
+				this.#pending.set(q.opId, { rollback: () => {}, replayed: true, op: q.op, title: q.title });
+				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) {
+					this.#pending.delete(q.opId);
+					return;
+				}
+				continue;
+			}
+			const res = await this.#http(q);
+			if (res.ok) continue;
+			if (res.code === 'network') return;
+			// AR-23c: a real refusal (a stale or gone list) is dropped with Couldn't save.
+			this.#unqueue(q.opId);
+			this.#sink.fail(en.state.couldntSave);
 		}
 	}
 

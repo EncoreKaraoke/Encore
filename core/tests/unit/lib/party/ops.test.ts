@@ -530,3 +530,31 @@ test('without a popup to open (the old phone), song_banned is the plain toast', 
 	expect(h.toasts).toHaveLength(1);
 	expect(h.toasts[0]).toMatch(/^fail:/);
 });
+
+test('#3834: an own Add replayed on a socket that dropped mid-pass is sent again on the next open', async () => {
+	const h = harness('reconnecting');
+	// Offline: your Add, then a playlist edit, both kept on the phone.
+	h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' });
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });
+	let answer: (r: Response) => void = () => {};
+	const f = fakeFetch(() => new Promise<Response>((r) => (answer = r)));
+	try {
+		// The socket opens: the Add goes on it, and the pass waits on the playlist write.
+		h.store.connection = 'online';
+		const first = h.q.resume();
+		expect(h.sent.map((s) => s.opId)).toEqual(['op-1']);
+		// That socket drops before the Add's ack, and the next one opens (a short drop: deltas, no snapshot).
+		h.store.connection = 'reconnecting';
+		h.q.dropped();
+		h.store.connection = 'online';
+		await h.q.resume();
+		answer(new Response(JSON.stringify({ ok: true, data: {} }), { status: 200 }));
+		await first;
+	} finally {
+		f.restore();
+	}
+	// The Add was only ever sent on the dead socket: the new one carries it too (D-20 dedupes by opId).
+	expect(h.sent.map((s) => s.opId)).toEqual(['op-1', 'op-1']);
+	// The playlist write went once: the second pass finds it done.
+	expect(f.seen).toHaveLength(1);
+});
