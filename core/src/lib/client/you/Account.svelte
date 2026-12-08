@@ -1,6 +1,6 @@
 <!-- G-31 Account (/you/account): whether this phone keeps you, and logging in elsewhere. The state plate (tonight
   only, kept, or with a login), then Keep me on this phone (on saves at once; off asks first, because forgetting
-  deletes the person, DL-E-04), the password row (G-32's sheet, disabled until kept) and, with a login, Sign out
+  deletes the person, DL-E-04), the password row (G-32's sheet, dimmed until kept, when a tap says why) and, with a login, Sign out
   other phones. Each write is D-34's and answers the whole MeView, applied in one go; none is queued offline. The
   password row opens G-32's sheet at `/you/account/password` (its Username sheet on the same URL); a cold load of that
   URL opens it over this page once the phone is known to be kept. -->
@@ -83,7 +83,7 @@
 	/** G-32 opens as a shallow sheet over this page (AR-32). */
 	async function openPassword(e: MouseEvent): Promise<void> {
 		e.preventDefault();
-		// Disabled until kept: the row has no link then, and opens nothing.
+		// Dimmed until kept: the row's tap says why then, and opens nothing.
 		if (!kept || !(await passwordSheet.load())) return;
 		openPasswordSheet();
 	}
@@ -141,8 +141,7 @@
 			<SettingsRow
 				label={hasLogin ? a.changePw : a.loginElsewhere}
 				helper={hasLogin ? a.changePwHint : undefined}
-				disabled={!kept}
-				describedBy={kept ? undefined : 'account-foot'}
+				tapReason={kept ? undefined : a.keepFirst}
 				control={{
 					kind: 'navigate',
 					href: '/you/account/password',
@@ -169,9 +168,6 @@
 		</SettingsGroup>
 	</div>
 
-	<!-- R5-42: no footnote at rest; the disabled row reads its reason. shortcut: screen-reader only until the
-	     disclosure kit's tap-for-reason toast (#3548 PR 1) lands, which shows it on a tap. -->
-	{#if !kept}<p id="account-foot" class="vh">{a.keepFirst}</p>{/if}
 	{#if passwordSheet.component && sheet === 'password'}
 		<passwordSheet.component onclose={closePassword} onusername={() => void openUsername()} />
 	{/if}

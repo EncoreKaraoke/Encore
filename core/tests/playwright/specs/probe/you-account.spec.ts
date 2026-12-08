@@ -13,7 +13,7 @@ const G31 = '[data-screen="G-31"]';
 const keep = (page: Page) => page.locator(G31).getByRole('switch', { name: a.keep });
 const plate = (page: Page) => page.locator(`${G31} [data-region="account-state"]`);
 /** The password row: a link once kept, an `<a>` with no href (so no link role) while disabled. */
-const pwRow = (page: Page) => page.locator(`${G31} a.setr`).filter({ hasText: a.loginElsewhere });
+const pwRow = (page: Page) => page.locator(`${G31} .setr`).filter({ hasText: a.loginElsewhere });
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g31-${name}.png`) });
 
 /** Every write to the D-34 account routes this page sends. */
@@ -63,8 +63,17 @@ test.describe('previewed', () => {
 		const pw = pwRow(page);
 		await expect(pw).toHaveAttribute('aria-disabled', 'true');
 		await expect(page.locator(`${G31} [data-region="footnote"]`)).toHaveCount(0);
-		// The disabled row still reads why, so a screen reader hears it.
+		// Lean P3: the dimmed row reads why, and a tap toasts it and opens no sheet. `force`: Playwright won't tap an
+		// aria-disabled control, which is the tap P3 answers.
 		await expect(pw).toHaveAccessibleDescription(new RegExp(a.keepFirst));
+		await expect(pw).not.toContainText(a.keepFirst);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.evaluate(() => delete document.documentElement.dataset.text);
+		await pw.click({ force: true });
+		await expect(page.locator('[data-sonner-toaster]').getByText(a.keepFirst)).toBeVisible();
+		await expect(page.locator('[data-sonner-toast]').filter({ hasText: a.keepFirst })).toHaveCSS('opacity', '1');
+		await shot(page, 'tap-reason-p390');
+		await expect(page).toHaveURL(/\/you\/account$/);
 		await expect(page.locator(G31).getByText(a.signOut)).toHaveCount(0);
 	});
 
