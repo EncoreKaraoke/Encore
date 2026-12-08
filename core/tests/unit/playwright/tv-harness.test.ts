@@ -57,6 +57,31 @@ test('core-tv-release: release branches and runs by hand size the plain build an
 	expect(job('../.github/workflows/ci.yml', 'core-gate')).not.toContain('core-tv-release');
 });
 
+// #3785: the `tv` project on a build with the server's fixture door and without the TV client's own branches.
+test('core-tv-lean: release branches and runs by hand run the tv project with ENCORE_TV_FIXTURES=0', () => {
+	const lean = job('../.github/workflows/ci.yml', 'core-tv-lean');
+	expect(lean).toContain(
+		"if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')"
+	);
+	expect(lean).toContain("ENCORE_TV_FIXTURES: '0'");
+	expect(lean).toContain("ENCORE_BUDGETS: ''");
+	const steps = [
+		'ENCORE_FIXTURES=1 bun run build',
+		"! grep -rlE 'encStageAudio' build/client",
+		'bun x playwright test --project=tv --shard='
+	];
+	const at = steps.map((s) => lean.indexOf(s));
+	expect(at.every((i) => i >= 0)).toBe(true);
+	expect(at).toEqual([...at].sort((a, b) => a - b));
+	expect(job('../.github/workflows/ci.yml', 'core-gate')).not.toContain('core-tv-lean');
+	const vite = read('vite.config.ts');
+	expect(vite).toContain("process.env.ENCORE_FIXTURES === '1' && process.env.ENCORE_TV_FIXTURES !== '0'");
+	for (const f of ['src/lib/tv/TvApp.svelte', 'src/lib/tv/stage/stageAudio.ts']) {
+		expect(read(f), f).toContain('__ENCORE_TV_FIXTURES__');
+		expect(read(f), f).not.toContain('__ENCORE_FIXTURES__');
+	}
+});
+
 // ENC-TVP-012: every TV leg is in core-gate, the required check; tv-perf is skipped (so passes) while budgets are off.
 test('ENC-TVP-012: tv-perf, tv-bundle and css-baseline are in core-gate; nightly keeps tv-perf.json', () => {
 	const gate = job('../.github/workflows/ci.yml', 'core-gate');

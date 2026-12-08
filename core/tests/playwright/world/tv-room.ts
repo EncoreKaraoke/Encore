@@ -6,6 +6,7 @@ import { expect } from './fixtures';
 import { setTvScale, TV_DPR, TV_VIEWPORT } from './tv';
 import { serveAudio, tone } from './audio';
 import { soundOn } from './sound-on';
+import { needsTvBranch } from './tv-branches';
 
 /** The fixture's stage song (FIXTURE_STAGE_AUDIO), which nothing serves: a tone for every TV, so a screen that mounts
  *  T-04 (Paused) logs no 404. On the context, so a spec's own `page.route` for it wins. */
@@ -60,6 +61,8 @@ export async function openTvRoom(
 		wav?: Buffer;
 	}
 ): Promise<TvRoom> {
+	if (o.state?.split(',').includes('T-07')) needsTvBranch('?state=T-07');
+	if (o.overrides?.drift) needsTvBranch('?drift=');
 	const ctx = await browser.newContext({
 		baseURL,
 		viewport: TV_VIEWPORT,

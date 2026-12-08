@@ -53,7 +53,8 @@ interface Graph {
 	tap: AnalyserNode;
 }
 
-declare const __ENCORE_FIXTURES__: boolean | undefined;
+// vite.config.ts `define`: true in dev and fixture builds, unless ENCORE_TV_FIXTURES=0 (#3785).
+declare const __ENCORE_TV_FIXTURES__: boolean | undefined;
 
 export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: StageAudioHooks) {
 	let graph: Graph | null = null;
@@ -114,7 +115,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			// Last: the capture, so nothing after it can throw and leave the element owned by a broken graph.
 			ctx.createMediaElementSource(el).connect(splitter);
 			graph = { ctx, guide, shifter, tap };
-			if (typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__)
+			if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__)
 				(globalThis as { encStageAudio?: Graph & { el: HTMLAudioElement } }).encStageAudio = { ...graph, el };
 			apply();
 		})();

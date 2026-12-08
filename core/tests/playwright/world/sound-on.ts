@@ -22,6 +22,9 @@ export function soundOn() {
 	window.AudioContext = class extends AudioContext {
 		constructor(o?: AudioContextOptions) {
 			super(o);
+			// The harness's own handle on the page's newest context, for `resumeStageAudio` on a build without
+			// stageAudio's `encStageAudio` (ENCORE_TV_FIXTURES=0, #3785).
+			(globalThis as { __soundOnContext?: AudioContext }).__soundOnContext = this;
 			const t = setInterval(() => {
 				if (this.state === 'closed') clearInterval(t);
 				else if (this.state === 'suspended' && !held.has(this) && navigator.userActivation?.hasBeenActive)

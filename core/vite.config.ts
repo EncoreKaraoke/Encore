@@ -26,9 +26,14 @@ export default defineConfig(({ command, isSsrBuild }) => ({
 	// `/^bun:/` is added there by patches/svelte-adapter-bun@1.0.1.patch.
 	ssr: { external: ['bun:sqlite'] },
 	// The dev fixture door (D-32) is compiled in only here; CI checks the default build carries no `/api/dev/`.
-	// The app's version (G-36's Version row) is package.json's.
+	// The TV client's own fixture branches (TvApp's `?state=` hold and `?drift=`, stageAudio's `encStageAudio`) ride
+	// on that, unless ENCORE_TV_FIXTURES=0 leaves them out: the door stays on, and the TV bundle is the one a TV loads
+	// (#3785, the `tv` project's release run). The app's version (G-36's Version row) is package.json's.
 	define: {
 		__ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1'),
+		__ENCORE_TV_FIXTURES__: JSON.stringify(
+			command === 'serve' || (process.env.ENCORE_FIXTURES === '1' && process.env.ENCORE_TV_FIXTURES !== '0')
+		),
 		__APP_VERSION__: JSON.stringify(pkg.version)
 	},
 	// Chrome 111 is the Android TV WebView floor (DS-04); newer CSS such as nesting is lowered at build (DS-15).

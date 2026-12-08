@@ -7,8 +7,13 @@ import type { LyricDoc } from '$lib/contract';
 import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/sound-on';
+import { needsTvBranch, TV_BRANCHES } from '../../world/tv-branches';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+// The ear is stageAudio's graph (`encStageAudio`), which an ENCORE_TV_FIXTURES=0 build leaves out: the tests that
+// listen to it skip there (#3785), and the stream watchdog's two run.
+const ear = () => needsTvBranch('encStageAudio');
 
 const STAGE = 'main.scene[data-screen="T-04"]';
 const A4 = 440;
@@ -17,6 +22,7 @@ const serve = (route: Route) => serveAudio(route, WAV);
 
 async function open(browser: Browser, baseURL: string, q: string, route: (r: Route) => unknown = serve) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	await ctx.addInitScript(soundOn);
 	const page = await ctx.newPage();
 	await page.route('**/media/fixture/stage.wav', route);
 	await page.goto(`/tv?ui=next&${q}`);
@@ -59,17 +65,28 @@ async function audible(page: Page): Promise<Ear> {
 	return b;
 }
 
+/** The song plays on: `audible` on a build with the ear; without it (ENCORE_TV_FIXTURES=0), the progress fill runs,
+ *  which follows the song clock. shortcut: no decoded bytes or RMS there; the ear's own tests cover those. */
+async function playsOn(page: Page): Promise<void> {
+	if (TV_BRANCHES) return void (await audible(page));
+	const fill = page.locator(`${STAGE} footer .fill`);
+	await expect
+		.poll(() => fill.evaluate((el) => el.getAnimations()[0]?.playState ?? 'none'), { timeout: 10_000 })
+		.toBe('running');
+}
+
 // Straight onto T-04 (`at=theo`): the path with no intro, where T-04's first `update` builds the graph itself.
 test('the song is real: decoded bytes climb, the output is not silent, and it is 440 Hz in key', async ({
 	browser,
 	world
 }) => {
+	ear();
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		const ear = await audible(page);
-		expect(ear.rms, 'not silent').toBeGreaterThan(0.02);
+		const heard = await audible(page);
+		expect(heard.rms, 'not silent').toBeGreaterThan(0.02);
 		// One analyser bin is under 6 Hz at 8192 points.
-		expect(Math.abs(ear.peakHz - A4)).toBeLessThan(8);
+		expect(Math.abs(heard.peakHz - A4)).toBeLessThan(8);
 		// The lyrics read the song clock the audio drives: a line is lit and moving.
 		await expect(page.locator(`${STAGE} .ly[data-role="cur"] .ly-wipe`)).toHaveCount(2, { timeout: 5_000 });
 	} finally {
@@ -84,6 +101,7 @@ for (const [what, to] of [
 	['a skip onto the next song', { at: 'theo', state: 'T-03' }]
 ] as const) {
 	test(`${what}: T-04 goes and the song stops with it`, async ({ browser, world }) => {
+		ear();
 		const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 		try {
 			await audible(page);
@@ -108,6 +126,7 @@ test('#3077: on the intro the graph is built and plays nothing; T-04 then plays 
 	browser,
 	world
 }) => {
+	ear();
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	try {
 		const page = await ctx.newPage();
@@ -119,21 +138,22 @@ test('#3077: on the intro the graph is built and plays nothing; T-04 then plays 
 		expect(await listen(page), 'nothing plays during the intro').toMatchObject({ paused: true, time: 0 });
 		await expect(page.locator(STAGE)).toBeVisible({ timeout: 15_000 });
 		await resumeStageAudio(page);
-		const ear = await audible(page);
-		expect(ear.rms, 'not silent').toBeGreaterThan(0.02);
-		expect(Math.abs(ear.peakHz - A4)).toBeLessThan(8);
+		const heard = await audible(page);
+		expect(heard.rms, 'not silent').toBeGreaterThan(0.02);
+		expect(Math.abs(heard.peakHz - A4)).toBeLessThan(8);
 	} finally {
 		await ctx.close();
 	}
 });
 
 test('TV-34: at key +2 the audio is two semitones up, in tune, at the same tempo', async ({ browser, world }) => {
+	ear();
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/key-up');
 	try {
-		const ear = await audible(page);
+		const heard = await audible(page);
 		const want = A4 * 2 ** (2 / 12);
-		expect(ear.rms, 'not silent').toBeGreaterThan(0.02);
-		expect(Math.abs(ear.peakHz - want) / want, `${ear.peakHz.toFixed(1)} Hz, want ${want.toFixed(1)}`).toBeLessThan(
+		expect(heard.rms, 'not silent').toBeGreaterThan(0.02);
+		expect(Math.abs(heard.peakHz - want) / want, `${heard.peakHz.toFixed(1)} Hz, want ${want.toFixed(1)}`).toBeLessThan(
 			0.015
 		);
 		// The tempo holds: the element still plays at rate 1, so 1.5 s of song took 1.5 s.
@@ -168,6 +188,7 @@ test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room
 	browser,
 	world
 }) => {
+	ear();
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	// The TV's own clock, both readings of it, 30 s ahead of the box's.
 	await ctx.addInitScript(() => {
@@ -194,9 +215,9 @@ test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room
 		// The first pongs give the page the box's time, and the song moves to the room's place; then it stays there.
 		const off = async () => {
 			const s = stage;
-			const ear = await listen(page);
-			if (!s || !ear) return Infinity;
-			return Math.abs(ear.time - (s.positionSec + (Date.now() - Date.parse(s.positionAt)) / 1000));
+			const now = await listen(page);
+			if (!s || !now) return Infinity;
+			return Math.abs(now.time - (s.positionSec + (Date.now() - Date.parse(s.positionAt)) / 1000));
 		};
 		await expect.poll(off, { timeout: 8_000, message: "on the room's playhead" }).toBeLessThan(0.5);
 		await audible(page);
@@ -225,6 +246,7 @@ test('#3585: a hidden TV plays the song on, its context running; shown again, th
 	browser,
 	world
 }) => {
+	ear();
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	// The page's visibility, as the lifecycle spec drives it: document.hidden and the event the lifecycle listens to.
 	await ctx.addInitScript(() => {
@@ -265,8 +287,8 @@ test('#3585: a hidden TV plays the song on, its context running; shown again, th
 		await page.waitForTimeout(2_000);
 		expect((await listen(page))!.time - before, 'the song advances while hidden').toBeGreaterThan(1.5);
 		await show(false);
-		const ear = await audible(page);
-		expect(ear.rms, 'not silent once shown').toBeGreaterThan(0.02);
+		const shown = await audible(page);
+		expect(shown.rms, 'not silent once shown').toBeGreaterThan(0.02);
 		// Shown again, the lit row is the one the song is in, and its wipe is at the song's place in it: the row starts
 		// at its first word's time (the latest one at or before the song's place), and the wipe's `currentTime` is the
 		// time since then (lyricsEngine's `rowMs`). The element leads the song clock by the output delay, within 250 ms.
@@ -295,6 +317,7 @@ test('a `stalled` fetch while the song plays on from its buffer reloads nothing 
 	browser,
 	world
 }) => {
+	ear();
 	test.setTimeout(60_000);
 	let asked = 0;
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', (r) => ((asked += 1), serve(r)));
@@ -359,7 +382,7 @@ test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song 
 		expect(stalls, 'the stall came mid-song').toBe(1);
 		// The watchdog's reload, 4 s into the stall; then the song plays on from it.
 		await expect.poll(() => reloads, { timeout: 6_000, message: 'reloaded' }).toBe(1);
-		await audible(page);
+		await playsOn(page);
 		expect(reloads, 'reloaded once').toBe(1);
 		await expect(page.locator(`${STAGE} .tag`)).toHaveCount(0, { timeout: 3_000 });
 		expect(failed).toEqual([]);
@@ -385,7 +408,7 @@ test("#3640: a seek whose range hangs holds the progress once Catching up shows;
 	const fill = page.locator(`${STAGE} footer .fill`);
 	const playState = () => fill.evaluate((el) => el.getAnimations()[0]?.playState ?? 'none');
 	try {
-		await audible(page);
+		await playsOn(page);
 		expect(await playState()).toBe('running');
 		// The room seeks to its last 15 s (the fixture door's `soon`), where the file never comes.
 		const res = await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/soon' } });

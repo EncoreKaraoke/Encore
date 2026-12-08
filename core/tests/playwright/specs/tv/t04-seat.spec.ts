@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
+import { needsTvBranch } from '../../world/tv-branches';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
 
@@ -19,6 +20,8 @@ test('T-04: a copy made the room`s TV, and the reverse, keeps its stage and lyri
 	browser,
 	world
 }) => {
+	// Whether the page's player plays is read off stageAudio's graph; its `<audio>` element is not in the DOM.
+	needsTvBranch('encStageAudio');
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
 	await ctx.addInitScript(soundOn);
 	// Every T-04 part the page ever drops, counted from before the page's first script.
