@@ -135,7 +135,7 @@
 				{#if next.status === 'picking'}
 					<em>{t.tv.line.picking}</em>
 				{:else if next.song}
-					<bdi class="clamp" data-artist={` - ${next.song.artist}`}>{next.song.title}</bdi>
+					<bdi class="clamp" data-artist={t.tv.t03.byArtist(next.song.artist)}>{next.song.title}</bdi>
 				{/if}
 			</p>
 		{/if}
