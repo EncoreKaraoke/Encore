@@ -4,6 +4,7 @@ import type { Phase, RoomControl } from '$lib/contract';
 import type { NoticeArgs } from './keys';
 import { ord, plural } from './format';
 import { enError } from './en-error';
+import { enSongTags } from './en-song-tags';
 import { keepDots } from './sep';
 
 const people = (n: number) => plural(n, 'person', 'people');
@@ -1106,14 +1107,7 @@ export const en = keepDots({
 			doneLabel: (title: string, artist: string) => `Added ${title}, ${artist}`,
 			done: 'Added'
 		},
-		tag: {
-			prep: '2 min to get ready',
-			prepLabel: 'Takes about 2 minutes to get ready',
-			cant: "Can't make tonight",
-			held: 'On hold',
-			duet: 'Duet',
-			sung: (n: number) => `Sung ${n}× here`
-		},
+		tag: enSongTags,
 		// ── G-10 Song sheet (§8) ──
 		sheetLabel: (title: string, artist: string) => `${title}, ${artist}`,
 		sub: (artist: string, year: number | undefined, len: string) => [artist, year, len].filter(Boolean).join(' · '),
