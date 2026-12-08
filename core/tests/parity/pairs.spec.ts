@@ -490,14 +490,12 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
-// The lean prototype keeps three emptied elements, each one gap the app's spec doesn't have; the pin PR (#3548 row 14)
-// drops them.
-const G01_HELP_GAP =
-	"the lean prototype keeps the name's emptied help `<span>` (app.js:306), a gap under the field; the app's colour card sits that much higher";
-const G01_LEAD_GAP =
-	"the lean prototype keeps the colour view's emptied lead `<p>` (app.js:333), a gap above the swatches; the app's sit that much higher";
-const G03_BODY_GAP =
-	"the lean prototype keeps Welcome back's emptied body `<p>` (app.js:966), a gap under the sign; centred wide, the app's column is that much shorter";
+// The lean prototype keeps three emptied elements from the copy cuts, each one gap the app's spec doesn't have; the
+// ui-lean-3 re-vendor (#3690) removes them and clears these marks.
+const LEAN3 = 'until #3690 (the ui-lean-3 re-vendor)';
+const G01_HELP_GAP = `the lean prototype keeps the name's emptied help \`<span>\` (app.js:306), a gap under the field; the app's colour card sits that much higher, ${LEAN3}`;
+const G01_LEAD_GAP = `the lean prototype keeps the colour view's emptied lead \`<p>\` (app.js:333), a gap above the swatches; the app's sit that much higher, ${LEAN3}`;
+const G03_BODY_GAP = `the lean prototype keeps Welcome back's emptied body \`<p>\` (app.js:966), a gap under the sign; centred wide, the app's column is that much shorter, ${LEAN3}`;
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'G-01 Default (name empty)': Object.fromEntries(
