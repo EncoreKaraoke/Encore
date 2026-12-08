@@ -2,7 +2,7 @@
 import type { PersonRef } from './roles';
 import type { JobKind, JobType, Slot, Song } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
-import type { ModelInfo, WorkerCatalogue } from './core/events';
+import type { ModelInfo, ProfileSetting, WorkerCatalogue } from './core/events';
 import type { LyricsNote } from './core/types';
 
 /** How a remake runs (D-15 B9): the profile's, the best model a worker reported, only one worker, or one stems pair.
@@ -211,6 +211,21 @@ export interface AttemptRow {
 	error?: string;
 	reason?: 'out-of-memory' | 'hung' | 'worker-lost' | 'rate-limited' | 'removed' | 'silent' | 'other';
 	stages?: { name: string; ms: number }[];
+	/** The worker's boot settings this step used (`WorkerProfile`); each absent when the worker did not say. */
+	settings?: AttemptSettings;
+	/** Which `PROFILE_SETTINGS` were set by hand; absent when the worker did not say, `[]` when all were picked. */
+	handSet?: ProfileSetting[];
+}
+
+/** `AttemptRow.settings`: jobs at once on every step, demucs's on stems, whisper's and voice detection's on lyrics. */
+export interface AttemptSettings {
+	concurrency?: number;
+	demucsJobs?: number;
+	warmSeparator?: boolean;
+	vadThreads?: number;
+	asrCompute?: string;
+	asrThreads?: number;
+	asrBatch?: number;
 }
 
 /** Where one song's pick-to-ready went, in seconds: waiting (queue, gaps, failed tries), download, stems, lyrics. */

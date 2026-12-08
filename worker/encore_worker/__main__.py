@@ -56,6 +56,7 @@ def _transcriber(config: Config, device: str, checkpoint: str) -> ml.WhisperTran
         checkpoint=checkpoint,
         compute=config.asr_compute,
         vad_threads=config.vad_threads or 0,
+        # These fallbacks serve only a Config built directly (tests, the bench): `main` has resolved both.
         asr_threads=config.asr_threads or hardware.ASR_THREADS_CAP,
         batch_size=config.asr_batch or hardware.ASR_BATCH,
     )

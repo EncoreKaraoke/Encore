@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7b87cdcf-f424-4850-8910-8fe3cb842c0c",
+  "id": "5b1adfd0-c5a3-4ebc-94b0-a5a1a31f4c5d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -704,6 +704,20 @@
         },
         "warm_separator": {
           "name": "warm_separator",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asr_threads": {
+          "name": "asr_threads",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asr_batch": {
+          "name": "asr_batch",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

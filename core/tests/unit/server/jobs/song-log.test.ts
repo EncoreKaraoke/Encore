@@ -49,6 +49,8 @@ function attempt(over: Partial<JobAttempt>): JobAttempt {
 		handSet: null,
 		vadThreads: null,
 		warmSeparator: null,
+		asrThreads: null,
+		asrBatch: null,
 		...over
 	};
 }
@@ -93,6 +95,32 @@ describe('songLog', () => {
 		const ctx = { nameOf: (w: string) => (w === 'w2' ? 'Kitchen laptop' : 'Stage GPU') };
 		const log = songLog({ ...deps([old, oom, hung]), ctx: { ...deps([]).ctx, ...ctx } }, 'm1');
 		expect(log?.failure).toMatchObject({ worker: 'Stage GPU', reason: 'out-of-memory' });
+	});
+
+	test("each attempt carries its own step's boot settings and what was set by hand; an older worker's none", () => {
+		const profile = {
+			concurrency: 2,
+			demucsJobs: 3,
+			warmSeparator: true,
+			vadThreads: 4,
+			asrCompute: 'int8',
+			asrThreads: 8,
+			asrBatch: 4
+		};
+		const stems = attempt({ ...profile, handSet: 'demucsJobs,asrThreads' });
+		const align = attempt({ ...profile, id: 'a2', jobId: 'j2', jobType: 'align', enqueuedAt: T0 + 5_000, handSet: '' });
+		const old = attempt({ id: 'a3', jobId: 'j3', enqueuedAt: T0 + 9_000 });
+		const rows = songLog(deps([stems, align, old]), 'm1')!.attempts;
+		const by = (id: string) => rows.find((r) => r.id === id)!;
+		expect([by('a1').settings, by('a1').handSet]).toEqual([
+			{ concurrency: 2, demucsJobs: 3, warmSeparator: true },
+			['demucsJobs', 'asrThreads']
+		]);
+		expect([by('a2').settings, by('a2').handSet]).toEqual([
+			{ concurrency: 2, vadThreads: 4, asrCompute: 'int8', asrThreads: 8, asrBatch: 4 },
+			[]
+		]);
+		expect([by('a3').settings, by('a3').handSet]).toEqual([undefined, undefined]);
 	});
 
 	test('a song not in the library has no log', () => {

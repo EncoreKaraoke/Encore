@@ -233,6 +233,8 @@ export type WorkerMessage =
 			vadThreads?: unknown;
 			demucsJobs?: unknown;
 			asrCompute?: unknown;
+			asrThreads?: unknown;
+			asrBatch?: unknown;
 			warmup?: unknown;
 			warmSeparator?: unknown;
 			handSet?: unknown;
@@ -394,6 +396,9 @@ export interface WorkerProfile {
 	concurrency?: number;
 	/** whisper's compute type, one of `ASR_COMPUTE_TYPES`. */
 	asrCompute?: string;
+	/** whisper's CTranslate2 threads, and how many voice segments it decodes at once. */
+	asrThreads?: number;
+	asrBatch?: number;
 	/** Whether the worker loads its models right after boot. */
 	warmup?: boolean;
 	/** Whether torch demucs stays loaded between songs, so a stems attempt skips the model load. */
@@ -412,6 +417,8 @@ export const PROFILE_SETTINGS = [
 	'demucsJobs',
 	'concurrency',
 	'asrCompute',
+	'asrThreads',
+	'asrBatch',
 	'warmup',
 	'warmSeparator'
 ] as const;

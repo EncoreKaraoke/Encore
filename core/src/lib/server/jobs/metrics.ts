@@ -231,6 +231,8 @@ const CSV_COLUMNS = [
 	'demucsJobs',
 	'asrCompute',
 	'warmSeparator',
+	'asrThreads',
+	'asrBatch',
 	'handSet',
 	'asrModel',
 	'syncMode',

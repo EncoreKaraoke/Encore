@@ -359,6 +359,9 @@ export interface JobAttempt {
 	/** Whether the worker kept torch demucs loaded between songs (`WorkerProfile.warmSeparator`), stamped like
 	 *  `threads`, since a warm stems attempt skips the model load; null from a worker that did not say. */
 	warmSeparator: boolean | null;
+	/** whisper's CTranslate2 threads and batch (`WorkerProfile.asrThreads`, `asrBatch`), stamped like `threads`. */
+	asrThreads: number | null;
+	asrBatch: number | null;
 	/** The profile settings set by hand, comma-joined `PROFILE_SETTINGS` names; '' means all were picked and
 	 *  null that the worker did not say. Parse with `attemptHandSet()`. */
 	handSet: string | null;

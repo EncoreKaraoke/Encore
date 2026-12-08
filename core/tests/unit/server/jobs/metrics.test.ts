@@ -39,6 +39,8 @@ function attempt(over: Partial<JobAttempt> = {}): JobAttempt {
 		handSet: null,
 		vadThreads: null,
 		warmSeparator: null,
+		asrThreads: null,
+		asrBatch: null,
 		...over
 	};
 }
