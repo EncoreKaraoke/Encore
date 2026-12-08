@@ -175,8 +175,9 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${CHECKS} [data-check]`).first()).toBeVisible();
 		await expect(page.locator(NEXT).getByRole('button')).toBeHidden();
 		const fold = page.locator(`${CHECKS} details`).filter({ hasText: /^\d+ ready/ });
-		const ready = await fold.count();
-		if (ready) await expect(fold.locator('[data-check]').first()).toBeHidden();
+		// The split always folds its ready rows (the world has one): a missing fold fails, not skips.
+		await expect(fold).toHaveCount(1);
+		await expect(fold.locator('[data-check]').first()).toBeHidden();
 		await shot(page, 'h04-1280x800');
 		await page.setViewportSize({ width: 768, height: 1024 });
 		await shot(page, 'h04-768x1024');
