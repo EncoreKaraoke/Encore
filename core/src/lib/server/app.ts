@@ -76,7 +76,7 @@ import { SearchLog } from './songs/search-log';
 import { LyricsReports } from './songs/lyrics-reports';
 import { createSigner, type Signer } from './signed-token';
 import { RoomChecks } from './checks/service';
-import { SavedWorkers } from './jobs/saved-workers';
+import { dailyWorkerPrune, SavedWorkers } from './jobs/saved-workers';
 import { liveConfigFor } from './jobs/model-settings';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { onStaged, partyStarted, settleEndAfter, stageHeld } from './nights/night-end';
@@ -777,6 +777,7 @@ export function getApp(): EncoreApp {
 	let lastAttemptPrune = 0;
 	let personPrune: (() => void) | null = null;
 	let nightSweep: (() => void) | null = null;
+	let workerPrune: (() => void) | null = null;
 	// A lease expiry may have changed capacity, so redispatch.
 	const reaper = new JobReaper(jobs, {
 		onReaped: () => workerHub.dispatch(),
@@ -794,6 +795,12 @@ export function getApp(): EncoreApp {
 			// Daily as well as at boot, so a core that runs for months still drops people whose phones all went idle.
 			(personPrune ??= dailyPersonPrune(app, now))();
 			(nightSweep ??= dailyNightSweep(app, now))();
+			(workerPrune ??= dailyWorkerPrune(
+				savedWorkers,
+				(id) => !!workers.get(id),
+				now,
+				() => app.now()
+			))();
 			// Every tick: an unused grace's salt must not outlive its window (docs/SERVER.md#kept-people).
 			app.people.clearExpiredGrace(now);
 		},

@@ -50,6 +50,7 @@ export interface ForgetUndo {
 	id: string;
 }
 export const WORKER_ROWS_MAX = 64;
+const DAY_MS = 86_400_000;
 const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
 const GPU = new Set(['cuda', 'rocm', 'xpu', 'mps']);
 /** A worker whose accelerator is a GPU (A-07's device badge, D-15 B6's routing). */
@@ -276,4 +277,43 @@ export class SavedWorkers {
 			.returning({ id: workers.id })
 			.all().length;
 	}
+
+	/** #3668: stamps every connected worker seen at `now`, so a crash (no `left`) leaves it at most a day stale, then
+	 *  deletes the others last seen `WORKER_OFFLINE_KEEP_MS` ago. A forgotten row is left to `purge` and its Undo. */
+	pruneOffline(now: number, live: (workerId: string) => boolean): number {
+		const rows = this.#db
+			.select({ id: workers.id, lastSeen: workers.lastSeen })
+			.from(workers)
+			.where(isNull(workers.forgottenAt))
+			.all();
+		let n = 0;
+		for (const w of rows) {
+			if (live(w.id)) this.#db.update(workers).set({ lastSeen: now }).where(eq(workers.id, w.id)).run();
+			else if (w.lastSeen <= now - WORKER_OFFLINE_KEEP_MS) {
+				this.#db.delete(workers).where(eq(workers.id, w.id)).run();
+				n++;
+			}
+		}
+		return n;
+	}
+}
+
+/** How long an offline worker stays on A-07 before the daily prune drops it (#3668). */
+export const WORKER_OFFLINE_KEEP_MS = 30 * DAY_MS;
+
+/** For the periodic tick: `pruneOffline` at most once a day, the first a day after `since`, so a worker online across a
+ *  core restart has said hello again first (its `last_seen` is its old hello until then). */
+export function dailyWorkerPrune(
+	saved: Pick<SavedWorkers, 'pruneOffline'>,
+	live: (workerId: string) => boolean,
+	since: number,
+	now: () => number
+): () => void {
+	let last = since;
+	return () => {
+		if (now() - last < DAY_MS) return;
+		last = now();
+		const n = saved.pruneOffline(last, live);
+		if (n) console.log(`[core] dropped ${n} saved worker(s) offline for 30 days`);
+	};
 }
