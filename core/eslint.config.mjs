@@ -145,6 +145,6 @@ export default tseslint.config(
 		}
 	},
 
-	// No @lucide/svelte barrel import anywhere (DS-20).
-	iconRules
+	// No @lucide/svelte barrel import anywhere (DS-20), and sonner only through $lib/ui/toast (#1309).
+	...iconRules
 );

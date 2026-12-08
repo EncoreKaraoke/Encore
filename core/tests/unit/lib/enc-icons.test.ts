@@ -100,7 +100,7 @@ describe('DS-20 no @lucide/svelte barrel', () => {
 	const config: Linter.Config[] = [
 		{ files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
 		{ files: ['**/*.svelte'], languageOptions: { parser: svelteParser, parserOptions: { parser: tseslint.parser } } },
-		iconRules
+		...iconRules
 	];
 	const ids = (file: string, code: string) =>
 		linter.verify(code, config, { filename: at(file) }).map((m) => `${m.ruleId}:${m.severity}`);

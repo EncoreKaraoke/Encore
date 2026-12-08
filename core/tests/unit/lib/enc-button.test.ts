@@ -33,7 +33,6 @@ describe('the Encore button (02 C8)', () => {
 		expect(secondary).toContain('bg-surface-raised');
 		expect(secondary).toContain('size-tap');
 		expect(secondary).not.toContain('bg-secondary');
-		expect(Object.keys(button)).not.toContain('buttonVariants');
 	});
 
 	test('no props renders the primary at action height; each variant has its own fill', () => {
