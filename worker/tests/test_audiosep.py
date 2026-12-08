@@ -129,10 +129,12 @@ def test_no_callback_is_not_an_error() -> None:
 def test_an_unknown_token_is_refused_at_construction() -> None:
     """Before any audio is touched. A token valid on another box means a different audio-separator version
     is installed there, and the message says so — otherwise this looks like a corrupt job."""
-    from encore_worker.adapters.separate import SeparationFailed
+    from encore_worker.adapters.separate import UnknownModel
 
-    with pytest.raises(SeparationFailed, match="unknown zoo model"):
+    with pytest.raises(UnknownModel, match="unknown zoo model") as refused:
         audiosep.ZooSeparator(token="not-a-real-model-token", model_file_dir="/tmp/nope")
+    # The same token fails the same way on every attempt (#3916).
+    assert refused.value.retryable is False
 
 
 # ── refusing to publish something it cannot identify ─────────────────────────────────────────────
@@ -151,7 +153,7 @@ def test_two_stems_it_cannot_tell_apart_are_refused(tmp_path: object) -> None:
 
     Non-retryable by nature: re-running a multi-minute inference reaches the same verdict.
     """
-    from encore_worker.adapters.separate import SeparationFailed
+    from encore_worker.adapters.separate import SeparationRefused
 
     models = catalogue_or_skip()
     out = str(tmp_path)
@@ -159,8 +161,9 @@ def test_two_stems_it_cannot_tell_apart_are_refused(tmp_path: object) -> None:
     a = write(os.path.join(out, "x_(Vocals)_m.wav"), both)
     b = write(os.path.join(out, "x_(Instrumental)_m.wav"), both)
 
-    with pytest.raises(SeparationFailed, match="too similar to tell apart"):
+    with pytest.raises(SeparationRefused, match="too similar to tell apart") as refused:
         _a_separator(models)._roles_of([a, b])
+    assert refused.value.retryable is False
 
 
 @needs_zoo

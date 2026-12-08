@@ -364,6 +364,12 @@ def resolve_roformer_slug(token: str | None, default: str = DEFAULT_ROFORMER_MOD
     slug = ROFORMER_MODELS.get(chosen)
     if slug is None:
         raise UnknownModel(f"unknown roformer model {chosen!r}; expected one of {sorted(ROFORMER_MODELS)}")
+    # Kept in the map so old attempt rows resolve, but its stems were never measured, so every run would end
+    # in SeparationFailed after the whole separation (#3916). Refused here, before any work, not retried.
+    if roformer_stem_roles(slug) == UNMEASURED_STEMS:
+        raise UnknownModel(
+            f"roformer model {chosen!r} has no measured stem roles, so this worker cannot run it"
+        )
     return slug
 
 
@@ -499,6 +505,12 @@ class SeparationFailed(RuntimeError):
     """
 
     retryable = True
+
+
+class SeparationRefused(SeparationFailed):
+    """The engine ran and its output can never be used, the same on every attempt (#3916). NOT retryable."""
+
+    retryable = False
 
 
 def build_separator(
