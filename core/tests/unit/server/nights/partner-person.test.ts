@@ -51,3 +51,33 @@ test('#3883 merge: a duet the merged-away person sang as partner becomes the sur
 	const mine = log.historyOf({ singerId: 'ana-new', personId: b.id }, T0 + 7 * DAY);
 	expect(mine.map(({ p }) => p.entryId)).toEqual(['e1']);
 });
+
+test('merge: tonight’s Delete history, still waiting on the night’s end, holds for the surviving person', () => {
+	const db = migratedDb();
+	const people = new PeopleRepository(db);
+	const log = new NightLog(db);
+	const a = people.create('Ana (old phone)', 1, T0).person;
+	const b = people.create('Ana', 1, T0).person;
+	log.record(
+		{
+			roomId: 'r1',
+			singerId: 'ana-old',
+			personId: a.id,
+			mediaId: 'm1',
+			entryId: 'e1',
+			startedAt: T0,
+			endedAt: T0 + 120_000,
+			end: 'finished',
+			keyShift: 0,
+			guideLevel: null,
+			partnerSingerId: null,
+			partnerPersonId: null
+		},
+		{ keyChanges: 0, cheerers: new Map() }
+	);
+	// Tonight is still on, so its row waits for the end; "You sang last time" already leaves it out (D-10).
+	log.deleteFor({ singerId: 'ana-old', personId: a.id }, 'r1', T0 + 200_000);
+	people.merge(a.id, b.id);
+	log.movePerson(a.id, b.id);
+	expect(log.lastNightSongs(b.id, 'another-night')).toEqual([]);
+});

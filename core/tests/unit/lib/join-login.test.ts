@@ -1,13 +1,37 @@
-// G-04: what a login answer means, and the D-32 plates.
+// G-04: what a login or reset answer means, and the D-32 plates.
 import { expect, test } from 'bun:test';
 import { fixtureLoginPlate, loginOutcome } from '$lib/client/join/login';
+import { request } from '$lib/party/api';
 
-test('a login answer: in, wrong (401, one answer for name and password), locked, else an error', () => {
-	expect(loginOutcome(200)).toBe('in');
-	expect(loginOutcome(401)).toBe('wrong');
-	expect(loginOutcome(429)).toBe('locked');
-	expect(loginOutcome(400)).toBe('error');
-	expect(loginOutcome(500)).toBe('error');
+/** The answer as the sheet reads it: through the typed client (#3993). `null`: no network. */
+const answer = (status: number, body: string | null) =>
+	request('/api/account/login', { method: 'POST' }, (async () => {
+		if (body === null) throw new TypeError('Failed to fetch');
+		return new Response(body, { status });
+	}) as unknown as typeof fetch);
+const fail = (code: string) => JSON.stringify({ ok: false, code, retryable: false });
+const plain = JSON.stringify({ error: 'x' });
+
+test('a login answer: in, wrong (401, one answer for name and password), locked, else an error', async () => {
+	const login = async (status: number, body: string | null) => loginOutcome(await answer(status, body), false);
+	expect(await login(200, JSON.stringify({ ok: true, data: { person: { name: 'Ana', slot: 1 } } }))).toBe('in');
+	expect(await login(401, fail('bad_login'))).toBe('wrong');
+	expect(await login(429, fail('rate_limited'))).toBe('locked');
+	expect(await login(400, fail('bad_request'))).toBe('error');
+	expect(await login(500, fail('internal'))).toBe('error');
+	// #3993: a page that isn't an API answer is decided by its status; no network is its own plate.
+	expect(await login(503, '<html>')).toBe('error');
+	expect(await login(0, null)).toBe('unsent');
+});
+
+test('#3993 a reset’s plain answers: in, a wrong code, locked, the password rule (400), else an error', async () => {
+	const reset = async (status: number, body: string | null) => loginOutcome(await answer(status, body), true);
+	expect(await reset(200, JSON.stringify({ person: { displayName: 'Ana' } }))).toBe('in');
+	expect(await reset(401, plain)).toBe('wrongCode');
+	expect(await reset(429, plain)).toBe('locked');
+	expect(await reset(400, plain)).toBe('rule');
+	expect(await reset(502, '<html>')).toBe('error');
+	expect(await reset(0, null)).toBe('unsent');
 });
 
 test('?state=login-error and login-locked set the plate; nothing else does', () => {
