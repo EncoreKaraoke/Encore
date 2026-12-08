@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
-import type { ClientEvent, ClientFrame } from '$lib/contract';
+import type { ClientEvent, ClientFrame, ServerFrame } from '$lib/contract';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
@@ -304,10 +304,12 @@ describe('one protocol, one API surface (05 phase 3)', () => {
 	test('the client frame guard keeps no version field, and the frame types declare none', () => {
 		const hello = parseClientFrame({ t: 'hello', v: 2, version: 2 });
 		expect(hello.ok && hello.frame).toEqual({ t: 'hello' });
-		// The frame types: a hello with a version is no ClientFrame (typecheck:tests).
-		// @ts-expect-error a ClientFrame declares no version field
-		const versioned: ClientFrame = { t: 'hello', v: 2 };
-		expect(versioned.t).toBe('hello');
+		// The frame types: no member of either union, in either direction, declares one (typecheck:tests). A key added
+		// to any frame makes `Versioned` that key, and the `true` below no longer fits.
+		type KeysOf<U> = U extends unknown ? keyof U : never;
+		type Versioned = Extract<KeysOf<ClientFrame | ServerFrame>, 'v' | 'version' | 'protocol'>;
+		const none: [Versioned] extends [never] ? true : Versioned = true;
+		expect(none).toBe(true);
 	});
 
 	test('no path under /api/ is versioned', () => {

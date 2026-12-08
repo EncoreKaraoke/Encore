@@ -29,8 +29,21 @@ const toast = [
 	}))
 ];
 
+const adminSessionImport = {
+	// esquery's regex ends at the first `/`, so the path's slash is `\x2f`.
+	selector: 'ImportExpression[source.value=/(^|\\x2f)(admin\\x2fsession|host-check)(\\.[jt]s)?$/]',
+	message: 'API-07: only ws/admin.ts reads the admin session or the host check.'
+};
+
 export const iconRules = [
 	{ rules: { 'no-restricted-syntax': ['error', ...barrel, ...toast] } },
 	// The wrapper itself is the one importer of sonner's `toast`.
-	{ files: ['src/lib/ui/toast.ts'], rules: { 'no-restricted-syntax': ['error', ...barrel] } }
+	{ files: ['src/lib/ui/toast.ts'], rules: { 'no-restricted-syntax': ['error', ...barrel] } },
+	// API-07: `no-restricted-imports` (eslint-surfaces.mjs) sees only static imports, so a room socket or realtime
+	// module's `import()` of the admin session or the host check is refused here, beside the barrel and toast entries.
+	{
+		files: ['src/lib/server/ws/**', 'src/lib/server/realtime/**'],
+		ignores: ['src/lib/server/ws/admin.ts'],
+		rules: { 'no-restricted-syntax': ['error', ...barrel, ...toast, adminSessionImport] }
+	}
 ];
