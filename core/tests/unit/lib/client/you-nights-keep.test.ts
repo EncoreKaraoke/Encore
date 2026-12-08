@@ -1,7 +1,8 @@
 // G-33's Keep my nights switch (#4018). Keep off answers the list empty while the kept nights stay, so turning it back
 // on reads the list again; turning it off reads nothing; a refusal throws for C13's optimistic toggle to undo.
 import { afterEach, expect, test } from 'bun:test';
-import { forgetNights, saveKeep } from '$lib/client/you/nights';
+import { get } from 'svelte/store';
+import { forgetNights, loadNights, nightsCount, nightsCountLabel, saveKeep } from '$lib/client/you/nights';
 import type { MeNights } from '$lib/contract/nights';
 
 afterEach(() => forgetNights());
@@ -35,6 +36,29 @@ test('Keep off reads nothing more; a refusal throws', async () => {
 	expect(seen).toEqual(['PUT /api/me/nights/keep']);
 	const refused = fake({ 'PUT /api/me/nights/keep': { ok: false, code: 'internal', retryable: true } });
 	await expect(saveKeep('theo', true, OFF, refused)).rejects.toMatchObject({ ok: false, code: 'internal' });
+});
+
+test('#4037: Keep off sets G-29’s cached count to 0 for that singer', async () => {
+	await loadNights('theo', fake({ 'GET /api/me/nights': { ok: true, data: KEPT } }));
+	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('2');
+	await saveKeep('theo', false, KEPT, fake({ 'PUT /api/me/nights/keep': { ok: true, data: { keep: false } } }));
+	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('0');
+});
+
+test('#4037: a quick on-then-off drops the list read Keep on started; neither the page nor the count takes it', async () => {
+	let land = (_: Response) => {};
+	const on = (async (input: RequestInfo | URL, init?: RequestInit) =>
+		init?.method === 'PUT'
+			? new Response(JSON.stringify({ ok: true, data: { keep: true } }))
+			: new Promise<Response>((r) => (land = r))) as unknown as typeof fetch;
+	const first = saveKeep('theo', true, OFF, on);
+	// Let Keep on's PUT land and its list read start.
+	await new Promise((r) => setTimeout(r, 0));
+	const off = fake({ 'PUT /api/me/nights/keep': { ok: true, data: { keep: false } } });
+	expect(await saveKeep('theo', false, OFF, off)).toEqual(OFF);
+	land(new Response(JSON.stringify({ ok: true, data: KEPT })));
+	expect(await first).toBeNull();
+	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('0');
 });
 
 test('Keep on landed but the list read failed: the switch shows on, with the list it had', async () => {
