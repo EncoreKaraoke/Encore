@@ -35,6 +35,8 @@ class FakeDbos:
         self.listed: list[dict[str, Any]] = []
         self.deleted: list[str] = []
         self.deletes: list[list[str]] = []
+        #: Delete calls that succeed before every later one raises; None never raises.
+        self.fail_after: int | None = None
         #: A run's `created_at` in epoch seconds; an unlisted run is from the epoch, so always old.
         self.created: dict[str, float] = {}
         self._pinned: str | None = None
@@ -67,8 +69,12 @@ class FakeDbos:
         ]
 
     async def delete_workflows_async(self, workflow_ids: list[str]) -> None:
+        if self.fail_after is not None and len(self.deletes) >= self.fail_after:
+            raise RuntimeError("system database went away")
         self.deletes.append(list(workflow_ids))
         self.deleted.extend(workflow_ids)
+        for wid in workflow_ids:
+            self.runs.pop(wid, None)
 
     async def cancel_workflow_async(self, workflow_id: str) -> None:
         self.cancelled.append(workflow_id)
@@ -187,12 +193,43 @@ async def test_prune_never_splits_a_jobs_fork_chain(fake: FakeDbos) -> None:
     assert sorted(fake.deleted) == ["j3", "j3~requeue-1"]
 
 
-async def test_prune_deletes_in_batches(fake: FakeDbos, monkeypatch: pytest.MonkeyPatch) -> None:
-    """DBOS logs every id it deletes on one line."""
+def _chain(job: str, forks: int) -> dict[str, tuple[str, object]]:
+    runs: dict[str, tuple[str, object]] = {job: ("ERROR", None)}
+    runs.update({f"{job}~requeue-{n}": ("ERROR", None) for n in range(1, forks + 1)})
+    return runs
+
+
+async def test_prune_deletes_a_chain_newest_first_in_batches(
+    fake: FakeDbos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DBOS logs every id it deletes on one line, so batches; and newest first, as the next test pins."""
     monkeypatch.setattr(durable, "_PRUNE_BATCH", 2)
-    fake.runs.update({f"j{n}": ("SUCCESS", None) for n in range(5)})
+    fake.runs.update(_chain("j1", 4))
     assert await durable.prune(keep_sec=3600.0, now=7200.0) == 5
-    assert [len(batch) for batch in fake.deletes] == [2, 2, 1]
+    assert fake.deletes == [
+        ["j1~requeue-4", "j1~requeue-3"],
+        ["j1~requeue-2", "j1~requeue-1"],
+        ["j1"],
+    ]
+
+
+async def test_a_prune_cut_short_leaves_each_chain_walkable_and_keeps_what_it_did(
+    fake: FakeDbos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A delete that fails (or the bound cancelling it) mid-chain must leave `J … J~requeue-k`, never forks
+    without their root, which `_run_id` would walk past to fork a stale run. A job finished before the cut
+    stays deleted, so a first prune too long for one pass still gets through over several."""
+    monkeypatch.setattr(durable, "_PRUNE_BATCH", 2)
+    fake.runs.update(_chain("j1", 0) | _chain("j2", 4))
+    fake.fail_after = 2  # j1's one batch, then j2's first; its second raises
+    with pytest.raises(RuntimeError, match="system database went away"):
+        await durable.prune(keep_sec=3600.0, now=7200.0)
+    assert "j1" not in fake.runs
+    assert sorted(w for w in fake.runs if w.startswith("j2")) == ["j2", "j2~requeue-1", "j2~requeue-2"]
+    # The next pass finishes it.
+    fake.fail_after = None
+    assert await durable.prune(keep_sec=3600.0, now=7200.0) == 3
+    assert fake.runs == {}
 
 
 async def test_a_hung_prune_gives_up_and_the_sweep_goes_on(

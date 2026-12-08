@@ -246,7 +246,8 @@ async def prune(*, keep_sec: float = PRUNE_AFTER_SEC, now: float | None = None) 
         status=_FINISHED, end_time=cutoff, load_input=False, load_output=False
     )
     old_ids = {run.workflow_id for run in old}
-    doomed: list[str] = []
+    pruned = 0
+    # Each job is deleted as soon as it qualifies, so a pass cut short by its bound still made progress.
     for job_id in sorted({wid.split(_REQUEUE, 1)[0] for wid in old_ids}):
         # The prefix also matches `j10` for `j1`, hence the filter.
         listed = await DBOS.list_workflows_async(
@@ -257,12 +258,21 @@ async def prune(*, keep_sec: float = PRUNE_AFTER_SEC, now: float | None = None) 
             for r in listed
             if r.workflow_id == job_id or r.workflow_id.startswith(job_id + _REQUEUE)
         ]
-        if chain and old_ids.issuperset(chain):
-            doomed.extend(chain)
-    # DBOS logs every id it deletes on one line, so a first prune of a long-lived box goes in batches.
-    for i in range(0, len(doomed), _PRUNE_BATCH):
-        await DBOS.delete_workflows_async(doomed[i : i + _PRUNE_BATCH])
-    return len(doomed)
+        if not chain or not old_ids.issuperset(chain):
+            continue
+        # Newest first, so a cut leaves `J … J~requeue-k`, which `_run_id` still walks; the next pass ends it.
+        # In batches, as DBOS logs every id it deletes on one line.
+        chain.sort(key=_requeue_number, reverse=True)
+        for i in range(0, len(chain), _PRUNE_BATCH):
+            await DBOS.delete_workflows_async(chain[i : i + _PRUNE_BATCH])
+            pruned += len(chain[i : i + _PRUNE_BATCH])
+    return pruned
+
+
+def _requeue_number(workflow_id: str) -> int:
+    """0 for the job's own run, `n` for its `~requeue-n` fork."""
+    _, sep, n = workflow_id.partition(_REQUEUE)
+    return int(n) if sep and n.isdigit() else 0
 
 
 async def cancel(job_id: str) -> None:
