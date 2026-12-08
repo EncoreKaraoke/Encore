@@ -18,7 +18,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
-import { repoRoot } from '../../world/core';
 import {
 	CONTROL_SELECTOR,
 	FLOORS,
@@ -28,6 +27,8 @@ import {
 	SIMULATED_BOTTOM_INSET,
 	TAP,
 	TAP_FLOOR,
+	TAP_TOKEN,
+	TAP_TOKEN_FILE,
 	TEXT_INPUT_TYPES,
 	VIEWPORTS
 } from './measured-design-register';
@@ -67,11 +68,11 @@ test('every quarantined control carries a substantive reason and a real identity
 });
 
 test('the register mirrors the tokens it measures against, so the two cannot drift apart', () => {
-	const css = readFileSync(join(repoRoot, 'src/app.css'), 'utf8');
+	const css = readFileSync(TAP_TOKEN_FILE, 'utf8');
 	// `TAP` is parsed out of this declaration, so comparing it to the token compares a value to itself; the
 	// separate `TAP_FLOOR` is what still asks whether the token holds the app's commitment.
-	expect(css).toMatch(/--tap:\s*[0-9.]+px\s*;/);
-	// A REAL POSITIVE NUMBER, said out loud: a `--tap: banana` or a deleted token would make `Number(...)` NaN,
+	expect(css).toMatch(TAP_TOKEN);
+	// A REAL POSITIVE NUMBER, said out loud: a `--enc-size-tap-min: banana` or a deleted token would make `Number(...)` NaN,
 	// and every `hitH >= TAP` comparison then reads false-y in a way that fails no arm by itself.
 	expect(Number.isFinite(TAP)).toBe(true);
 	expect(TAP).toBeGreaterThan(0);
