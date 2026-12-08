@@ -61,6 +61,7 @@ import {
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
 import { ackDeadline, progressDeadline, attemptsExhausted, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
+import { LOUDNESS_PROBE_TIMEOUT_MS } from '../media/loudness';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
 import {
 	ETA_SAMPLE,
@@ -373,6 +374,7 @@ export function validateWorkerMessage(msg: unknown): string | null {
 	// Every log line that names a worker prints its id, so a newline in one could forge a line.
 	// eslint-disable-next-line no-control-regex
 	if (/[\x00-\x1f\x7f]/.test(m.workerId)) return 'control character in workerId';
+	if (m.lease !== undefined && typeof m.lease !== 'string') return 'malformed lease';
 	switch (m.type) {
 		case 'worker:hello':
 			if (!Array.isArray(m.capabilities) || !m.capabilities.every((c) => typeof c === 'string'))
@@ -434,6 +436,14 @@ export function validateWorkerMessage(msg: unknown): string | null {
 			return null;
 		case 'job:claim':
 			if (!Array.isArray(m.jobIds) || !m.jobIds.every((j) => typeof j === 'string')) return 'malformed jobIds';
+			if (
+				m.leases !== undefined &&
+				(!m.leases ||
+					typeof m.leases !== 'object' ||
+					Array.isArray(m.leases) ||
+					!Object.values(m.leases).every((l) => typeof l === 'string'))
+			)
+				return 'malformed leases';
 			return null;
 		default:
 			return 'unknown worker frame type';
@@ -564,7 +574,7 @@ export class WorkerHub {
 		const job = this.#d.jobs.byId(msg.jobId);
 		// Stale frames are dropped rather than recorded: a trail entry for a job this worker no longer owns
 		// would attribute another worker's reasoning to it.
-		if (!job || job.workerId !== msg.workerId) return;
+		if (!this.#owns(job, msg)) return;
 		const trail = this.#trails.get(msg.jobId) ?? [];
 		trail.push({
 			state: msg.state,
@@ -595,11 +605,21 @@ export class WorkerHub {
 		for (const jobId of msg.jobIds) {
 			const job = this.#d.jobs.byId(jobId);
 			if (!job) unknown.push(jobId);
-			else if (job.workerId === msg.workerId && (job.status === 'running' || job.status === 'assigned'))
+			else if (
+				this.#owns(job, { workerId: msg.workerId, jobId, lease: msg.leases?.[jobId] }) &&
+				(job.status === 'running' || job.status === 'assigned')
+			)
 				owned.push(jobId);
 			else revoked.push(jobId);
 		}
 		this.#d.toWorker(msg.workerId, { type: 'job:claim-ack', owned, revoked, unknown });
+	}
+
+	/** Whether a frame answers the job's CURRENT assignment (#3807): its worker, and its attempt when the frame
+	 *  names one. Without the lease a run from before a restart or an ack timeout reads as the current one. */
+	#owns(job: Job | null, msg: { workerId: string; jobId: string; lease?: string }): job is Job {
+		if (!job || job.workerId !== msg.workerId) return false;
+		return msg.lease === undefined || msg.lease === this.#d.attempts?.openFor(msg.jobId)?.id;
 	}
 
 	/** The trail to persist: the streamed frames when there are any, else whatever the completion carried.
@@ -934,7 +954,7 @@ export class WorkerHub {
 	/** assigned → running, stamp a fresh progress lease. */
 	#onAccept(msg: Extract<WorkerMessage, { type: 'job:accept' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'assigned' || job.workerId !== msg.workerId) return; // stale
+		if (!this.#owns(job, msg) || job.status !== 'assigned') return; // stale
 		const updated = this.#d.jobs.accept(msg.jobId, progressDeadline(this.#d.now(), this.#config), this.#d.now());
 		this.#emitStatus(updated);
 	}
@@ -942,7 +962,7 @@ export class WorkerHub {
 	/** Worker declined (capability/transient) → back to queued, hold the worker, try another worker. */
 	#onReject(msg: Extract<WorkerMessage, { type: 'job:reject' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'assigned' || job.workerId !== msg.workerId) return;
+		if (!this.#owns(job, msg) || job.status !== 'assigned') return;
 		// REJECT frees the slot via the machine's slot-release hook (reads the owner pre-write)...
 		this.#d.jobs.requeue(msg.jobId, job.attempts, this.#d.now(), 'REJECT');
 		// A worker older than core refuses an action it does not know, and would get it back every dispatch tick (one
@@ -970,7 +990,7 @@ export class WorkerHub {
 	/** running self-loop: refresh lease + rebroadcast the live progress bar. */
 	#onProgress(msg: Extract<WorkerMessage, { type: 'job:progress' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return;
+		if (!this.#owns(job, msg) || job.status !== 'running') return;
 		const hungSec = this.#hungSec(job);
 		if (hungSec != null) {
 			// Not retryable: the next attempt runs the same engine on the same song, and each would hang to its own
@@ -1043,7 +1063,7 @@ export class WorkerHub {
 	/** running → ready (terminal): publish the instrumental, free the slot, reconcile playback. */
 	#onComplete(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return this.#dropCancelled(msg, job); // stale
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job); // stale
 
 		// Verifying spawns ffmpeg and decodes the whole file, so it gates completion ASYNCHRONOUSLY and
 		// re-checks staleness on entry — the reaper can fail this job while the probe is still decoding.
@@ -1061,6 +1081,10 @@ export class WorkerHub {
 			return;
 		}
 		if (this.#d.verifyInstrumental && publishesInstrumental(job.jobType) && reported) {
+			// The check can decode for a minute and the worker's keepalive has stopped, so the lease covers it.
+			const now = this.#d.now();
+			const leaseExpiresAt = progressDeadline(now + LOUDNESS_PROBE_TIMEOUT_MS, this.#config);
+			this.#d.jobs.progress(msg.jobId, { leaseExpiresAt }, now);
 			void this.#d.verifyInstrumental(reported).then(
 				(verdict) => {
 					if (verdict === 'silent') this.#refuseSilentInstrumental(msg, reported);
@@ -1077,7 +1101,7 @@ export class WorkerHub {
 	 *  so a requeue would only burn every remaining attempt to arrive back here. */
 	#refuseSilentInstrumental(msg: Extract<WorkerMessage, { type: 'job:complete' }>, ref: string): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return; // stale
+		if (!this.#owns(job, msg) || job.status !== 'running') return; // stale
 		this.#unservableSince.delete(msg.jobId);
 		this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
 		const updated = this.#d.jobs.fail(
@@ -1196,7 +1220,7 @@ export class WorkerHub {
 	/** The completion body proper, reached once the reported instrumental is not measurably silent. */
 	#completeVerified(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return; // stale
+		if (!this.#owns(job, msg) || job.status !== 'running') return; // stale
 		this.#unservableSince.delete(msg.jobId); // terminal — prune any stale unservable tracking
 		// MUST precede `complete`, which seals the attempt row; a sealed row is never written again.
 		this.#d.attempts?.reportFacts(msg.jobId, {
@@ -1310,7 +1334,7 @@ export class WorkerHub {
 	/** running → requeue (retryable, attempts left) or failed (terminal). Frees the slot either way. */
 	#onFailed(msg: Extract<WorkerMessage, { type: 'job:failed' }>, by: TakenBy = 'worker'): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return;
+		if (!this.#owns(job, msg) || job.status !== 'running') return;
 		this.#unservableSince.delete(msg.jobId); // terminal or requeue — prune stale unservable tracking
 		this.#unknownTo.delete(msg.jobId);
 		const attempts = job.attempts + 1;
@@ -1464,7 +1488,8 @@ export class WorkerHub {
 				mediaId: job.mediaId,
 				jobType: job.jobType,
 				sourceUri: assignSourceUri(pending.jobType, media, this.#d.getSettings?.()?.profile.fetch.source),
-				params
+				params,
+				lease: this.#d.attempts?.openFor(job.id)?.id
 			});
 		}
 	}

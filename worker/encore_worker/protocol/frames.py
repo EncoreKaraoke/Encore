@@ -500,6 +500,8 @@ class Assign:
     #: The core's own handle for this processing attempt. Echoed in nothing yet; kept so a frame the core
     #: sends is not silently dropped on the floor.
     processing_id: str | None = None
+    #: This assignment's token, echoed on every frame about the job (#3807). None from an older core.
+    lease: str | None = None
 
     @staticmethod
     def parse(raw: dict[str, Any]) -> Assign:
@@ -507,6 +509,7 @@ class Assign:
         params = raw.get("params")
         media_dir = raw.get("mediaDir")
         processing = raw.get("processingId")
+        lease = raw.get("lease")
         return Assign(
             job_id=_require(raw, "jobId", str),
             media_id=_require(raw, "mediaId", str),
@@ -515,6 +518,7 @@ class Assign:
             source_uri=source if isinstance(source, str) else None,
             params=params if isinstance(params, dict) else None,
             processing_id=processing if isinstance(processing, str) else None,
+            lease=lease if isinstance(lease, str) and lease else None,
         )
 
 

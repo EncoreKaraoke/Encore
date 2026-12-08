@@ -34,7 +34,7 @@ export function isDigitalSilence(reading: LoudnessReading | null): boolean {
 
 export type LoudnessProbe = (absPath: string) => Promise<LoudnessReading | null>;
 
-const PROBE_TIMEOUT_MS = 60_000; // decodes the whole file; generous headroom that still bounds a hang
+export const LOUDNESS_PROBE_TIMEOUT_MS = 60_000; // decodes the whole file; generous headroom that still bounds a hang
 
 /** Decodes to null output purely to collect volumedetect's summary. Returns null rather than throwing when
  *  ffmpeg is absent, which MUST stay distinguishable from "silent". */
@@ -44,7 +44,7 @@ export function ffmpegLoudnessProbe(ffmpegBin = process.env.FFMPEG_BIN ?? 'ffmpe
 			// The summary is only complete once the process exits.
 			const r = await runCapturing(
 				[ffmpegBin, '-hide_banner', '-nostats', '-i', absPath, '-af', 'volumedetect', '-f', 'null', '-'],
-				PROBE_TIMEOUT_MS
+				LOUDNESS_PROBE_TIMEOUT_MS
 			);
 			if (r.timedOut) return null; // hung/killed — cannot judge, do not pretend to
 			return parseVolumeDetect(r.stderr);

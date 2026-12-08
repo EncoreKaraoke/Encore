@@ -1,0 +1,47 @@
+{
+  "frames": [
+    {
+      "jobId": "j1",
+      "lease": "LEASE",
+      "type": "job:accept",
+      "workerId": "w1"
+    },
+    {
+      "jobIds": [
+        "j1"
+      ],
+      "leases": {
+        "j1": "LEASE"
+      },
+      "type": "job:claim",
+      "workerId": "w1"
+    },
+    {
+      "jobId": "j1",
+      "lease": "LEASE",
+      "pct": 40,
+      "stage": "aligning",
+      "type": "job:progress",
+      "workerId": "w1"
+    },
+    {
+      "attempt": 1,
+      "jobId": "j1",
+      "lease": "LEASE",
+      "state": "aligning",
+      "type": "job:state",
+      "verdict": "ok",
+      "why": "first pass",
+      "workerId": "w1"
+    },
+    {
+      "jobId": "j1",
+      "lease": "LEASE",
+      "mediaUri": "media/m1.mp3",
+      "type": "job:complete",
+      "workerId": "w1"
+    }
+  ],
+  "jobId": "j1",
+  "lease": "LEASE"
+}

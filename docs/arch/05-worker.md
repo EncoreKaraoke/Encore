@@ -919,6 +919,15 @@ long alignment, so a workflow that was legitimately ours at reconnect can be rea
 publication; checking only at reconnect leaves exactly the window where two workers publish different lyrics
 for one song.
 
+**Ownership is per assignment, not per job (#3807).** A job id alone cannot tell this run from an earlier
+assignment of the same job to the same worker: after a core restart the redialled worker is assigned the job
+again, and a claim for the old run read `owned`. So `job:assign` carries a `lease` (the open `job_attempts` row's
+id, fresh on every assignment and durable across a restart), the client stamps it on every frame about the job
+and names each job's lease in `job:claim` (`_send`), and core counts a frame only when its lease is the current
+attempt's (`#owns`). A refused reassignment answers with the new lease while the run still finishing keeps its
+own. A frame without a lease is an older worker's and keeps the old check. Core also extends the progress lease
+when a `job:complete` waits on the instrumental's silence check, which can outlast it.
+
 **A disconnect marks jobs unconfirmed, never lost.** Resetting standing to `LOST` would abandon healthy
 in-flight work on every blip, and a reconnect usually confirms the same jobs — but every one of them must be
 re-claimed before it may publish. **A job the core has never heard of is recorded with its own reason**
