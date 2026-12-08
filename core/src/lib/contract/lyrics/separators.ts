@@ -82,6 +82,9 @@ export const SEPARATOR_ENGINES: readonly SeparatorEngine[] = [
 			}
 		]
 	},
+	// KEEP THIS ENGINE BEFORE `melband`. Both rank 35, and `resolveProcessSeparator` keeps the FIRST rung it meets at
+	// a rank, so this order is what keeps a quality ceiling on roformer, which every box runs, rather than moving a
+	// fleet onto an engine only a Mac serves (#4064).
 	{
 		id: 'roformer',
 		label: 'BS-RoFormer',

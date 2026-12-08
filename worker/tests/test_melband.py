@@ -28,6 +28,8 @@ from tests.test_autoconfig import boot
 CHUNK = 1000
 #: `(repo, ML_LOCK was free)` per weights download.
 DOWNLOADS: list[tuple[str, bool]] = []
+#: What each `from_pretrained` call was given.
+LOADED_FROM: list[str] = []
 
 
 def _lock_is_free() -> bool:
@@ -53,7 +55,12 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 
     roformer = ModuleType("mlx_audio.sts.models.mel_roformer")
     roformer.MelRoFormerConfig = SimpleNamespace(kim_vocal_2=lambda: SimpleNamespace(chunk_size=CHUNK))  # type: ignore[attr-defined]
-    roformer.MelRoFormer = SimpleNamespace(from_pretrained=lambda repo, config: Model())  # type: ignore[attr-defined]
+
+    def from_pretrained(model_path: str, config: object) -> Model:
+        LOADED_FROM.append(model_path)
+        return Model()
+
+    roformer.MelRoFormer = SimpleNamespace(from_pretrained=from_pretrained)  # type: ignore[attr-defined]
     core = ModuleType("mlx.core")
     core.array = np.asarray  # type: ignore[attr-defined]
     mlx = ModuleType("mlx")
@@ -69,12 +76,14 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[int]:
         monkeypatch.setitem(sys.modules, name, module)
     monkeypatch.setattr(melband, "_models", {})
     DOWNLOADS.clear()
+    LOADED_FROM.clear()
 
-    def download(repo: str) -> None:
+    def download(repo: str) -> str:
         # Another thread must be able to take the card's lock while the weights download (1667, #4042).
         free = threading.Thread(target=lambda: DOWNLOADS.append((repo, _lock_is_free())))
         free.start()
         free.join(5)
+        return f"/cache/{repo}"
 
     monkeypatch.setattr(melband, "_download", download)
     return seen
@@ -110,6 +119,8 @@ def test_the_weights_download_once_and_without_holding_the_card(calls: list[int]
     sep_.separate(song(tmp_path, CHUNK * 2), str(tmp_path))
     sep_.separate(song(tmp_path, CHUNK * 2), str(tmp_path))
     assert DOWNLOADS == [("mlx-community/mel-roformer-kim-vocal-2-mlx", True)]
+    # The local copy, not the repo id, which would send `from_pretrained` to the Hub under ML_LOCK (#4064).
+    assert LOADED_FROM == ["/cache/mlx-community/mel-roformer-kim-vocal-2-mlx"]
 
 
 def test_progress_rises_to_100_one_chunk_at_a_time(calls: list[int], tmp_path: Path) -> None:

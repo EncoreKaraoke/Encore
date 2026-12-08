@@ -81,23 +81,23 @@ def overlap_add(
     return (acc / np.where(weight > 1e-6, weight, np.float32(1.0))).astype(np.float32)
 
 
-def _download(repo: str) -> None:
-    """Fetch the weights into the Hugging Face cache, which `from_pretrained` then reads. Called before
+def _download(repo: str) -> str:
+    """Fetch the weights into the Hugging Face cache and return their local directory. Called before
     `ML_LOCK` is taken, so a first download (hundreds of MB) never holds the card from an alignment."""
     from huggingface_hub import snapshot_download  # noqa: PLC0415
 
-    snapshot_download(repo)
+    return str(snapshot_download(repo))
 
 
-def _load(token: str) -> tuple[Any, int]:
-    """The model and its `chunk_size`, loaded once per worker."""
+def _load(token: str, path: str) -> tuple[Any, int]:
+    """The model and its `chunk_size`, loaded once per worker from `_download`'s local `path`. A path that
+    exists is used as is (`mlx_audio.utils.get_model_path`), so nothing here calls the Hub under the lock."""
     with _load_lock:
         if token not in _models:
             from mlx_audio.sts.models.mel_roformer import MelRoFormer, MelRoFormerConfig  # noqa: PLC0415
 
-            repo, preset = MODELS[token]
-            config = getattr(MelRoFormerConfig, preset)()
-            model = MelRoFormer.from_pretrained(repo, config=config)
+            config = getattr(MelRoFormerConfig, MODELS[token][1])()
+            model = MelRoFormer.from_pretrained(path, config=config)
             model.eval()
             _models[token] = (model, int(config.chunk_size))
         return _models[token]
@@ -135,11 +135,11 @@ class MelBand:
             return np.array(model(mx.array(piece.T)[None])[0]).T
 
         mix, rate = sf.read(input_wav, dtype="float32", always_2d=True)
-        if self._token not in _models:
-            _download(MODELS[self._token][0])
+        # Empty once loaded: `_load` returns the kept model without reading it.
+        path = "" if self._token in _models else _download(MODELS[self._token][0])
         # Metal is the only device this runs on, so it holds the card whatever the box's `device` says.
         with ML_LOCK:
-            model, chunk = _load(self._token)
+            model, chunk = _load(self._token, path)
             vocals = overlap_add(mix, chunk, infer, on_chunk=chunk_done)
         stems_dir = os.path.join(out_dir, "melband")
         os.makedirs(stems_dir, exist_ok=True)
