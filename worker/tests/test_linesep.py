@@ -427,7 +427,7 @@ class SepAligner:
         self._separator = separator
         self.asked: list[str] = []
 
-    def emissions(self, path: str, _language: str) -> Specialled:
+    def emissions(self, path: str, _language: str, *, windows: object = None) -> Specialled:
         self.asked.append(path)
         return named(self._matrix, separator=self._separator)
 

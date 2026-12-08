@@ -402,31 +402,39 @@ class BenchAligner(WhisperXAligner):
             self._stores[language] = self._store.for_model(f"{self._store.model}@{identity}")
         return self._stores[language]
 
-    def emissions(self, audio_path: str, language: str) -> Emissions:
+    def emissions(
+        self, audio_path: str, language: str, *, windows: Sequence[tuple[float, float]] | None = None
+    ) -> Emissions:
         try:
-            return self._cached_or_computed(audio_path, language)
+            return self._cached_or_computed(audio_path, language, windows)
         except Exception as exc:
             self.faults.append(f"{Path(audio_path).name}: {type(exc).__name__}: {exc}")
             raise
 
-    def _cached_or_computed(self, audio_path: str, language: str) -> Emissions:
+    def _cached_or_computed(
+        self, audio_path: str, language: str, windows: Sequence[tuple[float, float]] | None = None
+    ) -> Emissions:
         key = (os.path.realpath(audio_path), language)
         if key in self._memory:
             self.served["memory"] += 1
             return self._memory[key]
         emitted: Emissions | None = None
         store = self.store_for(language)
-        if store is not None and self._read:
-            stored = store.load(audio_path, language)
-            if stored is not None:
-                matrix, meta = stored
-                log_probs: Any = matrix
-                if meta.get("kind") == "torch":
-                    import torch  # noqa: PLC0415 - the shipped decoder calls `.unsqueeze` on it
+        stored = store.load(audio_path, language) if store is not None and self._read else None
+        if stored is None and windows is not None:
+            # No full matrix to hand: the shipped windowed pass, kept out of both caches here, since its
+            # frames outside the windows are zeros.
+            self.served["windowed"] += 1
+            return super().emissions(audio_path, language, windows=windows)
+        if stored is not None:
+            matrix, meta = stored
+            log_probs: Any = matrix
+            if meta.get("kind") == "torch":
+                import torch  # noqa: PLC0415 - the shipped decoder calls `.unsqueeze` on it
 
-                    log_probs = torch.from_numpy(matrix)
-                emitted = Emissions(log_probs=log_probs, **meta["fields"])
-                self.served["disk"] += 1
+                log_probs = torch.from_numpy(matrix)
+            emitted = Emissions(log_probs=log_probs, **meta["fields"])
+            self.served["disk"] += 1
         if emitted is None:
             emitted = super().emissions(audio_path, language)
             self.served["computed"] += 1

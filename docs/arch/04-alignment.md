@@ -178,6 +178,17 @@ matrices evicted each other and every attempt after the first re-paid the forwar
 checkpoint) and **must never evict** — reloading multi-GB weights is the whole reason the worker is a resident
 process — so the two are separate dictionaries.
 
+**R4's mix pass reads only its windows (#3940).** R4 decodes each stem-invisible line inside its own repair
+window, so `emissions(…, windows=…)` runs only the passes of the same grid whose kept frames touch a window.
+Every other frame is a zero block that no caller reads. A frame depends only on the pass that keeps it, so the
+frames inside a window are bit-identical to the full pass's. A cached full matrix answers a windowed call as
+it is. The passes a windowed call ran are kept for that song, apart from the full matrices, so a later attempt's
+R4 runs only the passes it hasn't, and once every pass has run they are the full matrix. A song therefore
+never pays more than one full mix pass, and a windowed matrix never stands in for a full one. When a spared
+never-sung line is among R4's lines, R4 asks for the whole mix, because `heard` compares that line against the
+whole song's speech mass. On MAYDAY (three lines of 6-8 s), the mix pass went from 40.2 s to 10.1 s, and
+`time_text` from 53.9 s to 29.7 s. The published lyrics were byte-identical.
+
 **A damaged checkpoint on disk counts as missing (#1387).** torch.hub loads any file already at its cached
 path, so a download cut short left every align job failing on `EOFError: Ran out of input`. Before a
 torchaudio bundle loads, `ensure_checkpoint` checks the cached file. An empty file, or one that starts as a zip

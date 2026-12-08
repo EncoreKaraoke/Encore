@@ -309,6 +309,68 @@ def test_a_model_whose_stride_is_not_the_grids_fails_loudly(
             _Rigged(model).emissions(str(path), "en")
 
 
+# ── a windowed pass: only the passes a reader's windows touch ─────────────────────────────────────
+
+
+def test_a_windowed_pass_runs_only_the_passes_its_windows_touch_and_equals_the_full_pass_inside_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R4's mix pass (#3940): a window inside pass 1 and one straddling passes 1 and 2 of a 95 s song run
+    those two passes alone, and every frame inside a window is the full pass's, bit for bit."""
+    ml.clear_cache()
+    path, mono = _audio(tmp_path, 95.0)
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _p: mono.numpy())
+    windows = [(31.0, 35.5), (59.0, 61.0)]
+    model = _LocalModel()
+    part = _Rigged(model).emissions(str(path), "en", windows=windows)
+    assert len(model.fed) == 2, "passes 1 and 2 of 4"
+    ml.clear_cache()
+    full = _Rigged(_LocalModel()).emissions(str(path), "en")
+    assert part.log_probs.shape == full.log_probs.shape and part.frames == full.frames
+    for start, end in windows:
+        lo, hi = int(start / ml.FRAME_SEC), int(end / ml.FRAME_SEC)
+        assert torch.equal(part.log_probs[lo:hi], full.log_probs[lo:hi])
+    ml.clear_cache()
+
+
+def test_a_windowed_call_is_served_a_cached_full_matrix_and_never_stands_in_for_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full matrix already in memory answers a windowed call with no pass; a windowed matrix is cached under
+    its own key, so a later full call computes the whole song rather than reading its zero blocks."""
+    ml.clear_cache()
+    path, mono = _audio(tmp_path, 40.0)
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _p: mono.numpy())
+    model = _LocalModel()
+    aligner = _Rigged(model)
+    part = aligner.emissions(str(path), "en", windows=[(1.0, 2.0)])
+    assert len(model.fed) == 1
+    full = aligner.emissions(str(path), "en")
+    assert full is not part and len(model.fed) == 3, "the full call ran every pass"
+    assert aligner.emissions(str(path), "en", windows=[(35.0, 36.0)]) is full
+    assert len(model.fed) == 3, "and the windowed call after it ran none"
+    ml.clear_cache()
+
+
+def test_windowed_calls_reuse_the_passes_already_run_and_become_the_full_matrix_once_all_have(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A job's later attempts fire R4 again with other windows: no pass runs twice, so a song never pays more
+    than one full mix pass, and once both passes of a 40 s song have run the matrix is the full one."""
+    ml.clear_cache()
+    path, mono = _audio(tmp_path, 40.0)
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _p: mono.numpy())
+    model = _LocalModel()
+    aligner = _Rigged(model)
+    aligner.emissions(str(path), "en", windows=[(1.0, 2.0)])
+    again = aligner.emissions(str(path), "en", windows=[(1.5, 2.5), (35.0, 36.0)])
+    assert len(model.fed) == 2, "pass 0 once, then pass 1 alone"
+    assert aligner.emissions(str(path), "en") is again and len(model.fed) == 2, "promoted to the full matrix"
+    ml.clear_cache()
+    assert torch.equal(again.log_probs, _Rigged(_LocalModel()).emissions(str(path), "en").log_probs)
+    ml.clear_cache()
+
+
 # ── the bounded, content-keyed cache ──────────────────────────────────────────────────────────────
 
 

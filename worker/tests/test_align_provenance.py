@@ -73,9 +73,14 @@ class PathAligner:
     def __init__(self, heard: Mapping[str, Matrix]) -> None:
         self.heard = dict(heard)
         self.asked: list[str] = []
+        #: The `windows` each call was handed, in call order (None: the whole song).
+        self.windows: list[Sequence[tuple[float, float]] | None] = []
 
-    def emissions(self, path: str, _language: str) -> FakeEmissions:
+    def emissions(
+        self, path: str, _language: str, *, windows: Sequence[tuple[float, float]] | None = None
+    ) -> FakeEmissions:
         self.asked.append(path)
+        self.windows.append(windows)
         return FakeEmissions(log_probs=self.heard[path], frame_sec=FRAME_SEC, dictionary=DIC)
 
     def align(self, *_a: object) -> tuple[dict[str, object], ...]:
@@ -244,6 +249,8 @@ def test_lines_the_mix_timed_inside_offset_claim_windows_are_not_graded_high(
     blind decode is the only independent witness, and the positions it corroborates are not these."""
     got = align(tmp_path, monkeypatch, phrases=SPARSE_SHORT, duration=48.0, claims=truth(SPARSE_SHORT, 2.5))
     assert got.aligner.asked[1:] == [str(tmp_path / "mix.wav")], "R4 decoded the mix"
+    mix_windows = got.aligner.windows[1]
+    assert mix_windows is not None and len(mix_windows) == 4, "only the passes its four claim windows read"
     for line, (text, start, _end) in zip(got.lines, SPARSE_SHORT, strict=True):
         assert line["text"] == text
         assert line["start"] - start > 0.5, f"{text!r}: the exhibit needs R4 to have moved it off"
@@ -747,6 +754,7 @@ def test_a_spared_line_the_mix_hears_is_put_back_and_never_steers_or_adopts(
     assert line["confidence"] == "low" and all(word["score"] != 0.0 for word in line["words"])
     why = got.verdict[4]
     assert "(1 of them spared never-sung lines it heard)" in why and "1 mix [0]" in why
+    assert got.aligner.windows[1:] == [None], "`heard` reads the whole song: R4 asks for the full mix"
     assert "after repairs agree, 100% of 8 lines agree" in why, "the returned line does not steer"
     assert "adopted" not in why
 

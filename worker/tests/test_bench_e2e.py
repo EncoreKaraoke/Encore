@@ -724,6 +724,36 @@ def test_the_bench_aligner_serves_memory_then_disk_and_never_recomputes(
     assert len(computed) == 2 and dict(refresh.served) == {"computed": 1}
 
 
+def test_the_bench_aligner_runs_a_windowed_pass_only_without_a_full_matrix_and_never_caches_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R4's windowed mix pass (#3940): with no full matrix in memory or on disk, the shipped windowed pass
+    runs and is neither memoised nor stored (its other frames are zeros); a full matrix to hand answers it."""
+    from encore_worker.adapters import ml
+
+    audio = tmp_path / "mix.wav"
+    audio.write_bytes(b"RIFF....")
+    asked: list[object] = []
+
+    def fresh(self: Any, audio_path: str, language: str, *, windows: Any = None) -> ml.Emissions:
+        asked.append(windows)
+        return ml.Emissions(log_probs=np.zeros((4, 3), np.float32), frame_sec=0.02, dictionary={"a": 1})
+
+    monkeypatch.setattr(ml.WhisperXAligner, "emissions", fresh)
+    store = lib.EmissionStore(tmp_path / "_emissions", model="M", emitter="e")
+    aligner = e2e.BenchAligner(device="cpu", store=store, identify=lambda _l: "w1")
+    aligner.emissions(str(audio), "en", windows=[(1.0, 2.0)])
+    aligner.emissions(str(audio), "en", windows=[(1.0, 2.0)])
+    assert asked == [[(1.0, 2.0)], [(1.0, 2.0)]] and dict(aligner.served) == {"windowed": 2}
+    assert not list((tmp_path / "_emissions").rglob("*.npz")), "a windowed matrix reached the store"
+    full = aligner.emissions(str(audio), "en")
+    assert aligner.emissions(str(audio), "en", windows=[(1.0, 2.0)]) is full
+    assert asked[2:] == [None] and dict(aligner.served) == {"windowed": 2, "computed": 1, "memory": 1}
+    from_disk = e2e.BenchAligner(device="cpu", store=store, identify=lambda _l: "w1")
+    from_disk.emissions(str(audio), "en", windows=[(1.0, 2.0)])
+    assert len(asked) == 3 and dict(from_disk.served) == {"disk": 1}
+
+
 def test_the_cache_is_keyed_on_the_model_the_aligner_loaded_not_on_its_label(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -843,7 +873,7 @@ class VoicedEmissions:
 class VoicedAligner:
     """An `Aligner` whose emissions say only WHERE singing is — the decode below does the rest."""
 
-    def emissions(self, _path: str, _language: str) -> VoicedEmissions:
+    def emissions(self, _path: str, _language: str, *, windows: object = None) -> VoicedEmissions:
         voiced = [0.0] * int(DURATION / FRAME)
         for _text, start, end in PHRASES:
             for frame in range(int(start / FRAME), int(end / FRAME)):
@@ -2070,7 +2100,7 @@ class TwoTrackAligner:
     def __init__(self, mix: Path) -> None:
         self.mix = os.path.realpath(mix)
 
-    def emissions(self, path: str, _language: str) -> VoicedEmissions:
+    def emissions(self, path: str, _language: str, *, windows: object = None) -> VoicedEmissions:
         lag = MIX_LAG if os.path.realpath(path) == self.mix else 0.0
         voiced = [0.0] * int(TAIL / FRAME)
         for _text, start, end in UNIQUE:
@@ -2926,7 +2956,7 @@ class MixFaultAligner:
         self.mix = os.path.realpath(mix)
         self.stem_phrases = stem_phrases
 
-    def emissions(self, path: str, _language: str) -> VoicedEmissions:
+    def emissions(self, path: str, _language: str, *, windows: object = None) -> VoicedEmissions:
         if os.path.realpath(path) == self.mix:
             raise RuntimeError("MPS backend out of memory")
         voiced = [0.0] * int(DURATION / FRAME)
@@ -3047,7 +3077,7 @@ def test_an_emissions_fault_r4_swallowed_is_an_error_row_not_a_clean_document(
     )
 
     monkeypatch.setattr(
-        ml.WhisperXAligner, "emissions", lambda _self, path, language: fake.emissions(path, language)
+        ml.WhisperXAligner, "emissions", lambda _self, path, language, **_k: fake.emissions(path, language)
     )
     bench = e2e.BenchAligner(device="cpu")
     row = e2e.TimeTextDriver(aligner=bench, corpus=[song], media_root=tmp_path / "bench").run(
@@ -3645,7 +3675,7 @@ class PathAligner(VoicedAligner):
     def __init__(self) -> None:
         self.asked: list[str] = []
 
-    def emissions(self, path: str, language: str) -> VoicedEmissions:
+    def emissions(self, path: str, language: str, *, windows: object = None) -> VoicedEmissions:
         self.asked.append(path)
         return super().emissions(path, language)
 

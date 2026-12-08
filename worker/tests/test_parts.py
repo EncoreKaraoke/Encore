@@ -440,7 +440,7 @@ def _rig(
     sf.write(wav, signal, RATE)
 
     class Aligner:
-        def emissions(self, _path: str, _language: str) -> FakeEmissions:
+        def emissions(self, _path: str, _language: str, *, windows: object = None) -> FakeEmissions:
             return FakeEmissions(sung_matrix(list(phrases), DIC, DURATION), 0.02, DIC)
 
         def align(self, search: Sequence[Segment], _path: str, _language: str) -> tuple[Segment, ...]:

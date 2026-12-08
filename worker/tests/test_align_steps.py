@@ -804,7 +804,7 @@ class NamingAligner:
     def asked(self) -> list[str]:
         return self._inner.asked
 
-    def emissions(self, path: str, language: str) -> object:
+    def emissions(self, path: str, language: str, *, windows: object = None) -> object:
         from dataclasses import dataclass
 
         got = self._inner.emissions(path, language)
@@ -1384,7 +1384,7 @@ async def test_a_lexical_check_the_machinery_cannot_run_fails_the_job(tmp_path: 
     the sheet gate alone, the hole the check closes."""
 
     class Faulting:
-        def emissions(self, path: str, language: str) -> object:
+        def emissions(self, path: str, language: str, *, windows: object = None) -> object:
             raise InfraFault("the emission pass on mps faulted")
 
     impl = steps(tmp_path, aligner=Faulting())

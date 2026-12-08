@@ -79,7 +79,7 @@ class RecordingAligner:
         self.emission_languages: list[tuple[str, str]] = []
         self.align_languages: list[str] = []
 
-    def emissions(self, audio_path: str, language: str) -> object:
+    def emissions(self, audio_path: str, language: str, *, windows: object = None) -> object:
         self.emission_languages.append((Path(audio_path).name, language))
         raise RuntimeError("stop here: the language is what this test reads")
 
@@ -429,7 +429,7 @@ class RoutedAligner:
     def __init__(self) -> None:
         self.emission_languages: list[str] = []
 
-    def emissions(self, audio_path: str, language: str) -> object:
+    def emissions(self, audio_path: str, language: str, *, windows: object = None) -> object:
         self.emission_languages.append(language)
         return Uncalibrated()
 

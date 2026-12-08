@@ -271,6 +271,7 @@ def clear_cache() -> None:
     """Drop every loaded model, emission matrix and decoded signal: for tests, and for reclaiming VRAM."""
     _MODELS.clear()
     _EMISSIONS.clear()
+    _PASSES.clear()
     with _AUDIO_16K_LOCK:
         _AUDIO_16K.clear()
 
@@ -297,6 +298,10 @@ _EMISSION_CONTEXT_SEC = 2
 #: Emission matrices, most-recently-used LAST, keyed on CONTENT and not path; bounded, and separate from
 #: `_MODELS` (docs/arch/04-alignment.md §3.1).
 _EMISSIONS: OrderedDict[tuple[Any, ...], Emissions] = OrderedDict()
+
+#: The passes windowed calls ran for a song not yet whole, by pass index, under the full matrix's key and
+#: the same bound; promoted to `_EMISSIONS` once every pass has run (#3940).
+_PASSES: OrderedDict[tuple[Any, ...], dict[int, Any]] = OrderedDict()
 
 #: Matrices ONE align job can be reading at once: its target, and the MIX witness R4 decodes.
 _MATRICES_PER_JOB = 2
@@ -765,14 +770,33 @@ class WhisperXAligner:
         a calibrated reader trusts it and the cache keys on it (XA-06)."""
         return align_model_name(language, self._model, self._nonlatin_routes)
 
-    def emissions(self, audio_path: str, language: str) -> Emissions:
+    def emissions(
+        self, audio_path: str, language: str, *, windows: Sequence[tuple[float, float]] | None = None
+    ) -> Emissions:
         """The full song's per-frame character log-probabilities, computed ONCE and reusable: THE EVIDENCE
         LAYER of this design (docs/arch/04-alignment.md §1, §3.1). ITS FAILURES ARE THE MACHINERY'S, the pass
-        reading audio and a language and no text, so all of them raise `InfraFault`."""
+        reading audio and a language and no text, so all of them raise `InfraFault`.
+
+        `windows` (seconds): run only the grid's passes whose kept frames touch one, for a reader that slices
+        inside them alone. Those frames are bit-identical to the full pass's; a frame of a pass not run is 0
+        and must not be read. A cached full matrix is returned as is. Passes a windowed call ran are kept per
+        song, so a later window reuses them, and once every pass has run they become the full matrix."""
         with ML_LOCK:
             bundle = self._bundle_name(language)
+            content = _content_key(audio_path)
+            full_key = None if content is None else (*content, bundle, language, self._device)
+            if windows is not None and full_key is not None and full_key in _EMISSIONS:
+                return _cached_emissions(full_key, lambda: _EMISSIONS[full_key], self._matrices)
 
-            def build() -> Emissions:
+            def wanted(plan: _Pass) -> bool:
+                if windows is None:
+                    return True
+                first = (plan.offset // _FRAME_HOP_SAMPLES) + plan.trim
+                lo, hi = first * FRAME_SEC, (first + plan.keep) * FRAME_SEC
+                return any(start < hi and end > lo for start, end in windows)
+
+            def build(done: dict[int, Any] | None = None) -> Emissions:
+                """`done`: a windowed call's per-song pass blocks by index, read and added to."""
                 import torch  # noqa: PLC0415
 
                 model, metadata = self._aligner(language)
@@ -781,10 +805,20 @@ class WhisperXAligner:
 
                 # ON THE MODEL'S DEVICE, discovered from its parameters (docs/arch/04-alignment.md §3.1).
                 model_device = next(model.parameters()).device
-                chunks = []
+                chunks: list[Any] = []
+                width = None
+                skipped: list[int] = []  # indexes into `chunks` still owed a zero block of `keep` frames
                 try:
                     with torch.inference_mode():
-                        for plan in _frame_passes(len(mono)):
+                        for index, plan in enumerate(_frame_passes(len(mono))):
+                            if done is not None and index in done:
+                                chunks.append(done[index])
+                                width = done[index].shape[1]
+                                continue
+                            if not wanted(plan):
+                                skipped.append(len(chunks))
+                                chunks.append(plan.keep)
+                                continue
                             piece = mono[plan.offset : plan.stop]
                             # PADDED, NEVER DROPPED (docs/arch/04-alignment.md §3.1).
                             if len(piece) < plan.samples:
@@ -805,6 +839,13 @@ class WhisperXAligner:
                             # Context frames DISCARDED, and CLONED rather than sliced: a view would hold its
                             # whole parent alive until the `cat` (docs/arch/04-alignment.md §3.1).
                             chunks.append(got[plan.trim : plan.trim + plan.keep].clone())
+                            width = got.shape[1]
+                            if done is not None:
+                                done[index] = chunks[-1]
+                    if skipped and width is None:  # no window touched the song: nothing is read
+                        width = 1
+                    for i in skipped:
+                        chunks[i] = torch.zeros((chunks[i], width))
                     matrix = torch.cat(chunks) if chunks else torch.zeros((0, 0))
                 except Exception as failed:
                     # The pass reads no text, so whatever it raises is the device's or the model's.
@@ -820,10 +861,18 @@ class WhisperXAligner:
                     specials=specials_of(dictionary),
                 )
 
-            content = _content_key(audio_path)
-            if content is None:
+            if full_key is None:
                 return build()
-            return _cached_emissions((*content, bundle, language, self._device), build, self._matrices)
+            if windows is None:
+                return _cached_emissions(full_key, build, self._matrices)
+            done = _PASSES.pop(full_key, {})
+            made = build(done)
+            if sum(block.shape[0] for block in done.values()) == made.frames:  # every pass has run
+                return _cached_emissions(full_key, lambda: made, self._matrices)
+            _PASSES[full_key] = done
+            while len(_PASSES) > max(1, self._matrices):
+                _PASSES.popitem(last=False)
+            return made
 
     def align(self, search: Sequence[Segment], audio_path: str, language: str) -> Sequence[Segment]:
         # CHECKED FIRST, so the failure names the contract rather than surfacing as `KeyError: 'start'` from

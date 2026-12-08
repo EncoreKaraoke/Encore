@@ -61,7 +61,7 @@ class SungAligner:
     def __init__(self, *, device: str = "cpu") -> None:
         self.device = device
 
-    def emissions(self, _path: str, _language: str) -> Emitted:
+    def emissions(self, _path: str, _language: str, *, windows: object = None) -> Emitted:
         return Emitted(sung_matrix(PHRASES, DIC, DURATION), FRAME_SEC, DIC)
 
     def align(self, *_a: object, **_k: object) -> tuple[()]:

@@ -1745,17 +1745,22 @@ class AlignStepsImpl:
             stem_invisible.sort(key=lambda line: line.index)
             if stem_invisible:
                 try:
+                    runs = [claim_run(line) for line in stem_invisible]
+                    # Only the passes R4's windows read, unless a spared line needs `heard`, whose reference
+                    # is the whole song's speech mass: then the full matrix, as before.
+                    needs_whole = any(line.index in spared for line in stem_invisible)
                     mix_emissions = await asyncio.to_thread(
-                        aligner.emissions,  # type: ignore[attr-defined]
+                        partial(
+                            aligner.emissions,  # type: ignore[attr-defined]
+                            windows=None if needs_whole else [window for _lines, window in runs],
+                        ),
                         mix_target,
                         # THE MIX's bundle, the one place `lang-route-mix` can differ from the target's: R4's
                         # witness is the mix by definition, and routing was measured winning only there. Under
                         # the default this resolves to the target's bundle and the matrix is shared.
                         await self._bundle_language(req, on_mix=True),
                     )
-                    mix_repaired = await redecode(
-                        "R4", [claim_run(line) for line in stem_invisible], matrix=mix_emissions
-                    )
+                    mix_repaired = await redecode("R4", runs, matrix=mix_emissions)
                 except Exception as exc:  # noqa: BLE001 - opportunistic; one attempt fails alone
                     await self._out.state(
                         req.job.job_id,

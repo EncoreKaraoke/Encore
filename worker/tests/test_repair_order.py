@@ -117,7 +117,7 @@ class HearingAligner:
     def __init__(self, heard: Mapping[str, Any]) -> None:
         self._heard = heard
 
-    def emissions(self, path: str, _language: str) -> Emitted:
+    def emissions(self, path: str, _language: str, *, windows: object = None) -> Emitted:
         return Emitted(log_probs=self._heard[path], frame_sec=FRAME_SEC, dictionary=DIC)
 
     def align(self, *_a: object, **_k: object) -> tuple[()]:
