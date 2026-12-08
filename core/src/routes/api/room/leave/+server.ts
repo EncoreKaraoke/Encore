@@ -4,6 +4,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { isHttpError } from '@sveltejs/kit';
 import { isEmptyRequest } from '$lib/contract/nights';
+import { reportError } from '$lib/error-report';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { takeWrite } from '$lib/server/http/with-caller';
@@ -28,7 +29,7 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
 			cookies.delete(SESSION_COOKIE, clear);
 			return apiOk({});
 		}
-		if (!takeWrite(me.personId ?? me.id, app.now()))
+		if (!takeWrite(me, app.now()))
 			return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 		if (nightEndedFor(app, me)) return apiFail(410, 'room_ended');
 		leaveRoom(app, me);
@@ -36,7 +37,7 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
 		return apiOk({});
 	} catch (err) {
 		if (isHttpError(err)) throw err;
-		console.error(`[core] leave: ${(err as Error).name}`);
+		reportError(err, { route: url.pathname, status: 500 }, (line) => console.error(`[core] leave: ${line}`));
 		return apiFail(500, 'internal', true);
 	}
 };

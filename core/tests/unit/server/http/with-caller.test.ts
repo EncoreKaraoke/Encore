@@ -1,10 +1,10 @@
 // #3839: the shell every caller-scoped `/api/…` family shares. No caller is 401 `not_joined`, a gate answers before
 // the cap, writes take one bucket per writer whichever family asks, a throw is `500 internal` naming nothing, and
-// SvelteKit's own `error()` still passes through.
+// SvelteKit's own `error()` and `redirect()` still pass through.
 import { test, expect, afterEach, spyOn } from 'bun:test';
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { takeWrite, withCaller, type CallerEvent } from '$lib/server/http/with-caller';
+import { takeWrite, withCaller, writerKey, type CallerEvent } from '$lib/server/http/with-caller';
 import { BUCKET_SIZE } from '$lib/server/people/accounts';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -38,7 +38,21 @@ test('a gate answers before the cap: a refused caller spends no write', async ()
 		const res = await withCaller(ev, { ...as(id), gate, cap: 'write' }, () => apiOk({}));
 		expect(await body(res)).toEqual([403, 'forbidden']);
 	}
-	expect(takeWrite(id, now)).toBe(true);
+	expect(takeWrite({ id, personId: null }, now)).toBe(true);
+});
+
+test('a kept person has one bucket: their singer on any phone, and the routes that check it themselves', async () => {
+	app();
+	const person = `p-${now}`;
+	const phones = [`s1-${now}`, `s2-${now}`].map((id) => ({ id, personId: person }));
+	const viaWrapper = { tag: 'playlists', who: () => phones[0]!, cap: 'write' as const, writer: writerKey };
+	for (let i = 0; i < BUCKET_SIZE / 2; i++) {
+		expect((await withCaller(ev, viaWrapper, () => apiOk({}))).status).toBe(200);
+		expect(takeWrite(phones[1]!, now)).toBe(true);
+	}
+	expect(takeWrite(phones[0]!, now)).toBe(false);
+	// A singer with no person keeps a bucket of their own.
+	expect(writerKey({ id: 'solo', personId: null })).toBe('solo');
 });
 
 test('one write bucket per writer, shared by every family', async () => {
@@ -66,7 +80,7 @@ test('the host cap is its own: 20 a minute, Retry-After 60', async () => {
 	expect(res.headers.get('Retry-After')).toBe('60');
 });
 
-test('a throw is 500 internal with the family tag and no detail; the family headers ride every answer', async () => {
+test('a throw is 500 internal naming nothing; the log has its request id and message; headers ride every answer', async () => {
 	app();
 	const logged = spyOn(console, 'error').mockImplementation(() => {});
 	const headers = { 'cache-control': 'private, no-store' };
@@ -76,13 +90,19 @@ test('a throw is 500 internal with the family tag and no detail; the family head
 	expect(res.status).toBe(500);
 	expect(await res.json()).toEqual({ ok: false, code: 'internal', retryable: true });
 	expect(res.headers.get('cache-control')).toBe('private, no-store');
-	expect(logged.mock.calls.map((c) => String(c[0]))).toEqual(['[core] test: TypeError']);
+	const lines = logged.mock.calls.map((c) => String(c[0]));
+	expect(lines).toHaveLength(1);
+	expect(lines[0]).toMatch(/^\[core\] test: error requestId=\S+ route=\/ status=500 TypeError: secret detail$/);
 	logged.mockRestore();
 	const refused = await withCaller(ev, { ...as(null), headers }, () => apiOk({}));
 	expect(refused.headers.get('cache-control')).toBe('private, no-store');
 });
 
-test("SvelteKit's error() passes through", async () => {
+test("SvelteKit's error() and redirect() pass through", async () => {
 	app();
 	await expect(withCaller(ev, as('x'), () => error(404, 'gone'))).rejects.toMatchObject({ status: 404 });
+	await expect(withCaller(ev, as('x'), () => redirect(303, '/join'))).rejects.toMatchObject({
+		status: 303,
+		location: '/join'
+	});
 });

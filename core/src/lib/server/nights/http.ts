@@ -3,7 +3,7 @@
 import type { EncoreApp } from '../app';
 import { apiFail } from '../http/api';
 import { requireJsonType } from '../http/json-body';
-import { withCaller, type CallerEvent } from '../http/with-caller';
+import { withCaller, writerKey, type CallerEvent } from '../http/with-caller';
 import { keptCaller } from '../people/keep';
 import type { StoredSinger } from '../singers/repository';
 import { historyOwner } from './service';
@@ -16,9 +16,6 @@ export interface HistoryCaller {
 	owner: HistoryOwner;
 }
 
-/** A person's bucket key: the kept person on any phone, else tonight's singer. */
-const writerOf = (c: HistoryCaller) => c.owner.personId ?? c.me.id;
-
 /** `kind`: `read` is the history actor; `write` takes the bucket; `kept` also needs this phone's device cookie to name
  *  the singer's person (403 `forbidden`), as Delete me does. */
 export function asHistoryCaller(
@@ -30,7 +27,7 @@ export function asHistoryCaller(
 	const cap = kind === 'read' ? undefined : 'write';
 	const gate = (app: EncoreApp, _: HistoryCaller, e: CallerEvent) =>
 		kind === 'kept' && !keptCaller(app, e.cookies, e) ? apiFail(403, 'forbidden') : null;
-	return withCaller(event, { tag: 'your nights', who, gate, cap, writer: writerOf }, fn);
+	return withCaller(event, { tag: 'your nights', who, gate, cap, writer: (c) => writerKey(c.me) }, fn);
 }
 
 /** The parsed JSON body, `undefined` when there is none, or `BAD` for one that does not parse. */
