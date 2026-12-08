@@ -6,7 +6,7 @@ import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiError, isHost, joinedSingerId } from '$lib/server/host-gate';
-import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
+import { localFixtureCaller } from '$lib/server/loopback';
 import { Q_MAX } from '$lib/server/songs/catalog';
 import { searchOnline } from '$lib/server/media/online-search';
 import { partitionSearch } from '$lib/server/media/readiness';
@@ -17,9 +17,7 @@ import { minutesLeft } from '$lib/on-deck';
 // #3811: it asks every online source and writes their hits to the catalog, so a caller with no session is refused
 // before either: a joined singer, an admin, or a fixture build's own machine. The query is capped as D-36's is.
 const allowed = (event: RequestEvent) =>
-	joinedSingerId(event.cookies) !== undefined ||
-	isHost(event.cookies) ||
-	(fixturesOn() && isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(event.url.hostname));
+	joinedSingerId(event.cookies) !== undefined || isHost(event.cookies) || localFixtureCaller(event);
 
 export const GET: RequestHandler = async (event) => {
 	if (!allowed(event)) return apiError(401, 'not_joined');

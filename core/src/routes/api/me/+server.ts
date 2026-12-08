@@ -4,6 +4,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { NAME_MAX, type Slot } from '$lib/contract';
+import { guestName, guestNameKey } from '$lib/contract/join';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
@@ -35,8 +36,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	if (body.slot !== undefined && !isSlot(body.slot)) return apiFail(400, 'bad_request');
 	// UTF-16 code units, as the input's maxlength counts: `.length`, never `[...name].length` (G-30).
 	// Only a name sent is checked: a colour-only change never re-checks the stored one (a kept name may predate it).
-	const name = body.name === undefined ? me.displayName : body.name.trim();
-	if (body.name !== undefined && (name.length < 1 || name.length > NAME_MAX)) return apiFail(400, 'bad_request');
+	const name = body.name === undefined ? me.displayName : guestName(body.name);
+	if (body.name !== undefined && (!guestNameKey(name) || name.length > NAME_MAX)) return apiFail(400, 'bad_request');
 	const slot = (body.slot as Slot | undefined) ?? me.slot;
 	const reply = () => apiOk(meFor(app, app.singers.byId(me.id) ?? me, cookies, { request, url }));
 	if (name === me.displayName && slot === me.slot) return reply();

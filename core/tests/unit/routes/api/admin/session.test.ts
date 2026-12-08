@@ -283,6 +283,20 @@ test('D-03 Sign out everywhere from a login ends that login on its phones and le
 	expect(app.hostKey.openCount(T0)).toBe(1);
 });
 
+test("D-03 a login's Sign out everywhere ends its own phones, every one, and no other person's", async () => {
+	const app = installApp(true);
+	const login = adminLogin(app);
+	const owner = app.people.byDevice(login.get(DEVICE_COOKIE)!, T0)!.person.id;
+	const ownersLaptop = app.people.addDevice(owner, T0);
+	const ana = app.people.create('Ana', 2, T0);
+	const anasTablet = app.people.addDevice(ana.person.id, T0);
+	expect((await signOutAll(event('/api/admin/sessions', 'DELETE', login))).status).toBe(200);
+	expect(app.people.byDevice(ownersLaptop, T0)).toBeFalsy();
+	expect(app.people.devicesOf(owner)).toEqual([]);
+	expect(app.people.byDevice(ana.token, T0)?.person.id).toBe(ana.person.id);
+	expect(app.people.byDevice(anasTablet, T0)?.person.id).toBe(ana.person.id);
+});
+
 test('#3812 a login admin gets 403 need:key from link and rotate; the key stays, and so do the key sessions', async () => {
 	const app = installApp(true);
 	const minted = app.hostKey.mintedKey()!;

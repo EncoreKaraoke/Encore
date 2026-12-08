@@ -1,7 +1,7 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
 import { graceMsOf, isWaiting, type Singer, type Slot } from '../../contract';
-import { NAME_MAX } from '../../contract/join';
+import { guestNameKey, NAME_MAX } from '../../contract/join';
 import { singerSlots } from '../../design/tokens';
 import type { EncoreApp } from '../app';
 import type { Room } from '../rooms/repository';
@@ -94,8 +94,9 @@ export function roomFull(app: EncoreApp, roomId: string, personId?: string): { f
 	return { full: !holdsSeat && held.size >= cap, cap };
 }
 
-/** Case- and whitespace-insensitive, because "dana" and "Dana " are the same person to everyone else. */
-const nameKey = (name: string): string => storedDisplayName(name).toLowerCase().replace(/\s+/g, ' ');
+/** Case- and whitespace-insensitive, because "dana" and "Dana " are the same person to everyone else; and blind to
+ *  zero-width marks and decomposed accents, which look the same too (#3820). */
+const nameKey = (name: string): string => guestNameKey(storedDisplayName(name));
 
 /** Codes are minted uppercase (see RoomRepository's CODE_ALPHABET), but a guest types one off a TV, so accept any case and surrounding whitespace and canonicalise to the stored form before lookup. */
 const normalizeRoomCode = (code: string): string => code.trim().toUpperCase();

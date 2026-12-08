@@ -8,7 +8,7 @@ import type { ErrorCode, Slot } from '../../contract';
 import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
-import { isLoopbackAddress } from '../loopback';
+import { fixturesBuilt, isLoopbackAddress } from '../loopback';
 import { readDevice, rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
@@ -77,11 +77,14 @@ const proxyWarned = new WeakSet<EncoreApp>();
 /** Take one join try for this address: null to go ahead, or the `429 rate_limited` refusal with `Retry-After`. A
  *  peer on this machine (loopback) is not limited: it can already read the database, and a phone never arrives as
  *  loopback, over the LAN or through Docker's port mapping. That is also how the probe core's phones all join. A
- *  loopback request carrying a forwarding header is a proxy on this machine relaying phones, so it is limited. */
+ *  loopback request carrying a forwarding header is a proxy on this machine relaying phones, so it is limited. Only a
+ *  fixture build has the exemption at all: in a release build a same-box proxy that drops those headers would make
+ *  every phone loopback (#3934 review). */
 export function joinRateLimit(app: EncoreApp, address: string, request: Request): JoinRefusal | null {
 	if (isLoopbackAddress(address)) {
-		if (!request.headers.has('x-forwarded-for') && !request.headers.has('forwarded')) return null;
-		if (!proxyWarned.has(app)) {
+		const proxied = request.headers.has('x-forwarded-for') || request.headers.has('forwarded');
+		if (!proxied && fixturesBuilt()) return null;
+		if (proxied && !proxyWarned.has(app)) {
 			proxyWarned.add(app);
 			console.warn(
 				'[core] joins arrive through a proxy on this machine, so every phone shares one join limit: set ADDRESS_HEADER (docs/SERVER.md#joining)'

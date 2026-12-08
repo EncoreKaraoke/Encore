@@ -37,8 +37,16 @@ export const SURPRISE_HOLD_MS = 120_000;
  */
 export class SurpriseHolds {
 	#held = new Map<string, { singerId: string; until: number }>();
-	hold(mediaId: string, singerId: string, now: number): void {
+	/** False, changing nothing, when another singer's hold on the song is still live (#3818). */
+	hold(mediaId: string, singerId: string, now: number): boolean {
+		const h = this.#held.get(mediaId);
+		if (h && h.singerId !== singerId && h.until > now) return false;
 		this.#held.set(mediaId, { singerId, until: now + SURPRISE_HOLD_MS });
+		return true;
+	}
+	/** Drops the singer's own hold, for a make that never started. */
+	release(mediaId: string, singerId: string): void {
+		if (this.#held.get(mediaId)?.singerId === singerId) this.#held.delete(mediaId);
 	}
 	live(now: number): Holds {
 		const out = new Map<string, string>();

@@ -3,6 +3,22 @@
 
 export const fixturesOn = (): boolean => process.env.ENCORE_FIXTURES === '1';
 
+// vite.config.ts `define`: true only in a dev or ENCORE_FIXTURES=1 build. Under unit tests (no Vite) it is a global a
+// test may set, and off otherwise.
+declare const __ENCORE_FIXTURES__: boolean | undefined;
+
+/** A fixture BUILD. The local doors need it as well as their runtime checks, so a release build has none, even with a
+ *  proxy on the same box making every phone look like loopback (#3934 review). */
+export const fixturesBuilt = (): boolean => typeof __ENCORE_FIXTURES__ !== 'undefined' && !!__ENCORE_FIXTURES__;
+
+/** The fixture door's caller: a fixture build with fixtures on, asked from this machine by this machine's name. The
+ *  Host check stops DNS rebinding: a page on another name that resolves to 127.0.0.1 sends its own Host. */
+export function localFixtureCaller(event: { getClientAddress(): string; url: URL }): boolean {
+	return (
+		fixturesBuilt() && fixturesOn() && isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(event.url.hostname)
+	);
+}
+
 /** A peer on this machine: 127.0.0.0/8 or ::1, IPv4-mapped in either spelling (`URL` writes `::ffff:7f00:1`). */
 export function isLoopbackAddress(address: string): boolean {
 	const a = address.toLowerCase();

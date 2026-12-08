@@ -90,6 +90,7 @@ type App = ReturnType<typeof installApp>;
 afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
 	delete process.env.ENCORE_FIXTURES;
+	delete (globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__;
 });
 
 const jar = (token?: string) => ({ get: (n: string) => (n === SESSION_COOKIE ? token : undefined), set: () => {} });
@@ -367,7 +368,7 @@ test('D-36: Surprise picks a ready song not in the line, not sung tonight and no
 	expect(await json(await surprise(event(me, '/api/room/surprise?not=c')))).toMatchObject({ code: 'not_found' });
 });
 
-test('D-36: Surprise takes a seed only with ENCORE_FIXTURES=1 from loopback, and the same seed picks the same song', async () => {
+test('D-36: Surprise takes a seed only in a fixture build with ENCORE_FIXTURES=1 from loopback; the same seed, the same song', async () => {
 	const app = installApp(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => media(id, `Song ${id}`)));
 	const me = joined(app);
 	const seeded = (address: string) => {
@@ -377,6 +378,9 @@ test('D-36: Surprise takes a seed only with ENCORE_FIXTURES=1 from loopback, and
 	};
 	expect(await json(await seeded('127.0.0.1'))).toMatchObject({ code: 'bad_request' });
 	process.env.ENCORE_FIXTURES = '1';
+	// The env alone is not enough: a release build has no seed (#3934 review).
+	expect(await json(await seeded('127.0.0.1'))).toMatchObject({ code: 'bad_request' });
+	(globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__ = true;
 	expect(await json(await seeded('10.1.0.9'))).toMatchObject({ code: 'bad_request' });
 	const first = (await json(await seeded('127.0.0.1'))).data.song.id;
 	expect((await json(await seeded('127.0.0.1'))).data.song.id).toBe(first);
