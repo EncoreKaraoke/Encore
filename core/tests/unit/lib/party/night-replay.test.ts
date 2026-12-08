@@ -1,0 +1,97 @@
+import './svelte-module';
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import type { RoomSnapshot, ServerFrame } from '$lib/party/types';
+import type { PartySocket } from '$lib/party/client';
+import { at } from '$test';
+
+// #4027 (D-20 / AR-23, ops.ts's QueuedOp): an op kept on this phone offline replays only on its own night. Wired as
+// shell/session.ts wires it, the open's resume() replays before the server has said which night it is now, so the
+// replay carries the night it was made in and the server refuses it `room_ended` once that night is over.
+
+const { PartyStore } = await import('$lib/party/store.svelte');
+const { PartyClient } = await import('$lib/party/client');
+const { OpQueue } = await import('$lib/party/ops');
+
+class FakeSocket implements PartySocket {
+	sent: { t: string }[] = [];
+	readyState = 0;
+	onopen: (() => void) | null = null;
+	onclose: ((ev?: { code?: number }) => void) | null = null;
+	onmessage: ((ev: { data: string }) => void) | null = null;
+	send(data: string) {
+		this.sent.push(JSON.parse(data));
+	}
+	close() {}
+	open() {
+		this.readyState = 1;
+		this.onopen?.();
+	}
+	frame(f: ServerFrame) {
+		this.onmessage?.({ data: JSON.stringify(f) });
+	}
+	drop() {
+		this.readyState = 3;
+		this.onclose?.({});
+	}
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+const snapOf = (nightId: string): RoomSnapshot => {
+	const s = JSON.parse(readFileSync(at('tests/fixtures/party/arrive.json'), 'utf8')).snapshot as RoomSnapshot;
+	return { ...s, room: { ...s.room, nightId } };
+};
+
+test('an Add queued offline on night n1 goes back tagged n1; refused room_ended, it is dropped quietly', async () => {
+	const store = new PartyStore();
+	const socks: FakeSocket[] = [];
+	const kept = new Map<string, string>();
+	const storage = {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v)
+	};
+	let queue: InstanceType<typeof OpQueue> | null = null;
+	const client = new PartyClient({
+		role: 'phone',
+		store,
+		bindLifecycle: false,
+		connect: () => (socks.push(new FakeSocket()), socks.at(-1)!),
+		setTimeoutFn: () => 0,
+		clearTimeoutFn: () => {},
+		onFrame: (f) => void queue?.onFrame(f),
+		onSnapshot: () => void (store.connection === 'online' && queue?.replay()),
+		onOpen: () => void (store.connection === 'online' && queue?.resume()),
+		onDrop: () => queue?.dropped()
+	});
+	const failed: string[] = [];
+	queue = new OpQueue({ client, store, storage, sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} } });
+	client.open();
+	socks[0]!.open();
+	socks[0]!.frame({ t: 'snapshot', epoch: 'e1', rev: 5, room: snapOf('n1') } as ServerFrame);
+	expect(store.room?.nightId).toBe('n1');
+
+	// The phone goes offline on night n1 and its singer adds a song: it waits on the phone (AR-23).
+	await tick();
+	socks[0]!.drop();
+	expect(queue.run({ op: 'line.add', turnId: 't-late', songId: 'm1' })).not.toBeNull();
+
+	// The night ends while the phone is away and the next one starts. The socket comes back (the backoff's redial).
+	client.reconnectNow();
+	socks[1]!.open();
+	await tick();
+	// The server says so: the next night's room, whole.
+	socks[1]!.frame({ t: 'snapshot', epoch: 'e2', rev: 1, room: snapOf('n2') } as ServerFrame);
+	expect(store.room?.nightId).toBe('n2');
+
+	// Night n1's Add went once, tagged with its own night, so the server can refuse it.
+	const cmds = () => socks[1]!.sent.filter((f) => f.t === 'cmd') as unknown as { opId: string; nightId?: string }[];
+	expect(cmds().map((f) => f.nightId)).toEqual(['n1']);
+	socks[1]!.frame({ t: 'reject', opId: cmds()[0]!.opId, code: 'room_ended' } as ServerFrame);
+	// Dropped with no toast, and gone from the phone: the next snapshot sends nothing.
+	expect(failed).toEqual([]);
+	socks[1]!.frame({ t: 'snapshot', epoch: 'e2', rev: 2, room: snapOf('n2') } as ServerFrame);
+	await tick();
+	expect(cmds()).toHaveLength(1);
+	expect([...kept.values()].some((v) => v.includes('t-late'))).toBe(false);
+});

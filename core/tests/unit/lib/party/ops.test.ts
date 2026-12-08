@@ -16,7 +16,7 @@ function harness(connection: 'online' | 'reconnecting' = 'online') {
 	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
 	store.turns.set('t-mine', { id: 't-mine', mine: true } as never);
 	store.turns.set('t-theirs', { id: 't-theirs', mine: false } as never);
-	const sent: { t: string; opId: string; op: unknown }[] = [];
+	const sent: { t: string; opId: string; op: unknown; nightId?: string }[] = [];
 	let open = true;
 	const client = { send: (f: object) => (open ? (sent.push(f as never), true) : false) };
 	const kept = new Map<string, string>();
@@ -307,7 +307,7 @@ test('AR-23: an offline own-song removal is kept on this phone and sent once on 
 
 	h.store.connection = 'online';
 	await h.q.replay();
-	expect(h.sent).toEqual([{ t: 'cmd', opId: 'op-1', op: { op: 'line.remove', turnId: 't-mine' } }]);
+	expect(h.sent).toEqual([{ t: 'cmd', opId: 'op-1', op: { op: 'line.remove', turnId: 't-mine' }, nightId: 'n1' }]);
 	h.q.onFrame(ack('op-1'));
 	expect(h.queued()).toEqual([]);
 	// Once: a second snapshot finds nothing left to send.

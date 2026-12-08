@@ -532,6 +532,10 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   oldest, so one phone's burst can't push out another's. A replayed `cmd` (line, Undo or playback op) gets the
   first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
   ruling R3); a refused op keeps no answer, so it can be sent again.
+- **A replay from an ended night is refused** (#4027): a phone's queued `cmd` goes back with the `nightId` it was
+  made on, and one that is not `nightOf` the room now gets `reject room_ended`, applied nowhere. The phone replays on
+  the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the
+  next night.
 - **The party is full at the cap** (D-18, `phoneCap` in `singers/join.ts`). Everyone not gone holds a spot, so
   one opens when someone leaves or passes the grace. At the cap `POST /api/join` answers `409 room_full` with
   `detail.cap`; a kept person coming back to a seat they still hold is never refused. The cap is `global_settings.max_phones` (default

@@ -299,7 +299,7 @@ export class OpQueue {
 				if (this.#pending.has(q.opId)) continue;
 				// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
 				this.#pending.set(q.opId, { rollback: () => {}, replayed: true, op: q.op, title: q.title });
-				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) {
+				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op, nightId: q.nightId })) {
 					this.#pending.delete(q.opId);
 					return;
 				}
