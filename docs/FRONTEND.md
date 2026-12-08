@@ -2005,7 +2005,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **Add** stays in the sheet (`AddSong`, `songs/add.svelte.ts`); once the song is yours (or on stage as yours)
   the footer is "Added · see the line", which hands the sheet's entry to the drawer at The line (`sheetToDrawer`).
 - The card opens G-10's sheet in the surprise's place (one Back still returns to Discover).
-- shortcut: G-11 moves onto the shared `AddSong` in a follow-up; the wide dialog polish is phase 5.
+- shortcut: the wide dialog polish is phase 5.
 
 ### Song sheet (G-10)
 
