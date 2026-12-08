@@ -390,6 +390,12 @@ const STRIP_NEXT_NAME =
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
+// shortcut: no seed can match the prototype's report: D-29's POST takes { kind, note } and stores no line or time
+// (#3632 holds the banner's missing "At {line}"); drop this once the line ships.
+const A12_REPORT =
+	'A-12\'s report banner: D-29 records no line, so the app\'s has no At "{line}" and its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
+const A09_MODEL_ROW =
+	"A-09's phone Stem model row is SettingsRow (C13) with the wide row's help and its usage words (FRONTEND.md, A-09: each line's last line), where the prototype's phone row keeps only the name and value, so the rows below sit ~40 px lower";
 // A-07's rows: each worker's status is StatusChip (00-shell §6), and the docs' "Kept against the prototype".
 const A07_CHIP =
 	"00-shell §6: a worker's status is StatusChip, C15's filled Tag, taller than the prototype's bare icon and word (and at 390 the offline one wraps), so each row and the rows below it move";
@@ -489,6 +495,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
+	'A-09 default': { p390: A09_MODEL_ROW },
+	// The 320 phone at 100 % (A-12-AT-10's sizes): the same banner as its t130 mark (AXIS_KNOWN).
+	'A-12 With 1 report': { p320: A12_REPORT },
 	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-07 offline': { p390: A07_OFFLINE, w1280: A07_OFFLINE },
 	'A-10 default': A10_KNOWN,
@@ -496,10 +505,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
 	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's to match (its No host plate
-	// wraps at 320, and its rows stand in another order wide).
-	'S-06 With the alt action': Object.fromEntries(
-		(['p320', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, S06_UNDER])
-	),
+	// wraps at 320, and its rows stand in another order wide). At 1280 it matches since the page keeps the fixture's clock.
+	'S-06 With the alt action': Object.fromEntries((['p320', 'w1024', 'w1440'] as const).map((vp) => [vp, S06_UNDER])),
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': {
@@ -1108,11 +1115,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// The same differences these pairs already carry at p390 and w1280 (PHONE_KNOWN).
 	'A-07 offline t130': { why: A07_OFFLINE },
 	'A-23 Failures t130': { why: ADMIN_STATUS },
-	// shortcut: no seed can match the prototype's report: D-29's POST takes { kind, note } and stores no line or time
-	// (#2090 holds the banner's missing "At {line}"); drop this once the line ships.
-	'A-12 With 1 report t130': {
-		why: 'A-12\'s report banner: D-29 records no line, so the app\'s has no At "{line}" and its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights'
-	},
+	'A-12 With 1 report t130': { why: A12_REPORT },
 	"A-24 Couldn't be made (OOM, then hung twice) t130": { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
 	'A-24 Failed tonight, singer kept their spot t130': { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
 	// At 320 the shared sheet's width matches the prototype's; its height, focus and status chips still differ.

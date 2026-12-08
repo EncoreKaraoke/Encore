@@ -35,6 +35,9 @@ export interface TvSelectors {
 	row: string;
 	rowNames: string;
 	rowTitle: string;
+	/** The row title is what the room's screen reader says: its `aria-hidden` parts are left out, so a second copy
+	 *  that is said reads twice (T-04's pill, which draws both looks' song, #3604). */
+	rowTitleSaid?: boolean;
 	lineMore: string;
 	hereCount: string;
 	hereChip: string;
@@ -119,7 +122,9 @@ export const APP_T04: TvSelectors = {
 	song: 'header.band .title',
 	row: 'footer.band .next:not(.sentence)',
 	rowNames: '.name',
+	// The pill draws both looks' song (#3604, TV-74); the copy not said is aria-hidden.
 	rowTitle: '.song',
+	rowTitleSaid: true,
 	hereChip: NONE,
 	chipName: NONE
 };
@@ -137,12 +142,21 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
 			const bdi = e.querySelector<HTMLElement>('[data-artist]');
 			return bdi ? `${text(bdi)}${bdi.dataset.artist ?? ''}`.trim() : text(e);
 		};
+		// The shown text with every aria-hidden part left out, each said copy in its own words.
+		const saidParts = (n: Node): string[] =>
+			n.nodeType === Node.TEXT_NODE
+				? [n.textContent ?? '']
+				: n instanceof Element && n.getAttribute('aria-hidden') !== 'true' && shown(n)
+					? [...n.childNodes].flatMap(saidParts)
+					: [];
+		const said = (e: Element | undefined) => (e ? saidParts(e).join(' ').replace(/\s+/g, ' ').trim() : '');
+		const title = (e: Element | undefined) => (s.rowTitleSaid ? said(e) : text(e));
 		const first = (q: string) => all(q)[0];
 		const more = (q: string) => Number(text(first(q)).match(/\d+/)?.[0] ?? 0);
 		const hero = all(s.hero)
 			.map(text)
 			.join(s.heroJoin ?? ' ');
-		const rows = all(s.row).map((r) => `${all(s.rowNames, r).map(text).join(' & ')}: ${text(all(s.rowTitle, r)[0])}`);
+		const rows = all(s.row).map((r) => `${all(s.rowNames, r).map(text).join(' & ')}: ${title(all(s.rowTitle, r)[0])}`);
 		const count = all(s.hereCount)
 			.map((e) => text(e).match(/\d+/)?.[0])
 			.find(Boolean);
