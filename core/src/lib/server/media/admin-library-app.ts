@@ -5,7 +5,6 @@ import { metricsContext } from '../jobs/admin-metrics-request';
 import { pushHistory, type LyricsEditResult, type LyricsEditSnapshot } from '../jobs/lyrics-edit';
 import { mediaStatusFor } from '../jobs/media-status';
 import { songOf } from '../realtime/room-snapshot';
-import { LyricsReports } from '../songs/lyrics-reports';
 import { latestLyricsNote, madeWithOf, stateOf, type AdminLibraryDeps } from './admin-library';
 import { DETAIL_LINES, candidatesOf, shownLines, sourceOf, type ReadRef } from './admin-lyrics';
 import { songBytes } from './library-manage';
@@ -16,8 +15,7 @@ type App = ReturnType<typeof getApp>;
 
 export function adminLibraryDeps(app: App): AdminLibraryDeps {
 	const openReports = new Map<string, number>();
-	for (const r of new LyricsReports(app.db).listOpen())
-		openReports.set(r.mediaId, (openReports.get(r.mediaId) ?? 0) + 1);
+	for (const r of app.lyricsReports.listOpen()) openReports.set(r.mediaId, (openReports.get(r.mediaId) ?? 0) + 1);
 	const ctx = metricsContext(app);
 	return {
 		media: app.mediaById.values(),
@@ -60,7 +58,7 @@ export async function libraryDetailOf(app: App, m: Media, allLines: boolean): Pr
 			rev: m.lyricsEditRev ?? 0,
 			note: lines.length ? null : latestLyricsNote(d.attempts(m.id))
 		},
-		reports: new LyricsReports(app.db).listOpen().filter((r) => r.mediaId === m.id),
+		reports: app.lyricsReports.listOpen().filter((r) => r.mediaId === m.id),
 		// shortcut: "Best available" doesn't name its model and worker yet; A-12's switch PR words it from the catalogue.
 		remakeOptions: [
 			{ id: 'default', label: 'Default profile' },
@@ -93,7 +91,7 @@ export async function settleLyrics(app: App, m: Media, words: LyricsEditResult |
 			pct: words.job.progressPct
 		});
 	}
-	if (words) new LyricsReports(app.db).closeForMedia(m.id, 'fixed', by, app.now());
+	if (words) app.lyricsReports.closeForMedia(m.id, 'fixed', by, app.now());
 	// The TV reads lyricsRef and the nudge off its catalog, which a sync replaces.
 	app.syncRoom?.();
 }

@@ -80,8 +80,6 @@ function refusePreResetDatabase(db: DB, migrationsFolder: string): void {
 	throw new PreResetDatabaseError(preResetMessage(main?.file || null, IN_CONTAINER));
 }
 
-/** Run pending migrations, then seed the model profile row (D-15 B2) from DEFAULT_MODEL_PROFILE when it is missing.
- *  Idempotent: drizzle tracks applied migrations and the seed never overwrites a saved profile. */
 /** Additive indexes made at boot, outside the baseline, so adding one refuses no existing database
  *  (docs/SERVER.md#schema-and-migrations). */
 export const BOOT_INDEXES = [
@@ -89,6 +87,8 @@ export const BOOT_INDEXES = [
 	'CREATE INDEX IF NOT EXISTS jobs_media_type_updated_idx ON jobs (media_id, job_type, updated_at)'
 ];
 
+/** Run pending migrations, then seed the model profile row (D-15 B2) from DEFAULT_MODEL_PROFILE when it is missing.
+ *  Idempotent: drizzle tracks applied migrations and the seed never overwrites a saved profile. */
 export function runMigrations(db: DB, migrationsFolder = findMigrationsDir()): void {
 	refusePreResetDatabase(db, migrationsFolder);
 	migrate(db, { migrationsFolder });

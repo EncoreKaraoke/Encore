@@ -5,7 +5,7 @@ import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
-import { LINE_MAX, LYRICS_REPORT_KINDS, LyricsReports, NOTE_MAX } from '$lib/server/songs/lyrics-reports';
+import { LINE_MAX, LYRICS_REPORT_KINDS, NOTE_MAX } from '$lib/server/songs/lyrics-reports';
 import type { LyricsReportKind } from '$lib/contract';
 import { BUCKET_REFILL_MS, LoginGuard } from '$lib/server/people/accounts';
 import { codePoints } from '$lib/server/secret-text';
@@ -31,6 +31,6 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const mediaId = params.mediaId ?? '';
 	if (!app.media.byId(mediaId)) return apiFail(404, 'not_found');
 	const by = { singerId: singer.id, personId: singer.personId };
-	const made = new LyricsReports(app.db).open(mediaId, by, kind, note || null, app.now(), line || null);
+	const made = app.lyricsReports.open(mediaId, by, kind, note || null, app.now(), line || null);
 	return made === 'duplicate' ? apiFail(409, 'duplicate') : apiOk({});
 };

@@ -21,7 +21,6 @@ import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
 import { roomMembership } from '../singers/join';
-import { LyricsReports } from '../songs/lyrics-reports';
 import { startupAddress } from '../public-origin';
 import { TV_EXTRA_DEFS, tvExtrasOf, withScreens } from '../tv-extras';
 
@@ -309,7 +308,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 			low: checks.some((c) => c.id === 'space' && c.state !== 'ready')
 		},
 		failedToday: { attempts: failedAttempts(app), newest: [] },
-		openReports: new LyricsReports(app.db).countOpen(),
+		openReports: app.lyricsReports.countOpen(),
 		room: room
 			? {
 					id: room.id,

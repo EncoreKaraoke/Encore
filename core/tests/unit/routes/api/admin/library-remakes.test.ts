@@ -55,6 +55,7 @@ function boot() {
 	const hostKey = new HostKey(db, 'correct-horse-battery-staple-246');
 	const app = {
 		db,
+		lyricsReports: new LyricsReports(db),
 		hostKey,
 		jobs,
 		settings: new SettingsRepository(db),

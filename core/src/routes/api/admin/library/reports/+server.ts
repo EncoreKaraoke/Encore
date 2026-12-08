@@ -4,10 +4,9 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
-	return apiOk({ items: new LyricsReports(getApp().db).listOpen() });
+	return apiOk({ items: getApp().lyricsReports.listOpen() });
 };
