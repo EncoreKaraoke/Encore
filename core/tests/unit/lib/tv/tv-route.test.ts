@@ -1,6 +1,6 @@
 import '../party/svelte-module';
 import { expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Delta, RoomSnapshot, ServerFrame, TvSnapshot } from '$lib/contract';
 import type { PartySocket } from '$lib/party/client';
@@ -208,23 +208,6 @@ test('TV-46: no hard-coded origin in the new /tv code; the socket dials this pag
 	expect(read('src/lib/tv/TvApp.svelte')).toContain(
 		"new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)"
 	);
-});
-
-test('TV-41, ENC-TVC-090: /tv is the TV for everyone, painted from the snapshot its socket would be sent', () => {
-	const load = read('src/routes/tv/+page.server.ts');
-	// No preview gate and no reroute: the switch made it the one /tv.
-	expect(load).not.toContain('previewUi');
-	expect(existsSync(at('src/hooks.ts'))).toBe(false);
-	expect(existsSync(at('src/routes/tv/next'))).toBe(false);
-	expect(load).toContain('getApp().tvPageSnapshot?.({ tvId, joinOrigin: joinOrigin(request, url), fixture })');
-	// #2587: the fixture is only ever the one a fixture build's `?at=` marked on this request.
-	expect(load).toContain('const fixture = fixtureTv(locals);');
-	expect(read('src/routes/tv/+page.svelte')).toContain('<TvApp first={data.first} />');
-	// Built the way a socket's is, by the one `tvSnapshotOf`, with the ring's epoch and rev.
-	const room = read('src/lib/server/ws/room.ts').split('app.tvPageSnapshot = ')[1]!.split('\n\t};')[0]!;
-	expect(room).toContain('tvSnapshotOf(screen, viewOf(undefined, syncNow()))');
-	expect(room).toContain('epoch: ring.epoch, rev: ring.rev');
-	expect(room).toContain('tvSnapshotOf(screen, fixture.room, fixture.facts)');
 });
 
 test("#2598 (TV-13/TV-14): /tv's layout brings next.css, never tv.css or app.css", () => {

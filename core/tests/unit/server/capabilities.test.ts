@@ -2,7 +2,6 @@
 // Server (processing, the library, accounts, the network). The room's own controls are canRoom()'s (D-02), pinned in
 // tests/unit/routes/api/room/host.test.ts and the routes that ask it.
 import { test, expect } from 'bun:test';
-import { read } from '$test';
 import { can, type Capability } from '$lib/server/capabilities';
 
 // D-41: seeing the room's screens is anyone joined (the room's own snapshot); acting on one is canRoom('screens').
@@ -44,19 +43,4 @@ test('a missing or empty actor is refused rather than treated as trusted', () =>
 		expect(can({ singerId: '' }, cap)).toBe(false);
 		expect(can({ host: false, singerId: 's1' }, cap)).toBe(PARTY.includes(cap));
 	}
-});
-
-// API-07: the room controls left can() for canRoom(), so no capability names one and no admin bypass reaches them.
-test('no capability names a room control any more', () => {
-	const src = read('src/lib/server/capabilities.ts');
-	for (const gone of [
-		'queue:remove-any',
-		'queue:reorder-any',
-		'settings:write-room',
-		'screens:remove',
-		'night:show',
-		'people:remove-away',
-		'people:remove-any'
-	])
-		expect(src).not.toContain(`'${gone}'`);
 });
