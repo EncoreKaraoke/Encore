@@ -1,0 +1,54 @@
+import './svelte-module';
+import { expect, test } from 'bun:test';
+import { SIGNS, type Song } from '$lib/contract';
+import { songViewOf } from '$lib/party/song-view';
+
+const { PartyStore } = await import('$lib/party/store.svelte');
+
+// #3964: one view per song, so a song looks the same on every list: its own colour and its own tags.
+
+const song = (id: string, over: Partial<Song> = {}): Song => ({
+	id,
+	title: id,
+	artist: 'A',
+	durationSec: 200,
+	state: 'ready',
+	duet: false,
+	hasGuide: false,
+	signColour: SIGNS[id.length % SIGNS.length]!,
+	...over
+});
+
+test('a song’s view: its fields, its own colour and its tags', () => {
+	expect(songViewOf(song('abc', { year: 1999, state: 'prep', duet: true }))).toEqual({
+		id: 'abc',
+		title: 'abc',
+		artist: 'A',
+		year: 1999,
+		durationSec: 200,
+		state: 'prep',
+		duet: true,
+		signColour: SIGNS[3]!,
+		tags: [
+			{ label: '2 min to get ready', variant: 'warn', icon: 'cloud', spoken: 'Takes about 2 minutes to get ready' },
+			{ label: 'Duet', variant: 'neutral', icon: 'duet' }
+		]
+	});
+	expect('year' in songViewOf(song('x'))).toBe(false);
+});
+
+test('the same song looks the same in any list, at any place, and keeps its colour when the list is reordered', () => {
+	const list = ['a', 'bb', 'ccc', 'dddd', 'eeeee'].map((id) => song(id, { sung: 4 }));
+	const once = new Map(list.map((s) => [s.id, songViewOf(s)]));
+	for (const order of [list, [...list].reverse(), [list[2]!, list[0]!]])
+		for (const s of order) expect(songViewOf(s)).toEqual(once.get(s.id)!);
+	// Five songs, four colours: the fifth is not forced to pink by its place.
+	expect(list.map((s) => songViewOf(s).signColour)).toEqual(list.map((s) => s.signColour));
+});
+
+test('the store’s song view is that view', () => {
+	const store = new PartyStore();
+	const s = song('m1', { state: 'held', signColour: 'lilac' });
+	store.songs.set(s.id, s);
+	expect(store.songView('m1')).toEqual(songViewOf(s));
+});

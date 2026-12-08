@@ -23,7 +23,6 @@
 	// #3067: the song rows mount a task after the first frame, in boxes held for them, so the arrival is two short tasks.
 	const later = afterFirstPaint();
 
-	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
 	const crate = $derived(tv.featuredCrate);
 	const by = $derived(views.person(crate?.by?.singerId)?.firstName);
 	const host = $derived(views.host);
@@ -65,9 +64,9 @@
 				<bdi><NeonWord text={crate.name} size="sign" glow="orange" halo="plate" hum lines={2} flicker={flicker} /></bdi>
 			</h1>
 			<div class="songs">
-				{#each crate.songs as song, k (song.id)}
+				{#each crate.songs as song (song.id)}
 					{#if later.done}
-						<div data-song-row><IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} variant="row" ready /></div>
+						<div data-song-row><IdeaCard song={song} sign={song.signColour} variant="row" ready /></div>
 					{:else}
 						<!-- The row's own box (art and padding), empty, so nothing moves when it fills (CLS 0). -->
 						<div class="hold"></div>

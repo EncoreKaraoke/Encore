@@ -9,9 +9,9 @@ import {
 	type PlaylistItemOp,
 	type Song
 } from '$lib/contract';
-import type { ListItemView, SongView, TagView } from '$lib/party/types';
+import type { ListItemView, TagView } from '$lib/party/types';
 import { t } from '$lib/copy';
-import { songViewOf } from '$lib/client/discover/discover';
+import { songViewOf } from '$lib/party/song-view';
 
 export interface PlaylistRow {
 	item: PlaylistItem;
@@ -20,13 +20,6 @@ export interface PlaylistRow {
 	gone: boolean;
 	/** One of your picks tonight. */
 	inSongs: boolean;
-}
-
-/** `view` with the song's own sign colour when the server sends one. shortcut: the wire Song has none until D-36
- *  (as the store's SongRow); until then a view's colour is its place's. */
-export function lit(song: Song | undefined, view: SongView): SongView {
-	const sent = (song as { signColour?: SongView['signColour'] } | undefined)?.signColour;
-	return sent ? { ...view, signColour: sent } : view;
 }
 
 /** ≤ 1 tag per row: can't-make beats in-your-songs; then prep and held (C2). */
@@ -44,10 +37,10 @@ export function rowsOf(pl: Playlist, mine: ReadonlySet<string>): PlaylistRow[] {
 		const song = songs.get(item.songId);
 		const gone = !song;
 		const inSongs = !gone && mine.has(item.songId);
-		const base = song
-			? songViewOf({ ...song, state: item.state }, i)
-			: songViewOf(
-					{
+		const base = songViewOf(
+			song
+				? { ...song, state: item.state }
+				: {
 						id: item.songId,
 						title: item.gone?.title ?? '',
 						artist: item.gone?.artist ?? '',
@@ -56,16 +49,10 @@ export function rowsOf(pl: Playlist, mine: ReadonlySet<string>): PlaylistRow[] {
 						duet: false,
 						hasGuide: false,
 						signColour: signColourOf(item.songId)
-					},
-					i
-				);
+					}
+		);
 		const tag = gone ? null : tagOf(item.state, inSongs);
-		return {
-			item,
-			gone,
-			inSongs,
-			view: { id: item.id, place: i + 1, song: { ...lit(song, base), tags: tag ? [tag] : [] } }
-		};
+		return { item, gone, inSongs, view: { id: item.id, place: i + 1, song: { ...base, tags: tag ? [tag] : [] } } };
 	});
 }
 

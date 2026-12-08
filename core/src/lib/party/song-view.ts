@@ -1,0 +1,30 @@
+// One view of a song for every screen (#3964): its own colour from the wire (#3960) and one tag rule, whatever list or
+// place it sits in, so the TV and the phone in the singer's hand draw it the same.
+import { t } from '$lib/copy';
+import type { Song } from '$lib/contract';
+import type { SongView, TagView } from './types';
+
+/** C2's tags for a song: why it can't be sung at once, then Duet, then "Sung 6× here" from 3 (app.js `tagsFor`; a row
+ *  shows up to two, a tile one). */
+export function tagsOf(s: Pick<Song, 'state' | 'duet' | 'sung'>): TagView[] {
+	const tag = t.song.tag;
+	const out: TagView[] = [];
+	if (s.state === 'prep') out.push({ label: tag.prep, variant: 'warn', icon: 'cloud', spoken: tag.prepLabel });
+	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert' });
+	else if (s.state === 'held') out.push({ label: tag.held, variant: 'info', icon: 'pause' });
+	if (s.duet) out.push({ label: tag.duet, variant: 'neutral', icon: 'duet' });
+	if ((s.sung ?? 0) > 2) out.push({ label: tag.sung(s.sung!), variant: 'neutral' });
+	return out;
+}
+
+export const songViewOf = (s: Song): SongView => ({
+	id: s.id,
+	title: s.title,
+	artist: s.artist,
+	...(s.year !== undefined ? { year: s.year } : {}),
+	durationSec: s.durationSec,
+	state: s.state,
+	duet: s.duet,
+	signColour: s.signColour,
+	tags: tagsOf(s)
+});

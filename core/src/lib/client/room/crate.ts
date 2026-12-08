@@ -2,7 +2,7 @@
 // unit-tested; the item ops' optimistic order is the playlist's `applyOp`. See docs/FRONTEND.md#c-13-crate-editor.
 import type { Crate, CrateItem, Song } from '$lib/contract';
 import type { ListItemView } from '$lib/party/types';
-import { songViewOf } from '$lib/client/discover/discover';
+import { songViewOf } from '$lib/party/song-view';
 import { tagOf } from '$lib/client/playlists/playlist';
 
 export interface CrateRow {
@@ -19,7 +19,7 @@ export function rowsOf(items: readonly CrateItem[], songs: readonly Song[]): Cra
 			return song ? [{ item, song }] : [];
 		})
 		.map(({ item, song }, i) => {
-			const base = songViewOf(song, i);
+			const base = songViewOf(song);
 			const tag = tagOf(song.state, false);
 			return { item, view: { id: item.id, place: i + 1, song: { ...base, tags: tag ? [tag] : [] } } };
 		});

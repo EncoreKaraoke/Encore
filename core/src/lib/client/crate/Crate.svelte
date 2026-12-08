@@ -22,7 +22,8 @@
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
-	import { filterOf, rowViewOf } from '$lib/client/discover/see-all';
+	import { filterOf } from '$lib/client/discover/see-all';
+	import { songViewOf } from '$lib/party/song-view';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { editOf, type CrateLoad } from './crate';
 
@@ -58,7 +59,7 @@
 	};
 	const all = $derived(songs.map(live));
 	const readyCount = $derived(all.filter((s) => s.state === 'ready').length);
-	const views = $derived(all.filter((s) => f !== 'ready' || s.state === 'ready').map(rowViewOf));
+	const views = $derived(all.filter((s) => f !== 'ready' || s.state === 'ready').map(songViewOf));
 
 	/** The chip's filter in the URL, replacing the entry: a chip adds no history (G-07 §6). */
 	function show(to: string) {

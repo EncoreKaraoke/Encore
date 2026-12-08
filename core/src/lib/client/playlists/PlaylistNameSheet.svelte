@@ -57,9 +57,7 @@
 		void songDetail(songId).then((b) => {
 			if (!b.ok) return;
 			songTitle = b.data.song.title;
-			// The wire's song carries its sign colour (D-36), as the store reads it.
-			const colour = (b.data.song as { signColour?: SongView['signColour'] }).signColour;
-			songArt = { id: b.data.song.id, signColour: colour ?? 'pink' };
+			songArt = { id: b.data.song.id, signColour: b.data.song.signColour };
 		});
 
 	// Rename starts from the list's current name: the phone's copy at once (so a failed read still fills it, the #2632

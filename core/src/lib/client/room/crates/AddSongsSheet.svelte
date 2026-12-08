@@ -13,7 +13,7 @@
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { songViewOf } from '$lib/client/discover/discover';
+	import { songViewOf } from '$lib/party/song-view';
 	import { ONLINE_MIN } from '$lib/client/search/query.svelte';
 	import PickRow from './PickRow.svelte';
 	import { MAX_ADD_MANY } from '$lib/contract/crates';
@@ -149,9 +149,9 @@
 					</div>
 				{:else if rows.length}
 					<div class="rows" role="group" aria-label={a.groupLabel}>
-						{#each rows as s, i (s.id)}
+						{#each rows as s (s.id)}
 							<PickRow
-								song={songViewOf(s, i)}
+								song={songViewOf(s)}
 								selected={ticked.includes(s.id)}
 								query={typing ? q : ''}
 								ontoggle={() => toggle(s)}

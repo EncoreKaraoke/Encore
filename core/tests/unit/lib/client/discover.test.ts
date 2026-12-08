@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { CrateSummary, Shelf, Song } from '$lib/contract';
+import type { CrateSummary, Shelf } from '$lib/contract';
 import {
 	discoverBlocks,
 	isFirstTimer,
@@ -8,10 +8,8 @@ import {
 	moreCratesOf,
 	moreCratesTitle,
 	shownSongs,
-	songsLeft,
-	songViewOf
+	songsLeft
 } from '$lib/client/discover/discover';
-import { tileViewOf } from '$lib/client/discover/see-all';
 
 // ENC-DISC-105 (G-05 §5, §7, §8): Discover's pure parts.
 
@@ -88,29 +86,11 @@ test('G-05-AT-09: a first-time guest has no playlists and no last night', () => 
 	).toBe(false);
 });
 
-test('a server song as the card’s view: its fields, and sign colours turning along the shelf', () => {
-	const s = shelf('room-loves', 5).songs;
-	const views = s.map(songViewOf);
-	expect(views[0]).toMatchObject({ id: 'room-loves-0', title: 'Song 0', state: 'ready', tags: [] });
-	expect(views.map((v) => v.signColour)).toEqual(['pink', 'cyan', 'orange', 'lilac', 'pink']);
-});
-
 test('G-05 §3.7: The room loves shows its first 8 on Discover; every other shelf shows all it is sent', () => {
 	expect(shownSongs(shelf('room-loves', 20)).map((s) => s.id)).toEqual(shelf('room-loves', 8).songs.map((s) => s.id));
 	expect(shownSongs(shelf('room-loves', 5))).toHaveLength(5);
 	expect(shownSongs(shelf('featured-crate', 12))).toHaveLength(12);
 	expect(shownSongs(shelf('sung-tonight', 20))).toHaveLength(20);
-});
-
-test("a shelf's tile: the song's own sign colour when the server sends one, else turning along; its state's tag", () => {
-	const [a, b] = shelf('room-loves', 2).songs;
-	expect(tileViewOf({ ...a!, signColour: 'lilac' }, 0).signColour).toBe('lilac');
-	// A colourless song (an older core): #3964 removes this fallback.
-	expect(tileViewOf({ ...b!, signColour: undefined } as unknown as Song, 1).signColour).toBe('cyan');
-	expect(tileViewOf({ ...a!, state: 'prep' }, 0).tags).toEqual([
-		{ label: '2 min to get ready', variant: 'warn', icon: 'cloud', spoken: 'Takes about 2 minutes to get ready' }
-	]);
-	expect(tileViewOf(a!, 0).tags).toEqual([]);
 });
 
 test('DL-00-32: "More crates from Alex" when one maker made them all, else "More crates"', () => {

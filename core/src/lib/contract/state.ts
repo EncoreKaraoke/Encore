@@ -528,8 +528,8 @@ export interface JobBrief {
 	for: PersonRef | null;
 	forName?: string;
 	finishesThenStops?: boolean;
-	/** The song's art colour. shortcut: the server sends none until D-36 gives songs one; the art reads pink. */
-	signColour?: 'pink' | 'cyan' | 'orange' | 'lilac';
+	/** The song's one colour (#3964), as its `Song` wears it: `signColourOf(mediaId)`. */
+	signColour: SignColour;
 }
 
 export interface WaitingJob extends JobBrief {

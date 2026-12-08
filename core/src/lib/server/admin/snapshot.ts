@@ -12,6 +12,7 @@ import type {
 	WaitingJob,
 	Worker
 } from '../../contract';
+import { signColourOf } from '../../contract/sign-colour';
 import type { EncoreApp } from '../app';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
@@ -59,6 +60,7 @@ function briefOf(app: EncoreApp, job: Job): JobBrief {
 		jobId: job.id,
 		mediaId: job.mediaId,
 		title: app.mediaById.get(job.mediaId)?.title ?? '',
+		signColour: signColourOf(job.mediaId),
 		kind: job.jobType as JobKind,
 		status: job.status === 'queued' ? 'queued' : 'running',
 		workerId: job.workerId,
