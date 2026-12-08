@@ -66,7 +66,10 @@
 		aspect-ratio: 16 / 9;
 		border-radius: var(--enc-radius-sm);
 		overflow: hidden;
+		/* The chip has a row of its own above the lines (#3816): it grows with text size and the lines with the picture,
+		   so a chip laid over them covered the first line at 320 and at 130 %. The lines centre in what is left. */
 		display: grid;
+		grid-template-rows: auto 1fr;
 		place-items: center;
 		border: var(--enc-border-tube) solid var(--enc-color-room-tv-bezel);
 		background:
@@ -79,6 +82,7 @@
 			radial-gradient(80% 90% at 50% 50%, var(--enc-color-sign-lilac-dim), transparent 75%), var(--enc-color-ink-0);
 	}
 	.lines {
+		grid-row: 2;
 		display: grid;
 		gap: 1.5cqi;
 		justify-items: center;
@@ -129,9 +133,9 @@
 		margin: 0 0.08em;
 	}
 	.who {
-		position: absolute;
-		inset-block-start: 3cqi;
-		inset-inline-start: 3cqi;
+		grid-row: 1;
+		justify-self: start;
+		margin: 3cqi 3cqi 0;
 		font-size: var(--enc-font-size-phone-min);
 	}
 	.overlay {

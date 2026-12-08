@@ -92,12 +92,13 @@ export interface ShelfLists {
 
 /** Discover's shelves in the order it renders them (D-10, the prototype's): the lead crate, room loves, sung tonight,
  *  crates, your playlists, you sang last time. A history shelf under SHELF_MIN songs is not sent; Ready tonight only
- *  stands in when there is no other song shelf. */
+ *  stands in when there is no other song shelf, and then from 1 song: early in a night, or on a new box, 1 or 2
+ *  ready songs are all there is to sing (#3815). */
 export function shelvesOf(l: ShelfLists): Shelf[] {
 	const out: Shelf[] = [];
-	const add = (id: SeeAllShelfId) => {
+	const add = (id: SeeAllShelfId, min = SHELF_MIN) => {
 		const songs = l.list(id);
-		if (songs.length >= SHELF_MIN) out.push(shelf(id, songs));
+		if (songs.length >= min) out.push(shelf(id, songs));
 	};
 	if (l.lead) out.push(l.lead);
 	add('room-loves');
@@ -105,7 +106,7 @@ export function shelvesOf(l: ShelfLists): Shelf[] {
 	if (l.hasCrates) out.push(marker('crates'));
 	if (l.hasPlaylists) out.push(marker('your-playlists'));
 	add('you-sang-last-time');
-	if (!out.some((s) => s.songs.length > 0)) add('ready-tonight');
+	if (!out.some((s) => s.songs.length > 0)) add('ready-tonight', 1);
 	return out;
 }
 

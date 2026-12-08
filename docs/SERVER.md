@@ -1879,7 +1879,8 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
     3 ready songs); `your-playlists` when the caller has a playlist.
   - **You sang last time:** a kept person's latest night before tonight, in the order sung. It is sent only when
     the phone's device cookie proves the person, never to tonight's guest alone.
-  - **Ready tonight:** ready songs, most played first. It is sent only when no other shelf has songs.
+  - **Ready tonight:** ready songs, most played first. It is sent only when no other shelf has songs, and then
+    from 1 song: it is all there is to sing early in a night or on a new box, so the 3-song floor isn't its (#3815).
   - A shelf shows up to 20 songs. A song may sit on more than one shelf; the client hides repeats on wide screens.
   - The lead crate's "Picked by" tag is the client's, from the crate's `by` in the crates list.
 - **`GET /api/room/shelves/{id}?cursor=&f=ready`** pages one of the four history lists 50 at a time.

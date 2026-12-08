@@ -33,7 +33,7 @@
 	<span class="text">
 		{#if why}<span class="why">{why}</span>{/if}
 		<!-- One line then "...": the artist is the title's `::after`, in the secondary colour. -->
-		<bdi class="song" data-artist={` - ${song.artist}`}>{song.title}</bdi>
+		<bdi class="song" data-artist={t.tv.t03.byArtist(song.artist)}>{song.title}</bdi>
 		{#if add}<span class="add"><Plus class="icon" aria-hidden="true" />{t.tv.idea.add}</span>{/if}
 	</span>
 	{#if ready}<span class="tag" data-tag="ready"><Check class="tag-icon" aria-hidden="true" />{t.tv.tag.ready}</span

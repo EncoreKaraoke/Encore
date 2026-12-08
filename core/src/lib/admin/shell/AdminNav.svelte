@@ -22,6 +22,7 @@
 			<a
 				href={row.href === '/admin' ? resolve('/admin') : resolve('/admin/[...rest]', { rest: row.href.slice(7) })}
 				aria-current={current === row.id ? 'page' : undefined}
+				class:badged={!!badge}
 			>
 				<row.icon aria-hidden="true" />
 				<span class="tx">{s.rows[row.id]}</span>
@@ -80,6 +81,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A row with a badge wraps instead (#3817): the badge is why the row is worth reading, and at 1280 it left
+	   "Network and joining" as "Network and join…". */
+	.badged .tx {
+		white-space: normal;
+		padding-block: var(--enc-space-3xs);
 	}
 	a:hover {
 		background: var(--enc-color-surface-raised);

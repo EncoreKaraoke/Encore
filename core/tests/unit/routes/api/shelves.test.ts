@@ -199,7 +199,7 @@ test('DL-BLD-59: a skip under 30 s was not sung; a skip at 45 s and End song at 
 	expect(ids(kept.find((s) => s.id === 'you-sang-last-time'))).toEqual(sung);
 });
 
-test('DL-BLD-54: every shelf needs 3 songs; one with 2 is omitted and one with 3 is sent', () => {
+test('DL-BLD-54: every history shelf needs 3 songs; one with 2 is omitted and one with 3 is sent', () => {
 	const lib = ['a', 'b', 'c'].map((id) => media(id));
 	const src = (n: number, ready = lib.slice(0, n)): ShelfSource => ({
 		roomLoves: () => lib.slice(0, n).map((m) => m.id),
@@ -211,12 +211,32 @@ test('DL-BLD-54: every shelf needs 3 songs; one with 2 is omitted and one with 3
 		hasCrates: () => false,
 		hasPlaylists: () => false
 	});
-	expect(shelvesFor(src(2))).toEqual([]);
+	expect(shelvesFor(src(2, []))).toEqual([]);
 	expect(shelvesFor(src(3)).map((s) => s.id)).toEqual(['room-loves', 'sung-tonight', 'you-sang-last-time']);
-	// Ready tonight, standing in with no history, takes the same floor.
-	const readyOnly = (n: number) => src(0, lib.slice(0, n));
-	expect(shelvesFor(readyOnly(2))).toEqual([]);
-	expect(shelvesFor(readyOnly(3)).map((s) => s.id)).toEqual(['ready-tonight']);
+});
+
+test('#3815: Ready tonight, standing in with no other shelf, is sent from 1 song; with none, nothing is', () => {
+	const lib = ['a', 'b', 'c'].map((id) => media(id));
+	const readyOnly = (n: number, history = 0): ShelfSource => ({
+		roomLoves: () => lib.slice(0, history).map((m) => m.id),
+		sungTonight: () => [],
+		lastTime: () => [],
+		library: () => lib.slice(0, n),
+		plays: () => new Map(),
+		leadCrate: () => null,
+		hasCrates: () => false,
+		hasPlaylists: () => false
+	});
+	expect(shelvesFor(readyOnly(0))).toEqual([]);
+	for (const n of [1, 2, 3]) {
+		const got = shelvesFor(readyOnly(n));
+		expect(got.map((s) => s.id)).toEqual(['ready-tonight']);
+		expect(ids(got[0])).toHaveLength(n);
+	}
+	// A history shelf under the floor is still not sent, and Ready tonight stands in for it.
+	expect(shelvesFor(readyOnly(2, 2)).map((s) => s.id)).toEqual(['ready-tonight']);
+	// Once a history shelf is sent, Ready tonight is not.
+	expect(shelvesFor(readyOnly(3, 3)).map((s) => s.id)).toEqual(['room-loves']);
 });
 
 test('D-10: you sang last time is a kept person’s previous night, for the phone that proves it; a guest never gets one', async () => {

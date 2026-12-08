@@ -306,8 +306,9 @@ export const t = {
 			startingIn: (n: number) => `Starting in ${n}`,
 			hereWeGo: 'Here we go',
 			then: 'Then',
-			/** The song line's artist half, after the title (`tv.t04.titleArtist`'s " - "). */
-			byArtist: (artist: string) => ` - ${artist}`
+			/** The song line's artist half, after the title (`tv.t04.titleArtist`'s " - "), and nothing for a song with no
+			 *  artist, so its title stands alone (#3814). T-02's up next and the idea card use it too. */
+			byArtist: (artist: string) => (artist ? ` - ${artist}` : '')
 		},
 
 		// -- T-05 song being made (T-05 section 9) --
