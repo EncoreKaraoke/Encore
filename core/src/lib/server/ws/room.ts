@@ -648,7 +648,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
 	function depsOf(ws: Ws | undefined): HubDeps {
 		return buildHubDeps(app, {
-			broadcast,
+			// #3958: the one sink setPublish wraps, as HTTP's, so a socket command emptying the line refreshes Up for grabs.
+			broadcast: (e) => app.publish(e),
 			actorSingerId: ws?.data.singerId,
 			listOnline: () => membership.here,
 			listAway: () => membership.away,

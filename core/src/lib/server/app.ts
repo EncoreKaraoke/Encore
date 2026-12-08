@@ -692,7 +692,7 @@ export function setPublish(fn: (e: ServerEvent) => void): void {
 
 /** The genuinely per-socket inputs to a HubDeps bag. Everything else is read off `app` by {@link buildHubDeps}. */
 export interface HubDepsPerFrame {
-	/** Broadcast to the whole room (Bun pub/sub); the one sink hoisted at boot in server.ts. */
+	/** Broadcast to the whole room: `app.publish`, the one sink setPublish wraps at boot, for HTTP and socket alike. */
 	broadcast: Publish;
 	actorSingerId: string | undefined;
 	listOnline: () => string[];
