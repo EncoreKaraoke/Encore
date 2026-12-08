@@ -212,7 +212,9 @@
 					onCount: (s) => {
 						count = s;
 						if (s !== null) apply();
-					}
+					},
+					// A fix's kept line takes its new times as the stage moves on from it (#3779).
+					onLines: (l) => (lines = [...l])
 				});
 				drop();
 				lines = built.length ? built : null;

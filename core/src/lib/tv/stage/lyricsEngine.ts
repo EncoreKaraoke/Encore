@@ -132,7 +132,8 @@ export function buildLines(doc: LyricsDoc, duet: boolean, o: { fontScale?: numbe
 
 /** A lyrics fix's lines, with each line equal to the one on stage kept as that same object, so its row stays as it is.
  *  The line being sung (`lit`'s id) is kept while its words are, even with new times: a fix re-times the whole song,
- *  and the lit row is the only one holding a wipe, which a new object would re-make. It takes the new times next turn. */
+ *  and the lit row is the only one holding a wipe, which a new object would re-make. The engine gives it the new times
+ *  once it is no longer sung (#3779). */
 export function keepSame(prev: readonly BuiltLine[], next: BuiltLine[], lit?: string): BuiltLine[] {
 	const was = new Map(prev.map((l) => [l.id, l]));
 	const words = (l: BuiltLine) => JSON.stringify([l.rows, l.part, l.reading, l.english]);
@@ -234,16 +235,21 @@ export interface RowParts {
 }
 
 /** The engine for one song on one stage. `onLine` hears the current line change, at most once per line; `onCount`
- *  hears the instrumental countdown change, at most once a second. Both are called from a task just after the check
- *  that saw the change, never inside its animation frame. */
+ *  hears the instrumental countdown change, at most once a second; `onLines` hears the lines change after a `swap`
+ *  (the line a fix kept taking its new times). All are called from a task just after the check that saw the change,
+ *  never inside its animation frame. */
 export function createLyricsEngine(o: {
 	clock: SongClock;
 	lines: readonly BuiltLine[];
 	onLine: (index: number) => void;
 	onCount: (sec: number | null) => void;
+	onLines?: (lines: readonly BuiltLine[]) => void;
 }) {
 	const pairs = new Set<Pair>();
 	let lines = o.lines;
+	// A fix whose sung line `keepSame` left on its old times, and that line's id. Left there, the line keeps them all
+	// turn: a restart or seek back sings it, and moves on from it, a whole offset off the other lines (#3779).
+	let held: { next: BuiltLine[]; id: string } | null = null;
 	let current = -1;
 	let count: number | null = null;
 	let running: boolean | null = null;
@@ -293,7 +299,19 @@ export function createLyricsEngine(o: {
 
 	function check(): void {
 		const pos = o.clock.songSec();
-		const at = lineAt(lines, pos);
+		// The kept line takes the fix's times once the stage has left it and the fix's own times put the clock off it
+		// too: a fix that moves it later would otherwise light it again, its wipe re-made mid-line, on the next check.
+		let retimed = false;
+		const was = lineAt(lines, pos);
+		if (held && lines[was]?.id !== held.id) {
+			const next = keepSame(lines, held.next, lines[was]?.id);
+			if (next[lineAt(next, pos)]?.id !== held.id) {
+				lines = next;
+				held = null;
+				retimed = true;
+			}
+		}
+		const at = retimed ? lineAt(lines, pos) : was;
 		const moved = at !== current;
 		if (moved) current = at;
 		const left = instrumentalSec(lines, pos);
@@ -308,8 +326,13 @@ export function createLyricsEngine(o: {
 		// would rest unlit while its line is still the sung one (#3678).
 		const drop: Animation[] = [];
 		for (const p of pairs) arm(p, pos, changed, drop);
-		if (moved) later(() => (drop.forEach((a) => a.cancel()), o.onLine(at)));
-		else drop.forEach((a) => a.cancel());
+		// A retime reaches the stage in the task that moves the rows, or in a task of its own when no line moved.
+		const now = lines;
+		if (moved) later(() => (drop.forEach((a) => a.cancel()), retimed && o.onLines?.(now), o.onLine(at)));
+		else {
+			drop.forEach((a) => a.cancel());
+			if (retimed) later(() => o.onLines?.(now));
+		}
 	}
 
 	/** Only a lit row has a pair, so one wipe holds a compositor layer at a time (T-04 §8, TVS-28; a paused animation
@@ -386,7 +409,11 @@ export function createLyricsEngine(o: {
 		/** A lyrics fix for this song (#2154): takes its lines through `keepSame` and returns them for the stage to show,
 		 *  so the row being sung keeps its pair and only a rewritten row is measured and armed again. */
 		swap(next: BuiltLine[]): readonly BuiltLine[] {
-			lines = keepSame(lines, next, lines[current]?.id);
+			const lit = lines[current]?.id;
+			lines = keepSame(lines, next, lit);
+			const kept = lines.find((l) => l.id === lit);
+			const fresh = next.find((l) => l.id === lit);
+			held = kept && fresh && JSON.stringify(kept) !== JSON.stringify(fresh) ? { next, id: lit! } : null;
 			check();
 			return lines;
 		},
