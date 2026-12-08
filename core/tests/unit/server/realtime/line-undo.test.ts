@@ -74,7 +74,7 @@ function room() {
 	let op = 0;
 	/** One op by `who`, as room.ts runs it: the line before, the op, then its token. */
 	const act = (who: string, o: Extract<LineOp, { op: Exclude<UndoableOp, 'line.step-out'> }>): UndoToken => {
-		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
+		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		expect(runLineCmd(`op-${++op}`, o, as(who), { now })).toEqual({ ok: true });
 		return undo.tokenFor(o.op, o.turnId, was, who)!;
 	};
@@ -253,6 +253,7 @@ describe('the token', () => {
 			turnId: 'ana',
 			before: { prevId: 'theo', nextId: 'jo' },
 			epochNowTurnId: 'maya',
+			stage: r.state.stageTurns,
 			by: 'theo'
 		});
 		expect(Date.parse(t.expiresAt) - 1_000_000).toBe(LINE_UNDO_MS);
@@ -271,7 +272,7 @@ describe('the token', () => {
 
 	test('no token for the turn on stage: removing it is a skip (D-05)', () => {
 		const r = room();
-		const was = { entries: [...r.state.entries], nowTurnId: 'maya' };
+		const was = { entries: [...r.state.entries], nowTurnId: 'maya', stage: r.state.stageTurns };
 		expect(createLineUndo(createSigner(), Date.now).tokenFor('line.remove', 'maya', was, 'maya')).toBeUndefined();
 	});
 });

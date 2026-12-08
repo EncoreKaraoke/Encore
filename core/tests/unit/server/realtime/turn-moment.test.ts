@@ -161,7 +161,7 @@ test('the step-out Undo steps you back in, once, and only for you', () => {
 		createSigner(undefined, () => now),
 		() => now
 	);
-	const was = { entries: [...r.state.entries], nowTurnId: r.state.playback.currentEntryId };
+	const was = { entries: [...r.state.entries], nowTurnId: r.state.playback.currentEntryId, stage: r.state.stageTurns };
 	r.run('theo', { op: 'line.step-out' });
 	const token = undo.tokenFor('line.step-out', 'theo', was, 'theo')!;
 	expect(token.kind).toBe('step-out');

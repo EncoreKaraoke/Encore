@@ -260,7 +260,7 @@ test('Move us later has an Undo: the turn back on stage in its intro while the o
 		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
 		const moved = runLineCmd('m1', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 });
 		expect(moved).toEqual({ ok: true, letThrough: 'jo' });
-		const token = undo.introLaterToken('theo', 'jo', 'theo');
+		const token = undo.introLaterToken('theo', 'jo', r.state.stageTurns, 'theo');
 		expect(token.kind).toBe('move');
 		// Only the one who moved it may take it back.
 		expect(undo.undo(token, 'u1', r.as('bo'))).toEqual({ ok: false, code: 'undo_expired' });
@@ -272,7 +272,7 @@ test('Move us later has an Undo: the turn back on stage in its intro while the o
 
 		// Once the song let through has started, the moment has passed.
 		runLineCmd('m2', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 });
-		const late = undo.introLaterToken('theo', 'jo', 'theo');
+		const late = undo.introLaterToken('theo', 'jo', r.state.stageTurns, 'theo');
 		r.playback.run({ op: 'play.resume' }, r.as('jo'));
 		expect(undo.undo(late, 'u4', r.as('theo'))).toEqual({ ok: false, code: 'undo_expired' });
 		expect(r.state.playback.currentEntryId).toBe('jo');

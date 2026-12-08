@@ -82,22 +82,23 @@ const clock = {
 	hold() {}
 };
 
-test('a room pause during a stall: the TV neither replays the song nor reports it failed', async () => {
+/** A playing song whose audio ran dry and waits, with what the TV sent and showed. */
+async function stalled() {
 	timers = [];
 	const el = new FakeAudio();
 	const sent: TelemetryFrame[] = [];
+	const slow: boolean[] = [];
 	const audio = createStageAudio(el as unknown as HTMLAudioElement, clock as never, {
 		send: (f) => void sent.push(f),
-		onSlow: () => {},
+		onSlow: (on) => void slow.push(on),
 		onRun: () => {},
 		onSeek: () => {}
 	});
-	const at = new Date(Date.now()).toISOString();
 	const now = {
 		turnId: 't-1',
 		state: 'playing',
 		positionSec: 0,
-		positionAt: at,
+		positionAt: new Date(Date.now()).toISOString(),
 		keyShift: 0,
 		guideLevel: 0,
 		audio: { stemsUrl: '/stems/a.m4a', guideUrl: null }
@@ -107,9 +108,16 @@ test('a room pause during a stall: the TV neither replays the song nor reports i
 	// Wi-fi hiccup: the element runs dry and waits.
 	el.readyState = 2;
 	el.dispatchEvent(new Event('waiting'));
+	const set = (state: string) =>
+		audio.update({ ...now, state, positionAt: new Date(Date.now()).toISOString() } as never);
+	return { el, sent, slow, audio, set };
+}
+
+test('a room pause during a stall: the TV neither replays the song nor reports it failed', async () => {
+	const { el, sent, audio, set } = await stalled();
 	// The host pauses the room 500 ms into the stall.
 	advance(500);
-	await audio.update({ ...now, state: 'paused', positionAt: new Date(Date.now()).toISOString() } as never);
+	await set('paused');
 	expect(el.paused).toBe(true);
 	const playsAtPause = el.plays;
 
@@ -119,5 +127,22 @@ test('a room pause during a stall: the TV neither replays the song nor reports i
 	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
 	expect(el.plays).toBe(playsAtPause);
 	expect(el.paused).toBe(true);
+	audio.destroy();
+});
+
+test('a pause mid-stall clears Catching up; a resume with the audio still dry is caught as a stall again', async () => {
+	const { el, sent, slow, audio, set } = await stalled();
+	advance(2_500);
+	expect(slow.at(-1)).toBe(true);
+	await set('paused');
+	expect(slow.at(-1)).toBe(false);
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+
+	// The room resumes, but the audio still has nothing to play: the watch starts fresh and reports it failed once.
+	await set('playing');
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
+	expect(el.readyState).toBe(2);
 	audio.destroy();
 });

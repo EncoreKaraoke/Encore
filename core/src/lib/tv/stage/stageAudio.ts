@@ -250,6 +250,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			// reloads the song or reports it failed while the room is paused (#3885). The resume starts the watch again.
 			if (next.state === 'paused') {
 				clearStall();
+				setSlow(false);
 				retried = false;
 				el.pause();
 			}

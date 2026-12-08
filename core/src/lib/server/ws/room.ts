@@ -234,7 +234,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (replayed(ws, opId)) return;
 		// Applied already by a path that keeps no ack (the old wire's `queue:command`): re-acked with no second token.
 		const fresh = !deps.hasOp?.(opId);
-		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
+		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
 		if (!result.ok)
 			return void send(ws, {
@@ -257,7 +257,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					? lineUndo.tokenFor('line.step-out', firstOut.id, was, ws.data.singerId!)
 					: result.letThrough && 'turnId' in op
 						? // D-37: Move us later's own Undo (kind 'move'), valid while the turn let through is in its intro.
-							lineUndo.introLaterToken(op.turnId, result.letThrough, ws.data.singerId!)
+							lineUndo.introLaterToken(op.turnId, result.letThrough, state.stageTurns, ws.data.singerId!)
 						: undefined;
 		// The sender's own change goes out with its ack, not a window later; everyone else still batches.
 		ws.data.frames?.flush();
