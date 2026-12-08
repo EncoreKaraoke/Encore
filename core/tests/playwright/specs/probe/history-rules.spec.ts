@@ -12,20 +12,18 @@ import type { Page } from '@playwright/test';
 const standIn = (page: Page, name: string) => page.locator(`[data-stand-in="${name}"]`);
 const you = (page: Page) => page.locator('[data-screen="G-29"]');
 const length = (page: Page) => page.evaluate(() => history.length);
-/** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. Put in before
- *  the page has hydrated, the link is a node Svelte doesn't expect, so hydration re-renders and drops it: it goes in
- *  again until a click lands. */
+/** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. It goes in once
+ *  the router has started, which is after hydration: put in sooner, hydration drops it as a node it doesn't expect, and
+ *  a click before the router listens is a native load with its own history entry. SvelteKit's router sets
+ *  `history.scrollRestoration` to `manual` as it starts, and the app never sets it. */
 async function follow(page: Page, href: string): Promise<void> {
-	const link = page.locator('a[data-test-link]');
-	await expect(async () => {
-		if (!(await link.count()))
-			await page.evaluate((to) => {
-				const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
-				a.dataset.testLink = '';
-				document.querySelector('main')!.append(a);
-			}, href);
-		await link.click({ timeout: 2000 });
-	}).toPass({ timeout: 15_000 });
+	await page.waitForFunction(() => history.scrollRestoration === 'manual');
+	await page.evaluate((to) => {
+		const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
+		a.dataset.testLink = '';
+		document.querySelector('main')!.append(a);
+	}, href);
+	await page.locator('a[data-test-link]').click();
 }
 const leaveRow = (page: Page) =>
 	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.you.home.leave });
