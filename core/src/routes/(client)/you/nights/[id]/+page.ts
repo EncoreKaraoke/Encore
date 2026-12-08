@@ -21,7 +21,8 @@ export const load: PageLoad = async ({ fetch, params, parent }) => {
 	// Awaited, so the 404 is this page's own status (S-03), not a streamed 200. A phone that is nobody's (401
 	// `not_joined`) has no nights, so for it no night exists either: S-03, never the error line's Try again.
 	if (!res.ok && (res.code === 'not_found' || res.code === 'not_joined')) error(404, 'not_found');
-	if (!res.ok) return { night: null as NightLoad, held: false };
+	// A 2xx that isn't an API answer carries no recap: the error line too.
+	if (!res.ok || typeof res.data !== 'object' || res.data === null) return { night: null as NightLoad, held: false };
 	return {
 		night: (tonight
 			? { kind: 'tonight', recap: res.data as TonightRecap }

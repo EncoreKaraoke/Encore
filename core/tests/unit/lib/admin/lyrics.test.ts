@@ -103,11 +103,14 @@ test('with no listener a refusal is still FALSE — the boolean is not the messa
 test('a save that finds the admin session gone (ADM-SH-13) resolves false and calls onExpired, not onRefusal', async () => {
 	const real = globalThis.fetch;
 	try {
-		for (const [code, status] of [
-			['not_joined', 401],
-			['admin_only', 403]
-		] as const) {
-			globalThis.fetch = asFetch(() => jsonRes({ ok: false, code, retryable: false }, status));
+		// A bare 401 page (no API answer) is decided by its status, as `request` decides it (#4011 review).
+		const bare401 = () => Promise.resolve(new Response('<html>', { status: 401 }));
+		for (const impl of [
+			() => jsonRes({ ok: false, code: 'not_joined', retryable: false }, 401),
+			() => jsonRes({ ok: false, code: 'admin_only', retryable: false }, 403),
+			bare401
+		]) {
+			globalThis.fetch = asFetch(impl);
 			const said: string[] = [];
 			let expired = 0;
 			const saves = new LyricsSaves(

@@ -55,6 +55,9 @@ test('a 404 or a 401, as an API answer or a bare page, is S-03', async () => {
 test("a page that isn't an API answer, a refusal or no network is the page's error line", async () => {
 	const none = { night: null, held: false };
 	expect(await run('n1', new Response('<html>', { status: 503 }))).toEqual(none);
+	// A 2xx that isn't an API answer has no recap in it (#4009 review).
+	expect(await run('n1', new Response('<html>', { status: 200 }))).toEqual(none);
+	expect(await run('tonight', new Response('<html>', { status: 200 }))).toEqual(none);
 	expect(await run('n1', json({ ok: false, code: 'internal' }, 500))).toEqual(none);
 	expect(await run('n1', 'network')).toEqual(none);
 });

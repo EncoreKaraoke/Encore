@@ -57,7 +57,7 @@ const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.s
 
 /** The October night's list and recap, answered by routes, before anything reads them. */
 async function stubOctober(page: Page): Promise<void> {
-	await page.route('**/api/me/nights', (r) => r.fulfill(json(LIST)));
+	await page.route('**/api/me/nights?*', (r) => r.fulfill(json(LIST)));
 	await page.route('**/api/me/nights/n-oct', (r) => r.fulfill(json(OCT)));
 }
 

@@ -23,7 +23,7 @@ async function keep(page: Page): Promise<void> {
 }
 /** Two past nights, so Delete history has something to delete (the count is the only thing the row reads). */
 async function pastNights(page: Page): Promise<void> {
-	await page.route('**/api/me/nights', async (route) => {
+	await page.route('**/api/me/nights?*', async (route) => {
 		const res = await route.fetch();
 		const body = await res.json();
 		await route.fulfill({ response: res, json: { ...body, data: { ...body.data, count: 2 } } });
@@ -162,7 +162,7 @@ test.describe('previewed', () => {
 		await expect(page.getByText(en.toast.you.historyDeleted)).toBeVisible();
 		await expect(nightsRow).toContainText('0');
 		await expect(row(page, 'delhist')).toBeDisabled();
-		await page.unroute('**/api/me/nights');
+		await page.unroute('**/api/me/nights?*');
 		await nightsRow.click();
 		await expect(page.locator('[data-screen="G-33"] [data-region="nights-empty"]')).toContainText(
 			en.you.nights.emptyTitle
