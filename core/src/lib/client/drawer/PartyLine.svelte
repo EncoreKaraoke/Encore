@@ -40,7 +40,7 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { fixtureState } from '$lib/client/shell/press-on-load.svelte';
 	import TheLine from './TheLine.svelte';
-	import { songAdder } from '$lib/client/discover/add.svelte';
+	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
 	import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine, someoneBehind } from './line';
 
@@ -325,7 +325,7 @@
 	// #1535: with nobody in line, the room's Up for grabs songs start the night from here; a tap adds one as yours.
 	const GRABS_SHOWN = 3;
 	const grabs = $derived((party.room?.upForGrabs ?? []).slice(0, GRABS_SHOWN));
-	const adder = songAdder();
+	const adder = new AddSong();
 
 	// The drawer's entry is replaced, so Back from Discover goes to the page under the drawer.
 	const findSong = () => void goto(resolve('/'), { replaceState: true });

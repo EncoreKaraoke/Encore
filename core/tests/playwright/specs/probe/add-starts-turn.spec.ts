@@ -1,6 +1,6 @@
 // G-05 §7, G-24 §1.1: an Add in an empty room starts your song, and the phone goes to You're up. The screen is the
-// answer, so no Add toast follows it there to cover the heading (#3215's follow-up). Two of the Add paths: Search's
-// (songs/add.svelte.ts) and See all's (G-07, its own toast builder).
+// answer, so no Add toast follows it there to cover the heading (#3215's follow-up). Two of the Add paths, Search's and
+// See all's (G-07); both are AddSong (songs/add.svelte.ts), as every Add is (#3842).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';

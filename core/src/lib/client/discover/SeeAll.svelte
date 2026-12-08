@@ -8,14 +8,10 @@
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
-	import { durations } from '$lib/design/tokens';
 	import { party } from '$lib/party/store.svelte';
-	import type { SongView } from '$lib/party/types';
 	import type { ApiError, ApiOk, SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
-	import { ops } from '$lib/client/shell/session';
-	import { toast } from '$lib/components/enc/toast/toast';
+	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
@@ -27,7 +23,6 @@
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { joinPages, rowViewOf, type SeeAllFilter } from './see-all';
-	import { uuid } from '$lib/uuid';
 
 	let { shelf, f, first }: { shelf: SeeAllShelfId; f: SeeAllFilter; first: Promise<ShelfPage | null> } = $props();
 
@@ -92,39 +87,8 @@
 			.map(rowViewOf)
 	);
 
-	// C2 `mine` and `added`, as G-05.
-	const mine = $derived(
-		new Set(party.myTurns.map((id) => party.turns.get(id)?.songId).filter((x): x is string => !!x))
-	);
-	const added = new SvelteSet<string>();
-	function add(song: SongView) {
-		if (mine.has(song.id)) return dup();
-		const turnId = uuid();
-		added.add(song.id);
-		const untick = setTimeout(() => added.delete(song.id), durations.done);
-		ops()?.run(
-			{ op: 'line.add', turnId, songId: song.id },
-			{
-				// A banned song's reject opens G-06 §12's popup, which names it (D-49).
-				title: song.title,
-				apply: () => () => {
-					clearTimeout(untick);
-					added.delete(song.id);
-				},
-				inverse: { op: 'line.remove', turnId },
-				message: () => {
-					const turn = party.turns.get(turnId);
-					// The Add started your song (an empty room): You're up says so (as songs/add.svelte.ts).
-					if (party.now?.turnId === turnId) return '';
-					if (song.state === 'prep') return t.toast.add.prep(song.title);
-					if (turn?.place && turn.etaMin != null && party.myTurns[0] === turnId)
-						return t.toast.add.placed(song.title, turn.place, turn.etaMin);
-					return t.toast.add.later(song.title);
-				}
-			}
-		);
-	}
-	const dup = () => toast.info(t.toast.add.dup);
+	// G-05's Add, with C2 `mine` and `added`.
+	const songs = new AddSong();
 
 	/** The chip's filter in the URL, replacing the entry: the chip adds no history (G-07 §6). */
 	function show(to: string) {
@@ -189,11 +153,11 @@
 							<SongCard
 								song={song}
 								layout="row"
-								added={added.has(song.id)}
-								mine={mine.has(song.id)}
+								added={songs.added.has(song.id)}
+								mine={songs.mine.has(song.id)}
 								onopen={(id) => openSongSheet(id)}
-								onadd={() => add(song)}
-								onmine={dup}
+								onadd={() => songs.add(song)}
+								onmine={() => songs.dup()}
 							/>
 						</li>
 					{/each}

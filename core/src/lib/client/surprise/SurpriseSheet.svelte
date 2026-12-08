@@ -14,7 +14,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import { rowViewOf } from '$lib/client/discover/see-all';
-	import { songAdder } from '$lib/client/discover/add.svelte';
+	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openSongSheet, sheetToDrawer } from '$lib/client/shell/history.svelte';
 	import SurpriseCard from './SurpriseCard.svelte';
 	import { afterAnother, fetchPick, pickOffline, type SurprisePick } from './surprise';
@@ -33,7 +33,7 @@
 	let ctl: AbortController | null = null;
 	const shown = $derived(pick && 'song' in pick ? pick.song : null);
 	const view = $derived(shown ? rowViewOf(shown, 0) : null);
-	const adder = songAdder();
+	const adder = new AddSong();
 	// Added (§5): the pick is in your songs, or, in a room that was idle, already on stage as yours.
 	const isAdded = (id: string) =>
 		adder.mine.has(id) ||
