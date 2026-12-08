@@ -1,0 +1,52 @@
+// #3987: a worker that refused a job as an "unknown action" is not capable of it, so once the other capable worker
+// leaves the job reads unservable and ends saying what to do, instead of sitting queued forever.
+import { test, expect } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
+import type { Media } from '$lib/contract';
+
+const T0 = 1_700_000_000_000;
+
+test('a job only its refusers could run is unservable, then fails asking for a worker update', () => {
+	const db = migratedDb();
+	const attempts = new AttemptLedger(db);
+	const jobs = new JobRepository(db, attempts);
+	const registry = new WorkerRegistry();
+	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };
+	let clock = T0;
+	const hub = new WorkerHub({
+		jobs,
+		attempts,
+		registry,
+		mediaById: new Map([['m1', m]]),
+		toWorker: () => {},
+		broadcast: () => {},
+		now: () => clock,
+		queueEntries: () => []
+	});
+	const hello = (workerId: string) =>
+		hub.handle({ type: 'worker:hello', workerId, capabilities: ['align'], concurrency: 1, version: '1' });
+	hello('A');
+	const job = jobs.enqueue('m1', 'align', 0, T0);
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.workerId).toBe('A');
+	hello('B');
+	hub.handle({ type: 'job:reject', workerId: 'A', jobId: job.id, reason: 'unknown action: align' });
+	expect(jobs.byId(job.id)!.workerId).toBe('B');
+
+	// B leaves before taking it; A is still connected but has refused it.
+	hub.workerLeft(() => registry.remove('B'), 'B');
+	jobs.requeue(job.id, 0, T0, 'LEASE_EXPIRED'); // the reaper, once B's ack lease runs out
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.status).toBe('queued');
+	expect(hub.isUnservable(job.id)).toBe(true);
+
+	clock = T0 + 121_000;
+	hub.dispatch();
+	const after = jobs.byId(job.id)!;
+	expect(after.status).toBe('failed');
+	expect(after.error).toContain('update the worker');
+});
