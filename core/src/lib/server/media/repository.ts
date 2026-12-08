@@ -40,7 +40,9 @@ const toRow = (m: Media): MediaRow => ({
 	lyricsOffsetMs: m.lyricsOffsetMs ?? null,
 	artistCanonical: m.artistCanonical ?? null,
 	artistCredit: m.artistCredit ?? null,
-	titleCanonical: m.titleCanonical ?? null
+	titleCanonical: m.titleCanonical ?? null,
+	separatorEngine: m.separator?.engine ?? null,
+	separatorModel: m.separator?.model ?? null
 });
 
 /** Most songs first, ties alphabetical. Ties break on a BYTE comparison, not `localeCompare`, to match SQLite's BINARY collation. */
@@ -109,7 +111,9 @@ const fromRow = (r: typeof media.$inferSelect): Media => ({
 	lyricsOffsetMs: r.lyricsOffsetMs ?? undefined,
 	artistCanonical: r.artistCanonical ?? undefined,
 	artistCredit: r.artistCredit ?? undefined,
-	titleCanonical: r.titleCanonical ?? undefined
+	titleCanonical: r.titleCanonical ?? undefined,
+	// A complete pair or nothing, as `annotation`: the upgrade guard ranks the engine and model together.
+	separator: r.separatorEngine && r.separatorModel ? { engine: r.separatorEngine, model: r.separatorModel } : undefined
 });
 
 /**

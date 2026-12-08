@@ -1230,6 +1230,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "separator_engine": {
+          "name": "separator_engine",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "separator_model": {
+          "name": "separator_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
