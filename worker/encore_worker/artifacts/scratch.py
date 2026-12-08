@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import shutil
 import time
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from encore_worker.artifacts import keys
@@ -73,11 +74,19 @@ def release(media_dir: str, job_id: str) -> int:
     return size
 
 
-def sweep(media_dir: str, *, min_age_sec: float = MIN_AGE_SEC, now: float | None = None) -> Reclaimed:
-    """Reclaim every job directory that has been quiet for `min_age_sec`.
+def sweep(
+    media_dir: str,
+    *,
+    min_age_sec: float = MIN_AGE_SEC,
+    now: float | None = None,
+    keep: Collection[str] = (),
+) -> Reclaimed:
+    """Reclaim every job directory that has been quiet for `min_age_sec`, except the jobs named in `keep`.
 
-    Idempotent and safe to run on a timer. `now` is injectable so a test does not have to wait an hour. Age
-    is the directory's NEWEST file's mtime, not its own — see `_newest_mtime`.
+    Idempotent and safe on a timer; `now` is injectable. Age is the NEWEST file's mtime (`_newest_mtime`).
+    `keep` is the jobs this worker is running: a separation writes nothing between decode and its stems,
+    which can take over an hour (#3850).
+    shortcut: another worker's jobs on a shared volume are judged by age alone; upgrade if that bites.
     """
     root = work_root(media_dir)
     if not os.path.isdir(root):
@@ -90,6 +99,9 @@ def sweep(media_dir: str, *, min_age_sec: float = MIN_AGE_SEC, now: float | None
     for name in sorted(os.listdir(root)):
         path = os.path.join(root, name)
         if not os.path.isdir(path):
+            continue
+        if name in keep:
+            live += 1
             continue
         touched = _newest_mtime(path)
         if touched is None:

@@ -404,23 +404,26 @@ async def main() -> None:
         # Built PER JOB from the job's OWN `engine` and `model` params, not once at startup from the box's
         # backend: a `stems-upgrade` job names the engine it wants, and honouring the startup backend instead
         # would publish a demucs separation as the upgrade with nothing downstream able to contradict it.
-        # See docs/arch/05-worker.md §2.4.
-        chosen = (
-            separate.build_separator(
-                backend.name,
-                device=device,
-                mlx_bin=config.mlx_bin,
-                ffmpeg_bin=config.ffmpeg_bin,
-                engine=job.param_str("engine"),
-                model=job.param_str("model"),
-                zoo_model_dir=config.zoo_model_dir,
-                # This job is already counted, so a song alone gets every core and the `-j` they hold.
-                demucs_jobs=profile.demucs_share(len(client.running_jobs())),
-                threads=profile.separator_share(len(client.running_jobs())),
-                warm=warm,
-            )
-            or separator
+        # See docs/arch/05-worker.md §2.4. For the same reason a job that NAMES an engine or model this box
+        # can't build fails, permanently, rather than taking the startup separator (#3830).
+        engine, model = job.param_str("engine"), job.param_str("model")
+        built = separate.build_separator(
+            backend.name,
+            device=device,
+            mlx_bin=config.mlx_bin,
+            ffmpeg_bin=config.ffmpeg_bin,
+            engine=engine,
+            model=model,
+            zoo_model_dir=config.zoo_model_dir,
+            # This job is already counted, so a song alone gets every core and the `-j` they hold.
+            demucs_jobs=profile.demucs_share(len(client.running_jobs())),
+            threads=profile.separator_share(len(client.running_jobs())),
+            warm=warm,
         )
+        if built is None and (engine or model):
+            named = " ".join(f"{k} {v!r}" for k, v in (("engine", engine), ("model", model)) if v)
+            raise separate.EngineUnavailable(f"this worker can't build the separator the job names ({named})")
+        chosen = built or separator
         impl = SeparateStepsImpl(
             config=config,
             audio=AlignStepsImpl(config=config, adapters=adapters, reporter=_ReporterFor(client, loop)),
@@ -608,7 +611,8 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
         await asyncio.sleep(every_sec)
         await _prune_durable()
         try:
-            got = await asyncio.to_thread(scratch.sweep, config.media_dir)
+            # The jobs this process runs keep their scratch, however long a separation stays quiet (#3850).
+            got = await asyncio.to_thread(scratch.sweep, config.media_dir, keep=frozenset(cli.tokens))
         except Exception as exc:  # noqa: BLE001 - maintenance must never take the worker down
             print(f"[worker] scratch sweep failed ({type(exc).__name__}: {exc})", flush=True)
             continue

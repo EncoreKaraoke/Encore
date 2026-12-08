@@ -236,6 +236,9 @@ def run(
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            # A tool echoes the FILE's own bytes (ffmpeg -i prints its tags): one raw Latin-1 byte must not
+            # raise past every caller's `except ToolFailed` (#3847). Nothing parsed here is outside ASCII.
+            errors="replace",
             bufsize=1,
             start_new_session=True,
             env={**os.environ, **env} if env else None,

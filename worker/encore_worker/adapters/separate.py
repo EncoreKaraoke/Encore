@@ -507,6 +507,16 @@ class SeparationFailed(RuntimeError):
     retryable = True
 
 
+class EngineUnavailable(RuntimeError):
+    """A job named an engine or model this box cannot build. NOT retryable: the box is the same next time.
+
+    Raised instead of running the startup separator, which would publish a separation nobody asked for as
+    the upgrade or remake (#3830).
+    """
+
+    retryable = False
+
+
 class SeparationRefused(SeparationFailed):
     """The engine ran and its output can never be used, the same on every attempt (#3916). NOT retryable."""
 
@@ -516,7 +526,7 @@ class SeparationRefused(SeparationFailed):
 def build_separator(
     backend: str,
     *,
-    model: str | None = "htdemucs",
+    model: str | None = None,
     device: str = "cpu",
     mlx_bin: str,
     ffmpeg_bin: str,
@@ -552,7 +562,7 @@ def build_separator(
         roformer_bin = beside_python("bs-roformer-infer")
         if not binary_available(roformer_bin):
             return None
-        model = model if model in ROFORMER_MODELS else None
+        # An explicit unknown token RAISES in the resolver; only "named none" takes the default (#3830).
         return Roformer(model=model, device=device, bin=roformer_bin, threads=threads)
     if backend == "mlx":
         if not binary_available(mlx_bin):
@@ -565,6 +575,7 @@ def build_separator(
 
 __all__ = [
     "DEMUCS_MODELS",
+    "EngineUnavailable",
     "ROFORMER_MODELS",
     "Roformer",
     "SeparationFailed",
