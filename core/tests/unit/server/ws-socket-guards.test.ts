@@ -38,7 +38,20 @@ afterAll(async () => {
 	rmSync(mediaDir, { recursive: true, force: true });
 });
 
-type Frame = { t?: string; room?: { now?: { positionSec: number } | null } };
+type Frame = { t?: string; t0?: number; room?: { now?: { positionSec: number } | null } };
+interface Client {
+	ws: WebSocket;
+	frames: Frame[];
+}
+
+/** Waits for what the core sends, not for a guess at how long it takes: the deadline only names a hang. */
+async function until(ok: () => boolean, what: string, ms = 10_000): Promise<void> {
+	const deadline = Date.now() + ms;
+	while (!ok()) {
+		if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+		await Bun.sleep(5);
+	}
+}
 
 /** Each time this screen was told whether it is the seat, as the new TV reads it (`isSeat`). */
 const seatings = (frames: unknown[]) =>
@@ -50,7 +63,7 @@ const seatings = (frames: unknown[]) =>
 /** A cookie in the shape GET /tv mints; the socket test needs no build, so it does not fetch the page. */
 const screen = (c: string) => `encore_tv=${c.repeat(32)}`;
 
-async function open(role: string, cookie?: string): Promise<{ ws: WebSocket; frames: Frame[] }> {
+async function open(role: string, cookie?: string): Promise<Client> {
 	const url = `${core.baseURL.replace(/^http/, 'ws')}/ws?role=${role}`;
 	// Bun's WebSocket takes request headers; the DOM type does not know it.
 	const ws = new WebSocket(url, cookie ? ({ headers: { cookie } } as unknown as string[]) : undefined);
@@ -63,21 +76,34 @@ async function open(role: string, cookie?: string): Promise<{ ws: WebSocket; fra
 	return { ws, frames };
 }
 
-// Past the frame coalescer's 250 ms window, so a screen's `tv.status` delta has arrived.
-const settle = () => new Promise((r) => setTimeout(r, 400));
+let beat = 0;
+/** Once the core has handled every frame this socket sent before now: it answers a socket's `hb` at once, in order. */
+async function handled(c: Client): Promise<void> {
+	const t0 = ++beat;
+	c.ws.send(JSON.stringify({ t: 'hb', t0 }));
+	await until(() => c.frames.some((f) => f.t === 'hb' && f.t0 === t0), `the answer to hb ${t0}`);
+}
+
+/** Whether this screen holds the seat now, from a snapshot it asks for: a delta still in its window is not waited on. */
+async function seatedNow(c: Client): Promise<boolean | undefined> {
+	const from = c.frames.length;
+	c.ws.send(JSON.stringify({ t: 'resync' }));
+	await until(() => c.frames.slice(from).some((f) => f.t === 'snapshot'), 'a resync snapshot');
+	return seatings(c.frames.slice(from)).at(-1);
+}
 
 async function sendFrom(role: string, frame: object, cookie?: string): Promise<void> {
-	const { ws } = await open(role, cookie);
-	ws.send(JSON.stringify(frame));
-	await settle();
-	ws.close();
+	const c = await open(role, cookie);
+	c.ws.send(JSON.stringify(frame));
+	await handled(c);
+	c.ws.close();
 }
 
 /** The playhead a fresh client is handed on hello. */
 async function syncedPosition(): Promise<number> {
 	const { ws, frames } = await open('phone');
 	ws.send(JSON.stringify({ t: 'hello' }));
-	await settle();
+	await until(() => frames.some((f) => f.t === 'snapshot'), 'the hello snapshot');
 	ws.close();
 	const now = frames.find((f) => f.t === 'snapshot')?.room?.now;
 	if (!now) throw new Error(`no song on stage in the hello snapshot; got ${frames.map((f) => f.t).join(',')}`);
@@ -87,7 +113,7 @@ async function syncedPosition(): Promise<number> {
 test('tv:telemetry is honoured only from the TV seat: not a phone, not a cookieless TV, not a copy', async () => {
 	const seat = await open('tv', screen('A'));
 	seat.ws.send(HELLO);
-	await settle();
+	await until(() => seatings(seat.frames).length > 0, "the seat's hello snapshot");
 	const frame = { type: 'tv:telemetry', status: 'playing', positionSec: 42 };
 	await sendFrom('phone', frame);
 	await sendFrom('tv', frame);
@@ -96,31 +122,33 @@ test('tv:telemetry is honoured only from the TV seat: not a phone, not a cookiel
 
 	// Non-vacuous: the same frame from the seat does move the playhead.
 	seat.ws.send(JSON.stringify(frame));
-	await settle();
+	await handled(seat);
 	expect(await syncedPosition()).toBe(42);
 	expect(seatings(seat.frames)).toEqual([true]);
 
 	// "Make this the TV": the copy takes the seat, the old holder is told, and only the new seat is honoured.
 	const copy = await open('tv', screen('B'));
 	copy.ws.send(HELLO);
-	await settle();
+	await until(() => seatings(copy.frames).length > 0, "the copy's hello snapshot");
 	copy.ws.send(JSON.stringify({ type: 'tv:claim' }));
-	await settle();
+	// Both are told in a coalesced `tv.status` delta, so each is waited for, however long the window runs late.
+	await until(() => seatings(copy.frames).length > 1, 'the copy told it holds the seat');
 	expect(seatings(copy.frames)).toEqual([false, true]);
-	expect(seatings(seat.frames).at(-1)).toBe(false);
+	await until(() => seatings(seat.frames).at(-1) === false, 'the old seat told it lost the seat');
 	seat.ws.send(JSON.stringify({ ...frame, positionSec: 7 }));
-	await settle();
+	await handled(seat);
 	expect(await syncedPosition()).toBe(42);
 	copy.ws.send(JSON.stringify({ ...frame, positionSec: 9 }));
-	await settle();
+	await handled(copy);
 	expect(await syncedPosition()).toBe(9);
 	// D-02: the room has no host, so nothing is locked and B's tap named it the room's TV. Its tab closes: the room has
 	// no TV on line now, and A, a copy, does not take the seat back by itself.
+	const gone = new Promise((resolve) => (copy.ws.onclose = resolve));
 	copy.ws.close();
-	await settle();
-	expect(seatings(seat.frames).at(-1)).toBe(false);
+	await gone;
+	expect(await seatedNow(seat)).toBe(false);
 	seat.ws.send(JSON.stringify({ ...frame, positionSec: 11 }));
-	await settle();
+	await handled(seat);
 	expect(await syncedPosition()).toBe(9);
 	seat.ws.close();
-}, 20_000);
+}, 60_000);

@@ -35,6 +35,23 @@ const people = {
 let server: Server<SocketData>;
 let maya: Client;
 let theo: Client;
+/** What the core did to each phone's socket, in order, as it did it: each frame it sent, and its close. */
+const wire: Record<'maya' | 'theo', string[]> = { maya: [], theo: [] };
+const serverSide = new Set<Ws>();
+
+/** Records a server socket's sends and its close, so the test reads when they happened, not how long they took. */
+function record(ws: Ws, log: string[]): void {
+	const send = ws.send.bind(ws);
+	const close = ws.close.bind(ws);
+	ws.send = (data, compress) => {
+		log.push(String(data));
+		return send(data, compress);
+	};
+	ws.close = (code, reason) => {
+		log.push('close');
+		close(code, reason);
+	};
+}
 
 function serve() {
 	const tvc = createTvChannel(app);
@@ -55,6 +72,8 @@ function serve() {
 		},
 		websocket: {
 			open(ws: Ws) {
+				serverSide.add(ws);
+				record(ws, wire[ws.data.sessionToken === people.maya.sessionToken ? 'maya' : 'theo']);
 				room.open(ws);
 				room.join(ws);
 				tvc.open(ws);
@@ -102,8 +121,8 @@ beforeAll(async () => {
 	server = serve();
 	maya = await connect('maya');
 	theo = await connect('theo');
-	// Settle the join's own frames, so what follows is the removal's alone.
-	await Bun.sleep(400);
+	// Send the join's own frames now, not when their window ends, so what follows is the removal's alone.
+	for (const ws of serverSide) ws.data.frames?.flush();
 });
 
 afterAll(() => {
@@ -118,14 +137,21 @@ afterAll(() => {
 test('the removed socket receives room.removed-you before any other delta, then is closed', async () => {
 	const theoFrom = theo.frames.length;
 	const mayaFrom = maya.frames.length;
-	const sent = Date.now();
+	const wireFrom = wire.theo.length;
 	expect(removePerson(app, app.activeRoomId, { singerId: people.maya.id }, people.theo.id)).toMatchObject({
 		undo: expect.any(String)
 	});
+	// At once, not after the 250 ms window: before removePerson has even returned, so no timer could have sent it.
+	// Read on the server's side of the socket, this holds however slow the host, where a wall-clock bound did not.
+	const sentInCall = wire.theo.slice(wireFrom);
+	expect(sentInCall.indexOf('close'), 'closed in the same call, after a frame sent first').toBeGreaterThan(0);
+	const first = JSON.parse(sentInCall[0]!) as Frame;
+	expect(first?.t).toBe('delta');
+	expect(first?.d?.[0]).toEqual({ type: 'room.removed-you', by: { singerId: people.maya.id } });
+
 	await until(() => theo.closed);
 	const deltas = theo.frames.slice(theoFrom).filter((f) => f.t === 'delta');
 	expect(deltas[0]?.d?.[0]).toEqual({ type: 'room.removed-you', by: { singerId: people.maya.id } });
-	expect(Date.now() - sent, 'at once, not after the 250 ms window').toBeLessThan(250);
 
 	await until(() => maya.frames.slice(mayaFrom).some((f) => f.t === 'delta'));
 	const mayaHeard = maya.frames.slice(mayaFrom).flatMap((f) => f.d ?? []);
