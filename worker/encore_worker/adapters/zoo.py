@@ -7,7 +7,6 @@ THE SCORES ARE UPSTREAM'S, NOT OURS, so every figure crossing from here is label
 
 from __future__ import annotations
 
-import functools
 from dataclasses import dataclass
 from typing import Any
 
@@ -97,16 +96,35 @@ def _score(entry: object, stem: str) -> float | None:
     return None
 
 
-@functools.cache
+#: The last listing that found models. An empty one is never kept (#3830).
+_listed: tuple[ZooModel, ...] | None = None
+
+
+def forget_catalogue() -> None:
+    """Drop the kept listing, so the next `catalogue()` lists again. For tests."""
+    global _listed
+    _listed = None
+
+
 def catalogue() -> tuple[ZooModel, ...]:
     """Every usable model the installed `audio-separator` can run, or `()` when it cannot be listed.
 
-    CACHED because `list_supported_model_files` constructs a `Separator`, which probes torch, ONNX runtime
-    and the accelerator, and on a cold cache downloads the catalogue JSON. Called once per process.
-
-    `()` rather than raising, for an absent extra and an unreadable listing alike: `host.capabilities`
-    decides whether to advertise the zoo, and a crash here would turn that question into a failed startup.
+    KEPT once it finds models: listing builds a `Separator`, which probes torch, ONNX and the accelerator
+    and on a cold cache downloads the catalogue. An EMPTY answer is not kept, or one failed fetch on a cold
+    box would empty the zoo for the life of the process (#3830). `()` rather than raising, so
+    `host.capabilities` decides whether to advertise the zoo instead of a crash failing startup.
     """
+    global _listed
+    if _listed is None:
+        found = _list()
+        if found:
+            _listed = found
+        return found
+    return _listed
+
+
+def _list() -> tuple[ZooModel, ...]:
+    """One listing, uncached: `catalogue()` is the entry point."""
     try:
         from audio_separator.separator import Separator  # noqa: PLC0415 - an extra, absent by default
     except ImportError:

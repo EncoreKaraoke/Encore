@@ -83,12 +83,10 @@ def sweep(
 ) -> Reclaimed:
     """Reclaim every job directory that has been quiet for `min_age_sec`, except the jobs named in `keep`.
 
-    Idempotent and safe to run on a timer. `now` is injectable so a test does not have to wait an hour. Age
-    is the directory's NEWEST file's mtime, not its own — see `_newest_mtime`. `keep` is the jobs this
-    worker is running: a separation writes nothing into its scratch between decode and its stems, which
-    can be more than an hour (#3850).
-    shortcut: another worker's running jobs on a shared volume are still judged by age alone; upgrade if
-    shared volumes run separations over an hour.
+    Idempotent and safe on a timer; `now` is injectable. Age is the NEWEST file's mtime (`_newest_mtime`).
+    `keep` is the jobs this worker is running: a separation writes nothing between decode and its stems,
+    which can take over an hour (#3850).
+    shortcut: another worker's jobs on a shared volume are judged by age alone; upgrade if that bites.
     """
     root = work_root(media_dir)
     if not os.path.isdir(root):
