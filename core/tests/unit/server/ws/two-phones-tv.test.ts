@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
-import type { ClientEvent } from '$lib/contract';
+import type { ClientEvent, ClientFrame } from '$lib/contract';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
@@ -304,12 +304,10 @@ describe('one protocol, one API surface (05 phase 3)', () => {
 	test('the client frame guard keeps no version field, and the frame types declare none', () => {
 		const hello = parseClientFrame({ t: 'hello', v: 2, version: 2 });
 		expect(hello.ok && hello.frame).toEqual({ t: 'hello' });
-		const socket = readFileSync(at('src/lib/contract/socket.ts'), 'utf8');
-		const frames = socket.slice(
-			socket.indexOf('export type ClientFrame'),
-			socket.indexOf('export type ParsedClientFrame')
-		);
-		expect(frames).not.toMatch(/\b(version|protocol|v)\??:/);
+		// The frame types: a hello with a version is no ClientFrame (typecheck:tests).
+		// @ts-expect-error a ClientFrame declares no version field
+		const versioned: ClientFrame = { t: 'hello', v: 2 };
+		expect(versioned.t).toBe('hello');
 	});
 
 	test('no path under /api/ is versioned', () => {

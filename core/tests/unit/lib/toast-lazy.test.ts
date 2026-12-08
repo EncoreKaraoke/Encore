@@ -1,53 +1,47 @@
 // The phone layout loads its <Toaster> only when `$lib/ui/toast` says a toast is wanted (#1309), so a `toast`
 // imported straight from 'svelte-sonner' would push into a store no Toaster shows until some other toast loads it,
-// and a second eager Toaster would put the whole toaster back on every phone tab.
-import { test, expect } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+// and a second eager Toaster would put the whole toaster back on every phone tab. Those are lint rules
+// (config/eslint-icons.mjs, eslint-surfaces.mjs), run here on in-memory files against the repo's own blocks. The lazy
+// load itself, its retry and its offline cases are probe/toast-lazy.spec.ts.
+import { describe, expect, test } from 'bun:test';
+import { Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
+import svelteParser from 'svelte-eslint-parser';
+import { at } from '$test';
+import { iconRules } from '../../../config/eslint-icons.mjs';
+import { surfaceRules } from '../../../config/eslint-surfaces.mjs';
 
-const SRC = join(import.meta.dir, '../../../src');
-const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((p) => /\.(ts|svelte)$/.test(p));
-const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
-/** Every value import of `from`: named, namespace, default or dynamic. Type-only imports don't count. */
-const importsOf = (code: string, from: string) =>
-	[
-		...code.matchAll(/import\s+(?!type\b)([^;]*?)\s*from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g)
-	].filter((m) => (m[2] ?? m[3]) === from);
+const linter = new Linter({ cwd: at() });
+const config: Linter.Config[] = [
+	{ files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
+	{ files: ['**/*.svelte'], languageOptions: { parser: svelteParser, parserOptions: { parser: tseslint.parser } } },
+	...surfaceRules,
+	...iconRules
+];
+const ids = (file: string, code: string) =>
+	linter.verify(code, config, { filename: at(file) }).map((m) => `${m.ruleId}:${m.severity}`);
 
-test("only $lib/ui/toast imports 'svelte-sonner' (the toaster chunk re-exports its Toaster)", () => {
-	const direct = sources.filter((p) => importsOf(read(p), 'svelte-sonner').length > 0).sort();
-	expect(direct).toEqual(['lib/ui/toast.ts']);
-	// The wrapper's only value import from sonner is `toast`; the Toaster comes in through EncToaster's lazy load.
-	expect(importsOf(read('lib/ui/toast.ts'), 'svelte-sonner').map((m) => m[1])).toEqual(['{ toast as sonner }']);
-});
+describe('#1309: sonner only through $lib/ui/toast, the toaster only lazily', () => {
+	test.each([
+		"import { toast } from 'svelte-sonner';",
+		"import * as s from 'svelte-sonner';",
+		"const s = import('svelte-sonner');",
+		"import { SonnerToaster } from '$lib/components/ui/sonner';",
+		"const t = import('$lib/components/ui/sonner');"
+	])('a guest file is refused %s', (code) => {
+		expect(ids('src/lib/client/x.ts', code)).toEqual(['no-restricted-syntax:2']);
+	});
 
-test("admin toasts through the enc toast API: its EncToaster draws only that, sonner's own toast() comes out bare", () => {
-	const admin = sources.filter((p) => /^(lib\/admin|routes\/admin)\//.test(p));
-	expect(admin.filter((p) => importsOf(read(p), '$lib/ui/toast').length > 0)).toEqual([]);
-});
+	test('type-only imports are fine, and the wrapper may import sonner', () => {
+		expect(ids('src/lib/client/x.ts', "import type { SonnerToaster } from '$lib/components/ui/sonner';")).toEqual([]);
+		expect(ids('src/lib/ui/toast.ts', "import { toast as sonner } from 'svelte-sonner';")).toEqual([]);
+		// The barrel rule still holds in the wrapper.
+		expect(ids('src/lib/ui/toast.ts', "import { X } from '@lucide/svelte';")).toEqual(['no-restricted-syntax:2']);
+	});
 
-test('nothing imports the toaster eagerly', () => {
-	const eager = sources.filter((p) => importsOf(read(p), '$lib/components/ui/sonner').length > 0);
-	expect(eager).toEqual([]);
-});
-
-// A retry must re-fetch sonner's code, and two entries put it in a chunk both shared, which a failed fetch left
-// failed for the page's life (#2305).
-test('the new screens load the toaster chunk by URL, which holds sonner itself', () => {
-	const enc = read('lib/components/enc/toast/EncToaster.svelte');
-	expect(enc).toContain("import toasterUrl from 'virtual:enc-toaster-url';");
-	expect(enc).toContain("import type { SonnerToaster as ToasterComponent } from '$lib/components/ui/sonner';");
-	expect(enc).toContain('const stop = whenToastNeeded(() => ((wanted = true), load()));');
-	// A toast held while the chunk failed: coming back online tries again (probe/toast-lazy.spec.ts).
-	expect(enc).toContain("window.addEventListener('online', online);");
-	// #2644: fetched (not mounted) once the page settles, so a lazy sheet sharing one of its chunks can still toast.
-	expect(enc).toContain('setTimeout(() => import(/* @vite-ignore */ toasterUrl).catch(() => {}), 1e3)');
-	// The new screens mount sonner's own Toaster from it, never the old wrapper.
-	expect(enc).toContain('Toaster = m.SonnerToaster');
-	expect(read('lib/components/ui/sonner/index.ts')).toContain(
-		"export { Toaster as SonnerToaster } from 'svelte-sonner';"
-	);
-	const plugin = readFileSync(join(SRC, '../config/chunk-url-plugin.ts'), 'utf8');
-	expect(plugin).not.toContain("'virtual:toaster-url'");
-	expect(plugin).toContain("'virtual:enc-toaster-url': 'lib/components/ui/sonner/index.ts'");
+	test("admin doesn't toast through the guest wrapper: its EncToaster draws only the enc toast API", () => {
+		expect(ids('src/lib/admin/x.ts', "import { toast } from '$lib/ui/toast';")).toEqual(['no-restricted-imports:2']);
+		expect(ids('src/routes/admin/x.ts', "import { toast } from '$lib/ui/toast';")).toEqual(['no-restricted-imports:2']);
+		expect(ids('src/lib/client/x.ts', "import { toast } from '$lib/ui/toast';")).toEqual([]);
+	});
 });

@@ -1,5 +1,5 @@
-// FieldSlider (src/lib/ui): the value a caller passes is the one the thumb shows, so a controlled caller's value wins.
-// Rendered on the server: the component-mount harness is gone (tests/unit/bunfig.toml).
+// FieldSlider (src/lib/ui): the value a caller passes reaches the slider's thumb. Rendered on the server (the
+// component-mount harness is gone, tests/unit/bunfig.toml), so a refused write springing the thumb back is untested.
 import { plugin } from 'bun';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ const thumb = (props: Record<string, unknown>) =>
 		/<[^>]*role="slider"[^>]*>/
 	)?.[0] ?? '';
 
-test("the thumb shows the caller's value, so a value the caller holds back is the one on screen", () => {
+test("the caller's value reaches the slider: the thumb's aria-valuenow is it", () => {
 	expect(thumb({ value: 1 })).toContain('aria-valuenow="1"');
 	expect(thumb({ value: 3 })).toContain('aria-valuenow="3"');
 });

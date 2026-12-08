@@ -36,6 +36,10 @@ const CLIENT_IMPORTS = {
 };
 
 const ADMIN_IMPORTS = {
+	// Admin's EncToaster draws only the enc toast API; the guest wrapper's toasts would come out bare.
+	paths: [
+		{ name: '$lib/ui/toast', allowTypeImports: true, message: 'ADM-SH-01: admin toasts through the enc toast API.' }
+	],
 	patterns: [{ regex: lib('(client|tv)'), message: 'ADM-SH-01: admin code must not import client or tv code.' }]
 };
 
@@ -183,6 +187,26 @@ const noTvTransitions = {
 	}
 };
 
+// API-07 (D-45): a room control is never granted by an admin session, so only the admin channel reads it.
+const ROOM_SOCKET_IMPORTS = {
+	patterns: [
+		{
+			regex: '(^|/)(admin/session|host-check)(\\.[jt]s)?$',
+			message: 'API-07: only ws/admin.ts reads the admin session or the host check.'
+		}
+	]
+};
+// public-origin.ts is read by app.ts, so a value import back would be a cycle at boot.
+const PUBLIC_ORIGIN_IMPORTS = {
+	paths: [{ name: './app', allowTypeImports: true, message: 'public-origin.ts takes no value from app.ts.' }]
+};
+// CLAIM 13: SvelteKit loads the root error page on every route, so it draws its action without the Button and
+// takes its words from en-error, never the whole phone catalogue.
+const ERROR_PAGE_IMPORTS = {
+	paths: [{ name: '$lib/copy', message: 'CLAIM 13: the error page takes its words from $lib/copy/en-error.' }],
+	patterns: [{ regex: lib('components/ui/button'), message: 'CLAIM 13: the error page uses ERROR_ACTION_CLASS.' }]
+};
+
 const NOT_SERVER = ['**/*.server.ts'];
 
 export const surfaceRules = [
@@ -197,6 +221,13 @@ export const surfaceRules = [
 	},
 	{ files: ['src/lib/admin/**', 'src/routes/admin/**'], rules: { 'no-restricted-imports': ['error', ADMIN_IMPORTS] } },
 	{ files: ['src/lib/party/**'], rules: { 'no-restricted-imports': ['error', PARTY_IMPORTS] } },
+	{
+		files: ['src/lib/server/ws/**', 'src/lib/server/realtime/**'],
+		ignores: ['src/lib/server/ws/admin.ts'],
+		rules: { 'no-restricted-imports': ['error', ROOM_SOCKET_IMPORTS] }
+	},
+	{ files: ['src/lib/server/public-origin.ts'], rules: { 'no-restricted-imports': ['error', PUBLIC_ORIGIN_IMPORTS] } },
+	{ files: ['src/routes/+error.svelte'], rules: { 'no-restricted-imports': ['error', ERROR_PAGE_IMPORTS] } },
 	{
 		files: ['src/lib/tv/**', 'src/routes/tv/**'],
 		ignores: ['src/lib/tv/frame.ts', ...NOT_SERVER],

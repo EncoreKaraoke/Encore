@@ -79,15 +79,9 @@ test('applyAndReseq(line.add) and (line.remove) also leave the input untouched',
 	expect(JSON.stringify(rem0)).toBe(remFrozen);
 });
 
-// `line.move` is a TYPE-only member, so nothing runtime-observable reds if it vanishes from the wire
-// contract — hence a source-scan guard for the vocabulary itself.
-import { read } from '$test';
-const opsSrc = read('src/lib/contract/core/ops.ts')
-	.replace(/\/\*[\s\S]*?\*\//g, '')
-	.replace(/(^|[^:])\/\/[^\n]*/g, '$1');
-test('step 4: the QueueOp union carries line.move (id + numeric toIdx)', () => {
-	const m = opsSrc.match(/export type QueueOp =[\s\S]*?status: EntryStatus \};/);
-	expect(m).not.toBeNull(); // non-vacuous: the union must exist
-	expect(m![0]).toContain("op: 'line.move'");
-	expect(m![0]).toMatch(/'line\.move';\s*id: string;\s*toIdx: number/);
+// Step 4: QueueOp's `line.move` (id + numeric toIdx) is the typechecker's: the raw-seq fallback test above passes
+// one, and `typecheck:tests` fails if the union loses it.
+test('step 4: a line.move with a non-numeric toIdx is not a QueueOp', () => {
+	// @ts-expect-error toIdx is a number
+	expect(() => applyOp([e('a', 0)], { op: 'line.move', id: 'a', toIdx: '1' })).not.toThrow();
 });

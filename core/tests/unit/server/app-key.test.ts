@@ -1,8 +1,6 @@
 // #3906: the host and join-address checks read the app singleton without building it, and public-origin.ts no longer
 // imports app.ts (the cycle app.ts → checks/service → checks/facts → public-origin → app.ts).
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { APP_KEY, peekApp } from '$lib/server/app-key';
 import { declaredOrigins } from '$lib/server/public-origin';
 
@@ -47,8 +45,4 @@ test('a malformed ENCORE_PUBLIC_ORIGIN is warned about once per value, not on ev
 		warn.mockRestore();
 	}
 });
-
-test('public-origin.ts has no value import of app.ts', () => {
-	const src = readFileSync(join(import.meta.dir, '../../../src/lib/server/public-origin.ts'), 'utf8');
-	expect(src).not.toMatch(/^import (?!type )[^;]*from '\.\/app';/m);
-});
+// That public-origin.ts takes only types from app.ts is a lint rule (config/eslint-surfaces.mjs, surface-lint.test.ts).

@@ -57,6 +57,32 @@ describe('AR-06 surface imports', () => {
 		expect(ids('src/lib/client/x.ts', "import x from '$lib/party/store.svelte';")).toEqual([]);
 	});
 
+	test('API-07: no room socket or realtime module reads the admin session or the host check; ws/admin.ts does', () => {
+		for (const file of ['src/lib/server/ws/room.ts', 'src/lib/server/realtime/hub.ts']) {
+			expect(ids(file, "import { readAdminSession } from '../admin/session';"), file).toEqual([
+				'no-restricted-imports:2'
+			]);
+			expect(ids(file, "import { hostByTokens } from '$lib/server/host-check';"), file).toEqual([
+				'no-restricted-imports:2'
+			]);
+		}
+		expect(ids('src/lib/server/ws/admin.ts', "import { x } from '../admin/session';")).toEqual([]);
+		expect(ids('src/lib/server/ws/room.ts', "import { x } from '../rooms/session-keys';")).toEqual([]);
+	});
+
+	test('public-origin.ts takes only types from app.ts', () => {
+		const file = 'src/lib/server/public-origin.ts';
+		expect(ids(file, "import { getApp } from './app';")).toEqual(['no-restricted-imports:2']);
+		expect(ids(file, "import type { EncoreApp } from './app';")).toEqual([]);
+	});
+
+	test('CLAIM 13: the root error page imports neither the phone catalogue nor the Button', () => {
+		const page = (code: string) => ids('src/routes/+error.svelte', `<script lang='ts'>${code}</script>`);
+		expect(page("import { t } from '$lib/copy';")).toEqual(['no-restricted-imports:2']);
+		expect(page("import { Button } from '$lib/components/ui/button';")).toEqual(['no-restricted-imports:2']);
+		expect(page("import { enError } from '$lib/copy/en-error';")).toEqual([]);
+	});
+
 	test('the (client) and (moment) route groups follow the client rule (ENC-SHELL-001)', () => {
 		for (const file of ['src/routes/(client)/+layout.svelte', 'src/routes/(moment)/turn/+page.svelte']) {
 			expect(ids(file, "<script lang='ts'>import x from '$lib/tv/y';</script>"), file).toEqual([

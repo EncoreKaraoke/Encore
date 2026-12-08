@@ -10,6 +10,7 @@ import { isLineOp, runLineCmd, toQueueOp, type LineOp } from '$lib/server/realti
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import type { RoomNotice } from '$lib/contract/socket';
+import { buildHubDeps } from '$lib/server/app';
 import { parseRoomOp } from '$lib/contract/ops';
 import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry, type QueueOp } from '$lib/contract';
 
@@ -334,11 +335,26 @@ test('notice.line names who moved, removed or played next someone else’s turn;
 	expect(locked.notices).toEqual([]);
 });
 
-test('buildHubDeps wires `notice` to the room’s notices with the room’s clock', () => {
-	const app = readFileSync(at('src/lib/server/app.ts'), 'utf8');
-	expect(app).toContain(
-		'app.roomChanged?.({ ...n, by: personId ? { ...n.by, personId } : n.by, at: new Date(app.now()).toISOString() });'
-	);
+test('buildHubDeps wires `notice` to the room’s notices, stamped by the room’s clock, with the actor’s person', () => {
+	const sent: unknown[] = [];
+	const T = Date.parse('2026-12-08T21:00:00Z');
+	const app = {
+		singers: { byId: (id: string) => (id === 'theo' ? { personId: 'p-theo' } : undefined) },
+		roomChanged: (n: RoomNotice) => void sent.push(n),
+		now: () => T
+	};
+	const deps = buildHubDeps(app as never, { broadcast: () => {}, actorSingerId: 'theo' } as never);
+	deps.notice!({ key: 'line', by: { singerId: 'theo', name: 'Theo' }, what: 'move' } as never);
+	deps.notice!({ key: 'line', by: { singerId: 'guest', name: 'Sam' }, what: 'move' } as never);
+	expect(sent).toEqual([
+		{
+			key: 'line',
+			by: { singerId: 'theo', name: 'Theo', personId: 'p-theo' },
+			what: 'move',
+			at: new Date(T).toISOString()
+		},
+		{ key: 'line', by: { singerId: 'guest', name: 'Sam' }, what: 'move', at: new Date(T).toISOString() }
+	]);
 });
 
 // ---- D-11 in the fixture ---------------------------------------------------------------------------------------------
