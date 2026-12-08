@@ -30,7 +30,7 @@ export function warmStage(tv: TvSnapshot, nextUp: TvTurnView | null): () => void
 	const { lastCall, phase, settings } = tv.room;
 	// A row of each kind the turn can have: a duet's parts and its both line (its chips), else a solo line.
 	const parts: BuiltLine['part'][] = now.partner ? ['a', 'b', 'both', 'a'] : [null, null, null, null];
-	const lines = parts.map((part, i): BuiltLine => ({ id: `warm-${i}`, rows: ['…'], part }));
+	const lines = parts.map((part, i): BuiltLine => ({ id: `warm-${i}`, rows: ['...'], part }));
 	const { singer, partner, song } = now;
 	const steps = [
 		() => once(TopBand, { singer, partner, song }),
