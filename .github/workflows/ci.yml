@@ -157,6 +157,7 @@ jobs:
         with:
           name: playwright-artifacts
           path: core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 3
 
   # The whole parity project (05 §4.9, ENC-QA-031): every prototype-vs-app pair (tests/parity/pairs.ts, 05 §4.1), the
@@ -228,6 +229,7 @@ jobs:
           path: |
             core/parity.log
             core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 3
 
   # The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09), as its own check.
@@ -267,6 +269,8 @@ jobs:
         with:
           name: playwright-artifacts-component-${{ matrix.shard }}
           path: core/tests/playwright/.artifacts/
+          # `.artifacts` is a dot directory, which upload-artifact skips by default ("No files were found").
+          include-hidden-files: true
           retention-days: 3
 
   core-lint:
@@ -339,6 +343,7 @@ jobs:
         with:
           name: playwright-artifacts-fuzz
           path: core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 3
 
   # In core-gate, on a PR the `flow` or `tvperf` filter matches (so a TV CSS or design-token PR still runs the text fit)
@@ -379,6 +384,7 @@ jobs:
         with:
           name: playwright-artifacts-tv-${{ matrix.shard }}
           path: core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 3
 
   # In core-gate: the built CSS against Chrome 111 (ENC-FND-010, ENC-QA-030, docs/FRONTEND.md).
@@ -532,6 +538,7 @@ jobs:
             core/tv-perf.json
             core/tv-perf-report.html
             core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 14
       # tv-perf-comment.yml posts this on the PR; this run's token can't write to it.
       - if: always() && github.event_name == 'pull_request'
