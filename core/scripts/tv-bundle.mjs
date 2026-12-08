@@ -20,6 +20,8 @@ const DENY = [
 	[/^svelte-sonner(\/|$)/, 'svelte-sonner'],
 	[/^qrcode(\/|$)/, 'qrcode'],
 	[/^@lucide\/svelte$/, '@lucide/svelte barrel'],
+	// TV-53: ESLint holds the TV's own files; this holds a shared component the TV imports.
+	[/^svelte\/(transition|animate)$/, 'Svelte transitions (TV-53)'],
 	// DS-23: tv.css brings glow-tv.css instead; the walk follows CSS @import chains to see it.
 	[/^src\/lib\/design\/glow\.css$/, 'phone glow.css'],
 	// The TV's words are en-tv.ts; the phone catalogue is about 12 KB gz the TV never shows (#1931).

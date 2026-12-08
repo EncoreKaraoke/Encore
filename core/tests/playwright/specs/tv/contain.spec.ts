@@ -74,6 +74,32 @@ for (const at of ['crowd3', 'crowd20'] as const)
 		expect(failures).toEqual([]);
 	});
 
+// Each region shows on at least one of these, so a selector the markup no longer matches fails here, by name, rather
+// than leaving its region unchecked everywhere.
+const SHOWS: [id: string, state: string][] = [
+	['T-04', 'crowd'],
+	['T-13', 'default'],
+	['T-12', 'finale'],
+	['T-10', 'belters'],
+	['T-05', 'getting ready'],
+	['T-03', 'last song'],
+	['T-11', 'so far']
+];
+test('every region in the list is found on some screen', async ({ room }) => {
+	test.setTimeout(120_000);
+	const { tv } = await room.open('crowd3', { guest: '/', host: '/', tv: '/tv?ui=next' });
+	const seen = new Set<string>();
+	const look = async () => (await containment(tv.page)).found.forEach((n) => seen.add(n));
+	await room.load('crowd3', 'T-02');
+	await look();
+	for (const [id, name] of SHOWS) {
+		const s = TV_SCREENS.find((x) => x.id === id)!.states.find((x) => x.name === name)!;
+		await room.load(s.at ?? 'crowd3', s.state, s.overrides);
+		await look();
+	}
+	expect([...seen].sort()).toEqual(REGIONS.map(([n]) => n).sort());
+});
+
 for (const screen of TV_SCREENS)
 	for (const { state, at, c } of tvRuns(screen))
 		test(`${screen.id} ${state.name} at ${at}, host=${c.host} ×${c.scale}: contain`, async ({ room }) => {

@@ -98,6 +98,19 @@ test('prints a per-module gzip table for the /tv route and passes under budget',
 	expect(r.out).toContain('tv-bundle: pass');
 });
 
+test.each(['svelte/transition', 'svelte/animate'])('TV-53: %s reached through a shared component fails', (name) => {
+	const shared = 'src/lib/components/enc/Fade.svelte';
+	const r = run(
+		core("import Fade from '$lib/components/enc/Fade.svelte';\nexport const a = Fade;", {
+			extra: { [shared]: `<script>\n\timport * as m from '${name}';\n</script>\n{m}` }
+		})
+	);
+	expect(r.code).toBe(1);
+	expect(r.err).toContain(
+		`denylisted module ${name} (Svelte transitions (TV-53)) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> ${shared} -> ${name}`
+	);
+});
+
 test('a TV module importing svelte-sonner fails, naming the module and how the TV reaches it', () => {
 	const r = run(core("import { toast } from 'svelte-sonner';\nexport const a = toast;"));
 	expect(r.code).toBe(1);
