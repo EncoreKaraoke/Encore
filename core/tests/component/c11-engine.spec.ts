@@ -73,6 +73,12 @@ test('T-04 §3 fitLys at ×1.3: as the lines move up, current and next always sh
 	for (const s of [0.5, 3, 5, 9, 12, 16, 19.2, 24]) {
 		await seek(page, s);
 		await page.waitForTimeout(200);
+		// A line change glides the rows for --enc-motion-duration-ui (320 ms, #3684): the fit is read at rest, after it.
+		await page.waitForFunction(() =>
+			[...document.querySelectorAll('[data-case="live"] .lyrics .ly')].every((r) =>
+				r.getAnimations().every((a) => a.playState !== 'running')
+			)
+		);
 		failures.push(
 			...(await page.evaluate((s) => {
 				const el = document.querySelector<HTMLElement>('[data-case="live"] .lyrics')!;
