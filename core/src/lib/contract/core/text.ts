@@ -1,4 +1,5 @@
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+// Made on the first cap, not at load: building one loads ICU's break data, ~35 ms of a TV's boot at 6× CPU (#3922).
+let graphemes: Intl.Segmenter | undefined;
 
 /** A name as it is stored: control characters dropped, whitespace runs folded to one space, trimmed, NFC. */
 export function foldText(raw: string): string {
@@ -17,6 +18,7 @@ export function foldText(raw: string): string {
 export function capText(s: string, max: number): string {
 	if (s.length <= max) return s;
 	let end = 0;
+	graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 	for (const { segment } of graphemes.segment(s)) {
 		if (end + segment.length > max) break;
 		end += segment.length;

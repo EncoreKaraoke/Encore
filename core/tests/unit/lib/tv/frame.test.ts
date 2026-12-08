@@ -4,9 +4,16 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import { FRAME_USERS_MARK, frameStats, onFrame, sampleFrames, startLoop, stopLoop } from '$lib/tv/frame';
 
 const g = globalThis as Record<string, unknown>;
-const saved = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
+const saved = {
+	raf: g.requestAnimationFrame,
+	caf: g.cancelAnimationFrame,
+	st: g.setTimeout,
+	ct: g.clearTimeout
+};
 
 let queue = new Map<number, (t: number) => void>();
+/** #3921: the chain's sleeps, on the same fake clock as the frames. */
+let timers = new Map<number, { at: number; fn: () => void }>();
 let nextId = 1;
 let requests = 0;
 let maxPending = 0;
@@ -24,6 +31,12 @@ beforeEach(() => {
 		return nextId++;
 	};
 	g.cancelAnimationFrame = (id: number) => queue.delete(id);
+	timers = new Map();
+	g.setTimeout = (fn: () => void, ms = 0) => {
+		timers.set(nextId, { at: now + ms, fn });
+		return nextId++;
+	};
+	g.clearTimeout = (id: number) => timers.delete(id);
 });
 
 const offs: (() => void)[] = [];
@@ -42,12 +55,20 @@ afterEach(() => {
 afterAll(() => {
 	g.requestAnimationFrame = saved.raf;
 	g.cancelAnimationFrame = saved.caf;
+	g.setTimeout = saved.st;
+	g.clearTimeout = saved.ct;
 });
 
-/** Run `n` display frames `ms` apart, the way a browser would: each runs what was requested before it. */
+/** Run `n` display frames `ms` apart, the way a browser would: each runs what was requested before it, a timer due by
+ *  then included. */
 function frames(n: number, ms = 1000 / 60, jitter = 0): void {
 	for (let i = 0; i < n; i++) {
 		now += ms + (i % 2 ? jitter : -jitter);
+		for (const [id, t] of [...timers]) {
+			if (t.at > now) continue;
+			timers.delete(id);
+			t.fn();
+		}
 		const due = [...queue.values()];
 		queue.clear();
 		for (const cb of due) cb(now);
@@ -140,6 +161,47 @@ describe('fps', () => {
 		frames(1200, 1000 / 120, 0.5);
 		expect(draws).toBeGreaterThanOrEqual(295);
 		expect(draws).toBeLessThanOrEqual(305);
+	});
+
+	test('#3921: with every user capped, the chain sleeps between calls instead of asking for every frame', () => {
+		const n = { f10: 0, f1: 0 };
+		sub(() => n.f10++, { fps: 10 });
+		sub(() => n.f1++, { fps: 1 });
+		frames(600, 1000 / 60, 1);
+		expect(n.f10).toBe(100);
+		expect(n.f1).toBe(10);
+		// About one frame per call (held T-04's 60 a second were ~6 of them per call), never two pending at once.
+		expect(requests).toBeLessThanOrEqual(110);
+		expect(maxPending).toBe(1);
+		expect(frameStats()).toEqual({ users: 2, scheduled: true });
+	});
+
+	test('#3921: a user joining a sleep runs on the next frame, and one that runs every frame ends the sleeping', () => {
+		sub(() => {}, { fps: 10 });
+		frames(2);
+		expect(queue.size).toBe(0);
+		expect(timers.size).toBe(1);
+		let every = 0;
+		sub(() => every++);
+		expect(timers.size).toBe(0);
+		frames(30);
+		expect(every).toBe(30);
+		expect(timers.size).toBe(0);
+	});
+
+	test('#3921: stopLoop ends a sleep; startLoop resumes on the next frame', () => {
+		let calls = 0;
+		sub(() => calls++, { fps: 10 });
+		frames(1);
+		expect(timers.size).toBe(1);
+		stopLoop();
+		expect(timers.size).toBe(0);
+		expect(frameStats()).toEqual({ users: 1, scheduled: false });
+		frames(60);
+		expect(calls).toBe(1);
+		startLoop();
+		frames(1);
+		expect(calls).toBe(2);
 	});
 
 	test('once runs on the next frame only, then leaves the registry', () => {

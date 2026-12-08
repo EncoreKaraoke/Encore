@@ -22,29 +22,52 @@ import {
 
 const win = new Window({ url: 'http://localhost/tv' });
 const g = globalThis as Record<string, unknown>;
-const saved = { document: g.document, raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
+const saved = {
+	document: g.document,
+	raf: g.requestAnimationFrame,
+	caf: g.cancelAnimationFrame,
+	st: g.setTimeout as typeof setTimeout,
+	ct: g.clearTimeout as typeof clearTimeout
+};
 g.document = win.document;
 afterAll(() => {
 	g.document = saved.document;
 	g.requestAnimationFrame = saved.raf;
 	g.cancelAnimationFrame = saved.caf;
+	g.setTimeout = saved.st;
+	g.clearTimeout = saved.ct;
 	void win.happyDOM.close();
 });
 
 let frames: ((t: number) => void)[] = [];
+/** The frame chain's sleeps between checks (#3921), on the frames' clock; a 0 ms timer stays real. */
+let sleeps = new Map<number, { at: number; fn: () => void }>();
+let sleepId = 0;
 let t = 0;
 beforeEach(() => {
 	frames = [];
+	sleeps = new Map();
 	t = 0;
 	g.requestAnimationFrame = (cb: (t: number) => void) => frames.push(cb);
 	g.cancelAnimationFrame = () => {};
+	g.setTimeout = (fn: () => void, ms = 0) => {
+		if (!(ms > 0)) return saved.st(fn, ms);
+		sleeps.set(--sleepId, { at: t + ms, fn });
+		return sleepId;
+	};
+	g.clearTimeout = (id: number) => (sleeps.has(id) ? sleeps.delete(id) : saved.ct(id));
 });
-/** Runs `n` frames 110 ms apart, so each one is due at the engine's 10 fps. */
+/** Runs `n` frames 110 ms apart, so each one is due at the engine's 10 fps; a sleep due by then asks for it first. */
 const tick = (n = 1) => {
 	for (let i = 0; i < n; i++) {
+		t += 110;
+		for (const [id, s] of [...sleeps]) {
+			if (s.at > t) continue;
+			sleeps.delete(id);
+			s.fn();
+		}
 		const run = frames;
 		frames = [];
-		t += 110;
 		for (const f of run) f(t);
 	}
 };
