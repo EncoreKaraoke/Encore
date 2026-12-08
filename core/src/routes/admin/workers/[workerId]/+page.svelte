@@ -39,6 +39,7 @@
 	import HeadSwitch from '$lib/admin/parts/HeadSwitch.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
@@ -291,7 +292,7 @@
 	<!-- In a row's words (its `foot`) it's a span, as the prototype's `.tx` line; under a row, a paragraph. -->
 	{#if isOverride(job, field)}
 		<svelte:element this={inRow ? 'span' : 'p'} class="line changed" class:in-row={inRow}>
-			{j.line.changed} ·
+			<Info aria-hidden="true" />{j.line.changed} ·
 			<button type="button" class="reset" disabled={Boolean(off)} onclick={() => void resetField(job, field, shown)}
 				>{j.line.reset}</button
 			>
@@ -414,7 +415,9 @@
 									options={stems.map((o) => ({
 										value: o.model,
 										label: o.label,
-										hint: o.missing ? j.notOnWorker : undefined,
+										// The picked model the worker lacks says so too, as the prototype's selected option.
+										hint:
+											o.missing || (missingModel(worker) && o.model === eff.stems.model) ? j.notOnWorker : undefined,
 										disabled: o.missing
 									}))}
 									disabledReason={off}
@@ -826,8 +829,18 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
+	/* admin.css `.setr .chg`: the info icon, the words and Reset in a row. */
 	.line.changed {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs);
 		color: var(--enc-color-status-info-fg);
+	}
+	.line.changed > :global(svg) {
+		flex: none;
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
 	}
 	.reset {
 		min-height: var(--enc-size-tap-min);

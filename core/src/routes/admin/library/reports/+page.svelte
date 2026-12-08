@@ -90,7 +90,6 @@
 		<a class="bans" href={resolve('/admin/banned-songs')}>{t.admin.shell.rows.bannedSongs} ›</a>
 	{/snippet}
 	<LibraryViews value="reports" />
-	<p class="note">{c.reportsNote[0]}<b>{c.reportsNote[1]}</b>{c.reportsNote[2]}</p>
 	{#if failed && !items}
 		<p role="alert">
 			{c.loadError} · <Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
@@ -137,14 +136,9 @@
 		color: var(--enc-color-accent-add);
 		font-weight: var(--enc-font-weight-semibold);
 	}
-	.note,
 	.none {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
-	}
-	/* The prototype's `.note` (admin.css): small type. */
-	.note {
-		font-size: var(--enc-font-size-phone-small);
 	}
 	.list {
 		display: grid;

@@ -37,15 +37,18 @@ test('A-12: the admin opens a song from the library, fixes a line and the timing
 		await readySong(world, ana, 'long');
 		const track = await world.awaitDemoTrack('long');
 
-		// From A-11: the song's Fix opens its A-12 page.
+		// From A-11: the song's row opens its A-12 page.
 		await ana.goto('/admin/library');
-		await ana.locator(`[data-song="${track.id}"]`).getByRole('link', { name: 'Fix', exact: true }).click();
+		await ana.locator(`[data-song="${track.id}"] a.tx`).click();
 		await expect(ana).toHaveURL(new RegExp(`/admin/library/${track.id}$`));
 		await expect(ana.getByRole('heading', { level: 1, name: track.title })).toBeVisible();
 		await expect(ana.getByRole('heading', { name: f.timing.title })).toBeVisible();
 		const save = ana.getByRole('button', { name: f.save });
 		await expect(save).toBeDisabled();
-		await expect(ana.getByText(f.changeToSave)).toBeVisible();
+		// Lean P3: the reason is a toast on a tap, not a line beside it.
+		await expect(ana.getByText(f.changeToSave)).toBeHidden();
+		await save.click({ force: true });
+		await expect(ana.locator('[data-sonner-toast]').filter({ hasText: f.changeToSave })).toBeVisible();
 		await shoot(ana, 'a12-auto');
 
 		// One draft: a line and two taps later, then Discard puts both back.
@@ -189,7 +192,7 @@ test('A-12-AT-02: leaving with an unsaved line asks first; Cancel stays, Leave g
 		const track = await world.awaitDemoTrack('long');
 		// Opened from the library, so Back is the app's own.
 		await ana.goto('/admin/library');
-		await ana.locator(`[data-song="${track.id}"]`).getByRole('link', { name: 'Fix', exact: true }).click();
+		await ana.locator(`[data-song="${track.id}"] a.tx`).click();
 		await expect(ana).toHaveURL(new RegExp(`/admin/library/${track.id}$`));
 		const line1 = ana.getByLabel(f.words.line(1), { exact: true });
 		const was = await line1.inputValue();

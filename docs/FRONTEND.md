@@ -711,9 +711,9 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
 - **Songs:** the view chips (Songs, Lyrics reports with the admin channel's `openReports`), **Find a song** (server
   search, 150 ms debounce) beside **Look for new files** (`rescan`, "Looking…", then its toast), and the filter chips
   All, Needs a fix, Being made, Kept. `?q=` and `?show=` follow with `replaceState`, so a reload or a sign-in keeps
-  them. Each row is the song's art, title (to A-12), "{artist} · {length} · {size} MB", its made-with line (none when
-  the state tag says it, as on A-12), tags for its state, Kept and its open reports, then **Fix** (A-12) and **Log**
-  (A-24). Show more reads the next page. The list re-reads on focus, so a song deleted or put back on A-12 is right.
+  them. Each row is the song's art, then its words (to A-12): the title, "{artist} · {length} · {size} MB" and tags
+  only for exceptions (its state when not Ready, Kept, its open reports); then **Log** (A-24). What made a song is on
+  A-12's head and its Log. Show more reads the next page. The list re-reads on focus, so a song deleted or put back on A-12 is right.
 - **Lyrics reports:** the guests' open reports, newest first: "{title} · {what}" in the phone's report words, the note,
   who sent it and when, then **Fix the lyrics** (A-12) and **Not a problem** (`close`, a toast with Undo: `reopen`).
 - Look for new files and Not a problem are off with the reason while the admin channel is offline.
@@ -738,9 +738,10 @@ warn banner, "{name} reported: {what}" in the phone's report words. The prototyp
 - **Make it again:** **Using** is a native select of the server's options (the profile, Best available, each online
   worker's own settings); Re-make the sound or the lyrics posts `…/remake`, and the toast says when it's held. With no
   worker online both rows say why they wait.
-- **This song:** Rename (a sheet, 1–120 characters, Undo restores the old title), Keep (a switch), Song making log
-  (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is 10 s).
-- **Unknown song:** "That song isn't in the library any more." and Back to the Library.
+- **This song:** Rename (the title under it; a sheet, 1–120 characters, Undo restores the old title), Keep (a switch),
+  Song making log (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is
+  10 s).
+- **Unknown song:** "Not in the library" and Back to the Library.
 - Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
   `unit/lib/admin/lyrics.test.ts`.
 - shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety).

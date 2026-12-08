@@ -158,7 +158,6 @@
 		{#each candidates as s (s)}
 			<SettingsRow
 				label={f.which[s]}
-				helper={f.which[`${s}Help`]}
 				disabled={locked}
 				draft
 				control={{
@@ -222,9 +221,11 @@
 </section>
 
 <div class="btns" data-part="save-row">
+	<!-- Nothing to save: lean P3, the reason is a toast on a tap, not a line beside the button. -->
 	<Button
 		disabled={!edit || locked}
 		disabledReason={edit ? undefined : f.changeToSave}
+		reasonToast
 		loading={saving}
 		loadingLabel={f.saving}
 		onclick={() => void save()}><Check aria-hidden="true" />{f.save}</Button

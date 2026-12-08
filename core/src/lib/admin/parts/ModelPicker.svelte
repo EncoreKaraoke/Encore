@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Tag, { type TagVariant } from '$lib/components/enc/tag/Tag.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select';
 
@@ -74,7 +75,10 @@
 			<b
 				>{label}{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}</b
 			>
-			{#if disabledReason ?? helper}<small>{disabledReason ?? helper}</small>{/if}
+			<!-- A missing model's helper leads with the warn icon, as the prototype's `.setr.missing` line. -->
+			{#if disabledReason ?? helper}<small
+					>{#if missing && !disabledReason}<Alert aria-hidden="true" />{/if}{disabledReason ?? helper}</small
+				>{/if}
 			{@render children?.(true)}
 		</span>
 		<NativeSelect
@@ -85,7 +89,7 @@
 		>
 			{#each options as o (o.value)}
 				<NativeSelectOption value={o.value} disabled={o.disabled}
-					>{o.disabled && o.hint ? `${o.label} · ${o.hint}` : o.label}</NativeSelectOption
+					>{o.hint ? `${o.label} · ${o.hint}` : o.label}</NativeSelectOption
 				>
 			{/each}
 		</NativeSelect>
@@ -139,6 +143,14 @@
 	.phone.missing > :global(.setr) {
 		background: var(--enc-color-status-warn-plate);
 		box-shadow: inset 0 0 0 var(--enc-border-line) var(--enc-color-status-warn-fg);
+	}
+	/* admin.css `svg.i`, inline in the line. */
+	small :global(svg) {
+		display: inline-block;
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+		vertical-align: text-bottom;
+		margin-inline-end: var(--enc-space-3xs);
 	}
 	.row.missing small,
 	.phone.missing > :global(.setr .tx > small) {

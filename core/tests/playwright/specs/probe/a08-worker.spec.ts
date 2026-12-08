@@ -176,6 +176,8 @@ test('A-08: an unknown id says so, and only an admin reaches the page or its wri
 });
 
 const stemRow = (page: Page) => page.getByRole('button', { name: new RegExp(`^${j.stemModel.label}`) });
+/** The Changed line in view: ModelPicker draws it in both its phone and its laptop part, one hidden at each width. */
+const changedLine = (page: Page) => page.getByText(j.line.changed).filter({ visible: true });
 async function pickStem(page: Page, label: string) {
 	await stemRow(page).click();
 	await page.getByRole('radio', { name: label }).click();
@@ -189,16 +191,16 @@ test('A-08-AT-01, AT-02: a stem model picked in the phone sheet saves, its Reset
 	try {
 		const page = await admin(world, browser);
 		await open(page, 'a08-model');
-		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await expect(changedLine(page)).toHaveCount(0);
 		await pickStem(page, 'HT-Demucs 6-stem');
 		await expect(page.getByText(w.toast.saved('a08-model', 'HT-Demucs 6-stem'))).toBeVisible();
 		await expect(stemRow(page)).toContainText('HT-Demucs 6-stem');
-		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(changedLine(page)).toBeVisible();
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-changed-p390.png'), fullPage: true });
 		await page.getByRole('button', { name: j.line.reset, exact: true }).click();
-		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await expect(changedLine(page)).toHaveCount(0);
 		await page.getByRole('button', { name: t.admin.library.undo }).click();
-		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(changedLine(page)).toBeVisible();
 		await expect(page.getByRole('button', { name: w.resetAll(1) })).toBeVisible();
 	} finally {
 		await up.stop();
@@ -217,9 +219,9 @@ test('A-08-AT-01, BS-RoFormer: Undo after its Reset puts the engine back with th
 		await pickStem(page, 'BS-RoFormer');
 		await expect(page.getByText(w.toast.saved('a08-rof', 'BS-RoFormer'))).toBeVisible();
 		await page.getByRole('button', { name: j.line.reset, exact: true }).click();
-		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await expect(changedLine(page)).toHaveCount(0);
 		await page.getByRole('button', { name: t.admin.library.undo }).click();
-		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(changedLine(page)).toBeVisible();
 		await expect(stemRow(page)).toContainText('BS-RoFormer');
 	} finally {
 		await up.stop();
@@ -237,7 +239,7 @@ test('A-08-AT-07: a model the worker can’t run is refused (422): the row rolls
 		await pickStem(page, 'BS-RoFormer');
 		await expect(page.getByText(w.toast.loadFailed('a08-norof', 'BS-RoFormer'))).toBeVisible();
 		await expect(stemRow(page)).not.toContainText('BS-RoFormer');
-		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await expect(changedLine(page)).toHaveCount(0);
 	} finally {
 		await up.stop();
 	}
@@ -292,10 +294,10 @@ test('A-08-AT-02: once overridden, the picker sheet has Reset to the default, an
 		await stemRow(page).click();
 		await expect(page.getByRole('button', { name: j.resetDefault })).toHaveCount(0);
 		await page.getByRole('radio', { name: 'HT-Demucs 6-stem' }).click();
-		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(changedLine(page)).toBeVisible();
 		await stemRow(page).click();
 		await page.getByRole('button', { name: j.resetDefault }).click();
-		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await expect(changedLine(page)).toHaveCount(0);
 	} finally {
 		await up.stop();
 	}
@@ -309,7 +311,7 @@ test('A-08 at 1280: the models are native selects, and a pick saves', async ({ w
 		await expect(stemRow(page)).toHaveCount(0);
 		await page.getByRole('combobox', { name: j.stemModel.label }).selectOption('htdemucs_6s');
 		await expect(page.getByText(w.toast.saved('a08-wide', 'HT-Demucs 6-stem'))).toBeVisible();
-		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(changedLine(page)).toBeVisible();
 	} finally {
 		await up.stop();
 	}

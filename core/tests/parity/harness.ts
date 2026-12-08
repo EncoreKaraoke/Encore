@@ -211,7 +211,10 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'C-11',
 	'C-12',
 	'C-13',
-	'C-14'
+	'C-14',
+	// PR 14, Admin part 2.
+	'A-11',
+	'A-12'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
@@ -722,49 +725,32 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		]
 	},
 	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
-	// a song's made-with line, as the seed has no job log (admin-library.ts); a report's kind, in the phone's own words
-	// (the report sheet's), and its age, on each side's clock. The songs are in the app's title order on both sides.
+	// a report's kind, in the phone's own words (the report sheet's), and its age, on each side's clock. The songs are
+	// in the app's title order on both sides.
 	'A-11': {
-		proto: [
-			'.list .item .art',
-			'.list .item a.tx > small + small',
-			'.list .item span.tx > b',
-			'.list .item .inrow small'
-		],
+		proto: ['.list .item .art', '.list .item span.tx > b', '.list .item .inrow small', ...ADMIN_WHO],
 		app: [
 			'[data-region="library"] .art',
-			'[data-region="library"] .tx > small + small',
 			'[data-region="reports"] .art',
 			'[data-region="reports"] .tx > b',
-			'[data-region="reports"] .who small'
+			'[data-region="reports"] .who small',
+			...ADMIN_WHO
 		],
 		protoSort: [['.list:has(> .item > a.tx)', 'a.tx > b', '#library']],
 		// The playing line of a report: the box doesn't record it yet (LyricsReportRow.line is never set). In this data
-		// a report's first line is always its line. And the reports' note, which the app cut to its middle sentence
-		// (the #3377 review: less text), so the two wrap to different heights.
-		protoDrop: ['.list .item span.tx > small:first-of-type', '.fchips + p.note'],
-		// Banned songs (A-26), which the prototype predates, as the nav's (ADMIN_NAV); and the cut note.
-		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]', '[data-region="admin-page"] > p.note']
+		// a report's first line is always its line.
+		protoDrop: ['.list .item span.tx > small:first-of-type'],
+		// Banned songs (A-26), which the prototype predates, as the nav's (ADMIN_NAV).
+		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]']
 	},
-	// A-12: the helpers the #3355 review cut (less text) and the prototype's API note, a review aid. A re-make row's
-	// helper is masked: on a box with no worker online the app's says so (the fixture door names the prototype's two).
+	// A-12. A re-make row's helper is masked: on a box with no worker online the app's says why it waits (the fixture
+	// door names the prototype's two).
 	'A-12': {
 		// And the head's sub, whose model is named as the worker catalogue names it (separators.ts: HT-Demucs, not
 		// "Demucs htdemucs"); hidden, so its wrap still counts.
-		proto: ['button[data-remake] .tx small', '.phead > p'],
+		proto: ['.phead > p', ...ADMIN_WHO],
 		// Make it again is the right column's first group.
-		app: ['.cols > .sect:last-child > :first-child small[id$="-h"]', '.phead > p.sub'],
-		protoDrop: [
-			'.setr.stack .tx small',
-			'p.fn.note',
-			// Less text: the stepper's value ("+0.3 s") and its Earlier and Later already say which way and how far.
-			'.setr:has(#nd) .tx small',
-			// Less text: Fix the words' note explains the fields (the #3430 review).
-			'.setgrp > .card > p.note:first-child',
-			'#srename .tx small',
-			'a.setr[href^="#log/"] .tx small',
-			'#sdel .tx small'
-		]
+		app: ['.cols > .sect:last-child > :first-child small[id$="-h"]', '.phead > p.sub', ...ADMIN_WHO]
 	},
 	// A-09: a setting's "N of M workers use this", which counts the box's workers (the parity core has none). And a
 	// phone's model row: C13's select row (SettingsRow) ends in its value, as every phone Settings row does, where the
