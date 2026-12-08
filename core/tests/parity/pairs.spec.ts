@@ -478,12 +478,12 @@ const C10_ONLY = 'EncoreUI-Assets#25';
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
 const C10_PACKED =
 	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
-const G10_CENTRED =
-	"#3760: the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
+// The dialog's edges and the row's title land on the prototype's rows (centred in layout or by translate alike); the
+// row's artist line and tag sit 1 px higher, so card0 differs (~1 %).
+const G10_ALT_ROW =
+	"#3760: wide, the cant sheet's first alternative draws its artist line and Sung tag 1 px higher than the prototype's; the dialog's edges and the title match";
 const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
-const G24_FOOT =
-	"at 130 % the dialog's footer hairline and its Cancel land 1 px off the prototype's, every edge within 1 px";
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
 // The finale wide: the singer's own page, where G-19 §5 drops the rail.
@@ -491,7 +491,6 @@ const RIPPLE_RAIL = 'G-19 §5: the prototype keeps its rail; it starts at 0 chee
 const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it";
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
-const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -638,12 +637,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			}
 		])
 	),
-	// shortcut: the wide dialog's body and footer draw 1 px lower than the prototype's, in a box of the same size with
-	// the same spacing rules (phones and tablet match); mark it until the dialog's centring is looked at. Since the
-	// lean sheet (#3548 PR 9) it matches at 1280; the nightly matrix's 1024 and 1440 keep the mark until it reads them.
-	...Object.fromEntries(
-		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].map((k) => [k, { w1024: H07_DIALOG, w1440: H07_DIALOG }])
-	),
 	// The same in the pill's line 1, where the prototype's whole name shows past 320 (at 320 both cut to "…"); the
 	// wide bar's crop, whose middle stacks on the prototype's full names. Over Waiting the pill is line 1 alone
 	// (R5-26), so at 320 too the prototype's whole name cuts where the app's first name leaves room for the song.
@@ -678,8 +671,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The lean rows are shorter (no year, no prep tag under Not ready yet), so at 390 the can't row's tag reaches
 	// under the Now bar, whose handle inset (#3295) starts it 18 px above the prototype's.
 	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
-	// Since the lean pin (#3753) the cant plate's height puts 1024's dialog on the half pixel too (its alternatives' card0).
-	"G-10 Can't make tonight": { w1024: G10_CENTRED, w1280: G10_CENTRED, w1440: G10_CENTRED },
+	"G-10 Can't make tonight": { w1024: G10_ALT_ROW, w1280: G10_ALT_ROW, w1440: G10_ALT_ROW },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
 	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY },
 	'C-03 Sound works (default)': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
@@ -1042,9 +1034,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	...Object.fromEntries(
 		(['w1024', 'w1280', 'w1440'] as const).flatMap((vp) => [
-			[`G-10 Can't make tonight t130 @${vp}`, { why: G10_CENTRED }],
-			[`G-21 Swap flow t130 @${vp}`, { why: G21_PANEL }],
-			[`G-24 End song confirm t130 @${vp}`, { why: G24_FOOT }]
+			[`G-10 Can't make tonight t130 @${vp}`, { why: G10_ALT_ROW }],
+			[`G-21 Swap flow t130 @${vp}`, { why: G21_PANEL }]
 		])
 	),
 	'G-29 late phase panel': IDLE_PANEL,
@@ -1209,14 +1200,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			[`${k} panel`, { why: SING_NO_BAR }]
 		])
 	),
-	...Object.fromEntries(
-		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [
-			// Both sheets' t130 match at 1280 (#3700, #3749).
-			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} t130 @${vp}`, { why: H07_DIALOG }]),
-			// Open at 1280 since the lean sheet (PHONE_KNOWN's note); the matrix's other widths keep it.
-			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} panel @${vp}`, { why: H07_DIALOG }])
-		])
-	),
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
 	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
 	'G-18 Packed (long names, budget) 2 panel': { why: PILL_FIRST_NAME },
@@ -1226,12 +1209,10 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-10 Last call, might not make it panel @w1280': { why: IDLE_PLAY },
 	'G-15 last call panel @w1024': { why: IDLE_PLAY },
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
-	// The same dialog as the closed pair at 1440 (PHONE_KNOWN), under the panel: here the alternatives' first card
-	// rasters the half-pixel row off.
-	"G-10 Can't make tonight panel @w1024": { why: G10_CENTRED },
-	"G-10 Can't make tonight panel @w1280": { why: G10_CENTRED },
-	"G-10 Can't make tonight panel @w1440": { why: G10_CENTRED },
 	// G-25's plate at 130 % and with the panel open differs as it does closed (PHONE_KNOWN).
+	...Object.fromEntries(
+		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [`G-10 Can't make tonight panel @${vp}`, { why: G10_ALT_ROW }])
+	),
 	'G-25 Discover turn-swap plate t130 @t768': { why: G25_PLATE },
 	'G-25 Discover turn-swap plate t130': { why: G25_WIDE },
 	'G-25 Discover turn-swap plate panel': { why: G25_WIDE }
