@@ -268,6 +268,7 @@ def test_no_caption_file_is_none_not_an_error(tmp_path: Path) -> None:
         "hip out of memory",
         "failed to allocate 4294967296 bytes",
         "Killed",
+        "/bin/sh: line 1: 4242 Killed                  demucs -n htdemucs song.wav",
     ],
 )
 def test_every_accelerator_dialect_of_out_of_memory_is_recognised(output: str) -> None:
@@ -283,12 +284,43 @@ def test_every_accelerator_dialect_of_out_of_memory_is_recognised(output: str) -
         "ERROR: unable to download video data",
         "unsupported WAV sample width 3 bytes",
         "",
+        # #3846: ffmpeg prints the file's tags before it fails, and a title is not the OOM killer.
+        "    title           : Video Killed the Radio Star\nAt least one output file must be specified",
+        "    title           : Killed by Death",
     ],
 )
 def test_an_ordinary_failure_is_not_read_as_out_of_memory(output: str) -> None:
     """Over-matching is worse than under-matching here: a transient fault wrongly classed as OOM becomes
     non-retryable, so a job that a second attempt would have completed fails permanently."""
     assert not cli.looks_like_oom(output)
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGKILL"), reason="POSIX signals")
+def test_a_child_the_kernel_sigkills_is_out_of_memory_not_a_retryable_tool_error() -> None:
+    """#3829: the OOM killer sends SIGKILL and, with no shell in between, nothing is printed."""
+    with pytest.raises(cli.OutOfMemory) as oom:
+        cli.run(["sh", "-c", 'echo "separating 40%"; kill -9 $$'], timeout_sec=10.0)
+    assert oom.value.retryable is False
+
+
+def test_a_broken_process_pool_is_out_of_memory() -> None:
+    """#3829: a `-j` pool worker the OOM killer took shows only as the parent's broken pool."""
+    with pytest.raises(cli.OutOfMemory):
+        cli.run(
+            [
+                "sh",
+                "-c",
+                'echo "concurrent.futures.process.BrokenProcessPool: A child process terminated"; exit 1',
+            ],
+            timeout_sec=10.0,
+        )
+
+
+def test_an_ordinary_non_zero_exit_stays_a_retryable_tool_error() -> None:
+    with pytest.raises(cli.ToolFailed) as failed:
+        cli.run(["sh", "-c", "echo 'HTTP Error 503'; exit 2"], timeout_sec=10.0)
+    assert not isinstance(failed.value, cli.OutOfMemory)
+    assert getattr(failed.value, "retryable", True) is True
 
 
 def test_an_out_of_memory_failure_is_not_retryable() -> None:
@@ -588,9 +620,11 @@ def _alive(pid: int) -> bool:
 def test_a_child_that_hangs_with_its_output_open_is_killed_at_its_deadline() -> None:
     """The sweep's probe: this returned normally after 6.0 s, the deadline only being checked after EOF."""
     started = time.monotonic()
-    with pytest.raises(cli.ToolFailed, match="timed out after 1s"):
+    with pytest.raises(cli.TimedOut, match="timed out after 1s") as timed_out:
         cli.run(["sh", "-c", "sleep 6"], timeout_sec=1.0)
     assert time.monotonic() - started < 2.5, "killed at its deadline, not when it chose to exit"
+    # #3829: the watchdog's own kill is not read as OOM, and the same limit is not retried into.
+    assert timed_out.value.retryable is False
 
 
 def test_a_cancelled_run_leaves_no_live_child(tmp_path: Path) -> None:

@@ -29,17 +29,20 @@ from encore_worker.adapters.proc import (
     CancelToken,
     OutOfMemory,
     Stalled,
+    TimedOut,
     ToolFailed,
     _await_group_gone,
     _group_alive,
     _kill_group,
     bind,
     current_token,
+    died_of_oom,
     in_job,
     looks_like_oom,
     parse_pct,
     run,
     tokens,
+    watchdog_fault,
 )
 from encore_worker.adapters.vtt import _ROLLING_OVERLAPS, MIN_CUE_SEC, _inline_words, parse_vtt
 from encore_worker.adapters.ytdlp import (
@@ -82,6 +85,7 @@ __all__ = [
     "FfmpegProbe",
     "OutOfMemory",
     "Stalled",
+    "TimedOut",
     "ToolFailed",
     "VideoSeen",
     "YtDlpAudio",
@@ -95,6 +99,7 @@ __all__ = [
     "bind",
     "caption_argv",
     "current_token",
+    "died_of_oom",
     "duration_argv",
     "fetch_argv",
     "fetched_captions",
@@ -118,4 +123,5 @@ __all__ = [
     "tokens",
     "video_argv",
     "volume_argv",
+    "watchdog_fault",
 ]

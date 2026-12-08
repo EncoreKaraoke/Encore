@@ -52,8 +52,13 @@ OOM_MARKERS = (
     "hip out of memory",
     "failed to allocate",
     "cannot allocate memory",
-    "killed",  # the OOM killer, which leaves no message of its own
+    # A `-j` pool worker the OOM killer took: the parent sees only its pool break (#3829).
+    "brokenprocesspool",
 )
+
+#: The OOM killer leaves no message of its own, only the shell's: a line that is just `Killed`, or bash's
+#: `...: line 3: 4242 Killed ...`. Never a bare "killed" anywhere, which a song's tags carry (#3846).
+_KILLED = re.compile(r"^\s*killed\s*$|: line \d+: +\d+ killed\b", re.IGNORECASE | re.MULTILINE)
 
 
 class OutOfMemory(InfraFault):
@@ -94,7 +99,7 @@ def looks_like_oom(output: str) -> bool:
     """Did this failure run out of memory? Read off the command's own output, a subprocess being unable to
     raise a typed exception across the boundary."""
     low = output.lower()
-    return any(marker in low for marker in OOM_MARKERS)
+    return any(marker in low for marker in OOM_MARKERS) or bool(_KILLED.search(output))
 
 
 class CancelToken:
@@ -159,6 +164,29 @@ class Stalled(ToolFailed):
     """
 
     retryable = False
+
+
+class TimedOut(ToolFailed):
+    """A tool ran past its wall-clock limit. NOT retryable: the same song here hits it again (#3829)."""
+
+    retryable = False
+
+
+def watchdog_fault(argv: Sequence[str], why: str) -> ToolFailed:
+    """The failure for a run the watchdog ended, typed by why it did."""
+    kind = Stalled if why.startswith("stalled") else TimedOut if why.startswith("timed out") else ToolFailed
+    return kind(argv, -1, why)
+
+
+#: What `Popen` reports for a child the kernel SIGKILLed. None on Windows, which has no signals to read.
+_SIGKILLED = -signal.SIGKILL if hasattr(signal, "SIGKILL") else None
+
+
+def died_of_oom(code: int | None, output: str) -> bool:
+    """Did a child the watchdog did NOT kill run out of memory? Its own words, or a SIGKILL nobody here sent:
+    the kernel or cgroup OOM killer, which prints nothing when no shell is there to (#3829).
+    shortcut: a stray `kill -9` from outside reads as OOM too; read cgroup `memory.events` if that bites."""
+    return looks_like_oom(output) or (code is not None and code == _SIGKILLED)
 
 
 #: The running job's token. A context variable rather than a parameter on every adapter, because
@@ -289,10 +317,10 @@ def run(
     if failed:
         raise failed[0]
     if why:
-        raise (Stalled if why[0].startswith("stalled") else ToolFailed)(argv, -1, why[0])
+        raise watchdog_fault(argv, why[0])
     output = "".join(lines)
     if code != 0:
-        if looks_like_oom(output):
+        if died_of_oom(code, output):
             # Raised INSTEAD of ToolFailed, so the non-retryable classification survives the boundary.
             raise OutOfMemory(
                 f"{argv[0]} ran out of memory. This model needs more than this box has — try a smaller "
