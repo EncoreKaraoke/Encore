@@ -60,14 +60,16 @@
 		if (fixture()) void import('$lib/admin/fixtures').then(({ remakeFixture }) => (groups = remakeFixture()));
 	});
 
-	async function put(patch: Partial<Pick<Rules, 'perSinger' | 'maxPhones' | 'upgrade'>>, said: string) {
+	/** A plain save toasts nothing: the row's own Saved says it. Only a toast that adds to it (the phone cap's number)
+	 *  is passed. */
+	async function put(patch: Partial<Pick<Rules, 'perSinger' | 'maxPhones' | 'upgrade'>>, said?: string) {
 		const res = await call<Rules>('/api/admin/rules', { method: 'PUT', body: JSON.stringify(patch) });
 		if (!res.ok) {
 			toast.fail(r.failed, { durationMs: 6000 });
 			throw new Error('failed');
 		}
 		rules = res.data;
-		toast.info(said, { durationMs: 3000 });
+		if (said) toast.info(said, { durationMs: 3000 });
 	}
 
 	const room = $derived(s.room);
@@ -116,7 +118,7 @@
 					format: (n) => (n === 0 ? r.picking.noLimit : String(n)),
 					decLabel: r.fewer,
 					incLabel: r.more,
-					onchange: (v) => put({ perSinger: v }, r.toast.saved)
+					onchange: (v) => put({ perSinger: v })
 				}}
 			/>
 		</SettingsGroup>
@@ -156,7 +158,7 @@
 				label={r.better.label}
 				icon={Star}
 				disabledReason={s.offReason}
-				control={{ kind: 'toggle', checked: rl.upgrade, onchange: (v) => put({ upgrade: v }, r.toast.saved) }}
+				control={{ kind: 'toggle', checked: rl.upgrade, onchange: (v) => put({ upgrade: v }) }}
 			/>
 			<SettingsRow
 				label={r.better.which}

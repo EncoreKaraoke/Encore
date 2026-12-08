@@ -1,13 +1,14 @@
-// A-16 Song-making rules (#2094) on a real build, on a real core: the two steppers and their
-// toasts, a cap that turns a phone away, ENCORE_MAX_PHONES making the row read-only, the bulk re-make through its
+// A-16 Song-making rules (#2094) on a real build, on a real core: the two steppers (the row's own Saved, and the
+// cap's toast with its number), a cap that turns a phone away, ENCORE_MAX_PHONES making the row read-only, the bulk re-make through its
 // confirm, Better copies being A-09's field, the first stepper in view at 320 × 640 at 130 %, and who may reach it.
 // shortcut: AT-02's TV "The party is full" and AT-04's A-23 queue are their own screens' probes (T-01/full, #2099);
 // AT-07 parity runs in the parity project.
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { t as shared } from '$lib/copy';
 import { showCode } from '$lib/components/enc/qr/qr';
 
 const r = t.admin.rules;
@@ -21,6 +22,11 @@ async function admin(world: World, browser: Browser, viewport = { width: 390, he
 }
 const stepper = (page: Page, label: string) => page.getByRole('group', { name: label });
 const toastSaying = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text });
+/** The row's own Saved (SettingsRow), said once: no toast repeats it. `row` is the SettingsRow (a switch is its row). */
+const savedOnce = async (page: Page, row: Locator) => {
+	await expect(row.getByRole('status').filter({ hasText: shared.state.saved })).toBeVisible();
+	await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+};
 
 test.describe('the rules page', () => {
 	test('A-16-AT-01: per singer 3 → 2 saves with "Saved"; at 0 it reads "No limit" and Fewer is off', async ({
@@ -39,7 +45,7 @@ test.describe('the rules page', () => {
 		}
 		await per.getByRole('button', { name: r.fewer }).click();
 		await expect(per.locator('output')).toHaveText('2');
-		await expect(toastSaying(page, r.toast.saved)).toBeVisible();
+		await savedOnce(page, page.locator('.setr', { has: per }));
 		await expect.poll(async () => (await (await page.request.get('/api/admin/rules')).json()).data.perSinger).toBe(2);
 		for (let i = 0; i < 2; i++) await per.getByRole('button', { name: r.fewer }).click();
 		await expect(per.locator('output')).toHaveText(r.picking.noLimit);
@@ -135,7 +141,7 @@ test.describe('the rules page', () => {
 		const sw = page.getByRole('switch', { name: r.better.label });
 		const was = (await sw.getAttribute('aria-checked')) === 'true';
 		await sw.click();
-		await expect(toastSaying(page, r.toast.saved)).toBeVisible();
+		await savedOnce(page, sw);
 		const profile = await (await page.request.get('/api/admin/profile')).json();
 		expect(profile.data.profile.stems.autoUpgrade).toBe(!was);
 		await page.goto('/admin/profile');
