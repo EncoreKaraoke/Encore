@@ -1,0 +1,109 @@
+"""#3919: a zoo separation runs in a child the job can kill, and on CPU it leaves `ML_LOCK` free.
+
+A fake `audio_separator` package stands in for the library, on the child's PYTHONPATH and this process's
+path alike; `FAKE_ZOO` says whether it hangs, takes a moment, or writes a bass and a treble stem.
+"""
+
+from __future__ import annotations
+
+import sys
+import threading
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from encore_worker.adapters import audiosep, proc, zoo
+from encore_worker.host.mlrt import ML_LOCK
+
+FAKE = """
+import os, time
+import numpy as np, soundfile as sf
+
+class Separator:
+    def __init__(self, output_dir, model_file_dir, log_level):
+        self.out = output_dir
+
+    def load_model(self, model_filename):
+        pass
+
+    def separate(self, path):
+        how = os.environ.get("FAKE_ZOO", "ok")
+        time.sleep({"hang": 8, "slow": 1.5}.get(how, 0))
+        t = np.arange(44100) / 44100
+        for name, freqs in (("bass", (55.0, 80.0, 110.0)), ("treble", (330.0, 660.0, 990.0))):
+            wave = sum(0.3 * np.sin(2 * np.pi * f * t) for f in freqs)
+            sf.write(os.path.join(self.out, name + ".wav"), wave, 44100)
+"""
+
+
+@pytest.fixture
+def zoo_sep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> audiosep.ZooSeparator:
+    pkg = tmp_path / "fake" / "audio_separator"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "separator.py").write_text(FAKE)
+    monkeypatch.syspath_prepend(str(pkg.parent))
+    monkeypatch.setenv("PYTHONPATH", f"{pkg.parent}:{':'.join(sys.path)}")
+    for name in ("audio_separator", "audio_separator.separator"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setattr(zoo, "by_token", lambda token: SimpleNamespace(token=token, filename="fake.ckpt"))
+    (tmp_path / "out").mkdir()
+    return audiosep.ZooSeparator(token="fake", model_file_dir=str(tmp_path / "models"))
+
+
+def run(sep: audiosep.ZooSeparator, tmp_path: Path) -> audiosep.ZooSeparation:
+    return sep.separate_verbosely(str(tmp_path / "in.wav"), str(tmp_path / "out"))
+
+
+def test_a_zoo_separation_still_names_its_stems_by_measurement(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_ZOO", "ok")
+    got = run(zoo_sep, tmp_path)
+    assert Path(got.stems.instrumental_path).name == "bass.wav"
+    assert Path(str(got.stems.vocals_path)).name == "treble.wav"
+
+
+def test_a_hung_zoo_separation_is_stalled_and_killed(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_ZOO", "hang")
+    monkeypatch.setattr(audiosep, "ZOO_IDLE_SEC", 1.0, raising=False)
+    began = time.monotonic()
+    with pytest.raises(proc.Stalled):
+        run(zoo_sep, tmp_path)
+    assert time.monotonic() - began < 5
+
+
+def test_a_cancelled_zoo_job_stops_its_separation_and_frees_the_slot(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_ZOO", "hang")
+    token = proc.CancelToken()
+    bound = proc.current_token.set(token)
+    threading.Timer(0.5, token.cancel).start()
+    began = time.monotonic()
+    try:
+        with pytest.raises(proc.ToolFailed, match="cancelled"):
+            run(zoo_sep, tmp_path)
+    finally:
+        proc.current_token.reset(bound)
+    assert time.monotonic() - began < 5
+    assert token.wait_idle(0), "the slot is not held after the separation is stopped"
+
+
+def test_a_zoo_separation_leaves_the_ml_lock_to_alignment(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a card the step's `accelerator_lock` keeps it off the device, as for every child separator."""
+    monkeypatch.setenv("FAKE_ZOO", "slow")
+    worker = threading.Thread(target=run, args=(zoo_sep, tmp_path), daemon=True)
+    worker.start()
+    time.sleep(0.7)
+    free = ML_LOCK.acquire(timeout=0.3)
+    if free:
+        ML_LOCK.release()
+    worker.join(10)
+    assert free, "an alignment waited on a separation"

@@ -248,7 +248,9 @@ def run(
             token._ended()
         raise
     name = os.path.basename(argv[0])
-    drain = Drain(proc, token=token, timeout_sec=timeout_sec, idle_sec=idle_sec, on_progress=on_progress, name=name)
+    drain = Drain(
+        proc, token=token, timeout_sec=timeout_sec, idle_sec=idle_sec, on_progress=on_progress, name=name
+    )
     try:
         # Inside the `try`: a thread that can't start (no memory, no threads left) still kills the child and
         # uncounts the run below, or `_stop` would wait on this slot for good.
@@ -280,9 +282,12 @@ def run(
     return output
 
 
-def failure(argv: Sequence[str], code: int, output: str, *, tool: str | None = None) -> ToolFailed | OutOfMemory:
-    """What a tool that ended badly raises, read off its exit and output. The ONE classification, so a failure
-    is the same class from a cold child and the warm one (#3918). `tool` names it in the out-of-memory message."""
+def failure(
+    argv: Sequence[str], code: int, output: str, *, tool: str | None = None
+) -> ToolFailed | OutOfMemory:
+    """What a tool that ended badly raises, read off its exit and output. The ONE classification, so a
+    failure is the same class from a cold child and the warm one (#3918). `tool` names it if it ran out of
+    memory."""
     if died_of_oom(code, output):
         # Raised INSTEAD of ToolFailed, so the non-retryable classification survives the boundary.
         return OutOfMemory(
@@ -297,7 +302,7 @@ class Drain:
 
     The watchdog kills the group on cancel, deadline or `idle_sec` of silence; the reader collects lines and
     feeds progress, and kills too if the sink raises. `until` ends the read at a line (the warm child's DONE,
-    kept in `last`) while the child lives on. The caller starts it, waits, `stop`s it, then `raise_if_stopped`.
+    kept in `last`) while the child lives on. The caller starts, waits, `stop`s, then `raise_if_stopped`.
     """
 
     def __init__(

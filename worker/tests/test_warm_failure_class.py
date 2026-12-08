@@ -9,10 +9,12 @@ from __future__ import annotations
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from encore_worker.adapters import demucs_warm, proc
+from encore_worker.adapters.ports import ProgressSink
 
 FAKE = r"""
 import json, sys
@@ -72,5 +74,7 @@ def test_a_progress_sink_that_raises_reaches_the_caller_and_retires_the_child() 
         raise LookupError("the sink broke")
 
     with pytest.raises(LookupError, match="the sink broke"):
-        demucs_warm.separate(["song.wav", "-", "ok"], key=("k",), env={}, on_progress=sink, idle_sec=30)
+        demucs_warm.separate(
+            ["song.wav", "-", "ok"], key=("k",), env={}, on_progress=cast("ProgressSink", sink), idle_sec=30
+        )
     assert demucs_warm._idle is None

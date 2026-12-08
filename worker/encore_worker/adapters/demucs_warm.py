@@ -69,7 +69,8 @@ class _Child:
         self, argv: Sequence[str], *, on_progress: ProgressSink | None, idle_sec: float, timeout_sec: float
     ) -> None:
         """Run one song to its `DONE` line. Raises as `cli.run` does, through the same `proc.Drain` and
-        `proc.failure` (#3918), so a failure is the same class cold and warm. The caller then retires the child."""
+        `proc.failure` (#3918), so a failure is the same class cold and warm. The caller then retires the
+        child."""
         stdin = self.proc.stdin
         if stdin is None:  # pragma: no cover - unreachable with PIPE
             raise cli.ToolFailed(argv, -1, "no pipes")
@@ -105,7 +106,7 @@ class _Child:
             raise proc.failure(argv, self.proc.returncode or -1, output, tool="demucs")
         result = json.loads(drain.last[len(DONE) :])
         if not result.get("ok"):
-            # The child's `why` is the exception's own `Type: message` line, as a traceback's last line would be.
+            # The child's `why` is the exception's own `Type: message` line, like a traceback's last line.
             raise proc.failure(argv, 1, f"{output}\n{result.get('why', '')}", tool="demucs")
 
 
