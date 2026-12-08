@@ -32,12 +32,16 @@
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-sm);
+		/* SHARED corner QR plate: ≈ 170 × 77, the 62 plate inside 2xs and a tube of border-subtle on the booth surface. */
+		padding: var(--enc-space-2xs) var(--enc-space-2xs) var(--enc-space-2xs) var(--enc-space-sm);
+		border: var(--enc-border-tv-tube) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-tv-row);
+		background: var(--enc-color-surface-booth);
 		font-size: var(--enc-font-size-tv960-secondary);
 	}
 	.join {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-end;
 		color: var(--enc-color-text-secondary);
 	}
 	/* `:global`, as only `fitCorner` sets the attribute. */

@@ -87,13 +87,15 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	/* The song never shrinks (a fraction of a px would ellipsize it beside a long artist), only caps at the line. */
 	.song {
-		flex: 0 1 auto;
+		flex: 0 0 auto;
+		max-width: 100%;
 		color: var(--enc-color-text-primary);
 	}
 	/* `pre`: a flex item strips its leading space, so " - The Killers" would butt onto the title (#3720). */
 	.title > .artist {
-		flex: 0 1000 auto;
+		flex: 0 1 auto;
 		white-space: pre;
 	}
 	.artist,
