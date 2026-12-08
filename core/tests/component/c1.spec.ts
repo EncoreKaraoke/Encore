@@ -6,6 +6,7 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
+import { dots } from '$lib/copy/sep';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
@@ -113,7 +114,7 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		['offline', n.reconnecting],
 		['offline-in-line', n.reconnecting + en.state.conn.pillPlace(3)],
 		['tv-reconnecting', n.tvReconnecting],
-		['back', `${en.state.conn.connected} · ${n.you3rd(3, 10)}`],
+		['back', dots(en.state.conn.connected, n.you3rd(3, 10))],
 		['pair-offline-tv', n.reconnecting + en.state.conn.pillPlace(3)],
 		['pair-offline-singing', n.reconnecting],
 		['pair-tv-singing', n.tvReconnecting],
