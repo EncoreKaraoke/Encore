@@ -95,7 +95,10 @@ test.describe('previewed', () => {
 		await expect(locked.locator('svg')).toHaveCount(1);
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toHaveCount(0);
 		await locked.click();
-		await expect(page.getByText('Alex locked it. Your own songs still work.')).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'Crates is locked' })).toHaveAttribute(
+			'aria-description',
+			'Locked by Alex'
+		);
 		await worker.stop();
 	});
 

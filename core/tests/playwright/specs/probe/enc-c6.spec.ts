@@ -205,9 +205,7 @@ test('C6: locked, offline and failed rows lose what they cannot do', async ({ pa
 	await expect(other.getByRole('button')).toHaveCount(0);
 	await expect(own.locator('.grip')).toHaveCount(0);
 	await own.getByRole('button', { name: /^More for/ }).click();
-	await expect(state('locked').getByRole('menu')).toContainText(
-		'Alex locked the line. Your own song can still come out.'
-	);
+	await expect(state('locked').getByRole('menu')).toContainText('Alex locked the line');
 	await expect(state('locked').getByRole('menuitem')).toHaveText(['Remove']);
 
 	// Offline: no grips; others read-only; your row can still be removed.

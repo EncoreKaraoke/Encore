@@ -152,9 +152,8 @@ test.describe('previewed', () => {
 		await expect(skipRow.getByRole('status')).toHaveText('Saving…');
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toHaveAttribute('aria-checked', 'true');
 		release();
-		// ✓ Saved stands in the helper's place for 2 s (C-SET-01); then the helper follows the new value.
+		// ✓ Saved shows (C-SET-01). The lean row has no helper line to follow the value (#3695).
 		await expect(skipRow.getByRole('status')).toHaveText('Saved');
-		await expect(sam.locator(PAGE)).toContainText('Only the singer can end their own song');
 		await expect(option(jo, 'Who can skip a song', 'Only the singer')).toHaveAttribute('aria-checked', 'true');
 		expect((await settingsOf(sam)).whoCanSkip).toBe('singer');
 		// The other two rules write their own field only.
@@ -270,6 +269,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await openTurns(sam);
 		// From the title (focused on arrival), Tab reaches the four groups in order (the Now singing card's is #3561's).
+		// The lean page (#3695) keeps the quiet phone in the first card, and Now singing card in its own card after it.
 		const reached: string[] = [];
 		for (let i = 0; i < 40 && reached.length < 4; i++) {
 			await sam.keyboard.press('Tab');
@@ -279,7 +279,7 @@ test.describe('previewed', () => {
 			});
 			if (name && !reached.includes(name)) reached.push(name);
 		}
-		expect(reached).toEqual(['Who can skip a song', 'Songs per guest', 'Now singing card', 'Skip a quiet phone after']);
+		expect(reached).toEqual(['Who can skip a song', 'Songs per guest', 'Skip a quiet phone after', 'Now singing card']);
 		await option(sam, 'Who can skip a song', 'Anyone').focus();
 		await sam.keyboard.press('ArrowRight');
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toBeFocused();

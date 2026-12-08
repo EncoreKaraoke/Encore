@@ -83,12 +83,13 @@ test('C-CODE-01: typed lower case lands upper case; a letter in box 5 or 6 is ig
 	const input = group.locator('input');
 	await expect(input).toHaveAttribute('inputmode', 'text');
 	await expect(input).toHaveAttribute('autocapitalize', 'characters');
-	await expect(row(page, 'code-empty').locator('.placeholder')).toHaveText('ABCD 12');
+	// #3755: "ABCD 12" is hinted one character per empty box, and a filled box drops its hint.
+	const boxes = row(page, 'code-empty').locator('[data-slot="input-otp-slot"]');
+	for (const [i, hint] of [...'ABCD12'].entries()) await expect(boxes.nth(i)).toHaveAttribute('data-hint', hint);
 	await input.focus();
 	await page.keyboard.type('pine4x2');
 	await expect(input).toHaveValue('PINE42');
-	await expect(row(page, 'code-empty').locator('.placeholder')).toHaveCount(0);
-	const boxes = row(page, 'code-empty').locator('[data-slot="input-otp-slot"]');
+	await expect(row(page, 'code-empty').locator('[data-hint]')).toHaveCount(0);
 	await expect(boxes).toHaveText(['P', 'I', 'N', 'E', '4', '2']);
 });
 

@@ -69,7 +69,9 @@ async function october(page: Page, there = false): Promise<void> {
 	}
 	await page.locator('[data-night="n-oct"]').click();
 	await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
-	await expect(page.locator(`${G34} h1`)).toHaveText(OCT.date);
+	// R5-43: a past night's heading is "Your night", and its first card keeps the date.
+	await expect(page.locator(`${G34} h1`)).toHaveText(n.title);
+	await expect(page.locator(`${G34} [data-card]`).first()).toContainText(OCT.date);
 }
 
 test.describe('previewed', () => {

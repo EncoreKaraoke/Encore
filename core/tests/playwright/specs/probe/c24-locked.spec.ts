@@ -55,7 +55,7 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('Enter');
 		const sheet = sam.getByRole('dialog', { name: 'Skip is locked' });
 		await expect(sheet).toBeVisible();
-		await expect(sheet).toContainText('Alex locked it. Your own songs still work.');
+		await expect(sheet).toHaveAttribute('aria-description', 'Locked by Alex');
 		await expect(sheet.getByRole('heading', { name: 'Skip is locked' })).toBeFocused();
 		expect(await sam.evaluate(() => history.length)).toBe(length);
 		if (shots) {
