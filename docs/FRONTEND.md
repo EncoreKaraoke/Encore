@@ -2638,10 +2638,11 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 - **Find waits** until all 6 characters are in, saying "Type the whole code". Offline it dims, and a tap shows
   "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
-- **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`).
+- **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`). The box being
+  typed into wears the focus ring, since the real input lies under the boxes (#3735).
 - **Less text** (owner's rule): no visible "Room code" over the boxes, which the heading already says (it stays their
-  accessible name), and no intro: the boxes show "ABCD 12" (R5-04), and a screen reader hears "4 letters, then 2
-  numbers" as their description.
+  accessible name), and no intro: the boxes show "ABCD 12" (R5-04), one dim character in each empty box with the caret
+  before it (#3734), and a screen reader hears "4 letters, then 2 numbers" as their description.
 - **Dev fixtures:** `?state=code-wrong` and `?state=code-expired` show the plates with no request, the expired one with
   empty boxes.
 

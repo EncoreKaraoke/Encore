@@ -26,8 +26,29 @@ test.describe('previewed', () => {
 		await expect(screen.getByText('Room code', { exact: true })).toHaveCount(1);
 		await expect(screen.getByRole('heading', { name: 'Room code' })).toBeVisible();
 		await expect(form(page).getByRole('group', { name: 'Room code' })).toBeVisible();
-		await expect(form(page).locator('.placeholder')).toHaveText('ABCD 12');
+		// One dim character in each empty box (#3734), gone from a box once it holds one.
+		const slots = form(page).locator('[data-slot="input-otp-slot"]');
+		const hintsOf = () => slots.evaluateAll((els) => els.map((el) => el.getAttribute('data-hint') ?? '').join(''));
+		expect(await hintsOf()).toBe('ABCD12');
 		await expect(form(page).locator('input')).toHaveAccessibleDescription('4 letters, then 2 numbers');
+		// The box being typed into wears the whole focus ring (#3735), and it moves with the caret.
+		const ring = (i: number) => slots.nth(i).evaluate((el) => getComputedStyle(el).outlineStyle);
+		await expect(box(page)).toBeFocused();
+		expect(await ring(0)).toBe('solid');
+		const shots = process.env.G02_SHOTS;
+		// The boxes with room for the ring, which sits outside them.
+		const frame = async (name: string) => {
+			const b = (await form(page).getByRole('group', { name: 'Room code' }).boundingBox())!;
+			await page.screenshot({
+				path: `${shots}/${name}`,
+				clip: { x: b.x - 12, y: b.y - 12, width: b.width + 24, height: b.height + 24 }
+			});
+		};
+		if (shots) await frame('g02-focus-empty-390.png');
+		await page.keyboard.type('m');
+		expect(await hintsOf()).toBe('BCD12');
+		expect([await ring(0), await ring(1)]).toEqual(['none', 'solid']);
+		if (shots) await frame('g02-focus-typed-390.png');
 		await page.context().close();
 	});
 

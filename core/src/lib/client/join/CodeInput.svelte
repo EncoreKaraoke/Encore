@@ -15,8 +15,10 @@
 
 	let { value = $bindable(''), invalid, describedBy, placeholder, oncomplete }: CodeInputProps = $props();
 
-	// R5-04: the boxes show "ABCD 12"; a screen reader hears the format in words.
+	// R5-04: the boxes show "ABCD 12", one dim character in each empty box; a screen reader hears the format in words.
 	const formatId = $props.id();
+	const hints = $derived(placeholder?.replace(/\s/g, '') ?? '');
+	const hintAt = (char: string | null | undefined, i: number) => (char ? undefined : hints[i] || undefined);
 
 	// input-otp's own pattern check runs on `input`, too late to stop the character, so refuse it before it lands.
 	// Pastes carry no `data` here and go through pasteTransformer instead.
@@ -47,15 +49,22 @@
 	>
 		{#snippet children({ cells })}
 			<InputOTP.Group>
-				{#each cells.slice(0, 4) as cell, i (i)}<InputOTP.Slot cell={cell} aria-invalid={invalid || undefined} />{/each}
+				{#each cells.slice(0, 4) as cell, i (i)}<InputOTP.Slot
+						cell={cell}
+						data-hint={hintAt(cell.char, i)}
+						aria-invalid={invalid || undefined}
+					/>{/each}
 			</InputOTP.Group>
 			<span class="gap" aria-hidden="true"></span>
 			<InputOTP.Group>
-				{#each cells.slice(4) as cell, i (i)}<InputOTP.Slot cell={cell} aria-invalid={invalid || undefined} />{/each}
+				{#each cells.slice(4) as cell, i (i)}<InputOTP.Slot
+						cell={cell}
+						data-hint={hintAt(cell.char, i + 4)}
+						aria-invalid={invalid || undefined}
+					/>{/each}
 			</InputOTP.Group>
 		{/snippet}
 	</InputOTP.Root>
-	{#if placeholder && !value}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
 	<span id={formatId} hidden>{t.join.code.format}</span>
 </div>
 
@@ -81,19 +90,20 @@
 		width: min(var(--enc-size-tap), calc((100cqi - 4 * var(--enc-space-xs) - var(--enc-space-md)) / 6));
 		text-transform: uppercase;
 	}
-	/* The real input covers all six boxes; input-otp zeroes its outline inline, so the global ring needs !important. */
-	.code :global(input:focus-visible) {
-		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus) !important;
+	/* The real input covers all six boxes under them, so the boxes would hide its ring: the box being typed into wears
+	   the global focus ring instead, while the input has keyboard focus. */
+	.code:has(:global(input:focus-visible)) :global([data-slot='input-otp-slot'][data-active='true']) {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
 		outline-offset: var(--enc-border-focus-offset);
-		border-radius: var(--enc-radius-sm);
 	}
-	.placeholder {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		place-items: center;
-		pointer-events: none;
+	/* The format, one dim character in each empty box (G-02 §4). */
+	.code :global([data-slot='input-otp-slot'][data-hint])::before {
+		content: attr(data-hint);
 		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
+	}
+	/* The caret sits before the box's hint, as a text field's does before its placeholder, not through it. */
+	.code :global([data-slot='input-otp-slot'][data-hint] > div) {
+		justify-content: flex-start;
+		padding-inline-start: var(--enc-space-xs);
 	}
 </style>
