@@ -113,15 +113,24 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 	}
 });
 
-/** Where a Words only screen's lines sit: the sung line and the next each wholly inside the window, none cut. */
+/** Where a Words only screen's lines sit: the sung line and the next each wholly inside the window, none cut. Each
+ *  line's laid-out box, not its drawn one: a line change glides the rows (#3678), and the next line enters from its
+ *  old place below, faded out, so its drawn box leaves the window for the glide's first frames by design. With no glide
+ *  running the two boxes are the same. */
 function fitOf(p: Page) {
 	return p.evaluate((sel) => {
 		const lines = [...document.querySelectorAll<HTMLElement>(`${sel} .ly`)];
 		const cur = lines.findIndex((r) => r.dataset.role === 'cur');
 		if (cur < 0) return null;
 		const inside = (r: HTMLElement) => {
-			const b = r.getBoundingClientRect();
-			return b.top >= -0.5 && b.bottom <= innerHeight + 0.5 && b.left >= -0.5 && b.right <= innerWidth + 0.5;
+			// The rows' offset parent is the lyric region (position: relative), which no transform moves.
+			const parent = r.offsetParent as HTMLElement;
+			const at = parent.getBoundingClientRect();
+			const top = at.top + parent.clientTop + r.offsetTop;
+			const left = at.left + parent.clientLeft + r.offsetLeft;
+			const bottom = top + r.offsetHeight;
+			const right = left + r.offsetWidth;
+			return top >= -0.5 && bottom <= innerHeight + 0.5 && left >= -0.5 && right <= innerWidth + 0.5;
 		};
 		const clipped = lines.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.scrollHeight > r.clientHeight + 1);
 		const next = lines[cur + 1];
