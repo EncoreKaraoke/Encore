@@ -1118,7 +1118,6 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
-
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1â€“3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -2238,7 +2237,9 @@ and the countdown and answers are `become-host.ts`.
 - **Core's clock (#3744, as G-28's #3740):** the countdown, the Expired view and the closed invite's toast all read
   `party.serverNow()`, so a phone whose clock is off neither ends the invite early nor misses its end. An invite that
   leaves `MeView` within 2 s of its end ran out (core's own expiry): the open sheet stays for its Expired view, and a
-  closed one toasts. One that leaves earlier was cancelled or answered on another phone, and closes with no toast.
+  closed one toasts. One that leaves earlier was cancelled or answered on another phone, and closes with no toast; so
+  does one that leaves once you're the host, however near its end (accepted on another phone; core sends the host
+  and the invite's end in one delta).
 - shortcut: the dot's drawer row that reopens the sheet is G-20's, and the toast's Host controls is C-23's
   `/room/host` (#2066).
 

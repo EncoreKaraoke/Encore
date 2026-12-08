@@ -14,23 +14,28 @@ test('C-25 §5: a ×-closed invite toasts only on a real timeout, never when can
 	const closed = { id: 'inv-1', expiresAt: '2026-12-05T22:42:00Z' };
 	const at = Date.parse(closed.expiresAt);
 	// Still the live invite: waits, then expires on the clock.
-	expect(closedInviteState(closed, 'inv-1', at - 60_000)).toBe('waiting');
-	expect(closedInviteState(closed, 'inv-1', at)).toBe('expired');
+	expect(closedInviteState(closed, 'inv-1', at - 60_000, false)).toBe('waiting');
+	expect(closedInviteState(closed, 'inv-1', at, false)).toBe('expired');
 	// Gone from MeView well before its time (host cancelled, answered on another phone): no toast.
-	expect(closedInviteState(closed, null, at - 60_000)).toBe('gone');
+	expect(closedInviteState(closed, null, at - 60_000, false)).toBe('gone');
 	// Replaced by a newer invite: no toast for the old one.
-	expect(closedInviteState(closed, 'inv-2', at - 60_000)).toBe('gone');
+	expect(closedInviteState(closed, 'inv-2', at - 60_000, false)).toBe('gone');
 	// Cleared by the server's own expiry, which lands at `expiresAt`, a moment before this phone's tick: a timeout.
-	expect(closedInviteState(closed, null, at - 500)).toBe('expired');
+	expect(closedInviteState(closed, null, at - 500, false)).toBe('expired');
+	// Accepted on another phone in its last 2 s: this phone's singer is the host now, so no expired toast (#3747 review).
+	expect(closedInviteState(closed, null, at - 500, true)).toBe('gone');
 });
 
 test("#3744: an open invite gone near its end, on core's clock, is its expiry; earlier it was cancelled", () => {
 	const at = Date.parse('2026-12-05T22:42:00Z');
-	expect(openInviteGone('2026-12-05T22:42:00Z', at - 60_000)).toBe('gone');
-	expect(openInviteGone('2026-12-05T22:42:00Z', at - 2_001)).toBe('gone');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 60_000, false)).toBe('gone');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 2_001, false)).toBe('gone');
 	// Core's expiry lands at `expiresAt`; the phone's estimate of core's clock may trail it by the delta's trip.
-	expect(openInviteGone('2026-12-05T22:42:00Z', at - 1_500)).toBe('expired');
-	expect(openInviteGone('2026-12-05T22:42:00Z', at + 500)).toBe('expired');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 1_500, false)).toBe('expired');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at + 500, false)).toBe('expired');
+	// Accepted on another phone in its last 2 s (the #3747 review): the new host sees no Expired view.
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 1_500, true)).toBe('gone');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at + 500, true)).toBe('gone');
 });
 
 test('C-25 §6, §7: accept and decline post to the invite, and each refusal is its outcome', async () => {

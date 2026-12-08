@@ -26,13 +26,15 @@
 	let open = $state(false);
 
 	const live = $derived(party.me?.hostInvite ?? null);
+	/** This phone's singer is the host: an invite that goes then was accepted (here or on another phone), never expired. */
+	const iAmHost = $derived(!!party.me && party.room?.host?.by.singerId === party.me.singerId);
 	$effect(() => {
 		const inv = live;
 		if (inv && inv.id !== shown?.id && !done.has(inv.id) && inv.id !== closed?.id) {
 			shown = inv;
 			open = true;
 			void sheet.load();
-		} else if (!inv && shown && open && openInviteGone(shown.expiresAt, party.serverNow()) === 'gone') {
+		} else if (!inv && shown && open && openInviteGone(shown.expiresAt, party.serverNow(), iAmHost) === 'gone') {
 			// Cancelled by the host (or answered on another phone): close with no toast.
 			open = false;
 			shown = null;
@@ -43,7 +45,7 @@
 	// answered on another phone, or a newer one replaces it (the #2522 review).
 	function settleClosed(): void {
 		if (!closed) return;
-		const state = closedInviteState(closed, live?.id ?? null, party.serverNow());
+		const state = closedInviteState(closed, live?.id ?? null, party.serverNow(), iAmHost);
 		if (state === 'waiting') return;
 		if (state === 'expired' && !done.has(closed.id))
 			toast.info(t.toast.host.inviteExpired(nameOf(closed.from.singerId)));

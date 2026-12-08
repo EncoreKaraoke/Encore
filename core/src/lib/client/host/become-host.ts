@@ -11,21 +11,25 @@ export const inviteLeftSec = (expiresAt: string, nowMs: number): number =>
 const EXPIRY_SLACK_MS = 2_000;
 
 /** An invite gone from `MeView` while its sheet is open, at `nowMs` on core's clock: `expired` near its end (core's
- *  own expiry, so the sheet stays for its Expired view), `gone` earlier (cancelled, or answered on another phone). */
-export const openInviteGone = (expiresAt: string, nowMs: number): 'expired' | 'gone' =>
-	nowMs >= Date.parse(expiresAt) - EXPIRY_SLACK_MS ? 'expired' : 'gone';
+ *  own expiry, so the sheet stays for its Expired view), `gone` earlier (cancelled, or answered on another phone),
+ *  and `gone` whenever `iAmHost`: accepted on another phone, even in its last 2 s (the #3747 review). Core sends the
+ *  host and the invite's end in one delta, so `iAmHost` is already true when the invite goes. */
+export const openInviteGone = (expiresAt: string, nowMs: number, iAmHost: boolean): 'expired' | 'gone' =>
+	!iAmHost && nowMs >= Date.parse(expiresAt) - EXPIRY_SLACK_MS ? 'expired' : 'gone';
 
 /** An invite closed with × and not answered: still `waiting`, `expired` (the one toast), or `gone` with no toast
- *  because the host cancelled it, it was answered on another phone, or a newer invite replaced it. */
+ *  because the host cancelled it, it was answered on another phone (`iAmHost` once accepted there), or a newer
+ *  invite replaced it. */
 export function closedInviteState(
 	closed: { id: string; expiresAt: string },
 	liveId: string | null,
-	nowMs: number
+	nowMs: number,
+	iAmHost: boolean
 ): 'waiting' | 'expired' | 'gone' {
 	const at = Date.parse(closed.expiresAt);
 	if (liveId === closed.id) return nowMs >= at ? 'expired' : 'waiting';
 	// No longer the live invite: the server's expiry clears it at `expiresAt`, anything earlier is not a timeout.
-	return nowMs >= at - EXPIRY_SLACK_MS ? 'expired' : 'gone';
+	return openInviteGone(closed.expiresAt, nowMs, iAmHost);
 }
 
 export type InviteOutcome =
