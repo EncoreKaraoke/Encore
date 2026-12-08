@@ -531,7 +531,7 @@ test('T-04 late at night: the lane keeps its foot and floats no chips', async ({
 	}
 });
 
-test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the wipe paused', async ({
+test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the wipe held still', async ({
 	browser,
 	world
 }) => {
@@ -544,14 +544,15 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 		await expect(band).toContainText('Sam');
 		await expect(page.locator(`${STAGE} .stage`).getByText('Paused by')).toHaveCount(0);
 		await expect(page.locator(`${STAGE} .beat`)).toHaveCount(0);
-		const states = await page.evaluate(() =>
-			document
-				.getAnimations()
-				.filter((a) => ((a.effect as KeyframeEffect).target as Element).matches('.ly-wipe, .ly-fill, .fill'))
-				.map((a) => a.playState)
-		);
-		expect(states.length).toBeGreaterThan(0);
-		expect(states.every((s) => s === 'paused')).toBe(true);
+		// Held (#3800): no wipe or progress animation, so no layer; the fill stays where it stopped as an inline scaleX.
+		const held = () =>
+			page.evaluate(() => ({
+				anims: document
+					.getAnimations()
+					.filter((a) => ((a.effect as KeyframeEffect).target as Element).matches('.ly-wipe, .ly-fill, .fill')).length,
+				fill: document.querySelector<HTMLElement>('footer .fill')?.style.transform ?? ''
+			}));
+		await expect.poll(held).toEqual({ anims: 0, fill: expect.stringMatching(/^scaleX\(/) });
 
 		// Resume: the band is gone within 250 ms of the room's frame reaching the TV (the server's own time isn't the
 		// TV's to count). Every socket frame and the band's removal are stamped on the page's clock.
@@ -815,7 +816,7 @@ test('T-04-AT-17: no frame callback comes and goes at a word boundary over 10 s 
 	}
 });
 
-test('T-04-AT-18: a resume and a seek each re-make the fill once, linear scaleX, with no style writes', async ({
+test('T-04-AT-18: a pause holds the fill still; a resume and a seek each re-make it once, linear scaleX', async ({
 	browser,
 	world
 }) => {
@@ -831,39 +832,49 @@ test('T-04-AT-18: a resume and a seek each re-make the fill once, linear scaleX,
 					easing: (x.effect as KeyframeEffect).getTiming().easing
 				}));
 			});
+		const still = () => fill.evaluate((el) => el.style.transform);
 		const mark = (id: string) => fill.evaluate((el, id) => (el.getAnimations()[0]!.id = id), id);
 		await expect.poll(async () => (await tag()).length).toBe(1);
 		await fill.evaluate((el) => {
-			(window as unknown as { styleWrites: number }).styleWrites = 0;
-			new MutationObserver((r) => ((window as unknown as { styleWrites: number }).styleWrites += r.length)).observe(
-				el,
-				{ attributes: true, attributeFilter: ['style'] }
-			);
+			const w = window as unknown as { styleWrites: string[] };
+			w.styleWrites = [];
+			// Each write's value before it: with the one after the last, every style the fill had.
+			new MutationObserver((r) => r.forEach((x) => w.styleWrites.push(x.oldValue ?? ''))).observe(el, {
+				attributes: true,
+				attributeOldValue: true,
+				attributeFilter: ['style']
+			});
 		});
+		const writes = () => page.evaluate(() => (window as unknown as { styleWrites: string[] }).styleWrites);
 		const post = (data: object) => page.request.post('/api/dev/fixture', { data });
 		await mark('playing');
+		// Paused (#3800): no animation, so no layer, and the fill held where it stopped (set again as the clock settles).
 		await post({ at: 'theo', state: 'T-04/paused' });
-		await expect.poll(async () => (await tag())[0]?.state).toBe('paused');
-		await mark('paused');
+		await expect.poll(async () => (await tag()).length).toBe(0);
+		expect(await still()).toMatch(/^scaleX\(/);
 		// Resume: the room playing again. Seek: the same moment loaded a minute later, so the playhead jumps.
 		await post({ at: 'theo' });
 		await expect.poll(async () => (await tag())[0]?.state).toBe('running');
 		const resumed = await tag();
 		expect(resumed).toEqual([expect.objectContaining({ easing: 'linear' })]);
-		expect(resumed[0]!.id, 'a resume re-makes it').not.toBe('paused');
+		expect(resumed[0]!.id, 'a resume re-makes it').not.toBe('playing');
+		expect(await still(), 'the still goes at the resume').toBe('');
+		// Around the pause and the resume, the fill's only styles were a still scaleX and none.
+		expect((await writes()).filter((s) => !/^(transform: scaleX\([\d.e-]+\);)?$/.test(s))).toEqual([]);
+		await page.evaluate(() => ((window as unknown as { styleWrites: string[] }).styleWrites = []));
 		await mark('resumed');
 		await page.waitForTimeout(1500);
 		expect((await tag())[0]!.id, 'nothing between the moments').toBe('resumed');
 		await post({ at: 'theo', overrides: { clock: String(Date.now() + 60_000) } });
 		await expect.poll(async () => (await tag())[0]?.id).not.toBe('resumed');
 		expect(await tag()).toEqual([expect.objectContaining({ state: 'running', easing: 'linear' })]);
-		expect(await page.evaluate(() => (window as unknown as { styleWrites: number }).styleWrites)).toBe(0);
+		expect(await writes(), 'playing, through the seek, no style write').toEqual([]);
 	} finally {
 		await ctx.close();
 	}
 });
 
-test('T-04-AT-18: progress is one linear scaleX, no transition, never written; a pause re-makes it once', async ({
+test('T-04-AT-18: progress is one linear scaleX, no transition, never written while it plays; a pause holds it still', async ({
 	browser,
 	world
 }) => {
@@ -895,11 +906,11 @@ test('T-04-AT-18: progress is one linear scaleX, no transition, never written; a
 		const [same] = await one();
 		expect(same!.id, 'the same animation over the segment').toBe('segment-1');
 		expect(await page.evaluate(() => (window as unknown as { styleWrites: number }).styleWrites)).toBe(0);
-		// The host pauses: the fixture door sends the paused room to the open TV.
+		// The host pauses: the fixture door sends the paused room to the open TV. The segment ends: no animation, the
+		// fill held as one inline scaleX (#3800).
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/paused' } });
-		await expect.poll(async () => (await one())[0]?.state).toBe('paused');
-		const [paused] = await one();
-		expect(paused!.id, 'a new segment').not.toBe('segment-1');
+		await expect.poll(async () => (await one()).length).toBe(0);
+		expect(await fill.evaluate((el) => el.style.transform)).toMatch(/^scaleX\(/);
 	} finally {
 		await ctx.close();
 	}

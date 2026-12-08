@@ -406,7 +406,11 @@ test("#3640: a seek whose range hangs holds the progress once Catching up shows;
 	};
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', hang);
 	const fill = page.locator(`${STAGE} footer .fill`);
-	const playState = () => fill.evaluate((el) => el.getAnimations()[0]?.playState ?? 'none');
+	// Held (#3800): no animation, the fill still as an inline scaleX.
+	const playState = () =>
+		fill.evaluate(
+			(el) => el.getAnimations()[0]?.playState ?? (el.style.transform.startsWith('scaleX(') ? 'held' : 'none')
+		);
 	try {
 		await playsOn(page);
 		expect(await playState()).toBe('running');
@@ -415,9 +419,7 @@ test("#3640: a seek whose range hangs holds the progress once Catching up shows;
 		expect(res.status()).toBe(200);
 		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 6_000 });
 		// Held as Catching up shows (1 s into the wait), well before the watchdog's reload at 4 s would hold it anyway.
-		await expect
-			.poll(playState, { timeout: 1_500, message: "the fill's animation, held with the song" })
-			.toBe('paused');
+		await expect.poll(playState, { timeout: 1_500, message: "the fill's animation, held with the song" }).toBe('held');
 	} finally {
 		await ctx.close();
 	}

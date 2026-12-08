@@ -691,7 +691,7 @@ playbook's open work (#3510).
 | TV-73               | no lingering layer                                      | `c11-engine.spec.ts`, `tvOverdraw`                                                     |
 | TV-74               | no damage between lines                                 | `tvDamage`                                                                             |
 | TV-71               | ≤ 2 screens of layers, large layers opaque              | `tvOverdraw` (every T- state in `per-screen.perf.ts`; `seeded.perf.ts` bites)          |
-| TV-69               | progress: one animation per segment                     | `specs/tv/t04-rules.spec.ts` (one re-make per pause, resume or seek; no style write)   |
+| TV-69               | progress: one animation per segment                     | `specs/tv/t04-rules.spec.ts` (a re-make per resume or seek; paused, one still scaleX)  |
 | TV-72               | static backdrop: no layer, no repaint mid-song          | `specs/tv-perf/backdrop.perf.ts`; its one image and no gradient are `tv-bundle.mjs`'s  |
 
 ### Profiling a trace locally

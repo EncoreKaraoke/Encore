@@ -1,7 +1,8 @@
 // 04 §11 TV-59 and TV-69 on the built T-04, each check proved first on a fixture page that breaks it.
 // TV-59: the lyric rows are built one line ahead: a row that becomes the sung one was the next one before, never
 // built at its own swap, and the stack never holds more than 4 rows. TV-69: the progress fill is one animation per
-// song segment, re-created only at a pause, a resume or a seek, with no transition and no `style` write.
+// song segment, re-created only at a resume or a seek, with no transition and no `style` write; paused, it holds
+// still as one inline `scaleX` and no animation (#3800), set at the pause and removed at the resume.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../../world/fixtures';
 import { openTvFixture } from '../../world/tv-fixture-page';
@@ -56,25 +57,33 @@ interface Fill {
 	marks: number[];
 	made: number[];
 	counts: number[];
-	styles: number;
+	/** Each `style` write: when, and the attribute after it. */
+	writes: { at: number; style: string }[];
 	swapped: boolean;
 	transition: string;
 }
+
+/** A paused fill holds still (#3800): no animation, only an inline `scaleX` where it stopped. */
+const STILL = /^(transform: scaleX\([\d.e-]+\);)?$/;
 
 /** From now: the fill at `sel`, sampled every 50 ms: its animations, each time the one it runs is a new one, and its
  *  `style` writes. `markFill` stamps an injected pause, resume or seek. */
 const watchFill = (page: Page, sel: string) =>
 	page.evaluate((sel) => {
 		const el = document.querySelector<HTMLElement>(sel)!;
-		const w: Fill = { marks: [], made: [], counts: [], styles: 0, swapped: false, transition: '' };
+		const w: Fill = { marks: [], made: [], counts: [], writes: [], swapped: false, transition: '' };
 		(window as unknown as { __fill: Fill }).__fill = w;
 		w.transition = getComputedStyle(el).transitionProperty;
-		new MutationObserver((r) => (w.styles += r.length)).observe(el, { attributes: true, attributeFilter: ['style'] });
+		new MutationObserver((r) =>
+			r.forEach(() => w.writes.push({ at: performance.now(), style: el.getAttribute('style') ?? '' }))
+		).observe(el, { attributes: true, attributeFilter: ['style'] });
 		let last: Animation | null = el.getAnimations()[0] ?? null;
 		setInterval(() => {
 			if (document.querySelector(sel) !== el) w.swapped = true;
 			const anims = el.getAnimations();
-			if (anims.length !== 1) w.counts.push(anims.length);
+			// Held: no animation and the inline scaleX it stopped at.
+			const held = anims.length === 0 && el.style.transform.startsWith('scaleX(');
+			if (anims.length !== 1 && !held) w.counts.push(anims.length);
 			if ((anims[0] ?? null) !== last) {
 				w.made.push(performance.now());
 				last = anims[0] ?? null;
@@ -93,7 +102,10 @@ async function fillFailures(page: Page): Promise<string[]> {
 	const w = await page.evaluate(() => (window as unknown as { __fill: Fill }).__fill);
 	const out: string[] = [];
 	if (w.transition !== 'none') out.push(`TV-69: the fill's transition-property is ${w.transition}`);
-	if (w.styles) out.push(`TV-69: ${w.styles} style writes on the fill`);
+	// The only writes are a pause's still and the resume's removal of it, each at its change.
+	const near = (t: number) => w.marks.some((m) => m <= t && t <= m + AFTER_MARK_MS);
+	const styles = w.writes.filter((x) => !near(x.at) || !STILL.test(x.style)).length;
+	if (styles) out.push(`TV-69: ${styles} style writes on the fill`);
 	if (w.swapped) out.push('TV-69: the fill element was replaced');
 	const many = w.counts.filter((n) => n !== 1);
 	if (many.length) out.push(`TV-69: ${many.length} samples without exactly one animation (${[...new Set(many)]})`);
@@ -142,17 +154,23 @@ test('TV-59 check: a stack built one line ahead passes; one rebuilt at each swap
 	expect(bad.some((f) => /was built at its own swap/.test(f))).toBe(true);
 });
 
-test('TV-69 check: one animation re-made only at a mark passes; a transition, style writes and a re-made one fail', async ({
+test('TV-69 check: one animation re-made or held still only at a mark passes; a transition, style writes and a re-made one fail', async ({
 	page
 }) => {
 	const one = `const f=document.querySelector('.fill');let a=f.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],60000);
-window.again=()=>{a.cancel();a=f.animate([{transform:'scaleX(.5)'},{transform:'scaleX(1)'}],30000)}`;
+window.again=()=>{a.cancel();a=f.animate([{transform:'scaleX(.5)'},{transform:'scaleX(1)'}],30000)};
+window.hold=()=>{a.cancel();f.style.transform='scaleX(0.5)'};
+window.resume=()=>{f.style.removeProperty('transform');window.again()}`;
+	const call = (fn: string) => page.evaluate((fn) => (window as unknown as Record<string, () => void>)[fn]!(), fn);
 	await openTvFixture(page, '<div class="fill"></div>', '.fill{transition:none}', one);
 	await watchFill(page, '.fill');
 	await page.waitForTimeout(300);
-	await markFill(page);
-	await page.evaluate(() => (window as unknown as { again: () => void }).again());
-	await page.waitForTimeout(500);
+	// A seek, then a pause held still and its resume.
+	for (const fn of ['again', 'hold', 'resume']) {
+		await markFill(page);
+		await call(fn);
+		await page.waitForTimeout(500);
+	}
 	expect(await fillFailures(page)).toEqual([]);
 
 	await openTvFixture(page, '<div class="fill"></div>', '.fill{transition:transform .2s}', one);
@@ -199,7 +217,7 @@ test('TV-59: over 30 s at theo each sung row was the next one first, and the sta
 	}
 });
 
-test('TV-69: the progress fill is one animation, re-made only at a pause, a resume and a seek', async ({
+test('TV-69: the progress fill is one animation, held still at a pause, re-made only at a resume and a seek', async ({
 	browser,
 	world
 }) => {
