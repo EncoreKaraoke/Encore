@@ -12,8 +12,18 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { appFonts, comparesPageCards, fontsFromCss, protoDrawerPart, runsOf, type Pair } from '../../parity/harness';
-import { designRoot, serveDesign } from '../../parity/serve';
+import {
+	appFonts,
+	comparesPageCards,
+	fontsFromCss,
+	isLean,
+	LEAN,
+	protoDrawerPart,
+	protoPath,
+	runsOf,
+	type Pair
+} from '../../parity/harness';
+import { designRoot, LEAN_PREFIX, leanRoot, serveDesign, serveTrees } from '../../parity/serve';
 
 describe('the pinned prototype copy', () => {
 	test('is at most 2 MB', () => {
@@ -70,6 +80,37 @@ describe('serveDesign', () => {
 
 	test('is read-only', () => {
 		expect(get('/SOURCE', 'POST').status).toBe(405);
+	});
+});
+
+describe('the lean copy (#3548)', () => {
+	const get = (path: string) => serveTrees(new Request(`http://127.0.0.1${path}`));
+
+	test('SOURCE names ui-lean-2 at bf69d3f and the same three paths', () => {
+		const source = readFileSync(join(leanRoot, 'SOURCE'), 'utf8');
+		expect(source).toMatch(/^tag: ui-lean-2$/m);
+		expect(source).toMatch(/^commit: bf69d3f[0-9a-f]+$/m);
+		expect(source).toMatch(/^paths: prototypes\/app prototypes\/style-guide tokens$/m);
+	});
+
+	test('is served under /lean/, everything else from the pinned copy', async () => {
+		expect(LEAN_PREFIX).toBe('/lean');
+		expect(await get('/lean/SOURCE').text()).toMatch(/^tag: ui-lean-2$/m);
+		expect(await get('/SOURCE').text()).toMatch(/^tag: ui-polish-3$/m);
+		expect(await get('/lean/prototypes/app/client/').text()).toContain('<title>');
+		expect(get('/lean').headers.get('location')).toBe('http://127.0.0.1/lean/');
+		expect(get('/lean/prototypes/app/client?at=theo').headers.get('location')).toBe(
+			'http://127.0.0.1/lean/prototypes/app/client/?at=theo'
+		);
+		for (const p of ['/lean/%2e%2e/design/SOURCE', '/lean%2f..%2fserve.ts', '/leanSOURCE'])
+			expect(get(p).status).toBe(404);
+	});
+
+	test('no pair is lean yet, so every prototype path is the pinned one', () => {
+		expect(LEAN.size).toBe(0);
+		const pair = { screen: 'G-13', name: 'default', proto: 'prototypes/app/client/index.html#playlist/pl-road' };
+		expect(isLean(pair)).toBe(false);
+		expect(protoPath(pair)).toBe(pair.proto);
 	});
 });
 

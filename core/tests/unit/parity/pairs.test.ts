@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { generate } from '../../parity/generate-pairs';
 import { BEHAVIOUR_ONLY_PROTOS, TV_EXTRA_PAIRS, VIEWPORTS } from '../../parity/harness';
 import { PAIRS, SCREEN_IDS } from '../../parity/pairs';
-import { designRoot } from '../../parity/serve';
+import { designRoot, leanRoot } from '../../parity/serve';
 
 describe('pairs.ts', () => {
 	test('names every screen in the INDEX files (at least the 108) once, and pairs each of them', () => {
@@ -16,9 +16,10 @@ describe('pairs.ts', () => {
 		expect(SCREEN_IDS.filter((id) => !paired.has(id))).toEqual([]);
 	});
 
-	test('every prototype side is a page in the pinned copy, at known viewports', () => {
+	test('every prototype side is a page in the pinned copy and the lean one (#3548), at known viewports', () => {
 		for (const p of PAIRS) {
-			if (p.proto) expect(existsSync(join(designRoot, p.proto.split(/[?#]/)[0])), p.proto).toBe(true);
+			for (const root of [designRoot, leanRoot])
+				if (p.proto) expect(existsSync(join(root, p.proto.split(/[?#]/)[0])), p.proto).toBe(true);
 			for (const v of p.viewports) expect(Object.keys(VIEWPORTS)).toContain(v);
 			expect(p.mode).toBe(
 				p.screen.startsWith('T-') || !p.proto || BEHAVIOUR_ONLY_PROTOS.has(p.proto) ? 'behaviour' : 'visual'
