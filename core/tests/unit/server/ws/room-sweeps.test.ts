@@ -17,7 +17,7 @@ const { createRoomChannel } = await import('$lib/server/ws/room');
 const { rotateRoomCode } = await import('$lib/server/rooms/code');
 const { PREVIOUS_CODE_MS } = await import('$lib/server/rooms/repository');
 const { AWAY_AFTER_MS } = await import('$lib/server/realtime/presence');
-const { TV_COOKIE } = await import('$lib/server/rooms/tv-seat');
+const { TV_COOKIE, TV_SEAT_SLOW_BOOT_MS } = await import('$lib/server/rooms/tv-seat');
 const { mintSessionToken } = await import('$lib/server/singers/repository');
 const { joinOrigin } = await import('$lib/server/public-origin');
 const { load: tvLoad } = await import('$routes/tv/+page.server');
@@ -27,7 +27,8 @@ const nowBefore = app.now;
 let clock = nowBefore();
 app.now = () => clock;
 // Building the channel wires its hooks onto the app: tvPageSnapshot, refreshMembership, roomChanged.
-const room = createRoomChannel(app, createTvChannel(app));
+const tv = createTvChannel(app);
+const room = createRoomChannel(app, tv);
 afterAll(() => {
 	app.now = nowBefore;
 	if (envBefore === undefined) delete process.env.DATA_DIR;
@@ -42,9 +43,13 @@ test("TV-41: /tv's first paint is the room channel's snapshot for the screen its
 	const tvId = mintSessionToken();
 	const request = new Request(url, { headers: { cookie: `${TV_COOKIE}=${tvId}` } });
 	const cookies = { set: () => {} };
-	const page = tvLoad({ cookies, locals: {}, request, url } as never) as { first: unknown };
+	const page = tvLoad({ cookies, locals: {}, request, url } as never) as {
+		first: { tv: { room: { code: string }; screen: { id: string } } };
+	};
 	expect(page.first).toEqual(app.tvPageSnapshot!({ tvId, joinOrigin: joinOrigin(request, url) }));
-	expect((page.first as { tv: { room: { code: string } } }).tv.room.code).toBe(app.rooms.byId(app.activeRoomId)!.code);
+	// It names the cookie's screen, and the room's code.
+	expect(page.first.tv.screen.id).toBe(tvId);
+	expect(page.first.tv.room.code).toBe(app.rooms.byId(app.activeRoomId)!.code);
 });
 
 test('after a rotation every TV snapshot carries the old code for 10 minutes, then drops it', () => {
@@ -98,4 +103,44 @@ test("a quiet host's locks lifting sends the phones notice.open once, and again 
 	clock += AWAY_AFTER_MS + 60_000;
 	app.refreshMembership!();
 	expect(opened()).toBe(2);
+});
+
+test("the room's TV back mid-song waits, and the room's broadcast at the next song hands it the seat", () => {
+	const screen = (tvId?: string) =>
+		({
+			data: { role: 'tv', roomId: app.activeRoomId, tvId },
+			send: () => {},
+			publish: () => {},
+			close: () => {},
+			subscribe: () => {},
+			isSubscribed: () => false
+		}) as unknown as Ws;
+	const playing = app.state.playback.currentEntryId;
+	try {
+		// The room's TV opens first, a second screen beside it; the TV goes, and past its wait the other stands in.
+		const first = screen('tv-room');
+		const standIn = screen('tv-stand-in');
+		tv.open(first);
+		tv.open(standIn);
+		tv.close(first);
+		clock += TV_SEAT_SLOW_BOOT_MS;
+		tv.open(screen()); // any connect looks at the wait
+		expect(tv.seated(standIn)).toBe(true);
+		// A song is on when the room's TV comes back: the stand-in keeps playing it.
+		app.state.setPlayback({ currentEntryId: 'e-1' });
+		app.roomChanged!();
+		const back = screen('tv-room');
+		tv.open(back);
+		app.roomChanged!();
+		expect(tv.seated(back)).toBe(false);
+		// The next song: the room's broadcast is the boundary.
+		app.state.setPlayback({ currentEntryId: 'e-2' });
+		app.roomChanged!();
+		expect(tv.seated(back)).toBe(true);
+		expect(tv.seated(standIn)).toBe(false);
+	} finally {
+		app.state.setPlayback({ currentEntryId: playing });
+		// getApp() is one per process: a later file's channel must not find this test's seat saved.
+		app.rooms.setTvSeat(app.activeRoomId, null);
+	}
 });
