@@ -147,7 +147,7 @@ for (const size of SIZES)
 		}) => {
 			const page = await phone(world, 'Sam');
 			// A fresh room has no ended night, so Your nights answers with one past night (as you-night.spec.ts).
-			await page.route('**/api/me/nights', (r) => r.fulfill(json(NIGHTS)));
+			await page.route('**/api/me/nights?*', (r) => r.fulfill(json(NIGHTS)));
 			await page.route(`**/api/me/nights/${NIGHT.id}`, (r) => r.fulfill(json(NIGHT)));
 			expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 

@@ -16,7 +16,7 @@
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
-	import type { MeNights } from '$lib/contract/nights';
+	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -50,14 +50,13 @@
 	// D-35's session and history routes are a kept phone's (403 otherwise), so both rows need it.
 	const kept = $derived(!!party.me?.kept);
 
-	// D-35: the nights count, the page's one fetch; "–" until it answers, and if it fails (no error for a count).
-	let nights = $state<number | null>(null);
+	// D-35: the nights count, the page's one fetch, shared with G-33 (#4017): the phone's cached count at once, else "–"
+	// until it answers; a failed read keeps what was cached (no error for a count).
+	const nights = $derived(party.me && $nightsCount?.singer === party.me.singerId ? $nightsCount.count : null);
 	$effect(() => {
 		ownerOf(party.me);
 		untrack(() => {
-			void api.get<MeNights>('/api/me/nights').then((res) => {
-				if (res.ok) nights = res.data.count;
-			});
+			void loadNights(party.me?.singerId);
 			void playlists.load();
 		});
 	});
@@ -102,7 +101,7 @@
 	}
 	async function deleteHistory(): Promise<void> {
 		await post(() => api.delete('/api/me/history', {}));
-		nights = 0;
+		if (party.me) nightsDeleted(party.me.singerId);
 		toast.info(t.toast.you.historyDeleted, { icon: Check });
 	}
 

@@ -62,7 +62,7 @@ const NIGHTS: MeNights = {
 	]
 };
 const withNights = (page: Page, body: MeNights = NIGHTS) =>
-	page.route('**/api/me/nights', (r) =>
+	page.route('**/api/me/nights?*', (r) =>
 		r.request().method() === 'GET'
 			? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: body }) })
 			: r.continue()

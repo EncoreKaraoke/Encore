@@ -1,9 +1,9 @@
 // G-29's "Your nights" count (D-35): `MeNights.count` from GET /api/me/nights, cached per singer so the You tab
 // repaints it at once. No snapshot field carries it, so `MeView` is untouched. See docs/FRONTEND.md#settings.
-import { writable, type Readable } from 'svelte/store';
-import type { ApiOk } from '$lib/contract';
+import { get, writable, type Readable } from 'svelte/store';
 import type { MeNights } from '$lib/contract/nights';
-import { api } from '$lib/party/api';
+import { api, request } from '$lib/party/api';
+import { phoneZone } from '$lib/phone-zone';
 
 /** What G-29 shows until an answer is in, and after a `not_joined` / `internal`: never a 0 it does not know. */
 export const NIGHTS_COUNT_UNKNOWN = '–';
@@ -19,20 +19,20 @@ export function nightsCountLabel(cached: { singer: string; count: number } | nul
 	return singer && cached?.singer === singer ? String(cached.count) : NIGHTS_COUNT_UNKNOWN;
 }
 
-/** GET /api/me/nights, read directly: the list for G-33 and the count for G-29. Null on any failure, with no error
- *  state (G-29 §5): the cache is left as it was. */
+/** GET /api/me/nights: the list for G-33 and the count for G-29, with the phone's zone so the server writes the dates
+ *  in it (`encore_tz`, #4016). Null on any failure, with no error state (G-29 §5): the cache is left as it was. */
 export async function loadNights(singer: string | undefined, f: typeof fetch = fetch): Promise<MeNights | null> {
 	if (!singer) return null;
 	asking = singer;
-	try {
-		const res = await f('/api/me/nights');
-		if (!res.ok) return null;
-		const { data } = (await res.json()) as ApiOk<MeNights>;
-		if (asking === singer) store.set({ singer, count: data.count });
-		return data;
-	} catch {
-		return null;
-	}
+	const res = await request<MeNights>(`/api/me/nights?tz=${encodeURIComponent(phoneZone())}`, {}, f);
+	if (!res.ok || typeof res.data?.count !== 'number') return null;
+	if (asking === singer) store.set({ singer, count: res.data.count });
+	return res.data;
+}
+
+/** Delete my history landed: this singer has no nights left. */
+export function nightsDeleted(singer: string): void {
+	if (asking === singer || get(store)?.singer === singer) store.set({ singer, count: 0 });
 }
 
 /** No one is joined (Leave, or another singer on this phone): keep nothing. */
