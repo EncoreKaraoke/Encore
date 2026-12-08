@@ -2824,6 +2824,16 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
     has lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
     lyrics it says so; an instrumental says how long is left.
+    - **Motion (#3694, as the TV's #3684):** `TurnLyric.svelte` wipes each word over its own time, with a WAAPI
+      wipe-and-mirror pair on the word's own box (`fillWords` in `turn/singing.ts`). So a line starts unlit at its
+      first word, keeps the words' pace, and a sung word stays lit until the line changes. The pairs are set from
+      the playhead and corrected past 50 ms of drift. A line change glides the sung line up from the next line's
+      place and size, and the new next line fades in: transform and opacity only, `--enc-motion-duration-ui`, none
+      under reduced motion. The glide's distance is read before the change, so nothing lays out the new words
+      inside the clock's task. Where the next line isn't drawn (320 wide, 130 % text), the line rises one
+      line-height into place and fades in instead. A new line's pairs are made in the frame after the change, so
+      the change's frame only lays out the words. `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390
+      and 320.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, "No cheers yet" before the first), and
     Report a lyrics problem. The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
