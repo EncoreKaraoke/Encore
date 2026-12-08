@@ -2,7 +2,15 @@
 // $lib/client/you/nights.ts. Until the answer is in, and after a not_joined / internal, G-29 shows "–", never a 0.
 import { afterEach, expect, test } from 'bun:test';
 import { get } from 'svelte/store';
-import { forgetNights, loadNights, nightsCount, nightsCountLabel, NIGHTS_COUNT_UNKNOWN } from '$lib/client/you/nights';
+import {
+	forgetNights,
+	loadNights,
+	nightsCount,
+	nightsCountLabel,
+	nightsDeleted,
+	NIGHTS_COUNT_UNKNOWN
+} from '$lib/client/you/nights';
+import { phoneZone } from '$lib/phone-zone';
 
 afterEach(() => forgetNights());
 
@@ -33,6 +41,29 @@ test('a refusal or a dead network leaves "–" with no error state, and never a 
 	}
 	// No singer, no request.
 	expect(await loadNights(undefined, answer(MAYA))).toBeNull();
+});
+
+test("#4016: the read sends the phone's zone, so the dates are in it", async () => {
+	const seen: Request[] = [];
+	const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		seen.push(new Request(new URL(String(input), 'http://box'), init));
+		return new Response(JSON.stringify(MAYA));
+	}) as unknown as typeof fetch;
+	await loadNights('maya', f);
+	const url = new URL(seen[0]!.url);
+	expect(url.pathname).toBe('/api/me/nights');
+	expect(url.searchParams.get('tz')).toBe(phoneZone());
+	expect(seen[0]!.headers.get('accept')).toBe('application/json');
+});
+
+test('#4017: Delete my history leaves a 0 for that singer, and a failed read keeps the cached count', async () => {
+	await loadNights('maya', answer(MAYA));
+	nightsDeleted('theo');
+	expect(nightsCountLabel(get(nightsCount), 'maya')).toBe('3');
+	nightsDeleted('maya');
+	expect(nightsCountLabel(get(nightsCount), 'maya')).toBe('0');
+	expect(await loadNights('maya', answer({ ok: false, code: 'internal', retryable: true }, 500))).toBeNull();
+	expect(nightsCountLabel(get(nightsCount), 'maya')).toBe('0');
 });
 
 test('an answer that lands after a later load for someone else is not kept', async () => {
