@@ -44,9 +44,9 @@
 					>{who ? t.you.name.slotTaken(who) : t.join.colour.names[s - 1]}</span
 				>
 			{:else}
-				<!-- G-01 §3: the colour's name under the swatch, who has it under that. -->
+				<!-- G-01 §3: the colour's name under the swatch, "Alex too" under that (R5-03, as G-30's). -->
 				<span class="who line" class:on={value === s} aria-hidden="true">{t.join.colour.names[s - 1]}</span>
-				{#if who}<span class="who line holder" aria-hidden="true">{who}</span>{/if}
+				{#if who}<span class="who line holder" aria-hidden="true">{t.you.name.slotTaken(who)}</span>{/if}
 			{/if}
 		</div>
 	{/each}

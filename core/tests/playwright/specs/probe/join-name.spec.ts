@@ -31,8 +31,13 @@ test.describe('previewed', () => {
 		const { page, posts } = await open(world, browser);
 		await expect(field(page)).toBeFocused();
 		const cta = page.getByRole('button', { name: CTA });
-		await expect(cta).toBeDisabled();
-		await expect(page.getByText('Type a name to carry on.')).toBeVisible();
+		// R5-02 (P3): dimmed but focusable; the reason shows only as a toast on a tap.
+		await expect(cta).toHaveAttribute('aria-disabled', 'true');
+		await expect(page.getByText('Type a name first')).toBeHidden();
+		// Playwright counts aria-disabled as disabled, so the tap is forced: a finger isn't stopped.
+		await cta.click({ force: true });
+		await expect(page.locator('[data-region="toast"]')).toContainText('Type a name first');
+		await field(page).focus();
 		await page.keyboard.type('Sam');
 		await expect(page.locator('[data-region="join-form"] .preview')).toContainText('Sam');
 		await expect(cta).toBeEnabled();
@@ -66,7 +71,7 @@ test.describe('previewed', () => {
 		await expect(field(page)).toHaveValue('priya B');
 		await expect(field(page)).toBeFocused();
 		expect(await field(page).evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(7);
-		await expect(page.getByText('Added a letter so people can tell you apart. Change it if you like.')).toBeVisible();
+		await expect(page.getByText('Added a letter')).toBeVisible();
 		await expect(page.getByText('Is that you, Priya?')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: CTA })).toBeEnabled();
 		await page.context().close();
@@ -85,7 +90,6 @@ test.describe('previewed', () => {
 		expect(JSON.parse(posts[0]!)).toMatchObject({ returning: true });
 		expect(JSON.parse(posts[0]!)).not.toHaveProperty('name');
 		const sheet = page.locator('[data-screen="G-04"]');
-		await expect(sheet.getByText('Use the name and password you set on your other phone.')).toBeVisible();
 		await expect(sheet.locator('#login-name')).toHaveValue('Priya');
 		await expect(page).toHaveURL(new RegExp(`/join/${world.code}/login$`));
 		await expect(page.locator('[data-screen="G-01"]')).toBeAttached();
@@ -145,13 +149,17 @@ test.describe('previewed', () => {
 		const banner = page.locator('[data-region="conn-banner"]');
 		await expect(banner).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(banner).not.toContainText('Your place is kept');
+		// Lean: the banner is the only reason shown; I'm in dims and says it on a tap (P3).
 		const cta = page.getByRole('button', { name: CTA });
-		await expect(cta).toBeDisabled();
+		await expect(cta).toHaveAttribute('aria-disabled', 'true');
 		const reason = await cta.getAttribute('aria-describedby');
 		expect(reason).toBeTruthy();
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		await expect(page.locator(`[id="${reason}"]`)).toBeHidden();
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText('Reconnecting… try again in a moment');
+		await cta.click({ force: true });
+		await expect(page.locator('[data-region="toast"]')).toContainText('Reconnecting… try again in a moment');
 		await page.context().setOffline(false);
-		await expect(cta).toBeEnabled({ timeout: 15_000 });
+		await expect(cta).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 		await page.context().close();
 	});
 

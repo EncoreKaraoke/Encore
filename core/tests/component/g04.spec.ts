@@ -22,7 +22,9 @@ async function welcome(page: Page, q = RETURNING) {
 	await page.goto(`${gallery.baseURL}/join/${code}${q}`);
 	await expect(page.locator('[data-screen="G-03"] h1')).toBeFocused({ timeout: 30_000 });
 }
-const loginButton = (page: Page) => page.getByRole('button', { name: 'Log in with a saved account' });
+// G-03's Log in, not the sheet's own.
+const loginButton = (page: Page) =>
+	page.locator('[data-screen="G-03"]').getByRole('button', { name: 'Log in', exact: true });
 /** Opens the sheet from Welcome back and waits for its own focus on the title, so a field filled next keeps focus. */
 async function openLogin(page: Page) {
 	await loginButton(page).click();
@@ -101,10 +103,15 @@ test('G-04-AT-05: ?state=login-error and login-locked show their plates; offline
 	await openLogin(page);
 	await sheet.locator('#login-pw').fill('anything at all');
 	await page.context().setOffline(true);
+	// Lean §3.6b P3: the banner is the only reason shown; Log in dims and toasts it on a tap.
 	const cta = sheet.getByRole('button', { name: 'Log in' });
-	await expect(cta).toBeDisabled({ timeout: 10_000 });
+	await expect(cta).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
 	const reason = (await cta.getAttribute('aria-describedby'))!.split(' ').pop()!;
-	await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+	await expect(page.locator(`[id="${reason}"]`)).toBeHidden();
+	await expect(page.locator(`[id="${reason}"]`)).toHaveText('Reconnecting… try again in a moment');
+	// Forced: Playwright counts aria-disabled as disabled; a finger isn't stopped.
+	await cta.click({ force: true });
+	await expect(page.locator('[data-region="toast"]')).toContainText('Reconnecting… try again in a moment');
 	await page.context().setOffline(false);
 });
 

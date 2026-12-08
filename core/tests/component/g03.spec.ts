@@ -32,11 +32,10 @@ test('G-03-AT-01, AT-06: at 320 × 130 % the three actions are in view; focus st
 	const screen = page.locator(BACK);
 	const heading = screen.getByRole('heading', { level: 1, name: 'Hi again, Sam' });
 	await expect(heading).toBeFocused({ timeout: 30_000 });
-	await expect(screen.getByText('Same name and colour as last time. Your playlists are here too.')).toBeVisible();
 	const start = screen.getByRole('button', { name: 'Start singing' });
 	const other = screen.getByRole('button', { name: "I'm someone else" });
 	await expect(start).toBeInViewport({ ratio: 1 });
-	const login = screen.getByRole('button', { name: 'Log in with a saved account' });
+	const login = screen.getByRole('button', { name: 'Log in', exact: true });
 	await expect(other).toBeInViewport({ ratio: 1 });
 	await expect(login).toBeInViewport({ ratio: 1 });
 	await page.keyboard.press('Tab');
@@ -62,16 +61,24 @@ test('G-03-AT-10: I’m someone else opens the name view, empty, with no history
 	expect(await page.evaluate(() => history.length)).toBe(entries);
 });
 
-test('G-03-AT-05 (offline): Start singing waits with its reason; I’m someone else still works', async ({ page }) => {
+test('G-03-AT-05 (offline): Start singing dims and says why on a tap; I’m someone else still works', async ({
+	page
+}) => {
 	await open(page);
 	await live(page);
 	await page.context().setOffline(true);
 	// The banner's own region: G-03 draws it in its column, not in the shell's slot (#3491).
 	await expect(page.locator('[data-region="conn-banner"]')).toContainText('Reconnecting', { timeout: 10_000 });
+	// Lean §3.6b P3: dimmed by the connection, still focusable, the reason read out and toasted on a tap.
 	const start = page.locator(BACK).getByRole('button', { name: 'Start singing' });
-	await expect(start).toBeDisabled();
+	await expect(start).toHaveAttribute('aria-disabled', 'true');
+	// Not natively disabled; Playwright's toBeEnabled would count aria-disabled, so the tap below is forced too.
+	await expect(start).not.toHaveAttribute('disabled');
 	const reason = (await start.getAttribute('aria-describedby'))!.split(' ').pop()!;
-	await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+	await expect(page.locator(`[id="${reason}"]`)).toBeHidden();
+	await expect(page.locator(`[id="${reason}"]`)).toHaveText('Reconnecting… try again in a moment');
+	await start.click({ force: true });
+	await expect(page.locator('[data-region="toast"]')).toContainText('Reconnecting… try again in a moment');
 	await page.locator(BACK).getByRole('button', { name: "I'm someone else" }).click();
 	await expect(page.locator('[data-screen="G-01"]')).toBeVisible();
 });

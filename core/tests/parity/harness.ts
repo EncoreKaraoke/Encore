@@ -96,7 +96,16 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-11',
 	// They end on Discover under its swap plate, which is Find's copy.
 	'G-21 Swap flow',
-	'G-25 Discover turn-swap plate'
+	'G-25 Discover turn-swap plate',
+	// PR 4, Join. G-01's Room full is S-11's page and joins with Shared states.
+	'G-01 Default (name empty)',
+	'G-01 Colour view',
+	'G-01 Finding (L)',
+	'G-01 Ended (X)',
+	'G-01 Expired code (X, D-19)',
+	'G-02',
+	'G-03',
+	'G-04'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);

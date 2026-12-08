@@ -158,9 +158,9 @@ test('C-SLOT-01: a labelled group of 10 pressed-state buttons; each names its co
 	await expect(group.getByRole('button', { name: 'Cyan, Jo has it too' })).toHaveAttribute('aria-pressed', 'false');
 	await expect(group.getByRole('button', { name: 'Lilac, Priya has it too' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(group.getByRole('button', { name: 'Pink', exact: true })).toHaveText('S');
-	// G-01 §3: the colour's name under each swatch, who has it under that.
+	// G-01 §3: the colour's name under each swatch, who has it under that ("Jo too", R5-03).
 	await expect(page.locator(`${PICKER} .who:not(.holder)`)).toHaveText(names);
-	await expect(page.locator(`${PICKER} .holder`)).toHaveText(['Jo', 'Priya']);
+	await expect(page.locator(`${PICKER} .holder`)).toHaveText(['Jo too', 'Priya too']);
 	await expect(page.locator(`${PICKER} button[aria-pressed="true"] .tick`)).toHaveCount(1);
 	const glow = await page
 		.locator(`${PICKER} button`)

@@ -1,6 +1,6 @@
 <!-- G-01 §5: `/join/[code]` while its preview is on the way. Nothing for the first 300 ms (the S-04 rule), then
   "Finding the party…" with a spinner and no form, then from 5 s (or once the fetch fails) "Still looking…", with
-  Type the room code instead as the main way on. A fetch that fails keeps looking: it is read again every few seconds.
+  Type the room code as the main way on. A fetch that fails keeps looking: it is read again every few seconds.
   Once the preview is in, the join itself (`JoinView`); a refetch (every 15 s, or a retry) keeps it on screen. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
@@ -97,7 +97,7 @@
 		spinner
 		busyLabel={t.join.finding.sr}
 		title={view === 'slow' ? t.join.finding.slowTitle : t.join.finding.title}
-		text={view === 'slow' ? t.join.finding.slowBody : t.join.finding.body(code)}
+		text={view === 'slow' ? undefined : t.join.finding.body(code)}
 	>
 		{#snippet actions()}
 			<Button variant={view === 'slow' ? 'primary' : 'quiet'} size="action" block onclick={toCode}
