@@ -184,7 +184,10 @@ function startHeld(deps: HubDeps, id: string): void {
 /** The fallback's own rule: start the held song only where a TV can play it. Absent `tvConnected` reads as one. */
 function fallBack(deps: HubDeps, hold: number): void {
 	const held = heldForNotice.get(deps.state);
-	if (held?.hold !== hold) return;
+	if (held?.hold !== hold || deps.state.playback.currentEntryId !== held.id) return;
+	// The night is ending (D-23): as the intro's countdown does, look again each second, so an Undo of End the night
+	// still starts the held song (#3887); a closed night leaves no hold, and that ends the wait.
+	if (deps.stageHeld?.()) return void setTimeout(() => fallBack(deps, hold), INTRO_RECHECK_MS);
 	if (deps.tvConnected?.() === false) fallbackDue.add(deps.state);
 	else startHeld(deps, held.id);
 }

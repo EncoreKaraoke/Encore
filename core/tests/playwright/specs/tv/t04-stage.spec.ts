@@ -25,6 +25,28 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const STAGE = 'main.scene[data-screen="T-04"]';
 const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.instrumental)`);
 
+/** A paused fill holds still where the song stopped (#3800): its inline scaleX is the band's own time over the song's
+ *  length ("1:23 / 3:42", whole seconds, so within a second of it). */
+async function expectHeldAtSongTime(page: Page): Promise<void> {
+	const h = await page.evaluate((stage) => {
+		const scale = /^scaleX\(([\d.e-]+)\)$/.exec(
+			document.querySelector<HTMLElement>(`${stage} footer .fill`)?.style.transform ?? ''
+		);
+		const time = /(\d+):(\d\d)\s*\/\s*(\d+):(\d\d)/.exec(document.querySelector(`${stage} footer`)?.textContent ?? '');
+		return {
+			scale: scale ? Number(scale[1]) : null,
+			at: time ? Number(time[1]) * 60 + Number(time[2]) : null,
+			length: time ? Number(time[3]) * 60 + Number(time[4]) : null
+		};
+	}, STAGE);
+	expect(h.scale, 'a held still scaleX').not.toBeNull();
+	expect(h.length, "the band's time").toBeGreaterThan(0);
+	expect(
+		Math.abs(h.scale! - h.at! / h.length!),
+		`held at ${h.scale}, the band at ${h.at} s of ${h.length}`
+	).toBeLessThanOrEqual(1 / h.length!);
+}
+
 async function open(browser: Browser, baseURL: string, q: string, scale = 1, device?: object) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	await ctx.addInitScript(soundOn);
@@ -553,6 +575,7 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 				fill: document.querySelector<HTMLElement>('footer .fill')?.style.transform ?? ''
 			}));
 		await expect.poll(held).toEqual({ anims: 0, fill: expect.stringMatching(/^scaleX\(/) });
+		await expect(() => expectHeldAtSongTime(page)).toPass({ timeout: 2_000 });
 
 		// Resume: the band is gone within 250 ms of the room's frame reaching the TV (the server's own time isn't the
 		// TV's to count). Every socket frame and the band's removal are stamped on the page's clock.
@@ -851,7 +874,7 @@ test('T-04-AT-18: a pause holds the fill still; a resume and a seek each re-make
 		// Paused (#3800): no animation, so no layer, and the fill held where it stopped (set again as the clock settles).
 		await post({ at: 'theo', state: 'T-04/paused' });
 		await expect.poll(async () => (await tag()).length).toBe(0);
-		expect(await still()).toMatch(/^scaleX\(/);
+		await expect(() => expectHeldAtSongTime(page)).toPass({ timeout: 2_000 });
 		// Resume: the room playing again. Seek: the same moment loaded a minute later, so the playhead jumps.
 		await post({ at: 'theo' });
 		await expect.poll(async () => (await tag())[0]?.state).toBe('running');
@@ -910,7 +933,7 @@ test('T-04-AT-18: progress is one linear scaleX, no transition, never written wh
 		// fill held as one inline scaleX (#3800).
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/paused' } });
 		await expect.poll(async () => (await one()).length).toBe(0);
-		expect(await fill.evaluate((el) => el.style.transform)).toMatch(/^scaleX\(/);
+		await expect(() => expectHeldAtSongTime(page)).toPass({ timeout: 2_000 });
 	} finally {
 		await ctx.close();
 	}

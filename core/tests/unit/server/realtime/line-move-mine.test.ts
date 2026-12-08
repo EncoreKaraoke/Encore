@@ -80,7 +80,7 @@ function room(extra: QueueEntry[] = []) {
 		who: string,
 		o: Extract<LineOp, { op: Exclude<UndoableOp, 'line.step-out'> }>
 	): UndoToken | undefined => {
-		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
+		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		expect(run(who, o)).toEqual({ ok: true });
 		return undo.tokenFor(o.op, o.turnId, was, who);
 	};

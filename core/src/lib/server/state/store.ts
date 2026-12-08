@@ -36,6 +36,7 @@ export class AuthoritativeState {
 		guideLevel: null
 	};
 	#rev = 0;
+	#stageTurns = 0;
 	#persistence: StatePersistence;
 	#flushTimer: ReturnType<typeof setTimeout> | null = null;
 	#flushDelayMs: number;
@@ -62,6 +63,11 @@ export class AuthoritativeState {
 
 	get rev(): number {
 		return this.#rev;
+	}
+	/** How many times the stage changed hands (`currentEntryId`, idle included). A stage that reads idle again after a
+	 *  turn came and went has a new count, where its id alone says nothing changed (#3886). */
+	get stageTurns(): number {
+		return this.#stageTurns;
 	}
 	/** Defensive copy — callers must not mutate authoritative arrays. */
 	get entries(): QueueEntry[] {
@@ -144,6 +150,7 @@ export class AuthoritativeState {
 		const defined = Object.fromEntries(
 			Object.entries(patch).filter(([, v]) => v !== undefined && !(typeof v === 'number' && !Number.isFinite(v)))
 		) as Partial<PlaybackState>;
+		if ('currentEntryId' in defined && defined.currentEntryId !== this.#playback.currentEntryId) this.#stageTurns++;
 		this.#playback = { ...this.#playback, ...defined };
 		this.#rev++;
 		this.#scheduleFlush();

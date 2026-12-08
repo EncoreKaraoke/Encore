@@ -55,6 +55,8 @@ async function rowFailures(page: Page): Promise<{ swaps: number; failures: strin
 
 interface Fill {
 	marks: number[];
+	/** The marks that were pauses: a held still is good only after one. */
+	pauses: number[];
 	made: number[];
 	counts: number[];
 	/** Each `style` write: when, and the attribute after it. */
@@ -67,32 +69,47 @@ interface Fill {
 const STILL = /^(transform: scaleX\([\d.e-]+\);)?$/;
 
 /** From now: the fill at `sel`, sampled every 50 ms: its animations, each time the one it runs is a new one, and its
- *  `style` writes. `markFill` stamps an injected pause, resume or seek. */
-const watchFill = (page: Page, sel: string) =>
-	page.evaluate((sel) => {
-		const el = document.querySelector<HTMLElement>(sel)!;
-		const w: Fill = { marks: [], made: [], counts: [], writes: [], swapped: false, transition: '' };
-		(window as unknown as { __fill: Fill }).__fill = w;
-		w.transition = getComputedStyle(el).transitionProperty;
-		new MutationObserver((r) =>
-			r.forEach(() => w.writes.push({ at: performance.now(), style: el.getAttribute('style') ?? '' }))
-		).observe(el, { attributes: true, attributeFilter: ['style'] });
-		let last: Animation | null = el.getAnimations()[0] ?? null;
-		setInterval(() => {
-			if (document.querySelector(sel) !== el) w.swapped = true;
-			const anims = el.getAnimations();
-			// Held: no animation and the inline scaleX it stopped at.
-			const held = anims.length === 0 && el.style.transform.startsWith('scaleX(');
-			if (anims.length !== 1 && !held) w.counts.push(anims.length);
-			if ((anims[0] ?? null) !== last) {
-				w.made.push(performance.now());
-				last = anims[0] ?? null;
-			}
-		}, 50);
-	}, sel);
+ *  `style` writes. `markFill` stamps an injected pause, resume or seek. A held still counts as one animation only
+ *  while the room is paused: after a pause mark, until `after` ms past the change that follows it. */
+const watchFill = (page: Page, sel: string, after = AFTER_MARK_MS) =>
+	page.evaluate(
+		({ sel, after }) => {
+			const el = document.querySelector<HTMLElement>(sel)!;
+			const w: Fill = { marks: [], pauses: [], made: [], counts: [], writes: [], swapped: false, transition: '' };
+			const paused = (t: number) => {
+				const p = w.pauses.at(-1);
+				const later = w.marks.filter((m) => p !== undefined && m > p);
+				return p !== undefined && (later.length === 0 || (later.length === 1 && t <= later[0]! + after));
+			};
+			(window as unknown as { __fill: Fill }).__fill = w;
+			w.transition = getComputedStyle(el).transitionProperty;
+			new MutationObserver((r) =>
+				r.forEach(() => w.writes.push({ at: performance.now(), style: el.getAttribute('style') ?? '' }))
+			).observe(el, { attributes: true, attributeFilter: ['style'] });
+			let last: Animation | null = el.getAnimations()[0] ?? null;
+			setInterval(() => {
+				if (document.querySelector(sel) !== el) w.swapped = true;
+				const anims = el.getAnimations();
+				// Held: no animation and the inline scaleX it stopped at, while the room is paused.
+				const held = anims.length === 0 && el.style.transform.startsWith('scaleX(') && paused(performance.now());
+				if (anims.length !== 1 && !held) w.counts.push(anims.length);
+				if ((anims[0] ?? null) !== last) {
+					w.made.push(performance.now());
+					last = anims[0] ?? null;
+				}
+			}, 50);
+		},
+		{ sel, after }
+	);
 
-const markFill = (page: Page) =>
-	page.evaluate(() => (window as unknown as { __fill: Fill }).__fill.marks.push(performance.now()));
+/** Stamps an injected change; `pause` when it pauses the room. */
+const markFill = (page: Page, pause = false) =>
+	page.evaluate((pause) => {
+		const w = (window as unknown as { __fill: Fill }).__fill;
+		const at = performance.now();
+		w.marks.push(at);
+		if (pause) w.pauses.push(at);
+	}, pause);
 
 /** How long after an injected change its new animation may first be seen: the snapshot's trip and a frame or two. */
 const AFTER_MARK_MS = 3_000;
@@ -154,7 +171,7 @@ test('TV-59 check: a stack built one line ahead passes; one rebuilt at each swap
 	expect(bad.some((f) => /was built at its own swap/.test(f))).toBe(true);
 });
 
-test('TV-69 check: one animation re-made or held still only at a mark passes; a transition, style writes and a re-made one fail', async ({
+test('TV-69 check: one animation re-made at a mark, or held still after a pause, passes; a still with no pause, a transition, style writes and a re-made one fail', async ({
 	page
 }) => {
 	const one = `const f=document.querySelector('.fill');let a=f.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],60000);
@@ -167,11 +184,21 @@ window.resume=()=>{f.style.removeProperty('transform');window.again()}`;
 	await page.waitForTimeout(300);
 	// A seek, then a pause held still and its resume.
 	for (const fn of ['again', 'hold', 'resume']) {
-		await markFill(page);
+		await markFill(page, fn === 'hold');
 		await call(fn);
 		await page.waitForTimeout(500);
 	}
 	expect(await fillFailures(page)).toEqual([]);
+
+	// The same still at a seek, not a pause: a fill with no animation while the song plays.
+	await openTvFixture(page, '<div class="fill"></div>', '.fill{transition:none}', one);
+	await watchFill(page, '.fill');
+	await markFill(page);
+	await call('hold');
+	await page.waitForTimeout(500);
+	expect(await fillFailures(page)).toEqual([
+		expect.stringMatching(/^TV-69: \d+ samples without exactly one animation \(0\)$/)
+	]);
 
 	await openTvFixture(page, '<div class="fill"></div>', '.fill{transition:transform .2s}', one);
 	await watchFill(page, '.fill');
@@ -230,7 +257,7 @@ test('TV-69: the progress fill is one animation, held still at a pause, re-made 
 		// Each change comes 4 s after the last, so a stray re-make between them shows.
 		for (const state of ['T-04/paused', 'T-04', 'T-04/soon']) {
 			await tv.page.waitForTimeout(4_000);
-			await markFill(tv.page);
+			await markFill(tv.page, state === 'T-04/paused');
 			await tv.load('theo', state);
 		}
 		await tv.page.waitForTimeout(4_000);

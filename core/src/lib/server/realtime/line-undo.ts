@@ -35,6 +35,8 @@ interface Signed {
 	turnId: string;
 	before: { prevId: string | null; nextId: string | null };
 	epochNowTurnId: string | null;
+	/** The store's `stageTurns` at mint: a token holds only while the stage hasn't changed hands since, idle included. */
+	stage: number;
 	by: string;
 	/** kind 'swap': the song the turn had with its key and guide, and whether it had just failed (D-11), which makes
 	 *  it `cant` tonight. */
@@ -50,6 +52,8 @@ interface Signed {
 export interface Was {
 	entries: readonly QueueEntry[];
 	nowTurnId: string | null;
+	/** The store's `stageTurns` then. */
+	stage: number;
 }
 
 const waitingIds = (entries: readonly QueueEntry[]) =>
@@ -128,6 +132,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				turnId,
 				before,
 				epochNowTurnId: was.nowTurnId,
+				stage: was.stage,
 				by,
 				...(op === 'line.swap'
 					? {
@@ -152,9 +157,17 @@ export function createLineUndo(signer: Signer, now: () => number) {
 
 		/** D-37: Move us later's token (kind 'move'), minted AFTER the move: it names the turn let through, now in its
 		 *  intro, as the stage it is valid for, so a later change of stage expires it like any line Undo. */
-		introLaterToken(movedId: string, letThroughId: string, by: string): UndoToken {
+		introLaterToken(movedId: string, letThroughId: string, stage: number, by: string): UndoToken {
 			const before = { prevId: null, nextId: null };
-			const data: Signed = { kind: 'move', turnId: movedId, before, epochNowTurnId: letThroughId, by, intro: true };
+			const data: Signed = {
+				kind: 'move',
+				turnId: movedId,
+				before,
+				epochNowTurnId: letThroughId,
+				stage,
+				by,
+				intro: true
+			};
 			return {
 				id: signer.sign(LINE_UNDO_USE, data, LINE_UNDO_MS),
 				kind: 'move',
@@ -173,7 +186,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			if (!actor) return { ok: false, code: 'not_joined' };
 			let refused: ErrorCode = 'undo_expired';
 			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
-				if (d.epochNowTurnId !== deps.state.playback.currentEntryId) return false;
+				if (d.stage !== deps.state.stageTurns) return false;
 				const here = deps.state.entries.find((e) => e.id === d.turnId);
 				// Move us later is undone while the turn let through is still in its intro, by the moved turn's own people.
 				if (d.intro) return d.by === actor && inIntro(deps, d.epochNowTurnId) && !!here && isWaiting(here);
