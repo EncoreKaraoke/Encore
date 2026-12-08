@@ -498,8 +498,6 @@ const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the p
 // group owns, it waits for that one. Each mark goes when its owner lands.
 const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
-const UNDER_DRAWER =
-	"the app opens the Room sheet from the drawer (/now), the prototype's over Discover, so the drawer peeks above it (#3707)";
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -784,8 +782,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
 	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
 	'C-23 Stop being host': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'C-24 Locked ⋯ items / Room sheet 2': splitKnown(UNDER_DRAWER, ['p390']),
-	'H-05 Room sheet: no host / host / other host': splitKnown(UNDER_DRAWER, ['p390']),
 	'H-05 Who can skip: Only the singer': splitKnown(UNDER_C02, PHONES_WIDE),
 	'H-07 Confirm': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Confirm, 1 song waiting': splitKnown(S_CONFIRM, PHONES_WIDE),

@@ -354,6 +354,26 @@ const LOCKED_OVER = {
 	proto: ['body:has([data-scroll="sb-lk"]) #view'],
 	app: ['body:has([data-region="locked"]) .page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
 };
+/** The Room sheet opens from the drawer (H-05 "Ways in", its ‹ goes back to it); the prototype's `#room` opens it
+ *  over Discover. The drawer and the page under the sheet are G-18/G-20's and G-05's pairs, so they're masked (#3707). */
+const roomOver = (m: PairMask): PairMask => ({
+	...m,
+	proto: [...m.proto, 'body:has([data-scroll="sb-room"]) #view'],
+	app: [...m.app, 'body:has([data-room-sheet]) .page', 'body:has([data-room-sheet]) [data-region="nowbar"]']
+});
+/** From Host controls' and Turns' split view: the left area list is C-01's. Its C-24 sheets are C-24's (LOCKED_OVER).
+ *  Who can skip is C-02's page, so #3542's Between songs group leaves the app's layout here too, as in C-02's pairs. */
+const H05: PairMask = {
+	proto: [...ROOM_AREAS.proto, ...LOCKED_OVER.proto],
+	app: [...ROOM_AREAS.app, ...LOCKED_OVER.app],
+	appDrop: ['[data-region="turns-between"]']
+};
+/** C-24: the line's first row is On deck while Theo sings, which only its singer may move (on-deck-hold.ts, the
+ *  owner's ruling), so it has no grip; the prototype predates the hold and draws one. */
+const C24: PairMask = {
+	proto: ['.qlist > .lrow:first-child .grip', ...LOCKED_OVER.proto],
+	app: ['[data-view="everyone"] > li:first-child .ctl .slot', ...LOCKED_OVER.app]
+};
 /** G-16's and G-17's sheets over a playlist: the page under them is G-13's pairs to compare. */
 const LIST_UNDER: PairMask = { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] };
 /** A worker's machine line without the prototype's OS hostname (DL-OWN-09), so it wraps as the app's does. On its
@@ -546,13 +566,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// prototype: the split view's areas and the hub's Host row carry no hint line (AREA_HINTS). H-03's
 	// first-run page is also C-01's.
 	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
-	// From Host controls' and Turns' split view: the left area list is C-01's. Its C-24 sheets are C-24's (LOCKED_OVER).
-	// Who can skip is C-02's page, so #3542's Between songs group leaves the app's layout here too, as in C-02's pairs.
-	'H-05': {
-		proto: [...ROOM_AREAS.proto, ...LOCKED_OVER.proto],
-		app: [...ROOM_AREAS.app, ...LOCKED_OVER.app],
-		appDrop: ['[data-region="turns-between"]']
-	},
+	'H-05': H05,
+	'H-05 Room sheet: no host / host / other host': roomOver(H05),
 	'H-06': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
 	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
 	// Less text beats the prototype: no hint lines in the areas, and in the split view the page title already reads
@@ -786,12 +801,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
 	// layout, so the sheet is the prototype's height and its head lines up.
 	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
-	// C-24: the line's first row is On deck while Theo sings, which only its singer may move (on-deck-hold.ts, the
-	// owner's ruling), so it has no grip; the prototype predates the hold and draws one.
-	'C-24': {
-		proto: ['.qlist > .lrow:first-child .grip', ...LOCKED_OVER.proto],
-		app: ['[data-view="everyone"] > li:first-child .ctl .slot', ...LOCKED_OVER.app]
-	}
+	'C-24': C24,
+	'C-24 Locked ⋯ items / Room sheet 2': roomOver(C24)
 };
 
 /** Masked in every admin pair, on top of the screen's own. A deliberate difference: the app's admin nav lists areas
