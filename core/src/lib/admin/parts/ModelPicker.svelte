@@ -93,6 +93,11 @@
 </div>
 
 <style>
+	/* admin.css `.setr{border:0}` beats `.setcard>*+*`: a row has no divider over it, so neither does this one. */
+	:global(.setcard) > .phone,
+	:global(.setcard) > .laptop {
+		border-top: 0;
+	}
 	.laptop {
 		display: none;
 	}

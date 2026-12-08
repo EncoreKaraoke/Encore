@@ -161,7 +161,15 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'A-18',
 	'A-20',
 	'A-23',
-	'A-24'
+	'A-24',
+	// PR 12, Admin part 1.
+	'A-04',
+	'A-05',
+	'A-06',
+	'A-07',
+	'A-08',
+	'A-09',
+	'A-10'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
@@ -399,6 +407,9 @@ const NO_HOST = (sel: string, own = false): [string, string, string, string?][] 
 /** Less text: the quality slider has no readout between Faster and Better, as the model row under it names the
  *  model; the prototype's ("Faster · Demucs htdemucs") leaves its layout. */
 const QS_READOUT = '.qs .ends output';
+/** The admin top bar's session line, masked on the lean admin pairs: lean draws a lock button with a tooltip (R5-96),
+ *  shared chrome every admin page has, so it changes in #3548's last Admin PR, with the rest of Admin's pairs. */
+const ADMIN_WHO = ['.top .who', '.top .who *'];
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
@@ -591,25 +602,28 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.bd > .top > .ibtn', '.bd > .field'],
 		app: ['[data-region="code-form"]']
 	},
-	// A-04: the card's note. The key form's ends with the prototype-only "Prototype key: …" (§8: MUST NOT ship), its key
-	// taken out of the layout so the note keeps one line; the guest panel's names the admin, and the parity box has no
-	// admin login (Ruth's is the prototype's). ‹ Party is at the bar's far right on both widths (ADM-SH-04), where the
-	// prototype's phone bar, signed out, draws it after the brand.
+	// A-04: the key form's note is the prototype-only "Prototype key: …" (§8: MUST NOT ship), so it goes; the guest
+	// panel's names the admin, and the parity box has no admin login (Ruth's is the prototype's). ‹ Party is at the
+	// bar's far right on both widths (ADM-SH-04), where the prototype's phone bar, signed out, draws it after the brand.
 	'A-04': {
 		proto: ['.door .card > p.note', '.top > a.btn', '.top > a.btn *'],
 		app: ['[data-region="admin-sign-in"] > p.note', '.top > a.party', '.top > a.party *'],
-		protoDrop: ['.door .card > p.note > code']
+		protoDrop: ['.door .card > p.note:has(> code)']
 	},
 	// A-05 signed out: the same ‹ Party as A-04's.
-	'A-05': { proto: ['.top > a.btn', '.top > a.btn *'], app: ['.top > a.party', '.top > a.party *'] },
+	'A-05': {
+		proto: ['.top > a.btn', '.top > a.btn *', ...ADMIN_WHO],
+		app: ['.top > a.party', '.top > a.party *', ...ADMIN_WHO]
+	},
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09),
 	// so it drops it and wraps the same. And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
 	// box's clock (A-23's).
 	'A-08': {
-		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b'],
-		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b'],
+		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b', ...ADMIN_WHO],
+		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b', ...ADMIN_WHO],
 		protoDrop: [QS_READOUT],
-		protoCopy: NO_HOST('.phead > p', true)
+		// A model is named as the worker catalogue names it (separators.ts), as A-09's.
+		protoCopy: [...NO_HOST('.phead > p', true), ['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer']]
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
 	'A-10': {
@@ -649,21 +663,16 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-18': { proto: [], app: [], protoDrop: ['.nb.solo'] },
 	'G-19': { proto: [], app: [], protoDrop: ['.nb.solo'] },
 	'A-07': {
-		// Copy: the machine line is the platform alone; the prototype's leads with the OS hostname, never sent (DL-OWN-09).
-		// And the empty state's ENCORE_CORE_URL, the box's own address: the app's comes from its join URL (wss on the
+		// Copy: the empty state's ENCORE_CORE_URL, the box's own address: the app's comes from its join URL (wss on the
 		// fixture's https box), the prototype's is its Wi-Fi address. It takes the app's, so the line wraps the same.
-		proto: ['.list .item .tx > b + small', 'p.note > code:first-of-type'],
-		app: ['.list .machine', 'p.note > code:first-of-type'],
-		// The prototype's own build note on where each fact comes from.
-		protoDrop: ['.list + p.note'],
+		proto: ['p.note > code:first-of-type', ...ADMIN_WHO],
+		app: ['p.note > code:first-of-type', ...ADMIN_WHO],
 		protoCopy: [
 			[
 				'p.note > code:first-of-type',
 				'ws://192.168.1.20:3000/ws?role=worker',
 				'wss://encore.example.local/ws?role=worker'
-			],
-			// The masked machine line without its hostname, so it wraps to as many lines as the app's.
-			...NO_HOST('.list .item .tx > b + small')
+			]
 		]
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
@@ -672,12 +681,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Masked: a hidden warning's line, which names the room as each side's seed does and the time by each side's clock
 	// (the app's fixture is hidden 9 min before now, the prototype's before its fixed 22:05).
 	'A-06': {
-		proto: ['.setr[href="#metrics/fails"] .status', '[aria-labelledby="hid"] .setr small'],
-		app: ['.glance a[href*="#fails"] .tag', '.hid .item small'],
-		// The failed song's swap: no spec line names the song the singer picks next (01 §8 `fail.admin`).
+		proto: ['.setr[href="#metrics/fails"] .status', '[aria-labelledby="hid"] .setr small', ...ADMIN_WHO],
+		app: ['.glance a[href*="#fails"] .tag', '.hid .item small', ...ADMIN_WHO],
+		// The failed song's swap: the box doesn't send which song the singer picked next.
 		protoCopy: [
 			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
-			['.ck .bd > p', ' (Wonderwall, which is ready.)', '', 'at=late']
+			['.ck .bd > p', ', picked Wonderwall', '', 'at=late']
 		]
 	},
 	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
@@ -729,18 +738,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// phone's model row: C13's select row (SettingsRow) ends in its value, as every phone Settings row does, where the
 	// prototype's puts the value under the name.
 	'A-09': {
-		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]'],
-		app: ['.cards .line', '.cards .phone'],
-		// The prototype's API note, a review aid.
-		protoDrop: ['.setgrp > p.fn.note', QS_READOUT],
+		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', ...ADMIN_WHO],
+		app: ['.cards .line', '.cards .phone', ...ADMIN_WHO],
+		protoDrop: [QS_READOUT],
 		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
 		// Better already rank them (less text).
 		protoCopy: [
 			['#s-stemsModel option', 'Demucs htdemucs · Fast, good', 'HT-Demucs'],
 			['.qs output, .setr .val', 'Demucs htdemucs', 'HT-Demucs'],
-			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer'],
-			// The app's copy sets a typographic apostrophe.
-			['#ceil-h + small', "room's", 'room’s']
+			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer']
 		]
 	},
 	// A-23: a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts ends the log at the box's

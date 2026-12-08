@@ -125,7 +125,7 @@ test('AR-29: an admin 401 sends the admin to A-04, which says "Paste the key aga
 	expect(res.ok).toBe(false);
 	expect(hrefs).toEqual(['/admin/sign-in?expired=1&next=%2Fadmin%2Flibrary%3Fq%3Da']);
 	expect(expiredSignInHref('/admin')).toBe('/admin/sign-in?expired=1&next=%2Fadmin');
-	expect(admin.admin.signIn.expiredLine).toContain('Paste the key again');
+	expect(admin.admin.signIn.expiredTitle).toBe('Your session ran out');
 	// D-46: a phone that joined the room is 403 admin_only without its admin session, and signs in the same way.
 	await adminRequest(
 		'/api/admin/x',

@@ -1,13 +1,16 @@
 // A-09 Model profile's pure parts: the usage words, the Rooms ceilings and "no online worker has this model".
 import { expect, test } from 'bun:test';
-import { CEILINGS, noneHave, usageText } from '$lib/admin/profile';
+import { CEILINGS, noneHave, usageDiffers, usageParts } from '$lib/admin/profile';
 import type { Worker } from '$lib/contract/state';
 
-test('A-09-AT-01: a line says how many workers use it and how many changed it; none saved is "No workers yet"', () => {
-	expect(usageText({ using: 2, of: 3, changed: 1 })).toBe('2 of 3 workers use this · 1 changed');
-	expect(usageText({ using: 3, of: 3, changed: 0 })).toBe('3 of 3 workers use this');
-	expect(usageText({ using: 0, of: 0, changed: 0 })).toBe('No workers yet');
-	expect(usageText(undefined)).toBe('No workers yet');
+test('A-09-AT-01, R5-105: a line says how many workers use it and changed it, only when they differ', () => {
+	expect(usageParts({ using: 2, of: 3, changed: 1 }).join('')).toBe('2 of 3 workers use this · 1 changed');
+	expect(usageParts({ using: 2, of: 3, changed: 0 })).toEqual(['2 of 3', ' workers use this', '']);
+	expect(usageDiffers({ using: 2, of: 3, changed: 0 })).toBe(true);
+	expect(usageDiffers({ using: 3, of: 3, changed: 1 })).toBe(true);
+	expect(usageDiffers({ using: 3, of: 3, changed: 0 })).toBe(false);
+	expect(usageDiffers({ using: 0, of: 0, changed: 0 })).toBe(false);
+	expect(usageDiffers(undefined)).toBe(false);
 });
 
 test('A-09 §7: the Rooms choices map to maxQualityRank null, 20 and 10', () => {

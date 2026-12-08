@@ -11,11 +11,13 @@
 		footnote?: string;
 		/** Makes the card a `role="radiogroup"` with this name, for `kind: 'radio'` rows. */
 		radiogroup?: string;
-		/** Dims every row after the first, the switch that turned them off (A-08's job turned off, admin.css `.off`). */
+		/** Dims every row after the first (A-08's job turned off, admin.css `.off`). */
 		dimmed?: boolean;
+		/** Drawn at the header's end, after the title (A-08's job switch, R5-100). */
+		head?: Snippet;
 		children: Snippet;
 	}
-	let { title, info, footnote, radiogroup, dimmed = false, children }: Props = $props();
+	let { title, info, footnote, radiogroup, dimmed = false, head, children }: Props = $props();
 
 	const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 	function onkeydown(e: KeyboardEvent) {
@@ -32,7 +34,9 @@
 </script>
 
 <div class="setgrp">
-	{#if title && info}<h3><InfoPop label={title} text={info} /></h3>{:else if title}<h3>{title}</h3>{/if}
+	{#if title && head}<h3 class="tgh"><span>{title}</span>{@render head()}</h3>
+	{:else if title && info}<h3><InfoPop label={title} text={info} /></h3>
+	{:else if title}<h3>{title}</h3>{/if}
 	{#if radiogroup}
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="setcard" role="radiogroup" aria-label={radiogroup} onkeydown={onkeydown}>{@render children()}</div>
@@ -53,6 +57,12 @@
 		padding: 0 var(--enc-space-base);
 		font-size: var(--enc-font-size-phone-label);
 		color: var(--enc-color-text-secondary);
+	}
+	h3.tgh {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-md);
 	}
 	/* Both prototypes keep every `p` to the reading measure (admin.css, app.css), the footnote too. */
 	.fn {

@@ -1,11 +1,10 @@
-<!-- 00-shell §6 / A-07 §4 WorkerRow: one worker as a link to its page. Device badge, name and id, the machine line,
-  its status, what it's doing now, the jobs it does, and the badges that need a look. The end badges and the chevron
+<!-- 00-shell §6 / A-07 §4 WorkerRow: one worker as a link to its page. Device badge, name and id, its status, what
+  it's doing now, the jobs it does, and the changed-settings badge; the machine facts are its page's (R5-99). The end and the chevron
   sit at the row's end, wrapping to their own line when the text needs the width. `compact` is the drawer's. -->
 <script lang="ts">
 	import type { JobType, Worker } from '$lib/contract/state';
 	import { t } from '$lib/copy/en-admin';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
-	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
@@ -38,9 +37,6 @@
 		if (worker.status === 'working') return { kind: 'ok', text: w.status.working };
 		return { kind: 'ok', text: w.status.idle };
 	});
-	const machine = $derived(
-		w.machine(worker.machine.host, worker.machine.cpus, worker.machine.memGb, worker.device.gpu, worker.device.gpuMemGb)
-	);
 	const doing = $derived(worker.now ? w.doing[baseJob(worker.now.kind)] : null);
 	const offline = $derived(worker.status === 'offline');
 </script>
@@ -51,7 +47,6 @@
 		<DeviceBadge kind={worker.device.kind} />
 		<span class="body">
 			<span class="who"><b class="name">{worker.name}</b> <small class="id">{worker.id}</small></span>
-			<span class="machine">{machine}</span>
 			<span class="state"><StatusChip {...status} /></span>
 			<!-- w.now's words, the song's title in italics as the prototype's `<i>`. -->
 			{#if doing && worker.now && !compact}<span class="now"
@@ -73,7 +68,6 @@
 			{/if}
 		</span>
 		<span class="end">
-			{#if modelMissing}<Tag variant="warn" icon={Alert} label={w.badge.missing} />{/if}
 			{#if differs > 0}<Tag variant="info" label={w.badge.changed(differs)} />{/if}
 			<span class="chev" aria-hidden="true"><Back /></span>
 		</span>
@@ -141,7 +135,6 @@
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
 	}
-	.machine,
 	.now {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);

@@ -13,7 +13,7 @@
 
 	const w = t.admin.workers;
 	const list = $derived(sortWorkers(s.workerList));
-	const sub = $derived(list.length ? workersSummary(list, s.queue) : w.intro);
+	const sub = $derived(list.length ? workersSummary(list, s.queue) : undefined);
 	const blocked = $derived(s.blocked.map((j) => t.admin.queue.jobs[j]).join(w.blocked.or));
 	const url = $derived(workerCoreUrl(s.box?.joinUrl ?? ''));
 	const tail = $derived(s.box?.workerTokenTail ?? null);
@@ -28,7 +28,6 @@
 				<Alert aria-hidden="true" />
 				<div>
 					<b>{w.blocked.title(blocked)}</b>
-					<p>{w.blocked.line}</p>
 				</div>
 			</div>
 		{/if}
@@ -85,10 +84,6 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-status-error-text);
-	}
-	.banner p {
-		margin: var(--enc-space-3xs) 0 0;
-		font-size: var(--enc-font-size-phone-small);
 	}
 	.card {
 		display: grid;

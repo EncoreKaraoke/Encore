@@ -64,7 +64,8 @@ test("A-24-AT-02: at late, Livin' on a Prayer says fail.admin for Kai, the words
 	const banner = page.locator('[data-part="cant"] p');
 	await expect(banner).toHaveText([sentence]);
 	await page.goto('/admin?at=late');
-	await expect(page.getByText(sentence + t.admin.home.needs.failed.tail)).toBeVisible();
+	// A-06's line is the lean one (fail.ts `failLine`), not A-24's sentence.
+	await expect(page.getByText('Split the voice on Stage GPU: out of memory · Kai kept their spot')).toBeVisible();
 });
 
 test('A-24-AT-03, AT-04, AT-08: at 320 at 130 % each attempt is a card, the error two lines with a tap, Re-make in view', async ({

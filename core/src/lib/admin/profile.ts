@@ -7,11 +7,16 @@ import type { Worker } from '$lib/contract/state';
 
 const p = t.admin.profile;
 
-/** "2 of 3 workers use this · 1 changed", or "No workers yet" with none saved. */
-export function usageText(u: ProfileUsage | undefined): string {
-	if (!u || u.of === 0) return p.noWorkers;
-	return p.uses(u.using, u.of) + (u.changed ? p.changed(u.changed) : '');
-}
+/** R5-105: a line's usage shows only when the workers differ (some use another, or changed it). */
+export const usageDiffers = (u: ProfileUsage | undefined): u is ProfileUsage =>
+	Boolean(u && u.of > 0 && (u.using !== u.of || u.changed > 0));
+
+/** "2 of 3", " workers use this" (for screen readers only) and " · 1 changed", the three parts the line draws. */
+export const usageParts = (u: ProfileUsage): [string, string, string] => [
+	p.uses(u.using, u.of),
+	p.usesTail,
+	u.changed ? p.changed(u.changed) : ''
+];
 
 const rankOf = (model: string) => SEPARATOR_ENGINES.flatMap((e) => e.models).find((m) => m.id === model)?.rank ?? null;
 

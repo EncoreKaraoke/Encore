@@ -158,9 +158,7 @@ test('ADM-SH-03 expiry: a revoked session goes back through sign-in, with the ba
 	const refused = await page.request.get('/api/admin/workers');
 	expect(refused.status()).toBe(401);
 	await page.goto('/admin/sign-in?expired=1&next=%2Fadmin%3Fat%3Dtheo');
-	await expect(page.getByRole('status').filter({ hasText: 'You were signed out' })).toContainText(
-		'Your admin session ran out. Paste the key again, or open the admin link from the log.'
-	);
+	await expect(page.getByRole('status').filter({ hasText: 'Your session ran out' })).toBeVisible();
 
 	// A wrong key first: the one message, the field marked.
 	const field = page.getByLabel('Admin key');
@@ -168,9 +166,7 @@ test('ADM-SH-03 expiry: a revoked session goes back through sign-in, with the ba
 	await expect(field).toHaveAttribute('autocomplete', 'off');
 	await field.fill('wrong');
 	await page.getByRole('button', { name: 'Sign in' }).click();
-	await expect(page.getByRole('alert')).toHaveText(
-		"That's not the admin key. Check you copied all of it, or open the admin link from the log."
-	);
+	await expect(page.getByRole('alert')).toHaveText("That's not the admin key.");
 	await expect(field).toHaveAttribute('aria-invalid', 'true');
 
 	await field.fill(TEST_HOST_KEY);
@@ -198,7 +194,7 @@ test('A-20-AT-02: Sign out everywhere lands on plain sign-in, never the session-
 	await expect(page.getByRole('heading', { name: 'Server admin' })).toBeVisible();
 	await page.waitForLoadState('networkidle');
 	expect(page.url()).toBe(`${world.baseURL}/admin/sign-in`);
-	await expect(page.getByRole('status').filter({ hasText: 'You were signed out' })).toHaveCount(0);
+	await expect(page.getByRole('status').filter({ hasText: 'Your session ran out' })).toHaveCount(0);
 });
 
 test('A-20: Sign out everywhere ends the session but its reply is lost → the session-ran-out sign-in, not a dead page', async ({

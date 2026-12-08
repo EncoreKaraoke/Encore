@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy/en-admin';
 	import { t as shared } from '$lib/copy';
-	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -102,7 +102,6 @@
 		{#if guest}
 			<h1 id="door-title">{s.guest.title}</h1>
 			<p>{s.guest.p1}</p>
-			<p>{s.guest.p2}</p>
 			<p class="note">{s.guest.note(data.adminName ?? s.guest.someone)}</p>
 			<div class="btns">
 				<Button variant="primary" href={resolve('/')}><Back aria-hidden="true" />{s.guest.back}</Button>
@@ -118,13 +117,11 @@
 		{:else}
 			<header>
 				<h1 id="door-title">{s.title}</h1>
-				<p class="intro">{s.sub}</p>
 			</header>
 			{#if expired}
 				<Alert variant="warn" role="status" class="banner">
 					<Clock aria-hidden="true" />
 					<AlertTitle>{s.expiredTitle}</AlertTitle>
-					<AlertDescription>{s.expiredLine}</AlertDescription>
 				</Alert>
 			{/if}
 			<!-- `post`, and the key field has no `name`: a submit sends nothing, never a URL. Sign in stays off until the page
@@ -164,7 +161,6 @@
 				>
 			</form>
 			<p><a class="help" href={resolve('/admin/key')}>{s.help}</a></p>
-			<p class="note">{s.note}</p>
 		{/if}
 	</section>
 </div>
@@ -209,13 +205,14 @@
 		border-style: solid;
 		padding: var(--enc-space-sm) var(--enc-space-md);
 	}
-	/* Its line is the prototype's `p`, at the body's line height, not the alert description's tighter one. */
-	.card :global([data-slot='alert'].banner [data-slot='alert-description']) {
-		line-height: inherit;
+	/* Its title alone: the icon takes one row, not Alert's two (no empty row gap), set down to the title's line. */
+	.card :global([data-slot='alert'].banner > svg) {
+		grid-row: auto;
+		margin-top: var(--enc-space-3xs);
 	}
-	.intro,
 	.note {
 		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
 	}
 	/* §3's 320 row and AT-08: at 320 the card fills the page's own width from its top, padded space.base, so Sign in is
 	   in view without scrolling at 130 % text. */
@@ -227,9 +224,6 @@
 		.card {
 			padding: var(--enc-space-base);
 		}
-	}
-	.note {
-		font-size: var(--enc-font-size-phone-small);
 	}
 	label {
 		font-weight: var(--enc-font-weight-semibold);

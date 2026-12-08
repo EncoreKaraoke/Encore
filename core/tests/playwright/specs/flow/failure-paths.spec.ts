@@ -105,7 +105,7 @@ test.describe('A song fails', () => {
 		const { needsYou } = await adminHome(world, browser);
 		const row = needsYou.locator('li.row', { hasText: needs.failed.title(song) }).first();
 		await expect(row).toBeVisible({ timeout: 30_000 });
-		await expect(row).toContainText(needs.failed.job.stems);
+		await expect(row).toContainText(adminEn.admin.home.making.job.stems);
 		await expect(row).toContainText('Kai');
 		await expect(row).toContainText(needs.failed.fix);
 	});

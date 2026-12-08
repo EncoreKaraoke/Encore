@@ -5,7 +5,6 @@ import { ADMIN_STATES, adminFixture, type AdminState } from '$lib/admin/fixtures
 import { firstRun, glance, hiddenFor, hiddenTag, needsRows } from '$lib/admin/home';
 import { pulse } from '$lib/admin/pulse';
 import type { NeedsYouItem } from '$lib/contract/state';
-import { t as tp } from '$lib/copy';
 import { t } from '$lib/copy/en-admin';
 
 const NOW = Date.parse('2026-12-04T22:05:00Z');
@@ -19,7 +18,7 @@ test('A-06-AT-01: the default box: Old mini is offline, with its last-seen time 
 	expect(rows.map((r) => r.title)).toEqual(['Old mini is offline', '3 lyrics problems reported']);
 	expect(rows[0]).toMatchObject({
 		level: 'warn',
-		line: 'Last seen 2 h 6 min ago. Its settings are kept for when it comes back.',
+		line: 'Last seen 2 h 6 min ago',
 		fixes: [{ kind: 'link', label: 'Open Old mini', href: '/admin/workers/old-mini' }]
 	});
 	expect(rows[0]!.checkId).toBeUndefined();
@@ -35,15 +34,12 @@ test('A-06-AT-01: Kai’s Livin’ on a Prayer is being made at 20 % on Stage GP
 	expect(box([], 'duet').room).toMatchObject({ hostName: 'Alex', host: { by: { singerId: 'alex' } } });
 });
 
-test('A-06-AT-02: ?at=late: the failed-song row says fail.admin for Kai, then what happens next, and links its log', () => {
+test('A-06-AT-02: ?at=late: the failed-song row says where it failed and that Kai kept their spot, and links its log', () => {
 	const b = box([], 'late');
 	expect(b.queue.running).toEqual([]);
 	const row = rowsOf(b).find((r) => r.level === 'info')!;
 	expect(row.title).toBe("Livin' on a Prayer couldn't be made");
-	expect(row.line).toBe(
-		tp.fail.admin("Livin' on a Prayer", 'split the voice', 'Stage GPU', 'out of memory', 'Kai') +
-			' Nothing else happens to it until you re-make it.'
-	);
+	expect(row.line).toBe('Split the voice on Stage GPU: out of memory · Kai kept their spot');
 	expect(row.fixes).toEqual([{ kind: 'link', label: 'Open its log', href: '/admin/metrics/livin-prayer' }]);
 });
 
@@ -56,18 +52,14 @@ test('a failed song nobody was waiting for says so', () => {
 		at: new Date(NOW).toISOString()
 	};
 	const [row] = needsRows({ needsYou: [item], workers: [], storage: null, openReports: 0, now: NOW });
-	expect(row!.line).toBe(
-		"Bohemian Rhapsody failed at split the voice on Stage GPU (stopped as hung). Nobody was waiting for it; phones show it as Can't make tonight. Nothing else happens to it until you re-make it."
-	);
+	expect(row!.line).toBe('Split the voice on Stage GPU: stopped: no progress for 10 min · nobody was waiting');
 });
 
 test('A-06-AT-05: ?state=asked: "Sam asked about Making new songs", with Open Workers and Mark as seen; seen, it leaves', () => {
 	const b = box(['asked']);
 	const ask = rowsOf(b).find((r) => r.id === 'ask-make')!;
 	expect(ask.title).toBe('Sam asked about Making new songs');
-	expect(ask.line).toBe(
-		'2 min ago, from Room settings › Ready for tonight. Their phone shows "Not ready · Asked" until it\'s fixed.'
-	);
+	expect(ask.line).toBe('2 min ago');
 	expect(ask.fixes.map((f) => f.kind)).toEqual(['link', 'seen']);
 	const seen = b.needsYou.map((i) => (i.id === 'ask-make' ? { ...i, seen: true } : i));
 	expect(rowsOf({ ...b, needsYou: seen }).map((r) => r.id)).not.toContain('ask-make');
@@ -106,9 +98,7 @@ test('§5 order: no maker first, each worker in list order, storage, http, TV ex
 		'Sam asked about Making new songs',
 		'2 lyrics problems reported'
 	]);
-	expect(rows.find((r) => r.title.startsWith('Kitchen'))!.line).toBe(
-		'BS-RoFormer is not on this worker, so it takes no stem jobs until you pick one it has.'
-	);
+	expect(rows.find((r) => r.title.startsWith('Kitchen'))!.line).toBe("BS-RoFormer isn't on this worker");
 	expect(rows.find((r) => r.title.startsWith('TV'))!.line).toBe(
 		'Living room TV · 22:01. Turn it back on to try again.'
 	);
@@ -132,16 +122,16 @@ test('TV extra off: the row names the extra, never its copy key (A-25 §8)', () 
 	expect(title('glow-flicker')).not.toContain('glow-flicker');
 });
 
-test('no worker: the box.maker sentences, and its fix is How to start a worker', () => {
+test('no worker: the title alone, and its fix is How to start a worker', () => {
 	const [row] = rowsOf(box(['first']));
 	expect(row).toMatchObject({ level: 'no', title: 'No worker connected', checkId: 'make' });
-	expect(row!.line).toBe(`${tp.box.maker.admin} Ready songs still play. Guests see "${tp.box.maker.phone}"`);
+	expect(row!.line).toBe('');
 	expect(row!.fixes[0]).toMatchObject({ label: 'How to start a worker', href: '/admin/workers' });
 });
 
 test('storage low: the free GB and where saving stops', () => {
 	const row = rowsOf(box(['storagelow'])).find((r) => r.checkId === 'space')!;
-	expect(row.line).toBe('Only 1.9 GB left under the cap. New songs stop being saved at 1 GB. Ready songs still play.');
+	expect(row.line).toBe('1.9 GB left · new songs stop at 1 GB');
 });
 
 test('A-06-AT-03/04: the hidden tag names who hid it and as what: the admin before a host, the host after', () => {

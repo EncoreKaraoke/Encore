@@ -24,7 +24,7 @@
 			<a class="back" href={resolve('/admin/sign-in')}><Back aria-hidden="true" />{k.backSignedOut}</a>
 		{/if}
 		<h1 tabindex="-1">{k.title}</h1>
-		<p class="intro">{k.sub[0]}<code>{k.sub[1]}</code>{k.sub[2]}</p>
+		<p class="intro">{k.sub}</p>
 	</header>
 
 	<section aria-labelledby="key-s1">
@@ -50,9 +50,7 @@
 	<section aria-labelledby="key-s3">
 		<h2 id="key-s3">{k.s3.title}</h2>
 		<div class="card">
-			<p>
-				{k.s3.line[0]}<code>{k.s3.line[1]}</code>{k.s3.line[2]}<code>{k.s3.line[3]}</code>{k.s3.line[4]}
-			</p>
+			<p>{k.s3.line}</p>
 			<CommandBlock id="key-c3" text={k.s3.cmd} />
 		</div>
 	</section>

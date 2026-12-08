@@ -55,12 +55,12 @@ test('A-07-AT-02, AT-04: no worker: the command copies, the token reads only "--
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: world.baseURL });
 	await page.goto('/admin/workers?state=first');
 	await expect(page.getByRole('heading', { level: 2, name: w.empty.title })).toBeVisible();
-	await expect(page.getByText(w.intro, { exact: true })).toBeVisible();
+	await expect(page.getByText(w.empty.line, { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: t.admin.copy.label }).click();
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(w.empty.cmd);
 	await expect(page.locator('.note code').last()).toHaveText('---- 7f3a');
 	// With no worker at all the pill says so; the page has no banner (as the prototype).
-	await expect(page.getByText(w.blocked.line)).toHaveCount(0);
+	await expect(page.getByRole('status').filter({ hasText: /^No online worker/ })).toHaveCount(0);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-first-p390.png'), fullPage: true });
 });
 
@@ -74,7 +74,7 @@ test('A-07-AT-04: the one online worker doesn’t split voices: the red banner, 
 		await page.goto('/admin/workers');
 		await expect(rows(page)).toHaveCount(1);
 		const banner = page.getByRole('status').filter({ hasText: w.blocked.title(t.admin.queue.jobs.stems) });
-		await expect(banner).toContainText(w.blocked.line);
+		await expect(banner).toHaveText(w.blocked.title(t.admin.queue.jobs.stems));
 		const box = page.getByRole('navigation', { name: t.admin.shell.tabsLabel }).getByRole('link', { name: /^Box/ });
 		await expect(box).toContainText(t.admin.shell.dot.cantMake);
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-blocked-p390.png'), fullPage: true });
@@ -120,7 +120,8 @@ test('A-07-AT-03: model missing reads on Kitchen laptop, and the nav says "2 to 
 	const page = await admin(world, browser, LAPTOP);
 	await page.goto('/admin/workers?state=missing');
 	await expect(row(page, 'kitchen-laptop')).toContainText(w.status.missing);
-	await expect(row(page, 'kitchen-laptop')).toContainText(w.badge.missing);
+	// R5-99: the status says it, so the row has no badge for it.
+	await expect(row(page, 'kitchen-laptop')).not.toContainText("Can't run its model");
 	const nav = page.getByRole('navigation', { name: t.admin.shell.navLabel });
 	await expect(nav.getByRole('link', { name: /^Workers/ })).toContainText(t.admin.shell.badge.toCheck(2));
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-missing-l1280.png'), fullPage: true });

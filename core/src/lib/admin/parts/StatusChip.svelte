@@ -18,8 +18,10 @@
 		kind: StatusKind;
 		text: string;
 		spinner?: boolean;
+		/** R5-104: the normal case is the icon alone; `text` is still read (admin.js `okMark`). */
+		iconOnly?: boolean;
 	}
-	let { kind, text, spinner = false }: StatusChipProps = $props();
+	let { kind, text, spinner = false, iconOnly = false }: StatusChipProps = $props();
 
 	const LOOK: Record<StatusKind, { variant: TagVariant; icon: Component }> = {
 		ok: { variant: 'ok', icon: Check },
@@ -32,7 +34,11 @@
 </script>
 
 <span class="chip" data-kind={kind}>
-	<Tag variant={look.variant} icon={spinner ? Spinner : look.icon} label={text} />
+	{#if iconOnly}
+		<span class="bare"><look.icon aria-hidden="true" /><span class="vh">{text}</span></span>
+	{:else}
+		<Tag variant={look.variant} icon={spinner ? Spinner : look.icon} label={text} />
+	{/if}
 </span>
 
 <style>
@@ -45,5 +51,15 @@
 	.chip :global(.tag) {
 		white-space: normal;
 		overflow-wrap: anywhere;
+	}
+	/* admin.css `.status.ok`: the bare tick, no plate. shortcut: only `ok` is drawn bare; give the others their colour
+	   here if one ever is. */
+	.bare {
+		display: inline-flex;
+		color: var(--enc-color-status-ok-fg);
+	}
+	.bare :global(svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
 	}
 </style>
