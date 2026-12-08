@@ -264,8 +264,10 @@ interface TreeLayer {
 	backendNodeId?: number;
 }
 
-/** Whether a layer's node paints an opaque box (an opaque background colour at full opacity), and its name. The
- *  alpha is read in any colour syntax: `rgba(…, a)`, or `/ a` in `rgb()`, `oklch()`, `color()` and the rest. */
+/** Whether a layer's node paints an opaque box, and its name. At full opacity, the box is opaque when its background
+ *  colour is, when its background image is a gradient whose every stop is, or when a child does the same over the whole
+ *  box (#3639). The alpha is read in any colour syntax: `rgba(…, a)`, or `/ a` in `rgb()`, `oklch()`, `color()` and
+ *  the rest. shortcut: a `url()` image is not counted, since its pixels' alpha can't be read from its style. */
 async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opaque: boolean; label: string }> {
 	const r = (await cdp.send('DOM.resolveNode', { backendNodeId }).catch(() => null)) as {
 		object?: { objectId?: string };
@@ -292,12 +294,30 @@ async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opa
 				const bg = alpha(html.backgroundColor) > 0 ? html.backgroundColor : body.backgroundColor;
 				return { opaque: html.opacity === '1' && alpha(bg) === 1, label: '<#document>' };
 			}
-			const s = getComputedStyle(this);
-			const cls = typeof this.className === 'string' && this.className ? '.' + this.className.split(' ')[0] : '';
-			return {
-				opaque: s.opacity === '1' && alpha(s.backgroundColor) === 1,
-				label: '<' + this.localName + cls + '>'
+			// A gradient is opaque when each of its stops is: the colours, as computed, are rgb()/rgba() or color().
+			const gradient = (img) => {
+				if (!/^(repeating-)?(linear|radial|conic)-gradient\\(/.test(img) || img.includes('url(')) return false;
+				const stops = img.match(/(rgba?|color|oklch|oklab|lab|lch|hsla?|hwb)\\([^()]*\\)/g) ?? [];
+				return stops.length > 0 && stops.every((c) => alpha(c) === 1);
 			};
+			const paints = (el) => {
+				const s = getComputedStyle(el);
+				return alpha(s.backgroundColor) === 1 || (s.backgroundImage !== 'none' && gradient(s.backgroundImage));
+			};
+			// A box is covered when it paints itself, or a shown child at full opacity covers all of it and is covered.
+			const covered = (el, depth) => {
+				if (getComputedStyle(el).opacity !== '1') return false;
+				if (paints(el)) return true;
+				if (depth === 0) return false;
+				const r = el.getBoundingClientRect();
+				return [...el.children].some((c) => {
+					const b = c.getBoundingClientRect();
+					const over = b.left <= r.left + 0.5 && b.top <= r.top + 0.5 && b.right >= r.right - 0.5 && b.bottom >= r.bottom - 0.5;
+					return over && c.checkVisibility({ visibilityProperty: true }) && covered(c, depth - 1);
+				});
+			};
+			const cls = typeof this.className === 'string' && this.className ? '.' + this.className.split(' ')[0] : '';
+			return { opaque: covered(this, 3), label: '<' + this.localName + cls + '>' };
 		}`,
 			returnByValue: true
 		})
@@ -310,12 +330,18 @@ async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opa
 	return res.result.value ?? described();
 }
 
+/** The page's `__tvFinished(n)`, exposed once per page, calling the tvOverdraw run that set it last. */
+const finishHooks = new WeakMap<Page, (n: number) => void>();
+async function onFinished(page: Page, fn: (n: number) => void): Promise<void> {
+	if (!finishHooks.has(page)) await page.exposeFunction('__tvFinished', (n: number) => finishHooks.get(page)?.(n));
+	finishHooks.set(page, fn);
+}
+
 /** TV-71: at every layer-tree change while it samples, the drawn layers' area ≤ `maxViewports` full screens, and every
  *  layer over `largeLayerFraction` of the screen opaque. TV-73: an element whose animations have all finished holds
- *  no layer of its own. The tree's sizes are CSS px, so the full screen is the viewport at any DPR. Off until #2148
- *  (BUDGETS_ON), as tvBudget's counts. shortcut: TV-73 reads the layer tree once sampling ends, not 1 frame after
- *  each `finish`; a layer kept past its animation shows in both, one let go a frame late only in the stricter read
- *  (#3639). */
+ *  no layer of its own one frame after the last one's `finish`: the tree read then, and the last tree for an element
+ *  that finished before the tree was watched. The tree's sizes are CSS px, so the full screen is the viewport at any
+ *  DPR. Off until #2148 (BUDGETS_ON), as tvBudget's counts. */
 export async function tvOverdraw(
 	page: Page,
 	/** `strict`: fail with the budgets off too, for the seeded self-test. */
@@ -326,19 +352,34 @@ export async function tvOverdraw(
 		void (BUDGETS_ON || o.strict ? out.push(msg) : console.log(`tvOverdraw reported only: ${msg}`));
 	const at = `${o.state} at ${o.rate}× CPU`;
 	const { maxViewports, largeLayerFraction } = TV_BUDGETS.overdraw;
-	// Each animation that finishes with none left on its element marks it, a frame later, for TV-73.
+	// TV-73: the layers each mark saw, by the mark's number; a mark is an element whose last animation finished.
+	const atMark = new Map<number, Set<number>>();
+	let last: TreeLayer[] = [];
+	const layeredIn = (tree: TreeLayer[]) =>
+		new Set(tree.filter((l) => l.parentLayerId && l.backendNodeId).map((l) => l.backendNodeId!));
+	// Before the first tree comes there is nothing to read: such a mark is judged by the last tree.
+	await onFinished(page, (n) => void (last.length && atMark.set(n, layeredIn(last))));
+	// Each animation that finishes with none left on its element marks it once the next frame has drawn (the frame
+	// after the one that ran the finish), and tells this side, which keeps the layer tree as it stands then.
 	await page.evaluate(() => {
 		const seen = new WeakSet<Animation>();
+		let n = 0;
+		const tell = (window as unknown as { __tvFinished: (n: number) => void }).__tvFinished;
 		const watch = () => {
 			for (const a of document.getAnimations()) {
 				if (seen.has(a)) continue;
 				seen.add(a);
 				a.finished
 					.then(() =>
-						requestAnimationFrame(() => {
-							const el = (a.effect as KeyframeEffect | null)?.target;
-							if (el && !el.getAnimations().length) el.setAttribute('data-tv-finished', '');
-						})
+						requestAnimationFrame(() =>
+							requestAnimationFrame(() => {
+								const el = (a.effect as KeyframeEffect | null)?.target;
+								if (!el || el.getAnimations().length) return;
+								el.setAttribute('data-tv-finished', '');
+								el.setAttribute(`data-tv-fin-${++n}`, '');
+								tell(n);
+							})
+						)
 					)
 					.catch(() => {});
 			}
@@ -349,7 +390,6 @@ export async function tvOverdraw(
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: o.rate });
 	let peak = 0;
-	let last: TreeLayer[] = [];
 	// The full screen in the layer tree's CSS px: Chromium's root layer reports 0 × 0.
 	const vp = page.viewportSize() ?? TV_VIEWPORT;
 	const full = vp.width * vp.height;
@@ -392,8 +432,10 @@ export async function tvOverdraw(
 	if (peak > maxViewports) over(`overdraw: ${peak.toFixed(2)} full screens of layers, over ${maxViewports}, ${at}`);
 	for (const what of big.values())
 		over(`overdraw: ${what} over ${largeLayerFraction * 100} % of the screen isn't opaque, ${at}`);
-	// TV-73: the finished elements that still own a layer in the last tree.
-	const layered = new Set(last.filter((l) => l.parentLayerId && l.backendNodeId).map((l) => l.backendNodeId!));
+	// TV-73: the finished elements that owned a layer a frame after a finish, or (marked before the tree was watched)
+	// still own one in the last tree.
+	await onFinished(page, () => {});
+	const layered = layeredIn(last);
 	const { root } = (await cdp.send('DOM.getDocument', { depth: -1 })) as { root: { nodeId: number } };
 	const { nodeIds } = (await cdp.send('DOM.querySelectorAll', {
 		nodeId: root.nodeId,
@@ -403,10 +445,12 @@ export async function tvOverdraw(
 		const { node } = (await cdp.send('DOM.describeNode', { nodeId })) as {
 			node: { backendNodeId: number; localName: string; attributes?: string[] };
 		};
-		if (!layered.has(node.backendNodeId)) continue;
 		const a = node.attributes ?? [];
+		const marks = a.filter((x, i) => i % 2 === 0 && x.startsWith('data-tv-fin-')).map((x) => Number(x.slice(12)));
+		const late = marks.some((m) => atMark.get(m)?.has(node.backendNodeId));
+		if (!late && !marks.every((m) => !atMark.has(m) && layered.has(node.backendNodeId))) continue;
 		const cls = a.includes('class') ? `.${(a[a.indexOf('class') + 1] ?? '').split(/\s+/)[0]}` : '';
-		over(`layers: <${node.localName}${cls}> holds a layer after its animation finished, ${at}`);
+		over(`layers: <${node.localName}${cls}> holds a layer a frame after its animation finished, ${at}`);
 	}
 	o.testInfo?.annotations.push({
 		type: TV_METRICS,
@@ -633,6 +677,28 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 }
 
 // ── TVS-38a tvDamage ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** T-04's `ly:line` marks for tvDamage: at every row swap of the lyric stack (a row in or out, or a row's role moving
+ *  up), in the swap's task, and at every lit-row handover: a wipe made on a row, as a two-row line's second row takes
+ *  over, or dropped, as a row's last word ends before the next line comes (#3560). */
+export const markLines = (page: Page) =>
+	page.evaluate(() => {
+		const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
+		new MutationObserver((records) => {
+			if (records.some((r) => r.type === 'childList' || r.attributeName === 'data-role')) performance.mark('ly:line');
+		}).observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-role'] });
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+			if (this.matches('.ly-wipe')) performance.mark('ly:line');
+			return animate.apply(this, args);
+		};
+		const cancel = Animation.prototype.cancel;
+		Animation.prototype.cancel = function (this: Animation) {
+			const on = this.effect instanceof KeyframeEffect ? this.effect.target : null;
+			if (on?.matches('.ly-wipe')) performance.mark('ly:line');
+			return cancel.call(this);
+		};
+	});
 
 /** `[data-damage-exempt]` kinds and their paint rate caps per second (TV-74); undefined is unlimited. */
 const EXEMPT_CAP: Record<string, number | undefined> = {
