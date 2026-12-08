@@ -10,7 +10,8 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, ApiOk, SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
+	import type { SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
+	import { api } from '$lib/party/api';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -48,18 +49,13 @@
 		if (!next || more) return;
 		const p = first;
 		more = true;
-		try {
-			const q = new URLSearchParams({ cursor: next, ...(f === 'ready' ? { f } : {}) });
-			const res = await fetch(`/api/room/shelves/${shelf}?${q}`);
-			const body = (await res.json()) as ApiOk<ShelfPage> | ApiError;
-			if (p !== first || !body.ok) return;
-			rows = joinPages(rows, body.data.songs);
-			next = body.data.next;
-		} catch {
-			// The sentinel asks again when it next comes into view.
-		} finally {
-			more = false;
-		}
+		const q = new URLSearchParams({ cursor: next, ...(f === 'ready' ? { f } : {}) });
+		const body = await api.get<ShelfPage>(`/api/room/shelves/${shelf}?${q}`);
+		more = false;
+		// On a failure the sentinel asks again when it next comes into view.
+		if (p !== first || !body.ok) return;
+		rows = joinPages(rows, body.data.songs);
+		next = body.data.next;
 	}
 
 	// The next page is asked for once the last rows come near (G-07 §5), so the list never stops at 50.

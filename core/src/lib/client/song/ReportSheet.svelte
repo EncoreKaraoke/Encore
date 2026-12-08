@@ -6,31 +6,26 @@
 	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, ApiOk, SongDetail } from '$lib/contract';
+	import { request } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { REASONS, reportBody, sentFrom, type Reason } from './report';
+	import { songName, type SongName } from './detail';
 
 	// `line`: the lyric line on screen when the guest opened this from their song (/turn); sent, never shown.
 	let { id, line = null, onclose }: { id: string; line?: string | null; onclose: () => void } = $props();
 	const r = t.song.report;
 
 	// The sub line names the song: the store's copy when it has one, else the detail's (D-36).
-	let named = $state<{ title: string; artist: string } | null>(null);
+	let named = $state<SongName | null>(null);
 	$effect(() => {
 		const asked = id;
-		const known = party.songs.get(asked);
-		if (known) named = { title: known.title, artist: known.artist };
-		else
-			void fetch(`/api/songs/${encodeURIComponent(asked)}`)
-				.then((res) => res.json() as Promise<ApiOk<SongDetail> | ApiError>)
-				.then((b) => {
-					if (b.ok && asked === id) named = { title: b.data.song.title, artist: b.data.song.artist };
-				})
-				.catch(() => {});
+		void songName(asked).then((n) => {
+			if (asked === id) named = n;
+		});
 	});
 
 	let reason = $state<Reason | null>(null);
@@ -65,20 +60,14 @@
 		sending = true;
 		const ctl = new AbortController();
 		const timer = setTimeout(() => ctl.abort(), 10_000);
-		try {
-			const res = await fetch(`/api/songs/${encodeURIComponent(id)}/lyrics-report`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(reportBody(reason, note, line)),
-				signal: ctl.signal
-			});
-			outcome = sentFrom(res.status) ? 'sent' : 'failed';
-		} catch {
-			outcome = 'failed';
-		} finally {
-			clearTimeout(timer);
-			sending = false;
-		}
+		const res = await request(`/api/songs/${encodeURIComponent(id)}/lyrics-report`, {
+			method: 'POST',
+			body: JSON.stringify(reportBody(reason, note, line)),
+			signal: ctl.signal
+		});
+		clearTimeout(timer);
+		sending = false;
+		outcome = sentFrom(res) ? 'sent' : 'failed';
 	}
 </script>
 
