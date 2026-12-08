@@ -476,7 +476,8 @@ const H08_TOAST =
 // At a phone, the prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
 const C10_ONLY = 'EncoreUI-Assets#25';
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
-const C10_PACKED = "the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
+const C10_PACKED =
+	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
 const G10_CENTRED =
 	"the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
 const G21_PANEL =
