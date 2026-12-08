@@ -1,6 +1,8 @@
 <!-- G-28 Sing together, the invite's answer at `/duet/[mediaId]?invite=…`: who asked, the song, and when their turn
   is; Sing with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
-  turn removed, answered on your other phone) is the No invites state. Offline both wait disabled with the reason. -->
+  turn removed, answered on your other phone) is the No invites state. Offline both wait disabled with the reason.
+  The time left is the kit's CountdownChip; at 0:00 no answer counts as Not this time, so the sheet closes with its
+  toast (core plays the turn solo and tells the inviter the same, duet-expiry.ts). -->
 <script lang="ts" module>
 	/** Declines held for their toast's Undo, by turn; outlives the sheet, so a yes from a reopened one cancels it. */
 	// Plain bookkeeping, never rendered.
@@ -21,21 +23,15 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
+	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
 	import { inviteFor } from './duet';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
-	// Ticks once at the invite's expiry, so a sheet left open turns into No invites when it runs out.
-	let nowMs = $state(Date.now());
-	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, nowMs));
-	$effect(() => {
-		const until = turn?.duet?.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN;
-		if (!Number.isFinite(until)) return;
-		const timer = setTimeout(() => (nowMs = Date.now()), Math.max(0, until - Date.now()) + 50);
-		return () => clearTimeout(timer);
-	});
+	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, Date.now()));
+	const expiresAt = $derived(turn?.duet?.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN);
 	/** `duet.accept` refused (it ran out on the way): the No invites state, saying so. */
 	let expired = $state(false);
 	const live = $derived(turn && !expired ? turn : null);
@@ -84,6 +80,14 @@
 		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId) });
 		onclose();
 	}
+
+	/** 0:00 with no answer is Not this time (lean review 5): the same toast, with no Undo, since nothing is left to take
+	 *  back; core's own expiry sends nothing to wait for. An answer already on its way keeps the sheet. */
+	function ranOut(): void {
+		if (!live || answering) return;
+		toast.info(t.toast.duet.toldNo(name));
+		onclose();
+	}
 </script>
 
 <ResponsiveSheet
@@ -99,7 +103,13 @@
 		{#if live && inviter}
 			{@const when = t.duet.invite.when(name, live.etaMin ?? 0)}
 			<div class="inv">
-				<span class="who"><SingerChip person={inviter} size="lg" showHost /></span>
+				<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, as C-25's. -->
+				<div class="chiprow">
+					<SingerChip person={inviter} size="lg" showHost />{#if Number.isFinite(expiresAt)}<CountdownChip
+							expiresAt={expiresAt}
+							onexpire={ranOut}
+						/>{/if}
+				</div>
 				{#if song}
 					<p class="song" data-region="invite-song">
 						<span class="art"
@@ -140,8 +150,12 @@
 {/snippet}
 
 <style>
-	.who {
-		display: block;
+	/* The prototype's `.chiprow`. */
+	.chiprow {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
 	}
 	/* The prototype's sheet body spacing between the chip, the song, the when box and the caption. */
 	.inv {

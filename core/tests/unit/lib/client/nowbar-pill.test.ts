@@ -198,6 +198,20 @@ describe('the right side and the edge', () => {
 		expect(pill({ ...base, me: next, getReady: false })).toMatchObject({ action: 'clap', tone: 'next' });
 		expect(pill({ ...base, me: next, getReady: false, now: null }).action).toBeNull();
 	});
+	test("R5-26: over Waiting or On deck, which say your place, line 2 drops it, and You're next isn't loud", () => {
+		const onTurn = { started: true, toFix: 0, onTurn: true };
+		expect(l2({ room: onTurn, me: third })).toBe('');
+		expect(pill({ ...base, room: onTurn, me: next, getReady: false })).toMatchObject({
+			line1: en.nowbar.line1('Theo', 'Mr Brightside'),
+			tone: null,
+			signLine1: false,
+			action: 'clap'
+		});
+		expect(l2({ room: onTurn, me: third, connection: 'reconnecting' })).toBe(en.nowbar.reconnecting);
+		// Out of the line, and your own song, keep their line 2.
+		expect(l2({ room: onTurn, me: { kind: 'out' } })).toBe(en.nowbar.outKept);
+		expect(l2({ room: onTurn, me: singing })).toBe(en.nowbar.singingLeft('2:14'));
+	});
 	test('the accessible name carries both lines and opens the line when you are in it', () => {
 		expect(pill({ ...base, me: third })).toMatchObject({
 			aria: en.nowbar.pillAria('Theo', 'Mr Brightside', en.nowbar.you3rd(3, 10)),

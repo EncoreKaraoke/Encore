@@ -110,6 +110,55 @@ test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?i
 	});
 });
 
+test('G-28 (#3706): the time left ticks down as m:ss, and 0:00 with no answer is Not this time', async ({ room }) => {
+	const { guest } = await room.open('theo', {
+		guest: '/duet/islands?invite=t-priya&state=invite',
+		host: '/search',
+		tv: '/tv'
+	});
+	const page = guest.page;
+	// A fresh page, so the chip ticks on the test's clock from its start.
+	await page.clock.install();
+	await page.reload();
+	await room.load('theo', 'invite');
+	const invite = page.locator(INVITE);
+	const chip = invite.getByRole('timer');
+	// The fixture's ask runs out 2 minutes after it's made; the chip rounds up, so it reads 0:00 only at the end.
+	await expect(chip).toHaveText(/^(2:00|1:59)$/);
+	const left = async () => (await chip.innerText()).trim();
+	// G28_SHOTS=<dir> also writes a frame at each step, for the PR's GIF; any other run writes none.
+	let frame = 0;
+	const shot = async (label: string) => {
+		const dir = process.env.G28_SHOTS;
+		if (dir) await page.screenshot({ path: `${dir}/countdown-${String(frame++).padStart(2, '0')}-${label}.png` });
+	};
+	const start = await left();
+	const samples = [start];
+	await shot('0s');
+	for (const [i, ms] of [1_000, 59_000, 58_000].entries()) {
+		await page.clock.runFor(ms);
+		samples.push(await left());
+		await shot(`${[1, 60, 118][i]}s`);
+	}
+	const at = (s: string) => Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]);
+	// Each sample is the start less the time run (1 s, 1 min, then 1:58 in), give or take the one second the chip's
+	// tick can trail the clock by.
+	const ran = [0, 1, 60, 118];
+	test.info().annotations.push({ type: 'samples', description: samples.map((s, i) => `${ran[i]}s=${s}`).join(' ') });
+	samples.forEach((s, i) => expect(at(start) - at(s), `${s} at ${ran[i]} s`).toBeGreaterThanOrEqual(ran[i] - 1));
+	samples.forEach((s, i) => expect(at(start) - at(s), `${s} at ${ran[i]} s`).toBeLessThanOrEqual(ran[i]));
+	await expect(chip).toHaveAttribute('aria-label', `Expires in ${samples[3]}`);
+	// The last seconds one at a time, up to the close.
+	for (let s = 119; s <= 122 && (await invite.count()) > 0; s++) {
+		await page.clock.runFor(1_000);
+		await shot(`${s}s`);
+	}
+	await expect(invite).toHaveCount(0);
+	await shot('closed');
+	await expect(page.getByText('Told Priya: not this time.', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+});
+
 // AT-04's frames, prototype beside app: G28_SHOTS=<dir> writes them; any other run skips this.
 // shortcut: the parity project's app side skips every (client) pair until its harness joins a phone, so the pairs
 // (`#who/islands`, `#invite`) are compared from these frames for now.
