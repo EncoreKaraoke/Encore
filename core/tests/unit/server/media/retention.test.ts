@@ -523,31 +523,31 @@ describe('forgetEvicted (what the boot eviction pass clears on the row)', () => 
 	it('is what the boot eviction pass in boot-passes.ts calls on every evicted song, before persisting it', () => {
 		// The pass needs a whole catalog to run, so the wiring is pinned as a source scan (as boot-maintenance.test.ts).
 		// evictSong's own order is covered in evicted-song-ready.test.ts.
-		const app = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = app.slice(app.indexOf("name: 'derived eviction'"), app.indexOf("name: 'local library scan'"));
+		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
+		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
 		expect(pass).toMatch(/evictUnlessKept\(live, \{ jobs, upsert: \(m\) => mediaRepo\.upsert\(m\), edits \}\)/);
 		expect(pass).toMatch(/if \(bytes === null\) continue;/);
 	});
 
 	it('lists the fix documents ONCE per pass, not once per song (#1279 review: quadratic at boot)', () => {
-		const app = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = app.slice(app.indexOf("name: 'derived eviction'"), app.indexOf("name: 'local library scan'"));
+		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
+		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
 		expect(pass.match(/editRefsByMedia\(\)/g)).toHaveLength(1);
 		expect(pass.indexOf('editRefsByMedia()')).toBeLessThan(pass.indexOf('derivedBytesOfAll('));
 		expect(pass).not.toMatch(/editRefsOnDisk/);
 	});
 
 	it('counts the library in slices, never in one synchronous map (#1297: 28 s blocked at 3,000 songs)', () => {
-		const app = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = app.slice(app.indexOf("name: 'derived eviction'"), app.indexOf("name: 'local library scan'"));
+		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
+		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
 		expect(pass).toContain('await derivedBytesOfAll(ready, edits)');
 		expect(pass).not.toMatch(/derivedBytesOf\(/);
 	});
 
 	it('plans from Keep read in order behind queued writes, never a bare read', () => {
 		// The pass's planning read; the read at the act itself is behaviour-tested on evictUnlessKept in sidecar.test.ts.
-		const app = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = app.slice(app.indexOf("name: 'derived eviction'"), app.indexOf("name: 'local library scan'"));
+		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
+		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
 		// The pass hands the in-order read to `evictionCandidates`, which reads each song's sidecar through it.
 		expect(pass).toMatch(/evictionCandidates\([\s\S]*?,\s*readSidecarInOrder\s*\)/);
 		expect(pass).not.toMatch(/\breadSidecar\b/);
