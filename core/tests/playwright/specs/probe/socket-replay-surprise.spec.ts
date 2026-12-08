@@ -6,7 +6,7 @@ import { WebSocket } from 'ws';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startCore, type Core } from '../../world/core';
+import { adminGet, startCore, type Core } from '../../world/core';
 import { HELLO } from '../../world/frames';
 import { seedDemoLibrary } from '../../world/seed';
 import { joinOverHttp } from '../../world/join';
@@ -45,7 +45,7 @@ const join_ = (name: string) => joinOverHttp(core.baseURL, name);
 
 async function readyLocal(q: string, cookie: string): Promise<string> {
 	for (let i = 0; i < 120; i++) {
-		const b = (await (await fetch(`${core.baseURL}/api/search?q=${q}`)).json()) as Record<
+		const b = (await (await adminGet(core.baseURL, `/api/search?q=${q}`)).json()) as Record<
 			string,
 			{ id: string; source: string }[]
 		>;

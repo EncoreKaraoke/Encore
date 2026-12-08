@@ -20,7 +20,7 @@ import { SEL } from '../../world/selectors';
 import { openBrowseFromHome, openLine, isJoined, transportTap } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { TEST_HOST_KEY } from '../../world/core';
+import { adminGet, TEST_HOST_KEY } from '../../world/core';
 
 // A real multi-character term: the remote does not search on a single character, so 'a' returns nothing and looks
 // exactly like a broken UI.
@@ -70,7 +70,7 @@ async function awaitDemoTrack(baseURL: string, timeout = 30_000): Promise<Search
 	const deadline = Date.now() + timeout;
 	let seen = 'nothing at all';
 	while (Date.now() < deadline) {
-		const res = await fetch(`${baseURL}/api/search?q=${encodeURIComponent(SEARCH_TERM)}`).catch(() => null);
+		const res = await adminGet(baseURL, `/api/search?q=${encodeURIComponent(SEARCH_TERM)}`).catch(() => null);
 		if (res?.ok) {
 			const body = (await res.json()) as { ready?: SearchRow[]; processing?: SearchRow[]; results?: SearchRow[] };
 			const rows = [...(body.ready ?? []), ...(body.processing ?? []), ...(body.results ?? [])];

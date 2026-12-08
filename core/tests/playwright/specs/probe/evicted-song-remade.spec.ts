@@ -7,6 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 import { playedMedia } from '../../world/media';
+import { adminGet } from '../../world/core';
 import { processTrack, queueReadyTrack, TRACKS } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
@@ -20,7 +21,7 @@ const audio = (tv: Page) =>
 		.catch(() => null);
 
 async function readyIds(baseURL: string): Promise<{ search: string[]; library: string[] }> {
-	const search = (await fetch(`${baseURL}/api/search?q=${track.q}&source=local`).then((r) => r.json())) as {
+	const search = (await adminGet(baseURL, `/api/search?q=${track.q}&source=local`).then((r) => r.json())) as {
 		ready?: { id: string }[];
 	};
 	const library = (await fetch(`${baseURL}/api/library`).then((r) => r.json())) as { library: { id: string }[] };

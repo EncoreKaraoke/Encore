@@ -433,6 +433,7 @@ export const t = keepDots({
 			everywhere: {
 				title: 'Sign out everywhere?',
 				body: (n: number) => `All ${n} admin sessions end, including this one.`,
+				bodyLogin: 'Your login is signed out on every phone and laptop, including this one. Admin key sessions stay.',
 				yes: 'Sign out everywhere',
 				done: 'Signed out everywhere'
 			},

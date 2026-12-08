@@ -973,7 +973,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   conflict the caller can resolve (a taken name, a song that is not processable); `404` is an unknown media
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
-  acquired, and `POST /api/admin/session` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
+  acquired, and `POST /api/admin/session` is how the host's is. `GET /api/search` asks the online sources and writes
+  their hits to the catalog, so it needs a joined singer, an admin, or (`ENCORE_FIXTURES=1` only) a caller on this
+  machine by its own name, and caps `q` at 100 characters (#3811). `GET` on `/api/library`, `/api/stats`,
   `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
   D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
@@ -1309,7 +1311,8 @@ changes nothing in the room (API-07).
   cookie (`400 bad_request` empty, `401 forbidden` wrong key, never a lockout). `GET /api/admin/session` →
   `{ signedIn, until?, via: 'key' | 'login' }`. `DELETE /api/admin/session` signs out this browser only
   (`409 stale`, `detail.via: 'login'`, for a login, which has no row); `DELETE /api/admin/sessions` deletes
-  every row (A-20's "Sign out everywhere"). Every other `/api/admin/*` route needs a session:
+  every row (A-20's "Sign out everywhere"); from a login it signs out that login's own phones instead and leaves
+  every key session, so a login never locks the key's owner out. Every other `/api/admin/*` route needs a session:
   `hooks.server.ts` refuses by matched route id (`needsAdmin`) and each handler calls `requireAdmin()` too,
   both through `adminRefused`: `401 not_joined` with no session at all, and `403 admin_only` to a joined phone, the
   room's host included (D-46). The admin UI sends either one to A-04 (`adminRequest`); the old screens read only
@@ -2347,7 +2350,8 @@ checked would not be the name sent. Only `X-Forwarded-Host` is a comma chain.
 
 - **`X-Forwarded-Host` and `X-Forwarded-Proto` count only with `ENCORE_TRUST_PROXY=1`**, here and in
   `public-origin.ts` (`requestHost`, `resolveOrigin`). Otherwise any client could send them. Behind a trusted proxy the
-  forwarded name is the one checked, so it must be on the list too.
+  forwarded name is the one checked, so it must be on the list too. Behind an HTTPS proxy, set `ENCORE_PUBLIC_ORIGIN`
+  or `ENCORE_TRUST_PROXY=1`: with neither, core sees plain HTTP and sets and clears its cookies without `Secure`.
 - **A `/ws` handshake with no `Origin` passes.** A browser always sends one on a WebSocket, so this is the worker
   (`ws://core:3000` in compose) or a script, which can send any `Host` anyway. An HTTP request with no `Origin` is
   still checked, because a browser's same-origin `GET` sends none.

@@ -188,7 +188,7 @@
 					kind: 'destructive',
 					confirm: {
 						title: a.everywhere.title,
-						body: a.everywhere.body(open ?? 1),
+						body: v.via === 'login' ? a.everywhere.bodyLogin : a.everywhere.body(open ?? 1),
 						confirmLabel: a.everywhere.yes,
 						danger: true,
 						onconfirm: signOutEverywhere

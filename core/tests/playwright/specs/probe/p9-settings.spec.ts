@@ -30,7 +30,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker, startObservingWorker } from '../../world/workers';
-import { startCore, TEST_HOST_KEY } from '../../world/core';
+import { adminGet, startCore, TEST_HOST_KEY } from '../../world/core';
 import { WebSocket } from 'ws';
 import { HELLO, deltasIn } from '../../world/frames';
 import { activeRoomCode, joinData } from '../../world/join';
@@ -159,7 +159,7 @@ interface SongRow {
  */
 async function rawLocalSong(world: World, query: string): Promise<SongRow> {
 	await world.awaitDemoTrack(query);
-	const body = (await (await fetch(`${world.baseURL}/api/search?q=${encodeURIComponent(query)}`)).json()) as {
+	const body = (await (await adminGet(world.baseURL, `/api/search?q=${encodeURIComponent(query)}`)).json()) as {
 		ready?: SongRow[];
 		processing?: SongRow[];
 		results?: SongRow[];
@@ -911,7 +911,7 @@ test('every host-only write refuses a guest and a cookieless caller, in every sp
 		}
 	}
 	// The song is still in the library, with no re-time queued.
-	const search = (await (await fetch(`${world.baseURL}/api/search?q=caroline`)).json()) as {
+	const search = (await (await adminGet(world.baseURL, '/api/search?q=caroline')).json()) as {
 		ready?: { id: string }[];
 		processing?: { id: string }[];
 		results?: { id: string }[];

@@ -28,6 +28,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { playedMedia, type MediaReading } from '../../world/media';
 import type { World } from '../../world/fixtures';
+import { adminGet } from '../../world/core';
 
 const SEARCH_TERM = 'caroline';
 
@@ -74,7 +75,7 @@ interface SearchGroups {
 }
 
 async function searchApi(baseURL: string): Promise<SearchGroups> {
-	const res = await fetch(`${baseURL}/api/search?q=${encodeURIComponent(SEARCH_TERM)}`).catch(() => null);
+	const res = await adminGet(baseURL, `/api/search?q=${encodeURIComponent(SEARCH_TERM)}`).catch(() => null);
 	return res?.ok ? ((await res.json()) as SearchGroups) : {};
 }
 

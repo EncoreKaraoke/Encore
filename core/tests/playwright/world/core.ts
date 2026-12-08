@@ -185,3 +185,23 @@ export async function startCore({ mediaDir, env = {}, dataDir: ownDir, internet 
 	await stop();
 	throw new Error(`core did not answer ${baseURL}/health within 45s.\n\n${output}`);
 }
+
+const adminCookies = new Map<string, string>();
+
+/** A GET as the admin, for a caller with no phone of its own: `/api/search` needs a session (#3811). Signs in with
+ *  the test key once per core; a 401 (a restarted core, or a new one on the same port) signs in again, once. */
+export async function adminGet(baseURL: string, path: string): Promise<Response> {
+	for (let fresh = !adminCookies.has(baseURL); ; fresh = true) {
+		if (fresh) {
+			const res = await fetch(`${baseURL}/api/admin/session`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ key: TEST_HOST_KEY })
+			});
+			if (res.status !== 200) throw new Error(`POST ${baseURL}/api/admin/session with the test key: ${res.status}`);
+			adminCookies.set(baseURL, (res.headers.get('set-cookie') ?? '').split(';')[0]!);
+		}
+		const res = await fetch(`${baseURL}${path}`, { headers: { cookie: adminCookies.get(baseURL)! } });
+		if (res.status !== 401 || fresh) return res;
+	}
+}
