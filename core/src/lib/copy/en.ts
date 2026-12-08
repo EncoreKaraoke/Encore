@@ -211,71 +211,62 @@ export const en = {
 			here: (n: number, singer?: string) => people(n) + ' here' + (singer ? ` · ${singer} is singing` : ''),
 			label: 'Your name',
 			placeholder: 'Your name',
-			help: 'Shows on the TV when you sing. Up to 16 letters.',
-			previewText: 'How the TV and the line show you.',
 			changeColour: 'Change colour',
 			cta: "I'm in",
-			needName: 'Type a name to carry on.',
+			needName: 'Type a name first',
 			clashTitle: (n: string) => `Is that you, ${n}?`,
 			clashBody: (n: string) => `Someone called ${n} is already here tonight.`,
 			clashMe: "That's me",
 			clashOther: "I'm someone else",
-			clashAdded: 'Added a letter so people can tell you apart. Change it if you like.',
+			clashAdded: 'Added a letter',
 			// "That's me" on a phone kept as someone else joins as them (the #2521 review): new string, no prototype text.
 			joinedAs: (n: string) => `You're in as ${n}`
 		},
 		colour: {
 			title: (n: string) => `Change colour, ${n}`,
-			body: 'We picked one nobody has. Your name always shows with it, so sharing a colour is fine.',
 			group: 'Your colour',
 			names: ['Pink', 'Cyan', 'Orange', 'Lilac', 'Lime', 'Gold', 'Tomato', 'Sky', 'Mint', 'Violet'],
-			slotLabel: (c: string, who?: string) => (who ? `${c}, ${who} has it too` : c),
-			previewText: 'This is how the TV and the line show you.'
+			slotLabel: (c: string, who?: string) => (who ? `${c}, ${who} has it too` : c)
 		},
 		finding: {
 			title: 'Finding the party…',
-			body: (p: string) => `Looking for ${p}. This takes a second or two.`,
+			body: (p: string) => `Looking for ${p}`,
 			slowTitle: 'Still looking…',
-			// R8 allowlist: names the app.
-			slowBody: 'The Wi-Fi may be slow. Encore keeps looking, or type the code from the TV.',
-			typeCode: 'Type the room code instead',
+			typeCode: 'Type the room code',
 			sr: 'Finding the party'
 		},
 		ended: {
 			title: 'This party has ended',
-			body: "Scan the TV's code if there's a new party.",
 			scan: 'Scan the TV again',
 			typeCode: 'Type a room code'
 		},
 		code: {
 			title: 'Room code',
-			body: "It's on the TV, next to the QR: 4 letters, then 2 numbers.",
 			label: 'Room code',
-			placeholder: '4 letters, 2 numbers',
+			// R5-04: a format example; screen readers hear `format`.
+			placeholder: 'ABCD 12',
+			format: '4 letters, then 2 numbers',
 			cta: 'Find the party',
 			needCode: 'Type the whole code',
 			wrongTitle: 'No party with that code',
 			wrongBody: 'Check the code on the TV and try again.',
 			expiredTitle: 'That code has changed',
-			expiredBody: 'Each party gets a new code. Scan the TV again, or type the code it shows now.',
+			expiredBody: 'Scan the TV again.',
 			back: 'Back'
 		},
 		back: {
-			lead: (p: string) => `Welcome back to ${p}`,
 			title: (n: string) => `Hi again, ${n}`,
-			body: 'Same name and colour as last time. Your playlists are here too.',
 			cta: 'Start singing',
-			login: 'Log in with a saved account'
+			login: 'Log in'
 		},
 		login: {
 			title: 'Log in on this phone',
-			body: 'Use the name and password you set on your other phone.',
 			name: 'Name',
 			password: 'Password',
 			cta: 'Log in',
 			busy: 'Logging in…',
 			errorTitle: 'Wrong name or password',
-			errorBody: 'Check both and try again. Passwords are case-sensitive.',
+			errorBody: 'Passwords are case-sensitive.',
 			needBoth: 'Type your name and password.',
 			done: (n: string) => `Logged in as ${n}. Your playlists are here.`,
 			// The host's one-time code (POST /api/account/reset), kept from the old join (ENC-JOIN-090); not in G-04's

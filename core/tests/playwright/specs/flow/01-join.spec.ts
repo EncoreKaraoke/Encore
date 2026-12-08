@@ -20,8 +20,8 @@ async function newPhone(world: World, browser: Browser): Promise<Page> {
 async function joinAs(page: Page, name: string): Promise<void> {
 	await expectScreen(page, 'G-01');
 	const cta = page.getByRole('button', { name: j.name.cta });
-	await expect(cta, 'Join stays off until a name is typed').toBeDisabled();
-	await expect(page.getByText(j.name.needName)).toBeVisible();
+	// R5-02 (P3): dimmed until a name is typed; its reason is a toast on a tap, not text beside it.
+	await expect(cta, 'Join stays off until a name is typed').toHaveAttribute('aria-disabled', 'true');
 	await page.getByLabel(j.name.label).fill(name);
 	await expect(cta).toBeEnabled();
 	await cta.click();
@@ -124,7 +124,6 @@ test('flow 01, a phone seen before: G-03 Welcome back; Not me is the name view; 
 	await priya.goto(`/join/${world.code}`);
 	await expectScreen(priya, 'G-03');
 	await expect(priya.getByRole('heading', { name: j.back.title('Priya') })).toBeVisible();
-	await expect(priya.getByText(j.back.body)).toBeVisible();
 	// Not me: the name view, empty, on the same URL.
 	await priya.getByRole('button', { name: j.name.clashOther }).click();
 	await expectScreen(priya, 'G-01');

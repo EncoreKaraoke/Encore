@@ -45,7 +45,7 @@
 	const l = t.join.login;
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 	const missing = $derived(resetting ? !name.trim() || !code.trim() || !password : !name.trim() || !password);
-	const reason = $derived(offline ? t.state.conn.wait : missing ? (resetting ? l.needAll : l.needBoth) : undefined);
+	const reason = $derived(missing ? (resetting ? l.needAll : l.needBoth) : undefined);
 
 	function useReset(on: boolean): void {
 		resetting = on;
@@ -69,7 +69,7 @@
 	});
 
 	async function submit(): Promise<void> {
-		if (busy || reason) return;
+		if (busy || reason || offline) return;
 		busy = true;
 		plate = null;
 		let res: Response;
@@ -116,7 +116,6 @@
 			void submit();
 		}}
 	>
-		{#if !resetting}<p class="intro">{l.body}</p>{/if}
 		<div class="field">
 			<label for="login-name">{t.join.login.name}</label>
 			<input
@@ -197,7 +196,8 @@
 			loading={busy}
 			loadingLabel={resetting ? l.resetCta : l.cta}
 			disabled={!!reason || busy}
-			disabledReason={reason}><Check aria-hidden="true" />{resetting ? l.resetCta : l.cta}</Button
+			disabledReason={reason}
+			offline={offline}><Check aria-hidden="true" />{resetting ? l.resetCta : l.cta}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>
@@ -206,9 +206,6 @@
 	.form {
 		display: grid;
 		gap: var(--enc-space-lg);
-	}
-	.intro {
-		margin: 0;
 	}
 	.field {
 		display: grid;

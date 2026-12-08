@@ -27,7 +27,8 @@
 	data-slot={person.slot}
 >
 	<i aria-hidden="true">{blank ? '' : personInitial(person)}</i>
-	<span class="name">{name}</span>
+	<!-- Less text (lean G-01): a blank chip is the swatch alone; "Your name" is still read out. -->
+	<span class="name" class:sr-only={blank}>{name}</span>
 	{#if person.away && !blank}<span class="away-word">{t.singer.away}</span>{/if}
 	{#if showHost && person.isHost && !blank}<span class="host">{t.singer.host}</span>{/if}
 </span>

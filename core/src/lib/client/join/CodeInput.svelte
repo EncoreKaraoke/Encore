@@ -15,6 +15,9 @@
 
 	let { value = $bindable(''), invalid, describedBy, placeholder, oncomplete }: CodeInputProps = $props();
 
+	// R5-04: the boxes show "ABCD 12"; a screen reader hears the format in words.
+	const formatId = $props.id();
+
 	// input-otp's own pattern check runs on `input`, too late to stop the character, so refuse it before it lands.
 	// Pastes carry no `data` here and go through pasteTransformer instead.
 	const pattern = new RegExp(CODE_PATTERN);
@@ -36,7 +39,7 @@
 		onComplete={(code: string) => oncomplete(code.toUpperCase())}
 		aria-label={t.join.code.label}
 		aria-invalid={invalid || undefined}
-		aria-describedby={describedBy}
+		aria-describedby={describedBy ? `${describedBy} ${formatId}` : formatId}
 		inputmode="text"
 		autocapitalize="characters"
 		autocomplete="off"
@@ -53,6 +56,7 @@
 		{/snippet}
 	</InputOTP.Root>
 	{#if placeholder && !value}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
+	<span id={formatId} hidden>{t.join.code.format}</span>
 </div>
 
 <style>

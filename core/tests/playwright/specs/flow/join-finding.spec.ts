@@ -18,33 +18,31 @@ async function phone(world: World, browser: Browser, reducedMotion: 'reduce' | '
 	return ctx.newPage();
 }
 
-test('G-01-AT-05: Finding the party… with a spinner and no form; Type the room code instead goes to /join', async ({
+test('G-01-AT-05: Finding the party… with a spinner and no form; Type the room code goes to /join', async ({
 	world,
 	browser
 }) => {
 	const page = await phone(world, browser);
 	await page.goto(`/join/${world.code}?state=join-finding`);
 	await expect(page.getByRole('heading', { name: 'Finding the party…' })).toBeVisible();
-	await expect(page.getByText(`Looking for ${world.code}. This takes a second or two.`)).toBeVisible();
+	await expect(page.getByText(`Looking for ${world.code}`, { exact: true })).toBeVisible();
 	await expect(page.getByRole('status', { name: 'Finding the party' })).toBeVisible();
 	await expect(page.getByLabel('Your name')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Type the room code instead' }).click();
+	await page.getByRole('button', { name: 'Type the room code' }).click();
 	await expect(page).toHaveURL(/\/join$/);
 	await page.context().close();
 });
 
-test('G-01-AT-05: Still looking… puts Type the room code instead first, as the main button', async ({
+test('G-01-AT-05: Still looking… puts Type the room code first, as the main button, with no line under the title', async ({
 	world,
 	browser
 }) => {
 	const page = await phone(world, browser);
 	await page.goto(`/join/${world.code}?state=join-slow`);
 	await expect(page.getByRole('heading', { name: 'Still looking…' })).toBeVisible();
-	await expect(
-		page.getByText('The Wi-Fi may be slow. Encore keeps looking, or type the code from the TV.')
-	).toBeVisible();
+	await expect(page.getByText('Looking for')).toHaveCount(0);
 	// The main button: the primary, at the action size (56), where Finding's quiet one is a 48 tap.
-	const box = await page.getByRole('button', { name: 'Type the room code instead' }).boundingBox();
+	const box = await page.getByRole('button', { name: 'Type the room code' }).boundingBox();
 	expect(box?.height).toBeGreaterThanOrEqual(56);
 	await page.context().close();
 });

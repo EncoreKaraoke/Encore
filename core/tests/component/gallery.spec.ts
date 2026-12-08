@@ -18,9 +18,9 @@ import {
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SURFACE: Record<FrameName, QualityOptions['surface']> = { phone: 'phone', wide: 'wide', tv: 'tv' };
-// The box's own address is data, not copy: C14 shows it beside the QR (02 C14, C-09). The two guest strings allowed
-// to name the app come from the catalogue (R8, OD-20).
-const ENCORE_ALLOWED = ['encore.local', t.state.error.body, t.join.finding.slowBody];
+// The box's own address is data, not copy: C14 shows it beside the QR (02 C14, C-09). The guest string allowed to
+// name the app comes from the catalogue (R8, OD-20).
+const ENCORE_ALLOWED = ['encore.local', t.state.error.body];
 
 // In order, in one worker: parallel workers would each boot a `vite dev` racing on the shared .svelte-kit output.
 test.describe.configure({ mode: 'default' });

@@ -114,6 +114,12 @@ describe('the lean copy (#3548)', () => {
 		expect(LEAN.has('G-06')).toBe(true);
 		expect(protoPath(find)).toBe(`lean/${find.proto}`);
 	});
+
+	test('each LEAN entry names a screen or a pair', async () => {
+		const { PAIRS } = await import('../../parity/pairs');
+		const names = new Set(PAIRS.flatMap((p) => [p.screen, `${p.screen} ${p.name}`]));
+		for (const entry of LEAN) expect(names.has(entry), entry).toBe(true);
+	});
 });
 
 describe('fontsFromCss', () => {

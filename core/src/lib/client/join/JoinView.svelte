@@ -188,9 +188,8 @@
 		});
 	});
 
-	// While a clash asks, its plate is the reason; a line under the button would only say it twice.
-	const disabledReason = $derived(offline ? t.state.conn.wait : !trimmed ? t.join.name.needName : undefined);
-	const blocked = $derived(!!disabledReason || !!clash);
+	// R5-02: an empty name says why on a tap (P3); while a clash asks, its plate is the reason, so I'm in just dims.
+	const needName = $derived(trimmed ? undefined : t.join.name.needName);
 
 	async function join(returning = false): Promise<void> {
 		if (joining || offline || (!returning && (!trimmed || clash))) return;
@@ -304,7 +303,7 @@
 </script>
 
 {#if data.view === 'ended'}
-	<MomentShell screen="G-01" icon={Moon} tone="late" title={t.join.ended.title} text={t.join.ended.body}>
+	<MomentShell screen="G-01" icon={Moon} tone="late" title={t.join.ended.title}>
 		{#snippet actions()}
 			<Button variant="primary" size="action" block onclick={toCode}
 				><Qr aria-hidden="true" />{t.join.ended.scan}</Button
@@ -352,12 +351,12 @@
 		<div class="col">
 			<ScreenBanner />
 			<div class="head back" data-region="moment-head">
-				{#if preview.party}<p class="lead">{t.join.back.lead(preview.party)}</p>{/if}
+				<!-- R5-07: the party's name alone; the sign below greets. -->
+				{#if preview.party}<p class="lead">{preview.party}</p>{/if}
 				<SingerChip person={you} size="lg" />
 				<h1 class="sign neon-text" tabindex="-1" bind:this={backHead} data-t={t.join.back.title(you.name)}>
 					{t.join.back.title(you.name)}
 				</h1>
-				<p class="lead">{t.join.back.body}</p>
 			</div>
 			{#if failed}
 				<Alert variant="error" role="alert" data-plate="error"
@@ -371,8 +370,7 @@
 					block
 					loading={joining}
 					loadingLabel={t.join.back.cta}
-					disabled={offline || joining}
-					disabledReason={offline ? t.state.conn.wait : undefined}
+					offline={offline}
 					onclick={() => void join(true)}><Mic aria-hidden="true" />{t.join.back.cta}</Button
 				>
 				<!-- While Start singing is on its way (its own loading state says so) these two do nothing, rather than
@@ -404,11 +402,9 @@
 						{t.join.colour.title(trimmed || t.singer.you)}
 					</h2>
 				</div>
-				<p class="muted">{t.join.colour.body}</p>
 				<SlotPicker bind:value={slot} taken={preview.taken} initial={trimmed} onchange={() => {}} />
 				<div class="preview">
 					<SingerChip person={me} size="lg" blank={!trimmed} />
-					<p>{t.join.colour.previewText}</p>
 				</div>
 			{:else}
 				<div class="head" data-region="moment-head">
@@ -431,10 +427,8 @@
 							autocapitalize="words"
 							enterkeyhint="go"
 							placeholder={t.join.name.placeholder}
-							aria-describedby="join-name-help"
 							readonly={joining}
 						/>
-						<p id="join-name-help" class="help">{t.join.name.help}</p>
 					</div>
 
 					{#if clash}
@@ -456,7 +450,6 @@
 					<div class="preview">
 						<SingerChip person={me} size="lg" blank={!trimmed} />
 						<p>
-							{t.join.name.previewText}
 							<button type="button" class="lnk" bind:this={colourLink} onclick={() => pushState('', { join: 'colour' })}
 								>{t.join.name.changeColour}</button
 							>
@@ -473,8 +466,10 @@
 					block
 					loading={joining}
 					loadingLabel={t.join.name.cta}
-					disabled={blocked || joining}
-					disabledReason={disabledReason}><Mic aria-hidden="true" />{t.join.name.cta}</Button
+					disabled={!!needName || !!clash || joining}
+					disabledReason={needName}
+					reasonToast
+					offline={offline}><Mic aria-hidden="true" />{t.join.name.cta}</Button
 				>
 			</div>
 		</form>
@@ -520,7 +515,7 @@
 	.head {
 		display: block;
 	}
-	/* G-03 §3: lead, chip, sign, body, from the top of the column. */
+	/* G-03 §3: lead, chip, sign, from the top of the column. */
 	.head.back {
 		display: grid;
 		justify-items: start;
@@ -531,8 +526,7 @@
 	.head.back .sign {
 		outline: none;
 	}
-	.lead,
-	.muted {
+	.lead {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-body);
@@ -596,7 +590,7 @@
 		--enc-glow-color: var(--enc-color-accent-cheer);
 		box-shadow: var(--enc-glow-sm);
 	}
-	/* The prototype's field (label, input, help) is `xs` apart; the field and the preview are the page's `lg`. */
+	/* The prototype's field (label, input) is `xs` apart; the field and the preview are the page's `lg`. */
 	.form {
 		display: grid;
 		gap: var(--enc-space-lg);
@@ -630,11 +624,6 @@
 	input:focus-visible {
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
 		border-color: var(--enc-color-accent-focus);
-	}
-	.help {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	.twin {
 		display: flex;

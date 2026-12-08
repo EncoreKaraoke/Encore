@@ -2564,13 +2564,13 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
     ended view and S-11 live there (G-01 is #1989).
   - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
     **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
-- **Find waits** until all 6 characters are in, saying "Type the whole code", and while offline ("Changes wait until
-  you're back"). Completing the code never submits; Enter does.
+- **Find waits** until all 6 characters are in, saying "Type the whole code". Offline it dims, and a tap shows
+  "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
 - **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`).
 - **Less text** (owner's rule): no visible "Room code" over the boxes, which the heading already says (it stays their
-  accessible name), and no "4 letters, 2 numbers" hint in them, which the intro already says. Pending EncoreUI's
-  answer; G-02 §3 and §8 still list both.
+  accessible name), and no intro: the boxes show "ABCD 12" (R5-04), and a screen reader hears "4 letters, then 2
+  numbers" as their description.
 - **Dev fixtures:** `?state=code-wrong` and `?state=code-expired` show the plates with no request, the expired one with
   empty boxes.
 
@@ -2582,14 +2582,14 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   "That code has changed" or "No party with that code" in place, each with a way back to G-02; the ended view (moon,
   late tone); S-11's full view. A server fault is S-02. The preview is read again every 15 s while the page shows.
 - **The name view:** "You're joining", the party's name as the sign, the live line, the field (16 at most, focused on
-  arrival), the preview chip (blank until a name is typed) and Change colour. I'm in waits for a name and while
-  offline, its reason linked.
+  arrival), the preview chip (blank until a name is typed) and Change colour. With no name, I'm in dims and a tap
+  says "Type a name first" (lean P3, R5-02); offline, a tap says "Reconnecting… try again in a moment".
 - **A clash** (the name matches one here tonight, ignoring case and spaces) shows "Is that you, …?" and holds I'm in;
   the plate is the reason. That's me joins as returning; I'm someone else adds " B", focused and selected, with the
   toast.
 - **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
-  takes any colour (D-27), each named under its swatch with who has it under that, and Back returns focus to Change
-  colour.
+  takes any colour (D-27), each named under its swatch with "Alex too" under a taken one (R5-03), and Back returns
+  focus to Change colour.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
   (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
@@ -2599,8 +2599,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   `/join`. Offline, Try again waits with its reason.
 - **That's me refused** (401) opens G-04's log in with the typed name.
 - **Finding the party…** (§5): the load streams the preview (`lookup`), and the page (`+page.svelte`) shows nothing
-  for 300 ms, then "Finding the party…" with a spinner and no form, then from 5 s "Still looking…" with Type the room
-  code instead as the main button. A read that fails (or a server fault) is Still looking too, and is tried again
+  for 300 ms, then "Finding the party…" with a spinner and no form, then from 5 s "Still looking…", with no line
+  under it, and Type the room code as the main button. A read that fails (or a server fault) is Still looking too, and is tried again
   after 3 s, doubling up to 30 s (`retryDelay`). Once the preview is in, the join itself is `client/join/JoinView.svelte`; a refetch keeps it on screen.
   `?state=join-finding` and `join-slow` hold those views on a fixture build.
 - **The party's sign flickers on** once, on a cold load's first render, under the `flicker-on` exception; never with
@@ -2610,27 +2610,27 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 ### Join: welcome back (G-03)
 
 The same URL as G-01. When the preview names this phone (`you`, from its own cookies only: a kept person's device,
-or tonight's singer), the page greets it first. It shows "Welcome back to …" (only once the room has a name), the
-chip with your name and colour, the sign "Hi again, …", the body, Start singing and I'm someone else. Focus starts on
+or tonight's singer), the page greets it first. It shows the party's name (only once the room has one, R5-07), the
+chip with your name and colour, the sign "Hi again, …", Start singing, I'm someone else and Log in. Focus starts on
 the sign.
 
 - **Start singing** is a returning join (`returning: true`). A device that no longer proves the person (401) or a
   name someone else took tonight (409) drops to G-01's name view with your name and colour kept
-  (`returnFallsToName`); the 409 shows the clash plate. Offline it waits, with its reason.
+  (`returnFallsToName`); the 409 shows the clash plate. Offline it dims, and a tap says why (lean P3).
 - **I'm someone else** opens G-01's name view on the same URL, empty, with the suggested colour, and adds no history
   entry. The device cookie stays until a new join succeeds.
 - **Dev fixtures:** `?state=returning` stands in for a recognised phone as Sam in slot 2, in fixture builds only
   (`server/fixture-returning.ts`).
-- **Log in with a saved account** opens G-04's sheet, its name filled with yours.
+- **Log in** (R5-08) opens G-04's sheet, its name filled with yours.
 
 ### Join: log in on this phone (G-04)
 
 A sheet over `/join/[code]` (`src/lib/client/join/LoginSheet.svelte`, the pure parts in `login.ts`), at the shallow
-URL `/join/[code]/login`. It opens from G-03's Log in with a saved account or G-01's refused That's me. A cold load of
+URL `/join/[code]/login`. It opens from G-03's Log in or G-01's refused That's me. A cold load of
 that URL renders the join page with the sheet open on the same entry, so closing it leaves `/join/[code]`.
 
 - **The form:** Name (filled in) and Password, with `username` / `current-password` autocomplete and no length rule.
-  Log in waits for both, and while offline.
+  Log in waits for both, saying why; offline it dims, and a tap says why (lean P3).
 - **Log in** posts `/api/account/login`. A wrong name or password is one plate ("Wrong name or password"), and the
   password is cleared and focused. A 429 is "Too many tries. Wait a minute." and Log in stays enabled. A request
   that gets no answer at all is "Couldn't save · Try again".

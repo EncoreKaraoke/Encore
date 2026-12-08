@@ -83,7 +83,7 @@ test('C-CODE-01: typed lower case lands upper case; a letter in box 5 or 6 is ig
 	const input = group.locator('input');
 	await expect(input).toHaveAttribute('inputmode', 'text');
 	await expect(input).toHaveAttribute('autocapitalize', 'characters');
-	await expect(row(page, 'code-empty').locator('.placeholder')).toHaveText('4 letters, 2 numbers');
+	await expect(row(page, 'code-empty').locator('.placeholder')).toHaveText('ABCD 12');
 	await input.focus();
 	await page.keyboard.type('pine4x2');
 	await expect(input).toHaveValue('PINE42');
@@ -109,7 +109,8 @@ test('02 C5: the invalid code links its error line; the six boxes fit a 320 px p
 	await open(page, { ...base, text: 130 });
 	const input = row(page, 'code-invalid').locator('input');
 	await expect(input).toHaveAttribute('aria-invalid', 'true');
-	await expect(input).toHaveAttribute('aria-describedby', 'c5-code-err');
+	// The error line first, then the format (R5-04).
+	await expect(input).toHaveAttribute('aria-describedby', /^c5-code-err \S+$/);
 	const slot = (s: string) => row(page, s).locator('[data-slot="input-otp-slot"]').first();
 	const border = (s: string) => slot(s).evaluate((el) => getComputedStyle(el).borderTopColor);
 	expect(await border('code-invalid')).not.toBe(await border('code-full'));

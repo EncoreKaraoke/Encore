@@ -97,16 +97,16 @@
 				{/if}
 				<h2 class="title">{t.join.code.title}</h2>
 			</div>
-			<p class="intro">{t.join.code.body}</p>
 		</div>
 
-		<!-- Less text (owner): no visible "Room code" over the boxes, which the heading already says, and no hint in them
-		  that repeats the intro's "4 letters, 2 numbers"; the boxes keep "Room code" as their accessible name. -->
+		<!-- Less text (owner): no visible "Room code" over the boxes, which the heading already says; the boxes keep it as
+		  their accessible name, and "ABCD 12" shows the format (R5-04). -->
 		<div class="field" data-region="code-form" bind:this={field}>
 			<CodeInput
 				bind:value={value}
 				invalid={!!shown}
 				describedBy={shown ? 'code-err' : undefined}
+				placeholder={t.join.code.placeholder}
 				oncomplete={() => {}}
 			/>
 			{#if shown}
@@ -126,9 +126,9 @@
 				block
 				loading={checking}
 				loadingLabel={t.join.code.cta}
-				disabled={!complete || offline || checking}
-				disabledReason={offline ? t.state.conn.wait : complete ? undefined : t.join.code.needCode}
-				><Check aria-hidden="true" />{t.join.code.cta}</Button
+				disabled={!complete || checking}
+				disabledReason={complete ? undefined : t.join.code.needCode}
+				offline={offline}><Check aria-hidden="true" />{t.join.code.cta}</Button
 			>
 		</div>
 	</form>
@@ -183,11 +183,6 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-tight);
-	}
-	.intro {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-body);
 	}
 	.field {
 		display: grid;

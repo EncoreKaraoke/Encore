@@ -16,7 +16,7 @@ async function openJoin(page: Page, q = '', size = { width: 390, height: 844 }) 
 }
 
 test.describe('previewed', () => {
-	test('less text: "Room code" is said once, as the heading, and names the boxes; no hint repeats the intro', async ({
+	test('less text: "Room code" is said once, as the heading, and names the boxes; "ABCD 12" shows the format (R5-04)', async ({
 		world,
 		browser
 	}) => {
@@ -26,7 +26,8 @@ test.describe('previewed', () => {
 		await expect(screen.getByText('Room code', { exact: true })).toHaveCount(1);
 		await expect(screen.getByRole('heading', { name: 'Room code' })).toBeVisible();
 		await expect(form(page).getByRole('group', { name: 'Room code' })).toBeVisible();
-		await expect(form(page).getByText('4 letters, 2 numbers')).toHaveCount(0);
+		await expect(form(page).locator('.placeholder')).toHaveText('ABCD 12');
+		await expect(form(page).locator('input')).toHaveAccessibleDescription('4 letters, then 2 numbers');
 		await page.context().close();
 	});
 
@@ -73,7 +74,9 @@ test.describe('previewed', () => {
 		await expect(plate).toContainText('No party with that code');
 		await expect(plate).toContainText('Check the code on the TV and try again.');
 		await expect(box(page)).toBeFocused();
-		await expect(box(page)).toHaveAttribute('aria-describedby', 'code-err');
+		// The plate first, then the format (R5-04).
+		await expect(box(page)).toHaveAttribute('aria-describedby', /^code-err \S+$/);
+		await expect(box(page)).toHaveAccessibleDescription(/^No party with that code.*4 letters, then 2 numbers$/);
 		await expect(page).toHaveURL(/\/join$/);
 		await page.keyboard.press('Backspace');
 		await expect(plate).toHaveCount(0);
