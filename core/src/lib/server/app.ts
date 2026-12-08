@@ -883,7 +883,7 @@ export function getApp(): EncoreApp {
 	};
 
 	// D-46: a merge a restart caught inside its Undo window runs now, as its timer would have.
-	settleMerges(db, app.people);
+	settleMerges(app);
 	// A restart drops every worker WS session, so an assigned/running row is orphaned. One-shot, before server.ts starts the reaper tick loop.
 	app.reaper.recoverOnBoot();
 	// A re-separation held for its song's turn when core stopped is held again, and swapped in once the turn ends (#1317).

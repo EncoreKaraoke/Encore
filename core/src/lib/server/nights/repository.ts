@@ -17,7 +17,7 @@ import {
 	type SQL
 } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { nightDiscards, nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
+import { nightDiscards, nightOptOuts, nights, performanceCheers, performances, rooms } from '../db/schema';
 import { ulid } from '../../contract';
 import { TONIGHT_NIGHT_ID } from '../../contract/nights';
 import type { PersonRef } from '../../contract/roles';
@@ -813,6 +813,12 @@ export class NightLog {
 		});
 	}
 
+	/** An account merge: who ended a close, in memory, is the surviving person (the stored rows move in the merge). */
+	movePerson(fromId: string, intoId: string): void {
+		for (const [roomId, by] of this.#closedBy)
+			if (by?.personId === fromId) this.#closedBy.set(roomId, { ...by, personId: intoId });
+	}
+
 	/** Delete me: every turn of the person, on any phone, their opt-out, and the record of whom they cheered (the
 	 *  counts on others' turns stay: a number, no one's data). */
 	forgetPerson(personId: string, singerIds: string[]): void {
@@ -849,11 +855,14 @@ export class NightLog {
 				? or(eq(performances.partnerPersonId, personId), inArray(performances.partnerSingerId, singerIds))
 				: eq(performances.partnerPersonId, personId);
 			tx.update(performances).set({ partnerSingerId: null, partnerPersonId: null }).where(asPartner).run();
-			// A night they ended stays the room's, no longer naming who ended it (#3826).
-			const endedBy = singerIds.length
-				? or(eq(nights.endedByPersonId, personId), inArray(nights.endedBySingerId, singerIds))
-				: eq(nights.endedByPersonId, personId);
-			tx.update(nights).set({ endedBySingerId: null, endedByPersonId: null }).where(endedBy).run();
+			// A night they ended stays the room's, no longer naming who ended it, nor does a room still in its Undo
+			// window (#3826).
+			for (const t of [nights, rooms]) {
+				const endedBy = singerIds.length
+					? or(eq(t.endedByPersonId, personId), inArray(t.endedBySingerId, singerIds))
+					: eq(t.endedByPersonId, personId);
+				tx.update(t).set({ endedBySingerId: null, endedByPersonId: null }).where(endedBy).run();
+			}
 		});
 		for (const [roomId, by] of this.#closedBy)
 			if (by && theirs(by.singerId, by.personId ?? null)) this.#closedBy.set(roomId, null);

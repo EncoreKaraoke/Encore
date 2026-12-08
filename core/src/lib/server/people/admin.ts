@@ -41,11 +41,13 @@ export function accountDeletes(app: EncoreApp): PendingDeletes {
 export function accountMerges(app: EncoreApp): PendingDeletes {
 	let held = mergeHolds.get(app);
 	if (!held) {
-		held = new PendingDeletes((fromId) => applyMerge(app.db, app.people, fromId));
+		held = new PendingDeletes((fromId) => applyMerge(app, fromId));
 		mergeHolds.set(app, held);
 	}
 	return held;
 }
+
+type MergeApp = Pick<EncoreApp, 'db' | 'people' | 'nights'>;
 
 function pendingMerge(db: DB, fromId: string) {
 	return db
@@ -55,18 +57,21 @@ function pendingMerge(db: DB, fromId: string) {
 		.get();
 }
 
-function applyMerge(db: DB, people: PeopleRepository, fromId: string): void {
+function applyMerge({ db, people, nights }: MergeApp, fromId: string): void {
 	const row = pendingMerge(db, fromId);
 	if (!row) return;
 	// Deleted meanwhile: nothing left to merge.
-	if (people.exists(fromId) && people.exists(row.intoPersonId)) people.merge(fromId, row.intoPersonId);
+	if (people.exists(fromId) && people.exists(row.intoPersonId)) {
+		people.merge(fromId, row.intoPersonId);
+		nights.movePerson(fromId, row.intoPersonId);
+	}
 	db.update(merges).set({ status: 'applied' }).where(eq(merges.id, row.id)).run();
 }
 
 /** Boot: a merge a restart caught inside its window is applied, as its timer would have. */
-export function settleMerges(db: DB, people: PeopleRepository): void {
-	const rows = db.select().from(merges).where(eq(merges.status, 'pending')).all();
-	for (const r of rows) applyMerge(db, people, r.personId);
+export function settleMerges(app: MergeApp): void {
+	const rows = app.db.select().from(merges).where(eq(merges.status, 'pending')).all();
+	for (const r of rows) applyMerge(app, r.personId);
 }
 
 /** Either side of a delete or merge still in its window. */

@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { people, personDevices, personLogins, playlists } from '../db/schema';
+import { accountMerges, people, personDevices, personLogins, playlists } from '../db/schema';
 import { hashToken } from '../singers/repository';
 import { movePersonRefs } from './person-refs';
 import { ulid, type Slot } from '../../contract';
@@ -216,11 +216,15 @@ export class PeopleRepository {
 			.map((row) => ({ ...asPerson(row), phones: row.phones, hasLogin: row.hasLogin }));
 	}
 
-	/** The person, every device and their login. Their nights are the caller's: see `forgetPerson`. */
+	/** The person, every device, their login and the record of any merge on either side. Their nights are the caller's:
+	 *  see `forgetPerson`. */
 	delete(personId: string): void {
 		this.#db.transaction((tx) => {
 			tx.delete(personDevices).where(eq(personDevices.personId, personId)).run();
 			tx.delete(personLogins).where(eq(personLogins.personId, personId)).run();
+			tx.delete(accountMerges)
+				.where(or(eq(accountMerges.personId, personId), eq(accountMerges.intoPersonId, personId)))
+				.run();
 			tx.delete(people).where(eq(people.id, personId)).run();
 		});
 	}

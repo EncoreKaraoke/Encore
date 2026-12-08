@@ -31,7 +31,8 @@ export const PERSON_REFS: readonly { column: Column; merge: 'move' | 'move-or-dr
 ];
 
 /** Person columns `PeopleRepository.merge` handles by name: the person row itself, the login (the survivor's wins),
- *  playlist ownership (keyed with `owner_kind`), and a waiting merge (a merge is refused while one waits). */
+ *  playlist ownership (keyed with `owner_kind`), and a waiting merge (a merge is refused while one waits). Delete me
+ *  removes each merge record naming the person (`PeopleRepository.delete`). */
 export const PERSON_REFS_BY_NAME = [
 	'people.id',
 	'person_logins.person_id',

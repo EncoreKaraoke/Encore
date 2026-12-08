@@ -335,7 +335,8 @@ test('#3826 a merge moves who ended the night: a turn End the night stopped, rec
 		},
 		{ keyChanges: 0, cheerers: new Map() }
 	);
-	expect(app.db.select().from(nights).all().map((n) => n.endedByPersonId)).toEqual([theo.id]);
+	const [night] = app.db.select().from(nights).all();
+	expect(night?.endedByPersonId).toBe(theo.id);
 });
 
 test('a merge that fails partway changes nothing (one transaction)', async () => {

@@ -78,7 +78,7 @@ function seed(db: ReturnType<typeof migratedDb>, personId: string) {
 		.run();
 	// End the night, still inside its Undo window.
 	db.insert(rooms)
-		.values({ id: 'r', code: 'ABCD', createdAt: T0, endedAt: T0, endedBySingerId: 'ana-old', endedByPersonId: personId })
+		.values({ id: 'r', code: 'ABCD', createdAt: T0, endedAt: T0, endedBySingerId: 'x', endedByPersonId: personId })
 		.run();
 	db.insert(accountMerges)
 		.values({ id: 'am1', personId: 'p-gone', intoPersonId: personId, payload: '{}', createdAt: T0, appliesAt: T0 })
