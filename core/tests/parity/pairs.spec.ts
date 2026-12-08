@@ -511,8 +511,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-09 default': { p390: A09_MODEL_ROW },
-	// The 320 phone at 100 % (A-12-AT-10's sizes): the same banner as its t130 mark (AXIS_KNOWN).
-	'A-12 With 1 report': { p320: A12_REPORT, p390: `${ROW_VALUE} (Move all the words)` },
+	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.

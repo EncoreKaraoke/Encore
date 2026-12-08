@@ -3263,7 +3263,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   file is reloaded at the room's playhead; only at its fail time is the song reported `failed`. Telemetry goes out
   as `tv:telemetry` frames.
 - **Bottom band, live:** with a `clock`, the progress is one linear WAAPI `scaleX` per segment (re-made only on a
-  pause, resume or seek; no transition, no style write, TV-69). The elapsed time and Get ready come from one 1 Hz
+  resume or seek; no transition, no style write, TV-69). Paused, it has no animation, so no layer: one inline `scaleX`
+  holds it where it stopped until the resume removes it (#3800). The elapsed time and Get ready come from one 1 Hz
   `frame.ts` callback that writes a text node and one attribute, each only when it changes. So T-04 has 2 frame
   users: the engine's 10 fps check and this (and a quiet stage a third, its 10 fps clock check).
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
