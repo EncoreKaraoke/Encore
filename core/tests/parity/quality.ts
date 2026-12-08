@@ -308,7 +308,8 @@ function scan(opts: Resolved): Failure[] {
 		for (let a: Element | null = el; a; a = a.parentElement) opacity *= Number(getComputedStyle(a).opacity);
 		const fg = rgba(s.color);
 		fg[3] *= opacity;
-		if (fg[3] === 0) continue;
+		// Drawn at under half an 8-bit step, it paints nothing (TV-74's unshown looks sit at 0.001, #3682).
+		if (fg[3] * 255 < 0.5) continue;
 		const bg = background(el);
 		const l1 = lum(over(fg, bg));
 		const l2 = lum(bg);
