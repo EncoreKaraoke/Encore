@@ -170,8 +170,9 @@ describe('fps', () => {
 		frames(600, 1000 / 60, 1);
 		expect(n.f10).toBe(100);
 		expect(n.f1).toBe(10);
-		// About one frame per call (held T-04's 60 a second were ~6 of them per call), never two pending at once.
-		expect(requests).toBeLessThanOrEqual(110);
+		// At most two frames per call, the early one and the due one (held T-04's 60 a second were ~6 per call), never two
+		// pending at once.
+		expect(requests).toBeLessThanOrEqual(220);
 		expect(maxPending).toBe(1);
 		expect(frameStats()).toEqual({ users: 2, scheduled: true });
 	});
