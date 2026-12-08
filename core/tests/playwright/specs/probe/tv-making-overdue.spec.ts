@@ -1,12 +1,12 @@
 // T-05 ONCE A SONG IS OVERDUE (#2154's TV switch): three songs are made first so the room has history, then Maya's
-// hangs on its stems step. T-05 opens on the history's "Usually about a minute."; once the step runs past its
+// hangs on its stems step. T-05 opens on the history's "About a minute"; once the step runs past its
 // estimate it says "Taking longer than usual." and drops the estimate (tv-lobby-wait's recipe, on the new TV).
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 
-/** Three songs made end to end, quickly: the fewest T-05's "Usually about…" is worked out from (SPEED_MIN_SONGS). */
+/** Three songs made end to end, quickly: the fewest T-05's "About…" is worked out from (SPEED_MIN_SONGS). */
 async function makeHistory(world: World): Promise<void> {
 	const quick = await startFakeWorker(world, { workerId: 'box', slowMs: 150, ranAsAsked: true });
 	const theo = await world.openPhone('Theo');
@@ -56,7 +56,7 @@ test("T-05 drops the history's estimate for the phone's overdue line", async ({ 
 		).toBeVisible({ timeout: 15_000 });
 
 		const foot = tv.locator('main.scene[data-screen="T-05"] .foot');
-		await expect(foot).toHaveText('Usually about a minute.', { timeout: 30_000 });
+		await expect(foot).toHaveText('About a minute', { timeout: 30_000 });
 		await tv.screenshot({ path: testInfo.outputPath('t05-usually.png') });
 		await expect(foot).toHaveText('Taking longer than usual.', { timeout: 135_000 });
 		await tv.screenshot({ path: testInfo.outputPath('t05-overdue.png') });

@@ -326,12 +326,12 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('paused').getByText('Paused by')).toHaveCount(0);
 	await expect(s('paused').locator('.beat')).toHaveCount(0);
 	await expect(s('no-lyrics')).toContainText('Sing your heart out');
-	await expect(s('no-lyrics')).toContainText('No lyrics for this one.');
+	await expect(s('no-lyrics')).toContainText('No lyrics');
 	await expect(s('slow-network').locator('.tag')).toHaveText('Catching up');
 	await expect(s('reconnecting').locator('.tag')).toHaveText('Reconnecting...');
 	await expectJoined(s('room-notice'));
 	await expect(s('room-notice').locator('.title')).toHaveCount(0);
-	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet. Pick a song on your phone.');
+	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
 	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');

@@ -110,6 +110,9 @@ describe('the lean copy (#3548)', () => {
 		const pinned = { screen: 'G-29', name: 'default', proto: 'prototypes/app/client/index.html#you' };
 		expect(isLean(pinned)).toBe(false);
 		expect(protoPath(pinned)).toBe(pinned.proto);
+		const tvPair = { screen: 'T-02', name: 'Next up (peak)', proto: 'prototypes/app/tv/index.html?at=jo#T-02' };
+		expect(LEAN.has('T-16')).toBe(true);
+		expect(protoPath(tvPair)).toBe(`lean/${tvPair.proto}`);
 		const find = { screen: 'G-06', name: 'No match', proto: 'prototypes/app/client/index.html#search/zzpop' };
 		expect(LEAN.has('G-06')).toBe(true);
 		expect(protoPath(find)).toBe(`lean/${find.proto}`);

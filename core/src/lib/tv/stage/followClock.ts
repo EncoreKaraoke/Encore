@@ -1,5 +1,5 @@
 // T-14's copy clock (screens/tv/T-14 §4, D-21): the words follow the main TV's relayed position (`tv:clock`) over the
-// room's playhead, and the "Catching up with the song..." chip shows while the two stay more than 300 ms apart.
+// room's playhead, and the "Catching up..." chip shows while the two stay more than 300 ms apart.
 // See docs/FRONTEND.md#t-14-copy-words-only.
 import type { TvClock } from '../copy-clock';
 import { SEEK_OVER_SEC } from '../copy-clock';

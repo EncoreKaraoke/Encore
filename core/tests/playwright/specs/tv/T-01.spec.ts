@@ -155,7 +155,7 @@ test('T-01-AT-03, AT-04, AT-07, AT-09: each state its loops, the QR plain, the f
 		// AT-07: FULL unlit, and the server's cap.
 		await at(tv, 'T-01,T-01/full');
 		await expect(tv.page.locator('.sign[data-word="full"]')).not.toHaveAttribute('data-lit', '');
-		await expect(tv.page.locator('.live .line')).toHaveText('20 phones are in. A spot opens when someone leaves.');
+		await expect(tv.page.locator('.live .line')).toHaveText('20 phones in');
 	} finally {
 		await tv.close();
 	}

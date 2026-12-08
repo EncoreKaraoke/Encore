@@ -25,13 +25,13 @@ export const t = {
 		join: { label: 'Join' },
 		line: { onHold: 'On hold', picking: 'Picking another song' },
 		box: {
-			maker: 'New songs are on hold. Ready songs still play.',
-			storage: 'The box is nearly full. Ready songs still play.'
+			maker: 'New songs on hold',
+			storage: 'The box is nearly full'
 		},
 		host: {
 			is: (a: string) => [a, ' is host'] as const,
 			locks: (list: string[]) => `${list.join(', ')} locked`,
-			lockAll: 'Everything is locked',
+			lockAll: 'Everything locked',
 			// The controls as the lock line names them, in a list ("Skip, Line locked", SHARED TVS-19).
 			control: {
 				skip: 'Skip',
@@ -63,13 +63,13 @@ export const t = {
 						: `${n.by} changed the order`,
 			host: (n: NoticeArgs) => `${n.by} is the host`,
 			hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
-			release: () => 'Room controls are open to everyone',
+			release: () => 'Room controls are open',
 			lock: (n: NoticeArgs) =>
 				!n.what || n.what === 'all'
 					? `${n.by} locked everything`
 					: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
-			open: () => 'Room controls are open again',
-			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
+			open: () => 'Room controls are open',
+			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice`,
 			duetSolo: (n: NoticeArgs) => `${n.by} is singing this one solo`,
 			// Sent to the inviter's phone only; the TV never shows it, but every key has a sentence (DL-BLD-25).
 			duetDeclined: (n: NoticeArgs) => `${n.by} said not this time`,
@@ -94,9 +94,9 @@ export const t = {
 		band: {
 			skipped: <C>(chip: C) => [chip, ' skipped the song'] as const,
 			paused: <C>(chip: C) => ['Paused by ', chip] as const,
-			failed: (a: string) => `${a}'s song couldn't play. ${a} is picking another.`,
-			back: 'Connected again.',
-			lastCall: 'Last call: the next song is the last of the night.'
+			failed: (a: string) => `${a}'s song couldn't play`,
+			back: 'Connected again',
+			lastCall: 'Last call: one more song'
 		},
 		react: { clap: 'Clap', love: 'Love', fire: 'On fire', star: 'Star', again: 'Again!' },
 		tag: { ready: 'Ready' },
@@ -115,11 +115,9 @@ export const t = {
 			loudTitle: 'Loudest moment',
 			duetTitle: 'Best duet',
 			firstsTitle: 'First time on the mic',
-			firstsSub: 'Welcome to the club.',
-			cheersSub: 'Every cheer is one person, once a song.',
 			thanks: 'Thanks for singing',
 			onPhone: 'Your night is on your phone.',
-			private: "Guests who chose to stay private aren't named here.",
+			private: "Private guests aren't named.",
 			pips: (k: number, n: number) => `${k} of ${n}`
 		},
 		// R8 allowlist: the one TV string that names the app (T-09).
@@ -128,7 +126,7 @@ export const t = {
 		// -- T-07 tap for sound (T-07 section 9; OD-18 keeps this body, R8 keeps the app's name out) --
 		t07: {
 			hero: 'Tap for sound',
-			body: "This TV's browser needs one press before it can play songs. Press OK on the remote.",
+			body: 'Press OK on the remote.',
 			button: 'Turn on sound'
 		},
 
@@ -137,27 +135,26 @@ export const t = {
 			hero: 'Scan to sing',
 			waiting: {
 				hero: 'Almost ready',
-				address: <A>(addr: A) => ['In a moment, go to ', addr, ' and enter'] as const,
-				live: 'Starting up. Scan in a moment.'
+				address: <A>(addr: A) => ['Go to ', addr, ' and enter'] as const,
+				live: 'Starting up'
 			},
 			expired: {
 				hero: 'New code coming',
-				address: <A>(addr: A) => ['Soon: go to ', addr, ' and enter'] as const,
-				live: 'Getting a fresh one. Phones already in stay in.'
+				address: <A>(addr: A) => ['Go to ', addr, ' and enter'] as const,
+				live: 'Joined phones stay in'
 			},
 			full: {
 				hero: 'The party is full',
 				address: <A>(addr: A) => ['When a spot opens, go to ', addr, ' and enter'] as const,
-				live: (cap: number) => `${cap} phones are in. A spot opens when someone leaves.`
+				live: (cap: number) => `${cap} phones in`
 			},
 			address: <A>(addr: A) => ['Or go to ', addr, ' and enter'] as const,
 			live: {
 				none: 'Be the first in.',
-				one: (a: string) => `${a} is setting up. Be the first in.`,
-				singing: (n: number, who: string, duet: boolean) =>
-					`${n} people are here - ${who} ${duet ? 'are' : 'is'} singing`,
-				first: (n: number, who: string) => `${n} people are here - ${who} sings first`,
-				pick: (n: number) => `${n} people are here - pick a song on your phone`
+				one: (a: string) => `${a} is setting up`,
+				singing: (n: number, who: string, duet: boolean) => `${n} here - ${who} ${duet ? 'are' : 'is'} singing`,
+				first: (n: number, who: string) => `${n} here - ${who} sings first`,
+				pick: (n: number) => `${n} here - pick a song on your phone`
 			}
 		},
 
@@ -165,30 +162,26 @@ export const t = {
 		t11: {
 			title: 'The night so far',
 			loudTitle: 'Loudest so far',
-			noCheers: 'No cheers yet',
-			counting: 'and counting'
+			noCheers: 'No cheers yet'
 		},
 
 		// -- T-16 the TV can't reach the box (T-16 section 9); Join at is tv.t02's --
 		t16: {
 			hero: "Can't reach the box",
-			// Trimmed from T-16 §9 (the hero and the retry line already say it lost the box and is trying again).
-			body: 'Phones already in the party stay in.',
 			retryIn: (n: number) => `Trying again in ${n} s`,
 			retryNow: 'Trying again now...',
-			stuck: 'Still stuck? Reload it from a phone: Room > Screens.'
+			stuck: 'Still stuck? Reload from a phone: Room > Screens.'
 		},
 
 		// -- T-15 copy: shut out (T-15 section 9) --
 		t15: {
 			removed: {
 				hero: 'This screen was taken out',
-				body: (a: string) => `${a} took this screen out of the party. To let it back in, use a phone: Room > Screens.`
+				body: (a: string) => `${a} took it out. Let it back in from a phone: Room > Screens.`
 			},
 			tooMany: {
 				hero: 'Too many screens are open',
-				body: (n: number) =>
-					`This party already shows on ${plural(n, 'screen', 'screens')}. Close one from a phone: Room > Screens. This one opens by itself when there's room.`
+				body: (n: number) => `Limit: ${n}. Close one from a phone: Room > Screens. This one then opens by itself.`
 			}
 		},
 
@@ -196,9 +189,9 @@ export const t = {
 		// current line's first words, in the sung colour. --
 		t08: {
 			title: 'Playing a test tone',
-			body: 'Did you hear it? Answer on the host phone.',
-			sizeKicker: 'Size check: can you read these from the sofa?',
-			smallest: 'The smallest words on this TV look like this.',
+			body: 'Heard it? Answer on the host phone.',
+			sizeKicker: 'Can you read these from the sofa?',
+			smallest: 'The smallest words look like this.',
 			sample: {
 				cur: ['Every light in the room', 'is on you now'] as [string, string],
 				next: ['Hold the note and', 'let the whole room in'] as [string, string],
@@ -216,41 +209,29 @@ export const t = {
 
 		// -- T-10 featured crate (T-10 section 9) --
 		t10: {
-			kicker: (by?: string) => (by ? `Tonight's crate, picked by ${by}` : "Tonight's crate"),
-			footer: 'Grab one on your phone: it is first on Discover.'
+			kicker: (by?: string) => (by ? `Picked by ${by}` : "Tonight's crate"),
+			footer: 'Grab one on your phone'
 		},
 
 		// -- T-02 lobby / between songs (T-02 section 9) --
 		t02: {
 			joinAt: (addr: string) => `Join at ${addr}`,
 			more: (n: number) => `+ ${n} more`,
-			moreInLine: (n: number) => `+ ${n} more in the line`,
 			micFree: 'The mic is free',
-			micFreeSub: "Pick a song on your phone. Nobody's in the line yet.",
+			micFreeSub: 'Pick a song on your phone',
 			nextUp: 'Next up',
 			niceOne: (who: string) => `Nice one, ${who}`,
 			upForGrabs: 'Up for grabs',
 			theLine: 'The line',
-			songsLeft: 'Songs left tonight',
+			songsLeft: 'Songs left',
 			lastSongTitle: 'The last song',
 			// The first part is bold.
-			warmCard: (n: number) =>
-				['Come on in.', ` ${plural(n, 'person is', 'people are')} here. Pick an easy one to start.`] as const,
+			warmCard: ['Come on in.', ' Pick an easy one.'] as const,
 			late: {
 				coming: (n: number) =>
-					[
-						'One more?',
-						n === 1
-							? ' Last call is coming. This is the last song of the night.'
-							: ` Last call is coming. ${n} songs left tonight.`
-					] as const,
+					['One more?', n === 1 ? ' Last call soon. Last song.' : ` Last call soon. ${n} songs left.`] as const,
 				lastCall: (n: number) =>
-					[
-						'One more?',
-						n === 1
-							? ' Last call: no new songs. This is the last song of the night.'
-							: ` Last call: no new songs. ${n} songs left tonight.`
-					] as const
+					['One more?', n === 1 ? ' No new songs. Last song.' : ` No new songs. ${n} songs left.`] as const
 			},
 			openDuet: {
 				title: 'Open: anyone?',
@@ -265,7 +246,7 @@ export const t = {
 			add: 'Add it on your phone',
 			why: {
 				easyOpener: 'Easy opener',
-				fromCrate: (c: string) => `From the ${c} crate`,
+				fromCrate: (c: string) => `${c} crate`,
 				roomLoves: 'The room loves',
 				sungLastTime: 'Sung last time',
 				slow: 'Something slow'
@@ -287,21 +268,21 @@ export const t = {
 		},
 
 		// -- T-14 Words only (T-14 section 9); the chip's words are tv.copy.words --
-		t14: { catchingUp: 'Catching up with the song...' },
+		t14: { catchingUp: 'Catching up...' },
 
 		// -- C11 TV lyric stage (T-04 section 9, T-14) --
 		t04: {
 			nextUp: 'Next up',
 			getReady: 'Get ready',
 			thenAgain: 'Then again',
-			nobodyNext: 'Next up: nobody yet. Pick a song on your phone.',
+			nobodyNext: 'Next up: nobody yet',
 			lastSong: 'Last song of the night',
 			/** A song with no artist is its title alone: no stray " -". */
 			titleArtist: (title: string, artist: string) => (artist ? `${title} - ${artist}` : title),
 			both: 'Both',
 			instrumental: (s: number) => `Instrumental - ${mmss(s)}`,
 			singOut: 'Sing your heart out',
-			noLyrics: 'No lyrics for this one.',
+			noLyrics: 'No lyrics',
 			catchingUp: 'Catching up',
 			reconnecting: 'Reconnecting...',
 			time: (p: number, d: number) => `${mmss(p)} / ${mmss(d)}`
@@ -337,11 +318,11 @@ export const t = {
 			duo: (a: string, b: string) => `${a} & ${b}`,
 			step: { fetch: 'Found the song', stems: 'Taking out the vocals', align: 'Timing the lyrics' },
 			pill: { done: 'Done', working: 'Working', next: 'Next', failed: "Didn't work" },
-			usually: (min: number) => (min < 1.5 ? 'Usually about a minute.' : `Usually about ${Math.round(min)} minutes.`),
-			singsFirst: (who: string, two = false) => ` ${who} ${two ? 'sing' : 'sings'} first if it takes longer.`,
+			usually: (min: number) => (min < 1.5 ? 'About a minute' : `About ${Math.round(min)} minutes`),
+			singsFirst: (who: string, two = false) => `If longer, ${who} ${two ? 'go' : 'goes'} first`,
 			// `two`: a duet turn, so the verbs agree with "Priya & Mina". Their phone offers Try again and Pick another.
 			errorFooter: (a: string, two = false) =>
-				two ? `${a} keep their spot and can pick another.` : `${a} keeps their spot and can pick another.`
+				two ? `${a} keep their spot and pick another.` : `${a} keeps their spot and picks another.`
 		},
 
 		// -- C14 TV QR block overlays --

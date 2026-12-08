@@ -3079,9 +3079,9 @@ the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone 
 open duet.
 
 - **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
-  its own overflow once per change on `frame.ts` (`watchFit`): the left drops "Nice one", then the "Next up" label,
+  its own overflow once per change on `frame.ts` (`watchFit`): the left drops "Nice one", then the "Next up" label (drawn only with no lit UP NEXT sign, R5-94),
   then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
-  the right folds line rows from the bottom into "+ n more in the line", one row kept (under a T-06 band, which takes
+  the right folds line rows from the bottom into "+ n more", one row kept (under a T-06 band, which takes
   60 px, none: at 1.3 the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
   bottom the same way, so the list is never cut. Text clamped at two lines
   (the hero, the song line) is clamped on its own box, so a hidden line never reads as cut or overlapping.
@@ -3488,7 +3488,7 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 - **Layout:** "The night so far" (48 px, the phase accent, the screen's one hum) from the safe frame's top; three
   `RecapCard`s (`tv/recap/`, 277 wide, from y 120 under the corner QR, each `contain: layout paint`): Songs sung (the
   stat, "by n singers" or "The first is still to come"), Loudest so far (Ringed in the cheer accent: the song, 2 lines
-  then "…", the singer's chip and "n people cheered", or "No cheers yet"), Cheers tonight ("and counting"); then the
+  then "…", the singer's chip and "n people cheered", or "No cheers yet"), Cheers tonight (the number alone); then the
   bottom row: Up next (the singer's chip and the turn's own `song.title`, 1 line then "…"; a live room notice takes its
   place) and the host chip at its end. Nothing takes focus.
 - **Privacy (OD-12):** the TV names only who the snapshot names; a loudest singer it doesn't name gets no chip, and the
@@ -3513,7 +3513,7 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
   `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
-- shortcut: the "Connected again." band on return is T-06's, which the new TV doesn't mount yet. TVS-42's 10-minute
+- shortcut: the "Connected again" band on return is T-06's, which the new TV doesn't mount yet. TVS-42's 10-minute
   heap hold waits for the heap harness.
 - Testing note: `tvBudget`'s CDP session, once detached, clears Chromium's offline emulation, so a spec samples the
   budget after its other offline checks.
@@ -3546,7 +3546,7 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 - **Steps:** each row is an icon and a word (Done, Working, Next, Didn't work), in job order, keyed by job. A step
   changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
   After a failed step nothing is listed, and the hero and footer say the singer keeps their spot.
-- **Footer:** "Usually about 2 minutes." from `usuallyMin`, then "{who} sings first if it takes longer." for the
+- **Footer:** "About 2 minutes" from `usuallyMin`, then ". If longer, {who} goes first" for the
   next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** at 1.3 `fitCol` drops the footer, then the song line; the chip, the hero and the steps stay.
@@ -3561,7 +3561,7 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 when a crate becomes featured (D-09). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
-- **Layout:** the left column (616 at 960 × 540): the kicker ("Tonight's crate, picked by Alex"; who featured it, else
+- **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
   the maker, else none), the crate's name (96 px, orange, `NeonWord lines={2}` so it clamps at 2 lines inside its
   halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
@@ -3593,7 +3593,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   seek, a new song) or the clock jumps past 100 ms, which one `onFrame({ fps: 1 })` check reads (§12.1a's one rAF
   user); paused while not playing or once the clock holds. No per-frame writes (TVS-25b).
 - **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
-  and the code stay. The right column folds rows from the bottom into "+ n more in the line", one row kept.
+  and the code stay. The right column folds rows from the bottom into "+ n more", one row kept.
 - **Never shown here:** notices, the band, the host chip; nothing takes focus.
 - **Fixtures:** `role=board` makes the fixture's screen the board, named "Kitchen" (`fixture-tv.ts`); `drift=` as T-14.
 
@@ -3613,7 +3613,7 @@ variant="words"`, LyricStage's own variant): three centred lines, prev, current 
   from each `tv:pong`'s `serverAt`). The words follow it over the room's playhead, jumping when they are more than
   100 ms off and staying put under that (no audio to trim); a new jump re-anchors the wipes. With no clock for 5 s
   (the main TV went) the line holds and the drift is unknown.
-- **Catching up with the song...:** at the top right, beside the copy chip, while the room's playhead and the TV's
+- **Catching up...:** at the top right, beside the copy chip, while the room's playhead and the TV's
   clock stay more than 300 ms apart: on after 800 ms over, off after 600 ms under (shorter than §4's "1 s", so §11's
   1.2 s and 1 s budgets hold with a relayed frame and a check on top), gone at once when the drift is unknown. One
   read-only fps-10 check drives both, and writes only the chip's state.

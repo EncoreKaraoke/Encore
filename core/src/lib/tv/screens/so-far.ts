@@ -8,7 +8,7 @@ export interface SoFar {
 	songs: { stat: number; sub: string };
 	/** Null: "No cheers yet". `singer` absent: the song only (a singer the snapshot doesn't name, OD-12). */
 	loud: { song: RecapSong; singer?: PersonView; partner?: PersonView; sub: string } | null;
-	cheers: { stat: number; sub: string };
+	cheers: { stat: number };
 }
 
 const EMPTY: RecapTotals = {
@@ -36,6 +36,6 @@ export function soFarOf(tv: TvSnapshot): SoFar {
 			...(partner && { partner }),
 			sub: t.tv.recap.cheeredBy(lo.cheers)
 		},
-		cheers: { stat: r.cheers, sub: t.tv.t11.counting }
+		cheers: { stat: r.cheers }
 	};
 }

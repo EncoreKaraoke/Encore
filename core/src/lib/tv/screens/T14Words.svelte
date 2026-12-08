@@ -3,7 +3,7 @@
   `words` variant: three centred lines (prev, current at 48, next), no bands, cheers, notices, host chip or QR.
   Between songs: "Next up" and the next singer's names, else "The mic is free". Muted: it never makes an
   AudioContext. Nothing takes focus. The words follow the main TV's relayed clock (`followClock.ts`); one fps-10 check
-  re-reads it and says "Catching up with the song..." while the room and the TV are 300 ms apart (D-21).
+  re-reads it and says "Catching up..." while the room and the TV are 300 ms apart (D-21).
   shortcut: no `tv:drift` report to the server (the old TV's copies sent one); up when a screen's sync row needs it. -->
 <script lang="ts">
 	import { untrack } from 'svelte';

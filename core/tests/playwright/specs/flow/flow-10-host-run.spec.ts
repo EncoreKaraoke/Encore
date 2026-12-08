@@ -173,7 +173,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await room.load('doors', 'T-02/empty');
 			await expectScreen(tv, 'T-02');
 			await expect(tv.locator('[data-screen="T-02"]')).toContainText('The mic is free', QUICK);
-			await expect(tv.locator('[data-screen="T-02"]')).toContainText("Nobody's in the line yet.", QUICK);
+			await expect(tv.locator('[data-screen="T-02"]')).toContainText('Pick a song on your phone', QUICK);
 		});
 	});
 }

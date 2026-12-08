@@ -77,7 +77,7 @@ test('AT-03: removed names who took it out, by first name; with no host the word
 			await expect(tv.page.locator('h1')).toHaveText('This screen was taken out');
 			await expect(tv.page.locator('[data-by]')).toHaveText(name);
 			const text = (await tv.page.locator('[data-shut-out]').textContent()) ?? '';
-			expect(text).toContain(`${name} took this screen out of the party.`);
+			expect(text).toContain(`${name} took it out.`);
 			// R4C-15: a person's own name, never "the host", host or not.
 			expect(text.toLowerCase()).not.toContain('host');
 		} finally {
@@ -91,7 +91,7 @@ test("AT-04: too many says the screen's limit, and the warn icon", async ({ worl
 	try {
 		await expect(tv.page.locator('h1')).toHaveText('Too many screens are open');
 		// The fixture's shut-out screen is over the prototype's cap of 3; a real one says the box's (T-15-redial).
-		await expect(tv.page.locator('[data-shut-out] p')).toContainText('This party already shows on 3 screens.');
+		await expect(tv.page.locator('[data-shut-out] p')).toContainText('Limit: 3.');
 		// The socket closed on purpose (connection "full"): the screen stays T-15, never "Can't reach the box".
 		await expect(tv.root).toHaveAttribute('data-connection', 'full');
 		await tv.page.waitForTimeout(4_000);

@@ -145,7 +145,7 @@ test('T-10 kicker, D-pad and the §12.1a row; the hum is the one infinite animat
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-10', motion: 'no-preference' });
 	try {
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
-		await expect(tv.page.locator('.kicker')).toHaveText("Tonight's crate, picked by Alex");
+		await expect(tv.page.locator('.kicker')).toHaveText('Picked by Alex');
 		// TVS-33: nothing to focus.
 		const focusable = await tv.page.evaluate(
 			() =>

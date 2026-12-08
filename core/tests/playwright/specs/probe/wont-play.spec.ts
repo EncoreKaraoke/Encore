@@ -22,7 +22,7 @@ import { nextUpOf } from '$lib/party/derive';
 
 test.setTimeout(180_000);
 
-/** T-06's band, and its words for `who` ("Theo's song couldn't play. Theo is picking another."). */
+/** T-06's band, and its words for `who` ("Theo's song couldn't play"). */
 const NOTICE = SEL.tvBandFailed;
 const couldnt = (who: string) => `${who}'s song couldn't play`;
 /** T-03's sign, which names who sings next, and T-04's top band, which names who is singing. */
@@ -279,8 +279,8 @@ async function expectMovedOn(
 	// Theo's intro (T-03, 5 s) comes before his song is tried, so the wait is the intro plus the 8 s watchdog.
 	await expect(notice).toContainText(couldnt('Theo'), { timeout: 20_000 });
 	// The room's words, never the browser's. (The old notice's "- Up next" over the next singer has no equivalent:
-	// T-06's band says who is picking another, and T-03 then names who sings.)
-	await expect(notice).toContainText(`${couldnt('Theo')}. Theo is picking another.`);
+	// T-06's band says whose song couldn't play, and T-03 then names who sings.)
+	await expect(notice).not.toContainText('picking another');
 	await expect(notice).not.toContainText(/Error|NotSupported|track would not play/);
 	if (shoot) {
 		await r.theo.locator(HELD).waitFor();

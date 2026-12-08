@@ -24,7 +24,7 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const cut = sorted.findIndex((s) => s.state === 'failed');
 	const steps = cut < 0 ? sorted : sorted.slice(0, cut + 1);
 	const failed = cut >= 0;
-	// The next turn by someone else is named, a duet by both: "Priya & Mina sing first if it takes longer."
+	// The next turn by someone else is named, a duet by both: "If longer, Priya & Mina go first".
 	const next = tv.line.turns.find((x) => x.singer.singerId !== m.for.singerId);
 	const nextB = next?.partner ? first(next.partner.singerId) : '';
 	const nextName = next ? (nextB ? t.tv.t05.duo(first(next.singer.singerId), nextB) : first(next.singer.singerId)) : '';
@@ -40,7 +40,7 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 		footer: failed
 			? t.tv.t05.errorFooter(who, !!b)
 			: m.overdue
-				? singsFirst.trim() || `${OVERDUE_LABEL}.`
-				: `${usually}${singsFirst}`.trim()
+				? singsFirst || `${OVERDUE_LABEL}.`
+				: [usually, singsFirst].filter(Boolean).join('. ')
 	};
 }

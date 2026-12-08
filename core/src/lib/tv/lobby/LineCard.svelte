@@ -1,7 +1,7 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
   moves rows, AR-14), each its number, the chip (a duet shows both) and the song, one line then "...", dropping under
   the chip below 8 em; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
-  fit (T-02's right column) folds rows from the bottom into "+ n more in the line". -->
+  fit (T-02's right column) folds rows from the bottom into "+ n more". -->
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -41,7 +41,7 @@
 			</li>
 		{/each}
 	</ol>
-	<p class="more" data-line-more hidden={rest <= 0}>{rest > 0 ? t.tv.t02.moreInLine(rest) : ''}</p>
+	<p class="more" data-line-more hidden={rest <= 0}>{rest > 0 ? t.tv.t02.more(rest) : ''}</p>
 </section>
 
 <style>

@@ -37,25 +37,25 @@ describe('makingView', () => {
 		expect(v.hero).toBe("Getting Kai's song ready");
 		expect(v.song).toBe("Livin' on a Prayer - Bon Jovi");
 		expect(v.steps.map((s) => s.job)).toEqual(['fetch', 'stems', 'align']);
-		expect(v.footer).toBe('Usually about 2 minutes. Jo sings first if it takes longer.');
+		expect(v.footer).toBe('About 2 minutes. If longer, Jo goes first');
 	});
 	test('a song with no artist is its title alone, with no stray " -"', () => {
 		expect(makingView(tv('jo'), m({ artist: '' })).song).toBe("Livin' on a Prayer");
 	});
 	test('nobody else next, or no estimate yet: the footer drops that part', () => {
-		expect(makingView(tv('kai'), m({ usuallyMin: 0.8 })).footer).toBe('Usually about a minute.');
-		expect(makingView(tv('jo'), m({ usuallyMin: undefined })).footer).toBe('Jo sings first if it takes longer.');
+		expect(makingView(tv('kai'), m({ usuallyMin: 0.8 })).footer).toBe('About a minute');
+		expect(makingView(tv('jo'), m({ usuallyMin: undefined })).footer).toBe('If longer, Jo goes first');
 		expect(makingView(tv(), m({ usuallyMin: undefined })).footer).toBe('');
 	});
 	test("overdue, no estimate: who sings first, else the phone's line, never both", () => {
 		expect(makingView(tv('kai'), m({ overdue: true })).footer).toBe('Taking longer than usual.');
-		expect(makingView(tv('jo'), m({ overdue: true })).footer).toBe('Jo sings first if it takes longer.');
+		expect(makingView(tv('jo'), m({ overdue: true })).footer).toBe('If longer, Jo goes first');
 	});
 	test('a duet next is named by both, with the verb for two (#2889)', () => {
 		const duet = tv('jo');
 		duet.line.turns[0].partner = { singerId: 'mina' };
-		expect(makingView(duet, m({ usuallyMin: undefined })).footer).toBe('Jo & Mina sing first if it takes longer.');
-		expect(makingView(duet, m()).footer).toBe('Usually about 2 minutes. Jo & Mina sing first if it takes longer.');
+		expect(makingView(duet, m({ usuallyMin: undefined })).footer).toBe('If longer, Jo & Mina go first');
+		expect(makingView(duet, m()).footer).toBe('About 2 minutes. If longer, Jo & Mina go first');
 	});
 	test('it failed: no step after the failed one, and the singer keeps their spot', () => {
 		const v = makingView(
@@ -71,7 +71,7 @@ describe('makingView', () => {
 		expect(v.failed).toBe(true);
 		expect(v.hero).toBe("Kai's song can't be made");
 		expect(v.steps.map((s) => `${s.job}:${s.state}`)).toEqual(['fetch:done', 'stems:failed']);
-		expect(v.footer).toBe('Kai keeps their spot and can pick another.');
+		expect(v.footer).toBe('Kai keeps their spot and picks another.');
 		expect(v.footer).not.toContain('the host');
 	});
 	test('a duet turn names both singers, and its failed footer agrees with them', () => {
@@ -80,6 +80,6 @@ describe('makingView', () => {
 			tv(),
 			m({ partner: { singerId: 'mina' }, steps: [{ job: 'stems', name: '', state: 'failed' }] })
 		);
-		expect(failed.footer).toBe('Kai & Mina keep their spot and can pick another.');
+		expect(failed.footer).toBe('Kai & Mina keep their spot and pick another.');
 	});
 });

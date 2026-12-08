@@ -144,11 +144,7 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 	test("A song couldn't be made: T-05 error, its singer keeps their spot", async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'theo', 'T-05/error');
 		try {
-			await shows(room, 'T-05', [
-				tv.t05.pill.failed,
-				"'s song can't be made",
-				'keeps their spot and can pick another.'
-			]);
+			await shows(room, 'T-05', [tv.t05.pill.failed, "'s song can't be made", 'keeps their spot and picks another.']);
 		} finally {
 			await room.close();
 		}
@@ -160,8 +156,9 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 	}) => {
 		const room = await open(browser, world.baseURL, 'jo', 'T-06/failed');
 		try {
-			await shows(room, 'T-02', ["'s song couldn't play.", 'is picking another.', tv.line.picking]);
-			await expect(room.page.locator(BAND)).toContainText("'s song couldn't play.");
+			// The band says it once; the row says who is picking another.
+			await shows(room, 'T-02', ["'s song couldn't play", tv.line.picking]);
+			await expect(room.page.locator(BAND)).toContainText("'s song couldn't play");
 			await expect(room.page.locator(BAND)).toHaveCount(0, { timeout: 8_000 });
 		} finally {
 			await room.close();
@@ -260,7 +257,7 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		const room = await open(browser, world.baseURL, 'jo', 'T-02');
 		try {
 			await room.ctx.setOffline(true);
-			await shows(room, 'T-16', [tv.t16.hero, tv.t16.body, tv.t16.stuck], {
+			await shows(room, 'T-16', [tv.t16.hero, tv.t16.stuck], {
 				box: '[data-offline]',
 				timeout: 6_000
 			});

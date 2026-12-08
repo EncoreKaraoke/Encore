@@ -30,7 +30,6 @@
 	<div class="l">
 		<Wifi class="icon" aria-hidden="true" />
 		<h1 class="hero">{t.tv.t16.hero}</h1>
-		<p class="body">{t.tv.t16.body}</p>
 		<p class="retry"><span class="spin" aria-hidden="true"></span><span bind:this={line} aria-live="polite"></span></p>
 		<p class="body">{t.tv.t16.stuck}</p>
 	</div>

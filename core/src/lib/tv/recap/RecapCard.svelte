@@ -18,7 +18,8 @@
 		kind: 'songs' | 'loud' | 'cheers';
 		title: string;
 		stat?: number;
-		sub: string;
+		/** None under Cheers tonight (the lean copy): the number alone. */
+		sub?: string;
 		song?: RecapSong;
 		singer?: PersonView;
 		partner?: PersonView;
@@ -35,7 +36,7 @@
 		</div>
 	{:else}
 		{#if stat !== undefined}<p class="stat" data-stat>{stat}</p>{/if}
-		<p class="sub">{sub}</p>
+		{#if sub}<p class="sub">{sub}</p>{/if}
 	{/if}
 </div>
 

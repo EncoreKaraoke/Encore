@@ -59,7 +59,7 @@ test('AT-03: the numbers are recapOf(sung, here) of the moment, never counted on
 		singer: { id: 'theo' },
 		sub: '7 people cheered'
 	});
-	expect(late.cheers).toEqual({ stat: 49, sub: 'and counting' });
+	expect(late.cheers).toEqual({ stat: 49 });
 });
 
 test('AT-04: at the doors, "The first is still to come" and "No cheers yet"', () => {

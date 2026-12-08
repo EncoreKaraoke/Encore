@@ -99,7 +99,7 @@ test("T-12-AT-03, AT-11: at the finale the cards are the prototype's, in order, 
 	world,
 	browser
 }) => {
-	const design = join(import.meta.dirname, '../../../parity/design/prototypes/app/tv/tv.js');
+	const design = join(import.meta.dirname, '../../../parity/design-lean/prototypes/app/tv/tv.js');
 	const js = readFileSync(design, 'utf8');
 	const reel = /function reelCards\(\) \{([\s\S]*?)\n {2}\}/.exec(js)![1]!;
 	const protoTitles = [...reel.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]!);

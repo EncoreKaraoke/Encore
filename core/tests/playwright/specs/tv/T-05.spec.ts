@@ -69,7 +69,7 @@ test('T-05-AT-01, AT-02: steps 480 wide and centred, the hero 32 px, the corner 
 		await expect(rows.locator('.pill')).toHaveText(['Done', "Didn't work"]);
 		await expect(rows.last()).toHaveAttribute('data-state', 'failed');
 		await expect(tv.page.locator('.hero')).toContainText("song can't be made");
-		await expect(tv.page.locator('.foot')).toContainText('keeps their spot and can pick another');
+		await expect(tv.page.locator('.foot')).toContainText('keeps their spot and picks another');
 		await tv.page.screenshot({ path: testInfo.outputPath('t05-error-960.png') });
 	} finally {
 		await tv.close();
