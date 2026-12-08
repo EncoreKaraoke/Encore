@@ -125,6 +125,10 @@ function reportedLyricsRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }
 		.filter((r): r is string => !!r);
 }
 
+/** Why a job ends when every worker that could run it refused it as an unknown action. */
+const unknownToFleet = (jobType: string) =>
+	`this worker does not know '${jobType}' jobs yet — update the worker to the same version as core`;
+
 export type ToWorker = (workerId: string, cmd: WorkerCommand) => void;
 
 /** How long `configure` waits for a settings change, and for a model load, which may first download it. */
@@ -991,11 +995,7 @@ export class WorkerHub {
 		const another = this.#d.registry.list().some((w) => !refusedBy.has(w.workerId) && w.capabilities.includes(cap));
 		if (msg.reason.startsWith('unknown action') && !another) {
 			this.#unknownTo.delete(msg.jobId);
-			const failed = this.#d.jobs.fail(
-				msg.jobId,
-				`this worker does not know '${job.jobType}' jobs yet — update the worker to the same version as core`,
-				this.#d.now()
-			);
+			const failed = this.#d.jobs.fail(msg.jobId, unknownToFleet(job.jobType), this.#d.now());
 			reportTerminalFailure(failed, 'worker', this.#failureSinks());
 		}
 		// ...and the HOLD then backs off: a worker that refused "no free slots" got its slot back from the
@@ -1382,20 +1382,25 @@ export class WorkerHub {
 	 */
 	#sweepUnservable(
 		queued: Job[],
-		workers: WorkerSession[],
+		fleet: WorkerSession[],
 		capabilityFor: CapabilityFor,
 		now: number,
 		route: RouteFacts | undefined
-	): void {
+	): Set<string> {
 		const ttlSec = Math.round(UNSERVABLE_TTL_MS / 1000);
+		const ended = new Set<string>();
 		for (const job of queued) {
+			// A worker that refused this job as an unknown action cannot run it, whatever it advertises (#3987).
+			const refusedBy = this.#unknownTo.get(job.id);
+			const workers = refusedBy ? fleet.filter((w) => !refusedBy.has(w.workerId)) : fleet;
 			// Waiting for a capable worker's slot is not unservable, and the TTL counts only unbroken unservable time (#3803).
 			if (hasCapableWorker(job, workers, capabilityFor, route)) {
 				this.#unservableSince.delete(job.id);
 				continue;
 			}
 			// A remake pinned to a saved worker that is away is held for it, not failed (D-15 B9, D-46).
-			if (job.pinWorkerId && !workers.some((w) => w.workerId === job.pinWorkerId)) {
+			// Away means not connected: a pinned worker that refused the job is here, so it takes the clock below.
+			if (job.pinWorkerId && !fleet.some((w) => w.workerId === job.pinWorkerId)) {
 				this.#unservableSince.delete(job.id);
 				continue;
 			}
@@ -1405,9 +1410,14 @@ export class WorkerHub {
 				// D-12: with no maker in the room the song is held, not failed, and its clock restarts until one is back.
 				if (!this.#verdict.canMake) this.#unservableSince.set(job.id, now);
 				if (!this.#verdict.canMake || now - since < UNSERVABLE_TTL_MS) continue;
-				const updated = this.#d.jobs.fail(job.id, `${UNSERVABLE_ERROR_PREFIX} '${cap}' within ${ttlSec}s`, now);
+				// Only its refusers could run it: that is a version skew the host can fix, so say so, as `#onReject` does.
+				const skew = hasCapableWorker(job, fleet, capabilityFor, route);
+				const why = skew ? unknownToFleet(job.jobType) : `${UNSERVABLE_ERROR_PREFIX} '${cap}' within ${ttlSec}s`;
+				const updated = this.#d.jobs.fail(job.id, why, now);
 				this.#unservableSince.delete(job.id);
-				reportTerminalFailure(updated, 'unservable', this.#failureSinks());
+				this.#unknownTo.delete(job.id);
+				reportTerminalFailure(updated, skew ? 'worker' : 'unservable', this.#failureSinks());
+				ended.add(job.id);
 				continue;
 			}
 			this.#unservableSince.set(job.id, now);
@@ -1430,6 +1440,7 @@ export class WorkerHub {
 				unservable: true
 			});
 		}
+		return ended;
 	}
 
 	/** D-15 B6's facts for one planning pass: the profile's GPU preference and fallback, each worker's job types turned
@@ -1469,7 +1480,8 @@ export class WorkerHub {
 		const capabilityFor: CapabilityFor = (j) => requiredCapability(j.jobType, settingsFor(settings, j));
 
 		const route = this.#routeFacts(settings, now);
-		this.#sweepUnservable(queued, workers, capabilityFor, now, route);
+		// The jobs the sweep just failed are no longer queued: planning them would assign a terminal row.
+		const ended = this.#sweepUnservable(queued, workers, capabilityFor, now, route);
 
 		const entries = this.#d.queueEntries();
 		const current = this.#d.currentEntryId?.() ?? null;
@@ -1477,7 +1489,7 @@ export class WorkerHub {
 		// while no maker was here may have moved since.
 		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
 		const runnable = queued
-			.filter((j) => !waitsForTurn(j, entries, current))
+			.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current))
 			.map((j) => (place(j.mediaId) >= 0 ? { ...j, priority: place(j.mediaId) } : j));
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
 		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {

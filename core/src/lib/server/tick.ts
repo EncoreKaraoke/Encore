@@ -58,6 +58,7 @@ export function reaperTick(app: () => EncoreApp): () => void {
 		if (now - lastAttemptPrune >= ATTEMPT_PRUNE_EVERY_MS) {
 			lastAttemptPrune = now;
 			a.attempts.pruneFinishedBefore(now - ATTEMPT_RETENTION_MS);
+			a.jobs.pruneDead(now);
 		}
 		// Daily as well as at boot, so a core that runs for months still drops people whose phones all went idle.
 		(personPrune ??= dailyPersonPrune(a, now))();
