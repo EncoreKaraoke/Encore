@@ -2220,6 +2220,9 @@ shows as `LockedSheet`.
   (`client/host/lock-toasts.ts`).
 - **Offline beats locked:** the control is disabled with the offline line, and the lock glyph goes.
 - **Lean copy (#3548):** no body line on the sheet (R5-68); who locked it is the dialog's description.
+- **One settings lock (#3653):** `settings` locks Turns, TV look and sound together, so the prototype's `#locked/turns`
+  (TV look locked, Turns open) has no app state. C-24 §2 marks that row prototype only, and its pair has no app URL
+  (`NO_APP_STATE`).
 - shortcut:
   - The ⋯ menus still leave out locked items, rather than listing them with "Locked" (C-ROW-04). They wait for the
     row menus in flight in G-21 and G-13.

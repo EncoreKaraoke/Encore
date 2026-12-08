@@ -464,9 +464,9 @@ const H03_CENTRE =
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
 /** A §2 state the app can't be in, so its pair has no app URL by design rather than a route still to map. */
 const NO_APP_STATE: Record<string, string> = {
-	'C-24 Not locked (host locked others)':
-		"C-24: the prototype locks Skip and TV look but not Turns; the app's one `settings` lock covers Turns, TV look " +
-		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
+	'C-24 Not locked (prototype only)':
+		"C-24 §2 names this row prototype only: the prototype locks Skip and TV look but not Turns, and the app's one " +
+		'`settings` lock covers Turns, TV look and sound together (kept, ruled simpler; #3653)'
 };
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
