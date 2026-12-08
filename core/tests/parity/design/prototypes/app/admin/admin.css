@@ -1,4 +1,4 @@
-/* Server admin prototype. Every value comes from ../../../tokens/tokens.css. Lengths are tokens, rem, em or %;
+/* Server admin prototype. Every value comes from ../../../../../tokens/tokens.css. Lengths are tokens, rem, em or %;
    the only raw px are 0 and 1px. Components follow prototypes/style-guide (Settings row, Sheet, Primary button,
    Song card row, Singer chip, Host control strip check rows, QR block). Admin is an Operate surface: calm,
    dense where it helps, glow only on what you can press. */
@@ -27,6 +27,12 @@ svg.i{width:var(--enc-size-icon-sm);height:var(--enc-size-icon-sm);flex:none}
 .brand{display:flex;align-items:center;gap:var(--enc-space-xs);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-stretch:condensed;font-size:var(--enc-font-size-phone-label);color:var(--enc-color-text-primary);text-decoration:none;min-height:var(--enc-size-tap-min)}
 .brand .plate{font-size:var(--enc-font-size-phone-min);padding:var(--enc-space-3xs) var(--enc-space-xs)}
 .top .who{margin-left:auto;display:flex;align-items:center;gap:var(--enc-space-xs);color:var(--enc-color-text-secondary);font-size:var(--enc-font-size-phone-small)}
+/* Review 5 P1 (info tooltip): the icon button reuses the sheet close button's shape at tap-min; the tip reuses the raised surface, radius.md, border.strong and depth.toast. */
+.tipw{position:relative}
+.iconb{appearance:none;width:var(--enc-size-tap-min);height:var(--enc-size-tap-min);border-radius:50%;border:var(--enc-border-line) solid var(--enc-color-border-strong);background:var(--enc-color-surface-raised);color:var(--enc-color-text-secondary);display:grid;place-items:center;cursor:pointer;flex:none}
+.iconb:hover,.iconb[aria-expanded=true]{background:var(--enc-color-surface-pressed);color:var(--enc-color-text-primary)}
+.tip{position:absolute;top:calc(100% + var(--enc-space-2xs));right:0;z-index:30;width:max-content;max-width:min(20rem,calc(100vw - var(--enc-space-2xl)));padding:var(--enc-space-xs) var(--enc-space-md);border-radius:var(--enc-radius-md);background:var(--enc-color-surface-raised);border:1px solid var(--enc-color-border-strong);box-shadow:var(--enc-depth-toast);color:var(--enc-color-text-primary);font-size:var(--enc-font-size-phone-small);animation:fade var(--enc-motion-duration-tap) var(--enc-motion-easing-out)}
+.tip[hidden]{display:none}
 .layout{display:grid;grid-template-columns:minmax(0,1fr)}
 .nav{display:none}
 .main{min-width:0;padding:var(--enc-space-lg) var(--enc-space-base) var(--enc-space-4xl)}
@@ -84,6 +90,10 @@ svg.i{width:var(--enc-size-icon-sm);height:var(--enc-size-icon-sm);flex:none}
 .singer.lg i{width:var(--enc-size-avatar-lg);height:var(--enc-size-avatar-lg);font-size:var(--enc-font-size-phone-title)}
 .setgrp{display:grid;gap:var(--enc-space-xs);min-width:0}
 .setgrp>h3{font-size:var(--enc-font-size-phone-label);color:var(--enc-color-text-secondary);padding:0 var(--enc-space-base);margin-top:var(--enc-space-xs)}
+/* R5-100: a worker's job section header carries its on/off toggle (the same .tgl switch, without a row) */
+.setgrp>h3.tgh{display:flex;align-items:center;justify-content:space-between;gap:var(--enc-space-md)}
+.tglb{flex:none;appearance:none;background:none;border:0;padding:0;min-height:var(--enc-size-tap-min);display:flex;align-items:center;cursor:pointer;color:inherit}
+.tglb .end{display:flex}
 .setgrp>.fn{margin:0;padding:0 var(--enc-space-base);font-size:var(--enc-font-size-phone-small);color:var(--enc-color-text-secondary)}
 .setcard{background:var(--enc-color-surface-base);border:var(--enc-border-hairline) solid var(--enc-color-border-subtle);border-radius:var(--enc-radius-md);overflow:hidden;min-width:0}
 .setcard>*+*{border-top:var(--enc-border-hairline) solid var(--enc-color-border-subtle)}
@@ -141,6 +151,14 @@ svg.i{width:var(--enc-size-icon-sm);height:var(--enc-size-icon-sm);flex:none}
 .ck b{font-weight:var(--enc-font-weight-bold)}
 .ck p{margin:0;font-size:var(--enc-font-size-phone-small);color:var(--enc-color-text-secondary)}
 .ck .fx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--enc-space-2xs);margin-top:var(--enc-space-2xs)}
+/* Review 5 P2 (Details row): the summary is the row; the chevron turns; the open panel is the sunken surface, as .pre */
+details.drow{width:100%;min-width:0}
+details.drow>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:var(--enc-space-sm);min-height:var(--enc-size-tap-min);padding:0 var(--enc-space-xs);border-radius:var(--enc-radius-row);font-weight:var(--enc-font-weight-semibold);font-size:var(--enc-font-size-phone-small);cursor:pointer}
+details.drow>summary::-webkit-details-marker{display:none}
+details.drow>summary:hover{background:var(--enc-color-surface-raised)}
+details.drow>summary .chev{transition:transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out)}
+details.drow[open]>summary .chev{transform:rotate(-90deg)}
+details.drow>.dp{padding:var(--enc-space-xs) var(--enc-space-md);border-radius:var(--enc-radius-row);background:var(--enc-color-surface-sunken)}
 .ck.ok .stt{background:var(--enc-color-status-ok-plate);color:var(--enc-color-status-ok-fg)}
 .ck.no{border-color:var(--enc-color-status-error-fg)}
 .ck.no .stt{background:var(--enc-color-status-error-plate);color:var(--enc-color-status-error-text)}

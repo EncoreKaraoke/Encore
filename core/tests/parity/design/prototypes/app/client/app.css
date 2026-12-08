@@ -1,5 +1,5 @@
 /* Encore guest phone, hi-fi prototype.
- * Every value comes from ../../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px.
+ * Every value comes from ../../../../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px.
  * Component patterns are copied from prototypes/style-guide/index.html. */
 
 /* Let the phase dials crossfade (DESIGN.md: night-phase shift, 8 s). */
@@ -1396,3 +1396,11 @@ html.bigtext .scr[data-id=discover] .top h2.big{font-size:var(--enc-font-size-ph
 /* R4A-11: last call, in one line */
 .lastcall.small{display:flex;align-items:center;gap:var(--enc-space-xs);margin:0}
 .lastcall.small svg{width:var(--enc-size-icon-sm);height:var(--enc-size-icon-sm);flex:none;color:var(--enc-color-accent-late)}
+/* Review 5 disclosure patterns (lean). No new look: P1 reuses .ibtn and the .menu surface, P2 the Settings row's details.detr, P3 the toast. */
+.pop{margin:var(--enc-space-2xs) 0 0;padding:var(--enc-space-xs) var(--enc-space-md);font-size:var(--enc-font-size-phone-small);font-weight:var(--enc-font-weight-regular);color:var(--enc-color-text-secondary)}
+.pop[hidden]{display:none}
+.ibtn.info{vertical-align:middle;margin-inline-start:var(--enc-space-2xs)}
+.lbl .ibtn.info{margin-right:auto}
+.chkx>summary .chev{margin-left:auto;color:var(--enc-color-text-secondary)}
+.setgrp h3:has(.ibtn.info){display:flex;align-items:center}
+.tag.connc{justify-self:start;align-self:flex-start;width:max-content}

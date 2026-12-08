@@ -11,15 +11,7 @@ import { iconRules } from './config/eslint-icons.mjs';
 export default tseslint.config(
 	{
 		// Generated, vendored, or non-source trees never get linted.
-		ignores: [
-			'**/node_modules/**',
-			'build/**',
-			'.svelte-kit/**',
-			'dist/**',
-			'**/*.d.ts',
-			'tests/parity/design/**',
-			'tests/parity/design-lean/**'
-		]
+		ignores: ['**/node_modules/**', 'build/**', '.svelte-kit/**', 'dist/**', '**/*.d.ts', 'tests/parity/design/**']
 	},
 	js.configs.recommended,
 	...tseslint.configs.recommended,

@@ -237,9 +237,9 @@ window.ENC_PARTY = (function () {
   var failures = [{ moment: 'duet', after: 'song', who: 'kai', song: 'livin-prayer', job: 'stems', reason: 'out-of-memory', worker: 'stage-gpu', swap: 'wonderwall' }];
   // One sentence per surface. {a}: the singer's first name. TV strings are ASCII.
   var failRule = {
-    tv: "{a}'s song couldn't play. {a} is picking another.",
-    phone: 'Your song couldn’t play. Pick another, you keep your spot.',
-    room: '{a}’s song couldn’t play. {a} is picking another.',
+    tv: "{a}'s song couldn't play",
+    phone: 'Your song couldn’t play. You keep your spot.', // lean R5-33: "Pick another" is the primary button
+    room: '{a}’s song couldn’t play',
     admin: '{song} failed at {job} on {worker} ({reason}). {a} kept their spot and is picking another.'
   };
   // The song state at a moment: a song that failed earlier in the night can't be made for the rest of it
@@ -259,8 +259,8 @@ window.ENC_PARTY = (function () {
     // Room-level box problems. Every surface shows them; only the host or the admin can hide one for the room (a guest
     // can only close it on their own phone). The TV shows them as one calm line in its notice band, never an alarm.
     problems: {
-      maker: { tv: 'New songs are on hold. Ready songs still play.', phone: "Can't make new songs right now. Ready songs still play.", admin: 'No worker is online: new songs wait in the queue.' },
-      storage: { tv: 'The box is nearly full. Ready songs still play.', phone: 'The box is nearly full: new songs can’t be saved soon.', admin: 'Only {free} GB left under the cap.' }
+      maker: { tv: 'New songs on hold', phone: "Can't make new songs right now", admin: 'No worker is online: new songs wait in the queue.' },
+      storage: { tv: 'The box is nearly full', phone: 'The box is nearly full: new songs can’t be saved soon.', admin: 'Only {free} GB left under the cap.' }
     },
     hide: ['host', 'admin'],
     // Room full: the box takes this many phones at once (S-11, T-01/full). An expired code (T-01/expired) shows the old one struck.

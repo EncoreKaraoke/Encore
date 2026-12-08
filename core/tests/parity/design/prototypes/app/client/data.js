@@ -42,14 +42,15 @@ window.ENC_DATA = (function () {
   // Each line leads with the outcome for guests; the technical reason sits under Details.
   var checks = [
     // start: the state on a fresh load. area / areaName: the Room settings screen that explains and fixes it.
-    { id: 'tv', name: 'The TV is connected', ok: 'Living room TV is showing Encore.', down: 'The TV lost its connection. The line still works; reload the TV from Screens.', not: 'The TV isn\'t showing the party yet. Open encore.local/tv on the TV, then type its 4-digit code here.', fix: 'Pair the TV', hard: true, area: 'screens', areaName: 'Screens' },
-    { id: 'sound', name: 'Sound plays on the TV', ok: 'You heard the test sound.', not: 'Did you hear the test sound on the TV?', fix: 'Play it again', you: true, area: 'output', areaName: 'Sound and output' },
-    { id: 'join', name: 'Phones can join', ok: 'Phones on this wifi can open the party.', not: 'Phones can\'t open the party yet. The box\'s admin can switch it to the safe address.', detail: 'The party address starts with http://, not https://. On an address like that, phones block the camera (so the QR can\'t scan) and the key change.', fix: 'Use the safe address', hard: true, box: true },
+    // lean: ok lines are no longer shown (the Ready pill is the status); not lines are one short clause
+    { id: 'tv', name: 'The TV is connected', ok: 'Living room TV is showing Encore.', down: 'Lost connection', not: '', detail: 'Open encore.local/tv on the TV, then type its 4-digit code here.', fix: 'Pair the TV', hard: true, area: 'screens', areaName: 'Screens' },
+    { id: 'sound', name: 'Sound plays on the TV', ok: 'You heard the test sound.', not: 'Did you hear it?', fix: 'Play it again', you: true, area: 'output', areaName: 'Sound and output' },
+    { id: 'join', name: 'Phones can join', ok: 'Phones on this wifi can open the party.', not: '', detail: 'The box\'s admin can switch it to the safe address. The party address starts with http://, not https://. On an address like that, phones block the camera (so the QR can\'t scan) and the key change.', fix: 'Use the safe address', hard: true, box: true },
     // Box checks read the shared box facts (../shared/party.js box), so the phone, Admin and the TV agree (R4B-04).
     // Low storage is only ever a Dev toggle (Dev › Storage is low), never the default.
-    { id: 'make', name: 'Making new songs', ok: 'New songs from online take about 2 min to get ready.', not: X.box.problems.maker.phone, detail: 'The box isn\'t making songs: nothing is splitting voices or timing lyrics on it.', fix: 'Start making songs', box: true },
-    { id: 'space', name: 'Room for new songs', ok: X.box.storage.freeGb + ' GB free: room for about ' + X.box.storage.songsRoom + ' more songs.', not: 'Only ' + X.box.storage.lowFreeGb + ' GB free. ' + X.box.problems.storage.phone.replace(/^[^:]*: /, '').replace(/^./, function (c) { return c.toUpperCase(); }), fix: 'Clear space', box: true },
-    { id: 'test', name: 'A test song plays', ok: 'Valerie played on the TV with lyrics.', not: 'Play one short song to check lyrics and sound.', fix: 'Play a test song' }
+    { id: 'make', name: 'Making new songs', ok: 'New songs from online take about 2 min to get ready.', not: 'Ready songs still play', detail: 'The box isn\'t making songs: nothing is splitting voices or timing lyrics on it.', fix: 'Start making songs', box: true },
+    { id: 'space', name: 'Room for new songs', ok: X.box.storage.freeGb + ' GB free: room for about ' + X.box.storage.songsRoom + ' more songs.', not: X.box.storage.lowFreeGb + ' GB free', detail: X.box.problems.storage.phone.replace(/^[^:]*: /, '').replace(/^./, function (c) { return c.toUpperCase(); }), fix: 'Clear space', box: true },
+    { id: 'test', name: 'A test song plays', ok: 'Valerie played on the TV with lyrics.', not: '', fix: 'Play a test song' }
   ];
   var credits = ['Song making: open-source vocal separation and lyric timing tools', 'Icons drawn for Encore', 'Sample songs belong to their artists; the prototype only shows titles'];
 

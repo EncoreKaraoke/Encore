@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Style guide · Neon Izakaya · Encore</title>
-<link rel="stylesheet" href="../../tokens/tokens.css">
+<link rel="stylesheet" href="../../../../tokens/tokens.css">
 <style>
-/* Encore style guide. Every value comes from ../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px. */
+/* Encore style guide. Every value comes from ../../../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px. */
 *{box-sizing:border-box}
 html{background:var(--enc-phase-bg);scrollbar-color:var(--enc-color-border-subtle) var(--enc-color-bg);accent-color:var(--enc-color-accent-primary);-webkit-text-size-adjust:100%;transition:background-color var(--enc-motion-duration-flicker-tv) var(--enc-motion-easing-out)}
 body{margin:0;color:var(--enc-color-text-primary);font-family:var(--enc-font-family-body);font-size:var(--enc-font-size-phone-body);line-height:var(--enc-font-line-height-body);caret-color:var(--enc-color-accent-focus);
@@ -765,6 +765,18 @@ section.cmp,section[id]{scroll-margin-top:calc(var(--enc-size-row) * 1.8)}
 .wx-dlg .ft{display:grid;gap:var(--enc-space-xs);padding:var(--enc-space-sm) var(--enc-space-base) var(--enc-space-base);border-top:var(--enc-border-hairline) solid var(--enc-color-border-subtle)}
 .wx-dlg .ft p{margin:0;color:var(--enc-color-text-secondary)}
 
+/* Disclosure patterns (lean, review 5): layout only; every colour, radius, depth and duration is an existing token */
+.dp-lab{display:inline-flex;align-items:center;gap:var(--enc-space-3xs)}
+.dp-i{width:var(--enc-size-tap-min);height:var(--enc-size-tap-min);background:transparent;color:var(--enc-color-text-secondary)}
+.dp-pop{margin:var(--enc-space-2xs) 0 0;padding:var(--enc-space-xs) var(--enc-space-sm);border-radius:var(--enc-radius-md);background:var(--enc-color-surface-raised);box-shadow:var(--enc-depth-toast);color:var(--enc-color-text-primary);font-size:var(--enc-font-size-phone-small);font-weight:var(--enc-font-weight-regular);max-width:28em}
+details.setr{display:block;padding:0}
+details.setr>summary{display:flex;align-items:center;gap:var(--enc-space-md);min-height:var(--enc-size-row);padding:var(--enc-space-xs) var(--enc-space-base);cursor:pointer;list-style:none}
+details.setr>summary::-webkit-details-marker{display:none}
+details.setr>summary .chev{transform:rotate(-90deg);transition:transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out)}
+details.setr[open]>summary .chev{transform:rotate(90deg)}
+details.setr>.dp-panel{margin:0 var(--enc-space-base) var(--enc-space-sm);padding:var(--enc-space-xs) var(--enc-space-sm);border-radius:var(--enc-radius-row);background:var(--enc-color-surface-sunken);display:grid;gap:var(--enc-space-xs);justify-items:start}
+.setr[aria-disabled="true"]:not(.lock){opacity:.55}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
@@ -812,7 +824,7 @@ section.cmp,section[id]{scroll-margin-top:calc(var(--enc-size-row) * 1.8)}
 </defs></svg>
 
 <nav class="nav" aria-label="Style guide"><div class="wrap"><a class="mark" href="#top"><i aria-hidden="true"></i>Encore style guide</a><ul>
-<li><a class="l" href="../moods/neon-izakaya/index.html">Moodboard</a></li><li><a class="l" href="#colour">Colour</a></li><li><a class="l" href="#type">Type</a></li><li><a class="l" href="#space">Space</a></li><li><a class="l" href="#glow">Glow</a></li><li><a class="l" href="#icons">Icons</a></li><li><a class="l" href="#motion">Motion</a></li><li><a class="l" href="#night">Night</a></li><li><a class="l" href="#components">Components</a></li><li><a class="l" href="#c-set">Settings row</a></li><li><a class="l" href="#c-qr">QR block</a></li><li><a class="l" href="#c-wide">Wider screens</a></li></ul>
+<li><a class="l" href="../moods/neon-izakaya/index.html">Moodboard</a></li><li><a class="l" href="#colour">Colour</a></li><li><a class="l" href="#type">Type</a></li><li><a class="l" href="#space">Space</a></li><li><a class="l" href="#glow">Glow</a></li><li><a class="l" href="#icons">Icons</a></li><li><a class="l" href="#motion">Motion</a></li><li><a class="l" href="#night">Night</a></li><li><a class="l" href="#components">Components</a></li><li><a class="l" href="#c-set">Settings row</a></li><li><a class="l" href="#c-qr">QR block</a></li><li><a class="l" href="#c-disc">Disclosure</a></li><li><a class="l" href="#c-wide">Wider screens</a></li></ul>
 <div class="phasesw" role="group" aria-label="Night phase"><button type="button" data-phase="warmup" aria-pressed="false" style="--c:var(--enc-phase-warmup-accent)"><i aria-hidden="true"></i>Warm-up</button><button type="button" data-phase="peak" aria-pressed="true" style="--c:var(--enc-phase-peak-accent)"><i aria-hidden="true"></i>Peak</button><button type="button" data-phase="late" aria-pressed="false" style="--c:var(--enc-phase-late-accent)"><i aria-hidden="true"></i>Late</button></div>
 </div></nav>
 
@@ -1011,7 +1023,7 @@ section.cmp,section[id]{scroll-margin-top:calc(var(--enc-size-row) * 1.8)}
 
 <section class="cmp" id="c-now" aria-labelledby="h-now">
   <h2 id="h-now">Now bar</h2>
-  <p class="lede">Where the party is and where you are, at the bottom of every phone screen. In the phone app it is variant C of <a href="../explore/nowbar/">the Now bar exploration</a> (owner picked C, provisional sign-off 2026-12-02): a rounded pill with a handle floats above a standard tab bar (Discover, Playlists, You). Tap or swipe the pill up (or Enter or the up arrow on the handle) for the drawer: the song card, The line and Room (1c below). The drawer covers the tab bar. While the keyboard is up, the pill and the tab bar both hide.</p>
+  <p class="lede">Where the party is and where you are, at the bottom of every phone screen. In the phone app it is variant C of <a href="https://github.com/EncoreKaraoke/EncoreUI-Assets/tree/ui-polish-3/prototypes/explore/nowbar">the Now bar exploration</a> (owner picked C, provisional sign-off 2026-12-02): a rounded pill with a handle floats above a standard tab bar (Discover, Playlists, You). Tap or swipe the pill up (or Enter or the up arrow on the handle) for the drawer: the song card, The line and Room (1c below). The drawer covers the tab bar. While the keyboard is up, the pill and the tab bar both hide.</p>
   <div class="states">
     <div class="st"><p class="lab">Default</p><div class="nowbar" style="--c:var(--enc-color-singer-6)"><span class="av" aria-hidden="true">T</span><div class="tx"><div>Theo · Mr Brightside</div><div class="l2">You: not in line yet</div></div></div></div>
     <div class="st"><p class="lab">Song playing</p><div class="nowbar" style="--c:var(--enc-color-singer-6)"><span class="av" aria-hidden="true">T</span><div class="tx"><div>Theo · Mr Brightside</div><div class="l2">You: not in line yet</div></div><button class="btn btn-ghost ch"><svg aria-hidden="true"><use href="#i-clap"/></svg>Clap</button></div></div>
@@ -1354,6 +1366,26 @@ section.cmp,section[id]{scroll-margin-top:calc(var(--enc-size-row) * 1.8)}
   </div>
 </section>
 
+<section class="cmp" id="c-disc" aria-labelledby="h-disc">
+  <h2 id="h-disc">Disclosure patterns</h2>
+  <p class="lede">Lean variant, review 5. Three ways to move a first-time explanation one tap away. They aren't new components: each one is a Settings row, an icon button or the toast. Rules: <code>variants/lean/RULES-PROPOSAL.md</code> §3.6b.</p>
+  <div class="states wide">
+    <div class="st"><p class="lab">P1 Info popover <span class="muted">(one sentence that teaches a term; tap on the phone; hover, focus and tap on admin desktop)</span></p><div class="setcard">
+      <div class="setr"><svg class="si" aria-hidden="true"><use href="#i-music"/></svg><span class="tx"><b class="dp-lab"><span id="dp1-l" aria-describedby="dp1-p">Guide voice</span><button class="ibtn dp-i" type="button" aria-label="About Guide voice" aria-expanded="false" aria-controls="dp1-p" data-pop><svg aria-hidden="true"><use href="#i-info"/></svg></button></b><span class="dp-pop" id="dp1-p" role="note" hidden>The singer, quietly underneath yours.</span></span><span class="end"><span class="seg" role="group" aria-labelledby="dp1-l"><button aria-pressed="false">Off</button><button aria-pressed="true"><svg aria-hidden="true"><use href="#i-check"/></svg>Low</button><button aria-pressed="false">Full</button></span></span></div></div>
+      <p class="note">Tap (i) again, tap outside or press Esc to close. Never hover-only. Not used on the TV.</p></div>
+    <div class="st"><p class="lab">P2 Details row <span class="muted">(longer text, or text with its own action; the row is the control)</span></p><div class="setcard">
+      <details class="setr"><summary><span class="tag warn">Not ready</span><span class="tx"><b>Phones can join</b></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#i-back"/></svg></span></summary>
+        <div class="dp-panel"><p class="muted" style="margin:0">Phones can't open the party yet. The box's admin can switch it to the safe address.</p><button class="btn btn-ghost mini" type="button">Ask Ruth</button></div></details>
+      <details class="setr"><summary><svg class="si" aria-hidden="true"><use href="#i-info"/></svg><span class="tx"><b>How checks work</b></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#i-back"/></svg></span></summary>
+        <div class="dp-panel"><p class="muted" style="margin:0">Guests can come in once the TV and Phones can join are ready.</p></div></details></div>
+      <p class="note">Native <code>&lt;details&gt;</code>: Enter or Space toggles it. On the TV it's a D-pad-focusable row that swaps its text on OK, with no animation.</p></div>
+    <div class="st"><p class="lab">P3 Tap-for-reason toast <span class="muted">(a dimmed control says why when someone reaches for it)</span></p><div class="setcard">
+      <button class="setr" type="button" aria-disabled="true" aria-describedby="dp3-r" data-reason="Turn on Keep me on this phone first"><svg class="si" aria-hidden="true"><use href="#i-user"/></svg><span class="tx"><b>Log in on other phones</b></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#i-back"/></svg></span><span id="dp3-r" hidden>Turn on Keep me on this phone first</span></button></div>
+      <div class="toast" role="status" aria-live="polite" id="dp3-t" hidden></div>
+      <p class="note"><code>aria-disabled</code>, not <code>disabled</code>, so it stays focusable and the reason is read out. One toast at most every 1.5 s. Offline, only controls the connection disabled say "Reconnecting… try again in a moment".</p></div>
+  </div>
+</section>
+
 <section class="cmp" id="c-wide" aria-labelledby="h-wide">
   <h2 id="h-wide">Wider screens</h2>
   <p class="lede">The phone app on a laptop or a tablet in landscape (1024 px and up): the same components in a wider shell. Specimens only, no new components. The rules are in <code>prototypes/app/client/WIDE.md</code>; the declutter pass is <code>docs/review-2-fixes.md</code>. One idea runs through all of it: each thing is said once. The strip says what's playing, the panel holds the controls, the page holds the songs.</p>
@@ -1622,9 +1654,28 @@ section.cmp,section[id]{scroll-margin-top:calc(var(--enc-size-row) * 1.8)}
     });
   });
 
+  /* ---- disclosure patterns (lean, review 5) ---- */
+  document.querySelectorAll('[data-pop]').forEach(function (b) {
+    var pop = document.getElementById(b.getAttribute('aria-controls'));
+    var set = function (open) { b.setAttribute('aria-expanded', String(open)); pop.hidden = !open; };
+    b.addEventListener('click', function (e) { e.stopPropagation(); set(pop.hidden); });
+    document.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target)) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { set(false); b.focus(); } });
+  });
+  var lastReason = 0, reasonTimer;
+  document.querySelectorAll('[data-reason]').forEach(function (c) {
+    c.addEventListener('click', function () {
+      if (Date.now() - lastReason < 1500) return;
+      lastReason = Date.now();
+      var t = document.getElementById('dp3-t');
+      t.textContent = c.dataset.reason; t.hidden = false;
+      clearTimeout(reasonTimer); reasonTimer = setTimeout(function () { t.hidden = true; }, parseFloat(tok('--enc-motion-duration-toast')) || 3000);
+    });
+  });
+
   /* ---- go ---- */
   renderSwatches(); renderScales(); setPhase(R.dataset.phase || 'peak'); fitTv();
-  fetch('../../tokens/tokens.json').then(function (r) { return r.json(); }).then(function (tree) {
+  fetch('../../../../tokens/tokens.json').then(function (r) { return r.json(); }).then(function (tree) {
     (function walk(node, path) {
       if (node && typeof node === 'object' && '$value' in node) { descs['--enc-' + path.join('-')] = node.$description || ''; return; }
       for (var k in node) if (k.charAt(0) !== '$' && node[k] && typeof node[k] === 'object') walk(node[k], path.concat(k));

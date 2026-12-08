@@ -50,7 +50,7 @@ test("A-24-AT-01: Bohemian Rhapsody couldn't be made: out of memory on Stage GPU
 	await expect(stems).toHaveCount(3);
 	await expect(stems.nth(0)).toContainText('Stage GPU');
 	await expect(stems.nth(0).locator('code')).toContainText('CUDA out of memory');
-	for (const i of [1, 2]) await expect(stems.nth(i).locator('code')).toContainText('stopped as hung');
+	for (const i of [1, 2]) await expect(stems.nth(i).locator('code')).toContainText('Stopped: no progress');
 	await expect(stems.nth(2)).toContainText(l.try(3).trim());
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a24-log-l1280.png'), fullPage: true });
 });
@@ -114,7 +114,7 @@ test('A-24-AT-03, AT-04, AT-08: at 320 at 130 % each attempt is a card, the erro
 	// AT-04: on a laptop the short hung line isn't cut, so it has no tap.
 	await page.setViewportSize(LAPTOP);
 	await setBigText(page, false);
-	const hung = runs(page).first().locator('tbody.att').filter({ hasText: 'stopped as hung' }).first();
+	const hung = runs(page).first().locator('tbody.att').filter({ hasText: 'Stopped: no progress' }).first();
 	await expect(hung.locator('code')).toBeVisible();
 	await expect(hung.getByRole('button', { name: more })).toHaveCount(0);
 });

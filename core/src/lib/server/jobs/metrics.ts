@@ -386,7 +386,8 @@ export type ErrorClass = (typeof ERROR_CLASSES)[number];
 const ERROR_PATTERNS: [ErrorClass, RegExp][] = [
 	['silent', /digital silence/i],
 	['out-of-memory', /out of memory|cannot allocate memory|failed to allocate/i],
-	['hung', /stopped as hung/i],
+	// The worker hub's own line, and the prototype's log line the fixtures port (admin-data.js).
+	['hung', /stopped as hung|stopped: no progress/i],
 	['worker-lost', /worker died|lease expired/i],
 	['rate-limited', /\b429\b|too many requests|rate.?limit/i],
 	['removed', /video unavailable|private video|been removed|no longer available|copyright|terms of service/i]

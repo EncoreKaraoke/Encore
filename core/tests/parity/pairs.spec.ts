@@ -29,7 +29,6 @@ import {
 	injectAppFonts,
 	rescrollProtoDrawer,
 	runsOf,
-	protoPath,
 	type Pair
 } from './harness';
 import { PAIRS } from './pairs';
@@ -340,7 +339,7 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 		await page.clock.install({ time: Date.now() });
 		await page.clock.pauseAt(Date.now() + 1000);
 	}
-	await page.goto(`${PROTO}/${protoPath(pair)}`);
+	await page.goto(`${PROTO}/${pair.proto}`);
 	if (first) await page.clock.runFor(100);
 	// The admin prototype keeps no switch: its 130 % is the `bigtext` class its Dev panel toggles (admin.js:1348).
 	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));

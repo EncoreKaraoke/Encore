@@ -40,7 +40,7 @@ const ERR: Record<Reason, string> = {
 	removed: 'ERROR: [youtube] Video unavailable. This video has been removed by the uploader',
 	'out-of-memory': 'CUDA out of memory. Tried to allocate 1.46 GiB (GPU 0; 11.76 GiB total capacity)',
 	'worker-lost': 'worker died: lease expired after 30 s without progress',
-	hung: 'stopped as hung: no progress for 600 s',
+	hung: 'Stopped: no progress for 10 min',
 	silent: 'digital silence in the vocals stem'
 };
 /** Seconds of work per second of song, by device and model. */
