@@ -1,7 +1,7 @@
-/* The new phone's sign face, inlined (vite.config.ts `assetsInlineLimit`): fetched, it queued behind the head's
+/* The phone's sign face, inlined (vite.config.ts `assetsInlineLimit`): fetched, it queued behind the head's
    stylesheets and missed a cold wide first layout, and an `optional` face that misses it is never used (#2701).
-   Its own family, so the (client) screens never ask for fonts.css's copy of the file; /tv and the old screens keep
-   that one. FontPreload's glyph asks for it before the first paint. */
+   Its own family, so the (client) screens never ask for fonts.css's copy of the file; pages outside the (client)
+   shell keep that one. FontPreload's glyph asks for it before the first paint. */
 @font-face {
 	font-family: 'Encore Sign Inline';
 	src: url('../../../static/fonts/asap-condensed-700.woff2') format('woff2');

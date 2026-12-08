@@ -45,7 +45,7 @@ export function isLineOp(op: RoomOp): op is LineOp {
 
 export interface LineCmdFacts {
 	now: number;
-	/** The key this singer last finished the song in, as the old phone's Your songs row reads it; 0 when none. */
+	/** The key this singer last finished the song in; 0 when none. */
 	rememberedKey?: (singerId: string, songId: string) => number;
 	/** The guide they last finished it with (D-37); null when none, which leaves the room's default. */
 	rememberedGuide?: (singerId: string, songId: string) => number | null;
@@ -121,7 +121,7 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			return { ok: true, op: { op: 'line.play-next', id: op.turnId, ...toIdx } };
 		}
 		case 'line.let-others-first': {
-			// Where the old phone's "Not yet" sends it: behind the next someone else's turn that can play.
+			// Where "Not yet" sends it: behind the next someone else's turn that can play.
 			const waiting = reseq(deps.state.entries as QueueEntry[], orderingOf(deps)).filter(isWaiting);
 			const target = notYetTarget(waiting, op.turnId, (e) => e.status === 'queued' && isEntryReady(e, deps.mediaById));
 			// With no target the hub still judges it, so an unknown turn or someone else's reads as such.

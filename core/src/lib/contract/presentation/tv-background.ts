@@ -1,6 +1,6 @@
 // THIS MUST STAY ITS OWN LEAF MODULE, importing nothing but the registry helper: `PlaybackState` in types.ts
 // carries a per-song override, so holding the registry in settings.ts would make types.ts import UP and close a
-// cycle. The room's own background is D-44's `tvBehind`, which the old TV reads through `legacyBackdrop`.
+// cycle. The room's own background is D-44's `tvBehind`.
 
 import { makeRegistry } from '../core/registry';
 

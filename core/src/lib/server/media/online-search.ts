@@ -17,7 +17,7 @@ const PER_SOURCE_LIMIT = 12;
  * WHAT IS LOST, equally measured: the `songs` filter NEVER RETURNS EMPTY (`zzzzzzznotasongzzzzzz` answers with
  * "A Million Laughing Emoji's"), and against a specific upload the catalog substitutes a catalog entity:
  * `bohemian rhapsody live aid 1985 full` leads with a 148 s studio-soundtrack cut, where ytsearch finds the actual
- * performance. That is why the old phone's widen affordance is not gated on an empty result.
+ * performance. That is why widening a search online is never gated on an empty result.
  *
  * `local` and `spotify` STAY IN THE DEFAULT: local files are the user's OWN media in a separate disk-scan FTS index,
  * and the catalog's own matcher is strictly weaker. `?source=all` is the escape hatch that adds `ytsearch` back.

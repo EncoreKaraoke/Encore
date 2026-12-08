@@ -1,4 +1,4 @@
-<!-- Mounted by each new screen's root layout, so /tv and the old screens never fetch the phone faces.
+<!-- Mounted by the phone shell (EncShell) and the component stories, so /tv and /admin never fetch the phone faces.
   `signInline`: the (client) shell carries the sign face inlined (sign-face.css), so its file is not preloaded there,
   and the glyph asks for the face in the server's HTML: an `optional` face first asked for after the first paint is
   never used, and a narrow screen may set no sign text until it hydrates (#2701). -->
