@@ -36,12 +36,10 @@
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
 	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
 	import TestSheet from '$lib/admin/parts/TestSheet.svelte';
+	import HeadSwitch from '$lib/admin/parts/HeadSwitch.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Down from '$lib/components/enc/icons/Down.svelte';
-	import Guide from '$lib/components/enc/icons/Guide.svelte';
-	import Music from '$lib/components/enc/icons/Music.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
@@ -56,7 +54,6 @@
 	const w = t.admin.worker;
 	const j = t.admin.jobs;
 	const JOBS: readonly JobType[] = ['fetch', 'stems', 'align'];
-	const JOB_ICON = { fetch: Down, stems: Guide, align: Music } as const;
 	const UNDO_MS = 10_000;
 
 	const id = $derived(page.params.workerId ?? '');
@@ -219,6 +216,8 @@
 	}
 
 	const result: Record<AttemptRow['outcome'], StatusKind> = { ready: 'ok', failed: 'no', retried: 'warn' };
+	/** Queued within the last day, as `whenText`'s "Today". */
+	const isToday = (iso: string) => now - Date.parse(iso) < 86_400_000;
 
 	// ── Part 2: the models, the slider, timing and the steppers (C-SET-01: saved on change, rolled back on a refusal) ──
 	const eff = $derived(settings?.effective ?? null);
@@ -297,8 +296,6 @@
 				>{j.line.reset}</button
 			>
 		</svelte:element>
-	{:else}
-		<svelte:element this={inRow ? 'span' : 'p'} class="line" class:in-row={inRow}>{j.line.default}</svelte:element>
 	{/if}
 {/snippet}
 
@@ -310,26 +307,25 @@
 	<AdminPage title={name} sub={machine} back={{ href: resolve('/admin/workers'), label: w.back }}>
 		{#snippet headExtra()}
 			<span class="mono"><Tag label={worker.id} /></span>
-			{#if status}<StatusChip {...status} />{/if}
+			<!-- Offline, the banner under the head says so, so the head has no status chip. -->
+			{#if status && !offline}<StatusChip {...status} />{/if}
 		{/snippet}
 
 		{#if offline}
 			<div class="banner" role="status">
 				<Clock aria-hidden="true" />
-				<div>
-					<b>{w.offline.title(clockOf(worker.lastSeen), agoText(worker.lastSeen, now))}</b>
-					<p>{w.offline.line}</p>
-				</div>
+				<div><b id="w-offline">{w.offline(clockOf(worker.lastSeen), agoText(worker.lastSeen, now))}</b></div>
 			</div>
 		{/if}
 
 		<div class="actions">
+			<!-- Offline, Test's reason is the banner's line (AT-08). -->
 			<Button
 				bind:ref={testButton}
 				href={offline ? undefined : `${here}?test`}
 				disabled={offline || Boolean(off)}
 				disabledReason={offline ? undefined : off}
-				aria-describedby={offline ? 'test-offline' : undefined}><Check aria-hidden="true" />{w.test}</Button
+				aria-describedby={offline ? 'w-offline' : undefined}><Check aria-hidden="true" />{w.test}</Button
 			>
 			<Button
 				variant="secondary"
@@ -353,55 +349,45 @@
 				>
 			{/if}
 		</div>
-		<!-- Disabled Test's reason, under the whole row as the prototype's note, so it doesn't sit between buttons. -->
-		{#if offline}<p class="note" id="test-offline">{w.testOffline}</p>{/if}
 
 		<div class="cols">
 			<div class="cards">
 				{#each JOBS as job (job)}
 					<SettingsGroup title={j.card[job]} dimmed={settings ? !settings.does[job] : false}>
-						{#if settings}
-							{@const on = settings.does[job]}
-							{@const last = lastOnlineFor(s.workerList, id, job)}
-							<SettingsRow
-								icon={JOB_ICON[job]}
-								label={j.let[job]}
-								helper={on ? j.on : j.off}
-								disabledReason={off}
-								control={{
-									kind: 'toggle',
-									checked: on,
-									onchange: (v) => setDoes(job, v),
-									...(last
+						<!-- R5-100: the job's switch is the card header's; its name keeps the full phrase. -->
+						{#snippet head()}
+							{#if settings}
+								<HeadSwitch
+									label={j.let[job]}
+									checked={settings.does[job]}
+									disabledReason={off}
+									onchange={(v) => setDoes(job, v)}
+									confirmOff={lastOnlineFor(s.workerList, id, job)
 										? {
-												confirmOff: {
-													title: w.lastOff.title,
-													body: w.lastOff.body(name, t.admin.queue.jobs[job]),
-													footnote: worker.status === 'working' ? w.lastOff.busy : undefined,
-													confirmLabel: w.lastOff.yes,
-													danger: true
-												}
+												title: w.lastOff.title,
+												body: w.lastOff.body(name, t.admin.queue.jobs[job]),
+												confirmLabel: w.lastOff.yes,
+												danger: true
 											}
-										: {})
-								}}
-							/>
+										: undefined}
+								/>
+							{/if}
+						{/snippet}
+						{#if settings}
 							{#if eff && job === 'fetch'}
 								<SettingsRow label={j.source.label} control={{ kind: 'info', value: j.source.value }}>
-									{#snippet helperLine()}{j.source.linked.lead}<a class="src" href={resolve('/admin/sources')}
-											>{j.source.linked.link}</a
-										>.{/snippet}
+									{#snippet helperLine()}<a class="src" href={resolve('/admin/sources')}>{j.source.link}</a>{/snippet}
 									{#snippet foot()}{@render line('fetch', 'fetcher', () => j.source.value, true)}{/snippet}
 								</SettingsRow>
 								<SettingsRow
 									label={j.atOnce.fetch}
-									helper={j.atOnceHelp}
 									disabledReason={off}
 									control={{
 										kind: 'stepper',
 										value: Math.max(1, eff.fetch.concurrency),
 										min: 1,
 										max: 4,
-										onchange: (n) => saveField('fetch', { concurrency: n }, w.toast.atOnce(name, j.restarts.fetch))
+										onchange: (n) => saveField('fetch', { concurrency: n }, w.toast.atOnce)
 									}}
 								/>
 								<!-- The prototype's at-once steppers draw no state line; this one says only "Changed · Reset". -->
@@ -411,23 +397,18 @@
 							{:else if eff && job === 'stems'}
 								<QualitySlider
 									label={j.quality.label}
-									help={j.quality.help}
 									steps={[j.quality.faster, j.quality.balanced, j.quality.better]}
 									value={stepOf(eff.stems.model)}
 									model={stemLabel(eff.stems.model)}
 									disabledReason={off}
 									onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
 								/>
-								<!-- Model missing (00-shell's `problem`): the row's helper says what that means, and the badge flags it. -->
+								<!-- Model missing (00-shell's `problem`): the warn plate and its helper say so, with no badge (less text). -->
 								<ModelPicker
 									label={j.stemModel.label}
-									helper={missingModel(worker) ? j.missing : j.stemModel.builtin}
-									badge={missingModel(worker)
-										? t.admin.workers.badge.missing
-										: slowOnCpu(worker, eff.stems.model)
-											? j.slowCpu
-											: undefined}
-									badgeVariant={missingModel(worker) ? 'no' : 'warn'}
+									helper={missingModel(worker) ? j.missing : undefined}
+									badge={slowOnCpu(worker, eff.stems.model) ? j.slowCpu : undefined}
+									badgeVariant="warn"
 									missing={Boolean(missingModel(worker))}
 									value={eff.stems.model}
 									options={stems.map((o) => ({
@@ -439,18 +420,23 @@
 									disabledReason={off}
 									reset={resetIn('stems', 'model', (x) => stemLabel(x.effective.stems.model))}
 									onchange={pickStem}
-								/>
-								{@render line('stems', 'model', (x) => stemLabel(x.effective.stems.model))}
+								>
+									{#snippet children(inRow)}{@render line(
+											'stems',
+											'model',
+											(x) => stemLabel(x.effective.stems.model),
+											inRow
+										)}{/snippet}
+								</ModelPicker>
 								<SettingsRow
 									label={j.atOnce.stems}
-									helper={j.atOnceHelp}
 									disabledReason={off}
 									control={{
 										kind: 'stepper',
 										value: Math.max(1, eff.stems.concurrency),
 										min: 1,
 										max: 4,
-										onchange: (n) => saveField('stems', { concurrency: n }, w.toast.atOnce(name, j.restarts.stems))
+										onchange: (n) => saveField('stems', { concurrency: n }, w.toast.atOnce)
 									}}
 								/>
 								{#if isOverride('stems', 'concurrency')}
@@ -484,17 +470,21 @@
 								{@render line('align', 'mode', (x) => (x.effective.align.mode === 'word' ? j.sync.word : j.sync.line))}
 								<ModelPicker
 									label={j.aligner.label}
-									helper={j.aligner.helpWorker}
 									value={eff.align.aligner}
 									options={modelChoices(catalogue?.aligners, eff.align.aligner)}
 									disabledReason={off}
 									reset={resetIn('align', 'aligner', (x) => x.effective.align.aligner)}
 									onchange={(v) => saveField('align', { aligner: v }, w.toast.saved(name, v), v)}
-								/>
-								{@render line('align', 'aligner', (x) => x.effective.align.aligner)}
+								>
+									{#snippet children(inRow)}{@render line(
+											'align',
+											'aligner',
+											(x) => x.effective.align.aligner,
+											inRow
+										)}{/snippet}
+								</ModelPicker>
 								<QualitySlider
 									label={j.asrQuality}
-									help={j.asr.help}
 									steps={ASR_STEPS.map((_, i) => stepWord(i, ASR_STEPS.length, j.quality))}
 									value={ASR_STEPS.indexOf(eff.align.asrModel)}
 									model={asrLabel(eff.align.asrModel)}
@@ -509,7 +499,6 @@
 								/>
 								<ModelPicker
 									label={j.asr.label}
-									helper={j.asr.help}
 									badge={slowOnCpu(worker, eff.align.asrModel) ? j.slowCpu : undefined}
 									badgeVariant="warn"
 									value={eff.align.asrModel}
@@ -517,8 +506,14 @@
 									disabledReason={off}
 									reset={resetIn('align', 'asrModel', (x) => x.effective.align.asrModel)}
 									onchange={(v) => saveField('align', { asrModel: v }, w.toast.saved(name, v), v)}
-								/>
-								{@render line('align', 'asrModel', (x) => x.effective.align.asrModel)}
+								>
+									{#snippet children(inRow)}{@render line(
+											'align',
+											'asrModel',
+											(x) => x.effective.align.asrModel,
+											inRow
+										)}{/snippet}
+								</ModelPicker>
 							{/if}
 						{:else if !missing}
 							<Skeleton class="h-tap w-full" />
@@ -574,7 +569,12 @@
 						{:else if jobs.length === 0}
 							<p class="item dim">{w.jobs.none}</p>
 						{:else}
-							{#each jobs as a (a.id)}
+							{#each jobs as a, i (a.id)}
+								{@const today = isToday(a.enqueuedAt)}
+								<!-- R5-104: today's rows sit under one "Today" header, each with its clock. -->
+								{#if today && (i === 0 || !isToday(jobs[i - 1]!.enqueuedAt))}
+									<p class="item note">{w.jobs.today}</p>
+								{/if}
 								<div class="item">
 									<span class="tx">
 										<b>{a.title}</b>
@@ -583,13 +583,14 @@
 												j.name[a.kind],
 												a.model ?? null,
 												a.asrModel ?? null,
-												whenText(a.enqueuedAt, now)
+												today ? clockOf(a.enqueuedAt) : whenText(a.enqueuedAt, now)
 											)}</small
 										>
 									</span>
 									<span class="end">
 										{#if a.tookSec !== null}<span>{w.jobs.took(a.tookSec)}</span>{/if}
-										<StatusChip kind={result[a.outcome]} text={w.result[a.outcome]} />
+										<!-- Ready is the tick alone; the exceptions keep their word. -->
+										<StatusChip kind={result[a.outcome]} text={w.result[a.outcome]} iconOnly={a.outcome === 'ready'} />
 									</span>
 								</div>
 							{/each}
@@ -654,7 +655,7 @@
 	.mono :global(.tag) {
 		font-family: var(--enc-font-family-mono);
 	}
-	/* The prototype's `.banner.warn`: the icon, then the title over its line in body size. */
+	/* The prototype's `.banner.warn`: the icon, then its title. */
 	.banner {
 		display: flex;
 		flex-wrap: wrap;
@@ -676,9 +677,6 @@
 		display: grid;
 		flex: 1 1 calc(var(--enc-size-tile) * 1.3);
 		gap: var(--enc-space-3xs);
-	}
-	.banner p {
-		margin: 0;
 	}
 	.actions {
 		display: flex;

@@ -612,6 +612,7 @@ which sends a phone not in the room on to `/join` with the code dropped (01 §2.
 The old Settings pages are all gone (#2177): the party's settings are Room settings (`/room`, C-01 to C-14,
 ENC-ROOM-090), the singer's own are `/you` (G-29, ENC-YOU-090), and the box's are the admin's. What the last old page,
 This machine (`/settings/server`), held now lives on:
+
 - **A-09 Model profile:** the stem model, the audio source, Lyric timing, the Whisper reader and Make a better copy
   later. The upgrade model has no picker of its own: A-09's toggle names it, as the prototype draws it.
 - **A-14 Network and joining:** the join address, as a radio over the offered addresses. An address the box can't
@@ -655,6 +656,10 @@ the `mini` 44 px buttons (its `.btn-sm`), paragraphs held to the reading measure
 The fixture box's storage and open reports are the prototype's (22.8 of 150 GB free, three reports). The reports
 row's **Open reports** goes to A-11's Reports. At a glance's Workers, Being made and Failed today say their status as
 the row's helper line (SettingsRow `helperLine`), a StatusChip under the name, as the prototype's do, not as an end tag.
+Less text (#3548): an item says only what its title doesn't (no line for No worker connected, the reports or
+Everything is ready), Hidden on phones shows only when something is hidden (R5-97), and a running job has no
+Running chip, as the section title already says so (R5-98).
+
 - shortcut: the making row's art takes `JobBrief.signColour`, which only the fixture box sends (its song is orange)
   until D-36 gives songs a colour; the real box's art is pink.
 
@@ -671,15 +676,15 @@ A lost session's unsaved form goes through `src/lib/admin/draft.ts` ([The host k
 **A-04 Admin sign-in (`/admin/sign-in`, ENC-ADMA-504).** One card under the admin top bar (AdminShell `door`: no
 nav, no dock, no "Signed in until", no socket), centred on a laptop and full width from the top on a phone.
 
-- **The key form:** the field (password, Show/Hide), Sign in, the help link to `/admin/key` and the 30-day note, with
-  the expired banner over it for `?expired=1`.
+- **The key form:** the field (password, Show/Hide), Sign in and the help link to `/admin/key`, with the expired
+  banner ("Your session ran out", a title only) over it for `?expired=1`.
   - An empty submit only focuses the field. A paste past 512 characters is the wrong-key message with no request.
   - The form is `method="post"` and the key field has no `name`, so a submit before the page hydrates sends nothing
     (a 405) and never puts the key in a URL. Giving the field a `name` (for password managers, say) would send the
     key in that refused POST body instead.
   - A refusal is the one wrong-key line, the field `aria-invalid`, focused with its text selected. A 429 is
     `errors.rate_limited`, and anything else is "Couldn't reach the box · Try again", the key kept.
-- **Success:** the toast "Signed in on this browser until {date}" (the shell hosts the admin's toaster), and `next`
+- **Success:** the toast "Signed in until {date}" (the shell hosts the admin's toaster), and `next`
   replaces sign-in in history.
 - **The log link** shows "Signing you in…" while its key is tried.
 - **The guest panel (`?guest`)** shows first, signed in or not; the server lets it through signed in. It names the
@@ -749,6 +754,7 @@ key's own session: from a login session (`adminVia` is `login`, passed by the pa
 with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
 layout gate, then `requireHost`. It replaces the old You page's switch. It reads its list again on `ACCOUNTS_CHANGED` (`$lib/admin/accounts`), which A-18's merge and delete Undo send.
 Spec: `probe/a17-accounts.spec.ts`.
+
 - shortcut: this switch has no Undo (A-18's has). No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's
   parity wait for them.
 
@@ -764,6 +770,7 @@ opens the picker over the page, so Back closes it, then a confirm) and Delete; e
 so and reads the account again, and an unknown id says it was deleted. A fixture build falls back to
 `accountsFixture` for the parity pairs. Admin only: the layout gate, then
 `requireHost`. Spec: `probe/a18-account.spec.ts`.
+
 - shortcut: the merge picker lists A-17's first 50 accounts; the head shows skeletons while it loads rather than
   A-17's row. Reset password is off, with its reason, for a person with no password: `POST …/reset-code` answers 409
   there, so a code to set a first password (§5) waits on a server change (ruled safer for now).
@@ -895,10 +902,10 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **`StatusChip`** is C15's `Tag` with its state's icon: `ok` tick, `warn` and `no` alert, `info` info (or the spinner),
   and `off`, the one state C15 has no variant for, the neutral Tag with a clock.
 - **`NeedsYouRow`** is C12's row with the admin's states: the chip says "Ready", "Check", "Not ready" or "New".
-- **`WorkerRow`** (A-07) is one link per worker: `DeviceBadge` (GPU or CPU, hidden from screen readers since the
-  machine line says it), name and id, machine line, status (Working, Idle, "Offline · last seen {ago}", or Has a
-  problem), the Now line, a chip per job (off, or "· when back" while offline), and the "Can't run its model" and
-  "{n} changed from default" badges. The badges and chevron sit centred at the row's end, and wrap to their own line
+- **`WorkerRow`** (A-07) is one link per worker: `DeviceBadge` (GPU or CPU, hidden from screen readers), name and
+  id, status (Working, Idle, "Offline · last seen {ago}", Model missing, or Has a problem), the Now line, a chip per
+  job (off, or "· when it's back" while offline), and the "{n} changed from default" badge. The machine facts are the
+  worker page's Machine card (R5-99). The badge and chevron sit centred at the row's end, and wrap to their own line
   when the text needs the width (the phone). `compact` (the drawer's) drops the Now line and the job chips.
 - **`ErrorLine`** is a worker's error in mono, clamped to two lines; "Show the whole error" shows only when the clamp
   cut it (R4B-05).
@@ -919,9 +926,10 @@ hairline between rows. An offline row is dimmed.
 
 - **Order:** online GPU, online CPU, then offline by last seen, newest first (`src/lib/admin/workers.ts`).
 - **Sub line:** the summary, the same as A-06's.
-- **WorkerRow, as this screen asks:** the job chips carry their icons (tick, × when off, clock "· when back"), and the
-  Now line says what the job does ("Splitting the voice").
-- **Blocked banner:** shown when the workers there are don't cover a job. With no worker at all, the pill says it.
+- **WorkerRow, as this screen asks:** the job chips carry their icons (tick, × when off, clock "· when it's back"),
+  and the Now line says what the job does ("Splitting the voice").
+- **Blocked banner:** its title alone, shown when the workers there are don't cover a job. With no worker at all, the
+  pill says it, and the page has no sub.
 - **No workers:** the copyable `docker compose up -d worker` and the address and token a worker elsewhere needs.
 - **The token, masked:** shown only as `---- {last 4}`. The admin snapshot carries `box.workerTokenTail`, read by
   `workerTokenTail()` the way the gate reads the token, so the full token never reaches the page, its HTML or the
@@ -938,7 +946,8 @@ hairline between rows. An offline row is dimmed.
 
 - **The job cards:** A-08's rows without the worker-only ones (no On/Off, no steppers, no Device). The Stem card adds
   **Make a better copy later** (`stems.autoUpgrade`). The model rows are A-08's `ModelPicker`.
-- **Usage words:** each line's last line, in the info colour, "{k} of {n} workers use this · {c} changed" (`usageText`,
+- **Usage words:** each line's last line, in the info colour, "{k} of {n} · {c} changed", " workers use this" read
+  only by screen readers, and only when the workers differ (R5-105, `usageDiffers` and `usageParts`,
   `src/lib/admin/profile.ts`). The server counts them, and the page re-reads them when a worker's `differs` changes
   (AR-12). On a fixture box they are counted from the fixture's workers (`profileUsageFixture`), as A-15's sources are.
 - **No online worker has the default:** `noneHave` checks the online workers' catalogues. When one reported the list
@@ -965,6 +974,7 @@ hairline between rows. An offline row is dimmed.
 #### A-14 Network and joining
 
 `/admin/network` (#2092) is the address on the TV's QR and whether phones can reach it.
+
 - **The checks:** on open and on Check again, the page runs the box's own check (`POST /api/admin/network/check`) and
   this browser's, a `no-cors` fetch of the join address's own page with a 5 s timeout (`browserReaches`,
   `src/lib/admin/network.ts`). Only this browser's answer gets the "this browser" lines; when the box reached itself
@@ -980,6 +990,7 @@ hairline between rows. An offline row is dimmed.
 `/admin/metrics` (#2099) is how fast songs get made, where the time goes, which worker and model did what, the queue
 right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `…/metrics/failures` with the filter, every
 60 s while the page is visible and never while a request is out; the queue is the admin store's.
+
 - **The filter:** Date range (Today, 7 days, 30 days), Worker, Model and Job type, kept in the page's query with
   `replaceState` (`readQuery`, `pageQuery`, `apiQuery`, `src/lib/admin/metrics.ts`). A change keeps the old numbers
   dimmed until the new ones land. Download CSV fetches `metrics.csv` with the same filter and saves it as
@@ -999,6 +1010,7 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 #### A-25 TV extras
 
 `/admin/tv-extras` (#2144) is one switch per listed TV extra (D-48), every one off until the admin turns it on.
+
 - **Rows:** `extraRows` (`src/lib/admin/tv-extras.ts`) turns the catalogue and state into one C13 toggle row per
   listed def, in catalogue order, with its chip (On, Off, Turned off automatically) as the row's badge and its budget
   as the group's footnote. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
@@ -1015,6 +1027,7 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 
 `/admin/sources` (#2093) is where songs and lyrics come from, and whether they work now, as the workers report it. It
 reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
+
 - **Audio:** one ticked radio row, YouTube (yt-dlp), the only source today.
 - **The two checks:** `NeedsYouRow`s. YouTube names the workers that checked at start (up to 3, then "and {n} more")
   and the last 429 refusal; a worker's warning makes it the `no` row with an ErrorLine. Lyrics turns `warn` when no
@@ -1028,13 +1041,15 @@ reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
 
 `/admin/metrics/[mediaId]` (#2100) is one song's history of being made. It reads `GET /api/admin/metrics/songs/{id}`
 once on open and again when a queue job for the song leaves the admin store's queue.
+
 - **Runs** (`runsOf`, `src/lib/admin/song-log.ts`): attempts grouped by `processingId`, newest run first, each oldest
   attempt first. A run is ready when the last try of each step it has is ready (`reached`). A run with a queue job
   reads Being made; a queue job after a finished run is a new Being made run. The 10 newest runs show, then Show older
   runs. The log holds finished attempts only; the Now banner says what is running.
 - **Layout:** under 44em each attempt is a card (the step and result chip on one row, Worker and Model full rows,
   Waited and Took side by side, the error full width). From 44em it is a table per run. A model id breaks only at `_`.
-- **Couldn't be made:** `failSentence` (`src/lib/admin/fail.ts`), the same words as A-06's Needs you item. The server
+- **Couldn't be made:** `failSentence` (`src/lib/admin/fail.ts`). A-06's Needs you item is the shorter `failLine`
+  ("{Job} on {worker}: {reason} · {singer} kept their spot"), until this page's own lean pass. The server
   names that run's first failure, not the hung retries after it.
 - **Re-make** POSTs `…/library/{id}/remake` (`what: 'auto'`), as A-23. It is disabled offline. **Fix this song** opens
   A-12.
@@ -1046,12 +1061,13 @@ once on open and again when a queue job for the song leaves the admin store's qu
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come
 from the admin store; its job types, overrides and last 10 jobs come from `GET …/workers/{id}/settings` and `…/jobs`.
 
-- **A job type on or off** saves on change (C13's toggle) with an Undo toast. When this is the last online worker that
+- **A job type on or off** is the card header's switch (R5-100, `src/lib/admin/parts/HeadSwitch.svelte`, named "Let
+  this worker …"), and saves on change with an Undo toast. When this is the last online worker that
   does the type (`lastOnlineFor`, `src/lib/admin/worker.ts`), turning it off asks first (R4B-02), and the box reads
   blocked: `blockedTypes()` leaves out a worker the type is turned off for, as routing does.
-- **Rename** (a sheet, 1-24 characters), **Reset all {n} to default** (each override's `DELETE`, Undo puts them back),
+- **Rename** (a sheet, 1-24 characters), **Reset {n} to default** (each override's `DELETE`, Undo puts them back),
   and **Forget this worker** (offline only, a confirm, then A-07 with a 10 s Undo, D-46).
-- **Test this worker** is disabled offline, with no note of its own: the offline banner says why. It links to `?test`, which
+- **Test this worker** is disabled offline, with no note of its own: the offline banner's line is its description. It links to `?test`, which
   is **A-10's sheet** over this page (#2086, `src/lib/admin/parts/TestSheet.svelte`):
   - **The run:** Start POSTs `…/test`, then the steps are read back from `…/test/{testId}` each second until core
     runs none (shortcut: polled until the admin socket carries `admin.test`).
@@ -1063,11 +1079,13 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - Download: the audio source and Downloads at once.
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
   - Lyrics: Lyric timing, and the aligner and Whisper pickers.
-  - Each overridable row says "Default" or "Changed from default · Reset" as its last line, under the helper with no
-    divider (the prototype's `.setr .tx`); Reset is one `DELETE`, and its Undo puts the override back. The at-once
-    steppers, which the prototype gives no line, say only "Changed from default · Reset".
-  - A job turned off dims its card's other rows (the prototype's `.setcard.off`, SettingsGroup `dimmed`). Audio
-    source's helper links **Sources** to A-15.
+  - An overridden row says "Changed from default · Reset" as its last line, under the helper with no divider (the
+    prototype's `.setr .tx`); the normal case has no line (R5-103). Reset is one `DELETE`, and its Undo puts the
+    override back.
+  - A job turned off dims its card's rows after the first (the prototype's `.setcard.off`, SettingsGroup `dimmed`).
+    Audio source's helper is the link **Change on Sources** (A-15).
+- **Last 10 jobs:** today's rows sit under one "Today" header, each with its clock; Ready is the bare tick with no plate, its
+  word for screen readers (R5-104, StatusChip `iconOnly`), and Failed and Retried keep theirs.
 - **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
   disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the
@@ -1080,8 +1098,10 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - A model needing more GPU memory than the worker has asks first ("Needs about {need} GB; this GPU has {have} GB",
     `tooBigFor`); cancel keeps the old model.
   - A CPU worker's Whisper medium or large-v3, or Roformer, is tagged `warn` "Slow on CPU" (`slowOnCpu`).
-  - A worker with the model-missing problem gets the alert helper and the "Can't run its model" badge on its Stem
-    model row.
+  - A worker with the model-missing problem gets its Stem model row on the warn plate with the helper "Not on this
+    worker. Pick one it has." and no badge (less text).
+- **Changed from default · Reset** sits under a picker's helper from 60em, and under the row on a phone
+  (`ModelPicker`'s `children`).
 - **Machine:** Device, GPU memory, CPU, Memory, Worker version and Runs in. Runs in is Docker or Directly: the worker
   checks for Docker's or Podman's marker file and sends `host.container` in its hello, and core keeps it with the
   saved hello. An older worker sends none, so the row says "none".
@@ -1114,6 +1134,7 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 `/admin/banned-songs` (#2282): the songs nobody can queue on this box and the lines a refused phone shows (D-49). The
 laptop nav has it under Songs; on the phone, Library's header link **Banned songs ›**. Fetched, not live: the page
 reads `GET /api/admin/banned-songs` again after each of its own writes.
+
 - **Banned on this box:** Sweet Caroline first, never removable; its one control is an **Allow** switch (#3583), off
   by default, one `PUT …/builtin { allowed }`. On, its line says "Anyone can queue it." and phones search
   and add it with no popup; a Ban on it in the sheet turns the switch back off. The admin's bans follow,

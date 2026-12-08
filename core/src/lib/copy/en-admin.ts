@@ -147,53 +147,54 @@ export const t = {
 				// A C15 tag (18 characters at most) beside "Failed today", which already says what failed.
 				failedN: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
 				none: 'Nothing failed',
-				key: 'Admin key and link',
-				keyLine: 'Copy the link, sign out, a new key'
+				key: 'Admin key and link'
 			},
 			needs: {
 				title: 'Needs you',
 				noWorker: {
 					title: 'No worker connected',
-					line: (maker: string, phone: string) => `${maker} Ready songs still play. Guests see "${phone}"`,
 					fix: 'How to start a worker'
 				},
 				blocked: {
 					title: (job: string) => `No worker ${job}`,
-					line: (phone: string) =>
-						`New songs can't be made: they wait in the queue. Ready songs still play. Guests see "${phone}"`,
+					line: "New songs can't be made",
 					fix: 'Open Workers'
 				},
 				offline: {
 					title: (w: string) => `${w} is offline`,
-					line: (ago: string) => `Last seen ${ago}. Its settings are kept for when it comes back.`,
+					line: (ago: string) => `Last seen ${ago}`,
 					fix: (w: string) => `Open ${w}`
 				},
 				offlineMany: {
 					title: (n: number) => `${n} workers are offline`,
-					line: (names: string, k: number) =>
-						k ? `${names} and ${k} more. Their settings are kept.` : `${names}. Their settings are kept.`,
+					line: (names: string, k: number) => (k ? `${names} and ${k} more` : names),
 					fix: 'Open Workers'
 				},
 				missing: {
 					title: (w: string) => `${w} can't run its stem model`,
-					line: (m: string) => `${m} is not on this worker, so it takes no stem jobs until you pick one it has.`,
+					line: (m: string) => `${m} isn't on this worker`,
 					fix: 'Pick a model'
 				},
 				storage: {
 					title: 'Storage is nearly full',
-					line: (free: string, stop: number) =>
-						`Only ${free} GB left under the cap. New songs stop being saved at ${stop} GB. Ready songs still play.`,
+					line: (free: string, stop: number) => `${free} GB left · new songs stop at ${stop} GB`,
 					fix: 'Clear space'
 				},
 				http: {
 					title: 'Phones join over plain http',
-					line: 'Joining works. Copy link, keeping the screen awake and key change on the TV need https.',
+					line: 'Copy link, screen awake and TV key change need https',
 					fix: 'How to fix'
 				},
 				tvExtraOff: { fix: 'Open TV extras' },
 				failed: {
 					title: (song: string) => `${song} couldn't be made`,
-					tail: ' Nothing else happens to it until you re-make it.',
+					// A-06's line (`failLine`): "{Job} on {worker}: {reason}", then who was waiting.
+					at: (job: string, w: string, reason: string) => `${job} on ${w}: ${reason}`,
+					kept: (at: string, singer: string) => `${at} · ${singer} kept their spot`,
+					nobody: (at: string) => `${at} · nobody was waiting`,
+					// R5-141 on A-06; A-24's sentence keeps `reason.hung` until its own lean pass.
+					why: { hung: 'stopped: no progress for 10 min' } as Record<string, string>,
+					// A-24's sentence (`failSentence`).
 					noSinger: (song: string, job: string, w: string, reason: string) =>
 						`${song} failed at ${job} on ${w} (${reason}). Nobody was waiting for it; phones show it as Can't make tonight.`,
 					fix: 'Open its log',
@@ -210,20 +211,14 @@ export const t = {
 				},
 				ask: {
 					title: (name: string, check: string) => `${name} asked about ${check}`,
-					line: (ago: string) =>
-						`${ago}, from Room settings › Ready for tonight. Their phone shows "Not ready · Asked" until it's fixed.`,
 					fix: 'Open Workers',
 					seen: 'Mark as seen'
 				},
 				reports: {
 					title: (n: number) => `${n} lyrics problems reported`,
-					line: 'Guests tapped "Report a lyrics problem". Only you can fix the words.',
 					fix: 'Open reports'
 				},
-				allGood: {
-					title: 'Everything is ready',
-					line: 'Workers are up, models are on every worker, storage has room.'
-				},
+				allGood: { title: 'Everything is ready' },
 				someone: 'A guest'
 			},
 			hide: 'Hide on phones tonight',
@@ -231,23 +226,20 @@ export const t = {
 			hiddenTag: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
 			hidden: {
 				title: 'Hidden on phones',
-				row: (room: string, name: string, role: string, time: string) =>
-					`Hidden on every phone in ${room} by ${name} (${role}) at ${time}. The TV and Admin still show it.`,
-				again: 'Show it again',
-				none: 'No box warning is hidden for the room',
-				noneLine: 'A guest can hide one on their own phone only. Hiding one for everyone takes the host or an admin.'
+				row: (name: string, role: string, time: string) => `By ${name} (${role}) at ${time}`,
+				again: 'Show it again'
 			},
 			check: { make: 'Making new songs', space: 'Room for new songs', join: 'Phones can join' },
 			toast: {
-				hidden: (room: string) => `Hidden on phones in ${room} tonight · Admin and the TV still show it`,
-				shown: 'Showing on every phone again',
+				hidden: 'Hidden on phones tonight',
+				shown: 'Showing on phones again',
 				seen: 'Marked as seen',
 				failed: "Couldn't save · Try again"
 			},
 			making: {
 				title: 'Making right now',
 				all: 'All metrics',
-				none: 'Nothing is being made. Every song in the line is ready.',
+				none: 'Nothing being made',
 				// admin.js:531
 				job: {
 					fetch: 'Download',
@@ -276,31 +268,22 @@ export const t = {
 			},
 			first: {
 				title: 'First run',
-				sub: 'Encore is running. Four steps, one of them optional, and the box is ready.',
 				tag: (done: number) => `${done} of 3 done · 1 optional`,
 				state: { todo: 'To do', optional: 'Optional', after: 'After step 1', done: 'Done' },
-				s1: {
-					title: '1. Connect a worker',
-					line: 'A worker makes songs singable. Docker ships one; start it on this machine or another one.',
-					fix: 'Open Workers'
-				},
+				s1: { title: '1. Connect a worker', fix: 'Open Workers' },
 				s2: {
 					title: '2. Check the models',
-					line: 'The defaults are fine to start: Demucs for the voice, word-by-word timing, Whisper base.',
+					line: 'Defaults: Demucs, word-by-word timing, Whisper base',
 					fix: 'Open Model profile'
 				},
-				s3: {
-					title: '3. Test the worker',
-					line: 'Runs a 20-second sample through each step. Nothing goes in the library.',
-					fix: 'Test a worker'
-				},
+				s3: { title: '3. Test the worker', line: 'A 20-second sample, not saved', fix: 'Test a worker' },
 				s4: {
 					title: '4. Check phones can reach the box',
-					line: (origin: string) => `Guests open ${origin} from the QR on the TV.`,
+					line: (origin: string) => `Guests open ${origin}`,
 					fix: 'Check the join address'
 				},
 				testOff: 'Connect a worker first',
-				note: "The party side (TV, sound, a test song) is set up by any guest on Room settings › Ready for tonight. It doesn't need the key."
+				note: 'TV, sound and a test song: Room settings › Ready for tonight, on any phone.'
 			}
 		},
 		role: { host: 'host', admin: 'admin' },
@@ -864,44 +847,33 @@ export const t = {
 		// A-07 §8: the page, then the parts WorkerRow renders. The empty note's {code} parts are split out.
 		workers: {
 			title: 'Workers',
-			intro: 'Workers make songs singable: download, split the voice, time the lyrics.',
 			summary: (n: number, gpu: number, offline: number, made: number, waiting: number) =>
 				`${n === 1 ? '1 worker' : `${n} workers`} · ${gpu} GPU · ${offline} offline · ${made} being made${waiting ? `, ${waiting} waiting` : ''}`,
 			blocked: {
 				title: (jobs: string) => `No online worker ${jobs}`,
-				line: "New songs can't be made: they wait in the queue. Ready songs still play. Turn the job back on for a worker below.",
 				or: ' or '
 			},
 			empty: {
 				title: 'No workers connected',
-				line: 'Songs that are already ready still play. Start a worker on this machine, or on any computer that can reach it:',
+				line: 'Start one:',
 				cmd: 'docker compose up -d worker',
 				note: (url: string, tail: string) => [
-					'Another computer needs ',
+					'On another computer, also set ',
 					`ENCORE_CORE_URL=${url}`,
-					' and the worker token (',
+					' and ',
 					'ENCORE_WORKER_TOKEN',
-					', shown here as ',
+					' (',
 					`---- ${tail}`,
 					').'
 				],
 				/** With no worker token set up, a worker needs only the address. */
-				noteNoToken: (url: string) => ['Another computer needs ', `ENCORE_CORE_URL=${url}`, '.']
+				noteNoToken: (url: string) => ['On another computer, also set ', `ENCORE_CORE_URL=${url}`, '.']
 			},
-			machine: (host: string, cpus: number | null, memGb: number | null, gpu?: string, vramGb?: number) =>
-				[
-					host,
-					cpus === null ? null : `${cpus} cores`,
-					memGb === null ? null : `${memGb} GB`,
-					gpu ? `${gpu}${vramGb ? `, ${vramGb} GB` : ''}` : 'no GPU'
-				]
-					.filter(Boolean)
-					.join(' · '),
 			status: {
 				working: 'Working',
 				idle: 'Idle',
 				offline: (ago: string) => `Offline · last seen ${ago}`,
-				missing: 'Has a problem: model missing',
+				missing: 'Model missing',
 				problem: (p: string) => `Has a problem: ${p}`
 			},
 			now: (what: string, title: string, pct: number | null) =>
@@ -913,8 +885,8 @@ export const t = {
 			/** What a working worker's "Now:" line says it's doing (`admin.js` `w.now.what`). */
 			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
 			jobOff: (job: string) => `${job} off`,
-			jobWhenBack: (job: string) => `${job} · when back`,
-			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }
+			jobWhenBack: (job: string) => `${job} · when it's back`,
+			badge: { changed: (n: number) => `${n} changed from default` }
 		},
 		// A-19 Rooms (screens/admin/INDEX.md, ENC-ADMM-519).
 		rooms: {
@@ -1148,7 +1120,7 @@ export const t = {
 		// A-10 §8: Test this worker (a sheet over A-08).
 		test: {
 			title: (w: string) => `Test ${w}`,
-			body: 'Runs a 20-second sample built into Encore through each job this worker does. Nothing goes in the library or the line.',
+			body: 'A 20-second sample; nothing is saved.',
 			step: { fetch: 'Download the sample', stems: 'Split the voice', align: 'Time the lyrics' },
 			waiting: 'Waiting',
 			running: 'Running…',
@@ -1159,8 +1131,8 @@ export const t = {
 			done: 'Done',
 			again: 'Test again',
 			changeModel: 'Change the model',
-			passed: (w: string) => `Passed. ${w} is ready to make songs.`,
-			failedAt: (step: string) => `Failed at "${step}". Try a smaller stem model, or 1 song at once.`,
+			passed: 'Passed',
+			failedAt: (step: string) => `Failed at ${step}`,
 			nothingOn: 'This worker has every job turned off. Turn one on to test it.',
 			cantStart: {
 				offline: (w: string) => `Couldn't start the test: ${w} is offline.`,
@@ -1217,20 +1189,18 @@ export const t = {
 		// A-09 §8: the model profile every worker inherits.
 		profile: {
 			title: 'Model profile',
-			sub: 'What every worker does unless its own page changes it. New jobs use changes; running jobs finish as they were.',
-			uses: (k: number, n: number) => `${k} of ${n} workers use this`,
+			sub: 'Defaults for every worker',
+			// R5-105: shown only when the workers differ, "2 of 3 · 1 changed"; the tail is for screen readers.
+			uses: (k: number, n: number) => `${k} of ${n}`,
+			usesTail: ' workers use this',
 			changed: (c: number) => ` · ${c} changed`,
-			noWorkers: 'No workers yet',
-			everyWorker: 'Every worker uses this unless it changes it',
-			aligner: 'Fits the words to the voice, in English',
 			upgrade: {
 				label: 'Make a better copy later',
-				help: (m: string) => `After the first pass, re-split with ${m} when a worker is free`
+				help: (m: string) => `With ${m}`
 			},
 			rooms: {
 				title: 'Rooms',
-				label: 'Highest quality any room may ask for',
-				help: 'Was the room’s Quality setting. Better models cost worker time.',
+				label: 'Highest quality a room can pick',
 				none: 'No limit',
 				ft: 'Up to Demucs fine-tuned',
 				fast: 'Up to Demucs (fastest)'
@@ -1238,40 +1208,25 @@ export const t = {
 			route: {
 				title: 'Which worker gets a job',
 				gpu: 'Send stem splitting to GPU workers first',
-				gpuHelp: 'Then the better model, then the most free slots',
 				cpu: 'Use a CPU worker after',
-				cpuHelp: 'So the party never waits on a busy GPU',
 				sooner: 'Sooner',
 				later: 'Later',
 				min: (n: number) => `${n} min`
 			},
-			banner: {
-				title: 'Changed a model?',
-				before: 'Songs already made keep the old one. ',
-				link: 'Re-make old songs in bulk',
-				after: ' on Song-making rules.'
-			},
+			banner: { title: 'Songs already made keep their model', link: 'Re-make old songs in bulk' },
 			noneHave: 'No online worker has this model.',
-			toast: {
-				model: 'Saved · new jobs use it; running jobs finish as they were',
-				rooms: 'Saved · rooms can ask for this at most',
-				saved: 'Saved'
-			}
+			toast: { model: 'Saved · new jobs use it', saved: 'Saved' }
 		},
 		// A-08 §8: one worker's page.
 		worker: {
 			back: 'Workers',
 			test: 'Test this worker',
-			testOffline: 'Test needs the worker online.',
 			rename: 'Rename',
-			resetAll: (n: number) => `Reset all ${n} to default`,
+			resetAll: (n: number) => `Reset ${n} to default`,
 			forget: 'Forget this worker',
-			offline: {
-				title: (time: string, ago: string) => `Offline since ${time} (${ago})`,
-				line: 'Its settings below are kept and apply when it reconnects with the same id.'
-			},
+			offline: (time: string, ago: string) => `Offline since ${time} (${ago})`,
 			notFoundTitle: 'Worker',
-			notFound: "That worker isn't connected and isn't in the saved list.",
+			notFound: 'Not connected or saved',
 			backToWorkers: 'Back to Workers',
 			machine: {
 				title: 'Machine',
@@ -1293,6 +1248,8 @@ export const t = {
 			jobs: {
 				title: 'Last 10 jobs',
 				none: 'No jobs yet.',
+				// R5-104: today's rows sit under one header, with the clock in place of the day.
+				today: 'Today',
 				// admin.js:691: the job's name, its model, its Whisper reader, when it was queued.
 				line: (job: string, model: string | null, asr: string | null, when: string) =>
 					[job, model, asr && `Whisper ${asr}`, when].filter(Boolean).join(' · '),
@@ -1308,28 +1265,26 @@ export const t = {
 				renamed: (n: string) => `Renamed to ${n}`,
 				forgotten: (w: string) => `${w} forgotten`,
 				failed: "Couldn't save · Try again",
-				saved: (w: string, m: string) => `Saved · ${w} checked it can load ${m}`,
+				saved: (w: string, m: string) => `Saved · ${w} can load ${m}`,
 				savedPlain: 'Saved',
 				reset: (v: string) => `Back to the default: ${v}`,
-				atOnce: (w: string, what: string) => `Saved · ${w} restarts its ${what} between songs`,
+				atOnce: 'Saved · applies between songs',
 				loadFailed: (w: string, m: string) => `${w} couldn't load ${m}`
 			},
 			lastOff: {
 				title: 'No worker will be able to make new songs',
-				body: (w: string, does: string) =>
-					`${w} is the last online worker that ${does}. Turn it off and new songs can't be made: they wait in the queue, and guests see "Can't make new songs right now. Ready songs still play."`,
-				busy: 'The song it’s working on now finishes first.',
+				body: (w: string, does: string) => `${w} is the last online worker that ${does}.`,
 				yes: 'Turn it off'
 			},
 			forgetConfirm: {
 				title: (w: string) => `Forget ${w}?`,
-				body: 'It leaves the list and its settings are deleted. If it connects again it shows up as new, with the default profile.',
+				body: 'Its settings are deleted; if it reconnects, it starts on the default profile.',
 				yes: 'Forget it'
 			},
 			renameSheet: {
 				title: (w: string) => `Rename ${w}`,
 				label: 'Name',
-				help: (id: string) => ['The id ', id, ' stays the same.'],
+				help: (id: string) => ['The id ', id, ' stays.'],
 				save: 'Save'
 			}
 		},
@@ -1345,46 +1300,42 @@ export const t = {
 				'align-remake': 'Re-make lyrics'
 			},
 			card: { fetch: 'Download', stems: 'Split the voice (stems)', align: 'Time the lyrics' },
+			// R5-100: a worker's job switch in its card's header, named by these.
 			let: {
 				fetch: 'Let this worker download songs',
 				stems: 'Let this worker split stems',
 				align: 'Let this worker time lyrics'
 			},
-			on: 'On',
-			off: 'Off: jobs go to other workers',
 			noun: { fetch: 'download', stems: 'stems', align: 'lyrics' },
 			source: {
 				label: 'Audio source',
-				// A-08's and A-09's, its last word a link to A-15 (admin.js `jobCards`).
-				linked: { lead: 'Where songs come from. Change sources on ', link: 'Sources' },
+				// A-08's and A-09's helper, a link to A-15 (admin.js `jobCards`).
+				link: 'Change on Sources',
 				value: 'YouTube (yt-dlp)'
 			},
 			atOnce: { fetch: 'Downloads at once', stems: 'Songs split at once' },
-			atOnceHelp: "Today it's set when the worker starts",
-			restarts: { fetch: 'downloader', stems: 'worker' },
 			quality: {
 				label: 'Quality vs speed',
-				help: 'Picks the model for you. Moving it replaces a hand-picked one.',
 				faster: 'Faster',
 				balanced: 'Balanced',
 				better: 'Better',
 				custom: 'Custom',
 				output: (step: string, model: string) => `${step} · ${model}`
 			},
-			stemModel: { label: 'Stem model', builtin: 'Only the built-in models' },
+			stemModel: { label: 'Stem model' },
 			device: {
 				label: 'Device',
-				help: 'Set by ENCORE_DEVICE, needs a worker restart',
+				help: 'Set by ENCORE_DEVICE',
 				gpu: (name: string) => `GPU (${name})`,
 				cpu: (n: number) => `CPU, ${n} cores`
 			},
 			sync: { label: 'Lyric timing', word: 'Word by word', line: 'Line by line' },
-			aligner: { label: 'Timer (aligner) model', helpWorker: "Today it's loaded once when the worker starts" },
-			asr: { label: 'Lyrics reader (Whisper)', help: 'Listens to the voice when no lyric text is found' },
-			line: { default: 'Default', changed: 'Changed from default', reset: 'Reset' },
+			aligner: { label: 'Timer (aligner) model' },
+			asr: { label: 'Lyrics reader (Whisper)' },
+			// R5-103: the normal case has no label; only a changed setting says so.
+			line: { changed: 'Changed from default', reset: 'Reset' },
 			notOnWorker: 'Not on this worker',
-			missing:
-				'Not on this worker. It takes no stem jobs until you pick a model it has. It never swaps models by itself.',
+			missing: 'Not on this worker. Pick one it has.',
 			slowCpu: 'Slow on CPU',
 			asrQuality: 'Lyrics reader quality',
 			resetDefault: 'Reset to the default',
@@ -1396,37 +1347,23 @@ export const t = {
 		keyHelp: {
 			title: "Where's my admin key?",
 			docTitle: "Where's my admin key? · Server admin · Encore",
-			sub: [
-				'Encore prints one admin link in the server log each time it starts. Open it on the phone or laptop you want to use. The key rides after the ',
-				'#',
-				', so it never reaches a log or a proxy.'
-			],
+			sub: 'Encore prints an admin link in the server log at each start.',
 			s1: {
 				title: '1. Read it from the log',
-				line: ['On the machine running Encore, in the folder with ', 'compose.yaml', ':'],
-				looks: 'It looks like this:',
+				line: ['In the folder with ', 'compose.yaml', ':'],
+				looks: 'Example:',
 				cmd: 'docker compose logs core | grep "Admin link"',
 				sample: '[core] Admin link: http://192.168.1.20:3000/admin#k=ADMIN-KEY-EXAMPLE'
 			},
 			s2: {
 				title: '2. Logs gone? Restart for a new key',
 				cmd: 'docker compose restart core',
-				line: [
-					'A new key is printed. Admin phones that were already signed in stay signed in. To lock them out, use ',
-					'Sign out everywhere',
-					' in Admin access, then the new link.'
-				]
+				line: ['Signed-in phones stay in. To lock them out, use ', 'Sign out everywhere', '.']
 			},
 			fixedNote: 'This box uses a fixed key, so a restart keeps the same one.',
 			s3: {
 				title: '3. Or set a fixed key',
-				line: [
-					'Set ',
-					'ENCORE_ADMIN_TOKEN',
-					" in the core service's environment (at least 24 characters). The log line then shows ",
-					'<your ENCORE_ADMIN_TOKEN>',
-					' instead of the key. Change it and restart to rotate.'
-				],
+				line: "In the core service's environment, at least 24 characters. Change it and restart to rotate.",
 				cmd: 'ENCORE_ADMIN_TOKEN=<at least 24 characters>'
 			},
 			backSignedIn: 'Admin access',
@@ -1436,9 +1373,8 @@ export const t = {
 		signIn: {
 			title: 'Server admin',
 			docTitle: 'Server admin · Encore',
-			sub: 'For whoever runs the box: workers, models, the library, storage and accounts. Party settings stay on the phones.',
 			keyLabel: 'Admin key',
-			keyPlaceholder: 'Paste the key from the server log',
+			keyPlaceholder: 'From the server log',
 			show: 'Show',
 			hide: 'Hide',
 			submit: 'Sign in',
@@ -1446,20 +1382,16 @@ export const t = {
 			// Beside Sign in until the page hydrates.
 			loading: 'Loading…',
 			help: "Where's my admin key?",
-			note: 'Signing in keeps this browser in for 30 days.',
-			wrongKey: "That's not the admin key. Check you copied all of it, or open the admin link from the log.",
+			wrongKey: "That's not the admin key.",
 			unreachable: "Couldn't reach the box · Try again",
 			linkTitle: 'Signing you in…',
-			linkLine: 'Checking the admin link. The key has been taken out of the address bar.',
-			expiredTitle: 'You were signed out',
-			expiredLine: 'Your admin session ran out. Paste the key again, or open the admin link from the log.',
-			toastSignedIn: (date: string) => `Signed in on this browser until ${date}`,
+			linkLine: 'Checking the admin link',
+			expiredTitle: 'Your session ran out',
+			toastSignedIn: (date: string) => `Signed in until ${date}`,
 			guest: {
 				title: "This is for the box's admin",
-				p1: "It runs the box for every room: song makers, the library, storage, the network and accounts. You don't need it to sing.",
-				p2: 'Room settings (turns, the TV look, people) are on your phone, under You.',
-				note: (name: string) =>
-					`${name} runs this box. Run it yourself? Open the admin link from the server log, or paste the key.`,
+				p1: "You don't need it to sing. Room settings are on your phone, under You.",
+				note: (name: string) => `${name} runs this box.`,
 				back: 'Back to the party',
 				haveKey: 'I have the admin key',
 				openSignedIn: 'Open Admin (signed in here)',

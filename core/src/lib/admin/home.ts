@@ -3,9 +3,8 @@
 import type { AdminSnapshot, JobType, NeedsYouItem, Worker } from '$lib/contract/state';
 import { SEPARATOR_ENGINES } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
-import { t as tp } from '$lib/copy';
 import { agoText } from './parts/ago';
-import { failSentence } from './fail';
+import { failLine } from './fail';
 import type { Pulse } from './pulse';
 
 type CheckId = 'make' | 'space' | 'join';
@@ -77,7 +76,7 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 						id: i.id,
 						level: 'no',
 						title: n.noWorker.title,
-						line: n.noWorker.line(tp.box.maker.admin, tp.box.maker.phone),
+						line: '',
 						fixes: [{ kind: 'link', label: n.noWorker.fix, href: '/admin/workers' }],
 						checkId: 'make'
 					}
@@ -91,7 +90,7 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 					id: `${i.id}-${j}`,
 					level: 'no',
 					title: n.blocked.title(t.admin.queue.jobs[j]),
-					line: n.blocked.line(tp.box.maker.phone),
+					line: n.blocked.line,
 					fixes: [{ kind: 'link', label: n.blocked.fix, href: '/admin/workers' }],
 					checkId: 'make'
 				}));
@@ -167,19 +166,18 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 			case 'failed-song': {
 				const f = n.failed;
 				const song = str(p.song);
-				const said = failSentence({
-					song,
-					job: str(p.job),
-					worker: str(p.worker),
-					reason: str(p.reason),
-					...(p.singer ? { singer: str(p.singer) } : {})
-				});
 				return [
 					{
 						id: i.id,
 						level: 'info',
 						title: f.title(song),
-						line: said + f.tail,
+						line: failLine({
+							song,
+							job: str(p.job),
+							worker: str(p.worker),
+							reason: str(p.reason),
+							...(p.singer ? { singer: str(p.singer) } : {})
+						}),
 						fixes: [{ kind: 'link', label: f.fix, href: `/admin/metrics/${encodeURIComponent(str(p.mediaId))}` }]
 					}
 				];
@@ -192,7 +190,7 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 						id: i.id,
 						level: 'info',
 						title: n.ask.title(str(p.name) || n.someone, check),
-						line: n.ask.line(ago.charAt(0).toUpperCase() + ago.slice(1)),
+						line: ago.charAt(0).toUpperCase() + ago.slice(1),
 						fixes: [
 							{ kind: 'link', label: n.ask.fix, href: '/admin/workers' },
 							{ kind: 'seen', label: n.ask.seen }
@@ -215,7 +213,7 @@ function reportsRow(count: number): NeedsRow {
 		id: 'reports',
 		level: 'info',
 		title: r.title(count),
-		line: r.line,
+		line: '',
 		fixes: [{ kind: 'link', label: r.fix, href: '/admin/library/reports' }]
 	};
 }

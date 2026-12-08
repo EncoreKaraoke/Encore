@@ -16,7 +16,7 @@
 	import type { ProfileView } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
-	import { CEILINGS, noneHave, usageText } from '$lib/admin/profile';
+	import { CEILINGS, noneHave, usageDiffers, usageParts } from '$lib/admin/profile';
 	import { STEM_STEPS, stemOptions, stepOf } from '$lib/admin/worker';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
@@ -100,8 +100,9 @@
 {#snippet usage(path: string, warn?: string, inRow = false)}
 	{#if warn}
 		<small class="line warn" class:in={inRow} role="status">{warn}</small>
-	{:else}
-		<small class="line" class:in={inRow}>{usageText(view.usage[path])}</small>
+	{:else if usageDiffers(view.usage[path])}
+		{@const [count, tail, changed] = usageParts(view.usage[path])}
+		<small class="line" class:in={inRow}>{count}<span class="vh">{tail}</span>{changed}</small>
 	{/if}
 {/snippet}
 
@@ -111,9 +112,7 @@
 			<SettingsGroup title={j.card.fetch}>
 				<!-- Its link and its count in its text (admin.js `.setr`), so the value centres on all three. -->
 				<SettingsRow label={j.source.label} control={{ kind: 'info', value: j.source.value }}>
-					{#snippet helperLine()}{j.source.linked.lead}<a class="src" href={resolve('/admin/sources')}
-							>{j.source.linked.link}</a
-						>.{/snippet}
+					{#snippet helperLine()}<a class="src" href={resolve('/admin/sources')}>{j.source.link}</a>{/snippet}
 					{#snippet foot()}{@render usage('fetch.source', undefined, true)}{/snippet}
 				</SettingsRow>
 			</SettingsGroup>
@@ -121,7 +120,6 @@
 			<SettingsGroup title={j.card.stems}>
 				<QualitySlider
 					label={j.quality.label}
-					help={j.quality.help}
 					steps={[j.quality.faster, j.quality.balanced, j.quality.better]}
 					value={stepOf(prof.stems.model)}
 					model={stemLabel(prof.stems.model)}
@@ -130,7 +128,6 @@
 				/>
 				<ModelPicker
 					label={j.stemModel.label}
-					helper={p.everyWorker}
 					disabledReason={off}
 					value={prof.stems.model}
 					options={stems.map((o) => ({ value: o.model, label: o.label }))}
@@ -168,7 +165,6 @@
 				{@render usage('align.mode')}
 				<ModelPicker
 					label={j.aligner.label}
-					helper={p.aligner}
 					disabledReason={off}
 					value={prof.align.aligner}
 					options={choices('aligners', prof.align.aligner, [])}
@@ -180,7 +176,6 @@
 				</ModelPicker>
 				<ModelPicker
 					label={j.asr.label}
-					helper={j.asr.help}
 					disabledReason={off}
 					value={prof.align.asrModel}
 					options={choices('asr', prof.align.asrModel, ASR_MODELS)}
@@ -196,7 +191,7 @@
 
 		<div class="cards">
 			<SettingsGroup title={p.rooms.title} radiogroup={p.rooms.label}>
-				<p class="lead"><b>{p.rooms.label}</b><small>{p.rooms.help}</small></p>
+				<p class="lead"><b>{p.rooms.label}</b></p>
 				{#each CEILINGS as c (c.label)}
 					<SettingsRow
 						label={c.label}
@@ -205,7 +200,7 @@
 							kind: 'radio',
 							group: 'ceiling',
 							checked: prof.maxQualityRank === c.rank,
-							onchange: () => save({ maxQualityRank: c.rank }, p.toast.rooms)
+							onchange: () => save({ maxQualityRank: c.rank }, p.toast.saved)
 						}}
 					/>
 				{/each}
@@ -215,7 +210,6 @@
 				<SettingsRow
 					icon={Bolt}
 					label={p.route.gpu}
-					helper={p.route.gpuHelp}
 					disabledReason={off}
 					control={{
 						kind: 'toggle',
@@ -225,7 +219,6 @@
 				/>
 				<SettingsRow
 					label={p.route.cpu}
-					helper={p.route.cpuHelp}
 					disabledReason={off}
 					control={{
 						kind: 'stepper',
@@ -244,10 +237,7 @@
 				<Info aria-hidden="true" />
 				<div>
 					<b>{p.banner.title}</b>
-					<p>
-						{p.banner.before}<a href={resolve('/admin/[...rest]', { rest: 'rules' })}>{p.banner.link}</a>{p.banner
-							.after}
-					</p>
+					<p><a href={resolve('/admin/[...rest]', { rest: 'rules' })}>{p.banner.link}</a></p>
 				</div>
 			</div>
 		</div>
@@ -336,10 +326,5 @@
 		min-height: var(--enc-size-row);
 		margin: 0;
 		padding: var(--enc-space-xs) var(--enc-space-base);
-	}
-	.lead small {
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
-		line-height: 1.35;
 	}
 </style>

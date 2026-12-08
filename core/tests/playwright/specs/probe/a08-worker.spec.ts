@@ -84,11 +84,12 @@ test('A-08-AT-05, AT-08: an offline worker: the banner, Test disabled with its r
 	await gone.stop();
 	const page = await admin(world, browser);
 	await open(page, 'a08-gone');
-	await expect(page.getByText(w.offline.line)).toBeVisible();
+	const banner = page.getByRole('status').filter({ hasText: /^Offline since / });
+	await expect(banner).toBeVisible();
 	const testButton = page.getByRole('button', { name: w.test });
 	await expect(testButton).toBeDisabled();
-	// AT-08: the reason is linked to the button.
-	await expect(testButton).toHaveAccessibleDescription(w.testOffline);
+	// AT-08: the reason, the banner's line, is linked to the button.
+	await expect(testButton).toHaveAccessibleDescription(/^Offline since /);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-offline-p390.png'), fullPage: true });
 	await page.getByRole('button', { name: w.forget }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: w.forgetConfirm.yes }).click();
@@ -357,14 +358,14 @@ test('A-08: a catalogue that lands after the page opened fills the pickers witho
 	}
 });
 
-test('A-08 §5 model missing, on the fixture box: Kitchen laptop says what it means, with the badge', async ({
+test('A-08 §5 model missing, on the fixture box: Kitchen laptop says what it means, on the warn plate', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/workers/kitchen-laptop?state=missing');
 	await expect(stemRow(page)).toContainText(j.missing);
-	await expect(stemRow(page)).toContainText(t.admin.workers.badge.missing);
+	await expect(stemRow(page)).not.toContainText("Can't run its model");
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-missing-p390.png'), fullPage: true });
 });
 

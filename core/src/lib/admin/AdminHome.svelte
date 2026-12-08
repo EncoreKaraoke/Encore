@@ -54,7 +54,6 @@
 	const first = $derived(s.ready && s.workerList.length === 0);
 	const steps = $derived(firstRun(s.workerList));
 	const summary = $derived(workersSummary(s.workerList, s.queue));
-	const roomName = $derived(s.room?.name ?? '');
 
 	// Hide, Show and Mark as seen show at once (AR-22); the channel's next write to the store is the truth again.
 	let hideOver = $state<Partial<Record<CheckId, Hidden | null>>>({});
@@ -108,7 +107,7 @@
 			hideOver = { ...hideOver, [checkId]: null };
 			return failed();
 		}
-		toast.action(h.toast.hidden(roomName), {
+		toast.action(h.toast.hidden, {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: () => void show(checkId, false)
@@ -183,7 +182,7 @@
 	const hostLine = $derived(!s.room ? h.box.noRoom : s.room.host ? (s.room.hostName ?? h.box.noHost) : h.box.noHost);
 </script>
 
-<AdminPage title={h.title} sub={first ? h.first.sub : summary} subWide={!first}>
+<AdminPage title={h.title} sub={first ? undefined : summary} subWide>
 	{#if s.ready}
 		{#if first}
 			<section class="card first" aria-labelledby="a06-first">
@@ -196,7 +195,7 @@
 						steps.connected ? 'ok' : 'no',
 						steps.connected ? h.first.state.done : h.first.state.todo,
 						h.first.s1.title,
-						h.first.s1.line,
+						'',
 						s1,
 						true
 					)}
@@ -237,12 +236,7 @@
 					>
 						{#snippet helperLine()}<StatusChip kind={g.failed.level} text={g.failed.text} />{/snippet}
 					</SettingsRow>
-					<SettingsRow
-						icon={Key}
-						label={h.glance.key}
-						helper={h.glance.keyLine}
-						control={{ kind: 'navigate', href: at('/admin/access') }}
-					/>
+					<SettingsRow icon={Key} label={h.glance.key} control={{ kind: 'navigate', href: at('/admin/access') }} />
 				</SettingsGroup>
 			</div>
 		{/if}
@@ -274,35 +268,32 @@
 						{/snippet}
 					</NeedsYouRow>
 				{:else}
-					<NeedsYouRow level="ok" title={h.needs.allGood.title} line={h.needs.allGood.line} />
+					<NeedsYouRow level="ok" title={h.needs.allGood.title} line="" />
 				{/each}
 			</ul>
 		</section>
 
 		{#if !first}
-			<section class="sect" aria-labelledby="a06-hidden">
-				<h2 id="a06-hidden">{h.hidden.title}</h2>
-				<ul class="list hid">
-					{#each hidden as x (x.checkId)}
-						<li class="item">
-							<Info class="si" aria-hidden="true" />
-							<span class="tx">
-								<b>{h.check[x.checkId]}</b>
-								<small>{h.hidden.row(roomName, x.byName || h.needs.someone, t.admin.role[x.role], clockOf(x.at))}</small
+			<!-- R5-97: the section shows only when something is hidden. -->
+			{#if hidden.length}
+				<section class="sect" aria-labelledby="a06-hidden">
+					<h2 id="a06-hidden">{h.hidden.title}</h2>
+					<ul class="list hid">
+						{#each hidden as x (x.checkId)}
+							<li class="item">
+								<Info class="si" aria-hidden="true" />
+								<span class="tx">
+									<b>{h.check[x.checkId]}</b>
+									<small>{h.hidden.row(x.byName || h.needs.someone, t.admin.role[x.role], clockOf(x.at))}</small>
+								</span>
+								<Button variant="secondary" size="mini" onclick={() => show(x.checkId)} {...s.mutating()}
+									>{h.hidden.again}</Button
 								>
-							</span>
-							<Button variant="secondary" size="mini" onclick={() => show(x.checkId)} {...s.mutating()}
-								>{h.hidden.again}</Button
-							>
-						</li>
-					{:else}
-						<li class="item">
-							<Check class="si" aria-hidden="true" />
-							<span class="tx"><b>{h.hidden.none}</b><small>{h.hidden.noneLine}</small></span>
-						</li>
-					{/each}
-				</ul>
-			</section>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 
 			<div class="grid2">
 				<section class="sect" aria-labelledby="a06-now">
@@ -322,7 +313,11 @@
 											<small>{h.making.line(h.making.job[j.kind], line.sub)}</small>
 											<small>{j.forName ? t.admin.queue.forName(j.forName) : t.admin.queue.nobody}</small>
 										</span>
-										<StatusChip kind={line.chip.kind} text={line.chip.text} />
+										<!-- R5-98: the section title says it's running; Waiting, On hold and Finishing keep their chip. -->
+										{#if !(line.running && line.chip.kind === 'info')}<StatusChip
+												kind={line.chip.kind}
+												text={line.chip.text}
+											/>{/if}
 									</a>
 								</li>
 							{/each}
@@ -390,7 +385,7 @@
 		/>
 		<div class="bd">
 			<strong>{title}</strong>
-			<p>{line}</p>
+			{#if line}<p>{line}</p>{/if}
 			{#if cmd}<CommandBlock id="a06-cmd" text={t.admin.workers.empty.cmd} />{/if}
 		</div>
 		<div class="fx">{@render fix()}</div>

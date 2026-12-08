@@ -39,7 +39,7 @@ test('A-10-AT-01: Start runs every step in order with its time, says it passed, 
 		const s = sheet(page, 'a10-pass');
 		await expect(s.getByText(x.waiting)).toHaveCount(3);
 		await s.getByRole('button', { name: x.start }).click();
-		await expect(s.getByText(x.passed('a10-pass'))).toBeVisible();
+		await expect(s.getByText(x.passed, { exact: true })).toBeVisible();
 		await expect(s.getByRole('listitem')).toHaveText([
 			new RegExp(`${x.step.fetch}.*Pass · `),
 			new RegExp(`${x.step.stems}.*Pass · `),
@@ -123,7 +123,7 @@ test('A-10-AT-05: closed mid-run, the test goes on; reopened, the sheet carries 
 		await page.keyboard.press('Escape');
 		await expect(s).toBeHidden();
 		await page.getByRole('link', { name: w.test }).click();
-		await expect(s.getByText(x.passed('a10-slow'))).toBeVisible({ timeout: 15_000 });
+		await expect(s.getByText(x.passed, { exact: true })).toBeVisible({ timeout: 15_000 });
 	} finally {
 		await up.stop();
 	}

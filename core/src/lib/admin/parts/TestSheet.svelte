@@ -121,7 +121,7 @@
 		{#if cantStart}
 			<StatusChip kind="no" text={cantStart} />
 		{:else if outcome?.ok}
-			<StatusChip kind="ok" text={x.passed(name)} />
+			<StatusChip kind="ok" text={x.passed} />
 		{:else if outcome?.failed}
 			<StatusChip kind="no" text={x.failedAt(x.step[outcome.failed])} />
 		{/if}

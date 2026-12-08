@@ -55,7 +55,7 @@ test('A-04-AT-01, AT-09: a wrong key, then the right one; A-06 replaces sign-in 
 	await field(page).fill(TEST_HOST_KEY);
 	await signInButton(page).click();
 	await page.waitForURL((u) => u.pathname === '/admin');
-	await expect(page.getByText(/^Signed in on this browser until /)).toBeVisible();
+	await expect(page.getByText(/^Signed in until /)).toBeVisible();
 	await expect(page.locator('[data-region="admin-dock"]')).toBeVisible();
 	// Back leaves Admin: sign-in isn't behind A-06.
 	await page.goBack();
@@ -111,8 +111,7 @@ test('A-04-AT-06: the guest panel shows no key field until asked, names only the
 test('A-04-AT-07: ?expired=1 shows the banner with its exact copy', async ({ world, browser }) => {
 	const page = await fresh(browser, world);
 	await page.goto('/admin/sign-in?expired=1');
-	const banner = page.getByRole('status').filter({ hasText: s.expiredTitle });
-	await expect(banner).toContainText(s.expiredLine);
+	await expect(page.getByRole('status')).toHaveText(s.expiredTitle);
 });
 
 test('A-04-AT-08: at 320 × 640 at 130 % Sign in is in view without scrolling; at 1280 × 800 the card is centred', async ({

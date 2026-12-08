@@ -6,7 +6,7 @@
 
 	interface Props {
 		label: string;
-		help: string;
+		help?: string;
 		/** Each step's name, Faster first. */
 		steps: string[];
 		/** The current step, or -1 when the model is on none. */
@@ -34,13 +34,13 @@
 	}
 </script>
 
-<!-- The prototype's slider row (admin.js `slider()`): the name and its help, then the rail, then Faster and Better at
-  its ends. -->
+<!-- The prototype's slider row (admin.js `slider()`): the name (and why it's off, when it is), then the rail, then
+  Faster and Better at its ends. -->
 <div class="qs" {@attach valueText}>
 	<span class="tx">
 		<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
 		<span class="label" aria-hidden="true">{label}</span>
-		<small class="help">{disabledReason ?? help}</small>
+		{#if disabledReason ?? help}<small class="help">{disabledReason ?? help}</small>{/if}
 	</span>
 	<FieldSlider
 		label={label}
@@ -65,6 +65,10 @@
 		gap: var(--enc-space-2xs);
 		padding: var(--enc-space-xs) var(--enc-space-base);
 		min-height: var(--enc-size-row);
+	}
+	/* admin.css `.setr{border:0}` beats `.setcard>*+*`: a row has no divider over it. */
+	:global(.setcard) > .qs {
+		border-top: 0;
 	}
 	.tx {
 		display: grid;

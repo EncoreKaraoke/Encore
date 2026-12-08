@@ -115,14 +115,14 @@ test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap la
 	await expect(row('stage-gpu')).toContainText(w.status.working);
 	await expect(row('stage-gpu')).toContainText(w.now(w.doing.stems, 'Valerie', 42));
 	await expect(row('stage-gpu')).toContainText(w.badge.changed(2));
-	await expect(row('stage-gpu')).toContainText('NVIDIA RTX 3060, 12 GB');
+	// R5-99: the machine facts are the worker page's, not the row's.
+	await expect(row('stage-gpu')).not.toContainText('NVIDIA RTX 3060');
 	await expect(row('kitchen-laptop')).toContainText(w.status.idle);
-	await expect(row('kitchen-laptop')).toContainText('no GPU');
 	await expect(row('old-mini')).toContainText(w.jobOff(w.job.stems));
 	await expect(row('attic-pc')).toContainText(w.status.offline('2 h 15 min ago'));
 	await expect(row('attic-pc')).toContainText(w.jobWhenBack(w.job.fetch));
 	await expect(row('study-mac')).toContainText(w.status.missing);
-	await expect(row('study-mac')).toContainText(w.badge.missing);
+	await expect(row('study-mac')).not.toContainText("Can't run its model");
 	await expect(row('den-box')).toContainText(w.status.problem('out of disk'));
 	// The drawer's compact row has no Now line and no job chips.
 	const compact = demo(page, 'workers').locator('li[data-compact]');
@@ -135,10 +135,8 @@ test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap la
 	expect((await bottom('.end')).top, 'phone: the end badges sit under the job chips').toBeGreaterThanOrEqual(
 		(await bottom('.jobs')).bottom - 1
 	);
-	// The name line is one line tall, so the machine line follows it with no gap.
-	expect((await bottom('.machine')).top - (await bottom('.who')).bottom, 'phone: no gap under the name').toBeLessThan(
-		12
-	);
+	// The name line is one line tall, so the status follows it with no gap.
+	expect((await bottom('.state')).top - (await bottom('.who')).bottom, 'phone: no gap under the name').toBeLessThan(12);
 	await open(page, 'wide');
 	const [end, body] = [
 		(await row('stage-gpu').locator('.end').boundingBox())!,

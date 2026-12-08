@@ -407,6 +407,10 @@ const A07_CHIP =
 	"00-shell §6: a worker's status is StatusChip, C15's filled Tag, taller than the prototype's bare icon and word (and at 390 the offline one wraps), so each row and the rows below it move";
 const A07_ROWS = `${A07_CHIP}; A-07: the Now line's song title isn't italic, as the app ships no italic face (base.css)`;
 const A07_OFFLINE = `${A07_CHIP}; A-07 order: online workers first, then offline by last seen, where the prototype lists its data's order; A-07 sub line: the offline fixture has a song waiting and the summary says so (", 1 waiting", as A-06's), where the prototype's has none`;
+// shortcut: #3717 adds the select's suffix and the two icons; drop this mark with it.
+const A08_MISSING = `${ADMIN_STATUS}; A-08's Stem model row (#3717): its native select shows the model's name alone, where the prototype's selected option adds "· Not on this worker", and its helper and Changed lines have no leading icon (at 1440, together, over 1 %)`;
+const A06_CMD =
+	"ADM-SH-22: CommandBlock's command wraps anywhere with Copy at its end (A-05-AT-04), where the prototype's `.pre` wraps Copy under the command, so the step is taller";
 /** A-10's sheet is the shared ResponsiveSheet: its size, inset and focus are every sheet's, not this screen's. */
 const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle inset, where the prototype's is 566 px; C-SHT-02: it focuses its title on open (no ring), where the prototype focuses its close button; ${ADMIN_STATUS}`;
 const A10_KNOWN = { p390: A10_SHEET, w1280: A10_SHEET };
@@ -514,9 +518,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-06 Hidden for the room': { p390: ADMIN_STATUS },
 	'A-06 A guest asked': { p390: ADMIN_STATUS },
 	// The phones where the header's plate moves the page enough to fail (each passes with the plate drawn bare).
-	'A-08 GPU worker with 2 overrides': { p320: ADMIN_STATUS },
-	'A-08 Offline worker': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
-	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
+	'A-08 CPU worker, all default': { p390: ADMIN_STATUS },
+	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS, w1440: A08_MISSING },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-09 default': { p390: A09_MODEL_ROW },
@@ -1024,7 +1027,8 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 				at: 'A-08-AT-11',
 				big: ['p320', 'p390'],
 				sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'],
-				knownBig: { p320: ADMIN_STATUS, p390: ADMIN_STATUS }
+				// Offline, the head has no status chip (the banner says it), so its plate moves nothing.
+				...(name === 'Offline worker' ? {} : { knownBig: { p320: ADMIN_STATUS, p390: ADMIN_STATUS } })
 			}
 		])
 	),
@@ -1136,6 +1140,11 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	// The same differences these pairs already carry at p390 and w1280 (PHONE_KNOWN).
 	'A-07 offline t130': { why: A07_OFFLINE },
+	'A-07 default t130': { why: A07_ROWS },
+	'A-07 model missing t130': { why: A07_ROWS },
+	// At 320 × 130 % the command wraps (A06_CMD).
+	'A-06 First run t130': { why: A06_CMD },
+	'A-07 first run t130': { why: A06_CMD },
 	'A-23 Failures t130': { why: ADMIN_STATUS },
 	'A-12 With 1 report t130': { why: A12_REPORT },
 	"A-24 Couldn't be made (OOM, then hung twice) t130": { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },

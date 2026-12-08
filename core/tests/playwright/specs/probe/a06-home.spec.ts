@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
-import { t as tp } from '$lib/copy';
 import { t } from '$lib/copy/en-admin';
 
 const h = t.admin.home;
@@ -44,23 +43,23 @@ test('A-06-AT-01: the default box: Old mini offline, Kai’s song at 20 %, nobod
 	await expect(song).toHaveAttribute('href', '/admin/metrics/livin-prayer');
 	await expect(theBox(page)).toContainText(new RegExp(`${h.box.host}\\s*${h.box.noHost}`));
 	await expect(theBox(page)).toContainText('2.4.1');
-	await expect(hiddenSect(page)).toContainText(h.hidden.none);
+	// R5-98: the section title says it's running, so the row has no Running chip.
+	await expect(song).not.toContainText(t.admin.queue.chip.running);
+	// R5-97: nothing hidden, so no Hidden on phones section.
+	await expect(hiddenSect(page)).toHaveCount(0);
 	await page.goto('/admin?at=duet');
 	await expect(theBox(page)).toContainText(new RegExp(`${h.box.host}\\s*Alex`));
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a06-duet-l1280.png'), fullPage: true });
 });
 
-test('A-06-AT-02: ?at=late: the failed song says fail.admin for Kai and what happens next; Open its log', async ({
+test('A-06-AT-02: ?at=late: the failed song says where it failed and that Kai kept their spot; Open its log', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser, LAPTOP);
 	await page.goto('/admin?at=late');
 	const failed = row(page, "Livin' on a Prayer couldn't be made");
-	await expect(failed).toContainText(
-		tp.fail.admin("Livin' on a Prayer", 'split the voice', 'Stage GPU', 'out of memory', 'Kai')
-	);
-	await expect(failed).toContainText(h.needs.failed.tail.trim());
+	await expect(failed).toContainText('Split the voice on Stage GPU: out of memory · Kai kept their spot');
 	await expect(failed.getByRole('link', { name: h.needs.failed.fix })).toHaveAttribute(
 		'href',
 		'/admin/metrics/livin-prayer'
@@ -79,10 +78,10 @@ test('A-06-AT-03: ?state=storagelow: Hide on phones tonight tags it as Ruth’s 
 	await expect(storage).toContainText(h.hiddenTag('Ruth', 'admin'));
 	await expect(storage.getByRole('button', { name: h.unhide })).toBeVisible();
 	await expect(hiddenSect(page)).toContainText(h.check.space);
-	await expect(page.getByText(h.toast.hidden("Alex's living room"))).toBeVisible();
+	await expect(page.getByText(h.toast.hidden)).toBeVisible();
 	await undo(page).click();
 	await expect(storage).not.toContainText(h.hiddenTag('Ruth', 'admin'));
-	await expect(hiddenSect(page)).toContainText(h.hidden.none);
+	await expect(hiddenSect(page)).toHaveCount(0);
 });
 
 test('A-06-AT-03 on the real box: hiding plain http reaches a guest’s phone at once, and Undo shows it again', async ({
@@ -157,10 +156,10 @@ test('A-06-AT-07: ?state=first: the four steps, and Test a worker is off with it
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin?state=first');
-	await expect(page.getByText(h.first.sub)).toBeVisible();
 	const card = page.locator('section[aria-labelledby="a06-first"]');
 	await expect(card).toContainText(h.first.tag(0));
-	for (const s of [h.first.s1, h.first.s2, h.first.s3]) {
+	await expect(card).toContainText(h.first.s1.title);
+	for (const s of [h.first.s2, h.first.s3]) {
 		await expect(card).toContainText(s.title);
 		await expect(card).toContainText(s.line);
 	}

@@ -83,7 +83,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expect(home).toContainText('1. Connect a worker', QUICK);
 			await expect(home).toContainText('docker compose up -d worker', QUICK);
 			await expect(home).toContainText('2. Check the models', QUICK);
-			await expect(home).toContainText('The defaults are fine to start', QUICK);
+			await expect(home).toContainText('Defaults: Demucs, word-by-word timing, Whisper base', QUICK);
 			await expect(home).toContainText('3. Test the worker', QUICK);
 			await expect(home).toContainText('4. Check phones can reach the box', QUICK);
 			// The models step opens A-09, where the defaults are.
@@ -101,7 +101,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expect(page.locator('[data-region="admin-page"]')).toContainText('Stage GPU is offline', QUICK);
 			await page.goto('/admin/workers/kitchen-laptop?state=missing');
 			await expectScreen(page, 'A-08');
-			await expect(page.getByText('Has a problem: model missing')).toBeVisible(QUICK);
+			await expect(page.getByText('Model missing', { exact: true })).toBeVisible(QUICK);
 			await expect(page.locator('[data-region="admin-page"]')).toContainText('Not on this worker.', QUICK);
 			await page.goto('/admin/network?state=plainhttp');
 			await expectScreen(page, 'A-14');
@@ -195,7 +195,7 @@ test.describe('a real box', () => {
 		const up = await startFakeWorker(world, { workerId: 'flow09-pass' });
 		try {
 			const sheet = await testWorker(await signedInAdmin(browser, world.baseURL, VIEWPORTS.phone), 'flow09-pass');
-			await expect(sheet.getByText(at.passed('flow09-pass'))).toBeVisible();
+			await expect(sheet.getByText(at.passed, { exact: true })).toBeVisible();
 			await sheet.getByRole('button', { name: at.done }).click();
 			await expect(sheet).toBeHidden();
 		} finally {
