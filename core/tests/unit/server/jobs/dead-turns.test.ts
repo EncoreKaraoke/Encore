@@ -174,20 +174,24 @@ test('an EMPTY pass still prunes, which is the whole reason the caller may not s
 	expect(watch.step(['m1'])).toEqual(['m1']); // pass 2 — news again, because the empty pass pruned
 });
 
-// ── the app.ts wiring, as a source scan: `getApp()` has no unit harness (same reason, and same technique,
-// as the boot-maintenance guard in tests/unit/server/boot-maintenance.test.ts) ─────────────────────────────
+// ── the tick.ts wiring, as a source scan: the sweep runs in the reaper tick, which needs a whole app (same
+// technique as the boot-maintenance guard in tests/unit/server/boot-maintenance.test.ts) ────────────────────
 
-const APP = stripComments(read('src/lib/server/app.ts'));
+const TICK = stripComments(read('src/lib/server/tick.ts'));
 
 test('the sweep saves the QUERY on an empty queue, never the watch step', () => {
 	// What the saving may look like: the `mediaWithOutstandingJob` call guarded by the entry count.
-	expect(APP).toMatch(/entries\.length\s*>\s*0/);
+	expect(TICK).toMatch(/entries\.length\s*>\s*0/);
 	// What it may NOT look like: a bare `return` before `deadTurnWatch.step`, which is how this was first
 	// written and what silently disabled the prune. Pinned on the SHAPE rather than the absence of the word
-	// `return`, since the arms after `step` legitimately return.
-	const sweep = APP.slice(APP.indexOf('const sweepDeadTurns'));
+	// `return`, since the arms after `step` legitimately return. Read from the sweep's per-pass body.
+	const pass = 'return () => {';
+	const sweep = TICK.slice(TICK.indexOf(pass, TICK.indexOf('function deadTurnSweep')) + pass.length);
 	const body = sweep.slice(0, sweep.indexOf('deadTurnWatch.step'));
 	expect(body).not.toMatch(/\breturn\b/);
 	// And the step is reached with whatever this pass found, including nothing.
-	expect(APP).toMatch(/deadTurnWatch\.step\(\s*new Set\(dead\.map/);
+	expect(TICK).toMatch(/deadTurnWatch\.step\(\s*new Set\(dead\.map/);
+	// And the reaper's tick runs it, wired from app.ts.
+	expect(TICK).toMatch(/sweepDeadTurns\(\);/);
+	expect(stripComments(read('src/lib/server/app.ts'))).toMatch(/onTick:\s*reaperTick\(\(\)\s*=>\s*app\)/);
 });
