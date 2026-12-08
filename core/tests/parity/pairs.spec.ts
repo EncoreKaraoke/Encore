@@ -660,6 +660,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			{ p390: PILL_FIRST_NAME, t768: PILL_FIRST_NAME, w1024: BAR_FIRST, w1280: PILL_FIRST_NAME, w1440: BAR_FIRST }
 		])
 	),
+	// Over Waiting: the lean pill drops its place line there (R5-26), which the app keeps until #3716.
+	'G-18 Packed (long names, budget)': {
+		p390: PILL_FIRST_NAME,
+		p320: "R5-26: over Waiting the lean pill has no place line (You're 8th · 31 min); the app's comes out with #3716",
+		t768: PILL_FIRST_NAME,
+		w1024: BAR_FIRST,
+		w1280: PILL_FIRST_NAME,
+		w1440: BAR_FIRST
+	},
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
 	// draws its lead from its own crates (app.js:359) above the error line.
 	'G-05 Error': {
