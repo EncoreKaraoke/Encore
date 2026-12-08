@@ -44,7 +44,8 @@ test("A-24-AT-01: Bohemian Rhapsody couldn't be made: out of memory on Stage GPU
 	await page.goto('/admin/metrics/bohemian');
 	await expect(page.locator('[data-part="cant"]')).toContainText(l.cant.title);
 	const newest = runs(page).first();
-	await expect(newest.locator('header')).toContainText(l.run.notReady);
+	// Under the "Couldn't be made" banner the run carries no "Not ready" tag too (#3712).
+	await expect(newest.locator('header')).not.toContainText(l.run.notReady);
 	const stems = newest.locator('tbody.att').filter({ hasText: t.admin.jobs.name.stems });
 	await expect(stems).toHaveCount(3);
 	await expect(stems.nth(0)).toContainText('Stage GPU');
