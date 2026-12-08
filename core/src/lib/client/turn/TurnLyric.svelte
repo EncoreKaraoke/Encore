@@ -2,7 +2,8 @@
   Each word wipes in pink over its own time: a wipe-and-mirror pair on the word's own box, so the fill is in % of the
   word, not of the card's column; it starts at the first word, keeps the words' pace, and a word sung stays lit until
   the line changes. A line change glides the sung line up from the next line's place and size, and the new next line
-  fades in with it: transform and opacity only, none under reduced motion. -->
+  fades in with it: transform and opacity only. Under reduced motion neither runs: no glide, and the fill steps with
+  the playhead (G-24-AT-11). -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { LyricLine } from '$lib/contract/state';
@@ -32,8 +33,15 @@
 	let nextEl = $state<HTMLElement | null>(null);
 
 	let pairs: { anim: Animation; startMs: number; endMs: number }[] = [];
+	/** Under reduced motion the wipe is motion too: each word's fill is set at each read of the clock, no animation. */
+	let steps: { wipe: HTMLElement; lit: HTMLElement; startMs: number; endMs: number }[] = [];
 	function sync(force = false): void {
 		const ms = songMs();
+		for (const s of steps) {
+			const f = Math.min(1, Math.max(0, (ms - s.startMs) / Math.max(1, s.endMs - s.startMs)));
+			s.wipe.style.transform = `translateX(${(f - 1) * 100}%)`;
+			s.lit.style.transform = `translateX(${(1 - f) * 100}%)`;
+		}
 		for (const p of pairs) {
 			const want = ms - p.startMs;
 			if (force || Math.abs(Number(p.anim.currentTime ?? 0) - want) > DRIFT_MS) p.anim.currentTime = want;
@@ -51,11 +59,22 @@
 	$effect(() => {
 		const el = lineEl;
 		const ws = words;
+		const reduced = motion.reduced;
 		if (!el) return;
 		const key = ws.map((w) => `${w.startMs}:${w.text}`).join('|');
 		const make = () => {
 			made = key;
-			pairs = [...el.querySelectorAll<HTMLElement>('.w')].flatMap((w, i) => {
+			const boxes = [...el.querySelectorAll<HTMLElement>('.w')];
+			if (reduced) {
+				steps = boxes.flatMap((w, i) => {
+					const word = ws[i];
+					const wipe = w.querySelector<HTMLElement>('.wipe');
+					const lit = w.querySelector<HTMLElement>('.lit');
+					return word && wipe && lit ? [{ wipe, lit, startMs: word.startMs, endMs: word.endMs }] : [];
+				});
+				return sync(true);
+			}
+			pairs = boxes.flatMap((w, i) => {
 				const word = ws[i];
 				if (!word) return [];
 				const o = { duration: Math.max(1, word.endMs - word.startMs), fill: 'both' as const };
@@ -71,7 +90,9 @@
 		return () => {
 			cancelAnimationFrame(raf);
 			for (const p of pairs) p.anim.cancel();
+			for (const s of steps) s.wipe.style.transform = s.lit.style.transform = '';
 			pairs = [];
+			steps = [];
 		};
 	});
 	$effect(() => {
