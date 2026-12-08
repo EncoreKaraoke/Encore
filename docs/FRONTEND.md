@@ -1110,7 +1110,6 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
-
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1â€“3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
