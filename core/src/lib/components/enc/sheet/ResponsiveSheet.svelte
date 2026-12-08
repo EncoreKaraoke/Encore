@@ -170,10 +170,10 @@
 	:global([data-enc-sheet='wide'][data-size='tall']) {
 		height: calc((100dvh - 2 * var(--enc-space-2xl)) * 0.92);
 	}
-	/* A half sheet keeps half the room the dialog has, inside its 2xl margin (app.css `.sheet.half`'s `min-height: 50%`
-	   in the wide `.layer`); its body takes the rest, so the footer stays at the foot. */
+	/* A half sheet fits its content, with no floor, up to 90 % of the viewport inside its 2xl margin; past that its body
+	   scrolls (DL-BLD-75, #3738). */
 	:global([data-enc-sheet='wide'][data-size='half']) {
-		min-height: calc(50dvh - var(--enc-space-2xl));
+		max-height: min(90dvh, 100dvh - 2 * var(--enc-space-2xl));
 	}
 	.head {
 		display: flex;

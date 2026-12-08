@@ -79,6 +79,7 @@
 		background: none;
 	}
 	.body {
+		min-width: 0;
 		display: grid;
 		gap: var(--enc-space-lg);
 	}
@@ -185,6 +186,8 @@
 		font-size: var(--enc-font-size-phone-body);
 		line-height: var(--enc-font-line-height-body);
 		text-wrap: pretty;
+		/* S-07's "{name} ended the night" wraps a 63-character name rather than widening the page (#3723). */
+		overflow-wrap: anywhere;
 		color: var(--enc-color-text-secondary);
 	}
 	/* Focus lands here only by script, on arrival; it is not a Tab stop, so it draws no ring. */

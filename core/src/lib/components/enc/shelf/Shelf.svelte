@@ -143,8 +143,19 @@
 		font-weight: var(--enc-font-weight-semibold);
 		text-underline-offset: 0.2em;
 	}
+	/* The caption takes the shelf's width and never sets it, so "Picked by {63 characters}" caps with the Tag's
+	   ellipsis instead of widening the page (#3722). */
 	.cap {
+		contain: inline-size;
 		margin: calc(var(--enc-space-xs) * -1) 0 var(--enc-space-sm);
+	}
+	.cap :global(.tag) {
+		max-width: 100%;
+	}
+	.cap :global(.tag .t) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.rail {
 		list-style: none;

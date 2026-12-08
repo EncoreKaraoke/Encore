@@ -200,7 +200,10 @@
 		--enc-glow-color: var(--enc-color-accent-add);
 		outline: none;
 	}
+	/* The prototype's `.n3 sup`. Preflight's `sup { top: -0.5em }` lifted "rd" a further quarter numeral, into the song
+	   line above; the prototype has no preflight, so `top: 0` takes it back (#3731). */
 	.num sup {
+		top: 0;
 		font-size: 0.5em;
 		vertical-align: top;
 		line-height: 1;
