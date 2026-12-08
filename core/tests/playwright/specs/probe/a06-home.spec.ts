@@ -1,7 +1,7 @@
 // A-06 Admin home (#2081) on a real fixture build, previewed (DL-BLD-58): AT-01 to AT-10. The fixture moments and
 // states (`?at=`, `?state=`) are the prototype's; AT-03's phone half and AT-06 run on the real box, because a fixture's
 // warnings and workers were never the core's.
-// shortcut: AT-03 checks the phone's Room settings (H-04 "Skipped for tonight"), not the TV's warning: the TV draws
+// shortcut: AT-03 checks the phone's Room settings (H-04's join check tagged Skipped), not the TV's warning: the TV draws
 // box warnings from the same check, which a hide never touches (D-13).
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -95,8 +95,10 @@ test('A-06-AT-03 on the real box: hiding plain http reaches a guest’s phone at
 	await http.getByRole('button', { name: h.hide }).click();
 	await expect(http).toContainText(/Hidden on phones by .+ \((host|admin)\)/);
 	await guest.goto('/room');
-	const skipped = guest.getByText(/Skipped for tonight\./);
+	// The lean H-04 row (#3689): the join check wears the Skipped tag instead of a line.
+	const skipped = guest.locator('[data-check="join"][data-look="skipped"]');
 	await expect(skipped).toBeVisible();
+	await expect(skipped).toContainText('Skipped');
 	await undo(page).click();
 	await expect(http.getByRole('button', { name: h.hide })).toBeVisible();
 	await expect(skipped).toHaveCount(0);

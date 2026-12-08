@@ -486,15 +486,23 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 			// A ring is a change on focus: a visible outline that wasn't there at rest, or a new shadow, border or fill.
 			// A transparent outline (Tailwind's outline-hidden) is no outline.
 			const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
-			ctx.fillStyle = s.outlineColor;
-			ctx.fillRect(0, 0, 1, 1);
-			const opaque = ctx.getImageData(0, 0, 1, 1).data[3] > 0;
-			const outline =
-				s.outlineStyle !== 'none' &&
-				parseFloat(s.outlineWidth) > 0 &&
-				opaque &&
-				`${s.outlineStyle}|${s.outlineWidth}|${s.outlineColor}` !== el.dataset.encQOutline;
+			const drawn = (cs: CSSStyleDeclaration) => {
+				ctx.clearRect(0, 0, 1, 1);
+				ctx.fillStyle = cs.outlineColor;
+				ctx.fillRect(0, 0, 1, 1);
+				return (
+					cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 && ctx.getImageData(0, 0, 1, 1).data[3] > 0
+				);
+			};
+			const outline = drawn(s) && `${s.outlineStyle}|${s.outlineWidth}|${s.outlineColor}` !== el.dataset.encQOutline;
 			const changed = `${s.boxShadow}|${s.borderColor}|${s.backgroundColor}` !== el.dataset.encQRest;
+			// A code input draws its ring on the box being typed into, which is only marked active while it has focus
+			// (G-02, #3755), not on the input itself.
+			const slot =
+				el instanceof HTMLInputElement
+					? el.closest('[role="group"]')?.querySelector('[data-slot="input-otp-slot"][data-active="true"]')
+					: null;
+			const standIn = !!slot && drawn(getComputedStyle(slot));
 			const r = el.getBoundingClientRect();
 			// Content coordinates: undo every scroll the focus move caused, so a rail scrolling sideways keeps order.
 			let x = r.left + scrollX;
@@ -517,7 +525,7 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 				what: `${el.tagName.toLowerCase()}${text ? ` "${text}"` : ''}`,
 				docked,
 				scroller: scroller?.dataset.encQScroll ?? 'page',
-				ring: outline || changed,
+				ring: outline || changed || standIn,
 				x,
 				y,
 				w: r.width,

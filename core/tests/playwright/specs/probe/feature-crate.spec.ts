@@ -64,7 +64,7 @@ test.describe('previewed', () => {
 			(r) => r.method() === 'PUT' && r.url().endsWith('/featured-crate') && puts.push(r.postDataJSON())
 		);
 		await tile(sam, 'Belters').click();
-		await expect(sam.getByText(en.toast.crateFeatured('Belters'))).toBeVisible({ timeout: 10_000 });
+		await expect(sam.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({ timeout: 10_000 });
 		const tv = en.notice.crate({ by: 'Sam', what: 'feature', name: 'Belters' });
 		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
 		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
@@ -105,7 +105,7 @@ test.describe('previewed', () => {
 		const { worker, sam } = await room(world);
 		await openSheet(sam);
 		await tile(sam, 'Belters').click();
-		await expect(sam.getByText(en.toast.crateFeatured('Belters'))).toBeVisible({ timeout: 10_000 });
+		await expect(sam.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({ timeout: 10_000 });
 		await sam.route('**/api/room/featured-crate', (r) => r.fulfill({ status: 500, body: '{}' }));
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect(sam.getByText(en.state.couldntSave)).toBeVisible({ timeout: 10_000 });

@@ -19,6 +19,15 @@ button{min-width:48px;min-height:48px;background:#2a2a40;color:#fff;border:0;fon
 button:focus-visible{outline:3px solid #ffd84a}
 </style>`;
 const page = (body: string, head = '') => `<!doctype html><html><head>${BASE}${head}</head><body>${body}</body></html>`;
+/** A one-box code input whose box is marked active while the input has focus, as G-02's (#3755); `ring` styles it. */
+const otp = (ring: string) =>
+	page(
+		'<div role="group" aria-label="Room code"><input aria-label="Room code"><div data-slot="input-otp-slot"></div></div>' +
+			'<script>const i = document.querySelector("input"), s = document.querySelector("[data-slot]");' +
+			'i.onfocus = () => (s.dataset.active = "true"); i.onblur = () => delete s.dataset.active;</script>',
+		'<style>input{width:48px;height:48px;outline:none;border:0}[data-slot]{width:48px;height:48px}' +
+			`[data-slot][data-active="true"]{${ring}}</style>`
+	);
 
 export const FIXTURES: QualityFixture[] = [
 	{ check: 'clean', html: page('<h1>Theo is singing</h1><button>Add</button><button>Clap</button>') },
@@ -118,6 +127,9 @@ export const FIXTURES: QualityFixture[] = [
 		html: page('<button>Add</button>', '<style>button,button:focus-visible{outline:3px solid #ffd84a}</style>'),
 		message: /button "Add" shows no focus ring/
 	},
+	// G-02's code boxes: the input has no ring of its own, and the box being typed into must wear one.
+	{ check: 'clean', html: otp('outline:3px solid #ffd84a') },
+	{ check: 'focus', html: otp('outline:none'), message: /input "Room code" shows no focus ring/ },
 	{
 		check: 'focus',
 		html: page(

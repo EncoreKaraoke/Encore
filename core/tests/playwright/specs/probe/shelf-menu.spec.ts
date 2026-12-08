@@ -61,7 +61,7 @@ test.describe('previewed', () => {
 		await menu(sam)
 			.getByRole('menuitem', { name: m.feature('Duets') })
 			.click();
-		await expect(sam.getByText(en.toast.crateFeatured('Duets'))).toBeVisible({ timeout: 10_000 });
+		await expect(sam.getByText(en.toast.crateFeatured('Duets'), { exact: true })).toBeVisible({ timeout: 10_000 });
 		expect(puts).toEqual([{ crateId: ids.Duets }]);
 		await expect(menu(sam)).toHaveCount(0);
 		await expect(sam.locator(LEAD)).toBeVisible({ timeout: 10_000 });

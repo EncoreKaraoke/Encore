@@ -121,7 +121,7 @@ test.describe('previewed', () => {
 		await openScreens(sam, 1);
 		await expect(sam.locator(`${PAGE} [data-region="only-tv"]`)).toContainText('Only the TV');
 		await list(sam).getByRole('link').first().click();
-		await expect(sheet(sam)).toContainText("The main TV plays the sound. It can't be removed");
+		await expect(sheet(sam)).toContainText("The main TV can't be removed.");
 		await expect(sheet(sam).getByRole('button', { name: 'Remove this screen' })).toHaveCount(0);
 		await sheet(sam).getByRole('button', { name: 'Close' }).click();
 		await expect(sheet(sam)).toHaveCount(0);
