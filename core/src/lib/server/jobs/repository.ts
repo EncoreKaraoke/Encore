@@ -1,9 +1,9 @@
 // The durable state-of-record for job processing. I/O layer only — legal-transition rules live in the
 // pure transitions.ts. See docs/ARCHITECTURE.md §7 and docs/SERVER.md#the-attempt-ledger.
 
-import { and, desc, eq, gte, inArray, notInArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, notInArray, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { heldCompletions, jobs } from '../db/schema';
+import { heldCompletions, jobs, media } from '../db/schema';
 import {
 	ulid,
 	isTerminalJob,
@@ -15,7 +15,7 @@ import {
 	type AttemptOutcome
 } from '../../contract';
 import { assertEvent } from './transitions';
-import type { AttemptLedger, AttemptFacts } from './attempts';
+import { ATTEMPT_RETENTION_MS, type AttemptLedger, type AttemptFacts } from './attempts';
 
 /** How the admin pinned a remake (D-15 B9): the worker that must take it, and the stems pair or aligner it runs. */
 export interface JobPin {
@@ -205,6 +205,28 @@ export class JobRepository {
 		if (!job || !isTerminalJob(job.status)) return false;
 		this.#db.delete(jobs).where(eq(jobs.id, job.id)).run();
 		return true;
+	}
+
+	/** Deletes terminal jobs that are nobody's live job (#3981): a deleted song's, and failed or canceled ones past the
+	 *  attempt ledger's window. A live song's `ready` job is its dedup slot and a held completion is still owed, so
+	 *  both stay. Returns how many went. */
+	pruneDead(now: number): number {
+		const held = this.#db.select({ id: heldCompletions.jobId }).from(heldCompletions);
+		const songs = this.#db.select({ id: media.id }).from(media);
+		return this.#db
+			.delete(jobs)
+			.where(
+				and(
+					inArray(jobs.status, [...TERMINAL_JOB_STATUSES]),
+					notInArray(jobs.id, held),
+					or(
+						notInArray(jobs.mediaId, songs),
+						and(inArray(jobs.status, ['failed', 'canceled']), lt(jobs.updatedAt, now - ATTEMPT_RETENTION_MS))
+					)
+				)
+			)
+			.returning({ id: jobs.id })
+			.all().length;
 	}
 
 	/** The most recently touched job across the readiness chain, terminal or not — what a client that loads after a

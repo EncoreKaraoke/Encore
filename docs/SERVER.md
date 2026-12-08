@@ -2963,6 +2963,9 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **Sealed attempts are kept 180 days** (`ATTEMPT_RETENTION_MS`). The reaper's tick prunes older ones once a
   day and on the first tick after boot, so no new timer exists. An open attempt is never pruned. A song's
   log (A-24, `/admin/metrics/<mediaId>`) loses attempts past that age.
+- **Dead job rows go on the same pass** (`JobRepository.pruneDead`, #3981): every terminal job of a deleted song,
+  and failed or canceled jobs past the same 180 days. A live song's `ready` job stays, because it is the dedup slot
+  `enqueue` hands back, and so does any job with a held completion.
 
 ### The host speed page
 
