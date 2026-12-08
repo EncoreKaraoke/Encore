@@ -432,7 +432,8 @@ const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-ed
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
 // The lean pages are shorter, so at a phone the Now bar's 44 px handle inset (#3295) covers a row the prototype's clears.
 const NOWBAR_ROW = 'the Now bar, inset for its handle (#3295), covers a row';
-// The prototype's emptied `<small>` keeps its grid's 2.4 px row gap; the app draws no empty element (#3719).
+// The prototype's emptied `<small>` keeps its grid's 2.4 px row gap; the app draws no empty element. Both marks go
+// when EncoreUI-Assets#34 drops the `<small>`s (the no-strip rule: no protoDrop for them).
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
 const C03_ROWS =
 	"EncoreUI-Assets#34: each (i) row's closed-pop `<small>` makes it 2.4 px taller, so the rows below move";
