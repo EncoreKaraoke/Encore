@@ -24,7 +24,7 @@
 	import T02Lobby from './lobby/T02Lobby.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
-	import { loadScreen, loadScreens, screens } from './screens-load.svelte';
+	import { isLazy, loadScreens, retryScreens, screens } from './screens-load.svelte';
 	import { audioClock } from './clock';
 	import { playTestTone } from './tone';
 	import { serverClock } from './server-clock.svelte';
@@ -110,11 +110,11 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
-	// #3799: the lazy screens load while the lobby is up (the intro follows it), or at once when one of them is up; again
-	// on reconnect if their import failed. A moment after the first paint too (onMount).
+	// #3799: the lazy screens load while the lobby is up (the intro follows it), and a moment after the first paint
+	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
 	$effect(() => {
-		void party.connection;
-		void (screen === 'T-02' ? loadScreens() : loadScreen(screen));
+		if (screen === 'T-02') void loadScreens();
+		else if (isLazy(screen) && !screens.in) return retryScreens(() => party.connection === 'online');
 	});
 	// D-44 `tvBehind: 'beat'`: the song's colours in place of the room glow while it is on stage.
 	const wash = $derived(
@@ -370,10 +370,10 @@
 		>
 			{#if screen === 'T-01'}
 				<T01Attract tv={tv} />
-			{:else if screen === 'T-02'}
+			{:else if screen === 'T-02' || (isLazy(screen) && !screens.in)}
+				<!-- #3799: the lobby also stands in for a lazy screen (`screens-load.svelte.ts`) until its chunk is in. -->
 				<T02Lobby tv={tv} />
 			{:else if screen === 'T-16'}
-				<!-- #3799: a lazy screen (`screens-load.svelte.ts`) draws once its chunk is in. -->
 				{#if screens.in}<screens.in.T16Offline tv={tv} />{/if}
 			{:else if screen === 'T-15'}
 				{#if screens.in}<screens.in.T15ShutOut tv={tv} />{/if}
