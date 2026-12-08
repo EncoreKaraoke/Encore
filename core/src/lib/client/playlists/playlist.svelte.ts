@@ -23,6 +23,9 @@ export class OnePlaylist {
 	status = $state<PlaylistStatus>('loading');
 	#fetch: typeof fetch;
 	#owner: string | null = null;
+	/** The server's items as last read or answered, and the edits sent and not yet answered (#4028). */
+	#server: PlaylistItem[] | null = null;
+	#sending = new Map<string, PlaylistItemOp>(); // eslint-disable-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
 
 	constructor(id: string, fetcher: typeof fetch = fetch) {
 		this.id = id;
@@ -49,25 +52,38 @@ export class OnePlaylist {
 			return;
 		}
 		// Edits still waiting on the phone stay shown over what the server has.
-		const waiting = readPending(storage(), this.#owner).filter((p) => p.playlistId === this.id);
+		this.#server = body.data.items;
 		this.#set(body.data);
-		this.#items(waiting.reduce((it, p) => applyOp(it, p.op), body.data.items));
+		this.#items(this.#over(body.data.items));
 		this.status = 'ready';
+	}
+
+	/** `items` with this list's edits still waiting on the phone, then those on their way, applied in order. */
+	#over(items: PlaylistItem[]): PlaylistItem[] {
+		const waiting = readPending(storage(), this.#owner).filter((p) => p.playlistId === this.id);
+		return [...waiting.map((p) => p.op), ...this.#sending.values()].reduce(applyOp, items);
 	}
 
 	/** Apply at once, then send. Offline (`online` false) it waits on the phone. */
 	async run(op: PlaylistItemOp, online: boolean): Promise<OpResult> {
 		const before = this.pl;
-		if (before) this.#items(applyOp(before.items, op));
+		if (before) {
+			this.#server ??= before.items;
+			this.#items(applyOp(before.items, op));
+		}
 		const opId = uuid();
 		const who = owner();
 		if (!online && who) {
 			writePending(storage(), [...readPending(storage(), who), { opId, owner: who, playlistId: this.id, op }]);
 			return { ok: 'queued' };
 		}
+		this.#sending.set(opId, op);
 		const r = await this.#send(op, opId);
+		this.#sending.delete(opId);
 		if (!r.ok) {
-			if (before) this.#set(before);
+			// Only this edit comes back out: the server's last answer, with the other edits still on their way on top,
+			// so a later edit the server already took stays.
+			if (this.#server) this.#items(this.#over(this.#server));
 			if (r.code === 'stale') void this.load();
 		}
 		return r;
@@ -102,6 +118,7 @@ export class OnePlaylist {
 		if (!body.ok && (body.code === 'network' || body.code === 'starting')) return { ok: false, code: 'offline' };
 		if (!body.ok) return { ok: false, code: body.code };
 		// The server's order wins.
+		this.#server = body.data.items;
 		this.#items(body.data.items);
 		return body.data.undo ? { ok: true, undo: body.data.undo } : { ok: true };
 	}

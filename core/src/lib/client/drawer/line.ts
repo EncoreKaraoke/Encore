@@ -91,6 +91,28 @@ export function movedLine(order: readonly TurnId[], waiting: readonly TurnId[], 
 	return order.map((o) => (set.has(o) ? next[i++]! : o));
 }
 
+/** A refused op's undo (#4026): `ids`, the turns it moved or took out (`before` → `next`), go back to their places in
+ *  `before` among the line as it is `now`, so a turn another phone added meanwhile stays. One it took out comes back
+ *  only while it still exists; one it moved that has since left the line stays gone. */
+export function undoneLine(
+	now: readonly TurnId[],
+	before: readonly TurnId[],
+	next: readonly TurnId[],
+	ids: readonly TurnId[],
+	exists: (id: TurnId) => boolean
+): TurnId[] {
+	const takenOut = (id: TurnId) => !next.includes(id) && exists(id);
+	const back = new Set(ids.filter((id) => before.includes(id) && (now.includes(id) || takenOut(id))));
+	const out = now.filter((id) => !back.has(id));
+	for (const [i, id] of before.entries()) {
+		if (!back.has(id)) continue;
+		// Right behind the nearest turn ahead of it in `before` that is still in the line; first if none is.
+		const ahead = before.slice(0, i).findLast((b) => out.includes(b));
+		out.splice(ahead === undefined ? 0 : out.indexOf(ahead) + 1, 0, id);
+	}
+	return out;
+}
+
 /** The drawer opened at the line puts your row in view (the prototype's `scrollPart`, DRAWER-V2): where to scroll
  *  its body to, or null when the row already shows with a row's height to spare. `top` is the row's offset in the
  *  body's content; the target puts it mid-sheet. */

@@ -39,7 +39,10 @@
 	const k = t.room.crateEdit;
 	let crate = $state<Crate | null>(null);
 	let failed = $state(false);
-	let pending = 0;
+	// The ops on their way, and the server's items as they were before the first of them or as last answered: a
+	// refusal takes out only its own op (#4028).
+	const sending = new Set<CrateItemsOp>(); // eslint-disable-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
+	let server: Crate['items'] = [];
 	$effect(() => {
 		void load.then((c) => {
 			if (!c) return void (failed = true);
@@ -52,7 +55,7 @@
 	/** Another phone's edit (D-42 `cratesRev`): read the crate again, unless an op of ours is on its way. */
 	async function refetch(): Promise<void> {
 		const res = await api.get<Crate>(`/api/room/crates/${encodeURIComponent(id)}`);
-		if (res.ok && pending === 0) crate = res.data;
+		if (res.ok && sending.size === 0) crate = res.data;
 		else if (!res.ok && res.code === 'not_found') await gone();
 	}
 	let seenRev: number | undefined;
@@ -85,22 +88,23 @@
 	// the op's token. ──
 	async function send(op: CrateItemsOp, toastOf?: () => string): Promise<void> {
 		if (!crate) return;
-		const before = crate.items;
+		if (sending.size === 0) server = crate.items;
 		crate.items = applyOp(crate.items, op);
 		crate.readyCount = readyOf(crate.items, crate.songs);
-		pending++;
+		sending.add(op);
 		const res = await api.put<{ items: Crate['items']; undo?: string }>(
 			// The crate's own id, not the prop: a toast's Undo can run after the page has gone.
 			`/api/room/crates/${encodeURIComponent(crate.id)}/items`,
 			op
 		);
-		pending--;
+		sending.delete(op);
 		if (!crate) return;
 		if (!res.ok) {
-			crate.items = before;
-			crate.readyCount = readyOf(before, crate.songs);
+			crate.items = [...sending].reduce(applyOp, server);
+			crate.readyCount = readyOf(crate.items, crate.songs);
 			return failedOp(res.code);
 		}
+		server = res.data.items;
 		crate.items = res.data.items;
 		crate.readyCount = readyOf(res.data.items, crate.songs);
 		const undo = res.data.undo;
