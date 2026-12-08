@@ -549,7 +549,7 @@ export async function traced(
 	return events;
 }
 
-/** The renderer main thread's events: the thread that ran the page's `FireAnimationFrame`s, else the busiest. */
+/** The renderer main thread's events: the thread named `CrRendererMain`, else every event (a trace without names). */
 export function mainThread(events: TraceEvent[]): TraceEvent[] {
 	const named = events.find((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain');
 	if (named) return events.filter((e) => e.pid === named.pid && e.tid === named.tid);
