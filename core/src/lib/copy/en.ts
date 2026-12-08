@@ -789,7 +789,6 @@ export const en = keepDots({
 			you: 'You',
 			makeHost: 'Make host',
 			remove: 'Remove from the room',
-			removeHelp: 'Their songs leave the line',
 			confirmTitle: (name: string) => `Remove ${name} from the room?`,
 			confirmBody: (name: string) => `${name}'s songs come out of the line.`,
 			confirmYes: 'Remove',

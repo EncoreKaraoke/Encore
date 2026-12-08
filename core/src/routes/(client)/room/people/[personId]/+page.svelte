@@ -164,7 +164,6 @@
 						{/if}
 						<SettingsRow
 							label={k.remove}
-							helper={k.removeHelp}
 							icon={Close}
 							control={{
 								kind: 'destructive',
