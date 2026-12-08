@@ -10,7 +10,8 @@
 # suites, 05 §4.3) when it touches what they drive (`flow`), core-tv (the TV's text fit in 3 shards) on `flow` or
 # `tvperf`, and tv-perf (the TV's timing traces, ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf`
 # filter). gate:measured runs on every push to
-# main (nightly.yml re-checks main each night).
+# main (nightly.yml re-checks main each night). A push to a release branch, or a run by hand, runs everything plus
+# core-tv-release (tv-perf on a release build, 05 §4.9).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
@@ -19,16 +20,22 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # A release branch runs everything, as main does, plus core-tv-release (05 §4.9's "tv-perf on a release build").
+    branches: [main, 'release/**']
+  # By hand on any branch: the same as a push to it, plus core-tv-release.
+  workflow_dispatch:
 
 permissions:
   contents: read
   pull-requests: read # paths-filter lists the PR's files through the API
 
 # A new push to a PR cancels the run it replaces. On main the run in flight finishes and only the newest waiting run
-# is kept (GitHub drops older pending ones in the group), so each run tests the newest main, not every merge.
+# is kept (GitHub drops older pending ones in the group), so each run tests the newest main, not every merge. A run by
+# hand is its own group, so it never replaces main's waiting run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -390,6 +397,64 @@ jobs:
           path: core/tests/playwright/.artifacts/
           include-hidden-files: true
           retention-days: 3
+
+  # 05 §4.9's last row, "tv-perf on a release build" (#2182): on a release branch push or a run by hand, never on a PR,
+  # and not in core-gate. The size check reads the plain `bun run build`, the bundle that ships. The traces run on the
+  # `NODE_ENV=production` build with `ENCORE_FIXTURES=1`, the build QA-02 runs the app from: §4.7 reaches each T- screen
+  # through `?at=`/`?state=`, which only that build serves. Budgets are recorded, not failed (#3143, #2148), even with the
+  # repository variable on: the record pass (every T- state, 6× and 4× CPU) fails only when a state doesn't show its
+  # screen, and the full tv-perf project (each screen's own legs and the memory leg) is kept as a report.
+  core-tv-release:
+    name: core-tv-release · tv-perf on a release build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ENCORE_BUDGETS: ''
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      # The release bundle's size table in the run summary (budgets info-only; the denylist still fails).
+      - run: bun run build
+      - run: bun scripts/tv-bundle.mjs --json tv-bundle.json
+      - run: ENCORE_FIXTURES=1 bun run build
+      - run: bun run tv:perf:record --retries=0
+      # tv:perf sets ENCORE_BUDGETS=1 itself, so its over-budget legs fail this step only, not the job.
+      - if: always()
+        continue-on-error: true
+        run: bun run tv:perf --retries=0
+      - if: always()
+        run: bun scripts/tv-perf-report.mjs --report tv-perf-record.json --html tv-perf-record.html
+      - if: always()
+        run: bun scripts/tv-perf-report.mjs --bundle tv-bundle.json --html tv-perf-report.html
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-perf-release
+          path: |
+            core/tv-bundle.json
+            core/tv-perf-record.json
+            core/tv-perf-record.html
+            core/tv-perf.json
+            core/tv-perf-report.html
+            core/tests/playwright/.artifacts/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
 
   # In core-gate: the built CSS against Chrome 111 (ENC-FND-010, ENC-QA-030, docs/FRONTEND.md).
   css-baseline:

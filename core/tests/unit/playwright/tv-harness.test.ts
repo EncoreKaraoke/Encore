@@ -35,6 +35,28 @@ test('TVS-46: CI runs the tv project sharded in core-tv and the tv-perf project 
 	expect(JSON.parse(read('package.json')).scripts['tv:perf']).toContain('--project=tv-perf');
 });
 
+// 05 §4.9 (#2182): tv-perf on a release build, on a release branch or by hand, budgets recorded, outside core-gate.
+test('core-tv-release: release branches and runs by hand size the plain build and trace the QA-02 build', () => {
+	const ci = read('../.github/workflows/ci.yml');
+	expect(ci).toContain("branches: [main, 'release/**']");
+	expect(ci).toContain('\n  workflow_dispatch:\n');
+	const rel = job('../.github/workflows/ci.yml', 'core-tv-release');
+	expect(rel).toContain(
+		"if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')"
+	);
+	expect(rel).toContain("ENCORE_BUDGETS: ''");
+	const steps = [
+		'run: bun run build\n',
+		'bun scripts/tv-bundle.mjs --json',
+		'ENCORE_FIXTURES=1 bun run build',
+		'tv:perf:record'
+	];
+	const at = steps.map((s) => rel.indexOf(s));
+	expect(at.every((i) => i >= 0)).toBe(true);
+	expect(at).toEqual([...at].sort((a, b) => a - b));
+	expect(job('../.github/workflows/ci.yml', 'core-gate')).not.toContain('core-tv-release');
+});
+
 // ENC-TVP-012: every TV leg is in core-gate, the required check; tv-perf is skipped (so passes) while budgets are off.
 test('ENC-TVP-012: tv-perf, tv-bundle and css-baseline are in core-gate; nightly keeps tv-perf.json', () => {
 	const gate = job('../.github/workflows/ci.yml', 'core-gate');
