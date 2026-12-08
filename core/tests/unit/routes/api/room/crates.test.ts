@@ -242,6 +242,21 @@ test('D-09: create, get and patch answer the crate as the wire sees it', async (
 	expect((await patch(me, 'nope', { name: 'x' })).status).toBe(404);
 });
 
+test('#3821: a patch whose body is not JSON, or not an object, is 400 and changes nothing', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = (await json(await create(me, { name: 'Belters' }))).data.id as string;
+	const rev = (app as { cratesRev?: number }).cratesRev;
+	for (const raw of ['{"name": "Car"', '["Car"]', 'null']) {
+		const e = event(`/api/room/crates/${id}`, 'PATCH', me, { id }) as unknown as { request: Request };
+		const headers = { host: '192.168.1.20:3000', 'content-type': 'application/json' };
+		e.request = new Request(e.request.url, { method: 'PATCH', headers, body: raw });
+		expect([raw, (await patchRoute(e as never)).status]).toEqual([raw, 400]);
+	}
+	expect((await json(await get(me, id))).data.name).toBe('Belters');
+	expect((app as { cratesRev?: number }).cratesRev).toBe(rev);
+});
+
 test('D-09: a guest opening a hidden or under-3 crate gets 404 (S-03); an editor opens it', async () => {
 	const app = installApp();
 	const host = person(app, 'Hana');

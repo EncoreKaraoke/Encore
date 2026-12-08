@@ -1,5 +1,5 @@
 // ENC-API-080 (D-15 B1, DL-OWN-09): saved workers through the real hub hello and the admin handlers.
-import { test, expect, afterEach, spyOn } from 'bun:test';
+import { test, expect, afterEach, jest, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -193,6 +193,25 @@ test('D-46, A-08-AT-05: Forget answers a 10 s Undo: Restore brings it back with 
 	// The window's end deletes the row; a restart does too, for a timer it cut short.
 	b.app.savedWorkers.purge(T0 + 9_000);
 	expect(b.app.savedWorkers.restore('w1')).toBe(false);
+});
+
+test("#3836 Forget's purge timer purges the app it was set on, even once another app (or none) is installed", async () => {
+	jest.useFakeTimers();
+	try {
+		const db = migratedDb();
+		boot(db).hub.handle(hello('w1'));
+		const b = boot(db);
+		expect((await forget(event(b.admin, { id: 'w1' }, undefined, 'DELETE'))).status).toBe(200);
+		const other = boot(migratedDb());
+		other.hub.handle(hello('w9'));
+		other.app.savedWorkers.forget('w9', T0);
+		delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+		jest.advanceTimersByTime(10_000);
+		expect(b.app.savedWorkers.restore('w1')).toBe(false);
+		expect(other.app.savedWorkers.restore('w9')).toBe(true);
+	} finally {
+		jest.useRealTimers();
+	}
 });
 
 test('D-46 a forgotten worker that says hello again is back, settings and all', async () => {
