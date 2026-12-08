@@ -34,7 +34,7 @@
 		onhostcontrols: () => void;
 		/** The answer, swappable so the gallery shows the flow without a box. */
 		answer?: (id: string, a: 'accept' | 'decline') => Promise<InviteOutcome>;
-		/** The clock, swappable for the gallery's expired state and tests. */
+		/** Core's clock (`party.serverNow()`, #3744), swappable for the gallery's expired state and tests. */
 		now?: () => number;
 	}
 	let {
@@ -52,18 +52,24 @@
 
 	const k = t.host.invite;
 	let nowMs = $state(Date.now());
+	/** How far `now` (core's clock) runs from the page's. */
+	let skewMs = $state(0);
 	let pending = $state<'accept' | 'decline' | null>(null);
 	let refused = $state(false);
-	onMount(() => {
+	const read = () => {
 		nowMs = now();
-		const tick = setInterval(() => (nowMs = now()), 1000);
+		skewMs = nowMs - Date.now();
+	};
+	onMount(() => {
+		read();
+		const tick = setInterval(read, 1000);
 		return () => clearInterval(tick);
 	});
 
 	const left = $derived(inviteLeftSec(invite.expiresAt, nowMs));
 	const expired = $derived(refused || left === 0);
-	// The chip counts on the page's clock; this sheet's own clock (`now`, a fixture's pinned one) sets what it shows.
-	const chipAt = $derived(Date.now() + left * 1000);
+	// The chip counts on the page's clock, so its end is the invite's on `now` (core's) moved onto the page's.
+	const chipAt = $derived(Date.parse(invite.expiresAt) - skewMs);
 	// One polite announcement at 30 s left (C-25 §6), not one a second.
 	const thirty = $derived(!expired && left <= 30 ? k.thirty(from.firstName) : '');
 	const rows = $derived([{ icon: Lock, lead: locks ? k.locked(from.firstName, locks) : k.nothingLocked, text: '' }]);
