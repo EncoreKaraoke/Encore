@@ -27,7 +27,7 @@
 			<Button variant="quiet" size="mini">{t.state.tryAgain}</Button>
 		</DetailsRow>
 		<DetailsRow label={t.room.check.details} open>
-			<p>{t.room.tvScreen.intro}</p>
+			<p>{t.room.check.join.detail}</p>
 		</DetailsRow>
 	</div>
 	<div class="row">

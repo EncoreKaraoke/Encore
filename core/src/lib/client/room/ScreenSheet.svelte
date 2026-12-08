@@ -68,10 +68,8 @@
 						maxlength={SCREEN_NAME_MAX}
 						autocomplete="off"
 						enterkeyhint="done"
-						aria-describedby="screen-name-help"
 						disabled={!!disabledReason}
 					/>
-					<p id="screen-name-help" class="help">{k.nameHelp}</p>
 				</div>
 			</form>
 			<div class="card">
@@ -111,8 +109,6 @@
 				>
 			{/if}
 		</div>
-	{:else}
-		<p class="gone" data-region="screen-gone">{k.goneBody}</p>
 	{/if}
 	{#snippet footer()}
 		{#if screen}
@@ -164,15 +160,9 @@
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
 		border-color: var(--enc-color-accent-focus);
 	}
-	.help,
 	.note {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	/* A removed screen's line is body text, as the prototype's. */
-	.gone {
-		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
 	.card {

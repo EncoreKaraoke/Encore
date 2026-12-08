@@ -70,7 +70,6 @@
 
 <RoomShell title={t.room.areas.lyrics} back="/room" control="settings" screen="C-04">
 	{#if lyr}
-		<p class="intro">{k.intro}</p>
 		<div class="stick" data-region="tv-preview"><TvPreview lyr={{ ...lyr, style }} singer={singer} /></div>
 		{#if savedAt}
 			<p class="saved" role="status"><Check aria-hidden="true" />{t.room.behind.savedOnTv}</p>
@@ -81,9 +80,9 @@
 				labelledby="lyst"
 				value={style}
 				options={[
-					{ value: 'fill', label: k.style.fill, helper: k.style.fillHelp },
-					{ value: 'bounce', label: k.style.bounce, helper: k.style.bounceHelp },
-					{ value: 'line', label: k.style.line, helper: k.style.lineHelp }
+					{ value: 'fill', label: k.style.fill },
+					{ value: 'bounce', label: k.style.bounce },
+					{ value: 'line', label: k.style.line }
 				]}
 				picture={picture}
 				width="calc(var(--enc-size-tile-rail) * 0.8)"
@@ -93,7 +92,6 @@
 		<SettingsGroup title={k.wordsHead}>
 			<SettingsRow
 				label={k.size.label}
-				helper={k.size.hint}
 				control={{
 					kind: 'segmented',
 					value: lyr.size,
@@ -107,7 +105,6 @@
 			/>
 			<SettingsRow
 				label={k.font.label}
-				helper={k.font.hint}
 				control={{
 					kind: 'segmented',
 					value: lyr.font,
@@ -120,7 +117,6 @@
 			/>
 			<SettingsRow
 				label={k.caps.label}
-				helper={k.caps.hint}
 				control={{
 					kind: 'segmented',
 					value: lyr.caps,
@@ -133,7 +129,6 @@
 			/>
 			<SettingsRow
 				label={k.lines.label}
-				helper={k.lines.hint}
 				control={{
 					kind: 'segmented',
 					value: lyr.lines,
@@ -187,22 +182,13 @@
 				/>
 			</SettingsGroup>
 		</div>
-		<p class="hint">{k.reportHint}</p>
 	{/if}
 </RoomShell>
 
 <style>
-	.intro,
-	.hint,
 	.saved {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
-	}
-	.intro {
-		text-wrap: pretty;
-	}
-	.hint {
-		font-size: var(--enc-font-size-phone-small);
 	}
 	.stick {
 		position: sticky;

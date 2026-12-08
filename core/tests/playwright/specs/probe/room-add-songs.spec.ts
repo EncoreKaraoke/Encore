@@ -133,7 +133,8 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(true);
 		const add = alex.locator(`${SHEET} [data-add]`);
 		await expect(add).toBeDisabled({ timeout: 6_000 });
-		await expect(add).toHaveAccessibleDescription(en.state.offlineLine);
+		// P3's offline reason, kept on the dimmed button (#3548).
+		await expect(add).toHaveAccessibleDescription(en.state.conn.tapToast);
 		await pick(alex, 'livin-on-a-prayer').click();
 		await expect(pick(alex, 'livin-on-a-prayer')).toHaveAttribute('aria-pressed', 'false');
 		await alex.context().setOffline(false);

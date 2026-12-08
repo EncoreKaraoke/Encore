@@ -99,10 +99,9 @@
 			<p class="line">{since ? `${k.since(since)} · ${next}` : next.charAt(0).toUpperCase() + next.slice(1)}</p>
 		</section>
 
-		<SettingsGroup title={k.modeHead}>
+		<SettingsGroup>
 			<SettingsRow
 				label={k.mode}
-				helper={auto ? k.modeAutoHelp : k.modeManualHelp}
 				control={{
 					kind: 'segmented',
 					value: room.phaseMode,
@@ -125,21 +124,18 @@
 		<section class="pick" data-region="phase-pick">
 			<div class="head">
 				<h3 id="c07-pick">{k.pickHead}</h3>
-				<span>{k.betweenSongs}</span>
 			</div>
 			<PhasePicker labelledby="c07-pick" value={pressed} onchange={(p) => void pick(p)} />
-			<p class="note">{k.pickTurnsOff}</p>
 		</section>
 
 		<section class="times" data-region="phase-times">
 			<div class="head">
 				<h3>{k.timesHead}</h3>
-				<span>{auto ? k.timesAuto : k.timesManual}</span>
+				{#if !auto}<span>{k.timesManual}</span>{/if}
 			</div>
 			<SettingsGroup>
 				<SettingsRow
 					label={k.peakFrom}
-					helper={k.about(hm(settings.phasePeakAt))}
 					control={{
 						kind: 'stepper',
 						value: Math.round(settings.phasePeakAt / 30),
@@ -153,7 +149,6 @@
 				/>
 				<SettingsRow
 					label={k.lateFrom}
-					helper={k.about(hm(settings.phaseLateAt))}
 					control={{
 						kind: 'stepper',
 						value: Math.round(settings.phaseLateAt / 30),
@@ -245,14 +240,9 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 	}
-	.head span,
-	.note {
+	.head span {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-	}
-	/* The note sits right under the picker, as the prototype's (only its heading has the `sm` gap). */
-	.note {
-		margin-top: calc(var(--enc-space-sm) * -1);
 	}
 </style>

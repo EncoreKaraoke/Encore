@@ -72,7 +72,6 @@
 		{#if alone}
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
-				<p>{k.emptyBody}</p>
 				<Button variant="secondary" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
@@ -83,7 +82,7 @@
 		</div>
 		{#if groups.away.length}
 			<div data-region="people-away">
-				<SettingsGroup title={k.away(groups.away.length)} footnote={k.awayNote}>
+				<SettingsGroup title={k.away(groups.away.length)}>
 					{#each groups.away as p (p.id)}{@render row(p)}{/each}
 				</SettingsGroup>
 			</div>
@@ -111,14 +110,8 @@
 		background: var(--enc-color-surface-sunken);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
-	.empty h3,
-	.empty p {
-		margin: 0;
-	}
 	.empty h3 {
+		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
-	}
-	.empty p {
-		color: var(--enc-color-text-secondary);
 	}
 </style>

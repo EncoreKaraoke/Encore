@@ -159,15 +159,12 @@
 				</Alert>
 				{@render playButton(k.test.again, 'primary')}
 			{:else if block === 'works'}
-				<Alert variant="ok" data-plate="works">
-					<CheckIcon aria-hidden="true" />
-					<AlertDescription><strong>{k.test.worksTitle}</strong>{k.test.worksBody(where)}</AlertDescription>
-				</Alert>
+				<!-- The section's Ready tag says it works; only Play stays (#3548). -->
 				{@render playButton(k.test.play, 'secondary')}
 			{:else}
 				<Alert variant="warn" data-plate="unchecked">
 					<Info aria-hidden="true" />
-					<AlertDescription><strong>{k.test.uncheckedTitle}</strong>{k.test.uncheckedBody}</AlertDescription>
+					<AlertDescription><strong>{k.test.uncheckedTitle}</strong></AlertDescription>
 				</Alert>
 				{@render playButton(k.test.play, 'primary')}
 			{/if}
@@ -177,7 +174,7 @@
 			<SettingsGroup title={k.group.output}>
 				<SettingsRow
 					label={k.out.label}
-					helper={k.out.hint}
+					info={k.out.info}
 					control={{
 						kind: 'segmented',
 						value: settings.audioOutput,
@@ -193,7 +190,7 @@
 			<SettingsGroup title={k.group.every}>
 				<SettingsRow
 					label={k.guide.label}
-					helper={k.guide.hint}
+					info={k.guide.info}
 					control={{
 						kind: 'segmented',
 						value: guideOf(settings.guideLevelDefault),

@@ -25,7 +25,7 @@ describe('cardOf', () => {
 		expect(c.tag.label).toBe('Out of sync');
 		expect(c.fix).toEqual({
 			kind: 'fix',
-			line: '0.8 s behind the TV, so words land late. Fix lines it up again.',
+			line: '0.8 s behind the TV',
 			label: 'Fix'
 		});
 	});

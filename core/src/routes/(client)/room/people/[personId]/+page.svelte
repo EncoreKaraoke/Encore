@@ -141,11 +141,11 @@
 				<SettingsRow label={k.songs} control={{ kind: 'info', value: String(person.sungTonight) }} />
 			</SettingsGroup>
 			{#if me}
-				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row, Take host's one-line hint. -->
+				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row. The lean row's Take host has no hint. -->
 				<SettingsGroup title={k.you}>
 					<SettingsRow
 						label={hostRow.label}
-						helper={hostRow.helper}
+						helper={who.kind === 'none' ? undefined : hostRow.helper}
 						icon={hostRow.icon === 'lock' ? Lock : Host}
 						badge={who.kind === 'me' ? t.room.hostTag : undefined}
 						control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: onHostRow }}
@@ -157,7 +157,6 @@
 						{#if iAmHost}
 							<SettingsRow
 								label={k.makeHost}
-								helper={k.makeHostHelp}
 								icon={Host}
 								control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: (e) => void makeHost(e) }}
 								disabledReason={host?.invite ? t.host.ctl.handWaiting : online ? undefined : t.state.offlineLine}
@@ -165,6 +164,7 @@
 						{/if}
 						<SettingsRow
 							label={k.remove}
+							helper={k.removeHelp}
 							icon={Close}
 							control={{
 								kind: 'destructive',

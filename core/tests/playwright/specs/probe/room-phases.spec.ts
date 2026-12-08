@@ -9,6 +9,8 @@ const phaseBtn = (page: Page, name: string) =>
 	page.locator(`${PAGE} [data-region="phase-pick"]`).getByRole('button', { name: new RegExp(`^${name}`) });
 const mode = (page: Page, name: string) =>
 	page.locator(PAGE).getByRole('group', { name: 'Switch phases' }).getByRole('radio', { name });
+/** A time row's stepper (C13 `mstep`, named by its row), which shows the time. */
+const stepper = (page: Page, name: string) => page.locator(PAGE).getByRole('group', { name, exact: true });
 const plate = (page: Page) => page.locator(`${PAGE} [data-region="auto-paused"]`);
 const htmlPhase = (page: Page) => page.evaluate(() => document.documentElement.dataset.phase);
 const settingsOf = async (page: Page) =>
@@ -92,13 +94,13 @@ test.describe('previewed', () => {
 		// echo lands repeats it (the shared settings row's lost-tap pattern, which SaveHold #2718 fixes).
 		for (const time of ['22:30', '23:00', '23:30', '00:00', '00:30', '01:00', '01:30', '02:00']) {
 			await peakLater.click();
-			await expect(sam.locator(PAGE)).toContainText(`About ${time}`);
+			await expect(stepper(sam, 'Peak from')).toContainText(time);
 		}
 		await expect(peakLater).toBeDisabled();
 		await expect.poll(async () => (await settingsOf(sam)).phasePeakAt).toBe(1560);
 		await expect.poll(async () => (await settingsOf(sam)).phaseLateAt).toBe(1620);
-		await expect(sam.locator(PAGE)).toContainText('About 02:00');
-		await expect(sam.locator(PAGE)).toContainText('About 03:00');
+		await expect(stepper(sam, 'Peak from')).toContainText('02:00');
+		await expect(stepper(sam, 'Late night from')).toContainText('03:00');
 		// Late night can't be less than an hour after peak: at 02:00 that's 03:00, its own ceiling, so − is off.
 		await expect(lateEarlier).toBeDisabled();
 		await expect(sam.getByRole('button', { name: 'Late night from 30 minutes later' })).toBeDisabled();

@@ -124,21 +124,14 @@ test('C-09-AT-05: Copy link puts the URL on the clipboard and reads "Link copied
 	await expect(sheet(page).getByRole('button', { name: en.qr.copy })).toBeVisible({ timeout: 1500 });
 });
 
-test('C-09-AT-06: a screen that joins turns the plate green: "Added", "Kitchen tablet is on", what next', async ({
-	page
-}) => {
+test('C-09-AT-06: a screen that joins turns the plate green: "Added", "Kitchen tablet is on"', async ({ page }) => {
 	await openC09(page, { state: 'joins' });
 	await expect(sheet(page)).toContainText(a.waiting);
 	await expect(sheet(page)).toContainText(a.on('Kitchen tablet'), { timeout: 5000 });
 	await expect(plate(page)).toContainText(en.qr.added);
-	await expect(sheet(page)).toContainText(a.next.lead + a.next.link + a.next.end);
 	await expect(sheet(page)).not.toContainText(a.waiting);
-	// "Screens" is a control: it goes to C-08 in the sheet's place.
-	const screens = sheet(page).getByRole('link', { name: a.next.link });
-	await expect(screens).toHaveAttribute('href', '/room/screens');
-	await screens.click();
-	await expect(page.locator('[data-screens-taps]')).toHaveAttribute('data-screens-taps', '1');
-	await expect(sheet(page)).toHaveCount(0);
+	// The lean pass (#3548) drops the what-next line and its Screens link: Done lands on Screens.
+	await expect(sheet(page).getByRole('link', { name: 'Screens' })).toHaveCount(0);
 	// A screen nobody has named yet.
 	await openC09(page, { state: 'unnamed' });
 	await expect(sheet(page)).toContainText(a.on(a.unnamed));

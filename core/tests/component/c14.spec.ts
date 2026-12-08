@@ -174,10 +174,11 @@ test('C-14-AT-07: tick 6, Add: one add-many with the 6 ids in tick order; the to
 	await expect.poll(async () => (await calls(page)).undo).toEqual(['undo-1']);
 });
 
-test('C-14-AT-08: with nothing ticked, the footer is disabled and reads "Tick songs to add"', async ({ page }) => {
+test('C-14-AT-08: with nothing ticked, Add songs is off and a tap says "Tick songs first" (P3)', async ({ page }) => {
 	await openC14(page, { state: 'default' });
 	await expect(add(page)).toBeDisabled();
-	await expect(add(page)).toHaveText(a.tick);
+	await expect(add(page)).toHaveText(a.add);
+	await expect(add(page)).toHaveAccessibleDescription(a.tickFirst);
 	await tick(page, 1);
 	await expect(add(page)).toBeEnabled();
 	await expect(add(page)).toHaveText(a.addN(1));

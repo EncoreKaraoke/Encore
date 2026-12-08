@@ -171,7 +171,7 @@
 				<SettingsRow
 					label={nm(s)}
 					badge={s.main ? k.main : undefined}
-					helper={k.shows(showsLabel(s.shows))}
+					helper={showsLabel(s.shows)}
 					icon={s.main ? Browse : Qr}
 					lock={lock}
 					onlocked={() => (lockedOpen = true)}
@@ -202,7 +202,6 @@
 		{#if live.length <= 1}
 			<div class="empty" data-region="only-tv">
 				<h3>{k.onlyTv}</h3>
-				<p>{k.onlyTvBody}</p>
 			</div>
 		{/if}
 	</div>

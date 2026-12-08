@@ -176,10 +176,11 @@
 				loading={adding}
 				loadingLabel={a.adding}
 				disabled={ticked.length === 0 || offline}
-				disabledReason={offline ? t.state.offlineLine : undefined}
+				disabledReason={ticked.length === 0 ? a.tickFirst : undefined}
+				offline={offline}
+				reasonToast
 				onclick={() => void add()}
-				data-add
-				>{#if ticked.length}<Plus aria-hidden="true" />{a.addN(ticked.length)}{:else}{a.tick}{/if}</Button
+				data-add><Plus aria-hidden="true" />{ticked.length ? a.addN(ticked.length) : a.add}</Button
 			>
 		</div>
 	{/snippet}
