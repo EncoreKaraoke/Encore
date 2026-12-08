@@ -1,6 +1,7 @@
 // GET /api/search?q=... — ONE search across every source, partitioned by readiness (ready, processing, still to
-// make), each song once. `source` survives as an optional narrowing filter. No screen calls it now (the flow specs
-// do); D-36's `GET /api/songs/search` is the phone's; both materialise online hits through `media/online-search.ts`.
+// make), each song once. `source` survives as an optional narrowing filter. No screen calls it now; the Playwright
+// fixtures and specs use it as their song lookup (#3665). D-36's `GET /api/songs/search` is the phone's; both
+// materialise online hits through `media/online-search.ts`.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';

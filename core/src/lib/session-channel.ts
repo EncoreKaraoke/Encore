@@ -1,5 +1,6 @@
 // #996, one phone one singer: every tab of this browser hears when the session changes (a join, a leave), so a tab
-// left on a join screen, or on a joined page, catches up at once. The phone shell's session.ts and the join screens share it.
+// left on a join screen, or on a joined page, catches up at once. The phone shell's session.ts and the join screens
+// share it.
 
 import { uuid } from './uuid';
 

@@ -66,7 +66,8 @@ const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
 	503: 'starting'
 };
 
-/** A moved route's old `{ error }` as an `ApiError` (D-03), its text kept in `detail.message`, which admin's lyrics.ts still reads.
+/** A moved route's old `{ error }` as an `ApiError` (D-03), its text kept in `detail.message`, which admin's
+ *  lyrics.ts still reads.
  *  shortcut: one code per status; D-46 gives each admin route its own codes and drops `message`. */
 export function adminError(status: number, message: string, detail: Record<string, string> = {}): Response {
 	return apiError(status, CODE_BY_STATUS[status] ?? 'internal', { ...detail, message });

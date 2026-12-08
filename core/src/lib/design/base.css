@@ -1,5 +1,6 @@
 /* The design system's base layer (02 §2.3). Everything is scoped to [data-ui='enc'] (DS-13), the phone, join and
-   admin roots; the TV's root is `enc-tv`, so none of it reaches /tv. Phase 9 (ENC-CLN-004) lifts these rules to :root. */
+   admin roots; the TV's root is `enc-tv`, so none of it reaches /tv. Phase 9 (ENC-CLN-004) lifts these rules to
+   :root. */
 :root {
 	color-scheme: dark;
 }
