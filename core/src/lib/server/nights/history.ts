@@ -2,6 +2,7 @@
 // Tonight (G-34). See docs/SERVER.md#your-night. Relative imports only, like the rest of nights/.
 
 import type { Song } from '../../contract/state';
+import { signColourOf } from '../../contract/sign-colour';
 import type { MeNights, NightRecap, NightSummary, TonightRecap } from '../../contract/nights';
 import type { PersonRef } from '../../contract/roles';
 import { en } from '../../copy/en';
@@ -35,7 +36,16 @@ function songFor(app: EncoreApp, id: string): Song {
 	const m = app.mediaById.get(id);
 	return m
 		? heldWithoutMaker(songOf(m), app.workerHub.canMake())
-		: { id, title: '', artist: '', durationSec: 0, state: 'cant', duet: false, hasGuide: false };
+		: {
+				id,
+				title: '',
+				artist: '',
+				durationSec: 0,
+				state: 'cant',
+				duet: false,
+				hasGuide: false,
+				signColour: signColourOf(id)
+			};
 }
 
 interface NightGroup {

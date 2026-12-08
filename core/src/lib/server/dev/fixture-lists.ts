@@ -15,6 +15,7 @@ import type {
 	Song,
 	SongState
 } from '$lib/contract';
+import { signColourOf } from '$lib/contract';
 import { allCrates, cratesFor } from '$lib/server/crates/service';
 import type { FixtureRoom } from './fixtures';
 
@@ -69,10 +70,9 @@ function songAt(room: FixtureRoom, id: string): Song {
 	const own = room.snapshot.songs.find((s) => s.id === id);
 	const state = own?.state ?? c.states[room.at]?.[id] ?? 'ready';
 	const { title, artist, year, durationSec, duet } = c.songs[id]!;
-	// party.js's sign colour, as the prototype draws the art; the wire Song has none until D-36 (the store's SongRow).
-	const signColour = colours().get(id);
-	const song: Song = { id, title, artist, year, durationSec, state, duet, hasGuide: false };
-	return signColour ? Object.assign(song, { signColour }) : song;
+	// party.js's sign colour, as the prototype draws the art: the parity pairs diff against its frame (#3960).
+	const signColour = (colours().get(id) as Song['signColour'] | undefined) ?? signColourOf(id);
+	return { id, title, artist, year, durationSec, state, duet, hasGuide: false, signColour };
 }
 
 function playlistAt(room: FixtureRoom, list: FixtureList): Playlist {

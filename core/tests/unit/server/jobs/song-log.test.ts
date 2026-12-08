@@ -11,7 +11,8 @@ const SONG: Song = {
 	durationSec: 200,
 	state: 'ready',
 	duet: false,
-	hasGuide: false
+	hasGuide: false,
+	signColour: 'pink'
 };
 
 function attempt(over: Partial<JobAttempt>): JobAttempt {

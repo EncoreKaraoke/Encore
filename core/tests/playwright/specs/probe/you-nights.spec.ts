@@ -21,7 +21,8 @@ const song = (id: string, title: string, artist: string) => ({
 	durationSec: 200,
 	state: 'ready' as const,
 	duet: false,
-	hasGuide: true
+	hasGuide: true,
+	signColour: 'pink' as const
 });
 // party.js's three past nights for Sam (the prototype's `#nights`).
 const NIGHTS: MeNights = {

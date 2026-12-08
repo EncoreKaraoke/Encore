@@ -20,7 +20,8 @@ const song = (id: string, title: string) => ({
 	durationSec: 200,
 	state: 'ready' as const,
 	duet: false,
-	hasGuide: true
+	hasGuide: true,
+	signColour: 'pink' as const
 });
 // party.js's October night (`#night/n-oct`): two songs, a duet with Mina.
 const OCT: NightRecap = {

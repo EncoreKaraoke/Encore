@@ -109,7 +109,8 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 								durationSec: s.durationSec,
 								state: s.state,
 								duet: s.duet,
-								hasGuide: s.hasGuide
+								hasGuide: s.hasGuide,
+								signColour: s.signColour
 							}
 						: null,
 				attempts: (id) => rows.filter((a) => a.mediaId === id),

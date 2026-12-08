@@ -10,6 +10,7 @@ import type { BanShame } from './banned';
 import type { Screen } from './screens';
 import type { TvExtraKey, TvExtrasAdmin } from './tv-extras';
 import type { EndAfterState, EndedState } from './night';
+import type { SignColour } from './sign-colour';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -28,6 +29,8 @@ export interface Song {
 	state: SongState;
 	duet: boolean;
 	hasGuide: boolean;
+	/** The song's one colour on every screen (#3960): `signColourOf(id)`. */
+	signColour: SignColour;
 	/** D-49, in search results and SongDetail only: absent is not banned. */
 	banned?: true;
 	shame?: BanShame;
@@ -193,7 +196,7 @@ export interface RecapSong {
 	id: string;
 	title: string;
 	artist: string;
-	signColour: 'pink' | 'cyan' | 'orange' | 'lilac';
+	signColour: SignColour;
 	artId?: string;
 }
 

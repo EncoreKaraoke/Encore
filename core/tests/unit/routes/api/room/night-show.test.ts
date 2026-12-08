@@ -10,7 +10,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { POST as showNight } from '$routes/api/room/night/show/+server';
-import type { ApiOk, RecapTotals, ServerEvent } from '$lib/contract';
+import { signColourOf, type ApiOk, type RecapTotals, type ServerEvent } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -100,7 +100,7 @@ test('anyone joined shows the night: ApiOk with the recap, the TV holds T-11, th
 	expect(body.data.recap).toMatchObject({ songs: 1, singers: 1, cheers: 7, privateCount: 0 });
 	expect(body.data.recap.loud).toMatchObject({
 		turnId: 'e1',
-		song: { id: 'm1', title: 'Fly Away', artist: 'Lenny Kravitz', signColour: 'pink' },
+		song: { id: 'm1', title: 'Fly Away', artist: 'Lenny Kravitz', signColour: signColourOf('m1') },
 		singer: { singerId: maya.id }
 	});
 	expect(tv).toEqual([{ kind: 'so-far' }]);

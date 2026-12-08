@@ -12,7 +12,8 @@ const song = (state: Song['state']): Song => ({
 	durationSec: 200,
 	state,
 	duet: false,
-	hasGuide: false
+	hasGuide: false,
+	signColour: 'pink'
 });
 
 test('a song still to be made is held while nothing can make it; every other state stays as it is', () => {

@@ -11,7 +11,8 @@ const song = (id: string, state: Song['state'] = 'ready'): Song => ({
 	durationSec: 1,
 	state,
 	duet: false,
-	hasGuide: false
+	hasGuide: false,
+	signColour: 'pink'
 });
 const shelf = (id: Shelf['id'], ids: string[]): Shelf => ({
 	id,
