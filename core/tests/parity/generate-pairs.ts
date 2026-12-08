@@ -133,7 +133,8 @@ const STATE_ROUTES: Record<
 	'confirm/rmguest:priya': { path: '/room/people/priya', state: 'confirm-rmguest' },
 	'confirm/delcrate:belters': { path: '/room/crates/belters', state: 'confirm-delcrate' },
 	'confirm/stophost': { path: '/room/host', query: 'host=me', state: 'confirm-stophost' },
-	// S-06-AT-04's `S-06/endnight` pairs H-09's confirm too; S-06's rmperson row is H-07's Confirm pair already.
+	// S-06-AT-04's `S-06/endnight` pairs H-09's confirm too. S-06's rmperson row stays H-07's alone: its bare
+	// prototype (no `at`) draws an empty page under the sheet, so it would differ at every size; H-07's Confirm compares it.
 	'confirm/rmperson:jo': { path: '/line', query: 'person=jo', state: 'confirm-rmperson', only: ['H-07'] },
 	'confirm/endnight': { path: '/room', state: 'confirm-endnight', only: ['H-09', 'S-06'] },
 	// A hashless reference is keyed by its query: C-12-AT-06's fixture, and C-23's other host at duet (`host-row`).
