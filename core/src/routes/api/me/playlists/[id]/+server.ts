@@ -4,7 +4,7 @@
 // Owner only: someone else's playlist is 404, the same as one that does not exist.
 import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { readJsonBody } from '$lib/server/http/json-body';
+import { readJsonPatch } from '$lib/server/http/json-body';
 import { asCaller } from '$lib/server/playlists/http';
 import { deletePlaylist, playlistName, playlistOf, summaries } from '$lib/server/playlists/service';
 import { heldRead } from '$lib/server/fixture-fault';
@@ -18,7 +18,8 @@ export const GET: RequestHandler = (event) =>
 
 export const PATCH: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
-		const body = await readJsonBody(event.request);
+		const body = await readJsonPatch(event.request);
+		if (!body) return apiFail(400, 'bad_request');
 		const id = event.params.id ?? '';
 		const name = body.name === undefined ? undefined : playlistName(body.name);
 		if (name === null) return apiFail(400, 'bad_request');

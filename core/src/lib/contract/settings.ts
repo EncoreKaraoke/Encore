@@ -119,11 +119,15 @@ export function patchError(
 	current: Pick<RoomSettings, 'phasePeakAt' | 'phaseLateAt'>
 ): string | null {
 	for (const [key, value] of Object.entries(patch)) {
-		if (!WRITABLE[key]?.(value)) return key;
+		// Own keys only: a client's `__proto__` or `constructor` must not read as a validator (#3819).
+		const valid = Object.hasOwn(WRITABLE, key) ? WRITABLE[key] : undefined;
+		if (!valid?.(value)) return key;
+		if (!Object.hasOwn(GROUPS, key)) continue;
 		const group = GROUPS[key as keyof typeof GROUPS];
-		if (!group) continue;
-		for (const [field, v] of Object.entries(value as object))
-			if (group[field] && !group[field](v)) return `${key}.${field}`;
+		for (const [field, v] of Object.entries(value as object)) {
+			const ok = Object.hasOwn(group, field) ? group[field] : undefined;
+			if (ok && !ok(v)) return `${key}.${field}`;
+		}
 	}
 	const peak = (patch.phasePeakAt ?? current.phasePeakAt) as number;
 	const late = (patch.phaseLateAt ?? current.phaseLateAt) as number;

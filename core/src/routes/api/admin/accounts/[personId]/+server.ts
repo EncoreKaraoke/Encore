@@ -33,11 +33,13 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	const personId = params.personId ?? '';
 	if (!app.people.exists(personId)) return apiError(404, 'not_found');
 	if (accountPending(app, personId)) return apiError(409, 'stale');
-	accountDeletes(app).schedule(personId);
+	const deletes = accountDeletes(app);
+	deletes.schedule(personId);
+	// Good for the hold's whole window, grace included, so an Undo tapped as the toast closes still lands (#3835).
 	const undo = app.signer.sign(
 		ACCOUNT_UNDO_USE,
 		{ id: personId, kind: 'delete' } satisfies AccountUndo,
-		ACCOUNT_UNDO_MS
+		deletes.windowMs
 	);
 	return apiOk({ undo, undoMs: ACCOUNT_UNDO_MS });
 };

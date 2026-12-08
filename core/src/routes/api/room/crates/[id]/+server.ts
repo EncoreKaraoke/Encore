@@ -4,7 +4,7 @@
 // D-09 DELETE /api/room/crates/{id} -> ApiOk<{ undo }>: back within 10 s through …/restore. canRoom('crates').
 import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { readJsonBody } from '$lib/server/http/json-body';
+import { readJsonPatch } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
 import { browsable, byOf, crateOf, deleteCrate, isPhase, summaryOf, withSung } from '$lib/server/crates/service';
 import type { CratePatch } from '$lib/server/crates/repository';
@@ -43,7 +43,8 @@ function patchOf(body: Record<string, unknown>): CratePatch | null {
 
 export const PATCH: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app) => {
-		const patch = patchOf(await readJsonBody(event.request));
+		const body = await readJsonPatch(event.request);
+		const patch = body && patchOf(body);
 		if (!patch) return apiFail(400, 'bad_request');
 		const row = app.crates.patch(app.activeRoomId, event.params.id ?? '', patch, app.now());
 		if (!row) return apiFail(404, 'not_found');
