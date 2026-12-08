@@ -13,8 +13,6 @@
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import MomentShell from './MomentShell.svelte';
-
-	const ROOM = "Alex's living room";
 </script>
 
 {#snippet back()}<Button block>{t.state.backToRoom}</Button>{/snippet}
@@ -34,7 +32,7 @@
 		<MomentShell spinner busyLabel={t.state.waking.sr} title={t.state.waking.title} text={t.state.waking.body} />
 	</div>
 	<div class="demo" data-state="full">
-		<MomentShell icon={People} tone="late" title={t.join.full.title} text={t.join.full.body(20, ROOM)} actions={full} />
+		<MomentShell icon={People} tone="late" title={t.join.full.title} text={t.join.full.body(20)} actions={full} />
 	</div>
 	<div class="demo" data-state="sign">
 		<MomentShell sign={t.state.ended.title} text={t.state.ended.byNoSongs('Alex')} actions={back} />

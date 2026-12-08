@@ -18,7 +18,7 @@
 </script>
 
 {#snippet banner()}
-	<ConnectionBanner connection="reconnecting" showFor="offline" inLine={true} onretry={() => {}} />
+	<ConnectionBanner connection="reconnecting" showFor="offline" onretry={() => {}} />
 {/snippet}
 
 <div class="demo" data-state="banner-and-skeleton">

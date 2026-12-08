@@ -116,6 +116,9 @@ describe('the lean copy (#3548)', () => {
 		// By a pair's own name: the Now bar over Discover is lean, over Singing it waits for Sing.
 		expect(isLean({ screen: 'G-18', name: 'In line, 3rd' })).toBe(true);
 		expect(isLean({ screen: 'G-18', name: 'Singing (pill only)' })).toBe(false);
+		// PR 2: the shared states, S-05 having no prototype.
+		expect([...LEAN].filter((x) => x.startsWith('S-'))).toHaveLength(10);
+		expect(isLean({ screen: 'S-01', name: 'Waiting' })).toBe(true);
 	});
 
 	test('each LEAN entry names a screen or a pair', async () => {

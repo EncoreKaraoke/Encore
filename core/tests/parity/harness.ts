@@ -96,7 +96,7 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-11',
 	// It ends on Discover under its swap plate, which is Find's copy.
 	'G-25 Discover turn-swap plate',
-	// PR 4, Join. G-01 Room full is S-11's page: #3676 (Shared states) adds it.
+	// PR 4, Join. G-01 Room full is S-11's page, so it joins with PR 2 below.
 	'G-01 Default (name empty)',
 	'G-01 Colour view',
 	'G-01 Finding (L)',
@@ -126,7 +126,6 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-27 Accordion closed',
 	'G-27 Pill Clap',
 	'G-27 Compact Clap',
-	'S-04 Tiles grid (crates)',
 	// PR 5, Lists: the pages, the sheets (the page under G-14's, G-16's and G-17's is blanked, PAIR_MASKS), and the
 	// Now bar, drawer and line over Discover, the playlists and the room hub. The Now bar's pairs over Waiting and
 	// Singing join with the Sing group (lean PR 6, #3693), G-19's on You with G-29 (#3685) and on /room/turns with
@@ -169,7 +168,24 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'A-07',
 	'A-08',
 	'A-09',
-	'A-10'
+	'A-10',
+	// PR 2, shared states (S-01..S-11), and the pinned screens' pairs whose whole shot is an S state (Room full's
+	// S-11, the not-found pages). A pair whose page under it differs in the lean copy carries a mark naming the group
+	// that brings that page (pairs.spec.ts), so it compares its own state against the lean prototype now.
+	'G-01 Room full',
+	'C-11 Unknown',
+	'C-13 Not found',
+	'G-34 Not found',
+	'S-01',
+	'S-02',
+	'S-03',
+	'S-04',
+	'S-06',
+	'S-07',
+	'S-08',
+	'S-09',
+	'S-10',
+	'S-11'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);

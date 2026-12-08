@@ -28,7 +28,6 @@
 	<Alert variant="ok" role="status" data-case="ok">
 		<Check aria-hidden="true" />
 		<AlertTitle>{t.state.conn.connected}</AlertTitle>
-		<AlertDescription>{t.state.conn.placeKept}</AlertDescription>
 	</Alert>
 </div>
 

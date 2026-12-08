@@ -213,7 +213,7 @@ test('C6: locked, offline and failed rows lose what they cannot do', async ({ pa
 	// Offline: no grips; others read-only; your row can still be removed.
 	await expect(state('offline').locator('.grip')).toHaveCount(0);
 	await expect(state('offline').locator('[data-line-row]').nth(0).getByRole('button')).toHaveCount(0);
-	await expect(state('offline')).toContainText("Saved on this phone. Changes wait until you're back.");
+	await expect(state('offline')).toContainText('Saved on this phone');
 
 	// Failed: one ⚠ named Problem, no grip or swipe, Try again and Pick another on the row, and Remove in ⋯ (D-11).
 	const bad = state('mine').locator('[data-line-row].err');

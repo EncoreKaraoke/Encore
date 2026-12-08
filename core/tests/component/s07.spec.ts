@@ -71,7 +71,7 @@ test('S-07-AT-05: the copy at finale names Alex and Sam, Valerie, the night line
 	const facts = page.locator('[data-region="ended-facts"] li');
 	await expect(facts).toHaveText([
 		'You sang Valerie · 7 people cheered',
-		'10 songs, 7 singers, 56 cheers from 8 people',
+		'10 songs · 7 singers · 56 cheers',
 		'Loudest: Mr Brightside · 7 people'
 	]);
 	await expect(page.locator('[data-region="nowbar"]')).toHaveCount(0);
@@ -82,7 +82,7 @@ test('S-07-AT-05: at late, you cheered everyone on', async ({ page }) => {
 	await open(page, '/ended?at=late&state=ended');
 	const facts = page.locator('[data-region="ended-facts"] li');
 	await expect(facts.nth(0)).toHaveText(e.cheeredOn);
-	await expect(facts.nth(1)).toHaveText('9 songs, 6 singers, 49 cheers from 8 people');
+	await expect(facts.nth(1)).toHaveText('9 songs · 6 singers · 49 cheers');
 });
 
 test('S-07-AT-01: at 320 × 640 and 130 % text, Keep my songs is in the viewport', async ({ page }) => {
@@ -122,15 +122,14 @@ test('ended-kept: See your night is the button, no Keep', async ({ page }) => {
 	await expect(keep(page)).toHaveCount(0);
 });
 
-test('ended-by-me: Night saved with the night line, See your night, and Undo for the minute', async ({ page }) => {
+test('ended-by-me: Night saved with the night line, See your night, and Undo', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page, '/ended?at=finale&state=ended-by-me');
 	await expect(page.locator(`${S07} h1`)).toHaveText(e.saved);
-	await expect(page.locator(S07)).toContainText(e.savedLine('10 songs, 7 singers, 56 cheers from 8 people'));
+	await expect(page.locator(S07)).toContainText(e.savedLine('10 songs · 7 singers · 56 cheers'));
 	await expect(page.locator('[data-region="ended-facts"]')).toHaveCount(0);
 	await expect(night(page)).toBeVisible();
 	await expect(page.getByRole('button', { name: e.undo })).toBeVisible();
-	await expect(page.getByText(e.undoReason)).toBeVisible();
 });
 
 test('S-07-AT-10: offline, Keep waits with the reason; See your night still works', async ({ page }) => {

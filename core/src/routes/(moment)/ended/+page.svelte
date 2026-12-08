@@ -122,7 +122,6 @@
 					disabledReason={offline ? t.state.conn.wait : undefined}
 					onclick={undo}>{t.state.ended.undo}</Button
 				>
-				<p class="reason">{t.state.ended.undoReason}</p>
 			{/if}
 		{:else}
 			<Button

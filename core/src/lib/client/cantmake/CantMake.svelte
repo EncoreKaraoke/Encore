@@ -1,7 +1,7 @@
 <!-- S-10 Can't make songs right now (D-12, D-13, C16): a full page over the page it was opened on, a shallow state of
   that URL (AR-33). It tells everyone the box can't make new songs, lists the held ones, and says the box's admin was
   told. Nothing here fixes it; it reads only the party store, and turns to "Made again" in place when the warning
-  clears. shortcut: the line's "Held" link (G-20) opens it once The line is built; until then `?state=cantmake`. -->
+  clears: the title says so, with no plate and no row tag (R5-91, R5-92). shortcut: the line's "Held" link (G-20) opens it once The line is built; until then `?state=cantmake`. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -13,7 +13,6 @@
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
-	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { cantMakeRows, makerOff } from './cantmake';
@@ -48,16 +47,19 @@
 >
 	<div class="top">
 		<Button variant="secondary" size="icon" aria-label={s.back} onclick={onclose}><Back aria-hidden="true" /></Button>
-		<h2 class="big" tabindex="-1" bind:this={title}>{s.title}</h2>
+		<h2 class="big" tabindex="-1" bind:this={title}>{off ? s.title : s.onTitle}</h2>
+		<!-- Mounted in both states so "Made again" is announced when the plate's own status unmounts. -->
+		<p class="vh" role="status">{off ? '' : s.onTitle}</p>
 	</div>
 
-	<div data-region="cantmake-plate">
-		<Alert variant={off ? 'warn' : 'ok'} role="status">
-			{#if off}<Info aria-hidden="true" />{:else}<Check aria-hidden="true" />{/if}
-			<!-- One paragraph, its bold lead run in (the prototype's `<span><b>…</b> …</span>`). -->
-			<span><b>{off ? s.offTitle : s.onTitle}</b> {off ? s.offBody : s.onBody}</span>
-		</Alert>
-	</div>
+	{#if off}
+		<div data-region="cantmake-plate">
+			<Alert variant="warn" role="status">
+				<Info aria-hidden="true" />
+				<span><b>{s.offTitle}</b></span>
+			</Alert>
+		</div>
+	{/if}
 
 	{#if rows.length}
 		<section data-region="cantmake-held">
@@ -70,7 +72,7 @@
 						<span class="tx">
 							<b>{song?.title ?? ''}</b>
 							<span class="who">{row.owner}</span>
-							<span class="tags"><Tag label={off ? s.heldTag : s.makingTag} variant={off ? 'warn' : 'info'} /></span>
+							{#if off}<span class="tags"><Tag label={s.heldTag} variant="warn" /></span>{/if}
 						</span>
 					</li>
 				{/each}

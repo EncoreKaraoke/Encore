@@ -144,5 +144,5 @@ test('G-13 §8: the copy', () => {
 	expect(t.playlist.page.whoSees).toBe('Only you see this list.');
 	expect(t.playlist.toast.removed('Wonderwall', 'Road trip')).toBe('Removed Wonderwall from Road trip');
 	expect(t.playlist.toast.moved('Africa')).toBe('Moved Africa.');
-	expect(t.line.offlineMine).toBe("Saved on this phone. Changes wait until you're back.");
+	expect(t.line.offlineMine).toBe('Saved on this phone');
 });

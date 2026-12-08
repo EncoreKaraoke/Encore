@@ -69,10 +69,6 @@
 	const singing = $derived(
 		!!party.me && !!party.now && [party.now.singer.singerId, party.now.partner?.singerId].includes(party.me.singerId)
 	);
-	// S-01 §5: "Your place is kept" once you're in the line or on stage, never on Join (R4C-07).
-	const inLine = $derived(
-		!page.route.id?.startsWith('/(moment)/join') && (singing || party.lineOrder.some((id) => party.turns.get(id)?.mine))
-	);
 	let shown = $state<Phase | null>(null);
 	$effect(() => {
 		const next = nextShownPhase(
@@ -90,12 +86,7 @@
 <FontPreload signInline={signInline} />
 
 {#snippet bannerPlate()}
-	<ConnectionBanner
-		connection={party.connection}
-		showFor={banner.showFor}
-		inLine={inLine}
-		onretry={() => client?.reconnectNow()}
-	/>
+	<ConnectionBanner connection={party.connection} showFor={banner.showFor} onretry={() => client?.reconnectNow()} />
 {/snippet}
 
 <div class="enc-root">

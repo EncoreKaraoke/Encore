@@ -317,7 +317,7 @@
 		icon={People}
 		tone="late"
 		title={t.join.full.title}
-		text={preview ? t.join.full.body(cap, preview.party || t.join.full.noName) : undefined}
+		text={preview ? t.join.full.body(cap) : undefined}
 	>
 		{#snippet actions()}
 			<Button

@@ -170,7 +170,7 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		// S-01 §3, as the prototype: the banner is the page body's first plate, under the title row, not above the page.
 		const banner = page.locator('[data-region="room-body"] > [data-region="conn-banner"]:first-child');
-		await expect(banner).toContainText(`${en.nowbar.reconnecting} ${en.state.conn.wait}`, { timeout: 15_000 });
+		await expect(banner).toContainText(en.nowbar.reconnecting, { timeout: 15_000 });
 		await expect(page.locator('[data-region="banner"]')).toHaveCount(0);
 		await expect(take).toBeDisabled();
 		await expect(

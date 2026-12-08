@@ -495,7 +495,7 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 		// the phone in the ops queue, says so, and replays on reconnect (FRONTEND.md "The ops queue", AR-23).
 		await action.click();
 		await expect(
-			origin!.page.getByText("Saved on this phone. Changes wait until you're back."),
+			origin!.page.getByText('Saved on this phone'),
 			'the offline tap did not say it was kept on this phone'
 		).toBeVisible();
 		// `enc-ops` is QUEUE_KEY in src/lib/party/ops.ts.

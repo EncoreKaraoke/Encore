@@ -101,12 +101,13 @@
 	role="alertdialog"
 	busy={busy !== null}
 	onclose={oncancel}
-	aria-describedby={bodyId}
+	aria-describedby={body ? bodyId : undefined}
 	data-region="confirm"
 >
 	{#if failed}
 		<p class="plate" role="alert"><Alert aria-hidden="true" />{failed}</p>
 	{/if}
+	<!-- An empty body (End the night with none waiting, R5-56) keeps its place, as the prototype's empty `<p>`. -->
 	<p id={bodyId}>{body}</p>
 	{#if bullets?.length}
 		<ul class="bullets">

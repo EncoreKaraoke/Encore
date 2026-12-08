@@ -29,7 +29,7 @@ const stamps = (page: Page) =>
 const at = (log: { t: number; what: string }[], what: (s: string) => boolean) => log.find((e) => what(e.what))?.t;
 
 test.describe('previewed', () => {
-	test('S-01-AT-05, AT-03 (QA-13): 3 s to show, your place kept once in the line, Connected 2 s, no history', async ({
+	test('S-01-AT-05, AT-03 (QA-13): 3 s to show, no second sentence in the line, Connected 2 s, no history', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -42,9 +42,8 @@ test.describe('previewed', () => {
 
 		await page.context().setOffline(true);
 		await expect(page.locator(BANNER)).toContainText('Reconnecting…', { timeout: 6_000 });
-		await expect(page.locator(BANNER)).toContainText("Changes wait until you're back.");
-		// Ana has a song in the line.
-		await expect(page.locator(BANNER)).toContainText('Your place is kept.');
+		// Ana has a song in the line; lean (#3548), the banner is the word and Try again alone.
+		await expect(page.locator(BANNER)).toHaveText(/^\s*Reconnecting…\s*Try again\s*$/);
 		let log = await stamps(page);
 		const shownIn = at(log, (s) => s.startsWith('Reconnecting'))! - at(log, (s) => s === 'event:offline')!;
 		expect(shownIn).toBeGreaterThan(2_900);
@@ -61,17 +60,14 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('S-01-AT-05, R4C-07: on Join the banner never says "Your place is kept"', async ({ world, browser }) => {
+	test('S-01-AT-05: on Join the banner is the same word and Try again', async ({ world, browser }) => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL });
 		const page = await ctx.newPage();
 		await page.goto('/join');
 		await expect(page.locator('[data-screen="G-02"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await ctx.setOffline(true);
-		await expect(page.locator(BANNER)).toContainText("Reconnecting… Changes wait until you're back.", {
-			timeout: 6_000
-		});
-		await expect(page.locator(BANNER)).not.toContainText('Your place is kept');
+		await expect(page.locator(BANNER)).toHaveText(/^\s*Reconnecting…\s*Try again\s*$/, { timeout: 6_000 });
 		await ctx.close();
 	});
 
@@ -177,7 +173,7 @@ test.describe('previewed', () => {
 		const settled = await cls();
 
 		await page.context().setOffline(true);
-		await expect(page.locator(BANNER)).toContainText('Your place is kept.', { timeout: 6_000 });
+		await expect(page.locator(BANNER)).toContainText('Reconnecting…', { timeout: 6_000 });
 		await page.waitForTimeout(800);
 		const offline = await cls();
 		expect(offline - settled, 'the banner and waiting state coming').toBeLessThan(0.01);
@@ -205,7 +201,7 @@ test.describe('previewed', () => {
 			await join.waitForLoadState('networkidle');
 			await page.context().setOffline(true);
 			await join.context().setOffline(true);
-			await expect(page.locator(BANNER)).toContainText('Your place is kept.', { timeout: 6_000 });
+			await expect(page.locator(BANNER)).toContainText('Reconnecting…', { timeout: 6_000 });
 			await expect(join.locator(BANNER)).toContainText('Reconnecting…', { timeout: 6_000 });
 			await page.screenshot({ path: `${dir}/search-offline-${width}.png` });
 			await join.screenshot({ path: `${dir}/join-offline-${width}.png` });

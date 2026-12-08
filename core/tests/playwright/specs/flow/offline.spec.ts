@@ -42,11 +42,11 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
 		await goOffline(page);
-		// Sam has no song in the line, so no "Your place is kept" (R4C-07).
-		await expect(page.locator(`${BANNER} p`), path).toHaveText(en.state.offlineLine, { timeout: 6_000 });
+		// Lean (#3548): the banner is the word alone, the same in the line or not.
+		await expect(page.locator(`${BANNER} p`), path).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
 		// Whatever else the page says about the connection ends on the same words.
 		const said = await page
-			.locator(':is(p, [data-note])')
+			.locator(`:is(p, [data-note]):not(${BANNER} *)`)
 			.filter({ hasText: /reconnect|offline|connection|wait until/i })
 			.allInnerTexts();
 		for (const s of said)

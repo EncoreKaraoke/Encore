@@ -10,7 +10,7 @@ import type { Browser, Page } from '@playwright/test';
 
 const SHELF = '[data-shelf="ready-tonight"]';
 const ADDED = /^Added .*\. You're \d+(st|nd|rd|th)/;
-const KEPT = "Saved on this phone. Changes wait until you're back.";
+const KEPT = 'Saved on this phone';
 
 /** Three songs made, and the room singing: Zed's song on stage, Yan's waiting. */
 async function busyRoom(world: World): Promise<void> {

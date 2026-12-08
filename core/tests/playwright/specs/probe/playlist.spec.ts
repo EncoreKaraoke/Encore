@@ -250,7 +250,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
 		await page.getByRole('button', { name: `More for ${titles[1]}` }).click();
 		await page.getByRole('menuitem', { name: 'Remove from Road trip' }).click();
-		await expect(page.locator(TOAST)).toContainText("Saved on this phone. Changes wait until you're back.");
+		await expect(page.locator(TOAST)).toContainText('Saved on this phone');
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		expect(puts).toEqual([]);
 		await page.context().setOffline(false);
@@ -342,7 +342,7 @@ test.describe('previewed', () => {
 		});
 		await page.getByRole('button', { name: `More for ${titles[1]}` }).click();
 		await page.getByRole('menuitem', { name: 'Remove from Road trip' }).click();
-		await expect(page.locator(TOAST)).toContainText("Saved on this phone. Changes wait until you're back.");
+		await expect(page.locator(TOAST)).toContainText('Saved on this phone');
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		expect(puts).toEqual([]);
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.pending.v1'))).toContain('remove');

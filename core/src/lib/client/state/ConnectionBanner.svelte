@@ -1,6 +1,6 @@
 <script lang="ts">
-	// S-01 (02 C16, C-MOM-02): one in-flow plate with icon and word, never inside a sheet. "Your place is kept" only
-	// once you're in the line, never on the join screens (R4C-07).
+	// S-01 (02 C16, C-MOM-02): one in-flow plate with icon and word, never inside a sheet. Lean (#3548): the word and
+	// Try again alone, the same on Join and in the line.
 	import { t } from '$lib/copy';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -13,11 +13,10 @@
 	interface ConnectionBannerProps {
 		connection: Connection;
 		showFor: BannerShow;
-		inLine: boolean;
 		onretry: () => void;
 	}
 
-	let { connection, showFor, inLine, onretry }: ConnectionBannerProps = $props();
+	let { connection, showFor, onretry }: ConnectionBannerProps = $props();
 
 	// S-01 §5, §11: Try again is busy for one backoff step, and taps meanwhile are ignored.
 	let retrying = $state(false);
@@ -55,11 +54,7 @@
 		onfocusout={focusOut}
 	>
 		<Wifi aria-hidden="true" />
-		<p>
-			<b>{t.nowbar.reconnecting}</b>
-			{#if inLine}{t.state.conn.placeKept}{/if}
-			{t.state.conn.wait}
-		</p>
+		<p><b>{t.nowbar.reconnecting}</b></p>
 		<Button variant="quiet" size="mini" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
 	</div>
 {:else if showFor === 'back'}
