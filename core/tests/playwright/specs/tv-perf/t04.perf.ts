@@ -3,7 +3,7 @@
 // notice and a cheer wave for the trace and the load, with no cheers for the damage. Extras off.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { tvBudget, tvDamage, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
+import { markLines, tvBudget, tvDamage, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
@@ -93,28 +93,6 @@ const startCounting = (page: Page) =>
 			for (const r of records)
 				if ((r.target as Element).getAnimations().some((a) => a.playState === 'running')) L.animStyle++;
 		}).observe(document.querySelector('[data-ui="enc-tv"]')!, { subtree: true, attributeFilter: ['style'] });
-	});
-
-/** `ly:line` at every row swap of the lyric stack (a row in or out, or a row's role moving up), in the swap's task,
- *  and at every lit-row handover: a wipe made on a row, as a two-row line's second row takes over, or dropped, as a
- *  row's last word ends before the next line comes (#3560). */
-const markLines = (page: Page) =>
-	page.evaluate(() => {
-		const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
-		new MutationObserver((records) => {
-			if (records.some((r) => r.type === 'childList' || r.attributeName === 'data-role')) performance.mark('ly:line');
-		}).observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-role'] });
-		const animate = Element.prototype.animate;
-		Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
-			if (this.matches('.ly-wipe')) performance.mark('ly:line');
-			return animate.apply(this, args);
-		};
-		const cancel = Animation.prototype.cancel;
-		Animation.prototype.cancel = function (this: Animation) {
-			const on = this.effect instanceof KeyframeEffect ? this.effect.target : null;
-			if (on?.matches('.ly-wipe')) performance.mark('ly:line');
-			return cancel.call(this);
-		};
 	});
 
 /** The most stamps inside any 1 s. */

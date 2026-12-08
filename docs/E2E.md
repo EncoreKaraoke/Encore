@@ -629,8 +629,10 @@ bites:
 - the denylist in `css-baseline.test.ts`;
 - the timing helpers against their failing fixture pages in `specs/tv-perf/harness.perf.ts`;
 - on a real screen, `specs/tv-perf/seeded.perf.ts`: a 60 ms busy loop every 5 s on T-04 fails `tvPerf` naming the
-  long task and the screen, and seeded layers fail `tvOverdraw` (TV-71, TV-73) at both rates. The report leaves both
-  self-tests out of its numbers.
+  long task and the screen; seeded layers fail `tvOverdraw` (TV-71, and TV-73 read one frame after each finish, so a
+  layer let go late fails too) while an opaque gradient and a box an opaque child covers pass; and a per-word class
+  change on the sung line and a `transition` on the progress fill each fail `tvDamage` naming the element, all at both
+  rates. The report leaves both self-tests out of its numbers.
 
 ### The perf report and the PR comment
 
