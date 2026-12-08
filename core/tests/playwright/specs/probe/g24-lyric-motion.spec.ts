@@ -21,13 +21,21 @@ type Change = {
 	fell: number | null;
 	/** How far the line's drawn top came above the lyric card's, in px, over the change's first 30 frames (0 if never). */
 	above: number;
+	/** How many rows the line's words sit on, at its first frame. */
+	rows: number;
 };
 
 /** Sam's phone on `/turn`, singing the `theo` moment's song, with the door's lyrics (`fixtureLyricDoc`). At 320 wide
  *  the next line isn't drawn (R4A-05), so the glide has no box to start from (#3718 review). */
-async function changes(world: World, reduced: boolean, n: number, width = 390): Promise<Change[]> {
+async function changes(world: World, reduced: boolean, n: number, width = 390, big = false): Promise<Change[]> {
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize({ width, height: 844 });
+	// G-35's Bigger lyrics: its switch writes this phone's device store (as flow/singing's G-35 test).
+	if (big)
+		await page.evaluate(() => {
+			const d = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
+			localStorage.setItem('enc-device', JSON.stringify({ ...d, v: 1, bigLyrics: true }));
+		});
 	await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
 	await page.goto('/turn?at=theo');
 	const res = await fetch(`${world.baseURL}/api/dev/fixture`, {
@@ -70,7 +78,8 @@ async function changes(world: World, reduced: boolean, n: number, width = 390): 
 						const sizes = words.map((w) => w.offsetWidth);
 						const total = sizes.reduce((a, b) => a + b, 0);
 						const lit = words.length && total ? words.reduce((a, w, i) => a + share(w) * sizes[i]!, 0) / total : null;
-						open = { text: now, lit, glide: false, early: null, fell: null, above: 0 };
+						const rows = new Set(words.map((w) => w.offsetTop)).size;
+						open = { text: now, lit, glide: false, early: null, fell: null, above: 0, rows };
 						seen.push(open);
 					}
 					if (line && open) {
@@ -103,13 +112,20 @@ async function changes(world: World, reduced: boolean, n: number, width = 390): 
 	return out;
 }
 
-for (const width of [390, 320])
-	test(`#3694: at ${width}, each sung line starts unlit, fills word by word, stays lit, and glides in`, async ({
+// G-35's Bigger lyrics: the sung line at × 1.35 wraps onto two rows, as a long line does at 320, and each row's words
+// still wipe in order over the wrap.
+for (const [width, big] of [
+	[390, false],
+	[320, false],
+	[390, true]
+] as const)
+	test(`#3694: at ${width}${big ? ' with Bigger lyrics' : ''}, each sung line starts unlit, fills word by word, stays lit, and glides in`, async ({
 		world
 	}) => {
 		test.setTimeout(60_000);
-		const seen = await changes(world, false, 3, width);
+		const seen = await changes(world, false, 3, width, big);
 		expect(seen, 'three line changes in 20 s of the fixture song').toHaveLength(3);
+		if (big) expect(Math.max(...seen.map((c) => c.rows)), 'a sung line wraps onto two rows').toBeGreaterThanOrEqual(2);
 		for (const c of seen) {
 			expect(c.glide, `"${c.text}" glides in the frame of its change`).toBe(true);
 			expect(c.above, `"${c.text}": px above the lyric card while it glides`).toBeLessThanOrEqual(0);
