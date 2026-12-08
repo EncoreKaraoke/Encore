@@ -65,7 +65,7 @@
 //    can be fitted on this data without fitting it to the answer. Two reasons survive that. First, a LIVE
 //    job has no finish time at all, so an age test is unavoidably a comparison against a CONSTANT — exactly
 //    the constant `DeadTurnWatch`'s two-pass rule needs none of. Second, that constant cannot be calibrated
-//    from a box which never ran a long separation: `onRevoked`'s own comment in app.ts is written for a
+//    from a box which never ran a long separation: the revoke hook's own comment in worker-hub.ts is written for a
 //    worker "40 minutes into a separation", over 26× the longest honest run measured here, and such a run
 //    would sit inside any threshold these numbers suggest.
 //

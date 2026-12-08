@@ -61,7 +61,7 @@ function harness(mediaIds: string[]) {
 	const deps: DeleteMediaDeps = {
 		hub,
 		media: repo,
-		cancel: { jobs: noJobs, toWorker: () => {}, now: () => 1 },
+		cancel: { jobs: noJobs, now: () => 1 },
 		deleteFile: (ref) => unlinked.push(ref)
 	};
 	return { published, state, hub, deps, unlinked, removed };

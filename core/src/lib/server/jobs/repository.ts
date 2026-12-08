@@ -67,12 +67,20 @@ const REQUEUE_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['REJECT', 'LEAS
 // double-frees a slot the registry already reclaims, which drives an assign/reject storm.
 const SLOT_RELEASING_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['REJECT', 'COMPLETE']);
 
+/** The events that can take a held job from its worker (#3845). Each fires the revoke hook unless the worker's own
+ *  report caused it (`by: 'worker'`): that worker already knows. */
+const TAKING_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['CANCEL', 'LEASE_EXPIRED', 'RECOVER', 'FAIL']);
+
+/** Who caused a transition: core itself, or the holding worker's own report. */
+export type TakenBy = 'core' | 'worker';
+
 // The `jobs` row shape mirrors `Job` 1:1 (see schema.ts), so reads below return rows directly rather than
 // through a mapper: a column that drifted from the wire type would fail to typecheck at the return.
 export class JobRepository {
 	#db: DB;
 	#ledger: AttemptLedger | null;
 	#releaseSlot: ((workerId: string, jobType: JobType) => void) | null = null;
+	#revoke: ((held: Job, event: JobEvent) => void) | null = null;
 	/** OPTIONAL — a missing ledger is a no-op, never a throw: it is observability, not correctness. */
 	constructor(db: DB, ledger?: AttemptLedger) {
 		this.#db = db;
@@ -84,6 +92,13 @@ export class JobRepository {
 	 *  `workerId`. */
 	setSlotReleaseHook(release: (workerId: string, jobType: JobType) => void): void {
 		this.#releaseSlot = release;
+	}
+
+	/** Tells a worker it lost a job, wired once by the WorkerHub (#3845). Fires with the PRE-write row (it still
+	 *  names the worker) when core takes an assigned or running job: a cancel, a lease expiry, a boot recovery or a
+	 *  fail core decided. */
+	setRevokeHook(revoke: (held: Job, event: JobEvent) => void): void {
+		this.#revoke = revoke;
 	}
 
 	/** REUSES the existing live job when there is one (idempotent dedup), without re-opening an attempt:
@@ -307,10 +322,13 @@ export class JobRepository {
 
 	/** The EVENT, not a bare destination status, is the input — the machine can tell a REJECT from a
 	 *  LEASE_EXPIRED even though both land on `queued`. Throws on an illegal event or unknown id. */
-	transition(id: string, event: JobEvent, patch: JobPatch, now: number): Job {
+	transition(id: string, event: JobEvent, patch: JobPatch, now: number, by: TakenBy = 'core'): Job {
 		const current = this.byId(id);
 		if (!current) throw new Error(`unknown job: ${id}`);
 		const to = assertEvent(current.status, event);
+
+		const held = current.workerId && (current.status === 'assigned' || current.status === 'running');
+		if (held && by === 'core' && TAKING_EVENTS.has(event)) this.#revoke?.(current, event);
 
 		// Sealed BEFORE the row write, so the abandon dates from the pre-transition attempt; the fresh
 		// attempt opens AFTER it, so its number counts the row just sealed. Reordering breaks both.
@@ -373,11 +391,11 @@ export class JobRepository {
 
 	/** `attempts` is optional: the reaper passes the final exhausting count, a direct non-retryable fail
 	 *  omits it and leaves the count as-is. */
-	fail(id: string, error: string, now: number, attempts?: number): Job {
+	fail(id: string, error: string, now: number, attempts?: number, by: TakenBy = 'core'): Job {
 		const patch: JobPatch = { error, leaseExpiresAt: null, workerId: null, etaSec: null };
 		if (attempts !== undefined) patch.attempts = attempts;
 		// `transition` seals the attempt `failed` off the FAIL event, reading the error from `patch`.
-		return this.transition(id, 'FAIL', patch, now);
+		return this.transition(id, 'FAIL', patch, now, by);
 	}
 
 	/** Song removed before finish (`job:cancel`): terminal `canceled`, frees the dedup slot. */
@@ -389,10 +407,10 @@ export class JobRepository {
 	/** `cause` names WHY — REJECT, LEASE_EXPIRED or boot RECOVER — three distinct events all landing on
 	 *  `queued`, validated against the machine so a caller cannot smuggle in one the status forbids. The
 	 *  CALLER decides whether `attempts` increments: an ack-timeout does not, a progress expiry does. */
-	requeue(id: string, attempts: number, now: number, cause: JobEvent = 'LEASE_EXPIRED'): Job {
+	requeue(id: string, attempts: number, now: number, cause: JobEvent = 'LEASE_EXPIRED', by: TakenBy = 'core'): Job {
 		// Both ledger writes ride the machine off `cause` (see REQUEUE_EVENTS).
 		// `etaSec` cleared: a queued job has no estimate until an attempt runs, and its last overrun is not it.
-		return this.transition(id, cause, { workerId: null, leaseExpiresAt: null, attempts, etaSec: null }, now);
+		return this.transition(id, cause, { workerId: null, leaseExpiresAt: null, attempts, etaSec: null }, now, by);
 	}
 
 	/** What the per-singer cap is derived from. Counts only a live ROOT-process job (`fetch`/`stems`),
