@@ -2867,8 +2867,9 @@ the after-song, a yielded turn, On deck, Waiting, else none.
       under reduced motion. The glide's distance is read before the change, so nothing lays out the new words
       inside the clock's task. Where the next line isn't drawn (320 wide, 130 % text), the line rises one
       line-height into place and fades in instead. A new line's pairs are made in the frame after the change, so
-      the change's frame only lays out the words. `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390
-      and 320.
+      the change's frame only lays out the words. Under reduced motion (`motion.reduced`: the OS setting or
+      `html[data-motion=reduce]`) the wipe counts as motion too: no pairs run, and each word's fill is set at each read
+      of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, "No cheers yet" before the first), and
     Report a lyrics problem. The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.

@@ -23,6 +23,10 @@ type Change = {
 	above: number;
 	/** How many rows the line's words sit on, at its first frame. */
 	rows: number;
+	/** The most animations running at once in the line, its words' wipes included, in any frame. */
+	running: number;
+	/** [ms since the change, lit share] each frame the share moved. */
+	fills: [number, number][];
 };
 
 /** Sam's phone on `/turn`, singing the `theo` moment's song, with the door's lyrics (`fixtureLyricDoc`). At 320 wide
@@ -67,7 +71,13 @@ async function changes(world: World, reduced: boolean, n: number, width = 390, b
 				let open: Change | null = null;
 				let peaked: boolean[] = [];
 				let frames = 0;
-				const tap = () => {
+				let at = 0;
+				const litOf = (words: HTMLElement[]) => {
+					const sizes = words.map((w) => w.offsetWidth);
+					const total = sizes.reduce((a, b) => a + b, 0);
+					return words.length && total ? words.reduce((a, w, i) => a + share(w) * sizes[i]!, 0) / total : null;
+				};
+				const tap = (t: number) => {
 					const line = document.querySelector<HTMLElement>(sel);
 					const words = line ? [...line.querySelectorAll<HTMLElement>('.w')] : [];
 					const now = label(line, words);
@@ -75,14 +85,17 @@ async function changes(world: World, reduced: boolean, n: number, width = 390, b
 						text = now;
 						frames = 0;
 						peaked = [];
-						const sizes = words.map((w) => w.offsetWidth);
-						const total = sizes.reduce((a, b) => a + b, 0);
-						const lit = words.length && total ? words.reduce((a, w, i) => a + share(w) * sizes[i]!, 0) / total : null;
+						at = t;
+						const lit = litOf(words);
 						const rows = new Set(words.map((w) => w.offsetTop)).size;
-						open = { text: now, lit, glide: false, early: null, fell: null, above: 0, rows };
+						open = { text: now, lit, glide: false, early: null, fell: null, above: 0, rows, running: 0, fills: [] };
 						seen.push(open);
 					}
 					if (line && open) {
+						const running = line.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+						open.running = Math.max(open.running, running.length);
+						const all = Math.round((litOf(words) ?? 0) * 1000) / 1000;
+						if (all !== open.fills.at(-1)?.[1]) open.fills.push([Math.round(t - at), all]);
 						const lit = words.map(share);
 						lit.forEach((v, i) => {
 							if (v >= 0.95) peaked[i] = true;
@@ -139,9 +152,20 @@ for (const [width, big] of [
 		}
 	});
 
-test('#3694: under reduced motion the line changes at once', async ({ world }) => {
+// G-24-AT-11: the wipe is motion too, so under reduced motion nothing in the line runs and the fill steps with each
+// read of the clock (250 ms apart), as before #3718.
+test('#3694: under reduced motion the line changes at once and its fill steps with the playhead', async ({ world }) => {
 	test.setTimeout(60_000);
-	const seen = await changes(world, true, 1);
-	expect(seen).toHaveLength(1);
-	expect(seen[0]!.glide).toBe(false);
+	const seen = await changes(world, true, 2);
+	expect(seen).toHaveLength(2);
+	const sung = seen[0]!;
+	console.log(`reduced: "${sung.text}" fills ${JSON.stringify(sung.fills)}`);
+	for (const c of seen) {
+		expect(c.glide, `"${c.text}" glides`).toBe(false);
+		expect(c.running, `"${c.text}": animations running in the line`).toBe(0);
+	}
+	const moves = sung.fills.slice(1);
+	expect(moves.length, `"${sung.text}" fills over its time`).toBeGreaterThanOrEqual(2);
+	for (let i = 1; i < moves.length; i++)
+		expect(moves[i]![0] - moves[i - 1]![0], 'the fill moves only at reads of the clock').toBeGreaterThan(150);
 });
