@@ -8,6 +8,7 @@ call's length. Whether real stems carry sound is the Mac run (#3955), not these 
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -20,10 +21,20 @@ from encore_worker.adapters import melband, proc
 from encore_worker.adapters import separate as sep
 from encore_worker.host import hardware
 from encore_worker.host.config import Config
+from encore_worker.host.mlrt import ML_LOCK
 from encore_worker.steps.records import JobRef
 from tests.test_autoconfig import boot
 
 CHUNK = 1000
+#: `(repo, ML_LOCK was free)` per weights download.
+DOWNLOADS: list[tuple[str, bool]] = []
+
+
+def _lock_is_free() -> bool:
+    got = ML_LOCK.acquire(timeout=0.5)
+    if got:
+        ML_LOCK.release()
+    return got
 
 
 @pytest.fixture
@@ -57,6 +68,15 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     }.items():
         monkeypatch.setitem(sys.modules, name, module)
     monkeypatch.setattr(melband, "_models", {})
+    DOWNLOADS.clear()
+
+    def download(repo: str) -> None:
+        # Another thread must be able to take the card's lock while the weights download (1667, #4042).
+        free = threading.Thread(target=lambda: DOWNLOADS.append((repo, _lock_is_free())))
+        free.start()
+        free.join(5)
+
+    monkeypatch.setattr(melband, "_download", download)
     return seen
 
 
@@ -83,6 +103,13 @@ def test_every_model_call_is_one_chunk_and_the_stems_add_back_to_the_mix(
     assert np.allclose(vocals[1:], 0.5 * mix[1:], atol=2e-4)
     assert np.allclose(instrumental + vocals, mix, atol=2e-4)
     assert got.engine == "melband"
+
+
+def test_the_weights_download_once_and_without_holding_the_card(calls: list[int], tmp_path: Path) -> None:
+    sep_ = melband.MelBand()
+    sep_.separate(song(tmp_path, CHUNK * 2), str(tmp_path))
+    sep_.separate(song(tmp_path, CHUNK * 2), str(tmp_path))
+    assert DOWNLOADS == [("mlx-community/mel-roformer-kim-vocal-2-mlx", True)]
 
 
 def test_progress_rises_to_100_one_chunk_at_a_time(calls: list[int], tmp_path: Path) -> None:

@@ -2,7 +2,7 @@
 // The worker keeps its own registry that RUNS each engine; this is only ids, whitelist and rules.
 // Rules: docs/SERVER.md#registries-and-the-quality-ladder. Axes: docs/ARCHITECTURE.md §7.
 
-export type SeparatorEngineId = 'demucs' | 'roformer' | 'audiosep' | 'ensemble';
+export type SeparatorEngineId = 'demucs' | 'roformer' | 'melband' | 'audiosep' | 'ensemble';
 
 /** What a checkpoint COSTS to run, measured rather than guessed. Two traps shape this type: `cpuPrecision`
  *  REVERSES per checkpoint, and parameter count does NOT predict cost. See
@@ -97,6 +97,29 @@ export const SEPARATOR_ENGINES: readonly SeparatorEngine[] = [
 				// speed-up but a QUALITY decision: overlap-add is what suppresses audible seams.
 				rank: 35,
 				cost: { rtFactor: 8.28, overlap: 4, cpuPrecision: 'bf16', provenance: 'measured' }
+			}
+		]
+	},
+	{
+		id: 'melband',
+		label: 'Mel-Band RoFormer (Mac)',
+		// Advertised only by an Apple-Silicon worker whose `mlx-audio` loads (#3962), so a job naming it routes
+		// to a Mac alone and is unservable, visibly, on a fleet without one.
+		capability: 'stems:melband-mlx',
+		liveSelectable: true,
+		speed: 'fast',
+		models: [
+			{
+				id: 'melband-kim-vocal-2',
+				label: 'Mel-Band RoFormer',
+				note: 'RoFormer quality at about a quarter of its time, on a Mac only.',
+				// TIED with bs-roformer-1297 (17.35 vs 17.37 dB instrumental SI-SDR in the stem-separation
+				// benchmark), so the same rung: neither is an upgrade over the other, and listed after roformer
+				// the quality-ceiling search keeps roformer, which every box can run.
+				rank: 35,
+				// m1pro Metal, the benchmark's 194 s song. Not re-measured end to end through the worker yet
+				// (#3955), so the cost is the benchmark's run of the same model and chunking.
+				cost: { rtFactor: 0.555, cpuPrecision: 'fp32', provenance: 'estimated' }
 			}
 		]
 	},

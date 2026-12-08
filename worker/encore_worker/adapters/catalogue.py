@@ -17,7 +17,13 @@ from encore_worker.protocol.frames import ModelInfo
 
 #: Core's quality ranks for the built-in pairs (`core/src/lib/contract/lyrics/separators.ts`), so a picker
 #: orders them the way core's quality ceiling does. A zoo model is unranked there, and 0 here.
-_STEMS_RANK = {"htdemucs": 10, "htdemucs_6s": 15, "htdemucs_ft": 20, "bs-roformer-1297": 35}
+_STEMS_RANK = {
+    "htdemucs": 10,
+    "htdemucs_6s": 15,
+    "htdemucs_ft": 20,
+    "bs-roformer-1297": 35,
+    "melband-kim-vocal-2": 35,
+}
 
 #: Smallest to largest, so a later one ranks higher. `host.config.ASR_MODELS` is the same set.
 _ASR_ORDER = ("tiny", "base", "small", "medium", "large-v2", "large-v3")
@@ -38,7 +44,7 @@ def stems(capabilities: Iterable[str], zoo_model_dir: str) -> tuple[ModelInfo, .
     out: list[ModelInfo] = []
     for spec in registry.runnable_with(caps):
         if spec.token not in _STEMS_RANK and spec.capability != "stems":
-            continue  # an engine core cannot name yet (the MLX melband, until #3965), so not a pick to offer
+            continue  # an engine core cannot name, so not a pick core could make
         ids = DEMUCS_MODELS if spec.capability == "stems" else (spec.token,)
         for model in ids:
             out.append(ModelInfo(id=model, label=model, downloaded=True, rank=_STEMS_RANK.get(model, 0)))

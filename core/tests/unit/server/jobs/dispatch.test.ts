@@ -355,6 +355,9 @@ const settings = (o: Partial<ProcessSettings>): ProcessSettings => ({
 test('requiredCapability is engine-derived for stems, plain type otherwise', () => {
 	expect(requiredCapability('stems', settings({ defaultEngine: 'demucs' }))).toBe('stems');
 	expect(requiredCapability('stems', settings({ defaultEngine: 'roformer' }))).toBe('stems:roformer');
+	// The Mac engine routes only to a worker whose mlx-audio loaded (#3965), and its model is built in, not announced.
+	const mac = settings({ defaultEngine: 'melband', defaultModel: 'melband-kim-vocal-2' });
+	expect(requiredCapability('stems', mac)).toBe('stems:melband-mlx');
 	// `ensemble` was removed from the registry, so an unknown engine now falls back to plain 'stems' —
 	// which is the fail-open every single-capability worker can serve.
 	expect(requiredCapability('stems-upgrade', settings({ upgradeEngine: 'audiosep' }))).toBe('stems:audiosep');

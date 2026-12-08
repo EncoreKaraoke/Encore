@@ -474,6 +474,10 @@ Every flat id-keyed set goes through `makeRegistry`; the two-level separator reg
   can never displace a known-good artifact, which is what makes de-whitelisting safe.
 - **`isQualityUpgrade` is STRICT.** A missing current is an upgrade; equal or lower rank is not, so a
   re-process at the same quality is a no-op and a worse engine can never replace a better one.
+- **Equal quality is an equal rank.** The Mac-only `melband` engine (`stems:melband-mlx`, #3965) measured within
+  0.02 dB of `bs-roformer-1297`, so both sit at 35: neither re-separates over the other. Listed after roformer,
+  it is never what the quality-ceiling search lands on, so a ceiling cannot move a fleet onto an engine only a
+  Mac serves. Its cost stays `estimated` until #3955 times it through the worker.
 - **`liveSelectable: false` means upgrade-only** and must never be offered as the live default.
 - **Cost numbers are measurements on ONE box.** `rtFactor` is a ratio for UI estimation and NEVER a gate;
   `provenance: 'estimated'` must never be cited as evidence. Two traps: `cpuPrecision` REVERSES per
