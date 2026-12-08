@@ -10,7 +10,7 @@ import { at } from '$test';
 // ENC-ST-004 (AR-18, AR-20, AR-25, AR-26): PartyClient against a scripted socket and a manual clock.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { PartyClient, BACKOFF_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, NOTICE_MS, openParty } =
+const { PartyClient, BACKOFF_MS, DIAL_TIMEOUT_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, NOTICE_MS, openParty } =
 	await import('$lib/party/client');
 
 const snap = (m: string): RoomSnapshot =>
@@ -263,10 +263,10 @@ test('onDrop runs once per dropped socket, a silent one included, so ops sent on
 	c.advance(10_000);
 	last().open();
 	// An hb with no answer is a drop too (AR-26).
-	c.advance(15_000 + 10_000);
+	c.advance(LIVENESS_MS);
 	expect(drops).toBe(2);
-	// The page closing it is not.
-	c.advance(10_000);
+	// The page closing it is not. (The redial, then open it before its dial watchdog, #3970.)
+	c.advance(c.nextIn());
 	last().open();
 	client.close();
 	expect(drops).toBe(2);
@@ -320,6 +320,78 @@ test('AR-25a: reconnectNow on a socket that looks open but is dead is a drop too
 	s.client.reconnectNow();
 	// Once, and with the page already reconnecting, so your own ops it keeps wait for the next open.
 	expect(seen).toEqual(['reconnecting']);
+});
+
+for (const role of ['phone', 'tv', 'admin'] as const)
+	test(`#3970 (${role}): a dial still connecting at DIAL_TIMEOUT_MS is dropped once and the backoff dials again`, () => {
+		const c = clock();
+		const sockets: FakeSocket[] = [];
+		let drops = 0;
+		const client = new PartyClient({
+			role,
+			store: new PartyStore() as never,
+			connect: (url) => (sockets.push(new FakeSocket(url)), sockets.at(-1)!),
+			onDrop: () => drops++,
+			bindLifecycle: false,
+			isVisible: () => true,
+			isOnline: () => true,
+			random: () => 0.5,
+			setTimeoutFn: c.set,
+			clearTimeoutFn: c.clear
+		});
+		client.open();
+		const stuck = sockets[0]!;
+		c.advance(DIAL_TIMEOUT_MS - 1);
+		expect([drops, stuck.closed]).toEqual([0, false]);
+		c.advance(1);
+		expect([drops, stuck.closed, stuck.onopen, stuck.onclose]).toEqual([1, true, null, null]);
+		// The first backoff step, then a fresh dial.
+		expect(c.nextIn()).toBe(BACKOFF_MS[0]);
+		c.advance(BACKOFF_MS[0]!);
+		expect(sockets).toHaveLength(2);
+		client.close();
+	});
+
+test('#3970: a dial that opens in time is never dropped by its watchdog', () => {
+	let drops = 0;
+	const { client, last, c } = setup({ onDrop: () => drops++ });
+	client.open();
+	c.advance(DIAL_TIMEOUT_MS - 1);
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	// Answer every hb so the liveness watch never fires either.
+	for (let i = 0; i < 3; i++) {
+		c.advance(HEARTBEAT_MS / 2);
+		last().frame({ t: 'hb' } as ServerFrame);
+	}
+	expect(drops).toBe(0);
+	expect(last().closed).toBe(false);
+});
+
+test('#3970: a dial that closes first is one drop, not a second one from its watchdog', () => {
+	let drops = 0;
+	const { client, last, c, sockets } = setup({ onDrop: () => drops++ });
+	client.open();
+	last().drop();
+	expect(drops).toBe(1);
+	// Past where the first dial's watchdog would have fired: only the backoff's redial happened.
+	c.advance(BACKOFF_MS[0]! + 1);
+	expect([drops, sockets.length]).toEqual([1, 2]);
+});
+
+test("#3970: reconnectNow during a pending dial: the old dial's watchdog can't drop the new socket", () => {
+	let drops = 0;
+	const { client, last, c, sockets } = setup({ onDrop: () => drops++ });
+	client.open();
+	c.advance(DIAL_TIMEOUT_MS / 2);
+	client.reconnectNow();
+	expect(drops).toBe(1);
+	const fresh = last();
+	// The old dial's deadline passes; the new one is still inside its own.
+	c.advance(DIAL_TIMEOUT_MS / 2 + 1);
+	expect([drops, fresh.closed, sockets.length]).toEqual([1, false, 2]);
+	c.advance(DIAL_TIMEOUT_MS / 2);
+	expect([drops, fresh.closed]).toEqual([2, true]);
 });
 
 test("#3586: each hb answer times core's clock, and the store reads the playhead on it", () => {

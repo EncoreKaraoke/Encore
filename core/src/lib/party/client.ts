@@ -90,6 +90,10 @@ export const FULL_RETRY_MS = 8000;
 export const HEARTBEAT_MS = 15_000;
 /** The server answers every `hb`; silence this long after one means the socket is gone without a close. */
 export const LIVENESS_MS = 10_000;
+/** #3970: a dial not open this long is dropped, so a socket stuck connecting backs off and tries again. */
+export const DIAL_TIMEOUT_MS = 10_000;
+
+type TimerSlot = 'retry' | 'hb' | 'live' | 'dial';
 /** R23: a notice shows for 5 s. */
 export const NOTICE_MS = 5_000;
 
@@ -140,7 +144,7 @@ export class PartyClient {
 	#awaitingHb = false;
 	/** This TV was told it is one screen too many, and is asking again (T-15). */
 	#full = false;
-	#timers = { retry: null as unknown, hb: null as unknown, live: null as unknown };
+	#timers: Record<TimerSlot, unknown> = { retry: null, hb: null, live: null, dial: null };
 	#bound = false;
 	/** Core's clock against this page's (#3586), from the `hb` answers. */
 	#offset = new ClockOffset();
@@ -278,7 +282,9 @@ export class PartyClient {
 		this.#retryAt(null);
 		const sock = this.#o.connect(this.url);
 		this.#sock = sock;
+		this.#arm('dial', DIAL_TIMEOUT_MS, () => this.#dropped());
 		sock.onopen = () => {
+			this.#disarm('dial');
 			this.#fresh = false;
 			this.#attempt = 0;
 			this.#resyncing = false;
@@ -470,16 +476,18 @@ export class PartyClient {
 		}
 	}
 
-	#arm(which: 'retry' | 'hb' | 'live', ms: number, fn: () => void): void {
-		if (this.#timers[which] !== null) this.#o.clearTimeoutFn(this.#timers[which]);
+	#arm(which: TimerSlot, ms: number, fn: () => void): void {
+		this.#disarm(which);
 		this.#timers[which] = this.#o.setTimeoutFn(fn, ms);
 	}
 
+	#disarm(which: TimerSlot): void {
+		if (this.#timers[which] !== null) this.#o.clearTimeoutFn(this.#timers[which]);
+		this.#timers[which] = null;
+	}
+
 	#clearTimers(): void {
-		for (const k of ['retry', 'hb', 'live'] as const) {
-			if (this.#timers[k] !== null) this.#o.clearTimeoutFn(this.#timers[k]);
-			this.#timers[k] = null;
-		}
+		for (const k of ['retry', 'hb', 'live', 'dial'] as const) this.#disarm(k);
 		this.#awaitingHb = false;
 	}
 
