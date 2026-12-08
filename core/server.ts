@@ -21,7 +21,8 @@ import { tvRoomId } from './src/lib/server/rooms/tv-room';
 import { tvIdOf, readTvScreen } from './src/lib/server/rooms/tv-seat';
 import { parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
-import { socketSingerId, type SocketData } from './src/lib/server/ws/socket-data';
+import { socketSingerId, type SocketData, type Ws } from './src/lib/server/ws/socket-data';
+import { guarded } from './src/lib/server/guarded';
 import { createWorkerChannel } from './src/lib/server/ws/worker';
 import { createTvChannel } from './src/lib/server/ws/tv';
 import { createRoomChannel } from './src/lib/server/ws/room';
@@ -183,7 +184,8 @@ const server = Bun.serve<SocketData>({
 
 	websocket: {
 		maxPayloadLength: MAX_FRAME_BYTES,
-		open(ws) {
+		// #3808: every handler guarded, so one that throws (SQLITE_BUSY, SQLITE_FULL) is logged and the server carries on.
+		open: guarded('ws:open', (ws: Ws) => {
 			if (ws.data.role === 'worker') return;
 			if (ws.data.role === 'admin') return admin.open(ws, ws.data.admin ?? {});
 			room.open(ws);
@@ -191,8 +193,8 @@ const server = Bun.serve<SocketData>({
 			room.join(ws);
 			tv.open(ws);
 			room.present(ws);
-		},
-		message(ws, raw) {
+		}),
+		message: guarded('ws:message', (ws: Ws, raw: string | Buffer) => {
 			if (ws.data.role === 'worker') return workers.message(ws, raw);
 			if (ws.data.role === 'admin') return admin.message(ws, raw);
 			if (ws.data.refused) return;
@@ -211,15 +213,15 @@ const server = Bun.serve<SocketData>({
 			if (decoded === null || typeof decoded !== 'object') return;
 			const evt = decoded as ClientEvent;
 			if (!tv.message(ws, evt, deps)) phone.message(ws, evt, deps);
-		},
-		close(ws) {
+		}),
+		close: guarded('ws:close', (ws: Ws) => {
 			if (ws.data.role === 'worker') return workers.close(ws);
 			if (ws.data.role === 'admin') return admin.close(ws);
 			// A screen turned away at open never joined anything, so it has nothing to leave.
 			if (ws.data.refused) return;
 			tv.close(ws);
 			room.close(ws);
-		}
+		})
 	}
 });
 

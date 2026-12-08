@@ -2,6 +2,7 @@
 
 import type { WorkerCommand, WorkerMessage } from '../../contract';
 import type { EncoreApp } from '../app';
+import { guarded } from '../guarded';
 import { HELLO_MAX_BYTES, WORKER_ID_MAX, validateWorkerMessage } from '../jobs/worker-hub';
 import { releaseWorkerSocket } from '../jobs/worker-sockets';
 import type { Ws } from './socket-data';
@@ -16,6 +17,8 @@ export function createWorkerChannel(app: EncoreApp) {
 	// The frame is untrusted, so a log line carries the reason and bounded, quoted ids (one line each), never the frame.
 	const id = (workerId: string) => JSON.stringify(workerId.slice(0, WORKER_ID_MAX));
 	const refuse = (why: string) => console.warn(`[worker-ws] refused a frame: ${why}`);
+	// #3808: a hub that throws applying a frame (SQLITE_BUSY) is logged; the socket and the server carry on.
+	const handle = guarded('worker-ws', (msg: WorkerMessage) => app.workerHub.handle(msg));
 
 	return {
 		message(ws: Ws, raw: string | Buffer): void {
@@ -27,7 +30,7 @@ export function createWorkerChannel(app: EncoreApp) {
 			try {
 				parsed = JSON.parse(String(raw));
 			} catch {
-				return;
+				return refuse('not JSON');
 			}
 			// validateWorkerMessage MUST run before any field access: this family carries dispatch
 			// authority and is reachable unauthenticated, so a malformed frame would throw out of here.
@@ -51,7 +54,7 @@ export function createWorkerChannel(app: EncoreApp) {
 				// A newer socket said hello as this id: only that one speaks for it now.
 				return refuse(`${msg.type} as ${id(bound)} from a socket a newer hello replaced`);
 			}
-			app.workerHub.handle(msg);
+			handle(msg);
 		},
 
 		close(ws: Ws): void {

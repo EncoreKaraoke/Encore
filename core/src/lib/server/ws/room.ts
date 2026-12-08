@@ -7,6 +7,7 @@ import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
+import { guarded } from '../guarded';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { accountOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
@@ -341,6 +342,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
 	const holds = new TvHolds(TV_TIMINGS);
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	const timedBroadcast = guarded('room:hold', () => broadcast(null));
+	const resync = guarded('room:resync', () => broadcast(null));
 	/** The card on show now: none over a song; a featured card ends with its crate (D-09). */
 	function holdNow(room: RoomSnapshot, featured: boolean) {
 		if (!featured) holds.drop('featured');
@@ -354,7 +357,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const ends = [holds.endsAt(), test !== null && test > app.now() ? test : null].filter((e) => e !== null);
 		if (!ends.length) return;
 		const end = Math.min(...ends);
-		holdTimer = setTimeout(() => broadcast(null), Math.max(0, end - app.now()) + 1);
+		holdTimer = setTimeout(timedBroadcast, Math.max(0, end - app.now()) + 1);
 		holdTimer.unref?.();
 	}
 	app.tvHold = (card) => holds.ask(card);
@@ -439,10 +442,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const ms = at - app.now();
 		if (ms <= 0 || failedHolds.has(at)) return;
 		failedHolds.add(at);
-		setTimeout(() => {
-			failedHolds.delete(at);
-			broadcast(null);
-		}, ms + 50).unref?.();
+		setTimeout(
+			guarded('room:failed-hold', () => {
+				failedHolds.delete(at);
+				broadcast(null);
+			}),
+			ms + 50
+		).unref?.();
 	}
 	/** D-16's typical time reads the attempt ledger; a TV snapshot is rebuilt on every change, so it is read once a
 	 *  minute. */
@@ -529,8 +535,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced. `e` is
 	 *  read only to tell a playback change. */
 	function broadcast(e: ServerEvent | null): void {
-		// D-39: One more song's turn sung or gone moves the night on before anyone is told the line changed.
-		settleEndAfter(app);
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
@@ -586,10 +590,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 	}
 	/** D-19: once the struck old code's 10 minutes end, one broadcast takes it off the TVs, even in a quiet room. */
-	function dropPreviousCode(): void {
+	const dropPreviousCode = guarded('room:previous-code', () => {
 		if (previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now())) return;
 		if ([...roomSockets].some((ws) => ws.data.tv?.room.previousCode)) broadcast(null);
-	}
+	});
 	/** A TV's screen from the room it is sent now: the `tv.*` deltas from the screen it last had. */
 	function tvDeltas(ws: Ws, room: RoomSnapshot): Delta[] {
 		const next = tvSnapshotOf(ws, room);
@@ -601,6 +605,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  phone as an `event` frame, which bumps no rev. The TV's are held, and reach it as `tv.notice` in those deltas. */
 	function roomChanged(...notices: RoomNotice[]): void {
 		for (const notice of notices) tvNotices.add(notice);
+		settleEndAfter(app);
 		broadcast(null);
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const notice of notices)
@@ -636,7 +641,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 	app.phaseChanged = phaseChanged;
 	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
-	const phaseTick = () => phaseChanged(app.phases.tick());
+	const phaseTick = guarded('room:phase', () => phaseChanged(app.phases.tick()));
 	let stageSeen = state.playback.currentEntryId;
 
 	/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
@@ -687,7 +692,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		bind(_server: Server<SocketData>): void {
 			// The ring's deltas count from the room as it is now, so a replay across the first broadcast is whole.
 			tvView = viewOf(undefined, syncNow());
-			setPublish(broadcast);
+			// D-39: a published event is the line changing, so One more song's turn sung or gone moves the night on
+			// first, before anyone is told. Here and in `roomChanged`, never in `broadcast`, which only reads (#3808).
+			setPublish((e) => {
+				settleEndAfter(app);
+				broadcast(e);
+			});
 			// An End the night a restart cut short closes now, or waits out what is left of its Undo (D-23).
 			resumeNightEnd(app);
 			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
@@ -716,16 +726,19 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tv.onCaps(() => broadcast(null));
 			// D-47: a screen's own state moved (`tv:audio`): its `tv.status`, and the room's TV's scene, go out.
 			tv.onScreenChange(() => broadcast(null));
-			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
+			// #3808: each timer guarded, as the store's flush and the reaper are: a throw out of one is an uncaught
+			// exception that stops the party.
+			setInterval(guarded('room:membership', refreshMembership), MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(dropPreviousCode, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 			checkNow();
 			setInterval(checkNow, CHECKS_EVERY_MS).unref?.();
 			// D-26: the onset window moves on each minute while a song plays, broadcast only when it has moved. Asked
 			// every few seconds, so a new minute goes out soon after it starts, not up to a minute late.
-			setInterval(() => {
+			const beat = guarded('room:beat', () => {
 				if (state.playback.isPlaying && stageBeat.moved(state.playback.positionSec)) broadcast(null);
-			}, BEAT_REFRESH_MS / 12).unref?.();
+			});
+			setInterval(beat, BEAT_REFRESH_MS / 12).unref?.();
 		},
 
 		open(ws: Ws): void {
@@ -795,12 +808,20 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					send(ws, frame.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: frame.t0, at: app.now() });
 					break;
 				case 'cmd':
-					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
-					else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
-					else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
-					else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
-					// shortcut: the other RoomOps land with their D-items (ENC-API-037, 038).
-					else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+					try {
+						if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
+						else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
+						else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
+						else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
+						// shortcut: the other RoomOps land with their D-items (ENC-API-037, 038).
+						else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+					} catch (err) {
+						// #3808: an op that threw part-way may have changed the room in memory. Its sender is told, and every
+						// screen is sent the room as it now is, rather than staying behind until the next change.
+						console.error(`[room:cmd] ${frame.op.op} failed, resyncing the room:`, err);
+						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
+						resync();
+					}
 					return true;
 			}
 			// On `hb` too, so a screen that took the seat while connected still starts a waiting hold.
@@ -815,7 +836,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// The last socket closing marks AWAY after 60 s (D-20), not gone: chip, place and songs are kept. Expiry
 			// to `gone` is the sweep's job. A socket released by a Leave has no singer by now, so it marks nothing.
 			if (ws.data.singerId && app.presence.disconnect(ws.data.singerId, app.now()))
-				setTimeout(refreshMembership, AWAY_AFTER_MS).unref?.();
+				setTimeout(guarded('room:membership', refreshMembership), AWAY_AFTER_MS).unref?.();
 		}
 	};
 }
