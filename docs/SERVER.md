@@ -840,8 +840,8 @@ queue and playback state was actually lost.
   count in **people**, capped at the people here who are not singing, the 2 newest cheerers' first names, and the
   newest 8 bursts, which the TV's cheer lane flies. A person is their kept person id, else their singer id, so a
   second phone adds nothing.
-- **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and the event it was. A replay
-  sends one frame per missed rev, with `Turn.mine` set for the viewer, the event redacted for it, and this socket's
+- **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
+  event that caused it. A replay sends one frame per missed rev, with `Turn.mine` set for the viewer, and this socket's
   `me` at the end. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
   one is answered with a snapshot instead: redacting it against today's queue could name a song whose hidden turn
   has since gone.
