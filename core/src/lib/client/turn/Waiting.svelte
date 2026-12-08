@@ -274,9 +274,11 @@
 		.bd {
 			margin-inline: 0;
 		}
+		/* The prototype's R2-08 natural widths: each action as wide as its words, up to a phone, at the left edge. */
 		.go {
 			position: static;
 			background: none;
+			justify-items: start;
 		}
 		.go > :global(*) {
 			width: auto;
