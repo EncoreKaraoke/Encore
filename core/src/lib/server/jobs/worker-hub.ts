@@ -76,6 +76,7 @@ import {
 } from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
+import { guarded } from '../guarded';
 
 /** What a worker is told when core takes its job (#3845): a cancel is `job:cancel`, anything else `job:revoked`,
  *  with the reasons the reaper always sent. */
@@ -1116,14 +1117,16 @@ export class WorkerHub {
 			const leaseExpiresAt = progressDeadline(now + LOUDNESS_PROBE_TIMEOUT_MS, this.#config);
 			this.#d.jobs.progress(msg.jobId, { leaseExpiresAt }, now);
 			this.#verifying.add(msg.jobId);
+			// #3808: guarded, as the socket's own frames are: a throw applying the completion (SQLITE_BUSY) out of this
+			// continuation was an unhandled rejection. The job keeps its lease, and the reaper reclaims it.
 			void this.#d
 				.verifyInstrumental(reported)
 				.then(
-					(verdict) => {
+					guarded('worker-hub:verified', (verdict: 'audible' | 'silent' | 'unknown') => {
 						if (verdict === 'silent') this.#refuseSilentInstrumental(msg, reported);
 						else this.#completeVerified(msg);
-					},
-					() => this.#completeVerified(msg) // probe threw — unmeasurable, not silent
+					}),
+					guarded('worker-hub:verified', () => this.#completeVerified(msg)) // probe threw: unmeasurable, not silent
 				)
 				.finally(() => this.#verifying.delete(msg.jobId));
 			return;
