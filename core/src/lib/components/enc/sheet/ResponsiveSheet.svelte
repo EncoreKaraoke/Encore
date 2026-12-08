@@ -245,6 +245,10 @@
 		padding: 0 var(--enc-space-base) var(--enc-space-base);
 		color: var(--enc-color-text-secondary);
 	}
+	/* A sheet that is its title and footer has no body, nor its foot padding (C-25's Expired, #3700). */
+	.body:empty {
+		display: none;
+	}
 	/* The prototype's `.sbody` / `.sfoot` (app.css): the body ends a full step above the footer's hairline. */
 	.foot {
 		display: grid;
