@@ -7,6 +7,7 @@ import { expect, type World } from './fixtures';
 import { startFakeWorker } from './workers';
 import { queueReady, readySong } from './actors';
 import { resumeStageAudio } from './audio';
+import { soundOn } from './sound-on';
 import { TV_VIEWPORT } from './tv';
 
 /** The demo song the room plays: long enough for every check. */
@@ -69,6 +70,8 @@ export async function copyOnRelay(
 		await readySong(world, ana, 'long');
 		// The room's TV (the world's cookie holds the seat), then a second screen the host gives the copy role.
 		await main.addCookies([world.tvCookie]);
+		// As openTvRoom does: and on a build without `encStageAudio`, `resumeStageAudio` resumes the context it saw made.
+		await main.addInitScript(soundOn);
 		const tv = await main.newPage();
 		await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
 		// Headless Chromium may build the context suspended: T-07 comes up after its 1 s check, and OK runs it.
