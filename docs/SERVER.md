@@ -3151,6 +3151,9 @@ still sees it offline after a restart. Routing still reads only the live registr
   window clears the stamp and answers `{ worker }`, its name and settings as they were; after it, `410
 undo_expired`. The row is deleted when the window ends, or at the next boot if a restart cut the timer short. A
   forgotten worker that says hello again is back as it was. Its row still counts toward the 64 until it is deleted.
+- **Offline for 30 days (#3668).** Once a day, from the reaper's tick and first a day after boot (so a worker online
+  across a restart has said hello again), core deletes every saved worker that isn't connected and was last seen
+  over 30 days ago (`dailyWorkerPrune`). One that comes back is a new row, named after its id, with no settings.
 - `GET /api/admin/workers/<id>/jobs?limit=10` (max 50) lists its finished attempts as `AttemptRow`s, newest first,
   every outcome, without a waiting surprise's song (D-46).
 - Limits (DL-BLD-35). A worker socket speaks for one id, the one its first `worker:hello` named
