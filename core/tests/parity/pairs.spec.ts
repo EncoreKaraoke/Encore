@@ -470,6 +470,10 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
+// shortcut: no seed can match the prototype's report: D-29's POST takes { kind, note } and stores no line or time
+// (#2090 holds the banner's missing "At {line}"); drop A-12's marks once the line ships.
+const A12_REPORT =
+	'A-12\'s report banner: D-29 records no line, so the app\'s has no At "{line}" and its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -489,6 +493,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
+	// At 100 % too: at 320 the banner's two lines wrap to different heights, so the sections below it move.
+	'A-12 With 1 report': { p320: A12_REPORT },
 	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-07 offline': { p390: A07_OFFLINE, w1280: A07_OFFLINE },
 	'A-10 default': A10_KNOWN,
@@ -1108,11 +1114,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// The same differences these pairs already carry at p390 and w1280 (PHONE_KNOWN).
 	'A-07 offline t130': { why: A07_OFFLINE },
 	'A-23 Failures t130': { why: ADMIN_STATUS },
-	// shortcut: no seed can match the prototype's report: D-29's POST takes { kind, note } and stores no line or time
-	// (#2090 holds the banner's missing "At {line}"); drop this once the line ships.
-	'A-12 With 1 report t130': {
-		why: 'A-12\'s report banner: D-29 records no line, so the app\'s has no At "{line}" and its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights'
-	},
+	'A-12 With 1 report t130': { why: A12_REPORT },
 	"A-24 Couldn't be made (OOM, then hung twice) t130": { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
 	'A-24 Failed tonight, singer kept their spot t130': { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
 	// At 320 the shared sheet's width matches the prototype's; its height, focus and status chips still differ.
