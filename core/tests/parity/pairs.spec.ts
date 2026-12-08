@@ -471,7 +471,7 @@ const S06_UNDER =
 /** #3548: an S pair compares against the lean prototype, but the page it draws comes with a later group's lean copy. */
 const LEAN_G09 = "the crates page under the skeleton: G-09's lean copy (no sub line) is the Find group's (#3548)";
 const S07_REASON =
-	"the lean prototype keeps Undo's emptied reason `<p>` (app.js:1708), a gap under the actions; S-07 §3 has no reason line, so the app's sit that much lower. The final lean pin PR under #3548 drops the `<p>` in a later ui-lean tag";
+	"the lean prototype keeps Undo's emptied reason `<p>` (app.js:1708), a gap under the actions; S-07 §3 has no reason line, so the app's sit that much lower. #3548's final pin PR (PR 14, the lean handoff becomes the pin) drops the `<p>` with a later ui-lean tag";
 const S01_UP_WIDE =
 	"permanent, no follow-up: wide, You're up's one-line banner rounds to 72 px against the prototype's 73, so the crops differ by a row; the plate matches";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;

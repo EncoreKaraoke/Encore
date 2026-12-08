@@ -56,6 +56,8 @@ test.describe('previewed', () => {
 		const worker = await startFakeWorker(world);
 		await expect(page.locator(`${S10} h2`)).toHaveText(s.onTitle, { timeout: 30_000 });
 		await expect(plate(page)).toHaveCount(0);
+		// The plate's status unmounts, so a status region mounted in both states announces it (rule 8).
+		await expect(page.locator(S10).getByRole('status')).toHaveText(s.onTitle);
 		await expect(page.locator('[data-region="cantmake-note"]')).toHaveCount(0);
 		await expect(page.locator(S10)).toBeVisible();
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'cantmake-on-390.png') });

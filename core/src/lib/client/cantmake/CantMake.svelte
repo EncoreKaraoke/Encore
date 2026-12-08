@@ -48,6 +48,8 @@
 	<div class="top">
 		<Button variant="secondary" size="icon" aria-label={s.back} onclick={onclose}><Back aria-hidden="true" /></Button>
 		<h2 class="big" tabindex="-1" bind:this={title}>{off ? s.title : s.onTitle}</h2>
+		<!-- Mounted in both states so "Made again" is announced when the plate's own status unmounts. -->
+		<p class="vh" role="status">{off ? '' : s.onTitle}</p>
 	</div>
 
 	{#if off}
