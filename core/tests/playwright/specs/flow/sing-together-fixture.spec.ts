@@ -110,6 +110,48 @@ test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?i
 	});
 });
 
+// Real time on purpose: the close must wait for core's own 2 minutes, which no page clock can move on.
+test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still starts at 2:00, ticks down as m:ss, and the sheet closes as Not this time only once core's 2 minutes are up", async ({
+	room
+}) => {
+	const { guest } = await room.open('theo', {
+		guest: '/duet/islands?invite=t-priya&state=invite',
+		host: '/search',
+		tv: '/tv'
+	});
+	const page = guest.page;
+	// A fresh page whose clock runs 30 s ahead of core's (and this test's), ticking as normal.
+	await page.clock.install({ time: Date.now() + 30_000 });
+	await page.reload();
+	const madeAt = Date.now();
+	await room.load('theo', 'invite');
+	const invite = page.locator(INVITE);
+	const chip = invite.getByRole('timer');
+	const at = (s: string) => Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]);
+	const left = async () => at((await chip.innerText()).trim());
+	/** Waits until `s` seconds of core's 2 minutes have gone, by the test's own clock, which is core's. */
+	const until = async (s: number) => page.waitForTimeout(Math.max(0, madeAt + s * 1_000 - Date.now()));
+	// Once the socket's first `hb` answer moves it onto core's clock: 2:00, not the phone's 1:30.
+	await expect(chip).toHaveText(/^(2:00|1:59)$/);
+	// Each sample is what is left by core's clock, give or take the second the chip's tick trails by and the fixture's
+	// trip to core.
+	const samples: string[] = [];
+	for (const s of [5, 60, 95, 115]) {
+		await until(s);
+		const got = await left();
+		samples.push(`${s}s=${Math.floor(got / 60)}:${String(got % 60).padStart(2, '0')}`);
+		expect(got, `${s} s in`).toBeGreaterThanOrEqual(120 - s - 1);
+		expect(got, `${s} s in`).toBeLessThanOrEqual(120 - s + 2);
+	}
+	test.info().annotations.push({ type: 'samples', description: samples.join(' ') });
+	// 115 s in, the phone's own clock is 25 s past the invite's end; the sheet is still up, on core's.
+	await expect(invite).toHaveCount(1);
+	await expect(invite).toHaveCount(0, { timeout: 15_000 });
+	expect(Date.now() - madeAt, 'closed before core ended the invite').toBeGreaterThanOrEqual(119_000);
+	await expect(page.getByText('Told Priya: not this time.', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+});
+
 // AT-04's frames, prototype beside app: G28_SHOTS=<dir> writes them; any other run skips this.
 // shortcut: the parity project's app side skips every (client) pair until its harness joins a phone, so the pairs
 // (`#who/islands`, `#invite`) are compared from these frames for now.

@@ -7,8 +7,9 @@ export interface PillInput {
 	/** The song on stage; while offline, the last one the phone knew. */
 	now: NowView | null;
 	me: MyStatus;
-	/** `onHub`: Room settings itself (C-01), whose checks say the count, so the bar's line 2 stays empty (R5-70). */
-	room: { started: boolean; toFix: number; onHub?: boolean };
+	/** `onHub`: Room settings itself (C-01), whose checks say the count, so the bar's line 2 stays empty (R5-70).
+	 *  `onTurn`: Waiting or On deck (/turn's own bar), which show your place, so the bar doesn't (R5-26). */
+	room: { started: boolean; toFix: number; onHub?: boolean; onTurn?: boolean };
 	paused: boolean;
 	connection: 'online' | 'reconnecting' | 'back';
 	tv: 'ok' | 'reconnecting';
@@ -68,24 +69,29 @@ export function pill(p: PillInput): Pill {
 	// G-18 §5 (prototype F12): before the party nothing plays, and the bar says what setup still needs.
 	const pre = !p.room.started;
 	const problem = me.kind === 'next' ? me.problem : undefined;
+	// R5-26: over Waiting or On deck, which say your place and that you're next, line 2 drops them.
+	const onWait = !!p.room.onTurn && inLine;
 
 	// G-18's edge cases: a failed song on stage (D-11) is "Nobody's singing" until the swap plays.
 	const sung = now && now.state !== 'failed' ? now : null;
 	const who = sung ? whoSings(sung, me) : '';
 	const song = sung ? sung.song.title + (paused ? n.paused : '') : '';
 	// G-18 §5: You're next over a song is line 1, and line 2 whose song it follows; with nobody on, line 2 says it.
-	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre;
+	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre && !onWait;
 	const signLine1 = nextUp && !!sung;
 	const line1 = pre ? n.preParty : signLine1 ? n.youreNext : sung ? n.line1(who, song) : n.nobody;
 	const forRoom = !pre && !signLine1 && !!sung?.forRoom;
 
-	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > You're next > In line > the rest.
+	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > Over Waiting > You're next >
+	// In line > the rest.
 	let line2: PillLine;
-	if (offline) line2 = { strong: n.reconnecting, rest: inLine && me.place ? t.state.conn.pillPlace(me.place) : '' };
+	if (offline)
+		line2 = { strong: n.reconnecting, rest: inLine && me.place && !onWait ? t.state.conn.pillPlace(me.place) : '' };
 	else if (tvDown) line2 = split(n.tvReconnecting);
 	else if (pre)
 		line2 = { strong: p.room.onHub ? '' : p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
 	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
+	else if (onWait) line2 = plain('');
 	// No dead ends (D-11, D-12): a next turn whose song can't be made says so, never "You're next".
 	else if (problem) line2 = { strong: problem === 'failed' ? n.cantMake : n.held, rest: '' };
 	else if (signLine1 && now) line2 = plain(n.afterSong(now.singer.firstName) + (me.ready ? n.readySuffix : ''));

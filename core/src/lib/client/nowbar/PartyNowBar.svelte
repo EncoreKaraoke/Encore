@@ -83,7 +83,7 @@
 	// up for HINT_MS, and opening the drawer both takes it down and stops the "again" one.
 	const HINT_MS = 8000;
 	const songs = $derived(party.recap?.songs ?? 0);
-	const room = $derived({ started: party.room?.started ?? true, toFix, onHub: page.url.pathname === '/room' });
+	const room = $derived({ started: party.room?.started ?? true, toFix, onHub: page.url.pathname === '/room', onTurn });
 	const paused = $derived(party.now?.state === 'paused');
 	const connection = $derived(pillConnection(connectionBanner.showFor));
 	const tv = $derived<'ok' | 'reconnecting'>(party.tv === 'reconnecting' ? 'reconnecting' : 'ok');

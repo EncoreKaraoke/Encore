@@ -5,11 +5,12 @@
   and time left · Clap and Line and controls (WIDE.md). -->
 <script lang="ts" module>
 	import type { MyStatus, NowView } from '$lib/party/types';
+	import type { PillInput } from './pill';
 
 	export interface NowPillProps {
 		now: NowView | null;
 		me: MyStatus;
-		room: { started: boolean; toFix: number; onHub?: boolean };
+		room: PillInput['room'];
 		paused: boolean;
 		connection: 'online' | 'reconnecting' | 'back';
 		tv: 'ok' | 'reconnecting';
