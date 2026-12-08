@@ -216,19 +216,17 @@
 </main>
 
 <style>
+	/* The prototype's `.bd` as G-07's See all: `gap-lg` down the column at every width (#3635); two phones wide on a
+	   tablet, the content column on wide (WIDE.md). */
 	.crate {
-		--crate-gap: var(--enc-space-md);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--crate-gap);
+		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
-	/* Wider than a phone, the prototype's `.bd` as G-07's See all: `gap-lg` down the column, two phones wide on a
-	   tablet, the content column on wide (WIDE.md). */
 	@media (width > 37.5em) {
 		.crate {
-			--crate-gap: var(--enc-space-lg);
 			--colw: calc(var(--enc-size-phone) * 2);
 			padding-inline: max(var(--enc-space-xl), (100% - var(--colw)) / 2);
 		}
@@ -261,14 +259,13 @@
 			font-size: var(--enc-font-size-phone-display);
 		}
 	}
-	/* The by line, pulled up under the title (§3.2) to `space.xs` below the top row's buttons; at 320 it wraps chip,
-	   then the words, then the link. */
+	/* The by line, pulled up `space.md` under the title (§3.2); at 320 it wraps chip, then the words, then the link. */
 	.by {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		margin-top: calc(var(--enc-space-xs) - var(--crate-gap));
+		margin-top: calc(-1 * var(--enc-space-md));
 		min-width: 0;
 	}
 	.sub {
@@ -285,13 +282,14 @@
 		height: var(--enc-size-icon-xs);
 		color: var(--enc-color-status-warn-fg);
 	}
+	/* A 44 px tap whose padding the negative margins take back, so the row is the text's height (#3635), as Discover's. */
 	.lnk {
 		appearance: none;
 		display: inline-flex;
 		align-items: center;
 		gap: var(--enc-space-3xs);
-		min-height: var(--enc-size-tap-min);
-		padding: 0;
+		padding: calc((var(--enc-size-tap-min) - 1lh) / 2) 0;
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 		border: 0;
 		background: none;
 		color: var(--enc-color-accent-add);
