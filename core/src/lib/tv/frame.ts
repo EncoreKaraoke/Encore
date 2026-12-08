@@ -21,8 +21,14 @@ interface Sub {
 // not every third: a call is due up to 4 ms early, and never more than a tenth of its own period early.
 const SLACK_MS = 4;
 
+// #3921: a sleep shorter than a frame isn't worth a timer; the next frame is as soon.
+const FRAME_MS = 1000 / 60;
+
 const subs = new Set<Sub>();
 let pending: number | null = null;
+/** #3921: while every user is capped (held T-04: 10, 10 and 1 fps), the chain sleeps until the first is due instead of
+ *  waking every frame to skip them; the timer then asks for the frame the call runs in. */
+let sleep: ReturnType<typeof setTimeout> | null = null;
 let stopped = false;
 /** D-48 (TV-66): the frame guard's feed, set only while an extra is on (`sampleFrames`). Not a frame user (no
  *  `frameStats().users`), but while it is set the one chain keeps running with nothing registered, so a screen with no
@@ -69,17 +75,46 @@ function tick(now: number): void {
 			console.error('frame callback failed', e);
 		}
 	}
-	schedule();
+	schedule(now);
 }
 
-function schedule(): void {
-	if (pending === null && !stopped && (subs.size > 0 || sampler)) pending = requestAnimationFrame(tick);
-	if (pending === null) lastTick = null;
+/** How long after the frame at `now` the first user is due: 0 while any runs every frame (or once, or not yet). */
+function idleMs(now: number): number {
+	let due = Infinity;
+	for (const s of subs) {
+		if (s.every === 0 || s.once || s.last === null) return 0;
+		due = Math.min(due, s.last + s.every - Math.min(SLACK_MS, s.every / 10));
+	}
+	return due - now;
+}
+
+/** The next frame, or with `now` (a tick's end) and no sampler, a sleep until a user is due. Anything else that
+ *  schedules (a new user, a resume, the sampler) ends a sleep for the next frame. */
+function schedule(now?: number): void {
+	if (pending !== null) return;
+	if (sleep !== null) clearTimeout(sleep);
+	sleep = null;
+	if (stopped || (subs.size === 0 && !sampler)) {
+		lastTick = null;
+		return;
+	}
+	const wait = now === undefined || sampler ? 0 : idleMs(now);
+	if (wait <= FRAME_MS) {
+		pending = requestAnimationFrame(tick);
+		return;
+	}
+	lastTick = null; // a sleep is no frame time (D-48)
+	sleep = setTimeout(() => {
+		sleep = null;
+		schedule();
+	}, wait);
 }
 
 function cancel(): void {
 	if (pending !== null) cancelAnimationFrame(pending);
+	if (sleep !== null) clearTimeout(sleep);
 	pending = null;
+	sleep = null;
 	lastTick = null;
 }
 
@@ -179,5 +214,5 @@ export const laneSlot = {
 /** The registry, read directly by unit tests (TV-36, TVS-34a): callbacks and whether a frame is due. A page's checks
  *  read the count from `FRAME_USERS_MARK`. */
 export function frameStats(): { users: number; scheduled: boolean } {
-	return { users: subs.size, scheduled: pending !== null };
+	return { users: subs.size, scheduled: pending !== null || sleep !== null };
 }
