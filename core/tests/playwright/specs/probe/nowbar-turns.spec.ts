@@ -70,8 +70,8 @@ test.describe('previewed', () => {
 			await step('queued');
 			await queueReady(bo, 'caroline');
 			await world.openTv();
-			await step('Zed singing', /^Zed · /);
-			await step('Bo singing', /^Bo · /);
+			await step('Zed singing', /^Zed\s· /);
+			await step('Bo singing', /^Bo\s· /);
 			await step('idle again', /^Nobody's singing/);
 			expect(await cls(), 'across the whole run').toBeLessThan(0.01);
 			await worker.stop();

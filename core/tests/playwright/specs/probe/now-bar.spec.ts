@@ -181,7 +181,7 @@ test.describe('previewed', () => {
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		await expect(page.locator(BAR)).toContainText(/Reconnecting… · you're still (2nd|1st)/, { timeout: 6_000 });
+		await expect(page.locator(BAR)).toContainText(/Reconnecting…\s· you're still (2nd|1st)/, { timeout: 6_000 });
 		await expect(page.locator(BAR).getByRole('button', { name: /^Clap/ })).toHaveCount(0);
 		await page.context().setOffline(false);
 		await expect(page.locator(BAR)).toContainText('Connected ·', { timeout: 10_000 });

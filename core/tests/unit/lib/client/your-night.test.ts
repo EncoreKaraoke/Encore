@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import type { NightRecap, TonightRecap } from '$lib/contract/nights';
 import type { RecapSong, Song } from '$lib/contract';
 import { pastCards, tonightCards } from '$lib/client/you/night';
+import { SEP } from '$lib/copy/sep';
 
 const song = (id: string, title: string): Song => ({
 	id,
@@ -34,7 +35,7 @@ const past = (over: Partial<NightRecap> = {}): NightRecap => ({
 test('a past night: who and where, what you sang, the cheers, the duet, the top song; no duet, four cards', () => {
 	expect(pastCards(past(), nameOf).map((c) => [c.label, c.big, c.sub, c.colour])).toEqual([
 		['Your night', 'Sat 14 Nov', "Priya's flat", 'primary'],
-		['You sang', '2 songs', 'Valerie · Jolene', 'add'],
+		['You sang', '2 songs', `Valerie${SEP}Jolene`, 'add'],
 		['The room cheered', '21 times', 'Most for Jolene', 'cheer'],
 		['You sang with', 'Mina', 'A duet', 'late'],
 		["The room's top song", 'Mr. Brightside', '7 singers', 'primary']
@@ -68,7 +69,7 @@ test("tonight, Sam didn't sing: Not this time, no best card; the loudest names i
 	expect(cards.map((c) => [c.label, c.big, c.sub])).toEqual([
 		['Your night', 'Tonight', 'Encore!'],
 		['You sang', 'Not this time', 'You cheered the room on instead'],
-		["The night's loudest", 'Mr. Brightside', 'Jo · 7 people cheered · 6 singers, 8 here']
+		["The night's loudest", 'Mr. Brightside', `Jo${SEP}7 people cheered${SEP}6 singers, 8 here`]
 	]);
 });
 
@@ -81,10 +82,10 @@ test('tonight, Sam sang: the best is the most cheered; a duet card; "You" when t
 	const cards = tonightCards({ room: room({ loud }), mine }, { name: 'Encore!', meId: 'sam' }, nameOf);
 	expect(cards.map((c) => [c.label, c.big, c.sub])).toEqual([
 		['Your night', 'Tonight', 'Encore!'],
-		['You sang', '2 songs', 'Valerie · Shallow'],
+		['You sang', '2 songs', `Valerie${SEP}Shallow`],
 		['The room cheered', '5 people', 'for Shallow'],
 		['You sang with', 'Mina', 'Shallow'],
-		["The night's loudest", 'Shallow', 'You · 5 people cheered · 6 singers, 8 here']
+		["The night's loudest", 'Shallow', `You${SEP}5 people cheered${SEP}6 singers, 8 here`]
 	]);
 	const quiet = tonightCards(
 		{ room: room({ loud: null }), mine: [{ songId: 'v', song: rsong('v', 'Valerie'), cheers: 0 }] },

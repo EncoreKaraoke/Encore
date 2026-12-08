@@ -92,7 +92,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 	await test.step('tap the pill → Drawer, song card: Clap and +4', async () => {
 		await openCard(fay);
 		await expect(rx(fay, /^Clap for Zed/)).toBeVisible({ timeout: 10_000 });
-		await expect(rx(fay, /^\+4 · More reactions: Love, On fire, Star, Again!$/)).toBeVisible();
+		await expect(rx(fay, /^\+4\s· More reactions: Love, On fire, Star, Again!$/)).toBeVisible();
 		await expect(fay.locator(RX)).toHaveAccessibleName('Reactions for Zed. One tap sends it');
 	});
 
@@ -148,7 +148,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 
 	await test.step("Singer phone: the ripple names who cheered; no reactions on the singer's own drawer", async () => {
 		await openCard(zed);
-		await expect(zed.locator(CARD)).toContainText(/1 person cheered · Fay just now/);
+		await expect(zed.locator(CARD)).toContainText(/1 person cheered\s· Fay just now/);
 		await expect(zed.locator(RX)).toHaveCount(0);
 	});
 

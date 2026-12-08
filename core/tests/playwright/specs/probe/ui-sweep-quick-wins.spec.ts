@@ -49,7 +49,7 @@ test('UI-05: a short name shows whole beside a long title, and a long name leave
 		await queueReady(bo, 'caroline');
 		// A phone that isn't singing, home on Discover: the Now bar names the song (a singer's own phone is on `/turn`).
 		const cy = await world.openPhone('Cy');
-		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bartholomew-Alex · /);
+		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bartholomew-Alex\s· /);
 
 		// At 390 only. shortcut: at 320 the pill's Clap leaves the one cut line (C-NOW-01) under the longest name, so the
 		// title starts past the cut; un-narrow when the Now bar gives the name its own box.
@@ -60,7 +60,7 @@ test('UI-05: a short name shows whole beside a long title, and a long name leave
 		await cy.reload();
 
 		await transportTap(long, 'skip');
-		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bo · /);
+		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bo\s· /);
 		for (const width of [320, 390]) {
 			await cy.setViewportSize({ width, height: 844 });
 			const { nameWhole } = await nowLine(cy, 'Bo', LONG_TITLE);

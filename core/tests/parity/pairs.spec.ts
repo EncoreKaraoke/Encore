@@ -401,6 +401,8 @@ const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype
 // (#3632 holds the banner's missing "At {line}"); drop this once the line ships.
 const A12_REPORT =
 	'A-12\'s report banner: D-29 records no line, so the app\'s has no At "{line}" and its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
+const ROW_VALUE =
+	"DL-BLD-73 (#3733): a Settings row's value stays beside its label whenever the two fit; the prototype's fixed label width drops it under";
 const A09_MODEL_ROW =
 	"A-09's phone Stem model row is SettingsRow (C13) with the wide row's help and its usage words (FRONTEND.md, A-09: each line's last line), where the prototype's phone row keeps only the name and value, so the rows below sit ~40 px lower";
 // A-07's rows: each worker's status is StatusChip (00-shell §6), and the docs' "Kept against the prototype".
@@ -512,7 +514,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-09 default': { p390: A09_MODEL_ROW },
 	// The 320 phone at 100 % (A-12-AT-10's sizes): the same banner as its t130 mark (AXIS_KNOWN).
-	'A-12 With 1 report': { p320: A12_REPORT },
+	'A-12 With 1 report': { p320: A12_REPORT, p390: `${ROW_VALUE} (Move all the words)` },
+	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
+	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
+	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
+	'C-11 Someone else, no host': { p320: ROW_VALUE },
+	'C-11 Away person': { p320: ROW_VALUE },
+	'G-37 After log out / delete': { p320: `${ROW_VALUE} (Account)` },
 	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-07 offline': { p390: A07_OFFLINE, w1280: A07_OFFLINE },
 	'A-10 default': A10_KNOWN,

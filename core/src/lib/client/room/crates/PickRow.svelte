@@ -3,6 +3,7 @@
   shape and fill, never colour alone (DS-06). Search matches draw their letters in <mark> (C-SONG-03). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { SEP } from '$lib/copy/sep';
 	import type { SongView } from '$lib/party/types';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
@@ -34,7 +35,7 @@
 	<span class="tx">
 		<b>{@render marked(song.title)}</b>
 		<span class="sub"
-			>{@render marked(song.artist)}{#if note}{` · ${t.room.addSongs[note]}`}{/if}</span
+			>{@render marked(song.artist)}{#if note}{`${SEP}${t.room.addSongs[note]}`}{/if}</span
 		>
 	</span>
 	<span class="box" aria-hidden="true"

@@ -69,6 +69,7 @@
 	import type { Snippet } from 'svelte';
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
+	import { SEP } from '$lib/copy/sep';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
 	import Tag from '../tag/Tag.svelte';
@@ -200,7 +201,7 @@
 	const lockLine = $derived(
 		lock?.away
 			? t.settings.lockAway(host, lock.away.opensInMin)
-			: `${t.host.locked.plateLead(host)} · ${t.host.ask(host)}`
+			: `${t.host.locked.plateLead(host)}${SEP}${t.host.ask(host)}`
 	);
 	let sheetOpen = $state(false);
 	/** The value a toggle's open confirm turns it to. */
@@ -528,7 +529,8 @@
 {:else}
 	<div class="setr">
 		{@render lead()}{@render text()}
-		<span class="end"><span class="val">{clip(control.value)}</span></span>
+		<!-- No value, no end: an empty one would wrap to a line of its own under a full-width label. -->
+		{#if control.value}<span class="end"><span class="val">{clip(control.value)}</span></span>{/if}
 	</div>
 {/if}
 <!-- P3's reason stays the row's description while the tap is what shows it, as C8's. -->
@@ -583,11 +585,18 @@
 		height: var(--enc-size-icon);
 		color: var(--enc-color-text-secondary);
 	}
+	/* DL-BLD-73 (#3733): the label takes its own width, so a value stays beside it whenever both fit, and drops under it
+	   only when they don't (the prototype's fixed basis dropped "Song colours" beside a short label). */
 	.tx {
-		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.3);
+		flex: 1 1 auto;
 		min-width: 0;
 		display: grid;
 		gap: var(--enc-space-3xs);
+	}
+	/* A label longer than its line wraps beside its icon (the only thing before it), never under it: only the value
+	   drops. */
+	.tx:not(:first-child) {
+		max-width: calc(100% - var(--enc-size-icon) - var(--enc-space-md));
 	}
 	.tx > b {
 		display: flex;
@@ -600,7 +609,9 @@
 	.tx > b > :global(.dp-lab) {
 		gap: var(--enc-space-2xs);
 	}
+	/* A helper wraps to the label's width and never widens it, so only the label decides whether the value fits. */
 	.tx > small {
+		contain: inline-size;
 		font-size: var(--enc-font-size-phone-small);
 		line-height: 1.35;
 		color: var(--enc-color-text-secondary);

@@ -15,6 +15,7 @@ import {
 	type CheckContext
 } from '$lib/client/room/checks';
 import { fixRequest, startParty } from '$lib/client/room/check-actions';
+import { SEP } from '$lib/copy/sep';
 
 const AT = '2026-12-05T21:40:00';
 const p = t.room.check;
@@ -50,16 +51,16 @@ test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipp
 		ctx()
 	);
 	// Lean (R5-71): the pill is the status, the line only what's wrong, and the reason opens under the row.
-	expect(asked.line).toBe('make line · Asked Ruth 21:40');
+	expect(asked.line).toBe(`make line${SEP}Asked Ruth 21:40`);
 	expect(asked.askedAdmin).toEqual({ by: 'Sam', at: '21:40' });
 	expect(asked.details).toBe(p.make.detail);
 	const anon = toView(
 		check('make', { state: 'not-ready', askedAdmin: { by: { singerId: 'sam' }, at: AT, admin: null } }),
 		ctx({ boxAdmin: 'Ruth' })
 	);
-	expect(anon.line).toBe("make line · Asked the box's admin 21:40");
+	expect(anon.line).toBe(`make line${SEP}Asked the box's admin 21:40`);
 	const mine = toView(check('test', { state: 'not-ready' }), ctx({ hiddenMine: () => true }));
-	expect(mine).toMatchObject({ hiddenFor: 'me', line: 'Hidden here · test line' });
+	expect(mine).toMatchObject({ hiddenFor: 'me', line: `Hidden here${SEP}test line` });
 	const skipped = toView(
 		check('test', { state: 'not-ready', hiddenForRoom: { by: { singerId: 'sam' }, at: AT } }),
 		ctx({ hiddenMine: () => true })

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { LyricsSaves, lyricsEdit, type LyricsEdit } from '$lib/admin/lyrics';
 import { MAX_LYRICS_OFFSET_MS } from '$lib/contract';
+import { SEP } from '$lib/copy/sep';
 
 /*
  * A SAVE THAT WAS REFUSED MUST BE DISTINGUISHABLE FROM ONE THAT LANDED. A-12's song page re-reads itself after a
@@ -80,13 +81,13 @@ test('a refusal with no parseable body still resolves false, under the generic s
 	// An HTML error page or an empty body must not leave the caller reading `undefined` as acceptance.
 	const { ok, said } = await save(() => Promise.resolve(new Response('<html>nope</html>', { status: 502 })));
 	expect(ok).toBe(false);
-	expect(said).toEqual(["Couldn't save · Try again"]);
+	expect(said).toEqual([`Couldn't save${SEP}Try again`]);
 });
 
 test('a dropped request resolves false, under the connection sentence', async () => {
 	const { ok, said } = await save(() => Promise.reject(new TypeError('Failed to fetch')));
 	expect(ok).toBe(false);
-	expect(said).toEqual(["Couldn't save · Try again — check your connection"]);
+	expect(said).toEqual([`Couldn't save${SEP}Try again — check your connection`]);
 });
 
 test('with no listener a refusal is still FALSE — the boolean is not the message', async () => {

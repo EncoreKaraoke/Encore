@@ -41,9 +41,9 @@ test('A-10-AT-01: Start runs every step in order with its time, says it passed, 
 		await s.getByRole('button', { name: x.start }).click();
 		await expect(s.getByText(x.passed, { exact: true })).toBeVisible();
 		await expect(s.getByRole('listitem')).toHaveText([
-			new RegExp(`${x.step.fetch}.*Pass · `),
-			new RegExp(`${x.step.stems}.*Pass · `),
-			new RegExp(`${x.step.align}.*Pass · `)
+			new RegExp(`${x.step.fetch}.*Pass\\s· `),
+			new RegExp(`${x.step.stems}.*Pass\\s· `),
+			new RegExp(`${x.step.align}.*Pass\\s· `)
 		]);
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a10-passed-p390.png') });
 		await s.getByRole('button', { name: x.done }).click();

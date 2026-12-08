@@ -30,7 +30,7 @@ test.describe('previewed', () => {
 		await expect(rows.first()).toContainText('Sam (you)');
 		await expect(rows.first()).toContainText('You · 0 songs');
 		await expect(rows.nth(1)).toContainText('Ana');
-		await expect(rows.nth(1)).toContainText(/Since \d\d:\d\d · 0 songs/);
+		await expect(rows.nth(1)).toContainText(/Since \d\d:\d\d\s· 0 songs/);
 		await expect(away(sam)).toHaveCount(0);
 
 		// Mark Ana's row node: it must be the same node after Jo moves (keyed rows, AR-13).

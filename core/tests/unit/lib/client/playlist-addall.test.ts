@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { AddAllReport } from '$lib/contract';
 import { fitsOf, nothingWhyOf, rowsOf, toastOf } from '$lib/client/playlists/addall';
+import { SEP } from '$lib/copy/sep';
 
 // ENC-PL-116 (G-16 §3, §5, §6): what fits, the summary's rows, and the toast.
 
@@ -42,7 +43,7 @@ test('G-16 §3: a row only when it counts something', () => {
 
 test('G-16 §6: the toast names the count, what can’t be made and your place; nothing added says why', () => {
 	expect(toastOf(r({ ready: 5, cantMake: 1, added: ['a', 'b', 'c', 'd', 'e'] }), 'Road trip', 3)).toBe(
-		"5 added from Road trip · 1 can't be made tonight. You're 3rd."
+		`5 added from Road trip${SEP}1 can't be made tonight. You're 3rd.`
 	);
 	expect(toastOf(r({ ready: 2, added: ['a', 'b'] }), 'Road trip', null)).toBe('2 added from Road trip');
 	expect(toastOf(r({ already: 4, added: [] }), 'Road trip', 1)).toBe('All of Road trip is already in your songs');

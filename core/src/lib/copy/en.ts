@@ -4,6 +4,7 @@ import type { Phase, RoomControl } from '$lib/contract';
 import type { NoticeArgs } from './keys';
 import { ord, plural } from './format';
 import { enError } from './en-error';
+import { keepDots } from './sep';
 
 const people = (n: number) => plural(n, 'person', 'people');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
@@ -22,7 +23,8 @@ const CONTROL: Record<RoomControl, string> = {
 	night: 'end the night'
 };
 
-export const en = {
+// #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
+export const en = keepDots({
 	// ── Shared: connection, loading, errors (01 §8.1; S-01 to S-04, S-09) ──
 	state: {
 		conn: {
@@ -1975,4 +1977,4 @@ export const en = {
 			ready: 'Ready now'
 		}
 	}
-} as const;
+} as const);

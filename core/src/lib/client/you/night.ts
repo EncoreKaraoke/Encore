@@ -1,6 +1,7 @@
 // G-34 Your night's cards (§7's card rules), from the server's recap alone: a past night's (D-35 `NightRecap`) or
 // tonight's (`TonightRecap`, its room totals D-17's own). Titles come only from the recap's inline songs (DL-BLD-39).
 import { t } from '$lib/copy';
+import { SEP } from '$lib/copy/sep';
 import type { NightRecap, TonightRecap } from '$lib/contract/nights';
 import type { PersonRef } from '$lib/contract';
 
@@ -23,7 +24,7 @@ export function pastCards(r: NightRecap, nameOf: (p: PersonRef) => string): Reca
 	const best = r.songs.find((s) => s.id === r.bestSongId) ?? r.songs[0];
 	return [
 		{ label: c.yourNight, big: r.date, sub: r.place || t.you.nights.placeUnknown, colour: 'primary' },
-		{ label: c.youSang, big: n.songsN(r.songs.length), sub: r.songs.map((s) => s.title).join(' · '), colour: 'add' },
+		{ label: c.youSang, big: n.songsN(r.songs.length), sub: r.songs.map((s) => s.title).join(SEP), colour: 'add' },
 		r.cheers > 0
 			? { label: c.roomCheered, big: n.cheeredTimes(r.cheers), sub: n.mostFor(best?.title ?? ''), colour: 'cheer' }
 			: { label: c.roomHeard, big: n.thanks, sub: best?.title ?? '', colour: 'cheer' },
@@ -52,7 +53,7 @@ export function tonightCards(
 			? {
 					label: c.youSang,
 					big: n.songsN(r.mine.length),
-					sub: r.mine.map((m) => m.song.title).join(' · '),
+					sub: r.mine.map((m) => m.song.title).join(SEP),
 					colour: 'add'
 				}
 			: { label: c.youSang, big: c.notThisTime, sub: c.cheeredInstead, colour: 'add' },

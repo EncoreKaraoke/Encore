@@ -1,6 +1,7 @@
 // A-13 Storage's pure parts: the sub line, sizes as the prototype writes them, and the meter. The numbers are the
 // snapshot's `storage`, the same the phones' "Room for new songs" check reads (AR-12, R4B-04).
 import { t } from '$lib/copy/en-admin';
+import { SEP } from '$lib/copy/sep';
 import type { AdminSnapshot } from '$lib/contract/state';
 
 const st = t.admin.storage;
@@ -16,7 +17,7 @@ export function subText(s: Storage): string {
 	const [free, used, disk] = [trim(s.freeGb), s.usedGb.toFixed(1), trim(s.diskFreeGb)];
 	if (s.capGb == null) return st.subNoCap(free, s.songsRoom, used, disk);
 	const line = st.sub(free, s.songsRoom, used, s.capGb, disk);
-	return s.diskFreeGb < s.capGb - s.usedGb ? `${line} · ${st.diskFirst}` : line;
+	return s.diskFreeGb < s.capGb - s.usedGb ? `${line}${SEP}${st.diskFirst}` : line;
 }
 
 /** How much of the cap is used, 0-100; null with no cap (no meter). */

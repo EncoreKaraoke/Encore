@@ -17,7 +17,7 @@ async function hostAt(page: Page): Promise<void> {
 	expect((await page.request.post('/api/room/host')).status()).toBe(200);
 	await page.goto('/room/host');
 	await expect(page.getByRole('heading', { level: 1, name: 'Host controls' })).toBeVisible();
-	await expect(page.locator('[data-region="host-status"]')).toContainText("You're the host.");
+	await expect(page.locator('[data-region="host-status"]')).toContainText("You're the host");
 }
 
 test.describe('previewed', () => {
@@ -223,7 +223,7 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/room$/);
 		await sam.locator(TOAST).getByRole('button', { name: 'Undo' }).click();
 		await sam.goto('/room/host');
-		await expect(sam.locator('[data-region="host-status"]')).toContainText("You're the host.");
+		await expect(sam.locator('[data-region="host-status"]')).toContainText("You're the host");
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'true');
 	});
 

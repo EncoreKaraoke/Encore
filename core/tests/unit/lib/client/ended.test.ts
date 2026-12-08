@@ -5,6 +5,7 @@ import type { MeView, Person, RoomView } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import { endedCopy, liveSource, viewSource } from '$lib/client/moment/ended';
 import { en } from '$lib/copy/en';
+import { SEP } from '$lib/copy/sep';
 
 /** The party store's fields `liveSource` reads, from a fixture room as the socket would deliver it. */
 function store(at: 'finale' | 'late', state: string) {
@@ -24,19 +25,19 @@ test('S-07-AT-05: at finale Alex ended it, you sang Valerie, and the night line 
 		sign: "Party's over",
 		lead: 'Alex ended the night. Thanks for singing, Sam.',
 		facts: {
-			sang: 'You sang Valerie · 7 people cheered',
-			night: '10 songs · 7 singers · 56 cheers',
+			sang: `You sang Valerie${SEP}7 people cheered`,
+			night: `10 songs${SEP}7 singers${SEP}56 cheers`,
 			loud: { title: 'Mr Brightside', people: 7 }
 		}
 	});
 	const l = en.state.ended.loudest(7);
-	expect(`${l.lead}Mr Brightside${l.tail}`).toBe('Loudest: Mr Brightside · 7 people');
+	expect(`${l.lead}Mr Brightside${l.tail}`).toBe(`Loudest: Mr Brightside${SEP}7 people`);
 });
 
 test('S-07-AT-05: at late you did not sing, so you cheered everyone on', () => {
 	const copy = endedCopy(liveSource(store('late', 'ended'))!);
 	expect(copy.facts?.sang).toBe('You cheered everyone on');
-	expect(copy.facts?.night).toBe('9 songs · 6 singers · 49 cheers');
+	expect(copy.facts?.night).toBe(`9 songs${SEP}6 singers${SEP}49 cheers`);
 });
 
 test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night saved, with the minute', () => {
@@ -48,7 +49,7 @@ test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night s
 	expect(endedCopy(mine)).toEqual({
 		saved: true,
 		sign: 'Night saved',
-		lead: '10 songs · 7 singers · 56 cheers',
+		lead: `10 songs${SEP}7 singers${SEP}56 cheers`,
 		facts: null
 	});
 });
@@ -102,7 +103,7 @@ test('two songs of yours read once each, oldest first, with the most people who 
 		{ songId: 'a', song: song('Toxic'), cheers: 6 },
 		{ songId: 'a', song: song('Toxic'), cheers: 0 }
 	];
-	expect(endedCopy({ ...base, tonight }).facts?.sang).toBe('You sang Toxic and Valerie · 6 people cheered');
+	expect(endedCopy({ ...base, tonight }).facts?.sang).toBe(`You sang Toxic and Valerie${SEP}6 people cheered`);
 	const quiet = tonight.map((p) => ({ ...p, cheers: 0 }));
 	expect(endedCopy({ ...base, tonight: quiet }).facts?.sang).toBe('You sang Toxic and Valerie');
 });

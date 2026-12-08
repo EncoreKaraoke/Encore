@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { adminFixture, type AdminState } from '$lib/admin/fixtures';
 import { badgesOf, dotsOf, pulse, queueLine } from '$lib/admin/pulse';
+import { SEP } from '$lib/copy/sep';
 
 const NOW = Date.parse('2026-12-04T20:00:00Z');
 const box = (...states: AdminState[]) => adminFixture(states, NOW);
@@ -9,11 +10,11 @@ const box = (...states: AdminState[]) => adminFixture(states, NOW);
 test('the default box: one song being made, one worker offline, so warn', () => {
 	const p = pulse(box());
 	expect(p).toMatchObject({ level: 'warn', up: 2, all: 3, offline: 1, running: 1, waiting: 0 });
-	expect(p.line1).toBe('1 song being made · 1 worker offline');
-	expect(p.line2).toBe('0 waiting · 4 failed today · 2 of 3 workers up');
+	expect(p.line1).toBe(`1 song being made${SEP}1 worker offline`);
+	expect(p.line2).toBe(`0 waiting${SEP}4 failed today${SEP}2 of 3 workers up`);
 	expect(p.short).toBe('1 to check');
 	expect(p.label).toBe(
-		'The box right now: 1 song being made · 1 worker offline. 0 waiting · 4 failed today · 2 of 3 workers up. Open details'
+		`The box right now: 1 song being made${SEP}1 worker offline. 0 waiting${SEP}4 failed today${SEP}2 of 3 workers up. Open details`
 	);
 });
 
@@ -30,17 +31,17 @@ test('?state=first: no worker connected, red; nothing is "blocked" with no worke
 test('?state=storagelow is red, and the line ends "storage low"', () => {
 	const p = pulse(box('storagelow'));
 	expect(p.level).toBe('no');
-	expect(p.line1).toBe('1 song being made · 1 worker offline · storage low');
+	expect(p.line1).toBe(`1 song being made${SEP}1 worker offline${SEP}storage low`);
 });
 
 test('?state=offline: Stage GPU drops too, so nothing is being made and one waits', () => {
 	const p = pulse(box('offline'));
 	expect(p).toMatchObject({ level: 'warn', offline: 2, running: 0, waiting: 1 });
-	expect(p.line1).toBe('Nothing being made · 2 workers offline');
+	expect(p.line1).toBe(`Nothing being made${SEP}2 workers offline`);
 });
 
 test('?state=missing counts a model missing; plain http alone is warn', () => {
-	expect(pulse(box('missing')).line1).toBe('1 song being made · 1 worker offline · 1 model missing');
+	expect(pulse(box('missing')).line1).toBe(`1 song being made${SEP}1 worker offline${SEP}1 model missing`);
 	const fine = box();
 	fine.workers = fine.workers.filter((w) => w.status !== 'offline');
 	fine.needsYou = [];
@@ -80,7 +81,7 @@ test('§5.4 the queue line: running, finishing, on hold, waiting', () => {
 	const b = box();
 	const job = b.queue.running[0]!;
 	expect(queueLine(job, b.workers, [])).toEqual({
-		sub: 'Stage GPU · 20%',
+		sub: `Stage GPU${SEP}20%`,
 		chip: { kind: 'info', text: 'Running' },
 		running: true
 	});
