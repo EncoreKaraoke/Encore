@@ -525,7 +525,7 @@ export interface TraceEvent {
 }
 
 /** Throttles the CPU by `rate`, records a Chrome trace of `categories` while `during` runs, and returns it. */
-async function traced(
+export async function traced(
 	page: Page,
 	rate: number,
 	categories: string[],
@@ -550,7 +550,7 @@ async function traced(
 }
 
 /** The renderer main thread's events: the thread that ran the page's `FireAnimationFrame`s, else the busiest. */
-function mainThread(events: TraceEvent[]): TraceEvent[] {
+export function mainThread(events: TraceEvent[]): TraceEvent[] {
 	const named = events.find((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain');
 	if (named) return events.filter((e) => e.pid === named.pid && e.tid === named.tid);
 	return events;
