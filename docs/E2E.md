@@ -634,7 +634,8 @@ Which legs block a PR:
   client's own fixture branches (`__ENCORE_TV_FIXTURES__`: TvApp's `?state=T-07` hold and `?drift=`, stageAudio's
   `encStageAudio`), so its checks run on the TV bundle a TV loads. Run the tests with `ENCORE_TV_FIXTURES=0` too: a
   check that needs a left-out branch skips, naming it (`world/tv-branches.ts`), and `resumeStageAudio` resumes the
-  context `soundOn` saw made.
+  context `soundOn` saw made. `core-tv-release` (05 §4.9) runs `tv-perf-record` and the full `tv-perf` project on the
+  same build, so the release traces time that bundle too; T-07's legs skip there.
 
 After the traces, `scripts/tv-perf-report.mjs` gives the verdict. It prints each over-budget line as
 `tv-perf: FAIL leg <leg> · <metric>: …` and exits 1, or 2 when there is no report. A seeded regression proves each leg

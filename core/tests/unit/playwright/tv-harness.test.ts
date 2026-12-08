@@ -35,8 +35,9 @@ test('TVS-46: CI runs the tv project sharded in core-tv and the tv-perf project 
 	expect(JSON.parse(read('package.json')).scripts['tv:perf']).toContain('--project=tv-perf');
 });
 
-// 05 §4.9 (#2182): tv-perf on a release build, on a release branch or by hand, budgets recorded, outside core-gate.
-test('core-tv-release: release branches and runs by hand size the plain build and trace the QA-02 build', () => {
+// 05 §4.9 (#2182): tv-perf on a release build, on a release branch or by hand, budgets recorded, outside core-gate. The
+// traces run on core-tv-lean's build (#3785): the server's fixture door in, the TV client's own branches out.
+test('core-tv-release: release branches and runs by hand size the plain build and trace the lean build', () => {
 	const ci = read('../.github/workflows/ci.yml');
 	expect(ci).toContain("branches: [main, 'release/**']");
 	expect(ci).toContain('\n  workflow_dispatch:\n');
@@ -45,10 +46,12 @@ test('core-tv-release: release branches and runs by hand size the plain build an
 		"if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')"
 	);
 	expect(rel).toContain("ENCORE_BUDGETS: ''");
+	expect(rel).toContain("ENCORE_TV_FIXTURES: '0'");
 	const steps = [
 		'run: bun run build\n',
 		'bun scripts/tv-bundle.mjs --json',
 		'ENCORE_FIXTURES=1 bun run build',
+		"! grep -rlE 'encStageAudio' build/client",
 		'tv:perf:record'
 	];
 	const at = steps.map((s) => rel.indexOf(s));
