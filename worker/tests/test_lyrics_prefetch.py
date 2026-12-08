@@ -10,6 +10,7 @@ import pytest
 
 from encore_worker.domain.document import Segment
 from encore_worker.steps import lyrics_prefetch
+from tests.fakes import Reporter
 from tests.test_align_steps import FakeProvider, audio, job, steps
 
 SHEET: list[Segment] = [{"start": 1.0, "text": "take on me"}, {"start": 4.0, "text": "take me on"}]
@@ -83,12 +84,14 @@ async def test_a_miss_on_other_keys_or_another_song_is_looked_up_as_before(tmp_p
 
 async def test_a_failed_prefetch_costs_nothing_align_looks_it_up_itself(tmp_path: Path) -> None:
     provider = FailsOnceProvider(SHEET)
-    impl = steps(tmp_path, providers=(provider,))
+    reporter = Reporter()
+    impl = steps(tmp_path, reporter=reporter, providers=(provider,))
     song = job(tmp_path, artist="a-ha", track="Take On Me")
     impl.prefetch_provider_lyrics(song, audio(tmp_path))
     got = await impl.fetch_provider_lyrics(song, audio(tmp_path))
     assert len(provider.calls) == 2, "the prefetch failed, then align's own lookup"
     assert len(got) == 1, "and align found the sheet as it would have without the prefetch"
+    assert ("texts", "prefetch-failed", None) in reporter.states, "the prefetch's failure is on the trail"
 
 
 async def test_no_lookup_starts_without_both_keys(tmp_path: Path) -> None:

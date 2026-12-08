@@ -868,14 +868,21 @@ class WhisperXAligner:
             if full_key is None:
                 return build()
             if windows is None:
-                return _cached_emissions(full_key, build, self._matrices)
+                full = _cached_emissions(full_key, build, self._matrices)
+                _PASSES.pop(full_key, None)  # the full matrix supersedes them
+                return full
             done = _PASSES.pop(full_key, {})
-            made = build(done)
+            try:
+                made = build(done)
+            finally:
+                # Passes that ran are kept even when a later one fails, so a retry doesn't run them again.
+                if done:
+                    _PASSES[full_key] = done
+                    while len(_PASSES) > max(1, self._matrices):
+                        _PASSES.popitem(last=False)
             if sum(block.shape[0] for block in done.values()) == made.frames:  # every pass has run
+                _PASSES.pop(full_key, None)
                 return _cached_emissions(full_key, lambda: made, self._matrices)
-            _PASSES[full_key] = done
-            while len(_PASSES) > max(1, self._matrices):
-                _PASSES.popitem(last=False)
             return made
 
     def align(self, search: Sequence[Segment], audio_path: str, language: str) -> Sequence[Segment]:
