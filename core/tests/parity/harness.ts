@@ -97,7 +97,7 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	// They end on Discover under its swap plate, which is Find's copy.
 	'G-21 Swap flow',
 	'G-25 Discover turn-swap plate',
-	// PR 4, Join. G-01's Room full is S-11's page and joins with Shared states.
+	// PR 4, Join. G-01 Room full is S-11's page: #3676 (Shared states) adds it.
 	'G-01 Default (name empty)',
 	'G-01 Colour view',
 	'G-01 Finding (L)',

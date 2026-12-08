@@ -515,14 +515,12 @@
 	.head {
 		display: block;
 	}
-	/* G-03 §3: lead, chip, sign, from the top of the column. The lean prototype keeps the cut body's place: one more
-	  gap under the sign. */
+	/* G-03 §3: lead, chip, sign, from the top of the column. */
 	.head.back {
 		display: grid;
 		justify-items: start;
 		gap: var(--enc-space-md);
 		padding-top: var(--enc-space-2xl);
-		padding-bottom: var(--enc-space-md);
 	}
 	/* The sign takes focus on arrival so a screen reader starts there; it is not a control, so it draws no ring. */
 	.head.back .sign {
@@ -597,11 +595,9 @@
 		display: grid;
 		gap: var(--enc-space-lg);
 	}
-	/* The lean prototype keeps the cut help line's place: one more field gap under the input. */
 	.field {
 		display: grid;
 		gap: var(--enc-space-xs);
-		padding-bottom: var(--enc-space-xs);
 	}
 	label {
 		font-weight: var(--enc-font-weight-bold);
@@ -672,8 +668,6 @@
 		align-items: center;
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
-		/* The lean prototype keeps the cut lead's place: one more column gap above the swatches. */
-		margin-bottom: var(--enc-space-lg);
 	}
 	.ctitle {
 		margin: 0;
