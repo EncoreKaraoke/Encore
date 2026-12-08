@@ -11,7 +11,7 @@ import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
 
 /** At each of the next `n` line changes: the new line's lit share in its first frame with a wipe, and whether it
