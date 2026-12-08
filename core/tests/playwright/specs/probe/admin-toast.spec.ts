@@ -3,6 +3,7 @@
 // API, and on the laptop the toast sits past the left nav; this checks both on a real build, laptop and phone.
 import { test, expect } from '../../world/fixtures';
 import { t } from '$lib/copy/en-admin';
+import { t as shared } from '$lib/copy';
 
 const r = t.admin.rules;
 
@@ -14,8 +15,16 @@ for (const [name, viewport] of [
 		const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
 		await world.becomeHost(page);
 		await page.goto('/admin/rules');
-		await page.getByRole('group', { name: r.picking.label }).getByRole('button', { name: r.fewer }).click();
-		const shown = page.locator('[data-sonner-toast]').filter({ hasText: r.toast.saved });
+		// A plain save toasts nothing: the row's own Saved says it.
+		const per = page.getByRole('group', { name: r.picking.label });
+		await per.getByRole('button', { name: r.fewer }).click();
+		await expect(
+			page.locator('.setr', { has: per }).getByRole('status').filter({ hasText: shared.state.saved })
+		).toBeVisible();
+		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+		// A save that adds to it, the phone cap's number, is the enc toast.
+		await page.getByRole('group', { name: r.rooms.label }).getByRole('button', { name: r.more }).click();
+		const shown = page.locator('[data-sonner-toast]').filter({ hasText: r.toast.cap(21) });
 		await expect(shown).toBeVisible();
 		await expect(shown.locator('.enc-toast')).toHaveCount(1);
 		if (name !== 'w1280') return;
