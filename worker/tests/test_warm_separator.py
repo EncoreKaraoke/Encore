@@ -31,6 +31,8 @@ for line in sys.stdin:
         time.sleep(1)
     if "die" in argv:
         sys.exit(3)
+    if "oomkill" in argv:
+        os.kill(os.getpid(), 9)
     if "fail" in argv:
         print(DONE + " " + json.dumps({"ok": False, "why": "boom"}), flush=True)
         continue
@@ -151,6 +153,20 @@ def test_a_failed_song_raises_and_retires_the_child(trouble: str) -> None:
         song(trouble)
     assert demucs_warm._idle is None
     assert song(), "the next song starts a fresh child"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_a_warm_child_the_kernel_sigkills_is_out_of_memory() -> None:
+    """#3829: the OOM killer's SIGKILL leaves no output; the exit code is the only witness."""
+    with pytest.raises(cli.OutOfMemory):
+        song("oomkill")
+    assert demucs_warm._idle is None
+
+
+def test_a_child_that_exits_on_its_own_stays_a_tool_error() -> None:
+    with pytest.raises(cli.ToolFailed) as failed:
+        song("die")
+    assert not isinstance(failed.value, cli.OutOfMemory)
 
 
 def test_a_silent_child_is_stalled_and_killed() -> None:

@@ -123,10 +123,13 @@ class _Child:
             if token is not None:
                 token._ended()
         if why:
-            raise (cli.Stalled if why[0].startswith("stalled") else cli.ToolFailed)(argv, -1, why[0])
+            raise cli.watchdog_fault(argv, why[0])
         output = "".join(lines)
         if not result:  # the child died mid-song
-            if cli.looks_like_oom(output):
+            # Its stdout closed as it died; reap it so a SIGKILL shows in its exit code (#3829).
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self.proc.wait(cli._GROUP_GONE_SEC)
+            if cli.died_of_oom(self.proc.poll(), output):
                 raise cli.OutOfMemory("demucs ran out of memory. Try a box with more memory or a smaller -j.")
             raise cli.ToolFailed(argv, self.proc.poll() or -1, output)
         if not result[0].get("ok"):
