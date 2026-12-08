@@ -307,13 +307,12 @@ export const t = {
 		// A-17 §8 Accounts.
 		accounts: {
 			title: 'Accounts',
-			sub: (n: number) =>
-				`${n} saved account${n === 1 ? '' : 's'}. People in tonight's room are on Room settings › People.`,
-			meta: (phones: number, pw: boolean, nights: number) =>
-				`${phones} phone${phones === 1 ? '' : 's'} · ${pw ? 'has a password' : 'no password'} · ${nights} night${nights === 1 ? '' : 's'} kept`,
-			lastSeen: (ago: string) => `Last seen ${ago}`,
+			sub: (n: number) => `${n} saved account${n === 1 ? '' : 's'}`,
+			// R5-113: one line; nights kept is on the account page.
+			meta: (phones: number, pw: boolean, ago: string) =>
+				`${phones} phone${phones === 1 ? '' : 's'} · ${pw ? 'has a password' : 'no password'} · seen ${ago}`,
 			label: { admin: 'ADMIN', host: 'HOST' },
-			empty: 'No saved accounts yet. Guests save one from You › Account.',
+			empty: 'No saved accounts',
 			loadError: "Couldn't load this",
 			retry: 'Try again',
 			more: 'Show more'
@@ -324,21 +323,18 @@ export const t = {
 				label: (n: string) => `${n}'s login opens Admin without the key`,
 				needsKey: 'Giving admin power needs the admin key. Sign in with the key to change this.',
 				title: (n: string) => `Let ${n} open Admin without the key?`,
-				body: (n: string) =>
-					`${n}'s login gets the whole box, the same as the admin key, from any phone they're logged in on.`,
-				// A-18 §6 / A-20 §6: what the login gets, then what it doesn't need.
+				body: (n: string) => `${n}'s login gets the whole box, like the admin key:`,
+				// A-18 §6 / A-20 §6: what the login gets.
 				grants: [
-					'Turn workers and their jobs on or off, and change models',
+					'Workers, their jobs and models',
 					'Fix, re-make and delete songs, for every room',
-					"Sign people's phones out, reset passwords, merge and delete accounts",
-					'Release a stuck host and change the join address'
+					'Sign phones out, reset passwords, merge and delete accounts',
+					'Release a stuck host, change the join address'
 				],
-				hostNote: "Being host doesn't need this. You can turn it off here at any time.",
 				signsOut: 'Their other phones are signed out, so only phones they log in on again get it.',
 				// Your own login, off (A-18 §6, A-20 §6).
 				stopTitle: 'Stop your login opening Admin?',
-				stopBody:
-					"Phones where you're logged in stop opening Admin. To get back in you'll need the admin key or the link from the server log. This browser stays signed in until you sign out.",
+				stopBody: 'Your phones will need the admin key to open Admin.',
 				stopYes: 'Stop it',
 				stopped: 'Your login no longer opens Admin',
 				yes: (n: string) => `Let ${n} open Admin`,
@@ -349,20 +345,16 @@ export const t = {
 				// A-18's own group. §8 names these `title`, `label`, `on`, `off`, which A-17's keys above already hold.
 				group: 'Admin power',
 				row: 'Opens Admin without the key',
-				helpOn: (n: string) => `${n} can change workers, songs, storage and accounts from their phone`,
-				helpOff: (n: string) => `Off. ${n} can't open Admin.`,
-				hostNow: (n: string) => `${n} is tonight's host. Host and admin are separate: being host gives no admin power.`
+				hostNow: (n: string) => `${n} is tonight's host (no admin power)`
 			},
 			// A-18 Account (§8).
 			title: 'Account',
-			sub: (phones: number, pw: boolean, ago: string) =>
-				`${phones} phone${phones === 1 ? '' : 's'} · ${pw ? 'has a password' : 'no password'} · last seen ${ago}`,
+			sub: (phones: number, pw: boolean, nights: number, ago: string) =>
+				`${phones} phone${phones === 1 ? '' : 's'} · ${pw ? 'has a password' : 'no password'} · ${nights} night${nights === 1 ? '' : 's'} kept · last seen ${ago}`,
 			signIn: {
 				title: 'Sign-in',
 				phones: (n: string) => `Sign out ${n}'s phones`,
-				phonesHelp: (c: number) => `${c} phone${c === 1 ? ' needs' : 's need'} the password, or a new join, next time`,
-				reset: 'Reset password',
-				resetHelp: (n: string) => `Gives a one-time code to read out to ${n}`
+				reset: 'Reset password'
 			},
 			noPassword: (n: string) => `${n} has no password to reset`,
 			// Admin power, and the server's 409 for a person with no login (D-46).
@@ -383,32 +375,29 @@ export const t = {
 			},
 			phonesConfirm: {
 				title: (n: string) => `Sign out ${n}'s phones?`,
-				body: (c: number, n: string) =>
-					`All ${c} phone${c === 1 ? ' is' : 's are'} signed out. ${n} keeps the account and can log in again.`,
+				body: (n: string) => `${n} keeps the account and can log in again.`,
 				yes: 'Sign out phones'
 			},
 			resetConfirm: {
 				title: (n: string) => `Reset ${n}'s password?`,
-				body: (n: string) => `The old password stops working. You get a one-time code to give ${n}.`,
+				body: 'The old password stops working.',
 				yes: 'Reset password'
 			},
 			code: {
 				title: (n: string) => `Code for ${n}`,
-				line: (n: string) => `Read this out to ${n}. It works once, for 15 minutes.`,
+				line: 'Works once, for 15 minutes.',
 				done: 'Done'
 			},
 			tidy: {
 				title: 'Tidy up',
 				merge: 'Merge with another account',
-				mergeHelp: 'When one person made two',
-				delete: 'Delete account',
-				deleteHelp: 'Their nights and playlists go for good'
+				delete: 'Delete account'
 			},
 			merge: {
 				pick: (n: string) => `Merge ${n} with…`,
 				nights: (c: number) => `${c} night${c === 1 ? '' : 's'}`,
 				title: (n: string, o: string) => `Merge ${n} into ${o}?`,
-				body: (n: string, o: string) => `Nights, playlists and phones move to ${o}. ${n}'s account goes.`,
+				body: (o: string) => `Nights, playlists and phones move to ${o}.`,
 				losesAdmin: (n: string) => `${n}'s admin power goes with it.`,
 				yes: 'Merge'
 			},
@@ -421,69 +410,58 @@ export const t = {
 			lastAdminLogin: 'Admin will need the key from then on.',
 			selfDelete: 'This browser stays signed in with the key.',
 			changed: 'This account changed. Here it is now.',
-			gone: 'That account was deleted.',
+			gone: 'Account deleted',
 			busy: 'This account is being merged or deleted. Try again in a few seconds.'
 		},
 		// A-20 §8.
 		access: {
 			title: 'Admin access',
-			sub: 'The key, and who is signed in with it.',
 			browser: {
 				title: 'This browser',
 				signedIn: 'Signed in on this browser',
-				until: (d: string) => `Until ${d} (30 days from the link)`,
+				until: (d: string) => `Until ${d}`,
 				signOut: 'Sign out',
-				signOutHelp: "Just this browser. You'll need the key again here.",
 				viaLogin: (n: string) => `Signed in with ${n}'s login`,
 				viaLoginHelp: 'Your login opens Admin on this phone.',
 				stopLogin: 'Stop my login opening Admin here',
 				stopLoginHelp: 'Log out on You, or turn off Use my login below.'
 			},
-			useLogin: {
-				label: 'Use my login instead of the key',
-				help: (n: string) => `Phones where ${n} is logged in open Admin without the key`
-			},
+			useLogin: { label: 'Use my login instead of the key' },
 			all: {
 				title: 'Every admin phone and laptop',
-				open: (n: number) => (n === 1 ? '1 admin session is open' : `${n} admin sessions are open`),
-				openHelp: 'Encore keeps when each started and ends, not which phone it is',
+				open: (n: number) => (n === 1 ? '1 admin session open' : `${n} admin sessions open`),
 				everywhere: 'Sign out everywhere',
-				everywhereHelp: 'Every admin session ends, including this one',
-				note: 'A new key at restart does not sign anyone out. Use this after a restart to lock out old phones.'
+				everywhereHelp: 'Including this one'
 			},
 			key: {
 				title: 'The key',
 				link: 'Admin link',
-				linkHelp: 'Open it on the phone or laptop you want to use.',
 				show: 'Show',
 				hide: 'Hide',
 				copy: 'Copy',
 				copied: 'Copied',
 				fixed: "This box uses a fixed key (ENCORE_ADMIN_TOKEN), so there's no link to show. Use the key you set.",
 				newKey: 'Make a new admin key',
-				newKeyHelp: 'The old link stops working. Other admin phones are signed out.',
 				newKeyFixed: 'Change ENCORE_ADMIN_TOKEN and restart to get a new key.'
 			},
-			help: { title: 'Help', row: "Where's my admin key?", rowHelp: 'The log line, a fixed key, a new key' },
+			help: { title: 'Help', row: "Where's my admin key?" },
 			everywhere: {
 				title: 'Sign out everywhere?',
-				body: (n: number, device: string) =>
-					`All ${n} admin sessions end, including this ${device}. Anyone who needs Admin again opens the link from the server log.`,
+				body: (n: number) => `All ${n} admin sessions end, including this one.`,
 				yes: 'Sign out everywhere',
-				done: 'Signed out everywhere. Every admin phone needs the key again.'
+				done: 'Signed out everywhere'
 			},
 			newKeyConfirm: {
 				title: 'Make a new admin key?',
-				body: "The admin link in the log and on this page change. Anyone with the old link can't sign in with it. Every other admin phone and laptop is signed out; this one stays.",
+				body: 'The old link stops working; every other admin phone is signed out.',
 				yes: 'Make a new key',
-				done: 'New admin key made · copy the new link'
+				done: 'New admin key made'
 			},
 			signedOut: 'Signed out on this browser',
 			// "· Try again" is the row's button (`accounts.retry`).
 			linkFailed: "Couldn't load the link",
 			failed: "Couldn't do that. Try again."
 		},
-		device: { laptop: 'laptop', phone: 'phone' },
 		// ADM-SH-13 (AR-29): the toast when a stashed draft comes back after sign-in.
 		// S-03 and S-02's titles, inside the admin pane (00-shell §7).
 		common: {
@@ -514,7 +492,7 @@ export const t = {
 		// A-23 §8 Processing metrics (#2099); `legend`, `part`, `trend` and `spark.open` are the metrics parts' too.
 		metrics: {
 			title: 'Processing metrics',
-			about: 'How fast songs get made, where the time goes, and what failed.',
+			about: 'From the job log, one row per attempt.',
 			aboutSummary: 'About these numbers',
 			filter: {
 				title: 'Filter',
@@ -541,18 +519,17 @@ export const t = {
 				week: 'This week',
 				inFilter: 'In this filter',
 				median: 'Median time to ready',
-				p90: (d: string) => `9 in 10 within ${d}`,
+				p90: (d: string) => `9 in 10 songs ready within ${d}`,
 				ok: 'Succeeded',
 				okOf: (a: number, b: number) => `${a} of ${b} songs`,
 				failed: 'Failed',
 				failedLine: (g: number, f: number) => `${g} songs not ready, ${f} attempts failed or retried`,
-				tooFew: 'Fewer than 10 songs: too few to trust the averages yet.',
+				tooFew: 'Under 10 songs: averages are rough',
 				pct: (p: number) => `${p}%`
 			},
 			time: {
 				title: 'Where the time goes',
 				typical: 'Typical song',
-				note: 'Striped = waiting for a worker, plus time lost to failed tries.',
 				inside: 'Inside each step',
 				step: 'Step',
 				part: 'Part',
@@ -561,8 +538,8 @@ export const t = {
 			},
 			who: {
 				title: 'By worker and by model',
-				gpuBanner: (x: string) => `The GPU splits stems ${x} times faster than the CPU workers here`,
-				gpuLine: (g: string, c: string) => `GPU: ${g}× the song's length. CPU: ${c}×.`,
+				gpuBanner: (x: string) => `GPU splits stems ${x}× faster than CPU`,
+				gpuLine: (g: string, c: string) => `GPU ${g}× song length · CPU ${c}×`,
 				perWorker: 'Per worker',
 				worker: 'Worker',
 				device: 'Device',
@@ -587,27 +564,27 @@ export const t = {
 			},
 			queue: {
 				title: 'Queue right now',
-				none: 'Nothing is being made',
+				none: 'Nothing being made',
 				started: (d: string) => `started ${d} ago`,
 				waiting: (d: string) => `waiting ${d}`
 			},
 			fails: {
 				title: 'Failures',
-				none: 'No failures in this range.',
+				none: 'No failures',
 				/** After the song's title: " · Split the voice · try 2". */
 				step: (job: string, n: number) => ` · ${job} · try ${n}`,
 				showAll: (n: number) => `Show all ${n}`,
 				more: 'Show more',
 				remake: 'Re-make',
 				queued: 'Queued',
-				toast: (title: string) => `Re-make of ${title} queued · runs after the songs people picked`,
+				toast: (title: string) => `Re-make of ${title} queued`,
 				failed: "Couldn't re-make it · Try again",
 				neverMade: (title: string) =>
 					`${title} was never made, so there is nothing to re-make · Pick it on a phone to make it`,
 				retried: 'Retried',
 				failedChip: 'Failed'
 			},
-			legend: { wait: 'Waiting (striped)', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
+			legend: { wait: 'Waiting or failed tries (striped)', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
 			part: { wait: 'Waiting', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
 			trend: {
 				title: 'Songs made per day',
@@ -633,7 +610,7 @@ export const t = {
 				perWorker: 'Jobs per worker',
 				open: 'Open the chart'
 			},
-			noMatch: 'No jobs match these filters. Try a longer date range or All workers.',
+			noMatch: 'No jobs match these filters',
 			noData: 'No songs have been made yet. Numbers show up after the first song is ready.',
 			csvToast: (f: string, n: number) => `Downloaded ${f} · ${n} attempts`,
 			csvFailed: "Couldn't download the CSV · Try again",
@@ -647,13 +624,9 @@ export const t = {
 			loading: 'Song making log',
 			sub: (artist: string, len: string, n: number) => `${artist} · ${len} long · sung ${n} times`,
 			fix: 'Fix this song',
-			cant: {
-				title: "Couldn't be made",
-				tail: 'Nothing else happens until you re-make it.',
-				nobodyOut: ' Nobody is taken out of the line.'
-			},
+			cant: { title: "Couldn't be made" },
 			now: (job: string, line: string) => (line ? `Now: ${job} · ${line}` : `Now: ${job}`),
-			nowLine: (who: string, stage: string | null) => (stage ? `${who}. Step ${stage}.` : `${who}.`),
+			nowLine: (who: string, stage: string | null) => (stage ? `${who} · step ${stage}` : who),
 			run: {
 				title: (n: number, when: string) => `Run ${n} · ${when}`,
 				ready: (d: string) => `Ready in ${d}`,
@@ -685,7 +658,7 @@ export const t = {
 				MMS_FA: 'MMS (many languages)'
 			} as Record<string, string>,
 			inside: 'Inside each step',
-			noLog: 'No timings were recorded for this song. It was made before the job log existed.',
+			noLog: 'Made before the job log',
 			gone: "That song isn't in the library any more.",
 			backTo: 'Back to Processing metrics',
 			older: (n: number) => `Show older runs (${n})`
@@ -803,11 +776,11 @@ export const t = {
 		// button already says).
 		banned: {
 			title: 'Banned songs',
-			sub: 'Nobody can queue these. Whoever tries gets a gentle ribbing on their own phone. Nobody else sees it.',
+			sub: 'Nobody can queue these',
 			group: 'Banned on this box',
-			rule: 'Matches the title and artist, not what people type, so live and remastered versions count too. A different song with the same name still plays.',
+			rule: 'Matches title and artist, so live and remastered versions count',
 			builtin: 'Built in',
-			builtinSub: 'Banned, with its own line.',
+			builtinSub: 'Has its own line',
 			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
@@ -820,7 +793,6 @@ export const t = {
 			remove: (title: string, artist: string) => `Remove ${title}, ${artist} from banned songs`,
 			search: {
 				placeholder: 'Song or artist',
-				empty: 'Type a song or an artist.',
 				noMatch: (q: string) => `No song in the library matches “${q}”.`
 			},
 			toast: {
@@ -830,7 +802,7 @@ export const t = {
 			full: "That's the most this box can ban (200).",
 			lines: {
 				group: 'What the phone says',
-				helper: 'For your bans: one line at random each time, never the same one twice in a row on a phone.',
+				helper: 'One at random for your bans',
 				label: 'New line',
 				placeholder: 'Write a new line',
 				add: 'Add line',
@@ -991,10 +963,9 @@ export const t = {
 		// A-14 §8: Network and joining.
 		network: {
 			title: 'Network and joining',
-			sub: "The address on the TV's QR, and whether phones can reach it.",
 			reach: {
 				ok: 'Phones can reach the box',
-				okLine: (t: string) => `Checked from this browser at ${t}.`,
+				okLine: (t: string) => `Checked at ${t}`,
 				no: "Phones can't reach the box",
 				noLine: (a: string) =>
 					`This browser couldn't open ${a}. Check the address and that phones are on the same Wi-Fi.`,
@@ -1004,10 +975,8 @@ export const t = {
 			checking: 'Checking…',
 			https: {
 				ok: 'Secure address (https)',
-				okLine: 'Every phone feature works.',
 				http: 'Phones join over plain http',
-				httpLine:
-					"Joining works. Phone browsers turn off Copy link and keeping the screen awake, and the TV's browser can't change key, without https.",
+				httpLine: 'Copy link, screen awake and TV key change need https',
 				fix: 'Set an https address'
 			},
 			address: {
@@ -1038,41 +1007,35 @@ export const t = {
 		storage: {
 			title: 'Storage',
 			sub: (free: string, songs: number, used: string, cap: number, disk: string) =>
-				`${free} GB left for new songs (about ${songs} songs). Songs use ${used} of the ${cap} GB cap; the disk has ${disk} GB free.`,
+				`${free} GB left (about ${songs} songs) · ${used} of ${cap} GB cap used · disk ${disk} GB free`,
 			subNoCap: (free: string, songs: number, used: string, disk: string) =>
-				`${free} GB left for new songs (about ${songs} songs). Songs use ${used} GB; the disk has ${disk} GB free.`,
-			diskFirst: 'The disk fills before the cap.',
-			low: {
-				title: 'Storage is nearly full',
-				line: (stop: number) =>
-					`New songs stop being saved at ${stop} GB left. Ready songs still play. Clear made files below, or raise the cap.`
-			},
+				`${free} GB left (about ${songs} songs) · ${used} GB used · disk ${disk} GB free`,
+			diskFirst: 'the disk fills before the cap',
+			low: { title: (stop: number) => `Storage is nearly full: new songs stop at ${stop} GB left` },
 			hiddenBy: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
 			using: 'What’s using space',
 			meter: (pct: number) => `${pct}% of the cap used`,
 			part: {
-				audio: { label: 'Original audio', note: 'Back this up. Encore never clears it.' },
-				derived: {
-					label: 'Made files (stems, mixes)',
-					note: 'Can be made again. Songs nobody sang in 90 days can go.'
-				},
-				meta: { label: 'Lyrics and song facts', note: 'Small. Back this up.' },
-				thumbs: { label: 'Thumbnails', note: 'Cache, refills by itself.' }
+				audio: { label: 'Original audio', note: 'Never cleared' },
+				derived: { label: 'Made files (stems, mixes)', note: 'Unsung for 90 days can go' },
+				meta: { label: 'Lyrics and song facts' },
+				thumbs: { label: 'Thumbnails', note: 'Cache, refills itself' }
 			},
-			tag: { backup: 'Back up', remake: 'Can be made again' },
+			// R5-110: one helper per row; the Back up chip stays (data loss).
+			tag: { backup: 'Back up' },
 			clear: {
 				group: 'Clear space',
 				row: (gb: string) => `Clear ${gb} GB of made files`,
-				help: 'Thumbnails, and stems of songs nobody sang in 90 days. They’re made again if someone picks them.',
+				help: 'Thumbnails, and stems unsung for 90 days',
 				confirmTitle: (gb: string) => `Clear ${gb} GB?`,
 				confirmBody: (n: number) =>
-					`Removes thumbnails and the made files of ${n} songs nobody sang in 90 days. Original audio and lyrics stay. Those songs take about 2 min to make again when picked.`,
+					`Removes thumbnails and the made files of ${n} songs unsung for 90 days; audio and lyrics stay.`,
 				yes: 'Clear space',
 				done: (gb: string) => `Cleared ${gb} GB`
 			},
 			cap: {
 				label: 'Cap for songs',
-				help: 'Set by ENCORE_MEDIA_MAX_GB, needs a restart',
+				help: 'Set by ENCORE_MEDIA_MAX_GB',
 				value: (gb: number) => `${gb} GB`,
 				none: 'No cap'
 			},
@@ -1086,7 +1049,7 @@ export const t = {
 		// and that the TV may turn one off (less text: §8's intro, the plate's title and the confirm's middle repeat it).
 		tvExtras: {
 			title: 'TV extras',
-			sub: 'Heavier TV effects, off by default. The TV turns one off by itself if the picture starts to stutter.',
+			sub: 'Heavier TV effects, off by default',
 			chip: { on: 'On', off: 'Off', autoOff: 'Turned off automatically' },
 			// The auto-off plate: the chip says what happened, the plate where and when.
 			autoOffWhere: (screen: string, time: string) => `${screen} · ${time}`,
@@ -1098,13 +1061,10 @@ export const t = {
 			backOn: 'Turn it back on',
 			// C-SET-01's words, for Turn it back on (a button, not a row, so it has no row to roll back).
 			saveFailed: 'Couldn’t save · Try again',
-			without: (fallback: string) => `Without it: ${fallback}`,
-			noScreen: 'No screen is connected. These switch on for the next TV that joins.',
+			noScreen: 'No screen connected',
 			confirm: {
 				title: (extra: string) => `Turn on ${extra}?`,
-				// `what` is the row's own sentence ("The moving bars…"), read mid-sentence here.
-				body: (what: string) =>
-					`It adds ${what.charAt(0).toLowerCase()}${what.slice(1)} Everything else on the TV is unchanged.`,
+				body: 'If the TV stutters, it switches this off by itself.',
 				wasOff: (time: string, screen: string) => `It was turned off at ${time} on ${screen}.`,
 				yes: 'Turn it on'
 			},
@@ -1145,23 +1105,19 @@ export const t = {
 		// A-15 §8 (#2093): where songs and lyrics come from, as the workers report it.
 		sources: {
 			title: 'Sources',
-			sub: 'Where songs and lyrics come from.',
-			audio: {
-				title: 'Audio',
-				yt: 'YouTube (yt-dlp)',
-				ytHelp: "Searches and downloads the song's audio"
-			},
+			audio: { title: 'Audio', yt: 'YouTube (yt-dlp)' },
 			yt: {
 				ok: 'YouTube downloads work',
-				okLine: (workers: string) => `${workers} checked at start.`,
-				refusal: (ago: string) => ` Last refusal ("Too Many Requests") was ${ago}; Encore retried.`,
+				history: 'Check history',
+				okLine: (workers: string) => `Checked at start by ${workers}`,
+				refusal: (ago: string) => ` · last "Too Many Requests" ${ago}, retried`,
 				fail: 'YouTube check failed',
 				failLine: (w: string) => `${w} reported:`,
 				failTail: "Downloads may fail until it's fixed. Ready songs still play."
 			},
 			lyrics: {
 				ok: 'Lyrics providers reachable',
-				okLine: 'Captions from the video, LRCmux and LRCLIB.',
+				okLine: 'Captions, LRCmux, LRCLIB · Whisper if none answer',
 				down: "Lyrics providers didn't answer",
 				downLine: 'Whisper listens to the voice instead, which is slower.'
 			},
@@ -1169,13 +1125,11 @@ export const t = {
 				title: 'Set on each worker',
 				annotate: 'Name songs with MusicBrainz',
 				offline: 'Offline mode',
-				offlineHelp: 'only files already on the box',
 				providers: 'Lyrics providers',
 				defaults: 'Defaults',
 				on: 'On',
 				off: 'Off',
 				differs: 'Differs',
-				note: 'These are env vars read when each worker starts.',
 				offlineWorker: '(offline)',
 				unknown: '–'
 			},
@@ -1218,26 +1172,22 @@ export const t = {
 		// A-16 §8 (#2094): the limits that keep workers from being swamped and the party from overflowing.
 		rules: {
 			title: 'Song-making rules',
-			sub: 'Limits that keep workers from being swamped.',
 			picking: {
 				title: 'Picking songs',
-				label: 'Songs one singer can have being made at once',
-				help: "Ready songs don't count.",
+				label: 'Songs per singer being made at once',
+				help: "Ready songs don't count",
 				noLimit: 'No limit'
 			},
 			rooms: {
 				title: 'Rooms',
 				label: 'Most phones in one party',
-				now: (here: number, cap: number, code: string) => `${here} of ${cap} in ${code} now.`,
-				help: 'A guest who scans after that sees "This party is full" on their phone; the TV shows "The party is full".',
+				now: (here: number, cap: number, code: string) => `${here} of ${cap} phones in ${code} now`,
 				env: 'Set by ENCORE_MAX_PHONES',
 				envNoLimit: "Set by the box's settings: no limit"
 			},
 			better: {
 				title: 'Better copies',
 				label: 'Re-process at higher quality',
-				help: (m: string) =>
-					`After a song is ready, make a better copy with ${m} when a worker is free. Never swaps mid-song.`,
 				which: 'Which model for better copies'
 			},
 			bulk: {
@@ -1245,9 +1195,8 @@ export const t = {
 				row: (n: number, m: string) => `Re-make ${n} songs made with ${m}`,
 				rowMany: (n: number) => `Re-make ${n} songs made with older models`,
 				rowNone: 'Re-make old songs',
-				help: "Uses today's model profile. They run after the songs people pick.",
 				confirmTitle: (n: number) => `Re-make ${n} songs?`,
-				confirmBody: 'Each song keeps playing as it is until its new copy is ready.',
+				confirmBody: "They're split again with today's profile, after the songs people pick.",
 				yes: (n: number) => `Re-make ${n} songs`,
 				done: (n: number) => `${n} re-makes queued`
 			},

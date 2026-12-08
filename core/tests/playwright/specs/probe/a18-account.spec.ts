@@ -67,7 +67,6 @@ test('A-18-AT-01: admin power on asks first, lists what it grants; Theo’s logi
 	const id = await idOf(admin, 'Theo');
 	await open(admin, id);
 	await expect(power(admin)).toHaveAttribute('aria-checked', 'false');
-	await expect(admin.getByText(p.helpOff('Theo'))).toBeVisible();
 	await shot(admin, 'a18-theo-390');
 	await power(admin).click();
 	const ask = admin.getByRole('alertdialog', { name: p.title('Theo') });
@@ -94,7 +93,7 @@ test('A-18-AT-02: off for someone else asks nothing, with Undo', async ({ world,
 	const id = await idOf(admin, 'Theo');
 	expect((await admin.request.put(`/api/admin/accounts/${id}/admin`, { data: { on: true } })).status()).toBe(200);
 	await open(admin, id);
-	await expect(admin.getByText(p.helpOn('Theo'))).toBeVisible();
+	await expect(power(admin)).toHaveAttribute('aria-checked', 'true');
 	await power(admin).click();
 	await expect(admin.getByRole('alertdialog')).toHaveCount(0);
 	await expect(power(admin)).toHaveAttribute('aria-checked', 'false');
@@ -167,7 +166,7 @@ test('A-18-AT-06: Reset password shows an 8-character code once; it is never sto
 		.getByRole('button', { name: a.resetConfirm.yes })
 		.click();
 	const sheet = admin.getByRole('dialog', { name: a.code.title('Theo') });
-	await expect(sheet).toContainText(a.code.line('Theo'));
+	await expect(sheet).toContainText(a.code.line);
 	const code = (await sheet.locator('[data-region="reset-code"]').textContent())?.trim() ?? '';
 	expect(code).toHaveLength(8);
 	await shot(admin, 'a18-code-390');
@@ -205,7 +204,7 @@ test('A-18-AT-07:Merge picks the other account, confirms, lands on A-17 without 
 	const pick = admin.getByRole('dialog', { name: a.merge.pick('Theo') });
 	await pick.getByRole('radio', { name: 'Jo' }).click();
 	const ask = admin.getByRole('alertdialog', { name: a.merge.title('Theo', 'Jo') });
-	await expect(ask).toContainText(a.merge.body('Theo', 'Jo'));
+	await expect(ask).toContainText(a.merge.body('Jo'));
 	await ask.getByRole('button', { name: a.merge.yes }).click();
 	await expect(admin).toHaveURL(/\/admin\/accounts$/);
 	await expect(admin.getByText(a.toast.merged('Jo'))).toBeVisible();

@@ -75,7 +75,7 @@ test('A-25-AT-02, AT-03: on asks first and writes once; cancel writes nothing; o
 	const confirm = page.getByRole('alertdialog', { name: k.confirm.title('Beat visualizer') });
 
 	await beat.click();
-	await expect(confirm).toContainText(k.confirm.body('The moving bars behind the lyrics.'));
+	await expect(confirm).toContainText(k.confirm.body);
 	await confirm.getByRole('button', { name: /cancel|not now/i }).click();
 	await expect(confirm).toBeHidden();
 	await expect(beat).toHaveAttribute('aria-checked', 'false');

@@ -32,7 +32,7 @@ test('A-14-AT-01: Check again says Checking…, then the browser and the box bot
 	await page.goto('/admin/network');
 	await expect(page.getByRole('heading', { level: 1, name: n.title })).toBeVisible();
 	await checks;
-	await expect(page.getByText(/^Checked from this browser at /)).toBeVisible();
+	await expect(page.getByText(/^Checked at /)).toBeVisible();
 	// The check on open toasts nothing: the chip alone says it. Only the button's pass toasts.
 	await expect(page.getByText(n.reach.ok, { exact: true })).toHaveCount(1);
 	// Held, the check shows "Checking…" once (the busy button), not on a chip as well.
@@ -43,7 +43,7 @@ test('A-14-AT-01: Check again says Checking…, then the browser and the box bot
 	await expect(page.getByText(n.checking)).toHaveCount(1);
 	release();
 	await expect(page.getByText(n.reach.ok, { exact: true }).last()).toBeVisible();
-	await expect(page.getByText(/^Checked from this browser at /)).toBeVisible();
+	await expect(page.getByText(/^Checked at /)).toBeVisible();
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a14-network-p390.png'), fullPage: true });
 });
 

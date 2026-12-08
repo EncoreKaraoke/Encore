@@ -16,15 +16,14 @@ export interface EnvWorker {
 export interface EnvRow {
 	label: string;
 	keys: EnvKey[];
-	help?: string;
 	value: string;
 	lines: { id: string; text: string }[];
 }
 
 const PROVIDERS: EnvKey[] = ['ENCORE_LRCMUX_URL', 'ENCORE_LRCLIB_URL'];
-const ROWS: { label: string; keys: EnvKey[]; help?: string }[] = [
+const ROWS: { label: string; keys: EnvKey[] }[] = [
 	{ label: so.env.annotate, keys: ['ENCORE_ANNOTATE'] },
-	{ label: so.env.offline, keys: ['ENCORE_OFFLINE'], help: so.env.offlineHelp },
+	{ label: so.env.offline, keys: ['ENCORE_OFFLINE'] },
 	{ label: so.env.providers, keys: PROVIDERS }
 ];
 

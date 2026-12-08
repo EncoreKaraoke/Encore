@@ -185,7 +185,7 @@
 	}
 	const mergeLoses = $derived(Boolean(acc?.admin && into && !into.admin));
 	const mergeBody = $derived(
-		acc && into ? a.merge.body(name, into.name) + (mergeLoses ? ` ${a.merge.losesAdmin(name)}` : '') : ''
+		acc && into ? a.merge.body(into.name) + (mergeLoses ? ` ${a.merge.losesAdmin(name)}` : '') : ''
 	);
 	// §11: removing the box's only admin login is allowed, and the confirm says Admin then needs the key.
 	const lastLogin = $derived(Boolean(acc?.lastAdminLogin));
@@ -212,7 +212,7 @@
 {:else}
 	<AdminPage
 		title={name}
-		sub={a.sub(acc.phones, acc.hasPassword, agoText(acc.lastSeen, now))}
+		sub={a.sub(acc.phones, acc.hasPassword, acc.nightsKept, agoText(acc.lastSeen, now))}
 		back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }}
 	>
 		{#snippet headExtra()}
@@ -223,14 +223,13 @@
 			<SettingsRow
 				icon={Wifi}
 				label={a.signIn.phones(name)}
-				helper={a.signIn.phonesHelp(acc.phones)}
 				disabledReason={off ?? (acc.phones === 0 ? a.noPhones : undefined)}
 				control={{
 					kind: 'destructive',
 					plain: true,
 					confirm: {
 						title: a.phonesConfirm.title(name),
-						body: a.phonesConfirm.body(acc.phones, name),
+						body: a.phonesConfirm.body(name),
 						confirmLabel: a.phonesConfirm.yes,
 						danger: true,
 						offline: Boolean(off),
@@ -241,14 +240,13 @@
 			<SettingsRow
 				icon={Key}
 				label={a.signIn.reset}
-				helper={a.signIn.resetHelp(name)}
 				disabledReason={off ?? (acc.hasPassword ? undefined : a.noPassword(name))}
 				control={{
 					kind: 'destructive',
 					plain: true,
 					confirm: {
 						title: a.resetConfirm.title(name),
-						body: a.resetConfirm.body(name),
+						body: a.resetConfirm.body,
 						confirmLabel: a.resetConfirm.yes,
 						danger: true,
 						offline: Boolean(off),
@@ -262,7 +260,6 @@
 			<SettingsRow
 				icon={Lock}
 				label={p.row}
-				helper={acc.admin ? p.helpOn(name) : p.helpOff(name)}
 				disabledReason={off ??
 					(!acc.hasPassword ? a.noLogin(name) : !acc.admin && data.via !== 'key' ? p.needsKey : undefined)}
 				control={{
@@ -273,7 +270,7 @@
 						title: p.title(name),
 						body: p.body(name),
 						bullets: [...p.grants],
-						footnote: `${p.hostNote} ${p.signsOut}`,
+						footnote: p.signsOut,
 						confirmLabel: p.yes(name),
 						offline: Boolean(off)
 					},
@@ -294,14 +291,12 @@
 			<SettingsRow
 				icon={People}
 				label={a.tidy.merge}
-				helper={a.tidy.mergeHelp}
 				disabledReason={off}
 				control={{ kind: 'navigate', href: `${self}?merge` }}
 			/>
 			<SettingsRow
 				icon={Close}
 				label={a.tidy.delete}
-				helper={a.tidy.deleteHelp}
 				disabledReason={off}
 				control={{
 					kind: 'destructive',
@@ -356,7 +351,7 @@
 	/>
 
 	<ResponsiveSheet open={code !== null} title={a.code.title(name)} onclose={() => (code = null)}>
-		<p>{a.code.line(name)}</p>
+		<p>{a.code.line}</p>
 		{#if code}<p class="code" data-region="reset-code">{code}</p>{/if}
 		{#snippet footer()}
 			<Button block onclick={() => (code = null)}>{a.code.done}</Button>

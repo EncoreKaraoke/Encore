@@ -85,7 +85,7 @@
 		<Key class="si" aria-hidden="true" />
 		<span class="txt">
 			<span class="lbl">{k.link}</span>
-			<small>{fixed ? k.fixed : k.linkHelp}</small>
+			{#if fixed}<small>{k.fixed}</small>{/if}
 		</span>
 	</span>
 	{#if !fixed}

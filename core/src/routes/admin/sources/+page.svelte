@@ -18,6 +18,7 @@
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import NeedsYouRow from '$lib/admin/parts/NeedsYouRow.svelte';
 	import ErrorLine from '$lib/admin/parts/ErrorLine.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -75,11 +76,10 @@
 	const none = $derived(!!info && !yt?.ok && !yt?.warning && (yt?.by.length ?? 0) === 0);
 </script>
 
-<AdminPage title={so.title} sub={so.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
+<AdminPage title={so.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	<SettingsGroup title={so.audio.title} radiogroup={so.audio.title}>
 		<SettingsRow
 			label={so.audio.yt}
-			helper={so.audio.ytHelp}
 			control={{ kind: 'radio', checked: true, group: 'audio', onchange: async () => {} }}
 		/>
 	</SettingsGroup>
@@ -105,12 +105,21 @@
 						{/snippet}
 					</NeedsYouRow>
 				{:else}
-					<NeedsYouRow
-						level={yt?.ok ? 'ok' : 'no'}
-						title={yt?.ok ? so.yt.ok : so.yt.fail}
-						line={so.yt.okLine(workerNames(yt?.by ?? [])) +
-							(yt?.lastRefusalAt ? so.yt.refusal(agoText(yt.lastRefusalAt, Date.now())) : '')}
-					/>
+					<!-- R5-111, P2: the check's history sits in a Details row under it, closed by default: the prototype's
+					     compact `details.drow` in a check, not a settings row. Native <details>, so Enter and Space toggle it. -->
+					<NeedsYouRow level={yt?.ok ? 'ok' : 'no'} title={yt?.ok ? so.yt.ok : so.yt.fail} line="">
+						{#snippet actions()}
+							<details class="drow">
+								<summary><span>{so.yt.history}</span><Back class="chev" aria-hidden="true" /></summary>
+								<div class="dp">
+									<p>
+										{so.yt.okLine(workerNames(yt?.by ?? [])) +
+											(yt?.lastRefusalAt ? so.yt.refusal(agoText(yt.lastRefusalAt, Date.now())) : '')}
+									</p>
+								</div>
+							</details>
+						{/snippet}
+					</NeedsYouRow>
 				{/if}
 				<NeedsYouRow
 					level={lyrics?.ok ? 'ok' : 'warn'}
@@ -121,13 +130,13 @@
 		</ul>
 	{/if}
 
-	<SettingsGroup title={so.env.title} footnote={so.env.note}>
+	<SettingsGroup title={so.env.title}>
 		{#each rows as row (row.label)}
 			<div class="envr">
 				<span class="tx">
 					<b>{row.label}</b>
 					<small>
-						{#each row.keys as key, i (key)}{i ? ', ' : ''}<code>{key}</code>{/each}{row.help ? `: ${row.help}` : ''}
+						{#each row.keys as key, i (key)}{i ? ', ' : ''}<code>{key}</code>{/each}
 					</small>
 					{#each row.lines as line (line.id)}<small class="per">{line.text}</small>{/each}
 				</span>
@@ -144,6 +153,56 @@
 		margin: 0;
 		padding: 0;
 	}
+	/* admin.css `details.drow`. */
+	.drow {
+		width: 100%;
+		min-width: 0;
+	}
+	.drow > summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap-min);
+		padding: 0 var(--enc-space-xs);
+		border-radius: var(--enc-radius-row);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		list-style: none;
+		cursor: pointer;
+	}
+	.drow > summary::-webkit-details-marker {
+		display: none;
+	}
+	.drow > summary:hover {
+		background: var(--enc-color-surface-raised);
+	}
+	.drow :global(.chev) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		transform: scaleX(-1);
+		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	.drow[open] :global(.chev) {
+		transform: rotate(-90deg);
+	}
+	.dp {
+		padding: var(--enc-space-xs) var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-sunken);
+	}
+	.dp p {
+		margin: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.drow :global(.chev) {
+			transition: none;
+		}
+	}
+	:global(html[data-motion='reduce']) .drow :global(.chev) {
+		transition: none;
+	}
 	.tail {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
@@ -156,6 +215,10 @@
 		gap: var(--enc-space-md);
 		min-height: var(--enc-size-row);
 		padding: var(--enc-space-xs) var(--enc-space-base);
+	}
+	/* admin.css's border-box `.setr`: a row's divider is inside its 64 px, not added to it. */
+	.envr + .envr {
+		min-height: calc(var(--enc-size-row) - var(--enc-border-hairline));
 	}
 	.tx {
 		display: grid;

@@ -122,7 +122,7 @@
 	const kindLabel = (k: NetworkInfo['options'][number]['kind']) => n.address[k];
 </script>
 
-<AdminPage title={n.title} sub={n.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
+<AdminPage title={n.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if failed}
 		<p role="alert">
 			{n.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{n.retry}</Button>
@@ -154,7 +154,7 @@
 				{/snippet}
 			</NeedsYouRow>
 			{#if info.https}
-				<NeedsYouRow level="ok" title={n.https.ok} line={n.https.okLine} />
+				<NeedsYouRow level="ok" title={n.https.ok} line="" />
 			{:else}
 				<NeedsYouRow level="warn" title={n.https.http} line={n.https.httpLine}>
 					{#snippet detail()}

@@ -93,7 +93,7 @@ test('A-17 (#2096): the key turns Theo’s admin power on, asking first and sign
 	const admin = await adminPage(browser, world, withKey);
 	// AT-03: the row opens Theo's account.
 	await expect(row(admin, 'Theo').getByRole('link')).toHaveAttribute('href', /\/admin\/accounts\/[^/]+$/);
-	await expect(row(admin, 'Theo')).toContainText(t.admin.accounts.meta(1, true, 0));
+	await expect(row(admin, 'Theo')).toContainText(t.admin.accounts.meta(1, true, ''));
 	const power = powerOf(admin, 'Theo');
 	await expect(power).toHaveAttribute('aria-checked', 'false');
 	await shot(admin, 'a17-390');

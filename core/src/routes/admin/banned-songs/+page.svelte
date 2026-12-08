@@ -278,9 +278,7 @@
 		oninput={search}
 		onclear={() => search('')}
 	/>
-	{#if !q.trim()}
-		<p class="rule">{b.search.empty}</p>
-	{:else if hits && hits.length === 0}
+	{#if q.trim() && hits && hits.length === 0}
 		<p class="rule">{b.search.noMatch(q.trim())}</p>
 	{:else if hits}
 		<ul class="list">

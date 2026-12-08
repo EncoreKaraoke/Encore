@@ -1,5 +1,6 @@
 <script lang="ts">
 	// C7 Singer chip (02 C7): the slot colour always beside the name (DS-06).
+	import type { Snippet } from 'svelte';
 	import { t } from '$lib/copy';
 	import type { PersonView } from '$lib/party/types';
 	import { personInitial, slotColour } from './singer';
@@ -11,9 +12,19 @@
 		showHost?: boolean;
 		truncate?: boolean;
 		blank?: boolean;
+		/** Tags inside the chip, after the name (A-17's ADMIN, as the prototype's `chip(id, tags)`). */
+		children?: Snippet;
 	}
 
-	let { person, size, you = false, showHost = false, truncate = false, blank = false }: SingerChipProps = $props();
+	let {
+		person,
+		size,
+		you = false,
+		showHost = false,
+		truncate = false,
+		blank = false,
+		children
+	}: SingerChipProps = $props();
 
 	const name = $derived(blank ? t.singer.blank : you ? t.singer.you : person.name);
 </script>
@@ -31,6 +42,7 @@
 	<span class="name" class:sr-only={blank}>{name}</span>
 	{#if person.away && !blank}<span class="away-word">{t.singer.away}</span>{/if}
 	{#if showHost && person.isHost && !blank}<span class="host">{t.singer.host}</span>{/if}
+	{@render children?.()}
 </span>
 
 <style>

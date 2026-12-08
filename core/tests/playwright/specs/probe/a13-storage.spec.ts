@@ -55,8 +55,7 @@ test('A-13-AT-02, AT-03: the low box says so in a banner, with who hid it from t
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/storage?state=storagelow');
-	await expect(page.getByText(st.low.title)).toBeVisible();
-	await expect(page.getByText(st.low.line(1))).toBeVisible();
+	await expect(page.getByText(st.low.title(1))).toBeVisible();
 	await expect(page.getByText(/^Hidden on phones by/)).toHaveCount(0);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a13-low-p390.png'), fullPage: true });
 	await page.goto('/admin/storage?state=hidden');

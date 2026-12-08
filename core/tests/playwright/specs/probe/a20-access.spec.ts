@@ -92,7 +92,7 @@ test.describe('a minted key', () => {
 		await open(page);
 		await expect(page.getByText(a.all.open(2))).toBeVisible();
 		await page.getByRole('button', { name: new RegExp(`^${a.all.everywhere}`) }).click();
-		await expect(page.getByRole('alertdialog')).toContainText(a.everywhere.body(2, t.admin.device.phone));
+		await expect(page.getByRole('alertdialog')).toContainText(a.everywhere.body(2));
 		await confirm(page, a.everywhere.yes);
 		await expect(page).toHaveURL(/\/admin\/sign-in$/);
 		await expect(page.getByText(t.admin.signIn.expiredTitle)).toHaveCount(0);
