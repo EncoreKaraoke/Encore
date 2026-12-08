@@ -12,7 +12,7 @@ import { roomGate } from './rooms/room-gate';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
-import { openDb, defaultDbPath, dataDir, type DB } from './db/index';
+import { openDb, defaultDbPath, type DB } from './db/index';
 import { runMigrations, hydrate } from './db/migrate';
 import { entryOfRow, sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
@@ -27,43 +27,20 @@ import { spotifySearch } from './media/spotify';
 import { ytDlpSearch } from './media/ytdlp';
 import { MediaRepository, hydrateMediaCatalog } from './media/repository';
 import { migrateStorageLayout } from './media/migrate-layout';
-import {
-	retentionCapBytes,
-	planRecompress,
-	recompressLegacyStems,
-	ffmpegTranscoder,
-	planEviction,
-	evictionCandidates,
-	evictUnlessKept,
-	derivedBytesOfAll,
-	editRefsByMedia,
-	staleStemsOnDisk,
-	transcodeDiagnostics
-} from './media/retention';
-import { needsLyricsBackfill, BACKFILL_PRIORITY } from './jobs/backfill';
-import { backfillVocalsRefs } from './media/vocals-backfill';
+import { staleStemsOnDisk } from './media/retention';
 import { ffmpegLoudnessProbe, isDigitalSilence } from './media/loudness';
 import { safeMediaPath } from './media/local-files';
 import { guideMixKey, mediaRoot } from './media/paths';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { markLyricsQueued, reportTerminalFailure } from './jobs/process';
+import { reportTerminalFailure } from './jobs/process';
 import { reconcileStrandedGates } from './jobs/gate-reconcile';
 import { deadTurns, DeadTurnWatch, type DeadTurn } from './jobs/dead-turns';
 import { cancelJobsForMedia } from './jobs/cancel';
 import { reprioritizeProcessForMedia } from './jobs/reprioritize-process';
 import { prepareTurn } from './jobs/start-process';
-import {
-	readSidecarInOrder,
-	updateSidecar,
-	sidecarFromMedia,
-	rebuildIndexFromMeta,
-	backfillSidecars,
-	sweepSidecarTemps,
-	canonicalsOf,
-	readAllSidecars
-} from './media/sidecar';
+import { updateSidecar, sidecarFromMedia, canonicalsOf } from './media/sidecar';
 import { media as mediaTable } from './db/schema';
 import { eq } from 'drizzle-orm';
 import { createPopularityTracker, type PopularityTracker } from './media/popularity';
@@ -100,6 +77,7 @@ import { WorkerRegistry } from './jobs/registry';
 import { WorkerHub } from './jobs/worker-hub';
 import { clearLeftoverTests } from './jobs/worker-test';
 import { runBootMaintenance, type BootTask } from './boot-maintenance';
+import { bootPasses } from './boot-passes';
 import { publishQueue, reconcileOnReady } from './realtime/player';
 import { orderingOf, syncEvent, type HubDeps, type Publish } from './realtime/hub';
 import { resolveMediaStoreConfig, LocalMediaStore, type MediaStore, type MediaStoreConfig } from './media/store';
@@ -108,7 +86,6 @@ import { PendingDeletes, finishDelete } from './media/library-manage';
 import { serialScan, watchLibrary } from './media/library-watch';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
-import { slicer } from './slice';
 import { nextPlayable } from './rotation';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
@@ -251,24 +228,6 @@ function buildMediaStore(): { store: MediaStore; config: MediaStoreConfig } {
 	return { store: new LocalMediaStore(), config };
 }
 
-/** Test-only (#1490): with ENCORE_TEST_BROWSE_SYNC_HOLD set, the browse sync waits after its read until that file
- * appears in DATA_DIR, so a probe can land renames mid-pass on any runner. It lets go on its own after
- * BROWSE_SYNC_HOLD_MS, so a core that never gets the file still runs its later boot tasks. */
-const BROWSE_SYNC_HOLD_MS = 60_000;
-async function browseSyncTestHold(): Promise<void> {
-	const name = process.env.ENCORE_TEST_BROWSE_SYNC_HOLD;
-	if (!name) return;
-	console.log('[core] browse index sync held for a test');
-	const until = Date.now() + BROWSE_SYNC_HOLD_MS;
-	while (!existsSync(join(dataDir(), name))) {
-		if (Date.now() >= until) {
-			console.warn(`[core] browse index sync hold timed out after ${BROWSE_SYNC_HOLD_MS / 1000} s, going on`);
-			return;
-		}
-		await new Promise((r) => setTimeout(r, 20));
-	}
-}
-
 // The singleton's slot is app-key.ts's, so a module this one imports can peek at it without importing app.ts (#3906).
 /** Idempotent — repeated calls return the same instance. */
 export function getApp(): EncoreApp {
@@ -401,11 +360,9 @@ export function getApp(): EncoreApp {
 		console.warn(`[core] dead-turn census skipped: ${(err as Error).message}`);
 	}
 
-	// ONE probe for the whole app, so a stem silent enough to refuse at publish time is silent enough to refuse a guide link. Declared ABOVE the boot passes and the hub that close over it: below them it is only initialised in time because every pass awaits first, which is a microtask-ordering accident rather than a guarantee.
+	// ONE probe for the whole app, so a stem silent enough to refuse at publish time is silent enough to refuse a guide link.
 	const loudness = ffmpegLoudnessProbe();
 
-	// Declared ABOVE the boot passes for the same reason `loudness` is: the library-scan pass closes over it,
-	// and reaching it through the app literal below would only work by microtask-ordering accident.
 	const localLibrary = new LocalLibrary();
 	const probeMedia = ffmpegMediaProbe();
 	// An unchanged file is not probed again (#1657).
@@ -441,202 +398,19 @@ export function getApp(): EncoreApp {
 		}
 	});
 
-	// Each pass is ISOLATED: one throwing must not skip the rest, and its failure must be NAMED rather than folded into one catch that cannot say which pass died.
-	const bootTasks: BootTask[] = [
-		{
-			name: 'sidecar restore + backfill',
-			run: async () => {
-				// Both directions, which is what makes the volume portable: drop it on a new box, or delete the SQLite file, and the library comes back.
-				const restored = await rebuildIndexFromMeta({
-					hasMedia: (id) => mediaById.has(id),
-					// The row only: the song came from its sidecar, and the browse sync below writes its canonicals and tags.
-					upsert: (m) => {
-						mediaById.set(m.id, m);
-						mediaRepo.indexRow(m);
-					}
-				});
-				if (restored > 0) console.log(`[core] restored ${restored} media from sidecars in meta/`);
-				const written = await backfillSidecars(mediaRepo.all(), Date.now());
-				if (written > 0) console.log(`[core] backfilled ${written} sidecars into meta/`);
-				const swept = await sweepSidecarTemps(Date.now());
-				if (swept > 0) console.log(`[core] removed ${swept} leftover sidecar temp files from meta/`);
-			}
-		},
-		{
-			name: 'browse index sync',
-			run: async () => {
-				// Its own pass because backfilling a sidecar does not go through upsert, so without it browse only sees songs touched since the process started.
-				let indexed = 0;
-				// One SQLite write per song, so a large library is synced in slices (#1297): 3,000 held the loop 12 s.
-				const letIn = slicer();
-				const snapshots = await readAllSidecars();
-				await browseSyncTestHold();
-				for (const snapshot of snapshots) {
-					await letIn();
-					// Read again in the song's write-queue turn, and apply before any other await: a rename made while
-					// the pass yielded is then either read here or written after this (#1305 review).
-					const sc = (await readSidecarInOrder(snapshot.id)) ?? snapshot;
-					const canonical = canonicalsOf(sc);
-					mediaRepo.setCanonical(sc.id, canonical);
-					// The tag index too, as a sidecar write does: the restore above writes the row alone (#2614).
-					if (sc.library.tags.length) mediaRepo.setTags(sc.id, 'tag', sc.library.tags);
-					// The RUNTIME map too, not just the index: hydrate ran synchronously while this pass is async, so DB-only mirroring leaves in-memory Media without canonicals for the process's life. Patch ONLY these fields — a wholesale replace undoes an entry that flipped to processing since hydrate.
-					const live = mediaById.get(sc.id);
-					if (live) {
-						if (canonical.artist) live.artistCanonical = canonical.artist;
-						if (canonical.title) live.titleCanonical = canonical.title;
-					}
-					indexed++;
-				}
-				if (indexed > 0) console.log(`[core] browse index synced from ${indexed} sidecars`);
-			}
-		},
-		{
-			// Up for grabs picks from the catalog, which the two passes above have only now filled and titled: a pick made
-			// earlier in boot was empty or showed raw titles, and is reused for a minute. Pick afresh and tell the room (#2636).
-			name: 'up for grabs after the library',
-			run: async () => app.publish(roomSyncOf(app, true))
-		},
-		{
-			name: 'guiding-track backfill',
-			// Set ENCORE_VOCALS_BACKFILL=0 to skip.
-			enabled: () => process.env.ENCORE_VOCALS_BACKFILL !== '0',
-			run: async () => {
-				// Pure filesystem work — nothing to queue, nothing competing with a live process. A silent stem is counted but deliberately NOT linked.
-				const res = await backfillVocalsRefs(mediaById.values(), {
-					resolve: (ref) => safeMediaPath(ref),
-					exists: (abs) => existsSync(abs),
-					measure: async (abs) => {
-						const reading = await loudness(abs);
-						if (!reading) return 'unknown'; // no ffmpeg — cannot judge, do not pretend to
-						return isDigitalSilence(reading) ? 'silent' : 'audible';
-					},
-					link: (id, ref) => {
-						// Runtime map AND the durable index: the first is what the player reads, the second survives a restart.
-						const live = mediaById.get(id);
-						if (!live) return;
-						live.vocalsRef = ref;
-						mediaRepo.upsert(live);
-					}
-				});
-				if (res.linked > 0) console.log(`[core] guiding track: linked the vocals stem for ${res.linked} song(s)`);
-				if (res.unmeasured > 0) {
-					// Named separately from `linked`: trusted, not verified. Two causes an operator must tell apart — no ffmpeg on PATH, or a stripped build that cannot demux this format.
-					console.log(
-						`[core] guiding track: linked ${res.unmeasured} song(s) WITHOUT a loudness check —` +
-							' no usable probe (ffmpeg missing, or a build with no AAC/FLAC demuxer).' +
-							' Set FFMPEG_BIN to a full ffmpeg; until then a silent stem cannot be detected'
-					);
-				}
-				if (res.silent > 0) {
-					console.log(
-						`[core] guiding track: ${res.silent} song(s) have a SILENT vocals stem — not linked, re-process to fix`
-					);
-				}
-				if (res.missing > 0) {
-					console.log(
-						`[core] guiding track: ${res.missing} processed song(s) have no vocals stem on disk (re-process to add one)`
-					);
-				}
-			}
-		},
-		{
-			name: 'lyrics backfill',
-			// Set ENCORE_LYRICS_BACKFILL=0 to skip (e.g. mid-party on a slow box).
-			enabled: () => process.env.ENCORE_LYRICS_BACKFILL !== '0',
-			run: async () => {
-				// LOWEST priority, so a singer's live process always jumps the whole backfill queue; dedup on (mediaId, jobType) makes a restart idempotent.
-				const need = needsLyricsBackfill(mediaById.values());
-				for (const id of need) {
-					jobs.enqueue(id, 'align', BACKFILL_PRIORITY, Date.now());
-					markLyricsQueued(id, mediaById);
-				}
-				if (need.length > 0) {
-					console.log(
-						`[core] lyrics backfill: queued ${need.length} align job(s) for already-processed songs` +
-							' (lowest priority; ENCORE_LYRICS_BACKFILL=0 to skip)'
-					);
-					app.workerHub.dispatch();
-				}
-			}
-		},
-		{
-			name: 'recompress legacy stems',
-			run: async () => {
-				// In place, since the bytes are already here: no download and no Demucs run. Eviction is the wrong tool — it would drop those songs until re-processed.
-				const targets = planRecompress(mediaRepo.all());
-				if (targets.length === 0) return;
-				const rc = await recompressLegacyStems(targets, ffmpegTranscoder());
-				// Always report: converting NOTHING and failing everything must not look like having nothing to do.
-				console.log(
-					`[core] recompress: ${rc.converted}/${targets.length} legacy stems converted, ` +
-						`${(rc.bytesBefore / 1e6).toFixed(1)} MB → ${(rc.bytesAfter / 1e6).toFixed(1)} MB ` +
-						`(reclaimed ${((rc.bytesBefore - rc.bytesAfter) / 1e6).toFixed(1)} MB)` +
-						(rc.skipped ? `, ${rc.skipped} skipped` : '') +
-						(rc.failed ? `, ${rc.failed} FAILED — ${transcodeDiagnostics.lastError || 'ffmpeg unavailable'}` : '')
-				);
-				// Through upsert, so the sidecar follows.
-				for (const [mediaId, ref] of rc.newRefs) {
-					const live = mediaById.get(mediaId);
-					if (live && live.instrumentalRef !== ref) {
-						live.instrumentalRef = ref;
-						mediaRepo.upsert(live);
-					}
-				}
-			}
-		},
-		{
-			name: 'derived eviction',
-			// Unset by default — a party box must not silently delete.
-			enabled: () => retentionCapBytes() !== null,
-			run: async () => {
-				// `audio/` and `meta/` are never candidates.
-				const cap = retentionCapBytes();
-				if (cap === null) return;
-				const ready = mediaRepo.listReady();
-				// One listing of the fix documents for the whole pass: one per song was quadratic (#1279 review).
-				const edits = editRefsByMedia();
-				// Counted in slices, so phones and the TV are answered while a large library is counted (#1297).
-				const sizes = await derivedBytesOfAll(ready, edits);
-				// The sidecar read waits behind a Keep still in the queue.
-				const { candidates, kept, keptBytes } = await evictionCandidates(
-					ready,
-					sizes,
-					playlists.lastAddedByOrigin(),
-					readSidecarInOrder
-				);
-				// Never strip a process out from under a live or queued entry: hydrate() restored the queue BEFORE this pass, so a restart mid-party with the cap set would otherwise evict the playing song. Kept songs are never evicted either.
-				const protectedIds = new Set<string>([...entries.map((e) => e.mediaId), ...kept]);
-				const currentMediaId = playback ? entries.find((e) => e.id === playback.currentEntryId)?.mediaId : undefined;
-				if (currentMediaId) protectedIds.add(currentMediaId);
-				const doomed = planEviction(candidates, cap, protectedIds);
-				let freed = 0;
-				let evicted = 0;
-				for (const id of doomed) {
-					const live = mediaById.get(id);
-					if (!live) continue;
-					const bytes = await evictUnlessKept(live, { jobs, upsert: (m) => mediaRepo.upsert(m), edits });
-					if (bytes === null) continue; // kept since the plan was made
-					freed += bytes;
-					evicted++;
-					// `canceled` is the quiet exit: open phones settle the song to not made and re-read Library.
-					app.publish({ type: 'media:status', mediaId: id, status: 'canceled', pct: 0 });
-				}
-				if (evicted > 0) {
-					console.log(
-						`[core] retention: evicted derived artifacts for ${evicted} songs, freed ${(freed / 1e6).toFixed(1)} MB (cap ${(cap / 1e9).toFixed(1)} GB)`
-					);
-				}
-				if (keptBytes > 0.9 * cap) {
-					console.warn(
-						`[core] retention: kept songs use ${(keptBytes / 1e9).toFixed(1)} of ${(cap / 1e9).toFixed(1)} GB; none of them is evicted` +
-							(doomed.length ? `, so these unkept songs went instead: ${doomed.join(', ')}` : '')
-					);
-				}
-			}
-		},
-		{ name: 'local library scan', run: scanLocalLibrary }
-	];
+	// The passes read the app only through these lambdas, and only once they run, after the literal below is built.
+	const bootTasks: BootTask[] = bootPasses({
+		mediaById,
+		mediaRepo,
+		jobs,
+		playlists,
+		loudness,
+		queued: { entries, playback },
+		scanLocalLibrary,
+		publish: (e) => app.publish(e),
+		roomSync: () => roomSyncOf(app, true),
+		dispatch: () => app.workerHub.dispatch()
+	});
 
 	// Detached — boot must not wait on it. Per-pass isolation lives in runBootMaintenance.
 	void runBootMaintenance(bootTasks, (msg) => console.warn(`[core] ${msg}`));

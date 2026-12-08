@@ -1,8 +1,8 @@
 // Per-pass ISOLATION runner for the boot library-maintenance chain: runs each enabled task in order,
 // and if one throws, logs a NAMED warning and continues to the next — one pass's failure never skips
-// the rest, and never looks identical to a pass that had nothing to do. Task bodies stay in app.ts
-// (they close over the runtime catalog, job repo, and app); only the isolation contract lives here,
-// provable without standing up getApp().
+// the rest, and never looks identical to a pass that had nothing to do. Task bodies live in boot-passes.ts
+// (they take the runtime catalog, job repo and the app's sinks as deps); only the isolation contract lives
+// here, provable without standing up getApp().
 
 export interface BootTask {
 	/** Human name, printed in the failure note so the operator knows WHICH pass died. */
