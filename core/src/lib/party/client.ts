@@ -98,6 +98,13 @@ const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({
 
 const hasDocument = () => typeof document !== 'undefined';
 
+declare const __ENCORE_FIXTURES__: boolean | undefined;
+/** Fixture builds only: a hook a test sets to see each batch the client applies (TV-60's `ws-burst.perf.ts`). */
+const onApplied = () =>
+	typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+	__ENCORE_FIXTURES__ &&
+	(globalThis as { encOnApply?: () => void }).encOnApply?.();
+
 /** Close codes that end the socket for good on each channel, and the state each leaves (#2265). Any other code
  *  reconnects. */
 const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connection>>> = {
@@ -160,6 +167,7 @@ export class PartyClient {
 				this.#applyBatch(batch as Delta[]);
 			}
 			this.#o.store.rev = this.#rev;
+			onApplied();
 		});
 	}
 

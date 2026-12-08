@@ -1,5 +1,6 @@
-// TV-58 (04 §11): text is measured once and cached. `getBoundingClientRect` is wrapped on `Element` and `Range`
-// before the page's own code. At each CPU rate, over 60 s of `theo` after the first line, every call falls in a batch
+// TV-58 (04 §11): text is measured once and cached. Every layout read is wrapped before the page's own code:
+// `getBoundingClientRect` and `getClientRects` on `Element` and `Range`, and the `offset*`, `scroll*` and `client*`
+// box getters. At each CPU rate, over 60 s of `theo` after the first line, every call falls in a batch
 // (the calls one task makes) with a trigger of its own (TVS-15): a change to the lyric stack, as a row mounts one
 // line ahead and is measured once. Never per frame.
 import { test, expect } from '../../world/fixtures';
@@ -24,21 +25,52 @@ function countRects() {
 	const R: Rects = { on: false, batches: [], rows: [], wipes: 0 };
 	(window as unknown as { __rects: Rects }).__rects = R;
 	let open: { at: number; calls: number } | null = null;
-	for (const proto of [Element.prototype, Range.prototype]) {
-		const read = proto.getBoundingClientRect;
-		proto.getBoundingClientRect = function (this: Element & Range) {
-			if (R.on) {
-				if (!open) {
-					open = { at: performance.now(), calls: 0 };
-					R.batches.push(open);
-					// The batch closes with the task: the next task's calls are another batch.
-					setTimeout(() => (open = null), 0);
+	const hit = () => {
+		if (!R.on) return;
+		if (!open) {
+			open = { at: performance.now(), calls: 0 };
+			R.batches.push(open);
+			// The batch closes with the task: the next task's calls are another batch.
+			setTimeout(() => (open = null), 0);
+		}
+		open.calls++;
+	};
+	// Every read that forces layout to answer: the rect calls, and the box getters.
+	for (const proto of [Element.prototype, Range.prototype])
+		for (const name of ['getBoundingClientRect', 'getClientRects'] as const) {
+			const read = proto[name] as (this: unknown) => unknown;
+			(proto as unknown as Record<string, unknown>)[name] = function (this: unknown) {
+				hit();
+				return read.call(this);
+			};
+		}
+	const boxes: [object, string[]][] = [
+		[HTMLElement.prototype, ['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft']],
+		[
+			Element.prototype,
+			[
+				'scrollWidth',
+				'scrollHeight',
+				'scrollTop',
+				'scrollLeft',
+				'clientWidth',
+				'clientHeight',
+				'clientTop',
+				'clientLeft'
+			]
+		]
+	];
+	for (const [proto, names] of boxes)
+		for (const name of names) {
+			const d = Object.getOwnPropertyDescriptor(proto, name)!;
+			Object.defineProperty(proto, name, {
+				...d,
+				get(this: unknown) {
+					hit();
+					return d.get!.call(this);
 				}
-				open.calls++;
-			}
-			return read.call(this);
-		};
-	}
+			});
+		}
 	// A lit row's wipe starting: the song clock moving, which the stack changes alone are too rare to show.
 	const animate = Element.prototype.animate;
 	Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
