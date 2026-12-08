@@ -165,9 +165,8 @@ export class NightLog {
 			this.#next.set(r.id, r.next!);
 	}
 
-	#setNext(roomId: string, id: string | null, db: Pick<DB, 'update'> = this.#db): void {
-		if (id) this.#next.set(roomId, id);
-		else this.#next.delete(roomId);
+	/** Writes `rooms.next_night_id`; the caller updates `#next` once the write has committed (#4061). */
+	#writeNext(roomId: string, id: string | null, db: Pick<DB, 'update'> = this.#db): void {
 		db.update(rooms).set({ nextNightId: id }).where(eq(rooms.id, roomId)).run();
 	}
 
@@ -225,6 +224,7 @@ export class NightLog {
 			this.#holdPartner(turn.entryId, turn.partnerSingerId, turn.partnerPersonId ?? null, turn.endedAt);
 			turn = { ...turn, partnerSingerId: null, partnerPersonId: null };
 		} else this.#unkeptPartners.delete(turn.entryId);
+		let tookNext = false;
 		this.#db.transaction((tx) => {
 			const last = tx
 				.select()
@@ -244,7 +244,8 @@ export class NightLog {
 			} else {
 				// The id the snapshot already named for this night, if it named one (`nightOf`).
 				nightId = this.#next.get(turn.roomId) ?? ulid(turn.startedAt);
-				if (this.#next.has(turn.roomId)) this.#setNext(turn.roomId, null, tx);
+				tookNext = this.#next.has(turn.roomId);
+				if (tookNext) this.#writeNext(turn.roomId, null, tx);
 				// D-35: `tonight` is the route's, so a stored night never takes it.
 				if (nightId === TONIGHT_NIGHT_ID) nightId = ulid(turn.startedAt);
 				// The night's very first song, stopped by End the night: the close came before this row existed, so it is
@@ -295,6 +296,7 @@ export class NightLog {
 				.get()!;
 			tx.update(performances).set({ cheers: people }).where(eq(performances.id, id)).run();
 		});
+		if (tookNext) this.#next.delete(turn.roomId);
 	}
 
 	#owns(owner: HistoryOwner) {
@@ -605,12 +607,10 @@ export class NightLog {
 		// Read against the close before this one, so a night that close ended is never this one.
 		const id = this.currentNight(roomId, at - 1);
 		const named = this.#next.get(roomId);
-		this.#closedAt.set(roomId, at);
-		this.#closedBy.set(roomId, by);
 		const ended = { closedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null };
-		// One transaction, so a crash never clears the named id without writing its row (#4061).
+		// One transaction, and memory follows only once it commits, so a failed close keeps the named id (#4061).
 		this.#db.transaction((tx) => {
-			if (named) this.#setNext(roomId, null, tx);
+			if (named) this.#writeNext(roomId, null, tx);
 			if (id)
 				tx.update(nights)
 					.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, ...ended })
@@ -625,6 +625,9 @@ export class NightLog {
 					.run();
 			}
 		});
+		this.#closedAt.set(roomId, at);
+		this.#closedBy.set(roomId, by);
+		this.#next.delete(roomId);
 		// What Delete history or Keep off kept only for tonight goes now (D-35).
 		this.#settle(at);
 	}
@@ -699,7 +702,10 @@ export class NightLog {
 		const current = this.currentNight(roomId, now);
 		if (current) return current;
 		let next = this.#next.get(roomId);
-		if (!next) this.#setNext(roomId, (next = ulid(now)));
+		if (!next) {
+			this.#writeNext(roomId, (next = ulid(now)));
+			this.#next.set(roomId, next);
+		}
 		return next;
 	}
 
