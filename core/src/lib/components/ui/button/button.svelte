@@ -6,9 +6,9 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
 	export const encButtonVariants = tv({
-		// The weight as `font-(--…)`: tailwind-merge reads `font-enc-bold` as a family and drops `font-sign` for it.
+		// The weight as `font-(--…)`: tailwind-merge reads a weight name it does not know (`font-regular`) as a family and drops `font-sign` for it.
 		// The icon-to-label gap is `sm`, as the prototype's `.btn`.
-		base: 'inline-flex items-center justify-center gap-enc-sm rounded-enc-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-enc-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-enc-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
+		base: 'inline-flex items-center justify-center gap-sm rounded-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
 		variants: {
 			variant: {
 				primary:
@@ -27,14 +27,14 @@
 				// The length form, because tailwind-merge reads the named type size as a colour and drops the variant's. A
 				// type size also drops the base's `leading-[1.1]` in tailwind-merge, so each size that sets one sets it again.
 				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)] leading-[1.1]',
-				tap: 'min-h-enc-tap px-enc-md',
+				tap: 'min-h-tap px-md',
 				// The prototype's `.btn.mini`: a 44 px row of small controls, such as Singing's End song and Key and guide.
 				// `!` for the same reason as `icon` below.
-				mini: 'min-h-tap-min! py-0! px-enc-md! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]',
-				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-enc-xs`, so it keeps them, and they
+				mini: 'min-h-tap-min! py-[0]! px-md! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]',
+				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-xs`, so it keeps them, and they
 				// made an icon button 48 × 56 where the prototype's is a 48 px circle. Its glyph is the prototype's `.ibtn svg`,
 				// icon-sm, a step under a labelled button's.
-				icon: 'size-enc-tap min-h-enc-tap! p-0! [&_svg]:size-icon-sm'
+				icon: 'size-tap min-h-tap! p-[0]! [&_svg]:size-icon-sm'
 			},
 			block: { true: 'w-full' }
 		},

@@ -110,7 +110,7 @@
 			</p>
 		{:else if !info}
 			<ul class="list" aria-busy="true">
-				{#each [0, 1, 2, 3] as i (i)}<li><Skeleton class="h-10 w-full" /></li>{/each}
+				{#each [0, 1, 2, 3] as i (i)}<li><Skeleton class="h-tap-min w-full" /></li>{/each}
 			</ul>
 		{:else}
 			<ul class="list">

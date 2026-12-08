@@ -177,7 +177,7 @@
 			{b.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{b.retry}</Button>
 		</p>
 	{:else if !info}
-		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-16 w-full" /></div>{/each}
+		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-row w-full" /></div>{/each}
 	{:else}
 		<SettingsGroup title={b.group}>
 			<ul class="list">

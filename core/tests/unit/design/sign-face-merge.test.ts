@@ -1,5 +1,5 @@
-// The sign face survives cn() (02 §3): `cn` is plain tailwind-merge, which reads a named weight like `font-enc-bold` as
-// a font FAMILY and drops `font-sign` for it, so a label silently renders in the body face. Every class string in src/
+// The sign face survives cn() (02 §3): `cn` is plain tailwind-merge, which reads a weight name it does not know, like
+// our `font-regular`, as a font FAMILY and drops `font-sign` for it, so a label silently renders in the body face. Every class string in src/
 // that names the sign face is run through cn() here, as Button's tv() and ToggleGroup.Item do with theirs.
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -17,8 +17,9 @@ function files(dir: string): string[] {
 	});
 }
 
-test('the trap: tailwind-merge drops font-sign for font-enc-bold, and keeps it for font-(--enc-font-weight-bold)', () => {
-	expect(cn('font-sign font-enc-bold')).toBe('font-enc-bold');
+test('the trap: tailwind-merge drops font-sign for font-regular, and keeps it for font-(--enc-font-weight-bold)', () => {
+	expect(cn('font-sign font-regular')).toBe('font-regular');
+	expect(cn('font-sign font-bold')).toBe('font-sign font-bold');
 	expect(cn('font-sign font-(--enc-font-weight-bold)')).toBe('font-sign font-(--enc-font-weight-bold)');
 });
 

@@ -33,6 +33,7 @@ import {
 import type { FixtureTvFacts } from '$lib/server/fixture-tv';
 import { TV_TIMINGS, tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import type { Phase } from '$lib/contract';
+import songColours from './fixture-song-colours.json';
 import type { EndedPage } from '$lib/server/fixture-fault';
 import type { EndedState } from '$lib/contract/night';
 import { buildChecks, forGuest } from '$lib/server/checks/build';
@@ -180,9 +181,10 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	// G-28's prototype asks for a duet at Theo's: `#who/islands` (01 §7.1).
 	if (at === 'theo') addIslands(snapshot);
 	// D-44 Song colours (#2558): Theo's song has a picture, so T-04's budget and paint checks run with the wash on.
-	// No onsets or energy: the beat itself stays the room's hue, as a song with no record.
+	// No onsets or energy: the beat itself stays the room's hue, as a song with no record. The palette is the worker's
+	// sidecar data, so it lives in JSON as the sidecar does, not as a colour in code (DS-16).
 	if (at === 'theo' && snapshot.now)
-		snapshot.now.beat = { bpm: null, onsetsMs: [], energy: [], palette: ['#7a2a8c', '#155e75', '#8a4b12'] };
+		snapshot.now.beat = { bpm: null, onsetsMs: [], energy: [], palette: [...songColours.theo] };
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
 	if (at === 'finale' && snapshot.now) {
 		const here = snapshot.people.filter((p) => p.here).length;

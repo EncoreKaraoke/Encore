@@ -34,15 +34,15 @@
 	const name = $derived(names[Math.max(0, Math.min(names.length - 1, middle + value))]);
 	const step = (d: number) => onchange(Math.max(min, Math.min(max, value + d)));
 	const btn =
-		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-0 text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-enc-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed [&_svg]:size-icon-sm';
+		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-[0] text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed [&_svg]:size-icon-sm';
 </script>
 
-<div class="stepper grid gap-enc-2xs">
+<div class="stepper grid gap-2xs">
 	<div
 		role="group"
 		aria-label={t.turn.key.group}
 		aria-describedby={disabled && disabledReason ? reasonId : describedby}
-		class="flex items-center justify-between gap-enc-2xs rounded-enc-md bg-surface-base p-enc-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
+		class="flex items-center justify-between gap-2xs rounded-md bg-surface-base p-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
 	>
 		<button
 			type="button"
@@ -56,11 +56,11 @@
 		<!-- #3216: a fixed slot (the longest name, "a bit higher") with its text at the start, so a step changes only the
 		  glyphs: centred words of another length would move, a layout shift (CLAIM 11). -->
 		<p
-			class="m-0 w-[12ch] shrink-0 whitespace-nowrap text-start text-phone-min leading-[1.2] text-text-secondary"
+			class="m-[0] w-[12ch] shrink-0 whitespace-nowrap text-start text-phone-min leading-[1.2] text-text-secondary"
 			aria-live="polite"
 			aria-atomic="true"
 		>
-			<b class="block font-sign text-phone-title font-enc-bold text-text-primary tabular-nums">
+			<b class="block font-sign text-phone-title font-bold text-text-primary tabular-nums">
 				{t.turn.key.value(value)}
 			</b>
 			{name}

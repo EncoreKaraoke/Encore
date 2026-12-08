@@ -15,7 +15,7 @@
 	data-slot="input-otp-slot"
 	class={[
 		cn(
-			'relative flex size-enc-tap items-center justify-center rounded-enc-sm border-hairline border-border-strong bg-surface-sunken font-enc-semibold text-text-primary outline-none aria-invalid:border-status-error-fg data-[active=true]:border-accent-focus',
+			'relative flex size-tap items-center justify-center rounded-sm border-hairline border-border-strong bg-surface-sunken font-semibold text-text-primary outline-none aria-invalid:border-status-error-fg data-[active=true]:border-accent-focus',
 			className
 		),
 		'text-phone-title'
@@ -26,7 +26,7 @@
 		<div {...props} data-active={cell.isActive}>
 			{cell.char}
 			{#if cell.hasFakeCaret}
-				<div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+				<div class="pointer-events-none absolute inset-[0] flex items-center justify-center">
 					<div class="h-icon-xs w-(--enc-border-hairline) bg-text-primary"></div>
 				</div>
 			{/if}

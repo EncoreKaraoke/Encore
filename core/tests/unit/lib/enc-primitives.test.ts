@@ -46,7 +46,7 @@ describe('the patched primitives carry the 02 §7 deviations', () => {
 		expect(duration.test('style="transition-duration: 320ms"')).toBe(true);
 		expect(duration.test("style={`transition-duration: ${motion.ms('ui')}ms`}")).toBe(false);
 		expect(banned('a bare transition class').test("class={cn('fixed transition inset-0')}")).toBe(true);
-		expect(banned('a bare transition class').test("'transition-opacity ease-enc-out'")).toBe(false);
+		expect(banned('a bare transition class').test("'transition-opacity ease-out'")).toBe(false);
 		expect(banned('Tailwind durations').test("'duration-[320ms]'")).toBe(true);
 		expect(banned('Tailwind durations').test("'duration-300'")).toBe(true);
 	});

@@ -38,7 +38,7 @@
 	thumbPositioning="exact"
 	style="--p: {p}"
 	class={cn(
-		'data-disabled:cursor-not-allowed data-[orientation=vertical]:min-h-40 relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
+		'data-disabled:cursor-not-allowed data-[orientation=vertical]:min-h-tile relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
 		className
 	)}
 	{...restProps}

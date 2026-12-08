@@ -1,19 +1,20 @@
 // ENC-DS-001 (DS-10, DS-11, DS-12): build.mjs writes the three outputs of 02 §2.2, additive until phase 9.
 import { test, expect } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
 	collect,
 	outputs,
 	LOCAL_SCOPE,
-	reservedNames,
-	RETIRED_NAMES,
+	RESET_NAMESPACES,
+	SHADCN_THEME,
 	themeEntries,
 	themeNames,
 	CSS_PATH,
 	JSON_PATH,
 	THEME_PATH,
-	TS_PATH
+	TS_PATH,
+	type Token
 } from '../../../design/tokens/build.mjs';
 import { breakpoints, cheer, coalesceMs, durations, singerSlots } from '$lib/design/tokens';
 
@@ -42,44 +43,37 @@ test('output 1: every semantic token in tokens.json is an --enc- custom property
 	expect(missing).toEqual([]);
 });
 
-test('DS-11, DS-12: output 2 has no initial reset and no shadcn --color-* names; SHADCN_MAP is on [data-ui=enc]', () => {
-	expect(theme).not.toMatch(/:\s*initial/);
-	expect(theme).not.toMatch(SHADCN_COLOR_NAMES);
+test('DS-11, DS-12: output 2 opens with the initial resets, then the shadcn --color-* names; SHADCN_MAP is on [data-ui=enc]', () => {
+	const block = theme.slice(theme.indexOf('@theme inline {\n') + '@theme inline {\n'.length).split('\n');
+	expect(block[0]).toBe(`  ${RESET_NAMESPACES.map((ns) => `--${ns}-*: initial;`).join(' ')}`);
+	for (const ns of ['color', 'spacing', 'radius', 'text', 'font', 'shadow', 'ease', 'breakpoint'])
+		expect(block[0]).toContain(`--${ns}-*: initial;`);
+	expect(block.slice(1, 1 + SHADCN_THEME.length)).toEqual(SHADCN_THEME.map((n) => `  --color-${n}: var(--${n});`));
+	for (const n of ['primary', 'primary-foreground', 'muted-foreground', 'destructive', 'border', 'input', 'ring'])
+		expect(theme).toContain(`  --color-${n}: var(--${n});`);
+	// Each shadcn name is set once: no token lands on one.
+	expect(theme.split('\n').filter((l) => SHADCN_COLOR_NAMES.test(l))).toHaveLength(SHADCN_THEME.length);
 	expect(theme).not.toContain(':root');
 	const shadcn = theme.slice(theme.indexOf("[data-ui='enc'] {"));
 	expect(shadcn).toMatch(/^\[data-ui='enc'\] \{[^}]*--primary: var\(--enc-color-accent-primary\);[^}]*--ring:/);
 });
 
-test('DS-10: output 2 theme names ∩ (retired old names ∪ Tailwind defaults) = ∅; collisions get the enc- infix', () => {
-	const reserved = reservedNames();
-	const known = ['--spacing-md', '--text-tv-body', '--color-red-500', '--radius-md', '--ease-out'];
-	for (const name of known) expect(reserved.has(name)).toBe(true);
+test('DS-10: with the resets on, every output 2 name ships plain: no enc- infix, no breakpoint rung', () => {
 	const names = [...themeNames(theme)];
 	expect(names.length).toBeGreaterThan(100);
-	expect(names.filter((n) => reserved.has(n))).toEqual([]);
-	const infixed = ['--spacing-enc-md', '--radius-enc-md', '--text-tv-enc-body', '--ease-enc-out', '--spacing-enc-tap'];
-	for (const name of infixed) expect(names).toContain(name);
-	// Names that collide with nothing ship plain.
-	for (const name of ['--spacing-base', '--text-phone-page', '--radius-tv-row', '--color-accent-focus-tv'])
+	expect(names.filter((n) => /^--[a-z-]*-enc-/.test(n))).toEqual([]);
+	for (const name of ['--spacing-md', '--radius-md', '--radius-pill', '--text-tv-body', '--ease-out', '--spacing-tap'])
 		expect(names).toContain(name);
+	expect(names.filter((n) => n.startsWith('--breakpoint-') && n !== '--breakpoint-*')).toEqual([]);
 });
 
-test('DS-10: themeEntries infixes exactly the reserved names', () => {
-	const entries = themeEntries(tokens, new Set(['--spacing-base', '--color-bg']));
-	expect(entries.has('--spacing-enc-base')).toBe(true);
-	expect(entries.has('--color-enc-bg')).toBe(true);
-	expect(entries.has('--spacing-base')).toBe(false);
-	expect(entries.has('--spacing-xl')).toBe(true);
-});
-
-test('DS-10: a retired old :root name is reserved too (--radius-pill -> --radius-enc-pill), from a list, not app.css', () => {
-	expect(reservedNames().has('--radius-pill')).toBe(true);
-	// The old :root and bridge are gone (ENC-CLN-002): app.css declares none of the retired names.
-	const app = readFileSync(join(CORE, 'src/app.css'), 'utf8');
-	expect(RETIRED_NAMES.filter((n) => app.includes(`${n}:`))).toEqual([]);
-	expect(theme).toContain('--radius-enc-pill: var(--enc-radius-pill);');
-	// Breakpoints stay out of output 2 until phase 9: they would add rungs to Tailwind's `container`.
-	expect(theme).not.toContain('--breakpoint-');
+test('DS-10: themeEntries refuses two tokens with one theme name', () => {
+	const tok = (key: string): [string, Token] => [
+		key,
+		{ path: key.split('.'), type: 'dimension', value: '1px', description: undefined, ext: undefined }
+	];
+	expect(() => themeEntries(new Map([tok('space.md'), tok('size.md')]))).toThrow('--spacing-md');
+	expect(themeEntries(tokens).size).toBeGreaterThan(100);
 });
 
 test('output 3: tokens.ts carries breakpoints in px, durations in ms, cheer and the singer slot count', () => {
@@ -171,23 +165,12 @@ test('DS-16: the generated files are current, and a stale one fails', () => {
 	expect(staleOutputs(stale)).toEqual(['src/lib/design/tokens.css']);
 });
 
-// The scan covers new code only (DL-BLD-16): these trees, plus the /tv files and folders 01 §3 names.
-const SCANNED_DIRS = ['src/lib/components/enc/', 'src/lib/design/', 'src/lib/client/', 'src/lib/admin/'];
-const TV_FILES = ['TvApp.svelte', 'PhaseBackdrop.svelte', 'screen.ts', 'fit.ts', 'frame.ts', 'clock.ts']
-	.concat(['cheers.ts', 'focus.ts', 'glow-tv.css'])
-	.map((f) => `src/lib/tv/${f}`);
-const TV_DIRS = ['chips', 'here', 'ideas', 'line', 'notices', 'qr', 'recap', 'signs', 'stage', 'steps'];
+// The scan covers every stylesheet, component and module in src/ (ENC-CLN-002); only the generated outputs, whose
+// source is tokens.json (checked above), are left out. There is no allowlist.
 const GENERATED = [CSS_PATH, THEME_PATH, TS_PATH].map((p) => p.slice(CORE.length + 1));
-const ALLOWLIST_PATH = join(CORE, 'tests/unit/design/raw-value-allowlist.txt');
-// The allowlist may only shrink: these are the paths it held when DS-16 landed, and it is deleted in phase 9.
-const ALLOWLIST_CEILING: string[] = [];
 
 const isScanned = (path: string) =>
-	/\.(svelte|css|ts)$/.test(path) &&
-	!GENERATED.includes(path) &&
-	(SCANNED_DIRS.some((d) => path.startsWith(d)) ||
-		TV_FILES.includes(path) ||
-		TV_DIRS.some((d) => path.startsWith(`src/lib/tv/${d}/`)));
+	/\.(svelte|css|ts)$/.test(path) && path.startsWith('src/') && !GENERATED.includes(path);
 
 // A CSS named colour as a declaration's value (`color: white`) or a Tailwind palette class (`bg-red-500`, `text-white`).
 // shortcut: the common names, not all 148; extend the list when a review finds another.
@@ -198,7 +181,7 @@ const NAMES = ['white', 'black', 'red', 'green', 'blue', 'yellow', 'orange', 'pu
 const PROPS = 'color|background(?:-color)?|fill|stroke|border(?:-[a-z]+)*|outline(?:-color)?|caret-color|box-shadow';
 const UTILS = 'text|bg|border|ring|fill|stroke|outline|shadow|from|via|to|decoration|caret|divide|placeholder';
 const NAMED_COLOUR = new RegExp(
-	`(?:\\b(?:${PROPS})\\s*:\\s*[^;"'{}\\n]*?|\\b(?:${UTILS})-)\\b(${NAMES})\\b(?![\\w-]*\\))`,
+	`(?:\\b(?:${PROPS})\\s*:\\s*[^;"'{}\\n]*?|(?<![\\w-])(?:${UTILS})-)\\b(${NAMES})\\b(?![\\w-]*\\))`,
 	'gi'
 );
 
@@ -216,19 +199,23 @@ const files = (dir: string): string[] =>
 	readdirSync(join(CORE, dir), { withFileTypes: true }).flatMap((e) =>
 		e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]
 	);
-const allowlist = () =>
-	readFileSync(ALLOWLIST_PATH, 'utf8')
-		.split('\n')
-		.map((l) => l.trim())
-		.filter((l) => l && !l.startsWith('#'));
-
-test('DS-16: no raw colour or px in new code (components/enc, design, client, admin and the new /tv files)', () => {
-	const scanned = files('src/lib').filter(isScanned);
+test('DS-16: no raw colour or px anywhere in src/', () => {
+	const scanned = files('src').filter(isScanned);
 	expect(scanned).toContain('src/lib/design/prefs.ts');
-	const exempt = new Set(allowlist());
-	const offenders = scanned
-		.filter((f) => !exempt.has(f))
-		.flatMap((f) => rawValues(readFileSync(join(CORE, f), 'utf8')).map((v) => `${f}: ${v}`));
+	expect(scanned).toContain('src/app.css');
+	const offenders = scanned.flatMap((f) => rawValues(readFileSync(join(CORE, f), 'utf8')).map((v) => `${f}: ${v}`));
+	expect(offenders).toEqual([]);
+});
+
+// A utility on a theme name with the old enc- infix (`px-enc-base`) silently generates nothing once the infix is gone.
+const INFIX_UTIL =
+	/(?<![\w-])-?(?:p[xytblr]?|m[xytblr]?|gap(?:-[xy])?|space-[xy]|(?:min-|max-)?[wh]|size|inset(?:-[xy])?|top|right|bottom|left|rounded(?:-[a-z]+)?|text|font|leading|tracking|shadow|ease|bg|border(?:-[a-z]+)?)-enc-[a-z0-9-]+/g;
+test('DS-10: no class in src/ names an enc- infix theme name', () => {
+	expect('a px-enc-base b'.match(INFIX_UTIL)).toEqual(['px-enc-base']);
+	expect('data-enc-sheet var(--enc-space-base) -global-enc-rise'.match(INFIX_UTIL)).toBeNull();
+	const offenders = files('src')
+		.filter(isScanned)
+		.flatMap((f) => (readFileSync(join(CORE, f), 'utf8').match(INFIX_UTIL) ?? []).map((v) => `${f}: ${v}`));
 	expect(offenders).toEqual([]);
 });
 
@@ -250,50 +237,24 @@ test('DS-16: a raw hex in src/lib/components/enc/x.svelte fails the scan', () =>
 	// A token whose name holds a colour word, a quoted TS value and plain prose are not named colours.
 	expect(rawValues('<style>.x { color: var(--enc-color-white); fill: currentColor }</style>')).toEqual([]);
 	expect(rawValues("const slot = { signColour: 'pink' }; // the red one\nconst label = 'Gold star';")).toEqual([]);
+	// A slug is not a gradient stop: `back-to-black` holds no `to-black` class.
+	expect(rawValues("songs: ['back-to-black', 'paint-it-black']")).toEqual([]);
+	expect(rawValues('<div class="from-red-500 to-black">')).toEqual(['red', 'black']);
 });
 
-test('DS-16, DL-BLD-16: the scan covers new code only', () => {
+test('DS-16: the scan covers all of src/, the ui primitives and app.css included, but not the generated outputs', () => {
 	for (const f of [
 		'src/lib/components/enc/row/Row.svelte',
-		'src/lib/design/glow.css',
+		'src/lib/components/ui/button/button.svelte',
+		'src/lib/tv/TvLobby.svelte',
 		'src/lib/client/nowbar/NowBar.svelte',
-		'src/lib/admin/shell.ts',
-		'src/lib/tv/frame.ts',
-		'src/lib/tv/glow-tv.css',
-		'src/lib/tv/stage/LyricStage.svelte',
-		'src/lib/tv/notices/RoomNotice.svelte'
+		'src/routes/admin/rules/+page.svelte',
+		'src/lib/server/dev-harness.ts',
+		'src/app.css'
 	])
 		expect(isScanned(f)).toBe(true);
-	for (const f of [
-		'src/lib/tv/TvLobby.svelte',
-		'src/lib/tv/tokens.css',
-		'src/lib/components/ui/button/button.svelte',
-		'src/lib/components/SongRow.svelte',
-		'src/app.css',
-		'src/lib/design/tokens.css',
-		'src/lib/design/readme.md'
-	])
+	for (const f of ['src/lib/design/tokens.css', 'src/lib/design/theme.css', 'src/lib/design/readme.md'])
 		expect(isScanned(f)).toBe(false);
-});
-
-/** Each allowlisted path must be held by the ceiling, be scanned, exist, and still hold a raw value. */
-function allowlistErrors(entries: string[]): string[] {
-	return entries.flatMap((f) => {
-		if (!ALLOWLIST_CEILING.includes(f)) return [`${f}: not on the DS-16 ceiling; a new file is never exempt`];
-		if (!isScanned(f)) return [`${f}: outside the scanned trees`];
-		let text: string;
-		try {
-			text = readFileSync(join(CORE, f), 'utf8');
-		} catch {
-			return [`${f}: no such file; remove it from the allowlist`];
-		}
-		return rawValues(text).length ? [] : [`${f}: holds no raw value any more; remove it from the allowlist`];
-	});
-}
-
-test('DS-16: the raw-value allowlist only shrinks, so a path added to it fails', () => {
-	expect(allowlistErrors(allowlist())).toEqual([]);
-	expect(allowlistErrors(['src/lib/client/nowbar/NowBar.svelte'])).toEqual([
-		'src/lib/client/nowbar/NowBar.svelte: not on the DS-16 ceiling; a new file is never exempt'
-	]);
+	// The allowlist is gone with the old screens (ENC-CLN-002): no file is exempt.
+	expect(existsSync(join(CORE, 'tests/unit/design/raw-value-allowlist.txt'))).toBe(false);
 });

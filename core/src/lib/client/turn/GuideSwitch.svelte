@@ -33,14 +33,14 @@
 		else if (v !== value) onchange(v as Guide);
 	}
 	// Disabled swaps surfaces rather than fading (as C8 does): opacity drops the pressed label under 3 : 1.
-	// The weight as `font-(--…)`: ToggleGroup.Item's cn() reads `font-enc-bold` as a family and drops `font-sign` for it.
+	// The weight as `font-(--…)`: ToggleGroup.Item's cn() reads a weight name it does not know (`font-regular`) as a family and drops `font-sign` for it.
 	// The tick is the prototype's `.seg` one: `icon-xs`, `3xs` from the word (the toggle's own are `icon-sm` and `xs`).
 	// `!`: cn() keeps the toggle's gap and icon size beside these, and its gap comes later in the CSS.
 	const item =
-		'min-w-0 gap-enc-3xs! [&_svg]:size-icon-xs! font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
+		'min-w-[0] gap-3xs! [&_svg]:size-icon-xs! font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
 </script>
 
-<div class="guide grid gap-enc-2xs">
+<div class="guide grid gap-2xs">
 	<ToggleGroup.Root
 		type="single"
 		bind:value={shown}
@@ -48,7 +48,7 @@
 		disabled={disabled}
 		spacing="3xs"
 		aria-describedby={disabled && disabledReason ? reasonId : undefined}
-		class="grid w-full grid-cols-3 rounded-enc-pill bg-surface-base p-enc-3xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
+		class="grid w-full grid-cols-3 rounded-pill bg-surface-base p-3xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
 		{...rest}
 	>
 		{#each OPTIONS as option (option)}

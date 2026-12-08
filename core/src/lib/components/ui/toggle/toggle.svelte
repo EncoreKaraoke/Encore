@@ -6,7 +6,7 @@
 	import { type VariantProps, tv } from 'tailwind-variants';
 
 	export const toggleVariants = tv({
-		base: "group/toggle inline-flex min-h-enc-tap min-w-enc-tap items-center justify-center gap-enc-xs rounded-enc-pill px-enc-base font-enc-semibold whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-status-error-fg aria-pressed:bg-surface-pressed data-[state=on]:bg-surface-pressed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-sm",
+		base: "group/toggle inline-flex min-h-tap min-w-tap items-center justify-center gap-xs rounded-pill px-base font-semibold whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-status-error-fg aria-pressed:bg-surface-pressed data-[state=on]:bg-surface-pressed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-sm",
 		variants: {
 			variant: {
 				// border-0: Preflight is off, so a <button> keeps the UA's outset border unless the variant clears it.
@@ -15,8 +15,8 @@
 			},
 			size: {
 				default: '',
-				sm: 'px-enc-sm',
-				lg: 'px-enc-lg'
+				sm: 'px-sm',
+				lg: 'px-lg'
 			}
 		},
 		defaultVariants: {

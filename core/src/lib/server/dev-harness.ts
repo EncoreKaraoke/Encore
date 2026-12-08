@@ -3,28 +3,21 @@
 // to exercise the wire protocol with nothing of the real client in the way, so a bug here cannot be the
 // client's. Kept out of server.ts because the Bun entry's job is transport, not markup.
 //
-// OUTSIDE THE DESIGN SYSTEM ON PURPOSE, and docs/FRONTEND.md names this file for it: every colour here is a hex
-// literal, no `var(--token)` is reachable from a string the Bun entry writes, and the raw-frame `pre` below is
-// 10px — under the 12px phone floor the app's own stylesheets hold. That is not a licensed exception, it is a
-// page that does not ship: `server.ts` mounts /harness and /harness/phone only behind ENCORE_DEV_HARNESS=1, off
-// by default on every box including a dev one. Raising the 10px would imply the rest of this file is governed.
+// UNSTYLED ON PURPOSE: no `var(--token)` is reachable from a string the Bun entry writes, and a page that does not
+// ship needs no look, so it carries layout only and the browser's defaults (DS-16 scans all of src/, ENC-CLN-002).
+// `server.ts` mounts /harness and /harness/phone only behind ENCORE_DEV_HARNESS=1, off by default on every box
+// including a dev one.
 
 export function harnessHtml(): string {
 	return `<!doctype html><meta charset=utf-8><title>Encore — sync harness</title>
-<style>body{margin:0;font-family:system-ui;background:#0b0b12;color:#f3f3fb}
-h1{font-size:15px;padding:10px 14px;margin:0;background:#12121d;border-bottom:1px solid #2a2a3e}
-.row{display:flex;gap:0;height:calc(100vh - 38px)}
-iframe{flex:1;border:0;border-right:1px solid #2a2a3e;height:100%}</style>
+<style>body{margin:0}.row{display:flex;height:80vh}iframe{flex:1;height:100%}</style>
 <h1>🎤 Encore sync harness — add a song in either pane; it must appear in BOTH over WS</h1>
 <div class=row><iframe src="/harness/phone?who=Maya"></iframe><iframe src="/harness/phone?who=Sam"></iframe></div>`;
 }
 
 export function phoneHtml(): string {
 	return `<!doctype html><meta charset=utf-8><title>phone</title>
-<style>body{margin:0;font-family:system-ui;background:#0b0b12;color:#f3f3fb;padding:12px}
-button{background:linear-gradient(135deg,#7c5cff,#ff5cae);color:#fff;border:0;border-radius:10px;padding:8px 10px;margin:2px;font-weight:700}
-li{padding:6px 8px;background:#1a1a28;border:1px solid #2a2a3e;border-radius:8px;margin:4px 0;list-style:none}
-.who{font-size:12px;color:#9a9ab5}pre{font-size:10px;color:#9a9ab5;white-space:pre-wrap}</style>
+<style>pre{white-space:pre-wrap}</style>
 <div class=who id=who></div>
 <div id=add></div>
 <ul id=q></ul><pre id=raw></pre>

@@ -3,7 +3,6 @@
 // theme.css (the Tailwind @theme bridge + shadcn alias map) and tokens.ts (JS values). No dependencies.
 // Usage (from core/): bun run tokens
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -12,7 +11,6 @@ export const JSON_PATH = join(here, 'tokens.json');
 export const CSS_PATH = join(here, '../../src/lib/design/tokens.css');
 export const THEME_PATH = join(here, '../../src/lib/design/theme.css');
 export const TS_PATH = join(here, '../../src/lib/design/tokens.ts');
-export const TAILWIND_THEME_PATH = createRequire(import.meta.url).resolve('tailwindcss/theme.css');
 const PREFIX = '--enc-';
 export const LOCAL_SCOPE = "[data-ui='enc'], [data-ui='enc'] *, [data-ui='enc']::before, [data-ui='enc']::after, [data-ui='enc'] ::before, [data-ui='enc'] ::after";
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
@@ -112,32 +110,31 @@ export function build() {
   return out.join('\n') + '\n';
 }
 
-// Output 2: the Tailwind v4 bridge. Each name transform takes the infix ('' or 'enc-') so a name that collides
-// with the old bridge or Tailwind's defaults moves to e.g. --spacing-enc-md / --text-tv-enc-body (DS-10).
+// Output 2: the Tailwind v4 bridge, with Tailwind's defaults reset (DS-11), so every name ships as it is.
 const THEME_MAP = [
   // [token path prefix, Tailwind namespace, name transform, filter]
-  ['color.bg',            '--color-',   (p, x) => x + 'bg'],
-  ['color.surface',       '--color-',   (p, x) => 'surface-' + x + p.slice(2).join('-')],
-  ['color.border',        '--color-',   (p, x) => 'border-' + x + p.slice(2).join('-')],
-  ['color.text',          '--color-',   (p, x) => 'text-' + x + p.slice(2).join('-')],
-  ['color.accent',        '--color-',   (p, x) => 'accent-' + x + p.slice(2).join('-')],
-  ['color.sign',          '--color-',   (p, x) => 'sign-' + x + p.slice(2).join('-')],
-  ['color.status',        '--color-',   (p, x) => 'status-' + x + p.slice(2).join('-')],
-  ['color.singer',        '--color-',   (p, x) => 'singer-' + x + p[2]],
-  ['space',               '--spacing-', (p, x) => x + p[1]],
-  ['size',                '--spacing-', (p, x) => x + p[1]],          // h-action, min-h-tap, w-rail, w-panel
-  ['radius',              '--radius-',  (p, x) => x + p.slice(1).join('-')], // radius.tv.row -> tv-row
-  ['font.size.phone',     '--text-',    (p, x) => 'phone-' + x + p[3]],
-  ['font.size.tv960',     '--text-',    (p, x) => 'tv-' + x + p[3]],   // §2.5
-  ['font.family',         '--font-',    (p, x) => x + p[2]],
-  ['font.weight',         '--font-weight-', (p, x) => x + p[2]],
-  ['font.line-height',    '--leading-', (p, x) => x + p[2]],
-  ['font.tracking',       '--tracking-',(p, x) => x + p[2]],
-  ['glow',                '--shadow-',  (p, x) => 'glow-' + x + p[1], (t) => t.type === 'shadow'],
-  ['depth',               '--shadow-',  (p, x) => x + p[1]],
-  ['motion.easing',       '--ease-',    (p, x) => x + p[2]],
-  // No breakpoint.* here until phase 9: app.css's @custom-variant tablet/wide/admin (§2.3) supplies the variants,
-  // and a --breakpoint-* theme name would add rungs to Tailwind's `container` that old screens carry.
+  ['color.bg',            '--color-',   () => 'bg'],
+  ['color.surface',       '--color-',   (p) => 'surface-' + p.slice(2).join('-')],
+  ['color.border',        '--color-',   (p) => 'border-' + p.slice(2).join('-')],
+  ['color.text',          '--color-',   (p) => 'text-' + p.slice(2).join('-')],
+  ['color.accent',        '--color-',   (p) => 'accent-' + p.slice(2).join('-')],
+  ['color.sign',          '--color-',   (p) => 'sign-' + p.slice(2).join('-')],
+  ['color.status',        '--color-',   (p) => 'status-' + p.slice(2).join('-')],
+  ['color.singer',        '--color-',   (p) => 'singer-' + p[2]],
+  ['space',               '--spacing-', (p) => p[1]],
+  ['size',                '--spacing-', (p) => p[1]],          // h-action, min-h-tap, w-rail, w-panel
+  ['radius',              '--radius-',  (p) => p.slice(1).join('-')], // radius.tv.row -> tv-row
+  ['font.size.phone',     '--text-',    (p) => 'phone-' + p[3]],
+  ['font.size.tv960',     '--text-',    (p) => 'tv-' + p[3]],   // §2.5
+  ['font.family',         '--font-',    (p) => p[2]],
+  ['font.weight',         '--font-weight-', (p) => p[2]],
+  ['font.line-height',    '--leading-', (p) => p[2]],
+  ['font.tracking',       '--tracking-',(p) => p[2]],
+  ['glow',                '--shadow-',  (p) => 'glow-' + p[1], (t) => t.type === 'shadow'],
+  ['depth',               '--shadow-',  (p) => p[1]],
+  ['motion.easing',       '--ease-',    (p) => p[2]],
+  // No breakpoint.* theme names: app.css's @custom-variant tablet/wide/admin (§2.3) supply the variants, and the
+  // --breakpoint-* reset removes sm:/md:/lg: so no raw rung is left.
 ];
 
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -147,34 +144,28 @@ export function themeNames(css) {
   return declared([...stripComments(css).matchAll(/@theme[^{]*\{([^}]*)\}/g)].map((m) => m[1]).join('\n'));
 }
 
-/** The old app's names that gave output 2 its enc- infix. The old :root, its @theme bridge and src/tokens.css are
- *  deleted (ENC-CLN-002); these stay reserved only so the infixed names hold until the infix itself is dropped, in
- *  the next step of DL-BLD-01, which deletes this list. */
-export const RETIRED_NAMES = [
-  '--spacing-3xs', '--spacing-2xs', '--spacing-xs', '--spacing-sm', '--spacing-md', '--spacing-lg', '--spacing-2xl',
-  '--spacing-4xl', '--spacing-tap', '--spacing-tv-safe-x', '--spacing-tv-safe-y', '--radius-pill',
-  '--text-tv-lyric', '--text-tv-name', '--text-tv-body',
-];
+/** The namespaces whose Tailwind defaults the resets remove (DS-11): `bg-red-500` and `p-4` no longer generate. */
+export const RESET_NAMESPACES = ['color', 'spacing', 'radius', 'text', 'font', 'shadow', 'ease', 'breakpoint'];
 
-/** The names output 2 must not redefine (DS-10): Tailwind's defaults, and the retired names above. */
-export function reservedNames() {
-  return new Set([...themeNames(readFileSync(TAILWIND_THEME_PATH, 'utf8')), ...RETIRED_NAMES]);
-}
+/** shadcn-svelte's theme names (DS-12), read from SHADCN_MAP's alias variables, as its own app.css writes them. */
+export const SHADCN_THEME = ['background', 'foreground', 'card', 'card-foreground', 'popover', 'popover-foreground',
+  'primary', 'primary-foreground', 'secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent',
+  'accent-foreground', 'destructive', 'border', 'input', 'ring'];
 
-/** [Tailwind theme name, token] pairs, with the enc- infix on collisions. */
-export function themeEntries(tokens, reserved) {
-  const out = new Map();
+/** [Tailwind theme name, token] pairs. Each name is unique, and none is a shadcn name. */
+export function themeEntries(tokens) {
+  const out = new Map(SHADCN_THEME.map((n) => [`--color-${n}`, null]));
   for (const [key, tok] of tokens) {
     for (const [prefix, ns, name, filter] of THEME_MAP) {
       if (!(key === prefix || key.startsWith(prefix + '.'))) continue;
       if (filter && !filter(tok)) continue;
-      let theme = ns + name(tok.path, '');
-      if (reserved.has(theme)) theme = ns + name(tok.path, 'enc-');
-      if (reserved.has(theme) || out.has(theme)) throw new Error(`theme name ${theme} (${key}) collides`);
+      const theme = ns + name(tok.path);
+      if (out.has(theme)) throw new Error(`theme name ${theme} (${key}) collides`);
       out.set(theme, tok);
       break;
     }
   }
+  for (const n of SHADCN_THEME) out.delete(`--color-${n}`);
   return out;
 }
 
@@ -196,18 +187,22 @@ const SHADCN_MAP = `[data-ui='enc'] {
   --radius: var(--enc-radius-md);
 }`;
 
-export function buildTheme(tokens, reserved = reservedNames()) {
-  const lines = [...themeEntries(tokens, reserved)].map(([name, tok]) => `  ${name}: var(${cssName(tok.path)});`);
+export function buildTheme(tokens) {
+  const lines = [...themeEntries(tokens)].map(([name, tok]) => `  ${name}: var(${cssName(tok.path)});`);
+  const resets = '  ' + RESET_NAMESPACES.map((ns) => `--${ns}-*: initial;`).join(' ');
+  const shadcn = SHADCN_THEME.map((n) => `  --color-${n}: var(--${n});`);
   // Tailwind v4 has no --duration-* or border-width namespace: durations and border.* become @utility rules.
   const all = [...tokens.values()];
   const durations = all.filter((t) => t.path[0] === 'motion' && t.path[1] === 'duration')
     .map((t) => `@utility duration-${t.path[2]} { --tw-duration: var(${cssName(t.path)}); transition-duration: var(${cssName(t.path)}); animation-duration: var(${cssName(t.path)}); }`);
   const borders = all.filter((t) => t.path[0] === 'border' && t.path.at(-1) !== 'focus-offset')
     .map((t) => `@utility border-${t.path.slice(1).join('-')} { border-width: var(${cssName(t.path)}); border-style: solid; }`);
-  // Phases 2–8 (DS-10, DS-11, DS-12): no `initial` resets and no shadcn --color-* names. Phase 9 (ENC-CLN-002) adds both.
+  // The resets come first (DS-11), so only the names below are in effect; then shadcn's names (DS-12), then ours.
   return [
     '/* GENERATED from design/tokens/tokens.json by build.mjs. Do not edit by hand. */',
     '@theme inline {',
+    resets,
+    ...shadcn,
     ...lines,
     '}',
     '',

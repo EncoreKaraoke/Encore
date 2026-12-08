@@ -27,7 +27,7 @@
 		data-slot="alert-dialog-content"
 		data-size={size}
 		class={cn(
-			'bg-surface-base text-text-primary gap-base rounded-enc-md border border-border-strong p-enc-lg w-[calc(100vw-2*var(--enc-space-lg))] data-[size=default]:max-w-[26rem] data-[size=sm]:max-w-[22rem] group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 outline-none',
+			'bg-surface-base text-text-primary gap-base rounded-md border border-border-strong p-lg w-[calc(100vw-2*var(--enc-space-lg))] data-[size=default]:max-w-[26rem] data-[size=sm]:max-w-[22rem] group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 outline-none',
 			className
 		)}
 		{...restProps}

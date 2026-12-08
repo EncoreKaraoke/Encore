@@ -6,21 +6,21 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 |---|---|---|
 | `tokens.json` | **The source of truth.** Every token, its value and a one-line description. | Yes |
 | `core/src/lib/design/tokens.css` | The same tokens as CSS variables (`--enc-...`), made from `tokens.json`. | No, it's rebuilt |
-| `core/src/lib/design/theme.css` | The Tailwind `@theme` names (`bg-surface-base`, `p-enc-md`, ...) and the shadcn names, set only inside `[data-ui='enc']`. | No, it's rebuilt |
+| `core/src/lib/design/theme.css` | The Tailwind `@theme` names (`bg-surface-base`, `p-md`, ...), with Tailwind's own defaults reset, and the shadcn names, whose values are set only inside `[data-ui='enc']`. | No, it's rebuilt |
 | `core/src/lib/design/tokens.ts` | The numbers code needs: breakpoints in px, durations in ms, cheer, singer slots. | No, it's rebuilt |
 | `build.mjs` | Turns `tokens.json` into the three files above. | Rarely |
 | `check.mjs` | Checks that everything still lines up. | Rarely |
 | `SOURCE` | The EncoreUI-Assets tag and commit `tokens.json` was copied from. Encore has since added the TV, focus and shell tokens of the spec's 02 §2.5. | No |
 
-## Living beside the old screens
+## In the app
 
-Until phase 9 the new design system sits beside the old one. `src/app.css` imports `src/lib/design/{tokens,theme,base}.css` in one marked block; a new design file (fonts, glow) adds one `@import` line at the end of it. Everything those files style is scoped to a `[data-ui='enc']` root, so old screens render as before. Inside that root the focus ring is the 3px cyan ring at a 3px offset; the old 2px ring stops at its edge.
+`src/app.css` imports `src/lib/design/{tokens,theme,base}.css` in one marked block; a new design file (fonts, glow) adds one `@import` line at the end of it. Everything those files style is scoped to a `[data-ui='enc']` root, which every screen is. Inside that root the focus ring is the 3px cyan ring at a 3px offset.
 
 `ui/button` has one set: `primary`, `secondary`, `quiet`, `add`, `ok` and `danger`. Lint holds new-screen files to those names and to C-BTN-02 (`config/eslint-surfaces.mjs`).
 
-## Names that end in `enc-`
+## Only these names
 
-Until the old screens are gone, a Tailwind name the old app already uses (or Tailwind ships) gets an `enc-` in front of its last part, so both can live side by side: `p-enc-md`, `rounded-enc-pill`, `text-tv-enc-body`. Names nobody else uses ship plain: `p-base`, `rounded-tv-row`, `text-phone-page`. `build.mjs` works this out from `src/app.css`, `src/tokens.css` and Tailwind's own theme each time it runs.
+`theme.css` starts by resetting Tailwind's own colours, spacing, radii, type sizes, fonts, shadows, easings and breakpoints (`--color-*: initial` and the rest), so `bg-red-500`, `p-4` and `sm:` no longer exist. The only names left are the ones made from `tokens.json` (`p-md`, `gap-2xs`, `h-action`, `rounded-pill`, `text-tv-body`, `ease-out`) and shadcn's (`bg-primary`, `text-muted-foreground`). Use `tablet:`, `wide:` and `admin:` for breakpoints. A zero is written `p-[0]`, since there is no `--spacing` step to multiply.
 
 ## Change a value
 

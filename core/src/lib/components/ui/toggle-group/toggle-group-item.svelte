@@ -30,7 +30,7 @@
 				variant: ctx.variant || variant,
 				size: ctx.size || size
 			}),
-			'shrink-0 focus-visible:z-10 group-data-[spacing=none]/toggle-group:rounded-none group-data-[orientation=horizontal]/toggle-group:data-[spacing=none]:first:rounded-l-enc-pill group-data-[orientation=horizontal]/toggle-group:data-[spacing=none]:last:rounded-r-enc-pill group-data-[orientation=vertical]/toggle-group:data-[spacing=none]:first:rounded-t-enc-pill group-data-[orientation=vertical]/toggle-group:data-[spacing=none]:last:rounded-b-enc-pill group-data-[orientation=horizontal]/toggle-group:data-[spacing=none]:not-first:border-l-0 group-data-[orientation=vertical]/toggle-group:data-[spacing=none]:not-first:border-t-0',
+			'shrink-0 focus-visible:z-10 group-data-[spacing=none]/toggle-group:rounded-none group-data-[orientation=horizontal]/toggle-group:data-[spacing=none]:first:rounded-l-pill group-data-[orientation=horizontal]/toggle-group:data-[spacing=none]:last:rounded-r-pill group-data-[orientation=vertical]/toggle-group:data-[spacing=none]:first:rounded-t-pill group-data-[orientation=vertical]/toggle-group:data-[spacing=none]:last:rounded-b-pill group-data-[orientation=horizontal]/toggle-group:data-[spacing=none]:not-first:border-l-0 group-data-[orientation=vertical]/toggle-group:data-[spacing=none]:not-first:border-t-0',
 			className
 		),
 		'text-phone-label'

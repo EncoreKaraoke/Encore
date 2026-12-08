@@ -12,7 +12,7 @@
 	bind:ref={ref}
 	data-slot="dialog-overlay"
 	class={cn(
-		'fixed inset-0 isolate z-50 bg-surface-scrim transition-opacity ease-enc-out data-starting-style:opacity-0 data-ending-style:opacity-0',
+		'fixed inset-[0] isolate z-50 bg-surface-scrim transition-opacity ease-out data-starting-style:opacity-0 data-ending-style:opacity-0',
 		className
 	)}
 	{...restProps}

@@ -518,7 +518,7 @@
 								{@render line('align', 'asrModel', (x) => x.effective.align.asrModel)}
 							{/if}
 						{:else if !missing}
-							<Skeleton class="h-12 w-full" />
+							<Skeleton class="h-tap w-full" />
 						{/if}
 					</SettingsGroup>
 				{/each}
@@ -567,7 +567,7 @@
 					<h2 id="w-jobs">{w.jobs.title}</h2>
 					<div class="list">
 						{#if jobs === null}
-							{#each [0, 1, 2] as i (i)}<div class="item"><Skeleton class="h-10 w-full" /></div>{/each}
+							{#each [0, 1, 2] as i (i)}<div class="item"><Skeleton class="h-tap-min w-full" /></div>{/each}
 						{:else if jobs.length === 0}
 							<p class="item dim">{w.jobs.none}</p>
 						{:else}

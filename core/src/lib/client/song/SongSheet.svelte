@@ -246,7 +246,7 @@
 					<Button
 						variant="quiet"
 						size="tap"
-						class="py-0! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]"
+						class="py-[0]! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]"
 						onclick={() => openDuetSheet(id)}><Duet aria-hidden="true" />{t.song.singTogether}</Button
 					>
 				{/if}

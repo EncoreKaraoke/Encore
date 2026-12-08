@@ -104,22 +104,30 @@ test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 
 	expect(out).not.toMatch(/outline: 2px solid var\(--focus\)/);
 });
 
-test("DS-11: the old bridge's utilities no longer generate; Tailwind defaults do until the initial resets", async () => {
-	const old = [
-		'p-tap',
+test("DS-11: with the initial resets on, Tailwind's defaults and the old bridge's utilities no longer generate", async () => {
+	const gone = [
+		'p-4',
+		'bg-red-500',
+		'text-white',
+		'rounded-xl',
+		'shadow-sm',
+		'text-sm',
+		'ease-in-out',
+		'sm:flex',
+		'md:flex',
 		'text-ph-xs',
-		'gap-lg',
-		'bg-card',
-		'text-muted-foreground',
 		'leading-app-normal',
 		'duration-fast'
 	];
-	const out = await css(APP, ['p-4', 'bg-red-500', 'p-enc-md', 'tablet:flex', 'admin:flex', ...old]);
-	for (const cls of old) expect(out).not.toContain(`.${cls} {`);
-	for (const cls of ['.p-4', '.bg-red-500', '.p-enc-md']) expect(out).toContain(`${cls} {`);
+	const kept = ['p-md', 'gap-lg', 'p-tap', 'rounded-pill', 'text-tv-body', 'ease-out', 'bg-surface-raised'];
+	// DS-12: shadcn's names read the alias variables, so stock component classes keep working.
+	const shadcn = ['bg-primary', 'text-muted-foreground', 'bg-card', 'border-input', 'ring-ring'];
+	const out = await css(APP, [...gone, ...kept, ...shadcn, 'tablet:flex', 'admin:flex']);
+	for (const cls of gone) expect(out).not.toContain(`.${cls.replace(':', '\\:')} {`);
+	for (const cls of [...kept, ...shadcn]) expect(out).toContain(`.${cls} {`);
 	expect(out).toContain('@media (min-width: 37.5em)');
 	expect(out).toContain('@media (min-width: 60em)');
-	expect(out).not.toMatch(/:\s*initial;/);
+	expect(out).not.toMatch(/--color-red-500|--spacing:/);
 });
 
 test('DS-03: no dark: variant anywhere in the stylesheets or the compiled CSS', async () => {

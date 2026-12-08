@@ -414,8 +414,8 @@
 		{@render failedCard()}
 	{:else if !m}
 		<div class="sect" aria-busy="true">
-			<Skeleton class="h-40 w-full" />
-			<Skeleton class="h-24 w-full" />
+			<Skeleton class="h-tile w-full" />
+			<Skeleton class="h-tile-rail w-full" />
 		</div>
 	{:else}
 		<div class="body" class:dim={busy} aria-busy={busy || undefined}>
