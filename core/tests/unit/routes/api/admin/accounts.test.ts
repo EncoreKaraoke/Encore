@@ -6,12 +6,13 @@ import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { accountDeletes, accountMerges, settleMerges } from '$lib/server/people/admin';
 import { createSigner } from '$lib/server/signed-token';
-import { accountMerges as mergeRows } from '$lib/server/db/schema';
+import { accountMerges as mergeRows, nights } from '$lib/server/db/schema';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -56,6 +57,7 @@ function installApp() {
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		hostKey: new HostKey(db, KEY),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
@@ -303,9 +305,38 @@ test('D-46 a merge a restart caught inside its window is applied at boot', async
 	await merge(host, dup.id, theo.id);
 	// The timer died with the old process; the next boot reads the pending row.
 	accountMerges(app as never).undo(dup.id);
-	settleMerges(app.db, app.people);
+	settleMerges(app);
 	expect(app.people.exists(dup.id)).toBe(false);
 	expect(mergeStatuses(app)).toEqual(['applied']);
+});
+
+test('#3826 a merge moves who ended the night: a turn End the night stopped, recorded after, names the survivor', async () => {
+	const { app, room, host } = installApp();
+	const theo = person(app, 'Theo', 'a');
+	const dup = person(app, 'Theo 2', 'b');
+	app.nights.close(room.id, T0 + 60_000, { singerId: 's-dup', personId: dup.id });
+	// With the close's songless night gone, the stopped turn writes the night itself, from who ended it (`record`).
+	app.db.delete(nights).where(eq(nights.roomId, room.id)).run();
+	await merged(app, host, dup.id, theo.id);
+	app.nights.record(
+		{
+			roomId: room.id,
+			singerId: 's-ana',
+			personId: null,
+			mediaId: 'm1',
+			entryId: 'e1',
+			startedAt: T0,
+			endedAt: T0 + 60_000,
+			end: 'finished',
+			keyShift: 0,
+			guideLevel: null,
+			partnerSingerId: null,
+			partnerPersonId: null
+		},
+		{ keyChanges: 0, cheerers: new Map() }
+	);
+	const [night] = app.db.select().from(nights).all();
+	expect(night?.endedByPersonId).toBe(theo.id);
 });
 
 test('a merge that fails partway changes nothing (one transaction)', async () => {

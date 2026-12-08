@@ -3,7 +3,7 @@
 
 import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { performances, playlistItems, plays } from '../db/schema';
+import { crateItems, performances, playlistItems, plays } from '../db/schema';
 import { isWaiting, type Media, type QueueEntry, type QueueOp } from '../../contract';
 import { librarySong, type PendingDeletes } from './library-manage';
 import { readSidecarInOrder, updateSidecar, type MediaSidecar } from './sidecar';
@@ -94,11 +94,14 @@ export function mergeLibrary(keep: MediaSidecar, drop: MediaSidecar | null): Med
 	return keep;
 }
 
-/** Plays, recaps and playlist items of `drop` become `keep`'s, in one transaction. A playlist holding both keeps
- *  one item. */
+/** Plays, recaps, crate items and playlist items of `drop` become `keep`'s, in one transaction. A crate or playlist
+ *  holding both keeps one item. */
 export function moveHistory(db: DB, keep: Media, drop: Media): void {
 	db.transaction((tx) => {
 		tx.update(plays).set({ mediaId: keep.id }).where(eq(plays.mediaId, drop.id)).run();
+		// Crate items name the song by id, so they move whatever the origins (#3824).
+		tx.run(sql`UPDATE OR IGNORE ${crateItems} SET media_id = ${keep.id} WHERE media_id = ${drop.id}`);
+		tx.delete(crateItems).where(eq(crateItems.mediaId, drop.id)).run();
 		tx.update(performances).set({ mediaId: keep.id }).where(eq(performances.mediaId, drop.id)).run();
 		// One origin: the items are already the kept song's, and the delete below would take them.
 		if (keep.source === drop.source && keep.sourceRef === drop.sourceRef) return;

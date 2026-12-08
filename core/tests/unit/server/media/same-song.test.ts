@@ -8,7 +8,7 @@ import type { Media, QueueEntry, QueueOp } from '$lib/contract';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import { likelyPairs, markDifferent, mergeSongs, moveHistory, songKey } from '$lib/server/media/same-song';
 import { migratedDb } from '$lib/server/db/test-db';
-import { performances, playlistItems, plays } from '$lib/server/db/schema';
+import { crateItems, performances, playlistItems, plays } from '$lib/server/db/schema';
 
 const NOW = 1_788_400_000_000;
 const song = (id: string, over: Partial<Media> = {}): Media => ({
@@ -201,5 +201,25 @@ describe('moveHistory', () => {
 				.all()
 				.map((s) => s.id)
 		).toEqual(['v1']);
+	});
+	it('#3824: a crate holding the dropped song holds the kept one; a crate holding both keeps one item', () => {
+		// The second pass shares one origin, where playlist items are left as they are; crate items still move.
+		for (const sourceRef of ['yt-drop', 'yt-keep']) {
+			const db = migratedDb();
+			const add = (id: string, crateId: string, mediaId: string) =>
+				db.insert(crateItems).values({ id, crateId, mediaId, position: 0 }).run();
+			add('c1', 'k1', 'drop');
+			add('c2', 'k2', 'drop');
+			add('c3', 'k2', 'keep');
+			moveHistory(db, song('keep', { sourceRef: 'yt-keep' }), song('drop', { sourceRef }));
+			const rows = db.select().from(crateItems).all();
+			expect([sourceRef, rows.map((r) => [r.crateId, r.mediaId]).sort()]).toEqual([
+				sourceRef,
+				[
+					['k1', 'keep'],
+					['k2', 'keep']
+				]
+			]);
+		}
 	});
 });

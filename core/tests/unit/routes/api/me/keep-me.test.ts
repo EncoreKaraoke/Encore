@@ -16,6 +16,7 @@ import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { createSigner } from '$lib/server/signed-token';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -49,6 +50,7 @@ function installApp() {
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		signer: createSigner(),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
