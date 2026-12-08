@@ -7,11 +7,12 @@ trivial today, so a step that gains I/O changes no call site. See docs/arch/05-w
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from encore_worker.artifacts import keys
+from encore_worker.artifacts import keys, scratch
 from encore_worker.host.config import ASR_MODELS
 from encore_worker.protocol.vocabulary import SyncMode
 from encore_worker.steps.records import (
@@ -198,8 +199,9 @@ def attempt_ref(job: JobRef, name: str) -> str:
     """Where an align ATTEMPT's document `name` is written: the job's own scratch, never the store, so a
     failed job's attempts go with the job (XA-13; docs/arch/04-alignment.md §11)."""
     kind = "pinned" if pin_of(job) is not None else "lyrics"
-    stem = name if kind == "pinned" else f"{job.media_id}-{name}"
-    return f"work/{job.job_id}/{kind}/{stem}"
+    stem = name if kind == "pinned" else f"{keys.segment(job.media_id)}-{name}"
+    # A ref, so `/` on every OS; `job_dir` refuses a job id that is not one segment (#3849).
+    return f"{scratch.job_dir('', job.job_id).replace(os.sep, '/')}/{kind}/{stem}"
 
 
 def store_ref(job: JobRef, ref: str) -> str:

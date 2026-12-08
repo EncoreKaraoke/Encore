@@ -21,6 +21,7 @@ from encore_worker.adapters.encode import EncodeFailed, FfmpegEncoder
 from encore_worker.adapters.ports import AudioProbe, SeparationResult, Separator
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.ports import ArtifactStore
+from encore_worker.artifacts.scratch import job_dir
 from encore_worker.domain.audio import profile as audio_profile
 from encore_worker.domain.audio import visual, wav
 from encore_worker.domain.identity import Identified, identify_from_title
@@ -310,7 +311,7 @@ class SeparateStepsImpl:
                 await self._out.state(job.job_id, "visual", 0, "failed", why, None)
 
     def _work(self, job: JobRef) -> str:
-        path = os.path.join(job.media_dir, "work", job.job_id)
+        path = job_dir(job.media_dir, job.job_id)
         os.makedirs(path, exist_ok=True)
         return path
 

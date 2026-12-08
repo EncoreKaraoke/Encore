@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from encore_worker.artifacts import scratch
+from encore_worker.artifacts import keys, scratch
+from encore_worker.steps.api import attempt_ref
+from encore_worker.steps.records import JobRef
 
 
 def a_job(media: Path, job_id: str, *, files: int = 2, size: int = 1024) -> Path:
@@ -78,6 +81,83 @@ def test_release_does_not_raise_when_the_directory_cannot_be_removed(tmp_path: P
     with unittest.mock.patch("shutil.rmtree", side_effect=OSError("busy")):
         assert scratch.release(str(tmp_path), "j1") == 0
     assert (tmp_path / "work" / "j1").exists(), "left for the sweep rather than half-removed"
+
+
+def _volume(tmp_path: Path) -> Path:
+    media = tmp_path / "media"
+    (media / "audio").mkdir(parents=True)
+    (media / "audio" / "m1.webm").write_bytes(b"the only copy")
+    (media / "meta").mkdir()
+    (media / "meta" / "m1.json").write_text("{}")
+    a_job(media, "job-1")
+    return media
+
+
+@pytest.mark.parametrize("job_id", ["..", "../audio", "../meta", "a/../../b", "."])
+def test_release_never_deletes_outside_the_work_root(tmp_path: Path, job_id: str) -> None:
+    """#3849: the id comes off the wire. `..` would delete the whole volume, `../audio` every original."""
+    media = _volume(tmp_path)
+    assert scratch.release(str(media), job_id) == 0
+    assert (media / "audio" / "m1.webm").read_bytes() == b"the only copy"
+    assert (media / "meta" / "m1.json").exists()
+    assert (media / "work" / "job-1").exists()
+
+
+def test_release_of_an_absolute_job_id_stays_under_the_work_root(tmp_path: Path) -> None:
+    media = _volume(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "keep.txt").write_text("not scratch")
+    assert scratch.release(str(media), str(elsewhere)) == 0
+    assert (elsewhere / "keep.txt").exists()
+
+
+@pytest.mark.parametrize("job_id", ["", ".", "..", "../audio", "/etc", "a/../../b", "a\\b", "a\0b"])
+def test_job_dir_refuses_an_id_that_is_not_one_segment_and_no_retry_fixes_it(
+    tmp_path: Path, job_id: str
+) -> None:
+    with pytest.raises(keys.UnsafeSegment) as refused:
+        scratch.job_dir(str(tmp_path), job_id)
+    assert refused.value.retryable is False
+
+
+def test_job_dir_keeps_the_ids_core_sends(tmp_path: Path) -> None:
+    for job_id in ("01JABCDEFGHJKMNPQRSTVWXYZ0", "enc-test-abc-stems", "s_1.v2"):
+        assert scratch.job_dir(str(tmp_path), job_id) == os.path.join(str(tmp_path), "work", job_id)
+
+
+def test_an_align_attempt_ref_refuses_a_job_id_or_media_id_that_leaves_its_folder() -> None:
+    """#3942 review: `attempt_ref` built `work/{job_id}` raw."""
+    ok = JobRef(job_id="j1", media_id="m1", media_dir="/media")
+    assert attempt_ref(ok, "manual-word.json") == "work/j1/lyrics/m1-manual-word.json"
+    for job in (replace(ok, job_id=".."), replace(ok, job_id="../audio"), replace(ok, media_id="../m1")):
+        with pytest.raises(keys.UnsafeSegment):
+            attempt_ref(job, "manual-word.json")
+
+
+@pytest.mark.parametrize("media_id", ["", ".", "..", "../m1", "/etc/passwd", "a\\b", "a\0b"])
+def test_every_store_key_refuses_a_media_id_that_is_not_one_segment(media_id: str) -> None:
+    """#3942 review: a media id goes into every store key, so `../../x` would write outside its class."""
+    builders = (
+        keys.audio_key,
+        keys.instrumental_key,
+        keys.vocals_key,
+        keys.guide_mix_key,
+        keys.lyrics_key,
+        keys.manual_lyrics_key,
+        keys.video_key,
+        keys.video_luma_key,
+        keys.visual_key,
+        keys.meta_key,
+        lambda m: keys.lyrics_candidate_key(m, "lrclib", "word"),
+        lambda m: keys.lyrics_store_ref(m, "x.json"),
+        lambda m: keys.raw_caption_key(m, "captions"),
+    )
+    for build in builders:
+        with pytest.raises(keys.UnsafeSegment) as refused:
+            build(media_id)
+        assert refused.value.retryable is False
+    assert keys.meta_key("yt-abc_123") == "meta/yt-abc_123.json"
 
 
 # ── sweep: the periodic reclaim ───────────────────────────────────────────────────────────────────

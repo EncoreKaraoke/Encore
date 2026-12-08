@@ -7,7 +7,28 @@ rather than constants, and what each key shape here is deciding: docs/arch/05-wo
 
 from __future__ import annotations
 
+import os
 import re
+
+
+class UnsafeSegment(ValueError):
+    """An id from the wire that is not one plain path segment. Sending it again will not fix it."""
+
+    retryable = False
+
+
+def segment(value: str, what: str = "media id") -> str:
+    """`value` when it is one plain path segment, so a key or scratch path built from it stays in place:
+    never empty, `.` or `..`, and no separator, NUL, absolute path or drive (#3849)."""
+    if (
+        value in ("", ".", "..")
+        or any(c in value for c in "/\\\0")
+        or os.path.isabs(value)
+        or os.path.splitdrive(value)[0]
+    ):
+        raise UnsafeSegment(f"{what} {value!r} is not a single path segment")
+    return value
+
 
 #: Newest-served first; mirrors core's `KNOWN_AUDIO_EXTS`. A consumer must ENUMERATE these — the reason, and
 #: why `wav` is in the list, are in docs/arch/05-worker.md §4.
@@ -16,7 +37,7 @@ KNOWN_AUDIO_EXTS: tuple[str, ...] = ("webm", "opus", "m4a", "mp4", "mp3", "wav")
 
 def audio_key(media_id: str, ext: str = "wav") -> str:
     """Raw original audio. The one unrecoverable asset — never regenerable from anything else."""
-    return f"audio/{media_id}.{ext.lstrip('.')}"
+    return f"audio/{segment(media_id)}.{ext.lstrip('.')}"
 
 
 #: Core's default publish format, lossless for a SYNC reason (docs/arch/05-worker.md §4). Core announces the
@@ -57,6 +78,7 @@ def checked_output_tag(raw: object) -> str | None:
 
 
 def _stem_base(media_id: str, tag: str | None) -> str:
+    media_id = segment(media_id)
     return f"derived/stems/{media_id}-{tag}" if output_tag(tag) else f"derived/stems/{media_id}"
 
 
@@ -82,18 +104,18 @@ def sibling_vocals_ref(instrumental_ref: str) -> str:
 
 def lyrics_key(media_id: str) -> str:
     """The CANONICAL timed-lyrics document — what `artifacts.lyrics.uri` points at."""
-    return f"derived/lyrics/{media_id}.json"
+    return f"derived/lyrics/{segment(media_id)}.json"
 
 
 def lyrics_candidate_key(media_id: str, label: str, timing: str) -> str:
     """One CANDIDATE document, per text source and timing mode; docs/arch/05-worker.md §4."""
-    return f"derived/lyrics/{media_id}-{label.replace(':', '-')}-{timing}.json"
+    return f"derived/lyrics/{segment(media_id)}-{label.replace(':', '-')}-{timing}.json"
 
 
 def lyrics_store_ref(media_id: str, name: str, tag: str | None = None) -> str:
     """Where a lyrics attempt `name` (`<id>-<label>-<timing>.json`) is published. A remake's carries its tag
     after the id, as re-separated stems do (docs/arch/05-worker.md §4)."""
-    prefix = f"{media_id}-"
+    prefix = f"{segment(media_id)}-"
     if output_tag(tag) and name.startswith(prefix):
         name = f"{prefix}{tag}-{name[len(prefix) :]}"
     return f"derived/lyrics/{name}"
@@ -114,27 +136,27 @@ KNOWN_CAPTION_EXTS: tuple[str, ...] = ("vtt", "srt")
 
 def raw_caption_key(media_id: str, kind: str, ext: str = "vtt") -> str:
     """The caption track exactly as fetched, retained for diagnosing the parser."""
-    return f"derived/captions/{kind}/{media_id}.captions.{ext.lstrip('.')}"
+    return f"derived/captions/{kind}/{segment(media_id)}.captions.{ext.lstrip('.')}"
 
 
 def video_key(media_id: str) -> str:
     """The muted music video behind the lyrics (proposal 31): derived, so retention evicts it."""
-    return f"derived/video/{media_id}.mp4"
+    return f"derived/video/{segment(media_id)}.mp4"
 
 
 def video_luma_key(media_id: str) -> str:
     """The video's measured brightness, which the TV's dim is set from."""
-    return f"derived/video/{media_id}.json"
+    return f"derived/video/{segment(media_id)}.json"
 
 
 def visual_key(media_id: str) -> str:
     """Song colours (proposal 31): the energy envelope, onsets and palette the TV's backdrop reads."""
-    return f"derived/visual/{media_id}.json"
+    return f"derived/visual/{segment(media_id)}.json"
 
 
 def meta_key(media_id: str) -> str:
     """The sidecar record. AUTHORITATIVE — the library rebuilds from these, not from the database."""
-    return f"meta/{media_id}.json"
+    return f"meta/{segment(media_id)}.json"
 
 
 #: The storage classes, split by REPLACEABILITY and named by a key's first segment: `audio/` is what to back

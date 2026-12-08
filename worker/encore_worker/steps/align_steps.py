@@ -33,6 +33,7 @@ from encore_worker.adapters import cli, ports
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.local import write_json_atomically
+from encore_worker.artifacts.scratch import job_dir
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics import (
     attribute,
@@ -2372,7 +2373,7 @@ class AlignStepsImpl:
     def _work(self, job: JobRef, *parts: str) -> str:
         """Per-job scratch, under the media volume so a remote worker's temp lives with its outputs, keyed by
         the job id core keeps STABLE across requeues (docs/arch/05-worker.md §4)."""
-        path = os.path.join(job.media_dir, "work", job.job_id, *parts)
+        path = os.path.join(job_dir(job.media_dir, job.job_id), *parts)
         os.makedirs(path, exist_ok=True)
         return path
 
