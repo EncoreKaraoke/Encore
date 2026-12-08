@@ -80,6 +80,49 @@ def test_release_does_not_raise_when_the_directory_cannot_be_removed(tmp_path: P
     assert (tmp_path / "work" / "j1").exists(), "left for the sweep rather than half-removed"
 
 
+def _volume(tmp_path: Path) -> Path:
+    media = tmp_path / "media"
+    (media / "audio").mkdir(parents=True)
+    (media / "audio" / "m1.webm").write_bytes(b"the only copy")
+    (media / "meta").mkdir()
+    (media / "meta" / "m1.json").write_text("{}")
+    a_job(media, "job-1")
+    return media
+
+
+@pytest.mark.parametrize("job_id", ["..", "../audio", "../meta", "a/../../b", "."])
+def test_release_never_deletes_outside_the_work_root(tmp_path: Path, job_id: str) -> None:
+    """#3849: the id comes off the wire. `..` would delete the whole volume, `../audio` every original."""
+    media = _volume(tmp_path)
+    assert scratch.release(str(media), job_id) == 0
+    assert (media / "audio" / "m1.webm").read_bytes() == b"the only copy"
+    assert (media / "meta" / "m1.json").exists()
+    assert (media / "work" / "job-1").exists()
+
+
+def test_release_of_an_absolute_job_id_stays_under_the_work_root(tmp_path: Path) -> None:
+    media = _volume(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "keep.txt").write_text("not scratch")
+    assert scratch.release(str(media), str(elsewhere)) == 0
+    assert (elsewhere / "keep.txt").exists()
+
+
+@pytest.mark.parametrize("job_id", ["", ".", "..", "../audio", "/etc", "a/../../b", "a\\b", "a\0b"])
+def test_job_dir_refuses_an_id_that_is_not_one_segment_and_no_retry_fixes_it(
+    tmp_path: Path, job_id: str
+) -> None:
+    with pytest.raises(scratch.UnsafeJobId) as refused:
+        scratch.job_dir(str(tmp_path), job_id)
+    assert refused.value.retryable is False
+
+
+def test_job_dir_keeps_the_ids_core_sends(tmp_path: Path) -> None:
+    for job_id in ("01JABCDEFGHJKMNPQRSTVWXYZ0", "enc-test-abc-stems", "s_1.v2"):
+        assert scratch.job_dir(str(tmp_path), job_id) == os.path.join(str(tmp_path), "work", job_id)
+
+
 # ── sweep: the periodic reclaim ───────────────────────────────────────────────────────────────────
 
 

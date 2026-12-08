@@ -580,6 +580,11 @@ whose **newest** file is older than a threshold: a live job writes continuously,
 fresher, even under a different worker sharing the volume — which is what makes an age check the right
 test rather than a registry of "my" job ids.
 
+A job's scratch is `work/<jobId>`, and the id is data off the socket like a key. So `scratch.job_dir` refuses
+an id that is not one plain path segment (empty, `.`, `..`, a separator, an absolute path or a drive) with a
+non-retryable error, and every step builds its scratch path through it. Release never joins such an id, so
+`..` cannot delete the volume (#3849).
+
 ## 5. ffmpeg: which one, and why that is a decision
 
 The worker shells ffmpeg on every path — the fetcher postprocesses with it, the input is normalised with

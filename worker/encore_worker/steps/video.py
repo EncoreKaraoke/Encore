@@ -15,6 +15,7 @@ from encore_worker.adapters.cli import CancelToken
 from encore_worker.adapters.ports import VideoFetcher
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.ports import ArtifactStore
+from encore_worker.artifacts.scratch import job_dir
 from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Reporter
 from encore_worker.steps.records import JobRef
@@ -56,7 +57,7 @@ async def keep_video(
     if os.path.isfile(os.path.join(job.media_dir, ref)):
         return ref  # a requeued job: kept by its earlier attempt
     try:
-        scratch = os.path.join(job.media_dir, "work", job.job_id, "video")
+        scratch = os.path.join(job_dir(job.media_dir, job.job_id), "video")
         os.makedirs(scratch, exist_ok=True)
         found = await asyncio.to_thread(fetcher.fetch, source, scratch)
         if found is None:

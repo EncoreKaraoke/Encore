@@ -43,7 +43,22 @@ def work_root(media_dir: str) -> str:
     return os.path.join(media_dir, WORK)
 
 
+class UnsafeJobId(ValueError):
+    """A job id that is not one plain path segment. Sending it again will not fix it."""
+
+    retryable = False
+
+
 def job_dir(media_dir: str, job_id: str) -> str:
+    """The job's scratch dir. The id comes off the wire, so `..`, a separator or an absolute path is refused
+    rather than joined, or `release` would delete outside `work/` (#3849)."""
+    if (
+        job_id in ("", ".", "..")
+        or any(c in job_id for c in "/\\\0")
+        or os.path.isabs(job_id)
+        or os.path.splitdrive(job_id)[0]
+    ):
+        raise UnsafeJobId(f"job id {job_id!r} is not a single path segment")
     return os.path.join(work_root(media_dir), job_id)
 
 
@@ -53,7 +68,10 @@ def release(media_dir: str, job_id: str) -> int:
     Called ONLY for an outcome that cannot resume (docs/arch/05-worker.md §4), and never raises: the sweep
     gets later whatever this could not remove.
     """
-    path = job_dir(media_dir, job_id)
+    try:
+        path = job_dir(media_dir, job_id)
+    except UnsafeJobId:
+        return 0
     if not os.path.isdir(path):
         return 0
     size = _size_of(path)
