@@ -556,9 +556,11 @@
 	}
 	/* Hidden on phones is the prototype's `.setcard` of `.setr` rows (admin.js `hiddenSect`), not a list of items:
 	   hairlines, xs padding, a full-size icon, the semibold name and its 1.35 helper. */
-	.hid,
-	.hid > li + li {
+	.hid {
 		border-width: var(--enc-border-hairline);
+	}
+	.hid > li + li {
+		border-top-width: var(--enc-border-hairline);
 	}
 	.hid > .item {
 		gap: var(--enc-space-2xs) var(--enc-space-md);
