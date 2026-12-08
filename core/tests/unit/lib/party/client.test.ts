@@ -74,6 +74,7 @@ function setup(
 		onSnapshot?: () => void;
 		onNotice?: ConstructorParameters<typeof PartyClient>[0]['onNotice'];
 		onDrop?: () => void;
+		keepClock?: boolean;
 	} = {}
 ) {
 	const store = new PartyStore();
@@ -93,6 +94,7 @@ function setup(
 		onSnapshot: o.onSnapshot,
 		onNotice: o.onNotice,
 		onDrop: o.onDrop,
+		keepClock: o.keepClock,
 		onYouUp: (id) => youUp.push(id),
 		onRemovedYou: (by) => removed.push(by),
 		bindLifecycle: false,
@@ -331,6 +333,15 @@ test("#3586: each hb answer times core's clock, and the store reads the playhead
 	expect(store.clockOffsetMs).toBeGreaterThan(4_900);
 	expect(store.clockOffsetMs).toBeLessThanOrEqual(5_000);
 	expect(store.serverNow() - Date.now()).toBeGreaterThan(4_900);
+});
+
+test("#3586: a fixture's pinned clock (keepClock) stays the page's: core's answers set no offset", () => {
+	const { client, last, store } = setup({ keepClock: true });
+	client.open();
+	last().open();
+	const hb = last().sent.find((f) => (f as { t: string }).t === 'hb') as { t0: number };
+	last().frame({ t: 'hb', t0: hb.t0, at: hb.t0 + 5_000 });
+	expect(store.clockOffsetMs).toBe(0);
 });
 
 test('AR-26: hb every 15 s while visible; an unanswered hb drops the socket into a reconnect', () => {

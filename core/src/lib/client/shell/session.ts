@@ -60,13 +60,15 @@ function listenForSession(): void {
 	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sessionChanged());
 }
 
-/** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays. */
-export function connectParty(holdOffline = false): PartyClient {
+/** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays.
+ *  `keepClock`: dev fixtures' `?clock=`; the page's pinned clock is the room's (PartyClient's `keepClock`). */
+export function connectParty(holdOffline = false, keepClock = false): PartyClient {
 	listenForSession();
 	const client = openParty({
 		role: 'phone',
 		store: party,
 		holdOffline,
+		keepClock,
 		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
 		onYouUp: youUp,
 		onRemovedYou: removedYou,

@@ -69,6 +69,9 @@ export interface PartyClientOptions {
 	/** Dev fixtures' `?offline=1` (01 §7.1): the socket still runs, so the fixture's snapshot lands, but the page
 	 *  reads `offline` throughout. Terminal closes still win. */
 	holdOffline?: boolean;
+	/** Dev fixtures' `?clock=`: the door built the room at the page's own pinned clock, so core's `hb` answers set no
+	 *  offset (#3586's sync would move the page onto core's real time, past the moment). */
+	keepClock?: boolean;
 	/** Bind visibility/online/offline listeners. No-op outside a browser. */
 	bindLifecycle?: boolean;
 	isVisible?: () => boolean;
@@ -149,6 +152,7 @@ export class PartyClient {
 			connect: (url) => new WebSocket(url) as unknown as PartySocket,
 			bindLifecycle: true,
 			holdOffline: false,
+			keepClock: false,
 			isVisible: () => !hasDocument() || document.visibilityState === 'visible',
 			isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
 			random: Math.random,
@@ -323,7 +327,7 @@ export class PartyClient {
 				return this.#o.onFrame?.(f);
 			case 'hb':
 				// #3586: each answer is one sample of core's clock; the playhead is read on it.
-				if (f.t0 !== undefined && f.at !== undefined && this.#o.role !== 'admin') {
+				if (f.t0 !== undefined && f.at !== undefined && this.#o.role !== 'admin' && !this.#o.keepClock) {
 					this.#offset.add(f.t0, f.at, this.#o.now());
 					this.#party.clockOffsetMs = this.#offset.offsetMs ?? 0;
 				}
