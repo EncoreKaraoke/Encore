@@ -7,8 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
 import { openDb } from '$lib/server/db/index';
-import { PreResetDatabaseError, preResetMessage, runMigrations } from '$lib/server/db/migrate';
+import { BOOT_INDEXES, PreResetDatabaseError, preResetMessage, runMigrations } from '$lib/server/db/migrate';
 import { IN_CONTAINER } from '$lib/server/in-container';
 import * as schema from '$lib/server/db/schema';
 
@@ -59,6 +60,32 @@ test('booting twice changes nothing and keeps the data', () => {
 		expect(second.sqlite.query('SELECT * FROM __drizzle_migrations').all()).toEqual(rowsBefore);
 		expect(second.sqlite.query('SELECT id, code FROM rooms').all()).toEqual([{ id: 'r1', code: 'ABCD' }]);
 		second.sqlite.close();
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test('a database made before a boot index existed is not refused, keeps its data, and gains the index', () => {
+	const dir = tempDir();
+	try {
+		const path = join(dir, 'encore.sqlite');
+		// What an install on this baseline from before #3907 holds: the baseline alone, with data.
+		const old = openDb(path);
+		migrate(old.db, { migrationsFolder: DRIZZLE });
+		old.sqlite.exec("INSERT INTO rooms (id, code, created_at) VALUES ('r1', 'ABCD', 1)");
+		const indexes = (s: typeof old.sqlite) =>
+			(
+				s.query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'jobs'").all() as { name: string }[]
+			).map((r) => r.name);
+		expect(indexes(old.sqlite)).not.toContain('jobs_media_type_updated_idx');
+		old.sqlite.close();
+
+		const boot = openDb(path);
+		expect(() => runMigrations(boot.db)).not.toThrow();
+		expect(indexes(boot.sqlite)).toContain('jobs_media_type_updated_idx');
+		expect(boot.sqlite.query('SELECT id, code FROM rooms').all()).toEqual([{ id: 'r1', code: 'ABCD' }]);
+		expect(BOOT_INDEXES.length).toBeGreaterThan(0);
+		boot.sqlite.close();
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

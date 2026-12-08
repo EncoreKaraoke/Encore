@@ -467,6 +467,7 @@ export const jobs = sqliteTable(
 		liveJobIdx: uniqueIndex('jobs_live_media_type_idx')
 			.on(t.mediaId, t.jobType)
 			.where(sql`${t.status} NOT IN ('failed', 'canceled')`)
+		// `jobs_media_type_updated_idx` is made at boot, not here, so the baseline's hash stays (`BOOT_INDEXES`).
 	})
 );
 

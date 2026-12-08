@@ -23,7 +23,7 @@ export type AdminFrame =
 export type ClientFrame =
 	// `start` (D-37): a phone shows the turn moment's Start, a TV shows the intro (T-03). A song waits in its intro for
 	// Start only when its singer's phone and the room's TV both say so.
-	// `viewer` (#3901): the singer a phone's held room is for, '' for none. Only that singer's socket is sent deltas.
+	// `viewer` (#3901): the singer a phone's held room is for, '' for none. A socket of another singer gets a snapshot.
 	| { t: 'hello'; epoch?: string; rev?: number; start?: boolean; viewer?: string }
 	/** `t0`: the page's clock when sent, echoed in the answer so the page can time core's clock (#3586). */
 	| { t: 'hb'; t0?: number }
