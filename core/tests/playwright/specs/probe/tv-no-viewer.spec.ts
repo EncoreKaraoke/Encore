@@ -62,7 +62,7 @@ async function readyLocal(q: string, cookie: string): Promise<string> {
 	throw new Error(`no local track for ${q}`);
 }
 
-const command = (op: object, id: string) => JSON.stringify({ type: 'queue:command', command: { clientOpId: id, op } });
+const command = (op: object, id: string) => JSON.stringify({ t: 'cmd', opId: id, op });
 
 test('a TV socket holding a guest cookie never receives that guest’s unredacted surprise', async () => {
 	const maya = await join_('Maya');
@@ -77,12 +77,13 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 		await sleep(250);
 	}
 	const [onStage, secret] = media as [string, string];
-	const entry = (id: string, mediaId: string, surprise?: true) => ({
-		op: 'line.add',
-		entry: { id, singerId: maya.id, mediaId, addedAt: Date.now(), status: 'queued', ...(surprise && { surprise }) }
-	});
+	// A `line.add` is the socket's own singer's turn, and carries no surprise: `turn.surprise` hides it after, so the
+	// surprise is added and hidden before the TV is open (its add names the song to everyone in the room).
+	const entry = (turnId: string, songId: string) => ({ op: 'line.add', turnId, songId });
 	// One song on stage, so the surprise waits in the line, hidden from everyone but Maya.
 	phone.ws.send(command(entry('e-stage', onStage), 'op-stage'));
+	phone.ws.send(command(entry('e-secret', secret), 'op-secret'));
+	phone.ws.send(command({ op: 'turn.surprise', turnId: 'e-secret', on: true }, 'op-hide'));
 	await sleep(600);
 	phone.ws.close();
 	await sleep(300);
@@ -91,11 +92,11 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	const tv = await open('tv', maya.cookie);
 	tv.ws.send(HELLO);
 	await sleep(600);
-	// Maya adds the surprise from a second phone; the TV hears it only as deltas and old-UI events.
+	// Maya changes the surprise's key from a second phone; the TV hears it only as deltas and old-UI events.
 	const phone2 = await open('phone', maya.cookie);
 	phone2.ws.send(HELLO);
 	await sleep(300);
-	phone2.ws.send(command(entry('e-secret', secret, true), 'op-secret'));
+	phone2.ws.send(command({ op: 'turn.prefs', turnId: 'e-secret', keyShift: 2, guideLevel: null }, 'op-key'));
 	await sleep(800);
 	phone2.ws.close();
 	await sleep(400);
@@ -104,7 +105,7 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	const frames = tv.raw.map((f) => JSON.parse(f) as { t?: string });
 	expect(
 		frames.some((f) => f.t === 'delta'),
-		'the TV heard the add'
+		'the TV heard the change'
 	).toBe(true);
 	expect(tv.raw.join('\n'), 'the TV is told the surprise').not.toContain(secret);
 	// Non-vacuous: Maya's own phone saw the song in the line.

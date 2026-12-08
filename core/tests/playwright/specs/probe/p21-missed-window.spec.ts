@@ -229,7 +229,7 @@ async function queueOp(phone: Page, op: Record<string, unknown>) {
 			ws.onopen = () => resolve();
 			ws.onerror = () => reject(new Error('the queue socket would not open from the phone page'));
 		});
-		ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId: `p21-${Date.now()}`, op } }));
+		ws.send(JSON.stringify({ t: 'cmd', opId: `p21-${Date.now()}`, op }));
 	}, op);
 }
 
@@ -271,7 +271,7 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 				`no frame naming song 1 and song 2 before song 1 ended:\n  ${(await timeline()).join('\n  ')}`
 			).toBeTruthy();
 			if (shape === 'dead') await sendPlayerCommand(alice, STALE);
-			if (shape === 'remove') await queueOp(bob, { op: 'line.remove', id: s2Entry });
+			if (shape === 'remove') await queueOp(bob, { op: 'line.remove', turnId: s2Entry });
 			if (shape === 'dead') {
 				// T-06's band names song 2's singer, and no "Up next": in this window the next song IS the skipped one.
 				// After song 2's intro (5 s): only then does it try to play, and fail.

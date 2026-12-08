@@ -231,10 +231,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		broadcast(null, true);
 		send(ws, { t: 'ack', opId, rev: ring.rev });
 	}
-	/** One line op (D-04, D-11): the old `queue:command` path's apply, then its follow-ups (ws/phone.ts), then the answer. */
+	/** One line op (D-04, D-11): the hub's apply, then its follow-ups, then the answer. */
 	function lineCmd(ws: Ws, opId: string, op: LineOp, deps: HubDeps): void {
 		if (replayed(ws, opId)) return;
-		// Applied already by a path that keeps no ack (the old wire's `queue:command`): re-acked with no second token.
+		// Applied already, its answer no longer kept: re-acked with no second token.
 		const fresh = !deps.hasOp?.(opId);
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
@@ -873,5 +873,3 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 	};
 }
-
-export type RoomChannel = ReturnType<typeof createRoomChannel>;

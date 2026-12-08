@@ -2,7 +2,7 @@
 //
 // `doLeave` called `app.presence.forget(singerId)` and nothing else, while server.ts serves its per-socket
 // `listOnline`/`listAway` from a module-level `membership` CACHE refreshed only on socket edges, on a
-// queue:command and on the 20s sweep. Forgetting the record does not refresh that cache, and the leaver's
+// line cmd and on the 20s sweep. Forgetting the record does not refresh that cache, and the leaver's
 // own socket closing cannot either (`presence.disconnect` is a no-op for a deleted record). So the next
 // hello reply — a TV reload or its 15s heartbeat — re-advertised the departed singer, and the television
 // rendered `lobby` with a chip naming someone who went home.

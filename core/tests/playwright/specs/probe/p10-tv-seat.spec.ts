@@ -123,19 +123,12 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 		if (media.every((id) => lib.library.some((x) => x.id === id && x.instrumentalRef))) break;
 		await sleep(250);
 	}
-	const add = (from: Sock, singerId: string, mediaId: string, id: string) =>
-		from.ws.send(
-			JSON.stringify({
-				type: 'queue:command',
-				command: {
-					clientOpId: `op-${id}`,
-					op: { op: 'line.add', entry: { id, singerId, mediaId, addedAt: Date.now(), status: 'queued' } }
-				}
-			})
-		);
-	add(mayaWs, maya.id, media[0]!, 'e-maya');
+	// A `line.add` is the sending socket's own singer's turn.
+	const add = (from: Sock, songId: string, turnId: string) =>
+		from.ws.send(JSON.stringify({ t: 'cmd', opId: `op-${turnId}`, op: { op: 'line.add', turnId, songId } }));
+	add(mayaWs, media[0]!, 'e-maya');
 	await sleep(400);
-	add(theoWs, theo.id, media[1]!, 'e-theo');
+	add(theoWs, media[1]!, 'e-theo');
 	for (let i = 0; i < 60 && lastNow(mayaWs.room) !== 'e-maya'; i++) await sleep(250);
 	expect(lastNow(mayaWs.room)).toBe('e-maya');
 
@@ -298,9 +291,8 @@ test('the TV goes away with a copy open and no other connect: the copy is promot
 			if (lib.library.some((x) => x.id === mediaId && x.instrumentalRef)) break;
 			await sleep(250);
 		}
-		const entry = { id: 'e-p', singerId: maya.id, mediaId, addedAt: Date.now(), status: 'queued' };
 		mayaWs.ws.send(
-			JSON.stringify({ type: 'queue:command', command: { clientOpId: 'op-e-p', op: { op: 'line.add', entry } } })
+			JSON.stringify({ t: 'cmd', opId: 'op-e-p', op: { op: 'line.add', turnId: 'e-p', songId: mediaId } })
 		);
 		for (let i = 0; i < 60 && lastNow(mayaWs.room) !== 'e-p'; i++) await sleep(250);
 		expect(lastNow(mayaWs.room), 'the song never reached the stage').toBe('e-p');

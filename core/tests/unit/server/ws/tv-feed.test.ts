@@ -1,4 +1,4 @@
-// ENC-API-061 (03 D-21, TV-44, R4C-17): the TV channel on the real room, TV and phone channels over a loopback Bun
+// ENC-API-061 (03 D-21, TV-44, R4C-17): the TV channel on the real room and TV channels over a loopback Bun
 // server. A TV hears `tv.*` deltas, never the phones' rows; a notice is held so a reload shows it again; and a seated
 // TV gone for 6 s reads `tv.status: reconnecting` on the phones.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
@@ -18,7 +18,6 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 
 type Frame = { t?: string; d?: { type: string; [k: string]: unknown }[]; room?: unknown } & Record<string, unknown>;
 interface Client {
@@ -46,7 +45,6 @@ function advance(ms: number) {
 function serve() {
 	const tv = createTvChannel(app, { schedule: (ms, run) => void timers.push({ at: app.now() + ms, run }) });
 	const room = createRoomChannel(app, tv);
-	const phones = createPhoneChannel(app, room);
 	const ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
 	const s = Bun.serve<SocketData>({
 		port: 0,
@@ -76,7 +74,7 @@ function serve() {
 				const deps = room.depsFor(ws);
 				tv.heard(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
-				if (!tv.message(ws, decoded as ClientEvent, deps)) phones.message(ws, decoded as ClientEvent, deps);
+				tv.message(ws, decoded as ClientEvent, deps);
 			},
 			close(ws: Ws) {
 				tv.close(ws);

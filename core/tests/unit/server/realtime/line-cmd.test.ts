@@ -1,5 +1,5 @@
-// ENC-API-020 (D-04, D-11): the line RoomOps on the D-01 `cmd` path. Each one is translated onto the old
-// `queue:command` QueueOp and answered with the hub's verdict as a D-01 code; the auth table is D-04's.
+// ENC-API-020 (D-04, D-11): the line RoomOps on the D-01 `cmd` path. Each one is translated onto a hub
+// QueueOp and answered with the hub's verdict as a D-01 code; the auth table is D-04's.
 import { test, expect } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

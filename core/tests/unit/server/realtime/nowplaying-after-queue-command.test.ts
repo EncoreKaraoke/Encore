@@ -4,11 +4,8 @@
 // via `upNextAfter`: a test recomputing the projection with the code's own function could not detect a
 // wrong projection at all.
 import { test, expect } from 'bun:test';
-import type { HubDeps } from '$lib/server/realtime/hub';
-import type { EncoreApp } from '$lib/server/app';
-import { createPhoneChannel } from '$lib/server/ws/phone';
-import type { RoomChannel } from '$lib/server/ws/room';
-import type { Ws } from '$lib/server/ws/socket-data';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { reconcileOnReady } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { type ServerEvent, type Media, type QueueEntry, type ClientCommand } from '$lib/contract';
@@ -78,11 +75,10 @@ function advertisedUpNextId(published: ServerEvent[]): string | null | undefined
 	return np.current === null && np.upNext === null ? null : (np.upNext?.id ?? null);
 }
 
-/** The phone channel's real `queue:command` arm (ws/phone.ts), on a room that only records what it was asked. */
-const room = { sendTo: () => {}, refreshMembership: () => {}, flushTo: () => {} } as unknown as RoomChannel;
-const phone = createPhoneChannel({} as EncoreApp, room);
+/** The socket's line `cmd` (ws/room.ts `lineCmd`): the queue mutation, then an unconditional reconcileOnReady. */
 function queueCommandArm(command: ClientCommand, deps: HubDeps) {
-	phone.message({} as Ws, { type: 'queue:command', command }, deps);
+	handleQueueCommand(command, deps);
+	reconcileOnReady(deps);
 }
 
 test('a queue mutation mid-song re-broadcasts the TRUE next, and never the processing entry holding the head slot', () => {

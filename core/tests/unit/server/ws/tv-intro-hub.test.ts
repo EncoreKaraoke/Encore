@@ -16,7 +16,6 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handlePlayerCommand } = await import('$lib/server/realtime/player');
 
 type Frame = { t?: string; d?: { type: string; scene?: string; payload?: Record<string, unknown> }[] };
@@ -45,7 +44,6 @@ const media: Media = {
 function serve() {
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
-	const phone = createPhoneChannel(app, room);
 	const s = Bun.serve<SocketData>({
 		port: 0,
 		hostname: '127.0.0.1',
@@ -74,7 +72,7 @@ function serve() {
 				const deps = room.depsFor(ws);
 				tv.heard(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
-				if (!tv.message(ws, decoded as ClientEvent, deps)) phone.message(ws, decoded as ClientEvent, deps);
+				tv.message(ws, decoded as ClientEvent, deps);
 			},
 			close(ws: Ws) {
 				tv.close(ws);

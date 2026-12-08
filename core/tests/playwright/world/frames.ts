@@ -1,4 +1,4 @@
-// What a probe's raw socket hears (D-01): snapshots and deltas, and the old `queue:command` arm's own answers.
+// What a probe's raw socket hears (D-01): snapshots and deltas.
 import type { Page } from '@playwright/test';
 import { WebSocket as NodeWebSocket } from 'ws';
 import type {
@@ -105,13 +105,6 @@ export function helloRoom(page: Page): Promise<RoomSnapshot> {
 				};
 			})
 	);
-}
-
-/** What the old `queue:command` arm answers with (`op:reject`, ...): a frame with no `t`. Undefined for a D-01 frame. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each probe types the answer it reads
-export function bareEvent(raw: unknown): any {
-	const f = parse(raw);
-	return f && !f.t ? f : undefined;
 }
 
 /**

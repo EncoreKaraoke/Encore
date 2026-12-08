@@ -1,5 +1,5 @@
-// The D-01 `cmd` line RoomOps (D-04, D-11), translated onto the old `queue:command` path so both wires share one
-// validator and one reducer (hub.ts `handleQueueCommand`). See docs/SERVER.md#the-socket-protocol.
+// The D-01 `cmd` line RoomOps (D-04, D-11), translated onto hub QueueOps so the socket and the server's own changes
+// share one validator and one reducer (hub.ts `handleQueueCommand`). See docs/SERVER.md#the-socket-protocol.
 
 import { isWaiting, type QueueEntry, type QueueOp } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';

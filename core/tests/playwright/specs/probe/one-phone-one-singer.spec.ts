@@ -215,11 +215,11 @@ async function rawSocket(ctx: BrowserContext, frames: unknown[]) {
 	await page.goto('/health');
 	const seen = await page.evaluate(async (frames) => {
 		const ws = new WebSocket(`ws://${location.host}/ws?role=phone`);
-		// The old arm's own answers (`op:reject`, no `t`), and each `playback` delta, as whether it paused the stage.
-		const got: { type: string; reason?: string; paused?: boolean }[] = [];
+		// Each `reject` (D-01), and each `playback` delta, as whether it paused the stage.
+		const got: { type: string; opId?: string; code?: string; paused?: boolean }[] = [];
 		ws.onmessage = (e) => {
 			const f = JSON.parse(String(e.data));
-			if (!f.t) got.push(f);
+			if (f.t === 'reject') got.push({ type: 'reject', opId: f.opId, code: f.code });
 			else if (f.t === 'delta')
 				for (const d of f.d)
 					if (d.type === 'playback') got.push({ type: 'playback', paused: d.now?.state === 'paused' });
@@ -236,23 +236,14 @@ async function rawSocket(ctx: BrowserContext, frames: unknown[]) {
 	return seen;
 }
 
-const add = (singerId: string, mediaId: string) => ({
-	type: 'queue:command',
-	command: {
-		clientOpId: `op-${Math.random().toString(36).slice(2)}`,
-		op: {
-			op: 'line.add',
-			entry: {
-				id: `e-${Math.random().toString(36).slice(2)}`,
-				mediaId,
-				singerId,
-				status: 'queued',
-				rotationSeq: -1,
-				addedAt: Date.now()
-			}
-		}
-	}
+// A `line.add` names no singer: the server adds it for the socket's own session, or refuses it with none.
+const add = (songId: string) => ({
+	t: 'cmd',
+	opId: `add-${Math.random().toString(36).slice(2)}`,
+	op: { op: 'line.add', turnId: `e-${Math.random().toString(36).slice(2)}`, songId }
 });
+const addRejectOf = (seen: { type: string; opId?: string; code?: string }[]) =>
+	seen.find((e) => e.type === 'reject' && e.opId?.startsWith('add-'))?.code;
 const OTHER_OPS = [
 	// D-05: refused as not_joined too.
 	{ t: 'cmd', opId: 'left-pause', op: { op: 'play.pause' } },
@@ -277,7 +268,6 @@ test.describe('security', () => {
 			const { context, a, b } = await twoTabs(browser, world, 'Maya', 390);
 			await readySong(world, a, 'long');
 			const mediaId = (await world.awaitDemoTrack('long')).id;
-			const maya = (await (await context.request.get('/api/me')).json()).singer.id as string;
 			const token = (await context.cookies()).find((c) => c.name === 'encore_singer')!;
 
 			// A socket held open in tab B: the Leave must close it.
@@ -292,12 +282,11 @@ test.describe('security', () => {
 			expect((await context.request.post('/api/room/leave')).status()).toBe(200);
 			expect(await held, "the leaver's other socket stayed open").toBe(4001);
 
-			// The same browser, rejoined as Theo: it is Theo, it cannot queue as Maya, and its own turn plays.
+			// The same browser, rejoined as Theo: it is Theo, and its add is his turn. (Queuing as Maya is no longer
+			// expressible: a D-01 `line.add` carries no singerId, so the turn is always the session's own.)
 			await world.joinAs(a, 'Theo');
-			const theo = (await (await context.request.get('/api/me')).json()).singer.id as string;
-			const fromTheo = await rawSocket(context, [add(maya, mediaId), add(theo, mediaId)]);
-			const rejects = fromTheo.filter((e) => e.type === 'op:reject').map((e) => e.reason);
-			expect(rejects).toEqual(['singerId does not match this session']);
+			const fromTheo = await rawSocket(context, [add(mediaId)]);
+			expect(fromTheo.filter((e) => e.type === 'reject')).toEqual([]);
 			await expect.poll(() => tvText(tv), { timeout: 20_000 }).toMatch(THEO_UP);
 
 			// A replayed copy of the cookie that left: every HTTP op is a 401, every socket op acts as nobody.
@@ -313,8 +302,8 @@ test.describe('security', () => {
 			// And a socket with no cookie at all.
 			const bare = await browser.newContext({ baseURL: world.baseURL });
 			for (const ctx of [replay, bare]) {
-				const seen = await rawSocket(ctx, [add(maya, mediaId), ...OTHER_OPS]);
-				expect(seen.find((e) => e.type === 'op:reject')?.reason).toBe('join the room first');
+				const seen = await rawSocket(ctx, [add(mediaId), ...OTHER_OPS]);
+				expect(addRejectOf(seen)).toBe('not_joined');
 				// The pause did nothing: no broadcast stopped Theo's song.
 				expect(seen.some((e) => e.type === 'playback' && e.paused)).toBe(false);
 			}

@@ -146,8 +146,8 @@ test('a mid-song reload resumes at the room position without dragging the server
 		const phone = await world.openPhone('P15');
 		const song = await processToReady(world, phone, 'caroline');
 
-		// Queued through the REAL row action, where p15 minted a raw `queue:command` on a probe socket. The
-		// subject is the reload, not how the turn was taken, and a real tap cannot desync from the UI.
+		// Queued through the REAL row action, not a raw frame on a probe socket. The subject is the reload, not how
+		// the turn was taken, and a real tap cannot desync from the UI.
 		await openBrowseFromHome(phone);
 		await phone.locator(SEL.search).fill('caroline');
 		await phone.locator(SEL.addTurn).first().click();

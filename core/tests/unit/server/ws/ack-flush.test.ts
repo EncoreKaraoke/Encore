@@ -1,5 +1,5 @@
 // A singer's own op is acked at once: the frame holding its deltas leaves the server in the same tick as the command,
-// so a row they just moved does not stay locked for the 250 ms window (#2307). Every other phone still batches. The real room and phone channels, served by Bun on a loopback port.
+// so a row they just moved does not stay locked for the 250 ms window (#2307). Every other phone still batches. The real room channel, served by Bun on a loopback port.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,6 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handlePlayerCommand } = await import('$lib/server/realtime/player');
 
 type Frame = { t?: string; opId?: string; rev?: number; d?: Delta[] };
@@ -34,7 +33,6 @@ interface Phone {
 
 let server: Server<SocketData>;
 let room: ReturnType<typeof createRoomChannel>;
-let phone: ReturnType<typeof createPhoneChannel>;
 let singers: Record<'ana' | 'ben', { id: string; sessionToken: string }>;
 const phones: Partial<Record<'ana' | 'ben', Phone>> = {};
 
@@ -67,7 +65,6 @@ beforeAll(async () => {
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
-	phone = createPhoneChannel(app, room);
 	singers = {
 		ana: app.singers.create('Ana', 1, app.now(), app.activeRoomId),
 		ben: app.singers.create('Ben', 2, app.now(), app.activeRoomId)
@@ -177,20 +174,7 @@ test('the sender’s ack leaves in the same tick as its command; the other phone
 	await quiet(ben); // past any window the joins and the start opened
 	const [anaSent, benSent] = [ana.sent.length, ben.sent.length];
 	const t0 = performance.now();
-	phone.message(
-		ana.server!,
-		{
-			type: 'queue:command',
-			command: {
-				clientOpId: 'op-ana-1',
-				op: {
-					op: 'line.add',
-					entry: { id: 'e1', singerId: singers.ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 }
-				}
-			}
-		},
-		deps
-	);
+	room.envelope(ana.server!, { t: 'cmd', opId: 'op-ana-1', op: { op: 'line.add', turnId: 'e1', songId: 'm1' } }, deps);
 	// Synchronously, before any timer or microtask: Ana's frame with the add is already on her socket, and Ben's is not.
 	const added = (x: { f: Frame }) => holds(x.f, 'turn.upsert', 'e1');
 	expect(ana.sent.slice(anaSent).some(added)).toBe(true);

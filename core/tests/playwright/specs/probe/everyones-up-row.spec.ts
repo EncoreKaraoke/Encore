@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { bareEvent, serverRoom } from '../../world/frames';
+import { serverRoom } from '../../world/frames';
 import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
@@ -26,19 +26,17 @@ async function tap(page: Page) {
 		wire.send = (m) => server.send(m);
 		wire.sockets++;
 		server.onMessage((m) => {
-			const e = bareEvent(m) as { type: string; reason?: string } | undefined;
-			if (e?.type === 'op:reject') wire.rejects.push(e.reason ?? '');
+			// Only this probe's own rejects: the app's commands on the same socket carry opIds of their own.
+			const f = JSON.parse(String(m)) as { t?: string; opId?: string; code?: string };
+			if (f.t === 'reject' && f.opId?.startsWith('probe-')) wire.rejects.push(f.code ?? '');
 			ws.send(m);
 		});
 		ws.onMessage((m) => server.send(m));
 	});
 	let n = 0;
-	const forRoom = (id: string, on: boolean) =>
+	const forRoom = (turnId: string, on: boolean) =>
 		wire.send(
-			JSON.stringify({
-				type: 'queue:command',
-				command: { clientOpId: `probe-${Date.now()}-${++n}`, op: { op: 'turn.for-room', id, on } }
-			})
+			JSON.stringify({ t: 'cmd', opId: `probe-${Date.now()}-${++n}`, op: { op: 'turn.for-room', turnId, on } })
 		);
 	return { wire, forRoom };
 }
@@ -87,7 +85,7 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 
 		// OWNER-ONLY, part 1: Maya, by hand on her own socket (an old tab, or a curious one). Refused.
 		mayaSocket.forRoom(theos.id, true);
-		await expect.poll(() => mayaSocket.wire.rejects).toEqual(['only the singer can change this entry']);
+		await expect.poll(() => mayaSocket.wire.rejects).toEqual(['not_yours']);
 		expect(await flag()).toBe(false);
 
 		// Part 2: an admin session is no bypass (D-02, API-07): signed in as the admin, she is refused all the same.
@@ -98,12 +96,12 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 		const before2 = mayaSocket.wire.rejects.length;
 		mayaSocket.forRoom(theos.id, true);
 		await expect.poll(() => mayaSocket.wire.rejects.length).toBeGreaterThan(before2);
-		expect(mayaSocket.wire.rejects.at(-1)).toBe('only the singer can change this entry');
+		expect(mayaSocket.wire.rejects.at(-1)).toBe('not_yours');
 		expect(await flag()).toBe(false);
 
 		// Part 3: the song on stage is nobody's to flip, the host's own included.
 		mayaSocket.forRoom(playing, true);
-		await expect.poll(() => mayaSocket.wire.rejects.at(-1)).toBe('that song is not waiting');
+		await expect.poll(() => mayaSocket.wire.rejects.at(-1)).toBe('stale');
 		const stage = (await serverRoom(world.baseURL)).now;
 		expect(stage?.turnId).toBe(playing);
 		expect(stage?.forRoom ?? false).toBe(false);
