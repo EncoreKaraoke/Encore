@@ -24,7 +24,7 @@ from encore_worker.artifacts import scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.domain.lyrics import language, lexical, romanize, units
 from encore_worker.host import ffmpeg, hardware, overrides
-from encore_worker.host.config import ASR_MODELS, Config, ConfigError
+from encore_worker.host.config import ASR_MODELS, Config, ConfigError, with_saved_worker_id
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps import readiness
@@ -232,7 +232,7 @@ def _routes_described(config: Config) -> str:
 
 
 async def main() -> None:
-    config = Config.from_env()
+    config = with_saved_worker_id(Config.from_env())
     report = hardware.probe()
     config = saved_device_checked(config, report, os.environ)
     backend = hardware.resolve_backend(config.backend, report=report, mlx_bin=config.mlx_bin)

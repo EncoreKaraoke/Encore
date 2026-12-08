@@ -13,10 +13,11 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import secrets
 import unicodedata
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from urllib.parse import urlsplit
 
 from encore_worker.host import ffmpeg, overrides
@@ -115,9 +116,10 @@ class Config:
     #: at every dial, because core may write it after this worker starts.
     worker_token_file: str | None = None
     #: Core keys a worker by this id and treats a repeated id as a RECONNECT of the same worker, so two live
-    #: workers must never share one. `from_env` derives it per machine (`_default_worker_id`); this literal is
-    #: only what a test-built `Config()` carries.
+    #: workers must never share one. ENCORE_WORKER_ID, else the saved id (`with_saved_worker_id`).
     worker_id: str = "worker-1"
+    #: True when nobody set ENCORE_WORKER_ID, so the boot takes the saved id (`with_saved_worker_id`).
+    auto_worker_id: bool = False
     version: str = "0.1.0"
     #: How many jobs at once, which also sizes the emission cache (`adapters.ml._emission_cache_size`). Unset,
     #: `hardware.resolve_profile` picks it at boot.
@@ -250,11 +252,14 @@ class Config:
 
         dbos_db = text("ENCORE_DBOS_DB", "encore-worker.sqlite")
         concurrency = _positive_int(src, "ENCORE_WORKER_CONCURRENCY", 0)
+        worker_id = _checked_worker_id(optional("ENCORE_WORKER_ID"))
         return Config(
             core_url=core_url,
             worker_token=clean_token(src.get("ENCORE_WORKER_TOKEN", "")) or None,
             worker_token_file=optional("ENCORE_WORKER_TOKEN_FILE"),
-            worker_id=_checked_worker_id(optional("ENCORE_WORKER_ID")) or _default_worker_id(dbos_db),
+            # Unset, the boot reads the saved id: parsing writes no file.
+            worker_id=worker_id or "worker-1",
+            auto_worker_id=worker_id is None,
             version=text("ENCORE_WORKER_VERSION", "0.1.0"),
             concurrency=concurrency or 1,
             auto_concurrency=not concurrency,
@@ -308,14 +313,52 @@ def _checked_worker_id(worker_id: str | None) -> str | None:
     return worker_id
 
 
-def _default_worker_id(dbos_db: str) -> str:
-    """`worker-` plus a stable hash of the MAC and the durable-state path, e.g. `worker-3fa2c1`.
+def worker_id_file(dbos_db: str) -> str:
+    """Where a worker's own id is saved: beside its durable state, named after it, so two workers sharing a
+    directory with separate state files keep separate ids."""
+    return f"{dbos_db}.worker-id"
 
-    Two boxes differ by MAC, two workers on one box by state file; restarts keep the id. No hostname: guests
-    see the id on /metrics, and a hostname often names the owner. A relative ENCORE_DBOS_DB is resolved from
-    the current directory, so a worker started elsewhere gets a new id along with its new state file.
-    shortcut: `uuid.getnode` falls back to a random number on a box with no readable MAC, so the id there
-    changes on restart; set ENCORE_WORKER_ID if a box like that needs a fixed name.
+
+def with_saved_worker_id(config: Config) -> Config:
+    """`config` with the id saved beside its durable state, saving one first if there is none (#3584).
+
+    ENCORE_WORKER_ID wins and nothing is saved. Otherwise a worker keeps the id in `worker_id_file` for as
+    long as its state lives, whatever its MAC or hostname do: a new id is `worker-` plus 6 random hex digits,
+    with neither in it (guests see the id on /metrics, and a hostname often names the owner). A state file
+    from before the id was saved keeps the id it was derived under (`_derived_worker_id`), written once.
+    A saved id core would refuse fails here, naming the file, rather than being replaced by a new one.
+    """
+    if not config.auto_worker_id:
+        return config
+    path = worker_id_file(config.dbos_db)
+    try:
+        with open(path, encoding="utf-8") as saved:
+            worker_id = saved.read().strip()
+    except FileNotFoundError:
+        worker_id = ""
+    if worker_id:
+        try:
+            _checked_worker_id(worker_id)
+        except ConfigError as e:
+            raise ConfigError(f"{path}: {e}; fix the id in it, or delete the file for a new one") from e
+        return replace(config, worker_id=worker_id)
+    if os.path.exists(config.dbos_db):
+        worker_id = _derived_worker_id(config.dbos_db)
+    else:
+        worker_id = f"worker-{secrets.token_hex(3)}"
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    # Whole or not at all: a crash mid-write must not leave a half id for the next boot.
+    partial = f"{path}.{os.getpid()}.tmp"
+    with open(partial, "w", encoding="utf-8") as out:
+        out.write(worker_id + "\n")
+    os.replace(partial, path)
+    return replace(config, worker_id=worker_id)
+
+
+def _derived_worker_id(dbos_db: str) -> str:
+    """The id a worker took before #3584 saved it: `worker-` plus a hash of the MAC and the state path.
+
+    Only for a state file that already exists, so a worker that upgrades keeps its id; a new one is random.
     """
     seed = f"{uuid.getnode():012x}:{os.path.abspath(dbos_db)}"
     return f"worker-{hashlib.sha256(seed.encode()).hexdigest()[:6]}"
