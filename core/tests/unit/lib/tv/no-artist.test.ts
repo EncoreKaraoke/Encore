@@ -77,6 +77,8 @@ test('the idea card: the title alone, and " - {artist}" when there is one', () =
 	const bare = render(IdeaCard, { props: { song: { title: 'sweet-caroline', artist: '' }, sign: 'pink' } }).body;
 	expect(bare).toContain('data-artist=""');
 	expect(dangles(bare)).toBe(false);
-	const named = render(IdeaCard, { props: { song: { title: 'Sweet Caroline', artist: 'Neil Diamond' }, sign: 'pink' } });
+	const named = render(IdeaCard, {
+		props: { song: { title: 'Sweet Caroline', artist: 'Neil Diamond' }, sign: 'pink' }
+	});
 	expect(named.body).toContain('data-artist=" - Neil Diamond"');
 });

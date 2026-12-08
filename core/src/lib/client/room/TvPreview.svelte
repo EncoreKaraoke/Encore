@@ -65,7 +65,9 @@
 		container-type: inline-size;
 		aspect-ratio: 16 / 9;
 		border-radius: var(--enc-radius-sm);
-		overflow: hidden;
+		/* `clip`, not `hidden`: not a scroll container, so the 16:9 is a floor and the picture grows rather than cut a
+		   line when Huge words and the chip's row outgrow it (320 at 130 %, #3816). */
+		overflow: clip;
 		/* The chip has a row of its own above the lines (#3816): it grows with text size and the lines with the picture,
 		   so a chip laid over them covered the first line at 320 and at 130 %. The lines centre in what is left. */
 		display: grid;
