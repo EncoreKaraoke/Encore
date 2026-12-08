@@ -38,6 +38,30 @@ test('Keep off reads nothing more; a refusal throws', async () => {
 	await expect(saveKeep('theo', true, OFF, refused)).rejects.toMatchObject({ ok: false, code: 'internal' });
 });
 
+test('#4038 review: tap on, then off; off is refused and on lands ok: the refusal carries the server’s Keep on', async () => {
+	let landOn = (_: Response) => {};
+	const on = (async () => new Promise<Response>((r) => (landOn = r))) as unknown as typeof fetch;
+	const first = saveKeep('theo', true, OFF, on);
+	await new Promise((r) => setTimeout(r, 0));
+	// Keep on's PUT lands while Keep off's is still out: it is superseded, so it returns null.
+	const seen: string[] = [];
+	let refuseOff = (_: Response) => {};
+	const off = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		seen.push(`${init?.method ?? 'GET'} ${new URL(String(input), 'http://box').pathname}`);
+		return init?.method === 'PUT'
+			? new Promise<Response>((r) => (refuseOff = r))
+			: new Response(JSON.stringify({ ok: true, data: KEPT }));
+	}) as unknown as typeof fetch;
+	const second = saveKeep('theo', false, OFF, off);
+	await new Promise((r) => setTimeout(r, 0));
+	landOn(new Response(JSON.stringify({ ok: true, data: { keep: true } })));
+	expect(await first).toBeNull();
+	refuseOff(new Response(JSON.stringify({ ok: false, code: 'internal', retryable: true }), { status: 500 }));
+	await expect(second).rejects.toMatchObject({ ok: false, code: 'internal', truth: KEPT });
+	expect(seen).toEqual(['PUT /api/me/nights/keep', 'GET /api/me/nights']);
+	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('2');
+});
+
 test('#4037: Keep off sets G-29’s cached count to 0 for that singer', async () => {
 	await loadNights('theo', fake({ 'GET /api/me/nights': { ok: true, data: KEPT } }));
 	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('2');
