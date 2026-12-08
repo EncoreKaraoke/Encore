@@ -1,5 +1,5 @@
 <!-- shadcn-svelte@1.6.1, patched per 02 §7's five deviations (ENC-DS-008): no tw-animate classes, no ring, shadow or
-  blur, token radius and surfaces, the one [data-ui='enc'] focus ring, text-phone-* sizes. The size sits outside cn()
+  blur, token radius and surfaces, the one base.css focus ring, text-phone-* sizes. The size sits outside cn()
   because twMerge reads text-phone-* as a colour (README §6). The close is a plain button: the shared Button keeps its
   old focus ring until phase 9. Closed content is unmounted (bits-ui's default): bits-ui waits for the
   data-ending-style transition, which motion.ms('ui') makes 0 ms under reduced motion (#2272). -->

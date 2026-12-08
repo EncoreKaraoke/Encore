@@ -35,7 +35,7 @@
 			// The room arrived: focus goes to the page's heading once it has rendered, so the person hears it (§6).
 			if (arrived)
 				setTimeout(() => {
-					const h = document.querySelector<HTMLElement>('[data-ui="enc"] main h1, [data-ui="enc"] main h2');
+					const h = document.querySelector<HTMLElement>('main h1, main h2');
 					if (h && !h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
 					h?.focus();
 				});

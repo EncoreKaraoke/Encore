@@ -1,16 +1,16 @@
-/* The design system's base layer (02 §2.3). Everything is scoped to [data-ui='enc'] (DS-13), the phone, join and
-   admin roots; the TV's root is `enc-tv`, so none of it reaches /tv. Phase 9 (ENC-CLN-004) lifts these rules to
-   :root. */
+/* The design system's base layer (02 §2.3), on every page app.css loads (DS-13, ENC-CLN-004). /tv loads next.css,
+   not app.css, so none of it reaches the TV. */
 :root {
 	color-scheme: dark;
 }
-/* A new screen scrolls under the Now bar and tab bar, so a scroll into view (C-01's first fix) or a focus scroll
-   counts only the area above them, as the prototype's body ends above its dock. The TV keeps the browser's (DS-13). */
-html:has([data-ui='enc']) {
+/* A screen scrolls under the Now bar and tab bar, so a scroll into view (C-01's first fix) or a focus scroll counts
+   only the area above them, as the prototype's body ends above its dock. */
+html {
 	scroll-padding-bottom: var(--dock-h, 0px);
 }
 
-[data-ui='enc'] {
+/* On body, not :root: the body size is 17px, and on :root it would move every rem. */
+body {
 	background: var(--enc-color-bg);
 	color: var(--enc-color-text-primary);
 	font-family: var(--enc-font-family-body);
@@ -19,15 +19,10 @@ html:has([data-ui='enc']) {
 	font-synthesis: none;
 	-webkit-tap-highlight-color: transparent;
 }
-/* A page's own [data-ui='enc'] root inside the shell's is see-through, so the shell's room glow shows behind it, as
-   behind the prototype's pages (`.screen`). `:where` keeps it below any component's own surface. */
-[data-ui='enc'] :where([data-ui='enc']) {
-	background: none;
-}
 
-/* Headings in the sign face, as every surface's prototype sets them. `:where` keeps this at element weight, so a
-   screen's own heading rule still wins. */
-:where([data-ui='enc']) :is(h1, h2, h3) {
+/* Headings in the sign face, as every surface's prototype sets them. At element weight, so a screen's own heading
+   rule still wins. */
+:is(h1, h2, h3) {
 	font-family: var(--enc-font-family-sign);
 	font-stretch: condensed;
 	line-height: var(--enc-font-line-height-tight);
@@ -36,26 +31,26 @@ html:has([data-ui='enc']) {
 /* Two browser defaults that Preflight takes away and the prototypes keep (they run without it): a heading is bold
    and a link is underlined. After Preflight in the same layer and at its element weight, so a component's own rule,
    or a utility, still wins (G-27's "See all" and its headings). */
-:where([data-ui='enc']) :is(h1, h2, h3, h4, h5, h6) {
+:is(h1, h2, h3, h4, h5, h6) {
 	font-weight: var(--enc-font-weight-bold);
 }
-:where([data-ui='enc']) a {
+a {
 	text-decoration: underline;
 }
 
 /* The cyan tube ring (DL-00-01, OPEN-G1): 3px at a 3px offset. TV overrides it in tv.css (04 TV-39). */
-[data-ui='enc'] :focus-visible {
+:focus-visible {
 	outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
 	outline-offset: var(--enc-border-focus-offset);
 }
 /* A page's heading takes focus on arrival (focusPageHeading); Tab never reaches it, so that focus draws no ring. */
-[data-ui='enc'] :is(h1, h2)[tabindex='-1']:focus,
-[data-ui='enc'] :focus:not(:focus-visible) {
+:is(h1, h2)[tabindex='-1']:focus,
+:focus:not(:focus-visible) {
 	outline: none;
 }
 
-/* Bigger text (G-35) and Reduce motion (DS-14). 130% only while a [data-ui='enc'] root is up, so the TV never grows. */
-html[data-text='130']:has([data-ui='enc']) {
+/* Bigger text (G-35) and Reduce motion (DS-14). */
+html[data-text='130'] {
 	font-size: 130%;
 }
 @media (prefers-reduced-motion: reduce) {

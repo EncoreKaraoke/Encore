@@ -199,7 +199,7 @@
 @utility border-tv-tube { border-width: var(--enc-border-tv-tube); border-style: solid; }
 @utility border-tv-tube-pressed { border-width: var(--enc-border-tv-tube-pressed); border-style: solid; }
 
-[data-ui='enc'] {
+:root {
   --background: var(--enc-color-bg);
   --foreground: var(--enc-color-text-primary);
   --card: var(--enc-color-surface-base);           --card-foreground: var(--enc-color-text-primary);

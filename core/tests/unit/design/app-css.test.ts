@@ -49,7 +49,6 @@ test('DS-10: app.css keeps no old token, no @theme bridge and no old focus ring'
 	expect(code).not.toContain("@import './tokens.css'");
 	expect(readdirSync(SRC)).not.toContain('tokens.css');
 	expect(readdirSync(join(SRC, 'lib/tv'))).not.toContain('tokens.css');
-	expect(await css(APP)).not.toContain(":not(:where([data-ui='enc'], [data-ui='enc'] *))");
 });
 
 /** Every `var(--name)` an app source file reads, minus the design system's own and the locals a rule sets itself. */
@@ -81,9 +80,9 @@ test('DS-10: no --ph- or Spotlight (--role-) variable remains in src/, and nothi
 	expect(reads.filter((r) => OLD.test(r))).toEqual([]);
 });
 
-test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 3px / 3px cyan ring', async () => {
+test('DS-13: every page gets the reset, base colour and font, and the 3px / 3px cyan ring; no [data-ui] scope is left', async () => {
 	const out = await css(APP);
-	// Every block with exactly this selector, joined (SHADCN_MAP and base.css both open `[data-ui='enc'] {`).
+	// Every block with exactly this selector, joined.
 	const rule = (selector: string) => {
 		const bodies = out
 			.split(`${selector} {`)
@@ -92,23 +91,25 @@ test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 
 		expect(bodies.length).toBeGreaterThan(0);
 		return bodies.join('\n');
 	};
-	const root = rule("[data-ui='enc']");
+	// ENC-CLN-004: the scope is lifted, so no rule keys on the attribute any more.
+	expect(out).not.toContain('data-ui');
+	expect(rule(':root')).toContain('--primary: var(--enc-color-accent-primary);');
+	const root = rule('body');
 	expect(root).toContain('background: var(--enc-color-bg);');
 	expect(root).toContain('color: var(--enc-color-text-primary);');
 	expect(root).toContain('font-family: var(--enc-font-family-body);');
 	// The reset is Tailwind's Preflight, in `base` under every utility (ENC-CLN-004), not a scoped copy of it.
 	expect(APP).toContain("@import 'tailwindcss/preflight.css' layer(base);");
 	expect(out).toMatch(/@layer base \{\s*\*, ::after, ::before, ::backdrop, ::file-selector-button \{[^}]*margin: 0;/);
-	expect(out).not.toContain("[data-ui='enc'] *, [data-ui='enc'] ::before");
 	// What Preflight takes from the browser and the prototypes keep: bold headings and underlined links, set after
 	// Preflight's own heading and link rules in the same layer (G-27 Pill Clap @p320, #3524).
-	const heads = out.indexOf(":where([data-ui='enc']) :is(h1, h2, h3, h4, h5, h6) {");
-	const links = out.indexOf(":where([data-ui='enc']) a {");
+	const heads = out.indexOf(':is(h1, h2, h3, h4, h5, h6) {');
+	const links = out.lastIndexOf('\n  a {');
 	expect(heads).toBeGreaterThan(out.indexOf('font-weight: inherit;'));
 	expect(links).toBeGreaterThan(out.indexOf('text-decoration: inherit;'));
-	expect(rule(":where([data-ui='enc']) :is(h1, h2, h3, h4, h5, h6)")).toContain('var(--enc-font-weight-bold)');
-	expect(rule(":where([data-ui='enc']) a")).toContain('text-decoration: underline;');
-	const ring = rule("[data-ui='enc'] :focus-visible");
+	expect(rule(':is(h1, h2, h3, h4, h5, h6)')).toContain('var(--enc-font-weight-bold)');
+	expect(rule('\n  a')).toContain('text-decoration: underline;');
+	const ring = rule('\n  :focus-visible');
 	expect(ring).toContain('outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);');
 	expect(ring).toContain('outline-offset: var(--enc-border-focus-offset);');
 	// The old 2px ring is gone (ENC-CLN-002).

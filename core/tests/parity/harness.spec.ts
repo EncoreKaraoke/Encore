@@ -78,11 +78,11 @@ test('QA-01 an app pair whose route 404s, or that still serves an old screen, is
 		expect(await appSkipReason(page, missing)).toBe(`app route 404: ${missing}`);
 		// `/` is the new home since switch group 1 (#2000), so it does not skip.
 		expect(await appSkipReason(page, `${core.baseURL}/`)).toBeNull();
-		// S-03's own pair: its 404 is the screen under test, so it does not skip as a missing route. /tv still draws the
-		// old page, so there it skips as an old screen.
+		// S-03's own pair: its 404 is the screen under test, so it does not skip as a missing route, on /tv either: no
+		// old screen is left to skip (ENC-CLN-004).
 		expect(await appSkipReason(page, missing, 'S-03')).toBeNull();
 		const tv = `${core.baseURL}/tv/no-such-parity-route`;
-		expect(await appSkipReason(page, tv, 'S-03')).toBe(`not the new screen yet: ${tv}`);
+		expect(await appSkipReason(page, tv, 'S-03')).toBeNull();
 	} finally {
 		await core.stop();
 		rmSync(mediaDir, { recursive: true, force: true });
@@ -93,7 +93,7 @@ test('QA-01 an app pair whose new screen errors fails, never skips', async ({ pa
 	const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
 	const core = await startCore({ mediaDir });
 	try {
-		// A screen whose load throws: SvelteKit answers 500 with its error page, which has no [data-ui="enc"].
+		// A screen whose load throws: SvelteKit answers 500 with its error page.
 		const broken = `${core.baseURL}/parity-broken-screen`;
 		await page.route(broken, (r) => r.fulfill({ status: 500, contentType: 'text/html', body: '<h1>500</h1>' }));
 		await expect(appSkipReason(page, broken)).rejects.toThrow(`app route ${broken} answered 500`);

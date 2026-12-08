@@ -43,7 +43,7 @@ test('output 1: every semantic token in tokens.json is an --enc- custom property
 	expect(missing).toEqual([]);
 });
 
-test('DS-11, DS-12: output 2 opens with the initial resets, then the shadcn --color-* names; SHADCN_MAP is on [data-ui=enc]', () => {
+test('DS-11, DS-12: output 2 opens with the initial resets, then the shadcn --color-* names; SHADCN_MAP is on :root', () => {
 	const block = theme.slice(theme.indexOf('@theme inline {\n') + '@theme inline {\n'.length).split('\n');
 	expect(block[0]).toBe(`  ${RESET_NAMESPACES.map((ns) => `--${ns}-*: initial;`).join(' ')}`);
 	for (const ns of ['color', 'spacing', 'radius', 'text', 'font', 'shadow', 'ease', 'breakpoint'])
@@ -53,9 +53,11 @@ test('DS-11, DS-12: output 2 opens with the initial resets, then the shadcn --co
 		expect(theme).toContain(`  --color-${n}: var(--${n});`);
 	// Each shadcn name is set once: no token lands on one.
 	expect(theme.split('\n').filter((l) => SHADCN_COLOR_NAMES.test(l))).toHaveLength(SHADCN_THEME.length);
-	expect(theme).not.toContain(':root');
-	const shadcn = theme.slice(theme.indexOf("[data-ui='enc'] {"));
-	expect(shadcn).toMatch(/^\[data-ui='enc'\] \{[^}]*--primary: var\(--enc-color-accent-primary\);[^}]*--ring:/);
+	// The alias map is the only :root block, lifted from [data-ui=enc] (ENC-CLN-004, DS-13).
+	expect(theme).not.toContain('data-ui');
+	expect(theme.split(':root {')).toHaveLength(2);
+	const shadcn = theme.slice(theme.indexOf(':root {'));
+	expect(shadcn).toMatch(/^:root \{[^}]*--primary: var\(--enc-color-accent-primary\);[^}]*--ring:/);
 });
 
 test('DS-10: with the resets on, every output 2 name ships plain: no enc- infix, no breakpoint rung', () => {
@@ -90,10 +92,11 @@ test('output 3: tokens.ts carries breakpoints in px, durations in ms, cheer and 
 	expect(singerSlots).toBe(10);
 });
 
-test('DS-13: tokens.css sets the glow locals on [data-ui=enc] elements only, never on every element', () => {
+test('DS-13: tokens.css sets the glow locals on every element, with no [data-ui] scope (ENC-CLN-004)', () => {
 	const css = readFileSync(CSS_PATH, 'utf8');
-	expect(css).not.toMatch(/^\*, ::before, ::after \{/m);
-	expect(css).toContain(`${LOCAL_SCOPE} {`);
+	expect(LOCAL_SCOPE).toBe('*, ::before, ::after');
+	expect(css).toMatch(/^\*, ::before, ::after \{/m);
+	expect(css).not.toContain('data-ui');
 });
 
 // ENC-DS-003 (DS-16, DL-BLD-16): check.mjs as tests, plus the raw-value scan over new code.

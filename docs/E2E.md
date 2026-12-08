@@ -93,8 +93,8 @@ repo. After the handoff changes, refresh it from `core/` with a local checkout o
     bun tests/parity/generate-pairs.ts <path to the design repo checkout>
 
 `tests/parity/pairs.spec.ts` runs two tests per pair and viewport. The `proto` test opens the prototype and
-requires 0 JS errors. The `app` test is skipped while the app route 404s or still serves an old screen (no
-`[data-ui="enc"]`). Once the new screen exists, it compares against the prototype's screenshot from the same run
+requires 0 JS errors. The `app` test is skipped while the app route 404s or, on the TV, until
+its scene (`main.scene`) has drawn. Otherwise it compares against the prototype's screenshot from the same run
 (phone, wide and admin, 1.0 % of pixels) or, for the TV, a semantic snapshot (TVS-39, `tests/parity/tv-semantic.ts`).
 The TV pairs reach every `#T-xx/state` in the prototype's screen picker and every `?at=` moment: `TV_EXTRA_PAIRS`
 (`harness.ts`) adds the moments no spec row draws, and `tests/unit/parity/pairs.test.ts` fails when a state or moment

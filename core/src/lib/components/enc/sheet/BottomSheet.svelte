@@ -1,5 +1,5 @@
 <!-- C9's phone and tablet sheet (02 C9, C-SHT-01/04): bits-ui Dialog primitives (portal, focus trap, Escape,
-  aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted. Its own data-ui="enc": the portal leaves the page's.
+  aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted.
   With `snaps` (the drawer, C-DRW-02) its height is a snap of the screen and the drag moves its top edge. -->
 <script lang="ts">
 	import { Dialog } from 'bits-ui';

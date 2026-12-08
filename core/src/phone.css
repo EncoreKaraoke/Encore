@@ -6,7 +6,7 @@
 /* The phone prototype tracks its h1 and h2 slightly tight (client/app.css); the TV's don't, so this is base.css's
    heading rule for the phone only. */
 @layer base {
-	:where([data-ui='enc']) :is(h1, h2) {
+	:is(h1, h2) {
 		letter-spacing: var(--enc-font-tracking-display);
 	}
 }
