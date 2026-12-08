@@ -643,7 +643,6 @@ export type WorkerCommand =
 			revoked: string[];
 			unknown: string[];
 	  }
-	| { type: 'ping' }
 	// The host tapped Check again: the worker runs its lyrics check and answers `worker:warnings`.
 	| { type: 'worker:recheck' }
 	// D-15 B7: change a worker's settings live; it answers `worker:config-ack`.

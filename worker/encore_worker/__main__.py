@@ -654,9 +654,8 @@ async def _run(
     job = JobRef(
         job_id=assign.job_id,
         media_id=assign.media_id,
-        # The volume is a property of THIS host, so this box's config is the authority — but an assignment
-        # that does name one wins, for a core that mounts it somewhere specific.
-        media_dir=assign.media_dir or config.media_dir,
+        # The volume is a property of THIS host, so this box's config is the authority.
+        media_dir=config.media_dir,
         source_uri=assign.source_uri,
         params=assign.params or {},
     )

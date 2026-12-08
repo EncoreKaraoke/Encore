@@ -4,8 +4,21 @@ import { test, expect, beforeEach } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveMediaStoreConfig, normalizePrefix, objectKey, LocalMediaStore } from '$lib/server/media/store';
+import {
+	resolveMediaStoreConfig,
+	normalizePrefix,
+	objectKey,
+	LocalMediaStore,
+	mediaStoreProblem
+} from '$lib/server/media/store';
 import { ObjectMediaStore, type S3Like } from '$lib/server/media/object-store';
+
+test('#3844: boot refuses MEDIA_STORE=object, with or without a bucket, and passes local or unset', () => {
+	for (const env of [{}, { MEDIA_STORE: 'local' }, { MEDIA_STORE: ' Local ' }])
+		expect(mediaStoreProblem(env)).toBeNull();
+	for (const env of [{ MEDIA_STORE: 'object' }, { MEDIA_STORE: 'OBJECT', S3_BUCKET: 'encore-media' }])
+		expect(mediaStoreProblem(env)).toContain('MEDIA_STORE=object is not supported yet');
+});
 
 test('resolveMediaStoreConfig defaults to local', () => {
 	expect(resolveMediaStoreConfig({})).toEqual({ kind: 'local' });

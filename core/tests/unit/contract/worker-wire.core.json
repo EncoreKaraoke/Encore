@@ -1,0 +1,58 @@
+[
+	{
+		"type": "worker:welcome",
+		"heartbeatIntervalSec": 5,
+		"ackTimeoutSec": 10,
+		"mediaStore": {
+			"kind": "local"
+		},
+		"publishStemFormat": "flac"
+	},
+	{
+		"type": "job:assign",
+		"jobId": "j1",
+		"processingId": "p1",
+		"mediaId": "m1",
+		"jobType": "stems",
+		"sourceUri": "https://www.youtube.com/watch?v=x",
+		"params": {
+			"engine": "demucs",
+			"model": "htdemucs_ft",
+			"durationSec": 200
+		}
+	},
+	{
+		"type": "job:cancel",
+		"jobId": "j1",
+		"reason": "the host deleted the song"
+	},
+	{
+		"type": "job:revoked",
+		"jobId": "j1",
+		"reason": "progress-lease-expired"
+	},
+	{
+		"type": "job:claim-ack",
+		"owned": [
+			"j1"
+		],
+		"revoked": [
+			"j2"
+		],
+		"unknown": [
+			"j3"
+		]
+	},
+	{
+		"type": "worker:recheck"
+	},
+	{
+		"type": "worker:config",
+		"configId": "c1",
+		"concurrency": 2,
+		"threads": 8,
+		"device": "cpu",
+		"aligner": "whisperx",
+		"asrModel": "base"
+	}
+]

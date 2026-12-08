@@ -496,6 +496,9 @@ export class WorkerHub {
 	#held: { job: Job; msg: Extract<WorkerMessage, { type: 'job:complete' }> }[] = [];
 	/** Workers that refused a job as an action they do not know, so it is offered to another. */
 	#unknownTo = new Map<string, Set<string>>();
+	/** Completions whose instrumental is being probed: the worker has already let them go, so a heartbeat without
+	 *  them is not a lost job. */
+	#verifying = new Set<string>();
 	/** "Test this worker" (D-15 B8): its frames are taken before any handler here, so a test never touches a job row. */
 	readonly tests: WorkerTests;
 	constructor(deps: WorkerHubDeps) {
@@ -970,7 +973,16 @@ export class WorkerHub {
 	}
 
 	#onHeartbeat(msg: Extract<WorkerMessage, { type: 'worker:heartbeat' }>): void {
-		this.#d.registry.heartbeat(msg.workerId, msg.slotsFree, this.#d.now(), workerLanes(msg.lanesFree));
+		const now = this.#d.now();
+		this.#d.registry.heartbeat(msg.workerId, msg.slotsFree, now, workerLanes(msg.lanesFree));
+		// A `running` job of this worker's that its heartbeat no longer lists is one it has stopped holding (its
+		// terminal frame was lost, or it restarted on the same socket). Its lease ends now, so the reaper's next tick
+		// requeues or fails it by the usual rules instead of after the whole progress lease. The worker lists a job
+		// until its terminal frame is sent, so the one exception is a completion core is still verifying.
+		const listed = new Set(msg.runningJobIds);
+		for (const job of this.#d.jobs.listByStatus('running'))
+			if (job.workerId === msg.workerId && !listed.has(job.id) && !this.#verifying.has(job.id))
+				this.#d.jobs.progress(job.id, { leaseExpiresAt: now - 1 }, now);
 	}
 
 	/** assigned → running, stamp a fresh progress lease. */
@@ -1103,13 +1115,17 @@ export class WorkerHub {
 			const now = this.#d.now();
 			const leaseExpiresAt = progressDeadline(now + LOUDNESS_PROBE_TIMEOUT_MS, this.#config);
 			this.#d.jobs.progress(msg.jobId, { leaseExpiresAt }, now);
-			void this.#d.verifyInstrumental(reported).then(
-				(verdict) => {
-					if (verdict === 'silent') this.#refuseSilentInstrumental(msg, reported);
-					else this.#completeVerified(msg);
-				},
-				() => this.#completeVerified(msg) // probe threw — unmeasurable, not silent
-			);
+			this.#verifying.add(msg.jobId);
+			void this.#d
+				.verifyInstrumental(reported)
+				.then(
+					(verdict) => {
+						if (verdict === 'silent') this.#refuseSilentInstrumental(msg, reported);
+						else this.#completeVerified(msg);
+					},
+					() => this.#completeVerified(msg) // probe threw — unmeasurable, not silent
+				)
+				.finally(() => this.#verifying.delete(msg.jobId));
 			return;
 		}
 		this.#completeVerified(msg);

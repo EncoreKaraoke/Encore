@@ -85,7 +85,6 @@ def assign(job_id: str = "j1", action: str = "align") -> dict[str, object]:
         "jobId": job_id,
         "mediaId": "m1",
         "jobType": action,
-        "mediaDir": "/media/m1",
     }
 
 
