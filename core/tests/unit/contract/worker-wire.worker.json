@@ -1,0 +1,184 @@
+[
+	{
+		"asrCompute": "int8",
+		"backend": "torch",
+		"capabilities": [
+			"stems",
+			"align"
+		],
+		"concurrency": 2,
+		"demucsJobs": 4,
+		"device": "cpu",
+		"handSet": [
+			"threads"
+		],
+		"host": {
+			"cpus": 8
+		},
+		"lanes": {
+			"compute": 2,
+			"fetch": 1
+		},
+		"threads": 8,
+		"type": "worker:hello",
+		"vadThreads": 2,
+		"version": "1.0.0",
+		"warmSeparator": false,
+		"warmup": true,
+		"warnings": [
+			{
+				"code": "lyrics-offline",
+				"detail": "URLError",
+				"text": "LRCLIB is unreachable"
+			}
+		],
+		"workerId": "w1"
+	},
+	{
+		"aligners": [
+			{
+				"downloaded": false,
+				"id": "whisperx",
+				"label": "WhisperX",
+				"rank": 1
+			}
+		],
+		"asr": [
+			{
+				"downloaded": true,
+				"id": "base",
+				"label": "Base",
+				"rank": 1
+			}
+		],
+		"capabilities": [
+			"stems",
+			"stems:model:htdemucs_ft"
+		],
+		"separators": [
+			{
+				"architecture": "demucs",
+				"label": "Demucs FT",
+				"roleSource": "published",
+				"token": "htdemucs_ft",
+				"upstreamInstrumentalSdr": 17.2,
+				"upstreamVocalsSdr": 10.1
+			}
+		],
+		"stems": [
+			{
+				"downloaded": true,
+				"gpuOnly": false,
+				"id": "htdemucs_ft",
+				"label": "Demucs FT",
+				"memGb": 1.5,
+				"rank": 2
+			}
+		],
+		"type": "worker:catalogue",
+		"workerId": "w1"
+	},
+	{
+		"type": "worker:warnings",
+		"warnings": [
+			{
+				"code": "lyrics-offline",
+				"detail": "URLError",
+				"text": "LRCLIB is unreachable"
+			}
+		],
+		"workerId": "w1"
+	},
+	{
+		"configId": "c1",
+		"error": "no such model",
+		"ok": false,
+		"restarting": false,
+		"type": "worker:config-ack",
+		"workerId": "w1"
+	},
+	{
+		"lanesFree": {
+			"compute": 0,
+			"fetch": 1
+		},
+		"runningJobIds": [
+			"j1"
+		],
+		"slotsFree": 1,
+		"type": "worker:heartbeat",
+		"workerId": "w1"
+	},
+	{
+		"jobId": "j1",
+		"type": "job:accept",
+		"workerId": "w1"
+	},
+	{
+		"jobId": "j1",
+		"reason": "no free slots",
+		"type": "job:reject",
+		"workerId": "w1"
+	},
+	{
+		"etaSec": 90,
+		"jobId": "j1",
+		"pct": 40,
+		"stage": "separating",
+		"type": "job:progress",
+		"workerId": "w1"
+	},
+	{
+		"attempt": 2,
+		"jobId": "j1",
+		"knob": "vocals",
+		"state": "aligning",
+		"type": "job:state",
+		"verdict": "retry",
+		"why": "low",
+		"workerId": "w1"
+	},
+	{
+		"artifacts": {
+			"stems": {
+				"instrumental": "derived/stems/m1-instrumental.flac"
+			}
+		},
+		"facts": {
+			"device": "cpu"
+		},
+		"jobId": "j1",
+		"mediaUri": "derived/stems/m1-instrumental.flac",
+		"selection": {
+			"engine": "demucs"
+		},
+		"stages": [
+			{
+				"ms": 1200,
+				"name": "separate"
+			}
+		],
+		"trail": [
+			{
+				"state": "separating"
+			}
+		],
+		"type": "job:complete",
+		"workerId": "w1"
+	},
+	{
+		"error": "ffmpeg exited 1",
+		"jobId": "j1",
+		"retryable": true,
+		"type": "job:failed",
+		"workerId": "w1"
+	},
+	{
+		"jobIds": [
+			"j1",
+			"j2"
+		],
+		"type": "job:claim",
+		"workerId": "w1"
+	}
+]

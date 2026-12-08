@@ -374,8 +374,6 @@ class Client:
                     if self._beat is not None:
                         self._beat.cancel()
                     self._beat = asyncio.create_task(self._heartbeat_every(welcome.heartbeat_interval_sec))
-            case f.Ping():
-                pass  # liveness needs no local state
             case f.Recheck():
                 self._start_lyrics_check()
             case f.Configure():

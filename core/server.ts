@@ -13,6 +13,7 @@ import {
 } from './src/lib/server/jobs/worker-token';
 import { IN_CONTAINER } from './src/lib/server/in-container';
 import { stateDirProblems } from './src/lib/server/state-dirs';
+import { mediaStoreProblem } from './src/lib/server/media/store';
 import { getApp } from './src/lib/server/app';
 import { readSessionToken } from './src/lib/server/singers/repository';
 import { isForeignRoom, broadcastTopicFor } from './src/lib/server/realtime/room-scope';
@@ -60,6 +61,7 @@ const WORKER_TOKEN = workerToken.token;
 const refusals = [
 	adminTokenProblem(process.env.ENCORE_ADMIN_TOKEN),
 	workerTokenProblem(process.env.ENCORE_WORKER_TOKEN),
+	mediaStoreProblem(process.env),
 	// A data or media folder this uid cannot write, named with the fix, rather than a bare SQLITE_CANTOPEN (#1438).
 	...stateDirProblems(process.env, {
 		uid: process.getuid?.() ?? -1,

@@ -32,7 +32,6 @@ ASSIGN: Final = "job:assign"
 CANCEL: Final = "job:cancel"
 REVOKED: Final = "job:revoked"
 CLAIM_ACK: Final = "job:claim-ack"
-PING: Final = "ping"
 RECHECK: Final = "worker:recheck"
 CONFIG: Final = "worker:config"
 
@@ -491,10 +490,6 @@ class Assign:
     job_id: str
     media_id: str
     action: str
-    #: The media volume, when the core names one. USUALLY None — the volume is a property of the WORKER'S
-    #: HOST and not of the job — so the composition root falls back to `Config.media_dir`. Requiring it here
-    #: once rejected every real `job:assign` core sent (docs/arch/05-worker.md §7).
-    media_dir: str | None = None
     source_uri: str | None = None
     params: dict[str, Any] | None = None
     #: The core's own handle for this processing attempt. Echoed in nothing yet; kept so a frame the core
@@ -507,14 +502,12 @@ class Assign:
     def parse(raw: dict[str, Any]) -> Assign:
         source = raw.get("sourceUri")
         params = raw.get("params")
-        media_dir = raw.get("mediaDir")
         processing = raw.get("processingId")
         lease = raw.get("lease")
         return Assign(
             job_id=_require(raw, "jobId", str),
             media_id=_require(raw, "mediaId", str),
             action=_require(raw, "jobType", str),
-            media_dir=media_dir if isinstance(media_dir, str) and media_dir else None,
             source_uri=source if isinstance(source, str) else None,
             params=params if isinstance(params, dict) else None,
             processing_id=processing if isinstance(processing, str) else None,
@@ -582,15 +575,6 @@ class ClaimAck:
 
 
 @dataclass(frozen=True, slots=True)
-class Ping:
-    TYPE: ClassVar[str] = PING
-
-    @staticmethod
-    def parse(raw: dict[str, Any]) -> Ping:
-        return Ping()
-
-
-@dataclass(frozen=True, slots=True)
 class Recheck:
     """The host tapped Check again: run the lyrics check now and answer with `Warnings`."""
 
@@ -643,7 +627,7 @@ class Configure:
         )
 
 
-FromCore = Welcome | Assign | Cancel | Revoked | ClaimAck | Ping | Recheck | Configure
+FromCore = Welcome | Assign | Cancel | Revoked | ClaimAck | Recheck | Configure
 
 #: Inbound dispatch. A dict rather than a chain of ifs so `parse` cannot grow a branch that forgets to
 #: return, and so `test_frames.py` can assert this table covers exactly the FromCore union.
@@ -653,7 +637,6 @@ _PARSERS: Final[dict[str, Any]] = {
     CANCEL: Cancel.parse,
     REVOKED: Revoked.parse,
     CLAIM_ACK: ClaimAck.parse,
-    PING: Ping.parse,
     RECHECK: Recheck.parse,
     CONFIG: Configure.parse,
 }

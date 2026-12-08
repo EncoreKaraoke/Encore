@@ -104,7 +104,6 @@ def test_parses_each_inbound_frame() -> None:
             "jobId": "j1",
             "mediaId": "m1",
             "jobType": "align",
-            "mediaDir": "/media/m1",
             "sourceUri": "https://example.test/v",
             "params": {"asrModel": "base"},
         }
@@ -119,7 +118,6 @@ def test_parses_each_inbound_frame() -> None:
     ack = f.parse({"type": "job:claim-ack", "owned": ["j1"], "revoked": ["j2"], "unknown": ["j3"]})
     assert ack == f.ClaimAck(owned=("j1",), revoked=("j2",), unknown=("j3",))
 
-    assert f.parse({"type": "ping"}) == f.Ping()
     assert f.parse({"type": "job:cancel", "jobId": "j1"}) == f.Cancel(job_id="j1")
     assert f.parse({"type": "worker:welcome", "workerId": "w1"}) == f.Welcome(worker_id="w1")
 
@@ -143,7 +141,7 @@ def test_claim_ack_keeps_owned_and_revoked_separate() -> None:
         pytest.param({"type": "job:unheard-of"}, id="unknown-type"),
         pytest.param({"type": "job:assign", "mediaId": "m1"}, id="assign-missing-jobId"),
         pytest.param(
-            {"type": "job:assign", "jobId": 1, "mediaId": "m", "jobType": "align", "mediaDir": "/d"},
+            {"type": "job:assign", "jobId": 1, "mediaId": "m", "jobType": "align"},
             id="assign-jobId-wrong-type",
         ),
         pytest.param({"type": "job:cancel"}, id="cancel-missing-jobId"),
@@ -252,18 +250,8 @@ def test_assign_does_not_require_a_media_dir() -> None:
         {"type": "job:assign", "jobId": "j1", "mediaId": "m1", "jobType": "stems", "sourceUri": "x"}
     )
     assert isinstance(assign, f.Assign)
-    assert assign.media_dir is None, "absent must be None so the caller can fall back to its config"
     assert assign.job_id == "j1"
     assert assign.action == "stems"
-
-
-def test_assign_honours_a_media_dir_when_the_core_does_name_one() -> None:
-    """A core that mounts the volume somewhere specific should still be able to say so."""
-    assign = f.parse(
-        {"type": "job:assign", "jobId": "j1", "mediaId": "m1", "jobType": "stems", "mediaDir": "/vol"}
-    )
-    assert isinstance(assign, f.Assign)
-    assert assign.media_dir == "/vol"
 
 
 def test_assign_keeps_the_cores_processing_id() -> None:
