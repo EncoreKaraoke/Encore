@@ -63,9 +63,10 @@ def overlap_add(
         return out.astype(np.float32)
     hop = chunk // 2  # 50% overlap, per the model card
     starts = [s for s in range(0, n, hop) if n - s >= _MIN_TAIL]
-    acc = np.zeros(mix.shape, dtype=np.float64)
-    weight = np.zeros((n, 1), dtype=np.float64)
-    window = np.hanning(chunk)[:, None]
+    # float32 like the mix: a 4-minute stereo song is ~85 MB a buffer in float64, for precision nothing reads.
+    acc = np.zeros(mix.shape, dtype=np.float32)
+    weight = np.zeros((n, 1), dtype=np.float32)
+    window = np.hanning(chunk).astype(np.float32)[:, None]
     for i, start in enumerate(starts):
         if on_chunk:
             on_chunk(i, len(starts))
@@ -77,7 +78,15 @@ def overlap_add(
     if on_chunk:
         on_chunk(len(starts), len(starts))
     # Where the window sums to ~0 (the song's very first sample) keep the zero rather than divide by it.
-    return (acc / np.where(weight > 1e-6, weight, 1.0)).astype(np.float32)
+    return (acc / np.where(weight > 1e-6, weight, np.float32(1.0))).astype(np.float32)
+
+
+def _download(repo: str) -> None:
+    """Fetch the weights into the Hugging Face cache, which `from_pretrained` then reads. Called before
+    `ML_LOCK` is taken, so a first download (hundreds of MB) never holds the card from an alignment."""
+    from huggingface_hub import snapshot_download  # noqa: PLC0415
+
+    snapshot_download(repo)
 
 
 def _load(token: str) -> tuple[Any, int]:
@@ -126,6 +135,8 @@ class MelBand:
             return np.array(model(mx.array(piece.T)[None])[0]).T
 
         mix, rate = sf.read(input_wav, dtype="float32", always_2d=True)
+        if self._token not in _models:
+            _download(MODELS[self._token][0])
         # Metal is the only device this runs on, so it holds the card whatever the box's `device` says.
         with ML_LOCK:
             model, chunk = _load(self._token)
@@ -135,6 +146,8 @@ class MelBand:
         vocals_path = os.path.join(stems_dir, "vocals.wav")
         instrumental_path = os.path.join(stems_dir, "instrumental.wav")
         # 16-bit like the decoded input; `domain/audio/wav.py` reads stems with `wave`, which has no float.
+        # soundfile CLIPS to [-1, 1] on the way to PCM_16, and `mix - vocals` can overshoot where the model's
+        # vocals are out of phase with the mix: those peaks are flattened, as in the benchmark that rated it.
         sf.write(vocals_path, vocals, rate, subtype="PCM_16")
         sf.write(instrumental_path, mix[: len(vocals)] - vocals, rate, subtype="PCM_16")
         return Stems(instrumental_path=instrumental_path, vocals_path=vocals_path, engine=self.name)
