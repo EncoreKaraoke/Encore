@@ -122,6 +122,22 @@ test('D-29: the 140-character note limit counts code points, so an emoji is one 
 	expect(await status('m2', '🎤'.repeat(141))).toBe(400);
 });
 
+test('#3632: the line the guest was on is stored trimmed and cut to 200 characters, and the inbox names it', async () => {
+	const { app, admin, tick } = installApp();
+	const send = async (mediaId: string, line: unknown) => {
+		const res = await report(event(guest(app, 'Theo'), { mediaId }, { kind: 'timing', line }));
+		tick();
+		return res;
+	};
+	expect((await send('m1', 7)).status).toBe(400);
+	expect((await send('m1', '  Every light in the room  ')).status).toBe(200);
+	expect((await send('m2', '🎤'.repeat(201))).status).toBe(200);
+	expect((await send('m2', '   ')).status).toBe(200);
+	const { body } = await answer(await listReports(event(admin, {}, undefined, 'GET')));
+	const lines = (body as ApiOk<{ items: LyricsReportRow[] }>).data.items.map((r) => r.line);
+	expect(lines).toEqual([undefined, '🎤'.repeat(200), 'Every light in the room']);
+});
+
 test('D-29: a singer may write 10 reports a minute; the 11th is 429 rate_limited with Retry-After, one back every 6 s', async () => {
 	const { app, tick } = installApp();
 	const theo = guest(app, 'Theo');

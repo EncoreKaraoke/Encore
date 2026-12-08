@@ -446,9 +446,10 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
 
 A guest can say a song's lyrics are wrong; only the admin fixes them (D-29, `src/lib/server/songs/lyrics-reports.ts`).
 
-- `POST /api/songs/<mediaId>/lyrics-report {kind, note?}`, joined. `kind` is `timing`, `words`, `wrong-song` or
-  `other`; `note` is trimmed and at most 140 characters, counted as code points (`codePoints()`), so an emoji is
-  one. One open report per person per song: a second answers `409 duplicate` (a kept person counts as one across
+- `POST /api/songs/<mediaId>/lyrics-report {kind, note?, line?}`, joined. `kind` is `timing`, `words`, `wrong-song`
+  or `other`; `note` is trimmed and at most 140 characters, counted as code points (`codePoints()`), so an emoji is
+  one. `line` is the lyric line on the guest's card when they reported from `/turn` (#3632): trimmed, and cut to 200
+  code points rather than refused, since the guest didn't type it. One open report per person per song: a second answers `409 duplicate` (a kept person counts as one across
   nights; a unique index on open rows holds it per singer). Each singer gets 10 writes a minute, one back every
   6 s (the login guard's bucket): past that, `429 rate_limited` with `Retry-After: 6`.
 - `GET /api/admin/library/reports` lists the open ones, newest first, and

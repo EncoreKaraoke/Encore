@@ -725,7 +725,8 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
 
 **A-12 Song fix (`/admin/library/[mediaId]`, #2090).** The head is the song's title with its state tag (A-11 §5's
 words) and "{artist} · {length} · {made with}", from `GET /api/admin/library/{id}`; each open lyrics report is a
-warn banner, "{name} reported: {what}" in the phone's report words. The prototype's two columns on a laptop:
+warn banner, "{name} reported: {what}" in the phone's report words, then `At "{line}".` when the guest reported from
+`/turn` (the card's line as they tapped, #3632), their note and when. The prototype's two columns on a laptop:
 
 - **Left, one draft (`LyricsFix`):** **Which lyrics** (radio rows, the sources the song has), **Timing** (a stepper
   in tenths, ±3 s) and **Fix the words** (a field per line, the first 50 then Show all, which reads `?lines=all`).

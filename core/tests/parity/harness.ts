@@ -597,9 +597,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			...ADMIN_WHO
 		],
 		protoSort: [['.list:has(> .item > a.tx)', 'a.tx > b', '#library']],
-		// The playing line of a report: the box doesn't record it yet (LyricsReportRow.line is never set). In this data
-		// a report's first line is always its line.
-		protoDrop: ['.list .item span.tx > small:first-of-type'],
 		// Banned songs (A-26), which the prototype predates, as the nav's (ADMIN_NAV).
 		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]']
 	},

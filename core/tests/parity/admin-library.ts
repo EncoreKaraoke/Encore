@@ -23,7 +23,7 @@ interface ProtoSong {
 interface ProtoAdmin {
 	NOW: number;
 	library: Record<string, { sizeMb: number; added: number; kept: boolean }>;
-	reports: { mediaId: string; by: string; at: number; what: string; note?: string; open: boolean }[];
+	reports: { mediaId: string; by: string; at: number; what: string; line?: string; note?: string; open: boolean }[];
 }
 type ProtoParty = {
 	songs: Record<string, ProtoSong>;
@@ -86,7 +86,11 @@ export async function seedPrototypeReports(baseURL: string): Promise<void> {
 		const res = await fetch(`${baseURL}/api/songs/${r.mediaId}/lyrics-report`, {
 			method: 'POST',
 			headers: { cookie, 'content-type': 'application/json' },
-			body: JSON.stringify({ kind: KIND[r.what], ...(r.note ? { note: r.note } : {}) })
+			body: JSON.stringify({
+				kind: KIND[r.what],
+				...(r.note ? { note: r.note } : {}),
+				...(r.line ? { line: r.line } : {})
+			})
 		});
 		if (!res.ok) throw new Error(`report on ${r.mediaId}: ${res.status} ${await res.text()}`);
 		// Apart in time, so newest-first is this order.
