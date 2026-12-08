@@ -10,6 +10,7 @@ import type { TvSnapshot } from '$lib/contract';
 import type { createClock } from '../clock';
 import { PITCH_WORKLET_SOURCE, semitonesToRatio, WORKLET_LOAD_MS } from '../pitch-shift';
 import { seekPlan } from '../playhead-sync';
+import { playheadSec } from '$lib/playhead';
 import { serverClock } from '../server-clock.svelte';
 import { STALL_FAIL_MS, STALL_RETRY_MS } from '../stall-watchdog';
 import { telemetryFrame, type TelemetryFrame } from '../telemetry';
@@ -26,12 +27,12 @@ export function srcOf(now: Pick<TvNow, 'audio' | 'guideLevel'>): string {
 	return now.audio.guideUrl && (now.guideLevel ?? 0) > 0 ? now.audio.guideUrl : now.audio.stemsUrl;
 }
 
-/** Where the room's playhead is now: `positionSec` at `positionAt`, running while the song plays. `wall` is core's
- *  time (the page's `serverClock`), since `positionAt` is stamped on core's clock, not this TV's. */
-export function roomSec(now: Pick<TvNow, 'state' | 'positionSec' | 'positionAt'>, wall = serverClock.now()): number {
-	const runs = now.state === 'playing' || now.state === 'instrumental';
-	return now.positionSec + (runs ? Math.max(0, (wall - Date.parse(now.positionAt)) / 1000) : 0);
-}
+/** Where the room's playhead is now (`playheadSec`, the phone's rule too). `wall` is core's time (the page's
+ *  `serverClock`), since `positionAt` is stamped on core's clock, not this TV's. */
+export const roomSec = (
+	now: Pick<TvNow, 'state' | 'positionSec' | 'positionAt' | 'durationSec'>,
+	wall = serverClock.now()
+): number => playheadSec(now, wall);
 
 export interface StageAudioHooks {
 	/** `tv:telemetry` on the TV socket (the server keeps only the room's seated TV's). */

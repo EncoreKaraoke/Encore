@@ -1,29 +1,35 @@
-// WHERE THE PLAYHEAD IS, between broadcasts. `positionSec` arrives on a ~4Hz telemetry feed, not per frame, so every
-// surface showing elapsed time extrapolates from the last anchor — and three of them used to do that arithmetic
-// themselves: the lyrics reel on the TV and two old phone readouts (gone with the old dock and /queue).
+// WHERE THE PLAYHEAD IS, between broadcasts: the one rule every surface reads it by (#3810). `positionSec` arrives
+// anchored at `positionAt` (core's clock), not per frame, so every surface showing elapsed time extrapolates from the
+// last anchor: the phone's Now bar, Now card, song sheet, "singing, Ns left" and /turn, and the TV's stage, words and
+// board clocks and its audio. They used to do that arithmetic in five copies with two rules, so during an intro or
+// after a failed song the phone counted on while the TV held still.
 //
-// NOT under `tv/`, which is where this lived: nothing about it is TV-specific, and the two phone surfaces were the
-// ones hand-rolling it. Pure, so it is testable without a clock or a DOM.
+// Pure, so it is testable without a clock or a DOM. Not under `tv/`: nothing about it is TV-specific.
 //
-// THE PAUSED CASE MUST NOT DEPEND ON A RUNNING CLOCK. A rAF- or interval-driven accumulator is the sole keeper of its
+// THE HELD CASE MUST NOT DEPEND ON A RUNNING CLOCK. A rAF- or interval-driven accumulator is the sole keeper of its
 // own value, and a backgrounded tab throttles both, so the drawn position decays toward 0 and the reel snaps to line 0.
-// Paused is therefore `positionSec` EXACTLY; while playing it extrapolates from the anchor, floored at the anchor, so a
+// Held is therefore `positionSec` EXACTLY; while running it extrapolates from the anchor, floored at the anchor, so a
 // throttled tick only coarsens the sweep.
 
-export interface LyricsPositionInputs {
-	/** Authoritative playback position in seconds, from the player's telemetry (the anchor). */
+/** The states the playhead moves in. An intro (before Start, D-37), a pause and a failed song hold it. */
+const RUNS: ReadonlySet<string> = new Set(['playing', 'instrumental']);
+
+export const playheadRuns = (state: string): boolean => RUNS.has(state);
+
+export interface PlayheadAnchor {
+	state: string;
+	/** Seconds into the song at `positionAt`. */
 	positionSec: number;
-	/** Whether the transport is actually advancing right now (see `lyricsAdvancing`). */
-	playing: boolean;
-	/** Wall clock (ms) captured WHEN `positionSec` was last anchored. Only consulted while playing. */
-	anchoredAtMs: number;
-	/** Current wall-clock reading (ms). Only consulted while playing. */
-	nowMs: number;
+	/** When `positionSec` was true, on core's clock (ISO). */
+	positionAt: string;
+	/** The song's length; 0 is unknown, and then nothing caps it. */
+	durationSec: number;
 }
 
-/** The elapsed term is floored at 0, so a backwards clock cannot draw behind the anchor. */
-export function drawPosition(inp: LyricsPositionInputs): number {
-	if (!inp.playing) return inp.positionSec;
-	const elapsedSec = Math.max(0, (inp.nowMs - inp.anchoredAtMs) / 1000);
-	return inp.positionSec + elapsedSec;
+/** Seconds into the song at `clockMs` (core's clock): moving only while it plays, held otherwise, never behind the
+ *  anchor nor past the song's end, and 0 with no song on stage. */
+export function playheadSec(now: PlayheadAnchor | null | undefined, clockMs: number): number {
+	if (!now) return 0;
+	const ran = playheadRuns(now.state) ? Math.max(0, (clockMs - Date.parse(now.positionAt)) / 1000) : 0;
+	return Math.min(Math.max(0, now.positionSec + ran), now.durationSec || Infinity);
 }

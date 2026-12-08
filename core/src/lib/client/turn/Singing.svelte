@@ -23,7 +23,8 @@
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import TurnLyric from './TurnLyric.svelte';
-	import { lyricAt, positionAt, turnLyricsUrl } from './singing';
+	import { lyricAt, turnLyricsUrl } from './singing';
+	import { playheadSec } from '$lib/playhead';
 	import { party } from '$lib/party/store.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
@@ -51,7 +52,7 @@
 		const id = setInterval(() => (clock = party.serverNow()), 250);
 		return () => clearInterval(id);
 	});
-	const sec = $derived(positionAt(now, clock));
+	const sec = $derived(playheadSec(now, clock));
 
 	// The turn's lyrics, the lines the TV shows (D-47's `LyricDoc`), fetched only when the song has any (`lyricsUrl`).
 	// Null while they load: the box holds their two lines empty, so neither "No lyrics" nor a shift comes first (CLAIM 11).
@@ -157,7 +158,7 @@
 				<TurnLyric
 					current={lyric.current}
 					next={lyric.next}
-					songMs={() => positionAt(now, party.serverNow()) * 1000}
+					songMs={() => playheadSec(now, party.serverNow()) * 1000}
 					playing={now.state === 'playing'}
 					tick={clock}
 				/>

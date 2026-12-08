@@ -342,9 +342,13 @@ describe('etaOf', () => {
 });
 
 describe('imports (AR-06)', () => {
-	test('derive.ts imports nothing from components or Svelte, only the party view types', () => {
-		const src = readFileSync(at('src/lib/party/derive.ts'), 'utf8');
-		const specifiers = [...src.matchAll(/\bfrom\s+'([^']+)'|\bimport\s*\(\s*'([^']+)'/g)].map((m) => m[1] ?? m[2]);
-		expect(specifiers).toEqual(['./types']);
+	const specifiersOf = (file: string) =>
+		[...readFileSync(at(file), 'utf8').matchAll(/\bfrom\s+'([^']+)'|\bimport\s*\(\s*'([^']+)'/g)].map(
+			(m) => m[1] ?? m[2]
+		);
+	test('derive.ts imports nothing from components or Svelte, only the party view types and the playhead', () => {
+		expect(specifiersOf('src/lib/party/derive.ts')).toEqual(['./types', '../playhead']);
+		// The playhead (#3810) is the one rule phones and TV share, and imports nothing itself.
+		expect(specifiersOf('src/lib/playhead.ts')).toEqual([]);
 	});
 });

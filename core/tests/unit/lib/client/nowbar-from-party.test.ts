@@ -1,15 +1,7 @@
 import { expect, test } from 'bun:test';
 import { myStatusOf } from '$lib/party/derive';
-import {
-	beatMsOf,
-	dotOf,
-	elapsedOf,
-	hintOf,
-	hintPage,
-	nowViewOf,
-	opensAt,
-	toFixOf
-} from '$lib/client/nowbar/from-party';
+import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from '$lib/client/nowbar/from-party';
+import { playheadSec } from '$lib/playhead';
 import { pill } from '$lib/client/nowbar/pill';
 import { t } from '$lib/copy';
 import type { Now, Turn } from '$lib/contract';
@@ -89,6 +81,10 @@ test('myStatusOf: singing as lead or partner, with time left; out when every tur
 	);
 	// Paused: the clock holds.
 	expect(partner).toEqual({ kind: 'singing', leftSec: 170 });
+	// #3810: in the intro, before Start (D-37), it holds too, as the TV and /turn do.
+	expect(myStatusOf({ me, now: now({ singer: me, state: 'intro' }), turns: none, lineOrder: [] }, T0 + 99_000)).toEqual(
+		{ kind: 'singing', leftSec: 170 }
+	);
 	// A failed song on stage isn't yours to sing (D-11).
 	expect(myStatusOf({ me, now: now({ singer: me, state: 'failed' }), turns: none, lineOrder: [] }, T0).kind).toBe(
 		'browsing'
@@ -117,7 +113,7 @@ test('nowViewOf resolves the singer, partner and song, and waits for rows that h
 	expect('forRoom' in nowViewOf(now({}), { person, song })!).toBe(false);
 });
 
-test('toFixOf counts checks not ready or needing you; elapsedOf runs from positionAt and holds when paused', () => {
+test('toFixOf counts checks not ready or needing you; the bar’s playheadSec runs from positionAt and holds when paused', () => {
 	const checks = ['ready', 'not-ready', 'needs-you', 'checking'].map((state) => ({ state })) as never;
 	expect(toFixOf({ checks })).toBe(2);
 	expect(toFixOf(null)).toBe(0);
@@ -128,11 +124,11 @@ test('toFixOf counts checks not ready or needing you; elapsedOf runs from positi
 		{ id: 'test', state: 'not-ready' }
 	] as never;
 	expect(toFixOf({ checks: marked }, (id) => id === 'space')).toBe(1);
-	expect(elapsedOf(now(), T0 + 5_000)).toBe(35);
-	expect(elapsedOf(now({ state: 'paused' }), T0 + 5_000)).toBe(30);
+	expect(playheadSec(now(), T0 + 5_000)).toBe(35);
+	expect(playheadSec(now({ state: 'paused' }), T0 + 5_000)).toBe(30);
 	// With no TV reporting the clock runs on from positionAt, but never past the song's end (p19, #2007).
-	expect(elapsedOf(now({ durationSec: 32 }), T0 + 5_000)).toBe(32);
-	expect(elapsedOf(now({ durationSec: 0 }), T0 + 5_000)).toBe(35);
+	expect(playheadSec(now({ durationSec: 32 }), T0 + 5_000)).toBe(32);
+	expect(playheadSec(now({ durationSec: 0 }), T0 + 5_000)).toBe(35);
 });
 
 test('dotOf: someone else’s locks, else setup to fix with no other host; never while singing or once a lock lapsed', () => {

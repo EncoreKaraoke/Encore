@@ -21,7 +21,8 @@
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
-	import { beatMsOf, dotOf, elapsedOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
+	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
+	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
@@ -146,7 +147,7 @@
 					beatMs: beatMsOf(party.now?.beat?.bpm),
 					// G-27 §11: the room turned reactions off, so there's no Clap to show.
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
-					elapsedSec: elapsedOf(party.now, nowMs),
+					elapsedSec: playheadSec(party.now, nowMs),
 					onopen: () => {
 						const at = opensAt(me, !!party.me?.isHost);
 						if (!onTurn || layout.size === 'wide') openDrawer(at);

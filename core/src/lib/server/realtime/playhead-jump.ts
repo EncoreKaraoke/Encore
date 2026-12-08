@@ -3,6 +3,7 @@
 // playhead is not where the one before it would be by now has jumped, and goes as a delta. Pure. Relative imports
 // only: server.ts reaches this.
 
+import { playheadRuns, playheadSec } from '../../playhead';
 import { seekPlan } from '../../tv/playhead-sync';
 
 type Head = { turnId: string; state: string; positionSec: number; positionAt: string };
@@ -13,15 +14,14 @@ export const REANCHOR_SEC = 0.3;
 /** A held (paused) playhead has no report lag: past this it moved (the TV's own word on where it stopped, #3586). */
 export const HELD_SEC = 0.05;
 
-const runs = (h: Head) => h.state === 'playing' || h.state === 'instrumental';
+const runs = (h: Head) => playheadRuns(h.state);
 
-/** Where `prev` would be at `next.positionAt` (running only while it played), or null for another turn or a playhead
- *  no report moved (the TV gone or stalled), which is no seek and no drift. */
+/** Where `prev` would be at `next.positionAt` (the phones' and TV's `playheadSec`, uncapped: a Head has no length),
+ *  or null for another turn or a playhead no report moved (the TV gone or stalled), which is no seek and no drift. */
 function projected(prev: Head | null, next: Head | null): number | null {
 	if (!prev || !next || prev.turnId !== next.turnId) return null;
 	if (prev.positionSec === next.positionSec) return null;
-	const ran = runs(prev) ? Math.max(0, (Date.parse(next.positionAt) - Date.parse(prev.positionAt)) / 1000) : 0;
-	return prev.positionSec + ran;
+	return playheadSec({ ...prev, durationSec: 0 }, Date.parse(next.positionAt));
 }
 
 /** The same turn's playhead moved other than by playing on: playhead-sync's jump rule. */

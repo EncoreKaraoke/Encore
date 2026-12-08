@@ -17,7 +17,8 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { elapsedOf, nowViewOf, toFixOf } from '$lib/client/nowbar/from-party';
+	import { nowViewOf, toFixOf } from '$lib/client/nowbar/from-party';
+	import { playheadSec } from '$lib/playhead';
 	import type { Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
 	import { openLocked } from '$lib/client/host/locked.svelte';
@@ -155,7 +156,7 @@
 	function restart() {
 		const n = party.now;
 		if (!n) return;
-		const at = Math.floor(elapsedOf(n, party.serverNow()));
+		const at = Math.floor(playheadSec(n, party.serverNow()));
 		play({ op: 'play.restart' }, t.toast.restarted(now?.song.title ?? ''), t.notice.restart({ by: myName }), {
 			op: 'play.seek',
 			turnId: n.turnId,
@@ -216,7 +217,7 @@
 	<NowCard
 		now={now}
 		names={names}
-		elapsedSec={elapsedOf(party.now, nowMs)}
+		elapsedSec={playheadSec(party.now, nowMs)}
 		mine={mine}
 		pre={party.room?.started === false}
 		toFix={toFixOf(party.room, device.hiddenOn(party.room?.nightId))}
