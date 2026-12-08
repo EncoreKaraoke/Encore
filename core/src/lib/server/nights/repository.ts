@@ -607,23 +607,24 @@ export class NightLog {
 		const named = this.#next.get(roomId);
 		this.#closedAt.set(roomId, at);
 		this.#closedBy.set(roomId, by);
-		if (named) this.#setNext(roomId, null);
 		const ended = { closedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null };
-		if (id)
-			this.#db
-				.update(nights)
-				.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, ...ended })
-				.where(eq(nights.id, id))
-				.run();
-		else {
-			// A night ended before its first song still gets its row, under the id its snapshots named (`nightOf`), so a
-			// cold /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`).
-			const nightId = named && named !== TONIGHT_NIGHT_ID ? named : ulid(at);
-			this.#db
-				.insert(nights)
-				.values({ id: nightId, roomId, startedAt: at, endedAt: at, cheersUnit: 'people', ...ended })
-				.run();
-		}
+		// One transaction, so a crash never clears the named id without writing its row (#4061).
+		this.#db.transaction((tx) => {
+			if (named) this.#setNext(roomId, null, tx);
+			if (id)
+				tx.update(nights)
+					.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, ...ended })
+					.where(eq(nights.id, id))
+					.run();
+			else {
+				// A night ended before its first song still gets its row, under the id its snapshots named (`nightOf`), so
+				// a cold /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`).
+				const nightId = named && named !== TONIGHT_NIGHT_ID ? named : ulid(at);
+				tx.insert(nights)
+					.values({ id: nightId, roomId, startedAt: at, endedAt: at, cheersUnit: 'people', ...ended })
+					.run();
+			}
+		});
 		// What Delete history or Keep off kept only for tonight goes now (D-35).
 		this.#settle(at);
 	}
