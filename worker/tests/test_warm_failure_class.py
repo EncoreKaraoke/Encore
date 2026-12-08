@@ -29,6 +29,9 @@ for line in sys.stdin:
     if how == "fail":
         print(DONE + " " + json.dumps({"ok": False, "why": SAY.get(trouble, "boom")}), flush=True)
         continue
+    if trouble == "latin":  # a file's own tag, echoed as raw Latin-1 (#3990 review)
+        sys.stdout.buffer.write(b"title : Caf\xe9\n")
+        sys.stdout.flush()
     print(" 50%|#####     | 5/10", flush=True)
     print(DONE + " " + json.dumps({"ok": True, "why": ""}), flush=True)
 """
@@ -67,6 +70,14 @@ def test_a_warm_failure_has_the_cold_failures_class(trouble: str, how: str) -> N
 @pytest.mark.parametrize("trouble", ["oom", "lib"])
 def test_a_warm_failure_that_cannot_recover_is_not_retryable(trouble: str) -> None:
     assert getattr(warm(trouble, "fail"), "retryable", True) is False
+
+
+def test_a_non_utf8_byte_from_the_warm_child_is_replaced_not_raised() -> None:
+    """The cold path's #3847 fix, on the warm child too (#3990 review)."""
+    done = demucs_warm.separate(
+        ["song.wav", "latin", "ok"], key=("k",), env={}, on_progress=None, idle_sec=30
+    )
+    assert done is True
 
 
 def test_a_progress_sink_that_raises_reaches_the_caller_and_retires_the_child() -> None:

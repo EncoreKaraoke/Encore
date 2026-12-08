@@ -23,13 +23,27 @@ import numpy as np, soundfile as sf
 
 class Separator:
     def __init__(self, output_dir, model_file_dir, log_level):
-        self.out = output_dir
+        self.out, self.models = output_dir, model_file_dir
+
+    def download_file_if_not_exists(self, url, output_path):
+        if os.path.isfile(output_path):
+            return
+        with open(output_path, "wb") as f:
+            f.write(b"half a checkpoint")
+            f.flush()
+            if os.environ.get("FAKE_ZOO") == "killed-mid-download":
+                os.kill(os.getpid(), 9)
+            f.write(b" and the rest")
 
     def load_model(self, model_filename):
-        pass
+        os.makedirs(self.models, exist_ok=True)
+        path = os.path.join(self.models, model_filename)
+        self.download_file_if_not_exists("https://example.invalid/m", path)
 
     def separate(self, path):
         how = os.environ.get("FAKE_ZOO", "ok")
+        with open(os.path.join(self.out, "cuda.txt"), "w") as f:
+            f.write(os.environ.get("CUDA_VISIBLE_DEVICES", "unset"))
         time.sleep({"hang": 8, "slow": 1.5}.get(how, 0))
         t = np.arange(44100) / 44100
         for name, freqs in (("bass", (55.0, 80.0, 110.0)), ("treble", (330.0, 660.0, 990.0))):
@@ -107,3 +121,29 @@ def test_a_zoo_separation_leaves_the_ml_lock_to_alignment(
         ML_LOCK.release()
     worker.join(10)
     assert free, "an alignment waited on a separation"
+
+
+@pytest.mark.parametrize(("device", "seen"), [("cpu", ""), ("cuda", "unset")])
+def test_a_box_set_to_cpu_hides_its_card_from_the_zoo_child(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, device: str, seen: str
+) -> None:
+    """The library picks a card by itself; on CPU no lock keeps it off one (#3990 review)."""
+    monkeypatch.setenv("FAKE_ZOO", "ok")
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    zoo_sep._device = device
+    run(zoo_sep, tmp_path)
+    assert (tmp_path / "out" / "cuda.txt").read_text() == seen
+
+
+def test_a_kill_mid_download_leaves_no_checkpoint_the_next_run_would_load(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Downloaded to a side file and renamed whole, so a half file is never at the checkpoint's path."""
+    checkpoint = tmp_path / "models" / "fake.ckpt"
+    monkeypatch.setenv("FAKE_ZOO", "killed-mid-download")
+    with pytest.raises(proc.OutOfMemory):  # a SIGKILL nobody here sent reads as the OOM killer (#3829)
+        run(zoo_sep, tmp_path)
+    assert not checkpoint.exists()
+    monkeypatch.setenv("FAKE_ZOO", "ok")
+    run(zoo_sep, tmp_path)
+    assert checkpoint.read_bytes() == b"half a checkpoint and the rest"

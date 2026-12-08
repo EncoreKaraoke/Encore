@@ -54,6 +54,7 @@ class _Child:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            errors="replace",  # as `proc.run`: a song's own tag bytes must not kill the read (#3847)
             bufsize=1,
             start_new_session=True,
             env={**os.environ, **env},

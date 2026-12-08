@@ -13,13 +13,15 @@ All three with their reasons: `docs/arch/05-worker.md` §2.3.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from encore_worker.adapters import proc
 from encore_worker.adapters.separate import SeparationRefused, Stems, UnknownModel
@@ -132,13 +134,16 @@ class ZooSeparator:
         # No `ML_LOCK`, like every child separator: on CPU it stalled every alignment on the box behind this,
         # and on a card the step's `accelerator_lock` already keeps two checkpoints off it.
         argv = [*CHILD_ARGV, self._model_file_dir, self._model.filename, out_dir, input_wav, str(_CHILD_LOG)]
+        argv.append(self._device)
+        # The library picks a card by itself, and on CPU no lock keeps it off one: hide it (#3990 review).
+        env = {"CUDA_VISIBLE_DEVICES": ""} if self._device == "cpu" else None
         stop = threading.Event()
         ticker = threading.Thread(
             target=_heartbeat, args=(on_progress, stop), name="zoo-heartbeat", daemon=True
         )
         ticker.start()
         try:
-            proc.run(argv, idle_sec=ZOO_IDLE_SEC)
+            proc.run(argv, idle_sec=ZOO_IDLE_SEC, env=env)
         finally:
             stop.set()
             ticker.join(timeout=_HEARTBEAT_SEC * 2)
@@ -184,15 +189,40 @@ class ZooSeparator:
         return verdict
 
 
+def _whole_or_none(download: Callable[[Any, str, str], None]) -> Callable[[Any, str, str], None]:
+    """The library's download, written to a side file and renamed whole (#3990 review): it writes the
+    checkpoint's own path as it streams, so a kill mid-download left a half file every later run loaded.
+    shortcut: a SIGKILLed download leaves its `.partial-<pid>` behind; sweep them if a box collects many."""
+
+    def fetch(self: Any, url: str, output_path: str) -> None:
+        if os.path.isfile(output_path):
+            return
+        partial = f"{output_path}.partial-{os.getpid()}"
+        try:
+            download(self, url, partial)
+            os.replace(partial, output_path)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(partial)
+
+    return fetch
+
+
 def _child(argv: Sequence[str]) -> None:
     """The child's whole life: load one checkpoint, separate one file into `out_dir`, exit (#3919).
 
     Loaded per song, as the in-process path did: nothing is kept warm. A failure is a traceback and a non-zero
     exit, which `proc.failure` classifies as it does every other tool's.
     """
-    model_file_dir, filename, out_dir, input_wav, log_level = argv
+    model_file_dir, filename, out_dir, input_wav, log_level, device = argv
     from audio_separator.separator import Separator  # noqa: PLC0415 - an extra, absent on non-zoo boxes
 
+    if device == "cpu":  # the parent hid CUDA; MPS has no such switch
+        with contextlib.suppress(ImportError):
+            import torch  # noqa: PLC0415
+
+            torch.backends.mps.is_available = lambda: False
+    Separator.download_file_if_not_exists = _whole_or_none(Separator.download_file_if_not_exists)
     separator = Separator(output_dir=out_dir, model_file_dir=model_file_dir, log_level=int(log_level))
     separator.load_model(model_filename=filename)
     separator.separate(input_wav)
