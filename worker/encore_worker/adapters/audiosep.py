@@ -221,7 +221,8 @@ def _child(argv: Sequence[str]) -> None:
         with contextlib.suppress(ImportError):
             import torch  # noqa: PLC0415
 
-            torch.backends.mps.is_available = lambda: False
+            # lru_cache-typed in torch 2.8; unused where torch is absent (CI's mypy env).
+            torch.backends.mps.is_available = lambda: False  # type: ignore[assignment, unused-ignore]
     Separator.download_file_if_not_exists = _whole_or_none(Separator.download_file_if_not_exists)
     separator = Separator(output_dir=out_dir, model_file_dir=model_file_dir, log_level=int(log_level))
     separator.load_model(model_filename=filename)
