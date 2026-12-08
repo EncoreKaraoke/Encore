@@ -31,7 +31,7 @@ const namesAPerson = (column: string) => /(^|_)person_(id|key)$|^subject_id$|^ow
 
 test('every schema column naming a person is merged: in PERSON_REFS or handled by name, once', () => {
 	const found = Object.values(schema)
-		.filter((t): t is SQLiteTable => is(t, SQLiteTable))
+		.filter((t: unknown): t is SQLiteTable => is(t, SQLiteTable))
 		.flatMap((t) => Object.values(getTableColumns(t)).map((c) => `${getTableName(t)}.${c.name}`))
 		.filter((name) => namesAPerson(name.split('.')[1]!));
 	const listed: string[] = [...PERSON_REFS.map((r) => refName(r.column)), ...PERSON_REFS_BY_NAME];
@@ -60,7 +60,15 @@ function seed(db: ReturnType<typeof migratedDb>, personId: string) {
 	db.insert(nightDiscards).values({ roomId: 'r', nightId: 'n', singerId: 'ana-old', personId, why: 'history' }).run();
 	db.insert(searchLog).values({ id: 'q1', roomId: 'r', singerId: 'ana-old', personId, q: 'halo', at: T0 }).run();
 	db.insert(lyricsReports)
-		.values({ id: 'l1', mediaId: 'm1', bySingerId: 'ana-old', byPersonId: personId, kind: 'timing', note: 'x', createdAt: T0 })
+		.values({
+			id: 'l1',
+			mediaId: 'm1',
+			bySingerId: 'ana-old',
+			byPersonId: personId,
+			kind: 'timing',
+			note: 'x',
+			createdAt: T0
+		})
 		.run();
 	db.insert(nightOptOuts).values({ subjectId: personId, createdAt: T0 }).run();
 	db.insert(nights)

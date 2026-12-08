@@ -1474,8 +1474,9 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
   `singers` row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue
   entry is unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
   [night](#your-night) and [playlist](#playlists) of the person, except tonight's playlists (made since tonight's
-  join), which go back to tonight's singer so the night keeps working. Anything else later keyed on a singer or
-  a person must be deleted there too. It answers the caller's `MeView`, now `kept: false`.
+  join), which go back to tonight's singer so the night keeps working. Their searches, lyrics reports and pending
+  night drops go too, and a night they ended no longer names them. Anything else later keyed on a singer or a person
+  must be deleted there too (the `person-refs` test checks no listed column still names them). It answers the caller's `MeView`, now `kept: false`.
 - **Sign out phones** (`/admin` → Accounts, "Reset phones" on the old page; `POST
 /api/admin/accounts/{personId}/sign-out-phones`, admin only, #2547) is the admin's way to end a kept person's
   phones when their own phone can't: every device is revoked and every signed-in night ended with its sockets
@@ -1625,8 +1626,10 @@ undo_expired` after, or for a token that isn't this person's). While either side
     dropped, so nothing is deleted.
   - `POST /api/admin/accounts/{from}/merge { into }` waits out the same window, recorded in `account_merges`
     (pending, then applied or undone; a row a restart left pending is applied at boot, `settleMerges`). Then it
-    moves `from`'s phones, nights (`singers.person_id`), history (`performances.person_id`) and playlists onto
-    `into`, in ONE transaction (`PeopleRepository.merge`), and deletes `from`. A song both saved keeps `into`'s row;
+    moves every column naming `from` onto `into`, in ONE transaction (`PeopleRepository.merge`), and deletes
+    `from`: phones, nights, history (duets sung as partner too), cheers, searches, lyrics reports and playlists. The
+    columns are listed once in `people/person-refs.ts`, and a unit test fails on a schema column naming a person that
+    the list misses. A song both saved keeps `into`'s row;
     `into`'s login wins, or takes `from`'s when it has none; the stricter night choice wins, so if either had opted
     out of kept nights, `into` ends up opted out. One person is `409 duplicate`, an unknown id `404`.
   - The ids come from the admin's own list and are checked to exist; the routes read and change nothing else.

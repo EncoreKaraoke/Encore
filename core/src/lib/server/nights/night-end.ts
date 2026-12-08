@@ -221,17 +221,19 @@ function arm(app: EncoreApp, setTimer: SetTimer): void {
 function closeNight(app: EncoreApp, at: number): void {
 	const p = pending(app);
 	const by = endedBy(app);
-	app.rooms.setEndedAt(app.activeRoomId, null);
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
-	// The waiting turns go first, so the stage's end below finds nothing to start.
+	// The waiting turns go first, so the stage's end below finds nothing to start; on disk now, not 250 ms later.
 	for (const entry of app.state.entries.filter(isWaiting)) {
 		const { rev, canonicalOps, entries } = app.state.applyQueueOp({ op: 'line.remove', id: entry.id });
 		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } } satisfies ServerEvent);
 	}
+	app.state.flushNow();
 	endStage(serverHub(app));
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
 	app.rooms.clearStarted(app.activeRoomId);
 	rotateRoomCode(app, app.activeRoomId);
+	// The durable marker goes last: a crash before here leaves the end on disk, and boot closes it again (#3825).
+	app.rooms.setEndedAt(app.activeRoomId, null);
 	// A TV card still waiting from this night never shows in the next party's lobby (#2677).
 	app.tvHoldsClear?.();
 	app.roomChanged?.();

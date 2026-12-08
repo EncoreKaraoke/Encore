@@ -126,7 +126,7 @@ export function dailyPersonPrune(app: EncoreApp, since: number): () => void {
 	};
 }
 
-/** Delete me: the person, every device, every past night, every playlist and every logged search. `keepSingerId` stays in the room tonight as a guest;
+/** Delete me: the person, every device, every past night, every playlist, every logged search and every lyrics report. `keepSingerId` stays in the room tonight as a guest;
  *  a night still holding a turn is unlinked rather than deleted, so the queue keeps its singer. */
 export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: string | null = null): void {
 	endOtherSessions(app, personId, keepSingerId ?? '');
@@ -143,6 +143,7 @@ export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: str
 		singerIds.filter((id) => id !== keepSingerId)
 	);
 	app.searchLog.forgetPerson(personId, singerIds);
+	app.lyricsReports.forgetPerson(personId, singerIds);
 	for (const s of theirs) {
 		if (s.id === keepSingerId || holding.has(s.id)) app.singers.unlinkPerson(s.id);
 		else app.singers.delete(s.id);

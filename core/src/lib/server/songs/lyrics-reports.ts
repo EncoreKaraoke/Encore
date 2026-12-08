@@ -1,5 +1,5 @@
 // Guests' lyrics problem reports (D-29): one open report per person per song; the admin lists and closes them.
-import { and, count, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { lyricsReports, media, singers } from '../db/schema';
 import { ulid, type LyricsReportKind, type LyricsReportRow, type Slot } from '../../contract';
@@ -56,6 +56,15 @@ export class LyricsReports {
 				.run();
 			return 'ok';
 		});
+	}
+
+	/** Delete me: every report the person made, on any phone, note and all (#3826). */
+	forgetPerson(personId: string, singerIds: string[]): void {
+		const theirs = eq(lyricsReports.byPersonId, personId);
+		this.#db
+			.delete(lyricsReports)
+			.where(singerIds.length ? or(theirs, inArray(lyricsReports.bySingerId, singerIds)) : theirs)
+			.run();
 	}
 
 	/** How many are open: the admin snapshot's count for the view chip, nav badge and tab dot. */

@@ -587,6 +587,8 @@ export class NightLog {
 	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. `by`
 	 *  is who ended it (D-39, `nights.ended_by_*`). */
 	close(roomId: string, at: number, by: PersonRef | null = null): void {
+		// The same close again (a boot finishing one a crash cut short, #3825) is done already.
+		if (this.#closedAt.get(roomId) === at) return;
 		this.#version++;
 		// Read against the close before this one, so a night that close ended is never this one.
 		const id = this.currentNight(roomId, at - 1);
@@ -801,6 +803,11 @@ export class NightLog {
 		this.#finished.delete(singerId);
 		this.#db.transaction((tx) => {
 			tx.update(performances).set({ personId }).where(eq(performances.singerId, singerId)).run();
+			// A duet they sang as the partner is theirs too, on any phone or night (#3882).
+			tx.update(performances)
+				.set({ partnerPersonId: personId })
+				.where(eq(performances.partnerSingerId, singerId))
+				.run();
 			const optedOut = tx.select().from(nightOptOuts).where(eq(nightOptOuts.subjectId, singerId)).all().length > 0;
 			if (optedOut) tx.insert(nightOptOuts).values({ subjectId: personId, createdAt: now }).onConflictDoNothing().run();
 		});
@@ -819,7 +826,16 @@ export class NightLog {
 			if (theirs(t.partnerSingerId, t.partnerPersonId)) t.partnerSingerId = t.partnerPersonId = null;
 		for (const [id, p] of this.#unkeptPartners)
 			if (theirs(p.partnerSingerId, p.partnerPersonId)) this.#unkeptPartners.delete(id);
+		// Their pending drops have nothing left to drop, and would keep naming them (#3826).
+		this.#discards = this.#discards.filter((d) => !theirs(d.owner.singerId, d.owner.personId));
 		this.#db.transaction((tx) => {
+			tx.delete(nightDiscards)
+				.where(
+					singerIds.length
+						? or(eq(nightDiscards.personId, personId), inArray(nightDiscards.singerId, singerIds))
+						: eq(nightDiscards.personId, personId)
+				)
+				.run();
 			tx.delete(performanceCheers).where(inArray(performanceCheers.personKey, keys)).run();
 			this.#drop(
 				tx,
@@ -833,7 +849,14 @@ export class NightLog {
 				? or(eq(performances.partnerPersonId, personId), inArray(performances.partnerSingerId, singerIds))
 				: eq(performances.partnerPersonId, personId);
 			tx.update(performances).set({ partnerSingerId: null, partnerPersonId: null }).where(asPartner).run();
+			// A night they ended stays the room's, no longer naming who ended it (#3826).
+			const endedBy = singerIds.length
+				? or(eq(nights.endedByPersonId, personId), inArray(nights.endedBySingerId, singerIds))
+				: eq(nights.endedByPersonId, personId);
+			tx.update(nights).set({ endedBySingerId: null, endedByPersonId: null }).where(endedBy).run();
 		});
+		for (const [roomId, by] of this.#closedBy)
+			if (by && theirs(by.singerId, by.personId ?? null)) this.#closedBy.set(roomId, null);
 	}
 
 	/** Recording is on unless the singer, or the person they are kept as, said "Don't keep my nights". */
