@@ -10,13 +10,13 @@ import type { Media } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 
-test('a job only its refusers could run is unservable, then fails asking for a worker update', () => {
+function setup() {
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();
 	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };
-	let clock = T0;
+	const t = { now: T0 };
 	const hub = new WorkerHub({
 		jobs,
 		attempts,
@@ -24,11 +24,16 @@ test('a job only its refusers could run is unservable, then fails asking for a w
 		mediaById: new Map([['m1', m]]),
 		toWorker: () => {},
 		broadcast: () => {},
-		now: () => clock,
+		now: () => t.now,
 		queueEntries: () => []
 	});
 	const hello = (workerId: string) =>
 		hub.handle({ type: 'worker:hello', workerId, capabilities: ['align'], concurrency: 1, version: '1' });
+	return { jobs, registry, hub, hello, t };
+}
+
+test('a job only its refusers could run is unservable, then fails asking for a worker update', () => {
+	const { jobs, registry, hub, hello, t } = setup();
 	hello('A');
 	const job = jobs.enqueue('m1', 'align', 0, T0);
 	hub.dispatch();
@@ -44,7 +49,26 @@ test('a job only its refusers could run is unservable, then fails asking for a w
 	expect(jobs.byId(job.id)!.status).toBe('queued');
 	expect(hub.isUnservable(job.id)).toBe(true);
 
-	clock = T0 + 121_000;
+	t.now = T0 + 121_000;
+	hub.dispatch();
+	const after = jobs.byId(job.id)!;
+	expect(after.status).toBe('failed');
+	expect(after.error).toContain('update the worker');
+});
+
+test('a remake pinned to a worker that refused it is not held as if that worker were away', () => {
+	const { jobs, hub, hello, t } = setup();
+	hello('A');
+	hello('B');
+	const job = jobs.enqueue('m1', 'align', 0, T0, undefined, undefined, { workerId: 'A' });
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.workerId).toBe('A');
+	hub.handle({ type: 'job:reject', workerId: 'A', jobId: job.id, reason: 'unknown action: align' });
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.status).toBe('queued');
+	expect(hub.isUnservable(job.id)).toBe(true);
+
+	t.now = T0 + 121_000;
 	hub.dispatch();
 	const after = jobs.byId(job.id)!;
 	expect(after.status).toBe('failed');

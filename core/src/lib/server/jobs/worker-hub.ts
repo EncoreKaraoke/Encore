@@ -1399,7 +1399,8 @@ export class WorkerHub {
 				continue;
 			}
 			// A remake pinned to a saved worker that is away is held for it, not failed (D-15 B9, D-46).
-			if (job.pinWorkerId && !workers.some((w) => w.workerId === job.pinWorkerId)) {
+			// Away means not connected: a pinned worker that refused the job is here, so it takes the clock below.
+			if (job.pinWorkerId && !fleet.some((w) => w.workerId === job.pinWorkerId)) {
 				this.#unservableSince.delete(job.id);
 				continue;
 			}
