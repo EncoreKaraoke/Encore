@@ -11,8 +11,12 @@ export function hostWrite<T>(
 	fn: (app: EncoreApp, singerId: string) => HostResult<T> | Promise<HostResult<T>>
 ): Promise<Response> {
 	const who = (_: EncoreApp, e: CallerEvent) => joinedSingerId(e.cookies) ?? null;
-	return withCaller(event, { tag: 'host', who, cap: 'host', writer: (id) => id }, async (app, singerId) => {
-		const r = await fn(app, singerId);
-		return r.ok ? apiOk(r.data) : apiFail(r.status, r.code, false, undefined, r.detail);
-	});
+	return withCaller(
+		event,
+		{ tag: 'host', who, cap: 'host', writer: (id) => ({ id, personId: null }) },
+		async (app, singerId) => {
+			const r = await fn(app, singerId);
+			return r.ok ? apiOk(r.data) : apiFail(r.status, r.code, false, undefined, r.detail);
+		}
+	);
 }

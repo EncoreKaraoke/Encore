@@ -27,7 +27,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	// No capability check: your OWN profile needs no standing beyond being yourself (§1.5 "own things").
 	if (!me) return apiFail(401, 'not_joined');
 	// 03's write cap, on the one shared bucket (#3839).
-	if (!takeWrite(me.id, app.now()))
+	if (!takeWrite(me, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 
 	const body = await readJsonPatch(request);

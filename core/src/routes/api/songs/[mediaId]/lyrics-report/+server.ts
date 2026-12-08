@@ -15,8 +15,8 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const app = getApp();
 	const singer = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!singer) return apiFail(401, 'not_joined');
-	// 03's usual write cap: 10 a minute per singer, on the one shared bucket (#3839).
-	if (!takeWrite(singer.id, app.now()))
+	// 03's usual write cap: 10 a minute per writer, on the one shared bucket (#3839).
+	if (!takeWrite(singer, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 	const body = await readJsonBody(request);
 	const kind = body.kind as LyricsReportKind;

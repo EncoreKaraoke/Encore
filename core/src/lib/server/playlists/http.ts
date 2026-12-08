@@ -16,7 +16,7 @@ export function asCaller(
 			tag: 'playlists',
 			who: (app, e) => historyOwner(app, e.cookies, e),
 			cap: kind === 'write' ? 'write' : undefined,
-			writer: (c) => c.me.id
+			writer: (c) => c.me
 		},
 		(app, caller) => fn(app, caller.owner)
 	);
