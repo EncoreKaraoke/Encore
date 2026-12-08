@@ -107,13 +107,16 @@
 		onlocked?: () => void;
 		/** C-BTN-02: shown as the helper while the control is disabled. */
 		disabledReason?: string;
-		/** Disabled with its helper kept, for a page that says why elsewhere (G-31's reason). */
+		/** Disabled with its helper kept, for a page that says why elsewhere (H-05's pending invite). */
 		disabled?: boolean;
 		/** Dimmed because the phone is offline (lean P3, as C8's `offline`): a button row stays focusable with its own
 		 *  helper, and a tap says "Reconnecting… try again in a moment". A `disabledReason` of its own wins. A link,
 		 *  stepper or segmented row has no tap of its own to answer, so it shows that reason as its helper. */
 		offline?: boolean;
-		/** The id of what says why (G-31's reason), read with the row's own helper. */
+		/** Dimmed with its helper kept, saying why only on a tap (lean P3, G-31's password row until kept): a button or
+		 *  link row stays focusable, reads this as its description, and a tap toasts it and opens nothing. */
+		tapReason?: string;
+		/** The id of what says why elsewhere on the page (H-05's pending invite), read with the row's own helper. */
 		describedBy?: string;
 		/** The control edits a draft its page saves in one go (A-12): no Saving… or Saved on the row. */
 		draft?: boolean;
@@ -134,21 +137,30 @@
 		disabledReason: ownReason,
 		disabled: off = false,
 		offline = false,
+		tapReason,
 		describedBy,
 		draft = false
 	}: Props = $props();
 
 	const id = $props.id();
 	const tapRow = $derived(['toggle', 'radio', 'select', 'destructive', 'action'].includes(control.kind));
-	/** Offline on a button row: aria-disabled, so a tap can still say why (P3). */
-	const soft = $derived(offline && tapRow && !off && !ownReason && !lock);
+	/** Offline on a button row, or a tap reason on a button or link row: aria-disabled, so a tap can say why (P3). */
+	const soft = $derived(
+		!off &&
+			!ownReason &&
+			!lock &&
+			((Boolean(tapReason) && (tapRow || control.kind === 'navigate')) || (offline && tapRow))
+	);
+	const softWhy = $derived(tapReason ?? t.state.conn.tapToast);
 	const disabledReason = $derived(ownReason ?? (offline && !tapRow ? t.state.conn.tapToast : undefined));
 	const disabled = $derived(off || Boolean(disabledReason));
 	function softTap(e: MouseEvent): void {
 		e.preventDefault();
 		const now = Date.now();
 		// Loaded on the tap, as C8's: the toast stays out of every screen that only draws a row.
-		void import('$lib/components/enc/disclosure/reason').then((r) => r.tapOffline(now));
+		void import('$lib/components/enc/disclosure/reason').then((r) =>
+			tapReason ? r.tapReason(tapReason, undefined, now) : r.tapOffline(now)
+		);
 	}
 
 	// C-SET-01: the value shows at once, the control shows Saving…, then ✓ Saved for 2 s; a failure rolls it back.
@@ -263,15 +275,7 @@
 	<div class="setr lock">{@render lead()}{@render text()}{@render endTag()}</div>
 {:else if control.kind === 'navigate'}
 	{@const c = control}
-	<a
-		class="setr"
-		class:bare={!c.value && !c.badge && !tag}
-		href={disabled ? undefined : c.href}
-		aria-disabled={disabled || undefined}
-		aria-describedby={described}
-		onclick={(e) => c.onnavigate?.(e)}
-	>
-		{@render lead()}{@render text()}
+	{#snippet navEnd()}
 		<span class="end">
 			{#if c.value}<span class="val">{clip(c.value)}</span>{/if}
 			{#if c.badge}<Tag label={c.badge} />{/if}
@@ -279,7 +283,29 @@
 			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
 			<Back class="chev" aria-hidden="true" />
 		</span>
-	</a>
+	{/snippet}
+	{#if soft}
+		<!-- A link with nowhere to go yet is the prototype's button (`why`): focusable, and a tap says why. -->
+		<button
+			type="button"
+			class="setr"
+			class:bare={!c.value && !c.badge && !tag}
+			aria-disabled="true"
+			aria-describedby={described}
+			onclick={softTap}>{@render lead()}{@render text(true)}{@render navEnd()}</button
+		>
+	{:else}
+		<a
+			class="setr"
+			class:bare={!c.value && !c.badge && !tag}
+			href={disabled ? undefined : c.href}
+			aria-disabled={disabled || undefined}
+			aria-describedby={described}
+			onclick={(e) => c.onnavigate?.(e)}
+		>
+			{@render lead()}{@render text()}{@render navEnd()}
+		</a>
+	{/if}
 {:else if control.kind === 'toggle'}
 	{@const c = control}
 	{@const on = shown(c.checked)}
@@ -506,7 +532,7 @@
 	</div>
 {/if}
 <!-- P3's reason stays the row's description while the tap is what shows it, as C8's. -->
-{#if soft}<span id="{id}-o" hidden>{t.state.conn.tapToast}</span>{/if}
+{#if soft}<span id="{id}-o" hidden>{softWhy}</span>{/if}
 
 <style>
 	.setr {

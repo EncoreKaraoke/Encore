@@ -2436,9 +2436,8 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
   password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones. The
   plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
-  the password row is disabled with no footnote (R5-42); it reads "Turn on Keep me on this phone first" as its
-  description (SettingsRow's `disabled` and `describedBy`).
-- shortcut: that reason is screen-reader only until the disclosure kit's tap-for-reason toast lands (#3548 PR 1).
+  the password row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first"
+  as its description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
 - **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save). On is
   `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
   `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
