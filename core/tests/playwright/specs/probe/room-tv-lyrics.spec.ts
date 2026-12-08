@@ -166,7 +166,8 @@ test.describe('previewed', () => {
 		await openLyrics(sam);
 		await sam.context().setOffline(true);
 		await expect(picture(sam, k.style.line)).toBeDisabled({ timeout: 15_000 });
-		await expect(sam.getByText("Changes wait until you're back.").first()).toBeVisible();
+		// S-01's banner is its word and Try again alone since #3676's lean copy.
+		await expect(sam.getByText(en.nowbar.reconnecting).first()).toBeVisible();
 		for (const o of await group(sam, k.font.label).getByRole('radio').all()) await expect(o).toBeDisabled();
 		await sam.context().setOffline(false);
 		await expect(picture(sam, k.style.line)).toBeEnabled({ timeout: 20_000 });

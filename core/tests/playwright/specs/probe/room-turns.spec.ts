@@ -255,7 +255,8 @@ test.describe('previewed', () => {
 		sam.on('request', (r) => r.url().endsWith('/api/room/settings') && r.method() === 'PUT' && sent.push(r.url()));
 		await sam.context().setOffline(true);
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toBeDisabled({ timeout: 15_000 });
-		await expect(sam.getByText("Changes wait until you're back.").first()).toBeVisible();
+		// S-01's banner is its word and Try again alone since #3676's lean copy.
+		await expect(sam.getByText(en.nowbar.reconnecting).first()).toBeVisible();
 		for (const row of ['Who can skip a song', 'Songs per guest', 'Skip a quiet phone after'])
 			for (const o of await group(sam, row).getByRole('radio').all()) await expect(o).toBeDisabled();
 		await option(sam, 'Songs per guest', '5').click({ force: true });
