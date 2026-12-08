@@ -33,6 +33,19 @@ let sampler: ((at: number, ms: number) => void) | null = null;
  *  reads as about 50 between timestamps. */
 let lastTick: number | null = null;
 
+/** TV-36 (#3785): the registry's size, as a User Timing mark whose `detail` is the count, set each time it changes.
+ *  tv-perf and the T-04 checks read it from the page's performance timeline or a PerformanceObserver, so they measure
+ *  the bundle a TV loads, with no global of a fixtures build. Only the newest is kept: a night's TV holds one entry. */
+export const FRAME_USERS_MARK = 'enc:frame-users';
+let markedUsers = -1;
+function markUsers(): void {
+	if (subs.size === markedUsers) return;
+	markedUsers = subs.size;
+	const p = globalThis.performance;
+	p?.clearMarks?.(FRAME_USERS_MARK);
+	p?.mark?.(FRAME_USERS_MARK, { detail: markedUsers });
+}
+
 function tick(now: number): void {
 	pending = null;
 	const wall = performance.now();
@@ -42,7 +55,10 @@ function tick(now: number): void {
 		if (!subs.has(s)) continue; // unsubscribed by an earlier callback in this frame
 		if (s.last !== null && now - s.last < s.every - Math.min(SLACK_MS, s.every / 10)) continue;
 		s.last = now;
-		if (s.once) subs.delete(s);
+		if (s.once) {
+			subs.delete(s);
+			markUsers();
+		}
 		try {
 			s.fn(now);
 		} catch (e) {
@@ -89,9 +105,11 @@ export function stopLoop(): void {
 export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): () => void {
 	const s: Sub = { fn, every: fps && fps > 0 ? 1000 / fps : 0, once, last: null };
 	subs.add(s);
+	markUsers();
 	schedule();
 	return () => {
 		subs.delete(s);
+		markUsers();
 		if (subs.size === 0 && !sampler) cancel();
 	};
 }
@@ -155,11 +173,8 @@ export const laneSlot = {
 	}
 };
 
-/** The registry, read directly by tests and the perf harness (TV-36, TVS-34a): callbacks and whether a frame is due. */
+/** The registry, read directly by unit tests (TV-36, TVS-34a): callbacks and whether a frame is due. A page's checks
+ *  read the count from `FRAME_USERS_MARK`. */
 export function frameStats(): { users: number; scheduled: boolean } {
 	return { users: subs.size, scheduled: pending !== null };
 }
-// A fixtures build's page tests read the registry here (T-04-AT-09, AT-17), as they read `encStageAudio`.
-declare const __ENCORE_FIXTURES__: boolean | undefined;
-if (typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__)
-	(globalThis as { encFrameStats?: typeof frameStats }).encFrameStats = frameStats;

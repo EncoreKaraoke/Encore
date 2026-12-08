@@ -4,11 +4,10 @@
 // owner's ruling (#2148): budgets are recorded, not failed, until the UI is done, so an over-budget number fails only
 // with ENCORE_BUDGETS=1. A state that doesn't show its screen is a real bug, and fails.
 // Each screen's own T-xx.perf.ts keeps its moment-specific trace (a join, a band cycle, a reel).
-import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { BUDGETS_ON } from '../../world/budgets';
 import { screenBudget, TV_BUDGETS } from '../../world/tv-budgets';
-import { tvBudget, tvOverdraw, tvPerf, TV_METRICS, TV_RATES } from '../../world/tv';
+import { frameUsers, tvBudget, tvOverdraw, tvPerf, TV_METRICS, TV_RATES } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -38,10 +37,6 @@ const STATES: { id: `T-${string}`; open: Open; screen?: string; offline?: true; 
 	{ id: 'T-16', open: { at: 'jo', state: 'T-02' }, screen: 'T-16', offline: true }
 ];
 
-/** frame.ts's callbacks now (TV-29), from the fixture build's `encFrameStats`; -1 when the page has none. */
-const rafUsers = (page: Page) =>
-	page.evaluate(() => (globalThis as { encFrameStats?: () => { users: number } }).encFrameStats?.().users ?? -1);
-
 for (const rate of TV_RATES)
 	for (const s of STATES)
 		test(`${s.id} held ${s.hold ?? HOLD_S} s, its numbers at ${rate}× CPU`, async ({ world, browser }, testInfo) => {
@@ -56,7 +51,8 @@ for (const rate of TV_RATES)
 				];
 				await showing();
 				found.push(...(await tvBudget(tv.page, screenBudget(s.id))));
-				const users = await rafUsers(tv.page);
+				// frame.ts's callbacks now (TV-29), from its User Timing mark (#3785).
+				const users = await frameUsers(tv.page);
 				const most = TV_BUDGETS.screens[s.id]!.rafUsers;
 				if (users > most) found.push(`rAF users: ${users} frame.ts callbacks, over ${most}, ${s.id} at ${rate}× CPU`);
 				found.push(...(await tvOverdraw(tv.page, { state: s.id, rate, testInfo })));

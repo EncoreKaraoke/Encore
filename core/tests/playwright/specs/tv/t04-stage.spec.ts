@@ -4,7 +4,16 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_BUDGET, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import {
+	caseName,
+	FRAME_USERS_MARK,
+	frameUsers,
+	tvBudget,
+	tvQuality,
+	TV_BUDGET,
+	TV_SCALES,
+	TV_VIEWPORT
+} from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
@@ -722,9 +731,6 @@ test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a 
 	}
 });
 
-const frameUsers = (page: Page) =>
-	page.evaluate(() => (globalThis as unknown as { encFrameStats: () => { users: number } }).encFrameStats().users);
-
 test('T-04-AT-09: 2 frame users at base and 3 with beat-visualizer; finite animations ≤ 1.5 s; bands and stack contained', async ({
 	browser,
 	world
@@ -784,21 +790,24 @@ test('T-04-AT-17: no frame callback comes and goes at a word boundary over 10 s 
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(page)).toBeVisible();
-		// Read every 4 ms: a callback registered for a word (a fit pass, a wipe step) shows as a user that comes and goes.
-		// shortcut: one registered and dropped inside a single task is never seen; a frame callback lives a frame or more.
+		// frame.ts marks every change in its count (FRAME_USERS_MARK), so a callback registered for a word (a fit pass,
+		// a wipe step) shows as a count that comes and goes, even one dropped inside the task that added it. The newest
+		// mark is the count at the start.
 		const seen = await page.evaluate(
-			() =>
+			(name) =>
 				new Promise<number[]>((done) => {
-					const stats = (globalThis as unknown as { encFrameStats: () => { users: number } }).encFrameStats;
-					const users = new Set<number>();
-					const end = performance.now() + 10_000;
-					const read = () => {
-						users.add(stats().users);
-						if (performance.now() < end) setTimeout(read, 4);
-						else done([...users]);
-					};
-					read();
-				})
+					const detail = (e: PerformanceEntry | undefined) => Number((e as PerformanceMark | undefined)?.detail ?? 0);
+					const users = new Set<number>([detail(performance.getEntriesByName(name, 'mark').at(-1))]);
+					const add = (es: PerformanceEntryList) => es.forEach((e) => e.name === name && users.add(detail(e)));
+					const watch = new PerformanceObserver((list) => add(list.getEntries()));
+					watch.observe({ type: 'mark' });
+					setTimeout(() => {
+						add(watch.takeRecords());
+						watch.disconnect();
+						done([...users]);
+					}, 10_000);
+				}),
+			FRAME_USERS_MARK
 		);
 		expect(seen).toEqual([2]);
 	} finally {

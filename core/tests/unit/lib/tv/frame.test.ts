@@ -1,7 +1,7 @@
 // ENC-TVF-003 (TV-29, TVS-25, TV-36): the new TV's one rAF chain, on a fake rAF that records every request, so "exactly
 // one chain" is counted: never more than one frame requested at once, and none while nothing is registered.
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import { frameStats, onFrame, sampleFrames, startLoop, stopLoop } from '$lib/tv/frame';
+import { FRAME_USERS_MARK, frameStats, onFrame, sampleFrames, startLoop, stopLoop } from '$lib/tv/frame';
 
 const g = globalThis as Record<string, unknown>;
 const saved = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
@@ -144,6 +144,30 @@ describe('fps', () => {
 		expect(fits).toBe(1);
 		expect(frameStats()).toEqual({ users: 0, scheduled: false });
 		expect(requests).toBe(1);
+	});
+});
+
+describe('the frame-users mark (TV-36, #3785)', () => {
+	const marks = () => performance.getEntriesByName(FRAME_USERS_MARK, 'mark') as PerformanceMark[];
+
+	test('each change in the count is marked, its detail the count, and only the newest is kept', () => {
+		const offA = sub(() => {});
+		expect(marks().map((m) => m.detail)).toEqual([1]);
+		sub(() => {}, { once: true });
+		expect(marks().map((m) => m.detail)).toEqual([2]);
+		frames(1);
+		expect(marks().map((m) => m.detail)).toEqual([1]);
+		offA();
+		expect(marks().map((m) => m.detail)).toEqual([0]);
+	});
+
+	test('a second unsubscribe, which changes nothing, marks nothing new', () => {
+		const off = sub(() => {});
+		off();
+		const zero = marks()[0]!;
+		expect(zero.detail).toBe(0);
+		off();
+		expect(marks()).toEqual([zero]);
 	});
 });
 
