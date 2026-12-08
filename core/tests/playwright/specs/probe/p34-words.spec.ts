@@ -113,15 +113,24 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 	}
 });
 
-/** Where a Words only screen's lines sit: the sung line and the next each wholly inside the window, none cut. */
+/** Where a Words only screen's lines sit: the sung line and the next each wholly inside the window, none cut. Each
+ *  line's laid-out box, not its drawn one: a line change glides the rows (#3678), and the next line enters from its
+ *  old place below, faded out, so its drawn box leaves the window for the glide's first frames by design. With no glide
+ *  running the two boxes are the same. */
 function fitOf(p: Page) {
 	return p.evaluate((sel) => {
 		const lines = [...document.querySelectorAll<HTMLElement>(`${sel} .ly`)];
 		const cur = lines.findIndex((r) => r.dataset.role === 'cur');
 		if (cur < 0) return null;
 		const inside = (r: HTMLElement) => {
-			const b = r.getBoundingClientRect();
-			return b.top >= -0.5 && b.bottom <= innerHeight + 0.5 && b.left >= -0.5 && b.right <= innerWidth + 0.5;
+			// The rows' offset parent is the lyric region (position: relative), which no transform moves.
+			const parent = r.offsetParent as HTMLElement;
+			const at = parent.getBoundingClientRect();
+			const top = at.top + parent.clientTop + r.offsetTop;
+			const left = at.left + parent.clientLeft + r.offsetLeft;
+			const bottom = top + r.offsetHeight;
+			const right = left + r.offsetWidth;
+			return top >= -0.5 && bottom <= innerHeight + 0.5 && left >= -0.5 && right <= innerWidth + 0.5;
 		};
 		const clipped = lines.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.scrollHeight > r.clientHeight + 1);
 		const next = lines[cur + 1];
@@ -187,20 +196,36 @@ test('Words only fits the sung line and the next, real-length, at 1280 and 1920,
 		expect(nudge.ok(), await nudge.text()).toBe(true);
 		await sendPlayerCommand(ana, { cmd: 'restart' });
 		await small.waitForTimeout(400);
-		const sung = (p: Page, sel: string) =>
-			p.evaluate((s) => document.querySelector(s)?.textContent?.trim() ?? '', `${sel} ${CUR}`);
-		let same = 0;
-		let total = 0;
-		for (let i = 0; i < 30; i++) {
-			const [a, b] = await Promise.all([sung(tv, STAGE), sung(small, '[data-screen="T-14"]')]);
-			if (a && b) {
-				total++;
-				if (a === b) same++;
-			}
-			await small.waitForTimeout(200);
-		}
-		console.log(`P34WORDSOFFSET same line ${same}/${total}`);
-		expect(total).toBeGreaterThan(8);
+		// D-21: a copy may run up to 300 ms off the TV before it says Catching up, so each line the TV moves to must
+		// reach the copy within 300 ms. Timed per line change, both pages on the one browser clock: sampling both
+		// screens at once instead counted a copy 100-190 ms behind, inside D-21, as on another line. A copy that ignored
+		// the offset would move 500 ms late on every line and match none.
+		const LAG_MS = 300;
+		const watch = (p: Page, sel: string) =>
+			p.evaluate((s) => {
+				const log: [number, string][] = [];
+				const read = () => document.querySelector(s)?.textContent?.trim() ?? '';
+				let last = read();
+				new MutationObserver(() => {
+					const now = read();
+					if (now !== last) log.push([Date.now(), (last = now)]);
+				}).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+				(window as unknown as { p34Sung: typeof log }).p34Sung = log;
+			}, `${sel} ${CUR}:not(.instrumental)`); // not the instrumental row, whose count ticks each second
+		const changes = (p: Page) => p.evaluate(() => (window as unknown as { p34Sung: [number, string][] }).p34Sung);
+		await Promise.all([watch(tv, STAGE), watch(small, '[data-screen="T-14"]')]);
+		await small.waitForTimeout(20_000);
+		const [onTv, onCopy] = await Promise.all([changes(tv), changes(small)]);
+		const moves = onTv.filter(([, text]) => text);
+		// Each TV change against the copy's nearest change to the same line (a line's words can recur in the song).
+		const lags = moves.map(([at, text]) =>
+			Math.min(...onCopy.filter(([, t]) => t === text).map(([bt]) => Math.abs(bt - at)), Infinity)
+		);
+		const same = lags.filter((ms) => ms <= LAG_MS).length;
+		const total = moves.length;
+		console.log(`P34WORDSOFFSET same line ${same}/${total}, lag ms ${JSON.stringify(lags)}`);
+		// The fake song has 9 lines, 0.8 s apart: after the restart's 400 ms wait the TV moves 7 more times.
+		expect(total).toBeGreaterThanOrEqual(6);
 		expect(same / total, 'Words only shows the line the TV shows, on the song offset').toBeGreaterThanOrEqual(0.85);
 	} finally {
 		await worker.stop();
