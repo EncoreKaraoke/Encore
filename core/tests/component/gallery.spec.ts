@@ -125,6 +125,23 @@ for (const [frame, token] of [
 		expect(ring.got).toBe(ring.want);
 	});
 
+// #3682: a look drawn ahead at 0.001 opacity (TV-74) paints nothing, so it has no contrast to measure; seen, it does.
+test('QA-08: injected low-contrast text is skipped at 0.001 opacity and fails at 0.5', async ({ page }) => {
+	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C8' });
+	const contrast = async (opacity: string) => {
+		await page.evaluate((o) => {
+			document.querySelector('#faint')?.remove();
+			const p = Object.assign(document.createElement('p'), { id: 'faint', textContent: 'Faint' });
+			p.style.cssText = `opacity:${o};color:#777;background:#888`;
+			document.querySelector('[data-section="C8"]')!.append(p);
+		}, opacity);
+		const failures = await quality(page, { surface: 'phone' });
+		return failures.filter((f) => f.check === 'contrast' && f.message.includes('"Faint"'));
+	};
+	expect(await contrast('0.001')).toEqual([]);
+	expect(await contrast('0.5')).toHaveLength(1);
+});
+
 test('QA-08: an injected 40 px button fails the tap-target check', async ({ page }) => {
 	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C8' });
 	await page.evaluate(() => {
