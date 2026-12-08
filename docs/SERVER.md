@@ -1320,7 +1320,12 @@ changes nothing in the room (API-07).
 - **Access (D-30).** `GET /api/admin/link` → `{ link, masked }`, or `{ fixed: true }` with `ENCORE_ADMIN_TOKEN`,
   always `Cache-Control: no-store`. `POST /api/admin/key/rotate` mints a new key, keeps this browser's session,
   signs out every other key session (login sessions have no row and stay, DL-OWN-08), and prints a new Admin
-  link line; `409 stale` with `ENCORE_ADMIN_TOKEN`. A restart mints a new key but keeps every session.
+  link line; `409 stale` with `ENCORE_ADMIN_TOKEN`. A restart mints a new key but keeps every session. Both are
+  the key session's alone (#3812): a login session gets `403 forbidden` with `detail.need: 'key'`, since the link
+  would hand it the key, and a rotate from it would sign out every key browser and keep none. A-20 greys both rows.
+- **Read caps (#3813).** Core's own `Bun.serve` passes `maxRequestBodySize` and its `/ws` `maxPayloadLength`
+  (`src/lib/server/http/limits.ts`, 1 MiB each). The adapter's `BODY_SIZE_LIMIT` lives only in its own server
+  (`index.js`), which core never runs, so without these Bun's defaults (128 MiB, 16 MiB) applied.
 - **An admin login.** A login can carry `person_logins.admin`, so the owner
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
   is the one check: a live `encore_admin` session, or a device cookie (`__Host-encore_device`, else

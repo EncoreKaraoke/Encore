@@ -427,7 +427,8 @@ export const t = keepDots({
 				copied: 'Copied',
 				fixed: "This box uses a fixed key (ENCORE_ADMIN_TOKEN), so there's no link to show. Use the key you set.",
 				newKey: 'Make a new admin key',
-				newKeyFixed: 'Change ENCORE_ADMIN_TOKEN and restart to get a new key.'
+				newKeyFixed: 'Change ENCORE_ADMIN_TOKEN and restart to get a new key.',
+				keyOnly: 'Sign in with the admin key to see or change it.'
 			},
 			help: { title: 'Help', row: "Where's my admin key?" },
 			everywhere: {

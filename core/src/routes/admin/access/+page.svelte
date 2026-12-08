@@ -45,6 +45,8 @@
 	// no login on this browser, does the page show the prototype's.
 	let fx = $state<import('$lib/admin/fixtures').AccessFixture | null>(null);
 	const v = $derived(fx ? { ...fx, until: s.session?.until ?? fx.until } : data);
+	// #3812: the link and a new key are the key session's alone; a login admin is refused both.
+	const keyOnly = $derived(v.via === 'login' ? a.key.keyOnly : undefined);
 
 	let open = $state<number | null>(null);
 	let useLogin = $state(untrack(() => data.me?.admin ?? false));
@@ -199,12 +201,12 @@
 
 		<SettingsGroup title={a.key.title}>
 			{#key keyMade}
-				<AdminLinkRow masked={v.masked} fixed={v.fixed} fetchLink={fetchLink} disabledReason={off} />
+				<AdminLinkRow masked={v.masked} fixed={v.fixed} fetchLink={fetchLink} disabledReason={off ?? keyOnly} />
 			{/key}
 			<SettingsRow
 				label={a.key.newKey}
 				icon={Restart}
-				disabledReason={off ?? (v.fixed ? a.key.newKeyFixed : undefined)}
+				disabledReason={off ?? (v.fixed ? a.key.newKeyFixed : keyOnly)}
 				control={{
 					kind: 'destructive',
 					confirm: {
