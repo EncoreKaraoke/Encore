@@ -565,7 +565,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   the page.
 - **T-04 damage** (`specs/tv-perf/t04.perf.ts`, T-04-AT-19): `theo` for 30 s with no cheers, line swaps marked
   `ly:line` by a MutationObserver on the stack and at each wipe made on or dropped from a row, so a change of the
-  lit row (a two-row line's handover, or a row's wipe ending before the next line) is a swap too (#3560); a run with
+  lit row (a two-row line's handover, or a row's wipe ending before the next line) is a swap too (#3560), and the end
+  of a line's glide is as well (#3678); a run with
   one notice in and out, which paints the TopBand in at most one frame each way; and a run sent `/soon`, whose switch
   to Get ready must paint nothing: each part of Next up that switches is drawn at 0.001 or 0.999 opacity, painted
   ahead, so the switch changes opacity values only (#3604). The one part left out is the overlay's brighten

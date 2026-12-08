@@ -714,7 +714,8 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 
 /** T-04's `ly:line` marks for tvDamage: at every row swap of the lyric stack (a row in or out, or a row's role moving
  *  up), in the swap's task, and at every lit-row handover: a wipe made on a row, as a two-row line's second row takes
- *  over, or dropped, as a row's last word ends before the next line comes (#3560). */
+ *  over, or dropped, as a row's last word ends before the next line comes (#3560); and as a row's glide to its new
+ *  place ends (#3678). */
 export const markLines = (page: Page) =>
 	page.evaluate(() => {
 		const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
@@ -724,7 +725,14 @@ export const markLines = (page: Page) =>
 		const animate = Element.prototype.animate;
 		Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
 			if (this.matches('.ly-wipe')) performance.mark('ly:line');
-			return animate.apply(this, args);
+			const made = animate.apply(this, args);
+			// A row's glide to its new place ends the change (#3678): its layer goes and the stack lays out and paints once.
+			if (this.matches('.ly'))
+				made.finished.then(
+					() => performance.mark('ly:line'),
+					() => {}
+				);
+			return made;
 		};
 		const cancel = Animation.prototype.cancel;
 		Animation.prototype.cancel = function (this: Animation) {

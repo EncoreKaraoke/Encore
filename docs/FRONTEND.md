@@ -3076,14 +3076,27 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 - **One pair, on the lit row only (TV-20, TV-21, 04 §4):** as `LyricRow` mounts a line (one line ahead), each row
   hands its `.ly-wipe`, `.ly-fill` and base text node to the engine, which measures each word's edges once (one
   `Range` per word) and keeps the row's keyframes: the clip's `translateX` reaches each word's left edge at its start
-  and its right edge at its end, and the fill mirrors it. The pair itself exists only while its row is lit: a line's
+  and its right edge at its end, and the fill mirrors it. The keyframes are in % of the row, and a row is as wide as
+  its words, because the row is measured at the dim size one line ahead and wiped at the sung size. A word's share of
+  the row is the same at both sizes. In px, a line started a third or more lit and the wipe ran behind its words
+  (#3678). The pair itself exists only while its row is lit: a line's
   first row from when the line is current, a later row from one check before its first word, each to its last word.
   Chrome composites a paused or delayed animation too, so this is what keeps a two-row line to one wipe. Out of its
   time a row rests by its own style (`.row[data-live]`): a first row sung, a later row unsung. Fill is `backwards`
   only, so nothing lingers (TV-73). A pair runs `HOLD_SEC` (0.5 s) past its last word, wiped through, so it is the
   check's cancel that ends it, in the line change's frame; a pair that ended on its own dropped its layer and
-  repainted the row a frame or two before the swap (#3611). The lit line is painted after its siblings and a line's
+  repainted the row a frame or two before the swap (#3611). A line's last row is held at its end, wiped through and
+  paused, until the line ends. Its pair is then cancelled in the same task that moves the rows. A later row rests
+  unlit, so without this hold a two-row line's second row dropped back unlit for up to a check before the change
+  (#3678). The lit line is painted after its siblings and a line's
   rows sit a hairline apart, so a running wipe promotes no other row for overlap.
+- **The glide (#3678):** a line change moves the stack in one layout, and the rows keep their elements. In the fit's
+  observer report, after that layout and before the paint, `LyricStage` FLIPs each kept row from its old layout box:
+  a `translateY` and a `scale` (dim to sung size) easing to none over `--enc-motion-duration-ui` with
+  `--enc-motion-easing-out`. A row new to the stack fades in with the same shift. Only transform and opacity move.
+  There is no glide under reduced motion, and none for a stack that is all new (first mount, or a look re-make). When
+  the glide ends, its layers go and the stack lays out and paints once, so tvDamage counts the end as part of the
+  change.
 - **The clock (TV-22, TV-23):** one `frame.ts` callback at 10 fps reads `clock.songSec()`. It moves `onLine` at most
   once per line, the moment a line's last word ends (in a gap the next line is current), so a sung line never rests
   on show. It corrects an animation only past 50 ms of drift. Pause and play pause and play the same animations;
