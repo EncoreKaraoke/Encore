@@ -78,7 +78,10 @@ export function assignParams(
 	// a job against a separator it was never dispatched with.
 	const separator = separatorFor(jobType, settings);
 	const outputTag = reSeparates(jobType) && jobId ? { outputTag: stemOutputTag(jobId) } : {};
-	if (separator) return { ...acquire, ...separator, ...outputTag };
+	// A first separation carries the lookup keys too: the worker looks the lyrics up while it separates, so
+	// the align job that follows finds them done (#3928).
+	const lookup = jobType === 'stems' ? lookupKeys(media) : {};
+	if (separator) return { ...acquire, ...separator, ...outputTag, ...lookup };
 	if (jobType !== 'align' && jobType !== 'align-remake') return acquire;
 	const aligning = {
 		...acquire,

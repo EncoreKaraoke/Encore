@@ -77,8 +77,12 @@ class SeparateStepsImpl:
         self._encoding: asyncio.Task[_Staged] | None = None
 
     async def acquire_audio(self, job: JobRef) -> AudioRef:
-        """Identical to align's, by delegation. See the module docstring for why not inheritance."""
-        return await self._audio.acquire_audio(job)
+        """Identical to align's, by delegation. See the module docstring for why not inheritance.
+
+        Also starts the song's provider lyrics lookups, so its align job finds them done (#3928)."""
+        audio = await self._audio.acquire_audio(job)
+        self._audio.prefetch_provider_lyrics(job, audio)
+        return audio
 
     async def decode_to_wav(self, job: JobRef, audio: AudioRef) -> str:
         """Normalise to the one format both separators expect.

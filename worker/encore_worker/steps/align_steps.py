@@ -54,6 +54,7 @@ from encore_worker.domain.lyrics.policy import Knob, Tier, normalised_words
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host.config import ASR_MODELS, Config
 from encore_worker.protocol.vocabulary import Stage
+from encore_worker.steps import lyrics_prefetch
 from encore_worker.steps.align_claims import (
     _claims_as_served,
     _Placement,
@@ -389,9 +390,7 @@ class AlignStepsImpl:
         seen: set[str] = set()
         for provider in self._a.providers:
             try:
-                cues = await asyncio.to_thread(
-                    provider.fetch, artist=artist, track=track, duration_sec=audio.duration_sec
-                )
+                cues = await self._provider_cues(job, provider, artist, track, audio.duration_sec)
             except Exception as failed:  # noqa: BLE001 - try the next provider, but say what happened
                 failures.append(f"{provider.name}: {failed}")
                 continue
@@ -419,6 +418,34 @@ class AlignStepsImpl:
             # ASR tier can still serve it, so this is reported and the ladder continues.
             await self.note(job, "texts", 0, "providers-down", "; ".join(failures), None)
         return found
+
+    def prefetch_provider_lyrics(self, job: JobRef, audio: AudioRef) -> None:
+        """Start this song's provider lookups for its align job to take (#3928). A stems job calls it once it
+        has the audio. It returns at once and never raises; align looks up anything not ready."""
+        artist, track = job.param_str("artist"), job.param_str("track")
+        if artist is None or track is None or not self._a.providers:
+            return
+        lyrics_prefetch.start(
+            self._a.providers,
+            media_id=job.media_id,
+            artist=artist,
+            track=track,
+            duration_sec=audio.duration_sec,
+        )
+
+    async def _provider_cues(
+        self, job: JobRef, provider: ports.LyricsProvider, artist: str, track: str, duration_sec: float
+    ) -> Sequence[Segment]:
+        """The lookup a stems job started for these exact keys, else, or when it failed, the lookup itself."""
+        started = lyrics_prefetch.take(
+            provider, media_id=job.media_id, artist=artist, track=track, duration_sec=duration_sec
+        )
+        if started is not None:
+            try:
+                return await asyncio.wrap_future(started)
+            except Exception:  # noqa: BLE001 - a failed prefetch costs nothing: look it up as before
+                pass
+        return await asyncio.to_thread(provider.fetch, artist=artist, track=track, duration_sec=duration_sec)
 
     async def fetch_pinned_text(self, job: JobRef) -> TextRef | None:
         """The ONE text a pinned job re-times: the paste, verbatim, or the stored candidate's own words.
