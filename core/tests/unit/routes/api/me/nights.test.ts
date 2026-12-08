@@ -13,6 +13,7 @@ import { GUEST_NIGHTS_RETENTION_MS, NIGHT_GAP_MS, NightLog } from '$lib/server/n
 import { recordTurn, sweepGuestNights } from '$lib/server/nights/service';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { createSigner } from '$lib/server/signed-token';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { performances, singers } from '$lib/server/db/schema';
@@ -54,6 +55,7 @@ function installApp() {
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		signer: createSigner(),
 		playLog: new PlayLog(db),
 		settings: new SettingsRepository(db),

@@ -15,6 +15,7 @@ import { sweepGuestNights } from '$lib/server/nights/service';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { createSigner } from '$lib/server/signed-token';
 import { playlistItems, playlists } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
@@ -56,6 +57,7 @@ function installApp() {
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),

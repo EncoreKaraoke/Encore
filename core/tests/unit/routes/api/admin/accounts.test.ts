@@ -12,6 +12,7 @@ import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -56,6 +57,7 @@ function installApp() {
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		hostKey: new HostKey(db, KEY),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),

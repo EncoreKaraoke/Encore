@@ -1,7 +1,8 @@
 // ENC-API-066 (D-23), as D-39 reshapes it: POST /api/room/night/end -> ApiOk<EndNightNow> and DELETE, its Undo within 1 min. The `night`
 // room control (D-02). After the window the night closes, the code expires (D-19) and the line clears; a song on
 // stage with under 30 s left finishes, any other stops.
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
+import { nights } from '$lib/server/db/schema';
 import { readFileSync } from 'node:fs';
 import { join as joinPath } from 'node:path';
 import { at, joinBody } from '$test';
@@ -310,6 +311,48 @@ test('a restart mid-window keeps the end: its timer is armed for what is left, a
 	expect(timers.map((t) => t.ms)).toEqual([END_UNDO_MS - 20_000 + 1]);
 	clock.now = T0 + END_UNDO_MS + 1;
 	timers[0]!.run();
+	expect(after.rooms.endedAt(room.id)).toBeNull();
+	expect(after.rooms.byId(room.id)!.code).not.toBe(room.code);
+});
+
+test('#3825 a crash part-way through the close keeps the end, so the next boot runs the close again', () => {
+	const { app, room, clock } = installApp();
+	const ana = joined(app, 'Ana');
+	endNight(app as never, { singerId: ana.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS + 1;
+	app.nights.close = () => {
+		throw new Error('crash');
+	};
+	expect(() => settleNightEnd(app as never)).toThrow('crash');
+	expect(app.rooms.endedAt(room.id)).toBe(T0);
+
+	const { app: after } = installApp(app.db);
+	(after as { now: () => number }).now = () => clock.now;
+	const flushed = spyOn(after.state, 'flushNow');
+	resumeNightEnd(after as never, () => {});
+	expect(after.rooms.endedAt(room.id)).toBeNull();
+	expect(after.rooms.byId(room.id)!.code).not.toBe(room.code);
+	expect(after.rooms.startedAt(room.id)).toBeNull();
+	// The waiting turns' removal is on disk with the close, not 250 ms later.
+	expect(flushed).toHaveBeenCalled();
+});
+
+test('#3825 a crash after the night was closed: the boot finishes the close without a second night', () => {
+	const { app, room, clock } = installApp();
+	const ana = joined(app, 'Ana');
+	endNight(app as never, { singerId: ana.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS + 1;
+	app.rooms.clearStarted = () => {
+		throw new Error('crash');
+	};
+	expect(() => settleNightEnd(app as never)).toThrow('crash');
+	const rows = () => app.db.select().from(nights).all().length;
+	const closed = rows();
+
+	const { app: after } = installApp(app.db);
+	(after as { now: () => number }).now = () => clock.now;
+	resumeNightEnd(after as never, () => {});
+	expect(rows()).toBe(closed);
 	expect(after.rooms.endedAt(room.id)).toBeNull();
 	expect(after.rooms.byId(room.id)!.code).not.toBe(room.code);
 });

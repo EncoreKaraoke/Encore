@@ -10,6 +10,7 @@ import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { forgetPerson, keepSinger } from '$lib/server/people/keep';
 import { sweepGuestNights } from '$lib/server/nights/service';
@@ -63,6 +64,7 @@ function installApp(songs: Media[] = []) {
 		playlists: new Playlists(db),
 		crates: new Crates(db),
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		presence: new PresenceTracker(),
 		releaseSinger: (_id: string) => {},
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-search'),

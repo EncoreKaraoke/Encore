@@ -10,6 +10,7 @@ import { NightLog, NIGHT_GAP_MS, type TurnEnd } from '$lib/server/nights/reposit
 import { recapNow } from '$lib/server/nights/recap';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { nightDate } from '$lib/server/nights/history';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
@@ -75,6 +76,7 @@ function installApp() {
 		// Delete me reads the queue for turns still held (this room holds none) and clears the search log.
 		state: { entries: [] as { singerId: string }[] },
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		// A history row's song is held while nothing can make it (D-12); this room can.
 		workerHub: { canMake: () => true },
 		clock: T0,
