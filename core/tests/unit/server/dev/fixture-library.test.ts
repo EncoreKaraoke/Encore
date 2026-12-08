@@ -4,6 +4,7 @@ import type { ApiOk, SearchLibraryResult, SearchOnlineResult, Shelf, ShelfPage, 
 import { buildFixture } from '$lib/server/dev/fixtures';
 import {
 	answerLibrary,
+	fixtureCratePage,
 	fixtureSearchLibrary,
 	fixtureShelfPage,
 	fixtureShelves,
@@ -117,6 +118,19 @@ test("G-15: the door answers a library song's detail with the lists that hold it
 	expect(detail.alternatives!.every((s) => s.state === 'ready' && s.id !== 'bohemian')).toBe(true);
 	expect((await read<SongDetail>(at('/api/songs/valerie'))).alternatives).toBeUndefined();
 	expect(at('/api/songs/nope')).toBeNull();
+});
+
+test("#3635: G-08's crate carries the prototype's plays, so its rows tag as the prototype's (Sung 3× and up)", () => {
+	const tagged = (id: string) =>
+		fixtureCratePage(room('arrive'), id)!
+			.songs.filter((s) => (s.sung ?? 0) > 2)
+			.map((s) => [s.id, s.sung]);
+	expect(tagged('belters')).toEqual([
+		['total-eclipse', 3],
+		['wanna-dance', 4]
+	]);
+	expect(tagged('duets')).toEqual([['shallow', 3]]);
+	expect(fixtureCratePage(room('arrive'), 'nope')).toBeNull();
 });
 
 test('G-11: a ready song not on stage, in the line or sung tonight, and not the one just shown', () => {

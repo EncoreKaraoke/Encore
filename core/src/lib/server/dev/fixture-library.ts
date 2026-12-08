@@ -10,6 +10,7 @@ import {
 	SEE_ALL_SHELVES,
 	type ApiError,
 	type ApiOk,
+	type Crate,
 	type ErrorCode,
 	type SearchLibraryResult,
 	type SearchOnlineResult,
@@ -106,6 +107,19 @@ export function fixtureShelfPage(
 		return sung ? { ...s, sung } : s;
 	});
 	return pageOf(id, songs, cursor, f);
+}
+
+/** G-08's page: one crate, its songs carrying `sung` as the route's do (crates/service `withSung`), from the
+ *  prototype's history rather than a play log the fixture room doesn't have (#3635). */
+export function fixtureCratePage(room: FixtureRoom, id: string): Crate | null {
+	const crate = fixtureCrate(room, id);
+	if (!crate) return null;
+	const lib = byId(room.at);
+	const songs = crate.songs.map((s) => {
+		const sung = lib.get(s.id)?.sung;
+		return sung ? { ...s, sung } : s;
+	});
+	return { ...crate, songs };
 }
 
 /** G-05 Discover's shelves (D-10), in the route's order and floor: the lead crate (the featured one, else `phase`'s),

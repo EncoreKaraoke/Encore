@@ -36,13 +36,12 @@ import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
-import { answerLibrary, fixtureSongs as librarySongs } from './fixture-library';
+import { answerLibrary, fixtureCratePage, fixtureSongs as librarySongs } from './fixture-library';
 import { answerJoin } from './fixture-join';
 import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
 import {
 	fixtureAddAllPreview,
-	fixtureCrate,
 	fixtureCrates,
 	fixtureListsPath,
 	fixturePlaylist,
@@ -162,7 +161,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 					: fixturePlaylist(current, lists.id)
 				: lists.id === null
 					? fixtureCrates(current, q)
-					: fixtureCrate(current, lists.id);
+					: fixtureCratePage(current, lists.id);
 		// A list's refused `for=` is the route's 400; an id that isn't one of them, its 404.
 		if (data === null) return lists.id === null ? refuse(400, 'bad_request') : refuse(404, 'not_found');
 		return json({ ok: true, data } satisfies ApiOk<unknown>);

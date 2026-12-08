@@ -1907,7 +1907,8 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
   again. A fixture room's `?state=loading` holds it (`fixtureHolds`) for S-04's skeleton rows.
 - **The by line** is the maker's chip and "made this crate for tonight", or "Made for tonight" with no maker. Edit
   crate is the page's one room control (`crates`): a link to C-13, a button with a lock that names the host when
-  locked (never hidden), or disabled with "Reconnecting…" beside it offline.
+  locked (never hidden), or disabled with "Reconnecting…" beside it offline. Its 44 px tap is padding the negative
+  margins take back, so its row (its own at phone width) is the text's height, as the prototype's.
 - **The rest is G-07's:** the top row, the chips (counted over the crate, replacing the URL entry), the rows and their
   tags (`see-all.ts`), the live row state and Back. The page asks again when it is shown after a minute away (crate
   edits aren't pushed). Add is G-05's.

@@ -392,12 +392,6 @@ const HANDTO_SHEET =
 const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
-// G-08's pairs first ran in #2137 (their app URL had been /browse/crate-*, a 404). The crate API now sends `sung` as
-// Search does, but the fixture room has no plays, so the prototype's history tags have no counterpart yet.
-const G08_SUNG =
-	"the prototype's rows carry its history's \"Sung N× here\" tags (Belters' Total Eclipse and I Wanna Dance, Duets' Shallow); the fixture room has played nothing, so those rows are a tag shorter and the rows under them sit higher";
-const G08_EDIT =
-	"the by line's Edit crate keeps the 44 px tap height, where the prototype's link is its text's: the filters and rows sit 1-2 px lower, and on a phone, where Edit crate wraps to its own row, about 10 px lower";
 const STRIP_NEXT_NAME =
 	"less text: the strip names who's next by first name (pill.ts); at 1024 the prototype's whole name wraps its middle column to three lines, so its strip is taller";
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
@@ -747,13 +741,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// C-24's drawer pair opens the song card as G-27's do.
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	...Object.fromEntries(
-		[
-			["G-08 Belters (peak's crate)", G08_SUNG],
-			['G-08 Duets', G08_SUNG],
-			['G-08 Last call (late)', G08_EDIT]
-		].map(([k, why]) => [k, { p390: why, p320: why, t768: why, w1024: why, w1280: why, w1440: why }])
-	),
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
@@ -1229,17 +1216,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
 	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
 	'G-18 Packed (long names, budget) 2 panel': { why: PILL_FIRST_NAME },
-	// G-08 at 130 % and with the panel open differs as it does closed (PHONE_KNOWN); Last call at 130 % passes at
-	// 1280 and 1440.
-	...Object.fromEntries(
-		["G-08 Belters (peak's crate)", 'G-08 Duets'].flatMap((k) => [
-			[`${k} t130`, { why: G08_SUNG }],
-			[`${k} panel`, { why: G08_SUNG }]
-		])
-	),
-	'G-08 Last call (late) panel': { why: G08_EDIT },
-	'G-08 Last call (late) t130 @t768': { why: G08_EDIT },
-	'G-08 Last call (late) t130 @w1024': { why: G08_EDIT },
 	// The open panel's nothing-on card, where you're up next with a ready song. At 1440 the sheet's pairs stay in bound.
 	'G-09 Late (Last call first) panel': { why: IDLE_PLAY },
 	'G-10 Last call, might not make it panel @w1024': { why: IDLE_PLAY },
