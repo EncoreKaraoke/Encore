@@ -91,6 +91,26 @@ export async function quality(page: Page, options: QualityOptions = {}): Promise
 			new Promise((done) => setTimeout(done, 5_000))
 		]).then(() => undefined)
 	);
+	// Then any fade those endings started: a live lyric stage's wipe pair ends at the line change, which fades the new
+	// row in (T-04 §8, #3684), so a scan straight after read it part-way (#3705). Until no finite opacity animation
+	// runs, capped at 2 s; a wipe animates transform only, so it is not waited on.
+	await page.evaluate(async () => {
+		const deadline = Date.now() + 2_000;
+		const fades = () =>
+			document.getAnimations().filter((a) => {
+				const effect = a.effect as KeyframeEffect | null;
+				return (
+					a.playState === 'running' &&
+					Number.isFinite(effect?.getComputedTiming().iterations) &&
+					(effect?.getKeyframes().some((k) => 'opacity' in k) ?? false)
+				);
+			});
+		for (let now = fades(); now.length && Date.now() < deadline; now = fades())
+			await Promise.race([
+				Promise.all(now.map((a) => a.finished.catch(() => undefined))),
+				new Promise((done) => setTimeout(done, deadline - Date.now()))
+			]);
+	});
 	failures.push(...(await page.evaluate(scan, opts)));
 	// Last: walking the focus order moves focus.
 	if (!skip.has('focus')) failures.push(...(await focusWalk(page)));
