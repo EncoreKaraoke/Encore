@@ -490,23 +490,8 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
-// The lean prototype keeps three emptied elements, each one gap the app's spec doesn't have; the pin PR (#3548 row 14)
-// drops them.
-const G01_HELP_GAP =
-	"the lean prototype keeps the name's emptied help `<span>` (app.js:306), a gap under the field; the app's colour card sits that much higher";
-const G01_LEAD_GAP =
-	"the lean prototype keeps the colour view's emptied lead `<p>` (app.js:333), a gap above the swatches; the app's sit that much higher";
-const G03_BODY_GAP =
-	"the lean prototype keeps Welcome back's emptied body `<p>` (app.js:966), a gap under the sign; centred wide, the app's column is that much shorter";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
-	'G-01 Default (name empty)': Object.fromEntries(
-		(['p390', 'p320', 'w1024', 'w1280'] as const).map((vp) => [vp, G01_HELP_GAP])
-	),
-	'G-01 Colour view': Object.fromEntries(
-		(['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, G01_LEAD_GAP])
-	),
-	'G-03 Default (Sam)': Object.fromEntries((['w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, G03_BODY_GAP])),
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
 	// each row holding one is too and the page below it moves (each passes with the plate drawn bare). The others still
 	// differ in more and stay red.
@@ -1044,14 +1029,6 @@ const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .sta
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
-	// The lean gaps at 130 %: the colour view's everywhere; the other two wide only, where a 768 column absorbs them.
-	'G-01 Colour view t130': { why: G01_LEAD_GAP },
-	...Object.fromEntries(
-		(['w1024', 'w1280', 'w1440'] as const).flatMap((vp) => [
-			[`G-01 Default (name empty) t130 @${vp}`, { why: G01_HELP_GAP }],
-			[`G-03 Default (Sam) t130 @${vp}`, { why: G03_BODY_GAP }]
-		])
-	),
 	'G-20 Empty t130': { why: IDLE_PLAY },
 	'G-21 Swap flow t130 @t768': { why: G21_BAR },
 	...Object.fromEntries(

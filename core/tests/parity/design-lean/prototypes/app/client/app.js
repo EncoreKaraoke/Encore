@@ -290,7 +290,6 @@
   };
   SCR['join-code'] = function () {
     return '<div class="bd"><div class="top"><button class="ibtn" data-go="join-scan" aria-label="Back">' + ic('back') + '</button><h2>Room code</h2></div>' +
-      '<p class="muted"></p>' +
       // R4A-15: the placeholder is a dim hint in the body size, never a code that looks typed. R4C-21: an old code says it expired.
       '<div class="field"><label for="code">Room code</label><input class="inp code" id="code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD 12"' + (st.codeErr ? ' aria-invalid="true" aria-describedby="codeErr"' : '') + '>' +
       (st.codeErr === 'expired' ? '<div class="errplate" id="codeErr" role="alert">' + ic('clock') + '<span><b>That code has changed</b>Scan the TV again.</span></div>'
@@ -302,8 +301,8 @@
     return '<div class="bd">' + connBanner() +
       '<div><p class="muted">You\'re joining</p><h1><span class="neon hum' + (fresh ? ' f-on' : '') + '" data-t="' + esc(D.party) + '">' + esc(D.party) + '</span></h1>' +
       '<p class="live"><i aria-hidden="true"></i>' + othersN() + ' people here' + (st.now && !st.now.mine ? ' · ' + esc(person(st.now.who).name) + ' is singing' : '') + '</p></div>' +
-      '<div class="field"><label for="nm">Your name</label><input class="inp" id="nm" maxlength="16" autocomplete="nickname" placeholder="Your name" value="' + esc(st.me.name) + '" aria-describedby="nmHelp">' +
-      '<span class="help" id="nmHelp"></span></div>' +
+      '<div class="field"><label for="nm">Your name</label><input class="inp" id="nm" maxlength="16" autocomplete="nickname" placeholder="Your name" value="' + esc(st.me.name) + '">' +
+      '</div>' +
       '<div id="nameAux">' + nameAux() + '</div><div class="go stick" id="nameGo">' + nameGo() + '</div></div>';
   };
   // R4A-03: I'm in is pinned to the bottom of the screen (above the keyboard), so it's always in reach
@@ -330,9 +329,8 @@
       return '<button data-act="slot" data-arg="' + s + '" aria-pressed="' + on + '" aria-label="' + c + (taken[s] ? ', ' + taken[s] + ' has it too' : '') + '" style="--c:' + col(s) + '"><span class="sw">' + ini + (on ? '<span class="tick">' + ic('check') + '</span>' : '') + '</span><span class="nm">' + c + '</span>' + (taken[s] ? '<span class="nm hasit">' + esc(taken[s]) + ' too</span>' : '') + '</button>';
     }).join('');
     return '<div class="bd">' + (st.editing ? '<div class="top"><button class="ibtn" data-go="discover" aria-label="Back">' + ic('back') + '</button><h2>Your colour</h2></div>' : '<div class="top"><button class="ibtn" data-go="join-name" aria-label="Back">' + ic('back') + '</button><h2>Change colour, ' + esc(n) + '</h2></div>') +
-      '<p class="muted"></p>' +
       '<div class="slots" role="group" aria-label="Your colour">' + slots + '</div>' +
-      '<div class="preview">' + chip('me', { lg: true, you: false }) + '<p></p></div>' +
+      '<div class="preview">' + chip('me', { lg: true, you: false }) + '</div>' +
       '<div class="go stick">' + (st.editing ? '<button class="btn btn-primary btn-block" data-act="saveColour">' + ic('check') + 'Save colour</button>' : '<button class="btn btn-primary btn-block" data-act="join">' + ic('mic') + 'I\'m in</button>') + '</div></div>';
   };
 
@@ -371,7 +369,7 @@
     // 1 The lead crate (featured by the host, or the one for this phase): its songs, straight away
     var shown = crates().filter(function (c) { return readyCount(c) >= 3; }), lead = shown[0], more = shown.slice(1);
     if (lead) out += shelf(lead.name, lead.songs.map(function (k) { return S[k]; }), 'browse/crate-' + lead.id, hostTag(lead), lead);
-    if (st.discState === 'error') return out + '<div class="errline" role="status">' + ic('alert') + '<span>Some ideas didn\'t load.</span><button class="btn btn-quiet mini" data-go="discover">Try again</button></div><p class="small muted"></p></div>' + nowbar();
+    if (st.discState === 'error') return out + '<div class="errline" role="status">' + ic('alert') + '<span>Some ideas didn\'t load.</span><button class="btn btn-quiet mini" data-go="discover">Try again</button></div></div>' + nowbar();
     // 2 History: the room's favourites, then tonight
     out += shelf('The room loves', historyList('room').slice(0, 8), 'browse/room'); // R5-10: the heading says it
     if (st.sungTonight.length >= 3) out += shelf('Sung tonight', historyList('tonight'), 'browse/tonight');
@@ -446,17 +444,17 @@
     if (b.crate) out += '<div class="chiprow" style="margin-top:calc(var(--enc-space-md) * -1)">' + '<span class="small muted">' + esc(crateBy.name) + '\'s crate</span>' + (!locked('crates') ? '<a class="lnk" href="#crate-edit/' + b.id + '" data-go="crate-edit/' + b.id + '">Edit crate</a>' : '') + '</div>';
     else if (b.sub) out += '<p class="small muted" style="margin-top:calc(var(--enc-space-md) * -1)">' + esc(b.sub) + '</p>';
     if (!list.length) {
-      return out + '<div class="empty">' + ic('music').replace('<svg', '<svg class="big"') + '<h3>Nothing here yet</h3><p></p><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search for a song</button><button class="btn btn-quiet" data-act="back">Back to Discover</button></div></div>' + nowbar();
+      return out + '<div class="empty">' + ic('music').replace('<svg', '<svg class="big"') + '<h3>Nothing here yet</h3><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search for a song</button><button class="btn btn-quiet" data-act="back">Back to Discover</button></div></div>' + nowbar();
     }
     out += '<div class="chips" role="group" aria-label="Show">' +
       '<button class="chip" data-act="filter" data-arg="all" aria-pressed="' + (st.filter === 'all') + '">' + (st.filter === 'all' ? ic('check') : '') + 'All <span class="num">' + list.length + '</span></button>' +
       '<button class="chip" data-act="filter" data-arg="ready" aria-pressed="' + (st.filter === 'ready') + '">' + (st.filter === 'ready' ? ic('check') : '') + 'Ready now <span class="num">' + ready.length + '</span></button></div>';
-    out += shown.length ? '<div class="rows">' + shown.map(function (s) { return row(s); }).join('') + '</div>' : '<div class="empty"><h3>None of these are ready now</h3><p></p><button class="btn btn-ghost" data-act="filter" data-arg="all">Show all</button></div>';
+    out += shown.length ? '<div class="rows">' + shown.map(function (s) { return row(s); }).join('') + '</div>' : '<div class="empty"><h3>None of these are ready now</h3><button class="btn btn-ghost" data-act="filter" data-arg="all">Show all</button></div>';
     return out + '</div>' + nowbar();
   };
   SCR.playlist = function () {
     var l = pl(st.arg);
-    if (!l) return '<div class="bd"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2>Playlist</h2></div><div class="empty"><h3>That playlist is gone</h3><p></p><button class="btn btn-ghost" data-act="back">Back to Discover</button></div></div>' + nowbar();
+    if (!l) return '<div class="bd"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2>Playlist</h2></div><div class="empty"><h3>That playlist is gone</h3><button class="btn btn-ghost" data-act="back">Back to Discover</button></div></div>' + nowbar();
     var cant = l.songs.filter(function (k) { return S[k].ready === 'cant'; }).length;
     var out = '<div class="bd" data-scroll="pl-' + l.id + '"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2 class="big">' + esc(l.name) + '</h2></div>' +
       '<div class="chiprow" style="margin-top:calc(var(--enc-space-md) * -1)"><span class="small muted">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + '</span>' + info('pl', 'Who sees this list') + '</div>' + infoPop('pl', 'Only you see this list.'); // R5-23 (P1)
@@ -464,7 +462,7 @@
       out += '<div class="empty"><h3>No songs yet</h3><p>Open any song and tap <b>Save to playlist</b>.</p><button class="btn btn-primary" data-go="search">' + ic('search') + 'Find a song</button></div>';
     } else {
       // R4A-17: the Add all detail (what can't be made) lives in its confirm only
-      out += '<div class="stack-actions"><button class="btn btn-primary btn-block" data-go="addall/' + l.id + '">' + ic('queue') + 'Add all</button><p class="reason"></p></div>';
+      out += '<div class="stack-actions"><button class="btn btn-primary btn-block" data-go="addall/' + l.id + '">' + ic('queue') + 'Add all</button></div>';
       // R4A-09: the same rows as the line (LINE-EDIT.md): ⋯ then a ≡ grip at the right edge, Space to pick up, swipe left to remove
       out += '<section class="grp"><div class="lbl"><h3>Songs</h3></div><div class="qlist pllist" data-sort="pl:' + l.id + '">' + l.songs.map(function (k, i) { return plRow(l, k, i); }).join('') + '</div></section>';
     }
@@ -529,7 +527,7 @@
       out += '<div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2>Your turn</h2></div>';
       out += st.picks.length ?
         '<div class="empty"><h3>You\'re out of the line</h3><p>Your songs are kept. </p><button class="btn btn-primary" data-act="rejoin">' + ic('queue') + 'Get back in line</button></div>' :
-        '<div class="empty"><h3>You\'re not in the line yet</h3><p></p><button class="btn btn-primary" data-act="back">' + ic('browse') + 'Find a song</button></div>';
+        '<div class="empty"><h3>You\'re not in the line yet</h3><button class="btn btn-primary" data-act="back">' + ic('browse') + 'Find a song</button></div>';
       return out + '</div>' + nowbar();
     }
     var s = S[songOf(e)], pre = e.mine ? nextPick() : e;
@@ -551,7 +549,7 @@
     out += '<div class="place"><p class="muted">Your song: <b style="color:var(--enc-color-text-primary)">' + esc(s.t) + '</b>' + (e.with ? ' with ' + esc(e.with === 'me' ? person(e.who).name : person(e.with).name) : '') + '</p>' +
       '<div class="n3"><span class="neon hum" data-t="' + ordT(idx + 1) + '" style="--glow:var(--enc-color-accent-add)">' + ord(idx + 1) + '</span></div>' +
       '<p class="lead">in line · about <span class="num">' + etaMin(idx) + '</span> min</p>' +
-      '<p></p></div>';
+      '</div>';
     // R5-28: the first time in line only, a coach mark (the Discover hint style) teaches the buzz; Got it puts it away for good
     if (!coachSeen()) out += '<div class="hint" role="note">' + ic('bell') + '<span style="flex:1">We\'ll buzz you. Put your phone down.</span><button class="lnk" data-act="coachOK">Got it</button></div>';
     out += '<section class="grp"><div class="lbl"><h3>Before you</h3><button class="lnk" data-go="line">See the whole line</button></div><div class="qlist">' +
@@ -589,7 +587,7 @@
     // R4C-05: offline, Start waits and the count stops; it starts again from 3 once the phone is back.
     var off = offline();
     out += '<p class="setnow">' + ic('keyup') + 'Key ' + keyLabel(t.key) + (t.key ? ' (' + KEYNAME[t.key] + ')' : ' (original)') + ' · guide ' + t.guide + '</p>' +
-      '<div class="go stick rises">' + (off ? '<button class="btn btn-primary btn-block tall" disabled data-off="1">' + ic('wifi') + 'Waiting for the connection…</button><p class="reason" aria-live="polite"></p>'
+      '<div class="go stick rises">' + (off ? '<button class="btn btn-primary btn-block tall" disabled data-off="1">' + ic('wifi') + 'Waiting for the connection…</button>'
         : '<button class="btn btn-primary btn-block tall" data-act="start">' + ic('mic') + 'Start</button><p class="reason" aria-live="polite">Starts by itself in <b class="num" id="cd">' + st.cd + '</b></p>') + '</div></div>';
     return { html: out, go: ign };
   };
@@ -650,7 +648,7 @@
     return '<button class="scrim" data-act="close" aria-label="Close" tabindex="-1"></button><div class="sheet' + (o.size ? ' ' + o.size : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label) + '">' +
       '<button class="grabz" data-grab aria-label="Drag down to close">' + '<span class="grab" aria-hidden="true"></span></button>' +
       '<div class="sh">' + (o.lead || '') + '<div class="t"><h2>' + o.title + '</h2>' + (o.sub ? '<p class="sub">' + o.sub + '</p>' : '') + connChip() + '</div>' + (o.more || '') + '<button class="ibtn" data-act="close" aria-label="Close">' + ic('close') + '</button></div>' +
-      '<div class="sbody" data-scroll="sb-' + o.key + '">' + o.body + '</div>' + (o.foot ? '<div class="sfoot">' + o.foot + '</div>' : '') + '</div>';
+      (o.body ? '<div class="sbody" data-scroll="sb-' + o.key + '">' + o.body + '</div>' : '') + (o.foot ? '<div class="sfoot">' + o.foot + '</div>' : '') + '</div>';
   }
   OV.sheet = function (id) {
     var s = S[id]; if (!s) return '';
@@ -778,7 +776,7 @@
     // 1 The song card. R3-16: HOST isn't in the song title any more; it's on the Room row.
     h += connChip(); // R5-90
     h += '<section class="dsec dnow dcard' + (cmp ? ' compact' : '') + '" data-sec="now" aria-labelledby="ds-now">';
-    if (pre) h += '<h2 id="ds-now" tabindex="-1">Party not started</h2><p class="muted small"></p><button class="btn btn-ghost" data-go="control">' + ic('settings') + (wc ? 'Setup: ' + wc + ' to fix' : 'Start the party') + '</button>';
+    if (pre) h += '<h2 id="ds-now" tabindex="-1">Party not started</h2><button class="btn btn-ghost" data-go="control">' + ic('settings') + (wc ? 'Setup: ' + wc + ' to fix' : 'Start the party') + '</button>';
     // R3-12: nothing playing says it once, with one way forward
     else if (!n) h += '<h2 id="ds-now" tabindex="-1">Nothing\'s on yet</h2><p class="muted small">' + (st.queue[0] ? esc(names(st.queue[0])) + ' ' + (st.queue[0].with || st.queue[0].mine ? 'are' : 'is') + ' up next.' : 'Be first.') + '</p>' + (st.queue.length ? '' : '<button class="btn btn-primary" data-act="findSong">' + ic('search') + 'Find a song</button>');
     else {
@@ -860,13 +858,12 @@
     var w = st.who;
     // F16: the most common choice first, and one partner at a time (a duet is two people)
     var body = '<div class="whoq" role="radiogroup" aria-label="Who with">' +
-      '<button class="pick open-call" role="radio" data-act="whoOpen" aria-checked="' + w.open + '"><span class="ico">' + ic('plus') + '</span><span style="flex:1"><b>Open: anyone can join</b><small style="display:block"></small></span><span class="ck">' + ic('check') + '</span></button>' +
+      '<button class="pick open-call" role="radio" data-act="whoOpen" aria-checked="' + w.open + '"><span class="ico">' + ic('plus') + '</span><span style="flex:1"><b>Open: anyone can join</b></span><span class="ck">' + ic('check') + '</span></button>' +
       // R4A-14: the person singing right now isn't offered (they're busy)
       guests().filter(function (k) { return !(st.now && (st.now.who === k || st.now.with === k)) && st.here.indexOf(k) >= 0; }).map(function (k) {
         var on = w.sel.indexOf(k) >= 0;
         return '<button class="pick" role="radio" data-act="whoPick" data-arg="' + k + '" aria-checked="' + on + '">' + chip(k) + '<span class="ck">' + ic('check') + '</span></button>';
-      }).join('') + '</div>' +
-      '<p class="small muted"></p>';
+      }).join('') + '</div>';
     var any = w.sel.length || w.open;
     // R4A-14: the footer holds only the action that's ready: nothing until someone (or Open) is picked. × closes; solo is the Song sheet's Add.
     return sheetHTML({ key: 'who', size: 'tall', label: 'Sing it with someone', title: 'Sing it with…', sub: esc(s.t) + ' · ' + esc(s.a), body: body,
@@ -878,14 +875,14 @@
       var on = l.songs.indexOf(id) >= 0;
       return '<button class="pick" data-act="plToggle" data-arg="' + l.id + '|' + id + '" aria-pressed="' + on + '"><span style="flex:1;min-width:0"><b>' + esc(l.name) + '</b><small style="display:block">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + '</small></span><span class="ck">' + ic('check') + '</span></button>';
     }).join('') + '</div>' : '<div class="empty"><h3>No playlists yet</h3><p>Make one and ' + esc(s.t) + ' goes straight in.</p></div>';
-    body += '<button class="btn btn-ghost btn-block" data-go="newlist/song:' + id + '">' + ic('plus') + 'New playlist</button><p class="small muted"></p>';
+    body += '<button class="btn btn-ghost btn-block" data-go="newlist/song:' + id + '">' + ic('plus') + 'New playlist</button>';
     return sheetHTML({ key: 'save', label: 'Save to playlist', title: 'Save to playlist', sub: esc(s.t) + ' · ' + esc(s.a), body: body,
       foot: '<button class="btn btn-primary btn-block" data-go="sheet/' + id + '">' + ic('check') + 'Done</button>' });
   };
   OV.newlist = function (arg) {
     var m = (arg || '').split(':'), ren = m[0] === 'rename' ? pl(m[1]) : null, song = m[0] === 'song' ? S[m[1]] : null;
     var body = '<div class="field"><label for="plname">Name</label><input class="inp" id="plname" maxlength="24" autocomplete="off" placeholder="Like Warm-ups" value="' + esc(ren ? ren.name : (st.plDraft || '')) + '"' + (st.plErr ? ' aria-invalid="true" aria-describedby="plErr"' : '') + '>' +
-      (st.plErr ? '<div class="errplate" id="plErr" role="alert">' + ic('alert') + '<span><b>Give it a name</b></span></div>' : '<span class="help"></span>') + '</div>' +
+      (st.plErr ? '<div class="errplate" id="plErr" role="alert">' + ic('alert') + '<span><b>Give it a name</b></span></div>' : '') + '</div>' +
       (ren ? '' : '<div><p class="ctlab">Ideas</p><div class="chips">' + ['Go-tos', 'Warm-ups', 'With Priya', 'Big nights'].map(function (x) { return '<button class="chip" data-act="plName" data-arg="' + x + '">' + x + '</button>'; }).join('') + '</div></div>') +
       (song ? '<div class="songcard">' + art(song) + '<div><span>Goes in first</span><b>' + esc(song.t) + '</b></div></div>' : '');
     return sheetHTML({ key: 'newlist', label: ren ? 'Rename playlist' : 'New playlist', title: ren ? 'Rename playlist' : 'New playlist', body: body,
@@ -963,11 +960,11 @@
 
   SCR['join-back'] = function () {
     return '<div class="bd"><div class="fullmo"><p class="muted">' + esc(D.party) + '</p>' + chip('me', { lg: true, you: false }) +
-      '<h1><span class="neon hum" data-t="Hi again, ' + esc(st.me.name) + '">Hi again, ' + esc(st.me.name) + '</span></h1><p class="muted"></p></div>' +
+      '<h1><span class="neon hum" data-t="Hi again, ' + esc(st.me.name) + '">Hi again, ' + esc(st.me.name) + '</span></h1></div>' +
       '<div class="go"><button class="btn btn-primary btn-block" data-act="joinBack">' + ic('mic') + 'Start singing</button><button class="btn btn-quiet btn-block" data-act="someoneElse">I\'m someone else</button><button class="btn btn-quiet btn-block" data-go="login">' + ic('user') + 'Log in</button></div></div>';
   };
   OV.login = function () {
-    var body = '<p class="muted"></p>' +
+    var body =
       '<div class="field"><label for="lgname">Name</label><input class="inp" id="lgname" autocomplete="username" maxlength="16" value="' + esc(st.me.name || 'Sam') + '"></div>' +
       '<div class="field"><label for="lgpw">Password</label><input class="inp" id="lgpw" type="password" autocomplete="current-password"' + (st.loginErr ? ' aria-invalid="true" aria-describedby="lgErr"' : '') + '>' +
       (st.loginErr ? '<div class="errplate" id="lgErr" role="alert">' + ic('alert') + '<span><b>Wrong name or password</b>Passwords are case-sensitive.</span></div>' : '<span class="help">Prototype: any password of 6 or more letters works.</span>') + '</div>' +
@@ -983,7 +980,7 @@
     var body = (st.featured ? '<p class="small muted" style="margin-top:calc(var(--enc-space-md) * -1)">The featured one is first.</p>' : '') /* R5-17 */;
     body += list.length ? '<div class="btiles">' + list.map(function (c, i) {
       return '<button class="btile" style="--c:' + TILEC[i % 4] + '" data-go="browse/crate-' + c.id + '">' + ic(st.featured === c.id ? 'star' : 'host') + '<b>' + esc(c.name) + '</b><small>' + readyCount(c) + ' ready' + (st.featured === c.id ? ' · Featured' : '') + '</small></button>';
-    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><p></p><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search</button></div>';
+    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search</button></div>';
     return '<div class="bd" data-scroll="crates"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2 class="big">All crates</h2></div>' + body + '</div>' + nowbar();
   };
   OV.surprise = function () {
@@ -1032,7 +1029,7 @@
   /* ---------- Sound sheet (G-26) */
   OV.sound = function (which) {
     var w = which === 'turn' && st.myTurn ? 'turn' : 'deck', o = target(w);
-    if (!o) return sheetHTML({ key: 'sound', label: 'Sound', title: 'Sound', body: '<div class="empty"><h3>Nothing to set yet</h3><p></p></div>' });
+    if (!o) return sheetHTML({ key: 'sound', label: 'Sound', title: 'Sound', body: '<div class="empty"><h3>Nothing to set yet</h3></div>' });
     var s = S[w === 'turn' ? st.myTurn.song : songOf(st.queue[myIndex()])];
     var body = '<div class="songcard">' + art(s) + '<div><b>' + esc(s.t) + '</b><span>' + esc(s.a) + '</span></div></div>' +
       '<div><p class="ctlab">' + ic('keyup') + 'Key</p>' + stepper(w, o.key || 0) + '</div>' +
@@ -1098,10 +1095,10 @@
       var s = i + 1, on = d.slot === s;
       return '<button data-act="nmSlot" data-arg="' + s + '" aria-pressed="' + on + '" aria-label="' + c + (taken[s] ? ', ' + taken[s] + ' has it too' : '') + '" style="--c:' + col(s) + '"><span class="sw">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + (on ? '<span class="tick">' + ic('check') + '</span>' : '') + '</span><span class="nm">' + (taken[s] ? esc(taken[s]) + ' too' : c) + '</span></button>';
     }).join('');
-    var body = '<div class="field"><label for="nm2">Your name</label><input class="inp" id="nm2" maxlength="16" autocomplete="nickname" value="' + esc(d.name) + '"' + (st.nameErr ? ' aria-invalid="true" aria-describedby="nmErr"' : ' aria-describedby="nmH"') + '>' +
-      (st.nameErr ? '<div class="errplate" id="nmErr" role="alert">' + ic('alert') + '<span><b>' + esc(st.nameErr) + '\'s taken</b>Someone called ' + esc(st.nameErr) + ' is here tonight. Try another, like ' + esc(st.nameErr) + ' B.</span></div>' : '<span class="help" id="nmH"></span>') + '</div>' +
+    var body = '<div class="field"><label for="nm2">Your name</label><input class="inp" id="nm2" maxlength="16" autocomplete="nickname" value="' + esc(d.name) + '"' + (st.nameErr ? ' aria-invalid="true" aria-describedby="nmErr"' : '') + '>' +
+      (st.nameErr ? '<div class="errplate" id="nmErr" role="alert">' + ic('alert') + '<span><b>' + esc(st.nameErr) + '\'s taken</b>Someone called ' + esc(st.nameErr) + ' is here tonight. Try another, like ' + esc(st.nameErr) + ' B.</span></div>' : '') + '</div>' +
       '<div><p class="ctlab">Your colour</p><div class="slots" role="group" aria-label="Your colour">' + slots + '</div></div>' +
-      '<div class="preview"><span class="singer lg" style="--c:' + col(d.slot) + '"><i aria-hidden="true">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + '</i><span>' + esc(d.name || 'You') + '</span></span><p></p></div>' +
+      '<div class="preview"><span class="singer lg" style="--c:' + col(d.slot) + '"><i aria-hidden="true">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + '</i><span>' + esc(d.name || 'You') + '</span></span></div>' +
       '<div class="go stick"><button class="btn btn-primary btn-block" data-act="nmSave">' + ic('check') + 'Save</button></div>';
     return page('Name and colour', body);
   };
@@ -1246,7 +1243,7 @@
   // C-25 from the host's side: pick who gets the invite
   OV.handto = function () {
     var list = pplList('here').filter(function (k) { return k !== 'me'; });
-    var body = '<p class="muted"></p><div class="whoq" role="group" aria-label="New host">' + list.map(function (k) { return '<button class="pick" data-act="handTo" data-arg="' + k + '">' + pchip(k) + '<small style="margin-left:auto">here</small></button>'; }).join('') + '</div>';
+    var body = '<div class="whoq" role="group" aria-label="New host">' + list.map(function (k) { return '<button class="pick" data-act="handTo" data-arg="' + k + '">' + pchip(k) + '<small style="margin-left:auto">here</small></button>'; }).join('') + '</div>';
     return sheetHTML({ key: 'hand', size: 'tall', label: 'Hand over host', title: 'Hand over host', sub: '', body: body });
   };
   // C-25 Become host? The person being handed host accepts or declines; it expires after 2 min.
@@ -1291,7 +1288,7 @@
     var body = '<p class="muted">Say what\'s off.</p><div class="whoq" role="radiogroup" aria-label="What\'s wrong">' + REASONS.map(function (x) {
       return '<button class="pick" role="radio" data-act="repWhy" data-arg="' + x[0] + '" aria-checked="' + (r.reason === x[0]) + '"><span style="flex:1;min-width:0"><b>' + x[1] + '</b></span><span class="ck">' + ic('check') + '</span></button>';
     }).join('') + '</div>' +
-      '<div class="field"><label for="repnote">Note for the admin <small>(optional)</small></label><textarea class="inp" id="repnote" maxlength="140" rows="2" placeholder="Like: line 2 says hole, not whole" aria-describedby="repH">' + esc(r.note) + '</textarea><span class="help" id="repH"></span></div>' +
+      '<div class="field"><label for="repnote">Note for the admin <small>(optional)</small></label><textarea class="inp" id="repnote" maxlength="140" rows="2" placeholder="Like: line 2 says hole, not whole">' + esc(r.note) + '</textarea></div>' +
       (r.err ? '<div class="errplate" role="alert">' + ic('alert') + '<span><b>Couldn\'t send</b>Your note is still here. Try again.</span></div>' : '');
     return sheetHTML({ key: 'rep', size: 'tall', label: 'Report a lyrics problem', title: 'Report a lyrics problem', sub: esc(s.t) + ' · ' + esc(s.a), body: body,
       foot: '<button class="btn btn-primary btn-block" data-act="repSend"' + (r.reason ? '' : ' disabled') + '>' + ic('check') + (r.err ? 'Try again' : 'Send to the admin') + '</button>' + (r.reason ? '' : '<p class="reason">Pick what\'s wrong first.</p>') });
@@ -1327,7 +1324,7 @@
   // C-05 Behind the lyrics
   SCR.behind = function () {
     var opts = [['beat', 'Song colours', ''], ['one', 'One colour', ''], ['viz', 'Visualizer', '']];
-    var body = '<p class="muted"></p><div class="pics" role="group" aria-label="Behind the lyrics">' + opts.map(function (o) {
+    var body = '<div class="pics" role="group" aria-label="Behind the lyrics">' + opts.map(function (o) {
       var on = st.set.behind === o[0];
       return '<button class="pic" data-act="setc" data-arg="behind|' + o[0] + '" aria-pressed="' + on + '"><span class="tvp ' + o[0] + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span class="lyl"><b></b><b></b></span></span><span class="pict"><b>' + (on ? ic('check') : '') + o[1] + '</b><small>' + o[2] + '</small></span></button>';
     }).join('') + '</div>' + (st.saved === 'behind' ? '<p class="saved" role="status">' + ic('check') + 'Saved · on the TV now</p>' : '') +
@@ -1351,7 +1348,7 @@
   }
   OV.hostrow = function (id) {
     var i = st.queue.findIndex(function (e) { return e.id === id; }), e = st.queue[i];
-    if (!e) return sheetHTML({ key: 'hr', label: 'Gone', title: 'That song has left the line', body: '<p class="muted"></p>', foot: '<button class="btn btn-ghost btn-block" data-go="line">Back to the line</button>' });
+    if (!e) return sheetHTML({ key: 'hr', label: 'Gone', title: 'That song has left the line', body: '', foot: '<button class="btn btn-ghost btn-block" data-go="line">Back to the line</button>' });
     var s = S[songOf(e)], mine = isMine(e), pid = e.mine ? 'me' : e.who;
     var body = '<div class="chiprow">' + chip(pid) + (e.with ? chip(e.with) : '') + '<span class="small muted">' + ordT(i + 1) + ' in line</span></div><div class="hacts">' +
       '<button class="btn btn-ghost btn-block" data-act="hplay" data-arg="' + id + '"' + (i === 0 ? ' disabled' : '') + '>' + ic('play') + 'Play next</button>' +
@@ -1364,8 +1361,7 @@
     var body = st.crates.length ? '<div class="btiles">' + st.crates.map(function (c, i) {
       var r = readyCount(c), on = st.featured === c.id, few = r < 3;
       return '<button class="btile" style="--c:' + TILEC[i % 4] + '" data-act="feature" data-arg="' + c.id + '" aria-pressed="' + on + '"' + (few ? ' disabled' : '') + '>' + ic(on ? 'check' : 'host') + '<b>' + esc(c.name) + '</b><small>' + (on ? 'Featured · on every phone now' : few ? 'Needs 3 ready songs' : r + ' ready') + '</small></button>';
-    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><p></p><button class="btn btn-primary" data-go="host-crates">' + ic('plus') + 'Make a crate</button></div>';
-    body += '<p class="small muted"></p>';
+    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><button class="btn btn-primary" data-go="host-crates">' + ic('plus') + 'Make a crate</button></div>';
     return sheetHTML({ key: 'feat', label: 'Feature a crate', title: 'Feature a crate', sub: st.featured ? 'Now: ' + esc(crateById(st.featured).name) : 'None featured', body: body,
       foot: '<button class="btn btn-quiet btn-block" data-go="host-crates">' + ic('settings') + 'Edit crates</button>' + (st.featured ? '<button class="btn btn-quiet btn-block" data-act="feature" data-arg="">Stop featuring</button>' : '') });
   };
@@ -1412,8 +1408,7 @@
   // C-09 Add a screen: uses the QR block
   OV.addscreen = function () {
     var ok = st.scrState === 'ok';
-    var body = '<p class="muted">Scan this on the other TV or tablet.</p>' + qrblock({ cap: 'Screen code', code: 'TV-2', url: 'encore.local/PINE42/tv', wait: 'Waiting for the screen…', state: ok ? 'ok' : 'wait', okText: 'Kitchen tablet is on' }) +
-      (ok ? '<p class="small muted"></p>' : '');
+    var body = '<p class="muted">Scan this on the other TV or tablet.</p>' + qrblock({ cap: 'Screen code', code: 'TV-2', url: 'encore.local/PINE42/tv', wait: 'Waiting for the screen…', state: ok ? 'ok' : 'wait', okText: 'Kitchen tablet is on' });
     return sheetHTML({ key: 'scr', label: 'Add a screen', title: 'Add a screen', body: body, foot: '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'Done</button>' });
   };
 
@@ -1543,7 +1538,7 @@
   SCR['tv-lyrics'] = function () {
     var L = st.cr.lyr;
     var styles = [['fill', 'Fill in colour', ''], ['bounce', 'Bouncing dot', ''], ['line', 'Whole line', '']];
-    var body = '<p class="muted"></p><div class="tvstick">' + tvLyrics() + '</div>' +
+    var body = '<div class="tvstick">' + tvLyrics() + '</div>' +
       (st.saved && /^cr-lyr/.test(st.saved) ? '<p class="saved" role="status">' + ic('check') + 'Saved · on the TV now</p>' : '') +
       '<section class="grp" aria-labelledby="lyst"><div class="lbl"><h3 id="lyst">How the words light up</h3></div><div class="pics" role="group" aria-labelledby="lyst">' + styles.map(function (x) {
         var on = L.style === x[0];
@@ -1555,7 +1550,7 @@
         crCh('cr-lyr.caps', 'Letter case', '', [['as', 'As written'], ['caps', 'CAPITALS']]),
         crCh('cr-lyr.lines', 'Lines before and after yours', '', [['0', 'None'], ['1', 'One each side'], ['2', 'One before, two after']])
       ]) +
-      '<section class="grp" aria-labelledby="lytm"><div class="lbl"><h3 id="lytm">Timing for every song</h3></div><div class="stepper"><button data-act="lyrNudge" data-arg="-1" aria-label="Words earlier"' + (L.nudge <= -1 ? ' disabled' : '') + '>' + ic('minus') + '</button><div class="v" aria-live="polite">Timing<b class="num">' + (L.nudge > 0 ? '+' : L.nudge < 0 ? '−' : '') + Math.abs(L.nudge).toFixed(1) + ' s</b><span>' + nudgeText(L.nudge) + '</span></div><button data-act="lyrNudge" data-arg="1" aria-label="Words later"' + (L.nudge >= 1 ? ' disabled' : '') + '>' + ic('plus') + '</button></div><p class="small muted"></p></section>';
+      '<section class="grp" aria-labelledby="lytm"><div class="lbl"><h3 id="lytm">Timing for every song</h3></div><div class="stepper"><button data-act="lyrNudge" data-arg="-1" aria-label="Words earlier"' + (L.nudge <= -1 ? ' disabled' : '') + '>' + ic('minus') + '</button><div class="v" aria-live="polite">Timing<b class="num">' + (L.nudge > 0 ? '+' : L.nudge < 0 ? '−' : '') + Math.abs(L.nudge).toFixed(1) + ' s</b><span>' + nudgeText(L.nudge) + '</span></div><button data-act="lyrNudge" data-arg="1" aria-label="Words later"' + (L.nudge >= 1 ? ' disabled' : '') + '>' + ic('plus') + '</button></div></section>';
     return hostPage('TV look: lyrics', body);
   };
 
@@ -1565,7 +1560,7 @@
     var prev = '<figure class="tvbig tvons sz-big" style="--c:' + col(5) + '"><figcaption class="vh">Preview of the TV</figcaption><span class="tvwho">' + chip('priya') + '</span><div class="tvlines"><p class="now"><span class="sg">Every light in the room</span> is on you now</p></div>' +
       (O.next !== 'off' ? '<span class="tvnext">Next: ' + chip('jo') + '</span>' : '') + (O.cheers ? '<span class="tvcheer">' + ic('clap') + '12 cheers</span>' : '') +
       (O.qr !== 'off' ? '<span class="tvqr">' + ic('qr') + (O.code ? '<b>' + D.roomCodeShown + '</b>' : '') + '</span>' : O.code ? '<span class="tvqr"><b>' + D.roomCodeShown + '</b></span>' : '') + (O.progress ? '<span class="tvprog" aria-hidden="true"><i></i></span>' : '') + '</figure>';
-    var body = '<p class="muted"></p><div class="tvstick">' + prev + '</div>' +
+    var body = '<div class="tvstick">' + prev + '</div>' +
       setgroup('During a song', [
         crSw('cr-ons.progress', 'Progress bar', ''),
         crCh('cr-ons.next', 'Who sings next', '', [['end', 'Near the end'], ['always', 'Always'], ['off', 'Off']]),
@@ -1587,7 +1582,7 @@
       '<section class="grp" aria-labelledby="phpk"><div class="lbl"><h3 id="phpk">Pick a phase now</h3></div><div class="phpick" role="group" aria-labelledby="phpk">' + [['warmup', 'star', 'Gentle, big join QR'], ['peak', 'flame', 'Bold, anthems first'], ['late', 'moon', 'Softer, dimmer TV']].map(function (x) {
         var on = st.phase === x[0];
         return '<button class="phb ' + x[0] + '" data-act="phPick" data-arg="' + x[0] + '" aria-pressed="' + on + '">' + ic(on ? 'check' : x[1]) + '<b>' + PHN[x[0]] + '</b><small>' + x[2] + '</small></button>';
-      }).join('') + '</div><p class="small muted"></p></section>' +
+      }).join('') + '</div></section>' +
       '<section class="grp" aria-labelledby="phtm"><div class="lbl"><h3 id="phtm">Times</h3><span class="small muted">' + (auto ? '' : 'Used when auto is on') + '</span></div><div class="setcard">' +
       [['peakAt', 'Peak from'], ['lateAt', 'Late night from']].map(function (x) {
         return '<div class="setr"><span class="tx"><b id="lb-' + x[0] + '">' + x[1] + '</b></span><span class="end"><span class="tstep" role="group" aria-labelledby="lb-' + x[0] + '"><button class="ibtn" data-act="phTime" data-arg="' + x[0] + '|-30" aria-label="' + x[1] + ' 30 minutes earlier">' + ic('minus') + '</button><b class="num">' + hm(c[x[0]]) + '</b><button class="ibtn" data-act="phTime" data-arg="' + x[0] + '|30" aria-label="' + x[1] + ' 30 minutes later">' + ic('plus') + '</button></span></span></div>';
@@ -1608,8 +1603,8 @@
         : !x.sync && !fixing ? '<div class="setfix"><p class="small">' + x.behind.toFixed(1) + ' s behind the TV</p><button class="btn btn-ghost mini" data-act="scrFix" data-arg="' + x.id + '">' + ic('restart') + 'Fix</button></div>' : '';
       return '<div class="setcard' + (bad ? ' bad' : '') + '">' + setrow({ key: 'scr-' + x.id, type: 'link', icon: x.main ? 'browse' : 'qr', label: esc(x.name) + (x.main ? ' <span class="tag">Main</span>' : ''), hint: SHOWN[x.shows], go: 'screen/' + x.id, value: tag }) + fix + '</div>';
     }).join('');
-    var body = '<p class="muted"></p><div class="scrlist">' + cards + '</div>' +
-      (c.screens.length === 1 ? '<div class="empty"><h3>Only the TV</h3><p></p></div>' : '') +
+    var body = '<div class="scrlist">' + cards + '</div>' +
+      (c.screens.length === 1 ? '<div class="empty"><h3>Only the TV</h3></div>' : '') +
       // R4C-18: a screen taken out tonight can be let back in from a phone (the TV's "Open again" isn't pressable)
       (c.gone && c.gone.length ? setgroup('Taken out tonight', c.gone.map(function (x) { return '<div class="setr"><span class="tx"><b>' + esc(x.name) + '</b><small>It shows the join page until someone lets it back in</small></span><span class="end"><button class="btn btn-ghost mini" data-act="scrBack" data-arg="' + x.id + '">Let it back in</button></span></div>'; })) : '') +
       '<div class="go stick"><button class="btn btn-primary btn-block" data-go="addscreen">' + ic('plus') + 'Add a screen</button></div>';
@@ -1617,8 +1612,8 @@
   };
   OV.screen = function (id) {
     var x = st.cr.screens.find(function (s) { return s.id === id; });
-    if (!x) return sheetHTML({ key: 'scr1', label: 'Screen gone', title: 'That screen was removed', body: '<p class="muted"></p>', foot: '<button class="btn btn-ghost btn-block" data-go="screens">Back to screens</button>' });
-    var body = '<div class="field"><label for="scrnm">Name</label><input class="inp" id="scrnm" maxlength="24" autocomplete="off" value="' + esc(x.name) + '"><span class="help"></span></div>' +
+    if (!x) return sheetHTML({ key: 'scr1', label: 'Screen gone', title: 'That screen was removed', body: '', foot: '<button class="btn btn-ghost btn-block" data-go="screens">Back to screens</button>' });
+    var body = '<div class="field"><label for="scrnm">Name</label><input class="inp" id="scrnm" maxlength="24" autocomplete="off" value="' + esc(x.name) + '"></div>' +
       '<div class="setcard">' + setrow({ key: 'scr-shows', type: 'choice', act: 'scrShows', label: 'What it shows', hint: { all: 'Lyrics, who\'s singing and the join QR', next: 'The line and who\'s next, big', words: 'Only the lyrics, for a second room' }[x.shows], value: id + '~' + x.shows, opts: [['all', 'Everything'], ['next', 'Up next'], ['words', 'Words only']].map(function (o) { return [id + '~' + o[0], o[1]]; }) }) + '</div>' +
       (x.main ? '<p class="small muted">The main TV can\'t be removed.</p>' : '<button class="btn btn-quiet btn-block danger" data-act="scrRemove" data-arg="' + id + '">' + ic('close') + 'Remove this screen</button>');
     return sheetHTML({ key: 'scr1', label: x.name, title: esc(x.name), sub: SHOWN[x.shows], body: body, foot: '<button class="btn btn-primary btn-block" data-act="scrSave" data-arg="' + id + '">' + ic('check') + 'Save name</button>' });
@@ -1642,7 +1637,7 @@
     var here = pplList('here'), away = pplList('away');
     if (st.arg === 'empty') here = ['me'], away = [];
     var body = '';
-    body += here.length === 1 && !away.length ? '<div class="empty"><h3>Only you so far</h3><p></p><button class="btn btn-ghost" data-go="addscreen">' + ic('qr') + 'Show the join code</button></div>' : '';
+    body += here.length === 1 && !away.length ? '<div class="empty"><h3>Only you so far</h3><button class="btn btn-ghost" data-go="addscreen">' + ic('qr') + 'Show the join code</button></div>' : '';
     body += setgroup('Here (' + here.length + ')', here.map(personRow));
     if (away.length) body += setgroup('Away (' + away.length + ')', away.map(personRow), '');
     return hostPage('People', body);
@@ -1705,7 +1700,7 @@
   function actor() { return st.role === 'other' && st.hostId ? st.hostId : 'alex'; } // the Dev panel's "someone": the host if there is one
   SCR.ended = function () {
     var f = tonight();
-    if (st.endedByMe) return full({ sign: 'Night saved', glow: 'var(--enc-color-accent-late)', text: nightLine(f), acts: '<button class="btn btn-primary btn-block" data-go="night/tonight">' + ic('moon') + 'See your night</button><button class="btn btn-quiet btn-block" data-act="undoEnd">Undo: keep the party going</button><p class="reason"></p>' });
+    if (st.endedByMe) return full({ sign: 'Night saved', glow: 'var(--enc-color-accent-late)', text: nightLine(f), acts: '<button class="btn btn-primary btn-block" data-go="night/tonight">' + ic('moon') + 'See your night</button><button class="btn btn-quiet btn-block" data-act="undoEnd">Undo: keep the party going</button>' });
     // R4A-12: the end of the night shows your night inline, with one main button. R4C-15: it names who ended it.
     var by = st.endedBy || actor();
     return full({ sign: 'Party\'s over', glow: 'var(--enc-color-accent-late)', text: esc(nameOf(by)) + ' ended the night. Thanks for singing, ' + esc(st.me.name) + '.', extra: endFacts(f),
