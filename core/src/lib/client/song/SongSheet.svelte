@@ -25,7 +25,7 @@
 	import More from '$lib/components/enc/icons/More.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import RowMenu from '$lib/components/enc/line-row/RowMenu.svelte';
-	import { rowViewOf, tagsOf } from '$lib/client/discover/see-all';
+	import { songViewOf, tagsOf } from '$lib/party/song-view';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { swapIn, swapping } from '$lib/client/songs/swap.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
@@ -74,7 +74,7 @@
 			return base && live ? { ...base, state: live.state } : base;
 		})()
 	);
-	const view = $derived(song ? rowViewOf(song, 0) : null);
+	const view = $derived(song ? songViewOf(song) : null);
 	// R5-19: the cant plate says it, so the sheet draws no "Can't make tonight" tag above it.
 	const tags = $derived(
 		song
@@ -202,7 +202,7 @@
 					</Alert>
 					{#if detail?.alternatives?.length}
 						<ul class="rows">
-							{#each detail.alternatives.map(rowViewOf) as alt (alt.id)}
+							{#each detail.alternatives.map(songViewOf) as alt (alt.id)}
 								<li>
 									<SongCard
 										song={alt}

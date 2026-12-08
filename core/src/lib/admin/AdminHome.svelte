@@ -307,7 +307,7 @@
 								{@const line = queueLine(j, s.workerList, s.blocked)}
 								<li>
 									<a class="item job" href={at(`/admin/metrics/${encodeURIComponent(j.mediaId)}`)}>
-										<SongArt song={{ id: j.mediaId, signColour: j.signColour ?? 'pink' }} size="row" />
+										<SongArt song={{ id: j.mediaId, signColour: j.signColour }} size="row" />
 										<span class="tx">
 											<b>{j.title}</b>
 											<small>{h.making.line(h.making.job[j.kind], line.sub)}</small>

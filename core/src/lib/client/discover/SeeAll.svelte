@@ -23,7 +23,8 @@
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
-	import { joinPages, rowViewOf, type SeeAllFilter } from './see-all';
+	import { joinPages, type SeeAllFilter } from './see-all';
+	import { songViewOf } from '$lib/party/song-view';
 
 	let { shelf, f, first }: { shelf: SeeAllShelfId; f: SeeAllFilter; first: Promise<ShelfPage | null> } = $props();
 
@@ -80,7 +81,7 @@
 		rows
 			.map(live)
 			.filter((s) => f !== 'ready' || s.state === 'ready')
-			.map(rowViewOf)
+			.map(songViewOf)
 	);
 
 	// G-05's Add, with C2 `mine` and `added`.

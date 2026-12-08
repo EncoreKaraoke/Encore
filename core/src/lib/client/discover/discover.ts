@@ -1,8 +1,7 @@
-// G-05 Discover: the pure parts (last call, which shelves show, the server's songs as views), so each
+// G-05 Discover: the pure parts (last call, which shelves show), so each
 // rule is unit-tested once. The page reads the party store and hands these their inputs.
 import { t } from '$lib/copy';
 import type { CrateSummary, Phase, PlaylistSummary, Shelf, Song } from '$lib/contract';
-import type { SongView } from '$lib/party/types';
 
 /** The load's `depends` key: a phase or featured-crate change refetches the lists (D-09, D-10). */
 export const DISCOVER_LISTS = 'enc:discover-lists';
@@ -25,20 +24,6 @@ export interface DiscoverFirst {
 
 /** G-05 §7: songs left tonight at last call, the one on stage counted (`app.js:375`). */
 export const songsLeft = (lineLength: number, nowPlaying: boolean): number => lineLength + (nowPlaying ? 1 : 0);
-
-/** The server's song as the card's view. The sign colours turn along the shelf, as the prototype's tiles do. */
-const SIGNS: SongView['signColour'][] = ['pink', 'cyan', 'orange', 'lilac'];
-export const songViewOf = (s: Song, i: number): SongView => ({
-	id: s.id,
-	title: s.title,
-	artist: s.artist,
-	...(s.year !== undefined ? { year: s.year } : {}),
-	durationSec: s.durationSec,
-	state: s.state,
-	duet: s.duet,
-	signColour: SIGNS[i % SIGNS.length]!,
-	tags: []
-});
 
 /** G-05 §3.7: The room loves shows its first 8 on Discover (app.js:362); See all has the rest (D-10's 20). */
 const SHOWN: Partial<Record<Shelf['id'], number>> = { 'room-loves': 8 };

@@ -87,8 +87,8 @@
 				</SettingsGroup>
 				{#if data.keep && data.nights.length}
 					<ul class="rows" data-region="nights-list">
-						{#each data.nights as night, i (night.id)}
-							<li><NightRow night={night} index={i} /></li>
+						{#each data.nights as night (night.id)}
+							<li><NightRow night={night} /></li>
 						{/each}
 					</ul>
 				{:else}

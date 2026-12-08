@@ -7,11 +7,10 @@
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
-	import { rowViewOf } from '$lib/client/discover/see-all';
-	import { lit } from '$lib/client/playlists/playlist';
+	import { songViewOf } from '$lib/party/song-view';
 
-	let { night, index }: { night: NightSummary; index: number } = $props();
-	const art = $derived(lit(night.bestSong, rowViewOf(night.bestSong, index)));
+	let { night }: { night: NightSummary } = $props();
+	const art = $derived(songViewOf(night.bestSong));
 	const href = $derived(resolve('/(client)/you/nights/[id]', { id: night.id }));
 </script>
 

@@ -42,7 +42,6 @@
 
 	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
 
-	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
 	const look = $derived(lookOf(tv.room.phase, tv.room.lastCall));
 	const next = $derived(tv.nextUp);
 	const empty = $derived(!next && tv.line.turns.length === 0);
@@ -176,8 +175,8 @@
 				<Rotator count={groups.length} slot="a">
 					{#snippet child(g)}
 						<div class="group" data-up-for-grabs>
-							{#each groups[g] ?? [] as song, k (song.id)}
-								<IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} />
+							{#each groups[g] ?? [] as song (song.id)}
+								<IdeaCard song={song} sign={song.signColour} />
 							{/each}
 						</div>
 					{/snippet}
@@ -204,7 +203,7 @@
 			{:else}
 				<Rotator count={ideas.length} slot="a">
 					{#snippet child(k)}
-						<IdeaCard song={ideas[k]!} sign={SIGNS[k % SIGNS.length]!} add />
+						<IdeaCard song={ideas[k]!} sign={ideas[k]!.signColour} add />
 					{/snippet}
 				</Rotator>
 			{/if}

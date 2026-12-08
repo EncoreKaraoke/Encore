@@ -53,7 +53,7 @@
 		type DiscoverFirst,
 		type DiscoverLists
 	} from './discover';
-	import { tileViewOf } from './see-all';
+	import { songViewOf } from '$lib/party/song-view';
 
 	// `cold`: the page was loaded at a sheet's own URL (`/surprise`), so that sheet opens over it in place (AR-32).
 	// `first`: the heading's facts, with the page (p22), until the socket's room has them.
@@ -318,7 +318,7 @@
 								title={copy?.title ?? shelf.title}
 								caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
 								captionIcon={isLead ? (lead && !lead.featured ? Host : Star) : undefined}
-								songs={shownSongs(shelf).map(tileViewOf)}
+								songs={shownSongs(shelf).map(songViewOf)}
 								seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 								layout={shelfLayout}
 								seen={seenBy.get(shelf.id)}

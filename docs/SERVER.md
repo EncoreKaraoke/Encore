@@ -1814,8 +1814,8 @@ TV never compute it.
   are never a first. `me.tonight` is yours alone, so it still lists an opted-out person's own songs. It leaves off a
   partner who opted out.
 - **Songs inline (DL-BLD-39).** `loud`, `duets` and `me.tonight` carry `RecapSong` (`id`, `title`, `artist`,
-  `signColour`), read from the media row, so a recap renders after the line and the song map are empty. The wire
-  `Song` has no sign colour or art until D-36, so every recap song is the store's default `pink`, with no `artId`.
+  `signColour`), read from the media row, so a recap renders after the line and the song map are empty. A recap
+  song wears its own colour, `signColourOf(id)` as on every screen (#3960); there is no `artId` yet.
 - **When it moves.** A turn's row is written just after its handoff frame, so `recordTurn` broadcasts once more
   when it lands. The pass is cached until a turn is written, someone opts in or out, the headcount moves, or a
   minute passes.

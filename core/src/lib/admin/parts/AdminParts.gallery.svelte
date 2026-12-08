@@ -49,6 +49,7 @@
 					jobId: 'j1',
 					mediaId: 'm1',
 					title: 'Valerie',
+					signColour: 'pink',
 					kind: 'stems',
 					status: 'running',
 					workerId: 'stage-gpu',

@@ -1,16 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Playlist, PlaylistItem, Song } from '$lib/contract';
-import {
-	applyOp,
-	lit,
-	readList,
-	readPending,
-	rowsOf,
-	tagOf,
-	writeList,
-	writePending
-} from '$lib/client/playlists/playlist';
-import { songViewOf } from '$lib/client/discover/discover';
+import { applyOp, readList, readPending, rowsOf, tagOf, writeList, writePending } from '$lib/client/playlists/playlist';
+import { signColourOf } from '$lib/contract';
 import { t } from '$lib/copy';
 
 // ENC-PL-113 (G-13 §5, §7): the rows, their one tag, the ops as the phone shows them, and what the phone keeps.
@@ -67,13 +58,19 @@ test('G-13 §5: one tag a row, can’t-make beating in-your-songs, then prep and
 	expect(tagOf('ready', false)).toBeNull();
 });
 
-test('a song the server sends with a sign colour keeps it; without one, its place picks it', () => {
-	// A colourless song (an older core): #3964 removes this fallback.
-	const plain = { ...song('a'), signColour: undefined } as unknown as Song;
-	expect(lit(plain, songViewOf(plain, 2)).signColour).toBe('orange');
-	const sent = Object.assign(song('b'), { signColour: 'lilac' as const });
-	expect(lit(sent, songViewOf(sent, 0)).signColour).toBe('lilac');
-	expect(lit(undefined, songViewOf(plain, 1)).signColour).toBe('cyan');
+test('#3964: a row wears its song’s own colour wherever it sits; a gone song wears its id’s', () => {
+	const list = road();
+	list.songs = [
+		{ ...song('africa'), signColour: 'lilac' },
+		{ ...song('wonderwall'), signColour: 'orange' },
+		song('bohemian', 'cant')
+	];
+	const colours = (p: Playlist) =>
+		Object.fromEntries(rowsOf(p, new Set()).map((r) => [r.item.songId, r.view.song.signColour]));
+	const before = colours(list);
+	expect(before).toEqual({ africa: 'lilac', wonderwall: 'orange', bohemian: 'pink', old: signColourOf('old') });
+	// Reordered, every row keeps its colour.
+	expect(colours({ ...list, items: [...list.items].reverse() })).toEqual(before);
 });
 
 test('G-13 §7: rows keyed by item, in your songs from your picks, a song gone from the library kept by name', () => {

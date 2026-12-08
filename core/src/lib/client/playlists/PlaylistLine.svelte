@@ -6,14 +6,11 @@
 	import type { PlaylistSummary } from '$lib/contract';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
-	import { songViewOf } from '$lib/client/discover/discover';
-	import { lit } from './playlist';
+	import { songViewOf } from '$lib/party/song-view';
 
 	let { playlist, href }: { playlist: PlaylistSummary; href: string } = $props();
 	// An empty list still shows one blank art.
-	const arts = $derived(
-		playlist.preview.length ? playlist.preview.slice(0, 3).map((s, i) => lit(s, songViewOf(s, i))) : [null]
-	);
+	const arts = $derived(playlist.preview.length ? playlist.preview.slice(0, 3).map(songViewOf) : [null]);
 </script>
 
 <!-- The caller resolves `href`. -->

@@ -651,10 +651,8 @@ row's **Open reports** goes to A-11's Reports. At a glance's Workers, Being made
 the row's helper line (SettingsRow `helperLine`), a StatusChip under the name, as the prototype's do, not as an end tag.
 Less text (#3548): an item says only what its title doesn't (no line for No worker connected, the reports or
 Everything is ready), Hidden on phones shows only when something is hidden (R5-97), and a running job has no
-Running chip, as the section title already says so (R5-98).
-
-- shortcut: the making row's art takes `JobBrief.signColour`, which only the fixture box sends (its song is orange)
-  until D-36 gives songs a colour; the real box's art is pink.
+Running chip, as the section title already says so (R5-98). The making row's art takes `JobBrief.signColour`, the
+song's own colour (#3964).
 
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already

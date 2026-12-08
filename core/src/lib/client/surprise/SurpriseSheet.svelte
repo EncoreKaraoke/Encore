@@ -13,7 +13,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
-	import { rowViewOf } from '$lib/client/discover/see-all';
+	import { songViewOf } from '$lib/party/song-view';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openSongSheet, sheetToDrawer } from '$lib/client/shell/history.svelte';
 	import SurpriseCard from './SurpriseCard.svelte';
@@ -32,7 +32,7 @@
 	let pick = $state<SurprisePick | null>(null);
 	let ctl: AbortController | null = null;
 	const shown = $derived(pick && 'song' in pick ? pick.song : null);
-	const view = $derived(shown ? rowViewOf(shown, 0) : null);
+	const view = $derived(shown ? songViewOf(shown) : null);
 	const adder = new AddSong();
 	// Added (§5): the pick is in your songs, or, in a room that was idle, already on stage as yours.
 	const isAdded = (id: string) =>

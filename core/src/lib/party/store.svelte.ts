@@ -2,6 +2,7 @@
 // write it, and patchTurn for an op's optimistic change. Rows keep the wire shape, so derive.ts takes them as they are on both server and client (DL-BLD-26).
 import { SvelteMap } from 'svelte/reactivity';
 import { nextUpOf } from './derive';
+import { songViewOf } from './song-view';
 import type {
 	Delta,
 	MeView,
@@ -24,8 +25,6 @@ import type { TvExtraKey } from '$lib/contract';
 
 type Cheers = RoomSnapshot['cheers'];
 type TvStatus = RoomSnapshot['tv']['status'];
-// shortcut: the wire Song has no signColour or tags until D-36; they are read off the row when the server sends them.
-type SongRow = Song & Partial<Pick<SongView, 'signColour' | 'tags'>>;
 
 export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -79,7 +78,7 @@ export class PartyStore {
 	room = $state<RoomView | null>(null);
 	me = $state<MeView | null>(null);
 	people = new SvelteMap<PersonId, Person>();
-	songs = new SvelteMap<SongId, SongRow>();
+	songs = new SvelteMap<SongId, Song>();
 	turns = new SvelteMap<TurnId, Turn>();
 	lineOrder = $state<TurnId[]>([]);
 	now = $state<Now | null>(null);
@@ -180,17 +179,7 @@ export class PartyStore {
 	songView(id: SongId): SongView | null {
 		const s = this.songs.get(id);
 		if (!s) return null;
-		return this.#cached(`song:${id}`, this.#version(`song:${id}`), null, null, null, () => ({
-			id: s.id,
-			title: s.title,
-			artist: s.artist,
-			...(s.year !== undefined ? { year: s.year } : {}),
-			durationSec: s.durationSec,
-			state: s.state,
-			duet: s.duet,
-			signColour: s.signColour ?? 'pink',
-			tags: s.tags ?? []
-		}));
+		return this.#cached(`song:${id}`, this.#version(`song:${id}`), null, null, null, () => songViewOf(s));
 	}
 
 	/** The turn with its people and song resolved; new only when the turn, its people or its song change. */

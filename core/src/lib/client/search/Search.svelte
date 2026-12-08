@@ -17,7 +17,7 @@
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
-	import { rowViewOf } from '$lib/client/discover/see-all';
+	import { songViewOf } from '$lib/party/song-view';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -135,7 +135,7 @@
 		wasOnline = now;
 	});
 
-	const views = (list: Song[]) => list.map(rowViewOf);
+	const views = (list: Song[]) => list.map(songViewOf);
 	// R5-14: the group's head says "about 2 min each" once, so its rows carry no prep tag.
 	const onlineViews = (list: Song[]) =>
 		views(list).map((v): SongView => ({ ...v, online: true, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) }));
