@@ -14,6 +14,9 @@ import { TV_DPR, TV_VIEWPORT } from './tests/playwright/world/tv';
 // runs on one host don't collide; 20000-29999 stays below the kernel's ephemeral range (32768+).
 process.env.ENCORE_PARITY_PORT ??= String(20_000 + Math.floor(Math.random() * 10_000));
 const PARITY_ORIGIN = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
+// The probe specs that took longest on main's first 6-shard run (6f16935f4): wont-play 7.7 min of test time, the rest
+// 1.7-3 min each, all in shards 4/6 and 6/6.
+const SLOW_PROBES = /\/(wont-play|p21-missed-window|p6-lyrics|p3-key-shift|p2-guiding-track)\.spec\.ts$/;
 
 export default defineConfig({
 	testDir: './tests/playwright/specs',
@@ -73,7 +76,15 @@ export default defineConfig({
 			timeout: 300_000
 		},
 		{ name: 'flow', testDir: './tests/playwright/specs/flow', timeout: 240_000 },
-		{ name: 'probe', testDir: './tests/playwright/specs/probe' },
+		{
+			name: 'probe',
+			testDir: './tests/playwright/specs/probe',
+			// probes.yml runs the slowest probe specs as a job of their own, so its shards stay under ~20 min (Playwright
+			// shards by test count, not time): PROBE_SLOW=skip leaves them out, PROBE_SLOW=only runs just them. Unset
+			// (locally, nightly) the project runs every probe.
+			...(process.env.PROBE_SLOW === 'skip' ? { testIgnore: SLOW_PROBES } : {}),
+			...(process.env.PROBE_SLOW === 'only' ? { testMatch: SLOW_PROBES } : {})
+		},
 		// The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). One worker: each spec
 		// boots a `vite dev`, and two at once race on the shared .svelte-kit output.
 		{ name: 'component', testDir: './tests/component', workers: 1 },
