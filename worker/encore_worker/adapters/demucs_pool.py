@@ -13,8 +13,13 @@ from __future__ import annotations
 import atexit
 import multiprocessing
 import select
+import signal
 import sys
+import time
+import weakref
+from collections.abc import Iterable
 from concurrent.futures import Future, ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from typing import Any, TextIO
 
 #: The model this worker process was given, set once by `_start`.
@@ -101,6 +106,7 @@ class ModelProcessPool:
         self._threads = max(1, torch.get_num_threads() // self._workers)
         self._model: Any = None
         self._pool: ProcessPoolExecutor | None = None
+        _live.add(self)
         atexit.register(self.shutdown)
 
     def submit(self, fn: Any, model: Any, chunk: Any, **kwargs: Any) -> Future[Any]:
@@ -125,6 +131,35 @@ class ModelProcessPool:
             self._pool = None
 
 
+#: Every pool this process made, so a broken one can say what its workers died of.
+_live: weakref.WeakSet[ModelProcessPool] = weakref.WeakSet()
+
+#: The longest a broken pool's workers are waited for to exit, so their exit codes can be read.
+_REAP_SEC = 2.0
+
+
+def pool_death(executors: Iterable[ProcessPoolExecutor | None] | None = None) -> str:
+    """What a broken `-j` pool's workers died of, read off their exit codes. A SIGKILL is the OOM killer,
+    which prints nothing; anything else (a segfault) is not out of memory. Survivors exit on the pool's
+    SIGTERM. shortcut: reads ProcessPoolExecutor's private `_broken` and `_processes`; if a Python release
+    drops them, every death reads as not out of memory."""
+    pools = executors if executors is not None else [p._pool for p in _live]
+    procs = [
+        proc
+        for pool in pools
+        if getattr(pool, "_broken", False)
+        for proc in (getattr(pool, "_processes", None) or {}).values()
+    ]
+    # The break can be seen before the dead worker is reaped: a segfault's faulthandler dump takes a moment.
+    deadline = time.monotonic() + _REAP_SEC
+    while any(proc.exitcode is None for proc in procs) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    codes = sorted({proc.exitcode for proc in procs if proc.exitcode not in (None, -signal.SIGTERM)})
+    if hasattr(signal, "SIGKILL") and -signal.SIGKILL in codes:
+        return "a -j pool worker was SIGKILLed: out of memory"
+    return f"a -j pool worker died, exit codes {codes}"
+
+
 #: The line a `--serve` child prints when a song is done, then a JSON `{"ok": bool, "why": str}`.
 DONE = "\x1eencore-separated"
 
@@ -137,7 +172,12 @@ def main(argv: list[str]) -> int:
         return serve()
     # demucs builds its `-j` pool by this name; ours stands in for it without being one.
     demucs.apply.ThreadPoolExecutor = ModelProcessPool  # type: ignore[misc,assignment]
-    demucs.separate.main(argv)
+    try:
+        demucs.separate.main(argv)
+    except BrokenProcessPool:
+        # The parent reads this line: a broken pool alone does not say whether memory ran out.
+        print(pool_death(), flush=True)
+        raise
     return 0
 
 
@@ -178,6 +218,8 @@ def serve() -> int:
         except Exception as failed:  # noqa: BLE001 - reported to the worker, which retires this child
             traceback.print_exc()
             ok, why = False, f"{type(failed).__name__}: {failed}"
+            if isinstance(failed, BrokenProcessPool):
+                why = f"{why} ({pool_death(p._pool for p in pools.values())})"
         print(f"{DONE} {json.dumps({'ok': ok, 'why': why})}", flush=True)
     return 0
 

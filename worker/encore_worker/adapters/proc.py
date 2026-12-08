@@ -52,8 +52,7 @@ OOM_MARKERS = (
     "hip out of memory",
     "failed to allocate",
     "cannot allocate memory",
-    # A `-j` pool worker the OOM killer took: the parent sees only its pool break (#3829).
-    "brokenprocesspool",
+    # Not "brokenprocesspool": a pool also breaks on a segfault. `demucs_pool.pool_death` says which.
 )
 
 #: The OOM killer leaves no message of its own, only the shell's: a line that is just `Killed`, or bash's

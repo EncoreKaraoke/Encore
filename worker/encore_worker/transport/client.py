@@ -506,11 +506,15 @@ class Client:
             self._finishing.add(assign.job_id)
             await self._send(f.Failed(self.config.worker_id, assign.job_id, str(exc), retryable))
         finally:
-            self._forget(assign.job_id)
-            if self.on_settled is not None:
-                # Diagnostics must never turn a finished job into a failed one.
-                with contextlib.suppress(Exception):
-                    self.on_settled(assign.job_id, resumable)
+            self._settle(assign.job_id, resumable)
+
+    def _settle(self, job_id: str, resumable: bool) -> None:
+        """A job's run is over: its slot is freed and the post-job hook runs, once."""
+        self._forget(job_id)
+        if self.on_settled is not None:
+            # Diagnostics must never turn a finished job into a failed one.
+            with contextlib.suppress(Exception):
+                self.on_settled(job_id, resumable)
 
     async def drain(self, *, timeout_sec: float = 60.0) -> None:
         """Wait for every in-flight job to finish.
@@ -539,10 +543,10 @@ class Client:
         if task is not None and not task.done():
             task.cancel()
         if job_id in self._unstarted:
-            # Cancelled before its first step, `_drive` never runs, nor its `finally`: free the slot now,
-            # before the next buffered frame asks for it (#3848).
+            # Cancelled before its first step, `_drive` never runs, nor its `finally`: settle it now, before
+            # the next buffered frame asks for the slot (#3848). Resumable, as `_drive` assumes at first.
             self._unstarted.discard(job_id)
-            self._forget(job_id)
+            self._settle(job_id, True)
 
     # ── outbound ─────────────────────────────────────────────────────────────────────────────────
 

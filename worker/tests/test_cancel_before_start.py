@@ -40,3 +40,14 @@ async def test_a_job_cancelled_before_it_starts_can_be_assigned_again() -> None:
         pass
     rejects = [frame for frame in socket.sent if frame.get("type") == "job:reject"]
     assert rejects == [], f"the requeued job is refused: {rejects}"
+
+
+async def test_a_job_cancelled_before_it_starts_still_runs_the_post_job_hook() -> None:
+    """The #3848 review: the diagnostics `on_settled` runs once for it, its scratch kept (resumable)."""
+    socket = FakeSocket([assign("j1"), {"type": "job:cancel", "jobId": "j1"}])
+    c = client(socket)
+    settled: list[tuple[str, bool]] = []
+    c.on_settled = lambda job_id, resumable: settled.append((job_id, resumable))
+    async with Session(c, socket):
+        pass
+    assert settled == [("j1", True)]
