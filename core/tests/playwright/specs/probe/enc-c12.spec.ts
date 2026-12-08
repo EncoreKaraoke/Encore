@@ -146,18 +146,21 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	await expect(row('needs-you')).toHaveCSS('border-top-style', 'dashed');
 	await expect(row('checking')).toContainText('Checking…');
 	expect(await buttons('checking')).toEqual([]);
-	expect(await buttons('box-guest')).toEqual(['Ask Ruth', 'Hide on my phone']);
+	// Lean: the guest's hide reads "Hide", named in full for assistive tech.
+	expect(await buttons('box-guest')).toEqual(['Ask Ruth', 'Hide']);
+	await expect(row('box-guest').getByRole('button', { name: 'Hide on my phone' })).toBeVisible();
 	expect(await buttons('box-host')).toEqual(['Ask Ruth', 'Skip for tonight']);
 	expect(await buttons('hard')).toEqual(['Ask Ruth']);
-	expect(await buttons('asked')).toEqual(['Hide on my phone']);
+	expect(await buttons('asked')).toEqual(['Hide']);
 	await expect(row('asked')).toContainText('Not ready');
-	await expect(row('asked')).toContainText('Asked Ruth at 21:40.');
+	await expect(row('asked')).toContainText('· Asked Ruth 21:40');
 	expect(await buttons('hidden-mine')).toEqual(['Show it again']);
 	await expect(row('hidden-mine')).toHaveCSS('border-top-style', 'dashed');
-	await expect(row('skipped')).toContainText('Skipped tonight');
+	await expect(row('skipped')).toContainText('Skipped');
 	expect(await buttons('skipped')).toEqual([]);
-	await expect(row('box-guest').locator('.why')).toContainText("This is the box's job");
-	await expect(row('details').locator('details summary')).toHaveText('Details');
+	// R5-71: the row head is the disclosure, and the reason opens in place under it.
+	await expect(row('box-guest').locator('details summary')).toHaveAccessibleName('Making new songs, details');
+	await expect(row('details').locator('details summary')).toHaveAccessibleName('The TV is connected, details');
 	// Offline: both server actions wait with their reason; Skip for tonight is the room's, a server write (#2684).
 	const offline = row('offline');
 	await expect(offline.getByRole('button', { name: 'Play a test song' })).toBeDisabled();
@@ -165,7 +168,6 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	const skip = offline.getByRole('button', { name: 'Skip for tonight' });
 	await expect(skip).toBeDisabled();
 	await expect(skip).toHaveAccessibleDescription("Changes wait until you're back.");
-	await expect(offline).toContainText('Last checked 21:40.');
 	// Needs you offline: both answers wait, and each says why (H-04 §5, C-BTN-02).
 	const heard = row('needs-you-offline');
 	for (const name of ['Yes, I heard it', 'No, play it again']) {
@@ -178,7 +180,9 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	expect(await buttons('tv-dropped')).toEqual([]);
 });
 
-test('C12 keyboard path: each row top to bottom, its buttons left to right, then Details', async ({ page }) => {
+test('C12 keyboard path: each row top to bottom, its head (Details) first, then its buttons left to right', async ({
+	page
+}) => {
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false }, 'C12');
 	await page.locator('[data-case="ready"]').click({ position: { x: 1, y: 1 } });
 	const order: string[] = [];
@@ -187,15 +191,16 @@ test('C12 keyboard path: each row top to bottom, its buttons left to right, then
 		order.push(
 			await page.evaluate(() => {
 				const a = document.activeElement as HTMLElement;
-				return `${a.closest<HTMLElement>('[data-case]')?.dataset.case}:${a.textContent?.trim()}`;
+				const name = a.getAttribute('aria-label') ?? a.textContent?.trim();
+				return `${a.closest<HTMLElement>('[data-case]')?.dataset.case}:${name}`;
 			})
 		);
 	}
 	expect(order.slice(0, 6)).toEqual([
 		'not-ready:Play a test song',
 		'not-ready:Skip for tonight',
+		'details:The TV is connected, details',
 		'details:Pair the TV',
-		'details:Details',
 		'details:Open Screens',
 		'needs-you:Yes, I heard it'
 	]);

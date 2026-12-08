@@ -46,13 +46,13 @@ test.describe('previewed', () => {
 
 		await lock(alex, ['skip']);
 		await expect(ana.locator(CARD)).toContainText('Alex is the host');
-		await expect(ana.locator(CARD)).toContainText('Locked: skip. Everything else is open.');
+		await expect(ana.locator(CARD)).toContainText('Locked: skip');
 		await expect(ana.locator(CARD).getByRole('button', { name: 'Ask Alex' })).toBeVisible();
 		await ana.locator(CARD).getByRole('button', { name: 'Ask Alex' }).click();
 		await expect(ana.getByText(/^Asked Alex\./)).toBeVisible();
 
 		await lock(alex, [], true);
-		await expect(ana.locator(CARD)).toContainText('Ready for tonight stays open');
+		await expect(ana.locator(CARD)).toContainText(en.host.locked.allPlate);
 
 		await alex.goto('/room');
 		const me = alex.locator(CARD);
@@ -157,7 +157,7 @@ test.describe('previewed', () => {
 	});
 
 	// The shell's offline fieldset (C-04 §3.1; the #2595 review): room actions wait, the area rows still open.
-	test('C-01-AT-11: offline, S-01 shows, every check row is dashed with Last checked, room actions wait, areas open', async ({
+	test('C-01-AT-11: offline, S-01 shows, every check row is dashed, room actions wait, areas open', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ed');
@@ -178,11 +178,9 @@ test.describe('previewed', () => {
 		).toBeDisabled();
 		const rows = page.locator(`${CHECKS} [data-check]`);
 		expect(await rows.count()).toBeGreaterThan(0);
-		// Every row is dashed; a Ready row in the compact list has no line (H-04 §3), so the others end Last checked.
+		// Every row is dashed; lean, offline adds no line of its own (the banner says it).
 		for (const r of await rows.all()) await expect(r).toHaveAttribute('data-dashed', '');
-		const lined = page.locator(`${CHECKS} [data-check]:not([data-look="ready"]) p.line`);
-		expect(await lined.count()).toBeGreaterThan(0);
-		for (const l of await lined.all()) await expect(l).toHaveText(/ Last checked \d\d:\d\d\.$/);
+		await expect(page.locator(CHECKS)).not.toContainText('Last checked');
 		await row(page, en.room.areas.turns).click();
 		await expect(page).toHaveURL(/\/room\/turns$/);
 		await page.context().setOffline(false);
@@ -412,5 +410,21 @@ test.describe('previewed', () => {
 		await ana.locator('[data-region="areas-box"]').getByRole('link', { name: en.you.help.adminLabel }).click();
 		await expect(door.getByRole('link', { name: en.you.help.openAdmin })).toBeVisible();
 		await expect(ana).toHaveURL(/\/room\/turns$/);
+	});
+
+	// As G-36-AT-07: the split list's admin row is a document load of /admin (its own bundle, AR-03), never a client
+	// route, whenever its href is followed rather than the door (its click handler gone, as a copy without it).
+	test("The box: the split list's admin row loads /admin as a document (data-sveltekit-reload)", async ({ world }) => {
+		const ana = await world.openPhone('Ana');
+		await ana.setViewportSize({ width: 1280, height: 800 });
+		await ana.goto('/room/turns');
+		const link = ana.locator('[data-region="areas-box"]').getByRole('link', { name: en.you.help.adminLabel });
+		await expect(link).toHaveAttribute('href', '/admin');
+		await expect(link).toHaveAttribute('data-sveltekit-reload', '');
+		// A clone keeps the attributes and drops the door's click handler, so SvelteKit's router decides the load.
+		await link.evaluate((a) => a.replaceWith(a.cloneNode(true)));
+		const doc = ana.waitForRequest((r) => new URL(r.url()).pathname === '/admin' && r.resourceType() === 'document');
+		await link.click();
+		await doc;
 	});
 });

@@ -30,7 +30,6 @@ const check = (id: Check['id'], over: Partial<Check> = {}): Check => ({
 const ctx = (over: Partial<CheckContext> = {}): CheckContext => ({
 	hiddenMine: () => false,
 	tvDown: false,
-	offline: false,
 	nameOf: (id) => (id === 'sam' ? 'Sam' : 'Someone'),
 	...over
 });
@@ -42,7 +41,7 @@ test('H-04 §3: the phone lists six checks in its order and never screens', () =
 	expect(CHECK_ORDER).not.toContain('screens');
 });
 
-test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipped tonight, offline, TV down', () => {
+test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipped tonight, TV down', () => {
 	expect(hhmm(AT)).toBe('21:40');
 	// The wire's `name` is a copy key; the row reads the phone's own words.
 	expect(toView(check('join', { name: 'room.check.join.name' }), ctx()).name).toBe('Phones can join');
@@ -50,24 +49,26 @@ test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipp
 		check('make', { state: 'not-ready', askedAdmin: { by: { singerId: 'sam' }, at: AT, admin: 'Ruth' } }),
 		ctx()
 	);
-	expect(asked.line).toBe('make line Asked Ruth at 21:40.');
+	// Lean (R5-71): the pill is the status, the line only what's wrong, and the reason opens under the row.
+	expect(asked.line).toBe('make line · Asked Ruth 21:40');
 	expect(asked.askedAdmin).toEqual({ by: 'Sam', at: '21:40' });
-	expect(asked.details).toBe("This is the box's job, so the box's admin fixes it.");
+	expect(asked.details).toBe(p.make.detail);
 	const anon = toView(
 		check('make', { state: 'not-ready', askedAdmin: { by: { singerId: 'sam' }, at: AT, admin: null } }),
 		ctx({ boxAdmin: 'Ruth' })
 	);
-	expect(anon.line).toBe("make line Asked the box's admin at 21:40.");
-	expect(anon.details).toBe("This is the box's job, so Ruth, the box's admin, fixes it.");
+	expect(anon.line).toBe("make line · Asked the box's admin 21:40");
 	const mine = toView(check('test', { state: 'not-ready' }), ctx({ hiddenMine: () => true }));
-	expect(mine).toMatchObject({ hiddenFor: 'me', line: 'Hidden on your phone. test line' });
+	expect(mine).toMatchObject({ hiddenFor: 'me', line: 'Hidden here · test line' });
 	const skipped = toView(
 		check('test', { state: 'not-ready', hiddenForRoom: { by: { singerId: 'sam' }, at: AT } }),
 		ctx({ hiddenMine: () => true })
 	);
-	// Skipped for the room wins over this phone's own hide.
-	expect(skipped).toMatchObject({ hiddenFor: 'room', line: 'Skipped for tonight. test line' });
-	expect(toView(check('sound'), ctx({ offline: true })).line).toBe('sound line Last checked 21:40.');
+	// Skipped for the room wins over this phone's own hide; the Skipped pill says it.
+	expect(skipped).toMatchObject({ hiddenFor: 'room', line: '' });
+	// A Ready row has no line, and the TV's pairing sentence is its details.
+	expect(toView(check('sound'), ctx()).line).toBe('');
+	expect(toView(check('tv', { state: 'not-ready' }), ctx())).toMatchObject({ line: '', details: 'tv line' });
 	const down = toView(check('tv', { fix: { label: 'Pair', action: 'tv.pair' } }), ctx({ tvDown: true }));
 	expect(down).toMatchObject({ state: 'not-ready', line: p.tv.down });
 	expect(down.fix).toBeUndefined();

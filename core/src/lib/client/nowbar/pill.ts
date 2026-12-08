@@ -7,7 +7,8 @@ export interface PillInput {
 	/** The song on stage; while offline, the last one the phone knew. */
 	now: NowView | null;
 	me: MyStatus;
-	room: { started: boolean; toFix: number };
+	/** `onHub`: Room settings itself (C-01), whose checks say the count, so the bar's line 2 stays empty (R5-70). */
+	room: { started: boolean; toFix: number; onHub?: boolean };
 	paused: boolean;
 	connection: 'online' | 'reconnecting' | 'back';
 	tv: 'ok' | 'reconnecting';
@@ -82,7 +83,8 @@ export function pill(p: PillInput): Pill {
 	let line2: PillLine;
 	if (offline) line2 = { strong: n.reconnecting, rest: inLine && me.place ? t.state.conn.pillPlace(me.place) : '' };
 	else if (tvDown) line2 = split(n.tvReconnecting);
-	else if (pre) line2 = { strong: p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
+	else if (pre)
+		line2 = { strong: p.room.onHub ? '' : p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
 	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
 	// No dead ends (D-11, D-12): a next turn whose song can't be made says so, never "You're next".
 	else if (problem) line2 = { strong: problem === 'failed' ? n.cantMake : n.held, rest: '' };

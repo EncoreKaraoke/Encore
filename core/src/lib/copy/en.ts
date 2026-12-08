@@ -534,19 +534,17 @@ export const en = {
 			titleSplit: 'Ready for tonight'
 		},
 		hostCard: {
-			noneTitle: 'No host: everyone can change these.',
-			noneBody: ' Every change has Undo, and the TV says who did it.',
+			noneTitle: 'No host',
 			take: 'Take host',
 			meTitle: "You're the host",
-			meLocked: (n: number) => `${n} locked · open Host controls`,
-			meNone: 'Nothing locked yet · open Host controls',
+			meLocked: (n: number) => `${n} locked`,
+			meNone: 'Nothing locked',
 			otherTitle: (host: string) => `${host} is the host`,
-			quiet: (host: string, n: number) => `${host}'s phone is quiet: locks lift in ${n} min. `,
+			quiet: (n: number) => `Locks lift in ${n} min`,
 			// `locks` in ROOM_CONTROLS order, joined with ", " as the prototype does (not Intl.ListFormat).
-			lockedSome: (locks: RoomControl[]) =>
-				`Locked: ${locks.map((c) => CONTROL[c]).join(', ')}. Everything else is open.`,
+			lockedSome: (locks: RoomControl[]) => `Locked: ${locks.map((c) => CONTROL[c]).join(', ')}`,
 			what: (c: RoomControl) => CONTROL[c],
-			nothing: 'Nothing is locked: everyone can still change everything.'
+			nothing: 'Nothing locked'
 		},
 		areas: {
 			group: {
@@ -557,35 +555,26 @@ export const en = {
 				moments: "Tonight's moments",
 				box: 'The box'
 			},
+			// Lean (#3548): the rows are label and value; only paused phases keep a helper.
 			ready: 'Ready for tonight',
-			readyHintFix: 'Each check with its fix',
-			readyHintOk: 'Every check is ready',
 			readyTag: 'Ready',
 			turns: 'Turns',
-			turnsHint: 'Who can skip, songs per guest, quiet phones',
 			skipAnyone: 'Anyone',
 			skipSinger: 'Only the singer',
 			phases: 'Night phases',
-			phasesAuto: 'Switch on their own, with a prompt first',
-			phasesManual: 'Auto paused: pick one',
+			phasesManual: 'Auto paused',
 			phase: (p: Phase) => PHASE[p],
-			people: 'People in the room',
-			peopleHint: "Who's here and away; remove someone",
+			people: 'People',
 			peopleValue: (n: number, m: number) => `${n} here${m ? `, ${m} away` : ''}`,
 			crates: 'Crates',
-			cratesHint: 'Make, edit and feature collections',
 			lyrics: 'TV look: lyrics',
-			lyricsHint: 'Size, style and timing of the words',
 			behind: 'Behind the lyrics',
-			behindHint: 'What the TV shows behind the words',
 			behindValue: { beat: 'Song colours', one: 'One colour', viz: 'Visualizer' },
 			onScreen: 'On screen',
-			onScreenHint: "Progress, who's next, cheers, join QR",
 			sound: 'Sound and output',
-			soundHint: 'Where sound plays, test sound',
 			soundValue: { tv: 'TV speakers', soundbar: 'Soundbar', box: "Box's speaker" },
 			screens: 'Screens',
-			screensHint: 'The TV and extra screens',
+			// The Screens row's tag: the row already says "Screens" (less text beats the prototype's "N screens").
 			outOfSync: (n: number) => `${n} out of sync`,
 			featureCrate: 'Feature a crate',
 			showNight: 'Show the night',
@@ -594,8 +583,7 @@ export const en = {
 			showNightEmpty: 'After the first song',
 			showNightOn: 'On the TV now',
 			showNightFailed: "Couldn't show it · Try again",
-			endNight: 'End the night',
-			endNightHint: 'TV finale, then everyone gets their night'
+			endNight: 'End the night'
 		},
 		shell: {
 			back: 'Back',
@@ -901,21 +889,23 @@ export const en = {
 			tv: {
 				name: 'The TV is connected',
 				ok: (screen: string) => `${screen} is showing the party.`,
-				not: (address: string) =>
-					`The TV isn't showing the party yet. Open ${address}/tv on the TV, then pair it from Screens.`,
-				down: 'The TV lost its connection. The line still works; reload the TV from Screens.',
+				// Lean: the phone shows this under the row's Details, not as its line (the Not ready pill says it).
+				not: (address: string) => `Open ${address}/tv on the TV, then pair it from Screens.`,
+				down: 'Lost connection',
 				fix: 'Pair the TV'
 			},
 			sound: {
 				name: 'Sound plays on the TV',
 				ok: 'You heard the test sound.',
-				not: 'Did you hear the test sound on the TV?',
+				not: 'Did you hear it?',
 				fix: 'Play it again'
 			},
 			join: {
 				name: 'Phones can join',
 				ok: 'Phones on this wifi can open the party.',
+				// C-09's Add a screen note; the check row has no line of its own (lean) and opens `ask` under Details.
 				not: "Phones can't open the party yet. The box's admin can switch it to the safe address.",
+				ask: "The box's admin can switch it to the safe address.",
 				// DL-BLD-55: plain http never turns the check red; the admin reads this under Details.
 				detail: 'Phones join over plain http. Some phone features (like buzzing) may not work.'
 			},
@@ -926,18 +916,18 @@ export const en = {
 					min === null
 						? 'New songs from online can be made here.'
 						: `New songs from online take about ${min} min to get ready.`,
-				not: "Can't make new songs right now. Ready songs still play.",
+				not: 'Ready songs still play',
 				detail: "The box isn't making songs: nothing is splitting voices or timing lyrics on it."
 			},
 			space: {
 				name: 'Room for new songs',
 				ok: (gb: string, n: number) => `${gb} GB free: room for about ${n} more songs.`,
-				not: (gb: string) => `Only ${gb} GB free. New songs can’t be saved soon.`
+				not: (gb: string) => `${gb} GB free`,
+				detail: 'New songs can’t be saved soon.'
 			},
 			test: {
 				name: 'A test song plays',
 				ok: (title: string) => `${title} played on the TV with lyrics.`,
-				not: 'Play one short song to check lyrics and sound.',
 				fix: 'Play a test song'
 			},
 			pill: {
@@ -945,40 +935,41 @@ export const en = {
 				notReady: 'Not ready',
 				needsYou: 'Needs you',
 				checking: 'Checking…',
-				skipped: 'Skipped tonight'
+				skipped: 'Skipped'
 			},
 			heard: 'Yes, I heard it',
 			playAgain: 'No, play it again',
 			ask: (who: string) => `Ask ${who}`,
-			asked: (who: string, at: string) => ` Asked ${who} at ${at}.`,
-			askedAnon: (at: string) => ` Asked the box's admin at ${at}.`,
-			hiddenMine: 'Hidden on your phone. ',
-			skippedLine: (not: string) => `Skipped for tonight. ${not}`,
-			lastChecked: (at: string) => ` Last checked ${at}.`,
-			boxJob: (who: string) => `This is the box's job, so ${who} fixes it.`,
+			// Each joins the row's line with " · " (lean): the pill is the status, the line only what's wrong.
+			asked: (who: string, at: string) => `Asked ${who} ${at}`,
+			askedAnon: (at: string) => `Asked the box's admin ${at}`,
+			hiddenMine: 'Hidden here',
+			/** The row head's name when it opens the check's Details (R5-71). */
+			detailsLabel: (name: string) => `${name}, details`,
+			/** The kit's DetailsRow gallery label. */
 			details: 'Details',
 			skipTonight: 'Skip for tonight',
-			hideMine: 'Hide on my phone',
+			hideMine: 'Hide',
+			hideMineLabel: 'Hide on my phone',
 			showAgain: 'Show it again',
 			open: (area: string) => `Open ${area}`
 		},
 		// H-03 / H-04 §8: the next step above the checks, before the party and once it's on
 		next: {
-			onToFixSub: 'The party is on. Fix these when you can.',
-			allOkTitle: "The party's on.",
-			allOkBody: ' Every check is ready.',
-			toFix: (n: number) => `Ready for tonight: ${n} to fix`,
-			blockedReason: { before: 'The TV and ', after: ' must be ready before guests can come in.' },
+			// Lean (#3548): no reason lines; the gating rule is the checks' (i) (`checks.details`).
+			toFix: (n: number) => `${n} to fix`,
 			startAnyway: 'Start the party anyway',
-			anywayReason: 'The TV and joining are ready, so guests can come in. The rest can wait.',
 			start: 'Start the party',
-			startReason: 'Every check is ready. The TV will show the join QR.',
 			starting: 'Starting…'
 		},
 		checks: {
 			heading: 'Ready for tonight',
-			subBefore: 'Only the TV and joining must be ready',
-			subStarted: 'Checks keep running all night',
+			// R5-69: shown only once nothing is left to fix; before that the "N to fix" button says it.
+			count: (ok: number, total: number) => `${ok} of ${total}`,
+			/** The heading's (i), and what it opens. */
+			howLabel: 'How checks work',
+			details:
+				'Guests can come in once the TV and Phones can join are ready. The rest can wait. Checks keep running all night.',
 			readyFold: (n: number) => `${n} ready`
 		},
 		// C-08 Screens (§8)
@@ -1156,8 +1147,7 @@ export const en = {
 			plateBody: (host: string, what: string) => `${host} locked ${what}. You can look, not change. Ask ${host}.`,
 			plateQuiet: (host: string, label: string, n: number) =>
 				`${host}'s phone is quiet. ${label} opens to everyone in ${n} min.`,
-			allPlate: (host: string) =>
-				`${host} locked every room control. Ready for tonight stays open: anyone can run its checks or ask the box's admin.`,
+			allPlate: 'Everything locked',
 			tag: 'Locked',
 			by: (host: string) => `Locked by ${host}`,
 			aria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`
@@ -1676,11 +1666,11 @@ export const en = {
 		},
 		check: {
 			ready: (name: string) => `${name}: ready`,
-			skipped: (name: string) => `Skipped for tonight: ${name.toLowerCase()}.`,
-			hiddenMine: "Hidden on your phone. It's still not ready for the room.",
+			skipped: 'Skipped for tonight',
+			hiddenMine: 'Hidden on your phone',
 			asked: (who: string, first?: string) => `Asked ${who}. It shows on ${first ? `${first}'s` : 'their'} Admin home.`
 		},
-		party: { started: "The party's on. The TV shows the join QR." },
+		party: { started: "The party's on" },
 		night: { picFailed: "Couldn't save the picture · Try again", picSaved: 'Saved to your photos.' },
 		// G-37 §8: after each of the three exits.
 		you: {

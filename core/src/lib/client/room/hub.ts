@@ -50,8 +50,8 @@ export function hostCardOf(
 		kind: 'other',
 		title: c.otherTitle(name),
 		name,
-		quiet: away === null ? '' : c.quiet(name, away),
-		line: host.all ? t.host.locked.allPlate(name) : locks.length ? c.lockedSome(locks) : c.nothing,
+		quiet: away === null ? '' : c.quiet(away),
+		line: host.all ? t.host.locked.allPlate : locks.length ? c.lockedSome(locks) : c.nothing,
 		// "Ask Alex" asks about the first lock, else about being the host (D-40 `control`).
 		ask: locks[0] ?? 'host'
 	};
@@ -92,20 +92,21 @@ export function areaValues(
 	const sound = checkTag(room, 'sound');
 	return {
 		'/room': {
-			helper: toFix ? a.readyHintFix : a.readyHintOk,
 			tag: toFix ? { variant: 'warn', label: t.room.sheet.toFix(toFix) } : { variant: 'ok', label: a.readyTag }
 		},
-		'/room/turns': { helper: a.turnsHint, value: s.whoCanSkip === 'singer' ? a.skipSinger : a.skipAnyone },
-		'/room/phases': { helper: room.phaseMode === 'manual' ? a.phasesManual : a.phasesAuto, value: a.phase(room.phase) },
-		'/room/people': { helper: a.peopleHint, value: a.peopleValue(here, away) },
+		'/room/turns': { value: s.whoCanSkip === 'singer' ? a.skipSinger : a.skipAnyone },
+		'/room/phases': {
+			...(room.phaseMode === 'manual' && { helper: a.phasesManual }),
+			value: a.phase(room.phase)
+		},
+		'/room/people': { value: a.peopleValue(here, away) },
 		// shortcut: no crate count until the crates pages (C-12) cache `GET /api/room/crates` (#3528).
-		'/room/crates': { helper: a.cratesHint },
-		'/room/tv/lyrics': { helper: a.lyricsHint },
-		'/room/tv/behind': { helper: a.behindHint, value: a.behindValue[s.tvBehind] },
-		'/room/tv/screen': { helper: a.onScreenHint },
-		'/room/sound': { helper: a.soundHint, ...(sound ? { tag: sound } : { value: a.soundValue[s.audioOutput] }) },
+		'/room/crates': {},
+		'/room/tv/lyrics': {},
+		'/room/tv/behind': { value: a.behindValue[s.tvBehind] },
+		'/room/tv/screen': {},
+		'/room/sound': sound ? { tag: sound } : { value: a.soundValue[s.audioOutput] },
 		'/room/screens': {
-			helper: a.screensHint,
 			...(tv
 				? { tag: tv }
 				: behind

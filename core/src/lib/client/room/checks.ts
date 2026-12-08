@@ -18,28 +18,37 @@ export interface CheckContext {
 	/** On this phone's "Hide on my phone" list for tonight. */
 	hiddenMine: (id: CheckId) => boolean;
 	tvDown: boolean;
-	offline: boolean;
 	/** First name of whoever asked (`askedAdmin.by`). */
 	nameOf: (singerId: string) => string;
 	/** `party.room.boxAdmin?.firstName`: who a box check's Ask goes to. */
 	boxAdmin?: string;
 }
 
-/** H-04 §4 `toView`: the server's base line, then what this phone adds, in the spec's order. */
+const dot = (...parts: string[]) => parts.filter(Boolean).join(' · ');
+
+/** H-04 §4 `toView`: the server's base line, then what this phone adds, in the spec's order. Lean: the pill is the
+ *  status, so a line only says what's wrong (Not ready, Needs you), and offline adds nothing (the banner says it). */
 export function toView(c: Check, x: CheckContext): CheckView {
 	const p = t.room.check;
 	const notReady = c.state === 'not-ready';
 	const mine = notReady && !c.hiddenForRoom && x.hiddenMine(c.id);
 	const down = c.id === 'tv' && x.tvDown;
-	let line = down ? p.tv.down : c.hiddenForRoom ? p.skippedLine(c.line) : c.line;
+	// The TV's not-ready sentence is how to pair it, so it opens under the row's Details instead.
+	const told = (c.state === 'needs-you' || notReady) && !c.hiddenForRoom && c.id !== 'tv' ? c.line : '';
+	let line = down ? p.tv.down : told;
 	if (c.askedAdmin && notReady)
-		line += c.askedAdmin.admin
-			? p.asked(c.askedAdmin.admin, hhmm(c.askedAdmin.at))
-			: p.askedAnon(hhmm(c.askedAdmin.at));
-	if (mine) line = p.hiddenMine + line;
-	if (x.offline) line += p.lastChecked(hhmm(c.lastChecked));
-	const who = x.boxAdmin ? `${t.box.adminWho(x.boxAdmin)},` : t.box.adminWho();
-	const details = c.state === 'ready' ? undefined : c.box ? p.boxJob(who) : c.details;
+		line = dot(
+			line,
+			c.askedAdmin.admin ? p.asked(c.askedAdmin.admin, hhmm(c.askedAdmin.at)) : p.askedAnon(hhmm(c.askedAdmin.at))
+		);
+	if (mine) line = dot(p.hiddenMine, line);
+	const DETAILS: Partial<Record<CheckId, string>> = {
+		tv: down ? undefined : c.line,
+		join: p.join.ask,
+		make: p.make.detail,
+		space: p.space.detail
+	};
+	const details = notReady ? DETAILS[c.id] || undefined : undefined;
 	// A box check's one fix is asking its admin (R4B-08); a dropped TV's is the Open Screens link (H-04 §5).
 	const fix = down
 		? undefined

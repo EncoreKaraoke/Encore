@@ -9,7 +9,7 @@
 	export interface NowPillProps {
 		now: NowView | null;
 		me: MyStatus;
-		room: { started: boolean; toFix: number };
+		room: { started: boolean; toFix: number; onHub?: boolean };
 		paused: boolean;
 		connection: 'online' | 'reconnecting' | 'back';
 		tv: 'ok' | 'reconnecting';

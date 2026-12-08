@@ -39,11 +39,12 @@ test.describe('previewed', () => {
 		await page.goto('/room');
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(rowOf(page, 'make')).toContainText(p.make.not);
-		const next = page.locator(NEXT).getByRole('button', { name: /^Ready for tonight: \d+ to fix/ });
+		const next = page.locator(NEXT).getByRole('button', { name: /^\d+ to fix$/ });
 		await expect(next).toBeInViewport({ ratio: 1 });
 		expect(await page.evaluate(() => scrollY)).toBe(0);
 		await expect(page.locator(CHECKS).getByRole('heading', { name: en.room.checks.heading })).toBeVisible();
-		await expect(page.locator(CHECKS)).toContainText(en.room.checks.subStarted);
+		// Lean (R5-71): the gating rule is the heading's (i), not a sub line.
+		await expect(page.locator(CHECKS).getByRole('button', { name: en.room.checks.howLabel })).toBeVisible();
 		await shot(page, 'h04-320-130');
 		await next.click();
 		const focused = page.locator(`${CHECKS} [data-check] :focus`);
@@ -66,7 +67,7 @@ test.describe('previewed', () => {
 		const before = await count(ana);
 		const writes = checkWrites(ana);
 		await make.getByRole('button', { name: p.hideMine }).click();
-		await expect(make).toContainText(`${p.hiddenMine}${p.make.not}`);
+		await expect(make).toContainText(`${p.hiddenMine} · ${p.make.not}`);
 		await expect(make.getByRole('button', { name: p.showAgain })).toBeFocused();
 		await expect.poll(() => count(ana)).toBe(before - 1);
 		expect(await count(bo)).toBe(before);
@@ -94,7 +95,8 @@ test.describe('previewed', () => {
 		await make.getByRole('button', { name: p.skipTonight }).click();
 		expect((await put).postDataJSON()).toEqual({ hidden: true });
 		await expect(make).toContainText(p.pill.skipped);
-		await expect(make).toContainText(p.skippedLine(p.make.not));
+		// Lean: the Skipped pill says it; the row has no line.
+		await expect(make.locator('p.line')).toHaveCount(0);
 		await expect(rowOf(bo, 'make')).toContainText(p.pill.skipped);
 		await shot(alex, 'h04-390-skipped');
 		const undo = alex.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/room/checks/make/hidden'));
@@ -116,7 +118,7 @@ test.describe('previewed', () => {
 		await post;
 		await expect(page.getByText(en.toast.check.asked(en.box.adminWho()))).toBeVisible();
 		await expect(make).toContainText(p.pill.notReady);
-		await expect(make.locator('p.line')).toHaveText(/ Asked the box's admin at \d\d:\d\d\.$/);
+		await expect(make.locator('p.line')).toHaveText(/ · Asked the box's admin \d\d:\d\d$/);
 		await expect(ask).toHaveCount(0);
 	});
 
@@ -142,9 +144,7 @@ test.describe('previewed', () => {
 		);
 	});
 
-	test('H-04-AT-10: offline, rows are dashed with Last checked, Ask waits and says why, Hide still works', async ({
-		world
-	}) => {
+	test('H-04-AT-10: offline, rows are dashed, Ask waits and says why, Hide still works', async ({ world }) => {
 		const page = await world.openPhone('Ed');
 		await start(page);
 		await page.goto('/room');
@@ -152,7 +152,8 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		const make = rowOf(page, 'make');
 		await expect(make).toHaveAttribute('data-dashed', '', { timeout: 10_000 });
-		await expect(make.locator('p.line')).toHaveText(/ Last checked \d\d:\d\d\.$/);
+		// Lean: offline adds no Last checked; the connection banner says it.
+		await expect(make.locator('p.line')).toHaveText(p.make.not);
 		const ask = make.getByRole('button', { name: p.ask(en.box.adminWho()) });
 		await expect(ask).toBeDisabled();
 		await expect(ask).toHaveAccessibleDescription(en.state.conn.wait);

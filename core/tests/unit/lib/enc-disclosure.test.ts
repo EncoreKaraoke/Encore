@@ -98,6 +98,11 @@ describe('P1 info popover', () => {
 		expect(out).toContain(`aria-describedby="${pop}">Guide voice</span>`);
 		expect(out).toMatch(new RegExp(`id="${pop}" role="note" hidden[^>]*>The singer, quietly underneath yours.<`));
 	});
+
+	test("a spec's own name for the (i) wins over About {label}", () => {
+		const out = html(InfoPop, { label: 'Ready for tonight', about: 'How checks work', text: 'Checks keep running.' });
+		expect(attr(out.match(/<button\b[^>]*>/)?.[0] ?? '', 'aria-label')).toBe('How checks work');
+	});
 });
 
 describe('P2 details row', () => {

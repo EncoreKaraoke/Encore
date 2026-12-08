@@ -68,7 +68,8 @@ function sound(f: CheckFacts): Body {
 }
 
 function join(f: CheckFacts): Body {
-	if (!f.joinAddress) return notReady(c.join.not);
+	// Lean: no line; the Not ready pill says it, and the phone opens `join.ask` under the row's Details.
+	if (!f.joinAddress) return notReady('');
 	return ready(c.join.ok, f.joinHttps ? undefined : c.join.detail);
 }
 
@@ -105,7 +106,7 @@ function space(f: CheckFacts): Body {
 
 function test(f: CheckFacts): Body {
 	if (f.lastPlayed) return ready(c.test.ok(f.lastPlayed.title));
-	return notReady(c.test.not, { fix: { label: c.test.fix, action: 'test.play' } });
+	return notReady('', { fix: { label: c.test.fix, action: 'test.play' } });
 }
 
 // shortcut: screens in step is D-41 (ENC-API-141); with one TV it is always ready, and the phone never lists it.

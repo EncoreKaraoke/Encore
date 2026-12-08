@@ -12,6 +12,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 
 	let {
@@ -74,11 +75,22 @@
 </script>
 
 <li class="chk" data-check={check.id} data-look={look} data-dashed={offline || mine ? '' : undefined}>
-	<div class="head">
+	{#snippet head()}
 		<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />
 		<strong class="name">{check.name}</strong>
-	</div>
-	{#if look !== 'ready'}
+	{/snippet}
+	{#if check.details && look !== 'ready'}
+		<!-- R5-71 (lean P2): the row head is the disclosure, the reason opens in place under it; no Details button. -->
+		<details class="details">
+			<summary class="head" aria-label={p.detailsLabel(check.name)}
+				>{@render head()}<Back class="chev" aria-hidden="true" /></summary
+			>
+			<p>{check.details}</p>
+		</details>
+	{:else}
+		<div class="head">{@render head()}</div>
+	{/if}
+	{#if check.line && look !== 'ready'}
 		<p class="line">{check.line}</p>
 	{/if}
 	{#if check.state === 'needs-you'}
@@ -116,20 +128,11 @@
 					size="mini"
 					disabled={offline && hide.scope === 'room'}
 					disabledReason={hide.scope === 'room' ? wait : undefined}
+					aria-label={hide.label === p.hideMine ? p.hideMineLabel : undefined}
 					onclick={() => onhide(hide.scope)}>{hide.label}</Button
 				>
 			{/if}
 		</div>
-	{/if}
-	{#if check.details && look !== 'ready'}
-		{#if box}
-			<p class="why"><Info aria-hidden="true" />{check.details}</p>
-		{:else}
-			<details class="details">
-				<summary>{p.details}</summary>
-				<p>{check.details}</p>
-			</details>
-		{/if}
 	{/if}
 	{#if more}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed Room settings route. -->
@@ -180,12 +183,14 @@
 		overflow-wrap: anywhere;
 	}
 	.line,
-	.why,
 	.details p {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;
+	}
+	.details p {
+		margin-block-start: var(--enc-space-xs);
 	}
 	.twin {
 		display: flex;
@@ -195,18 +200,6 @@
 	.twin > :global(*) {
 		flex: 1 1 10rem;
 	}
-	.why {
-		display: flex;
-		gap: var(--enc-space-2xs);
-		align-items: flex-start;
-	}
-	/* The prototype's `.boxjob svg`: the small icon, at the first line. */
-	.why :global(svg) {
-		flex: none;
-		inline-size: var(--enc-size-icon-xs);
-		block-size: var(--enc-size-icon-xs);
-		margin-block-start: var(--enc-space-3xs);
-	}
 	.more {
 		display: flex;
 		align-items: center;
@@ -215,13 +208,36 @@
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-primary);
 	}
+	/* The prototype's `.detr`: the whole head is the summary, a chevron at its end that turns when open. */
+	/* The head draws at the prototype's height; its tap box reaches into the row's padding and gap, ≥ tap-min. */
 	.details summary {
-		display: flex;
-		align-items: center;
-		min-block-size: var(--enc-size-tap-min);
-		font-size: var(--enc-font-size-phone-small);
-		font-weight: var(--enc-font-weight-semibold);
-		color: var(--enc-color-text-primary);
+		padding-block: var(--enc-space-xs);
+		margin-block: calc(-1 * var(--enc-space-xs));
 		cursor: pointer;
+		list-style: none;
+	}
+	.details summary::-webkit-details-marker {
+		display: none;
+	}
+	.details :global(.chev) {
+		flex: none;
+		margin-inline-start: auto;
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+		color: var(--enc-color-text-secondary);
+		transform: scaleX(-1);
+		transition: transform var(--enc-motion-duration-ui);
+	}
+	.details[open] :global(.chev) {
+		transform: rotate(-90deg);
+	}
+	/* Reduced motion (the OS's or G-35's): the chevron turns without the sweep. */
+	@media (prefers-reduced-motion: reduce) {
+		.details :global(.chev) {
+			transition: none;
+		}
+	}
+	:global(html[data-motion='reduce']) .details :global(.chev) {
+		transition: none;
 	}
 </style>

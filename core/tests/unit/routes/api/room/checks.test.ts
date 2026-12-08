@@ -241,7 +241,7 @@ test('the sound check: test plays the chime and asks, heard answers; no TV is st
 	expect(chimes).toEqual(['ok']);
 	expect(byId(await checksOf(ana.cookies)).get('sound')).toMatchObject({
 		state: 'needs-you',
-		line: 'Did you hear the test sound on the TV?',
+		line: 'Did you hear it?',
 		fix: { action: 'sound.heard' }
 	});
 	expect((await soundHeard(ev(ana.cookies, 'POST', {}, { heard: 'yes' }))).status).toBe(400);
