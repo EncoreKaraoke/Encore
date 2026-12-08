@@ -470,11 +470,6 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
-// The Room pages lay out by their own column (`@container main`, C-04 §3.1), the prototype's by the window: with the
-// panel open at 1024 the page's column is the app's tablet page, in 16 px insets, and the prototype's wide one at
-// 22 px (at 1280 and 1440 the two agree).
-const ROOM_COLUMN =
-	"with the panel open the app lays the Room page out by its narrower column (the tablet page, 16 px insets, C-04 §3.1's `@container main`); the prototype by the window (the wide page, 22 px insets)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -593,8 +588,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma.
 	'H-04 Song maker off (box)': {
 		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
-		// It matches at 1280 since #3518; the nightly matrix's 1024 and 1440 keep the mark.
-		...splitKnown(`${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`, ['w1024', 'w1440'])
+		// It matches at 1280 since #3518 and at 1440 too (#2161's matrix run); the nightly matrix's 1024 keeps the mark.
+		...splitKnown(`${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`, ['w1024'])
 	},
 	// C-01's First run is H-03's state, with the same differences, at each split width.
 	'C-01 First run (H-03)': {
@@ -614,7 +609,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				['C-01 No host, 1 box problem', ['w1024']],
 				["C-01 You're the host", ['w1024', 'w1280']],
 				['C-01 Offline', undefined],
-				['H-04 All ready, party on', ['w1024', 'w1440']],
+				['H-04 All ready, party on', ['w1024']],
 				['H-04 Lock everything', ['w1024']]
 			] as const
 		).map(([k, at]) => [
@@ -1206,12 +1201,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [
 			...PANEL_VPS.map((vp) => [`${k} t130 @${vp}`, { why: H07_DIALOG }]),
 			[`${k} panel`, { why: H07_DIALOG }]
-		])
-	),
-	...Object.fromEntries(
-		['H-05 Who can skip: Only the singer', 'H-06 From Host controls'].map((k) => [
-			`${k} panel @w1024`,
-			{ why: ROOM_COLUMN }
 		])
 	),
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
