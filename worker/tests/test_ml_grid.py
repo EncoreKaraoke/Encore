@@ -371,6 +371,46 @@ def test_windowed_calls_reuse_the_passes_already_run_and_become_the_full_matrix_
     ml.clear_cache()
 
 
+def test_a_full_matrix_drops_the_partial_passes_it_supersedes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ml.clear_cache()
+    path, mono = _audio(tmp_path, 40.0)
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _p: mono.numpy())
+    aligner = _Rigged(_LocalModel())
+    aligner.emissions(str(path), "en", windows=[(1.0, 2.0)])
+    assert len(ml._PASSES) == 1
+    aligner.emissions(str(path), "en")
+    assert not ml._PASSES, "a full matrix leaves no partial passes behind"
+    ml.clear_cache()
+
+
+def test_passes_that_ran_are_kept_when_a_later_pass_of_the_same_call_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A retry after a fault on pass 1 runs pass 1 alone, not pass 0 again."""
+    ml.clear_cache()
+    path, mono = _audio(tmp_path, 40.0)
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _p: mono.numpy())
+
+    class _FailsSecond(_LocalModel):
+        def __call__(self, batch: Any) -> tuple[Any]:
+            if self.fed:
+                self.fed.append(-1)
+                raise RuntimeError("out of memory")
+            return super().__call__(batch)
+
+    windows = [(1.0, 2.0), (35.0, 36.0)]
+    with pytest.raises(InfraFault):
+        _Rigged(_FailsSecond()).emissions(str(path), "en", windows=windows)
+    model = _LocalModel()
+    got = _Rigged(model).emissions(str(path), "en", windows=windows)
+    assert len(model.fed) == 1, "only the pass that failed runs again"
+    ml.clear_cache()
+    assert torch.equal(got.log_probs, _Rigged(_LocalModel()).emissions(str(path), "en").log_probs)
+    ml.clear_cache()
+
+
 # ── the bounded, content-keyed cache ──────────────────────────────────────────────────────────────
 
 
