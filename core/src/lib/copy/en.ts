@@ -1869,7 +1869,6 @@ export const en = {
 			loginElsewhere: 'Log in on other phones',
 			changePw: 'Change password',
 			changePwHint: 'Signs out your other phones',
-			pwSet: 'Set',
 			signOut: 'Sign out other phones',
 			// R5-42: the disabled password row's reason, read with it; no footnote at rest.
 			keepFirst: 'Turn on Keep me on this phone first',

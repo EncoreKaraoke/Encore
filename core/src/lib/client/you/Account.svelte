@@ -146,7 +146,6 @@
 				control={{
 					kind: 'navigate',
 					href: '/you/account/password',
-					...(hasLogin ? { value: a.pwSet } : {}),
 					onnavigate: (e: MouseEvent) => void openPassword(e)
 				}}
 			/>

@@ -102,7 +102,7 @@ test.describe('previewed', () => {
 		await page.goto('/you/account');
 		await expect(plate(page)).toHaveText(a.stateLogin);
 		const change = page.locator(G31).getByRole('link', { name: new RegExp(a.changePw) });
-		await expect(change).toContainText(a.pwSet);
+		await expect(change).toContainText(a.changePwHint);
 		await shot(page, 'login');
 		// AT-07: Sign out other phones confirms, signs out, toasts; no history entry.
 		const before = await page.evaluate(() => history.length);

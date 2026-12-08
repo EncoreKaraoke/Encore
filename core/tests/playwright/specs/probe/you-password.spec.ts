@@ -128,7 +128,7 @@ test.describe('previewed', () => {
 		await expect(sheet(page)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/you\/account$/);
 		const change = page.locator('[data-screen="G-31"]').getByRole('link', { name: new RegExp(a.changePw) });
-		await expect(change).toContainText(a.pwSet);
+		await expect(change).toContainText(a.changePwHint);
 		// AT-10: one PUT carries it; no URL, no other body, no storage.
 		const carrying = seen.filter((s) => s.includes(PW));
 		expect(carrying).toHaveLength(1);

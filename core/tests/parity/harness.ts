@@ -835,6 +835,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
 	// layout, so the sheet is the prototype's height and its head lines up.
 	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
+	// Less text (#3685 review): the plate already says "Password set", so Change password shows no "Set" value.
+	'G-31 has login': { proto: [], app: [], protoDrop: ['a[data-go="password"] .val'] },
 	'C-24': C24,
 	'C-24 Locked ⋯ items / Room sheet 2': roomOver(C24)
 };

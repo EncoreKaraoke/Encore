@@ -2434,7 +2434,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 
 - **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
   kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password with "Set") and, with a login, Sign out other phones. The
+  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones. The
   plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
   the password row is disabled with no footnote (R5-42); it reads "Turn on Keep me on this phone first" as its
   description (SettingsRow's `disabled` and `describedBy`).
