@@ -119,6 +119,66 @@ test('#3678: each sung line starts unlit, and the stack glides to it', async ({ 
 	for (const c of sung) expect(c.fell, `"${c.text}": a passed row in a frame before the change`).toBeNull();
 });
 
+// #3796: a resize snaps. The glide is stretched 20x so the resize surely lands inside one; from the region's first frame
+// at the new size, no row glides and the sung line draws at its laid-out width.
+test('#3796: a panel resize mid-glide ends the glide at once', async ({ world, browser }) => {
+	test.setTimeout(60_000);
+	const ctx = await browser.newContext({
+		baseURL: world.baseURL,
+		viewport: { width: 1920, height: 1080 },
+		deviceScaleFactor: 1,
+		reducedMotion: 'no-preference'
+	});
+	const page = await ctx.newPage();
+	await page.addInitScript(soundOn);
+	await page.addInitScript(() => {
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = function (frames, opts) {
+			const slow = this.matches('.ly') && typeof opts === 'object' && typeof opts.duration === 'number';
+			return animate.call(this, frames, slow ? { ...opts, duration: (opts.duration as number) * 20 } : opts);
+		};
+	});
+	await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
+	await page.goto('/tv?ui=next&at=theo&reactions=0');
+	await expect(page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
+	await resumeStageAudio(page);
+	const region = page.locator(`${STAGE} .lyrics`);
+	await region.evaluate(
+		(el) =>
+			new Promise<void>((done) => {
+				const tap = () =>
+					[...el.children].some((r) => r.getAnimations().length) ? done() : requestAnimationFrame(tap);
+				tap();
+			})
+	);
+	const wide = await region.evaluate((el) => el.clientWidth);
+	await page.setViewportSize({ width: 1280, height: 720 });
+	const after = await region.evaluate(
+		(el, wide) =>
+			new Promise<{ glides: boolean; drawn: number }[]>((done) => {
+				const cur = el.querySelector<HTMLElement>('.ly[data-role="cur"]')!;
+				const out: { glides: boolean; drawn: number }[] = [];
+				const tap = () => {
+					// Ten frames at the new size, ended early by a line change (whose glide is the right one).
+					if (el.querySelector('.ly[data-role="cur"]') !== cur || out.length >= 10) return done(out);
+					if (el.clientWidth !== wide) {
+						const glides = [...el.children].some((r) => r.getAnimations().length);
+						out.push({ glides, drawn: cur.getBoundingClientRect().width / cur.offsetWidth });
+					}
+					requestAnimationFrame(tap);
+				};
+				requestAnimationFrame(tap);
+			}),
+		wide
+	);
+	await ctx.close();
+	expect(after.length, 'frames at the new size before the next line change').toBeGreaterThan(0);
+	for (const f of after) {
+		expect(f.glides, 'a row glides after the resize').toBe(false);
+		expect(f.drawn, 'the sung line drawn / laid-out width').toBeCloseTo(1, 2);
+	}
+});
+
 test('#3678: under reduced motion the stack moves at once', async ({ world, browser }) => {
 	test.setTimeout(60_000);
 	const seen = await changes(browser, world.baseURL, true, 1);

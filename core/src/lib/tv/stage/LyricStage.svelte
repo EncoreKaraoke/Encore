@@ -136,6 +136,12 @@
 	// mid-glide starts from that row's laid-out place. None under reduced motion, nor for a stack all new (a first mount
 	// or a look re-make).
 	const placed = new WeakMap<Element, { top: number; height: number }>();
+	const gliding = new Set<Animation>();
+	const play = (r: HTMLElement, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
+		const a = r.animate(frames, opts);
+		gliding.add(a);
+		a.onfinish = a.oncancel = () => gliding.delete(a);
+	};
 	const glide = (el: HTMLElement, move: boolean) => {
 		const rows = [...el.children].filter((r): r is HTMLElement => r instanceof HTMLElement && r.matches('.ly'));
 		const now = rows.map((r) => ({ r, top: r.offsetTop, height: r.offsetHeight, was: placed.get(r) }));
@@ -150,14 +156,14 @@
 			const s = was!.height / height;
 			if (Math.abs(dy) < 0.5 && Math.abs(s - 1) < 0.01) continue;
 			shift = dy;
-			r.animate([{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
+			play(r, [{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
 		}
 		if (!shift) return;
 		const enter = [
 			{ transform: `translateY(${shift}px)`, opacity: 0 },
 			{ transform: 'none', opacity: 1 }
 		];
-		for (const { r, height, was } of now) if (!was && height) r.animate(enter, opts);
+		for (const { r, height, was } of now) if (!was && height) play(r, enter, opts);
 	};
 	$effect(() => {
 		void shown;
@@ -225,6 +231,8 @@
 			// Only the first report follows a change to the rows; a later one is the panel resizing, whose rows have no
 			// old place to glide from (a 1080p-sized row drawn on a 720p panel spills past its edge).
 			const moved = size === null;
+			// A resize snaps (#3796): a glide still running ends before the fit measures rows through its stale transforms.
+			if (!moved) [...gliding].forEach((a) => a.cancel());
 			size = now;
 			fit();
 			glide(el, moved);
