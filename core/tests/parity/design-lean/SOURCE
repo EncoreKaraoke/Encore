@@ -1,6 +1,6 @@
 repo: EncoreKaraoke/EncoreUI-Assets
-tag: ui-lean-2
-commit: bf69d3f766827fb6cc7b54371b9b99b89b7eaa795d6e07511ca07557443b409c
+tag: ui-lean-3
+commit: 93b0ae0ad64a535a31f94e744b39413c3affb068257ee34a992d7a2700773a58
 paths: prototypes/app prototypes/style-guide tokens
 excluded: prototypes/**/*.md (design notes, never loaded by a page)
 sha256 (every file here but SOURCE, checked by scripts/check-handoff.mjs; `sha256sum -c` reads these lines too):
@@ -8,7 +8,7 @@ sha256 (every file here but SOURCE, checked by scripts/check-handoff.mjs; `sha25
 ef1ebfb4b0d005b6a5e810431bb158928ec9642e3013b26d395002f81284fd1c  prototypes/app/admin/admin.js
 ece9908702e7564f0b5ff3c35738aaacffe441de7b5d913671661f78da8c1ed0  prototypes/app/admin/index.html
 cc64a2ae5eefe3972e53c1c381ef27bd5d881af61c68cedf83b837112e3fbc9a  prototypes/app/client/app.css
-d603ccc3a7d0a2feeac4e76b237c1467f9cfc2490e3d9d06b6e671cfd0692cf8  prototypes/app/client/app.js
+555ed54f2865c1c2781763f04b54d67141131d0c2288e89f962e4f59df610c06  prototypes/app/client/app.js
 903ca2bf0531241006a182b1768c0ee52e38f52a7e7090decc1d6d9b14a3ae5e  prototypes/app/client/data.js
 55d77ca58794c53f877033249a7c18b7a16d28cad5d82052561541bddf5caade  prototypes/app/client/index.html
 e3245cbfc4255e7a5360e96f7434aacec7c0b71709dcb097674a2e699bd3ed90  prototypes/app/client/phone/index.html

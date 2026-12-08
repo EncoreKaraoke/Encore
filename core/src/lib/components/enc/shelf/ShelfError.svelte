@@ -1,4 +1,4 @@
-<!-- C-SHELF-01: in place of the shelves that didn't load, the line and a quiet Try again (prototype app.js:374).
+<!-- C-SHELF-01: in place of the shelves that didn't load, the line and a quiet Try again (prototype app.js:372).
   The shelves that did load stay above it. -->
 <script lang="ts">
 	import { t } from '$lib/copy';

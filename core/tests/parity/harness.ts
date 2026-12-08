@@ -82,7 +82,7 @@ const PAIR_PARTS: Record<string, PairPart> = {
 export const partOf = (screen: string, name: string): PairPart | undefined =>
 	PAIR_PARTS[`${screen} ${name}`] ?? PAIR_PARTS[screen];
 
-/** The lean copy pass (#3548): the pairs whose prototype side loads from design-lean/ (ui-lean-2), by screen or by
+/** The lean copy pass (#3548): the pairs whose prototype side loads from design-lean/ (ui-lean-3), by screen or by
  *  `<screen> <name>`. Each group PR adds its screens with its copy; a pair that draws two groups (a sheet over a
  *  page) joins with the later one. Every other pair compares against design/. */
 export const LEAN: ReadonlySet<string> = new Set<string>([

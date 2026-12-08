@@ -86,16 +86,16 @@ describe('serveDesign', () => {
 describe('the lean copy (#3548)', () => {
 	const get = (path: string) => serveTrees(new Request(`http://127.0.0.1${path}`));
 
-	test('SOURCE names ui-lean-2 at bf69d3f and the same three paths', () => {
+	test('SOURCE names ui-lean-3 at 93b0ae0 and the same three paths', () => {
 		const source = readFileSync(join(leanRoot, 'SOURCE'), 'utf8');
-		expect(source).toMatch(/^tag: ui-lean-2$/m);
-		expect(source).toMatch(/^commit: bf69d3f[0-9a-f]+$/m);
+		expect(source).toMatch(/^tag: ui-lean-3$/m);
+		expect(source).toMatch(/^commit: 93b0ae0[0-9a-f]+$/m);
 		expect(source).toMatch(/^paths: prototypes\/app prototypes\/style-guide tokens$/m);
 	});
 
 	test('is served under /lean/, everything else from the pinned copy', async () => {
 		expect(LEAN_PREFIX).toBe('/lean');
-		expect(await get('/lean/SOURCE').text()).toMatch(/^tag: ui-lean-2$/m);
+		expect(await get('/lean/SOURCE').text()).toMatch(/^tag: ui-lean-3$/m);
 		expect(await get('/SOURCE').text()).toMatch(/^tag: ui-polish-3$/m);
 		expect(await get('/lean/prototypes/app/client/').text()).toContain('<title>');
 		expect(get('/lean').headers.get('location')).toBe('http://127.0.0.1/lean/');
