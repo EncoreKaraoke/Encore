@@ -349,9 +349,10 @@ const MINE_AND_DISCOVER: PairMask = {
 	appDrop: ['[data-line-row].err > .ctl'],
 	protoCopy: [['.qi.mrow.err .tx > .bad', "Couldn't get this one ready", "Can't make your song"]]
 };
-/** C-24's locked sheet opens over Discover (G-05's pairs): the page under it is masked while the sheet shows. */
+/** C-24's locked sheet opens over Discover (G-05's pairs): the page under it is masked while the sheet shows. The lean
+ *  prototype's locked sheet without the quiet line has no body (no `sb-lk`), so its label marks it too. */
 const LOCKED_OVER = {
-	proto: ['body:has([data-scroll="sb-lk"]) #view'],
+	proto: ['body:has([data-scroll="sb-lk"]) #view', 'body:has(.sheet[aria-label$=" is locked"]) #view'],
 	app: ['body:has([data-region="locked"]) .page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
 };
 /** G-16's and G-17's sheets over a playlist: the page under them is G-13's pairs to compare. */
