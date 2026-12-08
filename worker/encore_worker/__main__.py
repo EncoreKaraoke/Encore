@@ -608,7 +608,8 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
         await asyncio.sleep(every_sec)
         await _prune_durable()
         try:
-            got = await asyncio.to_thread(scratch.sweep, config.media_dir)
+            # The jobs this process is running keep their scratch, however long a separation stays quiet (#3850).
+            got = await asyncio.to_thread(scratch.sweep, config.media_dir, keep=frozenset(cli.tokens))
         except Exception as exc:  # noqa: BLE001 - maintenance must never take the worker down
             print(f"[worker] scratch sweep failed ({type(exc).__name__}: {exc})", flush=True)
             continue

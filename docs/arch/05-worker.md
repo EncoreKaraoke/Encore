@@ -577,9 +577,10 @@ re-run.
 The sweep is still needed for two leaks the run-end hook cannot reach: a crash leaves no code to run the
 hook, and retries **exhausting** is terminal but the worker cannot see that it was the last attempt —
 there is no attempt count on the wire. It is safe on a shared volume because it only removes a directory
-whose **newest** file is older than a threshold: a live job writes continuously, so its scratch is always
-fresher, even under a different worker sharing the volume — which is what makes an age check the right
-test rather than a registry of "my" job ids.
+whose **newest** file is older than a threshold. Most of a live job writes continuously, but a separation
+writes nothing between its decoded input and its stems, which can take more than the hour. So the sweep also
+skips every job this worker is running (`cli.tokens`, #3850). A quiet separation on another worker sharing
+the volume is still judged by age alone.
 
 A job's scratch is `work/<jobId>`, and the id is data off the socket like a key. So `scratch.job_dir` refuses
 an id that is not one plain path segment (empty, `.`, `..`, a separator, an absolute path or a drive) with a
