@@ -497,7 +497,7 @@ const UNDER_C01 = "the page under the sheet is C-01's Room settings, whose lean 
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
 const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
 const KIT_INFO =
-	"#3670's InfoPop draws its (i) as a bare 44 px icon; lean P1 reuses .ibtn (48 px, raised, hairline), so the locks heading is 4 px shorter and the card below sits higher";
+	'#3689: until it lands, InfoPop draws its (i) as a bare 44 px icon where lean P1 reuses .ibtn (48 px, raised, hairline), so the locks heading is 4 px shorter and the card below sits higher';
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -795,7 +795,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-09 Confirm, nothing waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Night saved (ender)': splitKnown("#3676: the night-saved line's lean copy is the S group's", PHONES_WIDE),
 	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE),
-	// The locks group's (i) is the kit's InfoPop, not lean's .ibtn; these go when the kit takes that look (1280 passes).
+	// The locks group's (i) is the kit's InfoPop, not lean's .ibtn; these go with #3689, which gives it that look (1280 passes).
 	'C-23 Host, nothing locked': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
 	'C-23 Host, nothing locked 2': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
 	'C-23 Laptop split view': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
