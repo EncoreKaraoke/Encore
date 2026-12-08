@@ -813,10 +813,12 @@ export class NightLog {
 		});
 	}
 
-	/** An account merge: who ended a close, in memory, is the surviving person (the stored rows move in the merge). */
+	/** An account merge: who ended a close, and the drops waiting on a night's end, in memory, are the surviving
+	 *  person's (the stored rows move in the merge). */
 	movePerson(fromId: string, intoId: string): void {
 		for (const [roomId, by] of this.#closedBy)
 			if (by?.personId === fromId) this.#closedBy.set(roomId, { ...by, personId: intoId });
+		for (const d of this.#discards) if (d.owner.personId === fromId) d.owner = { ...d.owner, personId: intoId };
 	}
 
 	/** Delete me: every turn of the person, on any phone, their opt-out, and the record of whom they cheered (the

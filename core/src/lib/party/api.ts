@@ -12,6 +12,7 @@ export type ClientErrorCode = ErrorCode | 'network';
 
 // When the body is not an ApiError (a proxy page, a crash), the status alone decides (03 §1.3).
 function fromStatus(status: number): ApiError {
+	if (status === 400) return { ok: false, code: 'bad_request', retryable: false };
 	if (status === 404) return { ok: false, code: 'not_found', retryable: false };
 	if (status === 503) return { ok: false, code: 'starting', retryable: true };
 	if (status === 401) return { ok: false, code: 'not_joined', retryable: false };

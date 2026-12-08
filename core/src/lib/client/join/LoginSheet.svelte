@@ -9,7 +9,8 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiOk, LoginPerson } from '$lib/contract';
+	import type { LoginPerson } from '$lib/contract';
+	import { api } from '$lib/party/api';
 	import { PASSWORD_MIN, USERNAME_MAX } from '$lib/contract/me';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
@@ -72,33 +73,18 @@
 		if (busy || reason || offline) return;
 		busy = true;
 		plate = null;
-		let res: Response;
-		try {
-			res = await fetch(resetting ? '/api/account/reset' : '/api/account/login', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(
-					resetting ? { username: name.trim(), code: code.trim(), password } : { username: name.trim(), password }
-				)
-			});
-		} catch {
-			// No answer at all (a one-off drop the connection state may not show): say so, and Log in tries again.
-			busy = false;
-			plate = 'unsent';
-			return;
-		}
-		const outcome = loginOutcome(res.status);
-		if (outcome === 'in') {
-			const body = (await res.json().catch(() => null)) as
-				(ApiOk<{ person: LoginPerson }> & { person?: { displayName?: string } }) | null;
-			return onin(body?.data?.person?.name ?? body?.person?.displayName ?? name.trim());
-		}
+		const res = await api.post<{ person?: Partial<LoginPerson> & { displayName?: string } }>(
+			resetting ? '/api/account/reset' : '/api/account/login',
+			resetting ? { username: name.trim(), code: code.trim(), password } : { username: name.trim(), password }
+		);
+		if (res.ok) return onin(res.data?.person?.name ?? res.data?.person?.displayName ?? name.trim());
+		const outcome = loginOutcome(res, resetting);
 		busy = false;
+		plate = outcome === 'in' ? null : outcome;
+		// No answer at all (a one-off drop the connection state may not show): say so, and Log in tries again.
+		if (outcome === 'unsent') return;
 		// The catalogue's words for the server's refusal, never the server's own sentence (AR-35).
-		if (resetting && res.status === 400) {
-			rule = [...password].length < PASSWORD_MIN ? l.pwShort(PASSWORD_MIN) : l.pwWeak;
-			plate = 'rule';
-		} else plate = resetting && outcome === 'wrong' ? 'wrongCode' : outcome;
+		if (outcome === 'rule') rule = [...password].length < PASSWORD_MIN ? l.pwShort(PASSWORD_MIN) : l.pwWeak;
 		// §5: a wrong login clears the password and puts the cursor back in it.
 		if (outcome === 'wrong' && !resetting) password = '';
 		await tick();
