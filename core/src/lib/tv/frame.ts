@@ -45,6 +45,9 @@ function markUsers(): void {
 	p?.clearMarks?.(FRAME_USERS_MARK);
 	p?.mark?.(FRAME_USERS_MARK, { detail: markedUsers });
 }
+// The count from the start, 0, so a screen that never registers a callback (T-09) still reads 0 and a page with no
+// mark at all is a broken mark.
+markUsers();
 
 function tick(now: number): void {
 	pending = null;

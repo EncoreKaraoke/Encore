@@ -12,11 +12,12 @@ import { FRAME_USERS_MARK } from '../../../src/lib/tv/frame';
 
 export { FRAME_USERS_MARK };
 
-/** TV-36 (#3785): frame.ts's callbacks now, from the newest `FRAME_USERS_MARK` on the page's timeline; 0 before any
- *  screen registers one. It is read off the bundle a TV loads, so it needs no fixtures build. */
+/** TV-36 (#3785): frame.ts's callbacks now, from the newest `FRAME_USERS_MARK` on the page's timeline. It is read off
+ *  the bundle a TV loads, so it needs no fixtures build. frame.ts marks its starting 0 as it loads, so no mark at all
+ *  is a broken one: it reads -1, and shows in tv-perf's record as that, not as 0 users under budget. */
 export const frameUsers = (page: Page): Promise<number> =>
 	page.evaluate(
-		(name) => (performance.getEntriesByName(name, 'mark').at(-1) as PerformanceMark | undefined)?.detail ?? 0,
+		(name) => (performance.getEntriesByName(name, 'mark').at(-1) as PerformanceMark | undefined)?.detail ?? -1,
 		FRAME_USERS_MARK
 	);
 

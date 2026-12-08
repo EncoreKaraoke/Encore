@@ -54,6 +54,12 @@ function frames(n: number, ms = 1000 / 60, jitter = 0): void {
 	}
 }
 
+// First in the file, so nothing has registered yet: the mark is there from the module's load, at 0.
+test('TV-36 (#3785): with nothing ever registered, the frame-users mark reads 0', () => {
+	const marks = performance.getEntriesByName(FRAME_USERS_MARK, 'mark') as PerformanceMark[];
+	expect(marks.map((m) => m.detail)).toEqual([0]);
+});
+
 describe('one chain', () => {
 	test('many subscribers share one requestAnimationFrame chain: one request per frame, never two pending', () => {
 		const calls = [0, 0, 0, 0, 0];
