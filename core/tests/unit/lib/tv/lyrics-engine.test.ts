@@ -3,6 +3,7 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { LyricLine, LyricsDoc } from '$lib/tv/lyrics';
+import type { BuiltLine } from '$lib/tv/stage/types';
 import {
 	buildLines,
 	createLyricsEngine,
@@ -304,7 +305,14 @@ test('a lyrics fix (#2154): unchanged lines stay the same objects, and the lit r
 
 	const clock = { pos: 1.5, playing: false, songSec: () => clock.pos };
 	const seen: number[] = [];
-	const engine = createLyricsEngine({ clock, lines, onLine: (i) => seen.push(i), onCount: () => {} });
+	const told: (readonly BuiltLine[])[] = [];
+	const engine = createLyricsEngine({
+		clock,
+		lines,
+		onLine: (i) => seen.push(i),
+		onCount: () => {},
+		onLines: (l) => told.push(l)
+	});
 	const row = fakeRow('a b');
 	engine.row(lines[0]!, 0, row.parts);
 	await reported();
@@ -319,11 +327,20 @@ test('a lyrics fix (#2154): unchanged lines stay the same objects, and the lit r
 	expect(row.anims, 'no new animation for a row the fix left alone').toHaveLength(2);
 	expect(row.anims[0]!.state).toBe('paused');
 	expect(seen, 'still on the same line').toEqual([0]);
+	expect(told, 'nothing re-timed while the kept line is sung').toEqual([]);
 	// The fixed line is the one it moves to next.
 	clock.pos = 10.2;
 	tick();
 	await reported();
 	expect(seen).toEqual([0, 1]);
+	// #3779: moved on, the kept line takes the fix's times, so a restart sings it on them; the rest stay as shown.
+	expect(told).toHaveLength(1);
+	expect([told[0]![0]!.start, told[0]![0] === lines[0], told[0]![1] === shown[1], told[0]![2] === shown[2]]).toEqual([
+		1.2,
+		false,
+		true,
+		true
+	]);
 	engine.destroy();
 });
 

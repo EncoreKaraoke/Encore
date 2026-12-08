@@ -73,8 +73,12 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		await expect(copy.locator('svg.qr, .join, .code-only')).toHaveCount(0);
 		await expect(copy.locator('[data-damage-exempt="cheer-lane"]')).toHaveCount(0);
 		// T-14 sets no size of its own (T-04's rows, with no cheer lane to narrow them), so a line the TV steps down to
-		// the dim size stays full there: never smaller, and equal for a line that fits both.
-		expect(await curPx(copy, WORDS), "the words are never smaller than the TV's").toBeGreaterThanOrEqual(tvPx);
+		// the dim size stays full there: never smaller, and equal for a line that fits both. Polled (#3780): read once,
+		// just as T-14 mounts, it once caught the line at the dim size (64 against 96), while no frame drawn in 10 runs
+		// ever showed it small. A copy that stays small still fails.
+		await expect
+			.poll(() => curPx(copy, WORDS), { message: "the words are never smaller than the TV's" })
+			.toBeGreaterThanOrEqual(tvPx);
 		await expect(picker.filter({ hasText: 'Words only' })).toHaveAttribute('aria-checked', 'true');
 		// The TV is untouched.
 		await expect(tv.locator(`${STAGE} header.band`)).toBeVisible();
@@ -123,7 +127,9 @@ function fitOf(p: Page) {
 		const cur = lines.findIndex((r) => r.dataset.role === 'cur');
 		if (cur < 0) return null;
 		const inside = (r: HTMLElement) => {
-			// The rows' offset parent is the lyric region (position: relative), which no transform moves.
+			// The rows' offset parent is the lyric region, `.lyrics`: its `contain: layout paint` makes it their
+			// containing block, and no transform moves it. `offset*` are whole pixels, so the 0.5 px slack below is
+			// about 1 px in practice.
 			const parent = r.offsetParent as HTMLElement;
 			const at = parent.getBoundingClientRect();
 			const top = at.top + parent.clientTop + r.offsetTop;
@@ -218,12 +224,16 @@ test('Words only fits the sung line and the next, real-length, at 1280 and 1920,
 		const [onTv, onCopy] = await Promise.all([changes(tv), changes(small)]);
 		const moves = onTv.filter(([, text]) => text);
 		// Each TV change against the copy's nearest change to the same line (a line's words can recur in the song).
+		// Signed, the copy's change less the TV's: positive is the copy late, so a miss names the screen off the offset.
 		const lags = moves.map(([at, text]) =>
-			Math.min(...onCopy.filter(([, t]) => t === text).map(([bt]) => Math.abs(bt - at)), Infinity)
+			onCopy
+				.filter(([, t]) => t === text)
+				.map(([bt]) => bt - at)
+				.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a), Infinity)
 		);
-		const same = lags.filter((ms) => ms <= LAG_MS).length;
+		const same = lags.filter((ms) => Math.abs(ms) <= LAG_MS).length;
 		const total = moves.length;
-		console.log(`P34WORDSOFFSET same line ${same}/${total}, lag ms ${JSON.stringify(lags)}`);
+		console.log(`P34WORDSOFFSET same line ${same}/${total}, copy - TV ms ${JSON.stringify(lags)}`);
 		// The fake song has 9 lines, 0.8 s apart: after the restart's 400 ms wait the TV moves 7 more times.
 		expect(total).toBeGreaterThanOrEqual(6);
 		expect(same / total, 'Words only shows the line the TV shows, on the song offset').toBeGreaterThanOrEqual(0.85);
