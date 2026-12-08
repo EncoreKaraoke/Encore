@@ -137,6 +137,8 @@ class Client:
     _finishing: set[str] = field(default_factory=set, init=False)
     #: The last `(stage, pct)` sent per job, so a keepalive repeats the real figure rather than a 0.
     _last_pct: dict[str, tuple[Stage, int]] = field(default_factory=dict, init=False)
+    #: Jobs whose task has been created but has not taken its first step yet (#3848).
+    _unstarted: set[str] = field(default_factory=set, init=False)
     #: Set once a claim round has been answered, so a publish can wait rather than guess. Replaced on
     #: every disconnect, the previous round's answer being stale.
     _confirmed: asyncio.Event = field(default_factory=asyncio.Event, init=False)
@@ -440,7 +442,15 @@ class Client:
         # A claim round confirms it: the core just assigned it, but `accepted` marks it unconfirmed, and
         # publishing on an unconfirmed job is what the guard exists to prevent.
         await self._claim_pending()
+        self._unstarted.add(assign.job_id)
         self._running[assign.job_id] = asyncio.create_task(self._drive(assign))
+
+    def _forget(self, job_id: str) -> None:
+        self.ownership.finished(job_id)
+        self._running.pop(job_id, None)
+        self._lanes.pop(job_id, None)
+        self._finishing.discard(job_id)
+        self._last_pct.pop(job_id, None)
 
     def _lane_with_room(self, action: Action) -> str | None:
         """The lane this job runs in, or None when it has no room. A download that finds the fetch slot
@@ -466,6 +476,7 @@ class Client:
         """Run one job and report the terminal frame. Never raises into the read loop."""
         # Assume the worst until the outcome is known: if this task is cancelled between here and the
         # assignment below, the scratch is PRESERVED rather than deleted under a job that may resume.
+        self._unstarted.discard(assign.job_id)
         resumable = True
         try:
             terminal = await self.run_job(assign)
@@ -489,11 +500,7 @@ class Client:
             self._finishing.add(assign.job_id)
             await self._send(f.Failed(self.config.worker_id, assign.job_id, str(exc), retryable))
         finally:
-            self.ownership.finished(assign.job_id)
-            self._running.pop(assign.job_id, None)
-            self._lanes.pop(assign.job_id, None)
-            self._finishing.discard(assign.job_id)
-            self._last_pct.pop(assign.job_id, None)
+            self._forget(assign.job_id)
             if self.on_settled is not None:
                 # Diagnostics must never turn a finished job into a failed one.
                 with contextlib.suppress(Exception):
@@ -525,6 +532,11 @@ class Client:
         task = self._running.get(job_id)
         if task is not None and not task.done():
             task.cancel()
+        if job_id in self._unstarted:
+            # Cancelled before its first step, `_drive` never runs, nor its `finally`: free the slot now,
+            # before the next buffered frame asks for it (#3848).
+            self._unstarted.discard(job_id)
+            self._forget(job_id)
 
     # ── outbound ─────────────────────────────────────────────────────────────────────────────────
 

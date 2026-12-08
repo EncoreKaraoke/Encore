@@ -268,6 +268,7 @@ def test_no_caption_file_is_none_not_an_error(tmp_path: Path) -> None:
         "hip out of memory",
         "failed to allocate 4294967296 bytes",
         "Killed",
+        "/bin/sh: line 1: 4242 Killed                  demucs -n htdemucs song.wav",
     ],
 )
 def test_every_accelerator_dialect_of_out_of_memory_is_recognised(output: str) -> None:
@@ -283,6 +284,9 @@ def test_every_accelerator_dialect_of_out_of_memory_is_recognised(output: str) -
         "ERROR: unable to download video data",
         "unsupported WAV sample width 3 bytes",
         "",
+        # #3846: ffmpeg prints the file's tags before it fails, and a title is not the OOM killer.
+        "    title           : Video Killed the Radio Star\nAt least one output file must be specified",
+        "    title           : Killed by Death",
     ],
 )
 def test_an_ordinary_failure_is_not_read_as_out_of_memory(output: str) -> None:

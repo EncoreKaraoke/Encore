@@ -52,8 +52,11 @@ OOM_MARKERS = (
     "hip out of memory",
     "failed to allocate",
     "cannot allocate memory",
-    "killed",  # the OOM killer, which leaves no message of its own
 )
+
+#: The OOM killer leaves no message of its own, only the shell's: a line that is just `Killed`, or bash's
+#: `...: line 3: 4242 Killed ...`. Never a bare "killed" anywhere, which a song's tags carry (#3846).
+_KILLED = re.compile(r"^\s*killed\s*$|: line \d+: +\d+ killed\b", re.IGNORECASE | re.MULTILINE)
 
 
 class OutOfMemory(InfraFault):
@@ -94,7 +97,7 @@ def looks_like_oom(output: str) -> bool:
     """Did this failure run out of memory? Read off the command's own output, a subprocess being unable to
     raise a typed exception across the boundary."""
     low = output.lower()
-    return any(marker in low for marker in OOM_MARKERS)
+    return any(marker in low for marker in OOM_MARKERS) or bool(_KILLED.search(output))
 
 
 class CancelToken:
