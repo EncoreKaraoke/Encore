@@ -1,7 +1,7 @@
 // Singer repository + session tokens. Singers are ephemeral identities (name + color) — no signup wall (ARCHITECTURE §1/§10). A crypto session token is minted on join and stored in a cookie; subsequent requests resolve the singer by that token.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { singers } from '../db/schema';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
@@ -147,7 +147,18 @@ export class SingerRepository {
 		this.#db.update(singers).set({ lastSungAt: now }).where(eq(singers.id, singerId)).run();
 	}
 
-	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds the roster, the ordering input, and the in-room name-uniqueness check, none of which may see another party's singers. `room_id` is a server-side key, stripped alongside `sessionToken`. */
+	/** Tonight's roster: who joined since the party started (`since`, null before Start), plus everyone in `keep`. */
+	listTonight(roomId: string, since: number | null, keep: Iterable<string>): Omit<Singer, 'sessionToken'>[] {
+		const kept = inArray(singers.id, [...new Set(keep)]);
+		return this.#db
+			.select()
+			.from(singers)
+			.where(and(eq(singers.roomId, roomId), since === null ? kept : or(gte(singers.joinedAt, since), kept)))
+			.all()
+			.map((row) => publicSinger(asSinger(row)));
+	}
+
+	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds room membership and the in-room name-uniqueness check, neither of which may see another room's singers; the broadcast roster is `listTonight`. `room_id` is a server-side key, stripped alongside `sessionToken`. */
 	listPublic(roomId: string): Omit<Singer, 'sessionToken'>[] {
 		return this.#db
 			.select()

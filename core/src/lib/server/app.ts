@@ -88,7 +88,14 @@ import { serialScan, watchLibrary } from './media/library-watch';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
 import { nextPlayable } from './rotation';
-import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
+import {
+	type ServerEvent,
+	type Media,
+	type WorkerCommand,
+	type QueueEntry,
+	type UpForGrabsSong,
+	type Ordering
+} from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
 import type { TvSnapshot } from '../contract/state';
 import type { FixtureTv } from './fixture-tv';
@@ -274,15 +281,18 @@ export function getApp(): EncoreApp {
 	const rooms = new RoomRepository(db);
 	// Minted on first boot, reused after — gives the QR a code and a bare `/join` a room.
 	const activeRoomId = rooms.ensureActive(Date.now()).id;
-	// The room's order, read live each time: the state's rotation and On deck (below) both take it.
-	const ordering = () =>
+	// The room's order, read live each time: the state's rotation and On deck (below) both take it. Only queued
+	// singers' sing-history moves it, so it reads just them; hydrate orders the boot rows before state holds them.
+	const ordering = (): Ordering =>
 		orderingOf({
 			getSettings: () => settings.getEffective(activeRoomId),
-			listSingers: () => singers.listPublic(activeRoomId)
+			listSingers: () => singers.listTonight(activeRoomId, null, singerIdsOf([...state.entries, ...booted]))
 		});
 	const state = new AuthoritativeState(sqlitePersistence(db, activeRoomId), 250, ordering);
 	const { entries, playback } = hydrate(db, activeRoomId);
-	state.hydrate(entries.map(entryOfRow), playback);
+	let booted = entries.map(entryOfRow);
+	state.hydrate(booted, playback);
+	booted = [];
 
 	// Jobs' historical half: `jobs` overwrites one row in place, so every past duration would otherwise be lost.
 	const attempts = new AttemptLedger(db);
@@ -619,11 +629,21 @@ export function getApp(): EncoreApp {
 	return g[APP_KEY]!;
 }
 
+/** The live roster (#3954): tonight's joiners, plus anyone a turn or presence still names, so past parties stay out. */
+export function tonightSingers(app: EncoreApp): ReturnType<EncoreApp['singers']['listTonight']> {
+	const since = app.rooms.startedAt(app.activeRoomId);
+	return app.singers.listTonight(app.activeRoomId, since, [...singerIdsOf(app.state.entries), ...app.presence.known()]);
+}
+
+/** Every singer a turn names, its duet partner included. */
+const singerIdsOf = (entries: readonly QueueEntry[]): string[] =>
+	entries.flatMap((e) => (e.partnerId ? [e.singerId, e.partnerId] : [e.singerId]));
+
 /** A room-wide `queue:sync`, for the hub's own re-sends (a song turned ready, the maker verdict moved, a rename). */
 export function roomSyncOf(app: EncoreApp, emptied = false): Extract<ServerEvent, { type: 'queue:sync' }> {
 	return syncEvent(app.state, {
 		mediaById: app.mediaById,
-		listSingers: () => app.singers.listPublic(app.activeRoomId),
+		listSingers: () => tonightSingers(app),
 		listOnline: () => app.presence.online(),
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
@@ -716,7 +736,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		state: app.state,
 		publish: perFrame.broadcast,
 		mediaById: app.mediaById,
-		listSingers: () => app.singers.listPublic(app.activeRoomId),
+		listSingers: () => tonightSingers(app),
 		listOnline: perFrame.listOnline,
 		listAway: perFrame.listAway,
 		tvConnected: perFrame.tvConnected,

@@ -509,6 +509,12 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   so the clock always eventually runs.
 - **A grace of 0 means "no grace once your songs are done"**, never "vanish the instant your socket drops".
   Pending songs hold a singer at every setting, which is what makes the clock meaningful at all.
+- **The roster every sync carries is tonight's** (#3954, `tonightSingers` in `app.ts`): the singers who joined since
+  Start the party (`rooms.started_at`), plus any singer a turn names (its duet partner too) and any presence has a
+  record of. Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
+  their name; their row stays for history, recaps and Your nights, which read `nights`/`performances` and the
+  singers table directly. The room's order reads only the queued singers' sing-history, the same records the
+  phone orders from.
 - **Never seen means not a member.** That is what keeps a restarted server's roster empty until phones
   reconnect rather than inventing members it cannot vouch for.
 - **Away starts 60 s after the last socket closes** (D-20, `AWAY_AFTER_MS` in `realtime/presence.ts`), so a

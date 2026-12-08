@@ -313,7 +313,7 @@ it('membership: the discredited socket-count predicate stays deleted — exposes
 	// Add a name here ONLY after deciding it belongs on the presence surface: a `sockets > 0` membership
 	// boolean under any name (isHere, present, active, …) reds this by construction.
 	// `awaySinceOf` is a timestamp for Person.awaySince (D-20), not a membership answer.
-	// `beat` records a frame and reports a change, like `connect`.
+	// `beat` records a frame and reports a change, like `connect`. `known` is an id list for the roster, like `online`.
 	const ALLOWED = [
 		'awaySinceOf',
 		'beat',
@@ -322,6 +322,7 @@ it('membership: the discredited socket-count predicate stays deleted — exposes
 		'endSession',
 		'evaluate',
 		'forget',
+		'known',
 		'online',
 		'sockets',
 		'stateOf'

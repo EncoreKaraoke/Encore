@@ -183,9 +183,10 @@ function boot(windowMs = 10_000) {
 		signer: createSigner(),
 		singers: {
 			bySessionToken: (t?: string) => (t === 'guest' ? { id: 'g1' } : undefined),
-			listPublic: () => []
+			listTonight: () => []
 		},
-		presence: { online: () => [] },
+		presence: { online: () => [], known: () => [] },
+		rooms: { startedAt: () => null },
 		settings: new SettingsRepository(db),
 		workerHub: { canMake: () => true, canFetch: () => true },
 		activeRoomId: 'room-1',
