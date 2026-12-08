@@ -90,7 +90,7 @@ test('ADM-SH-05 pill: first is "No worker connected" (no), storagelow is no, off
 	await expect(pill(page)).toHaveAttribute('data-level', 'no');
 	await page.goto('/admin/more?state=offline');
 	await expect(pill(page)).toHaveAttribute('data-level', 'warn');
-	await expect(pill(page)).toHaveAccessibleName(/^The box right now: Nothing being made · 2 workers offline\. /);
+	await expect(pill(page)).toHaveAccessibleName(/^The box right now: Nothing being made\s· 2 workers offline\. /);
 	// The Box tab's dot says why in words.
 	await expect(tabs(page).getByRole('link', { name: /^Box\s*, 2 to check$/ })).toBeVisible();
 

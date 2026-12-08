@@ -4,6 +4,7 @@ import type { Phase, RoomControl } from '$lib/contract';
 import type { NoticeArgs } from './keys';
 import { ord, plural } from './format';
 import { enError } from './en-error';
+import { keepDots } from './sep';
 
 const people = (n: number) => plural(n, 'person', 'people');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
@@ -22,7 +23,8 @@ const CONTROL: Record<RoomControl, string> = {
 	night: 'end the night'
 };
 
-export const en = {
+// #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
+export const en = keepDots({
 	// ── Shared: connection, loading, errors (01 §8.1; S-01 to S-04, S-09) ──
 	state: {
 		conn: {
@@ -681,9 +683,9 @@ export const en = {
 		crates: {
 			title: 'Crates',
 			caption: (n: number) => plural(n, 'song', 'songs'),
-			featured: '· Featured',
-			hidden: '· Hidden',
-			notYet: "· Guests can't see it yet",
+			featured: 'Featured',
+			hidden: 'Hidden',
+			notYet: "Guests can't see it yet",
 			startTitle: 'Start from a starter',
 			startBody: 'Guests see it at 3 ready songs.',
 			starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
@@ -1236,7 +1238,7 @@ export const en = {
 	// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
 	crates: {
 		title: 'All crates',
-		featuredSuffix: '· Featured',
+		featuredSuffix: 'Featured',
 		empty: { title: 'No crates yet', action: 'Search' },
 		error: "The crates didn't load."
 	},
@@ -1975,4 +1977,4 @@ export const en = {
 			ready: 'Ready now'
 		}
 	}
-} as const;
+} as const);

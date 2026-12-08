@@ -6,6 +6,7 @@ import { t } from '$lib/copy/en-admin';
 import { t as tp } from '$lib/copy';
 import { idBreaks, modelCell, reached, runsOf, workerCell } from '$lib/admin/song-log';
 import { failSentence } from '$lib/admin/fail';
+import { SEP } from '$lib/copy/sep';
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 5, 20, min)).toISOString();
 
@@ -68,9 +69,9 @@ describe('runs', () => {
 
 describe('cells', () => {
 	test('the worker cell names the device and threads (R4B-20)', () => {
-		expect(workerCell(row())).toBe('Stage GPU · GPU, 8 threads');
+		expect(workerCell(row())).toBe(`Stage GPU${SEP}GPU, 8 threads`);
 		expect(workerCell(row({ device: 'cpu', threads: null, workerName: 'Kitchen laptop' }))).toBe(
-			'Kitchen laptop · CPU'
+			`Kitchen laptop${SEP}CPU`
 		);
 	});
 

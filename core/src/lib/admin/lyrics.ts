@@ -6,6 +6,7 @@
  * `onRefusal`.
  */
 import { DELETE_UNDO_MS, clampLyricsOffsetMs, type LibraryDetail, type LyricsSource } from '$lib/contract';
+import { SEP } from '$lib/copy/sep';
 
 // D-46's refusals carry `detail.reason`; these are the sentences the song page says for them.
 const REFUSAL: Record<string, string> = {
@@ -38,7 +39,7 @@ export class LyricsSaves {
 	/** A-12's Save the lyrics: the pick, the nudge and the changed lines, in one PUT. */
 	save(mediaId: string, edit: LyricsEdit): Promise<boolean> {
 		const body = { ...edit, ...(edit.offsetMs !== undefined ? { offsetMs: clampLyricsOffsetMs(edit.offsetMs) } : {}) };
-		return this.#save(mediaId, body, "Couldn't save · Try again");
+		return this.#save(mediaId, body, `Couldn't save${SEP}Try again`);
 	}
 
 	/** Puts back what the last save replaced, while its window is open. */

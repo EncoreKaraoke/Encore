@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import type { Worker } from '$lib/contract/state';
 import { adminFixture } from '$lib/admin/fixtures';
 import { sortWorkers, workerCoreUrl, workersSummary } from '$lib/admin/workers';
+import { SEP } from '$lib/copy/sep';
 
 const NOW = Date.parse('2026-12-02T22:05:00.000Z');
 const worker = (over: Partial<Worker>): Worker => ({ ...adminFixture([], NOW).workers[1]!, ...over });
@@ -10,7 +11,7 @@ const worker = (over: Partial<Worker>): Worker => ({ ...adminFixture([], NOW).wo
 test('A-07-AT-01: the default box reads Stage GPU, Kitchen laptop, Old mini, with the exact summary', () => {
 	const s = adminFixture([], NOW);
 	expect(sortWorkers(s.workers).map((w) => w.name)).toEqual(['Stage GPU', 'Kitchen laptop', 'Old mini']);
-	expect(workersSummary(s.workers, s.queue)).toBe('3 workers · 1 GPU · 1 offline · 1 being made');
+	expect(workersSummary(s.workers, s.queue)).toBe(`3 workers${SEP}1 GPU${SEP}1 offline${SEP}1 being made`);
 });
 
 test('online GPU, online CPU, then offline newest first, then by name', () => {
@@ -26,9 +27,9 @@ test('online GPU, online CPU, then offline newest first, then by name', () => {
 
 test('the summary counts what waits, and says "1 worker"', () => {
 	const s = adminFixture(['offline'], NOW);
-	expect(workersSummary(s.workers, s.queue)).toBe('3 workers · 0 GPU · 2 offline · 1 being made, 1 waiting');
+	expect(workersSummary(s.workers, s.queue)).toBe(`3 workers${SEP}0 GPU${SEP}2 offline${SEP}1 being made, 1 waiting`);
 	expect(workersSummary([worker({})], { running: [], waiting: [] })).toBe(
-		'1 worker · 0 GPU · 0 offline · 0 being made'
+		`1 worker${SEP}0 GPU${SEP}0 offline${SEP}0 being made`
 	);
 });
 

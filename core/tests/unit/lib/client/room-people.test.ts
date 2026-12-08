@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { PersonView } from '$lib/party/types';
 import { groupPeople, helperOf, tonightOf } from '$lib/client/room/people';
+import { SEP } from '$lib/copy/sep';
 
 const person = (id: string, joinedAt: string, o: Partial<PersonView> = {}): PersonView =>
 	({
@@ -38,13 +39,13 @@ describe('helperOf', () => {
 	const now = Date.parse('2026-12-05T21:22:30Z');
 	test('since a time, with the songs tonight (the group says Here)', () => {
 		expect(helperOf(person('ana', '2026-12-05T20:41:00Z', { sungTonight: 3 }), false, now, hm)).toBe(
-			'Since 20:41 · 3 songs'
+			`Since 20:41${SEP}3 songs`
 		);
 	});
 	test('you, and you as the host', () => {
-		expect(helperOf(person('sam', '2026-12-05T20:41:00Z'), true, now, hm)).toBe('You · 0 songs');
+		expect(helperOf(person('sam', '2026-12-05T20:41:00Z'), true, now, hm)).toBe(`You${SEP}0 songs`);
 		expect(helperOf(person('sam', '2026-12-05T20:41:00Z', { isHost: true }), true, now, hm)).toBe(
-			'You · the host · 0 songs'
+			`You${SEP}the host${SEP}0 songs`
 		);
 	});
 	test('away for whole minutes since the phone went quiet, singular song', () => {
@@ -53,7 +54,7 @@ describe('helperOf', () => {
 			awaySince: '2026-12-05T21:10:00Z',
 			sungTonight: 1
 		});
-		expect(helperOf(ruth, false, now, hm)).toBe('Phone quiet 12 min · 1 song');
+		expect(helperOf(ruth, false, now, hm)).toBe(`Phone quiet 12 min${SEP}1 song`);
 	});
 });
 

@@ -209,7 +209,7 @@ test('A-25-AT-04, AT-05, AT-12: a TV turns one off in front of the open page; Tu
 		await expect(theo.getByRole('status').filter({ hasText: k.noScreen })).toHaveCount(0);
 		await expect(plate).toHaveAttribute('role', 'status');
 		// The fact once: the row's chip says it was turned off, the plate only where and when (less text).
-		await expect(plate.locator('p')).toHaveText(/^.+ · \d{2}:\d{2}$/);
+		await expect(plate.locator('p')).toHaveText(/^.+\s· \d{2}:\d{2}$/);
 		await expect(beat).toHaveAttribute('aria-checked', 'false');
 		await expect(beat).toContainText(k.chip.autoOff);
 		await expect(theo.getByText(k.chip.autoOff)).toHaveCount(1);

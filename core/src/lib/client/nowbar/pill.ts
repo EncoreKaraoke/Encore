@@ -1,6 +1,7 @@
 // What the Now bar pill says and offers (02 C1, DL-BLD-09). Pure, so the precedence is unit-tested.
 import type { MyStatus, NowView } from '$lib/party/types';
 import { t } from '$lib/copy';
+import { SEP } from '$lib/copy/sep';
 import { formatClock } from '$lib/clock';
 
 export interface PillInput {
@@ -43,7 +44,7 @@ export interface Pill {
 }
 
 const split = (s: string): PillLine => {
-	const i = s.indexOf(' · ');
+	const i = s.indexOf(SEP);
 	return i < 0 ? { strong: s, rest: '' } : { strong: s.slice(0, i), rest: s.slice(i) };
 };
 const plain = (s: string): PillLine => ({ strong: '', rest: s });
@@ -100,7 +101,7 @@ export function pill(p: PillInput): Pill {
 	else if (me.kind === 'out') line2 = plain(n.outKept);
 	else if (now) line2 = plain(n.notInLine);
 	else line2 = upToColon(n.beFirst);
-	if (p.connection === 'back') line2 = { strong: t.state.conn.connected, rest: ` · ${text(line2)}` };
+	if (p.connection === 'back') line2 = { strong: t.state.conn.connected, rest: `${SEP}${text(line2)}` };
 
 	const blocked = offline || tvDown;
 	const action =

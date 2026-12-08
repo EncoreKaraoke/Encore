@@ -78,7 +78,7 @@ test.describe('previewed', () => {
 
 		// AT-05: the singer sees who cheered, never the buttons.
 		await openCard(zed);
-		await expect(zed.locator(CARD)).toContainText(/1 person cheered · Fay just now/);
+		await expect(zed.locator(CARD)).toContainText(/1 person cheered\s· Fay just now/);
 		await expect(zed.locator(RX)).toHaveCount(0);
 		// The seed song has no artist: the byline is the names alone, never "You ·".
 		await expect(zed.locator(`${CARD} .tx p`)).toHaveText('You');

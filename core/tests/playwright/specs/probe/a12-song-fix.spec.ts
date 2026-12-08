@@ -39,7 +39,7 @@ test('A-12-AT-03, AT-04, AT-05: report banner, re-make on online workers only, r
 			await expect(ana.getByText(f.report.title('Bo', 'The words come early or late'))).toBeVisible();
 			await expect(ana.getByText(/Line 2 is late/)).toBeVisible();
 			await expect(ana.getByText(f.state.ready, { exact: true })).toBeVisible();
-			await expect(ana.getByText(/ · \S.* on \S|Made before the job log/)).toBeVisible();
+			await expect(ana.getByText(/\s· \S.* on \S|Made before the job log/)).toBeVisible();
 			await shoot(ana, `song-fix-${name}`);
 		}
 		const h1 = ana.getByRole('heading', { level: 1 });

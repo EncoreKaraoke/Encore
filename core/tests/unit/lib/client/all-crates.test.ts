@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { CrateSummary } from '$lib/contract';
 import { crateCaption, crateOrder, withFeatured } from '$lib/client/discover/all-crates';
 import { moreCratesTitle } from '$lib/client/discover/discover';
+import { SEP } from '$lib/copy/sep';
 
 // ENC-DISC-109 (G-09 §5, §7, §8; D-09, D-22, DL-00-32): All crates' order and captions.
 
@@ -35,7 +36,7 @@ test('G-09-AT-05: a featured crate leads over the phase one, marked with " · Fe
 	const live = withFeatured(SERVER, 'duets');
 	const order = crateOrder(live, 'peak');
 	expect(names(order)).toEqual(['Duets', 'Belters', 'Warm-up', 'Last call']);
-	expect(crateCaption(order[0]!)).toBe('4 ready · Featured');
+	expect(crateCaption(order[0]!)).toBe(`4 ready${SEP}Featured`);
 	expect(crateCaption(order[1]!)).toBe('4 ready');
 	// The room's live featuredCrateId wins over the list's own flags; null unfeatures; unknown keeps the server's.
 	const served = [{ ...DUETS, featured: true }, BELTERS];

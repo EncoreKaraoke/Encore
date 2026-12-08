@@ -6,6 +6,7 @@ import { BOX_KEYS, NOTICE_KEYS, renderBox, renderNotice, t } from '$lib/copy';
 import { t as admin } from '$lib/copy/en-admin';
 import { renderTvBox, renderTvNotice, t as tvCopy } from '$lib/copy/en-tv';
 import { ord, plural } from '$lib/copy/format';
+import { SEP } from '$lib/copy/sep';
 
 const catalogues = { '$lib/copy': t, '$lib/copy/en-tv': tvCopy, '$lib/copy/en-admin': admin } as const;
 type CatalogueId = keyof typeof catalogues;
@@ -217,6 +218,6 @@ test('AR-36: ord and plural', () => {
 	expect(plural(1, 'song', 'songs')).toBe('1 song');
 	expect(plural(0, 'song', 'songs')).toBe('0 songs');
 	expect(t.join.name.here(1)).toBe('1 person here');
-	expect(t.join.name.here(8, 'Theo')).toBe('8 people here · Theo is singing');
-	expect(t.nowbar.you3rd(3, 10)).toBe("You're 3rd · 10 min");
+	expect(t.join.name.here(8, 'Theo')).toBe(`8 people here${SEP}Theo is singing`);
+	expect(t.nowbar.you3rd(3, 10)).toBe(`You're 3rd${SEP}10 min`);
 });

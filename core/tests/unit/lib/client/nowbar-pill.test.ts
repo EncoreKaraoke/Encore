@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { MyStatus, NowView, PersonView } from '$lib/party/types';
 import { en } from '$lib/copy/en';
+import { SEP } from '$lib/copy/sep';
 import { pill, type PillInput } from '$lib/client/nowbar/pill';
 
 // ENC-DS-101 (02 C1, DL-BLD-09): line 1 keeps "singer · song" (+ " · Paused"); line 2 follows Offline > TV reconnecting
@@ -63,18 +64,20 @@ describe('line 1', () => {
 		const now = song('Valerie');
 		now.song.id = 'media-7f3a9c';
 		const p = pill({ ...base, now });
-		expect(p.line1).toBe('Theo · Valerie');
+		expect(p.line1).toBe(`Theo${SEP}Valerie`);
 		expect(p.line1 + p.aria).not.toContain('media-7f3a9c');
 	});
 
 	test('reads "singer · song", " · Paused" while paused, You on your own song and both duet names', () => {
-		expect(pill(base).line1).toBe('Theo · Mr Brightside');
-		expect(pill({ ...base, paused: true }).line1).toBe('Theo · Mr Brightside · Paused');
-		expect(pill({ ...base, me: singing }).line1).toBe('You · Mr Brightside');
-		expect(pill({ ...base, now: song('Shallow', person('Priya')) }).line1).toBe('Theo + Priya · Shallow');
+		expect(pill(base).line1).toBe(`Theo${SEP}Mr Brightside`);
+		expect(pill({ ...base, paused: true }).line1).toBe(`Theo${SEP}Mr Brightside${SEP}Paused`);
+		expect(pill({ ...base, me: singing }).line1).toBe(`You${SEP}Mr Brightside`);
+		expect(pill({ ...base, now: song('Shallow', person('Priya')) }).line1).toBe(`Theo + Priya${SEP}Shallow`);
 	});
 	test('keeps the last known song while offline and only "Nobody\'s singing" replaces it', () => {
-		expect(pill({ ...base, connection: 'reconnecting', paused: true }).line1).toBe('Theo · Mr Brightside · Paused');
+		expect(pill({ ...base, connection: 'reconnecting', paused: true }).line1).toBe(
+			`Theo${SEP}Mr Brightside${SEP}Paused`
+		);
 		expect(pill({ ...base, now: null }).line1).toBe(en.nowbar.nobody);
 		// G-18 §5: before the party, whoever is in the line.
 		const pre = pill({ ...base, now: null, me: third, room: { started: false, toFix: 2 } });
@@ -89,7 +92,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		[
 			'Offline over TV reconnecting',
 			{ connection: 'reconnecting', tv: 'reconnecting', me: third },
-			"Reconnecting… · you're still 3rd"
+			`Reconnecting…${SEP}you're still 3rd`
 		],
 		['Offline over Singing', { connection: 'reconnecting', me: singing }, en.nowbar.reconnecting],
 		['TV reconnecting over Singing', { tv: 'reconnecting', me: singing }, en.nowbar.tvReconnecting],
@@ -117,7 +120,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		[
 			'Offline over pre-party setup',
 			{ connection: 'reconnecting', now: null, room: { started: false, toFix: 2 }, me: third },
-			"Reconnecting… · you're still 3rd"
+			`Reconnecting…${SEP}you're still 3rd`
 		],
 		['Pre-party setup, nobody in the line', { now: null, room: { started: false, toFix: 2 } }, en.nowbar.setupToFix(2)],
 		['Pre-party ready', { now: null, room: { started: false, toFix: 0 } }, en.nowbar.readyToStart]
@@ -137,7 +140,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		expect(l2({ connection: 'reconnecting', me: next })).toBe(`${en.nowbar.reconnecting}${en.state.conn.pillPlace(1)}`);
 	});
 	test('the 2 s after a reconnect says Connected first', () => {
-		expect(l2({ connection: 'back', me: third })).toBe(`${en.state.conn.connected} · ${en.nowbar.you3rd(3, 10)}`);
+		expect(l2({ connection: 'back', me: third })).toBe(`${en.state.conn.connected}${SEP}${en.nowbar.you3rd(3, 10)}`);
 	});
 	test('nobody singing bolds "Be first:", as app.js does', () => {
 		expect(pill({ ...base, now: null }).line2).toEqual({ strong: 'Be first:', rest: ' add a song' });

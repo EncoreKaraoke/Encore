@@ -277,7 +277,7 @@ test.describe('a real room', () => {
 				.toMatch(new RegExp(`^(?!${turnId}$).+`));
 			const back = await (await browser.newContext({ baseURL: world.baseURL, storageState: kept })).newPage();
 			await back.goto('/room/host');
-			await expect(back.locator('[data-region="host-status"]')).toContainText("You're the host.", QUICK);
+			await expect(back.locator('[data-region="host-status"]')).toContainText("You're the host", QUICK);
 			const asks = sam.getByRole('alertdialog');
 			await expect(async () => {
 				if (await asks.isVisible()) await sam.keyboard.press('Escape');

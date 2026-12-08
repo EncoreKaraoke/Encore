@@ -4,6 +4,7 @@
 import { HARD_CHECKS, isBoxCheck, type Check, type CheckId } from '$lib/contract';
 import type { CheckView } from '$lib/party/types';
 import { t } from '$lib/copy';
+import { dots as dot } from '$lib/copy/sep';
 
 /** H-04 §3: the phone's order; `screens` is the admin's and the TV's, never listed here (G18 → D-13). */
 export const CHECK_ORDER = ['tv', 'sound', 'join', 'make', 'space', 'test'] as const satisfies readonly CheckId[];
@@ -23,8 +24,6 @@ export interface CheckContext {
 	/** `party.room.boxAdmin?.firstName`: who a box check's Ask goes to. */
 	boxAdmin?: string;
 }
-
-const dot = (...parts: string[]) => parts.filter(Boolean).join(' · ');
 
 /** H-04 §4 `toView`: the server's base line, then what this phone adds, in the spec's order. Lean: the pill is the
  *  status, so a line only says what's wrong (Not ready, Needs you), and offline adds nothing (the banner says it). */

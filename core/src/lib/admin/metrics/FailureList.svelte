@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import type { AttemptRow, FailurePage } from '$lib/contract';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import { Button } from '$lib/components/ui/button';
 	import ErrorLine from '../parts/ErrorLine.svelte';
 	import StatusChip from '../parts/StatusChip.svelte';
@@ -25,7 +26,7 @@
 	const jobName = t.admin.jobs.name;
 	const dev = t.admin.metrics.filter;
 	const logHref = (mediaId: string) => resolve('/admin/metrics/[mediaId]', { mediaId });
-	const where = (r: AttemptRow) => `${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu} · `;
+	const where = (r: AttemptRow) => `${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu}${SEP}`;
 	const chip = (r: AttemptRow) =>
 		r.outcome === 'retried'
 			? ({ kind: 'warn', text: f.retried } as const)

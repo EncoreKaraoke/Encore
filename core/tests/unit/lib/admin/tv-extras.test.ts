@@ -4,6 +4,7 @@ import { TV_EXTRA_DEFS, withScreens } from '$lib/server/tv-extras';
 import { extraRows } from '$lib/admin/tv-extras';
 import { t } from '$lib/copy/en-admin';
 import type { TvExtraState } from '$lib/contract';
+import { SEP } from '$lib/copy/sep';
 
 const k = t.admin.tvExtras;
 const AT = '2026-12-05T21:42:00.000Z';
@@ -48,7 +49,7 @@ test('on reads On; auto-off reads off with the warn chip and names the screen, o
 	expect(glow).toMatchObject({
 		enabled: false,
 		chip: { kind: 'warn', text: 'Turned off automatically' },
-		autoOff: { screen: 'Living room', line: `Living room · ${glow!.autoOff!.time}` }
+		autoOff: { screen: 'Living room', line: `Living room${SEP}${glow!.autoOff!.time}` }
 	});
 	expect(extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []))[1]!.autoOff!.screen).toBe('tv-1');
 });

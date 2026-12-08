@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import type { Song } from '$lib/contract';
 import { afterAnother, fetchPick, pickOffline } from '$lib/client/surprise/surprise';
 import { t } from '$lib/copy';
+import { SEP } from '$lib/copy/sep';
 
 // ENC-DISC-111 (G-11 §5, §7, §8): Surprise me's pure parts.
 
@@ -57,9 +58,10 @@ test('Another with no other song keeps the card showing; with nothing showing, t
 
 test('G-11 §8: the copy', () => {
 	expect(t.surprise.title).toBe('How about this?');
-	expect(t.surprise.meta('Amy Winehouse', 2007)).toBe('Amy Winehouse · 2007');
+	expect(t.surprise.meta('Amy Winehouse', 2007)).toBe(`Amy Winehouse${SEP}2007`);
 	expect(t.surprise.meta('Amy Winehouse')).toBe('Amy Winehouse');
-	expect(t.surprise.added).toBe('Added · see the line');
+	// keepDots keeps the catalogue's literal types, so the static type still reads " · ".
+	expect<string>(t.surprise.added).toBe(`Added${SEP}see the line`);
 	expect(t.surprise.empty).toBe('Not enough songs for a surprise yet.');
 	expect(t.discover.surpriseLabel).toBe('No idea? Surprise me');
 });

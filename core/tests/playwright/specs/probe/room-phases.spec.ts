@@ -33,7 +33,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await openPhases(sam);
 		const now = sam.locator(`${PAGE} [data-region="phase-now"]`);
-		await expect(now).toContainText(/Since \d\d:\d\d · next: /);
+		await expect(now).toContainText(/Since \d\d:\d\d\s· next: /);
 		await expect(now).not.toContainText('NaN');
 	});
 

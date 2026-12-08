@@ -6,6 +6,7 @@ import { firstRun, glance, hiddenFor, hiddenTag, needsRows } from '$lib/admin/ho
 import { pulse } from '$lib/admin/pulse';
 import type { NeedsYouItem } from '$lib/contract/state';
 import { t } from '$lib/copy/en-admin';
+import { SEP } from '$lib/copy/sep';
 
 const NOW = Date.parse('2026-12-04T22:05:00Z');
 const h = t.admin.home;
@@ -39,7 +40,7 @@ test('A-06-AT-02: ?at=late: the failed-song row says where it failed and that Ka
 	expect(b.queue.running).toEqual([]);
 	const row = rowsOf(b).find((r) => r.level === 'info')!;
 	expect(row.title).toBe("Livin' on a Prayer couldn't be made");
-	expect(row.line).toBe('Split the voice on Stage GPU: out of memory · Kai kept their spot');
+	expect(row.line).toBe(`Split the voice on Stage GPU: out of memory${SEP}Kai kept their spot`);
 	expect(row.fixes).toEqual([{ kind: 'link', label: 'Open its log', href: '/admin/metrics/livin-prayer' }]);
 });
 
@@ -52,7 +53,7 @@ test('a failed song nobody was waiting for says so', () => {
 		at: new Date(NOW).toISOString()
 	};
 	const [row] = needsRows({ needsYou: [item], workers: [], storage: null, openReports: 0, now: NOW });
-	expect(row!.line).toBe('Split the voice on Stage GPU: stopped: no progress for 10 min · nobody was waiting');
+	expect(row!.line).toBe(`Split the voice on Stage GPU: stopped: no progress for 10 min${SEP}nobody was waiting`);
 });
 
 test('A-06-AT-05: ?state=asked: "Sam asked about Making new songs", with Open Workers and Mark as seen; seen, it leaves', () => {
@@ -100,7 +101,7 @@ test('§5 order: no maker first, each worker in list order, storage, http, TV ex
 	]);
 	expect(rows.find((r) => r.title.startsWith('Kitchen'))!.line).toBe("BS-RoFormer isn't on this worker");
 	expect(rows.find((r) => r.title.startsWith('TV'))!.line).toBe(
-		'Living room TV · 22:01. Turn it back on to try again.'
+		`Living room TV${SEP}22:01. Turn it back on to try again.`
 	);
 	// Only the room-level box warnings can be hidden on phones.
 	expect(rows.filter((r) => r.checkId).map((r) => r.checkId)).toEqual(['make', 'make', 'space', 'join']);
@@ -131,7 +132,7 @@ test('no worker: the title alone, and its fix is How to start a worker', () => {
 
 test('storage low: the free GB and where saving stops', () => {
 	const row = rowsOf(box(['storagelow'])).find((r) => r.checkId === 'space')!;
-	expect(row.line).toBe('1.9 GB left · new songs stop at 1 GB');
+	expect(row.line).toBe(`1.9 GB left${SEP}new songs stop at 1 GB`);
 });
 
 test('A-06-AT-03/04: the hidden tag names who hid it and as what: the admin before a host, the host after', () => {
@@ -145,10 +146,10 @@ test('A-06-AT-03/04: the hidden tag names who hid it and as what: the admin befo
 test('At a glance: Workers, Being made and Failed today chips', () => {
 	expect(glance(pulse(box()), [])).toEqual({
 		workers: { level: 'warn', text: '2 of 3 online' },
-		making: { level: 'info', text: '1 running · 0 waiting' },
+		making: { level: 'info', text: `1 running${SEP}0 waiting` },
 		failed: { level: 'warn', text: '4 attempts' }
 	});
-	expect(glance(pulse(box(['missing'])), []).workers.text).toBe('2 of 3 online · 1 model missing');
+	expect(glance(pulse(box(['missing'])), []).workers.text).toBe(`2 of 3 online${SEP}1 model missing`);
 	// The prototype's attempts are the same on a first run (admin.js `fails`); none failed reads as ok.
 	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts' });
 	const none = { ...box(['first']), failedToday: { attempts: 0, newest: [] } };
@@ -156,14 +157,14 @@ test('At a glance: Workers, Being made and Failed today chips', () => {
 	// Songs can't be made and some wait: the chips say so in red.
 	const off = box(['offline']);
 	expect(glance(pulse({ ...off, blocked: ['stems'] }), ['stems'])).toMatchObject({
-		workers: { level: 'no', text: "1 of 3 online · can't make songs" },
-		making: { level: 'no', text: '0 running · 1 on hold' }
+		workers: { level: 'no', text: `1 of 3 online${SEP}can't make songs` },
+		making: { level: 'no', text: `0 running${SEP}1 on hold` }
 	});
 });
 
 test('A-06-AT-07: First run: nothing done until a worker connects; a passed test is step 3', () => {
 	expect(firstRun([])).toEqual({ connected: false, tested: false, done: 0 });
-	expect(h.first.tag(firstRun([]).done)).toBe('0 of 3 done · 1 optional');
+	expect(h.first.tag(firstRun([]).done)).toBe(`0 of 3 done${SEP}1 optional`);
 	const ws = box().workers.map((w) =>
 		w.id === 'stage-gpu' ? { ...w, lastTest: { at: '', ok: true, testId: 't' } } : w
 	);

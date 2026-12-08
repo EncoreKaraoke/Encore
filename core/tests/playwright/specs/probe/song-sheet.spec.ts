@@ -152,7 +152,7 @@ test.describe('previewed', () => {
 		await otherOpen(page).click();
 		const foot = page.locator(`${SHEET} [data-region="sheet-foot"]`);
 		await expect(foot.getByRole('button', { name: 'See it in the line' })).toBeVisible({ timeout: 10_000 });
-		await expect(foot).toContainText(/Your next turn · \d+(st|nd|rd|th) · about \d+ min/);
+		await expect(foot).toContainText(/Your next turn\s· \d+(st|nd|rd|th)\s· about \d+ min/);
 		await foot.getByRole('button', { name: 'See it in the line' }).click();
 		await expect(page).toHaveURL(/\/line$/);
 		await expect(page.locator(SHEET)).toHaveCount(0);

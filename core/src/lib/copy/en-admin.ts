@@ -1,8 +1,10 @@
 // AR-37a / R18 / GAP-A05: admin-only strings, imported only by src/lib/admin/** and src/routes/admin/**.
 // Admin screen PRs add their keys under admin.<screen>. Shared fail.* / box.* / notice.* stay in en.ts.
 import type { RoomControl } from '$lib/contract';
+import { keepDots } from './sep';
 
-export const t = {
+// #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
+export const t = keepDots({
 	admin: {
 		// screens/admin/00-shell.md ADM-SH-21, ADM-SH-22
 		conn: {
@@ -1394,4 +1396,4 @@ export const t = {
 			}
 		}
 	}
-} as const;
+} as const);

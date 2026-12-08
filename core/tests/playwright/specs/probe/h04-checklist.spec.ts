@@ -118,7 +118,7 @@ test.describe('previewed', () => {
 		await post;
 		await expect(page.getByText(en.toast.check.asked(en.box.adminWho()))).toBeVisible();
 		await expect(make).toContainText(p.pill.notReady);
-		await expect(make.locator('p.line')).toHaveText(/ · Asked the box's admin \d\d:\d\d$/);
+		await expect(make.locator('p.line')).toHaveText(/\s· Asked the box's admin \d\d:\d\d$/);
 		await expect(ask).toHaveCount(0);
 	});
 

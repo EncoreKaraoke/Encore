@@ -1,5 +1,6 @@
 // C-12 Crates: the pure parts (a tile's caption, the order, the starter names), so each rule is unit-tested once.
 import { t } from '$lib/copy';
+import { SEP } from '$lib/copy/sep';
 import type { CrateSummary } from '$lib/contract';
 import { withFeatured } from '$lib/client/discover/all-crates';
 
@@ -11,9 +12,9 @@ const k = t.room.crates;
 /** "7 songs", plus one suffix: "· Featured", else "· Hidden", else "· Guests can't see it yet" under 3 ready (§5). */
 export function roomCrateCaption(c: CrateSummary): string {
 	const n = k.caption(c.count);
-	if (c.featured) return `${n} ${k.featured}`;
-	if (c.hidden) return `${n} ${k.hidden}`;
-	if (c.readyCount < GUEST_READY_MIN) return `${n} ${k.notYet}`;
+	if (c.featured) return `${n}${SEP}${k.featured}`;
+	if (c.hidden) return `${n}${SEP}${k.hidden}`;
+	if (c.readyCount < GUEST_READY_MIN) return `${n}${SEP}${k.notYet}`;
 	return n;
 }
 

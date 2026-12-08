@@ -98,7 +98,7 @@ test('G-24-AT-06: Back from Singing shows the Now bar "You’re singing · m:ss 
 	await expect(page.locator(SINGING)).toBeVisible(NAV);
 	await page.goBack();
 	await page.waitForURL((u) => u.pathname === '/you', NAV);
-	await expect(page.getByText(/You're singing · \d+:\d\d left/).first()).toBeVisible(NAV);
+	await expect(page.getByText(/You're singing\s· \d+:\d\d left/).first()).toBeVisible(NAV);
 	await page.goForward();
 	await expect(page.locator(SINGING)).toBeVisible(NAV);
 	await expect(page.locator('[data-motion-exception="youre-up"]')).toHaveCount(0);

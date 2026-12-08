@@ -3,6 +3,7 @@
   plate naming the locks, the quiet-phone countdown, and Ask. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { SEP } from '$lib/copy/sep';
 	import { Button } from '$lib/components/ui/button';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
@@ -29,7 +30,7 @@
 {:else if view.kind === 'other'}
 	<div class="hcard other" role="status" data-region="host-card">
 		<Lock aria-hidden="true" class="ic" />
-		<p class="txt"><strong>{view.title}</strong> {view.quiet ? `${view.quiet} · ` : ''}{view.line}</p>
+		<p class="txt"><strong>{view.title}</strong> {view.quiet ? `${view.quiet}${SEP}` : ''}{view.line}</p>
 		<Button variant="secondary" size="mini" onclick={onask}>{t.host.ask(view.name)}</Button>
 	</div>
 {:else}

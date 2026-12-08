@@ -2,6 +2,7 @@
 // by how long their phone has been quiet. Each row's helper is where they are and how many songs they sang tonight.
 // See docs/FRONTEND.md#c-10-people.
 import { t } from '$lib/copy';
+import { SEP } from '$lib/copy/sep';
 import type { PersonView } from '$lib/party/types';
 
 const k = t.room.people;
@@ -32,7 +33,7 @@ export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: st
 				? k.whereYouHost
 				: k.whereYou
 			: k.since(time(p.joinedAt));
-	return `${where} · ${k.songs(p.sungTonight)}`;
+	return `${where}${SEP}${k.songs(p.sungTonight)}`;
 }
 
 /** C-11 §5's Tonight value: yourself "Hosting" or "Here"; anyone else "Here since 21:10" or "Away 12 min". */
