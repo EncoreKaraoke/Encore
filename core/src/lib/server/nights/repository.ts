@@ -116,8 +116,8 @@ export class NightLog {
 	#tally = new Map<string, TurnCounts>();
 	/** `finishedBy`, read once per singer: every snapshot of every socket asks. */
 	#finished = new Map<string, number>();
-	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`).
-	 *  shortcut: in memory, so a restart before that turn ends mints another; persist it if that ever matters. */
+	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`). Mirrors
+	 *  `rooms.next_night_id` (#4051), so a restart before that turn keeps the id phones were sent. */
 	#next = new Map<string, string>();
 	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night. Read
 	 *  back from `nights.closed_at` at start (#2486), so a restart inside NIGHT_GAP_MS still knows. */
@@ -157,6 +157,18 @@ export class NightLog {
 			.all())
 			this.#closedAt.set(r.roomId, Number(r.at));
 		for (const [roomId, at] of this.#closedAt) this.#closedBy.set(roomId, this.lastClosed(roomId, at)?.by ?? null);
+		for (const r of db
+			.select({ id: rooms.id, next: rooms.nextNightId })
+			.from(rooms)
+			.where(isNotNull(rooms.nextNightId))
+			.all())
+			this.#next.set(r.id, r.next!);
+	}
+
+	#setNext(roomId: string, id: string | null, db: Pick<DB, 'update'> = this.#db): void {
+		if (id) this.#next.set(roomId, id);
+		else this.#next.delete(roomId);
+		db.update(rooms).set({ nextNightId: id }).where(eq(rooms.id, roomId)).run();
 	}
 
 	/** At boot (#2481): drop what a Delete history or Keep off asked for, for each night that ended while we were down. */
@@ -232,7 +244,7 @@ export class NightLog {
 			} else {
 				// The id the snapshot already named for this night, if it named one (`nightOf`).
 				nightId = this.#next.get(turn.roomId) ?? ulid(turn.startedAt);
-				this.#next.delete(turn.roomId);
+				if (this.#next.has(turn.roomId)) this.#setNext(turn.roomId, null, tx);
 				// D-35: `tonight` is the route's, so a stored night never takes it.
 				if (nightId === TONIGHT_NIGHT_ID) nightId = ulid(turn.startedAt);
 				// The night's very first song, stopped by End the night: the close came before this row existed, so it is
@@ -595,7 +607,7 @@ export class NightLog {
 		const named = this.#next.get(roomId);
 		this.#closedAt.set(roomId, at);
 		this.#closedBy.set(roomId, by);
-		this.#next.delete(roomId);
+		if (named) this.#setNext(roomId, null);
 		const ended = { closedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null };
 		if (id)
 			this.#db
@@ -686,7 +698,7 @@ export class NightLog {
 		const current = this.currentNight(roomId, now);
 		if (current) return current;
 		let next = this.#next.get(roomId);
-		if (!next) this.#next.set(roomId, (next = ulid(now)));
+		if (!next) this.#setNext(roomId, (next = ulid(now)));
 		return next;
 	}
 

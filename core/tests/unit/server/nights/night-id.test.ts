@@ -2,7 +2,7 @@
 // phone's offline queue scopes its ops by this: one id from the night's first snapshot on, a new one every night.
 import { expect, test } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { nights } from '$lib/server/db/schema';
+import { nights, rooms } from '$lib/server/db/schema';
 import { NIGHT_GAP_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
@@ -52,6 +52,26 @@ test('asking for the night before its first turn writes no nights row', () => {
 	expect(db.select().from(nights).all()).toEqual([]);
 	log.record(turn('e1', T0 + 60_000), log.take('e1'));
 	expect(db.select().from(nights).all()).toHaveLength(1);
+});
+
+test('a restart before the first turn keeps the id phones were sent; the night that takes it clears it (#4051)', () => {
+	const db = migratedDb();
+	db.insert(rooms).values({ id: 'room-1', code: 'PINE42', createdAt: T0 }).run();
+	const named = new NightLog(db).nightOf('room-1', T0);
+	// A replayed offline op carries this id, and the room refuses any other (#4027).
+	const restarted = new NightLog(db);
+	expect(restarted.nightOf('room-1', T0 + 60_000)).toBe(named);
+	restarted.record(turn('e1', T0 + 60_000), restarted.take('e1'));
+	expect(db.select({ next: rooms.nextNightId }).from(rooms).all()).toEqual([{ next: null }]);
+	expect(new NightLog(db).currentNight('room-1', T0 + 300_000)).toBe(named);
+
+	// End the night before any song: its row takes the named id, and the next night gets a new one after a restart.
+	const later = T0 + 600_000 + NIGHT_GAP_MS;
+	const next = restarted.nightOf('room-1', later);
+	expect(new NightLog(db).nightOf('room-1', later)).toBe(next);
+	restarted.close('room-1', later + 1);
+	expect(db.select({ next: rooms.nextNightId }).from(rooms).all()).toEqual([{ next: null }]);
+	expect(new NightLog(db).nightOf('room-1', later + 2)).not.toBe(next);
 });
 
 const idle: PlaybackState = {
