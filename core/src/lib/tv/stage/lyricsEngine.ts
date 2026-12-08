@@ -386,11 +386,15 @@ export function createLyricsEngine(o: {
 	 *  written into the rows' inline style where it stopped and cancelled. `arm` makes it again on the resume. */
 	function still(p: Pair): void {
 		if (!p.anims || p.anims.some((a) => typeof a.commitStyles !== 'function')) return;
-		for (const a of p.anims) {
-			a.pause();
-			a.commitStyles();
-			a.cancel();
+		for (const a of p.anims) a.pause();
+		try {
+			for (const a of p.anims) a.commitStyles();
+		} catch {
+			// A row not rendered (display: none) can't commit: it keeps its paused pair instead.
+			for (const el of p.els) el.style.removeProperty('transform');
+			return;
 		}
+		for (const a of p.anims) a.cancel();
 		p.anims = null;
 		p.running = false;
 		p.still = true;

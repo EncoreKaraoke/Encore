@@ -37,6 +37,10 @@
 		if (follow.take()) rev++;
 		watch(follow.driftMs(), Date.now());
 	};
+	// Paused, the check stops and nothing is behind: the chip goes, through the watch so a resume can show it again.
+	$effect(() => {
+		if (tv.now?.state === 'paused') watch(null, Date.now());
+	});
 
 	const next = $derived(tv.nextUp ? namesOf(tv.nextUp, tv.people) : '');
 	const slot = $derived(tv.nextUp ? (tv.people[tv.nextUp.singer.singerId]?.slot ?? 1) : 1);

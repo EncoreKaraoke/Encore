@@ -544,6 +544,26 @@ test('#3800: held (paused), the engine has no frame callback and no live pair; t
 	expect(frameStats().users).toBe(users);
 });
 
+test('#3800: a held row that cannot commit its place (not rendered) keeps its paused pair, and no inline hold', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b')), false);
+	const clock = { pos: 1.5, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {} });
+	const row = fakeRow('a b');
+	const off = engine.row(lines[0]!, 0, row.parts);
+	await reported();
+	tick();
+	for (const a of row.anims)
+		(a as unknown as { commitStyles: () => void }).commitStyles = () => {
+			throw new Error('InvalidModificationError');
+		};
+	clock.playing = false;
+	expect(() => engine.hold(true)).not.toThrow();
+	expect(row.anims.map((a) => a.state)).toEqual(['paused', 'paused']);
+	expect((row.parts.wipe as unknown as { style: Record<string, unknown> }).style.transform).toBeUndefined();
+	off();
+	engine.destroy();
+});
+
 test("#3801: `onCheck` runs once per check, inside the engine's one frame callback", () => {
 	const lines = buildLines(doc(line(1, 'a')), false);
 	const clock = { pos: 0, playing: true, songSec: () => clock.pos };
