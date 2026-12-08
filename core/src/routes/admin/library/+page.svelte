@@ -161,7 +161,7 @@
 				<!-- What made it is on the song's own page (A-12's sub, and its Log); chips only for exceptions, so a
 				  ready song has no state chip. The row's words open A-12. -->
 				<li data-song={r.song.id}>
-					<SongArt song={{ id: r.song.id, signColour: 'pink' }} size="row" />
+					<SongArt song={r.song} size="row" />
 					<a class="tx" href={resolve('/admin/library/[mediaId]', { mediaId: r.song.id })}>
 						<b>{r.song.title}</b>
 						<small>{c.meta(r.song.artist, mmss(r.song.durationSec), r.sizeMb)}</small>
