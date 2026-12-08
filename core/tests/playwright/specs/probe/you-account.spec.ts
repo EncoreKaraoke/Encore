@@ -12,7 +12,7 @@ const a = en.you.account;
 const G31 = '[data-screen="G-31"]';
 const keep = (page: Page) => page.locator(G31).getByRole('switch', { name: a.keep });
 const plate = (page: Page) => page.locator(`${G31} [data-region="account-state"]`);
-/** The password row: a link once kept, an `<a>` with no href (so no link role) while disabled. */
+/** The password row: a link once kept, an aria-disabled button while not kept (a tap says why). */
 const pwRow = (page: Page) => page.locator(`${G31} .setr`).filter({ hasText: a.loginElsewhere });
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g31-${name}.png`) });
 
