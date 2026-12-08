@@ -240,6 +240,8 @@ const BAR_BAND = new Set([
 	'G-29',
 	'G-36',
 	'C-01',
+	'C-03',
+	'C-05',
 	'H-03',
 	'H-04',
 	'H-09',
@@ -429,11 +431,10 @@ const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-ed
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
 // The lean pages are shorter, so at a phone the Now bar's 44 px handle inset (#3295) covers a row the prototype's clears.
 const NOWBAR_ROW = 'the Now bar, inset for its handle (#3295), covers a row';
-// shortcut: #3719 owns the two 2 px offsets below (cause not found yet); each mark goes when it lines up.
-const C05_TILES = `${NOWBAR_ROW}; #3719: at 320 each style tile is 2 px shorter than the prototype's`;
-// The (i) matches #3689's kit look and sits the prototype's gap after its label; the rows under it don't yet.
+// The prototype's emptied `<small>` keeps its grid's 2.4 px row gap; the app draws no empty element (#3719).
+const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
 const C03_ROWS =
-	"#3719: the choice under each (i) row sits ~2 px higher than the prototype's, so the rows below move, and the Test sound heading rasters narrower; and the Now bar's handle inset (#3295)";
+	"EncoreUI-Assets#34: each (i) row's closed-pop `<small>` makes it 2.4 px taller, so the rows below move";
 // Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
 const C08_PINNED = "#3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
 // docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.

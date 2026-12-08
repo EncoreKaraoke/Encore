@@ -230,16 +230,19 @@
 		align-items: center;
 		gap: var(--enc-space-xs) var(--enc-space-sm);
 	}
-	/* The prototype's `.lbl`: the section's tag sits at the row's far end. */
+	/* The prototype's `.lbl`: the section's tag sits at the row's far end, on the heading's baseline. */
 	.test > .lbl {
+		align-items: baseline;
 		justify-content: space-between;
+		gap: var(--enc-space-sm);
 		margin-block-end: var(--enc-space-sm);
 	}
-	/* The prototype's `.lbl h3`: the title size, bold. */
+	/* The prototype's `.lbl h3`: the title size, bold, untracked (an h3 has no tracking; the app's h2 would). */
 	h2 {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-bold);
+		letter-spacing: normal;
 	}
 	/* The prototype's plates are a flex row: the icon beside one line of text at the body's line height, with no
 	   second grid row (and its gap) under it. */
