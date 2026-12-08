@@ -55,11 +55,22 @@ test('A-04-AT-01, AT-09: a wrong key, then the right one; A-06 replaces sign-in 
 	await field(page).fill(TEST_HOST_KEY);
 	await signInButton(page).click();
 	await page.waitForURL((u) => u.pathname === '/admin');
-	await expect(page.getByText(/^Signed in until /)).toBeVisible();
+	// The phone's top bar hides its "Signed in until", so the toast says it.
+	await expect(page.locator('[data-region="toast"]').getByText(/^Signed in until /)).toBeVisible();
 	await expect(page.locator('[data-region="admin-dock"]')).toBeVisible();
 	// Back leaves Admin: sign-in isn't behind A-06.
 	await page.goBack();
 	await expect(page).not.toHaveURL(/\/admin\/sign-in/);
+});
+
+test('A-04: at 1280 the top bar says Signed in until, and no toast repeats it', async ({ world, browser }) => {
+	const page = await fresh(browser, world, { width: 1280, height: 800 });
+	await page.goto('/admin/sign-in');
+	await field(page).fill(TEST_HOST_KEY);
+	await signInButton(page).click();
+	await page.waitForURL((u) => u.pathname === '/admin');
+	await expect(page.getByRole('banner').getByText(/^Signed in until /)).toBeVisible();
+	await expect(page.locator('[data-region="toast"]')).toHaveCount(0);
 });
 
 test('A-04-AT-04, AT-05: the gate keeps `next`, and a `next` off the box lands on /admin', async ({

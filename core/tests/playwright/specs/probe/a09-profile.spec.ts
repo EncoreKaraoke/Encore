@@ -9,6 +9,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { t as shared } from '$lib/copy';
 
 const p = t.admin.profile;
 const j = t.admin.jobs;
@@ -64,8 +65,9 @@ test('A-09-AT-03: Up to Demucs fine-tuned saves maxQualityRank 20, and says so',
 	const put = page.waitForRequest((r) => r.url().endsWith('/api/admin/profile') && r.method() === 'PUT');
 	await page.getByRole('radio', { name: p.rooms.ft }).click();
 	expect((await put).postDataJSON()).toEqual({ maxQualityRank: 20 });
-	// The toast says so; the row's own Saved status (SettingsRow) carries the same word.
-	await expect(page.locator('[data-region="toast"]').getByText(p.toast.saved, { exact: true })).toBeVisible();
+	// The row says so, once: no toast repeats its Saved.
+	await expect(page.getByRole('radio', { name: p.rooms.ft }).getByRole('status')).toHaveText(shared.state.saved);
+	await expect(page.locator('[data-region="toast"]')).toHaveCount(0);
 	await expect(page.getByRole('radio', { name: p.rooms.ft })).toBeChecked();
 	const view = (await (await page.request.get('/api/admin/profile')).json()).data;
 	expect(view.profile.maxQualityRank).toBe(20);
@@ -78,7 +80,8 @@ test('A-09-AT-04: the CPU stepper runs 1 to 10 minutes, and Sooner is disabled a
 	const fewer = page.getByRole('button', { name: p.route.sooner, exact: true });
 	await expect(page.getByText(p.route.min(2))).toBeVisible();
 	await fewer.click();
-	await expect(page.getByLabel(/^Notifications/).getByText(p.toast.saved, { exact: true })).toBeVisible();
+	await expect(page.getByText(shared.state.saved, { exact: true })).toBeVisible();
+	await expect(page.locator('[data-region="toast"]')).toHaveCount(0);
 	await expect(page.getByText(p.route.min(1))).toBeVisible();
 	await expect(fewer).toBeDisabled();
 	const view = (await (await page.request.get('/api/admin/profile')).json()).data;

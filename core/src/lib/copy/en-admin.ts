@@ -1210,7 +1210,7 @@ export const t = keepDots({
 			},
 			banner: { title: 'Songs already made keep their model', link: 'Re-make old songs in bulk' },
 			noneHave: 'No online worker has this model.',
-			toast: { model: 'Saved · new jobs use it', saved: 'Saved' }
+			toast: { model: 'Saved · new jobs use it' }
 		},
 		// A-08 §8: one worker's page.
 		worker: {

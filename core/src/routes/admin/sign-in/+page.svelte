@@ -6,6 +6,7 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '$lib/copy/en-admin';
 	import { t as shared } from '$lib/copy';
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';
@@ -26,6 +27,7 @@
 	const takeLinkKey = getContext<TakeLinkKey | undefined>(LINK_KEY);
 
 	const s = t.admin.signIn;
+	const laptop = new MediaQuery('(width >= 60em)');
 	const next = $derived(safeAdminNext(page.url.searchParams.get('next')));
 	const expired = $derived(page.url.searchParams.has('expired'));
 	// §6.4: shown first whenever `?guest` is there, signed in or not; "I have the admin key" leaves it for the form.
@@ -52,7 +54,8 @@
 			// The key leaves memory once it has done its job (ADM-SH-14).
 			key = '';
 			const until = new Date(result.until).toLocaleDateString(undefined, { dateStyle: 'medium' });
-			toast.info(s.toastSignedIn(until));
+			// From 60em the top bar says it (AdminShell's "Signed in until"), so only the phone gets the toast.
+			if (!laptop.current) toast.info(s.toastSignedIn(until));
 			// AR-30: sign-in is a moment, so A-06 (or `next`) replaces it in history. `next` is safeAdminNext'd.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			return void goto(next, { replaceState: true, invalidateAll: true });
