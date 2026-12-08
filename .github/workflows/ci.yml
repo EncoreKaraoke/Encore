@@ -51,6 +51,9 @@ jobs:
     outputs:
       # A push to main always runs everything.
       core: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.core }}
+      # core-component's PR trigger (#4039): `core` less what no component spec reads. An exclusion list, so a path
+      # nobody listed still runs it. Server code stays in: 7 specs start a real core through world/fixtures.
+      component: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.component }}
       # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare, or the harness that judges it. A
       # server-only change is caught on the main push instead, as probes and gate:measured are.
       parity: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.parity }}
@@ -76,6 +79,19 @@ jobs:
               - '!.github/workflows/ci-worker.yml'
               - '!.github/workflows/nightly.yml'
               - '!.github/workflows/ml.yml'
+            component:
+              - '**'
+              - '!worker/**'
+              - '!.github/workflows/ci-worker.yml'
+              - '!.github/workflows/nightly.yml'
+              - '!.github/workflows/ml.yml'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!core/tests/unit/**'
+              - '!core/tests/playwright/specs/**'
+              - '!docker/worker.Dockerfile'
+              - '!docker/compose*.yaml'
+              - '!docker/.env.example'
             parity:
               - 'core/src/routes/**'
               - 'core/src/lib/components/**'
@@ -249,7 +265,7 @@ jobs:
   core-component:
     name: core-component (${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.component == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
