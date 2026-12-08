@@ -29,7 +29,9 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	// Its held remakes go to whichever worker routing picks, rather than wait for a worker that is gone (D-15 B9).
 	if (app.jobs.unpinWorker(id) > 0) app.workerHub.dispatch();
 	// D-46: hidden now, deleted once the Undo window is over (a restart in between deletes it at boot).
-	setTimeout(() => getApp().savedWorkers.purge(at), FORGET_UNDO_MS).unref?.();
+	// This app's store, as set: whichever app is current when it fires may be another (#3836).
+	const { savedWorkers } = app;
+	setTimeout(() => savedWorkers.purge(at), FORGET_UNDO_MS).unref?.();
 	const undo = app.signer.sign(FORGET_USE, { id } satisfies ForgetUndo, FORGET_UNDO_MS);
 	return apiOk({ undo, undoMs: FORGET_UNDO_MS });
 };

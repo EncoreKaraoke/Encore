@@ -7,7 +7,7 @@ import { NAME_MAX, type Slot } from '$lib/contract';
 import { guestName, guestNameKey } from '$lib/contract/join';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { readJsonBody } from '$lib/server/http/json-body';
+import { readJsonPatch } from '$lib/server/http/json-body';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { assertNameFree, isSlot, NameTakenError } from '$lib/server/singers/join';
@@ -30,7 +30,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	if (!takeWrite(me.id, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 
-	const body = await readJsonBody(request);
+	const body = await readJsonPatch(request);
+	if (!body) return apiFail(400, 'bad_request');
 	if (body.name !== undefined && typeof body.name !== 'string') return apiFail(400, 'bad_request');
 	if (body.slot !== undefined && !isSlot(body.slot)) return apiFail(400, 'bad_request');
 	// UTF-16 code units, as the input's maxlength counts: `.length`, never `[...name].length` (G-30).

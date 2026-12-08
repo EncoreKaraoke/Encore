@@ -7,7 +7,13 @@ import { getApp } from '$lib/server/app';
 import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
-import { ACCOUNT_UNDO_MS, ACCOUNT_UNDO_USE, mergeAccounts, type AccountUndo } from '$lib/server/people/admin';
+import {
+	ACCOUNT_UNDO_MS,
+	ACCOUNT_UNDO_USE,
+	accountMerges,
+	mergeAccounts,
+	type AccountUndo
+} from '$lib/server/people/admin';
 
 const REFUSED = {
 	same: [409, 'duplicate'],
@@ -24,10 +30,8 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const personId = params.personId ?? '';
 	const refused = mergeAccounts(app, personId, into);
 	if (refused) return apiError(REFUSED[refused][0], REFUSED[refused][1]);
-	const undo = app.signer.sign(
-		ACCOUNT_UNDO_USE,
-		{ id: personId, kind: 'merge' } satisfies AccountUndo,
-		ACCOUNT_UNDO_MS
-	);
+	// Good for the hold's whole window, grace included, so an Undo tapped as the toast closes still lands (#3835).
+	const ttl = accountMerges(app).windowMs;
+	const undo = app.signer.sign(ACCOUNT_UNDO_USE, { id: personId, kind: 'merge' } satisfies AccountUndo, ttl);
 	return apiOk({ undo, undoMs: ACCOUNT_UNDO_MS, into });
 };

@@ -85,6 +85,14 @@ test('D-34: neither field, or the same name and slot, is a 200 no-op with nothin
 	expect(published).toEqual([]);
 });
 
+test('#3821: a body that is not JSON, or not an object, is 400 rather than a "saved" no-op', async () => {
+	const { sam, singers, published } = room();
+	for (const raw of ['{"name": "Sammy"', '["Sammy"]', 'null'])
+		expect([raw, ...(await code(await patchMe(sam.sessionToken, raw)))]).toEqual([raw, 400, 'bad_request']);
+	expect(singers.byId(sam.id)?.displayName).toBe('Sam');
+	expect(published).toEqual([]);
+});
+
 test('D-34: the name is measured in UTF-16 code units, 1 to NAME_MAX after trimming', async () => {
 	const { sam } = room();
 	expect(await code(await patchMe(sam.sessionToken, { name: 'x'.repeat(NAME_MAX) }))).toEqual([200, 'ok']);
