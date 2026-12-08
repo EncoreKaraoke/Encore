@@ -404,10 +404,12 @@
 
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
 	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
-	// The lyric line on the card when Report was tapped (#3632).
+	// The lyric line on the card when Report was tapped (#3632); cleared once the sheet closes, so a Forward reopen
+	// doesn't send a stale line.
 	let reportLine = $state<string | null>(null);
 	$effect(() => {
 		if (reportId) void reportSheet.load();
+		else reportLine = null;
 	});
 </script>
 
