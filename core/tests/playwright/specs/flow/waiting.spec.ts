@@ -24,7 +24,7 @@ async function whileWaiting(
 	await check();
 }
 
-test('G-22-AT-06: theo shows Your song, 3rd, the buzz line and Before you: Theo on stage, then Jo and Priya + Mina', async ({
+test('G-22-AT-06: theo shows Your song, 3rd, the coach mark and Before you: Theo on stage, then Jo and Priya + Mina', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
@@ -33,7 +33,9 @@ test('G-22-AT-06: theo shows Your song, 3rd, the buzz line and Before you: Theo 
 		await expect(screen.locator('[data-region="turn-place"] .song')).toHaveText('Your song: Valerie');
 		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('3rd');
 		await expect(screen.getByText('in line', { exact: false }).first()).toBeVisible();
-		await expect(screen.getByText("We'll buzz you two songs before.")).toBeVisible();
+		await expect(screen.locator('[data-region="turn-coach"]')).toHaveText(
+			/We'll buzz you. Put your phone down.\s*Got it/
+		);
 		const rows = screen.locator('[data-region="turn-before"] li');
 		await expect(rows).toHaveCount(3);
 		await expect(rows.nth(0)).toContainText('Now singing');
@@ -46,6 +48,17 @@ test('G-22-AT-06: theo shows Your song, 3rd, the buzz line and Before you: Theo 
 		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('2nd');
 		await expect(screen.locator('[data-region="turn-before"] li')).toHaveCount(2);
 	});
+});
+
+test('G-22 R5-28: Got it puts the coach mark away for good on this phone, across a reload', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const coach = page.locator(`${WAITING} [data-region="turn-coach"]`);
+	await expect(coach).toBeVisible();
+	await coach.getByRole('button', { name: 'Got it' }).click();
+	await expect(coach).toHaveCount(0);
+	await page.reload();
+	await expect(page.locator(WAITING)).toBeVisible();
+	await expect(coach).toHaveCount(0);
 });
 
 test('G-22 §5: the duet says "with Priya"; out of the line offers Get back in line', async ({ room }) => {
@@ -61,14 +74,14 @@ test('G-22 §5: the duet says "with Priya"; out of the line offers Get back in l
 	});
 });
 
-test('G-22-AT-01: at 320 × 130 % the place and Pick another song while you wait are in view', async ({ room }) => {
+test('G-22-AT-01: at 320 × 130 % the place and Add another song are in view', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
 	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(WAITING);
 	await whileWaiting(room, page, 'theo', undefined, async () => {
 		await expect(screen.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
-		const pick = screen.getByRole('button', { name: 'Pick another song while you wait' });
+		const pick = screen.getByRole('button', { name: 'Add another song' });
 		await expect(pick).toBeInViewport({ ratio: 1 });
 		// G-18 R10: the Now bar and the tabs sit under Waiting, and the actions stay above them.
 		const bar = page.locator('[data-region="nowbar"]');
@@ -111,10 +124,13 @@ test('G-22-AT-08: focus starts on the place; Tab reaches the link, then the two 
 		await page.reload();
 		await room.load('theo');
 		await expect(screen.getByRole('heading', { level: 1 })).toBeFocused();
+		// The first time on this phone, the coach mark's Got it comes first (R5-28).
+		await page.keyboard.press('Tab');
+		await expect(screen.getByRole('button', { name: 'Got it' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(screen.getByRole('link', { name: 'See the whole line' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(screen.getByRole('button', { name: 'Pick another song while you wait' })).toBeFocused();
+		await expect(screen.getByRole('button', { name: 'Add another song' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		const later = screen.getByRole('button', { name: 'Let someone go first' });
 		await expect(later).toBeFocused();

@@ -60,6 +60,13 @@
 		t.turn.up.setNow(t.turn.key.value(keyShift), keyName, t.turn.guide[guideName(guideLevel)].toLowerCase())
 	);
 	const count = $derived(left === null ? null : t.turn.up.countdown(left));
+	// R5-32: the number counts down on screen; the live region says the sentence once, when the count starts (and
+	// again when it starts over after the phone is back), never every tick.
+	let said = $state('');
+	$effect(() => {
+		if (left === null || offline) said = '';
+		else if (!said) said = t.turn.up.countdownSr(left);
+	});
 
 	let heading = $state<HTMLElement | null>(null);
 	// §9: the ignition once per turn per phone (sessionStorage), and never under reduced motion. The partner plate has
@@ -102,12 +109,13 @@
 				<h1 class="sign neon-text" data-t={title} tabindex="-1" bind:this={heading}>{title}</h1>
 			</div>
 
-			<TurnSong song={song} mate={mate} />
+			<!-- R5-34: the partner plate names them, so the card doesn't. -->
+			<TurnSong song={song} mate={partnerMissing ? null : mate} />
 
 			{#if partnerMissing && mate}
 				<div class="plate" data-region="turn-partner" role="status">
 					<Clock aria-hidden="true" />
-					<p><b>{t.turn.up.partnerTitle(mate.firstName)}</b> {t.turn.up.partnerBody}</p>
+					<p><b>{t.turn.up.partnerTitle(mate.firstName)}</b></p>
 				</div>
 			{:else}
 				<p class="setnow" data-region="turn-setnow"><KeyUp aria-hidden="true" />{setNow}</p>
@@ -120,7 +128,7 @@
 						size="action"
 						block
 						disabled={offline}
-						disabledReason={offline ? t.turn.up.offlineReason : undefined}
+						disabledReason={offline ? t.state.conn.wait : undefined}
 						onclick={onsolo}><Mic aria-hidden="true" />{t.turn.singSolo}</Button
 					>
 					<Button
@@ -128,7 +136,7 @@
 						size="action"
 						block
 						disabled={offline}
-						disabledReason={offline ? t.turn.up.offlineReason : undefined}
+						disabledReason={offline ? t.state.conn.wait : undefined}
 						onclick={onlater}>{t.turn.up.moveLater}</Button
 					>
 				{:else}
@@ -140,12 +148,13 @@
 						loading={starting}
 						loadingLabel={t.turn.up.start}
 						disabled={offline || starting}
-						disabledReason={offline ? t.turn.up.offlineReason : undefined}
+						disabledReason={offline ? t.state.conn.wait : undefined}
 						onclick={onstart}><Mic aria-hidden="true" />{offline ? t.turn.up.waitingConn : t.turn.up.start}</Button
 					>
 					{#if count && !offline}
-						<p class="reason" aria-live="polite">{count[0]}<b data-mask="count">{count[1]}</b>{count[2]}</p>
+						<p class="reason" aria-hidden="true">{count[0]}<b data-mask="count">{count[1]}</b>{count[2]}</p>
 					{/if}
+					<p class="vh" aria-live="polite">{said}</p>
 				{/if}
 			</div>
 		</div>

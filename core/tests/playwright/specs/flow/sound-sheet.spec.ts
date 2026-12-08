@@ -1,4 +1,4 @@
-// G-26 Sound: key and guide on an ENCORE_FIXTURES=1 build: `?at=theo&state=singing` puts Sam's song on stage, and
+// G-26 Key and guide on an ENCORE_FIXTURES=1 build: `?at=theo&state=singing` puts Sam's song on stage, and
 // Sam's phone on `/turn` shows Singing, whose Key and guide opens the sheet. Done in view at 320 × 130 %, focus on the
 // title and back to its opener, Back closing it, Key + sending `play.key`, offline, the song ending under it (and Back
 // and Forward after that), and reduced motion.
@@ -46,7 +46,7 @@ async function withSheet(room: FlowRoom, page: Page, check: () => Promise<void>)
 	await check();
 }
 
-test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Sound"; Escape closes back on Key and guide', async ({
+test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Key and guide"; Escape closes back on Key and guide', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
@@ -54,9 +54,9 @@ test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Sound"
 	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const opener = page.locator(SINGING).getByRole('button', { name: 'Key and guide' });
 	await withSheet(room, page, async () => {
-		const sheet = page.getByRole('dialog', { name: 'Sound' });
+		const sheet = page.getByRole('dialog', { name: 'Key and guide' });
 		await expect(sheet.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
-		await expect(sheet.getByRole('heading', { name: 'Sound' })).toBeFocused();
+		await expect(sheet.getByRole('heading', { name: 'Key and guide' })).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await expect(opener).toBeFocused();

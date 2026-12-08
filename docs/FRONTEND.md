@@ -2030,7 +2030,7 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   chip without the Away word, as the prototype's list), as one radio group: one tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
   Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and
   toasts on the ack. A song already yours says so and sends nothing.
-- **The answer:** who asks, the song, "{name}'s turn: {ord}, in about {min} min."; Sing it with {name} is
+- **The answer:** who asks, the song, "{name} is {ord} in line, about {min} min" (R5-38); Sing with {name} is
   `duet.accept` (loading until the server answers; a refusal is "That invite ran out."), Not this time is
   `duet.decline`. An invite that is gone, run out (the sheet ticks at its expiry) or answered elsewhere is No invites.
 - **Not this time is held on the phone** while its toast shows, and Undo keeps it unsent; only then does
@@ -2038,7 +2038,7 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - **The asker's phone:** an accepted invite or a claimed open call toasts from your own turn's change; a decline, an
   expiry or the invitee leaving come as `notice.duetDeclined`, toasted with Ask someone else (it takes the solo pick
   out and opens Who with again). Mine's row says "Waiting for {name} to answer" while the invite is open.
-- **Offline**, Send, Post, Sing it with and Not this time are disabled with "Changes wait until you're back." (not
+- **Offline**, Send, Post, Sing with and Not this time are disabled with "Changes wait until you're back." (not
   queued, AR-23).
 - **Dev fixtures:** Theo's room (`?at=theo`) has Islands in the Stream, for `/duet/islands`. `?state=invite` adds
   Priya's ask (turn `t-priya`, right after your next turn, about 12 min, running out in 2 minutes), answered at
@@ -2803,10 +2803,11 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   what's set ("Key 0 (original) · guide low"). Start sends `play.resume` and shows as loading until the `playback`
   delta changes the screen. Focus starts on the sign.
 - **The count** (`countdown.ts`): the room's `autoStartSec` (5 unless set, 0 for none), kept per turn so Back and
-  Forward find it. It holds while offline, hidden or asking, comes back at 3 after a reconnect (AR-25), and at 0
-  sends Start once.
-- **Partner not ready:** a duet whose other phone is away or gone. A warn plate asks Sing it solo (`duet.leave`) or
-  Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom.
+  Forward find it. Under Start it reads "Starts by itself in **5**", the number counting down; screen readers hear
+  "Starts by itself in 5 seconds" once, when it starts (R5-32). It holds while offline, hidden or asking, comes back
+  at 3 after a reconnect (AR-25), and at 0 sends Start once.
+- **Partner not ready:** a duet whose other phone is away or gone. A warn plate, "Priya isn't ready." alone (the song
+  card drops " · with Priya" there, R5-34), and Sing it solo (`duet.leave`) or Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom.
 - **Offline:** Start is disabled with "Waiting for the connection…" and its reason.
 - **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
@@ -2822,7 +2823,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
     has lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
     lyrics it says so; an instrumental says how long is left.
-  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`), and Report a lyrics problem. The report
+  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, "No cheers yet" before the first), and
+    Report a lyrics problem. The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,
@@ -2839,9 +2841,10 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   after-song on load (fixture builds only). The fixture door also tells the guard the phone has a turn
   (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts`, `singing.spec.ts` and
   `after-song.spec.ts` run them on a fixture build.
-- **Key and guide** (G-26, `SoundSheet.svelte`, writes in `sound.ts`): Singing's middle button opens the Sound sheet
-  as a shallow state of `/turn` (`openSheet('', 'sound')`), loaded on open. It holds the song, the key stepper (±4)
-  and the guide switch, then Done.
+- **Key and guide** (G-26, `SoundSheet.svelte`, writes in `sound.ts`): Singing's middle button opens the Key and guide sheet
+  (its title, no subtitle, R5-35) as a shallow state of `/turn` (`openSheet('', 'sound')`), loaded on open. It holds
+  the song, the key stepper (±4) and the guide switch, "We'll use these next time you sing Valerie." (R5-37), then
+  Done. Key has no hint beside it (R5-31); Guide voice's sentence is the kit's (i) popover, `InfoPop` (R5-36).
   - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
     change toasts "Key +1 on the TV now" for 2 s.
   - Key waits while the TV can't change it (`now.canKey`), the guide while the song has none, and both while
@@ -2857,11 +2860,14 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 `turn/waiting.ts`; the rows are `BeforeYouRow.svelte` (read-only, so not C6).
 
 - **The place:** "Your song: **Valerie**" (" with Priya" in a duet), the place in big neon ("3rd", the hum steady
-  with reduced motion), "in line · about 10 min" (the server's `etaMin`, D-25; no estimate, no minutes) and "We'll
-  buzz you two songs before." Focus lands on the place, and on each change between Waiting and its empty states.
+  with reduced motion) and "in line · about 10 min" (the server's `etaMin`, D-25; no estimate, no minutes). Focus
+  lands on the place, and on each change between Waiting and its empty states.
+- **The coach mark** (R5-28), the first time on this phone only: "We'll buzz you. Put your phone down." and Got it, in
+  Discover's dashed hint box. Got it, Escape or leaving the screen puts it away for good (device hint `wait-coach`).
+  The prototype's bell isn't in its icon sprite, so the box has no icon (DS-20).
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
   with its place, title and singer or "A + B". See the whole line goes to `/line`.
-- **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Pick another song while you wait (`/`) and
+- **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Add another song (`/`) and
   Let someone go first. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
   `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its token.
   Offline it is disabled with "Changes wait until you're back." (AR-23).
@@ -2877,13 +2883,13 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 
 `/turn` while your turn is the TV's Up next (G-24 §1.2 row 7). `Deck.svelte`, the When line in `turn/deck.ts`.
 
-- **The card** (the pink tube): "On deck", "You're next" (flickers on once per turn under the `flicker-on`
-  exception, `sessionStorage` `enc-deck-lit:<turnId>`, never with reduced motion; then it hums), "After Priya and
-  Mina finish Shallow · about 4 min" (a duet on stage names both; nobody on stage, "As soon as the TV is ready"),
+- **The card** (the pink tube): "You're next" (no eyebrow, R5-29; it flickers on once per turn under the `flicker-on`
+  exception, `sessionStorage` `enc-deck-lit:<turnId>`, never with reduced motion; then it hums), "After Shallow ·
+  about 4 min" (the song alone: its singers are on the Now bar, R5-30; nobody on stage, "As soon as the TV is ready"),
   your song, and a joined duet's chips ("sing it together").
 - **Key and guide** are set here (C8's `KeyStepper` and `GuideSwitch`): each change sends `turn.prefs` with both,
   shows at once and rolls back on a refusal (AR-22).
-- **I'm ready** sends `turn.ready` (toast "Ready. The TV shows it."), then the tag "Ready. Waiting for Priya" (the
+- **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Let someone go first (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card, so I'm ready stays in view at
   320 × 130 %.
@@ -2900,9 +2906,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 6; D-11: you keep your spot). `Failed.svelte`, the pure part in `turn/failed.ts`.
 
 - **The screen:** your chip, "Hold on, Sam" in lilac (no bloom, no ignition, nothing moves, R4A-13), the failed
-  song, and the error plate (`role="alert"`): "**Your song couldn’t play.** You keep your spot. Ruth, the box's
-  admin, was told." (`turn.fail.plateLead` in bold, `turn.fail.plateBody`, then the server's `fail.adminTold`; no
-  admin, "The box's admin was told.").
+  song, and the error plate (`role="alert"`): "**Your song couldn’t play.** You keep your spot."
+  (`turn.fail.plateLead` in bold, then `turn.fail.plateBody`). No admin line: the admin hears on A-06 (R5-33).
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
   `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
   Discover in swap mode (`startTurnSwap`) under its own plate, "**Pick a ready song instead**", and no toast (the plate says it once); the pick sends `line.swap`

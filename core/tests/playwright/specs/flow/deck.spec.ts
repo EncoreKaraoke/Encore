@@ -47,9 +47,10 @@ test('G-23-AT-06: duet shows On deck, You’re next, after Priya and Mina, Valer
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
-		await expect(deck.getByText('On deck', { exact: true })).toBeVisible();
+		// R5-29: no "On deck" eyebrow, the heading says it. R5-30: the When line names the song alone.
+		await expect(deck.getByText('On deck', { exact: true })).toHaveCount(0);
 		await expect(deck.getByRole('heading', { level: 1 })).toHaveText("You're next");
-		await expect(deck.getByText('After Priya and Mina finish Shallow')).toBeVisible();
+		await expect(deck.getByText(/^After Shallow\b/)).toBeVisible();
 		await expect(deck.locator('[data-region="turn-song"]')).toContainText('Valerie');
 		await expect(deck.getByRole('group', { name: 'Key' })).toContainText('original');
 		await expect(deck.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
@@ -206,7 +207,7 @@ test('G-23-AT-12: at late (nobody behind) Let someone go first says so and sends
 		await expect(deck.getByText('As soon as the TV is ready')).toBeVisible();
 		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
 		await deck.getByRole('button', { name: 'Let someone go first' }).click();
-		await expect(page.getByText('Nobody is behind you yet. You keep your place.')).toBeVisible();
+		await expect(page.getByText('Nobody is behind you yet.')).toBeVisible();
 		expect(await ops(page)).not.toContain('line.let-others-first');
 	});
 });

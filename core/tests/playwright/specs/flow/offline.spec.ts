@@ -75,7 +75,7 @@ test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it sta
 	await room.load('theo', 'youre-up');
 	const screen = page.locator(UP);
 	const reason = screen.locator('.reason');
-	await expect(reason).toHaveText('Starts by itself in 5 seconds');
+	await expect(reason).toHaveText('Starts by itself in 5');
 	// Every count the page shows from here, in order ('-' while none is shown).
 	await page.evaluate(() => {
 		const w = window as unknown as { __counts: string[] };
@@ -89,7 +89,7 @@ test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it sta
 	await goOffline(page);
 	const waiting = screen.getByRole('button', { name: en.turn.up.waitingConn });
 	await expect(waiting).toHaveAttribute('aria-disabled', 'true');
-	await expect(waiting).toHaveAccessibleDescription(en.turn.up.offlineReason);
+	await expect(waiting).toHaveAccessibleDescription(en.state.conn.wait);
 	await expect(reason).toHaveCount(0);
 	// Well past the 5 s it had left: held, so nothing is sent.
 	await page.clock.runFor(10_000);

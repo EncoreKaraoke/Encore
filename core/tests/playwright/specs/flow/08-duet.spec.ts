@@ -101,11 +101,10 @@ test('flow 08: Sing together → Who with? → invite Sam → Yes → queued as 
 	await test.step('pick Sam → Invite sent to Sam; Sam is asked', async () => {
 		({ turnId } = await askSam(priya, sam, mine, sent.priya));
 		await expect(sam.locator(INVITE)).toContainText(mine);
-		await expect(sam.locator(INVITE)).toContainText('No answer in 2 minutes counts as "not this time".');
 	});
 
 	await test.step('Sam answers Yes → queued as Priya and Sam', async () => {
-		await sam.locator(INVITE).getByRole('button', { name: 'Sing it with Priya' }).click();
+		await sam.locator(INVITE).getByRole('button', { name: 'Sing with Priya' }).click();
 		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
 		await expect(sam.locator(INVITE)).toHaveCount(0, { timeout: 10_000 });
 		await expect(

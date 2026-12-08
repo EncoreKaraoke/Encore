@@ -105,8 +105,8 @@ test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?i
 		const invite = page.locator(INVITE);
 		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
 		await expect(invite).toContainText('Islands in the Stream');
-		await expect(invite).toContainText("Priya's turn: 4th, in about 12 min.");
-		await expect(invite.getByRole('button', { name: 'Sing it with Priya' })).toBeVisible();
+		await expect(invite).toContainText('Priya is 4th in line, about 12 min');
+		await expect(invite.getByRole('button', { name: 'Sing with Priya' })).toBeVisible();
 	});
 });
 

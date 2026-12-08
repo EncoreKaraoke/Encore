@@ -1,4 +1,4 @@
-<!-- G-23 On deck: "You're next, about 3 min." The warm-up card: who sings before you, your song, the key and the guide
+<!-- G-23 On deck: "You're next, about 3 min." The warm-up card: the song before yours, your song, the key and the guide
   voice set here so You're up is one tap, then I'm ready. An open duet nobody claimed asks Sing it solo or Wait a turn;
   a song still being made says so. "You're next" flickers on once per turn (the flicker-on exception), never with
   reduced motion. -->
@@ -100,7 +100,6 @@
 	<div class="bd" data-scroll="wait">
 		<ScreenBanner />
 		<div class="deck" data-region="turn-deck">
-			<p class="eyebrow">{t.turn.deck.eyebrow}</p>
 			<div data-motion-exception="flicker-on">
 				<h1 class="sign neon-text" class:lit={lit} data-t={t.turn.deck.title} tabindex="-1" bind:this={heading}>
 					{t.turn.deck.title}
@@ -121,7 +120,7 @@
 			{#if open}
 				<div class="plate" role="status" data-region="turn-open">
 					<Duet aria-hidden="true" />
-					<p><b>{t.turn.deck.noPartner}</b>{t.turn.deck.noPartnerBody}</p>
+					<p><b>{t.turn.deck.noPartner}</b></p>
 				</div>
 			{/if}
 			{#if preparing}
@@ -256,7 +255,6 @@
 	.deck p {
 		margin: 0;
 	}
-	.eyebrow,
 	.when,
 	.small {
 		color: var(--enc-color-text-secondary);

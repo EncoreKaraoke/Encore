@@ -1,5 +1,5 @@
 <!-- G-28 Sing together, the invite's answer at `/duet/[mediaId]?invite=…`: who asked, the song, and when their turn
-  is; Sing it with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
+  is; Sing with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
   turn removed, answered on your other phone) is the No invites state. Offline both wait disabled with the reason. -->
 <script lang="ts" module>
 	/** Declines held for their toast's Undo, by turn; outlives the sheet, so a yes from a reopened one cancels it. */
@@ -111,7 +111,6 @@
 					</p>
 				{/if}
 				<p class="when">{when[0]}<b>{ord(live.place ?? 1)}</b>{when[1]}</p>
-				<p class="small">{t.duet.timeout}</p>
 			</div>
 		{:else}
 			{#if expired}<p class="small" role="status">{t.duet.expired}</p>{/if}

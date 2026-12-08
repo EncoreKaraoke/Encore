@@ -137,13 +137,11 @@ export const en = {
 
 	// ── Server-keyed copy (AR-39): fail.*, box.*, notice.* ──
 	fail: {
-		phone: 'Your song couldn’t play. Pick another, you keep your spot.',
+		phone: 'Your song couldn’t play. You keep your spot.',
 		room: (a: string) => `${a}’s song couldn’t play. ${a} is picking another.`,
 		tv: (a: string) => `${a}'s song couldn't play. ${a} is picking another.`,
 		admin: (s: string, job: string, w: string, r: string, a: string) =>
-			`${s} failed at ${job} on ${w} (${r}). ${a} kept their spot and is picking another.`,
-		adminTold: (admin: string) => `${admin}, the box's admin, was told.`,
-		adminToldAnon: "The box's admin was told."
+			`${s} failed at ${job} on ${w} (${r}). ${a} kept their spot and is picking another.`
 	},
 	box: {
 		maker: {
@@ -479,8 +477,10 @@ export const en = {
 		fewerAria: 'Fewer reactions',
 		sent: (reaction: string) => `Sent: ${reaction}`,
 		nice: 'Nice!',
-		niceSr: 'Nice! Give it a second, then cheer again.',
-		niceAria: 'Nice! Clap again in a moment',
+		niceSr: 'Nice!',
+		niceAria: 'Nice!',
+		/** G-24, G-27: the singer's cheers line before anyone cheers. */
+		none: 'No cheers yet',
 		// With no names to give (they lag the count), just the count: never "cheered ·  just now".
 		ripple: (count: number, names: string) =>
 			names ? `${people(count)} cheered · ${names} just now` : `${people(count)} cheered`,
@@ -1406,7 +1406,7 @@ export const en = {
 		imReady: "I'm ready",
 		notReady: "I'm not ready after all",
 		outTitle: "You're out of the line",
-		outKept: 'Your songs are kept. Jump back in and you go to the end of the line.',
+		outKept: 'Your songs are kept.',
 		// G-24 You're up
 		up: {
 			label: "You're up",
@@ -1416,11 +1416,11 @@ export const en = {
 			setNow: (key: string, keyName: string, guide: string) => `Key ${key} (${keyName}) · guide ${guide}`,
 			start: 'Start',
 			// The number is its own node (bold, tabular), so the sentence comes back in parts around it.
-			countdown: (n: number) => ['Starts by itself in ', String(n), n === 1 ? ' second' : ' seconds'] as const,
+			countdown: (n: number) => ['Starts by itself in ', String(n), ''] as const,
+			/** The live region's words, said once (R5-32): the number on screen counts down without them. */
+			countdownSr: (n: number) => `Starts by itself in ${n} ${n === 1 ? 'second' : 'seconds'}`,
 			waitingConn: 'Waiting for the connection…',
-			offlineReason: 'Start comes back when the phone does.',
 			partnerTitle: (mate: string) => `${mate} isn't ready.`,
-			partnerBody: "Their phone hasn't answered. Sing it solo now, or move your duet later and keep it together.",
 			moveLater: 'Move us later'
 		},
 		// G-24 Singing (End song, Restart and the report reuse room.playback, confirm.endSong and song.report)
@@ -1441,14 +1441,14 @@ export const en = {
 		},
 		// G-26 Sound: key and guide, a sheet over Singing
 		sound: {
-			title: 'Sound',
-			subtitle: 'Key and guide voice',
+			title: 'Key and guide',
 			label: 'Sound: key and guide',
 			key: 'Key',
-			keyHint: 'higher or lower than the record',
 			guide: 'Guide voice',
-			guideHint: 'the singer, quietly underneath',
-			remember: (title: string) => `We remember these for ${title} next time you sing it.`,
+			// R5-36: the (i) popover's sentence on Guide voice.
+			guideHint: 'The singer, quietly underneath you.',
+			guideAbout: 'About the guide voice',
+			remember: (title: string) => `We'll use these next time you sing ${title}.`,
 			done: 'Done',
 			keyOff: 'Key change is off on this TV.',
 			guideOff: 'This song has no guide voice.'
@@ -1474,12 +1474,14 @@ export const en = {
 			with: (name: string) => ` with ${name}`,
 			inLine: 'in line',
 			eta: (min: number) => [' · about ', String(min), ' min'] as const,
-			buzzLine: "We'll buzz you two songs before.",
 			beforeYou: 'Before you',
 			seeLine: 'See the whole line',
 			nowSinging: 'Now singing',
 			you: 'YOU',
-			pickAnother: 'Pick another song while you wait',
+			pickAnother: 'Add another song',
+			// R5-28: the first-run coach mark, once per phone.
+			coach: "We'll buzz you. Put your phone down.",
+			coachOk: 'Got it',
 			noneTitle: "You're not in the line yet",
 			findSong: 'Find a song',
 			backAria: 'Back to Discover'
@@ -1488,15 +1490,13 @@ export const en = {
 		// voice are turn.sound's)
 		deck: {
 			label: 'On deck',
-			eyebrow: 'On deck',
 			title: "You're next",
-			after: (name: string, title: string) => `After ${name} finishes ${title}`,
-			afterDuet: (a: string, b: string, title: string) => `After ${a} and ${b} finish ${title}`,
+			// R5-30: the singer on stage is on the Now bar right below, so the line names only the song.
+			after: (title: string) => `After ${title}`,
 			about: (min: number) => ` · about ${min} min`,
 			asap: 'As soon as the TV is ready',
 			together: 'sing it together',
 			noPartner: 'No partner yet.',
-			noPartnerBody: ' Nobody has claimed your duet.',
 			readyTag: (name: string) => `Ready. Waiting for ${name}`,
 			readyTagTv: 'Ready. Waiting for the TV',
 			waitTurn: 'Wait a turn',
@@ -1504,7 +1504,7 @@ export const en = {
 			prepSingOther: 'Sing another of mine',
 			prepGoAfter: 'Go after the next singer'
 		},
-		// G-25 Song didn't play (the plate's last line is fail.adminTold, the server's own words)
+		// G-25 Song didn't play (R5-33: no admin line, the admin hears on A-06)
 		fail: {
 			label: "Song didn't play",
 			title: (name: string) => `Hold on, ${name}`,
@@ -1520,8 +1520,6 @@ export const en = {
 		}
 	},
 	duet: {
-		soloNote: 'If nobody says yes, you can still sing it solo.',
-		timeout: 'No answer in 2 minutes counts as "not this time".',
 		expired: 'That invite ran out.',
 		// G-28 Sing together: who to ask, and the invite's answer.
 		who: {
@@ -1530,7 +1528,6 @@ export const en = {
 			sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
 			group: 'Who with',
 			open: 'Open: anyone can join',
-			openHint: "Goes on the TV and everyone's Discover",
 			send: (name: string) => `Send invite to ${name}`,
 			postOpen: 'Post it as open',
 			empty: 'Nobody else is here yet'
@@ -1539,12 +1536,11 @@ export const en = {
 			title: (name: string) => `${name} wants to sing with you`,
 			label: (name: string) => `Duet invite from ${name}`,
 			/** `ord` is drawn bold between the two parts. */
-			when: (name: string, min: number) =>
-				[`${name}'s turn: `, `, in about ${min} min. The TV shows who sings which part.`] as const,
-			yes: (name: string) => `Sing it with ${name}`,
+			when: (name: string, min: number) => [`${name} is `, ` in line, about ${min} min`] as const,
+			yes: (name: string) => `Sing with ${name}`,
 			no: 'Not this time',
 			noneTitle: 'No invites right now',
-			noneBody: 'When someone asks you to sing with them, it shows up here.'
+			noneBody: 'No invites'
 		},
 		askElse: 'Ask someone else'
 	},
@@ -1566,8 +1562,8 @@ export const en = {
 		mineSwapPick: 'Pick a song to swap in',
 		mineSwapped: (title: string) => `Swapped in ${title}`,
 		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
-		duetLater: 'Moved your duet back one turn. You keep it together.',
-		mineLaterNobody: 'Nobody is behind you yet. You keep your place.',
+		duetLater: 'Moved your duet back one turn',
+		mineLaterNobody: 'Nobody is behind you yet.',
 		mineBack: (n: number) => `Back in the line. You're ${ord(n)}.`,
 		playNext: (title: string) => `${title} plays next.`,
 		playsAfter: (title: string, name: string) => `${title} plays after ${name}.`,
@@ -1583,7 +1579,7 @@ export const en = {
 		endNight: 'The TV is playing the finale.',
 		lastSong: 'Next song is the last.',
 		leftLine: 'You left the line. Your songs are kept.',
-		ready: 'Ready. The TV shows it.',
+		ready: 'Ready',
 		soloOpen: "You'll sing it solo.",
 		kept: 'Kept for next time.',
 		partyBack: "The party's back on",

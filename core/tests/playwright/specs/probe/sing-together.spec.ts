@@ -114,17 +114,14 @@ test.describe('previewed', () => {
 		const adds = samOps.filter((o) => o.op === 'line.add');
 		expect(adds).toHaveLength(1);
 		expect(adds[0]!.partner).toMatchObject({ kind: 'invite', to: expect.any(String) });
-		// AT-07: Priya's answer from the drawer's banner: who asks, the song, when; Sing it with Sam is duet.accept.
+		// AT-07: Priya's answer from the drawer's banner: who asks, the song, when; Sing with Sam is duet.accept.
 		await openInvite(priya, 'Sam');
 		const invite = priya.locator(INVITE);
 		await expect(invite.getByRole('heading', { name: 'Sam wants to sing with you' })).toBeVisible();
 		await expect(invite).toContainText(mine);
-		await expect(invite).toContainText(
-			/Sam's turn: \d+(st|nd|rd|th), in about \d+ min\. The TV shows who sings which part\./
-		);
-		await expect(invite).toContainText('No answer in 2 minutes counts as "not this time".');
+		await expect(invite).toContainText(/Sam is \d+(st|nd|rd|th) in line, about \d+ min/);
 		await shot(priya, 'invite');
-		await invite.getByRole('button', { name: 'Sing it with Sam' }).click();
+		await invite.getByRole('button', { name: 'Sing with Sam' }).click();
 		await expect(priya.locator(INVITE)).toHaveCount(0, { timeout: 10_000 });
 		expect(priyaOps.filter((o) => o.op === 'duet.accept')).toHaveLength(1);
 		await expect(
@@ -180,7 +177,7 @@ test.describe('previewed', () => {
 		await expect(priya.locator(INVITE)).toHaveCount(0);
 		// Inside the 5 s, the banner still offers it: this time, yes.
 		await openInvite(priya, 'Sam');
-		await priya.locator(INVITE).getByRole('button', { name: 'Sing it with Sam' }).click();
+		await priya.locator(INVITE).getByRole('button', { name: 'Sing with Sam' }).click();
 		await expect(sam.getByText(`Priya is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
 		await priya.waitForTimeout(6_000);
 		expect(priyaOps.filter((o) => o.op === 'duet.accept')).toHaveLength(1);

@@ -295,9 +295,8 @@
 	const stage = $derived.by(() => {
 		const n = party.now;
 		const s = n && party.personView(n.singer.singerId);
-		const p = n?.partner ? party.personView(n.partner.singerId) : null;
 		const title = n ? party.songView(n.songId)?.title : undefined;
-		return n && s && title ? { singer: s.firstName, partner: p?.firstName ?? null, title } : null;
+		return s && title ? { singer: s.firstName, title } : null;
 	});
 	const deckWhenLine = $derived(deckWhen(stage, deckTurn?.etaMin ?? null));
 	/** Applies `patch` to the deck turn at once; the rollback puts it back (AR-22). */
@@ -486,7 +485,6 @@
 		me={me}
 		partner={screen === 'failed' ? partner : (failTurn?.partner ?? null)}
 		song={failSong}
-		admin={party.room?.boxAdmin?.firstName ?? null}
 		next={failNext}
 		canRetry={(party.turns.get(failId)?.retries ?? 0) < 1}
 		offline={offline}
@@ -501,7 +499,6 @@
 		me={me}
 		partner={failTurn?.partner ?? null}
 		song={failSong}
-		admin={null}
 		next={failNext}
 		canRetry={cantWhy === 'cant'}
 		offline={offline}

@@ -452,11 +452,7 @@ const BAR_FIRST =
 	"the wide Now bar names the singer and who's next by first name ('Anne-Marie', 'Bartholomew'); the prototype's by full name, so its middle stacks";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
-// shortcut: these sheets' own lean copy isn't in the app yet, so they compare against design/ while Find's page beside
-// them has the lean copy (#3679); each joins LEAN (harness.ts) with its own group's copy PR, and drops this mark.
-const FIND_UNDER =
-	"Find's page beside the sheet has its lean copy (#3679: no room-loves caption, the crates' sub lines gone, Search's pill), where design/ keeps the old";
-const findUnder = (...vps: (keyof typeof VIEWPORTS)[]) => Object.fromEntries(vps.map((vp) => [vp, FIND_UNDER]));
+const G28_CHIP = `the invite's countdown chip (CountdownChip) and its decline at 0:00 come with the kit's wiring (#3706); and ${G28_WAIT}`;
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
@@ -562,9 +558,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: SING_START,
 		w1440: SING_START
 	},
-	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, ...findUnder('t768', 'w1280') },
-	'G-28 Who with, nothing picked': findUnder('w1280'),
-	'G-28 No invites': findUnder('t768', 'w1280'),
+	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_CHIP },
 	// Discover at theo with the hint seen (HINT_SEEN). G-27 isn't in BAR_BAND, so its bar is compared whole.
 	'G-27 Pill Clap': {
 		p390: '#3295\'s parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar sits 18 px higher than the prototype\'s; its status line also spaces "here" and sets the apostrophe in "What\'ll" a few pixels apart'
@@ -666,6 +660,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			{ p390: PILL_FIRST_NAME, t768: PILL_FIRST_NAME, w1024: BAR_FIRST, w1280: PILL_FIRST_NAME, w1440: BAR_FIRST }
 		])
 	),
+	// Over Waiting: the lean pill drops its place line there (R5-26), which the app keeps until #3716.
+	'G-18 Packed (long names, budget)': {
+		p390: PILL_FIRST_NAME,
+		p320: "R5-26: over Waiting the lean pill has no place line (You're 8th · 31 min); the app's comes out with #3716",
+		t768: PILL_FIRST_NAME,
+		w1024: BAR_FIRST,
+		w1280: PILL_FIRST_NAME,
+		w1440: BAR_FIRST
+	},
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
 	// draws its lead from its own crates (app.js:359) above the error line.
 	'G-05 Error': {
@@ -749,9 +752,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
 	// The confirms the prototype opens by hash, cold (a fixture state each in the app, AR-34).
 	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, t768: leanLater('Room pages', 10), w1280: C11_CONFIRM },
-	// A confirm over a still-pinned page: the confirm is the S group's lean copy, and the pair joins LEAN with its
-	// page's group under #3548. (The not-found pairs, whose whole shot is the S state, are in LEAN already.)
-	'G-24 End song confirm': { p390: leanLater('Sing', 6, '#3693'), p320: leanLater('Sing', 6, '#3693') },
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.

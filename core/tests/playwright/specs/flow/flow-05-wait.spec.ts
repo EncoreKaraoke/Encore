@@ -70,7 +70,7 @@ test('Flow 05 · song in my picks → Now bar: You’re 3rd, about N min; phone 
 		await expectScreen(page, 'G-18');
 		await expect(page.locator(PILL)).toHaveText(/^You're 3rd · \d+ min$/, QUICK);
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
-		await expect(page.getByText(en.turn.waiting.buzzLine)).toBeVisible(QUICK);
+		await expect(page.getByText(en.turn.waiting.coach)).toBeVisible(QUICK);
 		// The TV carries the waiting: Theo on stage, Jo's Dancing Queen up next, with her name.
 		await expectScreen(tv.page, 'T-04');
 		const next = tv.page.locator('[data-screen="T-04"] p.next');

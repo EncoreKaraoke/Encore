@@ -29,7 +29,7 @@
 		<span class="chip"><SingerChip person={{ ...person, away: false }} size="md" showHost /></span>
 	{:else}
 		<span class="add" aria-hidden="true"><Plus /></span>
-		<span class="who"><b>{t.duet.who.open}</b><small>{t.duet.who.openHint}</small></span>
+		<span class="who"><b>{t.duet.who.open}</b></span>
 	{/if}
 	<span class="check" aria-hidden="true"><Check /></span>
 </button>
@@ -62,10 +62,6 @@
 		display: flex;
 		flex: 0 1 auto;
 		min-width: 0;
-	}
-	.who small {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* The open call's mark: a dashed circle the size of an avatar, holding a plus. */
 	.add {

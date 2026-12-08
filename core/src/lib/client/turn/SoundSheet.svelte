@@ -1,5 +1,5 @@
-<!-- G-26 Sound: key and guide, the sheet Singing's "Key and guide" opens (a shallow entry over /turn). The song, the
-  key (higher or lower than the record) and the guide voice, then Done. Each change is sent at once and the value
+<!-- G-26 Key and guide, the sheet Singing's "Key and guide" opens (a shallow entry over /turn). The song, the key
+  and the guide voice, then Done. Each change is sent at once and the value
   follows the store, so a partner's change shows here too. Key waits while the TV can't change it, the guide while
   the song has none, and both while the phone is offline; Done always works. -->
 <script lang="ts">
@@ -12,6 +12,7 @@
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import KeyStepper from './KeyStepper.svelte';
 	import GuideSwitch from './GuideSwitch.svelte';
+	import InfoPop from '$lib/components/enc/disclosure/InfoPop.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import { guideName } from './turnState';
 
@@ -42,7 +43,6 @@
 <ResponsiveSheet
 	open={open}
 	title={s.title}
-	subtitle={s.subtitle}
 	size="auto"
 	onclose={onclose}
 	aria-description={s.label}
@@ -50,13 +50,21 @@
 >
 	<div class="body">
 		<TurnSong song={song} />
-		<!-- The prototype's `.ctlab`: key-up for Key, the guide wave for Guide voice, each hint small beside its label. -->
+		<!-- The prototype's `.ctlab`: key-up for Key, the guide wave for Guide voice. No hint beside Key (R5-31); Guide
+		  voice's sentence is its (i) popover (R5-36, P1). -->
 		<section class="block">
-			<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key} <small>{s.keyHint}</small></h3>
+			<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
 			<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={!!keyWhy} disabledReason={keyWhy} />
 		</section>
 		<section class="block">
-			<h3 id={guideId} class="lab"><Guide aria-hidden="true" />{s.guide} <small>{s.guideHint}</small></h3>
+			<h3 class="lab">
+				<Guide aria-hidden="true" /><InfoPop
+					label={s.guide}
+					text={s.guideHint}
+					labelId={guideId}
+					about={s.guideAbout}
+				/>
+			</h3>
 			<GuideSwitch
 				value={guideName(guideLevel)}
 				onchange={(g) => onguide(LEVEL[g])}
@@ -95,17 +103,16 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-label);
 	}
-	.lab :global(svg) {
+	.lab > :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-add);
 	}
-	.lab small {
+	/* The popover's sentence opens on its own line under the label. */
+	.lab :global(.dp-pop) {
+		flex-basis: 100%;
 		font-family: var(--enc-font-family-body);
 		font-stretch: normal;
-		font-weight: var(--enc-font-weight-regular);
-		font-size: var(--enc-font-size-phone-min);
-		color: var(--enc-color-text-secondary);
 	}
 	/* The prototype's paragraph: the reading measure, wrapped pretty. */
 	.note {
