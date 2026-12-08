@@ -456,6 +456,51 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # #3785: the `tv` project on the build that keeps the server's fixture door (D-32) and leaves out the TV client's own
+  # fixture branches (ENCORE_TV_FIXTURES=0: TvApp's `?state=T-07` hold and `?drift=`, stageAudio's `encStageAudio`), so
+  # its checks run on the TV bundle a TV loads. Beside core-tv-release: a release branch push or a run by hand, never
+  # a PR, not in core-gate. A check that needs a left-out branch skips, naming it (world/tv-branches.ts).
+  core-tv-lean:
+    name: core-tv-lean (${{ matrix.shard }}/3) · tv on a build without the TV fixture branches
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      ENCORE_BUDGETS: ''
+      ENCORE_TV_FIXTURES: '0'
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: ENCORE_FIXTURES=1 bun run build
+      # The door is in, and the TV client's branches are out.
+      - run: grep -rlq '/api/dev/' build && ! grep -rlE 'encStageAudio' build/client
+      - run: bun x playwright test --project=tv --shard=${{ matrix.shard }}/3
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-tv-lean-${{ matrix.shard }}
+          path: core/tests/playwright/.artifacts/
+          include-hidden-files: true
+          retention-days: 3
+
   # In core-gate: the built CSS against Chrome 111 (ENC-FND-010, ENC-QA-030, docs/FRONTEND.md).
   css-baseline:
     name: css-baseline

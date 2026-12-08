@@ -4,8 +4,8 @@
   the T- screen, on the scene as `data-screen` for the screens and their tests. Hidden, the page's one frame chain
   (`frame.ts`) and rotation clock stop (TV-43). -->
 <script module lang="ts">
-	// vite.config.ts `define`: true in dev and fixture builds only.
-	declare const __ENCORE_FIXTURES__: boolean | undefined;
+	// vite.config.ts `define`: true in dev and fixture builds, unless ENCORE_TV_FIXTURES=0 (#3785).
+	declare const __ENCORE_TV_FIXTURES__: boolean | undefined;
 </script>
 
 <script lang="ts">
@@ -281,11 +281,11 @@
 	onMount(() => {
 		shell = tvEnv().shell;
 		held =
-			typeof __ENCORE_FIXTURES__ !== 'undefined' &&
-			__ENCORE_FIXTURES__ &&
+			typeof __ENCORE_TV_FIXTURES__ !== 'undefined' &&
+			__ENCORE_TV_FIXTURES__ &&
 			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
 		if (held) audio = 'blocked';
-		if (typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__) {
+		if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__) {
 			const d = Number(new URLSearchParams(location.search).get('drift'));
 			fixtureDrift = Number.isFinite(d) && d !== 0 ? d : null;
 		}

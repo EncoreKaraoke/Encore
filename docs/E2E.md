@@ -629,6 +629,12 @@ Which legs block a PR:
   users from its `enc:frame-users` mark) and overdraw (`tvOverdraw`). It runs with the budgets off (the owner's ruling,
   #2148), so an over-budget number is recorded, not failed; only a real bug fails it (a state that doesn't show its
   screen, an animation of anything but transform and opacity). `tv-perf-record.json` and its HTML report are kept.
+- **Release branches and runs by hand, never a PR**: `core-tv-lean` (#3785), the `tv` project on
+  `ENCORE_FIXTURES=1 ENCORE_TV_FIXTURES=0`. That build keeps the server's fixture door (D-32) and leaves out the TV
+  client's own fixture branches (`__ENCORE_TV_FIXTURES__`: TvApp's `?state=T-07` hold and `?drift=`, stageAudio's
+  `encStageAudio`), so its checks run on the TV bundle a TV loads. Run the tests with `ENCORE_TV_FIXTURES=0` too: a
+  check that needs a left-out branch skips, naming it (`world/tv-branches.ts`), and `resumeStageAudio` resumes the
+  context `soundOn` saw made.
 
 After the traces, `scripts/tv-perf-report.mjs` gives the verdict. It prints each over-budget line as
 `tv-perf: FAIL leg <leg> · <metric>: …` and exits 1, or 2 when there is no report. A seeded regression proves each leg

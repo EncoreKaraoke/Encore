@@ -7,6 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
+import { needsTvBranch } from '../../world/tv-branches';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
@@ -26,6 +27,7 @@ function audioSpy() {
 }
 
 async function open(browser: Browser, baseURL: string, q: string, scale = 1) {
+	if (q.includes('drift=')) needsTvBranch('?drift=');
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	await ctx.addInitScript(audioSpy);
 	if (scale !== 1)

@@ -7,8 +7,11 @@ import type { LyricDoc } from '$lib/contract';
 import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { TV_VIEWPORT } from '../../world/tv';
+import { TV_BRANCHES, tvBranchReason } from '../../world/tv-branches';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+// The ear is stageAudio's graph (`encStageAudio`), which a build for the release run leaves out.
+test.skip(!TV_BRANCHES, tvBranchReason('encStageAudio'));
 
 const STAGE = 'main.scene[data-screen="T-04"]';
 const A4 = 440;

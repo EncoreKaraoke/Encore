@@ -2,6 +2,7 @@
 // ffmpeg and there is no guarantee of flac/sox/lame. A RIFF header is 44 documented bytes and s16le samples
 // are integers, so this needs nothing installed, and `wav: 'audio/wav'` is already in the media route's
 // content-type map.
+import { TV_BRANCHES } from './tv-branches';
 
 export interface ToneOptions {
 	seconds?: number;
@@ -67,12 +68,15 @@ export function serveAudio(route: import('@playwright/test').Route, body: Buffer
 /** T-04's stage plays through the page's one AudioContext, and its song clock is that context's time. Headless
  *  Chromium sometimes builds it suspended; `soundOn` (world/sound-on.ts) resumes it within ~200 ms of activation. A
  *  spec that needs the song moving at a known moment resumes the real context once the player exists; a
- *  CDP evaluation carries a user gesture, as a tap would (world/autoplay.ts), so the resume is allowed. */
+ *  CDP evaluation carries a user gesture, as a tap would (world/autoplay.ts), so the resume is allowed. On a build
+ *  without `encStageAudio` (ENCORE_TV_FIXTURES=0, #3785) it resumes the context `soundOn` saw made instead. */
 export async function resumeStageAudio(page: import('@playwright/test').Page): Promise<void> {
-	await page.waitForFunction(() => 'encStageAudio' in globalThis);
-	await page.evaluate(() =>
-		(globalThis as unknown as { encStageAudio: { ctx: AudioContext } }).encStageAudio.ctx.resume()
-	);
+	const handle = TV_BRANCHES ? 'encStageAudio' : '__soundOnContext';
+	await page.waitForFunction((h) => h in globalThis, handle);
+	await page.evaluate((h) => {
+		const g = globalThis as unknown as { encStageAudio?: { ctx: AudioContext }; __soundOnContext?: AudioContext };
+		return (h === 'encStageAudio' ? g.encStageAudio!.ctx : g.__soundOnContext!).resume();
+	}, handle);
 }
 
 /** Digital silence at the exact 16-bit floor the silence guard looks for. Its purpose is to be REFUSED. */

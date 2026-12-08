@@ -10,6 +10,7 @@ import { t } from '$lib/copy/en-tv';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom } from '../../world/tv-room';
+import { needsTvBranch } from '../../world/tv-branches';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
@@ -160,6 +161,7 @@ function countFills() {
 
 /** The board, at `theo` (mid-song), with `q` on its URL. */
 async function board(browser: import('@playwright/test').Browser, baseURL: string, q = '') {
+	if (q.includes('drift=')) needsTvBranch('?drift=');
 	const ctx = await browser.newContext({ baseURL, viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
 	await ctx.addInitScript(countFills);
 	const page = await ctx.newPage();
