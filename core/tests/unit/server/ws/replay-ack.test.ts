@@ -150,3 +150,35 @@ test('a refused op keeps no answer, so it can be sent again and refused afresh',
 	const got = await ackOf('op-x1', 2);
 	expect(got.map((f) => f.t)).toEqual(['reject', 'reject']);
 });
+
+test("#4027: a replay tagged with a night that has ended is refused room_ended and applies nothing; tonight's applies", async () => {
+	const app = getApp();
+	const state = app.state;
+	state.hydrate(
+		[
+			{ id: 'n0', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 0, addedAt: 0 },
+			{ id: 'n1', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 }
+		],
+		null
+	);
+	const deps: HubDeps = {
+		...room.depsFor(serverWs!),
+		state,
+		mediaById: new Map([['m1', { ...media('m1'), stemStatus: 'queued' as const }]]),
+		prepareAdd: undefined,
+		onEntryAdded: undefined,
+		recordAdd: undefined
+	};
+	const move = (opId: string, nightId: string) =>
+		room.envelope(serverWs!, { t: 'cmd', opId, op: { op: 'line.move', turnId: 'n1', toIndex: 0 }, nightId }, deps);
+
+	move('op-n-old', 'a-night-that-ended');
+	const [old] = await ackOf('op-n-old');
+	expect(old).toMatchObject({ t: 'reject', opId: 'op-n-old', code: 'room_ended' });
+	expect(state.entries.map((e) => e.id)).toEqual(['n0', 'n1']);
+
+	move('op-n-now', app.nights.nightOf(app.activeRoomId, app.now()));
+	const [now] = await ackOf('op-n-now');
+	expect(now).toMatchObject({ t: 'ack', opId: 'op-n-now' });
+	expect(state.entries.map((e) => e.id)).toEqual(['n1', 'n0']);
+});

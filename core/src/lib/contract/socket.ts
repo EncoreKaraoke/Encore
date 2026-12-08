@@ -28,7 +28,8 @@ export type ClientFrame =
 	/** `t0`: the page's clock when sent, echoed in the answer so the page can time core's clock (#3586). */
 	| { t: 'hb'; t0?: number }
 	| { t: 'resync' }
-	| { t: 'cmd'; opId: OpId; op: RoomOp };
+	// `nightId` (#4027): a queued op's night, on its replay; a night that has since ended refuses it `room_ended`.
+	| { t: 'cmd'; opId: OpId; op: RoomOp; nightId?: string };
 
 export interface RoomNotice {
 	/** Each surface renders its own sentence from its catalogue (DL-BLD-25). */
@@ -99,7 +100,11 @@ export function parseClientFrame(v: unknown): ParsedClientFrame {
 		case 'cmd': {
 			if (typeof v.opId !== 'string' || v.opId.length === 0) return bad;
 			const op = parseRoomOp(v.op);
-			return op ? { ok: true, frame: { t: 'cmd', opId: v.opId, op } } : { ...bad, opId: v.opId };
+			if (!op || (v.nightId !== undefined && typeof v.nightId !== 'string')) return { ...bad, opId: v.opId };
+			return {
+				ok: true,
+				frame: { t: 'cmd', opId: v.opId, op, ...(v.nightId !== undefined && { nightId: v.nightId }) }
+			};
 		}
 		default:
 			return bad;

@@ -57,6 +57,18 @@ describe('client frames (API-02)', () => {
 		expect(parseClientFrame({ t: 'resync' })).toEqual({ ok: true, frame: { t: 'resync' } });
 	});
 
+	test("a replayed cmd's nightId passes through; a non-string one is bad_request (#4027)", () => {
+		expect(parseClientFrame({ t: 'cmd', opId: 'o1', op: SAMPLES['line.remove'], nightId: 'n1' })).toEqual({
+			ok: true,
+			frame: { t: 'cmd', opId: 'o1', op: SAMPLES['line.remove'], nightId: 'n1' }
+		});
+		expect(parseClientFrame({ t: 'cmd', opId: 'o2', op: SAMPLES['line.remove'], nightId: 5 })).toEqual({
+			ok: false,
+			code: 'bad_request',
+			opId: 'o2'
+		});
+	});
+
 	test('a cmd with a valid op is accepted', () => {
 		expect(parseClientFrame({ t: 'cmd', opId: 'o1', op: SAMPLES['line.remove'] })).toEqual({
 			ok: true,

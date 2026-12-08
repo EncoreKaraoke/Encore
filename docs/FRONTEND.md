@@ -1110,6 +1110,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
+
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1â€“3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -1257,6 +1258,8 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
 - **Replay:** when the socket opens (`onOpen`: a short drop is answered with the missed deltas, not a snapshot) and
   after each snapshot (`onSnapshot`), one pass at a time, one op at a time, in order, each with its original `opId`,
   which the server dedupes; an op already sent on this socket isn't sent again, and one sent on a dropped socket is.
+  A replayed command carries its `nightId`: the open's pass runs before the server names tonight's night, so the
+  server refuses one from an ended night (`room_ended`, #4027).
   A network failure stops the pass and keeps the rest for the next. A refused replay is dropped with its own copy,
   and quietly when the turn is already gone (`not_found`, `room_ended`, `not_joined`).
 - **Its toast:** `run(op, { message, inverse })`. With the ack's token the toast has Undo through `line.undo`; with

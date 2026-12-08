@@ -809,7 +809,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					break;
 				case 'cmd':
 					try {
-						if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
+						if (frame.nightId !== undefined && frame.nightId !== app.nights.nightOf(app.activeRoomId, app.now()))
+							send(ws, { t: 'reject', opId: frame.opId, code: 'room_ended' });
+						else if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
 						else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
 						else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
 						else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
