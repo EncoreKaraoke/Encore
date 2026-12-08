@@ -812,7 +812,7 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". It reads as the row's
+	/* Each overridable row's state: "Default" dim, or the info "Set for this worker · Reset". It reads as the row's
 	   last line (the prototype's `.line` inside `.setr .tx`), so no divider above it and no gap under the helper. */
 	p.line {
 		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;
