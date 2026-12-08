@@ -1,7 +1,8 @@
 // G-13 (D-08, AR-22, AR-23c): one playlist, read from `GET /api/me/playlists/{id}` and kept on the phone for its
 // owner. Move and remove show at once, then go as `PUT …/items` with an `Idempotency-Key`; the reply's order wins,
 // and a failure rolls back. Offline they wait on the phone, in order, and are sent once after the reconnect.
-import type { ApiError, ApiOk, Playlist, PlaylistItem, PlaylistItemOp } from '$lib/contract';
+import type { Playlist, PlaylistItem, PlaylistItemOp } from '$lib/contract';
+import { api, request } from '$lib/party/api';
 import { party } from '$lib/party/store.svelte';
 import { offlineNow, phoneOwner } from './cache';
 import { applyOp, readList, readPending, writeList, writePending } from './playlist';
@@ -37,27 +38,21 @@ export class OnePlaylist {
 			if (was === null && this.pl) writeList(storage(), this.#owner, this.id, this.pl);
 			else this.pl = readList(storage(), this.#owner, this.id);
 		}
-		try {
-			const res = await this.#fetch(`/api/me/playlists/${encodeURIComponent(this.id)}`);
-			const body = (await res.json()) as ApiOk<Playlist> | ApiError;
-			if (!body.ok) {
-				// D-08: someone else's list is the same 404 as one that doesn't exist.
-				if (body.code === 'not_found' || body.code === 'not_yours') {
-					this.pl = null;
-					this.status = 'gone';
-					writeList(storage(), this.#owner, this.id, null);
-					return;
-				}
-				throw new Error(body.code);
-			}
-			// Edits still waiting on the phone stay shown over what the server has.
-			const waiting = readPending(storage(), this.#owner).filter((p) => p.playlistId === this.id);
-			this.#set(body.data);
-			this.#items(waiting.reduce((it, p) => applyOp(it, p.op), body.data.items));
-			this.status = 'ready';
-		} catch {
-			this.status = this.pl ? 'ready' : 'failed';
+		const body = await api.get<Playlist>(`/api/me/playlists/${encodeURIComponent(this.id)}`, this.#fetch);
+		if (!body.ok) {
+			// D-08: someone else's list is the same 404 as one that doesn't exist.
+			if (body.code === 'not_found' || body.code === 'not_yours') {
+				this.pl = null;
+				this.status = 'gone';
+				writeList(storage(), this.#owner, this.id, null);
+			} else this.status = this.pl ? 'ready' : 'failed';
+			return;
 		}
+		// Edits still waiting on the phone stay shown over what the server has.
+		const waiting = readPending(storage(), this.#owner).filter((p) => p.playlistId === this.id);
+		this.#set(body.data);
+		this.#items(waiting.reduce((it, p) => applyOp(it, p.op), body.data.items));
+		this.status = 'ready';
 	}
 
 	/** Apply at once, then send. Offline (`online` false) it waits on the phone. */
@@ -98,17 +93,13 @@ export class OnePlaylist {
 	}
 
 	async #send(op: PlaylistItemOp, opId: string): Promise<OpResult> {
-		let body: ApiOk<ItemsReply> | ApiError;
-		try {
-			const res = await this.#fetch(`/api/me/playlists/${encodeURIComponent(this.id)}/items`, {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json', 'idempotency-key': opId },
-				body: JSON.stringify(op)
-			});
-			body = (await res.json()) as ApiOk<ItemsReply> | ApiError;
-		} catch {
-			return { ok: false, code: 'offline' };
-		}
+		const body = await request<ItemsReply>(
+			`/api/me/playlists/${encodeURIComponent(this.id)}/items`,
+			{ method: 'PUT', headers: { 'idempotency-key': opId }, body: JSON.stringify(op) },
+			this.#fetch
+		);
+		// The box never took it (no network, or core still starting): it waits on the phone, as offline (#3979).
+		if (!body.ok && (body.code === 'network' || body.code === 'starting')) return { ok: false, code: 'offline' };
 		if (!body.ok) return { ok: false, code: body.code };
 		// The server's order wins.
 		this.#items(body.data.items);

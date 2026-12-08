@@ -16,7 +16,8 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, ApiOk, Playlist, PlaylistSummary, SongDetail } from '$lib/contract';
+	import type { Playlist, PlaylistSummary, SongDetail } from '$lib/contract';
+	import { api, request } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -52,16 +53,13 @@
 	let songTitle = $state(known?.title ?? '');
 	let songArt = $state<Pick<SongView, 'id' | 'signColour'> | null>(known);
 	if (songId && !known)
-		void fetch(`/api/songs/${encodeURIComponent(songId)}`)
-			.then((r) => r.json() as Promise<ApiOk<SongDetail> | ApiError>)
-			.then((b) => {
-				if (!b.ok) return;
-				songTitle = b.data.song.title;
-				// The wire's song carries its sign colour (D-36), as the store reads it.
-				const colour = (b.data.song as { signColour?: SongView['signColour'] }).signColour;
-				songArt = { id: b.data.song.id, signColour: colour ?? 'pink' };
-			})
-			.catch(() => {});
+		void api.get<SongDetail>(`/api/songs/${encodeURIComponent(songId)}`).then((b) => {
+			if (!b.ok) return;
+			songTitle = b.data.song.title;
+			// The wire's song carries its sign colour (D-36), as the store reads it.
+			const colour = (b.data.song as { signColour?: SongView['signColour'] }).signColour;
+			songArt = { id: b.data.song.id, signColour: colour ?? 'pink' };
+		});
 
 	// Rename starts from the list's current name: the phone's copy at once (so a failed read still fills it, the #2632
 	// review), then the server's, unless the guest has already typed.
@@ -77,12 +75,9 @@
 	const online = $derived(party.connection === 'online');
 
 	if (listId)
-		void fetch(`/api/me/playlists/${encodeURIComponent(listId)}`)
-			.then((r) => r.json() as Promise<ApiOk<Playlist> | ApiError>)
-			.then((b) => {
-				if (b.ok && name === kept) name = b.data.name;
-			})
-			.catch(() => {});
+		void api.get<Playlist>(`/api/me/playlists/${encodeURIComponent(listId)}`).then((b) => {
+			if (b.ok && name === kept) name = b.data.name;
+		});
 
 	$effect(() => {
 		if (!renaming) draft = name;
@@ -105,12 +100,9 @@
 		}
 		saving = true;
 		try {
-			const res = await fetch(listId ? `/api/me/playlists/${encodeURIComponent(listId)}` : '/api/me/playlists', {
-				method: listId ? 'PATCH' : 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ name: sent })
-			});
-			const body = (await res.json()) as ApiOk<PlaylistSummary> | ApiError;
+			const body = listId
+				? await api.patch<PlaylistSummary>(`/api/me/playlists/${encodeURIComponent(listId)}`, { name: sent })
+				: await api.post<PlaylistSummary>('/api/me/playlists', { name: sent });
 			if (!body.ok) {
 				// Deleted on another phone: close, and the page shows its gone state.
 				if (renaming && body.code === 'not_found') return onclose();
@@ -124,11 +116,11 @@
 				// Song mode (G-15): the song goes in first, then back to the song sheet (§6), two entries down; over a
 				// cold G-15 there is none, so back to G-15, which shows the new list ticked.
 				draft = '';
-				const put = await fetch(`/api/me/playlists/${encodeURIComponent(body.data.id)}/items`, {
+				const put = await request(`/api/me/playlists/${encodeURIComponent(body.data.id)}/items`, {
 					method: 'PUT',
-					headers: { 'content-type': 'application/json', 'idempotency-key': uuid() },
+					headers: { 'idempotency-key': uuid() },
 					body: JSON.stringify({ op: 'add', songId })
-				}).then((r) => r.json() as Promise<ApiOk<unknown> | ApiError>);
+				});
 				const say = () =>
 					put.ok
 						? toast.info(t.playlist.toast.savedNew(songTitle, body.data.name), { icon: Heart })

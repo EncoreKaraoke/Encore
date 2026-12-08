@@ -20,6 +20,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
+	import { api } from '$lib/party/api';
 	import type { Slot } from '$lib/contract';
 	import { NAME_MAX } from '$lib/contract/join';
 	import type { PersonView } from '$lib/party/types';
@@ -199,29 +200,15 @@
 		const body = returning
 			? { code: data.code, opId, returning: true }
 			: { code: data.code, opId, name: trimmed.slice(0, NAME_MAX), slot };
-		let res: Response;
-		try {
-			res = await fetch('/api/join', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
-			});
-		} catch {
+		const out = await api.post<{ me?: { name: string } }>('/api/join', body);
+		if (!out.ok) {
 			joining = false;
-			return;
-		}
-		const out = (await res.json().catch(() => null)) as {
-			ok?: boolean;
-			code?: string;
-			data?: { me?: { name: string } };
-			detail?: { cap?: string };
-		} | null;
-		if (!out?.ok) {
-			joining = false;
-			const code = out?.code;
+			const code = out.code;
+			// No network: nothing is said, and I'm in can be tapped again.
+			if (code === 'network') return;
 			// S-11: full between the preview and the tap. The typed name stays, and Try again sends it again (same opId).
 			if (code === 'room_full') {
-				fullAt = { cap: Number(out?.detail?.cap) || preview?.cap || 0, returning };
+				fullAt = { cap: Number(out.detail?.cap) || preview?.cap || 0, returning };
 				return;
 			}
 			// A join that can't happen any more: the load says which view (ended, changed) on a fresh read.
@@ -246,7 +233,7 @@
 		// "That's me" joins as the person this phone is kept as, which the server decides from its cookies alone: when
 		// that's not the name on the plate, say who you're in as. G-03's Start singing has no plate and says nothing.
 		// After G-04's log in, its own toast says who.
-		const as = returning && clash && !loggedInAs ? joinedAs(out.data?.me?.name, clash) : null;
+		const as = returning && clash && !loggedInAs ? joinedAs(out.data.me?.name, clash) : null;
 		if (loggedInAs) toast.info(t.join.login.done(loggedInAs), { icon: Check });
 		else if (as) toast.info(t.join.name.joinedAs(as));
 		// In: the last guest's playlist copies go before anything can read them (#2645 review). The socket this page

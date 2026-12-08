@@ -3,6 +3,7 @@
 import { t } from '$lib/copy';
 import type { UndoResult, UndoSender } from '$lib/components/enc/toast/undo';
 import type { UndoToken } from '$lib/contract/ops';
+import { api } from '$lib/party/api';
 
 export interface UndoSenderDeps {
 	line: (token: UndoToken) => Promise<UndoResult>;
@@ -21,6 +22,8 @@ const RESTORE: Record<'playlist' | 'crate' | 'person' | 'screen', (id: string) =
 const tooLate = (): UndoResult => ({ ok: false, why: t.toast.why.songChanged });
 
 export function undoSender(d: UndoSenderDeps): UndoSender {
+	// The typed client only ever calls it with a path and an init (#3979).
+	const fetchFn = d.fetch as typeof fetch;
 	return async (op) => {
 		if (op.kind === 'line') {
 			if (op.onStage !== undefined && op.onStage !== d.onStage()) return tooLate();
@@ -29,24 +32,16 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 		if (op.kind === 'phase') {
 			// As C-07's Undo: the phase it left, then Auto again, since a pick turns it off and the prompt was Auto's.
 			for (const body of [{ phase: op.phase }, { mode: 'auto' }]) {
-				const res = await d.fetch('/api/room/phase', {
-					method: 'PUT',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify(body)
-				});
-				if (!res.ok) throw new Error(`phase ${res.status}`);
+				const res = await api.put('/api/room/phase', body, fetchFn);
+				if (!res.ok) throw new Error(`phase ${res.code}`);
 			}
 			return { ok: true };
 		}
 		if (!('id' in op)) throw new Error(`no ${op.kind} undo`);
-		const res = await d.fetch(RESTORE[op.kind](op.id), {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ undo: op.undo })
-		});
+		const res = await api.post(RESTORE[op.kind](op.id), { undo: op.undo }, fetchFn);
 		if (res.ok) return { ok: true };
 		// errors.undo_expired is the songChanged form (S-05 §5); anything else is the toast's Couldn't save.
-		if (res.status === 410) return tooLate();
-		throw new Error(`restore ${res.status}`);
+		if (res.code === 'undo_expired') return tooLate();
+		throw new Error(`restore ${res.code}`);
 	};
 }
