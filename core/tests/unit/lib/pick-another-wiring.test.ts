@@ -17,5 +17,6 @@ test('a disabled LINK Button looks and acts disabled, as a disabled <button> doe
 	expect(button).toContain('[&:is(a)[aria-disabled=true]]:pointer-events-none');
 	expect(button).toContain('aria-disabled:text-text-dim');
 	expect(button).toContain('aria-disabled={disabled}');
-	expect(button).toContain('aria-disabled={disabled || undefined}');
+	// `off`: disabled, or dimmed by the connection (lean P3).
+	expect(button).toContain('aria-disabled={off || undefined}');
 });

@@ -58,10 +58,17 @@
 			doneLabel?: string;
 			/** Why it is disabled, rendered beside it and linked by aria-describedby. */
 			disabledReason?: string;
+			/** Lean §3.6b P3: the reason is a toast on tap or Enter (once per 1.5 s), not a line beside it. The button
+			 *  is aria-disabled, not disabled, so it stays focusable; the reason stays its aria-describedby. */
+			reasonToast?: boolean;
+			/** Dimmed because the phone is offline: P3, with "Reconnecting… try again in a moment" as its reason. A
+			 *  `disabledReason` of its own wins, as the button stays off for that reason once back. */
+			offline?: boolean;
 		};
 </script>
 
 <script lang="ts">
+	import { t } from '$lib/copy';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 
 	let {
@@ -77,10 +84,27 @@
 		loadingLabel,
 		done,
 		doneLabel,
-		disabledReason,
+		disabledReason: ownReason,
+		reasonToast,
+		offline,
 		children,
 		...restProps
 	}: ButtonProps = $props();
+
+	// P3 and `offline` are a button's: a disabled link is out of the tab order, so it keeps the reason beside it.
+	const byConnection = $derived(Boolean(offline && !href && !(disabled && ownReason)));
+	const off = $derived(Boolean(disabled || byConnection));
+	const disabledReason = $derived(byConnection ? t.state.conn.tapToast : ownReason);
+	const soft = $derived(off && !href && Boolean(disabledReason) && Boolean(reasonToast || byConnection));
+	function softTap(e: MouseEvent) {
+		e.preventDefault();
+		const reason = disabledReason;
+		const now = Date.now();
+		// Loaded on the tap, so the toast stays out of every screen that only draws a button (the TV's among them).
+		void import('$lib/components/enc/disclosure/reason').then((r) =>
+			byConnection ? r.tapOffline(now) : reason && r.tapReason(reason, undefined, now)
+		);
+	}
 
 	const reasonId = $props.id();
 	// On the element too, so a container can style one variant in its context (a sheet's quiet footer button). Not
@@ -88,7 +112,7 @@
 	const encVariant = $derived(variant ?? 'primary');
 	const encClass = $derived(encButtonVariants({ variant: encVariant, size: size ?? 'action', block }));
 	const describedBy = $derived(
-		[restProps['aria-describedby'], disabled && disabledReason ? reasonId : null].filter(Boolean).join(' ') || undefined
+		[restProps['aria-describedby'], off && disabledReason ? reasonId : null].filter(Boolean).join(' ') || undefined
 	);
 	const swapped = $derived(Boolean((loading && loadingLabel) || (done && doneLabel)));
 </script>
@@ -130,15 +154,16 @@
 		data-enc-variant={encVariant}
 		class={cn(encClass, className)}
 		type={type}
-		disabled={disabled}
-		aria-disabled={disabled || undefined}
+		disabled={off && !soft}
+		aria-disabled={off || undefined}
 		aria-busy={loading || undefined}
 		{...restProps}
+		onclick={soft ? softTap : restProps.onclick}
 		aria-describedby={describedBy}
 	>
 		{@render encLabel()}
 	</button>
 {/if}
-{#if disabled && disabledReason}
-	<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
+{#if off && disabledReason}
+	<span id={reasonId} class="text-phone-small text-text-secondary" hidden={soft}>{disabledReason}</span>
 {/if}
