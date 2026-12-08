@@ -8,6 +8,7 @@ import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { promisify } from 'node:util';
 import { peekApp } from './app-key';
 import { normalizeJoinOrigin } from '../contract';
+import { isUnreachableJoinOrigin } from './loopback';
 import { mdnsHostFor } from './mdns';
 
 type Interfaces = Record<string, NetworkInterfaceInfo[] | undefined>;
@@ -113,11 +114,9 @@ function storedJoinOrigin(): string {
 export function fallbackJoinOrigin(request: Request, url: URL, net = machineNetwork()): string {
 	const configured = configuredOrigin();
 	const origin = resolveOrigin(request, url, configured);
-	const host = new URL(origin).hostname;
-	// A single-label name (`http://karaoke:3000`) passes the Host check on the box but no phone opens it, as "Phones can
-	// join" says (`isUnreachableJoinOrigin`): it is swapped as loopback is, so the QR and the check agree (#3893).
-	const singleLabel = !host.includes('.') && !host.includes(':') && !host.startsWith('[');
-	if (configured || !(isLoopback(host) || singleLabel)) return origin;
+	// An address no phone opens (loopback, 0.0.0.0 or ::, a single-label name) is swapped for the LAN one, by the same
+	// rule "Phones can join" reads, so the QR and the check agree (#3893).
+	if (configured || !isUnreachableJoinOrigin(origin)) return origin;
 	return joinCandidates(net)[0] ?? origin;
 }
 
@@ -143,18 +142,6 @@ export function startupAddress(net = machineNetwork()): string | null {
 
 /** server.ts's own default, so an address built here names the port it listens on. */
 const serverPort = () => Number(process.env.PORT ?? 3000);
-
-function isLoopback(hostname: string): boolean {
-	const h = hostname.replace(/^\[|\]$/g, '').toLowerCase();
-	// `0.0.0.0` reaches loopback on Linux and macOS; `::ffff:7f..` is 127/8 in IPv6 form, as URL spells it.
-	return (
-		h === 'localhost' ||
-		h === '::1' ||
-		h === '0.0.0.0' ||
-		/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) ||
-		/^::ffff:7f[0-9a-f]{2}:/.test(h)
-	);
-}
 
 /** The interface list and, where the OS says, which interface carries the default route. */
 export type Network = { interfaces: Interfaces; route: DefaultRoute | null };
