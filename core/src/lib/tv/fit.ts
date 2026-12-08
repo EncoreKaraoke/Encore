@@ -110,6 +110,21 @@ export function fitCol(col: HTMLElement, o: FitColOptions): number {
 	return count();
 }
 
+/** The corner plate's "Join" / code column (TvCorner) folds when any of `boxes` runs under it, so a sign that fills
+ *  the frame at 1.3 never overlaps it; the QR plate itself stays. Returns whether the label shows. */
+export function fitCorner(scene: HTMLElement, boxes: Iterable<Element>): boolean {
+	const label = scene.querySelector<HTMLElement>('[data-corner-label]');
+	if (!label) return false;
+	label.hidden = false;
+	const l = label.getBoundingClientRect();
+	const hit = [...boxes].some((el) => {
+		const r = el.getBoundingClientRect();
+		return r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top;
+	});
+	label.hidden = hit;
+	return !hit;
+}
+
 // -- TVS-15a: text measured once and cached ---------------------------------------------------------------------
 
 const MAX_CACHED = 500;

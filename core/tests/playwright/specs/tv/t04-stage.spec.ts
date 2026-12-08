@@ -66,6 +66,15 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		const chip = await box(page, `${STAGE} header > .chip`);
 		expect(Math.abs(chip.t - top.t), 'the chip starts the band').toBeLessThanOrEqual(1);
 		expect(Math.abs(top.b - chip.b), 'the band ends with the chip').toBeLessThanOrEqual(1);
+		// #3720: the artist's " - " keeps its leading space, which a flex item would strip: the dash is drawn apart.
+		const gap = await page.locator(`${STAGE} header .title`).evaluate((el) => {
+			const [song, artist] = [el.querySelector('.song')!, el.querySelector('.artist')!.firstChild!];
+			const dash = document.createRange();
+			dash.setStart(artist, 1);
+			dash.setEnd(artist, 2);
+			return dash.getBoundingClientRect().left - song.getBoundingClientRect().right;
+		});
+		expect(gap, 'a space before the dash').toBeGreaterThan(2);
 		const row = await box(page, `${STAGE} footer .row`);
 		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
 		const lane = await box(page, `${STAGE} .lane`);

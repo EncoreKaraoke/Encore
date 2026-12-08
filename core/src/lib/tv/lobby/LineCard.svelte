@@ -1,6 +1,6 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
-  moves rows, AR-14), each its number, the chip (a duet shows both) and the song, one line then "...", dropping under
-  the chip below 8 em; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
+  moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
+  (DL-BLD-74); "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
   fit (T-02's right column) folds rows from the bottom into "+ n more". -->
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
@@ -36,8 +36,9 @@
 					{:else}
 						<bdi>{turn.song?.title ?? ''}</bdi>
 					{/if}
-					{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
 				</span>
+				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
+				{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
 			</li>
 		{/each}
 	</ol>
@@ -68,14 +69,22 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* DL-BLD-74 (#3736): every row is one line, "{n} {name} · {song}", so every row is one height and nothing sits
+	   under the number. The song is cut first, with "…". */
 	.row {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 var(--enc-space-md);
+		gap: var(--enc-space-md);
 		min-width: 0;
+		overflow: hidden;
+	}
+	/* Only once the song is gone does the chip give way, its names cut with "…" (TvChip's `.name`): a floor here
+	   would push a short name's On hold out of the row at 1.3. */
+	.rows .row > :global(.chip) {
+		flex: 0 1 auto;
 	}
 	.n {
+		flex: none;
 		width: 1.625rem;
 		text-align: end;
 		font-size: var(--enc-font-size-tv960-heading);
@@ -84,22 +93,35 @@
 	}
 	.song {
 		display: flex;
-		flex: 1 1 8em;
+		/* Its own width, then it shrinks long before the chip (1000 to 1), so the song is cut first. */
+		flex: 0 1000 auto;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		min-width: 8em;
+		min-width: 0;
 		overflow: hidden;
 		font-size: var(--enc-font-size-tv960-body);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The "·" between name and song is a CSS dot (TV-25: the TV draws nothing outside ASCII), not read. */
+	.song::before {
+		content: '';
+		flex: none;
+		inline-size: 0.25em;
+		block-size: 0.25em;
+		border-radius: 50%;
+		background: currentColor;
+	}
 	.song bdi,
 	.song em {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* The song's own xs from its title, inside the row's md gap. */
 	.held {
 		flex: none;
+		margin-inline-start: calc(var(--enc-space-xs) - var(--enc-space-md));
 		padding: 0 var(--enc-space-xs);
 		border-radius: var(--enc-radius-tv-xs);
 		background: var(--enc-color-surface-raised);

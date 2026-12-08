@@ -5,8 +5,7 @@
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
-	import TvQr from '../qr/TvQr.svelte';
-	import { joinShow } from '../on-screen';
+	import TvCorner from '../qr/TvCorner.svelte';
 	import SignPlate from '../signs/SignPlate.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import TvChip from '../chips/TvChip.svelte';
@@ -48,14 +47,7 @@
 			{/if}
 		</RoomNotice>
 	</div>
-	<div class="qr">
-		<TvQr
-			svg={tv.room.qrSvg}
-			code={tv.room.code}
-			size="tv-corner"
-			show={joinShow(tv.room.settings.tvOnScreen, false)}
-		/>
-	</div>
+	<TvCorner room={tv.room} />
 	{#if host}
 		<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>
 	{/if}
@@ -108,12 +100,7 @@
 		font-size: var(--enc-font-size-tv960-body);
 		text-align: start;
 	}
-	/* The frame's corners (TVS-20): the QR top-right, the host chip bottom-right. */
-	.qr {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-end: 0;
-	}
+	/* The frame's corners (TVS-20): the QR top-right (TvCorner), the host chip bottom-right. */
 	.host {
 		position: absolute;
 		inset-block-end: 0;

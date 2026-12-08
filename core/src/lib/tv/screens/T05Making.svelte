@@ -10,8 +10,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import TvChip from '../chips/TvChip.svelte';
-	import TvQr from '../qr/TvQr.svelte';
-	import { joinShow } from '../on-screen';
+	import TvCorner from '../qr/TvCorner.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { noticeViews } from '../notices/queue';
@@ -54,14 +53,7 @@
 </script>
 
 <div class="making" data-state={view.failed ? 'error' : 'ready'}>
-	<div class="qr">
-		<TvQr
-			svg={tv.room.qrSvg}
-			code={tv.room.code}
-			size="tv-corner"
-			show={joinShow(tv.room.settings.tvOnScreen, false)}
-		/>
-	</div>
+	<TvCorner room={tv.room} />
 	<div class="col" bind:this={col}>
 		<div class="chip" bind:this={chip}>
 			{#if singer}<TvChip person={singer} partner={partner ?? undefined} size="md" lit />{/if}
@@ -99,12 +91,6 @@
 		display: grid;
 		grid-template-rows: minmax(0, 1fr) auto;
 		block-size: 100%;
-	}
-	/* The corner QR, top-right in the safe frame. */
-	.qr {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-end: 0;
 	}
 	/* T-05 §3: one centred column, 12.8 apart. */
 	.col {

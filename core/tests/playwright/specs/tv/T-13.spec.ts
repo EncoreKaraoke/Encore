@@ -84,6 +84,9 @@ test('T-13-AT-03: at 1.0 a long line shows exactly 5 rows; maker off shows the b
 		const rows = tv.page.locator('[data-line-row]:visible');
 		await expect(rows).toHaveCount(5);
 		await expect(tv.page.locator('[data-line-card]')).toContainText(t.tv.t13.upNext);
+		// DL-BLD-74 (#3736): every row is one line, so every row is one height and no song sits under its number.
+		const heights = await rows.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+		expect(new Set(heights).size, `row heights ${heights}`).toBe(1);
 		await tv.load('packed', undefined, { ...BOARD, maker: 'off' });
 		await expect(tv.page.locator('[data-box-line="maker"]')).toHaveText(t.tv.box.maker);
 		await tv.page.screenshot({ path: testInfo.outputPath('t13-packed-maker-off-960.png') });

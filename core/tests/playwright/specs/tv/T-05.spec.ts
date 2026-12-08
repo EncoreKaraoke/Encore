@@ -54,7 +54,7 @@ test('T-05-AT-01, AT-02: steps 480 wide and centred, the hero 32 px, the corner 
 		expect(Math.abs(steps.w - 480)).toBeLessThanOrEqual(1);
 		expect(Math.abs(steps.x + steps.w / 2 - 480)).toBeLessThanOrEqual(1);
 		expect(await px(tv.page, '.hero')).toBeCloseTo(32, 1);
-		const qr = await rect(tv.page, '.qr');
+		const qr = await rect(tv.page, '[data-corner-qr]');
 		expect(Math.abs(qr.x + qr.w - (960 - 48))).toBeLessThanOrEqual(1);
 		expect(Math.abs(qr.y - 27)).toBeLessThanOrEqual(1);
 		// AT-02: icon and word on every row (Never-Colour-Alone).

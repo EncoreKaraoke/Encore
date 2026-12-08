@@ -13,14 +13,13 @@
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
 	import TvChip from '../chips/TvChip.svelte';
-	import TvQr from '../qr/TvQr.svelte';
-	import { joinShow } from '../on-screen';
+	import TvCorner from '../qr/TvCorner.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import SignPlate from '../signs/SignPlate.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { noticeViews } from '../notices/queue';
-	import { fitCol, fitRow, watchFit } from '../fit';
+	import { fitCol, fitCorner, fitRow, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
 	import { extraOn } from '../extras-guard.svelte';
@@ -95,7 +94,8 @@
 		return () => roomFit?.stop();
 	});
 
-	// §3 at font scale 1.3: the Then row folds first, then the dots; the sign, kicker, song and count never drop.
+	// §3 at font scale 1.3: the Then row folds first, then the dots, then the corner's label; the sign, kicker, song
+	// and count never drop.
 	let col = $state<HTMLElement>();
 	let dots = $state<HTMLElement>();
 	let kicker = $state<HTMLElement>();
@@ -109,7 +109,11 @@
 		const [c, k, s, n] = [col, kicker, sign, count];
 		const drop = [thenEl, dots].filter((e): e is HTMLElement => !!e);
 		const keep = [k, s, songEl, n].filter((e): e is HTMLElement => !!e);
-		colFit = watchFit(c, () => fitCol(c, { items: keep, dropOrder: drop }));
+		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its label folds (#3721).
+		colFit = watchFit(c, () => {
+			fitCol(c, { items: keep, dropOrder: drop });
+			if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'));
+		});
 		return () => colFit?.stop();
 	});
 	$effect(() => {
@@ -132,14 +136,7 @@
 	style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
 	style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
 >
-	<div class="qr">
-		<TvQr
-			svg={tv.room.qrSvg}
-			code={tv.room.code}
-			size="tv-corner"
-			show={joinShow(tv.room.settings.tvOnScreen, false)}
-		/>
-	</div>
+	<TvCorner room={tv.room} />
 	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
 	<div class="col" bind:this={col}>
 		{#if view.kind !== 'room' && singer}
@@ -221,12 +218,6 @@
 			url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-spill-pos) / var(--enc-tv-spill-size),
 			var(--enc-phase-bg);
 		pointer-events: none;
-	}
-	/* The corner QR, top-right in the safe frame. */
-	.qr {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-end: 0;
 	}
 	/* §3: the last-song plate centred at the top of the safe frame, above the column. */
 	.last {

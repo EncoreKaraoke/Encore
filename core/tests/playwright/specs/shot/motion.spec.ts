@@ -389,7 +389,8 @@ function tvFailedToNext(): Make {
 }
 
 /** A copy mid-song set to a layout from the host's Screens page (proposal 34), on the new TV: the copy's T-04 gives way
- *  to T-14 (Words only) or T-13 (Up next), as a CUT. A fresh copy per run, so each opens showing everything. */
+ *  to T-14 (Words only) or T-13 (Up next) at a cut, and on T-14 the lyric lines then glide up as they change (#3684).
+ *  A fresh copy per run, so each opens showing everything. */
 function tvLayout(show: 'words' | 'board'): Make {
 	return (browser, world, cleanup) => {
 		let host: Page | undefined;

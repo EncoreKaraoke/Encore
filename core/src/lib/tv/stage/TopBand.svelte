@@ -91,8 +91,10 @@
 		flex: 0 1 auto;
 		color: var(--enc-color-text-primary);
 	}
+	/* `pre`: a flex item strips its leading space, so " - The Killers" would butt onto the title (#3720). */
 	.title > .artist {
 		flex: 0 1000 auto;
+		white-space: pre;
 	}
 	.artist,
 	.notice {
