@@ -500,7 +500,6 @@ const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
 // Lean PR 9 (#3548), the Host group: its pairs compare against ui-lean-2, and where a pair draws copy another lean
 // group owns, it waits for that one. Each mark goes when its owner lands.
-const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
@@ -750,28 +749,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
 	// The confirms the prototype opens by hash, cold (a fixture state each in the app, AR-34).
 	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, t768: leanLater('Room pages', 10), w1280: C11_CONFIRM },
-	// Pairs over the S group's lean confirm and not-found copy whose own screen is still pinned: each joins LEAN with
-	// its group's PR under #3548.
-	'C-11 Unknown': { w1280: leanLater('Room pages', 10) },
-	'C-13 Not found': { w1280: leanLater('Room pages', 10) },
-	'G-34 Not found': { w1280: leanLater('You', 7) },
+	// A confirm over a still-pinned page: the confirm is the S group's lean copy, and the pair joins LEAN with its
+	// page's group under #3548. (The not-found pairs, whose whole shot is the S state, are in LEAN already.)
 	'G-24 End song confirm': { p390: leanLater('Sing', 6, '#3693'), p320: leanLater('Sing', 6, '#3693') },
-	'C-23 Stop being host': Object.fromEntries(
-		(['p390', 'p320', 't768'] as const).map((vp) => [vp, leanLater('Host', 9)])
-	),
-	...Object.fromEntries(
-		[
-			'H-07 Confirm',
-			'H-09 Confirm, 1 song waiting',
-			'H-09 Confirm, 4 waiting',
-			'H-09 Confirm, nothing waiting',
-			'H-09 Night saved (ender)',
-			'H-09 Wide'
-		].map((k) => [
-			k,
-			Object.fromEntries((['p390', 'p320', 't768', 'w1280'] as const).map((vp) => [vp, leanLater('Host', 9)]))
-		])
-	),
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
@@ -800,14 +780,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
 	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
-	'C-23 Stop being host': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'H-05 Who can skip: Only the singer': splitKnown(UNDER_C02, PHONES_WIDE),
-	'H-07 Confirm': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'H-09 Confirm, 1 song waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'H-09 Confirm, 4 waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'H-09 Confirm, nothing waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'H-09 Night saved (ender)': splitKnown("#3676: the night-saved line's lean copy is the S group's", PHONES_WIDE),
-	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE)
+	'H-05 Who can skip: Only the singer': splitKnown(UNDER_C02, PHONES_WIDE)
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
@@ -1180,8 +1153,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		proto: '.phead > p',
 		app: '.phead > p.sub'
 	},
-	'H-07 Confirm t130 @t768': { why: leanLater('Host', 9) },
-	'H-07 Confirm t130 @w1280': { why: leanLater('Host', 9) },
 	// C-01-AT-09: at 1440 and 130 % the page still splits (at 1280 it doesn't), with the split view's marks (`… @vp`).
 	'C-01 First run (H-03) t130 @w1440': { why: SPLIT_MOMENTS },
 	// H-03's centring above the Now bar, as at 100 %; at 130 % the phone's dock is taller, so the page sits higher still.
@@ -1270,12 +1241,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	// Lean PR 9 (#3548): the same waits as PHONE_KNOWN's, on these pairs' 130 % and open-panel runs.
 	...Object.fromEntries(
-		(
-			[
-				['H-05 Who can skip: Only the singer', UNDER_C02],
-				['H-07 Confirm', S_CONFIRM]
-			] as const
-		).flatMap(([k, why]) => [
+		([['H-05 Who can skip: Only the singer', UNDER_C02]] as const).flatMap(([k, why]) => [
 			[`${k} t130`, { why }],
 			[`${k} panel`, { why }]
 		])
