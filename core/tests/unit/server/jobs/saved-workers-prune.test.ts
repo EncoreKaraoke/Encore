@@ -19,9 +19,44 @@ const ids = (saved: SavedWorkers) => saved.all().map((w) => w.id);
 
 test('a worker offline over 30 days is dropped; a recent or connected one is kept', () => {
 	const saved = box();
-	const now = T0 + 31 * DAY;
-	expect(saved.pruneOffline(now - WORKER_OFFLINE_KEEP_MS, (id) => id === 'online')).toBe(1);
+	expect(saved.pruneOffline(T0 + 31 * DAY, (id) => id === 'online')).toBe(1);
 	expect(ids(saved)).toEqual(['recent', 'online']);
+});
+
+test('a forgotten worker is left to its Undo window and purge', () => {
+	const saved = box();
+	saved.forget('old', T0 + 31 * DAY);
+	expect(saved.pruneOffline(T0 + 31 * DAY, (id) => id === 'online')).toBe(0);
+	expect(saved.restore('old')).toBe(true);
+});
+
+test('a worker connected through a crash (no left) keeps 30 days from the last tick it was live at', () => {
+	const saved = new SavedWorkers(migratedDb());
+	saved.seen(hello('pc'), T0);
+	let clock = T0 + 31 * DAY;
+	// Live at this tick: its hello is 31 days old, so the tick stamps it now.
+	dailyWorkerPrune(
+		saved,
+		() => true,
+		T0 + 30 * DAY,
+		() => clock
+	)();
+	// Core crashes; the PC stays off. The new boot's ticks, a day after it and later.
+	const tick = dailyWorkerPrune(
+		saved,
+		() => false,
+		T0 + 32 * DAY,
+		() => clock
+	);
+	clock = T0 + 33 * DAY;
+	tick();
+	expect(ids(saved)).toEqual(['pc']);
+	clock = T0 + 31 * DAY + WORKER_OFFLINE_KEEP_MS - DAY;
+	tick();
+	expect(ids(saved)).toEqual(['pc']);
+	clock += DAY;
+	tick();
+	expect(ids(saved)).toEqual([]);
 });
 
 test('the prune runs at most once a day, the first a day after boot', () => {

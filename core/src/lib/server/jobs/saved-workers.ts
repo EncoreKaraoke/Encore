@@ -278,16 +278,23 @@ export class SavedWorkers {
 			.all().length;
 	}
 
-	/** Deletes the workers last seen at or before `before` that aren't connected (#3668). */
-	pruneOffline(before: number, live: (workerId: string) => boolean): number {
-		const stale = this.#db
-			.select({ id: workers.id })
+	/** #3668: stamps every connected worker seen at `now`, so a crash (no `left`) leaves it at most a day stale, then
+	 *  deletes the others last seen `WORKER_OFFLINE_KEEP_MS` ago. A forgotten row is left to `purge` and its Undo. */
+	pruneOffline(now: number, live: (workerId: string) => boolean): number {
+		const rows = this.#db
+			.select({ id: workers.id, lastSeen: workers.lastSeen })
 			.from(workers)
-			.where(lte(workers.lastSeen, before))
-			.all()
-			.filter((w) => !live(w.id));
-		for (const w of stale) this.#db.delete(workers).where(eq(workers.id, w.id)).run();
-		return stale.length;
+			.where(isNull(workers.forgottenAt))
+			.all();
+		let n = 0;
+		for (const w of rows) {
+			if (live(w.id)) this.#db.update(workers).set({ lastSeen: now }).where(eq(workers.id, w.id)).run();
+			else if (w.lastSeen <= now - WORKER_OFFLINE_KEEP_MS) {
+				this.#db.delete(workers).where(eq(workers.id, w.id)).run();
+				n++;
+			}
+		}
+		return n;
 	}
 }
 
@@ -306,7 +313,7 @@ export function dailyWorkerPrune(
 	return () => {
 		if (now() - last < DAY_MS) return;
 		last = now();
-		const n = saved.pruneOffline(last - WORKER_OFFLINE_KEEP_MS, live);
+		const n = saved.pruneOffline(last, live);
 		if (n) console.log(`[core] dropped ${n} saved worker(s) offline for 30 days`);
 	};
 }
