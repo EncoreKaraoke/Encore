@@ -152,6 +152,9 @@ export interface FakeWorkerOptions extends FakeWorkerFaults {
 	 * can split them.
 	 */
 	storageDirs?: Partial<Record<StorageClass, string>>;
+	/** `'held'`: no `worker:catalogue` until `sendCatalogue()`, as a real worker's seconds of model listing after its
+	 *  hello. Default: sent right after hello. */
+	catalogue?: 'held';
 }
 
 /** A `job:assign` frame as the worker saw it. */
@@ -179,6 +182,8 @@ export interface FakeWorker {
 	awaitAssign(filter?: { jobType?: JobType; mediaId?: string; timeout?: number }): Promise<AssignedJob>;
 	/** Everything this worker would have printed. Name it in an assertion message, as with `core.log()`. */
 	log(): string;
+	/** Sends the catalogue a `catalogue: 'held'` worker held back. */
+	sendCatalogue(): void;
 	stop(): Promise<void>;
 }
 
@@ -233,7 +238,8 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 		seconds = 8,
 		longLyricLines = false,
 		lineChars,
-		noLyricsNote
+		noLyricsNote,
+		catalogue: held
 	} = options;
 
 	let output = '';
@@ -539,6 +545,21 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 
 	let heartbeat: ReturnType<typeof setInterval> | undefined;
 
+	// What it can run (D-15 B4), after hello as the real worker sends it: the aligner and speech-to-text
+	// models the real one lists, so a profile pick of any of them is one this worker reported.
+	function sendCatalogue(): void {
+		const model = (id: string, i: number) => ({ id, label: id, downloaded: true, rank: i + 1 });
+		send({
+			type: 'worker:catalogue',
+			workerId,
+			capabilities,
+			separators: [],
+			stems: [],
+			aligners: FAKE_ALIGNERS.map(model),
+			asr: FAKE_ASR.map(model)
+		});
+	}
+
 	ws.on('open', () => {
 		log(`connected to ${world.baseURL}, media root ${mediaRoot}`);
 		send({
@@ -553,18 +574,7 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			...(lanes ? { lanes } : {}),
 			...profile
 		});
-		// What it can run (D-15 B4), after hello as the real worker sends it: the aligner and speech-to-text
-		// models the real one lists, so a profile pick of any of them is one this worker reported.
-		const model = (id: string, i: number) => ({ id, label: id, downloaded: true, rank: i + 1 });
-		send({
-			type: 'worker:catalogue',
-			workerId,
-			capabilities,
-			separators: [],
-			stems: [],
-			aligners: FAKE_ALIGNERS.map(model),
-			asr: FAKE_ASR.map(model)
-		});
+		if (!held) sendCatalogue();
 		const beat = (): WorkerMessage => {
 			if (!trueSlots) return { type: 'worker:heartbeat', workerId, slotsFree: 1, runningJobIds: [] };
 			const fetching = [...running.values()].filter((t) => t === 'fetch').length;
@@ -658,6 +668,7 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			return assigns;
 		},
 		log: () => output,
+		sendCatalogue,
 		awaitAssign: ({ jobType, mediaId, timeout = DEFAULT_ASSIGN_TIMEOUT_MS } = {}) => {
 			const match = (job: AssignedJob) =>
 				(jobType === undefined || job.jobType === jobType) && (mediaId === undefined || job.mediaId === mediaId);

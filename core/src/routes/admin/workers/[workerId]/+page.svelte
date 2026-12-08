@@ -222,7 +222,10 @@
 
 	// ── Part 2: the models, the slider, timing and the steppers (C-SET-01: saved on change, rolled back on a refusal) ──
 	const eff = $derived(settings?.effective ?? null);
-	const stems = $derived(stemOptions(settings?.catalogue ?? null));
+	// The live row's catalogue first: a worker lists its models seconds after its hello, so the settings read at open
+	// may have none yet.
+	const catalogue = $derived(worker?.catalogue ?? settings?.catalogue ?? null);
+	const stems = $derived(stemOptions(catalogue));
 	const stemLabel = (model: string) => stems.find((o) => o.model === model)?.label ?? model;
 	const isOverride = (job: ProfileJob, field: string) => field in (settings?.overrides[job] ?? {});
 	/** A catalogue list as picker options: only what is on the worker is pickable; with no catalogue (offline), the current
@@ -256,7 +259,7 @@
 
 	const pickStem = async (model: string) => {
 		const o = stems.find((x) => x.model === model)!;
-		const info = settings?.catalogue?.stems.find((m) => m.id === model);
+		const info = catalogue?.stems.find((m) => m.id === model);
 		const big = worker ? tooBigFor(worker, info) : null;
 		// Cancel throws, so the row goes back to the model it had.
 		if (big && !(await askMem(big.need, big.have))) throw new Error('cancelled');
@@ -265,7 +268,7 @@
 	/** The sheet's "Reset to the default", when the worker overrides the field. */
 	const resetIn = (job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) =>
 		isOverride(job, field) ? { label: j.resetDefault, onreset: () => void resetField(job, field, shown) } : undefined;
-	const asrLabel = (id: string) => settings?.catalogue?.asr.find((m) => m.id === id)?.label ?? id;
+	const asrLabel = (id: string) => catalogue?.asr.find((m) => m.id === id)?.label ?? id;
 
 	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
 	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
@@ -483,7 +486,7 @@
 									label={j.aligner.label}
 									helper={j.aligner.helpWorker}
 									value={eff.align.aligner}
-									options={modelChoices(settings.catalogue?.aligners, eff.align.aligner)}
+									options={modelChoices(catalogue?.aligners, eff.align.aligner)}
 									disabledReason={off}
 									reset={resetIn('align', 'aligner', (x) => x.effective.align.aligner)}
 									onchange={(v) => saveField('align', { aligner: v }, w.toast.saved(name, v), v)}
@@ -510,7 +513,7 @@
 									badge={slowOnCpu(worker, eff.align.asrModel) ? j.slowCpu : undefined}
 									badgeVariant="warn"
 									value={eff.align.asrModel}
-									options={modelChoices(settings.catalogue?.asr, eff.align.asrModel)}
+									options={modelChoices(catalogue?.asr, eff.align.asrModel)}
 									disabledReason={off}
 									reset={resetIn('align', 'asrModel', (x) => x.effective.align.asrModel)}
 									onchange={(v) => saveField('align', { asrModel: v }, w.toast.saved(name, v), v)}

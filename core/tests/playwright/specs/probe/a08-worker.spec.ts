@@ -330,6 +330,33 @@ test('A-08 §5 Slow on CPU: Whisper medium on a CPU worker is tagged', async ({ 
 	}
 });
 
+test('A-08: a catalogue that lands after the page opened fills the pickers without a reload', async ({
+	world,
+	browser
+}) => {
+	// The real worker lists its models seconds after its hello; a page opened in between offered only the current one.
+	const up = await startFakeWorker(world, {
+		workerId: 'a08-late',
+		capabilities: ['fetch:ytdlp', 'stems', 'align'],
+		catalogue: 'held'
+	});
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-late');
+		const label = j.asr.label.replace(/[()]/g, '\\$&');
+		const asr = page.getByRole('button', { name: new RegExp(`^${label}`) });
+		await asr.click();
+		await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(1);
+		await page.keyboard.press('Escape');
+		up.sendCatalogue();
+		await asr.click();
+		await page.getByRole('radio', { name: 'large-v3' }).click();
+		await expect(page.getByText(w.toast.saved('a08-late', 'large-v3'))).toBeVisible();
+	} finally {
+		await up.stop();
+	}
+});
+
 test('A-08 §5 model missing, on the fixture box: Kitchen laptop says what it means, with the badge', async ({
 	world,
 	browser
