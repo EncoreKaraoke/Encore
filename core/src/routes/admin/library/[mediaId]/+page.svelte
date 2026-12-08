@@ -249,14 +249,12 @@
 						<SettingsRow
 							icon={Restart}
 							label={f.remake.sound}
-							helper={f.remake.soundHelp}
 							disabledReason={noWorker ? f.remake.noWorker : undefined}
 							control={{ kind: 'action', onselect: () => remake('sound') }}
 						/>
 						<SettingsRow
 							icon={Restart}
 							label={f.remake.lyrics}
-							helper={f.remake.lyricsHelp}
 							disabledReason={noWorker ? f.remake.noWorker : undefined}
 							control={{ kind: 'action', onselect: () => remake('lyrics') }}
 						/>
@@ -265,6 +263,7 @@
 						<SettingsRow
 							icon={Settings}
 							label={f.song.rename}
+							helper={title}
 							control={{ kind: 'action', onselect: async () => void ((draft = title), (renaming = true)) }}
 						/>
 						<SettingsRow

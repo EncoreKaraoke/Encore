@@ -660,11 +660,8 @@ export const t = {
 			which: {
 				title: 'Which lyrics',
 				lrclib: 'LRCLIB, synced',
-				lrclibHelp: 'Timed lines from LRCLIB, then fitted word by word',
 				captions: 'Captions from the video',
-				captionsHelp: "The uploader's own captions",
-				asr: 'Heard by Whisper',
-				asrHelp: 'Written down by listening to the voice'
+				asr: 'Heard by Whisper'
 			},
 			timing: {
 				title: 'Timing',
@@ -696,7 +693,7 @@ export const t = {
 				body: 'Your changes to the lyrics will be lost.',
 				yes: 'Leave'
 			},
-			saved: 'Lyrics saved · every room sees them from the next play',
+			saved: 'Lyrics saved',
 			noLyrics: 'No lyrics yet. Pick a source above, or re-make the lyrics.',
 			/** Timing's reason when there is no source to pick: the paste is the way in. */
 			noLyricsNoSource: 'Paste them below, or re-make the lyrics.',
@@ -708,13 +705,13 @@ export const t = {
 				prep: 'Made when picked (~2 min)',
 				cant: "Couldn't be made",
 				making: 'Being made',
-				waiting: 'Waiting to be made',
+				waiting: 'Waiting',
 				held: 'On hold'
 			},
 			madeWith: {
-				done: (m: string, w: string) => `Stems: ${m}, on ${w}`,
-				align: (w: string) => ` · Lyrics timed on ${w}`,
-				unknown: 'Made before the job log, details unknown'
+				done: (m: string, w: string) => `${m} on ${w}`,
+				align: (w: string) => ` · lyrics on ${w}`,
+				unknown: 'Made before the job log'
 			},
 			report: {
 				title: (name: string, what: string) => `${name} reported: ${what}`,
@@ -725,11 +722,9 @@ export const t = {
 				title: 'Make it again',
 				using: 'Using',
 				sound: 'Re-make the sound',
-				soundHelp: "Splits the voice again. Waits until this song isn't playing.",
 				lyrics: 'Re-make the lyrics',
-				lyricsHelp: 'Finds and times the words again',
-				queued: 'Re-make queued · it runs after the songs people picked',
-				queuedHeld: 'Re-make queued · it waits until a worker can take it',
+				queued: 'Re-make queued',
+				queuedHeld: 'Re-make queued · waits for a worker',
 				noWorker: 'No worker is online. Re-makes wait until one is.'
 			},
 			song: {
@@ -746,12 +741,12 @@ export const t = {
 			notKept: 'No longer kept',
 			del: {
 				title: (title: string) => `Delete ${title}?`,
-				body: 'Its audio and made files go, and it comes out of every line, crate and playlist. You have 5 seconds to undo.',
+				body: 'Its files go, and it leaves every line, crate and playlist.',
 				yes: 'Delete song',
 				done: (title: string) => `Deleted ${title}`
 			},
 			failed: "Couldn't save · Try again",
-			gone: "That song isn't in the library any more.",
+			gone: 'Not in the library',
 			/** The page's own name, the title while there is no song to name it. */
 			title: 'Song fix'
 		},
@@ -808,28 +803,25 @@ export const t = {
 		library: {
 			title: 'Library',
 			// A-11 §8.
-			sub: (n: number) =>
-				`${n} ${n === 1 ? 'song' : 'songs'} · changes here apply to every room and every future night.`,
+			sub: (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`,
 			viewLabel: 'View',
 			view: { songs: 'Songs', reports: (n: number) => `Lyrics reports (${n})` },
 			find: 'Find a song',
 			placeholder: 'Song or artist',
 			rescan: 'Look for new files',
 			rescanning: 'Looking…',
-			rescanFound: (n: number) => `Found ${n} new ${n === 1 ? 'file' : 'files'} · they're being made now`,
+			rescanFound: (n: number) => `Found ${n} new ${n === 1 ? 'file' : 'files'} · being made`,
 			rescanNone: 'No new files',
 			filterLabel: 'Filter',
 			filter: { all: 'All', problem: 'Needs a fix', making: 'Being made', kept: 'Kept' },
 			meta: (artist: string, len: string, mb: number) => [artist, len, `${mb} MB`].filter(Boolean).join(' · '),
 			kept: 'Kept',
 			reports: (n: number) => `${n} lyrics ${n === 1 ? 'report' : 'reports'}`,
-			fix: 'Fix',
 			log: 'Log',
-			noMatch: (q: string) => `No songs match "${q}". Try the artist's name.`,
-			noneFilter: 'No songs in this filter.',
-			empty: 'No songs yet.',
-			reportsNote: ['Guests tap ', 'Report a lyrics problem', ' on a song.'],
-			reportsNone: 'No open reports.',
+			noMatch: (q: string) => `No songs match "${q}"`,
+			noneFilter: 'No songs in this filter',
+			empty: 'No songs yet',
+			reportsNone: 'No open reports',
 			report: {
 				title: (song: string, what: string) => `${song} · ${what}`,
 				line: (l: string) => `Line: "${l}"`,

@@ -86,12 +86,9 @@ test('A-11-AT-01, AT-02, AT-03, AT-05, AT-07: find and filter in the URL, Needs 
 		await expect(ana.getByRole('radio', { name: c.filter.kept })).toBeChecked();
 		await ana.getByRole('radio', { name: c.filter.all }).click();
 
-		// Fix and Log open A-12 and A-24.
+		// The row's words and Log open A-12 and A-24.
 		const row = ana.locator(`[data-song="${reported}"]`);
-		await expect(row.getByRole('link', { name: c.fix, exact: true })).toHaveAttribute(
-			'href',
-			`/admin/library/${reported}`
-		);
+		await expect(row.locator('a.tx')).toHaveAttribute('href', `/admin/library/${reported}`);
 		await expect(row.getByRole('link', { name: c.log, exact: true })).toHaveAttribute(
 			'href',
 			`/admin/metrics/${reported}`
@@ -231,7 +228,7 @@ test('A-11-AT-06: a song that couldn’t be made reads so, with no made-with lin
 	}
 });
 
-test('A-11-AT-08: the first row’s Fix is in view at 390 and within one screen of scroll at 320 at 130 %', async ({
+test('A-11-AT-08: the first row’s link to A-12 is in view at 390 and within one screen of scroll at 320 at 130 %', async ({
 	world,
 	browser
 }) => {
@@ -248,7 +245,7 @@ test('A-11-AT-08: the first row’s Fix is in view at 390 and within one screen 
 		await world.becomeHost(page);
 		await page.goto('/admin/library');
 		if (big) await setBigText(page, true);
-		const fix = rows(page).first().getByRole('link', { name: c.fix, exact: true });
+		const fix = rows(page).first().locator('a.tx');
 		await expect(fix).toBeVisible();
 		return (await fix.boundingBox())!;
 	};

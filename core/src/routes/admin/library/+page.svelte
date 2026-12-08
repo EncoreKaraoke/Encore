@@ -1,6 +1,6 @@
 <!-- A-11 Library (#2089): every song on the box, 50 a page from D-46's admin list, found by title or artist on the
-  server and filtered by chip; `?q=` and `?show=` live in the URL (replaceState). Each row opens A-12 (Fix) or A-24
-  (Log); rename, keep and delete live on A-12. Lyrics reports is the sibling route.
+  server and filtered by chip; `?q=` and `?show=` live in the URL (replaceState). Each row opens A-12 (its words) or
+  A-24 (Log); rename, keep and delete live on A-12. Lyrics reports is the sibling route.
   shortcut: no Same song? (it had no place in A-11's spec); its routes stay for when a screen gives it one. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -12,7 +12,7 @@
 	import { mmss } from '$lib/copy/format';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
-	import { madeWithLine, STATE_TAG } from '$lib/admin/library';
+	import { STATE_TAG } from '$lib/admin/library';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
 	import LibraryViews from '$lib/admin/parts/LibraryViews.svelte';
@@ -116,11 +116,11 @@
 	<LibraryViews value="songs" />
 	<div class="tools">
 		<div class="find">
-			<label for="lq">{c.find}</label>
 			<Input
 				id="lq"
 				type="search"
 				variant="enc"
+				aria-label={c.find}
 				value={q}
 				placeholder={c.placeholder}
 				oninput={(e) => find(e.currentTarget.value)}
@@ -157,22 +157,20 @@
 			</p>{/if}
 		<ul class="list" class:dim={searching} data-region="library">
 			{#each rows as r (r.song.id)}
-				{@const fix = resolve('/admin/library/[mediaId]', { mediaId: r.song.id })}
-				{@const made = madeWithLine(r)}
+				<!-- What made it is on the song's own page (A-12's sub, and its Log); chips only for exceptions, so a
+				  ready song has no state chip. The row's words open A-12. -->
 				<li data-song={r.song.id}>
 					<SongArt song={{ id: r.song.id, signColour: 'pink' }} size="row" />
-					<a class="tx" href={fix}>
+					<a class="tx" href={resolve('/admin/library/[mediaId]', { mediaId: r.song.id })}>
 						<b>{r.song.title}</b>
 						<small>{c.meta(r.song.artist, mmss(r.song.durationSec), r.sizeMb)}</small>
-						{#if made}<small>{made}</small>{/if}
 						<span class="chips">
-							<Tag {...tagOf(r.state)} />
+							{#if r.state !== 'ready'}<Tag {...tagOf(r.state)} />{/if}
 							{#if r.kept}<Tag variant="info" label={c.kept} />{/if}
 							{#if r.openReports}<Tag variant="warn" label={c.reports(r.openReports)} />{/if}
 						</span>
 					</a>
 					<span class="end">
-						<Button variant="secondary" size="mini" href={fix}>{c.fix}</Button>
 						<Button variant="quiet" size="mini" href={resolve('/admin/metrics/[mediaId]', { mediaId: r.song.id })}
 							>{c.log}</Button
 						>
@@ -213,9 +211,6 @@
 		display: grid;
 		gap: var(--enc-space-2xs);
 		min-width: 0;
-	}
-	.find label {
-		font-weight: var(--enc-font-weight-semibold);
 	}
 	/* The admin's `.inp` (admin.css): a tap-high pill on the raised fill, where the phone's C5 field is taller. */
 	.find :global(input.encore-field[data-variant]) {

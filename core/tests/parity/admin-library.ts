@@ -22,7 +22,7 @@ interface ProtoSong {
 }
 interface ProtoAdmin {
 	NOW: number;
-	library: Record<string, { sizeMb: number; added: number }>;
+	library: Record<string, { sizeMb: number; added: number; kept: boolean }>;
 	reports: { mediaId: string; by: string; at: number; what: string; note?: string; open: boolean }[];
 }
 type ProtoParty = {
@@ -116,8 +116,9 @@ const seconds = (len: string) => len.split(':').reduce((s, p) => s * 60 + Number
 
 /** One sidecar per prototype song, its id the prototype's (so `/admin/library/take-on-me` opens it). A ready song gets
  *  its made files, the instrumental sparse at the prototype's size; any other has none, so it reads as not made. The
- *  added date keeps its age before the prototype's now. shortcut: Keep and failed jobs live in the DB, not a sidecar,
- *  so they aren't seeded (A-11 masks a row's words); seed them through the API if those rows' diffs matter. */
+ *  added date keeps its age before the prototype's now, and its Keep is the prototype's (A-11 shows Kept on the row).
+ *  shortcut: failed jobs live in the DB, not a sidecar, so they aren't seeded (a song that couldn't be made reads as
+ *  made when picked, the same one-chip row); seed them through the API if those rows' diffs matter. */
 export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number {
 	const { songs, admin, party } = prototypeLibrary();
 	const doc = lyricsDoc(party.lyrics);
@@ -163,7 +164,9 @@ export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number
 				tags: [],
 				addedAt: extra ? now - (admin.NOW - extra.added) : now,
 				playCount: s.sung,
-				lastPlayedAt: null
+				lastPlayedAt: null,
+				// As setKeep writes it: present only when kept.
+				...(extra?.kept ? { keep: true } : {})
 			},
 			// The title alone: the Library's row shows it apart from the artist, as the prototype does.
 			raw: { uploader: s.a, rawTitle: s.t, thumbnail: null }

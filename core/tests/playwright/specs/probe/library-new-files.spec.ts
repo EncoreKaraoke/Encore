@@ -14,7 +14,7 @@ async function found(page: Page, file: string): Promise<number> {
 	return all.filter((m) => m.sourceRef?.includes(file)).length;
 }
 
-const FOUND_ONE = "Found 1 new file · they're being made now";
+const FOUND_ONE = 'Found 1 new file · being made';
 
 const copyIn = (world: World, file: string, hz: number) =>
 	seedDemoLibrary(world.mediaDir, [{ file, seconds: 8, hz: [hz] }]);

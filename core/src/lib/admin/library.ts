@@ -1,4 +1,4 @@
-// A song's state tag and "made with" line, shared by A-11's rows and A-12's head (A-11 §5).
+// A song's state tag, shared by A-11's rows and A-12's head (A-11 §5), and A-12's "made with" line.
 import type { LibraryRow, SongAdminState } from '$lib/contract/admin-http';
 import { SEPARATOR_ENGINES } from '$lib/contract/lyrics/separators';
 import { t } from '$lib/copy/en-admin';
