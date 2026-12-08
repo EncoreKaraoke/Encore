@@ -1,7 +1,7 @@
 // The CSRF and cross-site WebSocket guard, shared by hooks.server.ts (/api) and server.ts (/ws). See docs/SERVER.md#requests-from-other-sites.
 // Relative imports only: server.ts loads this outside SvelteKit, where `$lib` does not resolve.
 
-import { joinOrigin, resolveOrigin } from '../public-origin';
+import { declaredOrigins, joinOrigin, resolveOrigin } from '../public-origin';
 
 /** The host[:port] a browser named as the page that sent this request, or null when it named none. */
 function senderHost(request: Request): string | null {
@@ -25,16 +25,10 @@ export function fromOurOrigin(request: Request, url: URL): boolean {
 	const sender = senderHost(request);
 	if (sender === null) return true;
 	if (!sender) return false;
-	const ours = new Set([resolveOrigin(request, url, null), joinOrigin(request, url)].map((o) => new URL(o).host));
-	const configured = process.env.ENCORE_PUBLIC_ORIGIN?.trim();
-	if (configured) {
-		try {
-			ours.add(new URL(configured).host);
-		} catch {
-			// Ignored here exactly as public-origin.ts ignores it.
-		}
-	}
-	return ours.has(sender);
+	// The declared addresses through public-origin.ts's one parse (#3906), so this list and the join code accept the
+	// same spellings of ENCORE_PUBLIC_ORIGIN.
+	const ours = [resolveOrigin(request, url, null), joinOrigin(request, url), ...declaredOrigins()];
+	return ours.some((o) => new URL(o).host === sender);
 }
 
 /** A body a cross-site <form> cannot send: a form can only post urlencoded, multipart or text/plain. */

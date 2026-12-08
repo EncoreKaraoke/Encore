@@ -18,8 +18,6 @@ class Architecture(StrEnum):
     DEMUCS = "demucs"
     #: BS-RoFormer / Mel-Band RoFormer as `audio-separator` classifies them (`.ckpt` + `.yaml`).
     MDXC = "mdxc"
-    #: Mel-Band RoFormer under `mlx-audio`, which is the same architecture in a different runtime.
-    MELBAND = "melband"
     MDX = "mdx"
     VR = "vr"
 
@@ -32,9 +30,6 @@ class Runtime(StrEnum):
 
     #: In-process torch, sharing this worker's pinned stack.
     TORCH = "torch"
-    #: In-process MLX. Apple Silicon only, and the fastest path there; being in-process was EARNED rather
-    #: than chosen (docs/arch/05-worker.md §2.1).
-    MLX = "mlx"
     #: A separate virtualenv, invoked as a subprocess. Where a dependency conflicts with this worker's pins.
     SUBPROCESS = "subprocess"
 
@@ -123,35 +118,15 @@ SPECS: tuple[SeparatorSpec, ...] = (
             "m1pro cpu: 432.01s inference for 194.26s audio (docs/benchmarks/stem-separation: tfr-flyaway)"
         ),
         note=(
-            "STRICTLY DOMINATED ON APPLE SILICON, and measured so rather than assumed: its instrumental "
-            "SI-SDR is 17.37 dB against melband-kim-vocal-2's 17.35 — a 0.02 dB difference, i.e. the same "
-            "model quality — while costing 4x the time (432s vs 108s). It stays registered because it is the "
-            "only roformer available to a box WITHOUT MLX, which is every non-Apple machine. Filenames are "
+            "Its instrumental SI-SDR is 17.37 dB, the same quality as the MLX Mel-Band RoFormer measured in "
+            "the stem-separation benchmark (17.35 dB) at 4x its time (432s vs 108s); that one has no "
+            "adapter here (#3917), so this is the worker's roformer on every machine. Filenames are "
             "inverted; see the registry docstring."
         ),
     ),
-    SeparatorSpec(
-        token="melband-kim-vocal-2",
-        label="Mel-Band RoFormer (Kim Vocal 2, MLX)",
-        architecture=Architecture.MELBAND,
-        runtime=Runtime.MLX,
-        capability="stems:melband-mlx",
-        weights="mlx-community/mel-roformer-kim-vocal-2-mlx",
-        # Single-stem: the instrumental is `mixture - vocals`, so the two cannot drift apart.
-        stems=Stems(vocals_suffix="vocals", derived_instrumental=True, measured=True),
-        # The ONE clip figure that survived a real-song re-measurement (stem-separation README).
-        rt_factor=0.555,
-        provenance=(
-            "m1pro metal: 107.83s inference + 0.32s warm load for 194.26s audio "
-            "(docs/benchmarks/stem-separation: tfr-flyaway)"
-        ),
-        note=(
-            "THE QUALITY PICK, and it ties the CPU roformer rather than beating it — 17.35 dB instrumental "
-            "SI-SDR against 17.37, at a quarter of the cost. 2.5 dB ahead of htdemucs. Apple Silicon only; "
-            "MIT weights. Its `chunk_size` MUST be respected by the caller: handed a whole 194s song in one "
-            "call it returns SILENCE, with no error (see the benchmark doc)."
-        ),
-    ),
+    # `melband-kim-vocal-2` (Mel-Band RoFormer under `mlx-audio`) WAS REGISTERED HERE AND HAS BEEN REMOVED
+    # (#3917): no separator ran it, so the worker advertised a capability nothing could serve. Its measured
+    # row stays in docs/benchmarks/stem-separation/README.md; bring it back with the adapter that runs it.
     # `melband-zfturbo-vocals-v1` WAS REGISTERED HERE AND HAS BEEN REMOVED: it is a PASSTHROUGH on real
     # music, which only real music could show (docs/benchmarks/stem-separation/README.md, "Findings that came
     # out of running these"). Do not re-add it without a real-music measurement of non-zero extraction.

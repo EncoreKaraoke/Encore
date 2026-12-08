@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { promisify } from 'node:util';
-import { getApp } from './app';
+import { peekApp } from './app-key';
 import { normalizeJoinOrigin } from '../contract';
 import { mdnsHostFor } from './mdns';
 
@@ -28,12 +28,16 @@ export function configuredOrigin(): string | null {
 	// The same coercion the stored setting goes through, so the two cannot accept different spellings.
 	const normalized = normalizeJoinOrigin(raw);
 	if (!normalized) {
-		// Ignored rather than thrown: a typo here must not take the TV screen down.
-		console.warn(`[encore] ENCORE_PUBLIC_ORIGIN is not a usable http(s) origin, ignoring: ${raw}`);
+		// Ignored rather than thrown: a typo here must not take the TV screen down. Said once per value, since the CSRF
+		// guard reads this on every checked request.
+		if (warnedOrigin !== raw)
+			console.warn(`[encore] ENCORE_PUBLIC_ORIGIN is not a usable http(s) origin, ignoring: ${raw}`);
+		warnedOrigin = raw;
 		return null;
 	}
 	return normalized;
 }
+let warnedOrigin = '';
 
 /** `ENCORE_TRUST_PROXY=1`: a proxy in front sets X-Forwarded-*. Off, those headers are anyone's to forge. */
 export const trustsProxy = () => process.env.ENCORE_TRUST_PROXY?.trim() === '1';
@@ -89,11 +93,14 @@ export function declaredOrigins(): string[] {
 	return [storedJoinOrigin(), configuredOrigin()].filter((o): o is string => !!o);
 }
 
+/** The saved join address, from the app if one is built (#3906): a host check never builds the server as a side
+ *  effect, and with no app (unit load, prerender) there is no saved address. */
 function storedJoinOrigin(): string {
 	try {
-		return getApp().settings.getGlobal().joinOrigin;
+		return peekApp()?.settings.getGlobal().joinOrigin ?? '';
 	} catch {
-		// The app singleton is absent under unit load and prerender.
+		// An app whose settings cannot be read (a partial one under unit load, a closed store) has no saved address
+		// either, as before #3906: an origin check must not 500 on it.
 		return '';
 	}
 }

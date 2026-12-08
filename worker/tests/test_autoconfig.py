@@ -542,18 +542,18 @@ def test_an_mlx_engine_that_will_not_load_is_not_offered(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(hardware, "import_fails", fails)
     monkeypatch.setattr(hardware, "module_available", lambda name: name == "demucs_mlx")
-    caps = frozenset({"stems", "stems:melband-mlx", "align"})
+    caps = frozenset({"stems", "align"})
     assert hardware.mlx_blocked(caps, backend="mlx") == {"stems": mismatch}
-    assert tried == [("mlx.core", "mlx_audio_io"), ("mlx.core",)]
+    assert tried == [("mlx.core", "mlx_audio_io")]
     # torch's demucs is behind `stems` on any other backend, and mlx_audio_io is not its to import.
     tried.clear()
     assert hardware.mlx_blocked(caps, backend="torch") == {}
-    assert tried == [("mlx.core",)]
+    assert tried == []
     # A demucs-mlx outside this environment (ENCORE_MLX_BIN, PATH) runs its own Python: not ours to judge.
     tried.clear()
     monkeypatch.setattr(hardware, "module_available", lambda name: False)
     assert hardware.mlx_blocked(caps, backend="mlx") == {}
-    assert tried == [("mlx.core",)]
+    assert tried == []
 
 
 def test_the_import_probe_reads_a_real_child() -> None:

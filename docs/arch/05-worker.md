@@ -86,7 +86,7 @@ Four things actually vary, and a registry row names each:
 
 | field | what it answers |
 | ----- | --------------- |
-| architecture | what network (`mdx`, `vr`, `demucs`, `mdxc`, `melband`) |
+| architecture | what network (`mdx`, `vr`, `demucs`, `mdxc`) |
 | runtime | what executes it (`torch`, `onnx`, `mlx`) — and in which process |
 | weights | where the bytes live (a package's own zoo, an HF repo, a URL) |
 | stems | which output is which — **measured, never inferred** |
@@ -102,7 +102,7 @@ Two refusals that look like gaps and are not:
   anything; what makes that safe is that an out-of-memory failure is classified **non-retryable** with a
   message naming the remedy, so a bad choice costs one legible failure instead of three silent ones.
 * **Capability is the gate, not hardware vendor.** Either the runtime is installed on this box or it is
-  not — binary and provable. An Apple Silicon box without `mlx-audio` cannot run an MLX model, so
+  not — binary and provable. An Apple Silicon box without the `mlx` extra cannot run an MLX engine, so
   "select Apple" would offer work the box must reject.
 
 **Every throughput and purity figure in a registry row has a matching row in the stem-separation
@@ -120,10 +120,11 @@ small enough that a 7 s clip and a 194 s song give the same rate.
 floor is above this worker's pin, so it gets its own environment and is shelled out to — but an extra venv, a
 serialisation boundary and a capability probe that must run an interpreter rather than ask an import all have
 to be paid, so in-process is preferred and this is reached for only where a version bound genuinely forbids it.
-The MLX runtime is the case where in-process was **earned**: on whisperx 3.8.6 it was impossible (that release
-requires `huggingface-hub<1.0.0` while `mlx-audio` requires `>=1.0`, so the two were unsatisfiable and it ran
-in a sidecar virtualenv behind a subprocess), and pinning whisperx 3.8.7rc1 dropped the ceiling and the sidecar
-with it.
+The in-process MLX Mel-Band separator was the case where in-process was **earned**: on whisperx 3.8.6 it was
+impossible (that release requires `huggingface-hub<1.0.0` while `mlx-audio` requires `>=1.0`), and pinning
+whisperx 3.8.7rc1 dropped the ceiling and the sidecar with it. It was removed (#3917) because no adapter ran it,
+so the worker advertised `stems:melband-mlx` and could serve none of it; its measurement stays in the
+stem-separation README for the adapter that brings it back.
 
 **A single-stem model removes a whole class of bug.** Where the engine emits only vocals and the instrumental
 is `mixture − vocals`, the two are sample-aligned **by construction**: there is no second file whose start
@@ -1045,9 +1046,8 @@ last thing that could still be missing. The pattern each one follows, and the fa
 | ---------- | -------- | ------- |
 | `stems` | ffmpeg **and** the engine the **resolved backend** names | presence of `demucs` proves the models are installed, but the resolved backend decides which engine runs — an Apple-Silicon box with both `demucs` and `demucs_mlx` resolves to `mlx`, and advertising `stems` with only a torch engine present accepts separation work and fails every job of it at plan selection, non-retryably. ffmpeg is the same defect one dependency further out: the input is normalised by shelling it and the output verified by shelling it, so a box with demucs and no ffmpeg fails every job at decode |
 | `stems:roformer` | the **CLI binary**, never the importable module: first beside the worker's Python (`hardware.beside_python`, as for `demucs-mlx`), then on PATH | the module proves the checkpoint code is installed; only the binary proves this box can run it, the engine shelling out rather than importing. Advertising on the module alone meant a box could claim the capability, be handed a `stems-upgrade` job (roformer being the default upgrade engine) and separate it with **demucs** instead — publishing demucs output labelled as the upgrade, which no log would contradict |
-| `stems:melband-mlx` | the `mlx_audio` module | an import rather than a subprocess probe, which only became true with the whisperx 3.8.7rc1 pin: on 3.8.6 the huggingface-hub bound made `mlx-audio` uninstallable alongside whisperx, so this had to run a sidecar interpreter. Gated on the runtime being **installed** and never on the accelerator being Apple Silicon — a Mac without the `mlx` extra cannot run these models, so a hardware-shaped gate would advertise work the box must reject. The platform check is implied, `mlx-audio` only installing on darwin/arm64 |
 | `stems:audiosep` | the `audio_separator` module | sufficient here in a way it was not for roformer: the zoo runs **in-process**, so an importable module really is the whole requirement, there being no separate binary whose absence could make it unrunnable. Checkpoints download on demand. It was deliberately withheld until the adapter existed, advertising ahead of the implementation being the roformer failure again |
-| the mlx ones, at boot | `hardware.mlx_blocked`: each mlx engine's imports in a **child** interpreter (`mlx.core` and `mlx_audio_io` for the `demucs-mlx` engine behind `stems` when demucs-mlx is installed in the worker's own environment — one from ENCORE_MLX_BIN or PATH runs its own Python and is not probed — and `mlx.core` for `stems:melband-mlx`) | installed is not runnable: an mlx-audio-io built for another mlx passes every gate above and exits 1 on every job (#3581). Tried once at boot; a failure drops the capability and prints why, and a probe that only times out keeps it and warns. A tool's own "can't start here" output (`proc.BrokenInstall`) is non-retryable, so a box that still meets one fails the job once |
+| the mlx ones, at boot | `hardware.mlx_blocked`: each mlx engine's imports in a **child** interpreter (`mlx.core` and `mlx_audio_io` for the `demucs-mlx` engine behind `stems` when demucs-mlx is installed in the worker's own environment — one from ENCORE_MLX_BIN or PATH runs its own Python and is not probed) | installed is not runnable: an mlx-audio-io built for another mlx passes every gate above and exits 1 on every job (#3581). Tried once at boot; a failure drops the capability and prints why, and a probe that only times out keeps it and warns. A tool's own "can't start here" output (`proc.BrokenInstall`) is non-retryable, so a box that still meets one fails the job once |
 | `diarize` | the `pyannote.audio` module | **advertised but not routed on**, which is core's behaviour rather than an oversight: `requiredCapability` maps only fetch / stems / stems-upgrade / align and core's source never mentions `diarize`. So it changes no dispatch — it restores what the worker this replaced reported, which is what an operator reads off the dashboard to tell a box that can attribute lines to singers from one that publishes single-colour lyrics. Gated on the module because diarization is an import here, and pyannote is HF-gated and heavy |
 
 **Backend resolution: an explicit setting always wins**, even when the box cannot honour it, because the
