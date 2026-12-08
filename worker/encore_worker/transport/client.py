@@ -132,6 +132,8 @@ class Client:
     _running: dict[str, asyncio.Task[None]] = field(default_factory=dict, init=False)
     #: Each running job's lane (`lane_of`), so a download and a separation are counted apart.
     _lanes: dict[str, str] = field(default_factory=dict, init=False)
+    #: Each running job's lease from its `job:assign`, stamped on every frame about it (`_send`).
+    _leases: dict[str, str] = field(default_factory=dict, init=False)
     #: Jobs whose terminal frame is being sent. Core frees their slot on receipt and may assign the next job
     #: before the task ends, so they no longer count against `concurrency`.
     _finishing: set[str] = field(default_factory=set, init=False)
@@ -432,11 +434,14 @@ class Client:
         """Accept or refuse, then run it. The refusal reasons are the two a worker can know locally."""
         ok, why = self._can_accept(assign)
         if not ok:
-            await self._send(f.Reject(self.config.worker_id, assign.job_id, why))
+            # The refused assignment's own lease: a run still finishing this job keeps its earlier one.
+            await self._send(f.Reject(self.config.worker_id, assign.job_id, why), lease=assign.lease)
             # Core holds a rejecting worker at zero free slots until it hears the real count, so say it now.
             await self.heartbeat()
             return
         self._lanes[assign.job_id] = self._lane_with_room(Action(assign.action)) or COMPUTE_LANE
+        if assign.lease is not None:
+            self._leases[assign.job_id] = assign.lease
         self.ownership.accepted(assign.job_id)
         await self._send(f.Accept(self.config.worker_id, assign.job_id))
         # A claim round confirms it: the core just assigned it, but `accepted` marks it unconfirmed, and
@@ -449,6 +454,7 @@ class Client:
         self.ownership.finished(job_id)
         self._running.pop(job_id, None)
         self._lanes.pop(job_id, None)
+        self._leases.pop(job_id, None)
         self._finishing.discard(job_id)
         self._last_pct.pop(job_id, None)
 
@@ -540,7 +546,7 @@ class Client:
 
     # ── outbound ─────────────────────────────────────────────────────────────────────────────────
 
-    async def _send(self, frame: f.ToCore) -> None:
+    async def _send(self, frame: f.ToCore, *, lease: str | None = None) -> None:
         """Serialize and send. A send failure is swallowed: the read loop will notice the drop.
 
         Raising here would propagate out of `_drive` and be reported as a JOB failure, which is wrong —
@@ -549,8 +555,18 @@ class Client:
         socket = self._socket
         if socket is None:
             return
+        wire = frame.to_wire()
+        # Stamped here, the one place every job frame passes, so no step has to carry its lease.
+        job_id = wire.get("jobId")
+        tag = lease or (self._leases.get(job_id) if isinstance(job_id, str) else None)
+        if tag is not None:
+            wire["lease"] = tag
+        if isinstance(frame, f.Claim):
+            held = {j: self._leases[j] for j in frame.job_ids if j in self._leases}
+            if held:
+                wire["leases"] = held
         with contextlib.suppress(Exception):
-            await socket.send(json.dumps(frame.to_wire()))
+            await socket.send(json.dumps(wire))
 
     async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
         last = self._last_pct.get(job_id)

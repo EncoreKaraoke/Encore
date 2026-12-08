@@ -288,13 +288,23 @@ export type WorkerMessage =
 			/** Free slots per lane, from a worker that sent `lanes` in its hello. UNTRUSTED, read by `workerLanes`. */
 			lanesFree?: unknown;
 	  }
-	| { type: 'job:accept'; workerId: string; jobId: string }
-	| { type: 'job:reject'; workerId: string; jobId: string; reason: string }
-	| { type: 'job:progress'; workerId: string; jobId: string; stage: MediaStatus; pct: number; etaSec?: number }
+	/** `lease` on every job frame echoes the `job:assign` it answers (#3807); absent from an older worker. */
+	| { type: 'job:accept'; workerId: string; jobId: string; lease?: string }
+	| { type: 'job:reject'; workerId: string; jobId: string; reason: string; lease?: string }
+	| {
+			type: 'job:progress';
+			workerId: string;
+			jobId: string;
+			stage: MediaStatus;
+			pct: number;
+			etaSec?: number;
+			lease?: string;
+	  }
 	| {
 			type: 'job:complete';
 			workerId: string;
 			jobId: string;
+			lease?: string;
 			mediaUri: string;
 			artifacts?: JobArtifacts;
 			facts?: ResolvedFacts;
@@ -308,7 +318,7 @@ export type WorkerMessage =
 			 */
 			trail?: Array<Record<string, unknown>>;
 	  }
-	| { type: 'job:failed'; workerId: string; jobId: string; error: string; retryable: boolean }
+	| { type: 'job:failed'; workerId: string; jobId: string; error: string; retryable: boolean; lease?: string }
 	| {
 			/**
 			 * WHERE THE WORKER'S STATE MACHINE IS, and why it moved. Distinct from `job:progress` on purpose: a
@@ -322,6 +332,7 @@ export type WorkerMessage =
 			type: 'job:state';
 			workerId: string;
 			jobId: string;
+			lease?: string;
 			state: string;
 			attempt: number;
 			knob?: string;
@@ -339,6 +350,8 @@ export type WorkerMessage =
 			type: 'job:claim';
 			workerId: string;
 			jobIds: string[];
+			/** Each job's lease, so only the current assignment is `owned`. */
+			leases?: Record<string, string>;
 	  };
 
 /** What ACTUALLY ran, which differs routinely from what was asked. Every field optional, so a step
@@ -604,6 +617,8 @@ export type WorkerCommand =
 			jobType: JobType;
 			sourceUri: string;
 			params: JobParams;
+			/** The open attempt's id: unique per assignment and across a core restart. Absent without a ledger. */
+			lease?: string;
 	  }
 	| { type: 'job:cancel'; jobId: string; reason: string }
 	| {
