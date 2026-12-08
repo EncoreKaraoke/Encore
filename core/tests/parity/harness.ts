@@ -185,7 +185,18 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'S-08',
 	'S-09',
 	'S-10',
-	'S-11'
+	'S-11',
+	// PR 6, Sing, with the Now bar's pairs over Waiting and Singing (Lists left them for this group).
+	'G-18 Singing (pill only)',
+	'G-18 Packed (long names, budget)',
+	'G-19 Hidden while singing',
+	'G-22',
+	'G-23',
+	'G-24',
+	'G-25',
+	'G-26',
+	'G-27',
+	'G-28'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
@@ -454,25 +465,16 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.scr > :not(.nb)', '#panel .dsec:not([data-sec="room"])'],
 		app: ['.page', '[data-region="line"]', '[data-region="song-card"]']
 	},
-	'G-23': {
-		proto: [
-			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
-			'.deck > h1 + p.muted',
-			// Copy: no "Key" caption in the stepper's value, since the control's own label already says Key.
-			'.deck .stepper .v'
-		],
-		app: ['[data-region="turn-deck"] .when', '[data-turn-screen="deck"] [role="group"] > p[aria-live]'],
-		protoCopy: [
-			['.deck .stepper .v', 'Key', ''],
-			// Copy: the open duet's plate stops at "Nobody has claimed your duet."; the buttons under it say the rest.
-			['.deck .warnplate > span', ' Sing it solo, or wait a turn for someone to join.', '']
-		]
-	},
-	// G-26: the same stepper as G-23's, so the same "Key" caption goes from the prototype's value.
+	// G-23, G-26: #3216's fixed slot sets the key's value at its start, so a step changes only the glyphs; the
+	// prototype centres it. Under G-26's sheet, Singing's tag moves along the row for its search icon (G-24's).
+	'G-23': { proto: ['.deck .stepper .v'], app: ['[data-turn-screen="deck"] [role="group"] > p[aria-live]'] },
 	'G-26': {
-		proto: ['.sheet .stepper .v'],
-		app: ['[data-region="sound-sheet"] [role="group"] > p[aria-live]'],
-		protoCopy: [['.sheet .stepper .v', 'Key', '']]
+		proto: ['.sheet .stepper .v', '.top > .tag'],
+		app: [
+			'[data-region="sound-sheet"] [role="group"] > p[aria-live]',
+			'[data-region="turn-top"] .tag',
+			'[data-region="turn-search"]'
+		]
 	},
 	'G-05': MINE_AND_DISCOVER,
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
@@ -576,16 +578,14 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[role="menu"] > [role="menuitem"]:is([data-act="surprise"], [data-act="for-room"])'
 		]
 	},
-	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
-	// prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under the number in the
-	// number's box; the app's glows behind the number.
+	// The place's glow: the prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under
+	// the number in the number's box; the app's glows behind the number.
 	'G-22': {
-		proto: ['.place > p:last-child', '.place .n3 .neon::before'],
-		app: ['[data-region="turn-place"] .buzz', '[data-region="turn-place"] .num::before'],
+		proto: ['.place .n3 .neon::before'],
+		app: ['[data-region="turn-place"] .num::before'],
 		// Copy: the app names people by first name (rows, the Now pill); "packed" gives two of them surnames. Keyed by
 		// their singer slots (7, 10), which only "packed" draws, so the other states have no part to swap.
 		protoCopy: [
-			['.place > p:last-child', ' The TV shows your name too, so you can put the phone down.', ''],
 			['.qi .who i[style*="singer-7)"] + .n, .nowbar:has([style*="singer-7)"]) .l1', ' Kowalczyk', ''],
 			['.qi .who i[style*="singer-10)"] + .n, .nowbar:has([style*="singer-10)"]) .l1', ' Okonkwo', '']
 		]
@@ -604,12 +604,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.grp:has(#chkh) > .lbl'],
 		app: ['[data-region="checks"] > .lbl'],
 		protoDrop: [AREA_HINTS]
-	},
-	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
-	'G-25': {
-		proto: ['.errplate > span'],
-		app: ['[data-region="turn-fail"] p'],
-		protoCopy: [['.errplate > span', 'Pick another, you keep', ' You keep']]
 	},
 	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page
 	// directly. The code is C5's six boxes with no visible label (less text: the heading says Room code), not the

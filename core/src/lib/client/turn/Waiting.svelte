@@ -1,5 +1,6 @@
-<!-- G-22 Waiting: "You're 3rd, about 12 min. We'll buzz you." Your song, your place in big neon, the songs before
-  yours (the one on stage first), Pick another song while you wait and Let someone go first. Out of the line (your
+<!-- G-22 Waiting: "You're 3rd, about 12 min." Your song, your place in big neon, the first time on this phone a coach
+  mark that says we'll buzz you (R5-28), the songs before yours (the one on stage first), Add another song and Let
+  someone go first. Out of the line (your
   songs kept) it offers Get back in line; with no turn left, Find a song. Nothing here moves by itself: On deck and
   You're up are other states of `/turn`. -->
 <script module lang="ts">
@@ -24,6 +25,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import { device } from '$lib/client/device.svelte';
 	import BeforeYouRow from './BeforeYouRow.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
@@ -49,7 +51,16 @@
 	// §6: focus goes to the place line (or the empty state's heading) on arrival and on each change between them.
 	let heading = $state<HTMLElement | null>(null);
 	$effect(() => heading?.focus({ preventScroll: true }));
+
+	// R5-28: the coach mark shows once per phone. Got it, Escape or leaving the screen puts it away for good.
+	const coach = $derived(mode === 'waiting' && !device.seenHints.has('wait-coach'));
+	const seeCoach = () => device.seeHint('wait-coach');
+	$effect(() => {
+		if (coach) return seeCoach;
+	});
 </script>
+
+<svelte:window onkeydown={(e) => coach && e.key === 'Escape' && seeCoach()} />
 
 <main data-region="turn" data-turn-screen="waiting" data-screen="G-22" aria-label={t.turn.waiting.label}>
 	<div class="bd" data-scroll="wait">
@@ -65,8 +76,13 @@
 				<p class="lead">
 					{t.turn.waiting.inLine}{#if eta}{eta[0]}<b>{eta[1]}</b>{eta[2]}{/if}
 				</p>
-				<p class="buzz">{t.turn.waiting.buzzLine}</p>
 			</div>
+			{#if coach}
+				<div class="coach" role="status" data-region="turn-coach">
+					<span>{t.turn.waiting.coach}</span>
+					<button class="lnk" type="button" onclick={seeCoach}>{t.turn.waiting.coachOk}</button>
+				</div>
+			{/if}
 
 			<section class="before" data-region="turn-before" aria-labelledby="before-h">
 				<div class="lbl">
@@ -224,8 +240,24 @@
 	.lead b {
 		font-variant-numeric: tabular-nums;
 	}
-	.buzz {
+	/* The prototype's `.hint` (Discover's coach style): a dashed box, Got it at the end. Its bell is not in the icon
+	   sprite (DS-20: one icon per sprite symbol), so the prototype draws an empty box there and the app draws none. */
+	.coach {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-sm) var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-sm);
+		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.coach span {
+		flex: 1;
+	}
+	/* Got it keeps the tap-min target, its overhang taken back so the box is one line tall, as the prototype's. */
+	.coach .lnk {
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 	}
 	/* The prototype's `.lbl`: the heading at title size, its link on the baseline, `sm` above the list. */
 	.lbl {

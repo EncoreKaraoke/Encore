@@ -65,9 +65,13 @@ test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0',
 	await page.reload();
 	await snapshot;
 	await room.load('theo', 'youre-up');
-	await expect(screen.locator('.reason')).toHaveText('Starts by itself in 5 seconds');
+	await expect(screen.locator('.reason')).toHaveText('Starts by itself in 5');
+	// R5-32: the live region says the sentence once, and holds it while the number ticks.
+	const said = screen.locator('p.vh[aria-live="polite"]');
+	await expect(said).toHaveText('Starts by itself in 5 seconds');
 	await page.clock.runFor(1_000);
 	await expect(screen.locator('.reason b')).toHaveText('4');
+	await expect(said).toHaveText('Starts by itself in 5 seconds');
 	await page.clock.runFor(4_000);
 	await expect.poll(resumes).toBe(1);
 	await page.clock.runFor(3_000);
@@ -85,7 +89,7 @@ test('G-24 §7.2, AR-25: back online the count shows 3 at once for a whole secon
 	await snapshot;
 	await room.load('theo', 'youre-up');
 	const screen = page.locator(UP);
-	await expect(screen.locator('.reason')).toHaveText('Starts by itself in 5 seconds');
+	await expect(screen.locator('.reason')).toHaveText('Starts by itself in 5');
 	// Every count the page shows from here, in order ('-' while none is).
 	await page.evaluate(() => {
 		const w = window as unknown as { __counts: string[] };
@@ -143,7 +147,7 @@ test('G-24 §6: Move us later is not optimistic: refused (the real room has no s
 	room
 }) => {
 	const page = await samOnTurn(room);
-	const moved = page.getByText('Moved your duet back one turn. You keep it together.');
+	const moved = page.getByText('Moved your duet back one turn');
 	await whileShowing(room, page, 'partner-missing', async () => {
 		await page.locator('[data-turn-screen="partner"]').getByRole('button', { name: 'Move us later' }).click();
 		await page.waitForTimeout(1_000);

@@ -65,7 +65,7 @@ test('Flow 06 · previous song ends → the TV stages Sam · Valerie; the phone:
 		const up = page.locator('[data-screen="G-24"]');
 		await expect(up.getByRole('heading', { level: 1 })).toHaveText(en.turn.up.title('Sam'), QUICK);
 		await expect(up.getByRole('button', { name: en.turn.up.start })).toBeVisible(QUICK);
-		await expect(up.locator('.reason')).toHaveText('Starts by itself in 5 seconds', QUICK);
+		await expect(up.locator('.reason')).toHaveText('Starts by itself in 5', QUICK);
 	});
 });
 
@@ -92,7 +92,7 @@ test('Flow 06 · song loads → Singing: Key and guide, Restart, End song', asyn
 
 /** G-26, the Sound sheet (no `data-screen` yet), open over Singing with Key minus / plus and Guide Off, Low, Full. */
 async function soundSheet(page: Page) {
-	const sheet = page.getByRole('dialog', { name: 'Sound' });
+	const sheet = page.getByRole('dialog', { name: 'Key and guide' });
 	if (!(await sheet.isVisible()))
 		await page.locator(SINGING).getByRole('button', { name: en.turn.singing.keyGuide }).click(QUICK);
 	await expect(sheet).toBeVisible(QUICK);

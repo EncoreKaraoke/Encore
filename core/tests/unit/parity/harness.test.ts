@@ -113,12 +113,14 @@ describe('the lean copy (#3548)', () => {
 		const find = { screen: 'G-06', name: 'No match', proto: 'prototypes/app/client/index.html#search/zzpop' };
 		expect(LEAN.has('G-06')).toBe(true);
 		expect(protoPath(find)).toBe(`lean/${find.proto}`);
-		// By a pair's own name: the Now bar over Discover is lean, over Singing it waits for Sing.
+		// By a pair's own name: the Now bar over Discover is Lists', over Singing it joins with Sing.
 		expect(isLean({ screen: 'G-18', name: 'In line, 3rd' })).toBe(true);
-		expect(isLean({ screen: 'G-18', name: 'Singing (pill only)' })).toBe(false);
+		expect(isLean({ screen: 'G-18', name: 'Singing (pill only)' })).toBe(true);
 		// PR 2: the shared states, S-05 having no prototype.
 		expect([...LEAN].filter((x) => x.startsWith('S-'))).toHaveLength(10);
 		expect(isLean({ screen: 'S-01', name: 'Waiting' })).toBe(true);
+		const sing = { screen: 'G-24', name: "You're up", proto: 'prototypes/app/client/index.html?at=theo#upnow' };
+		expect(isLean(sing)).toBe(true);
 	});
 
 	test('each LEAN entry names a screen or a pair', async () => {

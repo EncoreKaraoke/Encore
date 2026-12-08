@@ -70,9 +70,9 @@
 	});
 	const lyric = $derived(lyricAt(lines ?? [], sec));
 
-	// §7.5: the count in people, and the two most recent names; nothing until someone cheers (less text).
+	// §7.5: the count in people, and the two most recent names; "No cheers yet" until someone cheers.
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
-	const cheered = $derived(cheers.people ? t.cheer.ripple(cheers.people, names) : null);
+	const cheered = $derived(cheers.people ? t.cheer.ripple(cheers.people, names) : t.cheer.none);
 
 	// §6: Restart asks in place; focus goes to its Restart, and Keep going brings it back to the row's.
 	let asking = $state(false);
@@ -166,7 +166,7 @@
 			<p class="time"><span data-mask="time">{mmss(sec)}</span><span>{mmss(now.durationSec)}</span></p>
 		</div>
 
-		{#if cheered}<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>{/if}
+		<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>
 
 		<div data-region="turn-report">
 			<Button variant="quiet" size="mini" block onclick={onreport}

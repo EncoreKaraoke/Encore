@@ -93,9 +93,7 @@ test('G-28-AT-06, AT-07: the toasts and the invite read as the spec writes them'
 		'Invite sent to Priya. Islands in the Stream is in your songs.'
 	);
 	expect(t.duet.invite.title('Priya')).toBe('Priya wants to sing with you');
-	expect(t.duet.invite.when('Priya', 12).join('4th')).toBe(
-		"Priya's turn: 4th, in about 12 min. The TV shows who sings which part."
-	);
+	expect(t.duet.invite.when('Priya', 12).join('4th')).toBe('Priya is 4th in line, about 12 min');
 	expect(t.toast.duet.yes('Islands in the Stream', 'Priya', 4)).toBe(
 		"You're singing Islands in the Stream with Priya. 4th in line."
 	);

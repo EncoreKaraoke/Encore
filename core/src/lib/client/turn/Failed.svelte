@@ -1,5 +1,5 @@
 <!-- G-25 Song didn't play: your song failed, and you keep your spot (D-11). "Hold on, Sam" in lilac, the failed song,
-  the plate saying so (the box's admin was told), then Sing {another of yours} instead, or Pick another song, and Try
+  the plate saying so (the admin hears on A-06, not here: R5-33), then Sing {another of yours} instead, or Pick another song, and Try
   this one again until the turn's one retry is spent. No bloom, no ignition, nothing moves (R4A-13). -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -21,8 +21,6 @@
 		me: PersonView;
 		partner: PersonView | null;
 		song: SongView;
-		/** The box's admin, when known (D-11). */
-		admin: string | null;
 		/** Another ready song of yours to sing instead, or null. */
 		next: { title: string } | null;
 		canRetry: boolean;
@@ -37,7 +35,6 @@
 		me,
 		partner,
 		song,
-		admin,
 		next,
 		canRetry,
 		offline,
@@ -49,9 +46,6 @@
 
 	const f = t.turn.fail;
 	const lead = $derived(cause === 'cant' ? f.cantLead : cause === 'held' ? f.heldLead : f.plateLead);
-	const body = $derived(
-		cause === 'played' ? `${f.plateBody} ${admin ? t.fail.adminTold(admin) : t.fail.adminToldAnon}` : f.plateBody
-	);
 	const why = $derived(offline ? t.state.conn.wait : undefined);
 
 	// Offline, Try this one again points at the primary's reason, so the sentence is said once (as G-15, G-23).
@@ -90,7 +84,7 @@
 
 		<div class="plate" role="alert" data-region="turn-fail">
 			<AlertIcon aria-hidden="true" />
-			<p><b>{lead}</b> {body}</p>
+			<p><b>{lead}</b> {f.plateBody}</p>
 		</div>
 
 		<div class="go" data-region="turn-actions">

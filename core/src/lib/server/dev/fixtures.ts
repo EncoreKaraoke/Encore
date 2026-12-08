@@ -785,7 +785,7 @@ function mySongFailed(s: FixtureSnapshot, name: 'failed' | 'failed-has-next' | '
 	}
 	myTurnOnStage(s, nowMs, null);
 	if (s.now) s.now.state = 'failed';
-	// It never played, so nobody has cheered it (the prototype's card: "Cheers show here as they come in").
+	// It never played, so nobody has cheered it (the card says "No cheers yet").
 	s.cheers = { people: 0, cheering: [], recent: [] };
 	if (name === 'failed-has-next')
 		s.turns.push({ ...t, id: 'turn-sam-jolene', songId: 'jolene', place: s.turns.length + 1, status: 'queued' });

@@ -40,7 +40,7 @@ test('G-25-AT-05: Hold on, Sam; the plate reads as the server wrote it and names
 	await whileFailed(room, page, 'failed', async () => {
 		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('Hold on, Sam');
 		const plate = screen.getByRole('alert');
-		await expect(plate).toHaveText("Your song couldn’t play. You keep your spot. Ruth, the box's admin, was told.");
+		await expect(plate).toHaveText('Your song couldn’t play. You keep your spot.');
 		await expect(plate.locator('b')).toHaveText('Your song couldn’t play.');
 		await expect(screen.getByRole('button', { name: 'Pick another song' })).toBeVisible();
 		await expect(screen.getByRole('button', { name: 'Try this one again' })).toBeVisible();

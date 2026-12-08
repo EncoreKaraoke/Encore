@@ -1,16 +1,11 @@
-// G-23 §3 row 3: the On deck card's When line, from who is on stage and the server's estimate (D-25). Pure, so it is
-// unit-tested. A duet on stage names both, the verb agreeing (DL-00-33).
+// G-23 §3 row 3: the On deck card's When line, from the song on stage and the server's estimate (D-25). Pure, so it is
+// unit-tested. The singers on stage are on the Now bar right below, so the line names only the song (R5-30).
 import { t } from '$lib/copy';
 
-export function deckWhen(
-	stage: { singer: string; partner: string | null; title: string } | null,
-	etaMin: number | null
-): string {
+export function deckWhen(stage: { title: string } | null, etaMin: number | null): string {
 	if (!stage) return t.turn.deck.asap;
-	const who = stage.partner
-		? t.turn.deck.afterDuet(stage.singer, stage.partner, stage.title)
-		: t.turn.deck.after(stage.singer, stage.title);
-	return etaMin === null ? who : who + t.turn.deck.about(etaMin);
+	const after = t.turn.deck.after(stage.title);
+	return etaMin === null ? after : after + t.turn.deck.about(etaMin);
 }
 
 /** G-23 §6: the guide word's level on the wire (D-37). */

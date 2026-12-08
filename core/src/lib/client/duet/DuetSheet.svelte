@@ -114,7 +114,6 @@
 			{/each}
 		</div>
 		{#if !views.length}<p class="small">{t.duet.who.empty}</p>{/if}
-		<p class="small">{t.duet.soloNote}</p>
 	</Loading>
 </ResponsiveSheet>
 
