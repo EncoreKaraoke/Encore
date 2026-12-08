@@ -40,7 +40,8 @@
 		align-items: flex-end;
 		color: var(--enc-color-text-secondary);
 	}
-	.join[hidden] {
+	/* `:global`, as only `fitCorner` sets the attribute. */
+	.join:global([hidden]) {
 		display: none;
 	}
 	.code {

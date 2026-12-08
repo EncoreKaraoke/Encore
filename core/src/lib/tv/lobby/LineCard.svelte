@@ -36,8 +36,9 @@
 					{:else}
 						<bdi>{turn.song?.title ?? ''}</bdi>
 					{/if}
-					{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
 				</span>
+				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
+				{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
 			</li>
 		{/each}
 	</ol>
@@ -92,7 +93,8 @@
 	}
 	.song {
 		display: flex;
-		flex: 1 1 0;
+		/* Its own width, then it shrinks long before the chip (1000 to 1), so the song is cut first. */
+		flex: 0 1000 auto;
 		align-items: center;
 		gap: var(--enc-space-xs);
 		min-width: 0;
@@ -116,8 +118,10 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* The song's own xs from its title, inside the row's md gap. */
 	.held {
 		flex: none;
+		margin-inline-start: calc(var(--enc-space-xs) - var(--enc-space-md));
 		padding: 0 var(--enc-space-xs);
 		border-radius: var(--enc-radius-tv-xs);
 		background: var(--enc-color-surface-raised);
