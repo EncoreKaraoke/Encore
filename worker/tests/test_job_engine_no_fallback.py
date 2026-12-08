@@ -83,3 +83,18 @@ def test_a_failed_listing_is_not_cached_so_the_next_call_lists_again(monkeypatch
         assert [m.name for m in zoo.catalogue()] == ["Kim Vocal 2"]
     finally:
         zoo.forget_catalogue()
+
+
+def test_a_zoo_job_naming_no_model_lists_the_zoo_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#3978 review: while the listing is empty it is not kept, so each call builds a `Separator`."""
+    calls: list[int] = []
+
+    def listing() -> tuple[zoo.ZooModel, ...]:
+        calls.append(1)
+        return ()
+
+    monkeypatch.setattr(hardware, "module_available", lambda _name: True)
+    monkeypatch.setattr(zoo, "catalogue", listing)
+    built = sep.build_separator("torch", engine="audiosep", model=None, mlx_bin="", ffmpeg_bin="ffmpeg")
+    assert built is None
+    assert len(calls) == 1

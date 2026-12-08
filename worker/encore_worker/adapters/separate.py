@@ -554,7 +554,7 @@ def build_separator(
         # No default checkpoint for the zoo, unlike demucs: there are ~135 and no single one is the obvious
         # choice, so the best-published-score entry is used when a job names none. `catalogue()` is sorted
         # by upstream instrumental SDR, so [0] IS that entry.
-        token = model or (zoo.catalogue()[0].token if zoo.catalogue() else None)
+        token = model or next((m.token for m in zoo.catalogue()), None)
         if token is None:
             return None
         return ZooSeparator(token=token, model_file_dir=zoo_model_dir, device=device)

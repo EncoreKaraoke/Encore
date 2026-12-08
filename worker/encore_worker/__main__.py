@@ -611,8 +611,8 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
         await asyncio.sleep(every_sec)
         await _prune_durable()
         try:
-            # The jobs this process runs keep their scratch, however long a separation stays quiet (#3850).
-            got = await asyncio.to_thread(scratch.sweep, config.media_dir, keep=frozenset(cli.tokens))
+            keep = await _kept_scratch()
+            got = await asyncio.to_thread(scratch.sweep, config.media_dir, keep=keep)
         except Exception as exc:  # noqa: BLE001 - maintenance must never take the worker down
             print(f"[worker] scratch sweep failed ({type(exc).__name__}: {exc})", flush=True)
             continue
@@ -622,6 +622,12 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
                 f"{got.bytes_freed // (1024 * 1024)} MB freed; {got.kept_live} still live",
                 flush=True,
             )
+
+
+async def _kept_scratch() -> frozenset[str]:
+    """The jobs whose scratch no sweep takes, however quiet: the ones this process runs (#3850), and the
+    ones DBOS recovered at launch that core has not sent again yet."""
+    return frozenset(cli.tokens) | await durable.live_jobs()
 
 
 async def _prune_durable(*, timeout_sec: float = 120.0) -> None:
