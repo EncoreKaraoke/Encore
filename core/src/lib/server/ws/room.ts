@@ -779,7 +779,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					// D-37: a phone that shows Start, or a TV that shows the intro (T-03).
 					ws.data.showsStart = frame.start === true;
 					pace(() => {
-						const answer = ring.answer(frame.epoch, frame.rev);
+						// #3901: a phone holding another singer's room (or none) is sent this one whole, whatever its rev.
+						const stranger = ws.data.role === 'phone' && (frame.viewer ?? '') !== (ws.data.singerId ?? '');
+						const answer = stranger ? { kind: 'snapshot' as const } : ring.answer(frame.epoch, frame.rev);
 						// The ring logs the phones' deltas, so a TV behind is rebuilt whole (TV-44).
 						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv')) snapshotTo(ws, deps);
 						else if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);

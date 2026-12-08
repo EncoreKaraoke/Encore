@@ -243,7 +243,7 @@ test('AR-25: offline then online reconnects within the backoff, says hello with 
 	c.advance(c.nextIn());
 	const back = last();
 	back.open();
-	expect(back.sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 5, start: true });
+	expect(back.sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 5, start: true, viewer: S.me.singerId });
 	expect(store.connection).toBe('online');
 	// The server replays what was missed.
 	back.frame(delta(6, 7, [{ type: 'tv.status', status: 'none' }, playback(null)]));
@@ -442,6 +442,43 @@ test('D-38: a notice reaches onNotice with your turns, still naming one a delta 
 	} as const;
 	last().frame({ t: 'event', e: { kind: 'notice', notice } });
 	expect(heard).toEqual([{ key: 'notice.line', mine: [['turn-sam-valerie', 'valerie']] }]);
+});
+
+test("#3901: after a close or a session change, hello names whose room it holds, and another person's room drops the old turns", () => {
+	const heard: [string, string][][] = [];
+	const { client, last } = setup({ onNotice: (_n, mine) => heard.push([...mine]) });
+	client.open();
+	last().open();
+	const theo = snap('theo');
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: theo });
+	// The join page's close, then home's open: the held room is Sam's, and the hello says so.
+	client.close();
+	client.open();
+	last().open();
+	expect(last().sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 1, start: true, viewer: 'sam' });
+	// Another tab's session made this phone Alex: the server sends Alex's room whole, and Sam's turns stop being "yours".
+	client.reconnectNow();
+	last().open();
+	expect(last().sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 1, start: true, viewer: 'sam' });
+	const alex = {
+		...theo,
+		me: { ...theo.me, singerId: 'alex', name: 'Alex' },
+		turns: theo.turns.map((t) => ({ ...t, mine: false }))
+	};
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: alex });
+	const notice = {
+		key: 'notice.line',
+		by: { singerId: 'jo' },
+		what: 'remove',
+		turnId: 'turn-sam-valerie',
+		at: '2026-12-03T20:00:00Z'
+	} as const;
+	last().frame({ t: 'event', e: { kind: 'notice', notice } });
+	expect(heard).toEqual([[]]);
+	client.close();
+	client.open();
+	last().open();
+	expect(last().sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 1, start: true, viewer: 'alex' });
 });
 
 /** A coalescer with ST-003's shape that holds every delta until the test flushes it. */

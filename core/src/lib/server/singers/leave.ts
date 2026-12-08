@@ -71,17 +71,8 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	app.rooms.endInvites(app.activeRoomId, 'expired', singerId);
 	// One side effect worth naming, since it is the only way this is observable beyond the roster: refreshing re-runs `presence.evaluate`, which starts the grace clock for ANY singer sitting socket-less with nothing queued — up to 20s earlier than the sweep would have. That is the documented intent (the clock starts on an empty queue, not on the socket drop) and is what the queue:command arm already does. It is NOT affected by where this sits relative to the removals above: those remove only the leaver's own entries, and the leaver is forgotten by the time `evaluate` runs, so no remaining singer's pending set can differ either side of them.
 
-	// Leaving un-queues songs that can change who plays next (the departed singer's queued pick may have been the advertised upNext). Each remove above published only queue:patch, so nowplaying:changed was never re-derived — re-broadcast the true next once, after the removals, only when something was actually removed. Deps mirror the authoritative reconcileOnReady bag in app.ts so upNextAfter ranks by the room's real ordering.
-	if (doomed.length > 0) {
-		emitNowPlaying({
-			state: app.state,
-			publish: (e) => app.publish(e),
-			mediaById: app.mediaById,
-			listSingers: () => app.singers.listPublic(app.activeRoomId),
-			getSettings: () => app.settings.getEffective(app.activeRoomId),
-			onNowPlaying: (e) => app.plays.onNowPlaying(e)
-		});
-	}
+	// Leaving un-queues songs that can change who plays next (the departed singer's queued pick may have been the advertised upNext). Each remove above published only queue:patch, so nowplaying:changed was never re-derived — re-broadcast the true next once, after the removals, only when something was actually removed. The whole hub (#3909): its duet sweep tells an inviter whose invite the Leave ended, and its onStaged and clock are the room's.
+	if (doomed.length > 0) emitNowPlaying(serverHub(app));
 
 	return { removed: doomed.map((e) => e.id), keptPlaying: playing?.id ?? null };
 }

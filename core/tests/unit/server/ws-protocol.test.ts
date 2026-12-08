@@ -78,6 +78,15 @@ test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get not
 	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev })).toEqual([]);
 });
 
+test("#3901: a current epoch and rev held for another singer get this socket's room whole, not nothing", async () => {
+	const [first] = await hello({ t: 'hello' });
+	if (first?.t !== 'snapshot') throw new Error('no snapshot');
+	// This socket has no singer; the phone says it holds Sam's room (it joined, or another tab's session changed it).
+	const frames = await hello({ t: 'hello', epoch: first.epoch, rev: first.rev, viewer: 'sam' });
+	expect(frames.map((f) => f.t)).toEqual(['snapshot']);
+	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev, viewer: '' })).toEqual([]);
+});
+
 test('AC4: a heartbeat is answered with hb, never a resync', async () => {
 	const s = await open();
 	for (let i = 0; i < 3; i++) s.ws.send(JSON.stringify({ t: 'hb' }));
