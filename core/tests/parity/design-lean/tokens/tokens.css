@@ -1,0 +1,452 @@
+/* Encore design tokens: Neon Izakaya.
+ * GENERATED from tokens/tokens.json by tokens/build.mjs. Do not edit by hand. */
+
+:root {
+  /* color.ink */
+  --enc-color-ink-0: #050916; /* Street: the darkest ink. Device bezels, TV surround. */
+  --enc-color-ink-1: #080e24; /* Back wall: tab bar, nav, quiet panels. */
+  --enc-color-ink-2: #0c1430; /* Ink: the page background. */
+  --enc-color-ink-3: #152150; /* Booth: cards and sheets. */
+  --enc-color-ink-4: #1d2c66; /* Booth light: raised and secondary buttons. */
+  --enc-color-ink-5: #25377a; /* Spotlight: pressed and selected rows. */
+  --enc-color-ink-bar: #0a1129; /* Bar counter: the Now bar and the TV side booth. */
+  --enc-color-ink-black: #000000; /* Pure black, only inside drop shadows. */
+
+  /* color.line */
+  --enc-color-line-1: #2c3d80; /* Line: card edges and dividers. */
+  --enc-color-line-2: #3d52a0; /* Line strong: inputs and ghost buttons. */
+
+  /* color.paper */
+  --enc-color-paper-rice: #f4efe4; /* Rice paper: main text. */
+  --enc-color-paper-smoke: #b4bedf; /* Smoke: secondary text. */
+  --enc-color-paper-haze: #8390bd; /* Haze: dim lyric lines and hints, large text only. */
+
+  /* color.neon */
+  --enc-color-neon-pink-tube: #ffe0ec; /* Sign pink, the pale lit glass core. */
+  --enc-color-neon-pink-glow: #ff3d8b; /* Sign pink, the light the tube throws. */
+  --enc-color-neon-pink-dim: #5a2444; /* Sign pink, switched off. */
+  --enc-color-neon-cyan-tube: #dcfeff; /* Electric cyan, lit core. */
+  --enc-color-neon-cyan-glow: #2de2e6; /* Electric cyan, glow. */
+  --enc-color-neon-cyan-dim: #1b4b5c; /* Electric cyan, switched off. */
+  --enc-color-neon-orange-tube: #ffe9d1; /* Lantern orange, lit core. */
+  --enc-color-neon-orange-glow: #ff9a3c; /* Lantern orange, glow. */
+  --enc-color-neon-orange-dim: #5b3a26; /* Lantern orange, switched off. */
+  --enc-color-neon-lilac-tube: #efe9ff; /* Last-call lilac, lit core. */
+  --enc-color-neon-lilac-glow: #b9a2ff; /* Last-call lilac, glow. */
+  --enc-color-neon-lilac-dim: #3b3668; /* Last-call lilac, switched off. */
+
+  /* color.hue */
+  --enc-color-hue-lime: #b6f24a; /* Lime tube (singer colour). */
+  --enc-color-hue-gold: #ffd84a; /* Gold tube (singer colour, warning). */
+  --enc-color-hue-tomato: #ff5e4d; /* Tomato tube (singer colour, error). */
+  --enc-color-hue-sky: #4fa9ff; /* Sky tube (singer colour). */
+  --enc-color-hue-mint: #46f0b0; /* Mint tube (singer colour, ready). */
+  --enc-color-hue-violet: #e15cff; /* Violet tube (singer colour). */
+  --enc-color-hue-signal: #6fb6ff; /* Signal blue (info status only). */
+  --enc-color-hue-blush: #ffb3aa; /* Blush: error words on a dark error plate. */
+
+  /* color.plate */
+  --enc-color-plate-ok: #0f3a3a; /* Tinted plate behind a ready status. */
+  --enc-color-plate-warn: #3d3420; /* Tinted plate behind a warning. */
+  --enc-color-plate-err: #45182a; /* Tinted plate behind an error. */
+  --enc-color-plate-info: #16305e; /* Tinted plate behind info. */
+
+  /* color.alpha */
+  --enc-color-alpha-scrim: #05091699; /* Street ink at 60%: the dim behind a sheet. */
+  --enc-color-alpha-backplate: #0509168c; /* Street ink at 55%: smoked acrylic behind a sign. */
+  --enc-color-alpha-glass: #080e24eb; /* Back-wall ink at 92%: frosted nav glass. */
+  --enc-color-alpha-booth: #0a1129cc; /* Bar counter at 80%: the TV side booth. */
+  --enc-color-alpha-cyan-halo: #2de2e62e; /* Cyan at 18%: halo around an active field. */
+  --enc-color-alpha-orange-halo: #ff9a3c40; /* Orange at 25%: ring around a pressed Cheer. */
+  --enc-color-alpha-pink-bloom: #ff3d8b61; /* Pink at 38%: the You're up bloom. */
+  --enc-color-alpha-smoke-shimmer: #b4bedf1f; /* Smoke at 12%: the loading shimmer. */
+
+  /* color.room */
+  --enc-color-room-glow: #1b2a6b; /* The blue spill of light high on the wall (page and TV backdrop). */
+  --enc-color-room-glow-warm: #2a2a5e; /* Warm-up spill, a little warmer. */
+  --enc-color-room-glow-late: #151d48; /* Late-night spill, dimmer. */
+  --enc-color-room-stage: #1a2866; /* Spill behind a demo stage or hero moment. */
+  --enc-color-room-groove-1: #101a44; /* Record groove, dark ring (art placeholder). */
+  --enc-color-room-groove-2: #17235a; /* Record groove, light ring (art placeholder). */
+  --enc-color-room-tv-bezel: #03060f; /* The TV's own black frame. */
+  --enc-color-room-device-edge: #2a3770; /* Phone mock outline. */
+
+  /* color.bg */
+  --enc-color-bg: var(--enc-color-ink-2); /* The page background on every phone and TV screen. */
+
+  /* color.surface */
+  --enc-color-surface-sunken: var(--enc-color-ink-1); /* Below the page: nav, tab bar, quiet state boxes. */
+  --enc-color-surface-bar: var(--enc-color-ink-bar); /* The Now bar's own counter colour. */
+  --enc-color-surface-base: var(--enc-color-ink-3); /* Cards, sheets, rows: the default booth. */
+  --enc-color-surface-raised: var(--enc-color-ink-4); /* Secondary buttons and things that sit up off a card. */
+  --enc-color-surface-pressed: var(--enc-color-ink-5); /* A row being pressed, dragged or selected. */
+  --enc-color-surface-bezel: var(--enc-color-ink-0); /* Outside the screen: device bezels, TV surround, pressed Now bar. */
+  --enc-color-surface-glass: var(--enc-color-alpha-glass); /* Frosted nav strip over scrolling content. */
+  --enc-color-surface-backplate: var(--enc-color-alpha-backplate); /* Smoked acrylic behind a sign plate. */
+  --enc-color-surface-booth: var(--enc-color-alpha-booth); /* The TV side booth over the room glow. */
+  --enc-color-surface-scrim: var(--enc-color-alpha-scrim); /* Dims the screen behind a sheet. */
+
+  /* color.border */
+  --enc-color-border-subtle: var(--enc-color-line-1); /* Card edges and dividers. */
+  --enc-color-border-strong: var(--enc-color-line-2); /* Inputs, ghost buttons, the sheet's grab handle. */
+
+  /* color.text */
+  --enc-color-text-primary: var(--enc-color-paper-rice); /* Everything you must read. */
+  --enc-color-text-secondary: var(--enc-color-paper-smoke); /* Supporting lines: artist, place, captions. */
+  --enc-color-text-dim: var(--enc-color-paper-haze); /* Dim lyric lines and hints; large text only, never small body text. */
+  --enc-color-text-on-neon: var(--enc-color-ink-2); /* Text sitting on a lit neon fill (buttons, avatars). */
+  --enc-color-text-on-paper: var(--enc-color-ink-2); /* Text on the rice-paper toast. */
+  --enc-color-text-error: var(--enc-color-hue-blush); /* Error words on an error plate. */
+
+  /* color.accent */
+  --enc-color-accent-primary: var(--enc-color-neon-pink-glow); /* The one main action and You're up. */
+  --enc-color-accent-primary-tube: var(--enc-color-neon-pink-tube); /* Pale core of the main sign, for tube lettering. */
+  --enc-color-accent-add: var(--enc-color-neon-cyan-glow); /* Add, the beat, Up next, selected filter chips. */
+  --enc-color-accent-focus: var(--enc-color-neon-cyan-glow); /* Keyboard focus rings and the text caret. */
+  --enc-color-accent-focus-halo: var(--enc-color-alpha-cyan-halo); /* Soft halo around an active search field. */
+  --enc-color-accent-cheer: var(--enc-color-neon-orange-glow); /* Cheers, the host badge, warm-up. */
+  --enc-color-accent-cheer-halo: var(--enc-color-alpha-orange-halo); /* Ring thrown off a pressed Cheer button. */
+  --enc-color-accent-late: var(--enc-color-neon-lilac-glow); /* Last call, the guide switch, the late-night glow. */
+  --enc-color-accent-bloom: var(--enc-color-alpha-pink-bloom); /* The pink flood behind You're up. */
+
+  /* color.sign */
+  --enc-color-sign-pink-tube: var(--enc-color-neon-pink-tube); /* Now singing sign, lit core. */
+  --enc-color-sign-pink-glow: var(--enc-color-neon-pink-glow); /* Now singing sign, lit. */
+  --enc-color-sign-pink-dim: var(--enc-color-neon-pink-dim); /* Now singing sign, off. */
+  --enc-color-sign-cyan-tube: var(--enc-color-neon-cyan-tube); /* Up next sign, lit core. */
+  --enc-color-sign-cyan-glow: var(--enc-color-neon-cyan-glow); /* Up next sign, lit. */
+  --enc-color-sign-cyan-dim: var(--enc-color-neon-cyan-dim); /* Up next sign, off. */
+  --enc-color-sign-orange-tube: var(--enc-color-neon-orange-tube); /* Open sign, lit core. */
+  --enc-color-sign-orange-glow: var(--enc-color-neon-orange-glow); /* Open sign, lit. */
+  --enc-color-sign-orange-dim: var(--enc-color-neon-orange-dim); /* Open sign, off. */
+  --enc-color-sign-lilac-tube: var(--enc-color-neon-lilac-tube); /* Last call sign, lit core. */
+  --enc-color-sign-lilac-glow: var(--enc-color-neon-lilac-glow); /* Last call sign, lit. */
+  --enc-color-sign-lilac-dim: var(--enc-color-neon-lilac-dim); /* Last call sign, off. */
+
+  /* color.singer */
+  --enc-color-singer-1: var(--enc-color-neon-pink-glow); /* Singer slot 1, pink. Always shown with the singer's name. */
+  --enc-color-singer-2: var(--enc-color-neon-cyan-glow); /* Singer slot 2, cyan. Always shown with the singer's name. */
+  --enc-color-singer-3: var(--enc-color-neon-orange-glow); /* Singer slot 3, orange. Always shown with the singer's name. */
+  --enc-color-singer-4: var(--enc-color-neon-lilac-glow); /* Singer slot 4, lilac. Always shown with the singer's name. */
+  --enc-color-singer-5: var(--enc-color-hue-lime); /* Singer slot 5, lime. Always shown with the singer's name. */
+  --enc-color-singer-6: var(--enc-color-hue-gold); /* Singer slot 6, gold. Always shown with the singer's name. */
+  --enc-color-singer-7: var(--enc-color-hue-tomato); /* Singer slot 7, tomato. Always shown with the singer's name. */
+  --enc-color-singer-8: var(--enc-color-hue-sky); /* Singer slot 8, sky. Always shown with the singer's name. */
+  --enc-color-singer-9: var(--enc-color-hue-mint); /* Singer slot 9, mint. Always shown with the singer's name. */
+  --enc-color-singer-10: var(--enc-color-hue-violet); /* Singer slot 10, violet. Always shown with the singer's name. */
+
+  /* color.status */
+  --enc-color-status-ok-fg: var(--enc-color-hue-mint); /* Ready: edge, icon and word. */
+  --enc-color-status-ok-plate: var(--enc-color-plate-ok); /* Ready: tinted plate behind it. */
+  --enc-color-status-warn-fg: var(--enc-color-hue-gold); /* Needs attention or prep: edge, icon and word. */
+  --enc-color-status-warn-plate: var(--enc-color-plate-warn); /* Warning plate. */
+  --enc-color-status-error-fg: var(--enc-color-hue-tomato); /* Something failed: edge and icon. */
+  --enc-color-status-error-text: var(--enc-color-hue-blush); /* Error words, readable on the error plate. */
+  --enc-color-status-error-plate: var(--enc-color-plate-err); /* Error plate. */
+  --enc-color-status-info-fg: var(--enc-color-hue-signal); /* Working on it or reconnecting: edge, icon and word. */
+  --enc-color-status-info-plate: var(--enc-color-plate-info); /* Info plate. */
+
+  /* color.shadow */
+  --enc-color-shadow: var(--enc-color-ink-black); /* Colour of drop shadows (depth, never glow). */
+
+  /* space.3xs */
+  --enc-space-3xs: 0.15rem; /* Hairline gap: inside tags and reaction tiles. */
+
+  /* space.2xs */
+  --enc-space-2xs: 0.35rem; /* Tight: chip padding, icon to word in small labels. */
+
+  /* space.xs */
+  --enc-space-xs: 0.5rem; /* Icon to word on a button; small gaps in a row. */
+
+  /* space.sm */
+  --enc-space-sm: 0.6rem; /* Between items in a row or a stack. */
+
+  /* space.md */
+  --enc-space-md: 0.8rem; /* Between cards in a rail; card inner padding when tight. */
+
+  /* space.base */
+  --enc-space-base: 1rem; /* Default padding and gap. */
+
+  /* space.lg */
+  --enc-space-lg: 1.25rem; /* Between cards in a grid. */
+
+  /* space.xl */
+  --enc-space-xl: 1.4rem; /* Card padding. */
+
+  /* space.2xl */
+  --enc-space-2xl: 2rem; /* Between groups on a page. */
+
+  /* space.3xl */
+  --enc-space-3xl: 3rem; /* Gutter on wide screens. */
+
+  /* space.4xl */
+  --enc-space-4xl: 5rem; /* Between big sections. */
+
+  /* size.tap-min */
+  --enc-size-tap-min: 44px; /* Smallest tap area for anything you can press. */
+
+  /* size.tap */
+  --enc-size-tap: 48px; /* Comfortable tap area: icon buttons, Add, chips on phones. */
+
+  /* size.action */
+  --enc-size-action: 56px; /* Height of the primary action button and toasts. */
+
+  /* size.action-lg */
+  --enc-size-action-lg: 72px; /* Height of the big Cheer button. */
+
+  /* size.row */
+  --enc-size-row: 64px; /* Minimum height of a Now bar or queue row. */
+
+  /* size.icon */
+  --enc-size-icon: 24px; /* UI icons (drawn on a 24 grid). */
+
+  /* size.icon-sm */
+  --enc-size-icon-sm: 20px; /* Icons inside small controls and tags. */
+
+  /* size.icon-xs */
+  --enc-size-icon-xs: 16px; /* Icons inside tags and status pills. */
+
+  /* size.avatar-sm */
+  --enc-size-avatar-sm: 20px; /* Singer slot in a queue row. */
+
+  /* size.avatar */
+  --enc-size-avatar: 30px; /* Singer slot on a chip or the Now bar. */
+
+  /* size.avatar-lg */
+  --enc-size-avatar-lg: 52px; /* Singer slot on You're up and the TV intro. */
+
+  /* size.art-row */
+  --enc-size-art-row: 52px; /* Cover art in a song row. */
+
+  /* size.tile-rail */
+  --enc-size-tile-rail: 128px; /* Song tile width inside a shelf rail. */
+
+  /* size.tile */
+  --enc-size-tile: 170px; /* Song tile width on its own. */
+
+  /* size.grab */
+  --enc-size-grab: 44px; /* Width of a sheet's grab handle. */
+
+  /* size.phone */
+  --enc-size-phone: 390px; /* Reference phone width all phone sizes are set for. */
+
+  /* size.tv */
+  --enc-size-tv: 1920px; /* Reference TV width (1080p) all TV sizes are set for. */
+
+  /* size.measure */
+  --enc-size-measure: 65ch; /* Longest comfortable line of body text. */
+
+  /* size.rail */
+  --enc-size-rail: 224px; /* Width of the phone app's left navigation rail on a tablet in landscape or a laptop. */
+
+  /* size.rail-icon */
+  --enc-size-rail-icon: 72px; /* Width of the phone app's icon rail (icon over label, no party name) from 1024 to 1279px wide, so the page keeps room beside the side panel. */
+
+  /* size.panel */
+  --enc-size-panel: var(--enc-size-phone); /* Width of the side panel the Now bar drawer becomes on a wide screen: one phone wide. */
+
+  /* size.content */
+  --enc-size-content: 1170px; /* Widest the phone app's content column grows on a wide screen (three phones). */
+
+  /* breakpoint.tablet */
+  --enc-breakpoint-tablet: 37.5em; /* Phone app: wider than this (600px) is a tablet layout. At or under it the phone layout holds. Media queries use the em value. */
+
+  /* breakpoint.wide */
+  --enc-breakpoint-wide: 64em; /* Phone app: this wide (1024px) and up is the wide layout: navigation rail, docked Now strip, drawer as a side panel. */
+
+  /* border.hairline */
+  --enc-border-hairline: 1px; /* Card edges and dividers. */
+
+  /* border.line */
+  --enc-border-line: 1.5px; /* Chips, inputs, ghost buttons, singer chips. */
+
+  /* border.tube */
+  --enc-border-tube: 2px; /* A neon tube edge; the icon stroke. */
+
+  /* border.tube-lit */
+  --enc-border-tube-lit: 2.5px; /* A selected reaction or a lit sign plate. */
+
+  /* border.tube-pressed */
+  --enc-border-tube-pressed: 3px; /* Pressed browse tile, beat ring, focus ring. */
+
+  /* border.focus-offset */
+  --enc-border-focus-offset: 3px; /* Gap between a control and its focus ring. */
+
+  /* radius.xs */
+  --enc-radius-xs: 6px; /* Tiny badges: HOST, YOU. */
+
+  /* radius.sm */
+  --enc-radius-sm: 12px; /* Sign plates, small panels, icon-button corners. */
+
+  /* radius.row */
+  --enc-radius-row: 14px; /* Song rows, queue rows, toasts, cover art. */
+
+  /* radius.md */
+  --enc-radius-md: 18px; /* Now bar, browse tiles, state boxes. */
+
+  /* radius.sheet */
+  --enc-radius-sheet: 24px; /* Top corners of a sheet. */
+
+  /* radius.lg */
+  --enc-radius-lg: 28px; /* Cards and big panels. */
+
+  /* radius.pill */
+  --enc-radius-pill: 999px; /* Buttons, chips, search field, singer chips. */
+
+  /* font.family */
+  --enc-font-family-sign: "Arial Rounded MT Bold", "Avenir Next Condensed", "Bahnschrift", "DIN Condensed", "Roboto Condensed", "Helvetica Neue", system-ui, sans-serif; /* Rounded, narrow sign face: headings, labels, buttons, lyrics. */
+  --enc-font-family-body: "Avenir Next", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; /* Clean, open sans for body text and small print. */
+  --enc-font-family-mono: ui-monospace, "SF Mono", "Menlo", monospace; /* Codes and token names only. */
+
+  /* font.weight */
+  --enc-font-weight-regular: 400; /* Body text. */
+  --enc-font-weight-semibold: 600; /* Names, nav links, small labels. */
+  --enc-font-weight-bold: 700; /* Headings, labels, buttons, lyrics. */
+  --enc-font-weight-black: 800; /* Sign moments, display, avatars, places in line. */
+
+  /* font.line-height */
+  --enc-font-line-height-tight: 1.05; /* Headings and signs. */
+  --enc-font-line-height-snug: 1.15; /* Lyrics and two-line titles. */
+  --enc-font-line-height-body: 1.55; /* Body text. */
+
+  /* font.tracking */
+  --enc-font-tracking-display: -0.02em; /* Display and sign words, slightly tight. */
+  --enc-font-tracking-caps: 0.06em; /* All-caps sign plates and badges. */
+
+  /* font.size */
+  --enc-font-size-phone-sign: 4rem; /* Phone sign moment, 64px: You're up. */
+  --enc-font-size-phone-display: 2.75rem; /* Phone display, 44px: screen titles. */
+  --enc-font-size-phone-heading: 2.1875rem; /* Phone heading, 35px. */
+  --enc-font-size-phone-title: 1.5rem; /* Phone sub-heading and sheet titles, 24px. */
+  --enc-font-size-phone-label: 1.0625rem; /* Buttons, tabs, chips and names, 17px. */
+  --enc-font-size-phone-body: 1.0625rem; /* Body text, 17px. */
+  --enc-font-size-phone-small: 0.9375rem; /* Small print, 15px. */
+  --enc-font-size-phone-min: 0.875rem; /* The floor: nothing on a phone is smaller than 14px. */
+  --enc-font-size-tv-sign: 200px; /* TV sign moment at 1080p: You're up, Sam. */
+  --enc-font-size-tv-lyric: 96px; /* Current lyric line at 1080p (96 to 110px). */
+  --enc-font-size-tv-lyric-dim: 64px; /* Previous and next lyric lines at 1080p. */
+  --enc-font-size-tv-heading: 56px; /* TV heading at 1080p: Up next. */
+  --enc-font-size-tv-name: 40px; /* Name on a chip at 1080p. */
+  --enc-font-size-tv-body: 32px; /* Smallest TV text at 1080p (3 m rule). */
+
+  /* glow.color */
+  --enc-glow-color: var(--enc-color-accent-primary); /* Default colour of a glow; components set their own sign colour here. */
+
+  /* glow.blur */
+  --enc-glow-blur-text: 14px; /* Blur of the glowing copy behind neon words. */
+  --enc-glow-blur-tube: 6px; /* Blur of the glow stroke behind a tube or icon. */
+  --enc-glow-blur-glass: 8px; /* Frosted glass behind the nav and sheets. */
+
+  /* glow.opacity */
+  --enc-glow-opacity-rest: 0.75; /* Hum low point. */
+  --enc-glow-opacity-full: 1; /* Hum high point. */
+  --enc-glow-opacity-text: 0.85; /* Glow behind neon words. */
+
+  /* depth.sheet */
+  --enc-depth-sheet: 0px -20px 40px -20px var(--enc-color-shadow); /* A sheet casting shadow up onto the screen. */
+
+  /* depth.toast */
+  --enc-depth-toast: 0px 14px 28px -14px var(--enc-color-shadow); /* The toast floating above content. */
+
+  /* depth.drag */
+  --enc-depth-drag: 0px 18px 30px -12px var(--enc-color-shadow); /* A row lifted while dragging. */
+
+  /* motion.duration */
+  --enc-motion-duration-tap: 180ms; /* Press squeeze and toggles. */
+  --enc-motion-duration-ui: 320ms; /* Push, rise and toast in. */
+  --enc-motion-duration-sheet: 420ms; /* Sheets and their dimmed backdrop. */
+  --enc-motion-duration-bloom: 600ms; /* The pink flood on You're up. */
+  --enc-motion-duration-cheer: 900ms; /* Cheer sparks flying out. */
+  --enc-motion-duration-bump: 500ms; /* Cheer count bump. */
+  --enc-motion-duration-power-down: 240ms; /* TV scene switching off. */
+  --enc-motion-duration-flicker-tv: 1200ms; /* TV scene flickering on. */
+  --enc-motion-duration-flicker: 1600ms; /* A sign catching: two false starts, then it holds. */
+  --enc-motion-duration-hum: 3200ms; /* Idle hum at rest (phases override it). */
+  --enc-motion-duration-phase: 8000ms; /* Crossfade when the night changes phase. */
+  --enc-motion-duration-done: 2000ms; /* How long Added or Nice! stays. */
+  --enc-motion-duration-toast: 5000ms; /* How long a toast with Undo stays. */
+
+  /* motion.easing */
+  --enc-motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1); /* Arrives fast, settles long. Nearly everything. */
+  --enc-motion-easing-in: cubic-bezier(0.7, 0, 0.84, 0); /* Only for things switching off. */
+  --enc-motion-easing-hum: cubic-bezier(0.42, 0, 0.58, 1); /* Ease-in-out for the breathing hum. */
+
+  /* motion.beat */
+  --enc-motion-beat-default: 500ms; /* One beat at 120 bpm; the app sets 60000 / bpm from the song. */
+  --enc-motion-beat-ring-scale: 1.45; /* How far the beat ring breathes out. */
+  --enc-motion-beat-thump-scale: 1.07; /* How much the mic thumps on the beat. */
+
+  /* motion.cheer */
+  --enc-motion-cheer-sparks: 16; /* Most sparks one cheer throws. */
+  --enc-motion-cheer-cooldown-taps: 5; /* Fast taps before Cheer rests with Nice! */
+
+  /* phase.warmup */
+  --enc-phase-warmup-accent: var(--enc-color-neon-orange-glow); /* Warm-up lead colour: lantern orange. */
+  --enc-phase-warmup-accent-dim: var(--enc-color-neon-orange-dim); /* Warm-up lead sign, switched off. */
+  --enc-phase-warmup-glow-strength: 0.6; /* Warm-up glow at 60%: signs still catching. */
+  --enc-phase-warmup-hum: 4000ms; /* Warm-up hum: slow, 4 s. */
+  --enc-phase-warmup-room-glow: var(--enc-color-room-glow-warm); /* Warm-up spill of light on the wall. */
+  --enc-phase-warmup-bg: var(--enc-color-bg); /* Warm-up page background. */
+
+  /* phase.peak */
+  --enc-phase-peak-accent: var(--enc-color-neon-pink-glow); /* Peak lead colour: sign pink. */
+  --enc-phase-peak-accent-dim: var(--enc-color-neon-pink-dim); /* Peak lead sign, switched off. */
+  --enc-phase-peak-glow-strength: 1; /* Peak glow at 100%: every sign on. */
+  --enc-phase-peak-hum: var(--enc-motion-beat-default); /* Peak hum runs on the beat. */
+  --enc-phase-peak-room-glow: var(--enc-color-room-glow); /* Peak spill of light on the wall. */
+  --enc-phase-peak-bg: var(--enc-color-bg); /* Peak page background. */
+
+  /* phase.late */
+  --enc-phase-late-accent: var(--enc-color-neon-lilac-glow); /* Late-night lead colour: last-call lilac. */
+  --enc-phase-late-accent-dim: var(--enc-color-neon-lilac-dim); /* Late-night lead sign, switched off. */
+  --enc-phase-late-glow-strength: 0.4; /* Late-night glow at 40%: the bar dims. */
+  --enc-phase-late-hum: 7000ms; /* Late-night hum: a low 7 s breath. */
+  --enc-phase-late-room-glow: var(--enc-color-room-glow-late); /* Late-night spill, dimmer. */
+  --enc-phase-late-bg: var(--enc-color-surface-sunken); /* Late-night page background drops to the back wall. */
+
+  /* current phase (default: peak) */
+  --enc-phase-accent: var(--enc-phase-peak-accent);
+  --enc-phase-accent-dim: var(--enc-phase-peak-accent-dim);
+  --enc-phase-glow-strength: var(--enc-phase-peak-glow-strength);
+  --enc-phase-hum: var(--enc-phase-peak-hum);
+  --enc-phase-room-glow: var(--enc-phase-peak-room-glow);
+  --enc-phase-bg: var(--enc-phase-peak-bg);
+}
+
+/* Glows follow the nearest --enc-glow-color, so they are set on every element. */
+*, ::before, ::after {
+  --enc-glow-sm: 0px 0px 18px -6px var(--enc-glow-color); /* Small halo behind a lit chip or row. */
+  --enc-glow-md: 0px 0px 30px -6px var(--enc-glow-color); /* Halo behind a lit tile or sign. */
+  --enc-glow-lg: 0px 0px 48px -4px var(--enc-glow-color); /* Big halo for a hero sign. */
+  --enc-glow-sign: 0px 0px 22px -3px var(--enc-glow-color); /* Light thrown by a sign plate's tube. */
+  --enc-glow-lift: 0px 10px 30px -8px var(--enc-glow-color); /* Light pooling under a lit button at rest. */
+  --enc-glow-lift-hover: 0px 14px 40px -8px var(--enc-glow-color); /* A lit button under a hovering pointer. */
+  --enc-glow-press: 0px 4px 14px -6px var(--enc-glow-color); /* A lit button pressed close to the wall. */
+}
+
+[data-phase="warmup"] {
+  --enc-phase-accent: var(--enc-phase-warmup-accent);
+  --enc-phase-accent-dim: var(--enc-phase-warmup-accent-dim);
+  --enc-phase-glow-strength: var(--enc-phase-warmup-glow-strength);
+  --enc-phase-hum: var(--enc-phase-warmup-hum);
+  --enc-phase-room-glow: var(--enc-phase-warmup-room-glow);
+  --enc-phase-bg: var(--enc-phase-warmup-bg);
+}
+
+[data-phase="peak"] {
+  --enc-phase-accent: var(--enc-phase-peak-accent);
+  --enc-phase-accent-dim: var(--enc-phase-peak-accent-dim);
+  --enc-phase-glow-strength: var(--enc-phase-peak-glow-strength);
+  --enc-phase-hum: var(--enc-phase-peak-hum);
+  --enc-phase-room-glow: var(--enc-phase-peak-room-glow);
+  --enc-phase-bg: var(--enc-phase-peak-bg);
+}
+
+[data-phase="late"] {
+  --enc-phase-accent: var(--enc-phase-late-accent);
+  --enc-phase-accent-dim: var(--enc-phase-late-accent-dim);
+  --enc-phase-glow-strength: var(--enc-phase-late-glow-strength);
+  --enc-phase-hum: var(--enc-phase-late-hum);
+  --enc-phase-room-glow: var(--enc-phase-late-room-glow);
+  --enc-phase-bg: var(--enc-phase-late-bg);
+}

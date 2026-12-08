@@ -40,11 +40,13 @@ const config: KnipConfig = {
 		'tests/component/**/*.spec.ts'
 	],
 	project: ['src/**/*.{ts,svelte}', 'tests/**/*.{ts,mjs}'],
-	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
+	// tests/parity/design and design-lean are verbatim copies of the design repo (see each SOURCE), served, never
+	// imported.
 	// shortcut: the device store (ENC-FND-014) and the shared view types (ENC-FND-016) have no screen yet; drop each
 	// once one imports it.
 	ignore: [
 		'tests/parity/design/**',
+		'tests/parity/design-lean/**',
 		'src/lib/client/device.svelte.ts',
 		'src/lib/party/types.ts',
 		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.

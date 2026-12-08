@@ -1,0 +1,26 @@
+/* Encore client viewers (phone/ and tablet/): the app in a frame at a real device size. Tokens only; no px except 0 and 1px.
+ * The device sizes are data in viewer.js, set on the frame as its real width and height so the app's media queries fire. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;background:var(--enc-color-ink-0);color:var(--enc-color-text-primary);font-family:var(--enc-font-family-body);font-size:var(--enc-font-size-phone-small);color-scheme:dark}
+.vbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--enc-space-xs) var(--enc-space-lg);padding:var(--enc-space-xs) var(--enc-space-base);background:var(--enc-color-surface-bar);border-bottom:var(--enc-border-hairline) solid var(--enc-color-border-subtle)}
+.vbar h1{margin:0;font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-phone-label);letter-spacing:var(--enc-font-tracking-display)}
+.vbar h1 span{color:var(--enc-color-text-secondary);font-weight:var(--enc-font-weight-semibold)}
+.vgrp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--enc-space-3xs)}
+.vgrp>.lab{color:var(--enc-color-text-secondary);margin-right:var(--enc-space-2xs)}
+.vbtn{appearance:none;min-height:var(--enc-size-tap-min);padding:0 var(--enc-space-md);border-radius:var(--enc-radius-pill);border:var(--enc-border-hairline) solid var(--enc-color-border-subtle);background:transparent;color:var(--enc-color-text-secondary);font:inherit;font-weight:var(--enc-font-weight-semibold);cursor:pointer;display:inline-flex;align-items:center;gap:var(--enc-space-2xs);text-decoration:none}
+.vbtn:hover{color:var(--enc-color-text-primary);border-color:var(--enc-color-border-strong)}
+.vbtn[aria-pressed=true]{color:var(--enc-color-text-primary);border-color:var(--enc-color-accent-add);background:var(--enc-color-surface-raised)}
+.vbtn small{font-weight:var(--enc-font-weight-regular);color:var(--enc-color-text-secondary);font-variant-numeric:tabular-nums}
+:focus-visible{outline:var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);outline-offset:var(--enc-border-focus-offset)}
+.vlinks{margin-left:auto}
+.vlinks a{color:var(--enc-color-accent-add);text-underline-offset:.2em;font-weight:var(--enc-font-weight-semibold);min-height:var(--enc-size-tap-min);display:inline-flex;align-items:center;padding:0 var(--enc-space-2xs)}
+/* The stage: the frame sits centred; viewer.js scales it down (never up) to fit, and sizes the holder to the scaled box */
+.vstage{flex:1;min-height:0;overflow:auto;display:grid;place-items:start center;padding:var(--enc-space-lg)}
+.vhold{position:relative}
+/* the edge is an outline, not a border, so the frame's inside is exactly the device size */
+.vdev{position:absolute;left:0;top:0;transform-origin:0 0;outline:var(--enc-border-hairline) solid var(--enc-color-room-device-edge);background:var(--enc-color-surface-bezel);box-shadow:var(--enc-depth-sheet);overflow:hidden}
+.vdev.phone{border-radius:var(--enc-radius-lg)}
+.vdev.tablet{border-radius:var(--enc-radius-md)}
+.vdev iframe{display:block;border:0;width:100%;height:100%;background:var(--enc-color-bg)}
+.vcap{margin:var(--enc-space-xs) 0 0;text-align:center;color:var(--enc-color-text-secondary);font-variant-numeric:tabular-nums}

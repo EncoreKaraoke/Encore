@@ -82,6 +82,16 @@ const PAIR_PARTS: Record<string, PairPart> = {
 export const partOf = (screen: string, name: string): PairPart | undefined =>
 	PAIR_PARTS[`${screen} ${name}`] ?? PAIR_PARTS[screen];
 
+/** The lean copy pass (#3548): the pairs whose prototype side loads from design-lean/ (ui-lean-2), by screen or by
+ *  `<screen> <name>`. Each group PR adds its screens with its copy; a pair that draws two groups (a sheet over a
+ *  page) joins with the later one. Empty until then, so every pair compares against design/. */
+export const LEAN: ReadonlySet<string> = new Set<string>([]);
+export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
+	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
+/** The prototype's path on the parity server: the lean tree is served under /lean/ (serve.ts `LEAN_PREFIX`). */
+export const protoPath = (pair: Pick<Pair, 'screen' | 'name' | 'proto'>): string =>
+	`${isLean(pair) ? 'lean/' : ''}${pair.proto}`;
+
 /** The drawer's routes (G-18, DRAWER-V2): `/line` and `/now` open the drawer over Discover, whose song cards are
  *  G-05's pairs to compare, as a part pair's page is its own screen's; so do G-15's `/save/{id}` and G-28's
  *  `/duet/{id}` sheets. The prototype draws no `.songcard` under any of them. */

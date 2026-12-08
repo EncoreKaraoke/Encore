@@ -17,7 +17,8 @@ export default tseslint.config(
 			'.svelte-kit/**',
 			'dist/**',
 			'**/*.d.ts',
-			'tests/parity/design/**'
+			'tests/parity/design/**',
+			'tests/parity/design-lean/**'
 		]
 	},
 	js.configs.recommended,

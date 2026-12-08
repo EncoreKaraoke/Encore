@@ -1,0 +1,29 @@
+repo: EncoreKaraoke/EncoreUI-Assets
+tag: ui-lean-2
+commit: bf69d3f766827fb6cc7b54371b9b99b89b7eaa795d6e07511ca07557443b409c
+paths: prototypes/app prototypes/style-guide tokens
+excluded: prototypes/**/*.md (design notes, never loaded by a page)
+sha256 (every file here but SOURCE, checked by scripts/check-handoff.mjs; `sha256sum -c` reads these lines too):
+82a512bb57115e919dff93d09bb5ec6df37a78ef36acc2a3ffc1e2ac3126b174  prototypes/app/admin/admin.css
+ef1ebfb4b0d005b6a5e810431bb158928ec9642e3013b26d395002f81284fd1c  prototypes/app/admin/admin.js
+ece9908702e7564f0b5ff3c35738aaacffe441de7b5d913671661f78da8c1ed0  prototypes/app/admin/index.html
+cc64a2ae5eefe3972e53c1c381ef27bd5d881af61c68cedf83b837112e3fbc9a  prototypes/app/client/app.css
+d603ccc3a7d0a2feeac4e76b237c1467f9cfc2490e3d9d06b6e671cfd0692cf8  prototypes/app/client/app.js
+903ca2bf0531241006a182b1768c0ee52e38f52a7e7090decc1d6d9b14a3ae5e  prototypes/app/client/data.js
+55d77ca58794c53f877033249a7c18b7a16d28cad5d82052561541bddf5caade  prototypes/app/client/index.html
+e3245cbfc4255e7a5360e96f7434aacec7c0b71709dcb097674a2e699bd3ed90  prototypes/app/client/phone/index.html
+24af668233d215f42d3ce5aeff0f6fa35a4587ac787b045223166d089cf42461  prototypes/app/client/tablet/index.html
+70ed9a365bbc0118ade4f1df9f148b1fa5b7605d777f296df4ac62e328843f38  prototypes/app/client/viewer.css
+3b5b33511426332223f9dfc25ec9ebd1baac94c10d343a1144bdb06abed0a6ba  prototypes/app/client/viewer.js
+71bf5521a334190427660393ca4bdc1846e5774385d1a5bf81139d9d3c502709  prototypes/app/phone/index.html
+59d0fdd826b9a30cf05283afc6b3a680cc103fc9d60b473b50f63eb47fa95d3f  prototypes/app/shared/admin-data.js
+7b33245637ad3fae510313fd7a21b6be57baff5cdace7216902434c553e43b66  prototypes/app/shared/party.js
+3a59b104a3809c2b3dff4b5707ea25296563048e7622aabd69ed42b69c511418  prototypes/app/tv/index.html
+e18ea47b78d4ef7ac590230e57ba2b51003d029ae73675e704e0f5fd2cb4b52f  prototypes/app/tv/tv.css
+c01f5bb3ca9b7576ee3a316ab04c3252de0a3fa0f9a579705c39382b0bfed136  prototypes/app/tv/tv.js
+4e37801c809550b4c645026388ef25234c49c71bbcb7cdea7c0673af5d41e2bf  prototypes/style-guide/index.html
+4a8da8d0d2f17b59399bbb010aee30688ca6d0dd351a6590dd4a6a8fc031c5da  tokens/README.md
+616f9d68ceeff902f9d612bfbb615b225b9ce1eacbacfcadf440ddf470952931  tokens/build.mjs
+65f64bca103b06fd92c3fb4a730899275357c4b27f8b966259b6eb7ae2674cd3  tokens/check.mjs
+0f5f3bb9afcd7dc6bb497c4c41a3e010936ac792d47f7061962e11da96a7ab28  tokens/tokens.css
+1a50a97fe7beff29325e41c55baca426c3af5fcf251a9062eff9170e36362958  tokens/tokens.json

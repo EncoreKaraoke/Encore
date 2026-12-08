@@ -1,7 +1,7 @@
 {
 	"source": {
 		"repo": "EncoreKaraoke/EncoreUI-Assets",
-		"commit": "3488764282b05a9c643696594c3f6b445dbfb26e06968afedc3fe4194f60a2b4"
+		"commit": "bf69d3f766827fb6cc7b54371b9b99b89b7eaa795d6e07511ca07557443b409c"
 	},
 	"screens": [
 		"A-03",
@@ -1434,6 +1434,8 @@
 		"S-01-AT-07",
 		"S-01-AT-08",
 		"S-01-AT-09",
+		"S-01-AT-10",
+		"S-01-AT-11",
 		"S-02-AT-01",
 		"S-02-AT-02",
 		"S-02-AT-03",

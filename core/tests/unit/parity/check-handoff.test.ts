@@ -7,6 +7,7 @@ import { join } from 'node:path';
 const CORE = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(CORE, 'scripts', 'check-handoff.mjs');
 const DESIGN = join(CORE, 'tests', 'parity', 'design');
+const LEAN = join(CORE, 'tests', 'parity', 'design-lean');
 
 function run(body: string | undefined, ...args: string[]) {
 	const dir = mkdtempSync(join(tmpdir(), 'check-handoff-'));
@@ -72,6 +73,18 @@ test('PH-03: a file added to the pinned design copy fails the hash check', () =>
 	const r = run('PH-03', '--design', copy);
 	expect(r.out).toContain('tokens/extra.css is not in SOURCE');
 	expect(r.code).toBe(1);
+});
+
+test('#3548: the lean copy is hash-checked too, its failures named as design-lean', () => {
+	const copy = join(mkdtempSync(join(tmpdir(), 'check-handoff-lean-')), 'design-lean');
+	cpSync(LEAN, copy, { recursive: true });
+	expect(run('PH-03', '--design-lean', copy).code).toBe(0);
+	writeFileSync(join(copy, 'prototypes', 'app', 'client', 'app.js'), 'x');
+	const r = run('PH-03', '--design-lean', copy);
+	expect(r.out).toContain('design-lean: prototypes/app/client/app.js does not match its SOURCE hash');
+	expect(r.code).toBe(1);
+	// The pass's last PR deletes the tree; with none there, only design/ is checked.
+	expect(run('PH-03', '--design-lean', join(copy, 'gone')).code).toBe(0);
 });
 
 test('PH-03: an unknown ID in a test title or pairs.ts fails, naming the file', () => {
