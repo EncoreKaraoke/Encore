@@ -636,8 +636,6 @@ demucs/torch worker advertises exactly `stems`, which keeps single-capability wo
 other combinations extend the token per **engine** (`stems:roformer`). The backend the engine
 runs through is deliberately absent from the token — it is a property of the box, not a routing
 choice, per the rule above — so an MLX worker running demucs still advertises `stems`, not `stems:mlx`.
-(`stems:melband-mlx` is a different MODEL in `worker/encore_worker/adapters/registry.py`, not the demucs
-backend.)
 
 Backend selection lives in `worker/encore_worker/host/hardware.py` (`resolve_backend`). Unset, it picks
 `mlx` on Apple Silicon when `demucs_mlx` is importable and `torch` otherwise. `ENCORE_SEPARATOR_BACKEND`
@@ -667,7 +665,7 @@ when torch is importable and reports it available. The transcriber's device goes
 **Capabilities are proven too** (`hardware.capabilities()`). Each token is backed by a probe — `yt-dlp` on
 PATH → `fetch:ytdlp`, `whisperx` importable → `align`, `pyannote.audio` → `diarize`, and, only when ffmpeg is
 on PATH, demucs (or `demucs_mlx` under the `mlx` backend) → `stems`, the `bs-roformer-infer` CLI →
-`stems:roformer`, `mlx_audio` → `stems:melband-mlx`, `audio_separator` → `stems:audiosep`. The resolved set
+`stems:roformer`, `audio_separator` → `stems:audiosep`. The resolved set
 is printed at startup. A box claiming work it cannot do is what leaves songs at 0% forever, which is
 indistinguishable from a hung worker. The gates are tabulated in
 [`arch/05-worker.md` §9.1](arch/05-worker.md#91-what-each-capability-gate-is-proving).

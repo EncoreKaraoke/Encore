@@ -38,7 +38,7 @@ def stems(capabilities: Iterable[str], zoo_model_dir: str) -> tuple[ModelInfo, .
     out: list[ModelInfo] = []
     for spec in registry.runnable_with(caps):
         if spec.token not in _STEMS_RANK and spec.capability != "stems":
-            continue  # an engine core cannot name (the MLX melband), so not a pick core could make
+            continue  # an engine core cannot name, so not a pick core could make
         ids = DEMUCS_MODELS if spec.capability == "stems" else (spec.token,)
         for model in ids:
             out.append(ModelInfo(id=model, label=model, downloaded=True, rank=_STEMS_RANK.get(model, 0)))

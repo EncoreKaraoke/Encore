@@ -112,12 +112,11 @@ def test_the_registry_records_why_the_passthrough_was_removed() -> None:
 
 
 def test_runnable_with_returns_only_proven_capabilities() -> None:
-    """The intersection is capability-driven. Both MLX checkpoints share one capability, so proving it offers
-    both — quality differences travel in the notes rather than gating availability."""
-    got = reg.runnable_with(frozenset({"stems", "stems:melband-mlx"}))
+    """The intersection is capability-driven: a box proving only `stems` is offered the demucs row and not the
+    roformer, whose capability it did not prove."""
+    got = reg.runnable_with(frozenset({"stems"}))
     tokens = {s.token for s in got}
     assert "htdemucs" in tokens
-    assert "melband-kim-vocal-2" in tokens
     assert "bs-roformer-1297" not in tokens, "its capability was not proven"
 
 
@@ -127,9 +126,9 @@ def test_an_unmeasured_entry_would_be_withheld_even_with_its_capability_proven()
     unmeasured = SeparatorSpec(
         token="future-model",
         label="Future",
-        architecture=Architecture.MELBAND,
-        runtime=Runtime.MLX,
-        capability="stems:melband-mlx",
+        architecture=Architecture.MDXC,
+        runtime=Runtime.SUBPROCESS,
+        capability="stems:roformer",
         weights="w",
         stems=Stems(measured=False),
     )
@@ -140,13 +139,13 @@ def test_a_box_with_no_capabilities_is_offered_nothing() -> None:
     assert reg.runnable_with(frozenset()) == ()
 
 
-def test_capability_is_the_gate_not_the_hardware() -> None:
-    """An Apple Silicon box WITHOUT `mlx-audio` installed proves no `stems:melband-mlx`, so it must be offered
-    none of those models. A hardware selector could not express that — which is why the gate is the proven
-    capability rather than the accelerator vendor."""
-    apple_without_mlx = frozenset({"stems"})
-    tokens = {s.token for s in reg.runnable_with(apple_without_mlx)}
-    assert not any(t.startswith("melband") for t in tokens)
+def test_no_capability_is_advertised_that_no_registered_spec_runs() -> None:
+    """#3917: `stems:melband-mlx` was proven and advertised while no separator ran it, so a core routing on
+    it would have handed the worker work it could only fail. Neither the probe nor the registry names it now;
+    it comes back with the adapter that runs it."""
+    assert "stems:melband-mlx" not in _tokens_the_probe_can_emit()
+    assert "stems:melband-mlx" not in reg.capabilities_used()
+    assert reg.by_token("melband-kim-vocal-2") is None
 
 
 def _tokens_the_probe_can_emit() -> set[str]:
@@ -244,47 +243,15 @@ def test_the_benchmark_document_exists_and_names_every_measured_model() -> None:
         )
 
 
-@pytest.mark.parametrize("token", ["htdemucs", "bs-roformer-1297", "melband-kim-vocal-2"])
+@pytest.mark.parametrize("token", ["htdemucs", "bs-roformer-1297"])
 def test_the_runnable_specs_carry_a_measured_cost(token: str) -> None:
     """Anything dispatchable should be comparable: an operator choosing between models needs a real number,
-    and these three were each timed on a real clip."""
+    and these two were each timed on a real clip."""
     spec = reg.by_token(token)
     assert spec is not None and spec.rt_factor is not None
 
 
-def test_the_mlx_runtime_beats_the_cpu_roformer_by_enough_to_justify_itself() -> None:
-    """The reason the MLX runtime exists, stated as the comparison that actually supports it.
-
-    This used to assert "the fastest measured model is the MLX one" with an `or token == 'htdemucs'` escape
-    hatch, which went green the moment htdemucs was re-measured on a real song (0.474 against MLX's 0.555)
-    while asserting nothing. The honest claim is narrower and survives the new numbers: among models that
-    reach ROFORMER QUALITY (~17.4 dB instrumental SI-SDR on tfr-flyaway against htdemucs's 14.9) MLX is the
-    cheap one — both roformers tie on quality to within 0.02 dB and MLX wins cost by 4x, while htdemucs is
-    faster still and 2.5 dB worse, which is a different trade."""
-    mlx = [s for s in reg.SPECS if s.runtime is Runtime.MLX and s.rt_factor is not None]
-    cpu_roformer = reg.by_token("bs-roformer-1297")
-    assert mlx, "no timed MLX entry — the runtime's justification cannot be checked"
-    assert cpu_roformer is not None and cpu_roformer.rt_factor is not None
-
-    cheapest_mlx = min(s.rt_factor or 1e9 for s in mlx)
-    assert cheapest_mlx * 3 < cpu_roformer.rt_factor, (
-        f"MLX costs {cheapest_mlx} against the CPU roformer's {cpu_roformer.rt_factor} for the same measured "
-        "quality. Under a 3x margin the sidecar-free MLX runtime stops paying for itself and the choice "
-        "needs rereading."
-    )
-
-
-# ── the property that removes a whole bug class ───────────────────────────────────────────────────
-
-
-def test_a_derived_instrumental_needs_no_suffix() -> None:
-    """A single-stem model emits only vocals and the instrumental is `mixture - vocals`. The two are then
-    SAMPLE-ALIGNED BY CONSTRUCTION — no second file whose start could differ, no length mismatch for the guide
-    mix to refuse, and no filename whose role could be inverted, because this worker names them."""
-    spec = reg.by_token("melband-kim-vocal-2")
-    assert spec is not None
-    assert spec.stems.derived_instrumental is True
-    assert spec.stems.instrumental_suffix == "", "a derived instrumental is computed, not found"
+# ── stem roles are measured data ──────────────────────────────────────────────────────────────────
 
 
 def test_the_measured_inversion_is_recorded_rather_than_corrected_silently() -> None:
@@ -295,48 +262,3 @@ def test_the_measured_inversion_is_recorded_rather_than_corrected_silently() -> 
     assert spec is not None
     assert spec.stems.instrumental_suffix == "_other"
     assert spec.stems.vocals_suffix == "_instrumental"
-
-
-# ── the MLX runtime runs in-process, and it took a dependency upgrade to get there ─────────────────
-
-
-def test_the_mlx_runtime_shares_this_process() -> None:
-    """In-process, and that was EARNED rather than assumed.
-
-    On whisperx 3.8.6 it could not be: that release requires huggingface-hub<1.0.0 while `mlx-audio`
-    requires >=1.0, so the two were unsatisfiable together and MLX separation ran in a sidecar virtualenv
-    behind a subprocess. whisperx 3.8.7rc1 drops the ceiling, which removed the sidecar, the
-    `ENCORE_MLX_AUDIO_PYTHON` knob and its probe. Pinned as a test because reverting the whisperx pin would
-    silently make this impossible again — the lock would fail, but only for someone who ran `uv lock`."""
-    for spec in reg.SPECS:
-        if spec.architecture is Architecture.MELBAND:
-            assert spec.runtime is Runtime.MLX
-
-
-def test_alignment_and_mlx_separation_can_coexist() -> None:
-    """THE property the upgrade bought. A box must be able to do both: this project's Mac aligns lyrics with
-    whisperx AND separates with MLX, and the pre-upgrade alternative (declaring them conflicting extras) would
-    have forced it to choose.
-
-    Skipped rather than faked when the `mlx` extra is absent — most boxes are not Apple Silicon, and a test
-    that quietly asserts nothing is worse than one that says why it did not run.
-    """
-    import importlib.util
-
-    if importlib.util.find_spec("mlx_audio") is None:
-        pytest.skip("the `mlx` extra is not installed here, so there is no coexistence to observe")
-    assert importlib.util.find_spec("whisperx") is not None, (
-        "mlx-audio is importable but whisperx is not — the huggingface-hub conflict has returned"
-    )
-
-
-def test_the_melband_capability_needs_the_runtime_not_the_hardware() -> None:
-    """The gate is `mlx-audio` being installed, never the accelerator being Apple Silicon. A Mac WITHOUT the
-    `mlx` extra must advertise none of these models, because it cannot run them."""
-    import importlib.util
-
-    from encore_worker.host import hardware
-
-    proven = "stems:melband-mlx" in hardware.capabilities(backend="mlx")
-    installed = importlib.util.find_spec("mlx_audio") is not None
-    assert proven is installed, "the capability must track the runtime's presence exactly"

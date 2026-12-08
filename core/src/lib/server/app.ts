@@ -1,5 +1,6 @@
 // The seam between SvelteKit routes and the WS hub, which share ONE Bun process, so this module-level instance is deliberately the single source of truth. See docs/SERVER.md#authority-and-the-hub.
 
+import { APP_KEY, type GlobalWithApp } from './app-key';
 import { AuthoritativeState } from './state/store';
 import { SingerRepository } from './singers/repository';
 import { PeopleRepository } from './people/repository';
@@ -268,10 +269,7 @@ async function browseSyncTestHold(): Promise<void> {
 	}
 }
 
-// SvelteKit's prod bundle is a SEPARATE module graph from server.ts's, so a module-level `let _app` gives each its own instance (split-brain state). globalThis is what guarantees ONE across both.
-const APP_KEY = Symbol.for('encore.app');
-type GlobalWithApp = typeof globalThis & { [APP_KEY]?: EncoreApp };
-
+// The singleton's slot is app-key.ts's, so a module this one imports can peek at it without importing app.ts (#3906).
 /** Idempotent — repeated calls return the same instance. */
 export function getApp(): EncoreApp {
 	const g = globalThis as GlobalWithApp;
