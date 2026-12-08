@@ -159,8 +159,11 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	await expect(row('skipped')).toContainText('Skipped');
 	expect(await buttons('skipped')).toEqual([]);
 	// R5-71: the row head is the disclosure, and the reason opens in place under it.
-	await expect(row('box-guest').locator('details summary')).toHaveAccessibleName('Making new songs, details');
-	await expect(row('details').locator('details summary')).toHaveAccessibleName('The TV is connected, details');
+	// Its name holds what it shows (axe label-content-name-mismatch): the tag, the check, then ", details".
+	await expect(row('box-guest').locator('details summary')).toHaveAccessibleName('Not ready Making new songs, details');
+	await expect(row('details').locator('details summary')).toHaveAccessibleName(
+		'Not ready The TV is connected, details'
+	);
 	// Offline: both server actions wait with their reason; Skip for tonight is the room's, a server write (#2684).
 	const offline = row('offline');
 	await expect(offline.getByRole('button', { name: 'Play a test song' })).toBeDisabled();
@@ -199,7 +202,7 @@ test('C12 keyboard path: each row top to bottom, its head (Details) first, then 
 	expect(order.slice(0, 6)).toEqual([
 		'not-ready:Play a test song',
 		'not-ready:Skip for tonight',
-		'details:The TV is connected, details',
+		'details:Not ready The TV is connected, details',
 		'details:Pair the TV',
 		'details:Open Screens',
 		'needs-you:Yes, I heard it'
