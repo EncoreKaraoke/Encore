@@ -123,23 +123,12 @@
 
 			<div class="go" data-region="turn-actions">
 				{#if partnerMissing}
-					<Button
-						variant="primary"
-						size="action"
-						block
-						disabled={offline}
-						disabledReason={offline ? t.state.conn.wait : undefined}
-						onclick={onsolo}><Mic aria-hidden="true" />{t.turn.singSolo}</Button
+					<Button variant="primary" size="action" block offline={offline} onclick={onsolo}
+						><Mic aria-hidden="true" />{t.turn.singSolo}</Button
 					>
-					<Button
-						variant="quiet"
-						size="action"
-						block
-						disabled={offline}
-						disabledReason={offline ? t.state.conn.wait : undefined}
-						onclick={onlater}>{t.turn.up.moveLater}</Button
-					>
+					<Button variant="quiet" size="action" block offline={offline} onclick={onlater}>{t.turn.up.moveLater}</Button>
 				{:else}
+					<!-- eslint-disable encore-c8/enc-button-props -- off only while its own Start is on its way (the spinner); offline's why is P3's tap -->
 					<Button
 						class="start"
 						variant="primary"
@@ -147,10 +136,11 @@
 						block
 						loading={starting}
 						loadingLabel={t.turn.up.start}
-						disabled={offline || starting}
-						disabledReason={offline ? t.state.conn.wait : undefined}
+						disabled={starting}
+						offline={offline}
 						onclick={onstart}><Mic aria-hidden="true" />{offline ? t.turn.up.waitingConn : t.turn.up.start}</Button
 					>
+					<!-- eslint-enable encore-c8/enc-button-props -->
 					{#if count && !offline}
 						<p class="reason" aria-hidden="true">{count[0]}<b data-mask="count">{count[1]}</b>{count[2]}</p>
 					{/if}

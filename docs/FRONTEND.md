@@ -1118,6 +1118,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
+
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1–3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -2060,8 +2061,9 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - **The asker's phone:** an accepted invite or a claimed open call toasts from your own turn's change; a decline, an
   expiry or the invitee leaving come as `notice.duetDeclined`, toasted with Ask someone else (it takes the solo pick
   out and opens Who with again). Mine's row says "Waiting for {name} to answer" while the invite is open.
-- **Offline**, Send, Post, Sing with and Not this time are disabled with "Changes wait until you're back." (not
-  queued, AR-23).
+- **Offline**, Send and Post are disabled with "Changes wait until you're back." (not queued, AR-23). Sing with and
+  Not this time dim instead (C8's `offline`, lean P3, #3706): a tap says "Reconnecting… try again in a moment", and
+  the sheet's head carries the banner's Reconnecting… chip.
 - **Dev fixtures:** Theo's room (`?at=theo`) has Islands in the Stream, for `/duet/islands`. `?state=invite` adds
   Priya's ask (turn `t-priya`, right after your next turn, about 12 min, running out in 2 minutes), answered at
   `/duet/islands?invite=t-priya`. `flow/sing-together-fixture.spec.ts` checks both.
@@ -2396,8 +2398,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35), "–" until it answers or
   when it fails, and the playlists count from the playlists module.
-- **Offline:** the links and Bigger text still work; the three Leave rows wait with "Changes wait until you're
-  back.", and a confirm already open waits too (S-06).
+- **Offline:** the links and Bigger text still work; the three Leave rows dim with their helpers kept
+  (SettingsRow's `offline`, lean P3, #3706), a tap saying "Reconnecting… try again in a moment" and opening nothing;
+  a confirm already open waits (S-06).
 - **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
 - shortcut: Account, Your nights, Phone settings and Help link to G-31, G-33, G-35 and G-36, which their own PRs
   build; the three confirms are G-37's (below).
@@ -2575,9 +2578,12 @@ Disclosure section shows them all.
 - P3: C8's `reasonToast` keeps a disabled button `aria-disabled` and focusable, hides its reason (still its
   `aria-describedby`) and toasts it on tap or Enter, at most once per 1.5 s (`reason.ts`). `offline` dims a button
   for the connection: its reason is "Reconnecting… try again in a moment", and its own `disabledReason` wins.
-  Plain `disabled` is unchanged.
+  Plain `disabled` is unchanged. SettingsRow's `offline` does the same for a button row (its helper stays); a
+  link, stepper or segmented row shows that reason as its helper.
 - `CountdownChip` ticks an invite's `expiresAt` as m:ss and only calls `onexpire` at 0:00, since core expires
-  invites. `ConnChip` is a header's "Reconnecting…" while offline; `role="status"` stays on the banner.
+  invites. `ConnChip` is a header's "Reconnecting…" while offline; `role="status"` stays on the banner. C9's
+  `ResponsiveSheet` draws it under its title while S-01's banner says Reconnecting… (`connectionBanner`, which only
+  the phone shell sets, so admin's sheets never show it).
 
 ### The error page (S-02, S-03)
 
@@ -2830,7 +2836,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   at 3 after a reconnect (AR-25), and at 0 sends Start once.
 - **Partner not ready:** a duet whose other phone is away or gone. A warn plate, "Priya isn't ready." alone (the song
   card drops " · with Priya" there, R5-34), and Sing it solo (`duet.leave`) or Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom.
-- **Offline:** Start is disabled with "Waiting for the connection…" and its reason.
+- **Offline:** Start reads "Waiting for the connection…" and dims, as Sing it solo and Move us later do (C8's
+  `offline`, lean P3, #3706): a tap says "Reconnecting… try again in a moment".
 - **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
   with reduced motion. At 64em and up Start never rises.

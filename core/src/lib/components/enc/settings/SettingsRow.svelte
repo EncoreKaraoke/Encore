@@ -109,6 +109,10 @@
 		disabledReason?: string;
 		/** Disabled with its helper kept, for a page that says why beside the group (G-31's footnote). */
 		disabled?: boolean;
+		/** Dimmed because the phone is offline (lean P3, as C8's `offline`): a button row stays focusable with its own
+		 *  helper, and a tap says "Reconnecting… try again in a moment". A `disabledReason` of its own wins. A link,
+		 *  stepper or segmented row has no tap of its own to answer, so it shows that reason as its helper. */
+		offline?: boolean;
 		/** The id of what says why beside the group (G-31's footnote), read with the row's own helper. */
 		describedBy?: string;
 		/** The control edits a draft its page saves in one go (A-12): no Saving… or Saved on the row. */
@@ -127,14 +131,25 @@
 		control,
 		lock = null,
 		onlocked,
-		disabledReason,
+		disabledReason: ownReason,
 		disabled: off = false,
+		offline = false,
 		describedBy,
 		draft = false
 	}: Props = $props();
 
 	const id = $props.id();
+	const tapRow = $derived(['toggle', 'radio', 'select', 'destructive', 'action'].includes(control.kind));
+	/** Offline on a button row: aria-disabled, so a tap can still say why (P3). */
+	const soft = $derived(offline && tapRow && !off && !ownReason && !lock);
+	const disabledReason = $derived(ownReason ?? (offline && !tapRow ? t.state.conn.tapToast : undefined));
 	const disabled = $derived(off || Boolean(disabledReason));
+	function softTap(e: MouseEvent): void {
+		e.preventDefault();
+		const now = Date.now();
+		// Loaded on the tap, as C8's: the toast stays out of every screen that only draws a row.
+		void import('$lib/components/enc/disclosure/reason').then((r) => r.tapOffline(now));
+	}
 
 	// C-SET-01: the value shows at once, the control shows Saving…, then ✓ Saved for 2 s; a failure rolls it back.
 	// The saved value stays shown until the room's own value catches up (SaveHold).
@@ -183,7 +198,9 @@
 	const sub = $derived(disabledReason || (lock ? lockLine : helper));
 	// A disabled or locked row's why wins over its own helper line.
 	const line = $derived(disabledReason || lock ? undefined : helperLine);
-	const described = $derived([sub || line ? `${id}-h` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined);
+	const described = $derived(
+		[sub || line ? `${id}-h` : '', soft ? `${id}-o` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined
+	);
 	// P1's (i) is a button, so it never sits inside a row that is itself a link or a button (a locked row).
 	const infoHere = $derived(Boolean(info) && !lock && control.kind !== 'navigate' && control.kind !== 'action');
 </script>
@@ -276,12 +293,15 @@
 		aria-labelledby="{id}-l"
 		aria-busy={status === 'saving' || undefined}
 		aria-describedby={described}
+		aria-disabled={soft || undefined}
 		disabled={disabled}
-		onclick={() => {
-			if (!(on ? c.confirmOff : c.confirmOn)) return save(!on, c.onchange);
-			asked = !on;
-			sheetOpen = true;
-		}}
+		onclick={soft
+			? softTap
+			: () => {
+					if (!(on ? c.confirmOff : c.confirmOn)) return save(!on, c.onchange);
+					asked = !on;
+					sheetOpen = true;
+				}}
 	>
 		{@render lead()}{@render text(true)}
 		{#if status === 'saving'}{@render saving()}{:else}
@@ -367,8 +387,9 @@
 		aria-labelledby="{id}-l"
 		tabindex={on ? 0 : -1}
 		aria-describedby={described}
+		aria-disabled={soft || undefined}
 		disabled={disabled}
-		onclick={() => !on && save(true, () => c.onchange())}
+		onclick={soft ? softTap : () => !on && save(true, () => c.onchange())}
 	>
 		{@render lead()}{@render text(true)}
 		<Check class="tick" aria-hidden="true" />
@@ -384,8 +405,9 @@
 		aria-haspopup="dialog"
 		aria-busy={status === 'saving' || undefined}
 		aria-describedby={described}
+		aria-disabled={soft || undefined}
 		disabled={disabled}
-		onclick={() => (sheetOpen = true)}
+		onclick={soft ? softTap : () => (sheetOpen = true)}
 	>
 		{@render lead()}{@render text(true)}
 		{#if status === 'saving'}{@render saving()}{:else}
@@ -437,8 +459,9 @@
 		class:danger={c.danger && !control.plain}
 		aria-haspopup="dialog"
 		aria-describedby={described}
+		aria-disabled={soft || undefined}
 		disabled={disabled}
-		onclick={() => (sheetOpen = true)}
+		onclick={soft ? softTap : () => (sheetOpen = true)}
 	>
 		{@render lead()}{@render text(true)}
 		{#if !c.danger}<span class="end"><Back class="chev" aria-hidden="true" /></span>{/if}
@@ -460,15 +483,18 @@
 		class="setr"
 		aria-busy={acting || undefined}
 		aria-describedby={described}
+		aria-disabled={soft || undefined}
 		disabled={disabled || acting}
-		onclick={async () => {
-			acting = true;
-			try {
-				await c.onselect();
-			} finally {
-				acting = false;
-			}
-		}}
+		onclick={soft
+			? softTap
+			: async () => {
+					acting = true;
+					try {
+						await c.onselect();
+					} finally {
+						acting = false;
+					}
+				}}
 	>
 		{@render lead()}{@render text(true)}
 		{#if acting}{@render saving()}{/if}
@@ -479,6 +505,8 @@
 		<span class="end"><span class="val">{clip(control.value)}</span></span>
 	</div>
 {/if}
+<!-- P3's reason stays the row's description while the tap is what shows it, as C8's. -->
+{#if soft}<span id="{id}-o" hidden>{t.state.conn.tapToast}</span>{/if}
 
 <style>
 	.setr {

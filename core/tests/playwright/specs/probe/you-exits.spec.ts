@@ -207,7 +207,8 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		for (const exit of Object.keys(EXITS) as Exit[]) {
 			await expect(row(page, exit)).toBeDisabled({ timeout: 10_000 });
-			await expect(page.locator(`${YOU} [data-row="${exit}"]`)).toContainText(en.state.conn.wait);
+			// Lean P3 (#3706): the reason is the tap's toast, not a line on the row.
+			await expect(row(page, exit)).toHaveAccessibleDescription(new RegExp(`${en.state.conn.tapToast}$`));
 		}
 		await shot(page, 'offline');
 		await page.context().setOffline(false);

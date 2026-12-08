@@ -462,8 +462,6 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24: the prototype locks Skip and TV look but not Turns; the app's one `settings` lock covers Turns, TV look " +
 		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
 };
-const S01_UP_WIDE =
-	"permanent, no follow-up: wide, You're up's one-line banner rounds to 72 px against the prototype's 73, so the crops differ by a row; the plate matches";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
 /** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
@@ -518,9 +516,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
 	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's, as C-01's own 320 mark.
-	'S-06 With the alt action': { p320: 'Room settings under the confirm: Take host wraps at 320 (C-01 §3)' },
-	"S-01 You're up (count holds, R4C-05)": { w1024: S01_UP_WIDE, w1280: S01_UP_WIDE, w1440: S01_UP_WIDE },
-	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
+	'S-06 With the alt action': { p320: 'Room settings under the confirm: Take host wraps at 320 (C-01 §3)' }, // G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': {
 		p390: G30_FIRST,

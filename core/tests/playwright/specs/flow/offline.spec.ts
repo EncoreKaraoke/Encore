@@ -12,9 +12,10 @@ import type { RoomSnapshot } from '$lib/contract/state';
 const BANNER = '[data-region="conn-banner"]';
 const UP = '[data-screen="G-24"]';
 /** A control each tab disables offline, with the consequence line as its description. */
-const DISABLED: Record<string, string> = {
-	'/playlists': `button:has-text("${en.playlist.list.new}")`,
-	'/you': '[data-row="leave"] :is(button, a)'
+const DISABLED: Record<string, [string, RegExp]> = {
+	'/playlists': [`button:has-text("${en.playlist.list.new}")`, new RegExp(`^${en.state.conn.wait}$`)],
+	// Lean P3 (#3706): a settings row keeps its helper, and its reason is the tap's toast.
+	'/you': ['[data-row="leave"] :is(button, a)', new RegExp(`${en.state.conn.tapToast}$`)]
 };
 
 /** Every `cmd` op the page sends, read as it leaves its socket; `twice` sends each one again with its opId. */
@@ -53,9 +54,9 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 			expect(s.replace(/\s+/g, ' ').trim(), `${path}: "${s}"`).toMatch(/Changes wait until you're back\.$/);
 		const control = DISABLED[path];
 		if (control) {
-			const c = page.locator(control).first();
+			const c = page.locator(control[0]).first();
 			await expect(c, path).toBeDisabled();
-			await expect(c, path).toHaveAccessibleDescription(en.state.conn.wait);
+			await expect(c, path).toHaveAccessibleDescription(control[1]);
 		}
 		await page.context().setOffline(false);
 		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
@@ -89,7 +90,11 @@ test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it sta
 	await goOffline(page);
 	const waiting = screen.getByRole('button', { name: en.turn.up.waitingConn });
 	await expect(waiting).toHaveAttribute('aria-disabled', 'true');
-	await expect(waiting).toHaveAccessibleDescription(en.state.conn.wait);
+	// Lean P3 (#3706): its reason is the tap's toast.
+	await expect(waiting).toHaveAccessibleDescription(en.state.conn.tapToast);
+	// `force`: Playwright won't tap an aria-disabled control, which is the tap P3 answers.
+	await waiting.click({ force: true });
+	await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
 	await expect(reason).toHaveCount(0);
 	// Well past the 5 s it had left: held, so nothing is sent.
 	await page.clock.runFor(10_000);

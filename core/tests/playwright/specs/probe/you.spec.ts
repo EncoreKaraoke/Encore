@@ -98,7 +98,14 @@ test.describe('previewed', () => {
 		await expect(page.locator(YOU)).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		await expect(leave(page)).toContainText(en.state.conn.wait, { timeout: 10_000 });
+		// Lean P3 (#3706): Leave dims and keeps its helper; a tap says why in a toast, and opens no confirm.
+		const leaveRow = leave(page).locator('[data-row="leave"] button');
+		await expect(leaveRow).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+		await expect(leave(page)).not.toContainText(en.state.conn.wait);
+		// `force`: Playwright won't tap an aria-disabled control, which is the tap P3 answers.
+		await leaveRow.click({ force: true });
+		await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
 		const toggle = page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) });
 		await toggle.click();
 		await expect(page.locator('html')).toHaveAttribute('data-text', '130');

@@ -105,7 +105,6 @@
 		nights = 0;
 		toast.info(t.toast.you.historyDeleted, { icon: Check });
 	}
-	const offlineReason = $derived(online ? undefined : t.state.conn.wait);
 
 	// D-32 `?state=confirm-leave|confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that confirm on load,
 	// once its row can be pressed (the socket is up, and Delete history has its count).
@@ -210,7 +209,7 @@
 					label={h.leave}
 					helper={h.leaveHint}
 					icon={Close}
-					disabledReason={offlineReason}
+					offline={!online}
 					control={{
 						kind: 'destructive',
 						confirm: { ...confirmOf(t.confirm.leave), onconfirm: leave }
@@ -223,7 +222,7 @@
 						label={h.logout}
 						helper={h.logoutHint}
 						icon={Close}
-						disabledReason={offlineReason}
+						offline={!online}
 						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout, User), onconfirm: logOut } }}
 					/>
 				</div>
@@ -232,7 +231,8 @@
 						label={h.delhist}
 						helper={h.delhistHint}
 						icon={Close}
-						disabledReason={nights === 0 ? h.noHistory : offlineReason}
+						disabledReason={nights === 0 ? h.noHistory : undefined}
+						offline={!online}
 						control={{
 							kind: 'destructive',
 							confirm: { ...confirmOf(t.confirm.delhist), onconfirm: deleteHistory }
