@@ -48,15 +48,18 @@ jobs:
     strategy:
       fail-fast: false
       # 6 shards, so each stays near 15-20 min: at 4 (about 297 tests each) they took 9, 28, 29+ and 22 min on
-      # 30e00dde6. Playwright shards by test count, not time, so more shards is what evens them out.
+      # 30e00dde6. Playwright shards by test count, not time, so more shards is what evens them out. At 6, 4/6 and 6/6
+      # still took 22 min on 6f16935f4, so the slowest specs (playwright.config.ts's SLOW_PROBES) run as `probe slow`
+      # and the shards skip them (PROBE_SLOW).
       matrix:
         include:
-          - { name: probe 1/6, key: probe-1, args: --project=probe --shard=1/6 --grep-invert=@youtube }
-          - { name: probe 2/6, key: probe-2, args: --project=probe --shard=2/6 --grep-invert=@youtube }
-          - { name: probe 3/6, key: probe-3, args: --project=probe --shard=3/6 --grep-invert=@youtube }
-          - { name: probe 4/6, key: probe-4, args: --project=probe --shard=4/6 --grep-invert=@youtube }
-          - { name: probe 5/6, key: probe-5, args: --project=probe --shard=5/6 --grep-invert=@youtube }
-          - { name: probe 6/6, key: probe-6, args: --project=probe --shard=6/6 --grep-invert=@youtube }
+          - { name: probe 1/6, key: probe-1, slow: skip, args: --project=probe --shard=1/6 --grep-invert=@youtube }
+          - { name: probe 2/6, key: probe-2, slow: skip, args: --project=probe --shard=2/6 --grep-invert=@youtube }
+          - { name: probe 3/6, key: probe-3, slow: skip, args: --project=probe --shard=3/6 --grep-invert=@youtube }
+          - { name: probe 4/6, key: probe-4, slow: skip, args: --project=probe --shard=4/6 --grep-invert=@youtube }
+          - { name: probe 5/6, key: probe-5, slow: skip, args: --project=probe --shard=5/6 --grep-invert=@youtube }
+          - { name: probe 6/6, key: probe-6, slow: skip, args: --project=probe --shard=6/6 --grep-invert=@youtube }
+          - { name: probe slow, key: probe-slow, slow: only, args: --project=probe --grep-invert=@youtube }
           - { name: gate:measured, key: gate-measured, args: --project=gate --project=gate-speed }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,9 +88,10 @@ jobs:
       - name: playwright
         env:
           ARGS: ${{ matrix.args }}
+          PROBE_SLOW: ${{ matrix.slow }}
         run: |
           docker run --rm --network encore-hermetic --ipc=host --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -e CI -e ARGS -e ENCORE_KEEP_CORE_LOG=1 -e PLAYWRIGHT_JSON_OUTPUT_FILE=results/results.json \
+            -e CI -e ARGS -e PROBE_SLOW -e ENCORE_KEEP_CORE_LOG=1 -e PLAYWRIGHT_JSON_OUTPUT_FILE=results/results.json \
             -e PLAYWRIGHT_HTML_OUTPUT_DIR=results/html -e PLAYWRIGHT_HTML_OPEN=never \
             -v "$GITHUB_WORKSPACE:/w" -w /w/core encore-pw \
             bash -o pipefail -c 'bun x playwright test $ARGS --reporter=list,json,html 2>&1 | tee results/playwright.log'
