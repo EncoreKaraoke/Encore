@@ -1,7 +1,7 @@
 // Create singer -> token set -> resolve from cookie.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { performances, playlists, queueEntries } from '$lib/server/db/schema';
+import { lyricsReports, nights, performances, playlists, queueEntries } from '$lib/server/db/schema';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
 
 // A singer is created IN a room now. These tests exercise a single room, and the FK is not
@@ -134,4 +134,20 @@ test('pruneIdleGuests takes only idle, unnamed guests, and a second run is a no-
 	expect(r.pruneIdleGuests(cutoff, [back.id])).toBe(0);
 	// Once they leave the room they are an idle guest like any other.
 	expect(r.pruneIdleGuests(cutoff)).toBe(1);
+});
+
+test('pruneIdleGuests keeps a 120-day guest named only by a lyrics report or a kept night they ended', () => {
+	const db = migratedDb();
+	const r = new SingerRepository(db);
+	const DAY = 86_400_000;
+	const now = 200 * DAY;
+	const reporter = r.create('Reporter', 1, now - 120 * DAY, ROOM);
+	const ender = r.create('Ender', 2, now - 120 * DAY, ROOM);
+	const at = now - 100 * DAY;
+	db.insert(lyricsReports)
+		.values({ id: 'l1', mediaId: 'm1', bySingerId: reporter.id, kind: 'timing', createdAt: at })
+		.run();
+	db.insert(nights).values({ id: 'n1', roomId: ROOM, startedAt: at, endedAt: at, endedBySingerId: ender.id }).run();
+	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
+	for (const s of [reporter, ender]) expect(r.byId(s.id)?.id).toBe(s.id);
 });

@@ -69,6 +69,14 @@ test('the speed numbers count only songs that reached ready, and name what went 
 	expect([body.overview.made, body.overview.songs]).toEqual([3, 4]);
 	expect(body.failuresByCause).toEqual([expect.objectContaining({ cause: 'silent' })]);
 	expect(body.byWorker.map((w) => w.workerId).sort()).toEqual(['den-pc', 'den-pc-2', 'studio-mac']);
+	// Each ready song is a stems and an align attempt (local tracks need no fetch); mps counts as a GPU.
+	const row = (id: string) => body.byWorker.find((w) => w.workerId === id)!;
+	expect(['studio-mac', 'den-pc'].map((id) => [row(id).device, row(id).jobs, row(id).failed])).toEqual([
+		['gpu', 4, 0],
+		['cpu', 2, 0]
+	]);
+	expect(row('den-pc-2').device).toBe('cpu');
+	expect(row('den-pc-2').failed).toBeGreaterThan(0);
 
 	const csv = await world.hostGet('/api/admin/metrics.csv');
 	expect(csv.headers.get('content-type')).toContain('text/csv');
