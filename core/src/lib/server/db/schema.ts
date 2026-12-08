@@ -51,7 +51,10 @@ export const rooms = sqliteTable(
 		endAfterBySingerId: text('end_after_by_singer_id'),
 		endAfterAt: integer('end_after_at'),
 		// When that turn reached the stage, so a restart still reads it leaving as sung (#2548); null until then.
-		endAfterStagedAt: integer('end_after_staged_at')
+		endAfterStagedAt: integer('end_after_staged_at'),
+		// D-20: the id the room's next night takes (`NightLog.nightOf`), kept so a restart before its first turn
+		// keeps it (#4051); cleared when that night's row is written.
+		nextNightId: text('next_night_id')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );

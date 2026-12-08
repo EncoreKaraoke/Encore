@@ -1705,7 +1705,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   room's last one starts a new night (`NIGHT_GAP_MS`). The snapshot names the night as `room.nightId` (D-20,
   `NightLog.nightOf`): the night still going, else the id the next night's row will take when its first turn is
   recorded, so a night has one id from its first snapshot on. The phone's offline queue scopes its ops by it. That
-  held id is in memory, so a restart before the night's first turn ends mints another. There is no device data, no
+  held id is kept in `rooms.next_night_id` until the night's row takes it (#4051), so a restart before the first
+  turn keeps it and a phone's replay from before the restart still matches. There is no device data, no
   IP and no user agent.
   `plays` and `/stats` are unchanged and stay singer-free.
 - **Recording.** `advance()` in `realtime/player.ts` calls `onTurnEnded`. `recordTurn` takes the turn's counts,

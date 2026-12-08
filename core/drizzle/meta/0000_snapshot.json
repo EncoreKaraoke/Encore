@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bd12a37a-6a22-4c56-ac8f-7b351e3caa32",
+  "id": "7b87cdcf-f424-4850-8910-8fe3cb842c0c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2907,6 +2907,13 @@
         "end_after_staged_at": {
           "name": "end_after_staged_at",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "next_night_id": {
+          "name": "next_night_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
