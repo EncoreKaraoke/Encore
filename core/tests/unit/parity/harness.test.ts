@@ -107,7 +107,8 @@ describe('the lean copy (#3548)', () => {
 	});
 
 	test('a lean pair loads its prototype from /lean/, by screen or by name; any other stays on the pinned copy', () => {
-		const pinned = { screen: 'G-34', name: 'Not found', proto: 'prototypes/app/client/index.html#night/nope' };
+		// Every pair with a prototype is lean now, so a made-up one stands for the rest.
+		const pinned = { screen: 'X-01', name: 'Not lean', proto: 'prototypes/app/client/index.html#x' };
 		expect(isLean(pinned)).toBe(false);
 		expect(protoPath(pinned)).toBe(pinned.proto);
 		const tvPair = { screen: 'T-02', name: 'Next up (peak)', proto: 'prototypes/app/tv/index.html?at=jo#T-02' };

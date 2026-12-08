@@ -192,7 +192,6 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-01 Room full',
 	'C-11 Unknown',
 	'C-13 Not found',
-	'G-34 Not found',
 	'S-01',
 	'S-02',
 	'S-03',
@@ -239,12 +238,7 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-31',
 	'G-32',
 	'G-33',
-	// G-34's Not found is S-03's page, which joins with S-03's copy.
-	'G-34 Past night (with a duet)',
-	'G-34 Past night (no duet)',
-	"G-34 Tonight, Sam hasn't sung",
-	'G-34 Tonight, last call',
-	'G-34 Tonight, Sam sang (finale)',
+	'G-34',
 	'G-35',
 	'G-36',
 	'G-37'

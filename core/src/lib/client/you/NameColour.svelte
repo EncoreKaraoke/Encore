@@ -235,10 +235,6 @@
 		display: grid;
 		gap: var(--enc-space-xs);
 	}
-	/* The prototype keeps an empty help slot under the field (`#nmH`), one gap's worth of space the error takes. */
-	.field:not(:has([data-plate])) {
-		padding-bottom: var(--enc-space-xs);
-	}
 	label,
 	.ctlab {
 		margin: 0;
