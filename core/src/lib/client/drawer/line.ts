@@ -113,6 +113,20 @@ export function undoneLine(
 	return out;
 }
 
+/** A change to the line order, applied at once; the rollback puts back only `ids`, the turns it moved or took out,
+ *  so another phone's change that landed meanwhile stays (#4026). An op's `apply`. */
+export function reorderLine(
+	party: { lineOrder: TurnId[]; turns: ReadonlyMap<TurnId, unknown> },
+	next: TurnId[],
+	ids: readonly TurnId[]
+): () => () => void {
+	return () => {
+		const before = party.lineOrder;
+		party.lineOrder = next;
+		return () => (party.lineOrder = undoneLine(party.lineOrder, before, next, ids, (id) => party.turns.has(id)));
+	};
+}
+
 /** The drawer opened at the line puts your row in view (the prototype's `scrollPart`, DRAWER-V2): where to scroll
  *  its body to, or null when the row already shows with a row's height to spare. `top` is the row's offset in the
  *  body's content; the target puts it mid-sheet. */

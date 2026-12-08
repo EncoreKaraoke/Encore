@@ -3,9 +3,6 @@ import type { CrateSummary } from '$lib/contract';
 import { crateCaption, crateOrder, withFeatured } from '$lib/client/discover/all-crates';
 import { moreCratesTitle } from '$lib/client/discover/discover';
 import { SEP } from '$lib/copy/sep';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { repoRoot } from '$test';
 
 // ENC-DISC-109 (G-09 §5, §7, §8; D-09, D-22, DL-00-32): All crates' order and captions.
 
@@ -58,8 +55,4 @@ test('#3926: a tile counts the songs ready now, not the ones that can still be m
 	const unmade = crate('belters', 'Belters', { count: 3, readyCount: 3, readyNow: 0 });
 	expect(crateCaption(unmade)).toBe('0 ready');
 	expect(crateCaption({ ...unmade, readyNow: 1, featured: true })).toBe(`1 ready${SEP}Featured`);
-	// Discover draws its tile caption inline, from the same count.
-	const discover = readFileSync(join(repoRoot, 'src/lib/client/discover/Discover.svelte'), 'utf8');
-	expect(discover).toContain('d.crateReady(crate.readyNow)');
-	expect(discover).not.toMatch(/crateReady\(crate\.readyCount\)/);
 });

@@ -17,12 +17,7 @@ describe('nextShownPhase', () => {
 	});
 });
 
-test('the phase fade is the phone’s alone: phone.css loads phase.css, the TV’s CSS never does', () => {
-	expect(readFileSync(at('src/phone.css'), 'utf8')).toContain("@import './lib/design/phase.css';");
-	const tv = readFileSync(at('src/tv.css'), 'utf8');
-	expect(tv).not.toContain('phase.css');
-	const css = readFileSync(at('src/lib/design/phase.css'), 'utf8');
-	expect(css).toMatch(/--enc-phase-bg var\(--enc-motion-duration-ui\)/);
-	expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*html\s*\{\s*transition: none;/);
-	expect(css).toContain("html[data-motion='reduce'] {");
+// The phone's fade, and its cut under reduced motion, are the shell-phase probe's, in a real Chromium.
+test('the phase fade is the phone’s alone: the TV’s CSS never loads phase.css', () => {
+	expect(readFileSync(at('src/tv.css'), 'utf8')).not.toContain('phase.css');
 });

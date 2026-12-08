@@ -1,29 +1,14 @@
 import '../party/svelte-module';
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { at } from '$test';
 import type { ServerFrame } from '$lib/contract/socket';
 
 // G-20 (AR-22): a move in the drawer is applied at once and rolled back on its `reject`. When another phone's change
 // to the line (a new turn) lands between the two, the rollback must not put back the line as it was before it.
-// PartyLine.svelte's own `reorderTo` is read from the component and run against a real store and ops queue (the
-// component-mount harness is gone, tests/unit/bunfig.toml).
+// line.ts's `reorderLine`, the drawer's `apply`, runs against a real store and ops queue.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
 const { OpQueue } = await import('$lib/party/ops');
-const { movedLine, everyoneIdsOf, undoneLine } = await import('$lib/client/drawer/line');
-
-type ReorderTo = (next: string[], ids: string[]) => () => () => void;
-
-/** The component's `reorderTo`, its TypeScript stripped, bound to `party` and line.ts's `undoneLine`. */
-function reorderToOf(party: InstanceType<typeof PartyStore>): ReorderTo {
-	const src = readFileSync(at('src/lib/client/drawer/PartyLine.svelte'), 'utf8');
-	const m = /const reorderTo = \(next: TurnId\[\], ids: TurnId\[\]\) => \(\) => \{[\s\S]*?\n\t\};/.exec(src);
-	if (!m) throw new Error('reorderTo not found in PartyLine.svelte');
-	const js = new Bun.Transpiler({ loader: 'ts' }).transformSync(`type TurnId = string;\n${m[0]}\nexport {};`);
-	const body = js.replace(/export\s*\{\s*\};?/, '');
-	return new Function('party', 'undoneLine', `${body}\nreturn reorderTo;`)(party, undoneLine) as ReorderTo;
-}
+const { movedLine, everyoneIdsOf, reorderLine, undoneLine } = await import('$lib/client/drawer/line');
 
 test('a refused move rolled back after another phone added a turn keeps that turn in the line', () => {
 	const party = new PartyStore();
@@ -44,7 +29,7 @@ test('a refused move rolled back after another phone added a turn keeps that tur
 		sink: { undo() {}, fail: (m) => void fails.push(m), saved() {} },
 		newId: () => 'op-1'
 	});
-	const reorderTo = reorderToOf(party);
+	const reorderTo = (next: string[], ids: string[]) => reorderLine(party, next, ids);
 
 	// PartyLine's move(): t3 to the top, at once.
 	const everyone = everyoneIdsOf(party.lineOrder, party.turns);
