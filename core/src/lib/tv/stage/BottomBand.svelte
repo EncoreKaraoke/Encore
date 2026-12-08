@@ -64,12 +64,16 @@
 		const el = fill;
 		if (!clock || !el) return;
 		const at = untrack(() => clock.songSec());
+		// Stopped, the fill is a still scaleX, not a paused animation: one of those holds a layer all pause (#3800).
+		if (!untrack(() => clock.playing)) {
+			el.style.transform = `scaleX(${of(at)})`;
+			return () => el.style.removeProperty('transform');
+		}
 		const left = Math.max(0, length - at) * 1000;
 		const anim = el.animate([{ transform: `scaleX(${of(at)})` }, { transform: 'scaleX(1)' }], {
 			duration: Math.max(left, 1),
 			easing: 'linear'
 		});
-		if (!untrack(() => clock.playing)) anim.pause();
 		return () => anim.cancel();
 	});
 
@@ -108,8 +112,11 @@
 				voice(next, on);
 			}
 		};
+		// Paused (T-06), the time stands still: one tick, again when the clock settles or a seek lands (`segment`), and
+		// no loop (#3800).
+		if (paused) void segment;
 		tick();
-		const stop = onFrame(tick, { fps: 1 });
+		const stop = paused ? () => {} : onFrame(tick, { fps: 1 });
 		return () => (stop(), node.remove());
 	});
 	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
