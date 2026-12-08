@@ -19,20 +19,25 @@ import { repoRoot } from '../../world/core';
 
 /**
  * Encore's own tap floor, stricter than WCAG 2.2 SC 2.5.8's 24px. TWO HALVES, deliberately: `TAP` is READ
- * OUT OF the `--tap` token so moving the design moves the measurement, and `TAP_FLOOR` stays a written-down
- * number because it is the COMMITMENT — raising `--tap` is allowed, lowering it below the floor is not.
+ * OUT OF the `--enc-size-tap-min` token so moving the design moves the measurement, and `TAP_FLOOR` stays a
+ * written-down number because it is the COMMITMENT — raising the token is allowed, lowering it below the floor
+ * is not. (The old `--tap` in app.css went with CLN-002.)
  */
 export const TAP_FLOOR = 44;
 
+/** The file and declaration `TAP` is read from; the register spec checks the same one. */
+export const TAP_TOKEN_FILE = join(repoRoot, 'src', 'lib', 'design', 'tokens.css');
+export const TAP_TOKEN = /--enc-size-tap-min:\s*([0-9.]+)px\s*;/;
+
 function readTapToken(): number {
-	const css = readFileSync(join(repoRoot, 'src', 'app.css'), 'utf8');
-	const m = css.match(/--tap:\s*([0-9.]+)px\s*;/);
-	if (!m) throw new Error('app.css declares no `--tap: <n>px` token — the measured gate has no floor to read');
+	const m = readFileSync(TAP_TOKEN_FILE, 'utf8').match(TAP_TOKEN);
+	if (!m)
+		throw new Error('tokens.css declares no `--enc-size-tap-min: <n>px` — the measured gate has no floor to read');
 	const tap = Number(m[1]);
 	// A token below the commitment would quietly lower the measured floor for every control on every
 	// viewport, and the gate would report a clean pass while doing it.
 	if (tap < TAP_FLOOR) {
-		throw new Error(`--tap is ${tap}px, below the ${TAP_FLOOR}px floor this app committed to`);
+		throw new Error(`--enc-size-tap-min is ${tap}px, below the ${TAP_FLOOR}px floor this app committed to`);
 	}
 	return tap;
 }
