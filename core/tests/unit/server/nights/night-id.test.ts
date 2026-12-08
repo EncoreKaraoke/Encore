@@ -74,6 +74,20 @@ test('a restart before the first turn keeps the id phones were sent; the night t
 	expect(new NightLog(db).nightOf('room-1', later + 2)).not.toBe(next);
 });
 
+test("End the night that fails to write the night's row keeps the named id (#4061)", () => {
+	const db = migratedDb();
+	db.insert(rooms).values({ id: 'room-1', code: 'PINE42', createdAt: T0 }).run();
+	const log = new NightLog(db);
+	const named = log.nightOf('room-1', T0);
+	// A row already under that id, long over, makes the songless night's insert fail.
+	db.insert(nights).values({ id: named, roomId: 'other', startedAt: 0, endedAt: 0, cheersUnit: 'people' }).run();
+	expect(() => log.close('room-1', T0 + 60_000)).toThrow();
+	expect(db.select({ next: rooms.nextNightId }).from(rooms).all()).toEqual([{ next: named }]);
+	// The same instance still names it and holds no close, so phones' replays still match.
+	expect(log.nightOf('room-1', T0 + 120_000)).toBe(named);
+	expect(log.closedAt('room-1')).toBeNull();
+});
+
 const idle: PlaybackState = {
 	currentEntryId: null,
 	positionSec: 0,
