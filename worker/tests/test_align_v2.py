@@ -58,7 +58,7 @@ class FakeAligner:
         self.align_calls = 0
         self.model = model
 
-    def emissions(self, _path: str, _language: str) -> FakeEmissions:
+    def emissions(self, _path: str, _language: str, *, windows: object = None) -> FakeEmissions:
         return FakeEmissions(
             log_probs=sung_matrix(PHRASES, DIC, DURATION),
             frame_sec=0.02,
@@ -1034,7 +1034,7 @@ def test_a_stem_invisible_line_is_re_decoded_against_the_mix(
     heard = {audio.vocals_path: sung(on_stem, DIC, DURATION), str(mix_wav): sung(PHRASES, DIC, DURATION)}
     asked: list[str] = []
 
-    def emissions_by_path(path: str, _lang: str) -> FakeEmissions:
+    def emissions_by_path(path: str, _lang: str, *, windows: object = None) -> FakeEmissions:
         asked.append(path)
         return FakeEmissions(log_probs=heard[path], frame_sec=0.02, dictionary=DIC)
 
@@ -1077,7 +1077,7 @@ def test_a_machinery_fault_on_the_mix_witness_degrades_rather_than_failing_the_j
     audio = AudioRef(path=mix, vocals_path=audio.vocals_path, duration_sec=DURATION)
     on_stem = sung_matrix([p for i, p in enumerate(PHRASES) if i != lost], DIC, DURATION)
 
-    def stem_only(path: str, _lang: str) -> FakeEmissions:
+    def stem_only(path: str, _lang: str, *, windows: object = None) -> FakeEmissions:
         if path == mix:
             raise OutOfMemory(
                 "the emission pass on mps ran out of memory (RuntimeError: MPS backend out of memory)"

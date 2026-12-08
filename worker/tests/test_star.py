@@ -557,7 +557,7 @@ class StarAligner:
         self._matrix = matrix
         self.asked: list[str] = []
 
-    def emissions(self, path: str, _language: str) -> ml.Emissions:
+    def emissions(self, path: str, _language: str, *, windows: object = None) -> ml.Emissions:
         self.asked.append(path)
         return emissions(self._matrix)
 

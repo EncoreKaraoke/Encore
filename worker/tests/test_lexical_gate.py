@@ -113,7 +113,7 @@ class NamingAligner:
     def asked(self) -> list[str]:
         return self._inner.asked
 
-    def emissions(self, path: str, language: str) -> NamedEmissions:
+    def emissions(self, path: str, language: str, *, windows: object = None) -> NamedEmissions:
         got = self._inner.emissions(path, language)
         return NamedEmissions(
             log_probs=got.log_probs, frame_sec=got.frame_sec, dictionary=got.dictionary, model=self._model

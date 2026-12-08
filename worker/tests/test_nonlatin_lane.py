@@ -594,7 +594,7 @@ class HanAligner:
         self._model = model
         self.asked: list[str] = []
 
-    def emissions(self, path: str, _language: str) -> NamedEmissions:
+    def emissions(self, path: str, _language: str, *, windows: object = None) -> NamedEmissions:
         self.asked.append(path)
         return NamedEmissions(
             log_probs=self._matrix, frame_sec=FRAME_SEC, dictionary=dict(HAN_DIC), model=self._model

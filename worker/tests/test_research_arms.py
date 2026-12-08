@@ -607,8 +607,8 @@ def test_the_fusion_declines_a_mix_another_bundle_emitted(
 
     real = prov.PathAligner.emissions
 
-    def other_bundle(aligner: Any, path: str, language: str) -> Any:
-        got = real(aligner, path, language)
+    def other_bundle(aligner: Any, path: str, language: str, *, windows: Any = None) -> Any:
+        got = real(aligner, path, language, windows=windows)
         if path.endswith("mix.wav"):
             return replace(got, dictionary={ch: at + 1 for at, ch in enumerate(reversed(list(DIC)))})
         return got
