@@ -224,7 +224,14 @@ export class PartyClient {
 		if (this.#closed) return;
 		if (!this.send({ t: 'resync' })) return void this.reconnectNow();
 		this.#resyncing = true;
+		this.#clearQueued();
+	}
+
+	/** Drops the deltas still in the coalescer, and the revs they counted (#3833): a redial before the resync's snapshot
+	 *  lands says hello with the rev the store holds, so the server sends them again. */
+	#clearQueued(): void {
 		this.#coalescer.clear();
+		this.#rev = this.#o.store.rev;
 	}
 
 	send(frame: object): boolean {
@@ -392,7 +399,7 @@ export class PartyClient {
 		// AR-20: a new epoch or a skipped rev means this state can't be patched forward.
 		if (f.epoch !== this.#epoch || f.from > this.#rev + 1) {
 			this.#resyncing = true;
-			this.#coalescer.clear();
+			this.#clearQueued();
 			this.send({ t: 'resync' });
 			return;
 		}
@@ -483,7 +490,8 @@ export class PartyClient {
 		this.#setConnection('offline');
 	};
 	#onVisible = () => {
-		if (!this.#o.isVisible()) return;
+		// #3809: the phone page's own listener (shell/session.ts) redials first; one dial per trip to the front.
+		if (!this.#o.isVisible() || this.#sock?.readyState === 0) return;
 		if (this.#o.store.connection === 'online') this.#beat();
 		else this.reconnectNow();
 	};
