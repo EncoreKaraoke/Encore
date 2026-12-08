@@ -64,7 +64,8 @@ test('A-09-AT-03: Up to Demucs fine-tuned saves maxQualityRank 20, and says so',
 	const put = page.waitForRequest((r) => r.url().endsWith('/api/admin/profile') && r.method() === 'PUT');
 	await page.getByRole('radio', { name: p.rooms.ft }).click();
 	expect((await put).postDataJSON()).toEqual({ maxQualityRank: 20 });
-	await expect(page.getByText(p.toast.saved, { exact: true })).toBeVisible();
+	// The toast says so; the row's own Saved status (SettingsRow) carries the same word.
+	await expect(page.locator('[data-region="toast"]').getByText(p.toast.saved, { exact: true })).toBeVisible();
 	await expect(page.getByRole('radio', { name: p.rooms.ft })).toBeChecked();
 	const view = (await (await page.request.get('/api/admin/profile')).json()).data;
 	expect(view.profile.maxQualityRank).toBe(20);

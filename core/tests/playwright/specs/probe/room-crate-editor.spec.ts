@@ -146,7 +146,7 @@ test.describe('previewed', () => {
 		const put = alex.waitForRequest((r) => r.url().endsWith('/api/room/featured-crate') && r.method() === 'PUT');
 		await toggle(alex, k.feature).click();
 		expect((await put).postDataJSON()).toEqual({ crateId: id });
-		await expect(alex.getByText(en.toast.crateFeatured('Belters'))).toBeVisible();
+		await expect(alex.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
 		await expect(toggle(alex, k.feature)).toHaveAttribute('aria-checked', 'true');
 		await toggle(alex, k.hide).click();
 		await expect.poll(async () => (await crateOf(alex, id)).hidden).toBe(true);
