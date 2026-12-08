@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startCore, TEST_HOST_KEY, type Core } from './core';
+import { adminGet, startCore, TEST_HOST_KEY, type Core } from './core';
 import { activeRoomCode } from './join';
 import { trackMedia } from './media';
 import { DEMO_LIBRARY, seedDemoLibrary, seedMadeLibrary, seedYoutubeSongs, type DemoTrack as SeedTrack } from './seed';
@@ -249,7 +249,7 @@ export const test = base.extend<{
 				const deadline = Date.now() + 30_000;
 				let seen = 'nothing';
 				while (Date.now() < deadline) {
-					const body = (await fetch(`${core.baseURL}/api/search?q=${encodeURIComponent(match)}`)
+					const body = (await adminGet(core.baseURL, `/api/search?q=${encodeURIComponent(match)}`)
 						.then((r) => (r.ok ? r.json() : null))
 						.catch(() => null)) as { ready?: DemoTrack[]; processing?: DemoTrack[]; results?: DemoTrack[] } | null;
 					const all = [...(body?.ready ?? []), ...(body?.processing ?? []), ...(body?.results ?? [])];

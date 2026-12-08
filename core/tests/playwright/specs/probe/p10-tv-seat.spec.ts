@@ -7,7 +7,7 @@ import { WebSocket } from 'ws';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startCore, type Core } from '../../world/core';
+import { adminGet, startCore, type Core } from '../../world/core';
 import { HELLO, isSeat, RoomFold, snapshotIn, tvScreenIn } from '../../world/frames';
 import type { RoomSnapshot, TvScreenState } from '$lib/contract';
 import { seedDemoLibrary } from '../../world/seed';
@@ -70,7 +70,7 @@ const join_ = (name: string) => joinOverHttp(core.baseURL, name);
 
 async function readyLocal(q: string, cookie: string, c: Core = core): Promise<string> {
 	for (let i = 0; i < 120; i++) {
-		const b = (await (await fetch(`${c.baseURL}/api/search?q=${q}`)).json()) as Record<
+		const b = (await (await adminGet(c.baseURL, `/api/search?q=${q}`)).json()) as Record<
 			string,
 			{ id: string; source: string }[]
 		>;

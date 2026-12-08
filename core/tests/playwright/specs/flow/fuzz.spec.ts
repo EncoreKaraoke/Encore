@@ -75,6 +75,7 @@ import type { World } from '../../world/fixtures';
 import { DEFAULT_LYRICS_LEAD_MS } from '$lib/contract';
 import { KNOWN_SEEDS, type InvariantId, type KnownSeed } from './fuzz-seeds';
 import { joinData } from '../../world/join';
+import { adminGet } from '../../world/core';
 import { playbackOf, playbackOpFor } from '../probe/audio-probe-support';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -428,7 +429,7 @@ async function catalog(): Promise<Catalog> {
 		rawSeen = new Map();
 		for (const term of RAW_PROBE_TERMS) {
 			try {
-				const r = (await fetch(`${base}/api/search?q=${encodeURIComponent(term)}&source=local`).then((x) =>
+				const r = (await adminGet(base, `/api/search?q=${encodeURIComponent(term)}&source=local`).then((x) =>
 					x.json()
 				)) as { ready?: Media[]; results?: Media[] };
 				for (const row of [...(r.ready ?? []), ...(r.results ?? [])]) {

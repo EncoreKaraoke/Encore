@@ -139,6 +139,20 @@ test('#3891: on plain HTTP the clear is not Secure, as the join set it, so the b
 	]);
 });
 
+test('#3891: behind an HTTPS public origin the clear is Secure, as the join set it', async () => {
+	const { app } = installApp();
+	const maya = joined(app, 'Maya');
+	const cleared: unknown[] = [];
+	const cookies = { ...maya.cookies, delete: (n: string, o: unknown) => void cleared.push([n, o]) };
+	process.env.ENCORE_PUBLIC_ORIGIN = 'https://karaoke.example';
+	try {
+		expect((await post(cookies, {})).status).toBe(200);
+	} finally {
+		delete process.env.ENCORE_PUBLIC_ORIGIN;
+	}
+	expect(cleared).toEqual([[SESSION_COOKIE, { path: '/', secure: true }]]);
+});
+
 test('an empty body is the same as {}, and leaving again with the same cookie is ApiOk<{}> (idempotent)', async () => {
 	const { app, released } = installApp();
 	const maya = joined(app, 'Maya');

@@ -40,6 +40,12 @@ test('an unjoined phone on a percent-encoded room route is sent to join too', ()
 	for (const p of ['/%6Cine', '/%6Eow', '/playlist%73']) expect(whereTo(p), p).toStartWith('/join');
 });
 
+test('a reserved escape stays encoded, as the router keeps it: /song%2Fx is one segment, a 404, never guarded', () => {
+	installApp();
+	expect(whereTo('/song/x')).toStartWith('/join');
+	expect(whereTo('/song%2Fx')).toBeNull();
+});
+
 test('a malformed escape is guarded as written, never thrown', () => {
 	installApp();
 	expect(whereTo('/%E0%A4%A')).toBeNull();

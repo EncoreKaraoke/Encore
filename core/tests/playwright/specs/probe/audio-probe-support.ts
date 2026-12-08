@@ -14,6 +14,7 @@ import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
 import { HELLO } from '../../world/frames';
 import { queueReady } from '../../world/actors';
+import { adminGet } from '../../world/core';
 import type { Now } from '$lib/contract';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
@@ -237,7 +238,7 @@ export interface ReadyMedia {
 /** `source=local` so the YouTube resolver — which really answers on a box with yt-dlp — cannot put a
  *  same-named stranger in the group being read. */
 async function localSearch(baseURL: string, q: string): Promise<{ ready: ReadyMedia[]; processing: ReadyMedia[] }> {
-	const res = await fetch(`${baseURL}/api/search?q=${encodeURIComponent(q)}&source=local`);
+	const res = await adminGet(baseURL, `/api/search?q=${encodeURIComponent(q)}&source=local`);
 	const body = (await res.json()) as { ready?: ReadyMedia[]; processing?: ReadyMedia[] };
 	return { ready: body.ready ?? [], processing: body.processing ?? [] };
 }
@@ -297,7 +298,7 @@ export async function processTrack(
 	let id = seen?.id;
 	if (!id) {
 		// The route mints and persists a Media for every hit, so one search is enough to give the file an id.
-		const res = await fetch(`${baseURL}/api/search?q=${encodeURIComponent(track.q)}&source=local`);
+		const res = await adminGet(baseURL, `/api/search?q=${encodeURIComponent(track.q)}&source=local`);
 		const body = (await res.json()) as { results?: ReadyMedia[]; ready?: ReadyMedia[]; processing?: ReadyMedia[] };
 		id = [...(body.ready ?? []), ...(body.processing ?? []), ...(body.results ?? [])].find(
 			(m) => m.title === track.title

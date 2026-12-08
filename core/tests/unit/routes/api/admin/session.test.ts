@@ -175,6 +175,20 @@ test('D-03 DELETE /api/admin/session signs out this browser only; DELETE /api/ad
 		expect(j.deleted).toEqual([{ name: ADMIN_COOKIE, opts: { path: '/', secure: false } }]);
 });
 
+test('#3891 behind an HTTPS public origin both sign-outs clear the cookie Secure, as the sign-in set it', async () => {
+	const app = installApp();
+	const mine = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const other = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	process.env.ENCORE_PUBLIC_ORIGIN = 'https://karaoke.example';
+	try {
+		expect((await signOut(event('/api/admin/session', 'DELETE', mine))).status).toBe(200);
+		expect((await signOutAll(event('/api/admin/sessions', 'DELETE', other))).status).toBe(200);
+	} finally {
+		delete process.env.ENCORE_PUBLIC_ORIGIN;
+	}
+	for (const j of [mine, other]) expect(j.deleted).toEqual([{ name: ADMIN_COOKIE, opts: { path: '/', secure: true } }]);
+});
+
 test('D-03 an admin login is via "login": it passes the guard, and has no session row to sign out here', async () => {
 	const app = installApp();
 	const { person, token } = app.people.create('Owner', 1, T0);
@@ -254,6 +268,19 @@ test('D-30 rotate keeps the caller in, signs out every other key session, leaves
 		`[core] Admin link: ${ORIGIN}/admin#k=${fresh}  (open it to sign in to Admin; a new one is made at every start)`
 	]);
 	expect((await signIn(event('/api/admin/session', 'POST', jar(), { key: fresh }))).status).toBe(200);
+});
+
+test('D-03 Sign out everywhere from a login ends that login on its phones and leaves every key session in', async () => {
+	const app = installApp(true);
+	const keyed = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const login = adminLogin(app);
+	const res = await signOutAll(event('/api/admin/sessions', 'DELETE', login));
+	expect(res.status).toBe(200);
+	expect(await res.json()).toEqual({ ok: true, data: { signedIn: false } });
+	expect(app.people.byDevice(login.get(DEVICE_COOKIE)!, T0)).toBeFalsy();
+	expect((await (await session(event('/api/admin/session', 'GET', login))).json()).data.signedIn).toBe(false);
+	expect(app.hostKey.isHost(keyed.get(ADMIN_COOKIE), T0)).toBe(true);
+	expect(app.hostKey.openCount(T0)).toBe(1);
 });
 
 test('D-30 signing out this browser leaves another browser signed in', async () => {
