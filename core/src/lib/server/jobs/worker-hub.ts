@@ -1305,9 +1305,9 @@ export class WorkerHub {
 				setMediaVocals(job.mediaId, msg.artifacts?.stems?.vocals, this.#d.mediaById);
 				// Read through its DECLARED wire field. An absent mix clears the ref AND deletes the file,
 				// or the next boot's backfill re-adopts a mix built from the stems this frame replaced.
-				if (!setMediaGuideMix(job.mediaId, msg.artifacts?.stems?.guideMix, this.#d.mediaById)) {
-					void this.#d.discardGuideMix?.(job.mediaId);
-				}
+				// Read the ref back rather than the setter's return, which is true for a CLEARED ref as well.
+				setMediaGuideMix(job.mediaId, msg.artifacts?.stems?.guideMix, this.#d.mediaById);
+				if (!this.#d.mediaById.get(job.mediaId)?.guideMixRef) void this.#d.discardGuideMix?.(job.mediaId);
 				// A SIBLING of `stems`, not a member, and written even on an empty report: its PRESENCE
 				// alone completes the stems gate (gates.ts).
 				setMediaSongProfile(job.mediaId, msg.artifacts?.songProfile, this.#d.mediaById);

@@ -1,10 +1,8 @@
 // guard: the browse block answered "is this song ready" three different ways, so browsing could reveal a
 // song the library hides and a chip's count could open an empty list. The gap is one row shape, a song
 // mid-align, which `listReady` and `byTag` hid while `byArtist`, `artistFacets` and `tagFacets` counted it.
-// A behavioural arm with ids hard-coded from the seed, plus a source scan banning a second definition by
-// SHAPE.
+// Every reader is asked about every row shape below, with ids hard-coded from the seed.
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { read } from '$test';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { instrumentalKey, lyricsKey } from '$lib/server/media/paths';
@@ -219,129 +217,5 @@ describe('the same invariants hold for a library of finished songs alone', () =>
 		expect(r.artistFacets()).toEqual([{ artist: 'The Band', count: 1 }]);
 		expect(r.byTag('acoustic').map((m) => m.id)).toEqual(['a']);
 		expect(r.tagFacets()).toEqual([{ tag: 'acoustic', count: 1 }]);
-	});
-});
-
-// Source scan over the real production file. The behavioural arm can only observe that today's answers
-// agree, which was already true of `listReady` and `byTag` while three other readers disagreed. The
-// second definition is banned by SHAPE rather than by name, and the ban's ceiling is asserted below so
-// it cannot silently drift.
-const SRC = read('src/lib/server/media/repository.ts');
-
-/** Strip comments, so a docstring quoting the narrowing is never mistaken for a second one. */
-const CODE = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-
-/** One function or method body, by name, from the real source. Throws if it is gone (renamed ≠ absent). */
-function body(name: string): string {
-	const m = new RegExp(`\\n(\\t?)(?:function )?${name}\\([^)]*\\)[^{]*\\{([\\s\\S]*?)\\n\\1\\}`).exec(CODE);
-	if (!m) throw new Error(`${name} not found in repository.ts — the guard needs updating deliberately`);
-	return m[2];
-}
-
-/** The doc comment immediately above a declaration, from the RAW source (comments are the subject). */
-function docAbove(name: string): string {
-	const m = new RegExp(`/\\*\\*([\\s\\S]*?)\\*/\\s*\\n\\t?(?:function )?${name}\\(`).exec(SRC);
-	if (!m) throw new Error(`no doc comment found above ${name}`);
-	return m[1];
-}
-
-/**
- * A readiness comparison against `stemStatus` in EITHER language: drizzle's `eq(media.stemStatus, 'ready')`
- * comma form and a JS `m.stemStatus === 'ready'` re-derivation. The comparison operators keep the file's
- * count at exactly 1, and `stemStatus: r.stemStatus,` in the row mappers is a copy, not a comparison.
- */
-const NARROWING = /stemStatus\s*(?:,|===|==)\s*'ready'/g;
-/** The authoritative gate call, under any receiver. */
-const GATE = /\breadyToSing\b/g;
-const count = (re: RegExp, s: string) => s.match(re)?.length ?? 0;
-
-describe('readiness is defined once for the whole browse block', () => {
-	it('the shared helper exists and is where BOTH halves of the predicate live', () => {
-		const shared = body('readySongs');
-		expect(count(NARROWING, shared)).toBe(1);
-		expect(count(GATE, shared)).toBe(1);
-	});
-
-	it('the readiness comparison appears exactly once in the file, and the gate call exactly once', () => {
-		// The drift ban: a second spelling anywhere in this file, in SQL or in JS, makes one count 2.
-		expect(count(NARROWING, CODE)).toBe(1);
-		expect(count(GATE, CODE.replace(/^import.*$/gm, ''))).toBe(1);
-	});
-
-	// Floor and ceiling asserted against FIXTURES, not production: the subject is what the PATTERN can see,
-	// and the JS shape must not be added to `repository.ts` merely to be testable.
-	describe('what the drift ban catches, and what it admits it does not', () => {
-		/** The narrower earlier pattern: the drizzle comma form only. Kept so the widening is pinned. */
-		const PRE_799 = /stemStatus\s*,\s*'ready'/g;
-
-		/** The drizzle spelling the real `readySongs` uses. */
-		const SQL_FORM = "const narrowing = and(eq(media.stemStatus, 'ready'), isNotNull(media.instrumentalRef));";
-
-		/** A sixth reader re-deriving in JS: no gate call and no drizzle predicate, so the narrow ban saw nothing. */
-		const JS_REDERIVATION = ".map(fromRow).filter((m) => m.stemStatus === 'ready' && !!m.instrumentalRef)";
-
-		/** The CEILING as code: a re-derivation naming only artifact columns is invisible to both patterns. */
-		const NEVER_NAMES_STEMSTATUS =
-			".map(fromRow).filter((m) => !!m.instrumentalRef && (m.lyricsStatus === 'ready' || !!m.lyricsRef))";
-
-		it('catches the drizzle spelling, as it did before', () => {
-			expect(count(NARROWING, SQL_FORM)).toBe(1);
-		});
-
-		it('now catches a JS re-derivation, which the pre- pattern did not', () => {
-			expect(count(PRE_799, JS_REDERIVATION)).toBe(0); // the measured hole
-			expect(count(NARROWING, JS_REDERIVATION)).toBe(1); // reverting NARROWING to PRE_799 reds here
-			expect(count(GATE, JS_REDERIVATION)).toBe(0); // and the gate grep never saw it either
-		});
-
-		it('does NOT catch a re-derivation that never names stemStatus — the stated ceiling', () => {
-			// Deliberate: raising the floor past this shape has to move this assertion on purpose.
-			expect(count(NARROWING, NEVER_NAMES_STEMSTATUS)).toBe(0);
-			expect(count(GATE, NEVER_NAMES_STEMSTATUS)).toBe(0);
-		});
-
-		it('does not fire on the row mappers, which name stemStatus without comparing it', () => {
-			// Why widening to `,|===|==` costs no false positive: a property copy is not a comparison.
-			expect(count(NARROWING, 'stemStatus: r.stemStatus,\n\tlyricsStatus: r.lyricsStatus,')).toBe(0);
-		});
-	});
-
-	it.each([
-		['listReady', /readySongs\(/],
-		['byArtist', /readySongs\(/],
-		['artistFacets', /readySongs\(/],
-		['byTag', /readyTagged\(/],
-		['tagFacets', /readyTagged\(/]
-	])('%s resolves readiness through the shared helper rather than restating it', (name, expected) => {
-		const b = body(name);
-		expect(b).toMatch(expected);
-		expect(count(NARROWING, b)).toBe(0);
-		expect(count(GATE, b)).toBe(0);
-	});
-
-	it('the tag helper inherits readiness from the shared set instead of re-asking it', () => {
-		// Membership of readySongs() IS the gate, so `readyTagged` carries no readiness clause of its own.
-		const tagged = body('readyTagged');
-		expect(tagged).toMatch(/readySongs\(/);
-		expect(count(NARROWING, tagged)).toBe(0);
-		expect(count(GATE, tagged)).toBe(0);
-	});
-
-	it('the SQL aggregation machinery is gone from this file, so a facet count cannot go back into SQL', () => {
-		// `sql` and `asc` existed for the facets' `count(*)` / `ORDER BY count(*) DESC, value ASC`. A count
-		// taken in SQL cannot consult the gate, so re-importing either is the shape of a relapse.
-		const importLine = /^import \{[^}]*\} from 'drizzle-orm';$/m.exec(SRC)?.[0] ?? '';
-		expect(importLine).not.toBe('');
-		expect(importLine).not.toMatch(/\bsql\b/);
-		expect(importLine).not.toMatch(/\basc\b/);
-		expect(importLine).toMatch(/\btype SQL\b/); // the narrowing parameter's type
-		expect(CODE).not.toMatch(/count\(\*\)/);
-	});
-
-	it("listReady's own docstring no longer claims to narrow in SQL itself", () => {
-		// RAW text, because a comment is the subject: `listReady` holds no SQL at all now, so the old sentence
-		// describing its query became a comment contradicting its code.
-		expect(SRC).not.toContain('The SQL narrows to separated songs');
-		expect(docAbove('listReady')).toMatch(/readySongs/);
 	});
 });

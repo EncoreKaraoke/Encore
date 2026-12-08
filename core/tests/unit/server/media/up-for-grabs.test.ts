@@ -10,8 +10,10 @@ import {
 } from '$lib/server/media/up-for-grabs';
 import { syncEvent } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { EMPTY_SONG_PROFILE, type Media, type UpForGrabsSong } from '$lib/contract';
-import { read } from '$test';
+import { EMPTY_SONG_PROFILE, type Media, type ServerEvent, type UpForGrabsSong } from '$lib/contract';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /** A ready song with words. Ids sort by age, as ULIDs do: a later letter is a newer song. */
 const song = (id: string, artist: string | undefined, over: Partial<Media> = {}): Media => ({
@@ -139,11 +141,34 @@ test('a song that stops being offerable is replaced at once by a fresh pick, not
 	expect(clock.picks).toBe(3);
 });
 
-test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', () => {
-	const app = read('src/lib/server/app.ts');
-	expect(app).toContain("const READINESS = new Set<string>(['queued', 'ready', 'failed', 'canceled']);");
-	expect(app).toContain("else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));");
-	expect(app).toMatch(/stillOffered: \(id\) => \{[^}]*offerable\(m\)/);
+test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', async () => {
+	// The real publish wrapper, on an app over a temp DATA_DIR, never the checkout's ./data.
+	const envBefore = process.env.DATA_DIR;
+	const dir = mkdtempSync(join(tmpdir(), 'enc-grabs-'));
+	process.env.DATA_DIR = dir;
+	try {
+		const { getApp, setPublish } = await import('$lib/server/app');
+		const app = getApp();
+		const publishBefore = app.publish;
+		const sent: ServerEvent['type'][] = [];
+		setPublish((e) => sent.push(e.type));
+		try {
+			expect(queueIdle(app.state)).toBe(true);
+			const status = (s: 'separating' | 'ready' | 'failed') =>
+				app.publish({ type: 'media:status', mediaId: 'm1', status: s, pct: 50 });
+			status('separating');
+			expect(sent).toEqual(['media:status']);
+			status('ready');
+			status('failed');
+			expect(sent).toEqual(['media:status', 'media:status', 'queue:sync', 'media:status', 'queue:sync']);
+		} finally {
+			app.publish = publishBefore;
+		}
+	} finally {
+		if (envBefore === undefined) delete process.env.DATA_DIR;
+		else process.env.DATA_DIR = envBefore;
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test('idle means nothing queued, a song playing or not (#1535)', () => {

@@ -4,7 +4,6 @@
 import { test, expect, describe } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { read } from '$test';
 import { tmpdir } from 'node:os';
 import { guidePath, hasGuidingTrack, type Media } from '$lib/contract';
 import { guideMixKey, GUIDE_MIX_EXT } from '$lib/server/media/paths';
@@ -14,6 +13,11 @@ import { runMigrations } from '$lib/server/db/migrate';
 import { media } from '$lib/server/db/schema';
 import { MediaRepository } from '$lib/server/media/repository';
 import { setMediaGuideMix } from '$lib/server/jobs/process';
+import { migratedDb } from '$lib/server/db/test-db';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
 import {
 	writeSidecar,
 	readSidecar,
@@ -22,7 +26,6 @@ import {
 	clearArtifacts,
 	SIDECAR_SCHEMA
 } from '$lib/server/media/sidecar';
-import { stripComments } from '$test';
 
 const ready = (over: Partial<Media> = {}): Media =>
 	({
@@ -106,15 +109,49 @@ describe('the DB column', () => {
 });
 
 describe('the worker wire field', () => {
-	test('the hub reads guideMix off the DECLARED stems record, never structurally', () => {
-		// The lesson songProfile paid for: the core read `artifacts.stems.songProfile` while the worker published
-		// `artifacts.songProfile`, both mocks agreed with themselves, and every separated song stalled forever.
-		const hub = stripComments(read('src/lib/server/jobs/worker-hub.ts'));
-		expect(hub).toMatch(/setMediaGuideMix\(\s*job\.mediaId\s*,\s*msg\.artifacts\?\.stems\?\.guideMix/);
-		// Rejects a TOP-LEVEL artifacts.guideMix in any spelling, including the cast form
-		// `(msg.artifacts as any)?.guideMix` that a `[^)]*` regex cannot see past.
-		expect(hub).not.toMatch(/artifacts(?:(?!stems)[\s\S]){0,40}guideMix/);
-		expect(hub).toMatch(/discardGuideMix/); // the stale FILE goes too, or the next boot re-adopts it
+	// The lesson songProfile paid for: the core read `artifacts.stems.songProfile` while the worker published
+	// `artifacts.songProfile`, both mocks agreed with themselves, and every separated song stalled forever.
+	/** A real hub with m1 holding an old mix, its stems job running on w1. `discarded` records the file deletes. */
+	const hubWithRunningStems = () => {
+		const db = migratedDb();
+		const attempts = new AttemptLedger(db);
+		const jobs = new JobRepository(db, attempts);
+		const mediaById = new Map([['m1', ready({ guideMixRef: guideMixKey('m1') })]]);
+		const discarded: string[] = [];
+		const hub = new WorkerHub({
+			jobs,
+			attempts,
+			registry: new WorkerRegistry(),
+			mediaById,
+			toWorker: () => {},
+			broadcast: () => {},
+			onMediaReady: () => {},
+			now: () => 1_700_000_000_000,
+			queueEntries: () => [],
+			discardGuideMix: (id) => void discarded.push(id)
+		});
+		const job = jobs.enqueue('m1', 'stems', 0, 1_700_000_000_000);
+		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+		hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+		const complete = (artifacts: object) =>
+			hub.handle({ type: 'job:complete', workerId: 'w1', jobId: job.id, mediaUri: 'x', artifacts } as never);
+		return { mediaById, discarded, complete };
+	};
+	const stems = { instrumental: 'derived/stems/m1-instrumental.flac', vocals: 'derived/stems/m1-vocals.flac' };
+
+	test('a mix declared on the stems record is recorded, and its file is kept', () => {
+		const h = hubWithRunningStems();
+		h.complete({ stems: { ...stems, guideMix: 'derived/stems/m1-guidemix.flac' } });
+		expect(h.mediaById.get('m1')!.guideMixRef).toBe('derived/stems/m1-guidemix.flac');
+		expect(h.discarded).toEqual([]);
+	});
+
+	test('a mix beside the stems record is not read, so the old ref clears and its stale FILE goes too', () => {
+		// Kept, the file is adopted again by the next boot's backfill though it was built from the replaced stems.
+		const h = hubWithRunningStems();
+		h.complete({ stems, guideMix: 'derived/stems/m1-guidemix.flac' });
+		expect(h.mediaById.get('m1')!.guideMixRef).toBeUndefined();
+		expect(h.discarded).toEqual(['m1']);
 	});
 });
 

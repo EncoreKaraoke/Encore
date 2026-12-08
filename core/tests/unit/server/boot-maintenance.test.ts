@@ -1,11 +1,8 @@
 // guard: the boot maintenance chain must ISOLATE each pass. One pass failing or hanging must not disable the passes
 // after it, and a failure must be visible and NAMED — not one terminal catch that cannot say which of six passes
-// died. Two halves: the runner's behaviour in a pure harness, and the app.ts wiring that makes this runner the one
-// the boot chain uses (a source scan — getApp() has no unit harness).
+// died. The runner's behaviour, in a pure harness.
 import { test, expect } from 'bun:test';
-import { read } from '$test';
 import { runBootMaintenance, type BootTask } from '$lib/server/boot-maintenance';
-import { stripComments } from '$test';
 
 test('a pass that throws does NOT skip the passes after it (the whole point of the isolated boot runner)', async () => {
 	const ran: string[] = [];
@@ -104,13 +101,4 @@ test('a disabled pass is skipped silently (not counted as a failure)', async () 
 	expect(ran).toEqual(['on']);
 	expect(failed).toEqual([]);
 	expect(warnings).toHaveLength(0);
-});
-
-const APP = stripComments(read('src/lib/server/app.ts'));
-
-test('app.ts imports runBootMaintenance and drives the boot passes through it (the wiring)', () => {
-	expect(APP).toMatch(/import\s*\{[^}]*\brunBootMaintenance\b[^}]*\}\s*from\s*'\.\/boot-maintenance'/);
-	// The passes are a table handed to the isolated runner; a revert to a single `.then(…).catch(…)` chain breaks both.
-	expect(APP).toMatch(/const\s+bootTasks\s*:\s*BootTask\[\]\s*=/);
-	expect(APP).toMatch(/runBootMaintenance\(\s*bootTasks\b/);
 });

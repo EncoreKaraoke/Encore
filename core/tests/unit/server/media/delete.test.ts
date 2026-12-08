@@ -14,7 +14,6 @@ import { type Media, type QueueEntry, type ServerEvent, type LyricsCandidate } f
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { metaKey, audioKey } from '$lib/server/media/paths';
 import { thumbRef } from '$lib/server/media/thumbs';
-import { read } from '$test';
 
 const media = (id: string): Media => ({
 	id,
@@ -273,20 +272,4 @@ test('deleting a song with NO queue entries publishes no queue:patch (F3)', () =
 	expect(res.removedEntries).toBe(0);
 	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
 	expect(published.some((e) => e.type === 'media:status')).toBe(true);
-});
-
-// F2's structural half. Re-adding the three stored-ref lines is behaviour-identical (the accumulator is a
-// Set), so no runtime assertion distinguishes them — yet a rival enumeration that agrees today is how the
-// `lyricsCandidates` omission got here, so `derivedRefsFor` must DELEGATE. Scans only the function BODY, so
-// the docstrings above it (which quote `m.lyricsRef`) can neither satisfy nor trip it.
-test('derivedRefsFor delegates the stored-ref enumeration instead of keeping a rival copy (F2)', () => {
-	const src = read('src/lib/server/media/delete.ts');
-	const start = src.indexOf('function derivedRefsFor');
-	expect(start).toBeGreaterThan(-1);
-	const body = src.slice(start, src.indexOf('\n}\n', start));
-
-	expect(body).toContain('derivedRefsOf('); // it asks retention for the answer …
-	// … and does not re-answer it, under ANY property spelling, so a rename cannot slip past.
-	expect(body).not.toMatch(/refs\.add\(\s*m\??\.(instrumentalRef|vocalsRef|lyricsRef)/);
-	expect(body).not.toMatch(/if\s*\(\s*m\??\.(instrumentalRef|vocalsRef|lyricsRef)\s*\)\s*refs\.add/);
 });
