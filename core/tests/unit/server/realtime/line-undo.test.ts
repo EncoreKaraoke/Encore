@@ -47,7 +47,7 @@ function room() {
 		[entry('maya', 'maya'), entry('theo', 'theo'), entry('ana', 'ana'), entry('jo', 'jo'), entry('bo', 'bo')],
 		null
 	);
-	const gate = { locked: false, songsPerGuest: null as 3 | 5 | null };
+	const gate = { locked: false, notJoined: false, songsPerGuest: null as 3 | 5 | null };
 	const published: unknown[] = [];
 	const added: string[] = [];
 	const mediaById = new Map([
@@ -58,7 +58,12 @@ function room() {
 		state,
 		publish: (e) => void published.push(e),
 		mediaById,
-		roomGate: (control) => (gate.locked && control === 'line' ? LOCKED : { ok: true }),
+		roomGate: (control) =>
+			gate.notJoined
+				? ({ ok: false, code: 'not_joined' } as RoomGate)
+				: gate.locked && control === 'line'
+					? LOCKED
+					: { ok: true },
 		onEntryAdded: (id) => void added.push(id),
 		getSettings: () =>
 			({ room: { songsPerGuest: gate.songsPerGuest } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
@@ -268,6 +273,13 @@ describe('the token', () => {
 		r.gate.locked = false;
 		const t2 = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
 		expect(r.back('jo', t2)).toEqual({ ok: true });
+	});
+
+	test('#3956: an Undo the room gate refuses for not being joined answers not_joined, read off its code', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
+		r.gate.notJoined = true;
+		expect(r.back('jo', t)).toEqual({ ok: false, code: 'not_joined' });
 	});
 
 	test('no token for the turn on stage: removing it is a skip (D-05)', () => {

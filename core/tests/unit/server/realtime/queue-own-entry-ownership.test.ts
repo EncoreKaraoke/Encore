@@ -138,7 +138,7 @@ test('the ONE gate decides ownership before it consults the room control', () =>
 
 test('the unknown-entry refusal precedes both, so a ghost id is never a permission answer', () => {
 	const body = gateBody();
-	const unknown = body.indexOf('unknown entry');
+	const unknown = body.search(/unknown entry|\bunknownEntry\(/);
 	expect(unknown, 'the gate no longer refuses an unknown entry by name').toBeGreaterThan(-1);
 	expect(unknown).toBeLessThan(body.search(/\broomRefusal\(/));
 	expect(unknown).toBeLessThan(body.search(/singerId\s*[!=]==\s*deps\.actorSingerId/));

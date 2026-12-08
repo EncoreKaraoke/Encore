@@ -16,6 +16,7 @@ import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
 import { mediaFor, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
+import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 
@@ -392,9 +393,16 @@ export function endStage(deps: HubDeps): void {
 /** The transport on the song on stage: the `playback` room control when it is someone else's (D-02). */
 const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
 
-export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOrigin?: (e: ServerEvent) => void): void {
+/** The D-01 code a refused player command answers with; the old wire's sender hears `player:stale`/`player:locked`. */
+type PlayerRefusal = Extract<ErrorCode, 'stale' | 'not_yours' | 'locked'>;
+
+export function handlePlayerCommand(
+	cmd: PlayerCommand,
+	deps: HubDeps,
+	sendToOrigin?: (e: ServerEvent) => void
+): PlayerRefusal | null {
 	// A malformed frame must be dropped here, not dereferenced — same invariant as the queue path.
-	if (!cmd || typeof cmd !== 'object' || typeof cmd.cmd !== 'string') return;
+	if (!cmd || typeof cmd !== 'object' || typeof cmd.cmd !== 'string') return null;
 	const { state } = deps;
 	// The same rule as telemetry's stale `ended` below, but REQUIRED rather than optional: a command for one song
 	// naming a song that is no longer current (or naming none) does NOTHING, or the second of two skips takes the
@@ -407,7 +415,7 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 		(typeof cmd.entryId !== 'string' || cmd.entryId !== state.playback.currentEntryId)
 	) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd });
-		return;
+		return 'stale';
 	}
 	// The playing song's key and guide are its singer's (ARCHITECTURE.md §10): anyone else's change does nothing, and
 	// only the sender hears why. An entry that does not resolve falls through to the no-ops below.
@@ -417,17 +425,17 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer';
 	if ((cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) && othersSong) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
-		return;
+		return 'not_yours';
 	}
 	// D-02: on someone else's song, skip is the `skip` control and the transport (pause, play, restart, seek) is
 	// `playback`, each open unless the room's host locked it. Your own song is always yours.
 	const control = cmd.cmd === 'skip' ? 'skip' : TRANSPORT.has(cmd.cmd) ? 'playback' : null;
 	if (othersSong && control && roomRefusal(deps, control)) {
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
-		return;
+		return 'locked';
 	}
 	// The night is ending (D-23): a play or restart starts nothing; Undo is what plays the song on.
-	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return;
+	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return null;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
 	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart')
@@ -505,6 +513,7 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 	}
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	emitNowPlaying(deps);
+	return null;
 }
 
 export interface TvTelemetry {

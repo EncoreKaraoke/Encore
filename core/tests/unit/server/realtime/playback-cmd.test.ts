@@ -46,12 +46,17 @@ function room(duet = false) {
 	const state = new AuthoritativeState();
 	const maya = duet ? ({ ...entry('maya'), partnerId: 'jo', duet: { state: 'joined' } } as QueueEntry) : entry('maya');
 	state.hydrate([maya, entry('theo'), entry('ana'), entry('jo')], null);
-	const gate = { locks: [] as RoomControl[], whoCanSkip: 'everyone' as 'everyone' | 'singer' };
+	const gate = { locks: [] as RoomControl[], notJoined: false, whoCanSkip: 'everyone' as 'everyone' | 'singer' };
 	const base: Omit<HubDeps, 'actorSingerId'> = {
 		state,
 		publish: () => {},
 		mediaById: new Map([['m1', media('m1')]]),
-		roomGate: (control) => (gate.locks.includes(control) ? lockedBy(gate.locks) : { ok: true }),
+		roomGate: (control) =>
+			gate.notJoined
+				? ({ ok: false, code: 'not_joined' } as RoomGate)
+				: gate.locks.includes(control)
+					? lockedBy(gate.locks)
+					: { ok: true },
 		getSettings: () => ({ room: { whoCanSkip: gate.whoCanSkip } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
 	};
 	const as = (actorSingerId: string | undefined): HubDeps => ({ ...base, actorSingerId });
@@ -114,6 +119,14 @@ describe('acceptance (#1916)', () => {
 		const ending: HubDeps = { ...r.as('ana'), stageHeld: () => true };
 		expect(r.playback.undo(skipped.undo, 'u1', ending)).toEqual({ ok: false, code: 'undo_expired' });
 		expect(r.stage()).toBe('theo');
+	});
+
+	test("#3956: a skip's Undo the room gate refuses for not being joined answers not_joined, read off its code", () => {
+		const r = room();
+		const skipped = r.run('ana', { op: 'play.skip', turnId: 'maya' });
+		if (!skipped.ok || !skipped.undo) throw new Error('no undo');
+		r.gate.notJoined = true;
+		expect(r.playback.undo(skipped.undo, 'u1', r.as('jo'))).toEqual({ ok: false, code: 'not_joined' });
 	});
 
 	test('the Undo dies with its window, and only its maker or a skipper may use it', () => {
