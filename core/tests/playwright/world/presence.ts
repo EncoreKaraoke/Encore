@@ -36,12 +36,20 @@ export async function seedRoster(baseURL: string, names: string[]): Promise<Rost
 	const code = await activeRoomCode(baseURL);
 
 	for (const [i, displayName] of names.entries()) {
-		const res = await fetch(`${baseURL}/api/join`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			// The eight hues the old seed used, as slots 1..8.
-			body: JSON.stringify(joinData(code, displayName, (i % 8) + 1))
-		});
+		const join = () =>
+			fetch(`${baseURL}/api/join`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				// The eight hues the old seed used, as slots 1..8.
+				body: JSON.stringify(joinData(code, displayName, (i % 8) + 1))
+			});
+		let res = await join();
+		// Paced like a real client: only a fixture build exempts loopback joins (#3937), so on a plain build (the
+		// measured gate's) the 11th join in a burst gets 429 and waits out its Retry-After (one try back every 6 s).
+		for (let tries = 0; res.status === 429 && tries < 3; tries++) {
+			await new Promise((r) => setTimeout(r, Number(res.headers.get('retry-after') ?? 6) * 1000 + 100));
+			res = await join();
+		}
 		if (!res.ok) {
 			throw new Error(`join failed for ${displayName}: ${res.status} ${await res.text()}`);
 		}
