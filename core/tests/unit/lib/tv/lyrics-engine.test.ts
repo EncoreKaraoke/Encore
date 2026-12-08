@@ -276,7 +276,10 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 
 	clock.pos = 5;
 	tick(5);
-	expect(wipe!.state, 'past its last word the pair is gone; the row rests sung by its own style').toBe('idle');
+	// #3678: the line moved on; its pair goes in the task that moves the rows, not a frame before it.
+	expect(wipe!.state, 'kept through the frame of the move').not.toBe('idle');
+	await reported();
+	expect(wipe!.state, 'gone with the move; the row rests by its own style').toBe('idle');
 	clock.pos = 10.5;
 	tick(5);
 	await reported();
@@ -372,6 +375,38 @@ test("rows under one check apart: the check that makes row 2's pair drops row 1'
 		expect(live, `at ${p.toFixed(2)} s`).toBeLessThanOrEqual(1);
 	}
 	expect(second.anims.length).toBe(2);
+	engine.destroy();
+});
+
+test('#3678: a passed last row stays wiped through until its line moves on, and goes in the task that moves it', async () => {
+	// Row 2's last word ends at 6.9 s; the line runs to 7.5 s, then the next line is current.
+	const words = ['And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes'].map((word, i) => ({
+		word,
+		start: i * 0.8,
+		end: i * 0.8 + 0.5
+	}));
+	const text = words.map((w) => w.word).join(' ');
+	const lines = buildLines(doc({ start: 0, end: 7.5, text, words }, line(10, 'c')), false);
+	const r2 = lines[0]!.timing![1]!;
+	const clock = { pos: 0.1, playing: true, songSec: () => clock.pos };
+	const seen: number[] = [];
+	const engine = createLyricsEngine({ clock, lines, onLine: (i) => seen.push(i), onCount: () => {} });
+	const second = fakeRow('just fine tonight yes');
+	engine.row(lines[0]!, 1, second.parts);
+	await reported();
+	clock.pos = 6.5;
+	tick();
+	expect(second.anims.map((a) => a.state)).toEqual(['running', 'running']);
+	// Past its last word, before the line ends: held at its end, wiped through, not dropped to its unsung rest.
+	clock.pos = 7.2;
+	tick();
+	expect(second.anims.map((a) => a.state)).toEqual(['paused', 'paused']);
+	expect(second.anims[0]!.currentTime).toBeCloseTo((r2.end - r2.start) * 1000);
+	clock.pos = 7.6;
+	tick();
+	expect(second.anims[0]!.state, 'still held in the frame of the move').toBe('paused');
+	await reported();
+	expect([second.anims[0]!.state, seen.at(-1)]).toEqual(['idle', 1]);
 	engine.destroy();
 });
 

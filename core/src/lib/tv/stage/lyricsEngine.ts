@@ -284,7 +284,8 @@ export function createLyricsEngine(o: {
 
 	function sync(p: Pair, pos: number, force: boolean): void {
 		if (!p.anims) return;
-		const want = rowMs(p, pos);
+		// Past its last word a row holds at its end, wiped through (`arm`).
+		const want = Math.min(rowMs(p, pos), (p.row.end - p.row.start) * 1000);
 		const [wipe, fill] = p.anims;
 		const have = Number(wipe.currentTime ?? 0);
 		if (force || drifted(have, want)) wipe.currentTime = fill.currentTime = want;
@@ -294,10 +295,7 @@ export function createLyricsEngine(o: {
 		const pos = o.clock.songSec();
 		const at = lineAt(lines, pos);
 		const moved = at !== current;
-		if (moved) {
-			current = at;
-			later(() => o.onLine(at));
-		}
+		if (moved) current = at;
 		const left = instrumentalSec(lines, pos);
 		if (left !== count) {
 			count = left;
@@ -306,29 +304,36 @@ export function createLyricsEngine(o: {
 		const playing = o.clock.playing;
 		const changed = playing !== running || moved;
 		running = playing;
-		for (const p of pairs) arm(p, pos, changed);
+		// The line moved on: its pairs go in the task that moves the rows, never a frame before it, when a later row
+		// would rest unlit while its line is still the sung one (#3678).
+		const drop: Animation[] = [];
+		for (const p of pairs) arm(p, pos, changed, drop);
+		if (moved) later(() => (drop.forEach((a) => a.cancel()), o.onLine(at)));
+		else drop.forEach((a) => a.cancel());
 	}
 
 	/** Only a lit row has a pair, so one wipe holds a compositor layer at a time (T-04 §8, TVS-28; a paused animation
 	 *  still holds one): the current line's first row from the moment the line is current, a later row from a check
 	 *  before its first word, each to its last. Out of its time the pair is cancelled and the row rests by its own
 	 *  style. Made, it is played or paused only when the clock's run flips, never per check. */
-	function arm(p: Pair, pos: number, changed: boolean): void {
+	function arm(p: Pair, pos: number, changed: boolean, drop: Animation[]): void {
 		const lead = 1 / CHECK_FPS;
 		// A row hands over to the next one the moment that one is lit, even before its own last word ends (a gap under
-		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72).
+		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72). A line's
+		// last row stays lit to the line's end, when the line moves on: a later row rests unlit by its own style (#3678).
 		const next = p.line.timing?.[p.index + 1];
-		const until = next ? Math.min(p.row.end, next.start - lead) : p.row.end;
+		const until = next ? Math.min(p.row.end, next.start - lead) : Math.max(p.line.end ?? 0, p.row.end);
 		const lit = lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < until;
 		if (!lit) {
-			if (p.anims) for (const a of p.anims) a.cancel();
+			if (p.anims) drop.push(...p.anims);
 			p.anims = null;
 			p.running = false;
 			return;
 		}
 		const made = !p.anims;
 		p.anims ??= p.make();
-		const run = o.clock.playing;
+		// Past its last word, it holds there paused, wiped through, however long the line still has.
+		const run = o.clock.playing && pos < p.row.end;
 		const flip = made || changed || run !== p.running;
 		if (flip) for (const a of p.anims) a[run ? 'play' : 'pause']();
 		p.running = run;
@@ -367,7 +372,8 @@ export function createLyricsEngine(o: {
 				const make = (): [Animation, Animation] => [el.wipe.animate(kf.wipe, opts), el.fill.animate(kf.fill, opts)];
 				pair = { line, row: timing, index, make, anims: null, running: false };
 				pairs.add(pair);
-				arm(pair, o.clock.songSec(), true);
+				// Not yet lit, it has no pair to drop.
+				arm(pair, o.clock.songSec(), true, []);
 			});
 			return () => {
 				gone = true;

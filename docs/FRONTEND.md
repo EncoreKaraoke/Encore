@@ -3071,7 +3071,10 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   time a row rests by its own style (`.row[data-live]`): a first row sung, a later row unsung. Fill is `backwards`
   only, so nothing lingers (TV-73). A pair runs `HOLD_SEC` (0.5 s) past its last word, wiped through, so it is the
   check's cancel that ends it, in the line change's frame; a pair that ended on its own dropped its layer and
-  repainted the row a frame or two before the swap (#3611). The lit line is painted after its siblings and a line's
+  repainted the row a frame or two before the swap (#3611). A line's last row is held at its end, wiped through and
+  paused, until the line ends. Its pair is then cancelled in the same task that moves the rows. A later row rests
+  unlit, so without this hold a two-row line's second row dropped back unlit for up to a check before the change
+  (#3678). The lit line is painted after its siblings and a line's
   rows sit a hairline apart, so a running wipe promotes no other row for overlap.
 - **The glide (#3678):** a line change moves the stack in one layout, and the rows keep their elements. In the fit's
   observer report, after that layout and before the paint, `LyricStage` FLIPs each kept row from its old layout box:

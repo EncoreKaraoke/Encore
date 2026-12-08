@@ -16,7 +16,15 @@ const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
 
 /** At each of the next `n` line changes: the new line's lit share in its first frame with a wipe, and whether it
  *  had a transform animation of its own running in the frame of the change. */
-type Change = { text: string; lit: number | null; glide: boolean };
+type Change = {
+	text: string;
+	lit: number | null;
+	glide: boolean;
+	rows: number;
+	/** The least lit share of any of its rows, in any frame while it was the sung line, after that row was wiped
+	 *  through (95% or more); null when none fell back. */
+	fell: number | null;
+};
 
 async function changes(browser: Browser, baseURL: string, reduced: boolean, n: number): Promise<Change[]> {
 	const ctx = await browser.newContext({
@@ -46,6 +54,14 @@ async function changes(browser: Browser, baseURL: string, reduced: boolean, n: n
 					const width = row.offsetWidth;
 					return width ? (width + new DOMMatrixReadOnly(getComputedStyle(wipe).transform).m41) / width : null;
 				};
+				// A row's lit share by its wipe's place, pair or rest style.
+				const rowLit = (row: HTMLElement) => {
+					const wipe = row.querySelector<HTMLElement>('.ly-wipe');
+					const width = row.offsetWidth;
+					if (!wipe || !width) return 0;
+					return (width + new DOMMatrixReadOnly(getComputedStyle(wipe).transform).m41) / width;
+				};
+				let peaked: boolean[] = [];
 				const gliding = (cur: Element) =>
 					cur
 						.getAnimations()
@@ -56,9 +72,19 @@ async function changes(browser: Browser, baseURL: string, reduced: boolean, n: n
 					if (cur && cur !== was) {
 						was = cur;
 						frames = 0;
-						open = { text: cur.querySelector('.ly-base')?.textContent ?? '', lit: null, glide: false };
+						peaked = [];
+						const rows = cur.querySelectorAll('.row').length;
+						const text = cur.querySelector('.ly-base')?.textContent ?? '';
+						open = { text, lit: null, glide: false, rows, fell: null };
 						seen.push(open);
 					}
+					// Every frame up to the change: a row wiped through stays so while its line is the sung one.
+					if (cur && open)
+						cur.querySelectorAll<HTMLElement>('.row').forEach((row, i) => {
+							const v = rowLit(row);
+							if (v >= 0.95) peaked[i] = true;
+							else if (peaked[i]) open!.fell = Math.min(open!.fell ?? 1, v);
+						});
 					// The glide starts after the change's layout, before its paint: seen from the next frame's callback.
 					if (cur && open && frames++ < 3) open.glide ||= gliding(cur);
 					if (cur && open && open.lit === null) open.lit = lit(cur);
@@ -84,6 +110,13 @@ test('#3678: each sung line starts unlit, and the stack glides to it', async ({ 
 		expect(c.lit!, `"${c.text}" lit at its start`).toBeLessThan(0.05);
 		expect(c.glide, `"${c.text}" glides in the frame of its change`).toBe(true);
 	}
+	// Each line sung through to the next change, a two-row one among them: no row wiped through falls back unlit.
+	const sung = seen.slice(0, -1);
+	expect(
+		sung.some((c) => c.rows === 2),
+		'a two-row line sung through'
+	).toBe(true);
+	for (const c of sung) expect(c.fell, `"${c.text}": a passed row in a frame before the change`).toBeNull();
 });
 
 test('#3678: under reduced motion the stack moves at once', async ({ world, browser }) => {
