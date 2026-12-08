@@ -7,7 +7,6 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
 import { GET as failuresGET } from '$routes/api/admin/metrics/failures/+server';
-import { GET as oldMetricsGET } from '$routes/api/metrics/+server';
 import type { ApiOk, FailurePage, Metrics } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -239,5 +238,4 @@ test('guests get no metrics at all', async () => {
 	boot(LEDGER());
 	expect((await call(metricsGET, guest, '/api/admin/metrics')).status).toBe(401);
 	expect((await call(failuresGET, guest, '/api/admin/metrics/failures')).status).toBe(401);
-	expect((await call(oldMetricsGET, guest, '/api/metrics')).status).toBe(401);
 });

@@ -2,7 +2,7 @@
 // the worker redials after 1 s, so its new socket's hello can land before the old socket's close. close() was
 // keyed by workerId alone: the STALE socket's close deleted the LIVE worker, heartbeats could not bring it back
 // (registry.heartbeat is a no-op for an unknown id), nothing dispatched, and every job failed `unservable` at
-// 120 s. The registry is only readable through /api/metrics, a SvelteKit route, hence a probe on the built app.
+// 120 s. The registry is read through /api/admin/workers, a SvelteKit route, hence a probe on the built app.
 import { test, expect } from '../../world/fixtures';
 import { WebSocket } from 'ws';
 
@@ -20,7 +20,9 @@ async function openWorker(baseURL: string, token: string | null): Promise<WebSoc
 
 test('a stale worker socket closing after a reconnect does not deregister the live worker', async ({ world }) => {
 	const registered = async (): Promise<string[]> =>
-		(await (await world.hostGet('/api/metrics')).json()).workers.map((w: { workerId: string }) => w.workerId);
+		((await (await world.hostGet('/api/admin/workers')).json()).data as { id: string; status: string }[])
+			.filter((w) => w.status !== 'offline')
+			.map((w) => w.id);
 
 	const old = await openWorker(world.baseURL, world.core.workerToken());
 	old.send(JSON.stringify(HELLO));

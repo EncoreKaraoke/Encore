@@ -270,7 +270,7 @@ describe('the ledger is observability, never a failure mode', () => {
 	});
 });
 
-// `AttemptLedger.allFinished` is gone: `finishedSince` + `countFinished` replaced it, and its bare-row-count
+// `AttemptLedger.allFinished` is gone: `finishedSince` replaced it, and its bare-row-count
 // semantics are measurably wrong (a straddling process reports complete with an understated span). A public
 // method on an exported class is invisible to the unused-EXPORT sweep, so only this scan catches its return.
 describe('the removed row-count window stays removed', () => {
@@ -280,9 +280,8 @@ describe('the removed row-count window stays removed', () => {
 		expect(SRC).not.toMatch(/\ballFinished\b/);
 	});
 
-	it('still exposes its window-based replacements (not vacuous — a rename or empty read reds here)', () => {
+	it('still exposes its window-based replacement (not vacuous — a rename or empty read reds here)', () => {
 		expect(SRC).toMatch(/\bfinishedSince\b/);
-		expect(SRC).toMatch(/\bcountFinished\b/);
 	});
 });
 

@@ -1,6 +1,6 @@
 """Seconds per stage of each running job, for `job:complete`'s `stages` (#1357).
 
-Core stores them on the attempt and the host speed page shows them (`perStage`, the song's history). The step
+Core stores them on the attempt; the admin metrics' "Inside each step" shows them. The step
 wrappers (`dbos_align`, `dbos_stems`) time each step they actually run, so a step a resumed workflow replays
 from its checkpoint costs nothing and reports nothing. A step that runs more than once in a job (the timing
 ladder's `time_text`) is one stage, its runs summed. Timed in the step layer, never in a workflow body, which

@@ -136,8 +136,8 @@ export class AttemptLedger {
 		return this.#findOpen(jobId) ?? null;
 	}
 
-	/** A TIME window, not a row-count cap, so the caller can pair `sinceMs` with `perProcess` to flag a
-	 *  boundary-straddling process `clipped` rather than understate its span from surviving rows. */
+	/** A TIME window, not a row-count cap, so a pick that began before `sinceMs` can be left out (`readySongs`)
+	 *  rather than understated from its surviving rows. */
 	finishedSince(sinceMs: number, limit = 20_000): JobAttempt[] {
 		return this.#db
 			.select()
@@ -194,16 +194,6 @@ export class AttemptLedger {
 			.orderBy(desc(jobAttempts.finishedAt))
 			.limit(limit)
 			.all();
-	}
-
-	/** The honest denominator behind a windowed sample. */
-	countFinished(): number {
-		const row = this.#db
-			.select({ n: sql<number>`count(*)` })
-			.from(jobAttempts)
-			.where(isNotNull(jobAttempts.outcome))
-			.all();
-		return row[0]?.n ?? 0;
 	}
 
 	/** Deletes sealed attempts finished before `beforeMs`; an open attempt is never touched. */

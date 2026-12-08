@@ -154,7 +154,8 @@ export function workerView(
 		does: workerDoes(caps, storedSettings(row.settings).off, settings),
 		differs: overrideCount(storedSettings(row.settings).overrides),
 		version: session?.version ?? hello.version,
-		...(session?.catalogue ? { catalogue: session.catalogue } : {})
+		...(session?.catalogue ? { catalogue: session.catalogue } : {}),
+		...(session?.profile ? { profile: session.profile } : {})
 	};
 }
 

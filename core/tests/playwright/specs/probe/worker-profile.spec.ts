@@ -1,5 +1,5 @@
-// A WORKER'S RESOLVED PROFILE LEAVES THE SERVER. `/api/metrics` builds its worker list field by field, so a field
-// added to `WorkerSession` never leaves the server unless the route names it, and a shot fixture injects it anyway.
+// A WORKER'S RESOLVED PROFILE LEAVES THE SERVER. `/api/admin/workers` builds each worker field by field, so a field
+// added to `WorkerSession` never leaves the server unless the view names it, and a shot fixture injects it anyway.
 // This probe sends a real hello to a built core and reads the live endpoints, no fixture. The old /metrics page that
 // drew the profile went with ENC-ADMA-090; A-23's By worker table reads attempts, not the live profile, so the live
 // half is read at the API. A song's history is A-24's, which shows each try's device and threads.
@@ -28,7 +28,7 @@ const HELLO = {
 	...PROFILE
 };
 
-test('the profile a worker sends in hello is on /api/metrics', async ({ world }) => {
+test('the profile a worker sends in hello is on /api/admin/workers', async ({ world }) => {
 	const token = encodeURIComponent(world.core.workerToken() ?? '');
 	const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=worker&token=${token}`);
 	await new Promise((resolve, reject) => {
@@ -38,7 +38,7 @@ test('the profile a worker sends in hello is on /api/metrics', async ({ world })
 	ws.send(JSON.stringify(HELLO));
 	try {
 		await expect
-			.poll(async () => (await (await world.hostGet('/api/metrics')).json()).workers[0]?.profile)
+			.poll(async () => (await (await world.hostGet('/api/admin/workers')).json()).data[0]?.profile)
 			.toEqual({ ...PROFILE, concurrency: 1 });
 	} finally {
 		ws.close();

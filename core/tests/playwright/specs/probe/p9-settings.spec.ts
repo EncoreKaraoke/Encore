@@ -17,7 +17,7 @@
 //
 // SECTION 7 IS THE BLAST RADIUS. p9's security section reported the guest-is-a-host findings; proposal 30 closed
 // them, so they are asserted CLOSED here: a joined guest cannot write the Server settings (the party ones are
-// anyone's since proposal 30 v2's settings split) or read /api/metrics past its guest view (#1586), a page on
+// anyone's since proposal 30 v2's settings split) or read the admin's metrics (#1586), a page on
 // another site cannot write or open a socket, and a role=worker socket without core's token (the one core makes
 // on first boot, #1196) is refused. Every settings write elsewhere goes through the
 // host key (`hostCookie`), which is what the boot link hands the host.
@@ -593,15 +593,11 @@ test('the operator JSON is the host only, and the worker socket is open by desig
 	// routes included; the admin reads them.
 	const guestCookie = await joinAs(world.baseURL, 'MetricsGuest');
 	const adminCookie = await hostCookie(world.baseURL);
-	for (const path of ['/api/metrics', '/api/metrics?format=csv', '/api/admin/metrics', '/api/admin/metrics/failures']) {
+	for (const path of ['/api/admin/metrics', '/api/admin/metrics.csv', '/api/admin/metrics/failures']) {
 		expect((await api(world.baseURL, 'GET', path)).status, `${path}, no cookie`).toBe(401);
 		expect((await api(world.baseURL, 'GET', path, { cookie: guestCookie })).status, `${path}, a guest`).toBe(403);
 		expect((await api(world.baseURL, 'GET', path, { cookie: adminCookie })).status, `${path}, the admin`).toBe(200);
 	}
-	const adminView = (await api(world.baseURL, 'GET', '/api/metrics', { cookie: adminCookie })).body as {
-		host: boolean;
-	};
-	expect(adminView.host, 'routes/api/metrics/+server.ts').toBe(true);
 
 	// (b) /api/audit/[mediaId]: the attempt history and its errors are the host's; anyone gets the catalog row.
 	const someone = await world.awaitDemoTrack('caroline');
@@ -681,22 +677,21 @@ function rawRequest(
 
 // Every spelling of a gated path a browser or a client can send: percent-encoded letters and slashes, double
 // encoding, mixed case, a trailing slash, an empty segment and dot segments.
-// /api/metrics answers anyone with the guest view (#1586), so for it the gate is what a non-host reading leaves out.
 const METRICS_SPELLINGS = [
-	'/api/metrics',
-	'/api/%6Detrics',
-	'/%61pi/metrics',
-	'/api/metric%73',
-	'/api/%6detrics',
-	'/API/metrics',
-	'/api/metrics/',
-	'/api//metrics',
-	'/api/./metrics',
-	'/api/x/../metrics',
-	'/api%2Fmetrics',
-	'/api/%256Detrics'
+	'/api/admin/metrics',
+	'/api/admin/%6Detrics',
+	'/%61pi/admin/metrics',
+	'/api/admin/metric%73',
+	'/api/%61dmin/metrics',
+	'/API/admin/metrics',
+	'/api/admin/metrics/',
+	'/api/admin//metrics',
+	'/api/admin/./metrics',
+	'/api/x/../admin/metrics',
+	'/api%2Fadmin%2Fmetrics',
+	'/api/admin/%256Detrics'
 ];
-const CSV_SPELLINGS = ['/api/metrics?format=csv', '/api/%6Detrics?format=csv', '/api/metrics/?format=csv'];
+const CSV_SPELLINGS = ['/api/admin/metrics.csv', '/api/admin/%6Detrics.csv', '/api/%61dmin/metrics.csv'];
 const PAGE_SPELLINGS = [
 	'/admin/metrics/m1',
 	'/%61dmin/metrics/m1',
@@ -724,7 +719,8 @@ test('no spelling of a gated path reaches it without the host key', async ({ wor
 		const headers: Record<string, string> = cookie ? { cookie } : {};
 		for (const path of METRICS_SPELLINGS) {
 			const r = await rawRequest(world.baseURL, 'GET', path, headers);
-			expect(r.text, `${who} GET ${path} got the host's reading`).not.toContain('"host":true');
+			expect(r.status, `${who} GET ${path}`).not.toBe(200);
+			expect(r.text, `${who} GET ${path} got the admin's reading`).not.toContain('"overview"');
 		}
 		for (const path of CSV_SPELLINGS) {
 			const r = await rawRequest(world.baseURL, 'GET', path, headers);
@@ -742,8 +738,10 @@ test('no spelling of a gated path reaches it without the host key', async ({ wor
 		}
 	}
 	// The host still gets the real thing, so the refusals above are the gate and not a broken route.
-	expect((await rawRequest(world.baseURL, 'GET', '/api/%6Detrics', { cookie: host })).text).toContain('"host":true');
-	expect((await rawRequest(world.baseURL, 'GET', '/api/metrics?format=csv', { cookie: host })).status).toBe(200);
+	expect((await rawRequest(world.baseURL, 'GET', '/api/admin/%6Detrics', { cookie: host })).text).toContain(
+		'"overview"'
+	);
+	expect((await rawRequest(world.baseURL, 'GET', '/api/admin/metrics.csv', { cookie: host })).status).toBe(200);
 	expect((await rawRequest(world.baseURL, 'GET', '/api/admin/library/%73izes', { cookie: host })).text).toContain(
 		'totalBytes'
 	);
@@ -767,7 +765,6 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		['PUT', '/api/admin/library/nope/keep', '{"kept":true}'],
 		['DELETE', '/api/admin/library/nope', ''],
 		['POST', '/api/admin/library/nope/restore', '{"undo":"x"}'],
-		['POST', '/api/admin/library/bulk', '{"action":"delete","mediaIds":["nope"]}'],
 		['POST', '/api/admin/library/nope/remake', '{}'],
 		['POST', '/api/admin/library/rescan', '{}'],
 		['POST', '/api/admin/library/merge', '{"keepId":"nope","dropId":"nope2"}'],
@@ -825,9 +822,7 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	// The song is in the path (D-15 B9); the refusal comes before any lookup, so any id shows it.
 	['POST', '/api/admin/library/a-song/remake', () => JSON.stringify({ using: 'best' })],
 	['POST', '/api/admin/library/merge', (id) => JSON.stringify({ keepId: id, dropId: id })],
-	['POST', '/api/admin/library/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })],
-	['POST', '/api/admin/library/bulk', (id) => JSON.stringify({ action: 'delete', mediaIds: [id] })],
-	['POST', '/api/admin/library/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })]
+	['POST', '/api/admin/library/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })]
 ];
 
 // D-03/D-46: `/api/admin/*` answers 401 with no session and 403 admin_only to a joined guest, and the router's

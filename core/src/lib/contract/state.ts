@@ -2,7 +2,7 @@
 // D-items it names). Types only.
 
 import type { NoticeWireKey } from './notices';
-import type { WorkerCatalogue } from './core/events';
+import type { WorkerCatalogue, WorkerProfile } from './core/events';
 import type { ReactionKind } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 import type { RoomSettings } from './settings';
@@ -578,6 +578,8 @@ export interface Worker {
 	version: string;
 	/** What it reported it can run (D-15 B4), while it is connected and once its catalogue has landed. */
 	catalogue?: WorkerCatalogue;
+	/** The settings it resolved and sent in hello, while it is connected. */
+	profile?: WorkerProfile;
 	/** D-45: its last "Test this worker" run. shortcut: typed for the client; the server sends it once D-15 B8 lands. */
 	lastTest?: LastTest;
 }
