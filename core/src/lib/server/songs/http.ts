@@ -1,8 +1,11 @@
 // What D-36's three handlers share: the joined caller from the session, `private, no-store` on every answer, the
-// search cap, and a 500 that names no detail.
-import { isHttpError, json, type Cookies } from '@sveltejs/kit';
-import { getApp, type EncoreApp } from '../app';
+// search cap, and a 500 that names no detail (withCaller, #3839).
+import { json } from '@sveltejs/kit';
+import type { EncoreApp } from '../app';
+import { apiFail } from '../http/api';
+import { withCaller, type CallerEvent } from '../http/with-caller';
 import { callerOf, type Caller } from './catalog';
+import type { ErrorCode } from '../../contract';
 
 /** D-36: more than this many searches in 10 s from one singer is `429 rate_limited`. */
 const SEARCHES_PER_WINDOW = 20;
@@ -12,11 +15,8 @@ const searches = new WeakMap<object, Map<string, number[]>>();
 const NO_STORE = { 'cache-control': 'private, no-store' };
 
 export const ok = <T>(data: T) => json({ ok: true, data }, { headers: NO_STORE });
-export const fail = (status: number, code: string, headers: Record<string, string> = {}) =>
-	json(
-		{ ok: false, code, retryable: status === 429 || status >= 500 },
-		{ status, headers: { ...NO_STORE, ...headers } }
-	);
+export const fail = (status: number, code: ErrorCode, headers: Record<string, string> = {}) =>
+	apiFail(status, code, status === 429 || status >= 500, { ...NO_STORE, ...headers });
 
 /** Counts one search for this singer; false past 20 in 10 s. */
 export function takeSearch(app: EncoreApp, singerId: string): boolean {
@@ -29,24 +29,10 @@ export function takeSearch(app: EncoreApp, singerId: string): boolean {
 	return true;
 }
 
-interface Event {
-	cookies: Cookies;
-	request: Request;
-	url: URL;
-}
-
-export async function asCaller(
-	event: Event,
+export function asCaller(
+	event: CallerEvent,
 	fn: (app: EncoreApp, caller: Caller) => Response | Promise<Response>
 ): Promise<Response> {
-	try {
-		const app = getApp();
-		const caller = callerOf(app, event.cookies, event);
-		if (!caller) return fail(401, 'not_joined');
-		return await fn(app, caller);
-	} catch (err) {
-		if (isHttpError(err)) throw err;
-		console.error(`[core] songs: ${(err as Error).name}`);
-		return fail(500, 'internal');
-	}
+	const who = (app: EncoreApp, e: CallerEvent) => callerOf(app, e.cookies, e);
+	return withCaller(event, { tag: 'songs', who, headers: NO_STORE }, fn);
 }

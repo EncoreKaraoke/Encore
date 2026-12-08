@@ -6,6 +6,7 @@ import type { ApiError, ErrorCode } from '$lib/contract';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { hostByTokens } from '$lib/server/host-check';
+import { apiFail } from '$lib/server/http/api';
 import { signInHref } from '$lib/admin/next';
 
 /** The admin key's own session, without the admin-account path: only a key holder may turn that flag on. */
@@ -50,11 +51,9 @@ export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
 	return new Response(JSON.stringify(body), { status: guest ? 403 : 401, headers });
 }
 
-/** An `ApiError` reply (03 §1.3) for the `/api/admin/*` handlers. */
-export function apiError(status: number, code: ErrorCode, detail?: Record<string, string>): Response {
-	const body: ApiError = { ok: false, code, retryable: false, ...(detail && { detail }) };
-	return Response.json(body, { status });
-}
+/** An `ApiError` reply (03 §1.3) for the `/api/admin/*` handlers: apiFail, never retryable (#3839). */
+export const apiError = (status: number, code: ErrorCode, detail?: Record<string, string>): Response =>
+	apiFail(status, code, false, undefined, detail);
 
 const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
 	400: 'bad_request',

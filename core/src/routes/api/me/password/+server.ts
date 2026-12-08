@@ -5,13 +5,13 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { BUCKET_REFILL_MS, changeLogin, clientAddress, LoginGuard } from '$lib/server/people/accounts';
+import { takeWrite } from '$lib/server/http/with-caller';
+import { BUCKET_REFILL_MS, changeLogin, clientAddress } from '$lib/server/people/accounts';
 import { keptCaller, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
 import { meFor } from '$lib/server/singers/me';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
-// 03's write cap: 10 a minute per singer, one back every 6 s, on top of the log-in's own address bucket.
-const writes = new LoginGuard();
+// 03's write cap on the one shared bucket (#3839), on top of the log-in's own address bucket.
 const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 
 export const PUT: RequestHandler = async (event) => {
@@ -20,7 +20,7 @@ export const PUT: RequestHandler = async (event) => {
 	const req = { request, url };
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me) return apiFail(401, 'not_joined');
-	if (!writes.take(me.id, app.now())) return apiFail(429, 'rate_limited', true, retry);
+	if (!takeWrite(me.id, app.now())) return apiFail(429, 'rate_limited', true, retry);
 	const caller = keptCaller(app, cookies, req);
 	if (!caller) return apiFail(403, 'forbidden');
 	const body = await readJsonBody(request);

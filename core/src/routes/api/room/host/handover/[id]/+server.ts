@@ -4,5 +4,5 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { hostWrite } from '$lib/server/rooms/host-http';
 import { cancelInvite } from '$lib/server/rooms/handover';
 
-export const DELETE: RequestHandler = ({ cookies, params }) =>
-	hostWrite(cookies, (app, singerId) => cancelInvite(app, singerId, params.id ?? ''));
+export const DELETE: RequestHandler = (event) =>
+	hostWrite(event, (app, singerId) => cancelInvite(app, singerId, event.params.id ?? ''));

@@ -5,5 +5,5 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { hostWrite } from '$lib/server/rooms/host-http';
 import { setLocks } from '$lib/server/rooms/host-service';
 
-export const PUT: RequestHandler = ({ cookies, request }) =>
-	hostWrite(cookies, async (app, singerId) => setLocks(app, singerId, await readJsonBody(request)));
+export const PUT: RequestHandler = (event) =>
+	hostWrite(event, async (app, singerId) => setLocks(app, singerId, await readJsonBody(event.request)));

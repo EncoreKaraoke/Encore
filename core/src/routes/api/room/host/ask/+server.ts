@@ -6,5 +6,5 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { hostWrite } from '$lib/server/rooms/host-http';
 import { askHost } from '$lib/server/rooms/host-service';
 
-export const POST: RequestHandler = ({ cookies, request }) =>
-	hostWrite(cookies, async (app, singerId) => askHost(app, singerId, (await readJsonBody(request)).control));
+export const POST: RequestHandler = (event) =>
+	hostWrite(event, async (app, singerId) => askHost(app, singerId, (await readJsonBody(event.request)).control));

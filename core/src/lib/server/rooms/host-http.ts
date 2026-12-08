@@ -1,22 +1,18 @@
 // What every /api/room/host* write shares (D-02, D-40): the joined singer from the session, the 20-a-minute host write
-// cap, and the 03 §1.3 envelope for the answer.
-import type { Cookies } from '@sveltejs/kit';
-import { getApp, type EncoreApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
-import { takeHostWrite, type HostResult } from './host-service';
+// cap, the 03 §1.3 envelope for the answer, and a throw answered `500 internal` (withCaller, #3839).
+import type { EncoreApp } from '$lib/server/app';
+import { joinedSingerId } from '$lib/server/host-gate';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { withCaller, type CallerEvent } from '$lib/server/http/with-caller';
+import type { HostResult } from './host-service';
 
-export async function hostWrite<T>(
-	cookies: Pick<Cookies, 'get'>,
+export function hostWrite<T>(
+	event: CallerEvent,
 	fn: (app: EncoreApp, singerId: string) => HostResult<T> | Promise<HostResult<T>>
 ): Promise<Response> {
-	const singerId = joinedSingerId(cookies);
-	if (!singerId) return apiError(401, 'not_joined');
-	const app = getApp();
-	if (!takeHostWrite(app, singerId))
-		return Response.json(
-			{ ok: false, code: 'rate_limited', retryable: true },
-			{ status: 429, headers: { 'Retry-After': '60' } }
-		);
-	const r = await fn(app, singerId);
-	return r.ok ? Response.json({ ok: true, data: r.data }) : apiError(r.status, r.code, r.detail);
+	const who = (_: EncoreApp, e: CallerEvent) => joinedSingerId(e.cookies) ?? null;
+	return withCaller(event, { tag: 'host', who, cap: 'host', writer: (id) => id }, async (app, singerId) => {
+		const r = await fn(app, singerId);
+		return r.ok ? apiOk(r.data) : apiFail(r.status, r.code, false, undefined, r.detail);
+	});
 }

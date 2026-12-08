@@ -6,11 +6,12 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { hostWrite } from '$lib/server/rooms/host-http';
 import { stopHost, takeHost } from '$lib/server/rooms/host-service';
 
-export const POST: RequestHandler = ({ cookies, request }) =>
-	hostWrite(cookies, async (app, singerId) => {
+export const POST: RequestHandler = (event) =>
+	hostWrite(event, async (app, singerId) => {
 		// An empty body is a plain Take host.
+		const { request } = event;
 		const body = request?.headers.get('content-type') ? await readJsonBody(request) : {};
 		return takeHost(app, singerId, body.restore);
 	});
 
-export const DELETE: RequestHandler = ({ cookies }) => hostWrite(cookies, (app, singerId) => stopHost(app, singerId));
+export const DELETE: RequestHandler = (event) => hostWrite(event, (app, singerId) => stopHost(app, singerId));
