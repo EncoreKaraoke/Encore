@@ -1,10 +1,21 @@
 // G-24 §3.3 Singing, the pure parts: which lyric line the card shows. The phone follows the server's playhead
 // (`playheadSec`, D-37) and reads the turn's `LyricDoc`, the same lines the TV shows (D-47); it never reads beat data
 // on the singer's own phone (AR-41).
-import type { LyricLine } from '$lib/contract/state';
+import type { LyricDoc, LyricLine } from '$lib/contract/state';
+import { request } from '$lib/party/api';
 
 /** The turn's lyrics, as the TV reads them: each line with its duet part for this turn (D-47). */
 export const turnLyricsUrl = (turnId: string): string => `/api/tv/turns/${encodeURIComponent(turnId)}/lyrics`;
+
+/** The turn's lines through the typed client; any failure is none ("No lyrics"), and it never throws (#4006). */
+export async function turnLyrics(
+	turnId: string,
+	signal: AbortSignal,
+	fetchFn: typeof fetch = fetch
+): Promise<LyricLine[]> {
+	const res = await request<LyricDoc>(turnLyricsUrl(turnId), { method: 'GET', signal }, fetchFn);
+	return res.ok ? (res.data?.lines ?? []) : [];
+}
 
 export interface LyricAt {
 	/** The line being sung, or null before the first. */

@@ -7,7 +7,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
-	import type { Cheers, LyricDoc, LyricLine, Now } from '$lib/contract/state';
+	import type { Cheers, LyricLine, Now } from '$lib/contract/state';
 	import type { PersonView, SongView } from '$lib/party/types';
 	import { Button } from '$lib/components/ui/button';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -23,7 +23,7 @@
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import TurnLyric from './TurnLyric.svelte';
-	import { lyricAt, turnLyricsUrl } from './singing';
+	import { lyricAt, turnLyrics } from './singing';
 	import { playheadSec } from '$lib/playhead';
 	import { party } from '$lib/party/store.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -63,12 +63,9 @@
 		lines = has ? null : [];
 		if (!has) return;
 		const ctl = new AbortController();
-		void fetch(turnLyricsUrl(id), { signal: ctl.signal })
-			.then((r) => (r.ok ? (r.json() as Promise<LyricDoc>) : null))
-			.then((doc) => (lines = doc?.lines ?? []))
-			.catch(() => {
-				if (!ctl.signal.aborted) lines = [];
-			});
+		void turnLyrics(id, ctl.signal).then((got) => {
+			if (!ctl.signal.aborted) lines = got;
+		});
 		return () => ctl.abort();
 	});
 	const lyric = $derived(lyricAt(lines ?? [], sec));
