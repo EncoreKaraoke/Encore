@@ -510,11 +510,7 @@ export function getApp(): EncoreApp {
 		onTick: reaperTick(() => app),
 		// A reaper-killed process reaches terminal `failed` without the worker reporting it, so it never hits worker-hub's onFailed. The SAME shared epilogue must run here, or the phone stays pinned on the processing percentage forever.
 		// THE SINKS COME FROM THE HUB, not a bag built here. This call site used to pass `{ broadcast, mediaById }` and no `persist`, so a reaper-killed process settled its stem gate IN MEMORY ONLY while the stored row kept saying 'queued' — and `hydrateMediaCatalog` then won at the next boot, resurrecting the stranding the settle exists to prevent (repaired only incidentally, one boot later still, by `reconcileStrandedGates`). `TerminalFailureDeps.persist` is optional in the TYPE and required for durability, which is exactly the mistake a second assembly site invites; `WorkerHub.terminalFailureSinks()` is the one bag.
-		onFailed: (job) => reportTerminalFailure(job, 'reaper', workerHub.terminalFailureSinks()),
-		// The PUSH half of the ownership guard. A worker may be 40 minutes into a separation when its lease
-		// expires; without this it finishes and publishes over whoever the job was reassigned to, and the last
-		// writer wins with no error anywhere.
-		onRevoked: (jobId, workerId, reason) => workerHub.revoke(jobId, workerId, reason)
+		onFailed: (job) => reportTerminalFailure(job, 'reaper', workerHub.terminalFailureSinks())
 	});
 
 	app = {
@@ -649,7 +645,7 @@ export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: s
 	const out = deleteMediaEntirely(mediaId, {
 		hub: serverHub(app, actorSingerId),
 		media: app.media,
-		cancel: { jobs: app.jobs, toWorker: app.toWorker, now: app.now }
+		cancel: { jobs: app.jobs, now: app.now }
 	});
 	// D-46: a deleted song's open lyrics reports close with it, a merge's dropped song included (#3908).
 	if (out.deleted) app.lyricsReports.closeForMedia(mediaId, 'fixed', 'admin:delete', app.now());
@@ -738,7 +734,6 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		onEntryRemoved: (mediaId: string, remainingEntries: QueueEntry[]) =>
 			cancelJobsForMedia(mediaId, {
 				jobs: app.jobs,
-				toWorker: app.toWorker,
 				remainingEntries,
 				now: app.now,
 				mediaById: app.mediaById,

@@ -29,7 +29,22 @@ const processingMedia = (id: string): Media => ({
 	stemStatus: 'queued'
 });
 
-/** A capturing toWorker sink + the deps the helper needs, with an empty post-remove queue by default.
+/** The frames a WorkerHub on `jobs` sends: the hub wires the repository's revoke hook (#3845), as app.ts builds it. */
+function workerSink(jobs: JobRepository) {
+	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
+	new WorkerHub({
+		queueEntries: () => [],
+		jobs,
+		registry: new WorkerRegistry(),
+		mediaById: new Map(),
+		toWorker: (workerId, cmd) => sent.push({ workerId, cmd }),
+		broadcast: () => {},
+		now: () => T0
+	});
+	return sent;
+}
+
+/** The worker sink + the deps the helper needs, with an empty post-remove queue by default.
  *  Also wires a media catalog + a broadcast sink so the settle-and-notify half of a cancel can be
  *  asserted; the mediaById defaults to one processing entry for `m1`. */
 function cancelDeps(
@@ -37,7 +52,7 @@ function cancelDeps(
 	remainingEntries: QueueEntry[] = [],
 	mediaById: Map<string, Media> = new Map([['m1', processingMedia('m1')]])
 ) {
-	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
+	const sent = workerSink(jobs);
 	const broadcasts: ServerEvent[] = [];
 	return {
 		sent,
@@ -45,7 +60,6 @@ function cancelDeps(
 		mediaById,
 		deps: {
 			jobs,
-			toWorker: (workerId: string, cmd: WorkerCommand) => sent.push({ workerId, cmd }),
 			remainingEntries,
 			now: () => T0 + 1000,
 			mediaById,
@@ -236,7 +250,7 @@ const removeCmd = (id: string, _singerId: string): ClientCommand => ({
 
 function hubHarness(jobs: JobRepository, actorSingerId: string) {
 	const state = new AuthoritativeState();
-	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
+	const sent = workerSink(jobs);
 	const deps: HubDeps = {
 		state,
 		publish: () => {},
@@ -246,7 +260,6 @@ function hubHarness(jobs: JobRepository, actorSingerId: string) {
 		onEntryRemoved: (mediaId, remainingEntries) =>
 			cancelJobsForMedia(mediaId, {
 				jobs,
-				toWorker: (w, c) => sent.push({ workerId: w, cmd: c }),
 				remainingEntries,
 				now: () => T0 + 1000
 			})

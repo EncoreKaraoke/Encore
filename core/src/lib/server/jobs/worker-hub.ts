@@ -9,6 +9,7 @@ import type {
 	MediaStatus,
 	Media,
 	Job,
+	JobEvent,
 	JobType,
 	MediaStoreConfig,
 	ProcessSettings,
@@ -20,7 +21,7 @@ import { capText, isWaiting, workerCatalogue, workerNotes } from '../../contract
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
 import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
-import { OUTSTANDING_CHAIN, type JobRepository } from './repository';
+import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptFacts, AttemptLedger } from './attempts';
 import { WorkerRegistry, laneOf, workerLanes, type WorkerSession } from './registry';
@@ -74,6 +75,15 @@ import {
 } from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
+
+/** What a worker is told when core takes its job (#3845): a cancel is `job:cancel`, anything else `job:revoked`,
+ *  with the reasons the reaper always sent. */
+export function revokeFrame(held: Job, event: JobEvent): WorkerCommand {
+	if (event === 'CANCEL') return { type: 'job:cancel', jobId: held.id, reason: 'cancelled' };
+	const expired = held.status === 'assigned' ? 'ack-timeout' : 'progress-lease-expired';
+	const reason = event === 'RECOVER' ? 'core restarted' : event === 'LEASE_EXPIRED' ? expired : 'failed';
+	return { type: 'job:revoked', jobId: held.id, reason };
+}
 
 /** The stem files a song names now. */
 function stemRefsOf(m: Media | undefined): string[] {
@@ -473,6 +483,9 @@ export class WorkerHub {
 		// Slot release is EVENT-keyed and covers REJECT/COMPLETE only; FAIL releases explicitly at its
 		// own call site (#onFailed). See docs/SERVER.md#idempotency-and-the-process-cap.
 		this.#d.jobs.setSlotReleaseHook((workerId, jobType) => this.#d.registry.releaseSlot(workerId, laneOf(jobType)));
+		// The PUSH half of the ownership guard, for every path that takes a job from its worker (#3845): the worker may
+		// be 40 minutes into a separation and must stop it and not publish.
+		this.#d.jobs.setRevokeHook((held, event) => this.#d.toWorker(held.workerId!, revokeFrame(held, event)));
 		// Boot counts as a loss: nothing is connected yet. Armed directly, not via #reviewVerdicts, because app.ts's
 		// settings sink is not wired until the hub is constructed.
 		this.#armGrace('canMake');
@@ -587,12 +600,6 @@ export class WorkerHub {
 			else revoked.push(jobId);
 		}
 		this.#d.toWorker(msg.workerId, { type: 'job:claim-ack', owned, revoked, unknown });
-	}
-
-	/** The PUSH half: tell a worker a job stopped being theirs, the moment it happens. */
-	revoke(jobId: string, workerId: string | null | undefined, reason: string): void {
-		if (!workerId) return;
-		this.#d.toWorker(workerId, { type: 'job:revoked', jobId, reason });
 	}
 
 	/** The trail to persist: the streamed frames when there are any, else whatever the completion carried.
@@ -966,17 +973,10 @@ export class WorkerHub {
 		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return;
 		const hungSec = this.#hungSec(job);
 		if (hungSec != null) {
-			// Read like the reaper: revoke first, so the worker stops the engine (`_stop`) for a job no longer its.
-			this.revoke(job.id, msg.workerId, 'failed');
 			// Not retryable: the next attempt runs the same engine on the same song, and each would hang to its own
-			// 1 h wall clock before the guest hears "didn't work".
-			this.#onFailed({
-				type: 'job:failed',
-				workerId: msg.workerId,
-				jobId: msg.jobId,
-				error: `took far longer than usual (${Math.round(hungSec)}s) — stopped as hung`,
-				retryable: false
-			});
+			// 1 h wall clock before the guest hears "didn't work". Core's fail, so the revoke hook stops the engine.
+			const error = `took far longer than usual (${Math.round(hungSec)}s) — stopped as hung`;
+			this.#onFailed({ type: 'job:failed', workerId: msg.workerId, jobId: msg.jobId, error, retryable: false }, 'core');
 			return;
 		}
 		const updated = this.#d.jobs.progress(
@@ -1084,7 +1084,8 @@ export class WorkerHub {
 			msg.jobId,
 			`instrumental measures as digital silence (${ref}) — refused rather than published as ready`,
 			this.#d.now(),
-			job.attempts + 1
+			job.attempts + 1,
+			'worker' // it reported complete: nothing left running to stop
 		);
 		console.warn(
 			`[core] refused a silent instrumental for media ${job.mediaId}: the worker reported ${ref}, ` +
@@ -1307,7 +1308,7 @@ export class WorkerHub {
 	}
 
 	/** running → requeue (retryable, attempts left) or failed (terminal). Frees the slot either way. */
-	#onFailed(msg: Extract<WorkerMessage, { type: 'job:failed' }>): void {
+	#onFailed(msg: Extract<WorkerMessage, { type: 'job:failed' }>, by: TakenBy = 'worker'): void {
 		const job = this.#d.jobs.byId(msg.jobId);
 		if (!job || job.status !== 'running' || job.workerId !== msg.workerId) return;
 		this.#unservableSince.delete(msg.jobId); // terminal or requeue — prune stale unservable tracking
@@ -1318,11 +1319,11 @@ export class WorkerHub {
 			// LEASE_EXPIRED — the reaper's dead-worker paths share those events and must not double-free a
 			// slot the registry reclaims itself. The `workerId` guard above proves this worker is alive.
 			this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
-			this.#d.jobs.requeue(msg.jobId, attempts, this.#d.now());
+			this.#d.jobs.requeue(msg.jobId, attempts, this.#d.now(), 'LEASE_EXPIRED', by);
 			this.dispatch();
 		} else {
 			this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType)); // same explicit release, same reason as above
-			const updated = this.#d.jobs.fail(msg.jobId, msg.error, this.#d.now(), attempts);
+			const updated = this.#d.jobs.fail(msg.jobId, msg.error, this.#d.now(), attempts, by);
 			// An unsettled gate makes the song unsingable forever, so all three fail paths route through
 			// this one epilogue (see reportTerminalFailure).
 			reportTerminalFailure(updated, 'worker', this.#failureSinks());

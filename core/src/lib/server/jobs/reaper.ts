@@ -13,9 +13,6 @@ export type OnReaped = () => void;
  *  process leaves its gate mid-flight forever, holding up rotation. */
 export type OnJobFailed = (job: Job) => void;
 
-/** `(jobId, workerId, reason)`. Called with the worker that HELD the job, before the transition clears it. */
-export type OnRevoked = (jobId: string, workerId: string | null, reason: string) => void;
-
 export interface ReaperOptions {
 	/** Reaper cadence; §3 says ~3s. */
 	tickMs?: number;
@@ -31,8 +28,6 @@ export interface ReaperOptions {
 	 *  this into `onReaped` would park such a job `queued` forever.
 	 *  See tests/unit/server/jobs/terminal-failure-durability.test.ts. */
 	onTick?: () => void;
-	/** Push `job:revoked` to whoever held the job. See `tick` for why it fires before the requeue. */
-	onRevoked?: OnRevoked;
 }
 
 export class JobReaper {
@@ -42,7 +37,6 @@ export class JobReaper {
 	#onReaped: OnReaped;
 	#onFailed: OnJobFailed;
 	#onTick: () => void;
-	#onRevoked: OnRevoked;
 	#timer: ReturnType<typeof setInterval> | null = null;
 
 	constructor(jobs: JobRepository, opts: ReaperOptions = {}) {
@@ -52,7 +46,6 @@ export class JobReaper {
 		this.#onReaped = opts.onReaped ?? (() => {});
 		this.#onFailed = opts.onFailed ?? (() => {});
 		this.#onTick = opts.onTick ?? (() => {});
-		this.#onRevoked = opts.onRevoked ?? (() => {});
 	}
 
 	/** One reaper pass. Returns the number of jobs changed. */
@@ -61,11 +54,7 @@ export class JobReaper {
 		const now = this.#now();
 		const actions = sweep(inflight, now);
 		for (const action of actions) {
-			// Read BEFORE the transition: a requeue clears `workerId`, so after it there is no worker left to
-			// tell. This is the PUSH half of the ownership guard — the worker may be 40 minutes into a
-			// separation and must learn the job is no longer its to publish.
-			const doomed = this.#jobs.byId(action.id);
-			this.#onRevoked(action.id, doomed?.workerId ?? null, action.kind === 'requeue' ? action.reason : 'failed');
+			// The repository's revoke hook tells the worker that held it (#3845).
 			if (action.kind === 'requeue') this.#jobs.requeue(action.id, action.attempts, now);
 			else this.#onFailed(this.#jobs.fail(action.id, action.error, now, action.attempts));
 		}
@@ -83,12 +72,9 @@ export class JobReaper {
 		// Walk the jobs the policy selected, not their ids, so each carries its own `attempts`.
 		const recovering = new Set(inflightToRecover(inflight));
 		for (const job of inflight) {
-			if (recovering.has(job.id)) {
-				// A core restart is not the worker's fault, but the job still stops being theirs — and a worker
-				// that survived the restart is still holding it.
-				this.#onRevoked(job.id, job.workerId ?? null, 'core restarted');
-				this.#jobs.requeue(job.id, job.attempts, now, 'RECOVER');
-			}
+			// No worker is connected yet, so the hook's push reaches none: a worker that survived the restart learns
+			// it from the `revoked` answer to the claim it sends on reconnect.
+			if (recovering.has(job.id)) this.#jobs.requeue(job.id, job.attempts, now, 'RECOVER');
 		}
 		if (recovering.size > 0) this.#onReaped();
 		return recovering.size;

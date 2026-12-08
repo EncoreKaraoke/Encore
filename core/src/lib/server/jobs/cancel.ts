@@ -4,14 +4,7 @@
 // Deliberately NOT wired into `leave`: an in-flight process SURVIVES a leave, because a processed
 // instrumental is a durable library asset anyone can reuse, while an explicit remove is "stop this one".
 
-import {
-	isTerminalJob,
-	type JobType,
-	type QueueEntry,
-	type WorkerCommand,
-	type ServerEvent,
-	type Media
-} from '../../contract';
+import { isTerminalJob, type JobType, type QueueEntry, type ServerEvent, type Media } from '../../contract';
 import type { JobRepository } from './repository';
 import { settleLyricsGate, settleStemsGate } from './process';
 
@@ -30,8 +23,6 @@ const PIPELINE_JOB_TYPES = Object.keys(CANCELLABLE_JOB_TYPES) as readonly JobTyp
 
 export interface CancelJobsDeps {
 	jobs: JobRepository;
-	/** Send a WorkerCommand to ONE worker session (app.toWorker). */
-	toWorker: (workerId: string, cmd: WorkerCommand) => void;
 	/** AFTER the remove. Two singers sharing a song share ONE job, so a process may only be cancelled
 	 *  when nothing left in the queue still needs that media. */
 	remainingEntries: QueueEntry[];
@@ -45,7 +36,7 @@ export interface CancelJobsDeps {
 export interface CancelResult {
 	/** Job ids moved to `canceled`. Empty when the media was still needed, or had no live process. */
 	canceled: string[];
-	/** Worker ids sent a `job:cancel` (a subset — only jobs a worker actually owns). */
+	/** Worker ids that held a cancelled job, each sent `job:cancel` by the repository's revoke hook (#3845). */
 	notifiedWorkers: string[];
 }
 
@@ -63,14 +54,9 @@ export function cancelJobsForMedia(mediaId: string, deps: CancelJobsDeps): Cance
 		// `findLive` includes `ready`, and `cancel` throws on that illegal transition, so skip it.
 		if (!job || isTerminalJob(job.status)) continue;
 
-		// Notify the worker BEFORE sealing the row: cancel() clears workerId, so afterwards there is no
-		// one left to tell. The worker frees its own slot on the next heartbeat, and a proactive release
-		// here could double-free while racing an in-flight completion.
-		if (job.workerId) {
-			deps.toWorker(job.workerId, { type: 'job:cancel', jobId: job.id, reason: 'song removed from queue' });
-			result.notifiedWorkers.push(job.workerId);
-		}
-
+		// cancel() tells the holding worker itself, before it clears workerId. The worker frees its own slot on the
+		// next heartbeat, and a proactive release here could double-free while racing an in-flight completion.
+		if (job.workerId) result.notifiedWorkers.push(job.workerId);
 		deps.jobs.cancel(job.id, deps.now());
 		result.canceled.push(job.id);
 		canceledTypes.add(jobType);
