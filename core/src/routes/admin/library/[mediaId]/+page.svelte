@@ -7,7 +7,7 @@
 	import { resolve } from '$app/paths';
 	import { songDisplay, type Media } from '$lib/contract';
 	import type { LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
-	import { madeWithLine, STATE_TAG } from '$lib/admin/library';
+	import { auditMedia, madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
@@ -83,19 +83,10 @@
 			media = undefined;
 			failed = false;
 		}
-		try {
-			const res = await fetch(`/api/audit/${encodeURIComponent(id)}`);
-			if (res.status === 404) {
-				if (id === mediaId) media = null;
-				return;
-			}
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const body = await res.json();
-			if (id !== mediaId) return;
-			media = body.media ?? null;
-		} catch {
-			if (id === mediaId && !quiet) failed = true;
-		}
+		const got = await auditMedia(id);
+		if (id !== mediaId) return;
+		if (got !== 'failed') media = got;
+		else if (!quiet) failed = true;
 	}
 
 	/** A landed save re-reads the song: a lyrics save closes its open reports (D-29), so their banners go too. */

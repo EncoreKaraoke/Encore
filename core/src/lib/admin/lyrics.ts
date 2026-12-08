@@ -7,6 +7,7 @@
  */
 import { DELETE_UNDO_MS, clampLyricsOffsetMs, type LibraryDetail, type LyricsSource } from '$lib/contract';
 import { SEP } from '$lib/copy/sep';
+import { api } from '$lib/party/api';
 
 // D-46's refusals carry `detail.reason`; these are the sentences the song page says for them.
 const REFUSAL: Record<string, string> = {
@@ -19,9 +20,9 @@ const REFUSAL: Record<string, string> = {
 };
 
 function refusalOf(reply: { detail?: { reason?: unknown; message?: unknown } }, fallback: string): string {
-	const reason = reply?.detail?.reason;
+	const reason = reply.detail?.reason;
 	const said = typeof reason === 'string' ? REFUSAL[reason] : undefined;
-	return said ?? (typeof reply?.detail?.message === 'string' ? reply.detail.message : fallback);
+	return said ?? (typeof reply.detail?.message === 'string' ? reply.detail.message : fallback);
 }
 
 const lyricsUrl = (mediaId: string) => `/api/admin/library/${encodeURIComponent(mediaId)}/lyrics`;
@@ -50,22 +51,16 @@ export class LyricsSaves {
 			this.onRefusal('The time to undo has passed');
 			return false;
 		}
-		try {
-			const res = await fetch(`${lyricsUrl(mediaId)}/undo`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ undo: undo.token })
-			});
-			if (res.ok) return true;
-			const reply = await res.json().catch(() => ({}));
-			this.onRefusal(
-				res.status === 410 ? 'The time to undo has passed' : refusalOf(reply, 'Could not change the lyrics')
-			);
-			return false;
-		} catch {
-			this.onRefusal('Could not change the lyrics — check your connection');
-			return false;
-		}
+		const res = await api.post(`${lyricsUrl(mediaId)}/undo`, { undo: undo.token });
+		if (res.ok) return true;
+		this.onRefusal(
+			res.code === 'network'
+				? 'Could not change the lyrics — check your connection'
+				: res.code === 'undo_expired'
+					? 'The time to undo has passed'
+					: refusalOf(res, 'Could not change the lyrics')
+		);
+		return false;
 	}
 
 	/** Whether this song's last save can still be undone (D-46: the same 10 s window as a delete's). */
@@ -75,24 +70,15 @@ export class LyricsSaves {
 	}
 
 	async #save(mediaId: string, body: LyricsEdit, fallback: string): Promise<boolean> {
-		try {
-			const res = await fetch(lyricsUrl(mediaId), {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
-			});
-			const reply = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				if (reply?.code === 'not_joined' || reply?.code === 'admin_only') this.onExpired();
-				else this.onRefusal(refusalOf(reply, fallback));
-				return false;
-			}
-			if (typeof reply.data?.undo === 'string') this.#undo.set(mediaId, { token: reply.data.undo, at: Date.now() });
-			return true;
-		} catch {
-			this.onRefusal(`${fallback} — check your connection`);
+		const res = await api.put<{ undo?: unknown }>(lyricsUrl(mediaId), body);
+		if (!res.ok) {
+			if (res.code === 'not_joined' || res.code === 'admin_only') this.onExpired();
+			else this.onRefusal(res.code === 'network' ? `${fallback} — check your connection` : refusalOf(res, fallback));
 			return false;
 		}
+		const token = res.data?.undo;
+		if (typeof token === 'string') this.#undo.set(mediaId, { token, at: Date.now() });
+		return true;
 	}
 }
 
