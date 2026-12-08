@@ -47,18 +47,20 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
-      # 6 shards, so each stays near 15-20 min: at 4 (about 297 tests each) they took 9, 28, 29+ and 22 min on
+      # 7 shards, so each stays under ~20 min: at 4 (about 297 tests each) they took 9, 28, 29+ and 22 min on
       # 30e00dde6. Playwright shards by test count, not time, so more shards is what evens them out. At 6, 4/6 and 6/6
       # still took 22 min on 6f16935f4, so the slowest specs (playwright.config.ts's SLOW_PROBES) run as `probe slow`
-      # and the shards skip them (PROBE_SLOW).
+      # and the shards skip them (PROBE_SLOW); 4/6 still took 22 min on b589327d7, much of it each spec's own core
+      # boot, which a spec's test times don't show.
       matrix:
         include:
-          - { name: probe 1/6, key: probe-1, slow: skip, args: --project=probe --shard=1/6 --grep-invert=@youtube }
-          - { name: probe 2/6, key: probe-2, slow: skip, args: --project=probe --shard=2/6 --grep-invert=@youtube }
-          - { name: probe 3/6, key: probe-3, slow: skip, args: --project=probe --shard=3/6 --grep-invert=@youtube }
-          - { name: probe 4/6, key: probe-4, slow: skip, args: --project=probe --shard=4/6 --grep-invert=@youtube }
-          - { name: probe 5/6, key: probe-5, slow: skip, args: --project=probe --shard=5/6 --grep-invert=@youtube }
-          - { name: probe 6/6, key: probe-6, slow: skip, args: --project=probe --shard=6/6 --grep-invert=@youtube }
+          - { name: probe 1/7, key: probe-1, slow: skip, args: --project=probe --shard=1/7 --grep-invert=@youtube }
+          - { name: probe 2/7, key: probe-2, slow: skip, args: --project=probe --shard=2/7 --grep-invert=@youtube }
+          - { name: probe 3/7, key: probe-3, slow: skip, args: --project=probe --shard=3/7 --grep-invert=@youtube }
+          - { name: probe 4/7, key: probe-4, slow: skip, args: --project=probe --shard=4/7 --grep-invert=@youtube }
+          - { name: probe 5/7, key: probe-5, slow: skip, args: --project=probe --shard=5/7 --grep-invert=@youtube }
+          - { name: probe 6/7, key: probe-6, slow: skip, args: --project=probe --shard=6/7 --grep-invert=@youtube }
+          - { name: probe 7/7, key: probe-7, slow: skip, args: --project=probe --shard=7/7 --grep-invert=@youtube }
           - { name: probe slow, key: probe-slow, slow: only, args: --project=probe --grep-invert=@youtube }
           - { name: gate:measured, key: gate-measured, args: --project=gate --project=gate-speed }
     steps:
