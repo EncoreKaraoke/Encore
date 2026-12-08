@@ -509,6 +509,12 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   so the clock always eventually runs.
 - **A grace of 0 means "no grace once your songs are done"**, never "vanish the instant your socket drops".
   Pending songs hold a singer at every setting, which is what makes the clock meaningful at all.
+- **The roster every sync carries is tonight's** (#3954, `tonightSingers` in `app.ts`): the singers who joined since
+  Start the party (`rooms.started_at`), plus any singer a turn names (its duet partner too) and any presence has a
+  record of. Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
+  their name; their row stays for history, recaps and Your nights, which read `nights`/`performances` and the
+  singers table directly. The room's order reads this same roster's sing-history, so the server and the phones
+  order alike, even for a singer adding their first turn of the night after singing earlier.
 - **Never seen means not a member.** That is what keeps a restarted server's roster empty until phones
   reconnect rather than inventing members it cannot vouch for.
 - **Away starts 60 s after the last socket closes** (D-20, `AWAY_AFTER_MS` in `realtime/presence.ts`), so a
@@ -700,12 +706,12 @@ queue and playback state was actually lost.
 `/ws?role=phone|tv` speaks the D-01 envelope (`src/lib/contract/socket.ts`, 03 §1.2). Every frame with a `t` passes
 `parseClientFrame` before any field is read.
 
-| Client sends                                | Server answers                                                                                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client sends                                         | Server answers                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hello {epoch?, rev?, viewer?}`, once per connection | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. A phone also says whose room it holds (`viewer`, the singer id or `''`); when that isn't this socket's singer (a join, or another tab's session changed the cookie), it gets one `snapshot` whatever its rev (#3901). |
-| `hb {t0?}`, every 15 s                      | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.         |
-| `resync`, on a gap                          | One `snapshot`.                                                                                                                                                                            |
-| `cmd`                                       | `reject bad_request` until each `RoomOp` lands with its D-item.                                                                                                                            |
+| `hb {t0?}`, every 15 s                               | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.                                                                                                                                                                                                                               |
+| `resync`, on a gap                                   | One `snapshot`.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `cmd`                                                | `reject bad_request` until each `RoomOp` lands with its D-item.                                                                                                                                                                                                                                                                                                                                                  |
 
 - **The payload.** A snapshot's `room` is the D-01 `RoomSnapshot` and a delta's `d` is `Delta[]`.
   `realtime/room-snapshot.ts` builds a socket's room from today's state, filling the fields later D-items own with

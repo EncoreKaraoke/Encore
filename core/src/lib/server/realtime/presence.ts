@@ -90,6 +90,11 @@ export class PresenceTracker {
 		return true;
 	}
 
+	/** Everyone it has a record of since boot: here, away or quiet, until a Leave forgets them. */
+	known(): string[] {
+		return [...this.#rec.keys()];
+	}
+
 	/** In arrival order. */
 	online(): string[] {
 		return [...this.#rec.entries()].filter(([, r]) => r.sockets > 0).map(([id]) => id);
