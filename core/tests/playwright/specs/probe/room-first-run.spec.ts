@@ -5,6 +5,7 @@
 // ready, the hard blocker) until ENCORE_PUBLIC_ORIGIN gives it one, and no maker (Making new songs is Not ready).
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
 
 const NEXT = '[data-region="next-step"]';
 const CHECKS = '[data-region="checks"]';
@@ -51,9 +52,8 @@ test.describe('previewed, blocked', () => {
 		const shots = process.env.FIRST_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/h03-blocked-390.png`, fullPage: true });
 		await expect(sam.locator(NEXT)).toHaveAttribute('data-step', 'blocked');
-		await expect(sam.locator(NEXT)).toContainText(
-			'The TV and Phones can join must be ready before guests can come in.'
-		);
+		// Lean (#3689): no reason line; the next step is "N to fix", and why is the checks' (i).
+		await expect(sam.locator(`${NEXT} [data-to-fix]`)).toHaveText(/^\s*\d+ to fix\s*$/);
 		await expect(sam.getByRole('button', { name: 'Start the party anyway' })).toHaveCount(0);
 		await expect(sam.getByRole('button', { name: /^Start the party/ })).toHaveCount(0);
 		await expect(row(sam, 'join')).toHaveAttribute('data-look', 'not-ready');
@@ -112,9 +112,7 @@ test.describe('previewed, guests can come in', () => {
 		await sam.goto('/you');
 		await openRoom(sam);
 		await expect(sam.locator(NEXT)).toHaveAttribute('data-step', 'soft', { timeout: 20_000 });
-		await expect(sam.locator(NEXT)).toContainText(
-			'The TV and joining are ready, so guests can come in. The rest can wait.'
-		);
+		await expect(sam.locator(`${NEXT} [data-to-fix]`)).toHaveText(/^\s*\d+ to fix\s*$/);
 		const shots = process.env.FIRST_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/h03-soft-390.png` });
 		const starts: string[] = [];
@@ -123,9 +121,7 @@ test.describe('previewed, guests can come in', () => {
 		// AT-12: two fast taps send one request.
 		await anyway.dblclick();
 		await expect(sam).toHaveURL(/:\d+\/$/);
-		await expect(sam.locator('[data-sonner-toast][data-removed="false"]')).toContainText(
-			"The party's on. The TV shows the join QR."
-		);
+		await expect(sam.locator('[data-sonner-toast][data-removed="false"]')).toContainText(en.toast.party.started);
 		expect(starts).toEqual(['POST']);
 		// AT-03: Back is /room in its party-on state, with no Start.
 		await sam.goBack();
