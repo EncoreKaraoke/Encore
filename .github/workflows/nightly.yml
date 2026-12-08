@@ -89,7 +89,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # gate + flow + probe in 4 shards, as probes.yml shards the probes. FUZZ_RANDOM draws a fresh seed instead
+          # gate + flow + probe in 4 shards (probes.yml: the probes alone, in 6). FUZZ_RANDOM draws a fresh seed instead
           # of replaying flow/fuzz-seeds.ts; the seed is printed before anything can fail, and a failing one prints
           # its replay line, ready to add to fuzz-seeds.ts.
           - { slice: suite-1, args: --project=gate --project=flow --project=probe --shard=1/4 }

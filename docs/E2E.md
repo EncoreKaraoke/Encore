@@ -37,7 +37,7 @@ parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
 
 ### Probes on GitHub
 
-`.github/workflows/probes.yml` runs `--project=probe` in four shards, plus `gate:measured`, on every push to `main`
+`.github/workflows/probes.yml` runs `--project=probe` in six shards, plus `gate:measured`, on every push to `main`
 (not on pull requests; `nightly.yml` runs both again each night) that changes more than docs, Markdown or the worker (its `paths-ignore`). It runs them
 in the Playwright image on an internal Docker network, as [Running in Docker](#running-in-docker) prescribes. Its
 `probes` job lists every failure by file:line in the run summary, then the flaky tests. Each shard's
