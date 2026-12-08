@@ -36,7 +36,16 @@
 	const online = $derived(party.connection === 'online');
 
 	async function setKeep(keep: boolean): Promise<void> {
-		if (data) data = await saveKeep(party.me?.singerId, keep, data);
+		if (!data) return;
+		try {
+			const now = await saveKeep(party.me?.singerId, keep, data);
+			if (now) data = now;
+		} catch (refused) {
+			// The row rolls back to `data.keep`: the server's, when the refusal could read it.
+			const truth = (refused as { truth?: MeNights | null }).truth;
+			if (truth) data = truth;
+			throw refused;
+		}
 	}
 
 	// Back (AR-42): the entry before when it is /you, else /you in this one's place.

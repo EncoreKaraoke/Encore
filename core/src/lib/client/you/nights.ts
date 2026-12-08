@@ -41,16 +41,48 @@ export function forgetNights(): void {
 	store.set(null);
 }
 
-/** G-33's switch: `PUT /api/me/nights/keep`. Keep off answered the list empty while the kept nights stayed, so Keep
- *  back on reads it again (#4018). A refusal throws, for C13's optimistic toggle to undo. */
+/** The latest switch; the one before it still sending, which the next waits on; whether a switch of this burst was
+ *  refused (#4037, the #4038 review). */
+let keepSeq = 0;
+let keepSlot: Promise<void> = Promise.resolve();
+let burstRefused = false;
+
+/** G-33's switch: `PUT /api/me/nights/keep`, one at a time: each tap's PUT waits for the one before to settle, so the
+ *  server ends on the last tap's value unless that one is refused. Keep off answered the list empty while the kept
+ *  nights stayed, so Keep back on reads it again (#4018); Keep off leaves no nights, G-29's count included. Null when a
+ *  later tap is waiting, which decides. When the last tap settles after any refusal in its burst, the list is read
+ *  once more, and that is what the page shows; a refused last tap throws it as `truth` (null when the read failed),
+ *  for C13's toggle to roll back to what the server holds. */
 export async function saveKeep(
 	singer: string | undefined,
 	keep: boolean,
 	shown: MeNights,
 	f: typeof fetch = fetch
-): Promise<MeNights> {
-	const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep }, f);
-	if (!res.ok) throw res;
-	const now = { ...shown, keep: res.data.keep };
-	return (res.data.keep && (await loadNights(singer, f))) || now;
+): Promise<MeNights | null> {
+	const seq = ++keepSeq;
+	const before = keepSlot;
+	let settled = () => {};
+	keepSlot = new Promise((done) => (settled = done));
+	await before;
+	try {
+		const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep }, f);
+		if (!res.ok) burstRefused = true;
+		if (seq !== keepSeq) return null;
+		if (burstRefused) {
+			burstRefused = false;
+			const truth = await loadNights(singer, f);
+			if (seq !== keepSeq) return null;
+			if (!res.ok) throw { ...res, truth };
+			return truth ?? { ...shown, keep: res.data.keep };
+		}
+		if (!res.ok) throw res;
+		if (!res.data.keep) {
+			if (singer) store.set({ singer, count: 0 });
+			return { ...shown, keep: false };
+		}
+		const list = await loadNights(singer, f);
+		return seq === keepSeq ? (list ?? { ...shown, keep: true }) : null;
+	} finally {
+		settled();
+	}
 }
