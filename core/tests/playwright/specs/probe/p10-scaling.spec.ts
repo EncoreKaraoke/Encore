@@ -68,7 +68,7 @@ const AA_NORMAL = 4.5;
 const AA_LARGE = 3;
 const LARGE_PX = 24;
 const LARGE_BOLD_PX = 18.66;
-/** The touch floor the measured-design gate reads out of `--tap`. MEASURED here, never asserted — see the header. */
+/** The touch floor the measured-design gate reads out of `--enc-size-tap-min`. MEASURED here, never asserted — see the header. */
 const TAP_FLOOR_PX = 44;
 
 interface Rect {
