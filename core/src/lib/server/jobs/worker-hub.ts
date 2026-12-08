@@ -365,6 +365,23 @@ export function attemptStagesJson(stages: unknown): string | undefined {
 export const WORKER_ID_MAX = 64;
 export const HELLO_MAX_BYTES = 16 * 1024;
 
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const optRef = (v: unknown) => v == null || typeof v === 'string';
+
+/** #3804: the refs a completion applies must be strings, checked before the job is readied, so a bad frame is
+ *  refused rather than half-applied. */
+function artifactsOk(a: unknown): boolean {
+	if (a == null) return true;
+	if (!isObj(a)) return false;
+	const { stems, lyrics } = a;
+	if (stems != null && !(isObj(stems) && [stems.instrumental, stems.vocals, stems.guideMix].every(optRef)))
+		return false;
+	if (lyrics == null) return true;
+	if (!isObj(lyrics) || !optRef(lyrics.uri)) return false;
+	const c = lyrics.candidates;
+	return c == null || (Array.isArray(c) && c.every((x) => isObj(x) && typeof x.ref === 'string'));
+}
+
 export function validateWorkerMessage(msg: unknown): string | null {
 	if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'malformed worker frame';
 	const m = msg as Record<string, unknown>;
@@ -423,6 +440,7 @@ export function validateWorkerMessage(msg: unknown): string | null {
 		case 'job:complete':
 			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
 			if (typeof m.mediaUri !== 'string') return 'malformed mediaUri';
+			if (!artifactsOk(m.artifacts)) return 'malformed artifacts';
 			return null;
 		case 'job:failed':
 			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
@@ -1104,6 +1122,7 @@ export class WorkerHub {
 		if (!this.#owns(job, msg) || job.status !== 'running') return; // stale
 		this.#unservableSince.delete(msg.jobId);
 		this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
+		this.#trails.delete(msg.jobId);
 		const updated = this.#d.jobs.fail(
 			msg.jobId,
 			`instrumental measures as digital silence (${ref}) — refused rather than published as ready`,
@@ -1337,6 +1356,7 @@ export class WorkerHub {
 		if (!this.#owns(job, msg) || job.status !== 'running') return;
 		this.#unservableSince.delete(msg.jobId); // terminal or requeue — prune stale unservable tracking
 		this.#unknownTo.delete(msg.jobId);
+		this.#trails.delete(msg.jobId); // the attempt closes, and its trail with it (#3805)
 		const attempts = job.attempts + 1;
 		if (msg.retryable && !attemptsExhausted(attempts, job.maxAttempts)) {
 			// Released EXPLICITLY, not via the slot-release hook, which never fires for FAIL or
@@ -1369,7 +1389,11 @@ export class WorkerHub {
 	): void {
 		const ttlSec = Math.round(UNSERVABLE_TTL_MS / 1000);
 		for (const job of queued) {
-			if (hasCapableWorker(job, workers, capabilityFor, route)) continue;
+			// Waiting for a capable worker's slot is not unservable, and the TTL counts only unbroken unservable time (#3803).
+			if (hasCapableWorker(job, workers, capabilityFor, route)) {
+				this.#unservableSince.delete(job.id);
+				continue;
+			}
 			// A remake pinned to a saved worker that is away is held for it, not failed (D-15 B9, D-46).
 			if (job.pinWorkerId && !workers.some((w) => w.workerId === job.pinWorkerId)) {
 				this.#unservableSince.delete(job.id);
@@ -1429,6 +1453,11 @@ export class WorkerHub {
 	/** Plans assignments against live capacity, then per job: assign (ack lease) + claim slot + send
 	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. */
 	dispatch(): void {
+		// Trails of jobs the reaper requeued or failed, or that were cancelled, would leak or reach the next attempt.
+		for (const id of this.#trails.keys()) {
+			const s = this.#d.jobs.byId(id)?.status;
+			if (s !== 'assigned' && s !== 'running') this.#trails.delete(id);
+		}
 		const queued = this.#d.jobs.listByStatus('queued');
 		if (queued.length === 0) return;
 		const workers = this.#d.registry.list();
@@ -1453,6 +1482,7 @@ export class WorkerHub {
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
 		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {
 			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event
+			this.#trails.delete(jobId); // a new attempt starts with no trail
 			const pending = this.#d.jobs.byId(jobId);
 			if (!pending) continue; // vanished between planning and dispatch
 			const media = this.#d.mediaById.get(pending.mediaId);

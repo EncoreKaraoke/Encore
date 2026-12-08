@@ -138,8 +138,10 @@ export class JobRepository {
 			createdAt: now,
 			updatedAt: now
 		};
-		this.#db.insert(jobs).values(job).run();
-		this.#ledger?.open(job, now);
+		this.#db.transaction(() => {
+			this.#db.insert(jobs).values(job).run();
+			this.#ledger?.open(job, now);
+		});
 		return job;
 	}
 
@@ -327,23 +329,25 @@ export class JobRepository {
 		if (!current) throw new Error(`unknown job: ${id}`);
 		const to = assertEvent(current.status, event);
 
+		// One transaction (#3827): a crash between the writes would leave a job with no open attempt.
+		const updated = this.#db.transaction(() => {
+			// Sealed BEFORE the row write, so the abandon dates from the pre-transition attempt; the fresh
+			// attempt opens AFTER it, so its number counts the row just sealed. Reordering breaks both.
+			const outcome = OUTCOME_FOR_EVENT[event];
+			if (outcome) this.#ledger?.closed(id, outcome, now, patch.error ?? null);
+			const next = { ...patch, status: to, updatedAt: now };
+			this.#db.update(jobs).set(next).where(eq(jobs.id, id)).run();
+			const row = this.byId(id)!;
+			// A requeue opens the next attempt dated from now, not the abandoned attempt's queue time.
+			if (REQUEUE_EVENTS.has(event)) this.#ledger?.open(row, now);
+			return row;
+		});
+
+		// Both effects leave the database, so they run only once the writes commit, never on a rollback. Both read the
+		// PRE-write row: a requeue patch clears `workerId`, and the revoke must name the worker that held the job.
+		if (current.workerId && SLOT_RELEASING_EVENTS.has(event)) this.#releaseSlot?.(current.workerId, current.jobType);
 		const held = current.workerId && (current.status === 'assigned' || current.status === 'running');
 		if (held && by === 'core' && TAKING_EVENTS.has(event)) this.#revoke?.(current, event);
-
-		// Sealed BEFORE the row write, so the abandon dates from the pre-transition attempt; the fresh
-		// attempt opens AFTER it, so its number counts the row just sealed. Reordering breaks both.
-		const outcome = OUTCOME_FOR_EVENT[event];
-		if (outcome) this.#ledger?.closed(id, outcome, now, patch.error ?? null);
-
-		// PRE-WRITE row, because a requeue patch (REJECT) clears `workerId` before the write.
-		if (current.workerId && SLOT_RELEASING_EVENTS.has(event)) this.#releaseSlot?.(current.workerId, current.jobType);
-
-		const next = { ...patch, status: to, updatedAt: now };
-		this.#db.update(jobs).set(next).where(eq(jobs.id, id)).run();
-		const updated = this.byId(id)!;
-
-		// A requeue opens the next attempt dated from now, not the abandoned attempt's queue time.
-		if (REQUEUE_EVENTS.has(event)) this.#ledger?.open(updated, now);
 		return updated;
 	}
 
@@ -361,9 +365,12 @@ export class JobRepository {
 
 	/** Dispatch: offer the job to a worker; the caller sets the ack-lease deadline. */
 	assign(id: string, workerId: string, leaseExpiresAt: number | null, now: number, facts: AttemptFacts = {}): Job {
-		const job = this.transition(id, 'DISPATCH', { workerId, leaseExpiresAt }, now);
-		this.#ledger?.assigned(id, workerId, facts, now);
-		return job;
+		// With its ledger write in one transaction (#3827). DISPATCH fires no in-memory hook, so nesting is safe.
+		return this.#db.transaction(() => {
+			const job = this.transition(id, 'DISPATCH', { workerId, leaseExpiresAt }, now);
+			this.#ledger?.assigned(id, workerId, facts, now);
+			return job;
+		});
 	}
 
 	/** Stamps a fresh PROGRESS lease: the ack lease no longer applies, so a worker accepting near the ack
@@ -371,9 +378,11 @@ export class JobRepository {
 	accept(id: string, leaseExpiresAt: number | null, now: number): Job {
 		// `stage` cleared: a new attempt's figures start over, and `#onProgress` never lets one fall within a stage.
 		// (Its `etaSec` was already cleared by the requeue every re-accept follows.)
-		const job = this.transition(id, 'ACCEPT', { leaseExpiresAt, stage: null }, now);
-		this.#ledger?.started(id, now);
-		return job;
+		return this.#db.transaction(() => {
+			const job = this.transition(id, 'ACCEPT', { leaseExpiresAt, stage: null }, now);
+			this.#ledger?.started(id, now); // same transaction, as `assign` (#3827)
+			return job;
+		});
 	}
 
 	/** Worker progress (`job:progress`): self-loop in `running`, refresh stage/pct/lease. */
