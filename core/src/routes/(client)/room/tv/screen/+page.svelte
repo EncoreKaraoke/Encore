@@ -150,9 +150,9 @@
 		padding-block: var(--enc-space-xs);
 		background: var(--enc-phase-bg);
 	}
-	/* The pills (C-06 §3): `rem`, so they grow with text size, and capped so they stay inside the picture. */
+	/* The pills (C-06 §3): `rem`, so they grow with text size, and capped so they stay inside the picture. Next and the
+	   QR sit in TvPreview's row under the lines, so the lines never run under them (#3816); cheers is up by the chip. */
 	.pill {
-		position: absolute;
 		display: inline-flex;
 		align-items: center;
 		gap: var(--enc-space-3xs);
@@ -171,17 +171,13 @@
 		width: 1.1em;
 		height: 1.1em;
 	}
-	.next {
-		left: 3cqi;
-		bottom: 5cqi;
-	}
 	.cheers {
+		position: absolute;
 		top: 3cqi;
 		right: 3cqi;
 	}
 	.qr {
-		right: 3cqi;
-		bottom: 5cqi;
+		margin-inline-start: auto;
 	}
 	.qr b {
 		font-family: var(--enc-font-family-sign);

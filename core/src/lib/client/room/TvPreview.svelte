@@ -1,8 +1,9 @@
 <!-- A picture of the TV's lyric stage with the room's TV look (C-04 §3, §4): the singer's chip, the line being sung
   with the sung part in their colour (Fill in colour), a dot at the cut (Bouncing dot) or the whole line (Whole line),
   and the lines around it. Drawn here from the settings, never from the TV's own code (AR-06). Sizes are in container
-  units, so the words scale with the picture, not with text size. `overlay` draws what a page adds over the picture,
-  `aria-hidden` with it (C-06: the Next, cheers and QR pills and the progress bar).
+  units, so the words scale with the picture, not with text size. `overlay` draws what a page adds to the picture,
+  `aria-hidden` with it: its items sit in a row under the lines, and an absolute one is placed against the picture
+  (C-06: the Next and QR pills in the row; the cheers pill and the progress bar absolute).
   shortcut: C-05 draws its own small pictures in PicturePicker rather than here. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -68,11 +69,10 @@
 		/* `clip`, not `hidden`: not a scroll container, so the 16:9 is a floor and the picture grows rather than cut a
 		   line when Huge words and the chip's row outgrow it (320 at 130 %, #3816). */
 		overflow: clip;
-		/* The chip has a row of its own above the lines (#3816): it grows with text size and the lines with the picture,
-		   so a chip laid over them covered the first line at 320 and at 130 %. The lines centre in what is left. */
+		/* The chip has a row above the lines and the overlay one below (#3816): they grow with text size and the lines
+		   with the picture, so laid over the lines they covered them at 320 and 130 %. The lines centre in between. */
 		display: grid;
-		grid-template-rows: auto 1fr;
-		row-gap: 1.5cqi;
+		grid-template-rows: auto 1fr auto;
 		place-items: center;
 		border: var(--enc-border-tube) solid var(--enc-color-room-tv-bezel);
 		background:
@@ -138,12 +138,17 @@
 	.who {
 		grid-row: 1;
 		justify-self: start;
-		margin: 3cqi 3cqi 0;
+		margin: 3cqi 3cqi 1.5cqi;
 		font-size: var(--enc-font-size-phone-min);
 	}
+	/* Not positioned, so an absolute item in it places against the picture. */
 	.overlay {
-		position: absolute;
-		inset: 0;
+		grid-row: 3;
+		justify-self: stretch;
+		display: flex;
+		align-items: flex-end;
+		gap: var(--enc-space-3xs);
+		padding: 1.5cqi 3cqi 5cqi;
 		pointer-events: none;
 	}
 </style>
