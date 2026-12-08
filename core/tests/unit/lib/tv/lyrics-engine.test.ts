@@ -344,6 +344,37 @@ test('a lyrics fix (#2154): unchanged lines stay the same objects, and the lit r
 	engine.destroy();
 });
 
+test('#3779: a fix that moves the sung line later re-times it only past its new end, so the stage never goes back to it', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c'), line(20, 'e')), false);
+	const clock = { pos: 1.5, playing: true, songSec: () => clock.pos };
+	const seen: number[] = [];
+	const told: (readonly BuiltLine[])[] = [];
+	const engine = createLyricsEngine({
+		clock,
+		lines,
+		onLine: (i) => seen.push(i),
+		onCount: () => {},
+		onLines: (l) => told.push(l)
+	});
+	tick();
+	await reported();
+	// Sung (it ends at 2.8 s), the line is re-timed a second later: it now ends at 3.8 s.
+	engine.swap(buildLines(doc(line(2, 'a', 'b'), line(11, 'c'), line(21, 'e')), false));
+	for (const pos of [2.0, 3.0, 3.5]) {
+		clock.pos = pos;
+		tick();
+		await reported();
+	}
+	// Past its old end, the stage moves on (as before the fix), and stays: between the two ends, no retime.
+	expect([seen, told.length]).toEqual([[0, 1], 0]);
+	clock.pos = 4.2;
+	tick();
+	await reported();
+	expect(seen, 'never back to the line it left').toEqual([0, 1]);
+	expect([told.length, told[0]?.[0]?.start], 'past the new end, it takes the new times').toEqual([1, 2]);
+	engine.destroy();
+});
+
 test("a two-row line's second pair is made only as its row starts, so one row holds a pair at a time", async () => {
 	const long = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
 	const [built] = buildLines(doc(long), false);

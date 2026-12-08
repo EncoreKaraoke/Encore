@@ -299,7 +299,19 @@ export function createLyricsEngine(o: {
 
 	function check(): void {
 		const pos = o.clock.songSec();
-		const at = lineAt(lines, pos);
+		// The kept line takes the fix's times once the stage has left it and the fix's own times put the clock off it
+		// too: a fix that moves it later would otherwise light it again, its wipe re-made mid-line, on the next check.
+		let retimed = false;
+		const was = lineAt(lines, pos);
+		if (held && lines[was]?.id !== held.id) {
+			const next = keepSame(lines, held.next, lines[was]?.id);
+			if (next[lineAt(next, pos)]?.id !== held.id) {
+				lines = next;
+				held = null;
+				retimed = true;
+			}
+		}
+		const at = retimed ? lineAt(lines, pos) : was;
 		const moved = at !== current;
 		if (moved) current = at;
 		const left = instrumentalSec(lines, pos);
@@ -314,15 +326,13 @@ export function createLyricsEngine(o: {
 		// would rest unlit while its line is still the sung one (#3678).
 		const drop: Animation[] = [];
 		for (const p of pairs) arm(p, pos, changed, drop);
-		// The kept line is no longer sung: it takes the fix's times now, in the task that moves the rows.
-		const retime = moved && held && lines[at]?.id !== held.id ? held : null;
-		if (retime) {
-			held = null;
-			lines = keepSame(lines, retime.next, lines[at]?.id);
-		}
+		// A retime reaches the stage in the task that moves the rows, or in a task of its own when no line moved.
 		const now = lines;
-		if (moved) later(() => (drop.forEach((a) => a.cancel()), retime && o.onLines?.(now), o.onLine(at)));
-		else drop.forEach((a) => a.cancel());
+		if (moved) later(() => (drop.forEach((a) => a.cancel()), retimed && o.onLines?.(now), o.onLine(at)));
+		else {
+			drop.forEach((a) => a.cancel());
+			if (retimed) later(() => o.onLines?.(now));
+		}
 	}
 
 	/** Only a lit row has a pair, so one wipe holds a compositor layer at a time (T-04 §8, TVS-28; a paused animation
