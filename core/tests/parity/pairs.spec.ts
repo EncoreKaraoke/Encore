@@ -479,7 +479,7 @@ const C10_ONLY = 'EncoreUI-Assets#25';
 const C10_PACKED =
 	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
 const G10_CENTRED =
-	"the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
+	"#3760: the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
 const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const G24_FOOT =
@@ -678,7 +678,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The lean rows are shorter (no year, no prep tag under Not ready yet), so at 390 the can't row's tag reaches
 	// under the Now bar, whose handle inset (#3295) starts it 18 px above the prototype's.
 	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
-	"G-10 Can't make tonight": { w1280: G10_CENTRED, w1440: G10_CENTRED },
+	// Since the lean pin (#3753) the cant plate's height puts 1024's dialog on the half pixel too (its alternatives' card0).
+	"G-10 Can't make tonight": { w1024: G10_CENTRED, w1280: G10_CENTRED, w1440: G10_CENTRED },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
 	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY },
 	'C-03 Sound works (default)': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
@@ -1227,6 +1228,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
 	// The same dialog as the closed pair at 1440 (PHONE_KNOWN), under the panel: here the alternatives' first card
 	// rasters the half-pixel row off.
+	"G-10 Can't make tonight panel @w1024": { why: G10_CENTRED },
+	"G-10 Can't make tonight panel @w1280": { why: G10_CENTRED },
 	"G-10 Can't make tonight panel @w1440": { why: G10_CENTRED },
 	// G-25's plate at 130 % and with the panel open differs as it does closed (PHONE_KNOWN).
 	'G-25 Discover turn-swap plate t130 @t768': { why: G25_PLATE },
