@@ -1,7 +1,7 @@
 // D-17: the room's recap totals and each phone's own songs tonight, from one pass over tonight's turns through the
 // shared recapOf(). The TV and phones never compute it. See docs/SERVER.md#the-recap.
 
-import type { Media } from '../../contract';
+import { signColourOf, type Media } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 import type { MyPerformanceTonight, RecapSong, RecapTotals } from '../../contract/state';
 import { myTonightOf, recapOf, type SungEntry } from '../../party/derive';
@@ -14,10 +14,9 @@ export function countsAsSung(t: Pick<RecapTurn, 'end' | 'startedAt' | 'endedAt'>
 	return t.end === 'finished' || (t.end === 'skipped' && t.endedAt - t.startedAt >= SUNG_MIN_PLAY_MS);
 }
 
-/** A song as the recap carries it, from its media row. shortcut: Song has no sign colour or art until D-36, so every
- *  song is the store's default `pink` (party/store.svelte.ts) and carries no `artId`. */
+/** A song as the recap carries it, from its media row, in its one colour (#3960). shortcut: no `artId` until D-36. */
 export function recapSongOf(id: string, m: Pick<Media, 'title' | 'artist'> | undefined): RecapSong {
-	return { id, title: m?.title ?? '', artist: m?.artist ?? '', signColour: 'pink' };
+	return { id, title: m?.title ?? '', artist: m?.artist ?? '', signColour: signColourOf(id) };
 }
 
 export interface RecapInputs {

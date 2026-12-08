@@ -9,6 +9,7 @@ import {
 	inLine,
 	isPlayable,
 	isWaiting,
+	signColourOf,
 	type Media,
 	type PlaybackState,
 	type QueueEntry,
@@ -121,7 +122,8 @@ export function songOf(m: Media, failed: () => boolean = () => false): Song {
 		// shortcut: a duet SONG is one whose lyrics carry diarized parts, which Media does not hold yet; turns carry
 		// their duet (D-07) regardless.
 		duet: false,
-		hasGuide: !!m.vocalsRef
+		hasGuide: !!m.vocalsRef,
+		signColour: signColourOf(m.id)
 	};
 	return song;
 }

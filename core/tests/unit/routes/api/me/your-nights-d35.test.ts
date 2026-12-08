@@ -11,6 +11,7 @@ import { recapNow } from '$lib/server/nights/recap';
 import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
+import { signColourOf } from '$lib/contract';
 import { nightDate } from '$lib/server/nights/history';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
@@ -210,7 +211,8 @@ test('GET /api/me/nights: ApiOk<MeNights>, ended nights only, newest first, with
 			durationSec: 200,
 			state: 'ready',
 			duet: false,
-			hasGuide: false
+			hasGuide: false,
+			signColour: signColourOf('m2')
 		}
 	});
 	// Newest first; Maya's cheers are hers.
@@ -411,7 +413,12 @@ test('Tonight’s room is byte-for-byte the recap delta (D-17), and mine is your
 		['m2', 6, maya.id],
 		['m3', 2, undefined]
 	]);
-	expect(got.mine[0]!.song).toEqual({ id: 'm1', title: 'Fly Away', artist: 'Fly Away band', signColour: 'pink' });
+	expect(got.mine[0]!.song).toEqual({
+		id: 'm1',
+		title: 'Fly Away',
+		artist: 'Fly Away band',
+		signColour: signColourOf('m1')
+	});
 });
 
 test('Tonight after End the night’s Undo is live again, and not yet in the list', async () => {

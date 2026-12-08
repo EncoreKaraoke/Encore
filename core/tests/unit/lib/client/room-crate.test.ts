@@ -11,7 +11,8 @@ const song = (id: string, state: Song['state'] = 'ready'): Song => ({
 	durationSec: 200,
 	state,
 	duet: false,
-	hasGuide: false
+	hasGuide: false,
+	signColour: 'pink'
 });
 const item = (id: string, songId: string, position: number): CrateItem => ({ id, songId, position });
 

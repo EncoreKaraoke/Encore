@@ -1,7 +1,14 @@
 // G-13 (D-08, D-11, D-12, AR-22, AR-23c): one playlist's rows and its item ops, pure so they are unit-tested apart
 // from the page. The rows come from the server's items and songs; the phone keeps a copy of each list and the
 // edits made offline, in order, with their `opId`.
-import type { CrateItemsOp, Playlist, PlaylistItem, PlaylistItemOp, Song } from '$lib/contract';
+import {
+	signColourOf,
+	type CrateItemsOp,
+	type Playlist,
+	type PlaylistItem,
+	type PlaylistItemOp,
+	type Song
+} from '$lib/contract';
 import type { ListItemView, SongView, TagView } from '$lib/party/types';
 import { t } from '$lib/copy';
 import { songViewOf } from '$lib/client/discover/discover';
@@ -47,7 +54,8 @@ export function rowsOf(pl: Playlist, mine: ReadonlySet<string>): PlaylistRow[] {
 						durationSec: 0,
 						state: item.state,
 						duet: false,
-						hasGuide: false
+						hasGuide: false,
+						signColour: signColourOf(item.songId)
 					},
 					i
 				);

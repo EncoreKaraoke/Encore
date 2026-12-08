@@ -38,6 +38,7 @@ export * from './notices';
 export * from './roles';
 export * from './ops';
 export * from './state';
+export * from './sign-colour';
 export * from './me';
 export * from './shelves';
 export * from './checks';

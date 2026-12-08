@@ -22,7 +22,8 @@ const song = (id: string, state: Song['state'] = 'ready'): Song => ({
 	durationSec: 200,
 	state,
 	duet: false,
-	hasGuide: false
+	hasGuide: false,
+	signColour: 'pink'
 });
 const item = (id: string, state: Song['state'] = 'ready', gone?: PlaylistItem['gone']): PlaylistItem => ({
 	id: `i-${id}`,
@@ -67,7 +68,8 @@ test('G-13 §5: one tag a row, can’t-make beating in-your-songs, then prep and
 });
 
 test('a song the server sends with a sign colour keeps it; without one, its place picks it', () => {
-	const plain = song('a');
+	// A colourless song (an older core): #3964 removes this fallback.
+	const plain = { ...song('a'), signColour: undefined } as unknown as Song;
 	expect(lit(plain, songViewOf(plain, 2)).signColour).toBe('orange');
 	const sent = Object.assign(song('b'), { signColour: 'lilac' as const });
 	expect(lit(sent, songViewOf(sent, 0)).signColour).toBe('lilac');

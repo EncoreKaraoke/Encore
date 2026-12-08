@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import type { Shelf, Song } from '$lib/contract';
+	import { signColourOf, type Shelf, type Song } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import AddSongsSheet from './AddSongsSheet.svelte';
@@ -24,7 +24,8 @@
 		durationSec: 200,
 		state,
 		duet: false,
-		hasGuide: false
+		hasGuide: false,
+		signColour: signColourOf(id)
 	});
 	const SONGS: Song[] = [
 		song('dancing-queen', 'Dancing Queen', 'ABBA'),

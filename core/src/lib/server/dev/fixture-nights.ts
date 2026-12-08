@@ -13,12 +13,12 @@ const song = (id: string, title: string, artist: string, year: number, durationS
 	durationSec,
 	state: 'ready',
 	duet,
-	hasGuide: false
+	hasGuide: false,
+	signColour: 'pink'
 });
 
-/** With party.js's sign colour, as the prototype draws the art; the wire Song has none until D-36 (the store's
- *  SongRow reads it the same way). */
-const lit = (s: Song, signColour: 'pink' | 'cyan' | 'orange' | 'lilac'): Song => Object.assign(s, { signColour });
+/** With party.js's sign colour, as the prototype draws the art: the parity pairs diff against its frame (#3960). */
+const lit = (s: Song, signColour: Song['signColour']): Song => Object.assign(s, { signColour });
 
 const SONGS = {
 	valerie: lit(song('valerie', 'Valerie', 'Amy Winehouse', 2007, 233), 'orange'),

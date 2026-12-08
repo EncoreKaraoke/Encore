@@ -37,7 +37,8 @@ const SONG = {
 	durationSec: 200,
 	state: 'ready' as const,
 	duet: false,
-	hasGuide: true
+	hasGuide: true,
+	signColour: 'pink' as const
 };
 const NIGHT: NightRecap = {
 	id: 'n-oct',

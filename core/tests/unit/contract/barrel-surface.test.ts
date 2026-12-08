@@ -268,6 +268,9 @@ const EXPECTED = [
 	'separatorCost',
 	'shouldClearClock',
 	'shouldStartClock',
+	// #3960: one colour per song, from its id.
+	'SIGNS',
+	'signColourOf',
 	'singHistoryFrom',
 	'songDisplay',
 	'soundingKeyLabel',

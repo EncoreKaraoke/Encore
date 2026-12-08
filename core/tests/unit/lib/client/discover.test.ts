@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { CrateSummary, Shelf } from '$lib/contract';
+import type { CrateSummary, Shelf, Song } from '$lib/contract';
 import {
 	discoverBlocks,
 	isFirstTimer,
@@ -30,7 +30,8 @@ const shelf = (id: Shelf['id'], n: number): Shelf => ({
 		durationSec: 200,
 		state: 'ready',
 		duet: false,
-		hasGuide: true
+		hasGuide: true,
+		signColour: 'pink'
 	})),
 	seeAll: true
 });
@@ -104,7 +105,8 @@ test('G-05 §3.7: The room loves shows its first 8 on Discover; every other shel
 test("a shelf's tile: the song's own sign colour when the server sends one, else turning along; its state's tag", () => {
 	const [a, b] = shelf('room-loves', 2).songs;
 	expect(tileViewOf({ ...a!, signColour: 'lilac' }, 0).signColour).toBe('lilac');
-	expect(tileViewOf(b!, 1).signColour).toBe('cyan');
+	// A colourless song (an older core): #3964 removes this fallback.
+	expect(tileViewOf({ ...b!, signColour: undefined } as unknown as Song, 1).signColour).toBe('cyan');
 	expect(tileViewOf({ ...a!, state: 'prep' }, 0).tags).toEqual([
 		{ label: '2 min to get ready', variant: 'warn', icon: 'cloud', spoken: 'Takes about 2 minutes to get ready' }
 	]);

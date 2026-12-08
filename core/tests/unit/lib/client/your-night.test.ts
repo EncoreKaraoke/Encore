@@ -12,7 +12,8 @@ const song = (id: string, title: string): Song => ({
 	durationSec: 200,
 	state: 'ready',
 	duet: false,
-	hasGuide: true
+	hasGuide: true,
+	signColour: 'pink'
 });
 const rsong = (id: string, title: string): RecapSong => ({ id, title, artist: 'A', signColour: 'pink' });
 const names: Record<string, string> = { mina: 'Mina', jo: 'Jo', sam: 'Sam' };

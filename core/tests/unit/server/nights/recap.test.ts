@@ -1,7 +1,7 @@
 // ENC-API-055 (D-17, OPEN-Q10, DL-BLD-39, DL-BLD-59): the server's one recap pass over tonight's turns, through the
 // shared recapOf(): what counts as sung, opted-out people counted but never named, and songs carried inline.
 import { expect, test } from 'bun:test';
-import type { Media, PublicSinger } from '$lib/contract';
+import { signColourOf, type Media, type PublicSinger } from '$lib/contract';
 import { migratedDb } from '$lib/server/db/test-db';
 import { NightLog, SUNG_MIN_PLAY_MS, type TurnEnd } from '$lib/server/nights/repository';
 import { countsAsSung, recapNow } from '$lib/server/nights/recap';
@@ -125,12 +125,17 @@ test('DL-BLD-39: with the line empty and the song map pruned, every title the re
 	const room = buildRoomSnapshot(sync([]), IDLE, { ...facts('mina'), recap, tonight: mine });
 	expect(room.turns).toEqual([]);
 	expect(room.songs).toEqual([]);
-	expect(room.recap.loud?.song).toEqual({ id: 'm1', title: 'Fly Away', artist: 'Fly Away band', signColour: 'pink' });
+	expect(room.recap.loud?.song).toEqual({
+		id: 'm1',
+		title: 'Fly Away',
+		artist: 'Fly Away band',
+		signColour: signColourOf('m1')
+	});
 	expect(room.recap.duets.map((d) => d.song.title)).toEqual(['Jolene']);
 	expect(room.me.tonight).toEqual([
 		{
 			songId: 'm3',
-			song: { id: 'm3', title: 'Jolene', artist: 'Jolene band', signColour: 'pink' },
+			song: { id: 'm3', title: 'Jolene', artist: 'Jolene band', signColour: signColourOf('m3') },
 			cheers: 6,
 			partner: { singerId: 'priya' }
 		}

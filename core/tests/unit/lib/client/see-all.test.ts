@@ -39,8 +39,18 @@ test('C2: "Sung 6× here" from 3 plays on the box, after why and Duet (app.js `t
 });
 
 test("a row wears the sign colour the wire gives, else the list's turn", () => {
-	const song: Song = { id: 'a', title: 'A', artist: 'B', durationSec: 1, state: 'ready', duet: false, hasGuide: false };
-	expect(rowViewOf(song, 1).signColour).toBe('cyan');
+	const song: Song = {
+		id: 'a',
+		title: 'A',
+		artist: 'B',
+		durationSec: 1,
+		state: 'ready',
+		duet: false,
+		hasGuide: false,
+		signColour: 'pink'
+	};
+	// A colourless song (an older core): #3964 removes this fallback.
+	expect(rowViewOf({ ...song, signColour: undefined } as unknown as Song, 1).signColour).toBe('cyan');
 	expect(rowViewOf({ ...song, signColour: 'orange' } as Song, 1).signColour).toBe('orange');
 });
 

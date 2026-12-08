@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { json } from '@sveltejs/kit';
 import {
 	SEE_ALL_SHELVES,
+	signColourOf,
 	type ApiError,
 	type ApiOk,
 	type Crate,
@@ -29,8 +30,9 @@ import { isPhase } from '$lib/server/crates/service';
 import { crateShelf, pageOf, shelvesOf } from '$lib/server/shelves/shelves';
 import { LIMIT_MAX, ONLINE_MIN, Q_MAX } from '$lib/server/songs/catalog';
 
-type SignColour = 'pink' | 'cyan' | 'orange' | 'lilac';
-type LibrarySong = Song & { signColour: SignColour };
+// Each library song keeps party.js's colour (`cols[i % 4]`, one per song): the parity pairs diff the app against the
+// prototype's own frame, so a fixture song wears the colour the prototype draws (#3960).
+type LibrarySong = Song;
 interface Library {
 	songs: {
 		id: string;
@@ -39,7 +41,7 @@ interface Library {
 		year: number;
 		durationSec: number;
 		duet: boolean;
-		signColour: SignColour;
+		signColour: Song['signColour'];
 		sung: number;
 	}[];
 	states: Record<string, Record<string, Song['state']>>;
@@ -164,7 +166,18 @@ export function fixtureSearchOnline(q: string, limit: number): SearchOnlineResul
 	const hits = ONLINE.filter(([, t, a]) => `${t} ${a}`.toLowerCase().includes(ql));
 	const online = hits.slice(0, limit).map(([id, title, artist, year, len]): Song => {
 		const [min, sec] = len.split(':').map(Number);
-		return { id, title, artist, year, durationSec: min! * 60 + sec!, state: 'prep', duet: false, hasGuide: false };
+		const durationSec = min! * 60 + sec!;
+		return {
+			id,
+			title,
+			artist,
+			year,
+			durationSec,
+			state: 'prep',
+			duet: false,
+			hasGuide: false,
+			signColour: signColourOf(id)
+		};
 	});
 	return { part: 'online', q, online, clipped: hits.length > limit };
 }
