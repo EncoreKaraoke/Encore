@@ -16,7 +16,7 @@
 	const expiresAt = Date.now() + 120_000;
 </script>
 
-<div class="disc" data-ui="enc">
+<div class="disc">
 	<!-- Catalogue copy standing in for the lean screens' own (AR-36); the parts carry no copy of their own. -->
 	<p class="row"><InfoPop label={t.turn.sound.guide} text={t.turn.sound.guideHint} /></p>
 	<p class="row"><InfoPop label={t.host.ctl.groupLocks} text={t.host.ctl.locksNote('Sam')} hover /></p>
