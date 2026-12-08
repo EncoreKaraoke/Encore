@@ -1273,11 +1273,14 @@ export class WorkerHub {
 		this.#trails.delete(msg.jobId);
 		this.#unknownTo.delete(msg.jobId);
 		const settings = this.#processSettings();
-		const hold = reSeparates(job.jobType) && this.#playingMediaId() === job.mediaId;
+		// Evicted meanwhile (#4029), as in #swapHeld: publishing would call an unmade song made, so its files are lost output.
+		const gone = reSeparates(job.jobType) && !this.#d.mediaById.get(job.mediaId)?.instrumentalRef;
+		const hold = !gone && reSeparates(job.jobType) && this.#playingMediaId() === job.mediaId;
 		const updated = hold
 			? this.#d.jobs.completeHeld(msg.jobId, JSON.stringify(msg), this.#d.now())
 			: this.#d.jobs.complete(msg.jobId, this.#d.now());
 		if (hold) this.#held.push({ job, msg });
+		else if (gone) this.#retireOwnOutput(msg, job.mediaId);
 		else this.#applyCompletion(job, msg, settings);
 		cleanJobWork(msg.jobId);
 		// Follow-ups enqueue AFTER cleanJobWork, so each gets its own scratch dir.
@@ -1295,7 +1298,7 @@ export class WorkerHub {
 			if (next === 'align') markLyricsQueued(job.mediaId, this.#d.mediaById);
 		}
 		this.#emitStatus(updated);
-		if (!hold) this.#d.onMediaReady?.(job.mediaId);
+		if (!hold && !gone) this.#d.onMediaReady?.(job.mediaId);
 		this.dispatch();
 	}
 

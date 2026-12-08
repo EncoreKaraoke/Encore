@@ -8,16 +8,18 @@ import { isTerminalJob, type JobType, type QueueEntry, type ServerEvent, type Me
 import type { JobRepository } from './repository';
 import { settleLyricsGate, settleStemsGate } from './process';
 
-// An exhaustive `Record<JobType, true>` rather than a `JobType[]` literal, so TypeScript forces every new
+// An exhaustive `Record<JobType, { onRemove }>` rather than a `JobType[]` literal, so TypeScript forces every new
 // JobType to be listed and a forgotten one is a typecheck failure rather than a silently un-cancellable
 // process. The loop walks `PIPELINE_JOB_TYPES`, derived from these keys, so it cannot drift from them.
-const CANCELLABLE_JOB_TYPES: Record<JobType, true> = {
-	fetch: true,
-	stems: true,
-	align: true,
-	'stems-upgrade': true,
-	'stems-remake': true,
-	'align-remake': true
+// The value: does a turn's remove cancel it? A Make it again is the host's library work, not the turn's, so only
+// a song delete stops it (#4030).
+const CANCELLABLE_JOB_TYPES: Record<JobType, { onRemove: boolean }> = {
+	fetch: { onRemove: true },
+	stems: { onRemove: true },
+	align: { onRemove: true },
+	'stems-upgrade': { onRemove: true },
+	'stems-remake': { onRemove: false },
+	'align-remake': { onRemove: false }
 };
 const PIPELINE_JOB_TYPES = Object.keys(CANCELLABLE_JOB_TYPES) as readonly JobType[];
 
@@ -31,6 +33,8 @@ export interface CancelJobsDeps {
 	 *  `stemStatus` at the 'queued' requestProcess set, stranding it as "processing" forever. */
 	mediaById?: Map<string, Media>;
 	broadcast?: (event: ServerEvent) => void;
+	/** The song itself is going (delete), so the host's remakes go too; a turn's remove leaves them. */
+	songGone?: boolean;
 }
 
 export interface CancelResult {
@@ -50,6 +54,7 @@ export function cancelJobsForMedia(mediaId: string, deps: CancelJobsDeps): Cance
 	const canceledTypes = new Set<JobType>(); // which gate(s) to settle below
 
 	for (const jobType of PIPELINE_JOB_TYPES) {
+		if (!deps.songGone && !CANCELLABLE_JOB_TYPES[jobType].onRemove) continue;
 		const job = deps.jobs.findLive(mediaId, jobType);
 		// `findLive` includes `ready`, and `cancel` throws on that illegal transition, so skip it.
 		if (!job || isTerminalJob(job.status)) continue;

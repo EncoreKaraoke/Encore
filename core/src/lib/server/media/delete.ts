@@ -124,7 +124,7 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 	}
 
 	// Empty remainingEntries → cancel unconditionally, since every referencing entry is about to go.
-	const cancelDeps: CancelJobsDeps = { ...deps.cancel, remainingEntries: [] };
+	const cancelDeps: CancelJobsDeps = { ...deps.cancel, remainingEntries: [], songGone: true };
 	cancelJobsForMedia(mediaId, cancelDeps);
 
 	// No FK cascade, so entry rows must be deleted explicitly. If the PLAYING entry is among them,

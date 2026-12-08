@@ -293,9 +293,10 @@ only when an unrelated event called `dispatch()` (`XR-JOB-11`).
    `tests/unit/server/jobs/media-status.test.ts` driving a full chain. Stated, measured and
    guarded — a requirement here would be a description.
 5. **Cancellation coverage across job types.** `CANCELLABLE_JOB_TYPES` is an exhaustive
-   `Record<JobType, true>` so a fifth job type is a typecheck failure at that table, with
+   `Record<JobType, { onRemove }>` so a new job type is a typecheck failure at that table, with
    `PIPELINE_JOB_TYPES` derived from its keys so the loop bound cannot drift
-   (`cancel.ts`). The exhaustiveness rests on the typecheck alone — the strongest shape in the
+   (`cancel.ts`). A turn's remove cancels every type but the host's remakes (`stems-remake`,
+   `align-remake`), which only a song delete stops (#4030). The exhaustiveness rests on the typecheck alone — the strongest shape in the
    subsystem; no test re-derives the `JobType` union independently.
 6. **Process attribution and priority starvation.** `reprioritize-process.ts` is narrow, documented, only
    ever lowers a priority, and is safe to fire on every add; `repository.ts` explains why it
