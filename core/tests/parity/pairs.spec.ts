@@ -127,16 +127,28 @@ function momentClock(at: string): number | null {
 /** The pairs a phone draws: every surface but the TV's and the admin's. */
 const onPhone = (screen: string) => !screen.startsWith('T-') && !screen.startsWith('A-');
 
-/** Every snapshot this page's sockets are sent, as `epoch:rev`. */
-function snapshotsOf(page: Page): string[] {
+/** Every snapshot this page's room socket is sent, as `epoch:rev`. The socket is passed through, but its `hb` answers
+ *  lose core's clock (`at`): the page is held at the moment (`momentClock`), and since #3613 the app reads the playhead
+ *  on core's real clock once an `hb` lands, so the strip read the song as over ("0:00 left") whenever one landed
+ *  before the shot. Without `at` the app keeps its own clock, the held moment's. */
+async function snapshotsOf(page: Page): Promise<string[]> {
 	const heard: string[] = [];
-	page.on('websocket', (ws) =>
-		ws.on('framereceived', ({ payload }) => {
-			if (typeof payload !== 'string' || !payload.startsWith('{"t":"snapshot"')) return;
-			const f = JSON.parse(payload) as { epoch: string; rev: number };
-			heard.push(`${f.epoch}:${f.rev}`);
-		})
-	);
+	await page.routeWebSocket(/\/ws\?/, (ws) => {
+		const server = ws.connectToServer();
+		ws.onMessage((m) => server.send(m));
+		server.onMessage((m) => {
+			if (typeof m !== 'string') return ws.send(m);
+			if (m.startsWith('{"t":"hb"')) {
+				const { at: _core, ...hb } = JSON.parse(m) as { at?: number };
+				return ws.send(JSON.stringify(hb));
+			}
+			if (m.startsWith('{"t":"snapshot"')) {
+				const f = JSON.parse(m) as { epoch: string; rev: number };
+				heard.push(`${f.epoch}:${f.rev}`);
+			}
+			ws.send(m);
+		});
+	});
 	return heard;
 }
 
@@ -1341,7 +1353,7 @@ for (const vp of SHELL_VIEWPORTS)
 		const clock = momentClock('theo')!;
 		await page.clock.setFixedTime(clock);
 		const app = `/?at=theo&clock=${clock}`;
-		const heard = snapshotsOf(page);
+		const heard = await snapshotsOf(page);
 		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
 		await holdMoment(page, core.baseURL, app, heard, true);
 		const proto = await page.context().newPage();
@@ -1370,7 +1382,7 @@ test('app C1 strip Line and controls icon at 130 % @w1024', async ({ page, core,
 	const clock = momentClock('theo')!;
 	await page.clock.setFixedTime(clock);
 	const app = `/?at=theo&clock=${clock}`;
-	const heard = snapshotsOf(page);
+	const heard = await snapshotsOf(page);
 	expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
 	await holdMoment(page, core.baseURL, app, heard, true);
 	await bigText(page);
@@ -1391,7 +1403,7 @@ for (const vp of PANEL_VIEWPORTS)
 		const clock = momentClock('theo')!;
 		await page.clock.setFixedTime(clock);
 		const app = `/?at=theo&clock=${clock}`;
-		const heard = snapshotsOf(page);
+		const heard = await snapshotsOf(page);
 		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
 		await holdMoment(page, core.baseURL, app, heard, true);
 		const proto = await page.context().newPage();
@@ -1497,7 +1509,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			const clock = phoneSide && q.get('at') ? momentClock(q.get('at')!) : null;
 			if (clock !== null) await page.clock.setFixedTime(clock);
 			const app = clock === null ? pair.app! : `${pair.app!}&clock=${clock}`;
-			const heard = snapshotsOf(page);
+			const heard = await snapshotsOf(page);
 			const change = tv ? TV_CHANGES[q.get('state') ?? ''] : undefined;
 			const first = change ? beforeChange(app, change) : app;
 			const skip = await appSkipReason(page, core.baseURL + (tv ? tvRoute(first) : first), pair.screen);
