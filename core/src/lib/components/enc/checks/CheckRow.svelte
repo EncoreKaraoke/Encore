@@ -210,11 +210,13 @@
 		color: var(--enc-color-text-primary);
 	}
 	/* The prototype's `.detr`: the whole head is the summary, a chevron at its end that turns when open. */
-	/* The head draws at the prototype's height; its tap box reaches into the row's padding and gap, ≥ tap-min. */
+	/* The head draws at the prototype's height; its tap box reaches into the row's padding and gap, ≥ tap-min. The
+	   margin takes back exactly the padding, so the 44 px box (a 26 px line + 2 × 9) leaves the row at 42 (#3750). */
 	.details summary {
+		--reach: calc(var(--enc-space-xs) + 1px);
 		min-block-size: var(--enc-size-tap-min);
-		padding-block: var(--enc-space-xs);
-		margin-block: calc(-1 * var(--enc-space-xs));
+		padding-block: var(--reach);
+		margin-block: calc(-1 * var(--reach));
 		cursor: pointer;
 		list-style: none;
 	}
