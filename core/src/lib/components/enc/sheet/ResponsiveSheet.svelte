@@ -7,8 +7,6 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { layout } from '$lib/client/layout.svelte';
-	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
-	import ConnChip from '$lib/components/enc/disclosure/ConnChip.svelte';
 	import { t } from '$lib/copy';
 	import BottomSheet from './BottomSheet.svelte';
 	import { toast } from '$lib/ui/toast';
@@ -101,8 +99,6 @@
 				>{title}{#if tag}{' '}{@render tag()}{/if}</Prim.Title
 			>
 			{#if subtitle}<Prim.Description class="enc-sheet-sub">{subtitle}</Prim.Description>{/if}
-			<!-- R5-90: the sheet covers S-01's banner, so its head says the banner's Reconnecting… (never set on admin). -->
-			<ConnChip offline={connectionBanner.showFor === 'offline'} />
 		</div>
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}

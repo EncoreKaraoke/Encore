@@ -1118,7 +1118,6 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
-
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1–3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -2062,8 +2061,7 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   expiry or the invitee leaving come as `notice.duetDeclined`, toasted with Ask someone else (it takes the solo pick
   out and opens Who with again). Mine's row says "Waiting for {name} to answer" while the invite is open.
 - **Offline**, Send and Post are disabled with "Changes wait until you're back." (not queued, AR-23). Sing with and
-  Not this time dim instead (C8's `offline`, lean P3, #3706): a tap says "Reconnecting… try again in a moment", and
-  the sheet's head carries the banner's Reconnecting… chip.
+  Not this time dim instead (C8's `offline`, lean P3, #3706): a tap says "Reconnecting… try again in a moment".
 - **Dev fixtures:** Theo's room (`?at=theo`) has Islands in the Stream, for `/duet/islands`. `?state=invite` adds
   Priya's ask (turn `t-priya`, right after your next turn, about 12 min, running out in 2 minutes), answered at
   `/duet/islands?invite=t-priya`. `flow/sing-together-fixture.spec.ts` checks both.
@@ -2581,9 +2579,7 @@ Disclosure section shows them all.
   Plain `disabled` is unchanged. SettingsRow's `offline` does the same for a button row (its helper stays); a
   link, stepper or segmented row shows that reason as its helper.
 - `CountdownChip` ticks an invite's `expiresAt` as m:ss and only calls `onexpire` at 0:00, since core expires
-  invites. `ConnChip` is a header's "Reconnecting…" while offline; `role="status"` stays on the banner. C9's
-  `ResponsiveSheet` draws it under its title while S-01's banner says Reconnecting… (`connectionBanner`, which only
-  the phone shell sets, so admin's sheets never show it).
+  invites. `ConnChip` is a header's "Reconnecting…" while offline; `role="status"` stays on the banner.
 
 ### The error page (S-02, S-03)
 

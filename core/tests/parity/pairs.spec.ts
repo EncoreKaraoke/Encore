@@ -516,7 +516,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
 	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's, as C-01's own 320 mark.
-	'S-06 With the alt action': { p320: 'Room settings under the confirm: Take host wraps at 320 (C-01 §3)' }, // G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
+	'S-06 With the alt action': { p320: 'Room settings under the confirm: Take host wraps at 320 (C-01 §3)' },
+	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': {
 		p390: G30_FIRST,

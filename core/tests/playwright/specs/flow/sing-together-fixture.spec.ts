@@ -112,9 +112,7 @@ test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?i
 	});
 });
 
-test('G-28 invite offline (#3706, lean P3 and R5-90): the head says Reconnecting…, and a tap on either answer says why', async ({
-	room
-}) => {
+test('G-28 invite offline (#3706, lean P3): a tap on either answer says why, and answers nothing', async ({ room }) => {
 	const { guest } = await room.open('theo', {
 		guest: '/duet/islands?invite=t-priya&state=invite',
 		host: '/search',
@@ -123,14 +121,11 @@ test('G-28 invite offline (#3706, lean P3 and R5-90): the head says Reconnecting
 	const page = guest.page;
 	await whileShowing(room, 'invite', async () => {
 		const invite = page.locator(INVITE);
-		const head = invite.locator('[data-region="sheet-head"]');
 		const yes = invite.getByRole('button', { name: 'Sing with Priya' });
 		await expect(yes).toBeVisible();
-		await expect(head).not.toContainText(en.state.conn.chip);
 		await goOffline(page);
-		await expect(head).toContainText(en.state.conn.chip, { timeout: 6_000 });
 		for (const answer of [yes, invite.getByRole('button', { name: en.duet.invite.no })]) {
-			await expect(answer).toHaveAttribute('aria-disabled', 'true');
+			await expect(answer).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
 			await expect(answer).toHaveAccessibleDescription(en.state.conn.tapToast);
 		}
 		await expect(invite).not.toContainText(en.state.conn.wait);
@@ -140,8 +135,7 @@ test('G-28 invite offline (#3706, lean P3 and R5-90): the head says Reconnecting
 		// Nothing was answered: the sheet stays, with Priya's ask.
 		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
 		await page.context().setOffline(false);
-		await expect(head).not.toContainText(en.state.conn.chip, { timeout: 15_000 });
-		await expect(yes).not.toHaveAttribute('aria-disabled', 'true');
+		await expect(yes).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 	});
 });
 
