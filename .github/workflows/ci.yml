@@ -400,17 +400,20 @@ jobs:
 
   # 05 §4.9's last row, "tv-perf on a release build" (#2182): on a release branch push or a run by hand, never on a PR,
   # and not in core-gate. The size check reads the plain `bun run build`, the bundle that ships. The traces run on the
-  # `NODE_ENV=production` build with `ENCORE_FIXTURES=1`, the build QA-02 runs the app from: §4.7 reaches each T- screen
-  # through `?at=`/`?state=`, which only that build serves. Budgets are recorded, not failed (#3143, #2148), even with the
-  # repository variable on: the record pass (every T- state, 6× and 4× CPU) fails only when a state doesn't show its
+  # `NODE_ENV=production` build with `ENCORE_FIXTURES=1` and `ENCORE_TV_FIXTURES=0` (#3785), core-tv-lean's: §4.7
+  # reaches each T- screen through the server's fixture door (D-32), which it keeps, and the TV client's own fixture
+  # branches are left out, so the traces time the TV bundle a TV loads. A leg that needs a left-out branch (T-07's held
+  # sound, `?drift=`) skips, naming it (world/tv-branches.ts). Budgets are recorded, not failed (#3143, #2148), even with
+  # the repository variable on: the record pass (every T- state, 6× and 4× CPU) fails only when a state doesn't show its
   # screen, and the full tv-perf project (each screen's own legs and the memory leg) is kept as a report.
   core-tv-release:
-    name: core-tv-release · tv-perf on a release build
+    name: core-tv-release · tv-perf on a release build without the TV fixture branches
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       ENCORE_BUDGETS: ''
+      ENCORE_TV_FIXTURES: '0'
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -432,6 +435,8 @@ jobs:
       - run: bun run build
       - run: bun scripts/tv-bundle.mjs --json tv-bundle.json
       - run: ENCORE_FIXTURES=1 bun run build
+      # The door is in, and the TV client's branches are out.
+      - run: grep -rlq '/api/dev/' build && ! grep -rlE 'encStageAudio' build/client
       - run: bun run tv:perf:record --retries=0
       # tv:perf sets ENCORE_BUDGETS=1 itself, so its over-budget legs fail this step only, not the job.
       - if: always()
