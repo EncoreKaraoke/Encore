@@ -1171,7 +1171,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	'C-01 Offline t130 @p320': { why: C01_WRAP },
-	'C-01 Offline t130 @w1440': { why: SPLIT_MOMENTS_VALUES },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
