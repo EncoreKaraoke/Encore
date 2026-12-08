@@ -6,12 +6,14 @@ import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import * as schema from '$lib/server/db/schema';
 import { migratedDb } from '$lib/server/db/test-db';
 import {
+	accountMerges,
 	lyricsReports,
 	nightDiscards,
 	nightOptOuts,
 	nights,
 	performanceCheers,
 	performances,
+	rooms,
 	searchLog
 } from '$lib/server/db/schema';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -74,6 +76,13 @@ function seed(db: ReturnType<typeof migratedDb>, personId: string) {
 	db.insert(nights)
 		.values({ id: 'n', roomId: 'r', startedAt: T0, endedAt: T0, endedBySingerId: 'ana-old', endedByPersonId: personId })
 		.run();
+	// End the night, still inside its Undo window.
+	db.insert(rooms)
+		.values({ id: 'r', code: 'ABCD', createdAt: T0, endedAt: T0, endedBySingerId: 'ana-old', endedByPersonId: personId })
+		.run();
+	db.insert(accountMerges)
+		.values({ id: 'am1', personId: 'p-gone', intoPersonId: personId, payload: '{}', createdAt: T0, appliesAt: T0 })
+		.run();
 }
 
 function naming(db: ReturnType<typeof migratedDb>, personId: string): string[] {
@@ -121,4 +130,6 @@ test('Delete me leaves no PERSON_REFS column naming the person, their lyrics rep
 	forgetPerson(app as never, ana.id);
 	expect(naming(db, ana.id)).toEqual([]);
 	expect(db.select().from(lyricsReports).all()).toEqual([]);
+	// The record of a past merge names them too.
+	expect(db.select().from(accountMerges).all()).toEqual([]);
 });
