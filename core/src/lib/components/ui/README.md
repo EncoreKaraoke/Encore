@@ -6,8 +6,9 @@ CSS in the tree, where a reviewer, a unit test that reads source and Tailwind's 
 reach it. A headless library moves that CSS into `node_modules`, where a 38 px button, a 14 px input, a `vh`
 sheet cap and a `content: '✕'` are out of reach of all three.
 
-**The shadcn migration filled this directory**, and every component in it is wired to a real call site.
-`Label` is reached through `Field.Label` rather than directly; it is the only indirect one.
+**The shadcn migration filled this directory**, and the old UI's deletion (ENC-CLN-001) emptied most of it
+again. Every component left is wired to a real call site in the Encore screens or the `/components/primitives`
+dev story.
 
 NO COUNT IS WRITTEN HERE ANY MORE, deliberately. This paragraph used to open "It holds 19 components" and
 name all nineteen — and it was wrong within two changes, because a number in prose is a fact nothing
@@ -21,16 +22,14 @@ sentence was describing a tree two changes old while sounding like a rule. The r
 worth keeping, and it is the reason those two were deleted the first time: **"vendored but unwired" reads as
 migrated when it is not**, so vendor a component in the change that USES it, never ahead of one.
 
-The redesign's exception: `dialog`, `toggle-group` (with its dependency `toggle`) and `input-otp` are new-UI primitives
-(ENC-DS-008). They carry the design spec's five deviations in place, no old screen imports them
-(`tests/unit/lib/enc-primitives.test.ts`), and the `/components/primitives` dev story uses them until the new
-screens do.
+`dialog`, `toggle-group` (with its dependency `toggle`) and `input-otp` were added for the redesign
+(ENC-DS-008). They carry the design spec's five deviations in place (`tests/unit/lib/enc-primitives.test.ts`).
 
 Unused _parts_ of components we DO use are kept on purpose: a part is the registry's unit, and deleting
-one makes the next `--overwrite` look like a regression. `Card.Action`, `Table.Caption`, `Field.Set` and
-about twenty others are unrendered and staying. **The one exception is a part whose own dependency goes**:
-`Field.Separator` and `Item.Separator` were deleted with `Separator` itself, because a part that imports a
-component we no longer vendor cannot compile. If you re-add `Separator`, re-add them with it.
+one makes the next `--overwrite` look like a regression. `AlertDialog.Trigger`, `AlertDialog.Media`,
+`InputOTP.Separator` and `NativeSelect.OptGroup` are unrendered and staying. **The one exception is a part
+whose own dependency goes**: when `Separator` was deleted, the `Field.Separator` and `Item.Separator` parts went
+with it, because a part that imports a component we no longer vendor cannot compile.
 
 The whole `drawer/` directory went for that same rule, and it is the largest instance of it. All thirteen
 files — `drawer.svelte` through `drawer-overlay.svelte` and the barrel — imported `vaul-svelte`, so removing

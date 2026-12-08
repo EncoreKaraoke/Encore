@@ -101,26 +101,9 @@ const noLiteralUiStrings = {
 	}
 };
 
-// 02 C8: new-screen code uses only the Encore button names, and C-BTN-02's disabled-with-reason. The types hold
-// every other file to the same names; C-BTN-02 reaches only the new-screen folders.
-const ENC_VARIANTS = ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'];
-const ENC_SIZES = ['action', 'tall', 'tap', 'mini', 'icon'];
+// C-BTN-02: a disabled Button says why, in the new-screen folders.
 const BUTTON_MODULE = /(^|\/)components\/ui\/button(\/index(\.js)?|\/button\.svelte)?$/;
 
-/** Every string an expression can evaluate to, where that is knowable: `a ? 'x' : 'y'`, `a && 'x'`, `a ?? 'x'`. */
-function stringsOf(expr) {
-	if (!expr) return [];
-	if (expr.type === 'Literal') return typeof expr.value === 'string' ? [expr.value] : [];
-	if (expr.type === 'TemplateLiteral' && expr.expressions.length === 0) return [expr.quasis[0].value.cooked];
-	if (expr.type === 'ConditionalExpression') return [...stringsOf(expr.consequent), ...stringsOf(expr.alternate)];
-	if (expr.type === 'LogicalExpression') return [...stringsOf(expr.left), ...stringsOf(expr.right)];
-	return [];
-}
-const valuesOf = (attr) => {
-	if (attr.type !== 'SvelteAttribute' || attr.value.length !== 1) return [];
-	const [v] = attr.value;
-	return v.type === 'SvelteLiteral' ? [v.value] : v.type === 'SvelteMustacheTag' ? stringsOf(v.expression) : [];
-};
 /** `Button`, `B.Root` and the like, as the element tag spells it. */
 const tagName = (n) =>
 	n.type === 'Identifier'
@@ -129,16 +112,14 @@ const tagName = (n) =>
 			? `${tagName(n.object)}.${n.property.name}`
 			: '';
 
+// ENC-CLN-001: the old button set is gone and ui/button's types hold only the Encore variants and sizes, so the
+// new-screen-only variant and size checks went with it. What stays is C-BTN-02.
 const encButtonProps = {
 	meta: {
 		type: 'problem',
-		docs: { description: '02 C8: new screens use the Encore button set, and a disabled button says why.' },
+		docs: { description: 'C-BTN-02: a disabled button says why.' },
 		schema: [],
-		messages: {
-			variant: '02 C8: Button variant "{{v}}" is the old set; new screens use {{allowed}}.',
-			size: '02 C8: Button size "{{v}}" is the old set; new screens use {{allowed}}.',
-			reason: 'C-BTN-02: a disabled Button needs disabledReason, shown beside it.'
-		}
+		messages: { reason: 'C-BTN-02: a disabled Button needs disabledReason, shown beside it.' }
 	},
 	create(context) {
 		// The tags that render ui/button: `Button` always, plus whatever the file imports it as (`{ Button as B }`,
@@ -148,15 +129,6 @@ const encButtonProps = {
 		const check = (node) => {
 			const attrs = node.startTag.attributes.filter((a) => a.key && a.type !== 'SvelteSpreadAttribute');
 			const named = (k) => attrs.find((a) => a.key.name === k);
-			for (const [key, allowed] of [
-				['variant', ENC_VARIANTS],
-				['size', ENC_SIZES]
-			]) {
-				const attr = named(key);
-				for (const v of attr ? valuesOf(attr) : [])
-					if (!allowed.includes(v))
-						context.report({ node: attr, messageId: key, data: { v, allowed: allowed.join('|') } });
-			}
 			const disabled = named('disabled');
 			const value = disabled?.type === 'SvelteAttribute' ? disabled.value : [];
 			const isFalse =
@@ -246,7 +218,6 @@ export const surfaceRules = [
 		rules: { 'encore/no-literal-ui-strings': 'error' }
 	},
 	{
-		// shortcut: no new route exists yet; each joins this list in the PR that creates it.
 		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte', 'src/routes/admin/sign-in/**/*.svelte'],
 		plugins: { 'encore-c8': { rules: { 'enc-button-props': encButtonProps } } },
 		rules: { 'encore-c8/enc-button-props': 'error' }
