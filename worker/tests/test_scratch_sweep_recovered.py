@@ -50,6 +50,20 @@ def test_the_sweep_keeps_a_recovered_run_beside_the_running_jobs(
     assert asyncio.run(worker_main._kept_scratch()) >= {"j-running", "j-recovered", "j-forked"}
 
 
+def test_a_wedged_durable_lookup_is_bounded_so_the_sweep_skips_a_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As `_prune_durable` (#4005 review): a hung system database must not stall the sweep loop."""
+
+    async def wedged() -> frozenset[str]:
+        await asyncio.sleep(60)
+        return frozenset()
+
+    monkeypatch.setattr(durable, "live_jobs", wedged)
+    with pytest.raises(TimeoutError):
+        asyncio.run(worker_main._kept_scratch(timeout_sec=0.2))
+
+
 def test_without_durable_runs_only_the_running_jobs_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(durable, "_stems_flow", None)
     monkeypatch.setattr(durable, "_align_flow", None)
