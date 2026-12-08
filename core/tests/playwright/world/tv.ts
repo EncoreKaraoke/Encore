@@ -8,6 +8,17 @@ import { formatFailures, quality, type Failure } from '../../parity/quality';
 import { BUDGETS_ON } from './budgets';
 import { TV_BUDGETS } from './tv-budgets';
 import { countedLayers, slowGaps, splitLongTasks, type LayerSeen } from './tv-perf-rules';
+import { FRAME_USERS_MARK } from '../../../src/lib/tv/frame';
+
+export { FRAME_USERS_MARK };
+
+/** TV-36 (#3785): frame.ts's callbacks now, from the newest `FRAME_USERS_MARK` on the page's timeline; 0 before any
+ *  screen registers one. It is read off the bundle a TV loads, so it needs no fixtures build. */
+export const frameUsers = (page: Page): Promise<number> =>
+	page.evaluate(
+		(name) => (performance.getEntriesByName(name, 'mark').at(-1) as PerformanceMark | undefined)?.detail ?? 0,
+		FRAME_USERS_MARK
+	);
 
 /** 04 TV-01: the set's viewport, and its DPR. */
 export const TV_VIEWPORT = { width: 960, height: 540 } as const;

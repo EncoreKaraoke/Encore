@@ -573,8 +573,9 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   ahead, so the switch changes opacity values only (#3604). The one part left out is the overlay's brighten
   (`<span.overlay>`), the screen's budgeted flourish (TVS-28b), whose composited animation paints it as it starts and
   ends. AT-10 finds no forced reflow: the lyric fit and the row measure run from a `ResizeObserver`'s report, after
-  layout (#3603). A fixtures build exposes `frame.ts`'s registry as `globalThis.encFrameStats` for the T-04-AT-09 and
-  AT-17 checks.
+  layout (#3603). `frame.ts` marks each change in its callback count as an `enc:frame-users` User
+  Timing mark (any build, #3785). AT-09 reads the newest one (`frameUsers`), and AT-17 watches them with a
+  PerformanceObserver.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).
 - **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009, T-04-AT-12): three fixture songs back to back on one page
@@ -625,7 +626,7 @@ Which legs block a PR:
 - **Nightly only, never a PR**: `tv-perf-record` (`bun run tv:perf:record`, ENC-TVP-002). `per-screen.perf.ts` holds
   every T- state (T-01 to T-16) at its own fixture moment for 10 s at 6× and 4× CPU and writes its numbers: the trace
   (fps, frame gaps, long tasks, layout in rAF, forced reflows), its §8.1 row (DOM, layers, animations and frame.ts
-  users through `encFrameStats`) and overdraw (`tvOverdraw`). It runs with the budgets off (the owner's ruling,
+  users from its `enc:frame-users` mark) and overdraw (`tvOverdraw`). It runs with the budgets off (the owner's ruling,
   #2148), so an over-budget number is recorded, not failed; only a real bug fails it (a state that doesn't show its
   screen, an animation of anything but transform and opacity). `tv-perf-record.json` and its HTML report are kept.
 
