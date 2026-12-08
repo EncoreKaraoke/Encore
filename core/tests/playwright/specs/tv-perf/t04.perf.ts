@@ -3,7 +3,17 @@
 // notice and a cheer wave for the trace and the load, with no cheers for the damage. Extras off.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { markLines, tvBudget, tvDamage, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
+import {
+	mainThread,
+	markLines,
+	traced,
+	tvBudget,
+	tvDamage,
+	tvPerf,
+	TV_METRICS,
+	TV_RATES,
+	TV_VIEWPORT
+} from '../../world/tv';
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
@@ -248,6 +258,57 @@ for (const rate of TV_RATES)
 			console.log(`T-04 notice at ${rate}×: TopBand painted in ${frames.size} frames`);
 			expect(frames.size, 'the trace saw the notice paint').toBeGreaterThanOrEqual(1);
 			expect(frames.size, 'frames the TopBand painted in, over a notice in and out').toBeLessThanOrEqual(2);
+		} finally {
+			await tv.close();
+		}
+	});
+
+/** #3077: the arrival from T-03's count, in tasks of this length or more. */
+const ARRIVAL_TASK_MS = 50;
+
+for (const rate of TV_RATES)
+	test(`#3077: theo's arrival on T-04 from T-03's count at ${rate}× CPU, its long tasks recorded (info only)`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-02', motion: 'no-preference' });
+		try {
+			await tv.load('theo', 'T-03');
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-03');
+			// The switch, marked from inside the task that makes it.
+			await tv.page.evaluate(() => {
+				const root = document.querySelector('main.scene')!;
+				const seen = new MutationObserver(() => {
+					if (root.getAttribute('data-screen') !== 'T-04') return;
+					// A TimeStamp, on the main thread's own clock (a User Timing mark's ts is not).
+					console.timeStamp('t04:arrive');
+					seen.disconnect();
+				});
+				seen.observe(root, { attributes: true, attributeFilter: ['data-screen'] });
+			});
+			// The disabled-by-default category for the RunTask events (the main thread's tasks), the other for the mark.
+			const cats = ['devtools.timeline', 'disabled-by-default-devtools.timeline'];
+			const events = await traced(tv.page, rate, cats, async () => {
+				await expect(tv.root).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
+				await tv.page.waitForTimeout(3_000);
+			});
+			const main = mainThread(events);
+			const at = main.find((e) => e.name === 'TimeStamp' && e.args?.data?.message === 't04:arrive')?.ts;
+			expect(at, 'the trace has the arrival mark').toBeDefined();
+			// The tasks from the one that switched, through the stage's mount, its first lines and their measure.
+			const tasks = main
+				.filter((e) => e.name === 'RunTask' && e.dur && e.ts + e.dur >= at! && e.ts < at! + 3_000_000)
+				.map((e) => ({ at: Math.round((e.ts - at!) / 1000), ms: Math.round(e.dur! / 100) / 10 }));
+			const long = tasks.filter((t) => t.ms >= ARRIVAL_TASK_MS);
+			const busyMs = Math.round(tasks.filter((t) => t.at < 1000).reduce((s, t) => s + t.ms, 0));
+			console.log(
+				`T-04 arrival at ${rate}×: ${busyMs} ms busy in its first second; long tasks ${JSON.stringify(long)}`
+			);
+			testInfo.annotations.push({
+				type: TV_METRICS,
+				description: JSON.stringify({ leg: 'arrival', state: 'T-03→T-04', rate, busyMs, longTasks: long })
+			});
 		} finally {
 			await tv.close();
 		}
