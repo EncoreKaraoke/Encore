@@ -73,6 +73,8 @@
 		   with the picture, so laid over the lines they covered them at 320 and 130 %. The lines centre in between. */
 		display: grid;
 		grid-template-rows: auto 1fr auto;
+		/* The picture's width, never its content's: the overlay row's pills shrink into it rather than widen it. */
+		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
 		border: var(--enc-border-tube) solid var(--enc-color-room-tv-bezel);
 		background:

@@ -176,7 +176,9 @@
 		top: 3cqi;
 		right: 3cqi;
 	}
+	/* The code never shrinks in the row; Next gives way (its name truncates). */
 	.qr {
+		flex: none;
 		margin-inline-start: auto;
 	}
 	.qr b {
