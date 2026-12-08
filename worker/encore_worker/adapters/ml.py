@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 from encore_worker.adapters.cli import OutOfMemory, looks_like_oom
 from encore_worker.adapters.ports import InfraFault, Transcribed
 from encore_worker.domain.document import Segment
+from encore_worker.host.hardware import ASR_BATCH, ASR_THREADS_CAP
 from encore_worker.host.mlrt import ML_LOCK, threads_for
 
 #: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY, and it must never evict
@@ -47,10 +48,6 @@ DEFAULT_ALIGN_MODEL = "HUBERT_ASR_LARGE"
 #: The ONE bundle that times a NON-LATIN language off a romanised target sequence, under the `mms-roman`
 #: arm. ITS WEIGHTS ARE CC-BY-NC, so it may not become anybody's default: docs/arch/04-alignment.md §9.1.
 MMS_ALIGN_MODEL = "MMS_FA"
-
-#: CTranslate2's threads for whisper itself, stated rather than left to whisperx's default (4 today), so an
-#: upgrade cannot move it unseen. 4 measured best on a 32-core box (docs/arch/05-worker.md §9.2).
-CT2_THREADS = 4
 
 #: The boot measurement's clip length (`WhisperTranscriber.time_vad`, proposal 40). 10 s, not the proposal's
 #: 20: on a loaded 32-core box the all-cores pass alone took ~35 s on 20 s of audio (#1417).
@@ -580,14 +577,19 @@ class WhisperTranscriber:
         checkpoint: str = "base",
         compute: str | None = None,
         vad_threads: int = 0,
+        asr_threads: int = ASR_THREADS_CAP,
+        batch_size: int = ASR_BATCH,
     ) -> None:
         self._device = device
         self._checkpoint = checkpoint
         self._compute = compute
         #: torch threads while transcribing: whisperx's pyannote VAD is the torch model in that call, and
-        #: whisper itself runs on CTranslate2's own `CT2_THREADS` (docs/arch/05-worker.md §9.2). 0 keeps the
+        #: whisper itself runs on CTranslate2's own `asr_threads` (docs/arch/05-worker.md §9.2). 0 keeps the
         #: process value.
         self._vad_threads = vad_threads
+        self._asr_threads = asr_threads
+        #: VAD segments decoded together; whisperx's `None` would decode them one at a time.
+        self._batch_size = batch_size
 
     def _model(self) -> Any:
         def build() -> Any:
@@ -604,7 +606,8 @@ class WhisperTranscriber:
             from encore_worker.host.hardware import auto_asr_compute  # noqa: PLC0415
 
             compute = self._compute or auto_asr_compute(device)
-            return whisperx.load_model(self._checkpoint, device, compute_type=compute, threads=CT2_THREADS)
+            threads = self._asr_threads
+            return whisperx.load_model(self._checkpoint, device, compute_type=compute, threads=threads)
 
         # Cached under the RESOLVED device, so asking for mps and getting cpu shares one handle.
         return _cached(transcriber_device(self._device), f"whisper:{self._checkpoint}", build)
@@ -614,7 +617,8 @@ class WhisperTranscriber:
         with threads_for(self._vad_threads):
             import numpy as np  # noqa: PLC0415
 
-            self._model().transcribe(np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32), language=ENGLISH)
+            silence = np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32)
+            self._model().transcribe(silence, language=ENGLISH, batch_size=self._batch_size)
 
     @property
     def vad_threads(self) -> int:
@@ -670,7 +674,7 @@ class WhisperTranscriber:
             import whisperx  # noqa: PLC0415
 
             audio = whisperx.load_audio(audio_path)
-            result = self._model().transcribe(audio, language=language)
+            result = self._model().transcribe(audio, language=language, batch_size=self._batch_size)
             heard = result.get("language") if isinstance(result, dict) else None
             spoken = str(heard).strip().lower() or None if isinstance(heard, str) else None
             segments = result.get("segments") if isinstance(result, dict) else None
@@ -1071,7 +1075,13 @@ def asr_offline_gap(checkpoint: str) -> str | None:
 
 
 def build_transcriber(
-    *, device: str, checkpoint: str, compute: str | None = None, vad_threads: int = 0
+    *,
+    device: str,
+    checkpoint: str,
+    compute: str | None = None,
+    vad_threads: int = 0,
+    asr_threads: int = ASR_THREADS_CAP,
+    batch_size: int = ASR_BATCH,
 ) -> WhisperTranscriber | None:
     """A transcriber, or None when this box has no whisperx. Never raises at build time: a box without it
     should not advertise `align` at all (docs/arch/05-worker.md §9.1)."""
@@ -1079,7 +1089,14 @@ def build_transcriber(
 
     if not module_available("whisperx"):
         return None
-    return WhisperTranscriber(device=device, checkpoint=checkpoint, compute=compute, vad_threads=vad_threads)
+    return WhisperTranscriber(
+        device=device,
+        checkpoint=checkpoint,
+        compute=compute,
+        vad_threads=vad_threads,
+        asr_threads=asr_threads,
+        batch_size=batch_size,
+    )
 
 
 def build_aligner(

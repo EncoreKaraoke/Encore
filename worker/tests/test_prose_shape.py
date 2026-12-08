@@ -43,7 +43,7 @@ MAX_ATTRIBUTE_COMMENT = 3
 MAX_BLOCK_LINES = MAX_MODULE_DOCSTRING + MAX_COMMENT_RUN
 
 #: Prose lines per line of code, for a module rule 6 reaches. It was once 1.1; the package measured 0.82
-#: before the prose sweep and 0.49 now (`MEASURED_ROOT_RATIO`).
+#: before the prose sweep and 0.44 now (`MEASURED_ROOT_RATIO`).
 MAX_PROSE_RATIO = 0.55
 
 #: Below this many lines of code the ratio measures a module's INTERFACE rather than its prose, so rule 6
@@ -51,7 +51,7 @@ MAX_PROSE_RATIO = 0.55
 RATIO_MIN_CODE = 100
 
 #: Rule 7, the aggregates that hold the modules rule 6 is too coarse for. The worst layer is
-#: `encore_worker/domain/audio` at 0.486 and the package is about 0.49; the package bound sits below the layer
+#: `encore_worker/domain/audio` at 0.486 and the package is about 0.44; the package bound sits below the layer
 #: bound because every layer being at its bound would be a different package from this one.
 MAX_LAYER_RATIO = 0.55
 MAX_PACKAGE_RATIO = 0.52

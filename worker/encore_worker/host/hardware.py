@@ -496,6 +496,28 @@ def resolve_warm_separator(
     return Jobs(1, "auto on (ENCORE_WARM_SEPARATOR=0 turns it off)")
 
 
+#: CTranslate2's whisper threads ceiling: 4 measured fastest on a 32-core box, 16 no faster (#3899).
+ASR_THREADS_CAP = 4
+
+#: whisperx's own CLI default: 10-15% faster than unbatched on CPU with the same words (#3899).
+ASR_BATCH = 8
+
+
+def resolve_asr_threads(asr_threads: int | None, *, cores: int) -> Jobs:
+    """CTranslate2's threads for whisper: `ENCORE_ASR_THREADS`, else the cores up to `ASR_THREADS_CAP`."""
+    if asr_threads:
+        return Jobs(asr_threads, f"explicitly configured {asr_threads} (ENCORE_ASR_THREADS)")
+    picked = max(1, min(ASR_THREADS_CAP, cores))
+    return Jobs(picked, f"auto {picked} ({cores} cores, at most {ASR_THREADS_CAP})")
+
+
+def resolve_asr_batch(asr_batch: int | None) -> Jobs:
+    """VAD segments whisper decodes at once: `ENCORE_ASR_BATCH`, else `ASR_BATCH`."""
+    if asr_batch:
+        return Jobs(asr_batch, f"explicitly configured {asr_batch} (ENCORE_ASR_BATCH)")
+    return Jobs(ASR_BATCH, f"auto {ASR_BATCH}")
+
+
 @dataclass(frozen=True, slots=True)
 class Profile:
     """Every performance setting this box boots with, each with the `why` the startup lines print."""
@@ -524,6 +546,10 @@ class Profile:
     #: True when the warm-up times the VAD at `vad_thread_candidates` and replaces `vad_threads`' fallback
     #: pick with the fastest (proposal 40): auto on CPU, warm-up on, and neither thread count set by hand.
     measure_vad: bool = False
+    #: CTranslate2's threads for whisper (`resolve_asr_threads`).
+    asr_threads: Jobs = Jobs(ASR_THREADS_CAP, "default")
+    #: VAD segments whisper decodes at once (`resolve_asr_batch`).
+    asr_batch: Jobs = Jobs(ASR_BATCH, "default")
 
     def separator_share(self, running: int) -> int:
         """A separator's OMP threads, given how many jobs are running as it starts (itself included). Two at
@@ -559,7 +585,8 @@ class Profile:
         return (
             f"concurrency {self.concurrency.count} ({self.concurrency.why})",
             f"threads {threads} ({self.threads.why}){voice}{children}; {jobs}",
-            f"asr compute {self.asr_compute} ({self.asr_compute_why})",
+            f"asr compute {self.asr_compute} ({self.asr_compute_why}); threads {self.asr_threads.count} "
+            f"({self.asr_threads.why}); batch {self.asr_batch.count} ({self.asr_batch.why})",
             f"warm-up {'on' if warm.count else 'off'} ({warm.why})",
             f"warm separator {'on' if self.warm_separator.count else 'off'} ({self.warm_separator.why})",
         )
@@ -623,6 +650,8 @@ def resolve_profile(
     disk_gb: float | None = None,
     warm_separator: bool | None = None,
     vad_threads: int | None = None,
+    asr_threads: int | None = None,
+    asr_batch: int | None = None,
 ) -> Profile:
     """The boot profile: each setting's explicit value when one was set, else the auto pick for this box. The
     RAM and disk figures come from `memory_gb` and `free_disk_gb`; None means the OS would not say."""
@@ -669,7 +698,14 @@ def resolve_profile(
     )
     vad = resolve_vad_threads(vad_threads, threads=threads, device=device, cores=n)
     measure = not vad_threads and not threads and device == "cpu" and bool(profile.warmup.count)
-    return replace(profile, warm_separator=kept, vad_threads=vad, measure_vad=measure)
+    return replace(
+        profile,
+        warm_separator=kept,
+        vad_threads=vad,
+        measure_vad=measure,
+        asr_threads=resolve_asr_threads(asr_threads, cores=n),
+        asr_batch=resolve_asr_batch(asr_batch),
+    )
 
 
 def apply_threads(threads: int) -> int | None:

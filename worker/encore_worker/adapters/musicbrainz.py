@@ -118,14 +118,7 @@ def annotate_or_reason(
     return found, None
 
 
-def build_client() -> MusicBrainzClient | None:
-    """The client, or None when annotation is switched off.
-
-    Mirrors `build_transcriber`/`build_diarizer`: an absent adapter is None rather than a stub that fails
-    later, and the annotate step degrades to its title parse.
-    """
-    import os  # noqa: PLC0415
-
-    if os.environ.get("ENCORE_ANNOTATE", "1").strip() in ("0", "false", "no"):
-        return None
+def build_client() -> MusicBrainzClient:
+    """The client. With annotation off (`Config.annotate`) the caller passes None instead, and the annotate
+    step degrades to its title parse."""
     return MusicBrainzClient()

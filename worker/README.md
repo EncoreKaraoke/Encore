@@ -349,6 +349,8 @@ worker peaked at 8.7 GB at 2 against 7.5 GB at 1.
 | `ENCORE_DEMUCS_JOBS` | auto: on CPU one per 8 separator cores, up to 4 and about 1 GB of RAM each; else `1` | torch demucs `-j`, chunks separated at once, picked per job from the cores its separator gets. Above 1 on CPU they run in worker processes, each with its own copy of the model (`adapters/demucs_pool.py`), because demucs's own `-j` threads share one model and returned NaN chunks, saved as a silent song (#1125). On 32 cores `-j 4` separated 3 songs in 0.31–0.97× their length against 0.46–1.34× at `-j 1`, with stems within one 16-bit step of `-j 1`'s, and the worker peaked at 7.6 GB rather than 4.0 GB ([docs/arch/05-worker.md](../docs/arch/05-worker.md) §2.6). Ignored on a GPU: demucs only pools `-j` on CPU |
 | `ENCORE_ASR_MODEL` | `base` | the default whisper checkpoint: one of `ASR_MODELS` |
 | `ENCORE_ASR_COMPUTE` | auto: `float16` on CUDA, else `float32` | whisper's compute type: one of `ASR_COMPUTE_TYPES`. `int8` is faster on CPU but unmeasured against the alignment corpus, so it is never the auto pick |
+| `ENCORE_ASR_THREADS` | auto: the cores, up to 4 | whisper's CTranslate2 threads. 4 measured fastest on 32 cores, and 16 was no faster |
+| `ENCORE_ASR_BATCH` | auto: `8` | voice segments whisper transcribes at once. Decoding one at a time was 10-15% slower on CPU with the same words (#3899) |
 | `ENCORE_WARMUP` | auto: on unless under 4 GB of RAM or 5 GB of model-cache disk is free | `0` skips the boot warm-up: nothing is fetched or loaded until a job needs it. `1` runs it whatever is free |
 | `ENCORE_WARM_SEPARATOR` | auto: on a CPU box with 4 GB free plus about 1 GB per demucs `-j` worker | `0` starts torch demucs afresh for every song, as before. `1` keeps it loaded whatever is free. One is kept, while nobody uses it; it is let go after 20 songs, 10 idle minutes, a failure, or under 4 GB free |
 | `ENCORE_ALIGN_MODEL` | `HUBERT_ASR_LARGE` | the English alignment bundle, a torchaudio pipeline name with a calibration row; set, it wins over a job's `aligner` (the admin's model profile) and is the only aligner the worker lists |
@@ -356,6 +358,7 @@ worker peaked at 8.7 GB at 2 against 7.5 GB at 1.
 | `ENCORE_FFMPEG_BIN` | best available | the ffmpeg to run (`host/ffmpeg.py`, 05-worker.md §5) |
 | `ENCORE_YTDLP_BIN` | `yt-dlp` | the yt-dlp to run |
 | `ENCORE_MLX_BIN` | `demucs-mlx` beside the worker's Python, else from PATH | the demucs-mlx to run. `stems` is only advertised on the mlx backend when it is found |
+| `ENCORE_ANNOTATE` | on | `0`, `false`, `no` or `off` switches off the MusicBrainz annotation after a fetch |
 | `ENCORE_ZOO_MODEL_DIR` | `$XDG_CACHE_HOME/encore-worker/separator-models` | where separator checkpoints are cached, deliberately not `/tmp` |
 | `ENCORE_KEEPALIVE_SEC` | `10` | progress interval while a long step runs; must stay well under the core's progress lease |
 | `ENCORE_JOB_CEILING_SEC` | `21600` | how long, from job start, the keepalive vouches for a job |
@@ -366,8 +369,6 @@ worker peaked at 8.7 GB at 2 against 7.5 GB at 1.
 | `ENCORE_LRCMUX_URL` | `https://api.lrcmux.dev` | the lyrics multiplexer, tried first |
 | `ENCORE_LRCLIB_URL` | `https://lrclib.net/api/get` | the direct provider |
 | `ENCORE_HTTPS_PROXY` | unset | an explicit proxy for provider lookups; unset falls back to the standard variables |
-
-One variable is read outside `Config`: `ENCORE_ANNOTATE=0` switches off the MusicBrainz annotation (`adapters/musicbrainz.py`).
 
 One is set rather than read: importing `encore_worker` sets `ORT_DISABLE_TELEMETRY=1` unless it is already set, and
 the image sets it too. Otherwise onnxruntime's telemetry sends usage events to Microsoft and writes a

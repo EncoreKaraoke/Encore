@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import os
 import time
 from collections.abc import Callable, Coroutine, Mapping, Sequence
@@ -51,7 +52,12 @@ def _transcriber(config: Config, device: str, checkpoint: str) -> ml.WhisperTran
     if asr_off(config, checkpoint):
         return None
     return ml.build_transcriber(
-        device=device, checkpoint=checkpoint, compute=config.asr_compute, vad_threads=config.vad_threads or 0
+        device=device,
+        checkpoint=checkpoint,
+        compute=config.asr_compute,
+        vad_threads=config.vad_threads or 0,
+        asr_threads=config.asr_threads or hardware.ASR_THREADS_CAP,
+        batch_size=config.asr_batch or hardware.ASR_BATCH,
     )
 
 
@@ -62,6 +68,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
     yields nothing, which the search reads as "ASR had its turn and heard nothing". A stub that raised would
     turn a missing capability into a failed job.
     """
+    cache = config.cache_dir
     return Adapters(
         fetcher=cli.YtDlpAudio(config.ytdlp_bin) if hardware.binary_available(config.ytdlp_bin) else None,
         probe=cli.FfmpegProbe(config.ffmpeg_bin) if hardware.binary_available(config.ffmpeg_bin) else None,
@@ -89,7 +96,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
         romanizer=romanize.build_romanizer,
         # DISPLAY-ONLY English (proposal 49). None offline: the first use of a language fetches its model.
         # shortcut: an offline box with the model already cached translates nothing; read the cache if asked.
-        translator=None if config.offline else translate.build_translator,
+        translator=None if config.offline else functools.partial(translate.build_translator, cache_dir=cache),
     )
 
 
@@ -231,6 +238,19 @@ def _routes_described(config: Config) -> str:
     return "; ".join(out)
 
 
+def _release(media_dir: str, job_id: str) -> None:
+    """Reclaim a settled job's scratch (`scratch.release` never raises, so nothing need await this)."""
+    freed = scratch.release(media_dir, job_id)
+    if freed > 0:
+        print(f"[worker] reclaimed {freed // (1024 * 1024)} MB of scratch for {job_id}", flush=True)
+
+
+def _least_free_gb(*paths: str) -> float | None:
+    """The least free space across the model directories, or None when no path says."""
+    free = [gb for gb in (hardware.free_disk_gb(p) for p in paths if p) if gb is not None]
+    return min(free, default=None)
+
+
 async def main() -> None:
     config = with_saved_worker_id(Config.from_env())
     report = hardware.probe()
@@ -247,10 +267,12 @@ async def main() -> None:
         device=device,
         ram_gb=ram_gb,
         free_ram_gb=free_ram_gb,
-        # The checkpoints share the zoo's cache volume (XDG_CACHE_HOME in the image).
-        disk_gb=hardware.free_disk_gb(config.zoo_model_dir) if config.zoo_model_dir else None,
+        # The zoo and the other models' cache, the fuller of the two (they are one volume in the image).
+        disk_gb=_least_free_gb(config.zoo_model_dir, config.cache_dir),
         warm_separator=config.warm_separator,
         vad_threads=config.vad_threads,
+        asr_threads=config.asr_threads,
+        asr_batch=config.asr_batch,
     )
     warm = bool(profile.warm_separator.count)
     # BEFORE any model loads, so torch and every demucs child run the picked thread count.
@@ -266,6 +288,8 @@ async def main() -> None:
         vad_threads=profile.vad_threads.count or None,
         demucs_jobs=profile.demucs_jobs.count,
         asr_compute=profile.asr_compute,
+        asr_threads=profile.asr_threads.count,
+        asr_batch=profile.asr_batch.count,
         warmup=bool(profile.warmup.count),
         warm_separator=warm,
     )
@@ -343,9 +367,8 @@ async def main() -> None:
         """
         if resumable:
             return
-        freed = scratch.release(config.media_dir, job_id)
-        if freed > 0:
-            print(f"[worker] reclaimed {freed // (1024 * 1024)} MB of scratch for {job_id}", flush=True)
+        # In a thread: the walk is hundreds of MB, and on the loop it would stall the other jobs' keepalives.
+        asyncio.get_running_loop().run_in_executor(None, _release, config.media_dir, job_id)
 
     client = Client(
         config=config,
@@ -783,9 +806,8 @@ async def _dispatch(
                 audio=AlignStepsImpl(config=config, adapters=adapters, reporter=_ReporterFor(client)),
                 reporter=_ReporterFor(client),
                 store=LocalArtifactStore(Roots.under(job.media_dir)),
-                # Built per fetch: it holds no models and no socket, so there is nothing to amortise, and
-                # `ENCORE_ANNOTATE=0` is then honoured without a restart.
-                annotator=musicbrainz.build_client(),
+                # Built per fetch: it holds no models and no socket, so there is nothing to amortise.
+                annotator=musicbrainz.build_client() if config.annotate else None,
             ),
         )
         return _fetch_completion(job, config, fetched)
