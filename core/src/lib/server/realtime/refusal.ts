@@ -4,7 +4,7 @@ import type { ErrorCode } from '../../contract/errors';
 
 export interface Refusal {
 	readonly code: ErrorCode;
-	/** The old wire's text; the phone parses a few of these (room.ts `onReject`), so keep them worded as they are. */
+	/** Human-readable, for logs and the server's own callers; no client reads it, so `code` is what a phone acts on. */
 	readonly reason: string;
 	readonly detail?: Record<string, string>;
 }

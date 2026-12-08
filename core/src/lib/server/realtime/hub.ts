@@ -31,8 +31,7 @@ import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 
-/** The refusal a reorder that would steal On deck gets. The phone parses it to name the singer (room.ts `onReject`), so
- *  it carries the held entry's id: keep the two in step. */
+/** The refusal a reorder that would steal On deck gets (`stale`); it names the held entry's id for the logs. */
 const ON_DECK_HELD = 'on deck is held';
 const onDeckHeld = (held: QueueEntry): Refusal => refuse('stale', `${ON_DECK_HELD}: ${held.id}`);
 
@@ -291,7 +290,6 @@ export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | nul
 			if (!op.entry.singerId) return badRequest('missing singerId');
 			// Rejected rather than silently rewritten, which would desync the sender's optimistic copy.
 			if (op.entry.singerId !== deps.actorSingerId) return badRequest('singerId does not match this session');
-			// The phone parses this wording to say the song was deleted: keep in step with room.ts `onReject`/`#songGone`.
 			if (!deps.mediaById.has(op.entry.mediaId) || deps.isDeleting?.(op.entry.mediaId))
 				return badRequest(`unknown media: ${op.entry.mediaId}`);
 			// applyOp overwrites in place on id match, so an id colliding with a DIFFERENT live entry would

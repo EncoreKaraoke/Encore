@@ -198,6 +198,14 @@ test('removing the singer on stage skips the song first, under the skip rules', 
 	expect(app.state.playback.currentEntryId).toBe('t1');
 
 	app.settings.setRoom({ whoCanSkip: 'everyone' }, room);
+	// #3956 follow-up: a host's skip lock refuses it as locked, read off the skip's own code.
+	const ana = join('Ana');
+	app.rooms.takeHost(room, ana.id, T0);
+	app.rooms.setHostLocks(room, ['skip']);
+	expect(removePerson(app, room, { singerId: maya.id }, theo.id)).toEqual({ refused: 'locked' });
+	expect(app.state.playback.currentEntryId).toBe('t1');
+	app.rooms.setHostLocks(room, []);
+
 	expect(removePerson(app, room, { singerId: maya.id }, theo.id)).toMatchObject({ undo: expect.any(String) });
 	expect(app.state.playback.currentEntryId).toBe('m1');
 });
