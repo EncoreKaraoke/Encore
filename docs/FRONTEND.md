@@ -2505,6 +2505,21 @@ opposite on purpose: it keeps `aria-disabled` and stays focusable, so its captio
 reached (02 C4). The Encore set's weight is written `font-(--enc-font-weight-bold)`: `cn()` is plain tailwind-merge,
 which reads a named `font-enc-bold` as a family and drops `font-sign` for it.
 
+### Disclosure kit (lean §3.6b, #3548)
+
+`src/lib/components/enc/disclosure/` holds the lean copy's three disclosure patterns and two chips; the gallery's
+Disclosure section shows them all.
+
+- P1 `InfoPop`: a label and its (i), opening one `role="note"` sentence. Tap only; `hover` adds hover and focus
+  for admin desktop. Esc, Back, a tap outside or on (i) closes it.
+- P2 `DetailsRow`: a native `<details>` row whose panel opens under it.
+- P3: C8's `reasonToast` keeps a disabled button `aria-disabled` and focusable, hides its reason (still its
+  `aria-describedby`) and toasts it on tap or Enter, at most once per 1.5 s (`reason.ts`). `offline` dims a button
+  for the connection: its reason is "Reconnecting… try again in a moment", and its own `disabledReason` wins.
+  Plain `disabled` is unchanged.
+- `CountdownChip` ticks an invite's `expiresAt` as m:ss and only calls `onexpire` at 0:00, since core expires
+  invites. `ConnChip` is a header's "Reconnecting…" while offline; `role="status"` stays on the banner.
+
 ### The error page (S-02, S-03)
 
 `src/routes/+error.svelte` renders S-03 for a 404 on a client route and S-02 for every other failure, each as C16's

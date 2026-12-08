@@ -29,8 +29,15 @@ export const en = {
 			placeKept: 'Your place is kept.',
 			wait: "Changes wait until you're back.",
 			pillPlace: (n: number) => ` · you're still ${ord(n)}`,
-			connected: 'Connected'
+			connected: 'Connected',
+			// Lean §3.6b: a header's chip while offline, and the toast a control the connection dimmed shows on a tap.
+			chip: 'Reconnecting…',
+			tapToast: 'Reconnecting… try again in a moment'
 		},
+		// Lean §3.6b P1: the (i) button's name, for the term it explains.
+		about: (term: string) => `About ${term}`,
+		// Lean §3.6a.4: an invite's countdown chip, as screen readers hear it.
+		expiresIn: (left: string) => `Expires in ${left}`,
 		offlineLine: "Reconnecting… Changes wait until you're back.",
 		tryAgain: 'Try again',
 		saving: 'Saving…',

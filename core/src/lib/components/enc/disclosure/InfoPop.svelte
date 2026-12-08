@@ -1,0 +1,116 @@
+<!-- Lean §3.6b P1 Info popover: a label, an (i) after it, and the one sentence that teaches the term. Tap only on the
+  phone: tap (i) again, tap outside, Esc or Back closes it. `hover` (admin desktop) also opens it on hover or focus,
+  after a short delay. Never on the TV, and no actions inside. -->
+<script lang="ts" module>
+	/** Hover or focus to open on admin desktop, so a pointer passing over (i) does not flash it. */
+	export const HOVER_OPEN_MS = 400;
+</script>
+
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { t } from '$lib/copy';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import { holdBack } from '$lib/components/enc/sheet/back-hold';
+
+	interface Props {
+		label: string;
+		text: string;
+		/** Admin desktop: hover and keyboard focus open it too (a tooltip). */
+		hover?: boolean;
+		/** The label's id, for a control's aria-labelledby. */
+		labelId?: string;
+	}
+	let { label, text, hover = false, labelId }: Props = $props();
+
+	const uid = $props.id();
+	const popId = `${uid}-pop`;
+	const labId = $derived(labelId ?? `${uid}-lab`);
+	let open = $state(false);
+	let btn: HTMLButtonElement | null = $state(null);
+	let pop: HTMLElement | null = $state(null);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let release: (() => void) | null = null;
+
+	function set(next: boolean) {
+		clearTimeout(timer);
+		if (next === open) return;
+		open = next;
+		release?.();
+		// Back closes it, but it is not a sheet: the toaster stays put.
+		release = next ? holdBack(() => set(false), { sheet: false }) : null;
+	}
+	const later = (next: boolean) => {
+		clearTimeout(timer);
+		timer = setTimeout(() => set(next), next ? HOVER_OPEN_MS : 0);
+	};
+	function outside(e: Event) {
+		const at = e.target as Node | null;
+		if (open && at && !btn?.contains(at) && !pop?.contains(at)) set(false);
+	}
+	function onkey(e: KeyboardEvent) {
+		if (e.key !== 'Escape' || !open) return;
+		set(false);
+		btn?.focus();
+	}
+	onDestroy(() => {
+		clearTimeout(timer);
+		release?.();
+	});
+</script>
+
+<svelte:document onpointerdown={outside} onkeydown={onkey} />
+
+<span class="dp-lab"
+	><span id={labId} aria-describedby={popId}>{label}</span><button
+		bind:this={btn}
+		class="dp-i"
+		type="button"
+		aria-label={t.state.about(label)}
+		aria-expanded={open}
+		aria-controls={popId}
+		onclick={() => set(!open)}
+		onpointerenter={hover ? (e) => e.pointerType === 'mouse' && later(true) : undefined}
+		onpointerleave={hover ? (e) => e.pointerType === 'mouse' && later(false) : undefined}
+		onfocus={hover ? () => later(true) : undefined}
+		onblur={hover ? () => later(false) : undefined}><Info aria-hidden="true" /></button
+	></span
+><span bind:this={pop} class="dp-pop" id={popId} role="note" hidden={!open}>{text}</span>
+
+<style>
+	.dp-lab {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-3xs);
+	}
+	.dp-i {
+		display: inline-grid;
+		place-items: center;
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		border-radius: var(--enc-radius-pill);
+		background: transparent;
+		color: var(--enc-color-text-secondary);
+		cursor: pointer;
+	}
+	.dp-i :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.dp-pop {
+		display: block;
+		margin: var(--enc-space-2xs) 0 0;
+		padding: var(--enc-space-xs) var(--enc-space-sm);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-raised);
+		box-shadow: var(--enc-depth-toast);
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-regular);
+		max-width: 28em;
+	}
+	.dp-pop[hidden] {
+		display: none;
+	}
+</style>

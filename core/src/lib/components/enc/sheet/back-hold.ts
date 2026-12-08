@@ -15,7 +15,7 @@ const entryOf = (state: unknown): Entry => {
 	return { at: num(s['sveltekit:history']), nav: num(s['sveltekit:navigation']) };
 };
 
-const open: ({ close: () => void } & Entry)[] = [];
+const open: ({ close: () => void; sheet: boolean } & Entry)[] = [];
 
 const changed = new Set<() => void>();
 const subscribe = createSubscriber((update) => {
@@ -30,13 +30,14 @@ const tell = () => {
 export const heldSheets = {
 	get open(): boolean {
 		subscribe();
-		return open.length > 0;
+		return open.some((h) => h.sheet);
 	}
 };
 
-/** Call while a confirm or event sheet shows; `close` runs on Back. Returns the release, for when it closes. */
-export function holdBack(close: () => void): () => void {
-	open.push({ close, ...entryOf(globalThis.history?.state) });
+/** Call while a confirm or event sheet shows; `close` runs on Back. Returns the release, for when it closes.
+ *  `sheet: false` (an info popover) holds Back without counting as a sheet, so toasts stay where they are. */
+export function holdBack(close: () => void, { sheet = true }: { sheet?: boolean } = {}): () => void {
+	open.push({ close, sheet, ...entryOf(globalThis.history?.state) });
 	tell();
 	return () => {
 		const i = open.findLastIndex((h) => h.close === close);
