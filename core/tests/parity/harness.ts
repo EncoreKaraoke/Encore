@@ -120,7 +120,21 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'C-22',
 	'C-23',
 	'C-24',
-	'C-25'
+	'C-25',
+	// Find's page shows beside or under their own part (Discover in the wide column, All crates), so Find's lean copy
+	// is in their shot (#3679); their own part's lean copy matches the app's already. They join ahead of their group.
+	// A sheet whose own lean copy the app doesn't have yet stays on design/ and carries FIND_UNDER (pairs.spec.ts).
+	'G-15 last call',
+	'G-18 In line, 2nd',
+	'G-18 Nobody singing, empty',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-27 Accordion closed',
+	'G-27 Pill Clap',
+	'G-27 Compact Clap',
+	'S-04 Tiles grid (crates)'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
