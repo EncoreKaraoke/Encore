@@ -36,7 +36,9 @@
 	const online = $derived(party.connection === 'online');
 
 	async function setKeep(keep: boolean): Promise<void> {
-		if (data) data = await saveKeep(party.me?.singerId, keep, data);
+		if (!data) return;
+		const now = await saveKeep(party.me?.singerId, keep, data);
+		if (now) data = now;
 	}
 
 	// Back (AR-42): the entry before when it is /you, else /you in this one's place.

@@ -41,16 +41,28 @@ export function forgetNights(): void {
 	store.set(null);
 }
 
+/** The latest switch, so an earlier one's answers are dropped once a later one is on its way (#4037). */
+let keepSeq = 0;
+
 /** G-33's switch: `PUT /api/me/nights/keep`. Keep off answered the list empty while the kept nights stayed, so Keep
- *  back on reads it again (#4018). A refusal throws, for C13's optimistic toggle to undo. */
+ *  back on reads it again (#4018); Keep off leaves no nights, G-29's count included. Null when a later switch has
+ *  taken over, so the page keeps what that one shows. The latest one's refusal throws, for C13's toggle to undo. */
 export async function saveKeep(
 	singer: string | undefined,
 	keep: boolean,
 	shown: MeNights,
 	f: typeof fetch = fetch
-): Promise<MeNights> {
+): Promise<MeNights | null> {
+	const seq = ++keepSeq;
 	const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep }, f);
+	if (seq !== keepSeq) return null;
 	if (!res.ok) throw res;
-	const now = { ...shown, keep: res.data.keep };
-	return (res.data.keep && (await loadNights(singer, f))) || now;
+	if (!res.data.keep) {
+		// A Keep on's list read still on its way must not store its count.
+		asking = null;
+		if (singer) store.set({ singer, count: 0 });
+		return { ...shown, keep: false };
+	}
+	const list = await loadNights(singer, f);
+	return seq === keepSeq ? (list ?? { ...shown, keep: true }) : null;
 }
