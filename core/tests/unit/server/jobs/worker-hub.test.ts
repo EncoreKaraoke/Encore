@@ -532,6 +532,22 @@ test('non-retryable failure fails immediately even with attempts left', () => {
 	expect(j.attempts).toBe(1);
 });
 
+test("a worker's stage names the singer who asked, and an unasked job names nobody (not null)", () => {
+	// The phone's failure notice gates on this field; a terminal failure's own broadcast is reaper.test.ts's.
+	const stageFor = (singerId?: string) => {
+		const { hub, jobs, broadcasts } = harness();
+		const job = jobs.enqueue('m1', 'stems', 0, T0, undefined, singerId);
+		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+		hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+		hub.handle({ type: 'job:progress', workerId: 'w1', jobId: job.id, stage: 'separating', pct: 10 });
+		return broadcasts.findLast((e) => e.type === 'media:status');
+	};
+	expect(stageFor('singer-abc')).toMatchObject({ requestedBy: 'singer-abc' });
+	const unasked = stageFor();
+	expect(unasked).toBeDefined();
+	expect(JSON.parse(JSON.stringify(unasked))).not.toHaveProperty('requestedBy');
+});
+
 test('dispatch is need-ordered: the sooner-needed job (lower priority) is assigned to the one slot', () => {
 	const { hub, jobs, sent } = harness();
 	jobs.enqueue('m2', 'stems', 9, T0); // far away in rotation

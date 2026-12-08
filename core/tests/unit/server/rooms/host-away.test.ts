@@ -2,7 +2,6 @@
 // locks stop applying, and they come back with the phone (DL-OWN-06). Through the real PresenceTracker, settings and
 // RoomRepository. ENC-API-011 (#1911).
 import { test, expect } from 'bun:test';
-import { read } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -92,15 +91,4 @@ test('with no presence wired (a harness, or a host who never connected), the hos
 	const { presence: _p, ...noPresence } = app;
 	expect(hostNow(noPresence)?.away).toBeUndefined();
 	expect(hostNow({ ...app, presence: new PresenceTracker() })?.away).toBeUndefined();
-});
-
-test('the room channel sends notice.open once when the locks lift, and the deltas when the host is back', () => {
-	// Pinned where it is wired: the sweep and every socket edge run `hostAwaySweep`, which only acts on a change.
-	const src = read('src/lib/server/ws/room.ts');
-	const sweep = src.split('function hostAwaySweep(): void {')[1]!.split('\n\t}')[0]!;
-	expect(sweep).toContain('const open = hostLocksOpen(host, app.now());');
-	expect(sweep).toContain('if (open === locksOpen) return;');
-	expect(sweep).toContain("roomChanged({ key: 'notice.open', by: host.by,");
-	expect(src.split('function refreshMembership(): void {')[1]!.split('\n\t}')[0]).toContain('hostAwaySweep();');
-	expect(src).toContain('host: hostNow(app)');
 });

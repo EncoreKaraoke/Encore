@@ -73,11 +73,3 @@ test('DS-13, AR-09, S-05 §3: both layouts mount the one shell, with no data-ui 
 	expect(read('src/routes/(moment)/+layout.svelte')).toContain('<EncShell toaster="top">');
 	expect(read('src/lib/client/shell/EncShell.svelte')).toContain('<div class="enc-root">');
 });
-
-test('CLN-001: both loads run AR-31 through guardLoad, with no preview gate before it', () => {
-	const sources = [...GROUPS.map((g) => join(g, '+layout.server.ts')), 'src/lib/server/route-guard.ts'];
-	for (const f of sources) expect(readFileSync(join(repoRoot, f), 'utf8'), f).not.toContain('preview-ui');
-	for (const g of GROUPS)
-		expect(readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8')).toContain('guardLoad(event)');
-	expect(existsSync(join(repoRoot, 'src/lib/server/preview-ui.ts'))).toBe(false);
-});

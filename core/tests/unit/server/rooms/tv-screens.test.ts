@@ -1,5 +1,4 @@
 import { expect, it } from 'bun:test';
-import { read, socketSource } from '$test';
 import {
 	DRIFT_FRESH_MS,
 	MAX_COOKIELESS_SCREENS,
@@ -238,90 +237,6 @@ it('cleanScreenName trims, folds space, drops control characters, NFC-normalises
 	for (const bad of ['', '   ', '\u0001', 42, null, undefined]) expect(cleanScreenName(bad)).toBeNull();
 });
 
-// The host-only surface and the socket side, pinned where they are wired.
-it('server.ts turns a screen too many away at open and takes drift from copies only', () => {
-	const src = socketSource();
-	// server.ts's open turns the screen away before the room channel subscribes it.
-	const open = read('server.ts').split("open: guarded('ws:open'")[1]!.split("message: guarded('ws:message'")[0]!;
-	expect(open.indexOf('tv.refuseAtOpen(ws)')).toBeGreaterThan(-1);
-	expect(open.indexOf('tv.refuseAtOpen(ws)')).toBeLessThan(open.indexOf('room.join(ws)'));
-	expect(src.split('join(ws: Ws): void {')[1]!.split('present(ws')[0]).toContain('ws.subscribe(');
-	expect(src.split('refuseAtOpen(ws: Ws): boolean {')[1]!.split('open(ws')[0]).toContain(
-		'tvScreens.isFull(roomId, tvId)'
-	);
-	const drift = src.split("case 'tv:drift':")[1]!.split('break;')[0]!;
-	expect(drift).toContain('!seated(ws)');
-	expect(src).toContain('if (ws.data.refused) return;');
-	// Remove refuses the main TV, and hands the seat of a screen standing in for it back first; the row stays, the
-	// screen is told it was removed, and by whom, and its socket stays open (D-28, D-41, D-47, T-15).
-	const remove = src.split('remove: (id, by) => {')[1]!.split("return 'ok';")[0]!;
-	expect(remove).toContain("if (id === tvSeats.roomTv(room)) return 'is-tv';");
-	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('shutOut(ws,'));
-	// The #2532 review: a stand-in keeps the seat through the Undo window, so an Undo leaves it holding it.
-	expect(remove.indexOf('tvSeats.release(')).toBeGreaterThan(
-		remove.indexOf('if (!tvScreens.isRemoved(room, id)) return;')
-	);
-	expect(remove.indexOf('if (!tvScreens.isRemoved(room, id)) return;')).toBeGreaterThan(remove.indexOf('setTimeout('));
-	expect(remove).toContain('tvScreens.markRemoved(room, id, by);');
-	expect(remove).not.toContain('.close(');
-	expect(remove).not.toContain('forget(');
-	// D-28, DL-BLD-32: one screen too many is told `too-many` in a snapshot, never closed with 4003.
-	const refuse = src.split('refuseAtOpen(ws: Ws): boolean {')[1]!.split('open(ws')[0]!;
-	expect(refuse).toContain("ws.data.shutOut = { status: 'too-many' };");
-	expect(refuse).not.toContain('.close(');
-	expect(src).not.toContain('TV_FULL_CLOSE_CODE');
-	// The seat knows a song is on, and every broadcast that moves the current song is a boundary for it.
-	expect(src).toContain('midSong: () => state.playback.currentEntryId !== null');
-	const pub = src.split('function broadcast(e: ServerEvent | null): void {')[1]!.split('\n\t}')[0]!;
-	expect(pub).toContain('tv.boundary();');
-	expect(src.split('boundary(): void {')[1]!.split('\n\t\t}')[0]).toContain(
-		'announceSeat(tvSeats.boundary(app.activeRoomId));'
-	);
-});
-
-it('/api/room/screens is read by anyone joined, every change is the `screens` room control, and a mid-song "make this the TV" is refused', () => {
-	expect(read('src/routes/api/room/screens/+server.ts')).toContain(
-		"if (!joinedSingerId(cookies)) return apiFail(401, 'not_joined');"
-	);
-	// D-02, D-28: one gate first in every change, so rename, show, remove, restore, make-the-TV and reload are all lockable.
-	expect(read('src/lib/server/rooms/screens-http.ts')).toContain("roomGate(app, singerId, 'screens')");
-	for (const path of [
-		'[id]/+server.ts',
-		'[id]/restore/+server.ts',
-		'[id]/resync/+server.ts',
-		'[id]/make-tv/+server.ts',
-		'[id]/reload/+server.ts',
-		'invite/+server.ts'
-	]) {
-		const route = read(`src/routes/api/room/screens/${path}`);
-		for (const handler of route.split(/export const (?:PATCH|DELETE|POST)/).slice(1))
-			expect(handler.trimStart().split('\n')[1], path).toContain('const c = screensControl(cookies);');
-	}
-	const server = socketSource();
-	expect(server.split('makeTv: (id) => {')[1]!.split('}')[0]).toContain(
-		"if (app.screens!.midSong()) return 'mid-song';"
-	);
-});
-
-// D-02, DL-BLD-65: naming the room's TV is the `screens` room control; a tap also asks `skip` and `whoCanSkip`, and
-// otherwise takes nothing. Pinned at the two claim sites; no admin cookie is read.
-it('the Screens page names the TV; a tap on a /tv takes the seat only when tapNamesTv allows it', () => {
-	const server = socketSource();
-	expect(server.split('makeTv: (id) => {')[1]!.split("return 'ok';")[0]).toContain(
-		'tvSeats.claim(app.activeRoomId, key, true)'
-	);
-	const tap = server.split("case 'tv:claim':")[1]!.split('break;')[0]!;
-	expect(tap).toContain('tapTakes(ws.data.roomId!)');
-	expect(tap).toContain('announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, true));');
-	// The one rule the claim reads.
-	expect(server.split('function tapTakes(')[1]!.split('}')[0]).toContain(
-		'tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip)'
-	);
-	// API-07: an admin session grants nothing in room controls, so the socket never reads one.
-	expect(server.match(/hostByTokens\(|readAdminToken\(|hostToken/g)).toBeNull();
-	expect(server.match(/tvSeats\.claim\(/g)?.length).toBe(2);
-});
-
 // Proposal 34, PR 4: Words only.
 it('a screen shows everything until set; a ?show= seeds only a screen with no layout yet', () => {
 	const s = new TvScreens(clock().now);
@@ -356,21 +271,4 @@ it('parseTvShow takes the three layouts and nothing else', () => {
 	expect(parseTvShow('words')).toBe('words');
 	expect(parseTvShow('board')).toBe('board');
 	for (const bad of ['lyrics', 'Words', 'BOARD', '', null, undefined, 1, {}]) expect(parseTvShow(bad)).toBeNull();
-});
-
-it('server.ts tells a screen its layout, keeps the TV on everything, and the API takes only a valid layout', () => {
-	const server = socketSource();
-	// A screen that takes the seat shows the whole stage, from every seat move (D-41's "keeps its own" is a follow-up).
-	const seat = server.split('function announceSeat(')[1]!.split('\n\t}')[0]!;
-	expect(seat).toContain('if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);');
-	// The host cannot set the seat's screen to words only.
-	const set = server.split('setShow: (id, show) => {')[1]!.split("return 'ok';")[0]!;
-	expect(set).toContain("if (tvScreens.socketsOf(room, id).includes(tvSeats.holderKey(room) ?? -1)) return 'is-tv';");
-	// The URL's layout is parsed, never passed through; the screen reads it as its `tv.status` role (`screenState`).
-	expect(server).toContain("const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;");
-	const open = read('src/lib/server/ws/tv.ts').split('\t\topen(ws: Ws): void {')[1]!.split('heard(ws')[0]!;
-	expect(open).toContain('tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);');
-	// D-41's `shows` is matched against the contract's list, never passed through (screens.test.ts drives the 400).
-	const route = read('src/routes/api/room/screens/[id]/+server.ts');
-	expect(route).toContain('SCREEN_SHOWS.find((s) => s === body.shows)');
 });

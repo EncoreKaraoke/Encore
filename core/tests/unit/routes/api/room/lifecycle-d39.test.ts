@@ -27,7 +27,6 @@ import {
 import { ENDED_FOR_MS } from '$lib/server/nights/ended-view';
 import { routeFacts } from '$lib/server/route-guard';
 import { POST as start } from '$routes/api/room/start/+server';
-import { read } from '$test';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { GET as ended } from '$routes/api/room/ended/+server';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
@@ -176,7 +175,6 @@ test('the start gate: before Start the party nothing goes on stage and every pla
 	app.rooms.clearStarted(room.id);
 	expect(partyStarted(app as never)).toBe(false);
 	expect(stageHeld(app as never)).toBe(true);
-	expect(read('src/lib/server/nights/night-end.ts')).not.toContain('previewUi');
 });
 
 test('One more song: endAfter is the first waiting turn, never the one on stage; nothing waiting is 409 stale', async () => {

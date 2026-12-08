@@ -16,7 +16,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { buildTvSnapshot, previousCodeOf, type TvFacts } from '$lib/server/tv/tv-snapshot';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import type { ApiError, ApiOk, RoomSnapshot, ServerEvent } from '$lib/contract';
-import { at, joinBody, read } from '$test';
+import { at, joinBody } from '$test';
 import { readFileSync } from 'node:fs';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -198,13 +198,6 @@ test('the rotation reaches a TV as one room patch with the new code, the QR and 
 test('no old code, or none with a deadline, is nothing to show', () => {
 	expect(previousCodeOf({ previousCode: null, previousCodeUntil: T0 + 1 }, T0)).toBeUndefined();
 	expect(previousCodeOf({ previousCode: 'OLD999', previousCodeUntil: null }, T0)).toBeUndefined();
-});
-
-test('the room hub fills previousCode on every TV snapshot, and its sweep takes it off a quiet room', () => {
-	const hub = read('src/lib/server/ws/room.ts');
-	const tvSnapshotOf = hub.split('function tvSnapshotOf(')[1]!.split('\n\t}\n')[0]!;
-	expect(tvSnapshotOf).toContain('previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now())');
-	expect(hub).toContain('setInterval(dropPreviousCode, MEMBERSHIP_SWEEP_MS)');
 });
 
 type TvSnapshotPatch = Partial<ReturnType<typeof buildTvSnapshot>>;

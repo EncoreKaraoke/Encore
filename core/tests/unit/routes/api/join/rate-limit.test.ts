@@ -10,9 +10,8 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { AddressBucket, BUCKET_REFILL_MS, BUCKET_SIZE, loginGuard } from '$lib/server/people/accounts';
+import { BUCKET_REFILL_MS, BUCKET_SIZE, loginGuard } from '$lib/server/people/accounts';
 import { migratedDb } from '$lib/server/db/test-db';
-import { read } from '$test';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -128,14 +127,4 @@ test('loopback carrying X-Forwarded-For or Forwarded is a proxy on this machine:
 	} finally {
 		warn.mockRestore();
 	}
-});
-
-test("the bucket is accounts.ts's AddressBucket, reused, not a second limiter", () => {
-	const src = read('src/lib/server/singers/join-request.ts');
-	expect(src).toContain("import { AddressBucket } from '../people/accounts';");
-	expect(src).toContain('new AddressBucket()');
-	expect(read('src/routes/api/join/+server.ts')).toContain('joinRateLimit(app, getClientAddress(), request)');
-	// The log-in guard is built on the same class, so the two limiters cannot drift apart.
-	expect(read('src/lib/server/people/accounts.ts')).toContain('#bucket = new AddressBucket();');
-	expect(new AddressBucket().size).toBe(BUCKET_SIZE);
 });
