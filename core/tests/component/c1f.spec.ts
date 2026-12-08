@@ -106,16 +106,17 @@ test('H-05 §5: the host rows: Host controls with HOST, the other host and phone
 	await expect(host.getByRole('heading', { level: 2 })).toHaveText(`${s.title} ${en.room.hostTag}`);
 	await expect(host).toContainText(s.youHost);
 	await expect(host).toContainText(s.hostControls);
-	await expect(host).toContainText(s.hostLocked(2));
+	// Lean (#3688): the host row's helper is the lock count, the other host's only says a quiet phone, Take host has none.
+	await expect(host).toContainText(s.nLocked(2));
 
 	await openC1f(page, { state: 'sheet-other' });
 	await expect(sheet(page)).toContainText(s.otherHost('Alex'));
-	await expect(sheet(page)).toContainText(s.otherHostHint(1) + s.quietSuffix);
+	await expect(sheet(page)).toContainText(s.otherQuiet);
 	await expect(sheet(page)).not.toContainText(s.youHost);
 
 	await openC1f(page, { state: 'sheet-none' });
 	await expect(sheet(page)).toContainText(s.takeHost);
-	await expect(sheet(page)).toContainText(s.takeHostHint);
+	await expect(sheet(page)).not.toContainText(s.takeHostHint);
 
 	await openC1f(page, { state: 'sheet-fix' });
 	await expect(sheet(page)).toContainText(s.toFix(2));

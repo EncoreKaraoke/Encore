@@ -233,10 +233,15 @@ test('C-14-AT-10: locked closes the sheet for the page to explain; offline keeps
 	await expect(sheet(page)).toHaveCount(0);
 	expect((await calls(page)).fail).toEqual(['locked']);
 	await openC14(page, { state: 'offline' });
-	await expect(sheet(page)).toContainText(en.state.offlineLine);
 	await tick(page, 2);
 	await expect(rows(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(2);
 	await expect(add(page)).toBeDisabled();
+	// Lean P3 (#3695): offline, Add's reason is the button's own, a toast on tap and its description.
+	await expect(add(page)).toHaveAccessibleDescription(en.state.conn.tapToast);
+	// A tap held offline adds nothing and toasts the reason.
+	await add(page).click({ force: true });
+	await expect(page.getByText(en.state.conn.tapToast).filter({ visible: true })).toBeVisible();
+	expect((await calls(page)).add).toEqual([]);
 });
 
 test('C-14 §5: a first night has no history to show; a failed search offers Try again', async ({ page }) => {

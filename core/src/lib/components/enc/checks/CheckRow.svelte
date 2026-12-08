@@ -82,7 +82,8 @@
 	{#if check.details && look !== 'ready'}
 		<!-- R5-71 (lean P2): the row head is the disclosure, the reason opens in place under it; no Details button. -->
 		<details class="details">
-			<summary class="head" aria-label={p.detailsLabel(check.name)}
+			<!-- The name starts with the head's visible words, its tag and the check, so it holds what the head shows. -->
+			<summary class="head" aria-label={p.detailsLabel(`${tag.label} ${check.name}`)}
 				>{@render head()}<Back class="chev" aria-hidden="true" /></summary
 			>
 			<p>{check.details}</p>
@@ -211,6 +212,7 @@
 	/* The prototype's `.detr`: the whole head is the summary, a chevron at its end that turns when open. */
 	/* The head draws at the prototype's height; its tap box reaches into the row's padding and gap, ≥ tap-min. */
 	.details summary {
+		min-block-size: var(--enc-size-tap-min);
 		padding-block: var(--enc-space-xs);
 		margin-block: calc(-1 * var(--enc-space-xs));
 		cursor: pointer;
