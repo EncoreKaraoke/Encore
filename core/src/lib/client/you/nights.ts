@@ -46,7 +46,9 @@ let keepSeq = 0;
 
 /** G-33's switch: `PUT /api/me/nights/keep`. Keep off answered the list empty while the kept nights stayed, so Keep
  *  back on reads it again (#4018); Keep off leaves no nights, G-29's count included. Null when a later switch has
- *  taken over, so the page keeps what that one shows. The latest one's refusal throws, for C13's toggle to undo. */
+ *  taken over, so the page keeps what that one shows. The latest one's refusal throws, for C13's toggle to undo,
+ *  carrying the server's own answer as `truth` (null when that read failed): an earlier switch it dropped may have
+ *  landed, so the toggle rolls back to what the server holds, not to the page's stale value. */
 export async function saveKeep(
 	singer: string | undefined,
 	keep: boolean,
@@ -56,7 +58,11 @@ export async function saveKeep(
 	const seq = ++keepSeq;
 	const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep }, f);
 	if (seq !== keepSeq) return null;
-	if (!res.ok) throw res;
+	if (!res.ok) {
+		const truth = await loadNights(singer, f);
+		if (seq !== keepSeq) return null;
+		throw { ...res, truth };
+	}
 	if (!res.data.keep) {
 		// A Keep on's list read still on its way must not store its count.
 		asking = null;
