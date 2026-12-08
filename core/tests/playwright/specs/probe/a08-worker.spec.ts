@@ -84,7 +84,8 @@ test('A-08-AT-05, AT-08: an offline worker: the banner, Test disabled with its r
 	await gone.stop();
 	const page = await admin(world, browser);
 	await open(page, 'a08-gone');
-	const banner = page.getByRole('status').filter({ hasText: /^Offline since / });
+	// A string, not /^…/: a regex tests the raw textContent, which starts with the space between the icon and the line.
+	const banner = page.getByRole('status').filter({ hasText: 'Offline since ' });
 	await expect(banner).toBeVisible();
 	const testButton = page.getByRole('button', { name: w.test });
 	await expect(testButton).toBeDisabled();
