@@ -103,7 +103,7 @@ async function frames(tv: Page, name: string): Promise<void> {
 	await tv.setViewportSize({ width: 1920, height: 1080 });
 }
 
-const T05 = 'mainmain.scene[data-screen="T-05"]';
+const T05 = 'main.scene[data-screen="T-05"]';
 const hero = (tv: Page) => tv.locator(`${T05} .hero`);
 const foot = (tv: Page) => tv.locator(`${T05} .foot`);
 /** Whether the phone was last told the song's making is overdue. */
@@ -223,7 +223,7 @@ test('a failed turn at the front shows no wait, while the next song is still bei
 		await expect.poll(async () => (await wireOf(ana, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
 		// Maya's failed turn is still the soonest: Ana's song is not promoted over it.
 		await tv.waitForTimeout(1_000);
-		await expect(tv.locator('mainmain.scene')).not.toContainText("Getting Ana's song ready");
+		await expect(tv.locator('main.scene')).not.toContainText("Getting Ana's song ready");
 		await frames(tv, 'making-failed-front');
 	} finally {
 		await slow.stop();

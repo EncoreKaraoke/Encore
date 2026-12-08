@@ -104,7 +104,7 @@ for (const rate of TV_RATES)
 		try {
 			await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
 			await tv.page.evaluate((n) => {
-				const scene = document.querySelector('[data-ui="enc-tv"]')!;
+				const scene = document.querySelector('main.scene')!;
 				for (let i = 0; i < n; i++) {
 					const el = document.createElement('i');
 					el.className = 'fade';

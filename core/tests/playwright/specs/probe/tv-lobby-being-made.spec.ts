@@ -51,7 +51,7 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 		await sing.first().waitFor();
 		// The TV opens LAST, so its next heartbeat is a whole beat away from the tap below.
 		const tv = await world.openTv();
-		const main = tv.locator('mainmain.scene');
+		const main = tv.locator('main.scene');
 		await expect(main).toHaveAttribute('data-screen', 'T-02');
 
 		const t0 = Date.now();
