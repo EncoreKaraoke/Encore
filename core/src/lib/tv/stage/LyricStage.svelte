@@ -143,8 +143,6 @@
 		a.onfinish = a.oncancel = () => gliding.delete(a);
 	};
 	const glide = (el: HTMLElement, move: boolean) => {
-		// A resize snaps (#3796): a glide still running from the last line change ends at once, its old sizes stale.
-		if (!move) [...gliding].forEach((a) => a.cancel());
 		const rows = [...el.children].filter((r): r is HTMLElement => r instanceof HTMLElement && r.matches('.ly'));
 		const now = rows.map((r) => ({ r, top: r.offsetTop, height: r.offsetHeight, was: placed.get(r) }));
 		for (const p of now) placed.set(p.r, { top: p.top, height: p.height });
@@ -233,6 +231,8 @@
 			// Only the first report follows a change to the rows; a later one is the panel resizing, whose rows have no
 			// old place to glide from (a 1080p-sized row drawn on a 720p panel spills past its edge).
 			const moved = size === null;
+			// A resize snaps (#3796): a glide still running ends before the fit measures rows through its stale transforms.
+			if (!moved) [...gliding].forEach((a) => a.cancel());
 			size = now;
 			fit();
 			glide(el, moved);
