@@ -131,8 +131,8 @@ test('THE INVARIANT: a process never reports a stage it has already passed', () 
 });
 
 test('a completed fetch reports the step it is WAITING on, not the step it finished', () => {
-	// Mapping a completed job of ANY type to 'ready' tells every phone a finished DOWNLOAD is singable:
-	// readiness.ts lets a live 'ready' win over the catalog, so entryPlayable says yes with no instrumental on disk.
+	// Mapping a completed job of ANY type to 'ready' tells every phone a finished DOWNLOAD is singable, with no
+	// instrumental on disk.
 	const m = media({ stemStatus: 'queued' });
 	expect(completedStatusFor(job({ jobType: 'fetch', status: 'ready' }), m)).toBe('separating');
 	expect(completedStatusFor(job({ jobType: 'stems', status: 'ready' }), m)).toBe('separating');

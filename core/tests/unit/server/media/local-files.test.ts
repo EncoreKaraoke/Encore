@@ -213,7 +213,7 @@ test('rejects a sibling dir that shares the MEDIA_DIR prefix (media-evil)', () =
 	expect(safeMediaPath('../media-evil/x.mp4')).toBeNull();
 });
 
-test('rejects the .thumbs cache dir (served only via /api/thumb)', () => {
+test('rejects the .thumbs cache dir', () => {
 	expect(safeMediaPath('.thumbs/deadbeef.jpg')).toBeNull();
 });
 

@@ -172,8 +172,8 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **A song the TV cannot play is not sung.** `tv:telemetry` with `status: 'failed'` advances the room exactly
   as `ended` does, under the same entryId rule, but the server-owned `play-failed` op sets the turn `picking`
   (03 D-11) in the slot it already held. `nextPlayable` and `upNextAfter` skip it — the same
-  held-slot rule as a song still processing — and the phone's `nextPlayableEntryId` mirrors that, so no screen
-  crowns a turn the TV will pass over. Nothing moves it, which is the whole of "a failed song keeps its spot". The next
+  held-slot rule as a song still processing — and the screens' `nextUpOf` (`lib/party/derive.ts`) skips a `picking`
+  turn too, so no screen crowns a turn the TV will pass over. Nothing moves it, which is the whole of "a failed song keeps its spot". The next
   song starts PAUSED behind the TV's Skipped notice; the TV's `resume` telemetry, naming that song, starts it, and a
   play/pause/skip/restart from a phone outranks the hold (key, guide and background do not touch it). A TV that loses
   the `resume` frame (a reload, a socket drop) never sends it, so the server starts the held turn itself after
@@ -972,7 +972,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/admin/session` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
-  `/api/thumb`, `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
+  `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
   D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
   settings writes, the model profile and its quality ceiling included (D-15, D-31), and `GET /api/metrics`, since
@@ -988,12 +988,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   `DELETE /api/me/history` need the singer cookie AND this phone's device cookie, naming the same person
   ([Kept people](#kept-people)). `/api/me/nights*`, `POST /api/room/leave`, `/api/me/playlists`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night),
-  [Playlists](#playlists)). `/api/thumb` is bounded by a host allowlist rather than by a session, which is the
-  SSRF boundary and not a convenience: https on the default port only (#1500), to YouTube's image hosts and
-  Spotify's `i.scdn.co` (#1470), each an exact name. Every redirect hop is checked against the same list, at most
-  three hops, and a body over 2 MB is cut off. A cover it cannot serve (a refused host or redirect, an oversize
-  body, an upstream error, no route out) keeps its 400 or 502 but answers with a transparent, `no-store` pixel, so
-  a row draws its own mark rather than a broken-image glyph (#1465).
+  [Playlists](#playlists)). No route fetches a URL the caller names: the old cover proxy, `/api/thumb`, had no
+  caller left and went (#3838).
 - **`plays` carries no singer column, structurally.** That is what makes the public stats endpoints
   aggregate-only by construction rather than by a filter, so no per-singer figure can be served from them
   even by mistake.
@@ -1514,13 +1510,10 @@ rules and `PeopleRepository` the rows.
   unique), `password_hash`, `failed_count`, `locked_until`, and `reset_code_hash` / `reset_expires_at` for the
   admin reset code (below). `PeopleRepository.delete` removes it with the person.
 - **Routes.**
-  - `GET /api/account` returns the kept caller's username or null.
-  - `POST /api/account { username, password, currentPassword? }` adds a login, or changes it; both need the kept caller
-    (tonight's singer and the device cookie naming one person, as every `/api/me/*` route). A change proves
-    `currentPassword` under the same lockout, then signs out every other phone and rotates this one's token.
-  - `PUT /api/me/password { username?, password?, currentPassword? }` (D-34, G-32) → `ApiOk<MeView>` is the typed
-    route for the same thing, for a phone kept with this person (`401 not_joined` with no session, `403 forbidden`
-    otherwise). A first login needs both a username and a password; after that it can change the username, the
+  - `PUT /api/me/password { username?, password?, currentPassword? }` (D-34, G-32) → `ApiOk<MeView>` adds a login
+    or changes it, the one route that writes one. It needs the kept caller: tonight's singer and the device cookie
+    naming one person, as every `/api/me/*` route (`401 not_joined` with no session, `403 forbidden` otherwise).
+    The old `GET|POST /api/account` had no caller left and went (#3838). A first login needs both a username and a password; after that it can change the username, the
     password, or both (DL-BLD-42), and `currentPassword` is required: a wrong one is the same `401 bad_login` a
     failed log-in gives. A taken username is `409 duplicate` with `detail.field: 'username'` (DL-BLD-43). A new
     password signs out every other phone and rotates this one's token; a username-only change does neither. 10
@@ -1536,7 +1529,7 @@ rules and `PeopleRepository` the rows.
     room is `POST /api/room/leave`.
 - **Usernames** are case-insensitive, unique across the server, and separate from the display name. Only the
   person and the admin see one. One set through `PUT /api/me/password` is 3-24 of `a-z 0-9 _` (`USERNAME_RE`,
-  DL-BLD-42); log-in and the old `POST /api/account` still take `.` and `-`, so a login made before keeps working.
+  DL-BLD-42); log-in still takes `.` and `-`, so a login made before keeps working.
 - **Passwords** are 8-128 characters (NIST SP 800-63B: no composition rules), never the username, and never one of
   the 1,000 most common passwords of 8 or more characters (`common-passwords.ts`, from SecLists' `Pwdb_top-10000`,
   MIT; about 10 KB, server only; shorter common ones already fail the length rule) or a few party words
@@ -3024,10 +3017,8 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Ledger-only, not `stem_status`-based.** `settleStemsGate` resets that column to `'none'`, so the media
   row erases the failure by design, and `TerminalFailureDeps.persist` is optional in the type — a
   column-based predicate is hostage to every terminal path remembering to pass a sink.
-- **Nothing is broadcast, because the phone derives the card better than any frame could say it.** Every
-  `queue:sync` carries the media, so `queueCardKind`'s unacquired arm already draws the --warn stalled card
-  with its retry; the only thing `media:status` can say is `'failed'`, which takes that retry away and
-  claims a process ran. The missing witness was the OPERATOR's: a boot census plus a per-pass warning when
+- **Nothing is broadcast, because every `queue:sync` already carries the turn's media** and each screen draws
+  the turn from it; the only thing `media:status` could add is `'failed'`, which claims a process ran. The missing witness was the OPERATOR's: a boot census plus a per-pass warning when
   a turn newly dies, on the reaper's existing `onTick` (core keeps exactly two periodic timers).
 - **Two consecutive passes, not a grace constant.** `processAndQueue` starts the job before it adds the
   turn, so Sing leaves no window where a turn exists and no job does; the grace stays for a tab still

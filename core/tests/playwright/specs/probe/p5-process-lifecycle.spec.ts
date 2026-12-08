@@ -371,10 +371,7 @@ test('a failed process surfaces on the phone, settles to un-processed, and accep
 				last.status === 'failed' && !inReady && !inProcessing && inRaw && retry.status === 200,
 				`a failed process must surface visibly, settle the media back to un-processed, and accept a retry. ` +
 					`${evidence}. See src/lib/server/jobs/worker-hub.ts #onFailed (settleStemsGate for fetch|stems), ` +
-					`src/lib/server/jobs/process.ts settleStemsGate (resets stemStatus to "none"), ` +
-					`src/routes/(phone)/+page.svelte processingRows (INCLUDES failed entries so the row stays visible with a ` +
-					`retry), and src/lib/readiness.ts displayReadiness (returns "failed" when live.status=failed and ` +
-					`the song is not readyToSing).`
+					`and src/lib/server/jobs/process.ts settleStemsGate (resets stemStatus to "none").`
 			).toBe(true);
 		} finally {
 			watch.close();
@@ -431,8 +428,7 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 				`the guest deliberately removed their song, so the phone must be told CANCELED. "failed" tells them ` +
 					`the process broke, which is a lie. transitions=[${watch.transitions()}]. See ` +
 					`src/lib/server/jobs/cancel.ts cancelJobsForMedia (drops the job ` +
-					`and runs settleStemsGate, so the song is neither made nor failed), src/lib/readiness.ts displayReadiness (treats "canceled" as terminal and ` +
-					`returns to catalog readiness, NOT "failed").`
+					`and runs settleStemsGate, so the song is neither made nor failed).`
 			).toBe('canceled');
 		} finally {
 			watch.close();
