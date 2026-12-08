@@ -4,6 +4,7 @@ import { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import svelteParser from 'svelte-eslint-parser';
 import { surfaceRules } from '../../../config/eslint-surfaces.mjs';
+import { iconRules } from '../../../config/eslint-icons.mjs';
 
 // AR-06, AR-36 and TV-29 lint rules, run on in-memory files against the exact blocks the repo config uses.
 const core = resolve(import.meta.dir, '../../..');
@@ -68,6 +69,22 @@ describe('AR-06 surface imports', () => {
 		}
 		expect(ids('src/lib/server/ws/admin.ts', "import { x } from '../admin/session';")).toEqual([]);
 		expect(ids('src/lib/server/ws/room.ts', "import { x } from '../rooms/session-keys';")).toEqual([]);
+	});
+
+	test('API-07: a dynamic import() of either is refused too, and the barrel and toast bans still hold there', () => {
+		// As eslint.config.mjs orders them: the icon block's `no-restricted-syntax` comes last.
+		const all = new Linter({ cwd: core });
+		const full: Linter.Config[] = [...config, ...iconRules];
+		const of = (file: string, code: string) =>
+			all.verify(code, full, { filename: resolve(core, file) }).map((m) => `${m.ruleId}:${m.severity}`);
+		for (const file of ['src/lib/server/ws/phone.ts', 'src/lib/server/realtime/line-cmd.ts']) {
+			expect(of(file, "void import('../admin/session');"), file).toEqual(['no-restricted-syntax:2']);
+			expect(of(file, "void import('$lib/server/host-check.ts');"), file).toEqual(['no-restricted-syntax:2']);
+			expect(of(file, "import { X } from '@lucide/svelte';"), file).toEqual(['no-restricted-syntax:2']);
+			expect(of(file, "import { toast } from 'svelte-sonner';"), file).toEqual(['no-restricted-syntax:2']);
+			expect(of(file, "void import('../rooms/session-keys');"), file).toEqual([]);
+		}
+		expect(of('src/lib/server/ws/admin.ts', "void import('../admin/session');")).toEqual([]);
 	});
 
 	test('public-origin.ts takes only types from app.ts', () => {
