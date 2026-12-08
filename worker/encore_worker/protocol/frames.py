@@ -110,6 +110,9 @@ class Hello:
     demucs_jobs: int | None = None
     #: whisper's compute type and whether the boot warm-up runs, the rest of the boot profile.
     asr_compute: str | None = None
+    #: whisper's CTranslate2 threads and how many VAD segments it decodes at once.
+    asr_threads: int | None = None
+    asr_batch: int | None = None
     warmup: bool | None = None
     #: Whether torch demucs stays loaded between songs (`hardware.resolve_warm_separator`).
     warm_separator: bool | None = None
@@ -135,6 +138,8 @@ class Hello:
             vadThreads=self.vad_threads,
             demucsJobs=self.demucs_jobs,
             asrCompute=self.asr_compute,
+            asrThreads=self.asr_threads,
+            asrBatch=self.asr_batch,
             warmup=self.warmup,
             warmSeparator=self.warm_separator,
             handSet=list(self.hand_set),

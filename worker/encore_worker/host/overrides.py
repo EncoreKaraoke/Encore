@@ -14,12 +14,16 @@ from collections.abc import Mapping
 PERSISTED = ("ENCORE_DEVICE", "ENCORE_THREADS")
 
 
-def path(src: Mapping[str, str]) -> str:
-    """`$XDG_CACHE_HOME/encore-worker/config-overrides.json`, beside the zoo's models."""
-    base = src.get("XDG_CACHE_HOME", "").strip() or os.path.join(
+def cache_root(src: Mapping[str, str]) -> str:
+    """The worker's cache root, `$XDG_CACHE_HOME` else `~/.cache`: the one place it is worked out."""
+    return src.get("XDG_CACHE_HOME", "").strip() or os.path.join(
         src.get("HOME", "").strip() or os.path.expanduser("~"), ".cache"
     )
-    return os.path.join(base, "encore-worker", "config-overrides.json")
+
+
+def path(src: Mapping[str, str]) -> str:
+    """`<cache root>/encore-worker/config-overrides.json`, beside the zoo's models."""
+    return os.path.join(cache_root(src), "encore-worker", "config-overrides.json")
 
 
 def read(src: Mapping[str, str]) -> dict[str, str]:

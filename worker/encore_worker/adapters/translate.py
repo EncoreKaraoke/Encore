@@ -52,7 +52,7 @@ MEMO_LINES = 4096
 
 
 @lru_cache(maxsize=1)
-def build_translator(language_code: str) -> ports.Translator | None:
+def build_translator(language_code: str, *, cache_dir: str) -> ports.Translator | None:
     """The translator for `language_code`, or None: no model for the language, the `translate` extra absent,
     or the model could not be fetched, converted or loaded. NEVER RAISES: a translation is an extra on top of
     a published document, so a box that cannot make one publishes what it always did.
@@ -63,17 +63,17 @@ def build_translator(language_code: str) -> ports.Translator | None:
     if language_code not in MODELS:
         return None
     try:
-        return _load(*MODELS[language_code])
+        return _load(*MODELS[language_code], cache_dir=cache_dir)
     except Exception as exc:
         print(f"[worker] no {language_code} translator ({type(exc).__name__}: {exc})", flush=True)
         return None
 
 
-def _load(repo: str, revision: str) -> ports.Translator:
+def _load(repo: str, revision: str, *, cache_dir: str) -> ports.Translator:
     import ctranslate2  # noqa: PLC0415
     import sentencepiece  # noqa: PLC0415
 
-    directory = _converted(repo, revision)
+    directory = _converted(repo, revision, cache_dir=cache_dir)
     engine = ctranslate2.Translator(directory, device="cpu", intra_threads=THREADS, inter_threads=1)
     source = sentencepiece.SentencePieceProcessor(model_file=os.path.join(directory, "source.spm"))
     target = sentencepiece.SentencePieceProcessor(model_file=os.path.join(directory, "target.spm"))
@@ -107,17 +107,16 @@ def cleaned(line: str, said: str) -> str | None:
     return said
 
 
-def _converted(repo: str, revision: str) -> str:
+def _converted(repo: str, revision: str, *, cache_dir: str) -> str:
     """The CTranslate2 int8 conversion of `repo` at `revision`, made once into the user cache: ~80 MB a
-    language, the CTranslate2 model and its two `.spm` files and nothing else.
+    language, the CTranslate2 model and its two `.spm` files and nothing else, under `Config.cache_dir`.
 
     UNDER A LOCK, so two jobs (or two workers on one cache) never convert the same model at once; the second
     finds the first's result. The raw download (`pytorch_model.bin` and its siblings, ~300 MB) goes to a
     temporary sibling and is DELETED after the conversion, and the conversion is renamed into place whole, so
     a box killed part-way never loads half a model. The download is a PICKLE (`pytorch_model.bin`), which is
     why the revision is a pinned commit: the bytes converted are the ones measured for proposal 49."""
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    out = os.path.join(cache, "encore", "mt", f"{repo.split('/')[-1]}-{revision[:12]}-int8")
+    out = os.path.join(cache_dir, "encore", "mt", f"{repo.split('/')[-1]}-{revision[:12]}-int8")
     if os.path.isfile(os.path.join(out, "model.bin")):
         return out
     os.makedirs(os.path.dirname(out), exist_ok=True)

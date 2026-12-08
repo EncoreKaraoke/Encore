@@ -574,6 +574,9 @@ re-run.
 | lost lease | **keep** — the job may come back to this worker under the same workflow id |
 | crash mid-job | nothing runs to decide; the periodic sweep is the only thing that ever reclaims it |
 
+Both run in a thread, so walking hundreds of megabytes never holds up the other jobs'
+keepalives or the socket.
+
 The sweep is still needed for two leaks the run-end hook cannot reach: a crash leaves no code to run the
 hook, and retries **exhausting** is terminal but the worker cannot see that it was the last attempt —
 there is no attempt count on the wire. It is safe on a shared volume because it only removes a directory
@@ -1177,7 +1180,18 @@ the whole vocal stem inside every transcription, and that pass was 5–12x slowe
 the diarizer. Each such call goes through `mlrt.threads_for(k)`, which sets `torch.set_num_threads(k)` inside
 `ML_LOCK` and puts the process value back afterwards, on an exception too: the setting is process-wide, and
 the lock is what keeps it from changing under another model. Whisper itself runs on CTranslate2 with its own
-threads, passed explicitly (`ml.CT2_THREADS`, 4) so a library upgrade cannot move it unseen.
+threads, passed explicitly so a library upgrade cannot move them unseen.
+
+**Whisper's two knobs are picked at boot too (#3831, #3899).** `hardware.resolve_asr_threads` gives
+CTranslate2 the cores up to 4 (`ASR_THREADS_CAP`: 4 measured fastest on 32 cores, 16 no faster), and
+`resolve_asr_batch` decodes 8 voice segments at once (`ASR_BATCH`, whisperx's own CLI default) where whisperx
+left alone decodes them one at a time. `ENCORE_ASR_THREADS` and `ENCORE_ASR_BATCH` override each; the boot's
+`asr compute` line prints both picks, `Hello` sends them as `asrThreads` and `asrBatch`, and `handSet` names
+either when set by hand. Core does not stamp them on attempts yet. Batch 8 against unbatched, whisperx alone
+on the three bench songs' separated vocals at 4 CTranslate2 and 8 torch threads, three interleaved rounds at
+load 28-44 on the 32-core box (medians): Chosen 14.1 s against 17.6 s, Fly Away 17.1 against 19.3, MAYDAY
+17.1 against 18.3, the same words per song. End to end, at load 33-40, the published words and their truth
+scores were identical and pick-to-ready moved less than the load did.
 
 The pick (`hardware.resolve_vad_threads`), first that applies:
 
@@ -1210,7 +1224,9 @@ the attempt row carries the measured pick. The speed page's settings list shows 
 
 **The warm-up is auto-off when under 4 GB of RAM or 5 GB of model-cache disk is free**
 (`hardware.resolve_warmup`): loading about 3 GB of models early would only crowd the first song, and
-fetching about 1.5 GB of checkpoints could fill the disk. A figure the OS will not give counts as roomy, so
+fetching about 1.5 GB of checkpoints could fill the disk. The disk read is the fuller of the zoo directory
+and the cache root (`Config.cache_dir`, XDG_CACHE_HOME else ~/.cache), where whisper, the alignment bundles
+and the translation models land. A figure the OS will not give counts as roomy, so
 nothing changes where it cannot be measured, and `ENCORE_WARMUP=1` runs it regardless.
 
 ### 9.3 The warm separator, and where each song's time goes

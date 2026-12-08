@@ -143,6 +143,14 @@ class Config:
     asr_model: str = "base"
     #: whisper's CTranslate2 compute type (`ENCORE_ASR_COMPUTE`); unset means float16 on CUDA, else float32.
     asr_compute: str | None = None
+    #: CTranslate2's threads for whisper (`ENCORE_ASR_THREADS`); unset means `hardware.resolve_asr_threads`.
+    asr_threads: int | None = None
+    #: VAD segments whisper decodes at once (`ENCORE_ASR_BATCH`); unset means `hardware.resolve_asr_batch`.
+    asr_batch: int | None = None
+    #: Look songs up on MusicBrainz after a fetch (`ENCORE_ANNOTATE`; `0`/`false`/`no`/`off` turn it off).
+    annotate: bool = True
+    #: Where every downloaded model is cached: XDG_CACHE_HOME, else ~/.cache (`overrides.cache_root`).
+    cache_dir: str = ""
     #: Load the models and fetch missing checkpoints right after the dial (`ENCORE_WARMUP`); None means
     #: `hardware.resolve_warmup` decides from the free RAM and disk.
     warmup: bool | None = None
@@ -203,6 +211,8 @@ class Config:
             "demucsJobs": self.demucs_jobs is not None,
             "concurrency": not self.auto_concurrency,
             "asrCompute": self.asr_compute is not None,
+            "asrThreads": self.asr_threads is not None,
+            "asrBatch": self.asr_batch is not None,
             "warmup": self.warmup is not None,
             "warmSeparator": self.warm_separator is not None,
         }
@@ -253,6 +263,7 @@ class Config:
         dbos_db = text("ENCORE_DBOS_DB", "encore-worker.sqlite")
         concurrency = _positive_int(src, "ENCORE_WORKER_CONCURRENCY", 0)
         worker_id = _checked_worker_id(optional("ENCORE_WORKER_ID"))
+        cache = overrides.cache_root(src)
         return Config(
             core_url=core_url,
             worker_token=clean_token(src.get("ENCORE_WORKER_TOKEN", "")) or None,
@@ -266,6 +277,10 @@ class Config:
             threads=_positive_int(src, "ENCORE_THREADS", 0) or None,
             vad_threads=_positive_int(src, "ENCORE_VAD_THREADS", 0) or None,
             asr_compute=compute,
+            asr_threads=_positive_int(src, "ENCORE_ASR_THREADS", 0) or None,
+            asr_batch=_positive_int(src, "ENCORE_ASR_BATCH", 0) or None,
+            annotate=src.get("ENCORE_ANNOTATE", "").strip().lower() not in ("0", "false", "no", "off"),
+            cache_dir=cache,
             # Unset is None (auto), not `_flag`'s False: the box decides from its free RAM and disk.
             warmup=_warmup(src.get("ENCORE_WARMUP", "")),
             warm_separator=_warmup(src.get("ENCORE_WARM_SEPARATOR", "")),
@@ -280,7 +295,7 @@ class Config:
             ffmpeg_bin=ffmpeg.resolve(optional("ENCORE_FFMPEG_BIN")),
             ytdlp_bin=text("ENCORE_YTDLP_BIN", "yt-dlp"),
             mlx_bin=text("ENCORE_MLX_BIN", beside_python("demucs-mlx")),
-            zoo_model_dir=text("ENCORE_ZOO_MODEL_DIR", _default_zoo_dir(src)),
+            zoo_model_dir=text("ENCORE_ZOO_MODEL_DIR", _default_zoo_dir(cache)),
             ytdlp_config_paths=_ytdlp_config_paths(src),
             keepalive_sec=_positive_float(src, "ENCORE_KEEPALIVE_SEC", KEEPALIVE_SEC),
             job_ceiling_sec=_positive_float(src, "ENCORE_JOB_CEILING_SEC", JOB_CEILING_SEC),
@@ -370,17 +385,13 @@ def _warmup(raw: str) -> bool | None:
     return None if not value else value not in ("0", "false", "no", "off")
 
 
-def _default_zoo_dir(src: Mapping[str, str]) -> str:
-    """Where zoo checkpoints live when the operator has not said.
-
-    XDG_CACHE_HOME first because the Docker image points it at the persistent `worker-cache` volume.
-    Explicitly not `audio-separator`'s own `/tmp/audio-separator-models/`: these are 100-400 MB downloads,
-    /tmp is cleared on reboot, and where it is a tmpfs the download lands in RAM.
+def _default_zoo_dir(cache_dir: str) -> str:
+    """Where zoo checkpoints live when the operator has not said: under the cache root, which the Docker image
+    points at the persistent `worker-cache` volume. Explicitly not `audio-separator`'s own
+    `/tmp/audio-separator-models/`: these are 100-400 MB downloads, /tmp is cleared on reboot, and where it is
+    a tmpfs the download lands in RAM.
     """
-    base = src.get("XDG_CACHE_HOME", "").strip() or os.path.join(
-        src.get("HOME", "").strip() or os.path.expanduser("~"), ".cache"
-    )
-    return os.path.join(base, "encore-worker", "separator-models")
+    return os.path.join(cache_dir, "encore-worker", "separator-models")
 
 
 def _ytdlp_config_paths(src: Mapping[str, str]) -> tuple[str, ...]:

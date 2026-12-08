@@ -360,11 +360,10 @@ one of them.
 | `ENCORE_META_DIR`     | `$MEDIA_DIR/meta`    | sidecar records — the authoritative library index                                                                                                                                                                                                   |
 | `ENCORE_MEDIA_MAX_GB` | unset                | soft cap; evicts `derived/` LRU-first, with a YouTube song's kept original (about 4 MB; it downloads again). Unset = never delete. Every song's guide mix costs about as much again as its stems, so size the cap for that — eviction is whole-song |
 
-**Worker** — two settings, and everything else is measured. Every variable below except `ENCORE_ANNOTATE`
+**Worker** — two settings, and everything else is measured. Every variable below
 is read in one place, [`worker/encore_worker/host/config.py`](worker/encore_worker/host/config.py), and a
 malformed value (an unknown backend, ASR model or experiment, a non-number where a number goes) stops the
-worker at startup with a message naming the variable and what it accepts. `ENCORE_ANNOTATE` is read by
-`adapters/musicbrainz.py` instead, and is not validated.
+worker at startup with a message naming the variable and what it accepts.
 
 | Env                | Purpose                                                                           |
 | ------------------ | --------------------------------------------------------------------------------- |
@@ -376,7 +375,7 @@ Everything else is an **override**, with a default that suits one worker beside 
 - **Placement** — `ENCORE_WORKER_TOKEN` (must match core's; a worker on another machine copies core's token
   file here), `ENCORE_WORKER_TOKEN_FILE` (read at every dial when the token is unset), `ENCORE_WORKER_ID` (`worker-` plus a stable suffix; unique per worker),
   `ENCORE_WORKER_CONCURRENCY` (auto 1 or 2 from cores and RAM; the separators split the cores between the jobs running)
-- **Speed** — `ENCORE_THREADS`, `ENCORE_VAD_THREADS`, `ENCORE_ASR_COMPUTE` and `ENCORE_DEMUCS_JOBS` (auto at boot), and
+- **Speed** — `ENCORE_THREADS`, `ENCORE_VAD_THREADS`, `ENCORE_ASR_COMPUTE`, `ENCORE_ASR_THREADS`, `ENCORE_ASR_BATCH` and `ENCORE_DEMUCS_JOBS` (auto at boot), and
   `ENCORE_WARMUP` (auto: loads the models right after boot unless RAM or disk is tight; `0` skips it), and
   `ENCORE_WARM_SEPARATOR` (auto on CPU when RAM allows: demucs stays loaded between songs; `0` turns it off)
 - **Device** — `ENCORE_DEVICE` (unset = CUDA, then an Intel GPU (`xpu`), then Apple MPS, then CPU, as torch finds them; otherwise a
@@ -391,7 +390,7 @@ Everything else is an **override**, with a default that suits one worker beside 
   English alignment bundle; unset = this device's default), `ENCORE_LRCMUX_URL` and `ENCORE_LRCLIB_URL`
   (the two lyrics providers, both self-hostable), `ENCORE_HTTPS_PROXY` (for those lookups; unset falls back
   to the standard proxy variables), `ENCORE_OFFLINE` (`1` skips the providers instead of paying their
-  timeout per song; captions and Whisper still work, if Whisper's model is already cached), `ENCORE_ANNOTATE` (`1`; `0`, `false` or `no`
+  timeout per song; captions and Whisper still work, if Whisper's model is already cached), `ENCORE_ANNOTATE` (`1`; `0`, `false`, `no` or `off`
   turns off MusicBrainz lookups, and any other value leaves them on)
 - **Jobs** — `ENCORE_DBOS_DB` (`encore-worker.sqlite`; the durable job state, per box, never shared),
   `ENCORE_JOB_CEILING_SEC` (`21600`; the backstop for a job nothing else can stop),

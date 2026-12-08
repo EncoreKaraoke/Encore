@@ -110,8 +110,11 @@ def test_transcription_runs_at_the_vad_threads_and_whisper_gets_explicit_ctransl
     seen: dict[str, object] = {}
 
     class Pipeline:
-        def transcribe(self, audio: object, language: str | None = None) -> dict[str, object]:
+        def transcribe(
+            self, audio: object, language: str | None = None, batch_size: int | None = None
+        ) -> dict[str, object]:
             seen["threads while transcribing"] = torch.threads
+            seen["batch"] = batch_size
             return {"segments": [{"start": 0.0, "end": 1.0, "text": "hello"}], "language": "en"}
 
     def load_model(ckpt: str, dev: str, compute_type: str, threads: int) -> Pipeline:
@@ -122,6 +125,7 @@ def test_transcription_runs_at_the_vad_threads_and_whisper_gets_explicit_ctransl
     monkeypatch.setitem(sys.modules, "whisperx", fake)
     monkeypatch.setattr(ml, "_allow_pyannote_checkpoints", lambda: None)
     monkeypatch.setattr(ml, "_MODELS", {})
-    heard = ml.WhisperTranscriber(device="cpu", checkpoint="base", vad_threads=16).transcribe("/v.wav")
-    assert heard.segments and seen == {"ct2 threads": ml.CT2_THREADS, "threads while transcribing": 16}
+    picked = ml.WhisperTranscriber(device="cpu", vad_threads=16, asr_threads=6, batch_size=3)
+    heard = picked.transcribe("/v.wav")
+    assert heard.segments and seen == {"ct2 threads": 6, "threads while transcribing": 16, "batch": 3}
     assert torch.threads == 32, "the alignment model gets every core back"

@@ -22,8 +22,8 @@ def fresh() -> Iterator[None]:
 
 
 def test_a_language_with_no_model_gets_no_translator() -> None:
-    assert translate.build_translator("en") is None
-    assert translate.build_translator("vi") is None
+    assert translate.build_translator("en", cache_dir="") is None
+    assert translate.build_translator("vi", cache_dir="") is None
     assert set(translate.MODELS) == {"zh", "ja", "ko"}
 
 
@@ -32,13 +32,13 @@ def test_a_failed_fetch_or_load_answers_none_and_is_not_retried_per_document(
 ) -> None:
     calls: list[str] = []
 
-    def broken(repo: str, _revision: str) -> object:
+    def broken(repo: str, _revision: str, *, cache_dir: str) -> object:
         calls.append(repo)
         raise OSError("no network")
 
     monkeypatch.setattr(translate, "_load", broken)
-    assert translate.build_translator("zh") is None
-    assert translate.build_translator("zh") is None
+    assert translate.build_translator("zh", cache_dir="") is None
+    assert translate.build_translator("zh", cache_dir="") is None
     assert calls == ["Helsinki-NLP/opus-mt-zh-en"], "a failure is cached for the language run"
 
 
@@ -86,9 +86,9 @@ def test_the_model_is_asked_once_per_line_across_a_songs_attempts(
 
     monkeypatch.setitem(sys.modules, "ctranslate2", types.SimpleNamespace(Translator=Engine))
     monkeypatch.setitem(sys.modules, "sentencepiece", types.SimpleNamespace(SentencePieceProcessor=Pieces))
-    monkeypatch.setattr(translate, "_converted", lambda _repo, _revision: str(tmp_path))
+    monkeypatch.setattr(translate, "_converted", lambda _repo, _revision, cache_dir: str(tmp_path))
 
-    model = translate.build_translator("ja")
+    model = translate.build_translator("ja", cache_dir="")
     assert model is not None
     assert model(["一", "二", "一"]) == [None, None, None], "decoded back to CJK: nothing worth showing"
     assert batches == [[["<一>", "</s>"], ["<二>", "</s>"]]], "one batch, each line once, with the source EOS"
@@ -113,7 +113,6 @@ def test_the_cache_keeps_the_conversion_alone_and_converts_once(
         def convert(self, output_dir: str, **_kw: object) -> None:
             (Path(output_dir) / "model.bin").write_bytes(b"int8")
 
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     hub = types.SimpleNamespace(snapshot_download=snapshot_download)
     monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
     monkeypatch.setitem(sys.modules, "ctranslate2", types.SimpleNamespace())
@@ -121,21 +120,21 @@ def test_the_cache_keeps_the_conversion_alone_and_converts_once(
         sys.modules, "ctranslate2.converters", types.SimpleNamespace(TransformersConverter=Converter)
     )
     repo, revision = translate.MODELS["ko"]
-    out = Path(translate._converted(repo, revision))
+    out = Path(translate._converted(repo, revision, cache_dir=str(tmp_path)))
     assert sorted(p.name for p in out.iterdir()) == ["model.bin", "source.spm", "target.spm"]
     assert sorted(p.name for p in out.parent.iterdir()) == [out.name, out.name + ".lock"], "no download left"
-    assert translate._converted(repo, revision) == str(out)
+    assert translate._converted(repo, revision, cache_dir=str(tmp_path)) == str(out)
     assert downloads == [revision], "converted once"
 
 
 def test_one_language_is_resident_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
     loaded: list[str] = []
 
-    def load(repo: str, _revision: str) -> object:
+    def load(repo: str, _revision: str, *, cache_dir: str) -> object:
         loaded.append(repo)
         return lambda lines: [None for _ in lines]
 
     monkeypatch.setattr(translate, "_load", load)
     for lang in ("zh", "zh", "ja", "zh"):
-        assert translate.build_translator(lang) is not None
+        assert translate.build_translator(lang, cache_dir="") is not None
     assert [r.split("-")[-2] for r in loaded] == ["zh", "ja", "zh"], "a swap reloads; a repeat does not"
