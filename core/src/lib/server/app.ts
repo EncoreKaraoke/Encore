@@ -632,7 +632,7 @@ export function tonightSingers(app: EncoreApp): ReturnType<SingerRepository['lis
 }
 
 /** {@link tonightSingers} from its parts: the room's ordering reads it before `app` exists. */
-export function rosterOf(
+function rosterOf(
 	singers: SingerRepository,
 	rooms: RoomRepository,
 	roomId: string,

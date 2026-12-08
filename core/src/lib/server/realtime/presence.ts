@@ -137,6 +137,13 @@ export class PresenceTracker {
 		return this.#rec.delete(singerId);
 	}
 
+	/** At the night's close: everyone with no open socket is forgotten, so a past guest's id leaves `known()`. */
+	forgetOffline(): string[] {
+		const gone = [...this.#rec].filter(([, r]) => r.sockets === 0).map(([id]) => id);
+		for (const id of gone) this.#rec.delete(id);
+		return gone;
+	}
+
 	/** The ONLY thing that starts or clears a grace clock, or moves a singer to `gone`, which is a property
 	 *  of elapsed time rather than a socket event. A gone singer is FORGOTTEN, not kept as a tombstone. */
 	evaluate(opts: {
