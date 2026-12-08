@@ -1165,7 +1165,14 @@ export class WorkerHub {
 		const remakes = job && (reSeparates(job.jobType) || job.jobType === 'align-remake');
 		if (job && (job.status === 'ready' || !isTerminalJob(job.status) || !remakes)) return;
 		this.#retireOwnOutput(msg, job?.mediaId);
-		for (const own of ownStemOutput(reportedLyricsRefs(msg), msg.jobId, job?.mediaId, [LYRICS_DIR, lyricsTagOf])) {
+		this.#retireOwnLyrics(msg, job?.mediaId);
+	}
+
+	/** A completion's own lyrics documents that its song does not name, retired (`#retire`). */
+	#retireOwnLyrics(msg: Extract<WorkerMessage, { type: 'job:complete' }>, mediaId?: string): void {
+		// Deduped: the lyrics `uri` is also one of its candidates.
+		const refs = [...new Set(reportedLyricsRefs(msg))];
+		for (const own of ownStemOutput(refs, msg.jobId, mediaId, [LYRICS_DIR, lyricsTagOf])) {
 			const m = this.#d.mediaById.get(own.mediaId);
 			const named = [m?.lyricsRef, m?.lyricsOverrideRef, ...(m?.lyricsCandidates ?? []).map((c) => c.ref)];
 			if (!named.includes(own.ref)) this.#retire(own.mediaId, [own.ref]);
@@ -1274,14 +1281,17 @@ export class WorkerHub {
 		this.#unknownTo.delete(msg.jobId);
 		const settings = this.#processSettings();
 		// Evicted meanwhile (#4029), as in #swapHeld: publishing would call an unmade song made, so its files are lost output.
-		const gone = reSeparates(job.jobType) && !this.#d.mediaById.get(job.mediaId)?.instrumentalRef;
+		const remakes = reSeparates(job.jobType) || job.jobType === 'align-remake';
+		const gone = remakes && !this.#d.mediaById.get(job.mediaId)?.instrumentalRef;
 		const hold = !gone && reSeparates(job.jobType) && this.#playingMediaId() === job.mediaId;
 		const updated = hold
 			? this.#d.jobs.completeHeld(msg.jobId, JSON.stringify(msg), this.#d.now())
 			: this.#d.jobs.complete(msg.jobId, this.#d.now());
 		if (hold) this.#held.push({ job, msg });
-		else if (gone) this.#retireOwnOutput(msg, job.mediaId);
-		else this.#applyCompletion(job, msg, settings);
+		else if (gone) {
+			this.#retireOwnOutput(msg, job.mediaId);
+			this.#retireOwnLyrics(msg, job.mediaId);
+		} else this.#applyCompletion(job, msg, settings);
 		cleanJobWork(msg.jobId);
 		// Follow-ups enqueue AFTER cleanJobWork, so each gets its own scratch dir.
 		for (const next of followUps(job.jobType, settings)) {
