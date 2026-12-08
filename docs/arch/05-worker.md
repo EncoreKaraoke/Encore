@@ -582,8 +582,9 @@ test rather than a registry of "my" job ids.
 
 A job's scratch is `work/<jobId>`, and the id is data off the socket like a key. So `scratch.job_dir` refuses
 an id that is not one plain path segment (empty, `.`, `..`, a separator, an absolute path or a drive) with a
-non-retryable error, and every step builds its scratch path through it. Release never joins such an id, so
-`..` cannot delete the volume (#3849).
+non-retryable `keys.UnsafeSegment`, and every scratch path and align attempt ref is built through it. Release
+never joins such an id, so `..` cannot delete the volume. Every store key built from a media id applies the
+same check (`keys.segment`), so a media id cannot write outside its class either (#3849).
 
 ## 5. ffmpeg: which one, and why that is a decision
 

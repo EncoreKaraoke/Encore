@@ -18,6 +18,8 @@ import shutil
 import time
 from dataclasses import dataclass
 
+from encore_worker.artifacts import keys
+
 #: Seconds a job directory must sit untouched before `sweep` may remove it. Generous on purpose: too early
 #: destroys a live job's work, too late costs some disk for an hour.
 MIN_AGE_SEC = 3600.0
@@ -43,23 +45,10 @@ def work_root(media_dir: str) -> str:
     return os.path.join(media_dir, WORK)
 
 
-class UnsafeJobId(ValueError):
-    """A job id that is not one plain path segment. Sending it again will not fix it."""
-
-    retryable = False
-
-
 def job_dir(media_dir: str, job_id: str) -> str:
     """The job's scratch dir. The id comes off the wire, so `..`, a separator or an absolute path is refused
-    rather than joined, or `release` would delete outside `work/` (#3849)."""
-    if (
-        job_id in ("", ".", "..")
-        or any(c in job_id for c in "/\\\0")
-        or os.path.isabs(job_id)
-        or os.path.splitdrive(job_id)[0]
-    ):
-        raise UnsafeJobId(f"job id {job_id!r} is not a single path segment")
-    return os.path.join(work_root(media_dir), job_id)
+    (`keys.UnsafeSegment`) rather than joined, or `release` would delete outside `work/` (#3849)."""
+    return os.path.join(work_root(media_dir), keys.segment(job_id, "job id"))
 
 
 def release(media_dir: str, job_id: str) -> int:
@@ -70,7 +59,7 @@ def release(media_dir: str, job_id: str) -> int:
     """
     try:
         path = job_dir(media_dir, job_id)
-    except UnsafeJobId:
+    except keys.UnsafeSegment:
         return 0
     if not os.path.isdir(path):
         return 0
