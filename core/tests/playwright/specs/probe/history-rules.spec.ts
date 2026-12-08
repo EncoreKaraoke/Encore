@@ -12,14 +12,20 @@ import type { Page } from '@playwright/test';
 const standIn = (page: Page, name: string) => page.locator(`[data-stand-in="${name}"]`);
 const you = (page: Page) => page.locator('[data-screen="G-29"]');
 const length = (page: Page) => page.evaluate(() => history.length);
-/** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. */
+/** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. Put in before
+ *  the page has hydrated, the link is a node Svelte doesn't expect, so hydration re-renders and drops it: it goes in
+ *  again until a click lands. */
 async function follow(page: Page, href: string): Promise<void> {
-	await page.evaluate((to) => {
-		const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
-		a.dataset.testLink = '';
-		document.querySelector('main')!.append(a);
-	}, href);
-	await page.locator('a[data-test-link]').click();
+	const link = page.locator('a[data-test-link]');
+	await expect(async () => {
+		if (!(await link.count()))
+			await page.evaluate((to) => {
+				const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
+				a.dataset.testLink = '';
+				document.querySelector('main')!.append(a);
+			}, href);
+		await link.click({ timeout: 2000 });
+	}).toPass({ timeout: 15_000 });
 }
 const leaveRow = (page: Page) =>
 	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.you.home.leave });
