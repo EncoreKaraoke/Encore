@@ -47,12 +47,16 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
+      # 6 shards, so each stays near 15-20 min: at 4 (about 297 tests each) they took 9, 28, 29+ and 22 min on
+      # 30e00dde6. Playwright shards by test count, not time, so more shards is what evens them out.
       matrix:
         include:
-          - { name: probe 1/4, key: probe-1, args: --project=probe --shard=1/4 --grep-invert=@youtube }
-          - { name: probe 2/4, key: probe-2, args: --project=probe --shard=2/4 --grep-invert=@youtube }
-          - { name: probe 3/4, key: probe-3, args: --project=probe --shard=3/4 --grep-invert=@youtube }
-          - { name: probe 4/4, key: probe-4, args: --project=probe --shard=4/4 --grep-invert=@youtube }
+          - { name: probe 1/6, key: probe-1, args: --project=probe --shard=1/6 --grep-invert=@youtube }
+          - { name: probe 2/6, key: probe-2, args: --project=probe --shard=2/6 --grep-invert=@youtube }
+          - { name: probe 3/6, key: probe-3, args: --project=probe --shard=3/6 --grep-invert=@youtube }
+          - { name: probe 4/6, key: probe-4, args: --project=probe --shard=4/6 --grep-invert=@youtube }
+          - { name: probe 5/6, key: probe-5, args: --project=probe --shard=5/6 --grep-invert=@youtube }
+          - { name: probe 6/6, key: probe-6, args: --project=probe --shard=6/6 --grep-invert=@youtube }
           - { name: gate:measured, key: gate-measured, args: --project=gate --project=gate-speed }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
