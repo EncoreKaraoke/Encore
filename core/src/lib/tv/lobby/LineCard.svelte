@@ -69,13 +69,18 @@
 		list-style: none;
 	}
 	/* DL-BLD-74 (#3736): every row is one line, "{n} {name} · {song}", so every row is one height and nothing sits
-	   under the number. The chip keeps its names (each capped at 7.5 em in TvChip); the song is cut first, with "…". */
+	   under the number. The song is cut first, with "…". */
 	.row {
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-md);
 		min-width: 0;
 		overflow: hidden;
+	}
+	/* Past the song, the chip gives way too, down to 8 em, its names cut with "…" (TvChip's `.name`). */
+	.rows .row > :global(.chip) {
+		flex: 0 1 auto;
+		min-width: 8em;
 	}
 	.n {
 		flex: none;

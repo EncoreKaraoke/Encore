@@ -51,7 +51,7 @@ test('mid-song at the defaults: the bar, the code alone, Next up kept back until
 test('between songs at the defaults: the corner QR', async ({ browser, world }) => {
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03' });
 	try {
-		await expect(tv.page.locator('main.scene[data-screen="T-03"] .qr .plate')).toBeVisible();
+		await expect(tv.page.locator('main.scene[data-screen="T-03"] [data-corner-qr] .plate')).toBeVisible();
 	} finally {
 		await tv.close();
 	}

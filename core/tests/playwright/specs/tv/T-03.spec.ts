@@ -44,7 +44,7 @@ test('T-03-AT-01, AT-03: the dot centred, the sign 96 px, the count pill, the co
 		expect(await sign.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(96, 1);
 		await expect(sign).toHaveText('Jo');
 		expect((await rect(tv.page, '.pill')).h).toBeGreaterThanOrEqual(37);
-		const qr = await rect(tv.page, '.qr');
+		const qr = await rect(tv.page, '[data-corner-qr]');
 		expect(Math.abs(qr.x + qr.w - (960 - 48))).toBeLessThanOrEqual(1);
 		expect(Math.abs(qr.y - 27)).toBeLessThanOrEqual(1);
 		// AT-03 (R4C-19): the line after Jo, in order.

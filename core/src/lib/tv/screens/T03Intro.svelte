@@ -19,7 +19,7 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { noticeViews } from '../notices/queue';
-	import { fitCol, fitRow, watchFit } from '../fit';
+	import { fitCol, fitCorner, fitRow, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
 	import { extraOn } from '../extras-guard.svelte';
@@ -94,7 +94,8 @@
 		return () => roomFit?.stop();
 	});
 
-	// §3 at font scale 1.3: the Then row folds first, then the dots; the sign, kicker, song and count never drop.
+	// §3 at font scale 1.3: the Then row folds first, then the dots, then the corner's label; the sign, kicker, song
+	// and count never drop.
 	let col = $state<HTMLElement>();
 	let dots = $state<HTMLElement>();
 	let kicker = $state<HTMLElement>();
@@ -108,7 +109,11 @@
 		const [c, k, s, n] = [col, kicker, sign, count];
 		const drop = [thenEl, dots].filter((e): e is HTMLElement => !!e);
 		const keep = [k, s, songEl, n].filter((e): e is HTMLElement => !!e);
-		colFit = watchFit(c, () => fitCol(c, { items: keep, dropOrder: drop }));
+		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its label folds (#3721).
+		colFit = watchFit(c, () => {
+			fitCol(c, { items: keep, dropOrder: drop });
+			if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'));
+		});
 		return () => colFit?.stop();
 	});
 	$effect(() => {

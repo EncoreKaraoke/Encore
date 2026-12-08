@@ -1,6 +1,7 @@
 <!-- The corner QR plate (SHARED corner QR plate row, #3721): the label column "Join" / "PINE 42" beside the tv-corner
   plate, top-right in the safe frame, on T-02, T-03, T-05, T-09 and T-11. D-44's Join QR and Room code (`joinShow`):
-  the code always rides with its QR, stands alone with `qr: off`, and with neither there is no corner. -->
+  the code always rides with its QR, stands alone with `qr: off`, and with neither there is no corner. A screen whose
+  column can fill the frame at 1.3 (T-03's sign) folds the label beside the plate with `fitCorner` (fit.ts). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -15,7 +16,10 @@
 {#if show !== 'none'}
 	<div class="corner" data-corner-qr>
 		<!-- `data-tv-code` carries the code as it is; the text is spaced for reading ("PINE 42"). -->
-		<span class="join">{t.tv.join.label}<span class="code" data-tv-code={room.code}>{t.tv.code(room.code)}</span></span>
+		<!-- `data-corner-label`: `fitCorner` may fold it beside the plate; with the code alone it never folds. -->
+		<span class="join" data-corner-label={show === 'qr' ? '' : undefined}
+			>{t.tv.join.label}<span class="code" data-tv-code={room.code}>{t.tv.code(room.code)}</span></span
+		>
 		{#if show === 'qr'}<TvQr svg={room.qrSvg} code={room.code} size="tv-corner" />{/if}
 	</div>
 {/if}
@@ -35,6 +39,9 @@
 		flex-direction: column;
 		align-items: flex-end;
 		color: var(--enc-color-text-secondary);
+	}
+	.join[hidden] {
+		display: none;
 	}
 	.code {
 		font-size: var(--enc-font-size-tv960-name);
