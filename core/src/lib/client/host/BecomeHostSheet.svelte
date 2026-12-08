@@ -107,17 +107,19 @@
 	data-region="become-host"
 	data-view={expired ? 'expired' : 'invite'}
 >
-	<!-- R5-66: no subtitle or question line (the title, the chip and the time say it); R5-67: Expired has no body. -->
-	<div class="body" data-region="become-host-body">
-		{#if !expired}
+	<!-- R5-66: no subtitle or question line (the title, the chip and the time say it). R5-67: Expired has no body, so
+	  the sheet's own goes empty and drops out (ResponsiveSheet, #3700). -->
+	{#if !expired}
+		<div class="body" data-region="become-host-body">
 			<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, not a sentence. -->
 			<div class="chiprow">
 				<SingerChip person={from} size="lg" showHost /><CountdownChip expiresAt={chipAt} />
 			</div>
 			<SumRows rows={rows} />
-		{/if}
-		<p class="sr" aria-live="polite">{thirty}</p>
-	</div>
+			<!-- Mounted with the invite, before its one line at 30 s left arrives. -->
+			<p class="sr" aria-live="polite">{thirty}</p>
+		</div>
+	{/if}
 	{#snippet footer()}
 		<div class="actions" data-region="become-host-actions">
 			{#if expired}

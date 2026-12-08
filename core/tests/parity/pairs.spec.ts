@@ -1239,7 +1239,11 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	...Object.fromEntries(
 		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [
-			...PANEL_VPS.map((vp) => [`${k} t130 @${vp}`, { why: H07_DIALOG }]),
+			// The gone sheet's t130 matches at 1280 since its empty body drops out (#3700).
+			...PANEL_VPS.filter((vp) => !(k.endsWith('gone') && vp === 'w1280')).map((vp) => [
+				`${k} t130 @${vp}`,
+				{ why: H07_DIALOG }
+			]),
 			// Open at 1280 since the lean sheet (PHONE_KNOWN's note); the matrix's other widths keep it.
 			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} panel @${vp}`, { why: H07_DIALOG }])
 		])
