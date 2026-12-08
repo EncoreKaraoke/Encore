@@ -742,7 +742,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	// The confirm the prototype opens by hash, cold (a fixture state in the app, AR-34).
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
-	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
+	// The phones' and tablet's match since the lean sheet (#3749).
+	'C-23 Hand over sheet': { w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': {
 		p390: IDLE_PLAY,
@@ -1207,11 +1208,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	...Object.fromEntries(
 		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [
-			// The gone sheet's t130 matches at 1280 since its empty body drops out (#3700).
-			...PANEL_VPS.filter((vp) => !(k.endsWith('gone') && vp === 'w1280')).map((vp) => [
-				`${k} t130 @${vp}`,
-				{ why: H07_DIALOG }
-			]),
+			// Both sheets' t130 match at 1280 (#3700, #3749).
+			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} t130 @${vp}`, { why: H07_DIALOG }]),
 			// Open at 1280 since the lean sheet (PHONE_KNOWN's note); the matrix's other widths keep it.
 			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} panel @${vp}`, { why: H07_DIALOG }])
 		])

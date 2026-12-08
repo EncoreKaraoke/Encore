@@ -178,8 +178,8 @@ The TV's pairs:
 
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
-CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job
-(ENC-QA-031, 05 §4.9) on every push to `main`, and on a PR that touches what renders: routes, components, client
+CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job,
+in 3 shards, `core-parity (1/3)` to `(3/3)` (ENC-QA-031, 05 §4.9), on every push to `main`, and on a PR that touches what renders: routes, components, client
 code, design, copy, CSS, `app.html`, `static/`, `package.json` and `bun.lock`, the parity tests, the Playwright config
 and image, or `ci.yml` (the `parity` filter). A server-only PR is caught on the main push instead. It runs on an
 internal Docker network with no route out, as `probes.yml` does. A screen over its threshold fails it (`tests/parity/match.ts`;
@@ -198,7 +198,7 @@ failing first, with each of its tests (prototype side, app side), the prototype 
 the semantic diff. Playwright's comparator files (`-expected` is the prototype, `-actual` the app, `-diff`) are picked
 up as they are; a spec adds the rest with `tests/parity/report/attach.ts`: `labelPair` (screen, name and viewport,
 which group tests into one section), `attachShots` (both shots, so a passing pair shows them) and `attachSemantic`
-(behaviour mode's two snapshots). CI uploads the folder as the `parity-report` artifact and links it in the run summary.
+(behaviour mode's two snapshots). CI uploads each shard's folder as the `parity-report-N` artifact and links it in the run summary.
 
 ## Speed gate
 
