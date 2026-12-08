@@ -29,9 +29,6 @@ test('a fresh box: five rows in catalogue order, every one Off with its own copy
 	});
 	// No sentence prints a raw key.
 	expect(JSON.stringify(rows.map(({ key: _, ...r }) => r))).not.toMatch(/beat-visualizer|admin\.tvExtras/);
-	expect(k.confirm.body(rows[0]!.what)).toBe(
-		'It adds the moving bars behind the lyrics. Everything else on the TV is unchanged.'
-	);
 });
 
 test('on reads On; auto-off reads off with the warn chip and names the screen, or its id once it has gone', () => {

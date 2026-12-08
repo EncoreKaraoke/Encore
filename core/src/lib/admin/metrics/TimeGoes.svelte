@@ -53,7 +53,6 @@
 			<li><StackBar label={s.title} href={logHref(s.mediaId)} parts={parts(s)} scale={scale} /></li>
 		{/each}
 	</ol>
-	<p class="note">{tm.note}</p>
 	<details>
 		<summary>{tm.inside}</summary>
 		<MetricsTable caption={tm.inside} columns={columns} rows={rows}>
@@ -117,11 +116,6 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-	}
-	.note {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
 	}
 	summary {
 		cursor: pointer;

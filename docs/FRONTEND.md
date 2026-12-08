@@ -616,7 +616,7 @@ This machine (`/settings/server`), held now lives on:
   later. The upgrade model has no picker of its own: A-09's toggle names it, as the prototype draws it.
 - **A-14 Network and joining:** the join address, as a radio over the offered addresses. An address the box can't
   offer is set with `ENCORE_PUBLIC_ORIGIN`.
-- **A-16 Song-making rules:** Songs one singer can have being made at once.
+- **A-16 Song-making rules:** Songs per singer being made at once.
 - **A-23 Processing metrics:** the old page's Processing stats door; Server admin is the admin itself.
 
 ### Account sheet
@@ -955,8 +955,9 @@ hairline between rows. An offline row is dimmed.
 - **The sub, the meter and the low banner:** they read the snapshot's `storage`, the same numbers the phones' "Room for
   new songs" check uses (`subText`, `meterPct`, `src/lib/admin/storage.ts`). With no cap the sub drops the cap and
   there's no meter; a disk that fills before the cap says so. The low banner names who hid it from the phones.
-- **What's using space:** `GET /api/admin/storage`'s parts, each tagged Back up or Can be made again, with four
-  skeleton rows until it answers.
+- **What's using space:** `GET /api/admin/storage`'s parts, with four skeleton rows until it answers. A part to keep
+  carries the Back up tag (data loss); the others have no tag, and Lyrics and song facts no helper (R5-110, one
+  helper per row).
 - **Clear space:** C13's destructive row, plain (`plain`), and its danger confirm, with the server's own figures.
   A `409 stale` closes the confirm (Confirm's rule), so the page reopens it with the fresh figures. A partial clear
   says some couldn't be cleared.
@@ -1095,10 +1096,10 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
-- **Songs one singer can have being made at once:** a C13 stepper, 0 ("No limit") to 20.
+- **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1â€“3, so Fewer from 4 is
-  no limit and More from no limit is 4. The helper says "{here} of {cap} in {code} now" from the admin snapshot's room,
-  without it when no room is open. When `ENCORE_MAX_PHONES` sets the cap the row is `info`, with the env line as its
+  no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
+  snapshot's room, and nothing when no room is open. When `ENCORE_MAX_PHONES` sets the cap the row is `info`, with the env line as its
   helper (C-SET-04 cuts a value past 20 characters); the core refuses a write with 403.
 - **Better copies:** the toggle is the model profile's `stems.autoUpgrade`, the same field as A-09's "Make a better
   copy later"; "Which model" opens A-09.

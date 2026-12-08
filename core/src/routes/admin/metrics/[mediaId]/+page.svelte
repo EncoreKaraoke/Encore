@@ -211,7 +211,6 @@
 								...(failure.by ? { singer: failure.by.name } : {})
 							})}
 						</p>
-						<p>{l.cant.tail}{failure.by ? l.cant.nobodyOut : ''}</p>
 					</AlertDescription>
 				</Alert>
 			{/if}
@@ -246,7 +245,8 @@
 									<StatusChip kind="ok" text={l.run.ready(dur(run.readySec))} />
 								{:else if making}
 									<StatusChip kind="info" text={l.run.making} />
-								{:else}
+								{:else if !failure}
+									<!-- R5-116: the Couldn't be made banner already says it. -->
 									<StatusChip kind="no" text={l.run.notReady} />
 								{/if}
 							</header>

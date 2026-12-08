@@ -75,7 +75,7 @@
 
 	const confirmOn = (row: ExtraRow) => ({
 		title: k.confirm.title(row.label),
-		body: k.confirm.body(row.what),
+		body: k.confirm.body,
 		confirmLabel: k.confirm.yes,
 		danger: false
 	});
@@ -107,7 +107,7 @@
 			<SettingsGroup footnote={row.budget}>
 				<SettingsRow
 					label={row.label}
-					helper="{row.what} {k.without(row.fallback)}"
+					helper={row.what}
 					badge={row.chip.text}
 					badgeVariant={row.chip.kind}
 					disabledReason={s.offReason}

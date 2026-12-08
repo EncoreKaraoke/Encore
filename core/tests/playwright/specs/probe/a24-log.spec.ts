@@ -62,8 +62,7 @@ test("A-24-AT-02: at late, Livin' on a Prayer says fail.admin for Kai, the words
 	const page = await admin(world, browser);
 	await page.goto('/admin/metrics/livin-prayer?at=late');
 	const banner = page.locator('[data-part="cant"] p');
-	await expect(banner.first()).toHaveText(sentence);
-	await expect(banner.nth(1)).toHaveText(l.cant.tail + l.cant.nobodyOut);
+	await expect(banner).toHaveText([sentence]);
 	await page.goto('/admin?at=late');
 	await expect(page.getByText(sentence + t.admin.home.needs.failed.tail)).toBeVisible();
 });

@@ -31,24 +31,25 @@ test('A-15-AT-01: the default copy, with each env name in mono', async ({ world,
 	const page = await admin(world, browser);
 	await page.goto('/admin/sources?at=theo');
 	await expect(page.getByRole('heading', { level: 1, name: so.title })).toBeVisible();
-	await expect(page.getByText(so.sub)).toBeVisible();
 	const audio = page.getByRole('radio', { name: so.audio.yt, exact: true });
 	await expect(audio).toHaveAttribute('aria-checked', 'true');
-	await expect(audio).toContainText(so.audio.ytHelp);
-	await expect(check(page, so.yt.ok)).toContainText(so.yt.okLine('Stage GPU and Kitchen laptop'));
+	// R5-111: the check's history is a closed Details row.
+	const history = check(page, so.yt.ok).locator('details');
+	await expect(history).not.toHaveAttribute('open');
+	await history.locator('summary').click();
+	await expect(history).toContainText(so.yt.okLine('Stage GPU and Kitchen laptop'));
 	await expect(check(page, so.lyrics.ok)).toContainText(so.lyrics.okLine);
 	const env = page.locator('.envr');
 	await expect(env.locator('b')).toHaveText([so.env.annotate, so.env.offline, so.env.providers]);
 	await expect(env.locator('small:not(.per)')).toHaveText([
 		'ENCORE_ANNOTATE',
-		`ENCORE_OFFLINE: ${so.env.offlineHelp}`,
+		'ENCORE_OFFLINE',
 		'ENCORE_LRCMUX_URL, ENCORE_LRCLIB_URL'
 	]);
 	await expect(env.locator('.val')).toHaveText([so.env.on, so.env.off, so.env.defaults]);
 	const mono = await env.locator('code').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontFamily));
 	expect(mono).toHaveLength(4);
 	for (const f of mono) expect(f).toMatch(/mono/i);
-	await expect(page.getByText(so.env.note)).toBeVisible();
 	if (!SHOTS) return;
 	await page.screenshot({ path: join(SHOTS, 'a15-sources-p390.png'), fullPage: true });
 	await page.setViewportSize({ width: 1280, height: 800 });

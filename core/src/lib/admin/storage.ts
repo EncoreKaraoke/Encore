@@ -16,7 +16,7 @@ export function subText(s: Storage): string {
 	const [free, used, disk] = [trim(s.freeGb), s.usedGb.toFixed(1), trim(s.diskFreeGb)];
 	if (s.capGb == null) return st.subNoCap(free, s.songsRoom, used, disk);
 	const line = st.sub(free, s.songsRoom, used, s.capGb, disk);
-	return s.diskFreeGb < s.capGb - s.usedGb ? `${line} ${st.diskFirst}` : line;
+	return s.diskFreeGb < s.capGb - s.usedGb ? `${line} · ${st.diskFirst}` : line;
 }
 
 /** How much of the cap is used, 0-100; null with no cap (no meter). */

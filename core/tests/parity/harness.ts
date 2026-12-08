@@ -151,7 +151,17 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-19 Covered by the drawer',
 	'G-19 You current (also Room settings pages) 2',
 	'G-20',
-	'G-21'
+	'G-21',
+	// PR 13, Admin 2. A-25 and A-26 have no prototype (their copy is the lean spec's).
+	'A-13',
+	'A-14',
+	'A-15',
+	'A-16',
+	'A-17',
+	'A-18',
+	'A-20',
+	'A-23',
+	'A-24'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
@@ -475,16 +485,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates; out of the layout,
 	// so the meta lines take the width they have there.
 	'A-17': { proto: [], app: [], appDrop: ['[data-region="accounts"] [role="switch"]'] },
-	// A-20 copy (§5): the footnote without the prototype's "(owner decision, Dec 2)", the Admin link's helper without
-	// "The key is a placeholder here.", and Make a new admin key's "Other admin phones are signed out."; the key group's
-	// note is the prototype's own build note.
-	'A-20': {
-		proto: ['.setgrp:has(#soall) > .fn', '.setr.stack .tx small', '#newkey .tx small'],
-		app: ['p.fn', '[data-region="admin-link"] .txt small', '[data-region="admin-link"] ~ .setr .tx > small'],
-		protoDrop: ['.setgrp:has(#newkey) > .fn'],
-		// Copy: the footnote drops the prototype's "(owner decision, Dec 2)", so it is the app's two lines, not three.
-		protoCopy: [['.setgrp:has(#soall) > .fn', ' (owner decision, Dec 2)', '']]
-	},
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.
@@ -742,18 +742,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			['#ceil-h + small', "room's", 'room’s']
 		]
 	},
-	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
-	// log, one row per attempt." And a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts
-	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values). The whole line, not the
-	// app's <time>: the prototype draws worker and clock as one text node.
-	'A-23': {
-		proto: ['.phead > p', '.list .item .tx > small:not(.rule)'],
-		app: ['.phead > p.sub', '.list .tx > small:not(.rule)'],
-		// Less text: the prototype's second sentence goes, so its sub is the app's one line.
-		protoCopy: [['.phead > p', ' Built from the job log, one row per attempt.', '']],
-		// §5: the prototype's API notes are review aids and must not ship.
-		protoDrop: ['.filters + p.note']
-	},
+	// A-23: a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts ends the log at the box's
+	// now, the prototype at its own; §10.10 masks live clock values). The whole line, not the app's <time>: the
+	// prototype draws worker and clock as one text node.
+	'A-23': { proto: ['.list .item .tx > small:not(.rule)'], app: ['.list .tx > small:not(.rule)'] },
 	// A-24: `fail.admin` ends "…is picking another."; the prototype's adds the song they swapped to. And a run's start,
 	// on the box's clock (A-23's).
 	'A-24': {
@@ -775,27 +767,14 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'.qr .text',
 			'[data-region="room-code"]',
 			'.checks .actions > *'
-		],
-		protoDrop: ['.setgrp:has([role="radiogroup"]) > .fn']
-	},
-	// A-15 copy cut under the less-text ruling: the sub's second sentence, the lyrics check's Whisper sentence and the
-	// footnote; and the prototype's "1 days ago".
-	'A-15': {
-		proto: ['.checks .ck p', '.setgrp > p.fn'],
-		app: ['.checks .line', '.setgrp > p.fn'],
-		// The cut sentences leave the prototype too: the sub reads as the app's, and the masked check is as tall.
-		protoCopy: [
-			['.phead > p', ' Workers check these and report problems.', ''],
-			['.checks .ck p', ' If none answer, Whisper listens to the voice instead.', '']
 		]
 	},
-	// A-16: "0 means no limit." went in the #3099 review (the stepper says "No limit"), and the model names are the
-	// core's own registry labels ("BS-RoFormer", "HT-Demucs"), where the prototype has its sample ones. Better copies
-	// takes the app's name, so its helper wraps as the app's does; the re-make row's names the whole profile.
+	// A-16: the model names are the core's own registry labels ("BS-RoFormer", "HT-Demucs"), where the prototype has
+	// its sample ones. Better copies takes the app's name; the re-make row's names the whole profile.
 	'A-16': {
-		proto: ['.setgrp:has(.mstep) .tx > small', '#bulk .tx > b'],
-		app: ['.setgrp:has(.mstep) .tx > small', '.setgrp:has([aria-haspopup="dialog"]) .tx > b'],
-		protoCopy: [['.setgrp:has([data-pt]) .tx > small, .setgrp:has([data-pt]) .val', 'Roformer bs-1297', 'BS-RoFormer']]
+		proto: ['#bulk .tx > b'],
+		app: ['.setgrp:has([aria-haspopup="dialog"]) .tx > b'],
+		protoCopy: [['.setgrp:has([data-pt]) .val', 'Roformer bs-1297', 'BS-RoFormer']]
 	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's

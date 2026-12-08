@@ -402,7 +402,7 @@
 	</section>
 {/snippet}
 
-<AdminPage title={mt.title} sub={laptop.current ? mt.about : undefined} wide songsSwitch="metrics">
+<AdminPage title={mt.title} wide songsSwitch="metrics">
 	{#if !laptop.current}
 		<details class="about">
 			<summary>{mt.aboutSummary}</summary>

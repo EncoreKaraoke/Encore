@@ -50,10 +50,7 @@
 	let useLogin = $state(untrack(() => data.me?.admin ?? false));
 	// A new key resets the link row to masked.
 	let keyMade = $state(0);
-	// The confirm names this device; matchMedia is client-only, so it's read on mount, never on the server.
-	let device = $state<string>(t.admin.device.phone);
 	onMount(async () => {
-		if (matchMedia('(width >= 64em)').matches) device = t.admin.device.laptop;
 		if (fixturesBuilt && data.fixed && !data.me && page.url.searchParams.has('at')) {
 			const { accessFixture } = await import('$lib/admin/fixtures');
 			fx = accessFixture(s.session?.until ?? data.until);
@@ -122,7 +119,7 @@
 	}
 </script>
 
-<AdminPage title={a.title} sub={a.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
+<AdminPage title={a.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	<div class="groups">
 		<SettingsGroup title={a.browser.title}>
 			{#if v.via === 'login' && v.me}
@@ -148,7 +145,6 @@
 				/>
 				<SettingsRow
 					label={a.browser.signOut}
-					helper={a.browser.signOutHelp}
 					icon={Back}
 					disabledReason={off}
 					control={{ kind: 'action', onselect: signOut }}
@@ -158,7 +154,6 @@
 				{@const name = v.me.name}
 				<SettingsRow
 					label={a.useLogin.label}
-					helper={a.useLogin.help(name)}
 					icon={User}
 					disabledReason={off ?? (!useLogin && v.via === 'login' ? power.needsKey : undefined)}
 					control={{
@@ -169,7 +164,7 @@
 							title: power.title(name),
 							body: power.body(name),
 							bullets: [...power.grants],
-							footnote: `${power.hostNote} ${power.signsOut}`,
+							footnote: power.signsOut,
 							confirmLabel: power.yes(name)
 						},
 						confirmOff: { title: power.stopTitle, body: power.stopBody, confirmLabel: power.stopYes, danger: true }
@@ -178,16 +173,11 @@
 			{/if}
 		</SettingsGroup>
 
-		<SettingsGroup title={a.all.title} footnote={a.all.note}>
+		<SettingsGroup title={a.all.title}>
 			{#if open === null}
 				<div class="sk" aria-hidden="true"><Skeleton variant="line-short" /></div>
 			{:else}
-				<SettingsRow
-					label={a.all.open(open)}
-					helper={a.all.openHelp}
-					icon={People}
-					control={{ kind: 'info', value: '' }}
-				/>
+				<SettingsRow label={a.all.open(open)} icon={People} control={{ kind: 'info', value: '' }} />
 			{/if}
 			<SettingsRow
 				label={a.all.everywhere}
@@ -198,7 +188,7 @@
 					kind: 'destructive',
 					confirm: {
 						title: a.everywhere.title,
-						body: a.everywhere.body(open ?? 1, device),
+						body: a.everywhere.body(open ?? 1),
 						confirmLabel: a.everywhere.yes,
 						danger: true,
 						onconfirm: signOutEverywhere
@@ -213,7 +203,6 @@
 			{/key}
 			<SettingsRow
 				label={a.key.newKey}
-				helper={a.key.newKeyHelp}
 				icon={Restart}
 				disabledReason={off ?? (v.fixed ? a.key.newKeyFixed : undefined)}
 				control={{
@@ -230,12 +219,7 @@
 		</SettingsGroup>
 
 		<SettingsGroup title={a.help.title}>
-			<SettingsRow
-				label={a.help.row}
-				helper={a.help.rowHelp}
-				icon={Key}
-				control={{ kind: 'navigate', href: resolve('/admin/key') }}
-			/>
+			<SettingsRow label={a.help.row} icon={Key} control={{ kind: 'navigate', href: resolve('/admin/key') }} />
 		</SettingsGroup>
 	</div>
 </AdminPage>

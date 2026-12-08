@@ -122,12 +122,13 @@
 				<li data-account={r.personId}>
 					<a class="open" href={resolve('/admin/accounts/[personId]', { personId: r.personId })}>
 						<span class="who">
-							<SingerChip person={personOf(r)} size="md" showHost={r.isHostNow} />
-							{#if r.admin}<b class="hl">{k.label.admin}</b>{/if}
+							<!-- The tag inside the chip, after the name, as the lean prototype's `chip(id, tags)`. -->
+							<SingerChip person={personOf(r)} size="md" showHost={r.isHostNow}
+								>{#if r.admin}<b class="hl">{k.label.admin}</b>{/if}</SingerChip
+							>
 						</span>
 						<span class="tx">
-							<span class="meta">{k.meta(r.phones, r.hasPassword, r.nightsKept)}</span>
-							<span class="meta">{k.lastSeen(agoText(r.lastSeen, now))}</span>
+							<span class="meta">{k.meta(r.phones, r.hasPassword, agoText(r.lastSeen, now))}</span>
 						</span>
 						<Back class="chev" aria-hidden="true" />
 					</a>
@@ -178,6 +179,10 @@
 	}
 	li + li {
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	/* admin.css's border-box `.item`: a row's divider is inside its 64 px, not added to it. */
+	li + li .open {
+		min-height: calc(var(--enc-size-row) - var(--enc-border-hairline));
 	}
 	li {
 		display: flex;

@@ -71,7 +71,7 @@
 
 	const room = $derived(s.room);
 	const cap = $derived(rules?.maxPhones ?? 0);
-	const nowLine = $derived(room && cap > 0 ? `${r.rooms.now(room.here, room.cap, showCode(room.code))} ` : '');
+	const nowLine = $derived(room && cap > 0 ? r.rooms.now(room.here, room.cap, showCode(room.code)) : '');
 	const over = $derived(!!room && room.cap > 0 && room.here > room.cap);
 	const bulk = $derived(groups === 'failed' ? bulkRow(null) : groups === null ? null : bulkRow(groups));
 	const anyWorker = $derived(s.workerList.some((w) => w.status !== 'offline' && w.status !== 'problem'));
@@ -91,7 +91,7 @@
 	}
 </script>
 
-<AdminPage title={r.title} sub={r.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
+<AdminPage title={r.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if failed}
 		<p role="alert">
 			{r.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{r.retry}</Button>
@@ -125,13 +125,13 @@
 				<!-- C-SET-04 cuts a value past 20 characters, so the env line is the helper and the value the number. -->
 				<SettingsRow
 					label={r.rooms.label}
-					helper={rl.maxPhones > 0 ? `${r.rooms.env}. ${nowLine}` : r.rooms.envNoLimit}
+					helper={rl.maxPhones > 0 ? [r.rooms.env, nowLine].filter(Boolean).join(' · ') : r.rooms.envNoLimit}
 					control={{ kind: 'info', value: rl.maxPhones > 0 ? String(rl.maxPhones) : r.picking.noLimit }}
 				/>
 			{:else}
 				<SettingsRow
 					label={r.rooms.label}
-					helper={nowLine + r.rooms.help}
+					helper={nowLine || undefined}
 					badge={over ? r.overCap : undefined}
 					badgeVariant="warn"
 					disabledReason={s.offReason}
@@ -153,7 +153,6 @@
 		<SettingsGroup title={r.better.title}>
 			<SettingsRow
 				label={r.better.label}
-				helper={r.better.help(rl.upgradeModel.label)}
 				icon={Star}
 				disabledReason={s.offReason}
 				control={{ kind: 'toggle', checked: rl.upgrade, onchange: (v) => put({ upgrade: v }, r.toast.saved) }}
@@ -171,7 +170,6 @@
 			{:else}
 				<SettingsRow
 					label={bulk.label}
-					helper={r.bulk.help}
 					icon={Restart}
 					disabledReason={s.offReason ??
 						(bulk.count === null ? r.loadFailed : bulk.count === 0 ? r.bulkNone : undefined)}

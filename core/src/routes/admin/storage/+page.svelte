@@ -90,8 +90,7 @@
 		<div class="banner" role="status">
 			<AlertIcon aria-hidden="true" />
 			<div>
-				<b>{st.low.title}</b>
-				<p>{st.low.line(box.stopGb)}</p>
+				<b>{st.low.title(box.stopGb)}</b>
 				{#if hidden}<p><Tag variant="info" icon={Info} label={st.hiddenBy(hidden.byName, hidden.role)} /></p>{/if}
 			</div>
 		</div>
@@ -115,11 +114,14 @@
 		{:else}
 			<ul class="list">
 				{#each info.parts as part (part.id)}
+					{@const p = st.part[part.id]}
 					<li>
-						<span class="tx"><b>{st.part[part.id].label}</b><small>{st.part[part.id].note}</small></span>
+						<span class="tx"
+							><b>{p.label}</b>{#if 'note' in p}<small>{p.note}</small>{/if}</span
+						>
 						<span class="end">
 							<b>{sizeText(part.gb)}</b>
-							<Tag variant={part.keep ? 'info' : 'ok'} label={part.keep ? st.tag.backup : st.tag.remake} />
+							{#if part.keep}<Tag variant="info" label={st.tag.backup} />{/if}
 						</span>
 					</li>
 				{/each}
