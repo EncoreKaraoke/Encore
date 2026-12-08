@@ -654,7 +654,8 @@ test('an older tab of the screen that holds the seat can still claim it: the gua
 		{ key: 2, mine: false, tvOnline: true, next: false },
 		{ key: 1, mine: true, tvOnline: true, next: false }
 	]);
-	expect(w.timers.map((t) => t.at - 1_000_000)).toEqual([15_000, 60_000]);
+	// Its own live socket holds the seat: no wait, so no sweep (#3894).
+	expect(w.timers).toEqual([]);
 });
 
 // The p10-tv-seat probe's flake: Bun's timer fired 1 ms before Date.now() said the wait was over, that sweep found
@@ -681,7 +682,7 @@ test('a booked sweep that fires a millisecond early still promotes the copy: res
 	expect(close.timers).toEqual([]);
 });
 
-// A copy a timed sweep promoted has no sweep booked at the end of its own 60 s window (only a connect or a claim
+// A copy a timed sweep promoted has no sweep booked at the end of its own 60 s window (only a connect or a close
 // books one), so when it closes early in that window the window outlasts the close's 15 s sweep by up to 45 s.
 test('a promoted copy that closes inside its 60 s window hands over the moment the window ends', () => {
 	const w = world();
@@ -707,14 +708,14 @@ test('a promoted copy that closes inside its 60 s window hands over the moment t
 	expect(w.mine(3)).toBe(true);
 });
 
-test('each connect, close and claim books a sweep at 15 s and at 60 s', () => {
+test('each connect and close books a sweep at 15 s and at 60 s; a claim, which starts no wait, books none', () => {
 	const w = world();
 	const booked = () => w.timers.splice(0).map((t) => t.at - 1_000_000);
 	w.seats.connect(ROOM, 1, 'tvA');
 	expect(booked()).toEqual([15_000, 60_000]);
 	w.seats.connect(ROOM, 2, 'laptop');
 	w.seats.claim(ROOM, 2, false);
-	expect(booked()).toEqual([15_000, 60_000, 15_000, 60_000]);
+	expect(booked()).toEqual([15_000, 60_000]);
 	w.seats.disconnect(ROOM, 2);
 	expect(booked()).toEqual([15_000, 60_000]);
 });

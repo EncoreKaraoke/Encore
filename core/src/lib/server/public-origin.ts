@@ -106,13 +106,18 @@ function storedJoinOrigin(): string {
 }
 
 /** What an EMPTY setting resolves to: ENCORE_PUBLIC_ORIGIN, else the request, except that a TV opened at loopback
- *  (the README's setup) advertises this box's home-network address instead. The settings UI shows it.
+ *  (the README's setup) or at a single-label name advertises this box's home-network address instead. The settings
+ *  UI shows it.
  *  A tunnel that rewrites Host to localhost (`ngrok --host-header=rewrite`) lands here too, so its remote visitors
  *  see the private LAN address: low-sensitivity, and the same address any phone on the LAN already sees. */
 export function fallbackJoinOrigin(request: Request, url: URL, net = machineNetwork()): string {
 	const configured = configuredOrigin();
 	const origin = resolveOrigin(request, url, configured);
-	if (configured || !isLoopback(new URL(origin).hostname)) return origin;
+	const host = new URL(origin).hostname;
+	// A single-label name (`http://karaoke:3000`) passes the Host check on the box but no phone opens it, as "Phones can
+	// join" says (`isUnreachableJoinOrigin`): it is swapped as loopback is, so the QR and the check agree (#3893).
+	const singleLabel = !host.includes('.') && !host.includes(':') && !host.startsWith('[');
+	if (configured || !(isLoopback(host) || singleLabel)) return origin;
 	return joinCandidates(net)[0] ?? origin;
 }
 
