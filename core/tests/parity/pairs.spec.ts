@@ -127,29 +127,43 @@ function momentClock(at: string): number | null {
 /** The pairs a phone draws: every surface but the TV's and the admin's. */
 const onPhone = (screen: string) => !screen.startsWith('T-') && !screen.startsWith('A-');
 
-/** Every snapshot this page's room socket is sent, as `epoch:rev`. The socket is passed through, but its `hb` answers
- *  lose core's clock (`at`): the page is held at the moment (`momentClock`), and since #3613 the app reads the playhead
- *  on core's real clock once an `hb` lands, so the strip read the song as over ("0:00 left") whenever one landed
- *  before the shot. Without `at` the app keeps its own clock, the held moment's. */
-async function snapshotsOf(page: Page): Promise<string[]> {
+/** Every snapshot this page's sockets are sent, as `epoch:rev`. */
+function snapshotsOf(page: Page): string[] {
 	const heard: string[] = [];
-	await page.routeWebSocket(/\/ws\?/, (ws) => {
-		const server = ws.connectToServer();
-		ws.onMessage((m) => server.send(m));
-		server.onMessage((m) => {
-			if (typeof m !== 'string') return ws.send(m);
-			if (m.startsWith('{"t":"hb"')) {
-				const { at: _core, ...hb } = JSON.parse(m) as { at?: number };
-				return ws.send(JSON.stringify(hb));
+	page.on('websocket', (ws) =>
+		ws.on('framereceived', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"snapshot"')) return;
+			const f = JSON.parse(payload) as { epoch: string; rev: number };
+			heard.push(`${f.epoch}:${f.rev}`);
+		})
+	);
+	return heard;
+}
+
+/** Pins the page's clock at the moment's (`momentClock`), and keeps the app on it. Since #3613 the app reads the
+ *  playhead on core's clock, sampled from each `hb` answer's `at`, and core runs on real time, days after the
+ *  fixture's night: an `hb` landing before the shot read the song as over ("0:00 left"). So the page's own socket
+ *  hands the app its `hb` answers without `at`. In the page, not a Playwright socket route: a routed socket is
+ *  opened from Playwright's side, and G-11's surprise pick then came back empty (#2161). */
+async function holdClock(page: Page, clock: number): Promise<void> {
+	await page.clock.setFixedTime(clock);
+	await page.addInitScript(() => {
+		const handler = Object.getOwnPropertyDescriptor(WebSocket.prototype, 'onmessage')!;
+		Object.defineProperty(WebSocket.prototype, 'onmessage', {
+			...handler,
+			set(this: WebSocket, fn: ((ev: MessageEvent) => void) | null) {
+				handler.set!.call(
+					this,
+					fn &&
+						((ev: MessageEvent) => {
+							if (typeof ev.data !== 'string' || !ev.data.startsWith('{"t":"hb"')) return fn.call(this, ev);
+							const { at: _core, ...hb } = JSON.parse(ev.data) as { at?: number };
+							fn.call(this, new MessageEvent('message', { data: JSON.stringify(hb) }));
+						})
+				);
 			}
-			if (m.startsWith('{"t":"snapshot"')) {
-				const f = JSON.parse(m) as { epoch: string; rev: number };
-				heard.push(`${f.epoch}:${f.rev}`);
-			}
-			ws.send(m);
 		});
 	});
-	return heard;
 }
 
 /** A pair's `?at=` moment held on the page (D-32): the page's first paint is the fixture, but its socket's hello is
@@ -1340,9 +1354,9 @@ for (const vp of SHELL_VIEWPORTS)
 		await page.setViewportSize(VIEWPORTS[vp]);
 		await asPhone(page, core.baseURL, phone);
 		const clock = momentClock('theo')!;
-		await page.clock.setFixedTime(clock);
+		await holdClock(page, clock);
 		const app = `/?at=theo&clock=${clock}`;
-		const heard = await snapshotsOf(page);
+		const heard = snapshotsOf(page);
 		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
 		await holdMoment(page, core.baseURL, app, heard, true);
 		const proto = await page.context().newPage();
@@ -1369,9 +1383,9 @@ test('app C1 strip Line and controls icon at 130 % @w1024', async ({ page, core,
 	await page.setViewportSize(VIEWPORTS.w1024);
 	await asPhone(page, core.baseURL, phone);
 	const clock = momentClock('theo')!;
-	await page.clock.setFixedTime(clock);
+	await holdClock(page, clock);
 	const app = `/?at=theo&clock=${clock}`;
-	const heard = await snapshotsOf(page);
+	const heard = snapshotsOf(page);
 	expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
 	await holdMoment(page, core.baseURL, app, heard, true);
 	await bigText(page);
@@ -1390,9 +1404,9 @@ for (const vp of PANEL_VIEWPORTS)
 		await page.setViewportSize(VIEWPORTS[vp]);
 		await asPhone(page, core.baseURL, phone);
 		const clock = momentClock('theo')!;
-		await page.clock.setFixedTime(clock);
+		await holdClock(page, clock);
 		const app = `/?at=theo&clock=${clock}`;
-		const heard = await snapshotsOf(page);
+		const heard = snapshotsOf(page);
 		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
 		await holdMoment(page, core.baseURL, app, heard, true);
 		const proto = await page.context().newPage();
@@ -1496,9 +1510,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			// song's progress and a state's own times (an undo window, an invite, your turn starting) read as the prototype's.
 			const q = new URL(pair.app!, core.baseURL).searchParams;
 			const clock = phoneSide && q.get('at') ? momentClock(q.get('at')!) : null;
-			if (clock !== null) await page.clock.setFixedTime(clock);
+			if (clock !== null) await holdClock(page, clock);
 			const app = clock === null ? pair.app! : `${pair.app!}&clock=${clock}`;
-			const heard = await snapshotsOf(page);
+			const heard = snapshotsOf(page);
 			const change = tv ? TV_CHANGES[q.get('state') ?? ''] : undefined;
 			const first = change ? beforeChange(app, change) : app;
 			const skip = await appSkipReason(page, core.baseURL + (tv ? tvRoute(first) : first), pair.screen);
