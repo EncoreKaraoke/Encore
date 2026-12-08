@@ -136,6 +136,46 @@ test('Undo with no save kept says the window has passed, and sends nothing', asy
 	expect(said).toEqual(['The time to undo has passed']);
 });
 
+/** A landed save, then Undo answered `undo`; what Undo sent and resolved, and what reached `onRefusal`. */
+async function undoAfterSave(undo: () => Promise<Response>) {
+	const sent: { url: string; method?: string; accept: string | null; body: unknown }[] = [];
+	const { out, said } = await withFetch(
+		(url, init) => {
+			const accept = new Headers(init?.headers).get('accept');
+			sent.push({ url, method: init?.method, accept, body: JSON.parse(String(init?.body)) });
+			return sent.length === 1 ? jsonRes({ ok: true, data: { undo: 'tok' } }, 200) : undo();
+		},
+		async (s) => (await s.save('m 1', EDIT)) && s.undo('m 1')
+	);
+	return { ok: out, said, sent };
+}
+
+test('#4011: Save and Undo read through the typed client: JSON asked for, the token sent back', async () => {
+	const { ok, said, sent } = await undoAfterSave(() => jsonRes({ ok: true, data: {} }, 200));
+	expect({ ok, said }).toEqual({ ok: true, said: [] });
+	expect(sent).toEqual([
+		{ url: '/api/admin/library/m%201/lyrics', method: 'PUT', accept: 'application/json', body: EDIT },
+		{ url: '/api/admin/library/m%201/lyrics/undo', method: 'POST', accept: 'application/json', body: { undo: 'tok' } }
+	]);
+});
+
+test("#4011: Undo's refusals keep their sentences", async () => {
+	const fail = (code: string, status: number, detail?: object) => () =>
+		jsonRes({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) }, status);
+	expect((await undoAfterSave(fail('undo_expired', 410))).said).toEqual(['The time to undo has passed']);
+	expect((await undoAfterSave(fail('stale', 409, { reason: 'stale' }))).said).toEqual([
+		'these lyrics changed since you opened them — reload to see the newer version'
+	]);
+	expect((await undoAfterSave(fail('internal', 500))).said).toEqual(['Could not change the lyrics']);
+	const html = await undoAfterSave(() => Promise.resolve(new Response('<html>', { status: 502 })));
+	expect({ ok: html.ok, said: html.said }).toEqual({ ok: false, said: ['Could not change the lyrics'] });
+	const dropped = await undoAfterSave(() => Promise.reject(new TypeError('Failed to fetch')));
+	expect({ ok: dropped.ok, said: dropped.said }).toEqual({
+		ok: false,
+		said: ['Could not change the lyrics — check your connection']
+	});
+});
+
 // lyricsEdit: what Save sends is only what the draft changed.
 const SAVED = {
 	source: 'lrclib' as const,

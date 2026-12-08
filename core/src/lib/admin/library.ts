@@ -1,7 +1,17 @@
-// A song's state tag, shared by A-11's rows and A-12's head (A-11 §5), and A-12's "made with" line.
+// A song's state tag, shared by A-11's rows and A-12's head (A-11 §5), A-12's "made with" line, and its catalog row.
+import type { Media } from '$lib/contract';
 import type { LibraryRow, SongAdminState } from '$lib/contract/admin-http';
 import { SEPARATOR_ENGINES } from '$lib/contract/lyrics/separators';
 import { t } from '$lib/copy/en-admin';
+import { request } from '$lib/party/api';
+
+/** A-12's catalog row from `GET /api/audit/:id`, through the typed client (#4011): null for an unknown song (its
+ *  404, or a song known only by its history), 'failed' for anything else that isn't an answer. Never throws. */
+export async function auditMedia(mediaId: string, fetchFn: typeof fetch = fetch): Promise<Media | null | 'failed'> {
+	const res = await request<{ media?: Media | null }>(`/api/audit/${encodeURIComponent(mediaId)}`, {}, fetchFn);
+	if (res.ok) return res.data?.media ?? null;
+	return res.code === 'not_found' ? null : 'failed';
+}
 
 /** The phones' state (AR-12), with a song in the queue split by why it isn't ready. */
 export const STATE_TAG: Record<SongAdminState, 'ok' | 'warn' | 'no' | 'info'> = {
