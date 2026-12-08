@@ -7,8 +7,8 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
-const LOCKS = ['Skip', 'Pause and restart', 'The line', 'Turns, TV look and sound', 'Night phases']
-	.concat(['Crates', 'Screens', 'People', 'End the night'])
+const LOCKS = ['Skip', 'Pause and restart', 'Editing the line', 'Turns, TV look and sound', 'Night phases']
+	.concat(['Crates', 'Screens', 'Removing people', 'End the night'])
 	.map((label) => new RegExp(`^${label}`));
 const sw = (page: Page, name: string | RegExp) =>
 	page.locator('[data-region="host-locks"]').getByRole('switch', { name });
@@ -64,9 +64,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator('[data-region="host-locks"] p[role="status"]')).toHaveText(
 			'Locked Turns, TV look and sound'
 		);
-		await expect(sam.locator('[data-region="host-status"]')).toContainText(
-			'1 of 9 room controls locked: only you can change it.'
-		);
+		await expect(sam.locator('[data-region="host-status"]')).toContainText('1 of 9 locked');
 		const write = () => jo.request.put('/api/room/settings', { data: { patch: { handoffMs: 2500 } } });
 		await expect.poll(async () => (await write()).status()).toBe(403);
 		expect(((await (await write()).json()) as { code: string }).code).toBe('locked');
@@ -110,7 +108,7 @@ test.describe('previewed', () => {
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'true');
 		await sam
 			.locator(TOAST)
-			.filter({ hasText: 'Lock everything is off.' })
+			.filter({ hasText: 'Lock everything is off' })
 			.getByRole('button', { name: 'Undo' })
 			.click();
 		await expect(sw(sam, /^Lock everything/)).toHaveAttribute('aria-checked', 'true');
@@ -140,11 +138,11 @@ test.describe('previewed', () => {
 		await sam.getByRole('link', { name: /^Hand over host/ }).click();
 		await sheet.getByRole('button', { name: /Priya/ }).click();
 		await expect(sheet).toHaveCount(0);
-		await expect(sam.locator(TOAST)).toContainText("Invite sent to Priya. You're the host until they accept.");
+		await expect(sam.locator(TOAST)).toContainText('Invite sent to Priya');
 		const pending = sam.locator('[data-region="host-pending"]');
 		await expect(pending).toContainText('Waiting for Priya to accept.');
-		// Disabled while it waits: the row says why, and is no longer a link.
-		await expect(sam.locator('[data-region="host-actions"]')).toContainText('An invite is waiting for an answer');
+		// Disabled while it waits: the pending plate says why (R5-62), and the row is no longer a link.
+		await expect(sam.locator('[data-region="host-actions"] [aria-describedby="host-pending"]')).toHaveCount(1);
 		await expect(sam.getByRole('link', { name: /^Hand over host/ })).toHaveCount(0);
 		// AT-08: a reload keeps it (the invite rides HostState on the host's sockets).
 		await sam.reload();
@@ -182,7 +180,7 @@ test.describe('previewed', () => {
 		await sam.locator('[data-region="hand-over"]').getByRole('button', { name: /Priya/ }).click();
 		await priya.getByRole('dialog', { name: 'Become the host?' }).getByRole('button', { name: 'No thanks' }).click();
 		const toast = sam.locator(TOAST);
-		await expect(toast).toContainText("Priya said no thanks. You're still the host.");
+		await expect(toast).toContainText('Priya said no thanks');
 		await toast.getByRole('button', { name: 'Ask someone else' }).click();
 		await expect(
 			sam.locator('[data-region="hand-over"]').getByRole('heading', { name: 'Hand over host' })
@@ -201,7 +199,7 @@ test.describe('previewed', () => {
 		const confirm = sam.getByRole('alertdialog', { name: 'Stop being host?' });
 		await confirm.getByRole('button', { name: 'Stop being host' }).click();
 		await expect(sam).toHaveURL(/\/room$/);
-		await expect(sam.locator(TOAST)).toContainText("You're not the host any more.");
+		await expect(sam.locator(TOAST)).toContainText("You're not the host any more");
 		// Host controls' entry was replaced: Back is the page before it, never Host controls as the host.
 		await sam.goBack();
 		await expect(sam).toHaveURL(/:\d+\/$/);

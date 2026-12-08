@@ -61,14 +61,13 @@ async function at(room: FlowRoom, moment: Moment, state: string | undefined, che
 	}, where).toPass({ timeout: 60_000 });
 }
 
-test('Flow 05 · song in my picks → Now bar: You’re 3rd, about N min; phone idle, the TV shows Up next', async ({
-	room
-}) => {
+test('Flow 05 · song in my picks → Waiting: 3rd; phone idle, the TV shows Up next', async ({ room }) => {
 	const { page, tv } = await samWaits(room);
 	await at(room, 'theo', undefined, async () => {
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
-		await expect(page.locator(PILL)).toHaveText(/^You're 3rd\s· \d+ min$/, QUICK);
+		// R5-26 (#3740): over Waiting and On deck, which say your place, the pill's line 2 is empty.
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
 		await expect(page.getByText(en.turn.waiting.coach)).toBeVisible(QUICK);
 		// The TV carries the waiting: Theo on stage, Jo's Dancing Queen up next, with her name.
@@ -80,7 +79,7 @@ test('Flow 05 · song in my picks → Now bar: You’re 3rd, about N min; phone 
 	});
 });
 
-test('Flow 05 · two turns away → one soft buzz, and the Now bar says You’re 2nd', async ({ room }) => {
+test('Flow 05 · two turns away → one soft buzz, and Waiting says 2nd', async ({ room }) => {
 	const { page } = await samWaits(room);
 	await at(room, 'theo', undefined, async () => {
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
@@ -91,7 +90,7 @@ test('Flow 05 · two turns away → one soft buzz, and the Now bar says You’re
 		await room.load('jo');
 		await expectScreen(page, 'G-22');
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('2nd', QUICK);
-		await expect(page.locator(PILL)).toHaveText(/^You're 2nd\s· \d+ min$/, QUICK);
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expect.poll(async () => (await seen(page)).buzz, QUICK).toEqual([20]);
 	});
 });
@@ -108,8 +107,7 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 		await expect(deck.getByRole('group', { name: en.turn.key.group })).toBeVisible(QUICK);
 		await expect(deck.getByRole('radio', { name: en.turn.guide.low })).toBeVisible(QUICK);
 		await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeVisible(QUICK);
-		// On deck, the pill names whose song is on: Priya and Mina's Shallow.
-		await expect(page.locator(PILL)).toHaveText(en.nowbar.afterSong('Priya'), QUICK);
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expectScreen(tv.page, 'T-04');
 		const next = tv.page.locator('[data-screen="T-04"] p.next');
 		await expect(next).toContainText('Sam', QUICK);
@@ -138,9 +136,7 @@ test('Flow 05 · I’m ready → Ready. Waiting for Priya and Mina to finish', a
 	});
 });
 
-test('Flow 05 · Let someone go first → moved back one turn, and the Now bar says You’re 3rd again', async ({
-	room
-}) => {
+test('Flow 05 · Let someone go first → moved back one turn, and Waiting says 3rd again', async ({ room }) => {
 	const { page, guest } = await samWaits(room);
 	await at(room, 'duet', undefined, async () => {
 		const turnId = samsNext(guest);
@@ -155,7 +151,8 @@ test('Flow 05 · Let someone go first → moved back one turn, and the Now bar s
 	await at(room, 'theo', undefined, async () => {
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
-		await expect(page.locator(PILL)).toHaveText(/^You're 3rd\s· \d+ min$/, QUICK);
+		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 	});
 });
 

@@ -129,7 +129,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expectScreen(page, 'C-24');
 			const locked = page.locator('[data-region="locked"]');
 			await expect(locked).toContainText('Skip is locked', QUICK);
-			await expect(locked).toContainText('Your own songs still work.', QUICK);
+			await expect(locked).toHaveAttribute('aria-description', 'Locked by Alex', QUICK);
 			await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible(QUICK);
 			await locked.getByRole('button', { name: 'OK' }).click();
 			await expect(locked).toBeHidden(QUICK);
@@ -163,8 +163,9 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await room.load('theo', 'become-host', { host: 'alex' });
 			await expectScreen(page, 'C-25');
 			const invite = page.locator('[data-region="become-host"]');
-			await expect(invite).toContainText('Alex wants to make you the host', QUICK);
-			await expect(invite).toContainText('Expires in 2:00.', QUICK);
+			// R5-66: the question is the sheet's description, and the time left is the countdown chip.
+			await expect(invite).toHaveAttribute('aria-description', 'Alex wants to make you the host', QUICK);
+			await expect(invite.getByRole('timer', { name: /^Expires in [12]:\d\d$/ })).toBeVisible(QUICK);
 			await expect(invite.getByRole('button', { name: 'Accept' })).toBeVisible(QUICK);
 		});
 
