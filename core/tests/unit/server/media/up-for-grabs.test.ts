@@ -1,5 +1,6 @@
 // Up for grabs (proposal 42): three ready songs this room sings, none played tonight or queued, one per artist.
-import { test, expect } from 'bun:test';
+import { afterAll, beforeAll, describe, test, expect, spyOn } from 'bun:test';
+import type { EncoreApp } from '$lib/server/app';
 import {
 	upForGrabs,
 	grabsSource,
@@ -10,8 +11,10 @@ import {
 } from '$lib/server/media/up-for-grabs';
 import { syncEvent } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { EMPTY_SONG_PROFILE, type Media, type UpForGrabsSong } from '$lib/contract';
-import { read } from '$test';
+import { EMPTY_SONG_PROFILE, type Media, type ServerEvent, type UpForGrabsSong } from '$lib/contract';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /** A ready song with words. Ids sort by age, as ULIDs do: a later letter is a newer song. */
 const song = (id: string, artist: string | undefined, over: Partial<Media> = {}): Media => ({
@@ -139,11 +142,67 @@ test('a song that stops being offerable is replaced at once by a fresh pick, not
 	expect(clock.picks).toBe(3);
 });
 
-test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', () => {
-	const app = read('src/lib/server/app.ts');
-	expect(app).toContain("const READINESS = new Set<string>(['queued', 'ready', 'failed', 'canceled']);");
-	expect(app).toContain("else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));");
-	expect(app).toMatch(/stillOffered: \(id\) => \{[^}]*offerable\(m\)/);
+// The real app's wiring, on one temp DATA_DIR (getApp() is a singleton), never the checkout's ./data.
+describe('the app wires Up for grabs', () => {
+	const envBefore = process.env.DATA_DIR;
+	const dir = mkdtempSync(join(tmpdir(), 'enc-grabs-'));
+	let app: EncoreApp;
+	let setPublish: (fn: (e: ServerEvent) => void) => void;
+	beforeAll(async () => {
+		process.env.DATA_DIR = dir;
+		const mod = await import('$lib/server/app');
+		app = mod.getApp();
+		setPublish = mod.setPublish;
+	});
+	afterAll(() => {
+		if (envBefore === undefined) delete process.env.DATA_DIR;
+		else process.env.DATA_DIR = envBefore;
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', () => {
+		const publishBefore = app.publish;
+		const sent: ServerEvent['type'][] = [];
+		setPublish((e) => sent.push(e.type));
+		try {
+			expect(queueIdle(app.state)).toBe(true);
+			const status = (s: 'separating' | 'ready' | 'failed') =>
+				app.publish({ type: 'media:status', mediaId: 'm1', status: s, pct: 50 });
+			status('separating');
+			expect(sent).toEqual(['media:status']);
+			status('ready');
+			status('failed');
+			expect(sent).toEqual(['media:status', 'media:status', 'queue:sync', 'media:status', 'queue:sync']);
+		} finally {
+			app.publish = publishBefore;
+		}
+	});
+
+	test('a shown song leaves the offer once its delete is pending, or once it stops being offerable', () => {
+		// Eight sung songs by eight artists, so dropping two leaves GRABS_MIN_READY. The plays are stubbed at the play
+		// log; the offer itself is the app's.
+		const ids = ['ga', 'gb', 'gc', 'gd', 'ge', 'gf', 'gg', 'gh'];
+		for (const id of ids) app.mediaById.set(id, song(id, 'Artist ' + id));
+		const top = spyOn(app.playLog, 'topSongs').mockReturnValue(ids.map((mediaId) => ({ mediaId, plays: 1 })));
+		const tonight = spyOn(app.playLog, 'since').mockReturnValue([]);
+		const offered = () => (app.upForGrabs!() ?? []).map((s) => s.mediaId);
+		try {
+			const first = (app.upForGrabs!(true) ?? []).map((s) => s.mediaId);
+			expect(first).toHaveLength(3);
+			app.pendingDeletes.schedule(first[0]!);
+			expect(offered()).not.toContain(first[0]);
+			app.mediaById.get(first[1]!)!.lyricsRef = undefined;
+			expect(offered()).not.toContain(first[1]);
+			expect(offered()).toContain(first[2]);
+		} finally {
+			for (const id of ids) {
+				app.pendingDeletes.undo(id);
+				app.mediaById.delete(id);
+			}
+			top.mockRestore();
+			tonight.mockRestore();
+		}
+	});
 });
 
 test('idle means nothing queued, a song playing or not (#1535)', () => {

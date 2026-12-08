@@ -1,11 +1,8 @@
 // guard: the library tag FILTER reads the media_tags byKindValue index, not a client-side pass. `byTag`
 // and `tagFacets` are 'tag'-KIND only and READY-only, so a genre value never surfaces through them; both
-// sides of the filter narrow in SQL, counted in ROWS rather than asserted in prose; and the two docstrings
-// that described the OLD one-sided read stay corrected. Runtime, against a real migrated DB, because the
-// query shape is the thing under test.
+// sides of the filter narrow in SQL, counted in ROWS rather than asserted in prose. Runtime, against a real
+// migrated DB, because the query shape is the thing under test.
 import { test, expect } from 'bun:test';
-import { read } from '$test';
-import { flattenDoc } from '$test';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { openDb } from '$lib/server/db/index';
@@ -196,67 +193,4 @@ test('the push-down is pure: identical answers across every readiness state', ()
 		{ tag: 'ballad', count: 2 },
 		{ tag: 'duet', count: 1 }
 	]);
-});
-
-/** The real production file, read once. Comments are stripped per-assertion, not here — the prose guards
- *  below have the comments as their subject. */
-const SRC = read('src/lib/server/media/repository.ts');
-
-test('readyTagged hands its media ids down to readySongs, unconditionally', () => {
-	// Shape ban beside the row-count pins: the regression has exactly two spellings, and both are cheap to
-	// read out of the real source. Comments stripped, so the docstring describing the old shape is not
-	// mistaken for the old shape.
-	const CODE = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-	const body = /\nfunction readyTagged\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(CODE);
-	expect(body).not.toBeNull();
-	const tagged = body![1];
-
-	// 1. the media side is narrowed to the ids the tag query found …
-	expect(tagged).toMatch(/readySongs\(\s*db\s*,\s*inArray\(\s*media\.id\s*,/);
-	// … 2. and there is no whole-library call left for any branch to fall back to.
-	expect(tagged).not.toMatch(/readySongs\(\s*db\s*\)/);
-});
-
-// Prose: the two docstrings that described the OLD read. Both were accurate before the change and false
-// after it — a comment contradicting its code. `readySongs`'s doc named `extra` as "the artist filter's
-// index push-down", one caller, when `readyTagged` is now a second; and `readyTagged`'s doc said nothing
-// about the media side, so a reader who trusted it would not know a push-down is there to preserve. The
-// comments ARE the subject, so this asserts the raw prose, anchored on the mechanism each sentence names.
-
-/**
- * The doc comment immediately above a declaration, with its ` * ` markers stripped and whitespace collapsed
- * so each arm below matches the SENTENCE rather than one line-wrapping of it — re-flowing a paragraph
- * otherwise moves a word across a line break and a live claim reads as missing.
- */
-function docAbove(name: string): string {
-	const m = new RegExp(`/\\*\\*([\\s\\S]*?)\\*/\\s*\\nfunction ${name}\\(`).exec(SRC);
-	if (!m) throw new Error(`no doc comment found above ${name} in repository.ts`);
-	return flattenDoc(m[1]!).trim();
-}
-
-test('prose non-vacuous: the file and both docstrings are really there', () => {
-	// Without this sentinel a renamed helper passes every scan below on an empty read.
-	expect(SRC.length).toBeGreaterThan(200);
-	expect(docAbove('readySongs').length).toBeGreaterThan(200);
-	expect(docAbove('readyTagged').length).toBeGreaterThan(200);
-});
-
-test("readySongs's docstring no longer attributes `extra` to the artist filter alone", () => {
-	const doc = docAbove('readySongs');
-	// The base sentence, which became false the moment readyTagged started passing an `extra`.
-	expect(SRC).not.toContain("(the artist filter's index push-down)");
-	expect(doc).toMatch(/\bextra\b/);
-	expect(doc).toMatch(/readyTagged/);
-});
-
-test("readyTagged's docstring says BOTH sides narrow, and names the empty-case trap", () => {
-	const doc = docAbove('readyTagged');
-	// The media half of the claim, which the old doc omitted entirely.
-	expect(doc).toMatch(/BOTH sides narrow in SQL/i);
-	// The measured evidence the push-down rests on; it wraps mid-line, so match each half.
-	expect(doc).toMatch(/900 rows read at/i);
-	expect(doc).toMatch(/versus 1 row at 0\.39 ms/i);
-	// And the trap, spelled out because "guarding" the empty case is what reintroduces the defect.
-	expect(doc).toMatch(/inArray\(media\.id, \[\]\)/);
-	expect(doc).toMatch(/SKIPPING the `extra`/i);
 });

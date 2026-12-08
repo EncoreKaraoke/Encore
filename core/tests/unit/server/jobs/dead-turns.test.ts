@@ -11,9 +11,9 @@
  * So no test over that data could tell the loose predicate from the correct one, and the arms below are the
  * synthetic in-flight cases it would libel: a fetch mid-download, a stems job queued, an align running.
  */
-import { expect, test } from 'bun:test';
-import { read, stripComments } from '$test';
+import { expect, spyOn, test } from 'bun:test';
 import { deadTurns, DeadTurnWatch } from '$lib/server/jobs/dead-turns';
+import { reaperTick } from '$lib/server/tick';
 import type { Media, QueueEntry } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
@@ -174,24 +174,43 @@ test('an EMPTY pass still prunes, which is the whole reason the caller may not s
 	expect(watch.step(['m1'])).toEqual(['m1']); // pass 2 — news again, because the empty pass pruned
 });
 
-// ── the tick.ts wiring, as a source scan: the sweep runs in the reaper tick, which needs a whole app (same
-// technique as the boot-maintenance guard in tests/unit/server/boot-maintenance.test.ts) ────────────────────
-
-const TICK = stripComments(read('src/lib/server/tick.ts'));
-
-test('the sweep saves the QUERY on an empty queue, never the watch step', () => {
-	// What the saving may look like: the `mediaWithOutstandingJob` call guarded by the entry count.
-	expect(TICK).toMatch(/entries\.length\s*>\s*0/);
-	// What it may NOT look like: a bare `return` before `deadTurnWatch.step`, which is how this was first
-	// written and what silently disabled the prune. Pinned on the SHAPE rather than the absence of the word
-	// `return`, since the arms after `step` legitimately return. Read from the sweep's per-pass body.
-	const pass = 'return () => {';
-	const sweep = TICK.slice(TICK.indexOf(pass, TICK.indexOf('function deadTurnSweep')) + pass.length);
-	const body = sweep.slice(0, sweep.indexOf('deadTurnWatch.step'));
-	expect(body).not.toMatch(/\breturn\b/);
-	// And the step is reached with whatever this pass found, including nothing.
-	expect(TICK).toMatch(/deadTurnWatch\.step\(\s*new Set\(dead\.map/);
-	// And the reaper's tick runs it, wired from app.ts.
-	expect(TICK).toMatch(/sweepDeadTurns\(\);/);
-	expect(stripComments(read('src/lib/server/app.ts'))).toMatch(/onTick:\s*reaperTick\(\(\)\s*=>\s*app\)/);
+// The reaper's tick runs the sweep. Every app part this test does not name answers any call with nothing.
+test('the reaper tick announces a dead turn once, skips the job query on an empty queue, and announces it again after a drain', () => {
+	const nothing: unknown = new Proxy(() => {}, { get: () => nothing, apply: () => nothing });
+	// Boot's queue is empty, so its silent first pass adopts nothing.
+	let entries: QueueEntry[] = [];
+	let asked = 0;
+	const known = {
+		state: {
+			get entries() {
+				return entries;
+			}
+		},
+		mediaById: catalog(media('m1')),
+		jobs: { mediaWithOutstandingJob: () => (asked++, new Set<string>()), pruneDead: () => {} },
+		now: () => T0
+	};
+	const app = new Proxy(known, { get: (t, k) => (k in t ? t[k as keyof typeof t] : nothing) });
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const tick = reaperTick(() => app as never);
+		const announced = () => warn.mock.calls.filter(([m]) => String(m).includes('can no longer be made ready')).length;
+		tick();
+		expect(asked, 'an empty queue asks the job ledger nothing').toBe(0);
+		entries = [entry('e1', 'm1')];
+		tick();
+		tick();
+		expect(announced()).toBe(1);
+		entries = [];
+		const before = asked;
+		tick();
+		expect(asked, 'an empty queue asks the job ledger nothing').toBe(before);
+		// Re-queued and still dead: two passes from scratch, then news again, because the empty pass pruned it.
+		entries = [entry('e2', 'm1')];
+		tick();
+		tick();
+		expect(announced()).toBe(2);
+	} finally {
+		warn.mockRestore();
+	}
 });

@@ -85,18 +85,6 @@ export function stripComments(src: string, options: StripOptions = {}): string {
 	return out;
 }
 
-/**
- * A documentation block as ONE line: leading markers off, whitespace collapsed. A match against the raw block
- * matches one LINE-WRAPPING of a sentence rather than the sentence, so re-flowing a paragraph puts a break
- * between two of its words and a live claim reads as deleted.
- *
- * `line: true` also treats a leading `//` as a marker, for a subject whose prose is line comments.
- */
-export function flattenDoc(block: string, options: { line?: boolean } = {}): string {
-	const marker = options.line ? /^[ \t]*(?:\/\/+|\*)[ \t]?/gm : /^[ \t]*\*[ \t]?/gm;
-	return block.replace(marker, ' ').replace(/\s+/g, ' ');
-}
-
 let joinOp = 0;
 /**
  * A D-33 `JoinRequest` body for a test join (03 §D-33), each with its own `opId`: a first-time join as `name`

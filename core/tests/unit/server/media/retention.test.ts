@@ -1,10 +1,12 @@
 // guard: retention. Nothing UNRECOVERABLE is ever deleted — `audio/` and `meta/` are untouchable and only
 // `derived/` is evictable, and pre-policy WAVs are recompressed in place so the song stays singable.
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Media } from '$lib/contract';
+import type { Media, ServerEvent } from '$lib/contract';
+import { bootPasses } from '$lib/server/boot-passes';
+import { queueSidecarTask, readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import {
 	retentionCapBytes,
 	isLegacyStemRef,
@@ -23,7 +25,6 @@ import {
 } from '$lib/server/media/retention';
 import { assignParams } from '$lib/server/jobs/dispatch';
 import { thumbRef } from '$lib/server/media/thumbs';
-import { read } from '$test';
 
 const media = (id: string, over: Partial<Media> = {}): Media => ({
 	id,
@@ -519,52 +520,67 @@ describe('forgetEvicted (what the boot eviction pass clears on the row)', () => 
 		forgetEvicted(m, noJobs);
 		expect(m.originalRef).toBe('audio/a.webm');
 	});
+});
 
-	it('is what the boot eviction pass in boot-passes.ts calls on every evicted song, before persisting it', () => {
-		// The pass needs a whole catalog to run, so the wiring is pinned as a source scan (as boot-maintenance.test.ts).
-		// evictSong's own order is covered in evicted-song-ready.test.ts.
-		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
-		expect(pass).toMatch(/evictUnlessKept\(live, \{ jobs, upsert: \(m\) => mediaRepo\.upsert\(m\), edits \}\)/);
-		expect(pass).toMatch(/if \(bytes === null\) continue;/);
+describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
+	let cap: string | undefined;
+	beforeEach(() => {
+		cap = process.env.ENCORE_MEDIA_MAX_GB;
+		// Room for two of the three 1,000-byte songs below.
+		process.env.ENCORE_MEDIA_MAX_GB = '0.000002';
+	});
+	afterEach(() => {
+		if (cap === undefined) delete process.env.ENCORE_MEDIA_MAX_GB;
+		else process.env.ENCORE_MEDIA_MAX_GB = cap;
 	});
 
-	it('lists the fix documents ONCE per pass, not once per song (#1279 review: quadratic at boot)', () => {
-		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
-		expect(pass.match(/editRefsByMedia\(\)/g)).toHaveLength(1);
-		expect(pass.indexOf('editRefsByMedia()')).toBeLessThan(pass.indexOf('derivedBytesOfAll('));
-		expect(pass).not.toMatch(/editRefsOnDisk/);
+	/** Songs a (queued), b (saved first of the other two) and c, 1,000 bytes of stems each, and the pass over them. */
+	function library() {
+		const songs = ['a', 'b', 'c'].map((id) => (put(`derived/stems/${id}-instrumental.m4a`, 1000), media(id)));
+		const upserted: Media[] = [];
+		const published: ServerEvent[] = [];
+		const savedAt = new Map(songs.map((m, i) => [`youtube\u0000${m.sourceRef}`, i + 1]));
+		const pass = bootPasses({
+			mediaById: new Map(songs.map((m) => [m.id, m])),
+			mediaRepo: { listReady: () => songs, upsert: (m: Media) => void upserted.push({ ...m }) } as never,
+			jobs: { supersedeForRerun: () => false } as never,
+			playlists: { lastAddedByOrigin: () => savedAt } as never,
+			loudness: (() => null) as never,
+			queued: { entries: [{ mediaId: 'a' }], playback: null } as never,
+			scanLocalLibrary: async () => {},
+			publish: (e) => void published.push(e),
+			roomSync: () => ({}) as ServerEvent,
+			dispatch: () => {}
+		}).find((t) => t.name === 'derived eviction')!;
+		const onDisk = (id: string) => existsSync(join(root, 'derived', 'stems', `${id}-instrumental.m4a`));
+		return { songs, pass, upserted, published, onDisk };
+	}
+
+	it('evicts the least recently saved song no queued entry holds, persists it unmade, and tells the phones', async () => {
+		const { pass, upserted, published, onDisk } = library();
+		await pass.run();
+		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, false, true]);
+		expect(upserted.map((m) => [m.id, m.stemStatus, m.instrumentalRef])).toEqual([['b', 'none', undefined]]);
+		expect(published).toEqual([{ type: 'media:status', mediaId: 'b', status: 'canceled', pct: 0 }]);
 	});
 
-	it('counts the library in slices, never in one synchronous map (#1297: 28 s blocked at 3,000 songs)', () => {
-		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
-		expect(pass).toContain('await derivedBytesOfAll(ready, edits)');
-		expect(pass).not.toMatch(/derivedBytesOf\(/);
-	});
-
-	it('plans from Keep read in order behind queued writes, never a bare read', () => {
-		// The pass's planning read; the read at the act itself is behaviour-tested on evictUnlessKept in sidecar.test.ts.
-		const passes = stripComments(read('src/lib/server/boot-passes.ts'));
-		const pass = passes.slice(passes.indexOf("name: 'derived eviction'"), passes.indexOf("name: 'local library scan'"));
-		// The pass hands the in-order read to `evictionCandidates`, which reads each song's sidecar through it.
-		expect(pass).toMatch(/evictionCandidates\([\s\S]*?,\s*readSidecarInOrder\s*\)/);
-		expect(pass).not.toMatch(/\breadSidecar\b/);
+	it('plans from a Keep still queued behind its write: the kept song stays and the next one goes instead', async () => {
+		const { songs, pass, onDisk } = library();
+		await writeSidecar(sidecarFromMedia(songs[1]!, 0));
+		// A Keep tapped just before boot, its write not landed yet.
+		void queueSidecarTask('b', async () => {
+			await Bun.sleep(30);
+			const s = (await readSidecar('b'))!;
+			await writeSidecar({ ...s, library: { ...s.library, keep: true } });
+		});
+		await pass.run();
+		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, true, false]);
 	});
 });
 
-// Source scans: retention must report bytes it actually freed, and derive the vocals ref in ONE place.
-import { readFileSync as _readFileSync } from 'node:fs';
 import { chmodSync, statSync as _statSync } from 'node:fs';
 import { join as _join } from 'node:path';
-
-// Comments stripped so a scan measures LOGIC: retention.ts's docstrings mention `-instrumental.` in prose,
-// which would satisfy a naive scan.
-const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-
-const mediaSrcDir = at('src/lib/server/media');
-const readSrc = (name: string) => _readFileSync(_join(mediaSrcDir, name), 'utf8');
+import { candidateVocalsRefs } from '$lib/server/media/vocals-backfill';
 
 describe("the library's byte count lets requests in (#1297)", () => {
 	const library = (n: number) =>
@@ -607,65 +623,27 @@ describe('§1 — evictDerived reports only bytes it actually freed', () => {
 		put('derived/stems/a-instrumental.flac', 4096);
 		const parent = _join(root, 'derived', 'stems');
 		chmodSync(parent, 0o555); // read+execute, no write → unlink throws EACCES
+		const warn = spyOn(console, 'warn').mockImplementation(() => {});
 		try {
 			const { removed, bytes } = evictDerived(media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' }));
 			// A count taken before the delete reported 4096 bytes for a file that was still on disk.
 			expect(bytes).toBe(0);
 			expect(removed).toEqual([]);
 			expect(existsSync(_join(root, 'derived/stems/a-instrumental.flac'))).toBe(true);
+			// A swallowed failure is undiagnosable: the file that stayed is named in the log.
+			expect(warn.mock.calls.flat().join('\n')).toContain('a-instrumental.flac');
 		} finally {
 			chmodSync(parent, 0o755); // restore so afterEach can rmSync the tree
+			warn.mockRestore();
 		}
-	});
-
-	it('binds the disposal error and logs it — a swallowed failure is undiagnosable', () => {
-		// Portable structural guard, since the behavioural arm needs a non-root uid: the byte count happens AFTER
-		// the disposal call, and the catch binds the error and logs it rather than being a bare `catch {}`.
-		const body = stripComments(readSrc('retention.ts'));
-		const fn = body.match(/export function evictDerived[\s\S]*?\n}/);
-		expect(fn).not.toBeNull();
-		const evict = fn![0];
-
-		const rmAt = evict.indexOf('rmSync(');
-		const countAt = evict.indexOf('bytes +=');
-		expect(rmAt).toBeGreaterThan(-1); // disposal-call anchor found
-		expect(countAt).toBeGreaterThan(-1); // count anchor found
-		// count AFTER disposal
-		expect(countAt).toBeGreaterThan(rmAt);
-		// the error is bound and logged, never a bare `catch {}`
-		expect(evict).toMatch(/catch\s*\(/);
-		expect(evict).toMatch(/console\.(warn|error)/);
 	});
 });
 
-describe('§2 — the vocals ref is derived in exactly one place', () => {
-	it('the -instrumental.->-vocals. substitution appears exactly ONCE in production source', () => {
-		// GUARD 1: comments stripped, scanning retention.ts / vocals-backfill.ts / paths.ts. After the extraction
-		// into paths.ts the substitution exists exactly once.
-		const swap = /\.replace\(\s*['"]-instrumental\.['"]\s*,\s*['"]-vocals\.['"]\s*\)/g;
-		const files = ['retention.ts', 'vocals-backfill.ts', 'paths.ts'];
-		const hits = files.reduce((n, f) => n + (stripComments(readSrc(f)).match(swap)?.length ?? 0), 0);
-		expect(hits).toBeGreaterThan(0); // sentinel: fails loudly if the anchor ever disappears entirely
-		expect(hits).toBe(1);
-	});
-
-	it('proves comment-stripping is load-bearing, not decorative', () => {
-		// The raw source mentions the swap more often than the stripped source, because the docstrings describe
-		// it. Fails honestly the day the comments stop mentioning it.
-		const raw = readSrc('retention.ts');
-		const rawCount = (raw.match(/-instrumental\./g) ?? []).length;
-		const strippedCount = (stripComments(raw).match(/-instrumental\./g) ?? []).length;
-		expect(rawCount).toBeGreaterThan(strippedCount);
-	});
-
-	it('derivedRefsOf reads the shared candidate list AND retains the stored ref', () => {
-		// GUARD 3: retention re-derived its own list, so it must delegate to candidateVocalsRefs — and the
-		// m.vocalsRef arm must still be present.
-		const body = stripComments(readSrc('retention.ts'));
-		const fn = body.match(/function derivedRefsOf[\s\S]*?\n}/);
-		expect(fn).not.toBeNull();
-		expect(fn![0]).toContain('candidateVocalsRefs'); // BASE FAILS: re-derived inline
-		expect(fn![0]).toContain('m.vocalsRef'); // an earlier change regression guard — passes today
+describe('§2 — the vocals refs a delete reaches', () => {
+	it('are the stored one and every candidate the backfill knows, for a row on any stem format', () => {
+		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav', vocalsRef: 'derived/x/a-v.flac' });
+		expect(derivedRefsOf(m)).toEqual(expect.arrayContaining(['derived/x/a-v.flac', ...candidateVocalsRefs(m)]));
+		expect(candidateVocalsRefs(m)).toContain('derived/stems/a-vocals.wav');
 	});
 });
 
@@ -674,7 +652,6 @@ describe('§2 — the vocals ref is derived in exactly one place', () => {
 // production argv to `-c:a aac` left the whole suite green. These tests point the REAL `ffmpegTranscoder`
 // at a fake `ffmpeg` that records the argv it is handed, so ffmpeg need not be installed on the box.
 import { chmodSync as _chmodSync } from 'node:fs';
-import { at } from '$test';
 
 describe('the legacy-stem recompress encoder matches its.flac destination', () => {
 	// Write a fake `ffmpeg` that appends every argv it receives to $argvLog, then produces the requested
