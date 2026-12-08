@@ -11,6 +11,8 @@
 		clearTimeout(held[turnId]);
 		delete held[turnId];
 	}
+	/** How close to its end core's own expiry may take an invite away (its timer, then the delta's trip), as C-25's. */
+	const EXPIRY_SLACK_MS = 2_000;
 </script>
 
 <script lang="ts">
@@ -30,8 +32,11 @@
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
-	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, Date.now()));
-	const expiresAt = $derived(turn?.duet?.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN);
+	// The invite runs on core's clock: a phone set ahead must not end it early (the #3740 review).
+	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, party.serverNow()));
+	const endsAt = $derived(turn?.duet?.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN);
+	/** The chip counts on this phone's clock, so its end is core's moved onto it. */
+	const chipAt = $derived(endsAt - party.clockOffsetMs);
 	/** `duet.accept` refused (it ran out on the way): the No invites state, saying so. */
 	let expired = $state(false);
 	const live = $derived(turn && !expired ? turn : null);
@@ -75,7 +80,8 @@
 		release(turnId);
 		held[turnId] = setTimeout(() => {
 			delete held[turnId];
-			if (inviteFor(party.turns, turnId, party.me?.singerId, Date.now())) ops()?.run({ op: 'duet.decline', turnId });
+			if (inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow()))
+				ops()?.run({ op: 'duet.decline', turnId });
 		}, durations.toast);
 		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId) });
 		onclose();
@@ -83,11 +89,27 @@
 
 	/** 0:00 with no answer is Not this time (lean review 5): the same toast, with no Undo, since nothing is left to take
 	 *  back; core's own expiry sends nothing to wait for. An answer already on its way keeps the sheet. */
-	function ranOut(): void {
-		if (!live || answering) return;
-		toast.info(t.toast.duet.toldNo(name));
+	let ended = false;
+	function ranOut(who: string): void {
+		if (ended || answering || expired) return;
+		ended = true;
+		toast.info(t.toast.duet.toldNo(who));
 		onclose();
 	}
+
+	// Core expires the invite at its end (duet-expiry.ts), and that delta usually lands before the chip's next tick
+	// takes the sheet down: an invite that goes once its time is up ran out the same way. One that goes earlier was
+	// answered elsewhere or withdrawn, and is No invites.
+	let last: { who: string; endsAt: number } | null = null;
+	$effect(() => {
+		if (live) {
+			last = { who: name, endsAt };
+			return;
+		}
+		const was = last;
+		last = null;
+		if (was && party.serverNow() >= was.endsAt - EXPIRY_SLACK_MS) ranOut(was.who);
+	});
 </script>
 
 <ResponsiveSheet
@@ -105,9 +127,9 @@
 			<div class="inv">
 				<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, as C-25's. -->
 				<div class="chiprow">
-					<SingerChip person={inviter} size="lg" showHost />{#if Number.isFinite(expiresAt)}<CountdownChip
-							expiresAt={expiresAt}
-							onexpire={ranOut}
+					<SingerChip person={inviter} size="lg" showHost />{#if Number.isFinite(chipAt)}<CountdownChip
+							expiresAt={chipAt}
+							onexpire={() => ranOut(name)}
 						/>{/if}
 				</div>
 				{#if song}

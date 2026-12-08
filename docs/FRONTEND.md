@@ -1116,7 +1116,6 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
-
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1â€“3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -2036,10 +2035,12 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - **The answer:** who asks, the song, "{name} is {ord} in line, about {min} min" (R5-38); Sing with {name} is
   `duet.accept` (loading until the server answers; a refusal is "That invite ran out."), Not this time is
   `duet.decline`. An invite that is gone or answered elsewhere is No invites.
-- **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip, on the sheet's own clock. At
-  0:00 no answer counts as Not this time: the sheet closes with "Told {name}: not this time." and no Undo, and sends
-  nothing, since core plays the turn solo and tells the asker the same (`duet-expiry.ts`). An answer still on its way
-  keeps the sheet.
+- **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip, on core's clock
+  (`party.serverNow()`, the end moved onto the phone's by `clockOffsetMs`), so a phone set ahead or behind still ends
+  it with core. At 0:00 no answer counts as Not this time: the sheet closes with "Told {name}: not this time." and no
+  Undo, and sends nothing, since core plays the turn solo and tells the asker the same (`duet-expiry.ts`). Core's
+  expiry usually lands just before the chip's tick, so an invite that goes within 2 s of its end closes the same way.
+  An answer still on its way keeps the sheet.
 - **Not this time is held on the phone** while its toast shows, and Undo keeps it unsent; only then does
   `duet.decline` go. The server ends an invite on its decline, so a `duet.accept` after it can't bring it back.
 - **The asker's phone:** an accepted invite or a claimed open call toasts from your own turn's change; a decline, an
