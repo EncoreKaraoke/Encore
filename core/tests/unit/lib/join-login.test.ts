@@ -24,11 +24,14 @@ test('a login answer: in, wrong (401, one answer for name and password), locked,
 	expect(await login(0, null)).toBe('unsent');
 });
 
-test('#3993 a reset’s plain answers: in, a wrong code, locked, the password rule (400), else an error', async () => {
+test('a reset answer: in, a wrong code, locked, the password rule (400), else an error (#3993, #3999)', async () => {
 	const reset = async (status: number, body: string | null) => loginOutcome(await answer(status, body), true);
-	expect(await reset(200, JSON.stringify({ person: { displayName: 'Ana' } }))).toBe('in');
+	expect(await reset(200, JSON.stringify({ ok: true, data: { person: { name: 'Ana', slot: 1 } } }))).toBe('in');
+	expect(await reset(401, fail('bad_login'))).toBe('wrongCode');
+	expect(await reset(429, fail('rate_limited'))).toBe('locked');
+	expect(await reset(400, fail('bad_request'))).toBe('rule');
+	// A page that isn't an API answer (a proxy's) is still decided by its status.
 	expect(await reset(401, plain)).toBe('wrongCode');
-	expect(await reset(429, plain)).toBe('locked');
 	expect(await reset(400, plain)).toBe('rule');
 	expect(await reset(502, '<html>')).toBe('error');
 	expect(await reset(0, null)).toBe('unsent');

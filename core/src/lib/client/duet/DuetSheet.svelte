@@ -6,8 +6,7 @@
 	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { SongDetail } from '$lib/contract';
-	import { api } from '$lib/party/api';
+	import { songName } from '$lib/client/song/detail';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -27,8 +26,8 @@
 		const asked = id;
 		if (party.songs.has(asked)) return;
 		// On a failure the sheet goes on without the song's name.
-		void api.get<SongDetail>(`/api/songs/${encodeURIComponent(asked)}`).then((b) => {
-			if (b.ok && asked === id) fetched = { title: b.data.song.title, artist: b.data.song.artist };
+		void songName(asked).then((n) => {
+			if (n && asked === id) fetched = n;
 		});
 	});
 	const song = $derived(party.songs.get(id) ?? fetched);

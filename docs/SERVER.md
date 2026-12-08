@@ -1602,7 +1602,8 @@ rules and `PeopleRepository` the rows.
     **Use a reset code**. The new password follows the password rules first, which say nothing about the code.
     Then, in the username's queue, the code's hash is compared with `timingSafeEqual`, always once (against a random
     hash when no live code exists), so a missing, expired or wrong code costs the same and answers the same 401
-    "Wrong username or code.". A failure strikes the login's own lockout; the per-address bucket applies. The right
+    `bad_login` as a wrong login. The reset answers the API envelope as login does: 400 `bad_request` for a refused
+    password, 429 `rate_limited`, else `{ person: LoginPerson }`. A failure strikes the login's own lockout; the per-address bucket applies. The right
     live code passes that lock, so someone failing logins on purpose can't block the owner's recovery; guessing
     stays bounded by the bucket (about 150 tries per address in a code's 15 minutes, against 31^8).
   - A good code works once: in one transaction the password is set, the code spent, the lock cleared and every

@@ -4,8 +4,8 @@ import type { ApiResult } from '$lib/party/api';
 export type LoginOutcome = 'in' | 'wrong' | 'wrongCode' | 'locked' | 'rule' | 'unsent' | 'error';
 
 /** What `POST /api/account/login` (D-34), or the host-code reset, answered. Wrong name and wrong password are one
- *  answer, 401 `bad_login` (no enumeration, R1). The reset answers no API body, so its status decides: 401 a wrong
- *  code, 400 a password the rule refuses (#3993). */
+ *  answer, 401 `bad_login` (no enumeration, R1); on a reset it is a wrong code, and 400 `bad_request` a password the
+ *  rule refuses (#3993, #3999). A page that isn't an API answer is decided by its status. */
 export function loginOutcome(res: ApiResult<unknown>, resetting: boolean): LoginOutcome {
 	if (res.ok) return 'in';
 	if (res.code === 'network') return 'unsent';

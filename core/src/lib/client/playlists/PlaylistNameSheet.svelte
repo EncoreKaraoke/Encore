@@ -16,8 +16,9 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { Playlist, PlaylistSummary, SongDetail } from '$lib/contract';
+	import type { Playlist, PlaylistSummary } from '$lib/contract';
 	import { api, request } from '$lib/party/api';
+	import { songDetail } from '$lib/client/song/detail';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -53,7 +54,7 @@
 	let songTitle = $state(known?.title ?? '');
 	let songArt = $state<Pick<SongView, 'id' | 'signColour'> | null>(known);
 	if (songId && !known)
-		void api.get<SongDetail>(`/api/songs/${encodeURIComponent(songId)}`).then((b) => {
+		void songDetail(songId).then((b) => {
 			if (!b.ok) return;
 			songTitle = b.data.song.title;
 			// The wire's song carries its sign colour (D-36), as the store reads it.
