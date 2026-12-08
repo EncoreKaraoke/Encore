@@ -94,7 +94,6 @@
 <ResponsiveSheet
 	open={true}
 	title={named ? a.title(named.name) : a.label}
-	subtitle={named ? a.sub(named.count) : undefined}
 	size="auto"
 	data-screen="G-16"
 	data-region="sheet"

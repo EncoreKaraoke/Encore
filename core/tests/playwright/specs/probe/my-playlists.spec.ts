@@ -16,11 +16,11 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/playlists');
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
-		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await expect(page.locator(LIST)).toContainText('No playlists yet');
 		await expect(page.locator(LIST).getByRole('button', { name: 'New playlist' })).toBeInViewport({ ratio: 1 });
-		await expect(page.locator('[data-region="footnote"]')).toContainText('These last for tonight.');
+		await expect(page.locator('[data-region="footnote"]')).toContainText('Tonight only');
 		await expect(
-			page.locator('[data-region="footnote"]').getByRole('link', { name: 'Keep them for next time' })
+			page.locator('[data-region="footnote"]').getByRole('link', { name: 'Keep for next time' })
 		).toBeVisible();
 	});
 
@@ -46,7 +46,7 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'New playlist' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(page.getByRole('link', { name: 'Keep them for next time' })).toBeFocused();
+		await expect(page.getByRole('link', { name: 'Keep for next time' })).toBeFocused();
 	});
 
 	test('G-12-AT-09, AT-08: offline, the lists saved on this phone still show and New playlist waits; nothing animates', async ({
@@ -114,7 +114,7 @@ test.describe('previewed', () => {
 		await page.goto('/');
 		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
 		await page.goto('/playlists');
-		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await expect(page.locator(LIST)).toContainText('No playlists yet');
 		await expect(page.getByText("Sam's songs")).toHaveCount(0);
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).not.toContain("Sam's songs");
 	});
@@ -179,7 +179,7 @@ test.describe('previewed', () => {
 	test('G-12 §7: the lists are read again when the page shows again', async ({ world }) => {
 		const page = await world.openPhone('Eve');
 		await page.goto('/playlists');
-		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await expect(page.locator(LIST)).toContainText('No playlists yet');
 		await make(page, 'Made elsewhere');
 		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 		await expect(page.locator(`${LIST} a`)).toHaveAccessibleName('Made elsewhere, 0 songs');
@@ -192,7 +192,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/playlists');
-		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await expect(page.locator(LIST)).toContainText('No playlists yet');
 		await page.evaluate(() => document.fonts.load('700 30px "Encore Sign"').then(() => undefined));
 		await page.screenshot({ path: `${dir}/empty-390.png` });
 		for (const n of ['Road trip', 'Shower songs', "Bartholomew's belters ok"]) await make(page, n);

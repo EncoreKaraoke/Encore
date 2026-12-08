@@ -120,6 +120,6 @@ test('G-12 §7: a broken, old-shape or foreign entry reads as none and is remove
 test('G-12 §8: the line name and the footnotes', () => {
 	expect(`Road trip, ${t.playlist.count(6)}`).toBe('Road trip, 6 songs');
 	expect(t.playlist.count(1)).toBe('1 song');
-	expect(t.playlist.list.kept).toBe('Kept with your account, so they last for next time.');
+	expect(t.playlist.list.kept).toBe('Kept with your account');
 	expect(t.playlist.list.offline).toBe("Showing the lists saved on this phone. Changes wait until you're back.");
 });

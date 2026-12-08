@@ -18,7 +18,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { ApiError, ApiOk, Playlist, PlaylistSummary, SongDetail } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
-	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -191,7 +191,7 @@
 				enterkeyhint="done"
 				placeholder={n.placeholder}
 				aria-invalid={empty || undefined}
-				aria-describedby={empty ? 'plErr' : 'plHelp'}
+				aria-describedby={empty ? 'plErr' : undefined}
 				readonly={saving}
 				oninput={() => (empty = false)}
 			/>
@@ -199,10 +199,7 @@
 				<Alert variant="error" role="alert" id="plErr" data-plate="error"
 					><AlertIcon aria-hidden="true" />
 					<AlertTitle>{n.errTitle}</AlertTitle>
-					<AlertDescription>{n.errBody}</AlertDescription>
 				</Alert>
-			{:else}
-				<p id="plHelp" class="help">{n.help}</p>
 			{/if}
 		</div>
 		{#if !renaming}

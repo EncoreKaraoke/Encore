@@ -140,7 +140,8 @@ test('G-13 §7 (#2579 review): someone else on the phone never sees a list or it
 });
 
 test('G-13 §8: the copy', () => {
-	expect(t.playlist.page.meta(t.playlist.count(6))).toBe('6 songs · only you see this list');
+	expect(t.playlist.count(6)).toBe('6 songs');
+	expect(t.playlist.page.whoSees).toBe('Only you see this list.');
 	expect(t.playlist.toast.removed('Wonderwall', 'Road trip')).toBe('Removed Wonderwall from Road trip');
 	expect(t.playlist.toast.moved('Africa')).toBe('Moved Africa.');
 	expect(t.line.offlineMine).toBe("Saved on this phone. Changes wait until you're back.");
