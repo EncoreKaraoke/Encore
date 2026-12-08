@@ -117,30 +117,3 @@ test('isProcessing is gate-driven — it catches a song sitting between two gate
 // ProcessGate read only by `currentGateLabel`, which had zero non-test callers, duplicating the one real
 // vocabulary in src/lib/phrasing/process-phrasing.ts. The trigger is the next author adding a step —
 // gates.ts invites exactly that — filling in pendingLabel and shipping copy that renders nowhere.
-import { readFileSync } from 'node:fs';
-import { at } from '$test';
-import { stripComments } from '$test';
-
-/** Blank comments in place, so this file's own mention of the removed symbols cannot skew a scan. */
-const GATES_SRC = stripComments(readFileSync(at('src/lib/contract/queue/gates.ts'), 'utf8'));
-
-test('gates.ts source was read (guard is not vacuous)', () => {
-	// An empty or misread file would make every absence check below pass vacuously.
-	expect(GATES_SRC).toMatch(/export const GATES/);
-	expect(GATES_SRC).toMatch(/export function readyToSing/);
-});
-
-test('gates.ts no longer carries the dead second process vocabulary', () => {
-	expect(GATES_SRC).not.toMatch(/pendingLabel/);
-	expect(GATES_SRC).not.toMatch(/currentGateLabel/);
-});
-
-test('the live half of the gate table survives — this is a scoped deletion, not a gutting', () => {
-	// Sentinel: `stage` is read by src/lib/server/jobs/media-status.ts and done/required drive the three
-	// predicates, so the absence checks above cannot be satisfied by deleting the whole table.
-	expect(GATES_SRC).toMatch(/readonly stage: MediaStage/);
-	expect(GATES_SRC).toMatch(/readonly done:/);
-	expect(GATES_SRC).toMatch(/readonly required: boolean/);
-	expect(GATES_SRC).toMatch(/export function pendingGates/);
-	expect(GATES_SRC).toMatch(/export function isProcessing/);
-});

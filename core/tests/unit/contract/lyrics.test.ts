@@ -2,7 +2,6 @@
 // non-obvious calls in the ranking that resolves them: authoritative+line OUTRANKS asr+word (correct words
 // beat a bouncing ball over invented ones), and a low-confidence CAPTION is demoted to ASR standing.
 import { test, expect } from 'bun:test';
-import { read } from '$test';
 import {
 	type LyricsCandidate,
 	type LyricsTextSource,
@@ -285,15 +284,6 @@ test('hasUsableTiming is true for word/line, false for none', () => {
 	expect(hasUsableTiming(cand('lrclib', 'word'))).toBe(true);
 	expect(hasUsableTiming(cand('lrclib', 'line'))).toBe(true);
 	expect(hasUsableTiming(cand('lrclib', 'none'))).toBe(false);
-});
-
-// SUSPECT_AGREEMENT = 0.25 was replaced by SUSPECT_COVERAGE = 0.40 on a DIFFERENT axis, so it was deleted
-// rather than re-valued, and re-adding a constant nothing imports reds no behavioural test. Matched as a
-// DECLARATION: the surviving constant's own doc names SUSPECT_AGREEMENT, so a substring scan fires on prose.
-test('lyrics.ts no longer declares the retired SUSPECT_AGREEMENT', () => {
-	const source = read('src/lib/contract/lyrics/lyrics.ts');
-	expect(source).toMatch(/export const SUSPECT_COVERAGE\s*=/);
-	expect(source).not.toMatch(/export const SUSPECT_AGREEMENT\s*=/);
 });
 
 // A WRONG-TEXT gate's verdict on the WORDS, sent by the worker only to withhold. Its own

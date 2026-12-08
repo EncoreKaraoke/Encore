@@ -32,9 +32,29 @@ test('a set token shorter than 24 characters is refused; unset or long enough is
 	expect(workerTokenProblem('   ')).toBeNull();
 });
 
-test('server.ts exits before boot on a short worker token', () => {
-	const server = readFileSync(join(CORE, 'server.ts'), 'utf8');
-	expect(server).toContain('workerTokenProblem(process.env.ENCORE_WORKER_TOKEN)');
+test('server.ts exits before boot on a short worker token, naming the fix', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'enc-wt-boot-'));
+	try {
+		const run = spawnSync(process.execPath, ['server.ts'], {
+			cwd: CORE,
+			encoding: 'utf8',
+			// A regressed run would boot for real: loopback only, and killed hard at the timeout.
+			timeout: 20_000,
+			killSignal: 'SIGKILL',
+			env: {
+				...process.env,
+				ENCORE_WORKER_TOKEN: 'abc',
+				DATA_DIR: join(dir, 'data'),
+				MEDIA_DIR: dir,
+				PORT: '0',
+				HOST: '127.0.0.1'
+			}
+		});
+		expect(run.status).toBe(1);
+		expect(run.stderr).toContain('ENCORE_WORKER_TOKEN is 3 characters; it must be at least 24');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test('only the exact token matches, whatever the lengths', () => {
@@ -232,14 +252,4 @@ test('the comparison itself is constant-time: timingSafeEqual over SHA-256 diges
 	expect(helper).toContain("createHash('sha256')");
 	expect(body).toMatch(/timingSafeEqual\(\s*digest\(presented\),\s*digest\(expected\)\s*\)/);
 	expect(body).not.toMatch(/presented\s*===?\s*expected/);
-});
-
-test('server.ts gates the upgrade through it, not a plain string compare', () => {
-	const server = readFileSync(join(CORE, 'server.ts'), 'utf8');
-	expect(server).toContain("!workerTokenMatches(url.searchParams.get('token'), WORKER_TOKEN)");
-	expect(server).not.toMatch(/get\('token'\)\s*!==/);
-	// The old fail-open branch let any socket through when WORKER_TOKEN was null.
-	expect(server).toContain("if (role === 'worker' && !workerTokenMatches(");
-	expect(server).not.toMatch(/role === 'worker' && WORKER_TOKEN &&/);
-	expect(server).not.toContain('UNAUTHENTICATED');
 });

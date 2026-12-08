@@ -1,15 +1,10 @@
-// guard: `queue:remove-any` / `queue:reorder-any` mean "remove/reorder SOMEONE ELSE'S entry". can() ignores
-// the capability today (it is `Boolean(actor?.singerId)`), so nothing breaks now — but the moment can() is
-// narrowed to a host role, asking for the -any capability on a singer's OWN entry refuses them their own
-// song. So the ownership check must SHORT-CIRCUIT BEFORE can(): a behavioural half against the REAL can()
-// plus a source scan over hub.ts. The capabilities module is deliberately NOT mocked — a top-level
-// mock.module replaces the process-global registry for the whole run and deadlocks the runner.
+// guard: the room control (D-02's `line` lock) is about SOMEONE ELSE'S turn. Asking it about a singer's OWN turn
+// would let a locked line refuse them their own song, so ownership is decided before the room is asked.
 import { test, expect } from 'bun:test';
-import { read } from '$test';
-import { validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { LOCKED_REFUSAL, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import type { RoomGate } from '$lib/server/rooms/room-gate';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ClientCommand } from '$lib/contract';
-import { stripComments } from '$test';
 
 const media = (id: string): Media => ({
 	id,
@@ -91,55 +86,28 @@ test('an unknown entry rejects before any ownership/capability check', () => {
 	expect(validateCommand(cmd({ op: 'line.remove', id: 'ghost' }), harness())).toBe('unknown entry: ghost');
 });
 
-// (2) Source-scan: the load-bearing narrowing proof, because can() ignores its capability today — an owner
-// who wrongly falls through to can() is still allowed, so behaviour cannot tell the two apart until can() is
-// narrowed to a host role, at which point a singer loses their own song.
-//
-// THIS NO LONGER SLICES SWITCH ARMS. It used to brace-match an ownership `if` inside each of three
-// `case` arms, which pinned three copies of the check in place and blocked collapsing them into one gate.
-// With a single gate the property is simpler AND stronger to state: in the one function that gates, the
-// ownership answer is reached BEFORE can() is consulted.
-const hubSrc = read('src/lib/server/realtime/hub.ts');
-
-/** The body of the one function that gates every entry op. */
-function gateBody(): string {
-	const src = stripComments(hubSrc, { drop: true });
-	const start = src.indexOf('function entryOpRefusal');
-	expect(
-		start,
-		'entryOpRefusal not found — this guard asserts the ONE gate, so its absence is the finding'
-	).toBeGreaterThan(-1);
-	const rest = src.slice(start);
-	const end = rest.indexOf('\n}');
-	expect(end).toBeGreaterThan(-1);
-	return rest.slice(0, end);
+// D-02: with the host's `line` lock on, the room control refuses. Your own turn never asks it; someone else's
+// turn asks it on remove and swap alike; `line.move` asks it for every turn, your own included (by design).
+function locked(): HubDeps {
+	return {
+		...harness(),
+		roomGate: (control) => (control === 'line' ? { ok: false, code: 'locked' } : { ok: true }) as RoomGate
+	};
 }
 
-// D-02: the room control is asked through `roomRefusal()` (canRoom() against the room's host and its locks).
-test('the ONE gate decides ownership before it consults the room control', () => {
-	const body = gateBody();
-	const canIdx = body.search(/\broomRefusal\(/);
-	expect(canIdx, 'the gate does not consult the room control at all').toBeGreaterThan(-1);
-	// An owner must LEAVE before can(). Any spelling passes — an early `return null` on match, a `!==` block
-	// enclosing the call, or an `others` flag that picks the `{ others }` control (ENTRY_OP_GATE) before the room is
-	// asked — because which one is used is not a property worth defending. (`line.move`/`line.play-next` are gated
-	// `{ all }`, so they ask the room for every turn, the singer's own included; that is by design.)
-	const early = /if\s*\(\s*\w+\.singerId\s*===\s*deps\.actorSingerId\s*\)\s*return\s+null/.exec(body);
-	const enclosing = /if\s*\(\s*\w+\.singerId\s*!==\s*deps\.actorSingerId\s*\)\s*\{/.exec(body);
-	const flag = /const\s+others\s*=\s*\w+\.singerId\s*!==\s*deps\.actorSingerId\b/.exec(body);
-	const ownershipIdx = early ? early.index : enclosing ? enclosing.index : flag ? flag.index : -1;
-	expect(
-		ownershipIdx,
-		'no ownership comparison against deps.actorSingerId in the gate — every singer would be asked for the ' +
-			'-any capability on their OWN entry, and a narrowed can() would then refuse them their own song'
-	).toBeGreaterThan(-1);
-	expect(ownershipIdx, 'the ownership check does not precede can()').toBeLessThan(canIdx);
+test('a locked line still lets a singer remove or swap their OWN turn', () => {
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'own1' }), locked())).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'own1', mediaId: 'm1', keyShift: 0 }), locked())).toBeNull();
 });
 
-test('the unknown-entry refusal precedes both, so a ghost id is never a permission answer', () => {
-	const body = gateBody();
-	const unknown = body.search(/unknown entry|\bunknownEntry\(/);
-	expect(unknown, 'the gate no longer refuses an unknown entry by name').toBeGreaterThan(-1);
-	expect(unknown).toBeLessThan(body.search(/\broomRefusal\(/));
-	expect(unknown).toBeLessThan(body.search(/singerId\s*[!=]==\s*deps\.actorSingerId/));
+test("a locked line refuses removing or swapping SOMEONE ELSE'S turn, and every line.move", () => {
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'other1' }), locked())).toBe(LOCKED_REFUSAL);
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'other1', mediaId: 'm1', keyShift: 0 }), locked())).toBe(
+		LOCKED_REFUSAL
+	);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: 0 }), locked())).toBe(LOCKED_REFUSAL);
+});
+
+test('an unknown entry is refused by name even under a lock, so a ghost id is never a permission answer', () => {
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'ghost' }), locked())).toBe('unknown entry: ghost');
 });

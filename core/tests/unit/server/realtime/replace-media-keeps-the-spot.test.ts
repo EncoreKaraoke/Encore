@@ -3,8 +3,6 @@
 // that song. One reducer (`applyAndReseq` → `applyOp`) serves the phone's optimistic copy and the server, so
 // asserting the server's result asserts the prediction too.
 import { test, expect } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { at } from '$test';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { applyOp, type ClientCommand, type Media, type QueueEntry } from '$lib/contract';
@@ -113,13 +111,6 @@ test("the new song's guide rides on the swap (Your songs); a bad one, or one on 
 		keyShift: -1,
 		guideLevel: 0.3
 	});
-});
-
-test("swapping someone else's song asks for what removing it asks for", () => {
-	// A source pin: both are the `line` room control (D-02), so a locked line refuses a swap exactly as a remove.
-	const hub = readFileSync(at('src/lib/server/realtime/hub.ts'), 'utf8');
-	expect(hub).toContain("'line.remove': { others: 'line' },");
-	expect(hub).toContain("'line.swap': { others: 'line' }");
 });
 
 test('the shared reducer itself never swaps the song under a PLAYING turn', () => {

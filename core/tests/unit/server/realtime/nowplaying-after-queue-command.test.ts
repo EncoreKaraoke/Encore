@@ -4,8 +4,11 @@
 // via `upNextAfter`: a test recomputing the projection with the code's own function could not detect a
 // wrong projection at all.
 import { test, expect } from 'bun:test';
-import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
-import { reconcileOnReady, emitNowPlaying } from '$lib/server/realtime/player';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import type { EncoreApp } from '$lib/server/app';
+import { createPhoneChannel } from '$lib/server/ws/phone';
+import type { RoomChannel } from '$lib/server/ws/room';
+import type { Ws } from '$lib/server/ws/socket-data';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { type ServerEvent, type Media, type QueueEntry, type ClientCommand } from '$lib/contract';
@@ -75,18 +78,11 @@ function advertisedUpNextId(published: ServerEvent[]): string | null | undefined
 	return np.current === null && np.upNext === null ? null : (np.upNext?.id ?? null);
 }
 
-/** server.ts's `queue:command` arm: an UNCONDITIONAL reconcileOnReady. On the "current resolves" path it
- *  skips the recovery block and falls through to the single tail emit, so it never double-broadcasts. */
-function queueCommandArm(cmd: ClientCommand, deps: HubDeps) {
-	handleQueueCommand(cmd, deps);
-	reconcileOnReady(deps);
-}
-
-/** The defect shape, kept deliberately: the recovery gate with no re-emit on the resolves path. NOT a
- *  mirror of production, which is why the single-source census scans production only. */
-function queueCommandArmPreFix(cmd: ClientCommand, deps: HubDeps) {
-	handleQueueCommand(cmd, deps);
-	if (!deps.state.entries.some((e) => e.id === deps.state.playback.currentEntryId)) reconcileOnReady(deps);
+/** The phone channel's real `queue:command` arm (ws/phone.ts), on a room that only records what it was asked. */
+const room = { sendTo: () => {}, refreshMembership: () => {}, flushTo: () => {} } as unknown as RoomChannel;
+const phone = createPhoneChannel({} as EncoreApp, room);
+function queueCommandArm(command: ClientCommand, deps: HubDeps) {
+	phone.message({} as Ws, { type: 'queue:command', command }, deps);
 }
 
 test('a queue mutation mid-song re-broadcasts the TRUE next, and never the processing entry holding the head slot', () => {
@@ -129,94 +125,9 @@ test('a queue mutation mid-song re-broadcasts the TRUE next, and never the proce
 	expect(published.filter((e) => e.type === 'nowplaying:changed').every((e) => e.upNext?.id !== 'q2')).toBe(true);
 });
 
-test('without the else, a mid-song queue mutation leaves the advertised next naming a song that has left the queue', () => {
-	// With playback transitions as the only producer, a queue transition strands the value the TV pre-warms from.
+test('a mutation on the recovery path (the room was idle) still publishes nowplaying once, never twice', () => {
 	const { state, deps, published } = harness();
-
-	deps.actorSingerId = 's1';
-	queueCommandArmPreFix(addCmd('q1', 'm-ready-1', 's1'), deps); // auto-starts
-	deps.actorSingerId = 's3';
-	queueCommandArmPreFix(addCmd('q3', 'm-ready-3', 's3'), deps);
-	// A playback-side event (a process completing, a play/pause) legitimately broadcasts q3 as next.
-	reconcileOnReady(deps);
+	queueCommandArm(addCmd('q1', 'm-ready-1', 's1'), deps);
 	expect(state.playback.currentEntryId).toBe('q1');
-	expect(advertisedUpNextId(published)).toBe('q3');
-
-	// s3 pulls their song while q1 is still playing. Truth: there is no next.
-	const beforeRemove = published.length;
-	queueCommandArmPreFix(removeCmd('q3'), deps);
-	expect(state.entries.some((e) => e.id === 'q3')).toBe(false);
-	// THE DEFECT: no emit, so the last broadcast still names q3 — gone from the queue, yet still pre-warmed.
-	expect(published.slice(beforeRemove).filter((e) => e.type === 'nowplaying:changed').length).toBe(0);
-	expect(advertisedUpNextId(published)).toBe('q3');
-
-	// The fixed arm corrects exactly that, on the same state, with no other change.
-	emitNowPlaying(deps);
-	expect(advertisedUpNextId(published)).toBeNull();
-});
-
-// server.ts is the Bun.serve entry with no unit harness, so the half above only mirrors its composition.
-// Pinned below: after a queue:command needing no recovery, exactly one nowplaying:changed is published, by
-// the unconditional `reconcileOnReady(deps)` whose single tail emit sits OUTSIDE `if (!currentResolves)`.
-import { readFileSync } from 'node:fs';
-import { at, socketSource } from '$test';
-
-function stripComments(src: string): string {
-	const blank = (m: string) => m.replace(/[^\n]/g, ' ');
-	return src.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/\/\/[^\n]*/g, blank);
-}
-
-const SERVER = stripComments(socketSource());
-const PLAYER = stripComments(readFileSync(at('src/lib/server/realtime/player.ts'), 'utf8'));
-
-test('server.ts re-emits nowplaying after a queue:command that did NOT need recovery', () => {
-	// Non-vacuous: renaming or moving the queue:command arm reds here rather than passing over nothing.
-	expect(SERVER).toMatch(/handleQueueCommand\(evt\.command/);
-
-	const caseIdx = SERVER.indexOf("case 'queue:command':");
-	expect(caseIdx).toBeGreaterThanOrEqual(0);
-	const breakIdx = SERVER.indexOf('break;', caseIdx);
-	expect(breakIdx).toBeGreaterThan(caseIdx);
-	const arm = SERVER.slice(caseIdx, breakIdx);
-
-	// (a) Reconcile on EVERY queue mutation: a conditional reconcile leaves the resolves path emitting nothing.
-	expect(arm).toMatch(/reconcileOnReady\(deps\)/);
-	expect(arm).not.toMatch(/\.some\(\s*\(e\)\s*=>\s*e\.id\s*===\s*[\w.]*playback\.currentEntryId/);
-	expect(arm).not.toMatch(/\b(?:if|else)\b[^\n]*reconcileOnReady\(deps\)/);
-
-	// (b) NOT an unconditional `emitNowPlaying`, which would fire a SECOND time on the recovery path.
-	expect(arm).not.toMatch(/\bemitNowPlaying\b/);
-
-	// (c) Prove (a)+(b) DISCRIMINATE: re-introducing either rejected shape into this same text must red.
-	const withGate = arm.replace(
-		/reconcileOnReady\(deps\)/,
-		'if (!state.entries.some((e) => e.id === state.playback.currentEntryId)) reconcileOnReady(deps)'
-	);
-	expect(withGate).toMatch(/\.some\(\s*\(e\)\s*=>\s*e\.id\s*===\s*[\w.]*playback\.currentEntryId/);
-	const withUnconditionalEmit = arm.replace(/reconcileOnReady\(deps\)/, 'emitNowPlaying(deps)');
-	expect(withUnconditionalEmit).toMatch(/\bemitNowPlaying\b/);
-
-	// (d) The single-emit property lives in the callee: reconcileOnReady's ONE emitNowPlaying must sit OUTSIDE
-	//     its `if (!currentResolves)` block, or the unconditional call double-broadcasts on the recovery path.
-	const fnIdx = PLAYER.indexOf('export function reconcileOnReady(');
-	expect(fnIdx).toBeGreaterThanOrEqual(0);
-	const body = PLAYER.slice(fnIdx, PLAYER.indexOf('\n}', fnIdx));
-	const gateIdx = body.indexOf('if (!currentResolves)');
-	expect(gateIdx).toBeGreaterThanOrEqual(0);
-	const emits = [...body.matchAll(/\bemitNowPlaying\(deps\)/g)];
-	expect(emits.length).toBe(1);
-	expect(emits[0]!.index).toBeGreaterThan(gateIdx); // after the block, not inside a branch of it
-	// Brace depth back to zero, so an emit textually "after" the `if` but still nested inside it reds.
-	const between = body.slice(gateIdx, emits[0]!.index);
-	const opens = (between.match(/\{/g) ?? []).length;
-	const closes = (between.match(/\}/g) ?? []).length;
-	expect(opens).toBe(closes);
-
-	// PINNED ORDER: the reconcile must run AFTER the mutation, or it re-derives the PRE-mutation queue
-	// and re-broadcasts the same stale value the issue reports — green on every assertion above.
-	const callIdx = arm.search(/handleQueueCommand\(evt\.command/);
-	const reconcileIdx = arm.search(/reconcileOnReady\(deps\)/);
-	expect(callIdx).toBeGreaterThanOrEqual(0);
-	expect(reconcileIdx).toBeGreaterThanOrEqual(0);
-	expect(reconcileIdx).toBeGreaterThan(callIdx);
+	expect(published.filter((e) => e.type === 'nowplaying:changed')).toHaveLength(1);
 });

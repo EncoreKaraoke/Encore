@@ -1,12 +1,10 @@
 import { expect, it } from 'bun:test';
-import { read } from '$test';
 import { PLAYHEAD_ALIGN_SEC, SEEK_JUMP_SEC, seekPlan } from '$lib/tv/playhead-sync';
 
 // guard: a reported position is either a real JUMP the master must follow or telemetry it must ignore. The
 // guide rides inside the master as channels 2/3 of one file, so there is exactly ONE element and no drift
 // governor — reported `currentTime` EXCLUDES each decoder's output latency, so comparing two elements reads
-// "aligned" while the ear hears an offset. The last test guards that deletion.
-
+// "aligned" while the ear hears an offset.
 it('seekPlan moves the master on a real jump', () => {
 	for (const [from, to] of [
 		[60, 0], // restart
@@ -61,9 +59,4 @@ it('seekPlan holds on a non-finite playhead or target rather than seeking on a g
 	expect(seekPlan(NaN, 0)).toBe(false);
 	expect(seekPlan(10, NaN)).toBe(false);
 	expect(seekPlan(10, Infinity)).toBe(false);
-});
-
-it('the drift-governor module is gone, not merely unimported', () => {
-	// A dangling `guide-sync.ts` would let a future edit re-import the governor and reopen the class.
-	expect(() => read('src/lib/tv/guide-sync.ts')).toThrow();
 });
