@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
-import { ARGON2, BUCKET_SIZE, RESET_CODE_MS, WRONG_CODE } from '$lib/server/people/accounts';
+import { ARGON2, BUCKET_SIZE, RESET_CODE_MS } from '$lib/server/people/accounts';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
@@ -25,6 +25,8 @@ const ORIGIN = 'http://192.168.1.20:3000';
 const T0 = 1_700_000_000_000;
 const OLD = 'moon river 77';
 const NEW = 'new song 2026';
+// #3999: the reset answers as the login does, the API envelope (AR-27), and a wrong name or code is login's one answer.
+const REFUSED = { ok: false, code: 'bad_login', retryable: false };
 
 async function installApp() {
 	const db = migratedDb();
@@ -136,7 +138,7 @@ test('a good code sets the password, signs out every phone, keeps this one, and 
 	const phone = jar();
 	const res = await redeem({ username: 'Theo', code: code.toLowerCase(), password: NEW }, phone);
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ person: { displayName: 'Theo' } });
+	expect(await res.json()).toEqual({ ok: true, data: { person: { name: 'Theo', slot: 1 } } });
 	const devices = app.db.select().from(personDevices).all();
 	expect(devices).toHaveLength(1);
 	expect(phone.values.get(DEVICE_COOKIE)).toBeTruthy();
@@ -155,7 +157,7 @@ test('a code expires after 15 minutes', async () => {
 	app.clock = T0 + RESET_CODE_MS;
 	const res = await redeem({ username: 'theo', code, password: NEW });
 	expect(res.status).toBe(401);
-	expect(await res.json()).toEqual({ error: WRONG_CODE });
+	expect(await res.json()).toEqual(REFUSED);
 });
 
 test('a new code replaces the old one', async () => {
@@ -175,7 +177,7 @@ test('no enumeration: an unknown username, no code, and a wrong code read the sa
 	const unknown = await redeem({ username: 'ghost', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.3');
 	for (const res of [none, wrong, unknown]) {
 		expect(res.status).toBe(401);
-		expect(await res.json()).toEqual({ error: WRONG_CODE });
+		expect(await res.json()).toEqual(REFUSED);
 	}
 });
 
@@ -234,7 +236,10 @@ test('rate limit: the same per-address bucket as logins', async () => {
 	for (let i = 0; i < BUCKET_SIZE; i++) {
 		expect((await redeem({ username: `u${i}xx`, code: 'ABCDEFGH', password: NEW })).status).toBe(401);
 	}
-	expect((await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW })).status).toBe(429);
+	const spent = await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW });
+	expect(spent.status).toBe(429);
+	expect(await spent.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+	expect(Number(spent.headers.get('retry-after'))).toBeGreaterThan(0);
 });
 
 test('the new password follows the password rules, before any code is checked', async () => {
@@ -242,6 +247,8 @@ test('the new password follows the password rules, before any code is checked', 
 	const code = await issue(host, person.id);
 	const res = await redeem({ username: 'theo', code, password: 'password123' });
 	expect(res.status).toBe(400);
+	// The phone says the rule in its own words (AR-35), so the answer carries none.
+	expect(await res.json()).toEqual({ ok: false, code: 'bad_request', retryable: false });
 	expect(row(app).resetCodeHash).not.toBeNull();
 	expect(row(app).failedCount).toBe(0);
 });
