@@ -3,7 +3,8 @@ import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import type { STATES } from '$lib/server/dev/fixture-registry';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
-import { attractCopy, attractState, liveLine, lit, personOf } from '$lib/tv/screens/attract';
+import { attractCopy, attractState, liveLine, lit } from '$lib/tv/screens/attract';
+import { personIn } from '$lib/tv/person';
 
 // T-01 Attract (§5, §9, §12): each state from the TV snapshot and the screen's two holds, and the live line by
 // headcount. The page half (the holds' timing, layout, budgets) is tests/playwright/specs/tv/T-01.spec.ts.
@@ -69,7 +70,7 @@ test('§5, §12: the live line by headcount, singer, duet and the line', () => {
 	);
 	const queued = { ...theo, now: null };
 	expect(liveLine(queued)).toBe(
-		`${theo.here.count} here - ${personOf(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`
+		`${theo.here.count} here - ${personIn(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`
 	);
 	expect(liveLine({ ...queued, line: { turns: [], more: 0 } })).toBe(
 		`${theo.here.count} here - pick a song on your phone`
@@ -78,9 +79,9 @@ test('§5, §12: the live line by headcount, singer, duet and the line', () => {
 
 test('the joined state names the newest arrival, the host chip names the host', () => {
 	const joined = tvAt('doors', 'T-01/joined');
-	expect(personOf(joined, joined.here.newest[0]?.singerId)).toMatchObject({ firstName: 'Theo', slot: 3 });
-	expect(personOf(joined, 'nobody')).toBeNull();
-	expect(personOf(joined, undefined)).toBeNull();
+	expect(personIn(joined, joined.here.newest[0]?.singerId)).toMatchObject({ firstName: 'Theo', slot: 3 });
+	expect(personIn(joined, 'nobody')).toBeNull();
+	expect(personIn(joined, undefined)).toBeNull();
 });
 
 test('#2959: every T-01 state is the room before its first song, even at a moment with a song on stage', () => {

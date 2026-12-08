@@ -11,25 +11,17 @@
 	import TvChip from '../chips/TvChip.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
-	import { noticeViews } from '../notices/queue';
-	import { personOf } from './attract';
+	import { tvViews } from '../views';
 	import { phaseCard } from './phase';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	const views = tvViews(() => tv);
 
 	const card = $derived(phaseCard(tv));
-	const next = $derived(
-		tv.nextUp && personOf(tv, tv.nextUp.singer.singerId)
-			? {
-					singer: personOf(tv, tv.nextUp.singer.singerId)!,
-					partner: personOf(tv, tv.nextUp.partner?.singerId) ?? undefined,
-					// The turn's own song (T-02's contract); absent when the song isn't in the room's list.
-					title: tv.nextUp.song?.title
-				}
-			: null
-	);
-	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	// The turn's own song (T-02's contract); its title is empty when the song isn't in the room's list.
+	const next = $derived(views.nextUp);
+	const host = $derived(views.host);
+	const notices = $derived(views.notices);
 </script>
 
 <div class="phase" data-phase-card={tv.room.phase}>
@@ -41,8 +33,8 @@
 			{#if next}
 				<p class="next" data-region="next-up">
 					<span class="label">{t.tv.t09.upNext}</span>
-					<TvChip person={next.singer} partner={next.partner} size="md" />
-					{#if next.title}<span class="title">{next.title}</span>{/if}
+					<TvChip person={next.singer} partner={next.partner ?? undefined} size="md" />
+					{#if next.song.title}<span class="title">{next.song.title}</span>{/if}
 				</p>
 			{/if}
 		</RoomNotice>

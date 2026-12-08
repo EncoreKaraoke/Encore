@@ -19,6 +19,7 @@
 	import { tvEnv, type TvShell } from './env';
 	import { pauseWhileHidden } from './lifecycle';
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
+	import { provideTvViews } from './views';
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
@@ -44,7 +45,7 @@
 	import T04Stage from './screens/T04Stage.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand from './notices/NoticeBand.svelte';
-	import { bandAt, holdFailed, noticeViews, personOf, type FailHold } from './notices/queue';
+	import { bandAt, holdFailed, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
 	import { sampleFrames } from './frame';
@@ -64,6 +65,9 @@
 	// svelte-ignore state_referenced_locally
 	const store = new TvStore(first);
 	const tv = $derived(store.tv);
+	// #3840: notices, host, next up and people, derived once here for every screen.
+	const views = store.views;
+	provideTvViews(views);
 	let shell = $state<TvShell | undefined>(undefined);
 
 	// D-48 `phase-crossfade` (TV-52): the 8 s two-layer form in place of the 320 ms veil, imported only while it is on
@@ -165,7 +169,7 @@
 	$effect(() => {
 		if (!tv || !screen) return;
 		const was = untrack(() => failHold);
-		const next = holdFailed(was, screen, noticeViews(tv.notices, tv.people), Date.now(), tv.timings.bandMs);
+		const next = holdFailed(was, screen, views.notices, Date.now(), tv.timings.bandMs);
 		if (next === was) return;
 		failHold = next;
 		clock = Date.now();
@@ -175,8 +179,8 @@
 			? bandAt({
 					screen,
 					now: clock,
-					notices: noticeViews(tv.notices, tv.people),
-					pausedBy: tv.now?.state === 'paused' ? personOf(tv.now.pausedBy?.singerId, tv.people) : null,
+					notices: views.notices,
+					pausedBy: tv.now?.state === 'paused' ? views.person(tv.now.pausedBy?.singerId) : null,
 					lastCall,
 					back,
 					failed: failHold.window

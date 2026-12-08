@@ -9,7 +9,7 @@
 	import NeonWord from '../signs/NeonWord.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import FinaleCard from '../recap/FinaleCard.svelte';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
 	import { cardOf, nextCardAt, reelIndex } from './finale';
 	import { serverClock } from '../server-clock.svelte';
 
@@ -18,7 +18,8 @@
 	const payload = $derived(tv.scenePayload.scene === 'finale' ? tv.scenePayload : null);
 	const cards = $derived(payload?.cards.length ? payload.cards : (['thanks'] as const));
 	const startedAt = $derived(payload ? Date.parse(payload.reelStartedAt) : 0);
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const views = tvViews(() => tv);
+	const notices = $derived(views.notices);
 
 	// On core's clock (#2771), so two TVs show the same card; it re-reads once the first pong sets the offset.
 	let index = $state(0);

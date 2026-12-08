@@ -1,7 +1,6 @@
 // T-01 Attract (§5, §9): which state the screen is in and what its lines say, from the TV snapshot and the screen's
 // own two holds. Pure, so every state and headcount is tested without a page.
 import type { TvSnapshot } from '$lib/contract';
-import type { PersonView } from '$lib/party/types';
 import { t } from '$lib/copy/en-tv';
 
 export type AttractState = 'default' | 'joined' | 'waiting' | 'expired' | 'full';
@@ -28,24 +27,7 @@ export function attractState(tv: TvSnapshot, holds: AttractHolds): AttractState 
 /** The OPEN sign lit, the hero's halo humming: only while the door is open (R4C-04). */
 export const lit = (s: AttractState): boolean => s === 'default' || s === 'joined';
 
-/** One person the snapshot names, as the TV chips take them. */
-export function personOf(tv: TvSnapshot, id: string | undefined): PersonView | null {
-	const p = id ? tv.people[id] : undefined;
-	if (!id || !p) return null;
-	return {
-		id,
-		name: p.firstName,
-		firstName: p.firstName,
-		slot: p.slot,
-		here: true,
-		away: false,
-		isHost: tv.here.host?.by.singerId === id,
-		joinedAt: '',
-		sungTonight: 0
-	};
-}
-
-const nameOf = (tv: TvSnapshot, id: string | undefined) => personOf(tv, id)?.firstName ?? '';
+const nameOf = (tv: TvSnapshot, id: string | undefined) => (id && tv.people[id]?.firstName) || '';
 
 /** The live line in the default and joined states (T-01 §5). */
 export function liveLine(tv: TvSnapshot): string {

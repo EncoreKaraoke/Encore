@@ -3,7 +3,7 @@
 import type { LyricDoc, PersonRef, TvSnapshot, TvTurn } from '$lib/contract';
 import type { NowView, PersonView, SongView, TvTurnView } from '$lib/party/types';
 import type { LyricsDoc } from '../lyrics';
-import { personOf } from '../notices/queue';
+import { personOf } from '../person';
 import { qrOfSvg } from '../qr/tv-qr';
 import type { SongClock } from '../stage/lyricsEngine';
 import type { StageRoom } from '../stage/types';
@@ -22,23 +22,23 @@ const song = (id: string, s: { title: string; artist: string } | undefined, dura
 });
 
 /** A person the TV doesn't know (not in `people`) still has a chip, unnamed: never a crash mid-song. */
-const who = (ref: PersonRef | null | undefined, people: TvSnapshot['people']): PersonView | null =>
-	ref ? (personOf(ref.singerId, people) ?? null) : null;
+const who = (ref: PersonRef | null | undefined, people: TvSnapshot['people'], hostId?: string): PersonView | null =>
+	ref ? personOf(people, ref.singerId, hostId) : null;
 
-export function nowViewOf(now: TvNow, people: TvSnapshot['people']): NowView | null {
-	const singer = who(now.singer, people);
+export function nowViewOf(now: TvNow, people: TvSnapshot['people'], hostId?: string): NowView | null {
+	const singer = who(now.singer, people, hostId);
 	if (!singer) return null;
 	return {
 		turnId: now.turnId,
 		singer,
-		partner: who(now.partner, people),
+		partner: who(now.partner, people, hostId),
 		song: { ...song(now.songId, now.song, now.durationSec), duet: !!now.partner },
 		state: now.state,
 		startedAt: now.startedAt,
 		positionSec: now.positionSec,
 		positionAt: now.positionAt,
 		durationSec: now.durationSec,
-		...(now.pausedBy && { pausedBy: who(now.pausedBy, people) ?? undefined }),
+		...(now.pausedBy && { pausedBy: who(now.pausedBy, people, hostId) ?? undefined }),
 		keyShift: now.keyShift,
 		guideLevel: now.guideLevel,
 		...(now.beat && { beat: now.beat }),
@@ -47,13 +47,13 @@ export function nowViewOf(now: TvNow, people: TvSnapshot['people']): NowView | n
 	};
 }
 
-export function turnViewOf(turn: TvTurn | null, people: TvSnapshot['people']): TvTurnView | null {
-	const singer = turn && who(turn.singer, people);
+export function turnViewOf(turn: TvTurn | null, people: TvSnapshot['people'], hostId?: string): TvTurnView | null {
+	const singer = turn && who(turn.singer, people, hostId);
 	if (!turn || !singer) return null;
 	return {
 		id: turn.id,
 		singer,
-		partner: who(turn.partner, people),
+		partner: who(turn.partner, people, hostId),
 		song: song(turn.songId, turn.song),
 		place: turn.place,
 		...(turn.lastSong && { lastSong: true })

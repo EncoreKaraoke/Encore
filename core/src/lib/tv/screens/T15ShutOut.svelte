@@ -6,13 +6,14 @@
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
-	import { personOf } from './attract';
+	import { tvViews } from '../views';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 
 	const many = $derived(tv.screen.status === 'too-many');
 	// R4C-15: always a person's own name, never "the host"; whoever took it out stays named after they left.
-	const by = $derived(personOf(tv, tv.screen.removedBy?.singerId)?.firstName ?? '');
+	const views = tvViews(() => tv);
+	const by = $derived(views.person(tv.screen.removedBy?.singerId)?.firstName ?? '');
 	// The sentence around the name, so the name alone is isolated (§12: RTL and emoji names).
 	const NAME = '{name}';
 	const [before, after] = t.tv.t15.removed.body(NAME).split(NAME) as [string, string];

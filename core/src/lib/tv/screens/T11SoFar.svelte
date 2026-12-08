@@ -11,27 +11,19 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import RecapCard from '../recap/RecapCard.svelte';
-	import { noticeViews } from '../notices/queue';
-	import { personOf } from './attract';
+	import { tvViews } from '../views';
 	import { soFarOf } from './so-far';
 	import { extraOn } from '../extras-guard.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	const views = tvViews(() => tv);
 	// D-48 `glow-flicker`: the title's halo flickers once as the screen arrives, over its hum.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 
 	const cards = $derived(soFarOf(tv));
-	const next = $derived(
-		tv.nextUp && personOf(tv, tv.nextUp.singer.singerId)
-			? {
-					singer: personOf(tv, tv.nextUp.singer.singerId)!,
-					partner: personOf(tv, tv.nextUp.partner?.singerId) ?? undefined,
-					title: tv.nextUp.song?.title
-				}
-			: null
-	);
-	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const next = $derived(views.nextUp);
+	const host = $derived(views.host);
+	const notices = $derived(views.notices);
 </script>
 
 <div class="so-far" data-so-far>
@@ -57,8 +49,8 @@
 			{#if next}
 				<p class="next" data-region="next-up">
 					<span class="label">{t.tv.t09.upNext}</span>
-					<TvChip person={next.singer} partner={next.partner} size="md" />
-					{#if next.title}<bdi class="next-title">{next.title}</bdi>{/if}
+					<TvChip person={next.singer} partner={next.partner ?? undefined} size="md" />
+					{#if next.song.title}<bdi class="next-title">{next.song.title}</bdi>{/if}
 				</p>
 			{/if}
 		</RoomNotice>

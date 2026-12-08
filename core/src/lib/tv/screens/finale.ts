@@ -2,7 +2,7 @@
 // night's recap alone (DL-BLD-39). Pure, so every card and every reload second is tested without a page.
 import type { RecapTotals, TvRecapCardKind, TvSnapshot } from '$lib/contract';
 import type { PersonView } from '$lib/party/types';
-import { personOf } from './attract';
+import { personIn } from '../person';
 
 /** The card on show `now` (ms): one every `cardMs` from the reel's server-time start, held on the last (TV-44). */
 export function reelIndex(now: number, startedAt: number, cardMs: number, cards: number): number {
@@ -27,7 +27,7 @@ export type RecapCardView =
  *  so their chip is simply absent; a duet both of whose singers opted out shows its song only. */
 export function cardOf(kind: TvRecapCardKind, recap: RecapTotals | undefined, tv: TvSnapshot): RecapCardView {
 	const named = (ids: (string | undefined)[]) =>
-		ids.map((id) => personOf(tv, id)).filter((p): p is PersonView => p !== null);
+		ids.map((id) => personIn(tv, id)).filter((p): p is PersonView => p !== null);
 	const r = recap;
 	switch (kind) {
 		case 'songs':

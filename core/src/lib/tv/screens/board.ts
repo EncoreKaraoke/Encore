@@ -2,7 +2,7 @@
 import type { TvSnapshot } from '$lib/contract';
 import type { PersonView } from '$lib/party/types';
 import { t } from '$lib/copy/en-tv';
-import { personOf } from './attract';
+import { personIn } from '../person';
 
 export interface BoardNow {
 	singer: PersonView;
@@ -18,10 +18,10 @@ export const boardChip = (tv: TvSnapshot): string =>
 /** The now card, or null for the mic-free card: nobody on stage, or a stage whose singer or song isn't sent. */
 export function boardNow(tv: TvSnapshot): BoardNow | null {
 	const now = tv.now;
-	const singer = personOf(tv, now?.singer.singerId);
+	const singer = personIn(tv, now?.singer.singerId);
 	const song = now?.song;
 	if (!now || !singer || !song) return null;
-	const partner = personOf(tv, now.partner?.singerId) ?? undefined;
+	const partner = personIn(tv, now.partner?.singerId) ?? undefined;
 	return { singer, ...(partner && { partner }), title: song.title, artist: song.artist };
 }
 

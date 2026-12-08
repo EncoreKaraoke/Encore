@@ -3,6 +3,7 @@
 // `expiresAt`. Skip and pause are bands, never notices (R23). Screens read these; none of them keeps its own queue.
 import type { TvNotice, TvSnapshot } from '$lib/contract';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
+import { personOf } from '../person';
 import type { TvScreenId } from '../screen-of';
 
 /** The notice keys that are T-06 bands (`notice.skip`) or its sticky Paused (`notice.pause`), and `fail.tv` (D-11). */
@@ -15,29 +16,17 @@ export function noticeSlot(screen: TvScreenId): 'top' | 'row' | null {
 }
 const NO_NOTICE = new Set<TvScreenId>(['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16']);
 
-/** The person a notice names, from the snapshot's people (the server adds every live notice's actor). */
-export function personOf(singerId: string | undefined, people: TvSnapshot['people']): PersonView | undefined {
-	const p = singerId ? people[singerId] : undefined;
-	if (!p || !singerId) return undefined;
-	return {
-		id: singerId,
-		name: p.firstName,
-		firstName: p.firstName,
-		slot: p.slot,
-		here: true,
-		away: false,
-		isHost: false,
-		joinedAt: '',
-		sungTonight: 0
-	};
-}
-
-/** The snapshot's notices as the screens draw them, newest first, each with its actor. */
-export function noticeViews(notices: readonly TvNotice[], people: TvSnapshot['people']): TvNoticeView[] {
+/** The snapshot's notices as the screens draw them, newest first, each with its actor (the server adds every live
+ *  notice's actor to `people`). */
+export function noticeViews(
+	notices: readonly TvNotice[],
+	people: TvSnapshot['people'],
+	hostId?: string
+): TvNoticeView[] {
 	return notices.map((n) => ({
 		id: n.id,
 		key: n.key,
-		by: personOf(n.by?.singerId, people),
+		by: personOf(people, n.by?.singerId, hostId) ?? undefined,
 		...(n.what !== undefined ? { what: n.what } : {}),
 		...(n.name !== undefined ? { name: n.name } : {}),
 		at: n.at,

@@ -17,7 +17,7 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
 	import { watchFit } from '../fit';
 	import LineCard from './LineCard.svelte';
 	import IdeaCard from './IdeaCard.svelte';
@@ -38,6 +38,7 @@
 	} from './lobby';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	const views = tvViews(() => tv);
 
 	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
 
@@ -56,7 +57,7 @@
 		duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), duet.song?.title ?? '') : ['', '', '', '']
 	);
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const notices = $derived(views.notices);
 	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes.
 	const ideas = $derived(look === 'last-call' ? [] : tv.ideas);
 	const groups = $derived(groupsOf(ideas, 3));

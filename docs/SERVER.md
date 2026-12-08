@@ -767,7 +767,7 @@ queue and playback state was actually lost.
   - `room.endAfterTurnId`, and `lastSong` on that turn's row (D-39).
   - `now.lyricsUrl` is `/api/tv/turns/{turnId}/lyrics`: the turn's `LyricDoc` (ms, with the song's offset), each
     line stamped `'a' | 'b' | 'both'` for a duet turn and `null` for a solo one (`tv/lyric-doc.ts`). Only for the
-    turn on stage or the next one (`403`); `404` when the song has no lyrics.
+    turn on stage (`403`); `404` when the song has no lyrics.
 - **`tv:audio { blocked }`** (D-47) is guarded: a bad payload gets `reject bad_request`. It is recorded on the
   screen that sent it; the room's TV's also feeds Ready for tonight's `sound` check and, mirrored, the
   `tap-for-sound` scene. A copy's is never mirrored.

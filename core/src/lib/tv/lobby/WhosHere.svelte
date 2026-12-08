@@ -11,7 +11,7 @@
 	import TvBubbles from '../chips/TvBubbles.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
-	import { personOf } from '../notices/queue';
+	import { personOf } from '../person';
 	import { fitRow, hereTier, watchFit } from '../fit';
 	import { tvClock, TV_HOLD_MS } from '../rotation-clock';
 	import { glowFlicker, warmFlicker } from '../glow-flicker';
@@ -30,9 +30,9 @@
 	} = $props();
 	$effect(() => warmFlicker(flicker));
 
-	const shown = $derived(here.newest.map((p) => personOf(p.singerId, people)).filter((p) => !!p));
+	const shown = $derived(here.newest.map((p) => personOf(people, p.singerId)).filter((p) => !!p));
 	const tier = $derived(hereTier(here.count));
-	const host = $derived(here.host ? (personOf(here.host.by.singerId, people) ?? null) : null);
+	const host = $derived(here.host ? personOf(people, here.host.by.singerId) : null);
 
 	// The join flourish: the newest arrival, for 2 s on the TV's clock; the first paint lights nobody.
 	let seen: string | undefined;

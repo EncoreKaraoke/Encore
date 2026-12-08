@@ -11,13 +11,13 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import IdeaCard from '../lobby/IdeaCard.svelte';
-	import { noticeViews } from '../notices/queue';
+	import { tvViews } from '../views';
 	import { watchFit } from '../fit';
-	import { personOf } from './attract';
 	import { extraOn } from '../extras-guard.svelte';
 	import { afterFirstPaint } from '../first-paint.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	const views = tvViews(() => tv);
 	// D-48 `glow-flicker`: the crate name's halo flickers once as the screen arrives, over its hum.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	// #3067: the song rows mount a task after the first frame, in boxes held for them, so the arrival is two short tasks.
@@ -25,9 +25,9 @@
 
 	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
 	const crate = $derived(tv.featuredCrate);
-	const by = $derived(personOf(tv, crate?.by?.singerId)?.firstName);
-	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
-	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const by = $derived(views.person(crate?.by?.singerId)?.firstName);
+	const host = $derived(views.host);
+	const notices = $derived(views.notices);
 
 	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
 	let left = $state<HTMLElement>();
