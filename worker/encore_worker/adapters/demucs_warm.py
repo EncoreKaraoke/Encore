@@ -106,8 +106,8 @@ class _Child:
             raise proc.failure(argv, self.proc.returncode or -1, output, tool="demucs")
         result = json.loads(drain.last[len(DONE) :])
         if not result.get("ok"):
-            # The child's `why` is the exception's own `Type: message` line, like a traceback's last line. A `-j`
-            # pool worker the OOM killer took says so there (`demucs_pool.pool_death`), and `failure` reads it.
+            # The child's `why` is the exception's own `Type: message` line, like a traceback's last line.
+            # A `-j` pool worker the OOM killer took says so there (`demucs_pool.pool_death`).
             raise proc.failure(argv, 1, f"{output}\n{result.get('why', '')}", tool="demucs")
 
 
