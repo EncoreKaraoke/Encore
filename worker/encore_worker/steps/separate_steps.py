@@ -105,11 +105,11 @@ class SeparateStepsImpl:
         if not str(getattr(self._sep, "name", "")).startswith("audiosep:"):
             sink = progress_sink(self._out, job.job_id, Stage.SEPARATING)
         # `in_job` counts the call on the job's token IN its thread, so a stop holds the slot until the
-        # separation returns even when it is in-process (the zoo) and there is no child to kill (WK-02).
+        # separation returns, an in-process one included, which has no child to kill (WK-02).
         separator, work = self._sep, self._work(job)
 
         def run() -> SeparationResult:
-            # Taken in the worker thread, so the zoo's own `ML_LOCK` re-enters rather than deadlocks.
+            # Taken in the worker thread, so an in-process separator's own `ML_LOCK` re-enters, not deadlocks.
             with accelerator_lock(self._device):
                 return separator.separate(input_wav, work, on_progress=sink)
 

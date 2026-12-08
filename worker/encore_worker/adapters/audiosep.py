@@ -13,18 +13,28 @@ All three with their reasons: `docs/arch/05-worker.md` §2.3.
 
 from __future__ import annotations
 
+import logging
 import os
+import sys
 import threading
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+from encore_worker.adapters import proc
 from encore_worker.adapters.separate import SeparationRefused, Stems, UnknownModel
 from encore_worker.domain.audio import roles
-from encore_worker.host.mlrt import ML_LOCK
 
 #: How often the ticker reports while a blocking separation runs. Well inside the lease window; the point is
 #: that SOMETHING arrives, not that it arrives often.
 _HEARTBEAT_SEC = 5.0
+
+#: The child one separation runs in (#3919). A list so a test can stand a fake in.
+CHILD_ARGV = [sys.executable, "-m", "encore_worker.adapters.audiosep"]
+#: The child logs at INFO, beside the library's per-chunk bar: that output is what the stall watch hears.
+_CHILD_LOG = logging.INFO
+#: How long a zoo child may print nothing before it is `Stalled`. Demucs's allowance: both print per chunk.
+ZOO_IDLE_SEC = 300.0
 
 #: Extensions `audio-separator` may write. It defaults to wav; flac appears when configured.
 _AUDIO_SUFFIXES = (".wav", ".flac", ".mp3", ".m4a", ".ogg")
@@ -83,7 +93,6 @@ class ZooSeparator:
         token: str,
         model_file_dir: str,
         device: str = "cpu",
-        log_level: int = 40,
     ) -> None:
         from encore_worker.adapters import zoo  # noqa: PLC0415 - avoids importing the zoo on non-zoo boxes
 
@@ -96,7 +105,6 @@ class ZooSeparator:
         self._model = model
         self._model_file_dir = model_file_dir
         self._device = device
-        self._log_level = log_level
 
     @property
     def name(self) -> str:
@@ -119,29 +127,21 @@ class ZooSeparator:
             os.path.join(out_dir, n) for n in os.listdir(out_dir) if n.lower().endswith(_AUDIO_SUFFIXES)
         )
 
-        # ML_LOCK covers LOADING AND RUNNING, matching the MLX and pyannote paths: two jobs pulling
-        # multi-hundred-MB checkpoints onto one accelerator at the same time is the failure this prevents.
-        # Uncontended at the default concurrency of 1.
-        with ML_LOCK:
-            from audio_separator.separator import Separator  # noqa: PLC0415
-
-            separator = Separator(
-                output_dir=out_dir,
-                model_file_dir=self._model_file_dir,
-                log_level=self._log_level,
-            )
-            separator.load_model(model_filename=self._model.filename)
-
-            stop = threading.Event()
-            ticker = threading.Thread(
-                target=_heartbeat, args=(on_progress, stop), name="zoo-heartbeat", daemon=True
-            )
-            ticker.start()
-            try:
-                separator.separate(input_wav)
-            finally:
-                stop.set()
-                ticker.join(timeout=_HEARTBEAT_SEC * 2)
+        # The model loads and runs in a CHILD (#3919): `proc.run`'s deadline, stall watch and cancel kill it,
+        # where an in-process call could only be waited out. Its log lines are what the stall watch hears.
+        # No `ML_LOCK`, like every child separator: on CPU it stalled every alignment on the box behind this,
+        # and on a card the step's `accelerator_lock` already keeps two checkpoints off it.
+        argv = [*CHILD_ARGV, self._model_file_dir, self._model.filename, out_dir, input_wav, str(_CHILD_LOG)]
+        stop = threading.Event()
+        ticker = threading.Thread(
+            target=_heartbeat, args=(on_progress, stop), name="zoo-heartbeat", daemon=True
+        )
+        ticker.start()
+        try:
+            proc.run(argv, idle_sec=ZOO_IDLE_SEC)
+        finally:
+            stop.set()
+            ticker.join(timeout=_HEARTBEAT_SEC * 2)
 
         produced = _outputs(out_dir, before)
         if len(produced) != 2:
@@ -182,3 +182,21 @@ class ZooSeparator:
                 "it. See domain/audio/roles.py."
             )
         return verdict
+
+
+def _child(argv: Sequence[str]) -> None:
+    """The child's whole life: load one checkpoint, separate one file into `out_dir`, exit (#3919).
+
+    Loaded per song, as the in-process path did: nothing is kept warm. A failure is a traceback and a non-zero
+    exit, which `proc.failure` classifies as it does every other tool's.
+    """
+    model_file_dir, filename, out_dir, input_wav, log_level = argv
+    from audio_separator.separator import Separator  # noqa: PLC0415 - an extra, absent on non-zoo boxes
+
+    separator = Separator(output_dir=out_dir, model_file_dir=model_file_dir, log_level=int(log_level))
+    separator.load_model(model_filename=filename)
+    separator.separate(input_wav)
+
+
+if __name__ == "__main__":
+    _child(sys.argv[1:])
