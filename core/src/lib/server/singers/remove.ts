@@ -3,7 +3,7 @@
 // once, and its Undo (`restore`) puts the person and their turns back inside REMOVE_UNDO_MS. See
 // docs/SERVER.md#removing-people.
 
-import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson, type ServerEvent } from '../../contract';
+import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
 import { serverHub } from '../app';
 import type { Actor } from '../capabilities';
@@ -73,12 +73,9 @@ export function removePerson(
 
 	const stage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
 	if (stage?.singerId === targetId) {
-		let refused: RemoveRefusal | null = null;
-		handlePlayerCommand({ cmd: 'skip', entryId: stage.id }, serverHub(app, actor.singerId), (e: ServerEvent) => {
-			if (e.type === 'player:stale' && e.singerOnly) refused = 'not_yours';
-			else if (e.type === 'player:locked') refused = 'locked';
-		});
-		if (refused) return { refused };
+		// A `stale` skip (the song already moved on) leaves nothing on stage to stop the removal.
+		const refused = handlePlayerCommand({ cmd: 'skip', entryId: stage.id }, serverHub(app, actor.singerId));
+		if (refused === 'not_yours' || refused === 'locked') return { refused };
 	}
 
 	const turns = storedOrder(removableOnLeave(app, targetId))
