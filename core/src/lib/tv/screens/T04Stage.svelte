@@ -1,13 +1,13 @@
 <!-- T-04 Mid-song lyric stage (screens/tv/T-04): C11's stage for scene `singing`. The song plays from the page's one
   `<audio>` element on the page's one AudioContext (`stageAudio.ts`, TV-32), whose song clock the lyrics and the
-  progress read. The turn's LyricDoc is read once per version (`now.lyricsUrl`), built into lines, and the engine drives their
+  progress read. The turn's LyricDoc is read once per version (`now.lyricsUrl`, tried again after a blip), built into lines, and the engine drives their
   wipes off that clock; the stage's `current`, the instrumental count and Catching up are the only state it writes,
   at most once per line, once a second and once per stall. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { TelemetryFrame } from '../telemetry';
 	import { pageAudio, quietStageAudio } from '../stage/page-audio';
-	import type { LyricDoc, TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/contract';
 	import { noticeViews } from '../notices/queue';
 	import LyricStage from '../stage/LyricStage.svelte';
 	import { buildLines, CHECK_FPS, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
@@ -18,6 +18,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { onFrame } from '../frame';
+	import { readLyricDoc } from '../stage/lyrics-fetch';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
 	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
@@ -187,13 +188,14 @@
 		}
 		if (!id || !src) return;
 		let gone = false;
-		void fetch(src)
-			.then((r) => (r.ok ? (r.json() as Promise<LyricDoc>) : null))
+		// #3837: a blip, a core restart or a 5xx is tried again with backoff while the turn is on stage, and at once when
+		// the connection is back; only a 404 (or a doc that isn't JSON) is a song with no lyrics.
+		void readLyricDoc(src, { gone: () => gone, wait: retryWait })
 			.then((doc) => {
-				if (gone) return;
-				// A doc that can't be read is a song with no lyrics, never an empty region all song; a fix that can't be
-				// read leaves the words on stage as they were.
-				if (!doc) return void (fix || (lines = null));
+				if (gone || !doc) return;
+				// A song with no lyrics shows so, never an empty region all song; a fix with none leaves the words on stage
+				// as they were.
+				if (doc === 'none') return void (fix || (lines = null));
 				// TV-08 (#3590): the rows split for the root size the TV has (Android's font scale) and the room's lyric size.
 				// shortcut: a lyric size changed mid-song keeps this song's rows (a too-wide one steps down, TV-08); the
 				// next song builds for it. Rebuild here on a size change if that shows.
@@ -230,7 +232,29 @@
 			});
 		return () => {
 			gone = true;
+			retryNow();
 		};
+	});
+	// The lyrics read's wait between retries, cut short when the socket comes back (`reconnecting` ends, or the page goes
+	// `online`): one pending wait at a time, since one read runs per turn.
+	let wake: (() => void) | null = null;
+	const retryNow = () => wake?.();
+	const retryWait = (ms: number) =>
+		new Promise<void>((done) => {
+			const timer = setTimeout(end, ms);
+			function end() {
+				clearTimeout(timer);
+				wake = null;
+				done();
+			}
+			wake = end;
+		});
+	$effect(() => {
+		if (!reconnecting) retryNow();
+	});
+	$effect(() => {
+		addEventListener('online', retryNow);
+		return () => removeEventListener('online', retryNow);
 	});
 	$effect(() => drop);
 	// D-44 `tvBehind: 'viz'`: T-04's band behind the lyrics, live only with the box's `beat-visualizer` extra (D-48),
