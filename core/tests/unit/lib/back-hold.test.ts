@@ -35,6 +35,16 @@ test('#2793: a held sheet counts as a sheet up until its last one lets go', () =
 	expect(heldSheets.open).toBe(false);
 });
 
+test('an open info popover holds Back but is not a sheet, so toasts stay put', () => {
+	const closed: string[] = [];
+	const release = holdBack(() => closed.push('pop'), { sheet: false });
+	expect(heldSheets.open).toBe(false);
+	expect(closeNewest()).toBe(true);
+	expect(closed).toEqual(['pop']);
+	release();
+	expect(closeNewest()).toBe(false);
+});
+
 test('AR-34: Back closes the newest held sheet; a released one is never closed; none held lets Back go on', () => {
 	const closed: string[] = [];
 	const releaseA = holdBack(() => closed.push('a'));

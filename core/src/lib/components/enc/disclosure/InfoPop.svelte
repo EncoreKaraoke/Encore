@@ -36,7 +36,8 @@
 		if (next === open) return;
 		open = next;
 		release?.();
-		release = next ? holdBack(() => set(false)) : null;
+		// Back closes it, but it is not a sheet: the toaster stays put.
+		release = next ? holdBack(() => set(false), { sheet: false }) : null;
 	}
 	const later = (next: boolean) => {
 		clearTimeout(timer);
