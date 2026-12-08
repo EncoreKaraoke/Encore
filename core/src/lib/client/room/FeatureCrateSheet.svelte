@@ -90,7 +90,8 @@
 					</li>
 				{/each}
 			</ul>
-			{#if offline}<p class="note">{t.state.offlineLine}</p>{/if}
+			<!-- Lean: no note online, but its line keeps its place, as the prototype's empty `.small` does. -->
+			<p class="note">{offline ? t.state.offlineLine : ''}</p>
 		{/if}
 	</Loading>
 	{#snippet footer()}

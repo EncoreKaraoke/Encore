@@ -38,10 +38,11 @@ test.describe('previewed', () => {
 		await hostAt(sam);
 		const areas = sam.locator('[data-screen="C-23"] [data-region="room-areas"]');
 		await expect(areas).toBeVisible();
-		// C-23 §3: the list's Host row is the page (HOST tag, it's yours), and nothing else is.
+		// C-23 §3: the list's Host row is the page, with no HOST tag here (R5-59), and nothing else is.
 		const hostRow = areas.locator('[data-region="areas-host"]').getByRole('link');
 		await expect(hostRow).toHaveAttribute('aria-current', 'page');
 		await expect(hostRow).toContainText('Host controls');
+		await expect(hostRow.locator('.tag[data-variant="host"]')).toHaveCount(0);
 		await expect(areas.locator('[aria-current="page"]')).toHaveCount(1);
 		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeHidden();
 		await sam.setViewportSize({ width: 390, height: 844 });
