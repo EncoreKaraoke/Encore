@@ -12,6 +12,7 @@ import contextlib
 import threading
 import time
 from collections.abc import Iterator
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -33,6 +34,9 @@ class FakeDbos:
         self.steps: dict[str, list[dict[str, Any]]] = {}
         self.listed: list[dict[str, Any]] = []
         self.deleted: list[str] = []
+        self.deletes: list[list[str]] = []
+        #: A run's `created_at` in epoch seconds; an unlisted run is from the epoch, so always old.
+        self.created: dict[str, float] = {}
         self._pinned: str | None = None
 
     async def get_workflow_status_async(self, workflow_id: str) -> Any:
@@ -50,14 +54,20 @@ class FakeDbos:
         self.runs[self._pinned] = ("PENDING", None)
 
     async def list_workflows_async(self, **query: Any) -> list[Any]:
+        """DBOS 3.1.0's filters: status, `end_time` bounding `created_at`, and an id prefix."""
         self.listed.append(query)
+        cutoff = datetime.fromisoformat(query["end_time"]).timestamp() if "end_time" in query else None
+        prefix = query.get("workflow_id_prefix", "")
         return [
             SimpleNamespace(workflow_id=wid)
             for wid, (status, _) in self.runs.items()
-            if status in query["status"]
+            if ("status" not in query or status in query["status"])
+            and (cutoff is None or self.created.get(wid, 0.0) <= cutoff)
+            and wid.startswith(prefix)
         ]
 
     async def delete_workflows_async(self, workflow_ids: list[str]) -> None:
+        self.deletes.append(list(workflow_ids))
         self.deleted.extend(workflow_ids)
 
     async def cancel_workflow_async(self, workflow_id: str) -> None:
@@ -149,14 +159,54 @@ async def test_prune_deletes_only_finished_runs_older_than_the_cutoff(fake: Fake
     loading their pickled inputs or outputs."""
     fake.runs.update({"done": ("SUCCESS", None), "failed": ("ERROR", None), "live": ("PENDING", None)})
     assert await durable.prune(keep_sec=3600.0, now=7200.0) == 2
-    assert fake.deleted == ["done", "failed"]
-    [query] = fake.listed
-    assert query == {
+    assert sorted(fake.deleted) == ["done", "failed"]
+    assert fake.listed[0] == {
         "status": ["SUCCESS", "ERROR", "CANCELLED"],
         "end_time": "1970-01-01T01:00:00+00:00",
         "load_input": False,
         "load_output": False,
     }
+
+
+async def test_prune_never_splits_a_jobs_fork_chain(fake: FakeDbos) -> None:
+    """`_run_id` and `cancel` walk a job's runs from its id, so a pruned root under a kept fork would start a
+    twin beside a live fork or fork a stale one. A job goes only when EVERY run of it is finished and old."""
+    fake.runs.update(
+        {
+            "j1": ("ERROR", None),  # old root ...
+            "j1~requeue-1": ("ERROR", None),  # ... with a fork newer than the cutoff
+            "j2": ("ERROR", None),  # old root ...
+            "j2~requeue-1": ("PENDING", None),  # ... with a live fork
+            "j3": ("ERROR", None),  # wholly old and finished
+            "j3~requeue-1": ("SUCCESS", None),
+            "j30": ("PENDING", None),  # shares j3's prefix, not its chain
+        }
+    )
+    fake.created["j1~requeue-1"] = 7000.0
+    assert await durable.prune(keep_sec=3600.0, now=7200.0) == 2
+    assert sorted(fake.deleted) == ["j3", "j3~requeue-1"]
+
+
+async def test_prune_deletes_in_batches(fake: FakeDbos, monkeypatch: pytest.MonkeyPatch) -> None:
+    """DBOS logs every id it deletes on one line."""
+    monkeypatch.setattr(durable, "_PRUNE_BATCH", 2)
+    fake.runs.update({f"j{n}": ("SUCCESS", None) for n in range(5)})
+    assert await durable.prune(keep_sec=3600.0, now=7200.0) == 5
+    assert [len(batch) for batch in fake.deletes] == [2, 2, 1]
+
+
+async def test_a_hung_prune_gives_up_and_the_sweep_goes_on(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from encore_worker import __main__ as entry  # noqa: PLC0415
+
+    async def hangs() -> int:
+        await asyncio.Event().wait()
+        return 0
+
+    monkeypatch.setattr(durable, "prune", hangs)
+    await asyncio.wait_for(entry._prune_durable(timeout_sec=0.05), 5.0)
+    assert "durable prune failed (TimeoutError" in capsys.readouterr().out
 
 
 async def test_prune_is_a_no_op_without_durable_state(

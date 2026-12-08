@@ -978,8 +978,12 @@ way on every retry. `durable.register` is given the check (`scratch_kept`, from 
 
 **Finished runs are pruned after a week** (`durable.prune`, at boot and on the scratch sweep's timer). Every
 job leaves its pickled step outputs in the system database and every requeue a fork, and nothing deleted
-them. Only SUCCESS, ERROR and CANCELLED runs created over a week ago go; a requeue that late finds no run and
-starts the job afresh under its own id.
+them. A job goes whole or not at all: only when every one of its runs (`J`, `J~requeue-n`) is SUCCESS, ERROR
+or CANCELLED and was created over a week ago. Pruning a root under a newer fork would split the chain that
+`_run_id` and `cancel` walk from the job id, so a requeue would start a twin beside a live fork, or fork a
+stale one. A requeue of a wholly pruned job finds no run and starts it afresh under its own id. Each prune
+is bounded (2 min) so a hung system database cannot hold up the scratch sweep, and deletes in batches, as
+DBOS logs every id it deletes.
 
 **A job fails on the fault its step raised, not on DBOS's wrapper around its retries.** A step allowed
 retries that fails every one ends in `DBOSMaxStepRetriesExceeded`, which holds the attempts' own exceptions

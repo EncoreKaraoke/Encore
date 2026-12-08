@@ -620,10 +620,11 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
             )
 
 
-async def _prune_durable() -> None:
-    """`durable.prune`, never letting a failure past it."""
+async def _prune_durable(*, timeout_sec: float = 120.0) -> None:
+    """`durable.prune`, never letting a failure past it, and bounded so a hung system database cannot hold
+    up the scratch sweep after it."""
     try:
-        pruned = await durable.prune()
+        pruned = await asyncio.wait_for(durable.prune(), timeout_sec)
     except Exception as exc:  # noqa: BLE001 - maintenance must never take the worker down
         print(f"[worker] durable prune failed ({type(exc).__name__}: {exc})", flush=True)
         return

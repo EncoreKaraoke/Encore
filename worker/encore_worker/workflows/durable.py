@@ -227,13 +227,14 @@ PRUNE_AFTER_SEC = 7 * 24 * 3600.0
 
 #: The statuses DBOS never leaves by itself. PENDING and ENQUEUED runs are left alone whatever their age.
 _FINISHED = ["SUCCESS", "ERROR", "CANCELLED"]
+_PRUNE_BATCH = 200
 
 
 async def prune(*, keep_sec: float = PRUNE_AFTER_SEC, now: float | None = None) -> int:
-    """Delete finished runs created over `keep_sec` ago, with their steps and outputs. Returns how many.
+    """Delete whole jobs whose every run is finished and created over `keep_sec` ago. Returns how many runs.
 
-    Every job leaves its pickled step outputs behind and every requeue a fork, and nothing else deleted
-    them, so the system database of a long-lived box only grew.
+    Whole jobs, as `_run_id` and `cancel` walk a job's fork chain from its id: a pruned root under a kept
+    fork would start a twin of a live fork, or fork a stale one. See docs/arch/05-worker.md §8.
     """
     if _align_flow is None and _stems_flow is None:
         return 0
@@ -244,10 +245,24 @@ async def prune(*, keep_sec: float = PRUNE_AFTER_SEC, now: float | None = None) 
     old = await DBOS.list_workflows_async(
         status=_FINISHED, end_time=cutoff, load_input=False, load_output=False
     )
-    ids = [run.workflow_id for run in old]
-    if ids:
-        await DBOS.delete_workflows_async(ids)
-    return len(ids)
+    old_ids = {run.workflow_id for run in old}
+    doomed: list[str] = []
+    for job_id in sorted({wid.split(_REQUEUE, 1)[0] for wid in old_ids}):
+        # The prefix also matches `j10` for `j1`, hence the filter.
+        listed = await DBOS.list_workflows_async(
+            workflow_id_prefix=job_id, load_input=False, load_output=False
+        )
+        chain = [
+            r.workflow_id
+            for r in listed
+            if r.workflow_id == job_id or r.workflow_id.startswith(job_id + _REQUEUE)
+        ]
+        if chain and old_ids.issuperset(chain):
+            doomed.extend(chain)
+    # DBOS logs every id it deletes on one line, so a first prune of a long-lived box goes in batches.
+    for i in range(0, len(doomed), _PRUNE_BATCH):
+        await DBOS.delete_workflows_async(doomed[i : i + _PRUNE_BATCH])
+    return len(doomed)
 
 
 async def cancel(job_id: str) -> None:
