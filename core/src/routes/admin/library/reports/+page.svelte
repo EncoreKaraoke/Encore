@@ -5,6 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { LibraryPage, LyricsReportRow } from '$lib/contract/admin-http';
+	import { signColourOf } from '$lib/contract';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-admin';
 	import { SEP } from '$lib/copy/sep';
@@ -103,7 +104,7 @@
 		<ul class="list" data-region="reports">
 			{#each items as r (r.id)}
 				<li data-report={r.id}>
-					<SongArt song={{ id: r.mediaId, signColour: 'pink' }} size="row" />
+					<SongArt song={{ id: r.mediaId, signColour: signColourOf(r.mediaId) }} size="row" />
 					<span class="tx">
 						<b>{c.report.title(r.title, KIND[r.kind])}</b>
 						{#if r.line}<small>{c.report.line(r.line)}</small>{/if}
