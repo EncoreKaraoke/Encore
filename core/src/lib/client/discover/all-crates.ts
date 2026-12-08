@@ -1,7 +1,6 @@
-// G-09 All crates: the pure parts (the order, the sub line, a tile's caption), so each rule is unit-tested once.
+// G-09 All crates: the pure parts (the order, a tile's caption), so each rule is unit-tested once.
 import { t } from '$lib/copy';
 import type { CrateSummary, Phase } from '$lib/contract';
-import { onlyMaker } from './discover';
 
 /** The crates with the room's live featured crate (`room.featuredCrateId`) marked, so a feature moves the tiles in
  *  place without a refetch (G-09 §7). Undefined keeps the server's own flags. */
@@ -15,13 +14,6 @@ export function crateOrder(crates: CrateSummary[], phase: Phase | null): CrateSu
 		.map((c, i) => ({ c, i }))
 		.sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
 		.map(({ c }) => c);
-}
-
-/** G-09 §8: "Hand-picked by Alex for tonight." when one person made every crate, else "Hand-picked for tonight."
- *  (DL-00-32). No featured sentence: the tile's star and "· Featured" already say it (owner rule on repeated copy). */
-export function cratesSub(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string {
-	const name = onlyMaker(crates, nameOf);
-	return name ? t.crates.sub(name) : t.crates.subNone;
 }
 
 /** "4 ready", or "4 ready · Featured" on the featured tile. */

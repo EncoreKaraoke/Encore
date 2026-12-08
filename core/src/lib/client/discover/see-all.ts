@@ -26,7 +26,7 @@ export const badFilter = (f: string | null): boolean => f !== null && f !== 'rea
 export function tagsOf(s: Pick<Song, 'state' | 'duet' | 'sung'>): TagView[] {
 	const tag = t.song.tag;
 	const out: TagView[] = [];
-	if (s.state === 'prep') out.push({ label: tag.prep, variant: 'warn', icon: 'cloud' });
+	if (s.state === 'prep') out.push({ label: tag.prep, variant: 'warn', icon: 'cloud', spoken: tag.prepLabel });
 	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert' });
 	else if (s.state === 'held') out.push({ label: tag.held, variant: 'info', icon: 'pause' });
 	if (s.duet) out.push({ label: tag.duet, variant: 'neutral', icon: 'duet' });

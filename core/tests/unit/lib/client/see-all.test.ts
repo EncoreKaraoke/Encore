@@ -24,7 +24,8 @@ test('G-07-AT-14: only `f=ready` is a filter; any other `f` is dropped before a 
 test('G-07-AT-06: a ready row carries no prep or can’t tag; prep, can’t and held say why; Duet rides along', () => {
 	const labels = (s: Pick<Song, 'state' | 'duet'>) => tagsOf(s).map((x) => x.label);
 	expect(labels({ state: 'ready', duet: false })).toEqual([]);
-	expect(labels({ state: 'prep', duet: false })).toEqual(['Needs ~2 min prep']);
+	expect(labels({ state: 'prep', duet: false })).toEqual(['2 min to get ready']);
+	expect(tagsOf({ state: 'prep', duet: false })[0]?.spoken).toBe('Takes about 2 minutes to get ready');
 	expect(labels({ state: 'cant', duet: false })).toEqual(["Can't make tonight"]);
 	expect(labels({ state: 'held', duet: true })).toEqual(['On hold', 'Duet']);
 	expect(labels({ state: 'ready', duet: true })).toEqual(['Duet']);
@@ -34,7 +35,7 @@ test('C2: "Sung 6× here" from 3 plays on the box, after why and Duet (app.js `t
 	const labels = (s: Pick<Song, 'state' | 'duet' | 'sung'>) => tagsOf(s).map((x) => x.label);
 	expect(labels({ state: 'ready', duet: false, sung: 6 })).toEqual(['Sung 6× here']);
 	expect(labels({ state: 'ready', duet: false, sung: 2 })).toEqual([]);
-	expect(labels({ state: 'prep', duet: true, sung: 5 })).toEqual(['Needs ~2 min prep', 'Duet', 'Sung 5× here']);
+	expect(labels({ state: 'prep', duet: true, sung: 5 })).toEqual(['2 min to get ready', 'Duet', 'Sung 5× here']);
 });
 
 test("a row wears the sign colour the wire gives, else the list's turn", () => {

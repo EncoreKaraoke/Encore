@@ -13,8 +13,7 @@ test('G-08-AT-07, AT-12: Edit crate is a link, locked with the lock, or waiting 
 });
 
 test('G-08-AT-06, AT-07: the by line and the locked name', () => {
-	expect(t.crate.byline).toBe('made this crate for tonight');
-	expect(t.crate.bylineNone).toBe('Made for tonight');
+	expect(t.crate.byline('Sam')).toBe("Sam's crate");
 	expect(t.crate.edit).toBe('Edit crate');
 	expect(t.crate.editLocked('Alex')).toBe('Edit crate: locked by Alex. Ask Alex');
 });

@@ -1847,8 +1847,8 @@ over it, on the load's own entry (AR-32).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
   The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
-- **The first-timer card** (no playlists, no last night) is the heart and "Keep songs you love", with no instruction
-  line: the owner's less-text default while the design answer is pending.
+- **The first-timer hint** (no playlists, no last night) is the heart and "Open a song and tap **Save to playlist**."
+  (ui-lean-2, #3548).
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".
@@ -1900,7 +1900,7 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
 - **The load awaits the crate** (D-09) after `parent()`, so a crate a guest may not see (hidden, or under 3 ready)
   answers its API's 404 as the page's own status and renders S-03. Any other failure is the error line with Try
   again. A fixture room's `?state=loading` holds it (`fixtureHolds`) for S-04's skeleton rows.
-- **The by line** is the maker's chip and "made this crate for tonight", or "Made for tonight" with no maker. Edit
+- **The by line** is "{name}'s crate" in plain text, or nothing with no maker (ui-lean-2). Edit
   crate is the page's one room control (`crates`): a link to C-13, a button with a lock that names the host when
   locked (never hidden), or disabled with "Reconnecting…" beside it offline. Its 44 px tap is padding the negative
   margins take back, so its row (its own at phone width) is the text's height, as the prototype's.
@@ -1919,7 +1919,7 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
 - **Order:** the featured crate first, then the room's phase crate, then the server's order. The room's
   `featuredCrateId` and `phase` reorder the tiles in place; there is no crate-list delta (D-09), so the list is
   fetched again when the page comes back into view a minute or more after its last fetch.
-- **Sub line:** the one maker's first name when one person made every crate, else "Hand-picked for tonight."
+- **No sub line** (ui-lean-2).
 - **A tile** pushes G-08 (`/crates/[crateId]`); Back from it returns here.
 - Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
 
@@ -2853,8 +2853,7 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   admin, "The box's admin was told.").
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
   `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
-  Discover in swap mode (`startTurnSwap`) under its own plate, "**Your turn is waiting.** Pick a ready song to sing
-  instead. You keep your spot.", and no toast (the plate says it once); the pick sends `line.swap`
+  Discover in swap mode (`startTurnSwap`) under its own plate, "**Pick a ready song instead**", and no toast (the plate says it once); the pick sends `line.swap`
   and, once it lands, replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
   here. While the failed song is on stage the Now bar says "Nobody's singing" (G-18).
 - **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`).

@@ -72,12 +72,12 @@
 	</div>
 	<div class="rows" data-parity="search/valer">
 		{#each [valerie, zutons] as s (s.id)}
-			<SongCard song={s} layout="row" showYear query="valer" onopen={open} onadd={() => {}} />
+			<SongCard song={s} layout="row" query="valer" onopen={open} onadd={() => {}} />
 		{/each}
 	</div>
 	<div class="rows" data-parity="browse/room">
 		{#each [shallow, livin, survive] as s (s.id)}
-			<SongCard song={s} layout="row" showYear onopen={open} onadd={() => {}} />
+			<SongCard song={s} layout="row" onopen={open} onadd={() => {}} />
 		{/each}
 	</div>
 
@@ -98,7 +98,6 @@
 			<SongCard
 				song={s}
 				layout="row"
-				showYear
 				added={added.includes(s.id)}
 				mine={mine.includes(s.id)}
 				onopen={open}

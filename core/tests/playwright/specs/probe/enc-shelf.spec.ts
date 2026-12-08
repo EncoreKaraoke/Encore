@@ -148,7 +148,7 @@ test('C-SHELF-01: an empty shelf renders nothing; the error line keeps a Try aga
 	await expect(page.locator('[data-state="empty"]')).toBeEmpty();
 	const err = page.locator('[data-state="error"]');
 	await expect(err.locator('[role="status"]')).toContainText("Some ideas didn't load.");
-	await expect(err).toContainText("Search and the host's crates still work.");
+	await expect(err).not.toContainText('still work');
 	const before = await page.locator('[data-state="lead-crate"] .cap .tag svg').innerHTML();
 	await err.getByRole('button', { name: 'Try again' }).focus();
 	await page.keyboard.press('Enter');

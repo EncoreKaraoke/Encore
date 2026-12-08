@@ -145,7 +145,8 @@ test('D-10: room loves is most sung, then most cheered, in the last 90 days; a f
 	const got = await discover(app);
 	// Ready tonight is never sent beside room loves; sung tonight waits for three songs.
 	expect(got.map((s) => s.id)).toEqual(['room-loves']);
-	expect(got[0]).toMatchObject({ title: 'shelf.room-loves.title', caption: 'shelf.room-loves.caption' });
+	expect(got[0]).toMatchObject({ title: 'shelf.room-loves.title' });
+	expect(got[0]).not.toHaveProperty('caption'); // R5-10: the heading says it
 	expect(ids(got[0])).toEqual(['c', 'b', 'a']);
 });
 

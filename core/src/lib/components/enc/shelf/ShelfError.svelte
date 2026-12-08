@@ -1,5 +1,5 @@
-<!-- C-SHELF-01: in place of the shelves that didn't load, the line, a quiet Try again, and what still works
-  (prototype app.js:360). The shelves that did load stay above it. -->
+<!-- C-SHELF-01: in place of the shelves that didn't load, the line and a quiet Try again (prototype app.js:374).
+  The shelves that did load stay above it. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import Button from '$lib/components/ui/button/button.svelte';
@@ -8,24 +8,15 @@
 	let { onretry }: { onretry: () => void } = $props();
 </script>
 
-<div class="err">
-	<p class="line" role="status">
-		<Alert aria-hidden="true" /><span>{t.discover.error}</span>
-		<Button variant="quiet" size="tap" onclick={onretry}>{t.state.tryAgain}</Button>
-	</p>
-	<p class="note">{t.discover.errorNote}</p>
-</div>
+<p class="line" role="status">
+	<Alert aria-hidden="true" /><span>{t.discover.error}</span>
+	<Button variant="quiet" size="tap" onclick={onretry}>{t.state.tryAgain}</Button>
+</p>
 
 <style>
-	.err {
-		display: grid;
-		gap: var(--enc-space-xs);
-	}
-	p {
+	.line {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
-	}
-	.line {
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-xs);
@@ -37,8 +28,5 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-status-error-fg);
 		flex: none;
-	}
-	.note {
-		color: var(--enc-color-text-secondary);
 	}
 </style>

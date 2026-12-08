@@ -48,7 +48,8 @@ test("G-05: Discover's shelves are the route's order over the prototype's lists,
 	// The peak's crate leads: Belters, in its own order.
 	expect(theo[0]).toMatchObject({ title: 'Belters', seeAll: true });
 	expect(ids(theo[0]!.songs).slice(0, 3)).toEqual(['total-eclipse', 'survive', 'rolling-deep']);
-	expect(theo[1]).toMatchObject({ title: 'shelf.room-loves.title', caption: 'shelf.room-loves.caption' });
+	expect(theo[1]).toMatchObject({ title: 'shelf.room-loves.title' });
+	expect(theo[1]).not.toHaveProperty('caption');
 	// Each history shelf is its See-all list, cut to the shelf's 20.
 	for (const s of theo.slice(1).filter((x) => x.songs.length))
 		expect(ids(s.songs)).toEqual(

@@ -51,10 +51,9 @@ export function listFor(src: ShelfSource, id: SeeAllShelfId): Song[] {
 	});
 }
 
-const shelf = (id: SeeAllShelfId, songs: Song[], caption = false): Shelf => ({
+const shelf = (id: SeeAllShelfId, songs: Song[]): Shelf => ({
 	id,
 	title: `shelf.${id}.title`,
-	...(caption ? { caption: `shelf.${id}.caption` } : {}),
 	songs: songs.slice(0, SHELF_MAX),
 	seeAll: true
 });
@@ -96,12 +95,12 @@ export interface ShelfLists {
  *  stands in when there is no other song shelf. */
 export function shelvesOf(l: ShelfLists): Shelf[] {
 	const out: Shelf[] = [];
-	const add = (id: SeeAllShelfId, caption = false) => {
+	const add = (id: SeeAllShelfId) => {
 		const songs = l.list(id);
-		if (songs.length >= SHELF_MIN) out.push(shelf(id, songs, caption));
+		if (songs.length >= SHELF_MIN) out.push(shelf(id, songs));
 	};
 	if (l.lead) out.push(l.lead);
-	add('room-loves', true);
+	add('room-loves');
 	add('sung-tonight');
 	if (l.hasCrates) out.push(marker('crates'));
 	if (l.hasPlaylists) out.push(marker('your-playlists'));

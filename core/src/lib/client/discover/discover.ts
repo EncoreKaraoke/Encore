@@ -1,4 +1,4 @@
-// G-05 Discover: the pure parts (the status line, last call, which shelves show, the server's songs as views), so each
+// G-05 Discover: the pure parts (last call, which shelves show, the server's songs as views), so each
 // rule is unit-tested once. The page reads the party store and hands these their inputs.
 import { t } from '$lib/copy';
 import type { CrateSummary, Phase, PlaylistSummary, Shelf, Song } from '$lib/contract';
@@ -21,23 +21,6 @@ export interface DiscoverFirst {
 	surprise: boolean;
 	/** Your first name, as the room's snapshot gives it; null when the page doesn't know you. */
 	name: string | null;
-}
-
-/** G-05 §8 `discover.status`: "8 here · Theo is singing", "you're" on your own song, both names for a duet. */
-export function statusLine(p: {
-	here: number;
-	singers: { id: string; firstName: string }[];
-	meId: string | null;
-}): string {
-	const [a, b] = p.singers;
-	if (!a) return t.discover.statusIdle(p.here);
-	const mine = p.singers.some((s) => s.id === p.meId);
-	const who = mine
-		? t.discover.whoYou
-		: b
-			? t.discover.whoTwo(a.firstName, b.firstName)
-			: t.discover.whoOne(a.firstName);
-	return t.discover.status(p.here, who);
 }
 
 /** G-05 §7: songs left tonight at last call, the one on stage counted (`app.js:375`). */

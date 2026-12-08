@@ -33,7 +33,7 @@ const base: SongView = {
 	duet: false,
 	signColour: 'orange',
 	tags: [
-		{ label: 'Needs ~2 min prep', variant: 'warn', icon: 'cloud' },
+		{ label: '2 min to get ready', variant: 'warn', icon: 'cloud', spoken: 'Takes about 2 minutes to get ready' },
 		{ label: 'Duet', variant: 'neutral', icon: 'duet' },
 		{ label: 'Sung 6× here', variant: 'neutral' }
 	]
@@ -82,10 +82,11 @@ describe('tags, marks and hooks', () => {
 	});
 
 	test('C-SONG-03: the query is marked in title and artist; C-SONG-04: the parity hooks are on the root', () => {
-		const html = card({ query: 'vale', showYear: true });
+		const html = card({ query: 'vale' });
 		expect(html).toMatch(/<mark[^>]*>Vale<\/mark>rie/);
 		expect(html).toMatch(/^\s*<div class="srow[^"]*" data-song-card="row" data-song-id="valerie">/);
-		expect(html).toContain(' · 2007');
+		// R5-15: a row carries no year.
+		expect(html).not.toContain('2007');
 		expect(card({ layout: 'tile' })).toMatch(/data-song-card="tile" data-song-id="valerie"/);
 	});
 

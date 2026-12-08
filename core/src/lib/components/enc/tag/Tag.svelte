@@ -12,12 +12,16 @@
 		label: string;
 		variant?: TagVariant;
 		icon?: Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
+		/** Read in place of `label` when the short word needs its long form ("2 min to get ready", R5-13). */
+		spoken?: string;
 	}
-	let { label, variant = 'neutral', icon: Icon }: Props = $props();
+	let { label, variant = 'neutral', icon: Icon, spoken }: Props = $props();
 </script>
 
 <span class="tag" data-variant={variant}>
-	{#if Icon}<Icon aria-hidden="true" />{/if}{label}
+	{#if Icon}<Icon aria-hidden="true" />{/if}{#if spoken}<span aria-hidden="true">{label}</span><span class="vh"
+			>{spoken}</span
+		>{:else}{label}{/if}
 </span>
 
 <style>

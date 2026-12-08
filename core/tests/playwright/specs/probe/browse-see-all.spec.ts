@@ -55,7 +55,7 @@ test.describe('previewed', () => {
 			await expect(page).toHaveURL(/\/browse\/ready\?f=ready$/);
 			await expect(ready).toHaveAttribute('aria-checked', 'true');
 			await expect(page.locator('[data-region="browse-list"]')).not.toContainText(
-				/Needs ~2 min prep|Can't make tonight/
+				/2 min to get ready|Can't make tonight/
 			);
 			// AT-11: once loaded, with reduced motion, nothing runs.
 			await page.emulateMedia({ reducedMotion: 'reduce' });
