@@ -4,6 +4,8 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom, type Surface } from '../../world/flow-room';
+import { goOffline } from '../../world/actors';
+import { en } from '$lib/copy/en';
 
 const WHO = '[data-region="duet-sheet"]';
 const INVITE = '[data-region="duet-invite"]';
@@ -107,6 +109,33 @@ test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?i
 		await expect(invite).toContainText('Islands in the Stream');
 		await expect(invite).toContainText('Priya is 4th in line, about 12 min');
 		await expect(invite.getByRole('button', { name: 'Sing with Priya' })).toBeVisible();
+	});
+});
+
+test('G-28 invite offline (#3706, lean P3): a tap on either answer says why, and answers nothing', async ({ room }) => {
+	const { guest } = await room.open('theo', {
+		guest: '/duet/islands?invite=t-priya&state=invite',
+		host: '/search',
+		tv: '/tv'
+	});
+	const page = guest.page;
+	await whileShowing(room, 'invite', async () => {
+		const invite = page.locator(INVITE);
+		const yes = invite.getByRole('button', { name: 'Sing with Priya' });
+		await expect(yes).toBeVisible();
+		await goOffline(page);
+		for (const answer of [yes, invite.getByRole('button', { name: en.duet.invite.no })]) {
+			await expect(answer).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+			await expect(answer).toHaveAccessibleDescription(en.state.conn.tapToast);
+		}
+		await expect(invite).not.toContainText(en.state.conn.wait);
+		// `force`: Playwright won't tap an aria-disabled control, which is the tap P3 answers.
+		await yes.click({ force: true });
+		await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
+		// Nothing was answered: the sheet stays, with Priya's ask.
+		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
+		await page.context().setOffline(false);
+		await expect(yes).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 	});
 });
 

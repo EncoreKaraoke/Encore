@@ -1,6 +1,6 @@
 <!-- G-28 Sing together, the invite's answer at `/duet/[mediaId]?invite=…`: who asked, the song, and when their turn
   is; Sing with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
-  turn removed, answered on your other phone) is the No invites state. Offline both wait disabled with the reason.
+  turn removed, answered on your other phone) is the No invites state. Offline both dim, and a tap says why (lean P3).
   The time left is the kit's CountdownChip; at 0:00 no answer counts as Not this time, so the sheet closes with its
   toast (core plays the turn solo and tells the inviter the same, duet-expiry.ts). -->
 <script lang="ts" module>
@@ -152,22 +152,13 @@
 </ResponsiveSheet>
 
 {#snippet footer()}
-	<Button
-		variant="primary"
-		size="action"
-		block
-		loading={answering}
-		disabled={!online || answering}
-		disabledReason={online ? undefined : t.state.conn.wait}
-		onclick={yes}><Duet aria-hidden="true" />{t.duet.invite.yes(name)}</Button
+	<!-- eslint-disable-next-line encore-c8/enc-button-props -- off only while its own Sing with is on its way (the spinner); offline's why is P3's tap -->
+	<Button variant="primary" size="action" block loading={answering} disabled={answering} offline={!online} onclick={yes}
+		><Duet aria-hidden="true" />{t.duet.invite.yes(name)}</Button
 	>
-	<Button
-		variant="quiet"
-		size="action"
-		block
-		disabled={!online || answering}
-		disabledReason={online ? undefined : t.state.conn.wait}
-		onclick={no}>{t.duet.invite.no}</Button
+	<!-- eslint-disable-next-line encore-c8/enc-button-props -- off only while Sing with beside it is on its way; offline's why is P3's tap -->
+	<Button variant="quiet" size="action" block disabled={answering} offline={!online} onclick={no}
+		>{t.duet.invite.no}</Button
 	>
 {/snippet}
 
