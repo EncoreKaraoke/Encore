@@ -501,6 +501,8 @@ const S_STOP = `${KIT_POPOVER}; and ${S_CONFIRM}`;
 const UNDER_C01 = "the page under the sheet is C-01's Room settings, whose lean copy is PR 8's";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
 const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
+const LEAN3_GAP =
+	'ui-lean-3 re-vendor: ui-lean-2 keeps the emptied note `<p>` under the tiles, so its sheet is 16 px taller; the re-vendor drops it';
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -803,7 +805,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-09 Confirm, 4 waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Confirm, nothing waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Night saved (ender)': splitKnown("#3676: the night-saved line's lean copy is the S group's", PHONES_WIDE),
-	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE)
+	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE),
+	'H-10 Sheet, none featured': splitKnown(LEAN3_GAP, ['p390', 't768', 'w1280']),
+	'H-10 Wide': splitKnown(LEAN3_GAP, ['p390', 't768', 'w1280'])
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
