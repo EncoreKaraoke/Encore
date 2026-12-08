@@ -5,11 +5,13 @@ import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE } from '$lib/server/host-key';
 import { requireAdmin } from '$lib/server/host-gate';
+import { publicOriginIsHttps } from '$lib/server/public-origin';
 
-export const DELETE: RequestHandler = async ({ cookies }) => {
+export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	getApp().hostKey.revokeAll();
-	cookies.delete(ADMIN_COOKIE, { path: '/' });
+	// The set's own `secure` (#3891): a Secure clear from a plain-HTTP origin is dropped.
+	cookies.delete(ADMIN_COOKIE, { path: '/', secure: publicOriginIsHttps(request, url) });
 	return json({ ok: true, data: { signedIn: false } });
 };

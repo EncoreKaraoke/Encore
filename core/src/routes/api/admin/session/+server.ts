@@ -38,12 +38,13 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	return json({ ok: true, data: { until: new Date(now + ADMIN_SESSION_MS).toISOString(), via: 'key' } });
 };
 
-export const DELETE: RequestHandler = async ({ cookies }) => {
+export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	// A login session has no row to revoke for this browser (D-30).
 	if (adminVia(cookies) === 'login') return fail(409, 'stale', { via: 'login' });
 	getApp().hostKey.revoke(cookies.get(ADMIN_COOKIE));
-	cookies.delete(ADMIN_COOKIE, { path: '/' });
+	// The set's own `secure` (#3891): a Secure clear from a plain-HTTP origin is dropped.
+	cookies.delete(ADMIN_COOKIE, { path: '/', secure: publicOriginIsHttps(request, url) });
 	return json({ ok: true, data: { signedIn: false } });
 };

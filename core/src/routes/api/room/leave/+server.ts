@@ -10,10 +10,13 @@ import { BAD, readBody, takeWrite } from '$lib/server/nights/http';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { leaveRoom, nightEndedFor } from '$lib/server/singers/leave';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { publicOriginIsHttps } from '$lib/server/public-origin';
 
-export const POST: RequestHandler = async ({ cookies, request }) => {
+export const POST: RequestHandler = async ({ cookies, request, url }) => {
 	try {
 		const app = getApp();
+		// The clear carries the set's own `secure` (#3891): a Secure clear from a plain-HTTP origin is dropped.
+		const clear = { path: '/', secure: publicOriginIsHttps(request, url) };
 		const token = cookies.get(SESSION_COOKIE);
 		if (!token) return apiFail(401, 'not_joined');
 		const body = await readBody(request);
@@ -21,14 +24,14 @@ export const POST: RequestHandler = async ({ cookies, request }) => {
 		const me = app.singers.bySessionToken(token);
 		// Clear with the SAME path the join set, or the delete does not apply and a reload rehydrates them.
 		if (!me) {
-			cookies.delete(SESSION_COOKIE, { path: '/' });
+			cookies.delete(SESSION_COOKIE, clear);
 			return apiOk({});
 		}
 		if (!takeWrite(me.personId ?? me.id, app.now()))
 			return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 		if (nightEndedFor(app, me)) return apiFail(410, 'room_ended');
 		leaveRoom(app, me);
-		cookies.delete(SESSION_COOKIE, { path: '/' });
+		cookies.delete(SESSION_COOKIE, clear);
 		return apiOk({});
 	} catch (err) {
 		if (isHttpError(err)) throw err;

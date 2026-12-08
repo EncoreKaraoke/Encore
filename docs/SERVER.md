@@ -891,7 +891,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
-  in `src/routes/api/room/leave/+server.ts` with a MATCHING `path`, or the delete does not apply.
+  in `src/routes/api/room/leave/+server.ts` with a MATCHING `path` and `secure`, or the delete does not apply.
+  SvelteKit's delete defaults to `secure: true` off localhost, and a browser drops a Secure clear from a plain-HTTP
+  origin, so every clear (this one, Admin's sign-outs, the device cookie's) passes `publicOriginIsHttps` (#3891).
 - **A cookie is a browser, not a tab, and a Leave ends it on the server.** The tabs of one phone share the
   cookie, so they are one singer. `POST /api/room/leave` replaces the singer's token (`endSession`), so no copy of
   the cookie resolves again, and releases every socket opened with it (`singer-sockets.ts`): each stops acting
