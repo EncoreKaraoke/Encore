@@ -204,7 +204,10 @@ for (const kind of ['js', 'css']) {
 	if (!ok) over(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
 }
 const lazyJs = sorted.filter((r) => r.lazy).reduce((n, r) => n + r.gz, 0);
-if (lazyJs) say(`lazy screens' js ${kb(lazyJs)} KB gz, fetched after the first paint: not counted`);
+if (lazyJs) {
+	say(`lazy screens' js ${kb(lazyJs)} KB gz, fetched after the first paint: not counted`);
+	say(`js everything /tv loads (counted + lazy screens) ${kb(total.js + lazyJs)} KB gz`);
+}
 /** A WebP's canvas sides from its header: VP8X (alpha, what Chromium writes), VP8L (lossless) or VP8 (lossy). */
 function webpSides(b) {
 	const kind = b.toString('ascii', 12, 16);
@@ -274,6 +277,7 @@ if (arg('--json'))
 			js: kb(total.js),
 			css: kb(total.css),
 			lazyJs: kb(lazyJs),
+			everythingJs: kb(total.js + lazyJs),
 			rows: sorted.map((r) => ({ kind: r.kind, gz: kb(r.gz), raw: kb(r.raw), file: r.file })),
 			fails
 		})

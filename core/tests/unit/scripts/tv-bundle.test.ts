@@ -338,6 +338,7 @@ test("#3799: a lazy screen's JS, and a chunk only it imports, are summed apart; 
 	expect(r.out).toMatch(/t05\.js {2}\(src\/lib\/tv\/lazy-screens\.ts; lazy screen, JS not counted\)/);
 	expect(r.out).toMatch(/card\.js {2}\(card; lazy screen, JS not counted\)/);
 	expect(r.out).toMatch(/^lazy screens' js 1\d\d\.\d KB gz, fetched after the first paint: not counted$/m);
+	expect(r.out).toMatch(/^js everything \/tv loads \(counted \+ lazy screens\) 1\d\d\.\d KB gz$/m);
 	// 110 KB of lazy screen JS, none of it counted; the shared chunk is the node's, so it stays counted.
 	expect(r.out).toMatch(/^js total 0\.\d KB gz/m);
 	expect(r.out).toMatch(/shared\.js {2}\(shared\)/);
