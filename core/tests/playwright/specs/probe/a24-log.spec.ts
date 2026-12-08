@@ -10,6 +10,7 @@ import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { t as tp } from '$lib/copy';
+import { dots } from '$lib/copy/sep';
 
 const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_FIXTURE_JOBS: '1' };
 test.use({ coreEnv: FIXTURE_JOBS });
@@ -127,6 +128,40 @@ test('A-24-AT-03: the phone frame at 390 at 130 %', async ({ world, browser }) =
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a24-log-p390.png'), fullPage: true });
 });
+
+test("A-24: the worker cell's second line groups each engine's settings and marks what was set by hand", async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser, SMALL);
+	await page.goto('/admin/metrics/bohemian');
+	const s = l.set;
+	const oom = runs(page).first().locator('tbody.att').filter({ hasText: 'CUDA out of memory' });
+	// Stage GPU picked everything, so nothing is marked; a stems step shows demucs's settings, not whisper's.
+	await expect(oom.locator('.set')).toHaveText(s.demucs([s.jobs(1), s.keptLoaded].join(', ')));
+	// A download at one job at once has no second line.
+	const download = runs(page).first().locator('tbody.att').filter({ hasText: t.admin.jobs.name.fetch });
+	await expect(download.locator('.set')).toHaveCount(0);
+});
+
+// The longest line is a lyrics step's: the kitchen laptop's, whose whisper batch was set by hand.
+for (const [name, viewport, big] of [
+	['p320', SMALL, false],
+	['p390', PHONE, true]
+] as const) {
+	test(`A-24: a lyrics step's settings line at ${name}${big ? ' at 130 %' : ''}`, async ({ world, browser }) => {
+		const page = await admin(world, browser, viewport);
+		await page.goto('/admin/metrics/girls-fun');
+		await setBigText(page, big);
+		const s = l.set;
+		const lyrics = runs(page).first().locator('tbody.att').filter({ hasText: t.admin.jobs.name.align });
+		await expect(lyrics.locator('.set')).toHaveText(
+			dots(s.vad(s.threads(4)), s.whisper(['int8', s.threads(4), s.byHand(s.batch(4))].join(', ')))
+		);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a24-lyrics-${name}.png`), fullPage: true });
+	});
+}
 
 test('A-24-AT-06: an unknown song is S-03, with the way back', async ({ world, browser }) => {
 	const page = await admin(world, browser);

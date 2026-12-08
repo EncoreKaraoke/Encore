@@ -1,16 +1,20 @@
 // D-16 (A-23): the admin's processing metrics and failure list, built on metrics.ts's rollups over the filtered
 // attempts. PURE: rows, names and the local day in; no DB, no clock.
 import {
+	attemptHandSet,
 	attemptStages,
 	capText,
+	PROFILE_SETTINGS,
 	realtimeFactor,
 	SEPARATOR_ENGINES,
 	type AttemptRow,
+	type AttemptSettings,
 	type FailurePage,
 	type JobAttempt,
 	type JobKind,
 	type Metrics,
 	type ModelStat,
+	type ProfileSetting,
 	type SongFailure,
 	type StageSplit,
 	type WorkerStat
@@ -233,19 +237,39 @@ export function adminMetrics(
 	};
 }
 
+/** The profile fields an attempt of this step used; the rest are other steps' settings. */
+function attemptSettings(a: JobAttempt, step: AttemptRow['jobType']): AttemptSettings {
+	const picked: AttemptSettings = {
+		concurrency: a.concurrency ?? undefined,
+		...(step === 'stems' ? { demucsJobs: a.demucsJobs ?? undefined, warmSeparator: a.warmSeparator ?? undefined } : {}),
+		...(step === 'align'
+			? {
+					vadThreads: a.vadThreads ?? undefined,
+					asrCompute: a.asrCompute ?? undefined,
+					asrThreads: a.asrThreads ?? undefined,
+					asrBatch: a.asrBatch ?? undefined
+				}
+			: {})
+	};
+	return Object.fromEntries(Object.entries(picked).filter(([, v]) => v !== undefined));
+}
+
 const iso = (ms: number | null) => (ms === null ? undefined : new Date(ms).toISOString());
 
 /** One attempt as `AttemptRow` (D-46). */
 export function attemptRow(a: JobAttempt, ctx: Pick<MetricsContext, 'nameOf' | 'titleOf'>): AttemptRow {
 	const align = isAlign(a.jobType);
 	const stages = attemptStages(a).map((s) => ({ name: s.stage, ms: s.ms }));
+	const step = a.jobType === 'fetch' ? 'fetch' : align ? 'align' : 'stems';
+	const settings = attemptSettings(a, step);
+	const handSet = attemptHandSet(a);
 	return {
 		id: a.id,
 		jobId: a.jobId,
 		processingId: a.processingId ?? '',
 		mediaId: a.mediaId,
 		title: ctx.titleOf(a.mediaId),
-		jobType: a.jobType === 'fetch' ? 'fetch' : align ? 'align' : 'stems',
+		jobType: step,
 		kind: a.jobType,
 		attempt: a.attempt,
 		workerId: a.workerId,
@@ -265,7 +289,9 @@ export function attemptRow(a: JobAttempt, ctx: Pick<MetricsContext, 'nameOf' | '
 		outcome: a.outcome === 'ready' ? 'ready' : a.outcome === 'abandoned' ? 'retried' : 'failed',
 		...(a.error ? { error: capText(a.error, 500) } : {}),
 		...(a.outcome === 'failed' ? { reason: classifyError(a.error) } : {}),
-		...(stages.length ? { stages } : {})
+		...(stages.length ? { stages } : {}),
+		...(Object.keys(settings).length ? { settings } : {}),
+		...(handSet ? { handSet: PROFILE_SETTINGS.filter((n): n is ProfileSetting => handSet.includes(n)) } : {})
 	};
 }
 

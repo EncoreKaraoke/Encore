@@ -2,6 +2,7 @@
 // the page only draws it (admin.js:1134-1164).
 import type { AttemptRow } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
+import { dots } from '$lib/copy/sep';
 
 export interface Run {
 	key: string;
@@ -54,6 +55,36 @@ export function runsOf(attempts: readonly AttemptRow[]): Run[] {
 /** "Stage GPU · GPU, 8 threads" (R4B-20). */
 export function workerCell(a: AttemptRow): string {
 	return t.admin.log.workerCell(a.workerName || (a.workerId ?? ''), t.admin.parts.device[a.device], a.threads);
+}
+
+/** The worker cell's second line, one group per engine: "demucs 2 jobs by hand, loaded per song", "whisper int8,
+ *  8 threads, batch 4 by hand". An unmarked value was picked; jobs at once shows only above 1, and a first-line
+ *  setting set by hand gets a short tail ("threads by hand"). Null when there is nothing to say: a download at one
+ *  job, or a worker too old to send its profile. */
+export function settingsLine(a: AttemptRow): string | null {
+	const s = t.admin.log.set;
+	const v = a.settings ?? {};
+	const hand = new Set<string>(a.handSet ?? []);
+	const mark = (text: string, name: keyof typeof v) => (hand.has(name) ? s.byHand(text) : text);
+	const group = (...p: (string | false)[]) => p.filter(Boolean).join(', ');
+	const demucs = group(
+		v.demucsJobs !== undefined && mark(s.jobs(v.demucsJobs), 'demucsJobs'),
+		v.warmSeparator !== undefined && mark(v.warmSeparator ? s.keptLoaded : s.perSong, 'warmSeparator')
+	);
+	const whisper = group(
+		v.asrCompute !== undefined && mark(v.asrCompute, 'asrCompute'),
+		v.asrThreads !== undefined && mark(s.threads(v.asrThreads), 'asrThreads'),
+		v.asrBatch !== undefined && mark(s.batch(v.asrBatch), 'asrBatch')
+	);
+	const first = a.jobType === 'fetch' ? [] : (['device', 'backend', 'threads'] as const).filter((n) => hand.has(n));
+	const parts = [
+		v.concurrency !== undefined && v.concurrency > 1 && mark(s.atOnce(v.concurrency), 'concurrency'),
+		demucs && s.demucs(demucs),
+		v.vadThreads !== undefined && mark(s.vad(s.threads(v.vadThreads)), 'vadThreads'),
+		whisper && s.whisper(whisper),
+		first.length > 0 && s.byHand(first.map((n) => s.names[n]).join(', '))
+	];
+	return parts.some(Boolean) ? dots(...parts) : null;
 }
 
 /** The model cell: a friendly name, and for lyrics the aligner's id, which the page breaks only at `_` (R4B-20). */

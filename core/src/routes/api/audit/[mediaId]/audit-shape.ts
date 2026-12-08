@@ -34,6 +34,8 @@ export interface AuditAttempt {
 		warmSeparator: string | null;
 		asrModel: string | null;
 		asrCompute: string | null;
+		asrThreads: string | null;
+		asrBatch: string | null;
 		syncMode: string | null;
 	};
 	/** Which of the worker's profile settings were set by hand; null when it did not say. */
@@ -105,6 +107,8 @@ export function toAudit(a: JobAttempt): AuditAttempt {
 			warmSeparator: a.warmSeparator == null ? null : a.warmSeparator ? 'on' : 'off',
 			asrModel: a.asrModel,
 			asrCompute: a.asrCompute,
+			asrThreads: a.asrThreads == null ? null : String(a.asrThreads),
+			asrBatch: a.asrBatch == null ? null : String(a.asrBatch),
 			syncMode: a.syncMode
 		},
 		handSet: attemptHandSet(a),

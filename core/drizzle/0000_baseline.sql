@@ -108,7 +108,9 @@ CREATE TABLE `job_attempts` (
 	`asr_compute` text,
 	`hand_set` text,
 	`vad_threads` integer,
-	`warm_separator` integer
+	`warm_separator` integer,
+	`asr_threads` integer,
+	`asr_batch` integer
 );
 --> statement-breakpoint
 CREATE INDEX `job_attempts_media_idx` ON `job_attempts` (`media_id`,`enqueued_at`);--> statement-breakpoint

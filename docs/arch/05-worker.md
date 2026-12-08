@@ -1187,7 +1187,8 @@ CTranslate2 the cores up to 4 (`ASR_THREADS_CAP`: 4 measured fastest on 32 cores
 `resolve_asr_batch` decodes 8 voice segments at once (`ASR_BATCH`, whisperx's own CLI default) where whisperx
 left alone decodes them one at a time. `ENCORE_ASR_THREADS` and `ENCORE_ASR_BATCH` override each; the boot's
 `asr compute` line prints both picks, `Hello` sends them as `asrThreads` and `asrBatch`, and `handSet` names
-either when set by hand. Core does not stamp them on attempts yet. Batch 8 against unbatched, whisperx alone
+either when set by hand. Core stamps both on every attempt (`job_attempts.asr_threads`, `asr_batch`), and A-24
+shows them on the lyrics step. Batch 8 against unbatched, whisperx alone
 on the three bench songs' separated vocals at 4 CTranslate2 and 8 torch threads, three interleaved rounds at
 load 28-44 on the 32-core box (medians): Chosen 14.1 s against 17.6 s, Fly Away 17.1 against 19.3, MAYDAY
 17.1 against 18.3, the same words per song. End to end, at load 33-40, the published words and their truth

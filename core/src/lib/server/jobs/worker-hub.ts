@@ -277,6 +277,8 @@ export function workerProfile(
 			| 'demucsJobs'
 			| 'concurrency'
 			| 'asrCompute'
+			| 'asrThreads'
+			| 'asrBatch'
 			| 'warmup'
 			| 'warmSeparator'
 			| 'handSet',
@@ -292,6 +294,8 @@ export function workerProfile(
 	if (isCount(msg.demucsJobs)) out.demucsJobs = msg.demucsJobs;
 	if (isCount(msg.concurrency)) out.concurrency = msg.concurrency;
 	if ((ASR_COMPUTE_TYPES as readonly unknown[]).includes(msg.asrCompute)) out.asrCompute = msg.asrCompute as string;
+	if (isCount(msg.asrThreads)) out.asrThreads = msg.asrThreads;
+	if (isCount(msg.asrBatch)) out.asrBatch = msg.asrBatch;
 	if (typeof msg.warmup === 'boolean') out.warmup = msg.warmup;
 	if (typeof msg.warmSeparator === 'boolean') out.warmSeparator = msg.warmSeparator;
 	// Known names only, once each and in one order, so the stored list is short and can be shown as is.
@@ -1546,6 +1550,8 @@ export class WorkerHub {
 				demucsJobs: compute.demucsJobs ?? null,
 				asrCompute: compute.asrCompute ?? null,
 				warmSeparator: compute.warmSeparator ?? null,
+				asrThreads: compute.asrThreads ?? null,
+				asrBatch: compute.asrBatch ?? null,
 				handSet: profile.handSet?.join(',') ?? null,
 				engine: params.engine ?? null,
 				model: params.model ?? null,

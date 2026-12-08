@@ -14,7 +14,7 @@
 	import { queueLine } from '$lib/admin/pulse';
 	import { dur, whenText } from '$lib/admin/format';
 	import { failSentence } from '$lib/admin/fail';
-	import { fixtureNoLog, idBreaks, modelCell, runsOf, workerCell } from '$lib/admin/song-log';
+	import { fixtureNoLog, idBreaks, modelCell, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import ErrorLine from '$lib/admin/parts/ErrorLine.svelte';
 	import StatusChip from '$lib/admin/parts/StatusChip.svelte';
@@ -137,13 +137,17 @@
 		{#each run.attempts as a (a.id)}
 			{@const m = modelCell(a)}
 			{@const chip = resultChip(a.outcome)}
+			{@const set = settingsLine(a)}
 			<tbody class="att">
 				<tr>
 					<th scope="row" class="step" data-l={col.step}>
 						<span>{jobName[a.kind]}{a.attempt > 1 ? l.try(a.attempt) : ''}</span>
 						<span class="rchip"><StatusChip {...chip} /></span>
 					</th>
-					<td class="wide" data-l={col.worker}>{workerCell(a)}</td>
+					<td class="wide" data-l={col.worker}>
+						{workerCell(a)}
+						{#if set}<br /><span class="set">{set}</span>{/if}
+					</td>
 					<td class="wide" data-l={col.model}>
 						{m.label}
 						{#if m.id}<br /><code
@@ -349,10 +353,19 @@
 		text-align: end;
 		white-space: nowrap;
 	}
+	/* A result is one word: the chip's own `anywhere` would let the table squeeze it to "Fail ed" beside a long
+	   worker cell. */
+	.log td.res :global(.tag) {
+		white-space: nowrap;
+		overflow-wrap: normal;
+	}
 	.log code {
 		font-family: var(--enc-font-family-mono);
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: normal;
+	}
+	.log .set {
+		color: var(--enc-color-text-secondary);
 	}
 	.att + .att {
 		border-block-start: var(--enc-border-hairline) solid var(--enc-color-border-subtle);

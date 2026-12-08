@@ -633,6 +633,22 @@ export const t = keepDots({
 			try: (n: number) => ` · try ${n}`,
 			workerCell: (w: string, dev: string, threads: number | null) =>
 				threads ? `${w} · ${dev}, ${threads} threads` : `${w} · ${dev}`,
+			// The worker cell's second line: the boot settings this step used, grouped per engine; a value set by hand
+			// says so where it stands, and an unmarked one was picked.
+			set: {
+				atOnce: (n: number) => `${n} at once`,
+				demucs: (parts: string) => `demucs ${parts}`,
+				jobs: (n: number) => `${n} ${n === 1 ? 'job' : 'jobs'}`,
+				keptLoaded: 'kept loaded',
+				perSong: 'loaded per song',
+				vad: (threads: string) => `voice detection ${threads}`,
+				whisper: (parts: string) => `whisper ${parts}`,
+				threads: (n: number) => `${n} ${n === 1 ? 'thread' : 'threads'}`,
+				batch: (n: number) => `batch ${n}`,
+				byHand: (s: string) => `${s} by hand`,
+				// The first line's own settings, when one was set by hand.
+				names: { device: 'device', backend: 'backend', threads: 'threads' }
+			},
 			align: (size: string, mode: string, aligner: string) => `Whisper ${size}, ${mode}, ${aligner}`,
 			forced: 'word by word',
 			lines: 'line by line',

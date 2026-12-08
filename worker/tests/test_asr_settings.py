@@ -47,3 +47,7 @@ def test_one_cache_root_for_the_zoo_and_the_other_models() -> None:
 def test_hello_carries_the_asr_threads_and_batch() -> None:
     wire = f.Hello("w", (), 1, "v", asr_threads=4, asr_batch=8).to_wire()
     assert (wire["asrThreads"], wire["asrBatch"]) == (4, 8)
+
+
+def test_a_directly_built_config_caches_under_an_absolute_root() -> None:
+    assert os.path.isabs(Config().cache_dir)

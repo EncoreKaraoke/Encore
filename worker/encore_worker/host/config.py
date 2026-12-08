@@ -150,7 +150,7 @@ class Config:
     #: Look songs up on MusicBrainz after a fetch (`ENCORE_ANNOTATE`; `0`/`false`/`no`/`off` turn it off).
     annotate: bool = True
     #: Where every downloaded model is cached: XDG_CACHE_HOME, else ~/.cache (`overrides.cache_root`).
-    cache_dir: str = ""
+    cache_dir: str = field(default_factory=lambda: overrides.cache_root({}))
     #: Load the models and fetch missing checkpoints right after the dial (`ENCORE_WARMUP`); None means
     #: `hardware.resolve_warmup` decides from the free RAM and disk.
     warmup: bool | None = None

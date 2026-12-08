@@ -49,6 +49,41 @@ const RT: Record<'gpu' | 'cpu', Record<string, number>> = {
 	cpu: { htdemucs: 0.85, htdemucs_ft: 2.6, 'bs-roformer-1297': 4.8, align: 0.32 }
 };
 const DEV: Record<string, 'gpu' | 'cpu'> = { 'stage-gpu': 'gpu', 'kitchen-laptop': 'cpu', 'old-mini': 'cpu' };
+type Profile = Pick<
+	JobAttempt,
+	'demucsJobs' | 'vadThreads' | 'asrCompute' | 'warmSeparator' | 'asrThreads' | 'asrBatch' | 'handSet'
+>;
+/** Each worker's hello profile, which the prototype has no column for (A-24's settings line): the GPU picked it all,
+ *  the laptop's owner set demucs's jobs and whisper's batch by hand, and the old mini is too old to say. */
+const PROFILES: Record<string, Profile> = {
+	'stage-gpu': {
+		demucsJobs: 1,
+		vadThreads: 8,
+		asrCompute: 'float16',
+		warmSeparator: true,
+		asrThreads: 4,
+		asrBatch: 8,
+		handSet: ''
+	},
+	'kitchen-laptop': {
+		demucsJobs: 2,
+		vadThreads: 4,
+		asrCompute: 'int8',
+		warmSeparator: false,
+		asrThreads: 4,
+		asrBatch: 4,
+		handSet: 'demucsJobs,asrBatch'
+	},
+	'old-mini': {
+		demucsJobs: null,
+		vadThreads: null,
+		asrCompute: null,
+		warmSeparator: null,
+		asrThreads: null,
+		asrBatch: null,
+		handSet: null
+	}
+};
 
 /** One attempt, and the singer it was made for (`by`, A-24's failure sentence). */
 export type FixtureAttempt = JobAttempt & { by: string | null };
@@ -160,11 +195,7 @@ export function protoJobLog(at: Moment): FixtureAttempt[] {
 				selection: null,
 				trail: null,
 				lyricsNote: null,
-				demucsJobs: null,
-				vadThreads: null,
-				asrCompute: null,
-				warmSeparator: null,
-				handSet: null,
+				...PROFILES[wid]!,
 				by: proc.by
 			});
 			if (!fail) return finished;

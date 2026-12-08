@@ -272,6 +272,24 @@ test('the voice detection threads reach every attempt and the audit, set by hand
 	expect(workerProfile({ vadThreads: 'lots' })).toEqual({});
 });
 
+test("whisper's threads and batch reach every attempt and the audit, set by hand or picked (#4048)", () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, asrThreads: 8, asrBatch: 4, handSet: ['asrBatch', 'asrThreads'] }));
+	const [a] = attempts.byMedia('m1');
+	expect([a.asrThreads, a.asrBatch, a.handSet]).toEqual([8, 4, 'asrThreads,asrBatch']);
+	const audit = toAudit(a);
+	expect([audit.models.asrThreads, audit.models.asrBatch, audit.handSet]).toEqual([
+		'8',
+		'4',
+		['asrThreads', 'asrBatch']
+	]);
+	expect(stamped('fetch', { ...GPU, asrThreads: 8, asrBatch: 4 }).asrThreads).toBeNull(); // a fetch runs no whisper
+	expect(stamped('stems', PROFILE).asrBatch).toBeNull(); // an older worker does not say
+	// Bounded like `threads`: a junk value is dropped and the worker still joins.
+	expect(workerProfile({ asrThreads: 0, asrBatch: '4' })).toEqual({});
+});
+
 test('the warm separator reaches every attempt and the audit, set by hand or picked', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

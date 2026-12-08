@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import type { AttemptRow } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
 import { t as tp } from '$lib/copy';
-import { idBreaks, modelCell, reached, runsOf, workerCell } from '$lib/admin/song-log';
+import { idBreaks, modelCell, reached, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
 import { failSentence } from '$lib/admin/fail';
 import { SEP } from '$lib/copy/sep';
 
@@ -73,6 +73,33 @@ describe('cells', () => {
 		expect(workerCell(row({ device: 'cpu', threads: null, workerName: 'Kitchen laptop' }))).toBe(
 			`Kitchen laptop${SEP}CPU`
 		);
+	});
+
+	test("the worker cell's second line: one group per engine, a hand-set value marked where it stands", () => {
+		expect(
+			settingsLine(
+				row({
+					jobType: 'align',
+					kind: 'align',
+					settings: { concurrency: 1, vadThreads: 4, asrCompute: 'int8', asrThreads: 8, asrBatch: 4 },
+					handSet: ['asrThreads', 'asrBatch']
+				})
+			)
+		).toBe(`voice detection 4 threads${SEP}whisper int8, 8 threads by hand, batch 4 by hand`);
+		expect(settingsLine(row({ settings: { demucsJobs: 1, warmSeparator: true }, handSet: [] }))).toBe(
+			'demucs 1 job, kept loaded'
+		);
+		expect(
+			settingsLine(row({ settings: { concurrency: 2, demucsJobs: 2, warmSeparator: false }, handSet: ['demucsJobs'] }))
+		).toBe(`2 at once${SEP}demucs 2 jobs by hand, loaded per song`);
+		// The first line's threads set by hand get a short tail; a download says nothing of them, or of one job at once.
+		const hand: AttemptRow['handSet'] = ['threads', 'asrBatch'];
+		expect(settingsLine(row({ settings: { demucsJobs: 1 }, handSet: hand }))).toBe(`demucs 1 job${SEP}threads by hand`);
+		expect(
+			settingsLine(row({ jobType: 'fetch', kind: 'fetch', settings: { concurrency: 1 }, handSet: hand }))
+		).toBeNull();
+		// A worker too old to say: no second line.
+		expect(settingsLine(row())).toBeNull();
 	});
 
 	test('the model cell: the stem model, the lyrics reader with the aligner id, the download source', () => {

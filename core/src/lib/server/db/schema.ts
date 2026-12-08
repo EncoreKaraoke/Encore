@@ -564,7 +564,10 @@ export const jobAttempts = sqliteTable(
 		asrCompute: text('asr_compute'),
 		handSet: text('hand_set'),
 		vadThreads: integer('vad_threads'),
-		warmSeparator: integer('warm_separator', { mode: 'boolean' })
+		warmSeparator: integer('warm_separator', { mode: 'boolean' }),
+		// whisper's CTranslate2 threads and how many voice segments it decodes at once (#3831, #3899).
+		asrThreads: integer('asr_threads'),
+		asrBatch: integer('asr_batch')
 	},
 	(t) => ({
 		byMedia: index('job_attempts_media_idx').on(t.mediaId, t.enqueuedAt),

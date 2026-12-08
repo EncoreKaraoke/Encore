@@ -1041,6 +1041,12 @@ once on open and again when a queue job for the song leaves the admin store's qu
   runs. The log holds finished attempts only; the Now banner says what is running.
 - **Layout:** under 44em each attempt is a card (the step and result chip on one row, Worker and Model full rows,
   Waited and Took side by side, the error full width). From 44em it is a table per run. A model id breaks only at `_`.
+- **Worker cell:** the worker, device and threads, then a muted line (`settingsLine`) of the boot settings that step
+  used, from the attempt's stamped hello profile (`AttemptRow.settings`: jobs at once on every step, demucs's on
+  stems, whisper's and voice detection's on lyrics), one group per engine ("whisper int8, 4 threads, batch 4 by
+  hand"). A value in `handSet` says "by hand" where it stands, and an unmarked one was picked. Jobs at once shows only
+  above 1, and a hand-set device, backend or threads gets a short tail. A download at one job, or an attempt from a
+  worker too old to say, has no second line.
 - **Couldn't be made:** `failSentence` (`src/lib/admin/fail.ts`). A-06's Needs you item is the shorter `failLine`
   ("{Job} on {worker}: {reason} · {singer} kept their spot"), until this page's own lean pass. The server
   names that run's first failure, not the hung retries after it.
