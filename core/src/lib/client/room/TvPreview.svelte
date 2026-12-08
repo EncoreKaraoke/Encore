@@ -72,6 +72,7 @@
 		   so a chip laid over them covered the first line at 320 and at 130 %. The lines centre in what is left. */
 		display: grid;
 		grid-template-rows: auto 1fr;
+		row-gap: 1.5cqi;
 		place-items: center;
 		border: var(--enc-border-tube) solid var(--enc-color-room-tv-bezel);
 		background:
