@@ -18,7 +18,7 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
-	import { CRATES_STALE_MS, crateCaption, crateOrder, cratesSub, withFeatured } from './all-crates';
+	import { CRATES_STALE_MS, crateCaption, crateOrder, withFeatured } from './all-crates';
 
 	let { crates }: { crates: Promise<CrateSummary[] | null> } = $props();
 
@@ -54,7 +54,6 @@
 	const shown = $derived(
 		list ? crateOrder(withFeatured(list, party.room?.featuredCrateId), party.room?.phase ?? null) : []
 	);
-	const sub = $derived(cratesSub(shown, (id) => party.people.get(id)?.firstName));
 	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
 
 	// Back: the entry before when it is the app's own, else Discover in its place (G-09 §6).
@@ -85,7 +84,7 @@
 				>
 			</div>
 		{:else if shown.length}
-			<p class="sub">{sub}</p>
+			<!-- R5-17: no sub line; each tile carries the maker's mark, and the featured one its star and "· Featured". -->
 			<ul class="btiles" data-region="crates-grid">
 				{#each shown as crate, i (crate.id)}
 					<li>
@@ -101,7 +100,7 @@
 			</ul>
 		{:else}
 			<div data-region="crates-empty">
-				<EmptyCard title={t.crates.empty.title} body={t.crates.empty.body}>
+				<EmptyCard title={t.crates.empty.title}>
 					{#snippet actions()}
 						<Button variant="primary" size="tap" href={resolve('/search')}
 							><Search aria-hidden="true" />{t.crates.empty.action}</Button
@@ -135,12 +134,6 @@
 		font-size: var(--enc-font-size-page-title);
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
-	}
-	/* Pulled up under the title (G-09 §3.2). */
-	.sub {
-		margin: calc(var(--enc-space-md) * -1) 0 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* Two across at 390; one a row once two no longer fit, at 130 % text too (G-09 §3.3, auto-fill). */
 	.btiles {

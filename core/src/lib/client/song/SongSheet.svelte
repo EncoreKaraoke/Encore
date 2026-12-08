@@ -23,7 +23,9 @@
 	import Cloud from '$lib/components/enc/icons/Cloud.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import More from '$lib/components/enc/icons/More.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import RowMenu from '$lib/components/enc/line-row/RowMenu.svelte';
 	import { rowViewOf, tagsOf } from '$lib/client/discover/see-all';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { swapIn, swapping } from '$lib/client/songs/swap.svelte';
@@ -78,8 +80,23 @@
 		})()
 	);
 	const view = $derived(song ? rowViewOf(song, 0) : null);
-	const tags = $derived(song ? tagsOf(song).slice(0, 3) : []);
+	// R5-19: the cant plate says it, so the sheet draws no "Can't make tonight" tag above it.
+	const tags = $derived(
+		song
+			? tagsOf(song)
+					.filter((g) => g.label !== t.song.tag.cant)
+					.slice(0, 3)
+			: []
+	);
 	const TAG_ICONS = { cloud: Cloud, alert: AlertIcon, pause: Pause, duet: Duet } as const;
+	// R5-18: Report a lyrics problem waits in the head's ⋯ menu (C6 RowMenu), not in the body.
+	let menuOpen = $state(false);
+	let moreBtn = $state<HTMLButtonElement | null>(null);
+	const cantTitleId = $props.id();
+	function closeMenu(): void {
+		menuOpen = false;
+		moreBtn?.focus();
+	}
 
 	const adder = new AddSong();
 	const myPick = $derived.by(() => {
@@ -143,6 +160,19 @@
 	{#snippet lead()}
 		{#if view}<span class="art"><SongArt song={view} size="row" /></span>{/if}
 	{/snippet}
+	{#snippet more()}
+		{#if song && song.state !== 'cant'}
+			<button
+				type="button"
+				class="x"
+				bind:this={moreBtn}
+				aria-label={t.song.more(song.title)}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onclick={() => (menuOpen ? closeMenu() : (menuOpen = true))}><More aria-hidden="true" /></button
+			>
+		{/if}
+	{/snippet}
 
 	<Loading pending={detail === undefined} label={t.state.loading.generic} shape="rows" count={1} sub={false}>
 		{#if detail === null}
@@ -152,19 +182,35 @@
 			</div>
 		{:else if song}
 			<div class="stack">
-				<!-- The tags row stays with none in it, as app.js `OV.sheet` draws it: Report keeps its place. -->
+				{#if menuOpen && song.state !== 'cant'}
+					<div class="menu">
+						<RowMenu
+							label={song.title}
+							items={[
+								{
+									label: t.song.report.open,
+									icon: AlertIcon,
+									onselect: () => swapSheet(`/song/${encodeURIComponent(id)}/report`, 'report', id)
+								}
+							]}
+							onclose={closeMenu}
+						/>
+					</div>
+				{/if}
+				<!-- The tags row stays with none in it, as app.js `OV.sheet` draws it. -->
 				<div class="tags">
 					{#each tags as tag (tag.label)}<Tag
 							label={tag.label}
 							variant={tag.variant}
 							icon={tag.icon ? TAG_ICONS[tag.icon as keyof typeof TAG_ICONS] : undefined}
+							spoken={tag.spoken}
 						/>{/each}
 				</div>
 				{#if song.state === 'cant'}
 					<Alert variant="error" data-plate="cant">
 						<AlertIcon aria-hidden="true" />
-						<AlertTitle>{t.song.cant.title}</AlertTitle>
-						<AlertDescription>{t.song.cant.body(detail?.alternativesFrom ?? 'shelf')}</AlertDescription>
+						<AlertTitle id={cantTitleId}>{t.song.cant.title}</AlertTitle>
+						<AlertDescription>{t.song.cant.body}</AlertDescription>
 					</Alert>
 					{#if detail?.alternatives?.length}
 						<ul class="rows">
@@ -173,7 +219,6 @@
 									<SongCard
 										song={alt}
 										layout="row"
-										showYear
 										added={adder.added.has(alt.id)}
 										mine={adder.mine.has(alt.id)}
 										onopen={() => openSongSheet(alt.id, true)}
@@ -184,15 +229,6 @@
 							{/each}
 						</ul>
 					{/if}
-				{:else}
-					<!-- §3: Report sits in the body, quiet and the body's width, as the prototype's `.sbody` column stretches it; a
-				  song that can't be made has no lyrics to report. -->
-					<Button
-						variant="quiet"
-						size="mini"
-						onclick={() => swapSheet(`/song/${encodeURIComponent(id)}/report`, 'report', id)}
-						><AlertIcon aria-hidden="true" />{t.song.report.open}</Button
-					>
 				{/if}
 			</div>
 		{/if}
@@ -218,12 +254,10 @@
 				><Queue aria-hidden="true" />{t.song.seeLine}</Button
 			>
 		{:else if primary === 'cant'}
-			<!-- The reason sits centred under its button (app.css `.reason`). -->
-			<div class="cant">
-				<Button variant="primary" size="action" block disabled disabledReason={t.song.cantReason}
-					><Plus aria-hidden="true" />{t.song.cantAdd}</Button
-				>
-			</div>
+			<!-- eslint-disable-next-line encore-c8/enc-button-props -- R5-21: the plate above is the reason, linked by aria-describedby -->
+			<Button variant="primary" size="action" block disabled aria-describedby={cantTitleId}
+				><Plus aria-hidden="true" />{t.song.cantAdd}</Button
+			>
 		{/if}
 		{#if !swapFor && song}
 			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and G-28's
@@ -318,11 +352,13 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-label);
 	}
-	.cant {
-		display: grid;
-		gap: var(--enc-space-xs);
-		text-align: center;
-		text-wrap: pretty;
+	/* The prototype's `.menu` in the body, pushed to the right edge under ⋯ (`margin-left: auto`). */
+	.menu {
+		display: flex;
+		justify-content: flex-end;
+	}
+	.menu :global(.menu) {
+		margin: 0;
 	}
 	/* §3's twin row (app.css `.twin`): side by side, one per row once they don't fit (320 at 130 %). */
 	.twin {

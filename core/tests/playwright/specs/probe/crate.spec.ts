@@ -40,8 +40,7 @@ test.describe('previewed', () => {
 		test.setTimeout(180_000);
 		const { worker, page, id } = await crate(world, 'Sam');
 		await expect(page.getByRole('heading', { level: 2 })).toHaveText('Belters');
-		await expect(by(page)).toContainText('Alex');
-		await expect(by(page)).toContainText('made this crate for tonight');
+		await expect(by(page)).toContainText("Alex's crate");
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toHaveAttribute('href', `/room/crates/${id}`);
 		await expect(page.getByRole('radio', { name: 'All 3' })).toHaveAttribute('aria-checked', 'true');
 

@@ -82,6 +82,8 @@ export interface TagView {
 	label: string;
 	variant: 'neutral' | 'warn' | 'no' | 'ok' | 'info' | 'host';
 	icon?: string;
+	/** Tag's `spoken`: the long form a screen reader hears (R5-13). */
+	spoken?: string;
 }
 
 export interface SongView {

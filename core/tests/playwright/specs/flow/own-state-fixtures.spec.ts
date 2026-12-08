@@ -29,7 +29,6 @@ test("G-05-AT-08: ideas-error is Discover's error line with Try again and what s
 	await page.goto('/?at=arrive&state=joined,ideas-error');
 	await expect(page.getByRole('status').filter({ hasText: en.discover.error })).toBeVisible();
 	await expect(page.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
-	await expect(page.getByText(en.discover.errorNote)).toBeVisible();
 	await expect(page.locator('[data-shelf]')).toHaveCount(0);
 	await expect(page.locator('[data-region="playlists"]')).toHaveCount(0);
 });

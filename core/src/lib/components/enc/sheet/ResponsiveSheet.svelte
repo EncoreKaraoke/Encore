@@ -24,6 +24,8 @@
 		back?: { label: string; onclick: () => void };
 		/** Drawn inside the title after its text, e.g. the Room sheet's HOST tag (H-05). */
 		tag?: Snippet;
+		/** A head button before the ×, drawn as it is, e.g. G-10's ⋯ More (R5-18). */
+		more?: Snippet;
 		footer?: Snippet;
 		children: Snippet;
 		onclose?: () => void;
@@ -42,6 +44,7 @@
 		wideLead = false,
 		back,
 		tag,
+		more,
 		footer,
 		children,
 		onclose,
@@ -102,6 +105,7 @@
 				><Back aria-hidden="true" /></button
 			>
 		{:else if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
+		{@render more?.()}
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->

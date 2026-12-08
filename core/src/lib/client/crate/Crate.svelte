@@ -1,6 +1,5 @@
 <!-- G-08 Crate: one hand-made collection as a list with Add on every song. G-07's page with a by line in place of its
-  sub line: the top row (Back, the crate's name, Search), the maker's chip, "made this crate for tonight" and Edit
-  crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
+  sub line: the top row (Back, the crate's name, Search), "Alex's crate" and Edit crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
   Back with no in-app entry goes to Discover. shortcut: a banned song's popup is G-06's; the tablet and wide layouts
   are phase 5. -->
@@ -19,7 +18,6 @@
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
-	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
@@ -150,12 +148,7 @@
 			</div>
 		{:else if data}
 			<div class="by" data-region="crate-by">
-				{#if maker}
-					<SingerChip person={maker} size="md" showHost={maker.isHost} truncate />
-					<span class="sub">{t.crate.byline}</span>
-				{:else}
-					<span class="sub">{t.crate.bylineNone}</span>
-				{/if}
+				{#if maker}<span class="sub">{t.crate.byline(maker.firstName)}</span>{/if}
 				{#if edit === 'link'}
 					<!-- shortcut: C-13's page isn't a route yet, so resolve() can't type it. -->
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -192,7 +185,6 @@
 							<SongCard
 								song={song}
 								layout="row"
-								showYear
 								added={added.has(song.id)}
 								mine={mine.has(song.id)}
 								onopen={(id) => openSongSheet(id)}
@@ -204,7 +196,7 @@
 				</ul>
 			{:else}
 				<div data-region="browse-empty">
-					<EmptyCard icon={Music} title={t.browse.noneReady.title} body={t.browse.noneReady.body}>
+					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
 						{#snippet actions()}
 							<Button variant="primary" size="tap" onclick={() => show('all')}>{t.browse.noneReady.action}</Button>
 						{/snippet}
@@ -259,7 +251,7 @@
 			font-size: var(--enc-font-size-phone-display);
 		}
 	}
-	/* The by line, pulled up `space.md` under the title (§3.2); at 320 it wraps chip, then the words, then the link. */
+	/* The by line, pulled up `space.md` under the title (§3.2); at 320 the link wraps under the words. */
 	.by {
 		display: flex;
 		flex-wrap: wrap;

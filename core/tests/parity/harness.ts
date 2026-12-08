@@ -84,8 +84,20 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
 
 /** The lean copy pass (#3548): the pairs whose prototype side loads from design-lean/ (ui-lean-2), by screen or by
  *  `<screen> <name>`. Each group PR adds its screens with its copy; a pair that draws two groups (a sheet over a
- *  page) joins with the later one. Empty until then, so every pair compares against design/. */
-export const LEAN: ReadonlySet<string> = new Set<string>([]);
+ *  page) joins with the later one. Every other pair compares against design/. */
+export const LEAN: ReadonlySet<string> = new Set<string>([
+	// PR 3, Find.
+	'G-05',
+	'G-06',
+	'G-07',
+	'G-08',
+	'G-09',
+	'G-10',
+	'G-11',
+	// They end on Discover under its swap plate, which is Find's copy.
+	'G-21 Swap flow',
+	'G-25 Discover turn-swap plate'
+]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
 /** The prototype's path on the parity server: the lean tree is served under /lean/ (serve.ts `LEAN_PREFIX`). */

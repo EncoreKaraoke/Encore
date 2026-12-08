@@ -64,7 +64,7 @@ test('G-25 §6: Pick another song pushes Discover in swap mode, and Back returns
 		await page.locator(FAILED).getByRole('button', { name: 'Pick another song' }).click();
 		await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
 		// The plate says it once; no toast repeats it (less text).
-		await expect(page.locator('[data-region="swap-plate"]')).toContainText('Your turn is waiting.');
+		await expect(page.locator('[data-region="swap-plate"]')).toContainText('Pick a ready song instead');
 		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 		await page.goBack();
 		await page.waitForURL((u) => u.pathname === '/turn', { timeout: 15_000 });

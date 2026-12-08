@@ -189,7 +189,6 @@
 							<SongCard
 								song={song}
 								layout="row"
-								showYear
 								added={added.has(song.id)}
 								mine={mine.has(song.id)}
 								onopen={(id) => openSongSheet(id)}
@@ -205,7 +204,7 @@
 				{/if}
 			{:else if f === 'ready' && head.total > 0}
 				<div data-region="browse-empty">
-					<EmptyCard icon={Music} title={t.browse.noneReady.title} body={t.browse.noneReady.body}>
+					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
 						{#snippet actions()}
 							<Button variant="primary" size="tap" onclick={() => show('all')}>{t.browse.noneReady.action}</Button>
 						{/snippet}
@@ -213,7 +212,7 @@
 				</div>
 			{:else}
 				<div data-region="browse-empty">
-					<EmptyCard icon={Music} title={t.browse.empty.title} body={t.browse.empty.body}>
+					<EmptyCard icon={Music} title={t.browse.empty.title}>
 						{#snippet actions()}
 							<Button variant="primary" size="tap" href={resolve('/search')}>{t.browse.empty.search}</Button>
 							<Button variant="quiet" size="tap" onclick={back}>{t.browse.empty.back}</Button>

@@ -32,7 +32,6 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
-	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
@@ -51,7 +50,6 @@
 		moreCratesTitle,
 		shownSongs,
 		songsLeft,
-		statusLine,
 		type DiscoverFirst,
 		type DiscoverLists
 	} from './discover';
@@ -131,14 +129,8 @@
 	const banner = $derived(ownBanner());
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const name = $derived(me?.firstName || first.name || d.friend);
-	const singers = $derived(
-		party.now
-			? [party.now.singer, party.now.partner]
-					.filter((p) => !!p)
-					.map((p) => ({ id: p.singerId, firstName: party.people.get(p.singerId)?.firstName ?? '' }))
-			: []
-	);
-	const status = $derived(statusLine({ here: party.here.length, singers, meId: party.me?.singerId ?? null }));
+	// R5-11: who is singing is on the Now bar, so the line only counts the room.
+	const status = $derived(d.status(party.here.length));
 	const phase = $derived(party.room?.phase ?? first.phase);
 	const left = $derived(songsLeft(party.lineOrder.length, !!party.now));
 	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
@@ -290,9 +282,9 @@
 					<div class="plate" role="status" data-region="swap-plate">
 						<Restart aria-hidden="true" />
 						{#if swapping.at.fromTurn}
-							<p><b>{d.turnSwapPlateLead}</b>{d.turnSwapPlateEnd}</p>
+							<p><b>{d.turnSwapPlate}</b></p>
 						{:else}
-							<p>{d.swapPlateLead}<b>{swapping.at.title}</b>{d.swapPlateEnd}</p>
+							<p>{d.swapPlateLead}<b>{swapping.at.title}</b></p>
 						{/if}
 						<button type="button" class="lnk" onclick={cancelPlate}>{t.state.cancel}</button>
 					</div>
@@ -325,13 +317,7 @@
 								id={shelf.id}
 								title={copy?.title ?? shelf.title}
 								caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
-								captionIcon={shelf.id === 'room-loves'
-									? Clap
-									: isLead
-										? lead && !lead.featured
-											? Host
-											: Star
-										: undefined}
+								captionIcon={isLead ? (lead && !lead.featured ? Host : Star) : undefined}
 								songs={shownSongs(shelf).map(tileViewOf)}
 								seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 								layout={shelfLayout}
@@ -370,9 +356,9 @@
 					{/if}
 
 					{#if isFirstTimer(loaded)}
-						<!-- shortcut: the owner's less-text default on a pending design answer: the saving icon and four words, no
-					  instruction line. -->
-						<p class="hint" data-region="discover-hint"><Heart aria-hidden="true" />{d.hint}</p>
+						<p class="hint" data-region="discover-hint">
+							<Heart aria-hidden="true" /><span>{d.hintLead}<b>{t.song.saveTo}</b>{d.hintEnd}</span>
+						</p>
 					{/if}
 				{/if}
 			{/if}

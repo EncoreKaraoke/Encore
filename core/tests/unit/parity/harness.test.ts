@@ -106,11 +106,13 @@ describe('the lean copy (#3548)', () => {
 			expect(get(p).status).toBe(404);
 	});
 
-	test('no pair is lean yet, so every prototype path is the pinned one', () => {
-		expect(LEAN.size).toBe(0);
-		const pair = { screen: 'G-13', name: 'default', proto: 'prototypes/app/client/index.html#playlist/pl-road' };
-		expect(isLean(pair)).toBe(false);
-		expect(protoPath(pair)).toBe(pair.proto);
+	test('a lean pair loads its prototype from /lean/, by screen or by name; any other stays on the pinned copy', () => {
+		const pinned = { screen: 'G-13', name: 'default', proto: 'prototypes/app/client/index.html#playlist/pl-road' };
+		expect(isLean(pinned)).toBe(false);
+		expect(protoPath(pinned)).toBe(pinned.proto);
+		const find = { screen: 'G-06', name: 'No match', proto: 'prototypes/app/client/index.html#search/zzpop' };
+		expect(LEAN.has('G-06')).toBe(true);
+		expect(protoPath(find)).toBe(`lean/${find.proto}`);
 	});
 });
 

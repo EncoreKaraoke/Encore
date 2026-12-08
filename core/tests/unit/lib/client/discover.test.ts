@@ -9,21 +9,11 @@ import {
 	moreCratesTitle,
 	shownSongs,
 	songsLeft,
-	songViewOf,
-	statusLine
+	songViewOf
 } from '$lib/client/discover/discover';
 import { tileViewOf } from '$lib/client/discover/see-all';
 
 // ENC-DISC-105 (G-05 §5, §7, §8): Discover's pure parts.
-
-test('G-05-AT-11: the status line names who sings, "you’re" on your own song, both for a duet, idle when nobody', () => {
-	const theo = { id: 's-theo', firstName: 'Theo' };
-	const mina = { id: 's-mina', firstName: 'Mina' };
-	expect(statusLine({ here: 8, singers: [theo], meId: 's-sam' })).toBe('8 here · Theo is singing');
-	expect(statusLine({ here: 8, singers: [theo, mina], meId: 's-sam' })).toBe('8 here · Theo and Mina are singing');
-	expect(statusLine({ here: 8, singers: [theo, mina], meId: 's-mina' })).toBe('8 here · you’re singing');
-	expect(statusLine({ here: 3, singers: [], meId: 's-sam' })).toBe('3 here · next song soon');
-});
 
 test('G-05-AT-10: last call counts the line and the song on stage', () => {
 	expect(songsLeft(0, true)).toBe(1);
@@ -116,7 +106,7 @@ test("a shelf's tile: the song's own sign colour when the server sends one, else
 	expect(tileViewOf({ ...a!, signColour: 'lilac' }, 0).signColour).toBe('lilac');
 	expect(tileViewOf(b!, 1).signColour).toBe('cyan');
 	expect(tileViewOf({ ...a!, state: 'prep' }, 0).tags).toEqual([
-		{ label: 'Needs ~2 min prep', variant: 'warn', icon: 'cloud' }
+		{ label: '2 min to get ready', variant: 'warn', icon: 'cloud', spoken: 'Takes about 2 minutes to get ready' }
 	]);
 	expect(tileViewOf(a!, 0).tags).toEqual([]);
 });

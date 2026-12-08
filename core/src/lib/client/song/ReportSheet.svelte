@@ -95,9 +95,8 @@
 		{#if outcome === 'sent'}
 			<Alert variant="ok" role="status" data-plate="sent">
 				<Check aria-hidden="true" />
-				<AlertDescription><b>{r.sentLead}</b>{r.sentPlate}</AlertDescription>
+				<AlertDescription><b>{r.sentLead}</b></AlertDescription>
 			</Alert>
-			<p class="small">{r.sentNote}</p>
 		{:else}
 			<p class="intro">{r.intro}</p>
 			<div class="picks" role="radiogroup" aria-label={r.group} bind:this={group} tabindex="-1" onkeydown={onKey}>
@@ -124,9 +123,7 @@
 					maxlength="140"
 					rows="2"
 					placeholder={r.notePlaceholder}
-					aria-describedby={`${noteId}-help`}
 					readonly={sending}></textarea>
-				<p id={`${noteId}-help`} class="small">{r.noteHelp}</p>
 			</div>
 			{#if outcome === 'failed'}
 				<Alert variant="error" role="alert" data-plate="failed">
@@ -179,13 +176,9 @@
 		text-align: center;
 		text-wrap: pretty;
 	}
-	.intro,
-	.small {
+	.intro {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
-	}
-	.small {
-		font-size: var(--enc-font-size-phone-small);
 	}
 	.picks {
 		display: grid;

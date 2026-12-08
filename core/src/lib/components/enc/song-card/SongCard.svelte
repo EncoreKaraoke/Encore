@@ -32,15 +32,13 @@
 		layout: 'tile' | 'row';
 		added?: boolean;
 		mine?: boolean;
-		/** Rows in lists show " · {year}" after the artist. */
-		showYear?: boolean;
 		/** Search: the matched letters, drawn as <mark> (C-SONG-03). */
 		query?: string;
 		onopen: (id: SongId) => void;
 		onadd: (id: SongId) => Promise<void> | void;
 		onmine?: (id: SongId) => void;
 	}
-	let { song, layout, added, mine, showYear = false, query = '', onopen, onadd, onmine }: Props = $props();
+	let { song, layout, added, mine, query = '', onopen, onadd, onmine }: Props = $props();
 
 	// A tile shows one tag, and only for a song that isn't ready; a row shows up to two (app.js tagsFor).
 	const tags = $derived(
@@ -63,6 +61,7 @@
 			label={tag.label}
 			variant={tag.variant}
 			icon={tag.icon ? TAG_ICONS[tag.icon] : undefined}
+			spoken={tag.spoken}
 		/>{/each}
 {/snippet}
 
@@ -86,10 +85,8 @@
 			>
 			<span class="tx">
 				<b>{@render marked(song.title)}</b>
-				<span class="ar"
-					>{@render marked(song.artist)}{#if showYear && song.year}<span class="yr">{` · ${song.year}`}</span
-						>{/if}</span
-				>
+				<!-- R5-15: the year stays on the Song sheet, not in list rows. -->
+				<span class="ar">{@render marked(song.artist)}</span>
 				<span class="tags">{@render tagList()}</span>
 			</span>
 		</button>
@@ -98,15 +95,6 @@
 {/if}
 
 <style>
-	/* A narrow phone, or 130 % text (G-35's `data-text`), folds a row's year away (the prototype's `.srow .yr` under `html.bigtext` and 22.5em). */
-	@media (width <= 22.5em) {
-		.srow .yr {
-			display: none;
-		}
-	}
-	:global(html[data-text='130']) .srow .yr {
-		display: none;
-	}
 	/* The prototype's body text, which its cards inherit (app.css `body`); a card brings it wherever it is placed. */
 	.tile,
 	.srow {

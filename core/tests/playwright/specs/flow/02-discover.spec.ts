@@ -63,7 +63,7 @@ test('flow 02, Discover is home: songs before anyone types, the featured crate f
 	await expect(sam.locator(`${SHELF} [data-song-card="tile"]`)).toHaveCount(3);
 	await expect(sam.getByRole('button', { name: d.surpriseLabel })).toBeVisible();
 	// First time here: no playlists, no last time; the hint in their place.
-	await expect(sam.locator('[data-region="discover-hint"]')).toHaveText(d.hint);
+	await expect(sam.locator('[data-region="discover-hint"]')).toHaveText(`${d.hintLead}${en.song.saveTo}${d.hintEnd}`);
 	await expect(sam.locator('[data-shelf="you-sang-last-time"], [data-shelf="your-playlists"]')).toHaveCount(0);
 	// The host features a crate: it leads, saying who picked it.
 	const id = await makeCrate(world, sam, 'Bangers', READY);
@@ -128,7 +128,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	await tiles.getByRole('link', { name: /Belters/ }).click();
 	await expectScreen(sam, 'G-08');
 	await expect(sam.getByRole('heading', { level: 2 })).toHaveText('Belters');
-	await expect(sam.locator('[data-region="crate-by"]')).toContainText(en.crate.byline);
+	await expect(sam.locator('[data-region="crate-by"]')).toContainText(en.crate.byline('Sam'));
 	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).click();
 	await expect(sam.getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });
 	await sam.goBack();
@@ -210,7 +210,7 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	}).toPass({ timeout: 60_000 });
 	await expectScreen(sam, 'G-10');
 	await expect(plate).toContainText(en.song.cant.title);
-	await expect(plate).toContainText(en.song.cant.body('crate'));
+	await expect(plate).toContainText(en.song.cant.body);
 	await expect(sam.locator(SHEET).getByRole('button', { name: en.song.cantAdd })).toBeDisabled();
 	// Three ready songs in its place, each with its own Add.
 	const alts = sam.locator(`${SHEET} .rows [data-song-card]`);

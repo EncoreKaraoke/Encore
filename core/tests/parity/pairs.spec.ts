@@ -386,7 +386,7 @@ const C13_CONFIRM =
 	'C-13 rows are the C6 LineRow; the title is the spec\'s "Delete this crate?" where the prototype names the crate, ' +
 	UNDO_IN_TOAST;
 // At the phones the sheet sits low over G-13, so the list above it shows: Zombie (`prep`) has the spec's warn tag
-// (G-13 §4 "Needs ~2 min prep") where the prototype's row has none. Wide, the dialog's diff is under the bar.
+// (G-13 §4's prep tag) where the prototype's row has none. Wide, the dialog's diff is under the bar.
 const G17_CONFIRM = `G-13's rows under the confirm carry the spec's prep tag on Zombie, ${UNDO_IN_TOAST} (#2709)`;
 const HANDTO_SHEET =
 	"a cold `#handto` doesn't make the prototype's Sam host, so its header has no HOST badge; and the picks sit ~3 px higher, their chips at C7's md size";
@@ -453,7 +453,6 @@ const BAR_FIRST =
 	"the wide Now bar names the singer and who's next by first name ('Anne-Marie', 'Bartholomew'); the prototype's by full name, so its middle stacks";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
-const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
@@ -590,12 +589,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
 		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
 	},
-	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
-	// :290), and at 390 the status line wraps, moving its page 30 px down (at 320 the line drops the name).
-	'G-05 Packed': {
-		p390: "the app names the singer by first name; the prototype's whole name wraps the status line",
-		w1024: STRIP_NEXT_NAME
-	},
+	// Less text beats the prototype: its pill prints the singer's whole name (`person(…).name`, app.js :290).
+	'G-05 Packed': { w1024: STRIP_NEXT_NAME },
 	// The nightly matrix's 1024 (#2141): the same in the strip, on every page under it.
 	'G-12 packed': { w1024: STRIP_NEXT_NAME },
 	'G-13 late, packed 2': { w1024: STRIP_NEXT_NAME },
@@ -677,10 +672,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-05 Host locked Skip (crates open)': {
 		p320: "the prototype's You're next pill is 36 px taller at 320 (G-18's pairs)"
 	},
-	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
-	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
-	'G-06 A result already in your songs': { p320: ADDED_3215 },
-	"G-10 Can't make tonight": { w1440: G10_CENTRED },
+	// The lean rows are shorter (no year, no prep tag under Not ready yet), so at 390 the can't row's tag reaches
+	// under the Now bar, whose handle inset (#3295) starts it 18 px above the prototype's.
+	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
+	"G-10 Can't make tonight": { w1280: G10_CENTRED, w1440: G10_CENTRED },
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
@@ -841,7 +836,7 @@ async function startSwap(page: Page): Promise<void> {
 /** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate. */
 async function pickAnother(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Pick another song' }).click();
-	await page.getByText('Your turn is waiting.').first().waitFor();
+	await page.getByText('Pick a ready song instead').first().waitFor();
 }
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the

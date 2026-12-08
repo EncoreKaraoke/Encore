@@ -1204,7 +1204,8 @@ export const en = {
 			done: 'Added'
 		},
 		tag: {
-			prep: 'Needs ~2 min prep',
+			prep: '2 min to get ready',
+			prepLabel: 'Takes about 2 minutes to get ready',
 			cant: "Can't make tonight",
 			held: 'On hold',
 			duet: 'Duet',
@@ -1234,20 +1235,16 @@ export const en = {
 		savedAria: 'Saved to a playlist. Change',
 		// G-28's, beside it.
 		singTogether: 'Sing together',
-		cant: {
-			title: "This one can't be made tonight",
-			body: (kind: 'crate' | 'shelf') =>
-				`The box can't make it right now. Here are 3 ready songs from the same ${kind}.`
-		},
+		cant: { title: "Can't be made tonight", body: 'Try one of these' },
 		cantAdd: "Can't add tonight",
-		cantReason: "The box can't make songs right now, and its admin knows. You can still save it for another night.",
 		error: "This song didn't load.",
+		more: (title: string) => `More for ${title}`,
 		// ── G-10 Report a lyrics problem (§8) ──
 		report: {
 			open: 'Report a lyrics problem',
 			title: 'Report a lyrics problem',
 			sub: (title: string, artist: string) => [title, artist].filter(Boolean).join(' · '),
-			intro: "The box's admin fixes lyrics, for every room. Say what's off.",
+			intro: "Say what's off.",
 			group: "What's wrong",
 			reason: {
 				words: 'The words are wrong',
@@ -1255,10 +1252,9 @@ export const en = {
 				version: 'Wrong song or version',
 				other: 'Something else'
 			},
-			noteLabel: 'A note for the admin',
-			noteOptional: 'if you like',
+			noteLabel: 'Note for the admin',
+			noteOptional: '(optional)',
 			notePlaceholder: 'Like: line 2 says hole, not whole',
-			noteHelp: 'Up to 140 letters. The admin sees your name with it.',
 			send: 'Send to the admin',
 			sending: 'Sending…',
 			pickFirst: "Pick what's wrong first.",
@@ -1266,8 +1262,6 @@ export const en = {
 			failBody: 'Your note is still here. Try again.',
 			sentTitle: 'Sent to the admin',
 			sentLead: "Thanks. It's on the admin's list.",
-			sentPlate: " The box's admin fixes lyrics in the library, so the song is right in every room.",
-			sentNote: 'Tonight it plays as it is.',
 			done: 'Done'
 		}
 	},
@@ -1277,7 +1271,6 @@ export const en = {
 		seeAll: 'See all',
 		shelfMore: (title: string) => `More for ${title}`,
 		error: "Some ideas didn't load.",
-		errorNote: "Search and the host's crates still work.",
 		// ── G-05 Discover (§8) ──
 		door: 'Search',
 		youChip: (name: string) => `You: ${name}. Change your name or colour`,
@@ -1288,26 +1281,22 @@ export const en = {
 		friend: 'friend',
 		// "Encore!" names the night's peak phase (DESIGN.md › Night phases), as tv.phase.peak.word does.
 		sign: { warmup: 'Open', peak: 'Encore!', late: 'Last call' },
-		status: (n: number, who: string) => `${n} here · ${who} singing`,
-		statusIdle: (n: number) => `${n} here · next song soon`,
-		whoYou: 'you’re',
-		whoOne: (name: string) => `${name} is`,
-		whoTwo: (a: string, b: string) => `${a} and ${b} are`,
+		status: (n: number) => `${n} here`,
 		lastCallLead: 'Last call:',
 		lastCall: (n: number) => ` about ${plural(n, 'song', 'songs')} left`,
-		// G-21 swap plate: "Swapping **{title}**. Add a song to put in its place."
+		// G-21 swap plate: "Swapping **{title}**".
 		swapPlateLead: 'Swapping ',
-		swapPlateEnd: '. Add a song to put in its place.',
-		// G-25's turn swap (G-05 `discover.turnSwapPlate`): "**Your turn is waiting.** Pick a ready song …"
-		turnSwapPlateLead: 'Your turn is waiting.',
-		turnSwapPlateEnd: ' Pick a ready song to sing instead. You keep your spot.',
+		// G-25's turn swap (G-05 `discover.turnSwapPlate`), all bold.
+		turnSwapPlate: 'Pick a ready song instead',
 		lastCallTonight: ' tonight',
 		moreCrates: (name: string) => `More crates from ${name}`,
 		moreCratesNone: 'More crates',
 		playlists: 'Your playlists',
 		crateReady: (n: number) => `${n} ready`,
 		playlistCount: (n: number) => plural(n, 'song', 'songs'),
-		hint: 'Keep songs you love',
+		// "Open a song and tap **Save to playlist**." (the bold part is `song.saveTo`).
+		hintLead: 'Open a song and tap ',
+		hintEnd: '.',
 		surprise: 'Surprise me',
 		surpriseLabel: 'No idea? Surprise me'
 	},
@@ -1324,7 +1313,7 @@ export const en = {
 	},
 	// Server-keyed (D-10): a shelf's `title` and `caption` are `shelf.<id>.title` and `shelf.<id>.caption`.
 	shelf: {
-		'room-loves': { title: 'The room loves', caption: 'Most sung and cheered' },
+		'room-loves': { title: 'The room loves' },
 		'sung-tonight': { title: 'Sung tonight' },
 		'you-sang-last-time': { title: 'You sang last time' },
 		'ready-tonight': { title: 'Ready tonight' }
@@ -1333,18 +1322,10 @@ export const en = {
 	browse: {
 		back: 'Back to Discover',
 		search: 'Search',
-		sub: {
-			'room-loves': 'Most sung and cheered here, tonight and on past nights',
-			'sung-tonight': 'Newest first'
-		} as Partial<Record<string, string>>,
-		noneReady: {
-			title: 'None of these are ready now',
-			body: 'Songs that need prep take about 2 minutes. Show them all to pick one anyway.',
-			action: 'Show all'
-		},
+		sub: { 'sung-tonight': 'Newest first' } as Partial<Record<string, string>>,
+		noneReady: { title: 'None of these are ready now', action: 'Show all' },
 		empty: {
 			title: 'Nothing here yet',
-			body: 'Search also looks online, so try there.',
 			search: 'Search for a song',
 			back: 'Back to Discover'
 		},
@@ -1353,22 +1334,15 @@ export const en = {
 	// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
 	crates: {
 		title: 'All crates',
-		sub: (name: string) => `Hand-picked by ${name} for tonight.`,
-		subNone: 'Hand-picked for tonight.',
 		featuredSuffix: '· Featured',
-		empty: {
-			title: 'No crates yet',
-			body: 'Nobody has made one yet. Search finds every song.',
-			action: 'Search'
-		},
+		empty: { title: 'No crates yet', action: 'Search' },
 		error: "The crates didn't load."
 	},
 
 	// ── G-08 Crate (§8); its top row, chips and lines are G-07's `browse` and `chips.filter` ──
 	crate: {
-		byline: 'made this crate for tonight',
-		// No maker known (`CrateSummary.by` absent): owner DL-00-32.
-		bylineNone: 'Made for tonight',
+		// R5-16: the maker's chip reads "Alex's crate"; with no maker known (DL-00-32) the by line is only Edit crate.
+		byline: (name: string) => `${name}'s crate`,
 		edit: 'Edit crate',
 		editLocked: (host: string) => `Edit crate: locked by ${host}. Ask ${host}`,
 		// ── H-10 Feature a crate (§8) ──
@@ -1405,24 +1379,22 @@ export const en = {
 			ready: 'Ready tonight',
 			found: (n: number) => `${n} found`,
 			online: 'Not ready yet',
+			offline: 'From online',
 			onlineEach: 'about 2 min each',
 			cant: "Can't make tonight",
 			cantNote: "The box can't make these right now"
 		},
 		looking: 'Looking…',
-		offlineOnline: "Reconnecting… Online search waits until you're back. Songs already here still show above.",
+		offlineOnline: 'Paused',
 		empty: {
 			title: (q: string) => `No match for “${q}”`,
-			body: "Check the spelling, or try the artist's name instead. Or pick from one of tonight's crates."
+			body: "Try the artist's name, or a crate."
 		},
 		// ── G-06 Search (§8) ──
 		back: 'Back to Discover',
 		recent: 'Your recent searches',
 		tonight: 'People searched tonight',
 		tryCrate: 'Or try a crate:',
-		foot: "Not it? Try the artist's name, or ",
-		footLink: 'look through the crates',
-		footEnd: '.',
 		error: "Search didn't load.",
 		onlineError: "Can't search online right now. Showing songs here only."
 	},

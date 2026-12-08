@@ -387,7 +387,9 @@ for (const size of SIZES)
 			await expect(shelf).toBeVisible({ timeout: 15_000 });
 			await shelf.locator('[data-song-card="tile"] .open').first().click();
 			await expectScreen(page, 'G-10');
-			await page.locator('[data-region="song-sheet"]').getByRole('button', { name: 'Report a lyrics problem' }).click();
+			const sheet = page.locator('[data-region="song-sheet"]');
+			await sheet.getByRole('button', { name: /^More for / }).click();
+			await sheet.getByRole('menuitem', { name: 'Report a lyrics problem' }).click();
 			const report = page.locator('[data-region="report-sheet"]');
 			await expect(report).toBeVisible();
 			await report

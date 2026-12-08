@@ -136,7 +136,9 @@
 	});
 
 	const views = (list: Song[]) => list.map(rowViewOf);
-	const onlineViews = (list: Song[]) => views(list).map((v): SongView => ({ ...v, online: true }));
+	// R5-14: the group's head says "about 2 min each" once, so its rows carry no prep tag.
+	const onlineViews = (list: Song[]) =>
+		views(list).map((v): SongView => ({ ...v, online: true, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) }));
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -232,7 +234,7 @@
 						{#if run.online.status === 'loading' ? looking : run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length)}
 							<section data-group="online">
 								<h2 class="grp">
-									{s.group.online}
+									{run.online.status === 'offline' ? s.group.offline : s.group.online}
 									{#if run.online.status === 'loading'}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
 									{:else if run.online.status === 'ok' && shown(run.online.data.online).length}
@@ -240,7 +242,7 @@
 									{/if}
 								</h2>
 								{#if run.online.status === 'offline'}
-									<p class="plate" role="status"><Wifi aria-hidden="true" /><span>{s.offlineOnline}</span></p>
+									<p class="plate" role="status"><Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span></p>
 								{:else if run.online.status === 'error'}
 									<p class="note">{s.onlineError}</p>
 								{:else if run.online.status === 'ok'}
@@ -253,18 +255,6 @@
 								<h2 class="grp">{s.group.cant} <small>{s.group.cantNote}</small></h2>
 								{@render rows(views(shown(run.library.data.cant)))}
 							</section>
-						{/if}
-						{#if run.library.status === 'ok' || run.library.status === 'offline'}
-							<p class="foot" data-region="search-foot">
-								<!-- G-06 §6: it goes back, like Back, so Search leaves no entry behind it. -->
-								{s.foot}<a
-									href={resolve('/')}
-									onclick={(e) => {
-										e.preventDefault();
-										back();
-									}}>{s.footLink}</a
-								>{s.footEnd}
-							</p>
 						{/if}
 					</div>
 				{/if}
@@ -281,7 +271,6 @@
 				<SongCard
 					song={c.song}
 					layout="row"
-					showYear
 					query={run.q}
 					added={c.added}
 					mine={c.mine}
@@ -411,15 +400,13 @@
 		}
 	}
 	.try,
-	.foot,
 	.note {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
 	/* Links in a line of text, each a full tap target that doesn't open the line up (the prototype's `a` and `.bd p a`). */
-	.try a,
-	.foot a {
+	.try a {
 		display: inline-block;
 		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
 		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
