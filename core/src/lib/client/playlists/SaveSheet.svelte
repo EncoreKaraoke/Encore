@@ -20,6 +20,7 @@
 	import { openPlaylistNameFor } from '$lib/client/shell/history.svelte';
 	import PlaylistTickRow from './PlaylistTickRow.svelte';
 	import { itemFor, ticked } from './save';
+	import { uuid } from '$lib/uuid';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 	const s = t.playlist.save;
@@ -71,7 +72,7 @@
 		try {
 			const res = await fetch(`/api/me/playlists/${encodeURIComponent(listId)}/items`, {
 				method: 'PUT',
-				headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+				headers: { 'content-type': 'application/json', 'idempotency-key': uuid() },
 				body: JSON.stringify(op)
 			});
 			const body = (await res.json()) as ApiOk<Answer> | ApiError;

@@ -6,6 +6,7 @@ import { toast as sonner } from '$lib/ui/toast';
 import { durations } from '$lib/design/tokens';
 import EncToast from './EncToast.svelte';
 import type { UndoOp } from './undo';
+import { uuid } from '$lib/uuid';
 
 export { setUndoSender, type UndoOp, type UndoResult, type UndoSender } from './undo';
 
@@ -55,7 +56,7 @@ const ended = (t: { id: string | number }) => void (t.id === live?.id && setLive
 function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): string {
 	// One at a time (C-TST-01): the old one leaves the DOM, not just the view.
 	sonner.dismiss();
-	const id = crypto.randomUUID();
+	const id = uuid();
 	const duration = Math.min(durationMs, MAX_MS);
 	setLive({ id, content, durationMs: duration });
 	sonner.custom(EncToast, {

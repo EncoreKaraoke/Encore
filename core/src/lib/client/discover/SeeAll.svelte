@@ -27,6 +27,7 @@
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { joinPages, rowViewOf, type SeeAllFilter } from './see-all';
+	import { uuid } from '$lib/uuid';
 
 	let { shelf, f, first }: { shelf: SeeAllShelfId; f: SeeAllFilter; first: Promise<ShelfPage | null> } = $props();
 
@@ -98,7 +99,7 @@
 	const added = new SvelteSet<string>();
 	function add(song: SongView) {
 		if (mine.has(song.id)) return dup();
-		const turnId = crypto.randomUUID();
+		const turnId = uuid();
 		added.add(song.id);
 		const untick = setTimeout(() => added.delete(song.id), durations.done);
 		ops()?.run(

@@ -30,6 +30,7 @@
 	import { NAME_MAX, nameOf } from './name';
 	import { offlineNow, phoneOwner, readCache } from './cache';
 	import { readList } from './playlist';
+	import { uuid } from '$lib/uuid';
 
 	/** `id`: the list to rename; none for a new one. `song`: song mode, from G-15 (the new list gets it first);
 	 *  `saveCold`: that G-15 came from a cold load, so there's no song sheet under it. */
@@ -125,7 +126,7 @@
 				draft = '';
 				const put = await fetch(`/api/me/playlists/${encodeURIComponent(body.data.id)}/items`, {
 					method: 'PUT',
-					headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+					headers: { 'content-type': 'application/json', 'idempotency-key': uuid() },
 					body: JSON.stringify({ op: 'add', songId })
 				}).then((r) => r.json() as Promise<ApiOk<unknown> | ApiError>);
 				const say = () =>

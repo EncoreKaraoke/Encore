@@ -304,6 +304,14 @@ Pass a **bare single token**. `awaitDemoTrack('sweet-caroline')` walks into a re
 hyphen makes `LocalLibrary.search` build `sweet-caroline*`, FTS5 throws at tokenise time, `safeSearch`
 folds the throw to `[]`, and the helper times out blaming the scan. `p12-search` documents that defect.
 
+## e2e runs in a secure context; a guest's phone does not
+
+Every spec loads the app from `localhost`, which browsers treat as a secure context. A phone on the LAN reaches the
+box over plain `http://<box address>:3000`, which is not one, so secure-context-only APIs (`crypto.randomUUID`,
+`navigator.clipboard`, service workers) exist in every e2e run and are missing on a real phone. e2e never sees
+that gap. The unit suite covers it instead: client code takes ids from `$lib/uuid`, which falls back to
+`getRandomValues`, and `tests/unit/lib/uuid.test.ts` fails if a client file calls `crypto.randomUUID` directly.
+
 ## Environment failures THROW; they are never skipped
 
 A missing build, a core that will not answer `/health`, a `PW_CHROMIUM` pointing at nothing — all are
