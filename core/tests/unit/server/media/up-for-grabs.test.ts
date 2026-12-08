@@ -1,5 +1,6 @@
 // Up for grabs (proposal 42): three ready songs this room sings, none played tonight or queued, one per artist.
-import { test, expect } from 'bun:test';
+import { afterAll, beforeAll, describe, test, expect, spyOn } from 'bun:test';
+import type { EncoreApp } from '$lib/server/app';
 import {
 	upForGrabs,
 	grabsSource,
@@ -141,14 +142,25 @@ test('a song that stops being offerable is replaced at once by a fresh pick, not
 	expect(clock.picks).toBe(3);
 });
 
-test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', async () => {
-	// The real publish wrapper, on an app over a temp DATA_DIR, never the checkout's ./data.
+// The real app's wiring, on one temp DATA_DIR (getApp() is a singleton), never the checkout's ./data.
+describe('the app wires Up for grabs', () => {
 	const envBefore = process.env.DATA_DIR;
 	const dir = mkdtempSync(join(tmpdir(), 'enc-grabs-'));
-	process.env.DATA_DIR = dir;
-	try {
-		const { getApp, setPublish } = await import('$lib/server/app');
-		const app = getApp();
+	let app: EncoreApp;
+	let setPublish: (fn: (e: ServerEvent) => void) => void;
+	beforeAll(async () => {
+		process.env.DATA_DIR = dir;
+		const mod = await import('$lib/server/app');
+		app = mod.getApp();
+		setPublish = mod.setPublish;
+	});
+	afterAll(() => {
+		if (envBefore === undefined) delete process.env.DATA_DIR;
+		else process.env.DATA_DIR = envBefore;
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', () => {
 		const publishBefore = app.publish;
 		const sent: ServerEvent['type'][] = [];
 		setPublish((e) => sent.push(e.type));
@@ -164,11 +176,33 @@ test('the server sends a sync on a readiness change while the queue is empty, an
 		} finally {
 			app.publish = publishBefore;
 		}
-	} finally {
-		if (envBefore === undefined) delete process.env.DATA_DIR;
-		else process.env.DATA_DIR = envBefore;
-		rmSync(dir, { recursive: true, force: true });
-	}
+	});
+
+	test('a shown song leaves the offer once its delete is pending, or once it stops being offerable', () => {
+		// Eight sung songs by eight artists, so dropping two leaves GRABS_MIN_READY. The plays are stubbed at the play
+		// log; the offer itself is the app's.
+		const ids = ['ga', 'gb', 'gc', 'gd', 'ge', 'gf', 'gg', 'gh'];
+		for (const id of ids) app.mediaById.set(id, song(id, 'Artist ' + id));
+		const top = spyOn(app.playLog, 'topSongs').mockReturnValue(ids.map((mediaId) => ({ mediaId, plays: 1 })));
+		const tonight = spyOn(app.playLog, 'since').mockReturnValue([]);
+		const offered = () => (app.upForGrabs!() ?? []).map((s) => s.mediaId);
+		try {
+			const first = (app.upForGrabs!(true) ?? []).map((s) => s.mediaId);
+			expect(first).toHaveLength(3);
+			app.pendingDeletes.schedule(first[0]!);
+			expect(offered()).not.toContain(first[0]);
+			app.mediaById.get(first[1]!)!.lyricsRef = undefined;
+			expect(offered()).not.toContain(first[1]);
+			expect(offered()).toContain(first[2]);
+		} finally {
+			for (const id of ids) {
+				app.pendingDeletes.undo(id);
+				app.mediaById.delete(id);
+			}
+			top.mockRestore();
+			tonight.mockRestore();
+		}
+	});
 });
 
 test('idle means nothing queued, a song playing or not (#1535)', () => {
