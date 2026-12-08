@@ -256,7 +256,10 @@ export const media = sqliteTable('media', {
 	annotationSource: text('annotation_source'),
 	annotationConfidence: text('annotation_confidence'),
 	album: text('album'),
-	year: integer('year')
+	year: integer('year'),
+	// The stems engine and model this song was made with (#3884): the D-46 remake and the upgrade guard read them.
+	separatorEngine: text('separator_engine'),
+	separatorModel: text('separator_model')
 });
 
 /** ONE table rather than a column per taxonomy, so every browse query has the same shape and adding "decade" later needs no migration. The sidecar holds the authoritative copy. */

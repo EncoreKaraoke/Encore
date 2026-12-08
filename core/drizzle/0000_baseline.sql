@@ -185,7 +185,9 @@ CREATE TABLE `media` (
 	`annotation_source` text,
 	`annotation_confidence` text,
 	`album` text,
-	`year` integer
+	`year` integer,
+	`separator_engine` text,
+	`separator_model` text
 );
 --> statement-breakpoint
 CREATE TABLE `media_tags` (
