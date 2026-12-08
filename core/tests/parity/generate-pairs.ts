@@ -63,8 +63,8 @@ const STATE_ROUTES: Record<
 		needsAt?: true;
 		overCell?: true;
 		seedOnly?: true;
-		/** The one screen whose pairs take this entry; the others naming the hash keep theirs. */
-		only?: string;
+		/** The screens whose pairs take this entry; the others naming the hash keep theirs. */
+		only?: string[];
 	}
 > = {
 	error: { path: '/', state: 'error' },
@@ -98,6 +98,9 @@ const STATE_ROUTES: Record<
 	'join-colour': { path: '/join/PINE42', state: 'join-colour' },
 	// S-11 (01 §7.1): the preview says the room is full.
 	'join-full': { path: '/join/PINE42', state: 'join-full', at: 'arrive' },
+	// G-01 §5: Finding the party… held, and the preview's `410 room_ended` (its §2 rows' App cells say `phone/`).
+	'join-finding': { path: '/join/PINE42', state: 'join-finding', at: 'arrive' },
+	'join-ended': { path: '/join/PINE42', state: 'join-ended', at: 'arrive' },
 	// G-03: Welcome back needs the preview to know this phone; the App cell names the route alone (`overCell`).
 	'join-back': { path: '/join/PINE42', state: 'returning', at: 'arrive', overCell: true },
 	// S-01's You're up is G-24's: Sam's own turn, at theo, where Sam has one (`#upnow` alone is arrive, with none).
@@ -107,8 +110,8 @@ const STATE_ROUTES: Record<
 	singing: { path: '/turn', state: 'singing', at: 'theo' },
 	// S-06-AT-04: the confirms G-37 opens from You, each its own fixture state over `/you` (01 §7.1). S-06's pairs
 	// only: G-37's and G-33's compare the page under them too, which is G-29's to match.
-	'confirm/leave': { path: '/you', state: 'confirm-leave', only: 'S-06' },
-	'confirm/delhist': { path: '/you', state: 'confirm-delhist', only: 'S-06' },
+	'confirm/leave': { path: '/you', state: 'confirm-leave', only: ['S-06'] },
+	'confirm/delhist': { path: '/you', state: 'confirm-delhist', only: ['S-06'] },
 	// S-09-AT-04 and S-10-AT-04: layout states, so any client URL; Discover is the one their ATs name.
 	waking: { path: '/', state: 'waking' },
 	cantmake: { path: '/', query: 'maker=off', state: 'cantmake' },
@@ -125,7 +128,7 @@ const STATE_ROUTES: Record<
 	...Object.fromEntries(
 		['pl-road', 'pl-shower', 'pl-maybe'].map((id) => [`addall/${id}`, { path: `/playlists/${id}`, state: 'add-all' }])
 	),
-	admin: { path: '/you/help', state: 'admin-door', only: 'G-36' },
+	admin: { path: '/you/help', state: 'admin-door', only: ['G-36'] },
 	// The confirms the prototype opens by hash have no URL (AR-34): each is a fixture state over its page (01 §7.1).
 	'confirm/rmguest:priya': { path: '/room/people/priya', state: 'confirm-rmguest' },
 	'confirm/delcrate:belters': { path: '/room/crates/belters', state: 'confirm-delcrate' },
@@ -136,11 +139,13 @@ const STATE_ROUTES: Record<
 	),
 	'confirm/delpl:pl-maybe': { path: '/playlists/pl-maybe', state: 'confirm-delpl' },
 	'confirm/stophost': { path: '/room/host', query: 'host=me', state: 'confirm-stophost' },
-	'confirm/rmperson:jo': { path: '/line', query: 'person=jo', state: 'confirm-rmperson', only: 'H-07' },
-	'confirm/endnight': { path: '/room', state: 'confirm-endnight', only: 'H-09' },
+	// S-06-AT-04's `S-06/endnight` pairs H-09's confirm too. S-06's rmperson row stays H-07's alone: its bare
+	// prototype (no `at`) draws an empty page under the sheet, so it would differ at every size; H-07's Confirm compares it.
+	'confirm/rmperson:jo': { path: '/line', query: 'person=jo', state: 'confirm-rmperson', only: ['H-07'] },
+	'confirm/endnight': { path: '/room', state: 'confirm-endnight', only: ['H-09', 'S-06'] },
 	// A hashless reference is keyed by its query: C-12-AT-06's fixture, and C-23's other host at duet (`host-row`).
-	'?state=crates-empty': { path: '/room/crates', state: 'crates-empty', only: 'C-12' },
-	'?at=duet': { path: '/room/host', only: 'C-23' }
+	'?state=crates-empty': { path: '/room/crates', state: 'crates-empty', only: ['C-12'] },
+	'?at=duet': { path: '/room/host', only: ['C-23'] }
 };
 const stateRouteOf = (ref: { query: string; hash: string }) => {
 	const key = ref.hash.slice(1) || ref.query;
@@ -338,7 +343,7 @@ function appUrl(
 	}
 	const [head, ...rest] = hash.split('/');
 	const entry = stateRouteOf(ref);
-	const stateRoute = entry?.only && entry.only !== screen ? undefined : entry;
+	const stateRoute = entry?.only && !entry.only.includes(screen ?? '') ? undefined : entry;
 	if (stateRoute?.needsAt && !q.has('at')) return null;
 	if (stateRoute) {
 		const at = stateRoute.at && !q.has('at') ? [`at=${stateRoute.at}`] : [];
@@ -534,7 +539,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			const url =
 				app === undefined || surface === 'tv' || entry?.overCell
 					? routed()
-					: ((app && ownApp(surface, app, routed())) ?? (entry && (entry.only ?? id) === id ? routed() : null));
+					: ((app && ownApp(surface, app, routed())) ?? (entry && (entry.only ?? [id]).includes(id) ? routed() : null));
 			pairs.push({
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,

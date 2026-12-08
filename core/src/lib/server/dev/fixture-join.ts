@@ -1,6 +1,6 @@
 // G-01, S-11 (01 §7.1): a served fixture room's join reads, for a phone not in yet. Its code's preview is the room's
 // own (name, who's here, who's singing), as the prototype draws `#join-name`; with `?state=join-full` it says full
-// and a join is refused with `409 room_full`. Only the fixture door (fixture-route.ts) answers with these, for its
+// and a join is refused with `409 room_full`; with `?state=join-ended` it answers `410 room_ended`. Only the fixture door (fixture-route.ts) answers with these, for its
 // own loopback traffic; any other code goes on to the real routes.
 import { json } from '@sveltejs/kit';
 import type { ApiError, ApiOk, Slot } from '$lib/contract';
@@ -34,7 +34,9 @@ export function fixtureJoinPreview(room: FixtureRoom): JoinPreview {
 export function answerJoin(room: FixtureRoom, method: string, url: URL): Response | null {
 	const code = String(room.snapshot.room.code ?? '');
 	if (method === 'GET' && PREVIEW_PATH.exec(url.pathname)?.[1]?.toUpperCase() === code)
-		return json({ ok: true, data: fixtureJoinPreview(room) } satisfies ApiOk<JoinPreview>);
+		return room.joinEnded
+			? json({ ok: false, code: 'room_ended', retryable: false } satisfies ApiError, { status: 410 })
+			: json({ ok: true, data: fixtureJoinPreview(room) } satisfies ApiOk<JoinPreview>);
 	if (method === 'POST' && url.pathname === '/api/join' && room.joinFull)
 		return json(
 			{

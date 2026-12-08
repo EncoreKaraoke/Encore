@@ -66,6 +66,8 @@ export interface FixtureRoom {
 	saveFails?: true;
 	/** `?state=join-full` (S-11): the room's join preview says full and a join is refused (fixture-join.ts). */
 	joinFull?: true;
+	/** `?state=join-ended` (G-01 §5): the room's join preview answers `410 room_ended` (fixture-join.ts). */
+	joinEnded?: true;
 	/** `?state=ideas-error` (G-05 §5): `/api/room/shelves` fails while this room is served. */
 	shelvesFail?: true;
 	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
@@ -515,6 +517,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
 	if (req.states.includes('join-full')) room.joinFull = true;
+	if (req.states.includes('join-ended')) room.joinEnded = true;
 	if (req.states.includes('ideas-error')) room.shelvesFail = true;
 	if (req.states.includes('online-pending')) room.holdOnline = true;
 	if (req.states.includes('crates-empty')) room.noCrates = true;

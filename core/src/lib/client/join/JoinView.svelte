@@ -37,6 +37,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Qr from '$lib/components/enc/icons/Qr.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -304,8 +305,10 @@
 {#if data.view === 'ended'}
 	<MomentShell screen="G-01" icon={Moon} tone="late" title={t.join.ended.title} text={t.join.ended.body}>
 		{#snippet actions()}
-			<Button variant="primary" size="action" block onclick={toCode}>{t.join.ended.scan}</Button>
-			<Button variant="quiet" size="tap" block onclick={toCode}>{t.join.ended.typeCode}</Button>
+			<Button variant="primary" size="action" block onclick={toCode}
+				><Qr aria-hidden="true" />{t.join.ended.scan}</Button
+			>
+			<Button variant="quiet" size="action" block onclick={toCode}>{t.join.ended.typeCode}</Button>
 		{/snippet}
 	</MomentShell>
 {:else if full}
