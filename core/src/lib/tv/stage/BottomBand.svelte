@@ -229,6 +229,9 @@
 		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-variant-numeric: tabular-nums;
+		/* #3729: the font's own advances, not hinted ones. Hinting rounds each tabular figure to a whole pixel apart
+		   (25, 26 or 27 px at this size on Chromium for Linux), so the time still changed width as it ticked. */
+		text-rendering: geometricPrecision;
 		color: var(--enc-color-text-secondary);
 	}
 	/* At the box's end: on a 10:00+ song "0:05" is a figure short of the box, so the spare goes before it. */

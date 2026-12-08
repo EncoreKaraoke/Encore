@@ -17,8 +17,12 @@ Subset with fontTools 4.69 to Latin, Latin Extended-A/B, dashes, quotes, bullet,
 fonttools varLib.instancer Inter.ttf wght=400 opsz=14 -o inter-400.ttf   # and wght=600
 fonttools subset <face>.ttf --flavor=woff2 --no-hinting --desubroutinize \
   --unicodes='U+0000-024F,U+2013-2014,U+2018-201F,U+2022,U+2026,U+20AC' \
-  --layout-features='kern,liga,calt,ccmp,locl,mark,mkmk' --name-IDs='0,1,2,3,4,5,6,13,14'
+  --layout-features='kern,liga,calt,ccmp,locl,mark,mkmk,tnum' --name-IDs='0,1,2,3,4,5,6,13,14'
 ```
+
+`tnum` keeps the tabular figures that `font-variant-numeric: tabular-nums` asks for (#3729). Inter's default digits
+are proportional, so without it a clock such as the TV's elapsed time changes width every second. It adds glyphs only:
+each face's cmap, default advances and hhea metrics are unchanged, so the fallback overrides below still hold.
 
 The fallback overrides in `fonts.css` come from the hhea metrics of each face and its total advance over the
 strings in `src/lib/copy/en.ts`, against Liberation Sans (Arial's metric twin), Bold for the 600 and 700 faces. Rebuild both if a face changes. The three files must stay at
