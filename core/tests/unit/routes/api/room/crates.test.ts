@@ -53,6 +53,9 @@ function installApp() {
 		// Songs whose making failed (`jobs.songFailed`).
 		failed: new Set<string>(),
 		jobs: { songFailed: (id: string) => app.failed.has(id) },
+		// Can anything make songs (`WorkerHub.canMake`)? A test turns it off for D-12.
+		maker: true,
+		workerHub: { canMake: () => app.maker },
 		pendingDeletes: new PendingDeletes(() => {}),
 		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
 		notices,
@@ -170,6 +173,31 @@ test('D-11: a song whose making failed reads cant in a crate and does not count 
 	expect(((await json(await list(guest))).data as { id: string }[]).map((x) => x.id)).toEqual([id]);
 	app.failed.add('m6');
 	expect((await json(await list(guest))).data).toEqual([]);
+});
+
+test('D-12 (#3933): with nothing that can make songs, an unmade song reads held in a crate, and still counts', async () => {
+	const app = installApp();
+	const host = person(app, 'Hana');
+	const guest = person(app, 'Gus');
+	const { instrumentalRef: _, ...rest } = song('m6');
+	app.mediaById.set('m6', { ...rest, stemStatus: 'queued' });
+	const id = await crateWith(host, 'Belters', ['m1', 'm2', 'm6']);
+	app.maker = false;
+	const crate = (await json(await get(guest, id))).data as {
+		songs: { id: string; state: string }[];
+		readyCount: number;
+	};
+	expect(crate.songs.map((s) => [s.id, s.state])).toEqual([
+		['m1', 'ready'],
+		['m2', 'ready'],
+		['m6', 'held']
+	]);
+	// D-09's gate is unchanged: a held song is one a maker will make, so the crate still lists for guests.
+	expect(crate.readyCount).toBe(3);
+	expect(((await json(await list(guest))).data as { id: string }[]).map((x) => x.id)).toEqual([id]);
+	app.maker = true;
+	const back = (await json(await get(guest, id))).data as { songs: { state: string }[] };
+	expect(back.songs.map((s) => s.state)).toEqual(['ready', 'ready', 'prep']);
 });
 
 test("G-08: a crate's songs carry `sung` as Search's do, for C2's \"Sung 3× here\"", async () => {

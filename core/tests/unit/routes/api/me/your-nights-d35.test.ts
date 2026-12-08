@@ -75,6 +75,8 @@ function installApp() {
 		// Delete me reads the queue for turns still held (this room holds none) and clears the search log.
 		state: { entries: [] as { singerId: string }[] },
 		searchLog: new SearchLog(db),
+		// A history row's song is held while nothing can make it (D-12); this room can.
+		workerHub: { canMake: () => true },
 		clock: T0,
 		now: () => app.clock
 	};

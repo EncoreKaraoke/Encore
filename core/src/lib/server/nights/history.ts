@@ -8,6 +8,7 @@ import { en } from '../../copy/en';
 import type { EncoreApp } from '../app';
 import type { StoredSinger } from '../singers/repository';
 import { songOf } from '../realtime/room-snapshot';
+import { heldWithoutMaker } from '../songs/held';
 import { recapNow } from './recap';
 import type { HistoryOwner, Night, Performance } from './repository';
 import { zoneOrServer } from './year';
@@ -28,10 +29,13 @@ export function nightDate(startedAt: number, tz: string | null): string {
  *  "room's current name" step of D-35's fallback has nothing to read. */
 const placeOf = (n: Night) => n.place || en.you.nights.placeUnknown;
 
-/** A song as a history row carries it. One that has left the library keeps its id and shows as one that can't play. */
+/** A song as a history row carries it, held while nothing can make it (D-12). One that has left the library keeps its
+ *  id and shows as one that can't play. */
 function songFor(app: EncoreApp, id: string): Song {
 	const m = app.mediaById.get(id);
-	return m ? songOf(m) : { id, title: '', artist: '', durationSec: 0, state: 'cant', duet: false, hasGuide: false };
+	return m
+		? heldWithoutMaker(songOf(m), app.workerHub.canMake())
+		: { id, title: '', artist: '', durationSec: 0, state: 'cant', duet: false, hasGuide: false };
 }
 
 interface NightGroup {

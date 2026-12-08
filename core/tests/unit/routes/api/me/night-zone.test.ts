@@ -32,6 +32,7 @@ test('a night near midnight on Dec 31 is listed on the date of the zone `?tz=` n
 		nights: new NightLog(db),
 		playLog: new PlayLog(db),
 		people: { exists: () => true },
+		workerHub: { canMake: () => true },
 		mediaById: new Map([['m1', { title: 'Fly Away' }]]),
 		clock: 0,
 		now: () => app.clock

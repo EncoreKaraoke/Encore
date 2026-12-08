@@ -9,6 +9,7 @@ import {
 	type Song
 } from '../../contract';
 import { songOf } from '../realtime/room-snapshot';
+import { heldWithoutMaker } from '../songs/held';
 
 export const ROOM_LOVES_WINDOW_MS = 90 * 86_400_000;
 /** A Discover shelf shows at most this many; See all has the rest. */
@@ -31,7 +32,12 @@ export interface ShelfSource {
 	hasCrates: () => boolean;
 	/** The caller has a playlist: the `your-playlists` marker shelf is sent. */
 	hasPlaylists: () => boolean;
+	/** Can anything in the room make songs now (`WorkerHub.canMake`)? Absent is yes. */
+	canMake?: () => boolean;
 }
+
+/** A shelf's song as the room sees it now: held while nothing can make it (D-12). */
+const songIn = (src: ShelfSource, m: Media): Song => heldWithoutMaker(songOf(m), src.canMake?.() ?? true);
 
 /** A shelf's whole list, as songs still in the library. A song may be on several shelves: no dedupe (D-10). */
 export function listFor(src: ShelfSource, id: SeeAllShelfId): Song[] {
@@ -47,7 +53,7 @@ export function listFor(src: ShelfSource, id: SeeAllShelfId): Song[] {
 	const ids = id === 'room-loves' ? src.roomLoves() : id === 'sung-tonight' ? src.sungTonight() : src.lastTime();
 	return ids.flatMap((mediaId) => {
 		const m = byId.get(mediaId);
-		return m ? [songOf(m)] : [];
+		return m ? [songIn(src, m)] : [];
 	});
 }
 
@@ -65,7 +71,7 @@ function leadShelf(src: ShelfSource): Shelf | null {
 	const byId = new Map(src.library().map((m) => [m.id, m]));
 	const songs = crate.songIds.flatMap((id) => {
 		const m = byId.get(id);
-		return m ? [songOf(m)] : [];
+		return m ? [songIn(src, m)] : [];
 	});
 	return crateShelf(crate.name, songs);
 }

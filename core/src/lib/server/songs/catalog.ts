@@ -15,6 +15,7 @@ import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
 import { originKey, searchOnline } from '../media/online-search';
 import { songOf } from '../realtime/room-snapshot';
+import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
 
 export const Q_MAX = 100;
@@ -52,7 +53,7 @@ const library = (app: EncoreApp): Media[] => [...app.mediaById.values()].filter(
 function songIn(app: EncoreApp, m: Media): Song {
 	// A song whose making failed can't be made (D-11): Search lists it apart, and its Add says so.
 	const s = songOf(m, () => app.jobs.songFailed(m.id, app.now()));
-	const song: Song = s.state === 'prep' && !app.workerHub.canMake() ? { ...s, state: 'held' } : s;
+	const song = heldWithoutMaker(s, app.workerHub.canMake());
 	const shame = app.bans?.shameOf(m);
 	return shame ? { ...song, banned: true, shame } : song;
 }

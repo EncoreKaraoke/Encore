@@ -59,6 +59,7 @@ function installApp() {
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
+		workerHub: { canMake: () => true },
 		mediaById: new Map(['m1', 'm2', 'm3', 'm4'].map((id) => [id, song(id)])),
 		publish: (_e: ServerEvent) => {},
 		releaseSinger: (_id: string) => {},
