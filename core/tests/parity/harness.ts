@@ -40,9 +40,25 @@ export interface Pair {
 	 *  `pick-another`, from the failed turn, Pick another song, so Discover is in turn-swap mode (G-25);
 	 *  `answered`, the prototype's invite answered and its sheet opened again, empty (G-28's No invites; the app's URL
 	 *  already says `invite=gone`); `host-row`, the prototype's Host controls reached in-app, for C-23 seen by a guest
-	 *  (the app loads `/room/host`). */
+	 *  (the app loads `/room/host`); `key-guide`, the app's Singing taps Key and guide, which the prototype's
+	 *  `#sound/turn` opens on load (G-26); `delhist`, the prototype's Delete my history then Your nights, empty (G-33's
+	 *  No nights; the app's URL already says `no-nights`); `new-list`, the prototype's New playlist makes "Go-tos" and
+	 *  lands on it (G-13's empty new list; the app's URL already says `playlist-empty`); `password`, the prototype's
+	 *  Set a password saved, back on Account (G-31's has login; the app's URL already says `login`). */
 	step?:
-		'offline' | 'makeoff' | 'hostme' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another' | 'answered' | 'host-row';
+		| 'offline'
+		| 'makeoff'
+		| 'hostme'
+		| 'menu-jo'
+		| 'menu-valerie'
+		| 'swap'
+		| 'pick-another'
+		| 'answered'
+		| 'host-row'
+		| 'key-guide'
+		| 'delhist'
+		| 'new-list'
+		| 'password';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -73,8 +89,9 @@ const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
 /** G-14's, G-16's, G-17's and C-24's fixture states open their sheet over a page whose cards are that page's own
  *  pairs, as above. */
 export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|confirm-delpl|locked-skip|host-quiet)(?:[,&]|$)/;
-/** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. */
-const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another']);
+/** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. G-26's Key and guide
+ *  opens its sheet over Singing, whose card is G-24's pair; the sheet's own card is in the shot. */
+const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another', 'key-guide']);
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
 export const comparesPageCards = (app: string | null | undefined, step?: Pair['step']): boolean =>
 	!!app && !DRAWER_ROUTES.test(app) && !SHEET_STATES.test(app) && !CARDS_ELSEWHERE.has(step);
@@ -310,6 +327,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			// Copy: the open duet's plate stops at "Nobody has claimed your duet."; the buttons under it say the rest.
 			['.deck .warnplate > span', ' Sing it solo, or wait a turn for someone to join.', '']
 		]
+	},
+	// G-26: the same stepper as G-23's, so the same "Key" caption goes from the prototype's value.
+	'G-26': {
+		proto: ['.sheet .stepper .v'],
+		app: ['[data-region="sound-sheet"] [role="group"] > p[aria-live]'],
+		protoCopy: [['.sheet .stepper .v', 'Key', '']]
 	},
 	'G-05': MINE_AND_DISCOVER,
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a

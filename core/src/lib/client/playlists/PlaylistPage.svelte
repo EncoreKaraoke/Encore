@@ -19,9 +19,9 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import Music from '$lib/components/enc/icons/Music.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import Search from '$lib/components/enc/icons/Search.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openAddAll, openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
@@ -228,11 +228,14 @@
 					</ul>
 				</section>
 			{:else}
-				<div class="empty" data-region="songs">
-					<span class="icon" aria-hidden="true"><Music /></span>
+				<!-- §5 empty: the same `.empty` plate as gone (app.js:447), its button the plate's width. -->
+				{@const [lead, end] = p.page.emptyBody.split(p.page.emptyBodyBold)}
+				<div class="plate" data-region="songs">
 					<h3>{p.page.emptyTitle}</h3>
-					<p>{p.page.emptyBody}</p>
-					<Button variant="primary" size="action" href={resolve('/search')}>{p.page.emptyCta}</Button>
+					<p>{lead}<b>{p.page.emptyBodyBold}</b>{end}</p>
+					<Button variant="primary" size="action" block href={resolve('/search')}
+						><Search aria-hidden="true" />{p.page.emptyCta}</Button
+					>
 				</div>
 			{/if}
 			<div class="twin" data-region="manage">
@@ -335,14 +338,7 @@
 	.twin > :global(*) {
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
 	}
-	.empty {
-		display: grid;
-		justify-items: center;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-xl) var(--enc-space-md);
-		text-align: center;
-	}
-	/* The gone state, the prototype's `.empty` plate: sunken, left-aligned, its button the plate's width. */
+	/* The gone and empty states, the prototype's `.empty` plate: sunken, left-aligned, its button the plate's width. */
 	.plate {
 		display: grid;
 		gap: var(--enc-space-md);
@@ -358,34 +354,24 @@
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-tight);
 	}
+	/* app.css `p`: a measure wide, wrapped evenly. */
 	.plate p {
+		max-width: var(--enc-size-measure);
+		text-wrap: pretty;
 		color: var(--enc-color-text-secondary);
 	}
 	/* A gone list's heading is the plain "Playlist", a page heading's size down (the prototype's h2). */
 	h1.gone {
 		font-size: var(--enc-font-size-phone-heading);
 	}
-	.empty h3,
-	.empty p,
 	.plate h3,
 	.plate p,
 	.error p {
 		margin: 0;
 	}
-	.empty p,
 	.error p {
 		color: var(--enc-color-text-secondary);
-	}
-	.error p {
 		margin-bottom: var(--enc-space-2xs);
-	}
-	.icon {
-		display: grid;
-		color: var(--enc-color-accent-add);
-	}
-	.icon :global(svg) {
-		width: var(--enc-size-avatar-lg);
-		height: var(--enc-size-avatar-lg);
 	}
 	.vh {
 		position: absolute;

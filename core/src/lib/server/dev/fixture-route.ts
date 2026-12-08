@@ -136,7 +136,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	// the database's. A room that holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
 	const nights = request.method === 'GET' ? fixtureNightsPath(url.pathname) : null;
 	if (nights && current && !current.holdLoads && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
-		if ('list' in nights) return json({ ok: true, data: fixtureMeNights() } satisfies ApiOk<MeNights>);
+		if ('list' in nights) return json({ ok: true, data: fixtureMeNights(current.noNights) } satisfies ApiOk<MeNights>);
 		if ('tonight' in nights)
 			return json({ ok: true, data: fixtureTonight(current.snapshot) } satisfies ApiOk<TonightRecap>);
 		const recap = fixtureNightRecap(nights.id);

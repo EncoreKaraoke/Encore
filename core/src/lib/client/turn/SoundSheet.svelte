@@ -8,8 +8,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Key from '$lib/components/enc/icons/Key.svelte';
-	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
+	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import KeyStepper from './KeyStepper.svelte';
 	import GuideSwitch from './GuideSwitch.svelte';
 	import TurnSong from './TurnSong.svelte';
@@ -51,14 +51,13 @@
 >
 	<div class="body">
 		<TurnSong song={song} />
+		<!-- The prototype's `.ctlab`: key-up for Key, the guide wave for Guide voice, each hint small beside its label. -->
 		<section class="block">
-			<h3 id={keyId} class="lab"><Key aria-hidden="true" />{s.key}</h3>
-			<p class="hint">{s.keyHint}</p>
+			<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key} <small>{s.keyHint}</small></h3>
 			<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={!!keyWhy} disabledReason={keyWhy} />
 		</section>
 		<section class="block">
-			<h3 id={guideId} class="lab"><Mic aria-hidden="true" />{s.guide}</h3>
-			<p class="hint">{s.guideHint}</p>
+			<h3 id={guideId} class="lab"><Guide aria-hidden="true" />{s.guide} <small>{s.guideHint}</small></h3>
 			<GuideSwitch
 				value={guideName(guideLevel)}
 				onchange={(g) => onguide(LEVEL[g])}
@@ -75,20 +74,25 @@
 </ResponsiveSheet>
 
 <style>
+	/* The prototype's `.sbody`: `base` between the song, its two controls and the note. */
 	.body {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-base);
 	}
 	.block {
 		display: grid;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 	}
 	.lab {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 		margin: 0;
+		/* A paragraph's line, as the prototype's `p.ctlab`, not a heading's tight one. */
+		line-height: var(--enc-font-line-height-body);
 		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-label);
 	}
@@ -97,13 +101,18 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-add);
 	}
-	.hint {
-		margin: 0;
+	.lab small {
+		font-family: var(--enc-font-family-body);
+		font-stretch: normal;
+		font-weight: var(--enc-font-weight-regular);
 		font-size: var(--enc-font-size-phone-min);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's paragraph: the reading measure, wrapped pretty. */
 	.note {
 		margin: 0;
+		max-width: var(--enc-size-measure);
+		text-wrap: pretty;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}

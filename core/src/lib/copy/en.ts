@@ -1810,6 +1810,8 @@ export const en = {
 			delete: 'Delete playlist',
 			emptyTitle: 'No songs yet',
 			emptyBody: 'Open any song and tap Save to playlist.',
+			/** The words of `emptyBody` in bold (G-13 §8: "tap **Save to playlist**"). */
+			emptyBodyBold: 'Save to playlist',
 			emptyCta: 'Find a song',
 			goneHeading: 'Playlist',
 			goneTitle: 'That playlist is gone',

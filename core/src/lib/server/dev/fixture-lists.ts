@@ -51,6 +51,11 @@ const PLAYLISTS = [
 	{ id: 'pl-shower', name: 'Shower songs', songs: ['valerie', 'back-to-black', 'torn', 'rolling-deep'] },
 	{ id: 'pl-maybe', name: 'Maybe one day', songs: ['purple-rain', 'hallelujah', 'zombie'] }
 ] as const;
+type FixtureList = { id: string; name: string; songs: readonly string[] };
+
+/** G-13's empty new list (`playlist-empty`): G-14 Create with "Go-tos", put first as app.js `plCreate` does. */
+const NEW_LIST: FixtureList = { id: 'pl-new', name: 'Go-tos', songs: [] };
+const listsOf = (room: FixtureRoom): readonly FixtureList[] => (room.newList ? [NEW_LIST, ...PLAYLISTS] : PLAYLISTS);
 
 /** The night before party.js's first moment: each list changed an hour before the one above it, items a minute apart. */
 const CHANGED = Date.parse('2026-12-05T18:00:00.000Z');
@@ -70,10 +75,10 @@ function songAt(room: FixtureRoom, id: string): Song {
 	return signColour ? Object.assign(song, { signColour }) : song;
 }
 
-function playlistAt(room: FixtureRoom, i: number): Playlist {
-	const list = PLAYLISTS[i]!;
+function playlistAt(room: FixtureRoom, list: FixtureList): Playlist {
 	const songs = list.songs.map((id) => songAt(room, id));
-	const updated = CHANGED - i * HOUR;
+	// The new list changed last, an hour after Road trip.
+	const updated = CHANGED - (PLAYLISTS as readonly FixtureList[]).indexOf(list) * HOUR;
 	const items: PlaylistItem[] = songs.map((s, k) => ({
 		id: `${list.id}-${k + 1}`,
 		songId: s.id,
@@ -94,8 +99,8 @@ function playlistAt(room: FixtureRoom, i: number): Playlist {
 
 /** `GET /api/me/playlists?songId=`: the summaries, each with that song's item id when the list holds it (G-15). */
 export function fixturePlaylists(room: FixtureRoom, songId: string | null): PlaylistSummary[] {
-	return PLAYLISTS.map((_, i) => {
-		const { items, songs: _songs, ...summary } = playlistAt(room, i);
+	return listsOf(room).map((list) => {
+		const { items, songs: _songs, ...summary } = playlistAt(room, list);
 		const hit = songId === null ? undefined : items.find((it) => it.songId === songId);
 		return hit ? { ...summary, containsItemId: hit.id } : summary;
 	});
@@ -103,8 +108,8 @@ export function fixturePlaylists(room: FixtureRoom, songId: string | null): Play
 
 /** One playlist, or null for an id that isn't one of them (the route's 404). */
 export function fixturePlaylist(room: FixtureRoom, id: string): Playlist | null {
-	const i = PLAYLISTS.findIndex((p) => p.id === id);
-	return i < 0 ? null : playlistAt(room, i);
+	const list = listsOf(room).find((p) => p.id === id);
+	return list ? playlistAt(room, list) : null;
 }
 
 /** `POST /api/me/playlists/{id}/add-all/preview` (G-16), counted as the prototype's sheet counts (app.js `OV.addall`):

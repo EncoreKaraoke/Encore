@@ -131,6 +131,8 @@ export const STATES = {
 	'confirm-logout': 'confirm-logout',
 	'confirm-delhist': 'confirm-delhist',
 	kept: 'kept',
+	/** G-31 has login: kept, with a password set under this phone's name (G-32 saved). */
+	login: 'login',
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
 	'code-wrong': 'code-wrong',
 	'code-expired': 'code-expired',
@@ -141,6 +143,10 @@ export const STATES = {
 	'join-full': 'join-full',
 	/** G-01 §5: the served room's preview answers `410 room_ended`, so `/join/[code]` shows Ended. */
 	'join-ended': 'join-ended',
+	/** G-33 No nights: this phone deleted its history (`#confirm/delhist` → Delete my history), so `/you/nights` has none. */
+	'no-nights': 'no-nights',
+	/** G-13 empty (new list): this phone just made "Go-tos" (G-14 Create), so `pl-new` heads its playlists, no songs. */
+	'playlist-empty': 'playlist-empty',
 	/** G-05 §5: Discover's shelves fail while the served room is (its error line); its other lists still load. */
 	'ideas-error': 'ideas-error',
 	/** G-04: the login sheet with the plate a refused login leaves, read by the sheet; the room is unchanged. */

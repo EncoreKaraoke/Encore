@@ -154,9 +154,11 @@
 		height: var(--enc-size-avatar-lg);
 		color: var(--enc-color-accent-add);
 	}
+	/* The prototype's `.empty h3`: untracked, unlike a page's h2 (phone.css), so it wraps where the prototype's does. */
 	.empty h2 {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
+		letter-spacing: normal;
 	}
 	.empty p,
 	.error p {
