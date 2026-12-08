@@ -17,9 +17,10 @@ export function crateOrder(crates: CrateSummary[], phase: Phase | null): CrateSu
 		.map(({ c }) => c);
 }
 
-/** "4 ready", or "4 ready · Featured" on the featured tile. */
+/** "4 ready", or "4 ready · Featured" on the featured tile: songs ready now, as the crate page's Ready now chip counts,
+ *  not `readyCount`'s songs that can still be made (#3926). */
 export function crateCaption(c: CrateSummary): string {
-	const ready = t.discover.crateReady(c.readyCount);
+	const ready = t.discover.crateReady(c.readyNow);
 	return c.featured ? `${ready}${SEP}${t.crates.featuredSuffix}` : ready;
 }
 

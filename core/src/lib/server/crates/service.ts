@@ -63,6 +63,7 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 		order,
 		count: items.length,
 		readyCount: songs.filter((s) => s.state !== 'cant').length,
+		readyNow: songs.filter((s) => s.state === 'ready').length,
 		featured: app.rooms.featured(app.activeRoomId).crateId === row.id,
 		...(by && { by })
 	};

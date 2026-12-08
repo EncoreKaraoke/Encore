@@ -155,6 +155,7 @@ test('D-11: a song whose making failed reads cant in a crate and does not count 
 	const crate = (await json(await get(host, id))).data as {
 		songs: { id: string; state: string }[];
 		readyCount: number;
+		readyNow: number;
 	};
 	expect(crate.songs.map((s) => [s.id, s.state])).toEqual([
 		['m1', 'ready'],
@@ -163,6 +164,8 @@ test('D-11: a song whose making failed reads cant in a crate and does not count 
 		['m6', 'prep']
 	]);
 	expect(crate.readyCount).toBe(3);
+	// A guest tile's "N ready" counts the made ones only, as the crate page's Ready now chip (#3926).
+	expect(crate.readyNow).toBe(2);
 	// Guests see a crate with 3 songs it can play; the failed one is not one of them.
 	expect(((await json(await list(guest))).data as { id: string }[]).map((x) => x.id)).toEqual([id]);
 	app.failed.add('m6');
@@ -195,6 +198,7 @@ test('D-09: create, get and patch answer the crate as the wire sees it', async (
 		order: 0,
 		count: 0,
 		readyCount: 0,
+		readyNow: 0,
 		featured: false,
 		by: { singerId: meId }
 	});
