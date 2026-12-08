@@ -148,6 +148,7 @@ jobs:
             core/playwright.log
             core/playwright-report/
             core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 3
 
   # #2141: the full wide matrix, the runs a PR skips (1024 and 1440, 130 % text, the panel open), in 3 shards. Its
@@ -205,6 +206,7 @@ jobs:
             core/playwright.log
             core/playwright-report/
             core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 3
 
   # QA-17 (05 §4.6): per surface, the P0 + P1 screens with passing parity and behaviour, and the missing ones, from
@@ -333,6 +335,7 @@ jobs:
             core/tv-perf.json
             core/tv-perf-report.html
             core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 30
 
   # ENC-TVP-002 (#2147): every T- state at 6× and 4× CPU with the budgets off, so its numbers are written each night

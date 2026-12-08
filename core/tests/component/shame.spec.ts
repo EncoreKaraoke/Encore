@@ -101,7 +101,13 @@ test('G-06-AT-19: Pick something else empties the search and focuses it; Fine...
 		await expect(pick(page)).toBeFocused();
 		if (close === 'fine') await fine(page).click();
 		else if (close === 'esc') await page.keyboard.press('Escape');
-		else await page.mouse.click(4, 4);
+		else
+			// bits-ui arms its outside-press listener a timer tick after the dialog opens, after focus lands, so a
+			// click on a slow runner can beat it; tap again until the scrim takes it.
+			await expect(async () => {
+				await page.mouse.click(4, 4);
+				await expect(popup(page)).toHaveCount(0, { timeout: 1000 });
+			}).toPass({ timeout: 5_000 });
 		await expect(popup(page), close).toHaveCount(0);
 		await expect(add, `${close}: focus goes back to the Add`).toBeFocused();
 	}

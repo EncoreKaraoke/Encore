@@ -91,6 +91,7 @@ jobs:
           path: |
             core/results/
             core/tests/playwright/.artifacts/
+          include-hidden-files: true
           retention-days: 7
 
   probes:
