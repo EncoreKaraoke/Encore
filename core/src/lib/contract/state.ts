@@ -101,6 +101,7 @@ export interface Now {
 	durationSec: number;
 	pausedBy?: PersonRef;
 	keyShift: number;
+	/** The guide level the song plays at, as the TV plays it: its own override, else the room's default (#3672). */
 	guideLevel: number | null;
 	beat?: BeatData;
 	lyricsUrl: string | null;
