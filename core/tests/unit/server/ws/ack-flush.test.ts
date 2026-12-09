@@ -29,7 +29,7 @@ interface Phone {
 	frames: { at: number; f: Frame }[];
 	server?: Ws;
 	/** What the server's socket sent, stamped as it sent it. */
-	sent: number[];
+	sent: { at: number; f: Frame }[];
 }
 
 let server: Server<SocketData>;
@@ -95,7 +95,10 @@ beforeAll(async () => {
 					p.server = ws;
 					// Stamp every send on the server side: "within one tick" is judged where the frame leaves.
 					const send = ws.send.bind(ws);
-					ws.send = ((data: string) => (p.sent.push(performance.now()), send(data))) as typeof ws.send;
+					ws.send = ((data: string) => (
+						p.sent.push({ at: performance.now(), f: JSON.parse(data) as Frame }),
+						send(data)
+					)) as typeof ws.send;
 				}
 			},
 			message(ws: Ws, raw) {
@@ -135,6 +138,19 @@ function roomState() {
 	return app.state;
 }
 
+/** Until the phone's server socket has sent nothing for over a window: no window is open, so the next one opens with
+ *  the command under test. A fixed sleep could end inside a window a late broadcast opened, and flush Ben's frame
+ *  early on a busy host. */
+async function quiet(p: Phone): Promise<void> {
+	const deadline = Date.now() + 5_000;
+	const last = () => p.sent.at(-1)?.at ?? 0;
+	await Bun.sleep(COALESCE_MS + 50);
+	while (performance.now() - last() <= COALESCE_MS + 50) {
+		if (Date.now() > deadline) throw new Error('the socket never went quiet');
+		await Bun.sleep(20);
+	}
+}
+
 /** A delta frame holding a delta of this type (about this turn, when one is named). */
 const holds = (f: Frame, type: Delta['type'], turnId?: string) =>
 	f.t === 'delta' &&
@@ -158,8 +174,8 @@ test('the sender’s ack leaves in the same tick as its command; the other phone
 	};
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('e0');
-	await Bun.sleep(COALESCE_MS + 150); // past any window the joins and the start opened
-	const sentBefore = ana.sent.length;
+	await quiet(ben); // past any window the joins and the start opened
+	const [anaSent, benSent] = [ana.sent.length, ben.sent.length];
 	const t0 = performance.now();
 	phone.message(
 		ana.server!,
@@ -175,19 +191,19 @@ test('the sender’s ack leaves in the same tick as its command; the other phone
 		},
 		deps
 	);
-	// Synchronously, before any timer or microtask: Ana's frame is already on her socket.
-	expect(ana.sent.length).toBeGreaterThan(sentBefore);
+	// Synchronously, before any timer or microtask: Ana's frame with the add is already on her socket, and Ben's is not.
+	const added = (x: { f: Frame }) => holds(x.f, 'turn.upsert', 'e1');
+	expect(ana.sent.slice(anaSent).some(added)).toBe(true);
+	expect(ben.sent.length).toBe(benSent);
 
 	const deadline = Date.now() + 2_000;
-	const added = (x: { f: Frame }) => holds(x.f, 'turn.upsert', 'e1');
 	while (!ana.frames.some(added) || !ben.frames.some(added)) {
 		if (Date.now() > deadline) throw new Error('both phones never heard the add');
 		await Bun.sleep(5);
 	}
-	const anaAt = ana.frames.find(added)!.at - t0;
-	const benAt = ben.frames.find(added)!.at - t0;
-	expect(anaAt).toBeLessThan(COALESCE_MS / 2);
-	// Ben still batches: his frame waits the window (a little timer slack allowed).
+	// Ben still batches: his server sent the add a whole window after the command (a timer never fires early; a
+	// little slack for its rounding). Judged where the frame leaves, so a busy host's late delivery cannot fail it.
+	const benAt = ben.sent.slice(benSent).find(added)!.at - t0;
 	expect(benAt).toBeGreaterThanOrEqual(COALESCE_MS - 20);
 });
 
@@ -216,7 +232,7 @@ test('D-01 cmd: the sender gets the delta frame, then the ack, in the same tick;
 	};
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('d0');
-	await Bun.sleep(COALESCE_MS + 150); // past any window the start opened
+	await quiet(ben); // past any window the start opened
 	const [anaSent, benSent, anaSeen] = [ana.sent.length, ben.sent.length, ana.frames.length];
 	room.envelope(
 		ana.server!,
