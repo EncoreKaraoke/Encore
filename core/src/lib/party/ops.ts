@@ -70,6 +70,9 @@ export interface RunOptions {
 }
 
 export const QUEUE_KEY = 'enc-ops';
+/** The opIds last taken off the queue, so another tab doesn't put them back (#4188). */
+export const DONE_KEY = 'enc-ops-done';
+const DONE_KEPT = 100;
 
 interface Pending {
 	rollback: () => void;
@@ -96,6 +99,8 @@ export class OpQueue {
 	#storage: Store | null;
 	#newId: () => OpId;
 	#pending = new Map<OpId, Pending>();
+	/** The ops this tab queued that no tab has taken off yet: another tab writing from a stale view may drop them. */
+	#mine = new Map<OpId, QueuedOp>();
 	#replaying = false;
 	/** A replay was asked for while a pass ran. */
 	#again = false;
@@ -307,7 +312,7 @@ export class OpQueue {
 		if (!nightId) return;
 		const all = this.#queued();
 		const here = all.filter((q) => q.nightId === nightId);
-		if (here.length !== all.length) this.#save(here);
+		this.#unqueue(...all.filter((q) => q.nightId !== nightId).map((q) => q.opId));
 		for (const q of here) {
 			if (q.kind === 'cmd') {
 				// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
@@ -380,14 +385,28 @@ export class OpQueue {
 		return res;
 	}
 
-	#queued(): QueuedOp[] {
+	/** Another tab wrote the queue (the layout's `storage` event, #4188). It wrote from its own view, which may not
+	 *  have had this tab's latest ops yet: any of them now missing, and not taken off by some tab, go back on. */
+	storageChanged(): void {
+		const done = new Set(this.#list<OpId>(DONE_KEY));
+		for (const opId of done) this.#mine.delete(opId);
+		const list = this.#queued();
+		const missing = [...this.#mine.values()].filter((m) => !list.some((q) => q.opId === m.opId));
+		if (missing.length) this.#save([...list, ...missing]);
+	}
+
+	#list<T>(key: string): T[] {
 		try {
-			const raw = this.#storage?.getItem(QUEUE_KEY);
+			const raw = this.#storage?.getItem(key);
 			const list: unknown = raw ? JSON.parse(raw) : [];
-			return Array.isArray(list) ? (list as QueuedOp[]) : [];
+			return Array.isArray(list) ? (list as T[]) : [];
 		} catch {
 			return [];
 		}
+	}
+
+	#queued(): QueuedOp[] {
+		return this.#list<QueuedOp>(QUEUE_KEY);
 	}
 
 	#save(list: QueuedOp[]): void {
@@ -395,12 +414,18 @@ export class OpQueue {
 	}
 
 	#enqueue(q: QueuedOp): void {
+		this.#mine.set(q.opId, q);
 		this.#save([...this.#queued(), q]);
 	}
 
-	#unqueue(opId: OpId): void {
+	/** Taken off, and kept as done first, so a tab told of the new list already knows they aren't lost. */
+	#unqueue(...opIds: OpId[]): void {
+		for (const opId of opIds) this.#mine.delete(opId);
 		const list = this.#queued();
-		const rest = list.filter((q) => q.opId !== opId);
-		if (rest.length !== list.length) this.#save(rest);
+		const rest = list.filter((q) => !opIds.includes(q.opId));
+		if (rest.length === list.length) return;
+		const gone = list.filter((q) => opIds.includes(q.opId)).map((q) => q.opId);
+		this.#storage?.setItem(DONE_KEY, JSON.stringify([...this.#list<OpId>(DONE_KEY), ...gone].slice(-DONE_KEPT)));
+		this.#save(rest);
 	}
 }
