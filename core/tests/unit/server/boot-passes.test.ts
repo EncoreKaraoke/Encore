@@ -38,7 +38,7 @@ function restorePass(mediaById: Map<string, Media>, onRestored: () => void) {
 		jobs: {} as never,
 		playlists: {} as never,
 		loudness: (() => null) as never,
-		queued: { entries: [], playback: null } as never,
+		queued: () => [],
 		scanLocalLibrary: async () => {},
 		restored: onRestored,
 		publish: () => {},

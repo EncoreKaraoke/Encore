@@ -64,6 +64,7 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 		loudness: (() => null) as never,
 		queued: () => state.entries,
 		scanLocalLibrary: async () => {},
+		restored: () => {},
 		publish: (_e: ServerEvent) => {},
 		roomSync: () => ({}) as ServerEvent,
 		dispatch: () => {}
@@ -113,6 +114,7 @@ it('#4086: a song queued during the eviction pass, after its plan, keeps its ste
 			return now;
 		},
 		scanLocalLibrary: async () => {},
+		restored: () => {},
 		publish: (_e: ServerEvent) => {},
 		roomSync: () => ({}) as ServerEvent,
 		dispatch: () => {}
