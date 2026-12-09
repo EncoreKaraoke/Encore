@@ -2,22 +2,26 @@
 // scope keeps each row the first time it is read and hands it back until the scope ends or anything writes. Outside a
 // scope every read goes to SQLite as before, so only a synchronous stretch that opted in can see a kept row.
 
-let kept: Map<string, unknown> | null = null;
+// On the global, as the app is (app-key.ts): a SvelteKit route's bundle has its own copy of this module, and its scope
+// must be the one the app's repositories, built by server.ts's copy, read.
+const KEPT = Symbol.for('encore.readScope');
+const g = globalThis as typeof globalThis & { [KEPT]?: Map<string, unknown> | null };
 
 /** Runs `fn` with reads kept for its length. A scope opened inside another is the outer one. The scope ends in the
  *  same tick it opened: an async `fn` keeps rows only up to its first `await`, and every read after it goes to SQLite. */
 export function readScope<T>(fn: () => T): T {
-	if (kept) return fn();
-	kept = new Map();
+	if (g[KEPT]) return fn();
+	g[KEPT] = new Map();
 	try {
 		return fn();
 	} finally {
-		kept = null;
+		g[KEPT] = null;
 	}
 }
 
 /** `read()`, or the row an earlier `read` of the same `key` in this scope returned. */
 export function readOnce<T>(key: string, read: () => T): T {
+	const kept = g[KEPT];
 	if (!kept) return read();
 	if (kept.has(key)) return kept.get(key) as T;
 	const row = read();
@@ -27,7 +31,7 @@ export function readOnce<T>(key: string, read: () => T): T {
 
 /** Every writer of a kept table calls this, so a read after a write in the same scope sees the write. */
 export function wrote(): void {
-	kept?.clear();
+	g[KEPT]?.clear();
 }
 
 const WRITES = new Set<PropertyKey>(['insert', 'update', 'delete', 'run', 'transaction']);
