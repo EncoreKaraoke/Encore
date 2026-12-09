@@ -7,8 +7,10 @@ import {
 	createFollowClock,
 	DRIFT_OFF_MS,
 	DRIFT_ON_MS,
+	SETTLE_FRAMES,
 	type Relayed
 } from '$lib/tv/stage/followClock';
+import { TRIM_OVER_SEC } from '$lib/tv/copy-clock';
 
 function rig() {
 	const s = { room: 10, playing: true, core: 1_000_000, page: 5_000, relayed: null as Relayed | null, turn: 't1' };
@@ -47,6 +49,57 @@ test('a TV 600 ms behind: drift 600, the words jump to it; 50 ms is left alone',
 	report(9.35);
 	expect(clock.take()).toBe(false);
 	expect(clock.songSec()).toBeCloseTo(9.4);
+});
+
+/** 60 s at the real cadence: a relayed frame every 250 ms, a take every 100 ms, the TV `lead` s ahead of the room with
+ *  random-sign jitter up to `jitter` s (seeded). Returns the takes and the words' error at the end, ms. */
+function cadence(lead: number, jitter: number, seed: number) {
+	const { s, clock, report } = rig();
+	// mulberry32, in [-1, 1).
+	let x = seed;
+	const rand = () => {
+		x = (x + 0x6d2b79f5) | 0;
+		let t = Math.imul(x ^ (x >>> 15), 1 | x);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return (((t ^ (t >>> 14)) >>> 0) / 2 ** 32) * 2 - 1;
+	};
+	let takes = 0;
+	for (let ms = 0; ms < 60_000; ms += 100) {
+		if (ms % 250 < 100) report(s.room + lead + jitter * rand());
+		if (clock.take()) takes++;
+		s.room += 0.1;
+		s.core += 100;
+		s.page += 100;
+	}
+	return { takes, endMs: Math.abs(clock.songSec() - (s.room + lead)) * 1000 };
+}
+
+test('#4226: jitter of either sign around no lead is never taken', () => {
+	for (const jitter of [0.04, 0.06]) for (const seed of [1, 2, 3]) expect(cadence(0, jitter, seed).takes).toBe(0);
+});
+
+test('#4226: a TV a steady 60 ms behind is taken, onto the lead, through jitter', () => {
+	for (const jitter of [0.02, 0.04])
+		for (const seed of [1, 2, 3]) {
+			const { takes, endMs } = cadence(-0.06, jitter, seed);
+			// The lead once; at +-40 ms a second, smaller trim can follow.
+			expect(takes).toBeGreaterThanOrEqual(1);
+			expect(takes).toBeLessThanOrEqual(jitter > 0.02 ? 2 : 1);
+			expect(endMs).toBeLessThan(TRIM_OVER_SEC * 1000);
+		}
+});
+
+test('#4226: paused, the words keep their small offset', () => {
+	const { s, clock } = rig();
+	for (let i = 0; i < 2 * SETTLE_FRAMES; i++) {
+		s.relayed = { clock: { entryId: 't1', positionSec: 9.94, serverAt: s.core }, at: s.page };
+		clock.take();
+		s.page += 250;
+	}
+	expect(clock.songSec()).toBeCloseTo(9.94);
+	s.playing = false;
+	for (let i = 0; i < 20; i++, s.page += 250) expect(clock.take()).toBe(false);
+	expect(clock.songSec()).toBeCloseTo(9.94);
 });
 
 test("another turn's clock is not followed", () => {

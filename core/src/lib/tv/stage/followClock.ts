@@ -2,8 +2,16 @@
 // room's playhead, and the "Catching up..." chip shows while the two stay more than 300 ms apart.
 // See docs/FRONTEND.md#t-14-copy-words-only.
 import type { TvClock } from '../copy-clock';
-import { SEEK_OVER_SEC } from '../copy-clock';
+import { SEEK_OVER_SEC, TRIM_OVER_SEC } from '../copy-clock';
 import type { SongClock } from './lyricsEngine';
+
+/** An error under `SEEK_OVER_SEC` is judged in windows of this many relayed frames (~1.5 s at one per 250 ms): the
+ *  room's playhead runs from the song's start a beat before the TV's audio does, so a copy on it was 40 to 100 ms early
+ *  all through the opening (#4226). A window counts when its mean is over `TRIM_OVER_SEC` and over `SETTLE_SPREAD`
+ *  standard errors; two in a row of one sign move the words by their mean. Jitter of either sign averages out: at
+ *  +-60 ms around no lead it moves them about twice an hour, where taking the latest frame moved them 27 times a minute (#4237 review). */
+export const SETTLE_FRAMES = 6;
+export const SETTLE_SPREAD = 3;
 
 /** Drift over this, held for `DRIFT_ON_MS`, shows the chip; under it for `DRIFT_OFF_MS` takes it away. Shorter than
  *  §4's "1 s" so §11's budgets (on within 1.2 s, off within 1 s) hold with a relayed frame (~250 ms) and a check
@@ -41,6 +49,11 @@ export type FollowClock = SongClock & {
 export function createFollowClock(d: FollowDeps): FollowClock {
 	let offset = 0;
 	let held: number | null = null;
+	// The small errors of the relayed frames since the last judgement, one per frame (`lastAt`: the last frame counted).
+	let errors: number[] = [];
+	let lastAt: number | null = null;
+	// The mean of the window before, when it counted.
+	let counted: number | null = null;
 
 	const fresh = (): Relayed | null => {
 		const r = d.relayed();
@@ -73,8 +86,33 @@ export function createFollowClock(d: FollowDeps): FollowClock {
 			held = null;
 			const r = fresh();
 			const target = r && d.base.playing ? tvSec(r) - d.base.songSec() : 0;
-			if (Math.abs(target - offset) <= SEEK_OVER_SEC && !wasHeld) return false;
-			offset = target;
+			const error = target - offset;
+			if (wasHeld || Math.abs(error) > SEEK_OVER_SEC) {
+				errors = [];
+				counted = null;
+				offset = target;
+				return true;
+			}
+			// Paused, or no clock: the words keep their offset, as they always did.
+			if (!r || !d.base.playing) {
+				errors = [];
+				counted = null;
+				return false;
+			}
+			if (r.at === lastAt) return false;
+			lastAt = r.at;
+			errors.push(error);
+			if (errors.length < SETTLE_FRAMES) return false;
+			const n = errors.length;
+			const mean = errors.reduce((s, e) => s + e, 0) / n;
+			const sd = Math.sqrt(errors.reduce((s, e) => s + (e - mean) ** 2, 0) / (n - 1));
+			errors = [];
+			const counts = Math.abs(mean) > TRIM_OVER_SEC && Math.abs(mean) > (SETTLE_SPREAD * sd) / Math.sqrt(n);
+			const before = counted;
+			counted = counts ? mean : null;
+			if (!counts || before === null || Math.sign(before) !== Math.sign(mean)) return false;
+			counted = null;
+			offset += (before + mean) / 2;
 			return true;
 		}
 	};
