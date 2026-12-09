@@ -37,13 +37,16 @@ test('boot resumes an intro a restart cut short: the song plays with no event af
 		guideLevel: null,
 		introUntil: app.now() - 1
 	});
-	const room = createRoomChannel(app, createTvChannel(app));
-	room.bind({} as Server<SocketData>);
-	await Bun.sleep(20);
-	expect(app.state.playback).toMatchObject({ currentEntryId: 'e1', isPlaying: true, introUntil: null });
-
-	// The app is shared with the other files in this run: leave its stage idle and its party unstarted, as found.
-	app.state.hydrate([], null);
-	app.state.setPlayback({ currentEntryId: null, isPlaying: false, startedAt: null, startedId: null });
-	app.rooms.clearStarted(app.activeRoomId);
+	try {
+		const room = createRoomChannel(app, createTvChannel(app));
+		room.bind({} as Server<SocketData>);
+		await Bun.sleep(20);
+		expect(app.state.playback).toMatchObject({ currentEntryId: 'e1', isPlaying: true, introUntil: null });
+	} finally {
+		// The app is shared with the other files in this run: leave its stage idle and its party unstarted, as found,
+		// whether or not the expectation held.
+		app.state.hydrate([], null);
+		app.state.setPlayback({ currentEntryId: null, isPlaying: false, startedAt: null, startedId: null });
+		app.rooms.clearStarted(app.activeRoomId);
+	}
 });
