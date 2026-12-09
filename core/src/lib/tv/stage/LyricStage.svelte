@@ -6,7 +6,8 @@
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import type { Phase, ReactionBurst, TvLyricsSettings, TvOnScreenSettings } from '$lib/contract';
-	import type { NowView, TvNoticeView, TvTurnView } from '$lib/party/types';
+	import type { NowView, PersonView, TvNoticeView, TvTurnView } from '$lib/party/types';
+	import type { RoomControl } from '$lib/contract/roles';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
 	import TopBand from './TopBand.svelte';
@@ -45,7 +46,9 @@
 		viz = null,
 		reading = true,
 		translate = false,
-		flicker = false
+		flicker = false,
+		host = null,
+		locks = []
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -87,6 +90,9 @@
 		translate?: boolean;
 		/** D-48 `glow-flicker` on: the top band's lit ring flickers once as the stage arrives (#3073). */
 		flicker?: boolean;
+		/** The room's host and its locks, for the bottom band's host chip (TVS-20, #4303). */
+		host?: PersonView | null;
+		locks?: RoomControl[];
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -319,6 +325,8 @@
 			clock={clock}
 			segment={segment}
 			onScreen={onScreen}
+			host={host}
+			locks={locks}
 		/>
 	{/if}
 </div>
