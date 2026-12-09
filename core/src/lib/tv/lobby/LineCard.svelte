@@ -1,6 +1,6 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
   moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
-  (DL-BLD-74); "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
+  (DL-BLD-74) and left out when only a letter or two would show; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
   fit (T-02's right column) folds rows from the bottom into "+ n more". `empty` is the card's own line with no turns
   (T-13's "Nobody yet.", #3861), inside the card, never under it. -->
 <script lang="ts">
@@ -39,11 +39,13 @@
 				<span class="n" aria-hidden="true">{i + 1}</span>
 				{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}
 				<span class="song">
-					{#if turn.status === 'picking'}
-						<em>{t.tv.line.picking}</em>
-					{:else}
-						<bdi>{turn.song?.title ?? ''}</bdi>
-					{/if}
+					<span class="st">
+						{#if turn.status === 'picking'}
+							<em>{t.tv.line.picking}</em>
+						{:else}
+							<bdi>{turn.song?.title ?? ''}</bdi>
+						{/if}
+					</span>
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
 				{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
@@ -104,19 +106,29 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-secondary);
 	}
+	/* The rest of the row (the prototype's `.st`, `flex: 1`): the chip does not shrink, so the song is cut first. */
 	.song {
-		display: flex;
-		/* Its own width, then it is what shrinks (the chip does not), so the song is cut first. */
-		flex: 0 1000 auto;
-		align-items: center;
-		gap: var(--enc-space-xs);
+		container: song / inline-size;
+		flex: 1 1 0;
 		min-width: 0;
 		overflow: hidden;
 		font-size: var(--enc-font-size-tv960-body);
 		color: var(--enc-color-text-secondary);
 	}
+	.st {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-width: 0;
+	}
+	/* #4218: a song left room for a letter or two ("· I...") says nothing, so it goes (#4113's rule on the phone). */
+	@container song (width < 3em) {
+		.st {
+			display: none;
+		}
+	}
 	/* The "·" between name and song is a CSS dot (TV-25: the TV draws nothing outside ASCII), not read. */
-	.song::before {
+	.st::before {
 		content: '';
 		flex: none;
 		inline-size: 0.25em;
@@ -124,8 +136,8 @@
 		border-radius: 50%;
 		background: currentColor;
 	}
-	.song bdi,
-	.song em {
+	.st bdi,
+	.st em {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
