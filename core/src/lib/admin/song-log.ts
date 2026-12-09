@@ -58,7 +58,8 @@ export function workerCell(a: AttemptRow): string {
 }
 
 /** The worker cell's second line, one group per engine: "demucs 2 jobs by hand, loaded per song", "whisper int8,
- *  8 threads, batch 4 by hand". An unmarked value was picked; jobs at once shows only above 1, and a first-line
+ *  8 threads, batch 4 by hand". An unmarked value was picked; jobs at once shows only above 1, the warm-up only
+ *  when it did not run (that step paid its model loads), and a first-line
  *  setting set by hand gets a short tail ("threads by hand"). Null when there is nothing to say: a download at one
  *  job, or a worker too old to send its profile. */
 export function settingsLine(a: AttemptRow): string | null {
@@ -79,6 +80,7 @@ export function settingsLine(a: AttemptRow): string | null {
 	const first = a.jobType === 'fetch' ? [] : (['device', 'backend', 'threads'] as const).filter((n) => hand.has(n));
 	const parts = [
 		v.concurrency !== undefined && v.concurrency > 1 && mark(s.atOnce(v.concurrency), 'concurrency'),
+		v.warmup === false && mark(s.noWarmup, 'warmup'),
 		demucs && s.demucs(demucs),
 		v.vadThreads !== undefined && mark(s.vad(s.threads(v.vadThreads)), 'vadThreads'),
 		whisper && s.whisper(whisper),

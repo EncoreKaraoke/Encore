@@ -628,6 +628,7 @@ export const t = keepDots({
 			// says so where it stands, and an unmarked one was picked.
 			set: {
 				atOnce: (n: number) => `${n} at once`,
+				noWarmup: 'no warm-up',
 				demucs: (parts: string) => `demucs ${parts}`,
 				jobs: (n: number) => `${n} ${n === 1 ? 'job' : 'jobs'}`,
 				keptLoaded: 'kept loaded',

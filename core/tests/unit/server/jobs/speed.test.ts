@@ -226,6 +226,22 @@ describe('CSV export', () => {
 		expect(row).toContain(`"'=HYPERLINK(""x""), boom"`);
 		expect(row!.startsWith('r1,j1,m1,p1,stems,1,mac,')).toBe(true);
 	});
+
+	it('carries the warm-up flag in its own column, empty when the worker did not say (#4351)', () => {
+		const csv = attemptsCsv([
+			attempt({ id: 'r1', warmup: false }),
+			attempt({ id: 'r2', warmup: true }),
+			attempt({ id: 'r3' })
+		]);
+		// No cell here is quoted, so a comma split finds the columns.
+		const [head, ...rows] = csv
+			.trimEnd()
+			.split('\r\n')
+			.map((line) => line.split(','));
+		const col = head!.indexOf('warmup');
+		expect(col).toBeGreaterThan(-1);
+		expect(rows.map((r) => r[col])).toEqual(['false', 'true', '']);
+	});
 });
 
 describe('attempt prune', () => {

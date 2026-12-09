@@ -1046,7 +1046,8 @@ once on open and again when a queue job for the song leaves the admin store's qu
   used, from the attempt's stamped hello profile (`AttemptRow.settings`: jobs at once on every step, demucs's on
   stems, whisper's and voice detection's on lyrics), one group per engine ("whisper int8, 4 threads, batch 4 by
   hand"). A value in `handSet` says "by hand" where it stands, and an unmarked one was picked. Jobs at once shows only
-  above 1, and a hand-set device, backend or threads gets a short tail. A download at one job, or an attempt from a
+  above 1, the warm-up only as "no warm-up" when it did not run (that step paid its model loads), and a hand-set
+  device, backend or threads gets a short tail. A download at one job, or an attempt from a
   worker too old to say, has no second line.
 - **Couldn't be made:** `failSentence` (`src/lib/admin/fail.ts`). A-06's Needs you item is the shorter `failLine`
   ("{Job} on {worker}: {reason} · {singer} kept their spot"), until this page's own lean pass. The server
