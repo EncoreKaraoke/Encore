@@ -3,7 +3,8 @@
 // client through the same-origin `/media/<ref>` route. Do NOT re-add a `url(ref)`/presigned member: the
 // same-origin guarantee is depended on elsewhere, and cross-origin media is a product decision.
 
-import { readdir, rm } from 'node:fs/promises';
+import { lstat, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { MediaStoreConfig } from '../../contract';
 import { safeMediaPath } from './local-files';
 
@@ -59,6 +60,8 @@ export interface MediaStore {
 	/** The names of the FILES directly in a store folder (`test`, `derived/stems`), not its subfolders; empty when it
 	 *  is absent. */
 	list(dir: string): Promise<string[]>;
+	/** OPTIONAL: the bytes of each file `list` names, in one pass. The library's sizes take it over a `size` a file. */
+	sizes?(dir: string): Promise<Map<string, number>>;
 }
 
 /** The default. Wraps the safeMediaPath guard plus Bun.file. */
@@ -119,5 +122,18 @@ export class LocalMediaStore implements MediaStore {
 		} catch {
 			return [];
 		}
+	}
+
+	/** The folder passed the safe-path checks once, so its own files are sized as they lie: `lstat`, which never
+	 *  follows a link, and only regular files, so a link swapped in after the listing is skipped too. */
+	async sizes(dir: string): Promise<Map<string, number>> {
+		const abs = this.#abs(dir);
+		const out = new Map<string, number>();
+		if (!abs) return out;
+		for (const name of await this.list(dir)) {
+			const st = await lstat(join(abs, name)).catch(() => null);
+			if (st?.isFile()) out.set(name, st.size);
+		}
+		return out;
 	}
 }

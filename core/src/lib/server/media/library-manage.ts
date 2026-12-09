@@ -84,53 +84,59 @@ export async function setKeep(mediaId: string, keep: boolean): Promise<boolean> 
 	return side !== null;
 }
 
-/** Every file a delete would free, sized by the store, so an object store reports its own bytes. `there`, when
- *  given, says which refs may have a file, so the rest are never stat'ed. */
+type SizingStore = Pick<MediaStore, 'size'> & Partial<Pick<MediaStore, 'list' | 'sizes'>>;
+
+/** Every file a delete would free, sized by the store, so an object store reports its own bytes. `sizeOf`, when
+ *  given, sizes a ref from its folder's listing. */
 export async function songBytes(
 	m: Media,
 	store: Pick<MediaStore, 'size'>,
-	there: (ref: string) => Promise<boolean> = async () => true
+	sizeOf: (ref: string) => Promise<number | null> = async (ref) => (await store.size?.(ref)) ?? null
 ): Promise<number> {
 	const refs = new Set([...derivedRefsOf(m), ...candidateAudioRefs(m.id)]);
-	const sizes = await Promise.all([...refs].map(async (ref) => ((await there(ref)) ? store.size?.(ref) : null)));
+	const sizes = await Promise.all([...refs].map(sizeOf));
 	return sizes.reduce<number>((n, s) => n + (s ?? 0), 0);
 }
 
-/** Whether a ref's file is in its folder, from one listing per folder however many songs ask. Most of a song's
- *  candidate refs are never written, and each `size` is a stat behind the safe-path checks (#4246). A ref with no
- *  folder, a store with no `list`, or a listing that fails, is sized as before. */
-function inFolders(store: Partial<Pick<MediaStore, 'list'>>): (ref: string) => Promise<boolean> {
-	const folders = new Map<string, Promise<Set<string> | null>>();
+/** A ref's bytes from one listing per folder however many songs ask (#4246). Most of a song's candidate refs are
+ *  never written, and a `size` each is a stat behind the safe-path checks. `sizes` answers the bytes with the
+ *  listing; `list` only which files are there, and those are sized one by one. A ref with no folder, a store with
+ *  neither, or a listing that fails, is sized by itself. */
+function folderSizer(store: SizingStore): (ref: string) => Promise<number | null> {
+	const folders = new Map<string, Promise<Map<string, number | null> | null>>();
+	const listing = async (dir: string): Promise<Map<string, number | null> | null> => {
+		if (store.sizes) return store.sizes(dir);
+		if (store.list) return new Map((await store.list(dir)).map((name) => [name, null]));
+		return null;
+	};
+	const one = async (ref: string) => (await store.size?.(ref)) ?? null;
 	return async (ref) => {
 		const cut = ref.lastIndexOf('/');
-		if (cut <= 0 || !store.list) return true;
+		if (cut <= 0) return one(ref);
 		const dir = ref.slice(0, cut);
 		let names = folders.get(dir);
-		if (!names)
-			folders.set(
-				dir,
-				(names = store.list(dir).then(
-					(n) => new Set(n),
-					() => null
-				))
-			);
-		return (await names)?.has(ref.slice(cut + 1)) ?? true;
+		if (!names) folders.set(dir, (names = listing(dir).catch(() => null)));
+		const files = await names;
+		const name = ref.slice(cut + 1);
+		if (!files) return one(ref);
+		if (!files.has(name)) return null;
+		return files.get(name) ?? one(ref);
 	};
 }
 
 export async function librarySizes(
 	ready: Media[],
-	store: Pick<MediaStore, 'size'> & Partial<Pick<MediaStore, 'list'>>,
+	store: SizingStore,
 	capBytes: number | null,
 	read: (id: string) => Promise<MediaSidecar | null> = readSidecar
 ): Promise<LibrarySizes> {
 	const out: LibrarySizes = { songs: {}, totalBytes: 0, keptBytes: 0, capBytes };
-	const there = inFolders(store);
+	const sizeOf = folderSizer(store);
 	// A song at a time, giving the event loop back every slice: `size` is a stat per file, and the whole library at
 	// once (about 40 files a song) held it for 40 s on 3,000 songs, under the setup checks' 15 s refresh.
 	const letIn = slicer();
 	for (const m of ready) {
-		const [bytes, side] = await Promise.all([songBytes(m, store, there), read(m.id)]);
+		const [bytes, side] = await Promise.all([songBytes(m, store, sizeOf), read(m.id)]);
 		const kept = side?.library.keep === true;
 		out.songs[m.id] = { bytes, plays: side?.library.playCount ?? 0, kept };
 		out.totalBytes += bytes;
