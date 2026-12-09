@@ -3,7 +3,7 @@
 // animations), `tvPerf` (a throttled trace: long tasks, frame gaps, layout in rAF), `tvDamage` (no paint outside the
 // exempt boxes between lyric lines) and `paintGuards` (TV-75, TV-76). Each returns its failures as readable lines, so
 // a spec can `expect(...).toEqual([])` and read every one. The perf ones run once per rate in `TV_RATES` (TVS-35a).
-import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
+import { type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { formatFailures, quality, type Failure } from '../../parity/quality';
 import { BUDGETS_ON } from './budgets';
 import { TV_BUDGETS } from './tv-budgets';
@@ -54,9 +54,6 @@ export async function setTvScale(page: Page, scale: number): Promise<void> {
 	// Important: the user's font scale wins over the page's own root rule, as Android's does.
 	await page.addStyleTag({ content: `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${scale}) !important}` });
 }
-
-const expectNone = (what: string, failures: string[]) =>
-	expect(failures.length, `${what} found:\n${failures.join('\n')}`).toBe(0);
 
 // ── TVS-36 tvQuality ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -1010,4 +1007,3 @@ export async function paintGuards(page: Page): Promise<string[]> {
 		return out;
 	});
 }
-export const expectPaintGuards = async (page: Page) => expectNone('paintGuards(page)', await paintGuards(page));

@@ -577,7 +577,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   Timing mark (any build, #3785). AT-09 reads the newest one (`frameUsers`), and AT-17 watches them with a
   PerformanceObserver.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
-  of anything but transform and opacity).
+  of anything but transform and opacity). Every T- screen and state runs it in `contain.spec.ts`'s pass, next to TV-55,
+  so the two share one room per case (#4094).
 - **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009, T-04-AT-12): three fixture songs back to back on one page
   (`theo`, `jo`, then `theo` again, each through the fixture door, with `reactions=30` throughout), throttled. After
   each song the JS heap after a full collection (`performance.memory`, precise) is under `memory.heapMb`, and song 3's

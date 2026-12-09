@@ -1,10 +1,10 @@
 // TV-55 (04 §11): each band and independent region sets `contain: layout paint`, so a change inside one never
 // relayouts or repaints the stage. The check is proved on fixture pages first (a band without it fails by name), then
-// run on every T- screen and state.
+// run on every T- screen and state, with the paint guards (TV-75, TV-76) in the same pass.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../../world/flow-room';
 import { openTvFixture } from '../../world/tv-fixture-page';
-import { setTvScale } from '../../world/tv';
+import { paintGuards, setTvScale } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 
 /** The bands and regions TV-55 names, as the TV's markup marks them. */
@@ -100,14 +100,18 @@ test('every region in the list is found on some screen', async ({ room }) => {
 	expect([...seen].sort()).toEqual(REGIONS.map(([n]) => n).sort());
 });
 
+// One pass per case for TV-55 and paint-guards.spec.ts's TV-75/TV-76: the room and screen are nearly all of a case's
+// time, so the two checks share them (#4094). Each is soft, so a red case names every check it failed.
 for (const screen of TV_SCREENS)
 	for (const { state, at, c } of tvRuns(screen))
-		test(`${screen.id} ${state.name} at ${at}, host=${c.host} ×${c.scale}: contain`, async ({ room }) => {
+		test(`${screen.id} ${state.name} at ${at}, host=${c.host} ×${c.scale}: contain and paint guards`, async ({
+			room
+		}) => {
 			const sep = screen.path.includes('?') ? '&' : '?';
 			const { tv } = await room.open(at, { guest: '/', host: '/', tv: `${screen.path}${sep}at=${at}` });
 			await room.load(at, state.state, { host: c.host, ...state.overrides });
-			await setTvScale(tv.page, c.scale);
-			const { found, failures } = await containment(tv.page);
+			await setTvScale(tv.page, c.scale);			const { found, failures } = await containment(tv.page);
 			test.info().annotations.push({ type: 'regions', description: found.join(', ') || 'none' });
-			expect(failures).toEqual([]);
+			expect.soft(failures, 'TV-55 contain').toEqual([]);
+			expect.soft(await paintGuards(tv.page), 'TV-75/TV-76 paint guards').toEqual([]);
 		});
