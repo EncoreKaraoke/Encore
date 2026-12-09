@@ -37,6 +37,22 @@ async function watchOps(page: Page): Promise<() => Promise<Op[]>> {
 	return () => page.evaluate(() => (window as unknown as { __ops: Op[] }).__ops);
 }
 
+/** Every toast text the page has shown since its next load, kept as each appears: a sheet opening dismisses every
+ *  toast (ResponsiveSheet), so a toast a Skip's sheet closes at once is still counted (#3617). */
+async function watchToasts(page: Page): Promise<() => Promise<string[]>> {
+	await page.addInitScript(() => {
+		const w = window as unknown as { __toasts: string[] };
+		w.__toasts = [];
+		new MutationObserver(() => {
+			for (const el of document.querySelectorAll('[data-region="toast"]')) {
+				const text = el.textContent?.trim() ?? '';
+				if (text && !w.__toasts.includes(text)) w.__toasts.push(text);
+			}
+		}).observe(document, { subtree: true, childList: true, characterData: true });
+	});
+	return () => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
+}
+
 /** Sam on `path` at `size`, ops recorded, the TV on `/tv`; `stage()` is the turn on stage in Sam's fixture room. */
 async function sam(room: FlowRoom, path: string, size: { width: number; height: number }) {
 	const { guest, tv } = await room.open('theo', { guest: path, host: '/search', tv: '/tv' });
@@ -246,11 +262,11 @@ test.describe('a real room', () => {
 			await alex.context().close();
 			const closedAt = Date.now();
 			const ops = await watchOps(sam);
+			// C-24-AT-05: when the locks lift, the guest is told why (the toast shows once, so it is watched from now).
+			const toasts = await watchToasts(sam);
 			await sam.reload();
 			const turnId = await stageOf(sam);
 			expect(turnId, 'a turn on stage').toBeTruthy();
-			// C-24-AT-05: when the locks lift, the guest is told why (the toast shows once, so it is watched from now).
-			const told = expect(sam.getByText(en.toast.host.open('Alex'))).toBeVisible({ timeout: 120_000 });
 			let triedAt = 0;
 			await expect(async () => {
 				// A try that still found the lock leaves C-24 up: close it first.
@@ -268,7 +284,11 @@ test.describe('a real room', () => {
 			);
 			// Every try before it met the lock and sent nothing.
 			expect((await ops()).filter((o) => o.op === 'play.skip')).toEqual([{ op: 'play.skip', turnId }]);
-			await told;
+			// Up to one membership sweep (20 s) after the Skip got through (room.ts hostAwaySweep).
+			const open = en.toast.host.open('Alex');
+			await expect
+				.poll(async () => (await toasts()).some((s) => s.includes(open)), { timeout: 30_000, message: open })
+				.toBe(true);
 
 			// Alex is back: the lock holds again. A tap before Sam's phone hears it asks to confirm instead: that ask is
 			// dismissed, so no try ever skips a song, and the next tap meets the lock.
