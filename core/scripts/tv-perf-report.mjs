@@ -37,7 +37,8 @@ const LINES = [
 	[/^(layout|style recalc) between lines/, 'damage', 'recalc between lines'],
 	[/^overdraw/, 'overdraw', 'overdraw'],
 	[/^(js )?heap/i, 'memory', 'JS heap'],
-	[/^page memory/i, 'memory', 'page memory'],
+	[/^page( memory)?\b/i, 'memory', 'page memory'],
+	[/^grew:/, 'memory', 'song 3 over song 1'],
 	[/^first lyric/i, 'latency', 'first lyric'],
 	[/^(d-pad|focus)/i, 'latency', 'D-pad to focus']
 ];
@@ -61,8 +62,10 @@ function readReport(report) {
 		}
 		for (const t of spec.tests ?? []) {
 			const notes = [...(t.annotations ?? []), ...(t.results ?? []).flatMap((r) => r.annotations ?? [])];
+			// Playwright lists a test's annotations on the test and again on its result: each trace once.
 			const seen = new Set();
-			for (const a of notes.filter((n) => n.type === METRICS && !seen.has(n.description))) {
+			for (const a of notes) {
+				if (a.type !== METRICS || seen.has(a.description)) continue;
 				seen.add(a.description);
 				traces.push({ file: spec.file, title: spec.title, ...JSON.parse(a.description) });
 			}
@@ -123,6 +126,11 @@ const esc = (s) =>
 	String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const signed = (n) => (n === null ? 'new' : n === 0 ? '±0' : n > 0 ? `+${n}` : String(n));
 const where = (t) => `${t.state} at ${t.rate}×`;
+/** A memory trace's song 1 → song 3 counts, as `rows 4 → 4, nodes 310 → 318`. */
+const grew = (a = {}, b = {}) =>
+	Object.keys(a)
+		.map((k) => `${k} ${a[k]} → ${b[k] ?? '?'}`)
+		.join(', ');
 
 /** The one-line summary the PR comment leads with. */
 function summary({ traces, fails }, baseNote) {
@@ -186,6 +194,8 @@ function html(read, rows, baseNote, bundle) {
 	const perfRows = rows.filter((r) => r.trace.leg === 'perf');
 	const t04 = rows.filter((r) => r.trace.leg === 'damage' && /t04|T-04/i.test(`${r.trace.file} ${r.trace.title}`));
 	const overdraw = rows.map((r) => r.trace).filter((t) => t.leg === 'overdraw');
+	const memory = rows.map((r) => r.trace).filter((t) => t.leg === 'memory');
+	const latency = rows.map((r) => r.trace).filter((t) => t.leg === 'latency');
 	const cell = (d, m) =>
 		d[m] ? `${esc(d[m][0])} <small>${esc(signed(d[m][1]))}${d[m][2] ? ' <b>worse</b>' : ''}</small>` : '–';
 	const p = budgets.perf;
@@ -223,7 +233,10 @@ ${
 }
 <h2>Overdraw per screen</h2><p>Peak full-screen overdraw, budget ≤ ${budgets.overdraw.maxViewports}×${pending('overdraw') ? `: ${pending('overdraw')}` : ''}.</p>
 ${overdraw.length ? `<table><thead><tr><th>screen</th><th>rate</th><th>peak screens of layers</th></tr></thead><tbody>${overdraw.map((t) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.peakViewports)}</td></tr>`).join('')}</tbody></table>` : '<p>No overdraw sample in this run.</p>'}
-<h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB: ${pending('memory') || "per song in memory.perf.ts's attachments"}.</p>
+<h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB${pending('memory') ? `: ${pending('memory')}` : ''}.</p>
+${memory.length ? `<table><thead><tr><th>rate</th><th>JS heap per song, MB</th><th>page MB</th><th>song 1 → song 3</th><th>over</th></tr></thead><tbody>${memory.map((t) => `<tr><td>${esc(t.rate)}×</td><td class="n">${esc((t.heapMb ?? []).join(', '))}</td><td class="n">${esc(t.pageMb)}</td><td>${esc(grew(t.song1, t.song3))}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No memory trace in this run.</p>'}
+<h2>Latency</h2><p>First lyric warm &lt; ${budgets.latency.firstLyricMs} ms from navigation; D-pad to focus &lt; ${budgets.latency.dpadFocusMs} ms per press.</p>
+${latency.length ? `<table><thead><tr><th>row</th><th>rate</th><th>ms</th><th>over</th></tr></thead><tbody>${latency.map((t) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.firstLyricMs ?? (t.focusMs ?? []).join(', '))}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No latency trace in this run.</p>'}
 <h2>/tv bundle</h2>
 ${
 	bundle

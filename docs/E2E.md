@@ -629,7 +629,11 @@ Which legs block a PR:
   (fps, frame gaps, long tasks, layout in rAF, forced reflows), its §8.1 row (DOM, layers, animations and frame.ts
   users from its `enc:frame-users` mark) and overdraw (`tvOverdraw`). It runs with the budgets off (the owner's ruling,
   #2148), so an over-budget number is recorded, not failed; only a real bug fails it (a state that doesn't show its
-  screen, an animation of anything but transform and opacity). `tv-perf-record.json` and its HTML report are kept.
+  screen, an animation of anything but transform and opacity). `memory.perf.ts` and `latency.perf.ts` run there too
+  (#4229), so the heap per song, the page's memory, the first lyric and every D-pad press are written each night as
+  `leg: 'memory'` and `leg: 'latency'` traces; a page that isn't `crossOriginIsolated`, a stale selector that reads 0
+  rows, a lyric that never paints, or a seeded regression the gate misses still fails. `tv-perf-record.json` and its
+  HTML report are kept.
 - **Release branches and runs by hand, never a PR**: `core-tv-lean` (#3785), the `tv` project on
   `ENCORE_FIXTURES=1 ENCORE_TV_FIXTURES=0`. That build keeps the server's fixture door (D-32) and leaves out the TV
   client's own fixture branches (`__ENCORE_TV_FIXTURES__`: TvApp's `?state=T-07` hold and `?drift=`, stageAudio's
@@ -661,7 +665,8 @@ and a frame-time histogram, and the five largest damage frames by layer (ENC-TVP
 
 - **`tv-perf-report.html`**: self-contained, no network. Failures come first, in words. Then every trace against its
   budget with its delta, the frame-time chart, T-04's damage per frame (largest first, by layer) and the `/tv` bundle
-  table, and each screen's peak overdraw (`tvOverdraw`); heap per song is in `memory.perf.ts`'s attachments.
+  table, each screen's peak overdraw (`tvOverdraw`), the heap per song with song 1 → song 3's counts, and the latency
+  rows. A failing memory test also attaches a heap snapshot.
 - **`tv-perf-comment.md`**: a one-line summary, the failures and the fps table.
 
 The delta is against the last nightly run on main whose `tv-perf` job passed: its kept `tv-perf.json`, read through

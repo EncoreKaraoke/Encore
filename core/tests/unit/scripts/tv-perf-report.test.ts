@@ -108,7 +108,12 @@ const SEEDED: [string, string, string][] = [
 	],
 	['overdraw: 2.6× the viewport on T-04', 'overdraw', 'overdraw'],
 	['heap: 44 MB, over 40 MB', 'memory', 'JS heap'],
-	['first lyric: 1900 ms, over 1500 ms', 'latency', 'first lyric']
+	// memory.perf.ts's own lines (tv-perf-rules.ts) and latency.perf.ts's (#4229).
+	['heap not flat: song 3 is 3.1 MB over song 1, 6× CPU', 'memory', 'JS heap'],
+	['page: 212.0 MB, not under 200 MB, 6× CPU', 'memory', 'page memory'],
+	['grew: rows 4 → 9, over +0, 6× CPU', 'memory', 'song 3 over song 1'],
+	['first lyric: 1900 ms, over 1500 ms', 'latency', 'first lyric'],
+	['d-pad to focus: a press painted in 61 ms, not under 50', 'latency', 'D-pad to focus']
 ];
 
 for (const [line, leg, metric] of SEEDED)
@@ -160,6 +165,40 @@ test('the overdraw table lists each screen and rate with its peak', () => {
 	const od = { leg: 'overdraw', state: 'T-02', rate: 6, peakViewports: 1.4 };
 	const h = run(report([od])).file('r.html');
 	expect(h.split('<h2>Overdraw per screen')[1]).toContain('<tr><td>T-02</td><td>6×</td><td class="n">1.4</td></tr>');
+});
+
+test('a trace Playwright lists on the test and on its result counts once (#4229)', () => {
+	const r = report([perf(60)]);
+	const t = r.suites[0]!.specs[0]!.tests[0]!;
+	t.results = [{ annotations: t.annotations } as never];
+	const out = run(r);
+	expect(out.out).toContain('tv-perf: pass, 1 trace(s) within budget');
+	expect(out.file('c.md').match(/\| t04\.perf\.ts singing at 6× \|/g)).toHaveLength(1);
+});
+
+test("the memory and latency tables list each night's numbers (#4229)", () => {
+	const mem = {
+		leg: 'memory',
+		state: 'T-04',
+		rate: 6,
+		heapMb: [21.4, 22.0, 21.9],
+		pageMb: 88.2,
+		song1: { rows: 4, nodes: 310 },
+		song3: { rows: 4, nodes: 318 },
+		over: 0
+	};
+	const lyric = { leg: 'latency', state: 'T-04/first-lyric', rate: 6, firstLyricMs: 912, over: 0 };
+	const dpad = { leg: 'latency', state: 'T-07/d-pad', rate: 4, focusMs: [12, 14, 11], over: 0 };
+	const h = run(report([mem, lyric, dpad])).file('r.html');
+	expect(h.split('<h2>Heap per song')[1]).toContain(
+		'<tr><td>6×</td><td class="n">21.4, 22, 21.9</td><td class="n">88.2</td><td>rows 4 → 4, nodes 310 → 318</td><td class="n">0</td></tr>'
+	);
+	const lat = h.split('<h2>Latency')[1]!;
+	expect(lat).toContain('<tr><td>T-04/first-lyric</td><td>6×</td><td class="n">912</td><td class="n">0</td></tr>');
+	expect(lat).toContain('<tr><td>T-07/d-pad</td><td>4×</td><td class="n">12, 14, 11</td><td class="n">0</td></tr>');
+	const none = run(report([perf(60)])).file('r.html');
+	expect(none).toContain('No memory trace in this run.');
+	expect(none).toContain('No latency trace in this run.');
 });
 
 test('the harness and seeded self-tests are left out of the numbers', () => {
