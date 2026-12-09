@@ -165,29 +165,30 @@ for (const scale of TV_SCALES)
 	});
 
 for (const scale of TV_SCALES)
-	test(`T-02 room notices (#4447) x${scale}: none says only who the host chip names, and none overlaps "+ n more"`, async ({
+	test(`T-02 room notices (#4447) x${scale}: none says what the host chip says, and none overlaps "+ n more"`, async ({
 		world,
 		browser
 	}) => {
 		const notice = await open(browser, world.baseURL, 'at=jo&state=T-02/notice', scale);
 		try {
 			const { page } = notice;
-			const row = page.locator('[data-whos-here] [data-region="notice"]');
-			await expect(page.locator('[data-host-slot]')).toContainText('Alex');
-			// "Alex is the host" beside the chip's "Alex is host" said it twice; the lock is news, so it holds the row.
-			await expect(row).toBeVisible();
+			await expect(page.locator('[data-host-slot]')).toContainText('Alex is host');
+			await expect(page.locator('[data-host-slot]')).toContainText('Skip locked');
 			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-notice-${scale}.png` });
-			await expect(row).not.toContainText('is the host');
+			// "Alex is the host" and "Alex locked skip" beside the chip's "Alex is host, Skip locked" said each twice, so
+			// the row stays Who's here.
+			await expect(page.locator('[data-whos-here] [data-region="notice"]')).toHaveCount(0);
 		} finally {
 			await notice.ctx.close();
 		}
-		// Two locks besides the host's notice: one sentence and "+ 1 more", side by side or "+ 1 more" under it.
-		const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/locks', scale);
+		// Two notices the chip doesn't say: one sentence and "+ 1 more", side by side or "+ 1 more" under it.
+		const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/notices', scale);
 		try {
 			const row = page.locator('[data-whos-here] [data-region="notice"]');
 			await expect(row).toBeVisible();
-			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-locks-${scale}.png` });
+			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-notices-${scale}.png` });
 			await expect(row).toContainText('+ 1 more');
+			await expect(row).not.toContainText(/is the host|locked/);
 			// Each part's text, not its box: the sentence is `white-space: pre`, so a squeezed box lets its words run on
 			// past it, under "+ 1 more", with the two boxes still apart.
 			const boxes = await row.evaluate((r) =>

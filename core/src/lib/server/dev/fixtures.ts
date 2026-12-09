@@ -1104,15 +1104,18 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 			{ id: 'fx-lock', key: 'notice.lock', by: { singerId: 'alex' }, what: 'skip', at: endedAt, expiresAt }
 		];
 	}
-	if (name === 'T-02/locks') {
-		// #4447: as `/notice`, and Alex locks the line too, so two notices besides the host's keep "+ 1 more" up.
+	if (name === 'T-02/notices') {
+		// #4447: as `/notice`, then Alex takes a song out and Sam joins: two notices the host chip doesn't say, so one
+		// holds the row with "+ 1 more".
 		setHost(s, 'alex', nowMs);
-		if (s.room.host) s.room.host.locks = ['skip', 'line'];
+		if (s.room.host) s.room.host.locks = ['skip'];
 		const expiresAt = new Date(nowMs + TV_TIMINGS.bandMs).toISOString();
+		const by = { singerId: 'alex' };
 		room.tv.notices = [
-			{ id: 'fx-host', key: 'notice.host', by: { singerId: 'alex' }, at: endedAt, expiresAt },
-			{ id: 'fx-lock', key: 'notice.lock', by: { singerId: 'alex' }, what: 'skip', at: endedAt, expiresAt },
-			{ id: 'fx-lock-line', key: 'notice.lock', by: { singerId: 'alex' }, what: 'line', at: endedAt, expiresAt }
+			{ id: 'fx-host', key: 'notice.host', by, at: endedAt, expiresAt },
+			{ id: 'fx-lock', key: 'notice.lock', by, what: 'skip', at: endedAt, expiresAt },
+			{ id: 'fx-line', key: 'notice.line', by, what: 'remove', name: 'Kai', at: endedAt, expiresAt },
+			{ id: 'fx-join', key: 'notice.join', by: { singerId: 'sam' }, at: endedAt, expiresAt }
 		];
 	}
 }
