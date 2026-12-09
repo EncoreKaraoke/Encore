@@ -16,12 +16,11 @@ function deadTurnSweep(app: () => EncoreApp): () => void {
 	return () => {
 		const { state, jobs, mediaById } = app();
 		const entries = state.entries;
-		// The QUERY is what an empty queue skips, and only the query: `mediaWithOutstandingJob` is the sole I/O here, and with no queued entry there is no media to ask it about.
-		let dead: DeadTurn[] = [];
-		if (entries.length > 0) {
-			const outstanding = jobs.mediaWithOutstandingJob();
-			dead = deadTurns(entries, mediaById, (mediaId) => outstanding.has(mediaId));
-		}
+		// The QUERY is what a quiet pass skips, and only the query: `mediaWithOutstandingJob` is the sole I/O here, and `deadTurns` asks it only about a waiting turn whose song is not ready, so an empty queue, or one of ready songs, never runs it (#4246).
+		let outstanding: Set<string> | undefined;
+		const dead: DeadTurn[] = deadTurns(entries, mediaById, (mediaId) =>
+			(outstanding ??= jobs.mediaWithOutstandingJob()).has(mediaId)
+		);
 		// THE WATCH IS STEPPED ON EVERY PASS, INCLUDING AN EMPTY ONE, and returning above it would be the bug: its prune is one rule ("a media absent from this pass leaves both sets"), so skipping the call freezes the sets rather than clearing them — a song announced dead, drained from the queue, then re-queued and still dead would never announce again, and the silent first-pass adopt would be deferred to the first non-empty pass. Stepping with the empty set costs nothing and is the honest input: nothing is dead right now.
 		// What the watch DECIDES is what counts as news: two consecutive passes (which closes the queue()→process() window with no clock) and once per media (which stops a 3s tick reprinting the standing population forever — that one is the boot census, printed once).
 		const newly = deadTurnWatch.step(new Set(dead.map((d) => d.mediaId)));

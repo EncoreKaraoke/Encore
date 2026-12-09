@@ -4,12 +4,14 @@
 import type { EncoreApp } from '../app';
 import type { DB } from '../db/index';
 import type { Check, CheckId } from '../../contract';
-import { buildChecks, type SoundState } from './build';
+import { ALMOST_FULL_SONGS, buildChecks, type CheckFacts, type SoundState } from './build';
 import { gatherFacts } from './facts';
 import { CheckState } from './repository';
 
 /** "Checks keep running all night" (H-04): how often they are rebuilt with nobody asking. */
 export const CHECKS_EVERY_MS = 15_000;
+/** How far the free space moves before the space check's figure changes. */
+const SPACE_STEP_BYTES = 1e9;
 /** One recheck per check this often. */
 export const RECHECK_EVERY_MS = 5_000;
 /** T-08 §1: the test screen shows until the sound check is answered, or this long. */
@@ -18,6 +20,7 @@ export const SOUND_TEST_MS = 30_000;
 export class RoomChecks {
 	readonly marks: CheckState;
 	#list: Check[] = [];
+	#space: CheckFacts['space'] = null;
 	#sound: SoundState = 'untested';
 	#recheckAt: number | null = null;
 	#testEndsAt: number | null = null;
@@ -39,6 +42,7 @@ export class RoomChecks {
 	/** Rebuilds the list; a check that reports ready forgets who hid it. Pushes the change, if any, to the room. */
 	async refresh(app: EncoreApp): Promise<Check[]> {
 		const facts = await this.#gather(app, this.#sound, this.#recheckAt);
+		facts.space = this.#heldSpace(facts.space);
 		const roomId = app.activeRoomId;
 		const marks = this.marks.marks(roomId);
 		const next = buildChecks(facts, marks);
@@ -49,6 +53,17 @@ export class RoomChecks {
 		this.#list = next;
 		app.roomChanged?.();
 		return next;
+	}
+
+	/** The space figure the room last saw, kept while the disk only drifts (#4246: a busy disk moved it 0.1 GB a
+	 *  minute, which was a `room.patch` to every phone). A new one shows once it moves SPACE_STEP_BYTES, or the check
+	 *  turns red or back. */
+	#heldSpace(next: CheckFacts['space']): CheckFacts['space'] {
+		const shown = this.#space;
+		const full = (s: NonNullable<CheckFacts['space']>) => s.songs < ALMOST_FULL_SONGS;
+		if (shown && next && Math.abs(next.freeBytes - shown.freeBytes) < SPACE_STEP_BYTES && full(next) === full(shown))
+			return shown;
+		return (this.#space = next);
 	}
 
 	/** False when this check was rechecked under RECHECK_EVERY_MS ago. */
