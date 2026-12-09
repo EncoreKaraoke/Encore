@@ -4,7 +4,7 @@
 // speakers. It follows the room's `now` (song, play and pause, a real jump, key and guide level) and anchors the song
 // clock on the element's own events, so the lyrics and progress read what the room hears. A stall shows Catching up
 // after 1 s, reloads at the watchdog's 4 s (not a first fetch still waiting on its first byte) and reports the song
-// failed at 8 s. Timeouts only, nothing per frame.
+// failed at 8 s; a play() refused for want of a gesture is no stall (#4505). Timeouts only, nothing per frame.
 // It builds its own graph; from pitch-shift.ts it takes the worklet's source, its load bound, the key's settle and
 // the shifter's delay.
 import type { TvSnapshot } from '$lib/contract';
@@ -183,6 +183,29 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	function setSlow(on: boolean): void {
 		if (on !== slow) hooks.onSlow((slow = on));
 	}
+	/** #4505: a play() the browser refuses (no gesture yet) is not a stall: no Catching up, no reload. It is asked again
+	 *  once the page's context runs, which is when the page has been unlocked (T-07's tap, or any other gesture). */
+	let unlockWait: (() => void) | null = null;
+	function play(): void {
+		el.play().catch((e: unknown) => {
+			if ((e as { name?: string } | null)?.name !== 'NotAllowedError') return;
+			clearStall();
+			setSlow(false);
+			if (unlockWait) return;
+			const ctx = graph?.ctx ?? (clock.context() as AudioContext);
+			const onState = () => {
+				if (ctx.state !== 'running') return;
+				stopUnlockWait();
+				if (now && now.state !== 'paused' && el.paused) play();
+			};
+			ctx.addEventListener?.('statechange', onState);
+			unlockWait = () => ctx.removeEventListener?.('statechange', onState);
+		});
+	}
+	function stopUnlockWait(): void {
+		unlockWait?.();
+		unlockWait = null;
+	}
 	function clearStall(): void {
 		clearTimeout(slowTimer);
 		clearTimeout(retryTimer);
@@ -197,7 +220,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// once, where the audio lands (TV-69, #3640). A seek still waiting when Catching up shows is one, below.
 		if (!el.seeking) run(false);
 		clearTimeout(clearTimer);
-		if (slowTimer || !now || now.state === 'paused') return;
+		if (slowTimer || unlockWait || !now || now.state === 'paused') return;
 		slowTimer = setTimeout(() => (setSlow(true), run(false)), SLOW_AFTER_MS);
 		// Once per stall: reload the file and pick up where the room is, then give up and say so.
 		retryTimer = setTimeout(() => {
@@ -210,13 +233,14 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			const at = roomSec(now);
 			el.load();
 			seek(at);
-			void el.play().catch(() => {});
+			play();
 		}, STALL_RETRY_MS);
 		failTimer = setTimeout(() => report('failed'), STALL_FAIL_MS);
 	}
 
 	function onPlaying(): void {
 		clearStall();
+		stopUnlockWait();
 		retried = false;
 		clock.play(el.currentTime);
 		run(true);
@@ -308,10 +332,10 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				retried = false;
 				el.pause();
 			}
-			// shortcut: a refused play() (no gesture yet) stays silent here; telling the room (`tv:audio`, scene T-07)
-			// is T-07's task (#2117), whose tap then calls `play()` again.
+			// A refused play() (no gesture yet) waits for the context to run (`play`, #4505); while nothing has unlocked
+			// the page, T-07 is the screen (#2117).
 			else if (el.paused) {
-				void el.play().catch(() => {});
+				play();
 				// Asked to play with nothing to play yet: the watchdog starts now, not when the browser gets round to a
 				// `stalled` (about 3 s on a first fetch that hangs). `playing` clears it as usual.
 				if (el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) onWaiting();
@@ -325,6 +349,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		},
 		destroy(): void {
 			clearStall();
+			stopUnlockWait();
 			clearTimeout(clearTimer);
 			keys.stop();
 			for (const [type, fn] of listen) el.removeEventListener(type, fn);
