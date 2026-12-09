@@ -103,6 +103,13 @@ describe('scene payloads (D-47)', () => {
 			loud: { turnId: 't', songId: 'm', singer: { singerId: 'a' }, cheers: 0 }
 		} as unknown as Partial<RecapTotals>);
 		expect(finaleCards(quiet)).toEqual(['songs', 'thanks']);
+		// One cheer is enough: the boundary of `loud.cheers > 0`.
+		const one = recap({
+			songs: 1,
+			cheers: 1,
+			loud: { turnId: 't', songId: 'm', singer: { singerId: 'a' }, cheers: 1 }
+		} as unknown as Partial<RecapTotals>);
+		expect(finaleCards(one)).toEqual(['songs', 'loud', 'cheers', 'thanks']);
 	});
 });
 
