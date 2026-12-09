@@ -100,8 +100,9 @@ The mechanism is intentionally small:
 1. Client mints a ULID for both the operation and any new queue entry.
 2. Client applies the shared `QueueOp` immediately and stores its inverse in a pending-op map.
 3. Server validates, applies the **same shared reducer**, increments monotonic `rev`, persists, then
-   broadcasts the canonical patch with `causedBy: clientOpId`.
-4. Origin clears pending and adopts canonical fields; other phones apply the same patch.
+   publishes the payload-free `changed` signal (`kind: 'queue'`); each socket's deltas are rebuilt from the room.
+4. Origin gets an `ack` for its `opId` at the new `rev`, clears pending and adopts the canonical fields from its
+   deltas; other phones take the same change from theirs.
 5. Reject applies the stored inverse and shows the reason.
 6. Revision gap or reconnect requests `queue:sync`; pending operations rebase and resend
    idempotently.
