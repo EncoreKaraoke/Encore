@@ -177,11 +177,14 @@ export function reconcileOnReady(deps: HubDeps): void {
 
 /** After a restart: the wait the song on stage was in when core went down (its intro, or a failed song's hold) runs on
  *  for what is left of it, so the song still starts by itself (#4087). Only the timers were lost; the wait was saved.
+ *  A song already playing waits again for the TV's start, which `startedId` (memory only) no longer holds, so its
+ *  "You're up" still comes: at once with no TV, else on the TV's frame or the fallback (#4147).
  *  Called once at boot (`bind`), on a TV's hello and from `reconcileOnReady`; a wait already armed is left alone. */
 export function resumeWait(deps: HubDeps): void {
 	const { state } = deps;
 	const { currentEntryId: id, isPlaying, introUntil, heldUntilMs } = state.playback;
-	if (!id || isPlaying) return;
+	if (!id) return;
+	if (isPlaying) return awaitStart(deps);
 	const left = (until: number) => Math.max(0, until - nowMs(deps));
 	if (introUntil && !introFor.has(state)) armIntro(deps, id, left(introUntil));
 	else if (heldUntilMs && !heldForNotice.has(state)) {

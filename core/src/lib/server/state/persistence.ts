@@ -77,7 +77,9 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 					guideLevel: playback.guideLevel,
 					// The wait before the song on stage starts by itself, so a restart inside it still starts it (#4087).
 					introUntil: playback.introUntil ?? null,
-					heldUntilMs: playback.heldUntilMs ?? null
+					heldUntilMs: playback.heldUntilMs ?? null,
+					// "Paused by Jo" (D-05), so a restart does not turn it into a pause nobody sent (#4147).
+					pausedBy: playback.pausedBy ?? null
 				};
 				tx.insert(playbackState)
 					.values({ roomId, ...row })

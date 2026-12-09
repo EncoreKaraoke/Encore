@@ -96,7 +96,8 @@ export class AuthoritativeState {
 					currentEntryId: null,
 					isPlaying: false,
 					introUntil: null,
-					heldUntilMs: null
+					heldUntilMs: null,
+					pausedBy: null
 				};
 			}
 		}

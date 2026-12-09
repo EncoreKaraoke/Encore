@@ -13,6 +13,7 @@ import {
 	nights,
 	performanceCheers,
 	performances,
+	playbackState,
 	queueEntries,
 	roomCheckState,
 	rooms,
@@ -42,7 +43,9 @@ export const SINGER_REFS: readonly Column[] = [
 	hostInvites.fromSingerId,
 	hostInvites.toSingerId,
 	hostInvites.askedBy,
-	hostAsks.singerId
+	hostAsks.singerId,
+	// "Paused by" the song on stage names (#4147).
+	playbackState.pausedBy
 ];
 
 /** Handled by name: `pruneIdleGuests` checks a playlist only when `owner_kind = 'singer'`, and

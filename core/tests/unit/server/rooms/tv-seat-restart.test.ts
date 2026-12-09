@@ -71,3 +71,20 @@ test("a host's claim names the room's TV, and a restart keeps it", () => {
 	again.seats.connect(ROOM, 1, GUEST);
 	expect(again.seats.roomTv(ROOM)).toBe(GUEST);
 });
+
+test('after a restart, removing a stand-in gives the seat back to the room TV, which takes it on its return', () => {
+	const saved = { holder: null as string | null, roomTv: null as string | null };
+	const clock = { now: 1_000_000 };
+	boot(saved, clock).seats.connect(ROOM, 1, TV);
+	const { seats, tick } = boot(saved, clock); // core restarts; both screens come back
+	seats.connect(ROOM, 1, TV);
+	seats.connect(ROOM, 2, GUEST);
+	seats.disconnect(ROOM, 1);
+	tick(70_000);
+	expect(seats.holds(ROOM, 2)).toBe(true); // the guest stands in
+	seats.release(ROOM, GUEST); // the host's Remove, past its Undo
+	// The seat waits for the room's TV, not for the next screen in: before #4136 it went to the guest's next open tab.
+	expect({ guest: seats.holds(ROOM, 2), holder: saved.holder }).toEqual({ guest: false, holder: TV });
+	seats.connect(ROOM, 3, TV);
+	expect(seats.holds(ROOM, 3)).toBe(true);
+});
