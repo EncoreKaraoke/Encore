@@ -18,7 +18,8 @@ ML_LOCK = threading.RLock()
 @contextlib.contextmanager
 def threads_for(count: int) -> Iterator[None]:
     """Run one model at `count` torch threads, inside `ML_LOCK`, and put the process value back after, even
-    on an exception. `torch.set_num_threads` is process-wide, hence the lock. 0 changes nothing
+    on an exception. On OpenMP `torch.set_num_threads` sets the calling thread and the count later threads
+    start at; the lock keeps it from changing under another locked model. 0 changes nothing
     (docs/arch/05-worker.md §9.2)."""
     with ML_LOCK:
         if count <= 0:

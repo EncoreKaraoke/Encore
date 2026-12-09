@@ -585,8 +585,9 @@ def test_the_host_sizes_the_cache_from_its_configured_concurrency(monkeypatch: p
         jobs: int = 1,
         model: str | None = None,
         nonlatin_routes: Any = None,
+        threads: int = 0,
     ) -> Any:
-        seen.update(device=device, jobs=jobs, model=model, nonlatin_routes=nonlatin_routes)
+        seen.update(device=device, jobs=jobs, model=model, nonlatin_routes=nonlatin_routes, threads=threads)
         return _Rigged(_LocalModel(), jobs=jobs)
 
     monkeypatch.setattr(adapters_ml, "build_aligner", spy)
@@ -601,7 +602,11 @@ def test_the_host_sizes_the_cache_from_its_configured_concurrency(monkeypatch: p
         # MMS_FA where this box can romanise them; ja stays on whisperx's own, MMS losing it by 11 points
         # (docs/arch/04-alignment.md §9.2).
         "nonlatin_routes": entry.nonlatin_routes_for(Config(concurrency=3)),
+        # A Config built directly, unresolved. `main` rebinds `threads` to the boot's pick before this call.
+        "threads": 0,
     }, "the host must hand the factory its own concurrency and its own bundle"
+    entry.build_adapters(Config(threads=32), device="cpu")
+    assert seen["threads"] == 32, "and the boot's torch pick reaches the prefetch"
     entry.build_adapters(Config(align_model="HUBERT_ASR_XLARGE"), device="cpu")
     assert seen["model"] == "HUBERT_ASR_XLARGE", "and an operator's name reaches it unchanged"
     entry.build_adapters(Config(align_experiments=frozenset({units.UNROUTED})), device="cpu")

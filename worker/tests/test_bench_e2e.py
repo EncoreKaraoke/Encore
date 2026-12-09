@@ -3439,7 +3439,7 @@ def test_the_bench_builds_its_aligner_as_the_host_does() -> None:
     from encore_worker.adapters import ml
 
     host = set(inspect.signature(ml.build_aligner).parameters)
-    assert host == {"device", "jobs", "model", "nonlatin_routes"}, (
+    assert host == {"device", "jobs", "model", "nonlatin_routes", "threads"}, (
         "a new production factory argument: forward it to BenchAligner too"
     )
     assert set(inspect.signature(ml.WhisperXAligner.__init__).parameters) == {"self", *host}

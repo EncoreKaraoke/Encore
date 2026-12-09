@@ -108,6 +108,53 @@ def test_a_failed_prefetch_is_run_again_by_emissions(tmp_path: Path, monkeypatch
     assert aligner.emissions(path, "en").frames == -(-40 * ml._EMISSION_SAMPLE_RATE // ml._FRAME_HOP_SAMPLES)
 
 
+def test_a_failed_prefetch_whose_rerun_fails_too_raises_the_typed_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _AlwaysFails(_LocalModel):
+        def __call__(self, batch: Any) -> tuple[Any]:
+            self.fed.append(-1)
+            raise RuntimeError("out of memory")
+
+    model = _AlwaysFails()
+    aligner, path = _rigged(tmp_path, monkeypatch, model)
+    aligner.prefetch(path, "en")
+    with pytest.raises(InfraFault):
+        aligner.emissions(path, "en")
+    assert model.fed == [-1, -1], "the prefetch tried once and emissions once more"
+    assert not ml._PREFETCH and not ml._EMISSIONS
+
+
+def test_the_prefetch_runs_at_its_own_count_not_the_one_its_thread_starts_with(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On OpenMP a new thread starts at the count the last `set_num_threads` stored, so a prefetch started
+    while another job's VAD sits in `threads_for` would run at the VAD's. It sets the boot's pick instead."""
+    from encore_worker.host.mlrt import threads_for
+
+    process = torch.get_num_threads()
+    if process <= 2:
+        pytest.skip("needs more than 2 torch threads to tell the counts apart")
+
+    class _Counts(_LocalModel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.counts: list[int] = []
+
+        def __call__(self, batch: Any) -> tuple[Any]:
+            self.counts.append(torch.get_num_threads())
+            return super().__call__(batch)
+
+    model = _Counts()
+    aligner, path = _rigged(tmp_path, monkeypatch, model)
+    aligner._threads = process  # the boot's pick; the process's own, so no other count outlives the test
+    with threads_for(2):
+        aligner.prefetch(path, "en")
+        (pending,) = ml._PREFETCH.values()
+    pending.result(timeout=30)
+    assert model.counts and set(model.counts) == {process}, f"the pass ran at {model.counts}, not {process}"
+
+
 def test_a_prefetch_thread_that_cannot_start_leaves_nothing_to_wait_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
