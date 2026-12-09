@@ -1,0 +1,17 @@
+{
+  "scenario": "tv-scene-change",
+  "what": "New TV 1920x1080, real time (video at 25 fps): Ana skips; her stage (T-04) powers down (power-down, 240 ms), then Maya's intro (T-03) flickers on (flicker-tv, 1.2 s, #3857)",
+  "source": "Playwright recordVideo plus a requestAnimationFrame log of main.scene's data-screen, opacity and transform (frames.json)",
+  "timing": [
+    { "ms": 56, "screen": "T-04", "opacity": 1, "note": "power-down starts" },
+    { "ms": 240, "screen": "T-04", "opacity": 0.81 },
+    { "ms": 275, "screen": "T-04", "opacity": 0.48, "note": "last frame before the swap (ease-in)" },
+    { "ms": 311, "screen": "T-03", "opacity": 0.1, "note": "swap; flicker-on 0%" },
+    { "ms": 419, "screen": "T-03", "opacity": 1, "note": "8%" },
+    { "ms": 487, "screen": "T-03", "opacity": 0.2, "note": "12%" },
+    { "ms": 567, "screen": "T-03", "opacity": 1, "note": "20%" },
+    { "ms": 617, "screen": "T-03", "opacity": 0.4, "note": "24%" },
+    { "ms": 685, "screen": "T-03", "opacity": 1, "note": "30%, steady to 1200 ms" }
+  ],
+  "clsMax": 0
+}
