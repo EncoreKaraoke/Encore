@@ -99,6 +99,14 @@ test.describe('the song on stage first in line', () => {
 			await expect(next.locator('.label[data-look="next"]')).toHaveText('Then again');
 			await expect(next).toContainText('Jo');
 			await expect(next).not.toContainText('Mina');
+			// End to end: Jo's phone agrees (On deck), and when the song ends it is Jo's turn that starts.
+			await jo.goto('/turn');
+			await expect(jo.locator('[data-turn-screen="deck"]')).toBeVisible({ timeout: 20_000 });
+			await sendPlayerCommand(theo, { cmd: 'skip' });
+			await expect(jo.locator('[data-screen="G-24"]').getByRole('heading', { level: 1 })).toHaveText("You're up, Jo!", {
+				timeout: 40_000
+			});
+			await expect(tv.locator('main.scene[data-screen="T-03"]')).toContainText('Jo', { timeout: 20_000 });
 		} finally {
 			await ctx.close();
 			await worker.stop();

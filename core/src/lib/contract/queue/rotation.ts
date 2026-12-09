@@ -26,7 +26,8 @@ export function insertEntry(entries: QueueEntry[], entry: QueueEntry, ordering: 
 	const stored = storedOrder(entries.filter((e) => e.id !== entry.id));
 	const { slots, queued } = splitQueued(stored);
 	const held = ordering.heldId ? queued.findIndex((e) => e.id === ordering.heldId) : -1;
-	const at = Math.max(insertIndexFor(queued, entry, ordering), held + 1);
+	const stageSingerId = stored.find((e) => e.status === 'playing')?.singerId ?? null;
+	const at = Math.max(insertIndexFor(queued, entry, { ...ordering, stageSingerId }), held + 1);
 	const nextQueued = queued.slice();
 	nextQueued.splice(at, 0, entry);
 	return renumber(weave(stored, slots, nextQueued));

@@ -158,6 +158,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   queue is a no-op and switching the room's algorithm re-sorts nothing already queued.
 - **The queued rows are permuted among the slots they already occupy.** A playing or terminal entry keeps its
   slot and never occupies a queued index, so an insert can never displace the song on stage.
+- **The turn on stage counts as one of its singer's picks** (#4503). `insertEntry` reads its singer from the stored
+  list into `Ordering.stageSingerId`, so under `fair` and `least-recently-sung` a pick made while singing goes
+  behind another singer's later add.
 - **`line.move-mine` counts the singer's OWN waiting picks; `line.move` counts every waiting entry.** `line.move-mine` permutes
   one singer's songs among slots that singer already holds, so it can never jump another singer — a
   cross-singer move must be `line.move`, gated on the `line` room control. `line.play-next` is a `line.move` to
