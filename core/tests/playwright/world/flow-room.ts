@@ -163,6 +163,9 @@ const STAND_INS: Record<string, string> = {
 	'A-10': '[role="dialog"]:has-text("A 20-second sample")',
 	'A-19': '[data-region="admin-page"]:has(h1:text-is("Rooms"))',
 	'A-25': '[data-region="admin-page"]:has(h1:text-is("TV extras"))',
+	// A line row's ⋯ menu with Play next, or the deep link's row sheet (`/line?row=`).
+	'H-07': '[role="menu"]:has([role="menuitem"]:text-is("Play next")), [data-region="row-sheet"]',
+	'H-09': '[role="alertdialog"]:has-text("End the night for everyone?")',
 	// The phase prompt is a toast with its Not yet, on the asked phone.
 	'H-08': '[data-region="toast"][data-kind="action"]:has-text("in 1 min")'
 };
