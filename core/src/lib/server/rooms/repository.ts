@@ -3,6 +3,7 @@
 import { randomInt } from 'node:crypto';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
+import { forgetOnWrite, readOnce } from '../db/read-scope';
 import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
@@ -38,7 +39,12 @@ const ROOM = { id: rooms.id, code: rooms.code, createdAt: rooms.createdAt };
 export class RoomRepository {
 	#db: DB;
 	constructor(db: DB) {
-		this.#db = db;
+		this.#db = forgetOnWrite(db);
+	}
+
+	/** The whole `rooms` row, read once per read scope (#4245): every per-room getter below reads it. */
+	#row(id: string) {
+		return readOnce(`rooms:${id}`, () => this.#db.select().from(rooms).where(eq(rooms.id, id)).all()[0]);
 	}
 
 	/** Create a room, minting an `id` and a unique join `code`. Retries on a code collision (the `rooms_code_idx` unique constraint) so the caller always gets a room whose code is genuinely free; throws only after exhausting retries, since a persistent failure there is a bug, not a normal path. `mintCode` is injectable so the retry branch is deterministically testable. */
@@ -79,12 +85,13 @@ export class RoomRepository {
 	/** Look a room up by its internal id, or null. */
 	byId(id: string): Room | null {
 		if (!id) return null;
-		return this.#db.select(ROOM).from(rooms).where(eq(rooms.id, id)).all()[0] ?? null;
+		const row = this.#row(id);
+		return row ? { id: row.id, code: row.code, createdAt: row.createdAt } : null;
 	}
 
 	/** The screen holding this room's TV seat, or null when it is free. See $lib/server/rooms/tv-seat. */
 	tvSeat(id: string): string | null {
-		return this.#db.select({ tvSeat: rooms.tvSeat }).from(rooms).where(eq(rooms.id, id)).all()[0]?.tvSeat ?? null;
+		return this.#row(id)?.tvSeat ?? null;
 	}
 
 	setTvSeat(id: string, tvSeat: string | null): void {
@@ -93,7 +100,7 @@ export class RoomRepository {
 
 	/** The room's TV (the seat's `roomTv`), or null before one is named. See $lib/server/rooms/tv-seat. */
 	roomTv(id: string): string | null {
-		return this.#db.select({ roomTv: rooms.roomTv }).from(rooms).where(eq(rooms.id, id)).all()[0]?.roomTv ?? null;
+		return this.#row(id)?.roomTv ?? null;
 	}
 
 	setRoomTv(id: string, roomTv: string | null): void {
@@ -147,32 +154,24 @@ export class RoomRepository {
 		previousCode: string | null;
 		previousCodeUntil: number | null;
 	} {
-		const row = this.#db
-			.select({
-				codeExpiresAt: rooms.codeExpiresAt,
-				previousCode: rooms.previousCode,
-				previousCodeUntil: rooms.previousCodeUntil
-			})
-			.from(rooms)
-			.where(eq(rooms.id, id))
-			.all()[0];
-		return row ?? { codeExpiresAt: null, previousCode: null, previousCodeUntil: null };
+		const row = this.#row(id);
+		return {
+			codeExpiresAt: row?.codeExpiresAt ?? null,
+			previousCode: row?.previousCode ?? null,
+			previousCodeUntil: row?.previousCodeUntil ?? null
+		};
 	}
 
 	/** The room's stored opt-in host (D-02), or null when the room has none. `away` is not stored: `hostNow()`
 	 *  (room-gate.ts) adds it from presence, and `invite` is added per socket from {@link pendingInvite}. */
 	host(id: string): HostState | null {
-		const row = this.#db
-			.select({ singerId: rooms.hostSingerId, since: rooms.hostSince, locks: rooms.hostLocks, all: rooms.hostLockAll })
-			.from(rooms)
-			.where(eq(rooms.id, id))
-			.all()[0];
-		if (!row?.singerId) return null;
+		const row = this.#row(id);
+		if (!row?.hostSingerId) return null;
 		return {
-			by: { singerId: row.singerId },
-			since: new Date(row.since ?? 0).toISOString(),
-			locks: locksOf(row.locks),
-			all: row.all
+			by: { singerId: row.hostSingerId },
+			since: new Date(row.hostSince ?? 0).toISOString(),
+			locks: locksOf(row.hostLocks),
+			all: row.hostLockAll
 		};
 	}
 
@@ -226,19 +225,9 @@ export class RoomRepository {
 
 	/** The room's stored phase (D-22). `since` is ms; a room that never switched reads its creation. */
 	phase(id: string): StoredPhase {
-		const row = this.#db
-			.select({
-				phase: rooms.phase,
-				mode: rooms.phaseMode,
-				lastCall: rooms.lastCall,
-				since: rooms.phaseSince,
-				createdAt: rooms.createdAt
-			})
-			.from(rooms)
-			.where(eq(rooms.id, id))
-			.all()[0];
+		const row = this.#row(id);
 		if (!row) return { phase: 'warmup', mode: 'auto', lastCall: false, since: 0 };
-		return { phase: row.phase, mode: row.mode, lastCall: row.lastCall, since: row.since ?? row.createdAt };
+		return { phase: row.phase, mode: row.phaseMode, lastCall: row.lastCall, since: row.phaseSince ?? row.createdAt };
 	}
 
 	setPhase(id: string, patch: Partial<StoredPhase>): void {
@@ -328,12 +317,8 @@ export class RoomRepository {
 
 	/** The featured crate (D-09): its id, and the singer who featured it by hand (null: the phase did). */
 	featured(id: string): { crateId: string | null; by: string | null } {
-		const row = this.#db
-			.select({ crateId: rooms.featuredCrateId, by: rooms.featuredBy })
-			.from(rooms)
-			.where(eq(rooms.id, id))
-			.all()[0];
-		return { crateId: row?.crateId ?? null, by: row?.crateId ? (row.by ?? null) : null };
+		const row = this.#row(id);
+		return { crateId: row?.featuredCrateId ?? null, by: row?.featuredCrateId ? (row.featuredBy ?? null) : null };
 	}
 
 	setFeatured(id: string, crateId: string | null, by: string | null, now: number): void {
@@ -346,7 +331,7 @@ export class RoomRepository {
 
 	/** D-23: when the night was ended, while its Undo is open; null otherwise. */
 	endedAt(id: string): number | null {
-		return this.#db.select({ at: rooms.endedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
+		return this.#row(id)?.endedAt ?? null;
 	}
 
 	/** D-23/D-39: the end and who ended it, or null with nobody. */
@@ -366,7 +351,7 @@ export class RoomRepository {
 
 	/** D-23: the end paused the song on stage, so its Undo plays it on (#4085). Cleared by every `setEndedAt`. */
 	endedPaused(id: string): boolean {
-		return this.#db.select({ p: rooms.endedPaused }).from(rooms).where(eq(rooms.id, id)).all()[0]?.p ?? false;
+		return this.#row(id)?.endedPaused ?? false;
 	}
 
 	setEndedPaused(id: string, paused: boolean): void {
@@ -375,17 +360,15 @@ export class RoomRepository {
 
 	/** D-39: the ended row's `by`, kept with `ended_at`. */
 	endedBy(id: string): PersonRef | null {
-		const r = this.#db
-			.select({ s: rooms.endedBySingerId, p: rooms.endedByPersonId })
-			.from(rooms)
-			.where(eq(rooms.id, id))
-			.all()[0];
-		return r?.s ? { singerId: r.s, ...(r.p ? { personId: r.p } : {}) } : null;
+		const r = this.#row(id);
+		return r?.endedBySingerId
+			? { singerId: r.endedBySingerId, ...(r.endedByPersonId ? { personId: r.endedByPersonId } : {}) }
+			: null;
 	}
 
 	/** D-39: when Start the party was pressed, or null. */
 	startedAt(id: string): number | null {
-		return this.#db.select({ at: rooms.startedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
+		return this.#row(id)?.startedAt ?? null;
 	}
 
 	/** Sets `started_at` once; false when it was set already (two Starts at once: the second is stale). The read and
@@ -403,12 +386,10 @@ export class RoomRepository {
 
 	/** D-39 "One more song, then end": the turn, who asked (a singer) and when; null when none. */
 	endAfter(id: string): { turnId: string; bySingerId: string; at: number } | null {
-		const r = this.#db
-			.select({ t: rooms.endAfterTurnId, by: rooms.endAfterBySingerId, at: rooms.endAfterAt })
-			.from(rooms)
-			.where(eq(rooms.id, id))
-			.all()[0];
-		return r?.t && r.by && r.at !== null ? { turnId: r.t, bySingerId: r.by, at: r.at } : null;
+		const r = this.#row(id);
+		return r?.endAfterTurnId && r.endAfterBySingerId && r.endAfterAt !== null
+			? { turnId: r.endAfterTurnId, bySingerId: r.endAfterBySingerId, at: r.endAfterAt }
+			: null;
 	}
 
 	/** A new or moved One more song turn hasn't reached the stage yet, so this clears `end_after_staged_at` too. */
@@ -427,8 +408,7 @@ export class RoomRepository {
 
 	/** Has One more song's turn reached the stage (#2548)? */
 	endAfterStaged(id: string): boolean {
-		const r = this.#db.select({ at: rooms.endAfterStagedAt }).from(rooms).where(eq(rooms.id, id)).all()[0];
-		return r?.at != null;
+		return this.#row(id)?.endAfterStagedAt != null;
 	}
 
 	/** One more song's turn is on stage: when it leaves, it was sung. */

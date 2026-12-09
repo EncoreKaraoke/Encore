@@ -2,6 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
+import { forgetOnWrite, readOnce } from '../db/read-scope';
 import { globalSettings, modelProfile, roomSettings } from '../db/schema';
 import {
 	type GlobalSettings,
@@ -22,10 +23,33 @@ const SINGLETON = 'singleton';
 const PROFILE_ID = 'default';
 
 export class SettingsRepository {
-	constructor(private readonly db: DB) {}
+	private readonly db: DB;
+	constructor(db: DB) {
+		this.db = forgetOnWrite(db);
+	}
+
+	// The three rows as stored, read once per read scope (#4245); any write through `db` forgets them.
+	#globalRow() {
+		return readOnce(
+			'global_settings',
+			() => this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0]
+		);
+	}
+	#roomRow(roomId: string) {
+		return readOnce(
+			`room_settings:${roomId}`,
+			() => this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all()[0]
+		);
+	}
+	#profileRow() {
+		return readOnce(
+			'model_profile',
+			() => this.db.select().from(modelProfile).where(eq(modelProfile.id, PROFILE_ID)).all()[0]
+		);
+	}
 
 	getGlobal(): GlobalSettings {
-		const row = this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0];
+		const row = this.#globalRow();
 		if (!row) return { ...DEFAULT_GLOBAL_SETTINGS };
 		return normalizeGlobalSettings({
 			joinOrigin: row.joinOrigin,
@@ -48,14 +72,13 @@ export class SettingsRepository {
 
 	/** D-49's two JSON columns as stored, unparsed: `server/banned.ts` reads and judges them. */
 	getBanColumns(): { bannedSongs: string | null; shamePhrases: string | null } {
-		const row = this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0];
+		const row = this.#globalRow();
 		return { bannedSongs: row?.bannedSongs ?? null, shamePhrases: row?.shamePhrases ?? null };
 	}
 
 	/** D-49 (#3583): the built-in ban let through; false with no row. */
 	getBuiltinBanAllowed(): boolean {
-		const row = this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0];
-		return row?.builtinBanAllowed ?? false;
+		return this.#globalRow()?.builtinBanAllowed ?? false;
 	}
 
 	setBuiltinBanAllowed(allowed: boolean): void {
@@ -68,7 +91,7 @@ export class SettingsRepository {
 
 	/** D-48's `tv_extras` as stored, unparsed: `server/tv-extras.ts` reads and judges it. */
 	getTvExtrasColumn(): string | null {
-		return this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0]?.tvExtras ?? null;
+		return this.#globalRow()?.tvExtras ?? null;
 	}
 
 	/** Writes one of the box's JSON columns (D-48, D-49) on the singleton row, edited in place (DL-OWN-02). */
@@ -81,7 +104,7 @@ export class SettingsRepository {
 	}
 
 	getRoom(roomId: string): StoredRoomSettings {
-		const row = this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all()[0];
+		const row = this.#roomRow(roomId);
 		if (!row) return { ...DEFAULT_ROOM_SETTINGS };
 		return normalizeRoomSettings({
 			queueOrder: row.queueOrder,
@@ -130,12 +153,12 @@ export class SettingsRepository {
 
 	/** Whether this room has ever written settings — lets boot seed a default without stomping a choice. */
 	hasRoom(roomId: string): boolean {
-		return this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all().length > 0;
+		return this.#roomRow(roomId) !== undefined;
 	}
 
 	/** The model profile (D-15 B2). A missing or unreadable row reads as the defaults, never as an error. */
 	getProfile(): ModelProfile {
-		const row = this.db.select().from(modelProfile).where(eq(modelProfile.id, PROFILE_ID)).all()[0];
+		const row = this.#profileRow();
 		if (!row) return normalizeModelProfile(DEFAULT_MODEL_PROFILE);
 		let stored: unknown = null;
 		try {
