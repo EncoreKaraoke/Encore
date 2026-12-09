@@ -1264,6 +1264,7 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   queued ops that are missing from the list. An op some tab took off (it landed, was refused, or is from another
   night) is not put back: taking one off also writes its opId to `enc-ops-done`, the last 100. If that list is lost
   too, the cost is one resend, and the server re-acks it without changing anything (D-20).
+  The server remembers an opId for 10 minutes (`OP_TTL_MS`), so that holds only for a resend inside that window.
 - **Replay:** when the socket opens (`onOpen`: a short drop is answered with the missed deltas, not a snapshot) and
   after each snapshot (`onSnapshot`), one pass at a time, one op at a time, in order, each with its original `opId`,
   which the server dedupes; an op already sent on this socket isn't sent again, and one sent on a dropped socket is.
