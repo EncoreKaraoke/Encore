@@ -1,0 +1,148 @@
+// #4242: a line op's `queue:patch` already sent the room as the op left it, so the `nowplaying:changed` that follows it
+// (reconcileOnReady) rebuilds no socket's view when it moves nothing; one that does move something still goes out.
+// The real room channel, served by Bun on a loopback port.
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'bun';
+import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+
+// getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
+const envBefore = { data: process.env.DATA_DIR };
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-one-broadcast-'));
+process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
+
+const { getApp } = await import('$lib/server/app');
+const { createTvChannel } = await import('$lib/server/ws/tv');
+const { createRoomChannel } = await import('$lib/server/ws/room');
+const { emitNowPlaying } = await import('$lib/server/realtime/player');
+
+type Frame = { t?: string; opId?: string; rev?: number; d?: { type: string; turn?: { id: string } }[] };
+
+let server: Server<SocketData>;
+let room: ReturnType<typeof createRoomChannel>;
+let ana: { id: string; sessionToken: string };
+let serverWs: Ws | undefined;
+let client: WebSocket;
+const frames: Frame[] = [];
+
+// Still being made, so no op here can start the song and leave the player's timers on the process's one app.
+const making: Media = {
+	id: 'm1',
+	source: 'youtube',
+	sourceRef: 'x',
+	title: 'm1',
+	durationSec: 100,
+	stemStatus: 'queued',
+	lyricsStatus: 'ready',
+	instrumentalRef: undefined,
+	songProfile: EMPTY_SONG_PROFILE
+};
+
+beforeAll(async () => {
+	const app = getApp();
+	room = createRoomChannel(app, createTvChannel(app));
+	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
+	server = Bun.serve<SocketData>({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req, srv) {
+			const data: SocketData = {
+				role: 'phone',
+				singerId: ana.id,
+				sessionToken: ana.sessionToken,
+				roomId: app.activeRoomId
+			};
+			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
+		},
+		websocket: {
+			open(ws: Ws) {
+				room.open(ws);
+				room.join(ws);
+				room.present(ws);
+				serverWs = ws;
+			},
+			message() {},
+			close(ws: Ws) {
+				room.close(ws);
+			}
+		}
+	});
+	room.bind(server);
+	client = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
+	client.onmessage = (m) => void frames.push(JSON.parse(String(m.data)) as Frame);
+	await new Promise<void>((resolve, reject) => {
+		client.onopen = () => resolve();
+		client.onerror = () => reject(new Error('the socket did not open'));
+	});
+	// A view to take deltas from, as a phone's hello gives it.
+	room.envelope(serverWs!, { t: 'hello' }, room.depsFor(serverWs!));
+	await Bun.sleep(50);
+});
+
+afterAll(() => {
+	// One process may run other room tests after this one, on the same app: leave its line empty, nothing on stage.
+	getApp().state.hydrate([], null);
+	client?.close();
+	void server?.stop(true);
+	if (envBefore.data === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = envBefore.data;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+
+async function until<T>(read: () => T | undefined): Promise<T | undefined> {
+	for (let i = 0; i < 50; i++) {
+		const got = read();
+		if (got !== undefined) return got;
+		await Bun.sleep(20);
+	}
+	return undefined;
+}
+
+function deps(): HubDeps {
+	return {
+		...room.depsFor(serverWs!),
+		mediaById: new Map([['m1', making]]),
+		prepareAdd: undefined,
+		onEntryAdded: undefined
+	};
+}
+
+test('#4242: a line op that moves nothing on stage is one broadcast: its ack is one rev past the last', async () => {
+	getApp().state.hydrate(
+		[
+			{ id: 'e1', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 0, addedAt: 0 },
+			{ id: 'e2', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 }
+		],
+		null
+	);
+	const move = (opId: string, turnId: string) =>
+		room.envelope(serverWs!, { t: 'cmd', opId, op: { op: 'line.move', turnId, toIndex: 0 } }, deps());
+	move('op-1', 'e2');
+	const first = await until(() => frames.find((f) => f.opId === 'op-1'));
+	move('op-2', 'e1');
+	const second = await until(() => frames.find((f) => f.opId === 'op-2'));
+	expect(first?.t).toBe('ack');
+	expect(second?.t).toBe('ack');
+	// The move's `queue:patch` is the rev; the `nowplaying:changed` after it found nothing new and logged none.
+	expect(second!.rev! - first!.rev!).toBe(1);
+});
+
+test('#4242: a nowplaying:changed that finds the room moved still reaches every phone', async () => {
+	const { state } = getApp();
+	const at = frames.length;
+	// A change no publish carried yet: only the nowplaying:changed below can tell the phone.
+	state.applyQueueOp({
+		op: 'line.add',
+		entry: { id: 'e3', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 2, addedAt: 2 }
+	});
+	emitNowPlaying(deps());
+	const told = await until(() =>
+		frames.slice(at).find((f) => f.t === 'delta' && f.d?.some((x) => x.type === 'turn.upsert' && x.turn?.id === 'e3'))
+	);
+	expect(told).toBeDefined();
+});
