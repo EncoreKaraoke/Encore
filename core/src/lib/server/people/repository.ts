@@ -51,6 +51,7 @@ export class PeopleRepository {
 	#db: DB;
 	/** When the earliest pending grace runs out; 0 until the first tick has looked. Only `rotate` starts a grace. */
 	#graceDue = 0;
+	#adminName: ReturnType<typeof adminNameQuery> | null = null;
 	constructor(db: DB) {
 		this.#db = db;
 	}
@@ -270,16 +271,10 @@ export class PeopleRepository {
 		this.#db.delete(personDevices).where(eq(personDevices.id, deviceId)).run();
 	}
 
-	/** D-14: the name "Asked Ruth at 21:40" shows, the oldest admin login's person; null when nobody has one. */
+	/** D-14: the name "Asked Ruth at 21:40" shows, the oldest admin login's person; null when nobody has one. Prepared
+	 *  once: every room broadcast reads it (#4246). */
 	adminName(): string | null {
-		const row = this.#db
-			.select({ name: people.displayName })
-			.from(personLogins)
-			.innerJoin(people, eq(people.id, personLogins.personId))
-			.where(eq(personLogins.admin, true))
-			.orderBy(personLogins.createdAt)
-			.limit(1)
-			.all()[0];
+		const row = (this.#adminName ??= adminNameQuery(this.#db)).all()[0];
 		return row?.name ?? null;
 	}
 
@@ -370,3 +365,13 @@ export class PeopleRepository {
 		this.#db.update(personLogins).set({ failedCount, lockedUntil }).where(eq(personLogins.personId, personId)).run();
 	}
 }
+
+const adminNameQuery = (db: DB) =>
+	db
+		.select({ name: people.displayName })
+		.from(personLogins)
+		.innerJoin(people, eq(people.id, personLogins.personId))
+		.where(eq(personLogins.admin, true))
+		.orderBy(personLogins.createdAt)
+		.limit(1)
+		.prepare();
