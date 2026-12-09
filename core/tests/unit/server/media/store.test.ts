@@ -326,10 +326,17 @@ for (const [name, make] of BOTH) {
 	});
 }
 
-test('ObjectMediaStore refuses a ref with a `..`, empty or backslash segment, as the local guard does', async () => {
+test('ObjectMediaStore refuses the syntax the local guard does, and an empty or backslash segment besides', async () => {
 	const s3 = fakeS3();
 	const store = new ObjectMediaStore(s3, { prefix: 'encore/' });
-	for (const ref of ['stems/../x.wav', '/stems/x.wav', 'stems//x.wav', 'stems\\x.wav']) {
+	const local = new LocalMediaStore();
+	// The local guard's syntax (`safeRefSyntax`): traversal, a dot segment, a %-encoded escape, a NUL, a leading `/`.
+	const both = ['stems/../x.wav', '/stems/x.wav', '.env', 'stems/.thumbs/x', 'stems/./x', '%2e%2e/x', 'a\0b', '%zz'];
+	for (const ref of both) {
+		expect(await local.exists(ref)).toBe(false);
+		await expect(local.put(ref, bytes('x'))).rejects.toThrow('unsafe media ref');
+	}
+	for (const ref of [...both, 'stems//x.wav', 'stems\\x.wav']) {
 		await expect(store.put(ref, bytes('x'))).rejects.toThrow('unsafe media ref');
 		expect(await store.get(ref)).toBeNull();
 		expect(await store.exists(ref)).toBe(false);

@@ -478,12 +478,8 @@ export function getApp(): EncoreApp {
 		queueEntries: () => state.entries,
 		currentEntryId: () => state.playback.currentEntryId ?? null,
 		// Through the store, so an object-store box writes and deletes in its bucket (#3976).
-		deleteRefs: async (refs) => {
-			for (const ref of refs)
-				await mediaStore.delete(ref).catch(() => {
-					/* best effort — a file left behind is removed with the song (delete.ts) */
-				});
-		},
+		// All at once, since each is a round trip on a bucket; best effort, as a file left behind goes with the song (delete.ts).
+		deleteRefs: async (refs) => void (await Promise.allSettled(refs.map((ref) => mediaStore.delete(ref)))),
 		writeRef: (ref, bytes) => mediaStore.put(ref, bytes),
 		// Persist the ready flip, or the next boot re-processes a song already on disk.
 		persistMedia: (mediaId) => {

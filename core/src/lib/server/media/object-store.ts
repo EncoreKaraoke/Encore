@@ -4,6 +4,7 @@
 // BYTES TRANSIT THE CORE, BY DESIGN: `size`/`getRange` answer with ranged GETs through the same-origin
 // `/media/<ref>` route. There is no presigned direct-to-S3 URL and that member must not be re-added.
 
+import { safeRefSyntax } from './local-files';
 import { objectKey, type MediaStore, type ObjectStoreConfig } from './store';
 
 /** Bun.S3Client satisfies it; tests pass a fake. */
@@ -29,9 +30,11 @@ export interface S3Like {
 	}>;
 }
 
-/** A ref names one object under the prefix, or nothing: no `..` or empty segment, no leading `/`, no `\`, as the
- *  local store's path guard refuses them. */
-const safeRef = (ref: string) => !!ref && !ref.includes('\\') && ref.split('/').every((s) => s && s !== '..');
+/** A ref names one object under the prefix, or nothing. The syntax is the local store's (`safeRefSyntax`: no NUL,
+ *  no leading `/`, no dot segment, decoded first), and a key has no use for a `\` or an empty segment either. This
+ *  guards syntax only: what a public ref may name (not `meta/`) is the `/media` route's `safeMediaPath`, which runs
+ *  before any store. */
+const safeRef = (ref: string) => safeRefSyntax(ref) !== null && !ref.includes('\\') && ref.split('/').every(Boolean);
 
 export class ObjectMediaStore implements MediaStore {
 	readonly kind = 'object' as const;

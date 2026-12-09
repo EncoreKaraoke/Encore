@@ -46,13 +46,9 @@ export function leftoverTestRefs(list: (dir: string) => string[]): string[] {
  *  and one that cannot go is skipped, so a stray entry never stops core from starting. */
 export async function clearLeftoverTests(store: Pick<MediaStore, 'list' | 'delete'>): Promise<string[]> {
 	const listed = new Map(await Promise.all(TEST_DIRS.map(async (dir) => [dir, await store.list(dir)] as const)));
-	const gone: string[] = [];
-	for (const ref of leftoverTestRefs((dir) => listed.get(dir) ?? []))
-		await store.delete(ref).then(
-			() => gone.push(ref),
-			() => {}
-		);
-	return gone;
+	const refs = leftoverTestRefs((dir) => listed.get(dir) ?? []);
+	const done = await Promise.allSettled(refs.map((ref) => store.delete(ref)));
+	return refs.filter((_, i) => done[i]!.status === 'fulfilled');
 }
 
 export interface WorkerTestDeps {
