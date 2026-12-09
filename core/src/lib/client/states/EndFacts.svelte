@@ -6,16 +6,22 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 
 	let { facts }: { facts: EndedFacts } = $props();
 	const loud = $derived(facts.loud && t.state.ended.loudest(facts.loud.people));
 </script>
 
+<!-- DL-BLD-78 (#4140): each line through DotLine, so a wrap never ends on a dot or splits "7 people". -->
 <ul class="facts" data-region="ended-facts">
-	<li><Mic aria-hidden="true" /><span>{facts.sang}</span></li>
-	<li><People aria-hidden="true" /><span>{facts.night}</span></li>
+	<li><Mic aria-hidden="true" /><span><DotLine text={facts.sang} /></span></li>
+	<li><People aria-hidden="true" /><span><DotLine text={facts.night} /></span></li>
 	{#if facts.loud && loud}
-		<li><Star aria-hidden="true" /><span>{loud.lead}<b>{facts.loud.title}</b>{loud.tail}</span></li>
+		{@const title = facts.loud.title}
+		{@const head = loud.lead}
+		<!-- The title is drawn by `first`, not split, so a "·" in it can't cut the line. -->
+		{#snippet loudFirst()}{head}<b>{title}</b>{/snippet}
+		<li><Star aria-hidden="true" /><span><DotLine text={head + loud.tail} first={loudFirst} /></span></li>
 	{/if}
 </ul>
 
