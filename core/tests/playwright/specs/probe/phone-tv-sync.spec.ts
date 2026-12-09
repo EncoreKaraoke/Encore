@@ -59,12 +59,24 @@ const setHidden = (page: Page, hidden: boolean) =>
 		document.dispatchEvent(new Event('visibilitychange'));
 	}, hidden);
 
-/** The phone's place in the song: its progress bar's share of the song's length. */
-const phoneSec = (phone: Page) =>
+/** When the phone last wrote its progress bar, on its own `performance` clock (the skew is on `Date` only). */
+const watchBar = () => {
+	const w = window as unknown as { __barAt?: number };
+	new MutationObserver((ms) => {
+		if (ms.some((m) => (m.target as Element).matches('.progress i'))) w.__barAt = performance.now();
+	}).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
+};
+
+/** The phone's place in the song: its progress bar's share of the song's length, plus, while playing, the time since
+ *  the bar was last written. #4418: the phone writes it at a line's start or the time's next second, not on a tick. */
+const phoneSec = (phone: Page, playing: boolean) =>
 	phone.evaluate(
-		({ sel, len }) =>
-			Number(getComputedStyle(document.querySelector(`${sel} .progress i`)!).getPropertyValue('--p')) * len,
-		{ sel: SINGING, len: SONG_SEC }
+		({ sel, len, playing }) => {
+			const p = Number(getComputedStyle(document.querySelector(`${sel} .progress i`)!).getPropertyValue('--p')) * len;
+			const at = (window as unknown as { __barAt?: number }).__barAt;
+			return p + (playing && at !== undefined ? (performance.now() - at) / 1000 : 0);
+		},
+		{ sel: SINGING, len: SONG_SEC, playing }
 	);
 
 test('the singer’s phone keeps within 0.5 s of the TV’s audio through play, pause, seek, hidden and a reconnect', async ({
@@ -78,6 +90,7 @@ test('the singer’s phone keeps within 0.5 s of the TV’s audio through play, 
 	try {
 		const theo = await world.openPhone('Theo');
 		await theo.addInitScript(fastClock, PHONE_SKEW_MS);
+		await theo.addInitScript(watchBar);
 		await theo.reload();
 		const tv = await openRoomTv(ctx, world.tvCookie);
 		await readySong(world, theo, 'anthem');
@@ -93,7 +106,7 @@ test('the singer’s phone keeps within 0.5 s of the TV’s audio through play, 
 			while (Date.now() < end) {
 				const t0 = Date.now();
 				const media = await tvAt();
-				const p = await phoneSec(theo);
+				const p = await phoneSec(theo, !!media && !media.paused);
 				const tvSec = media ? media.currentTime + (media.paused ? 0 : (Date.now() - t0) / 1000) : 0;
 				worst[phase] = Math.max(worst[phase] ?? 0, Math.abs(p - tvSec));
 				await theo.waitForTimeout(330);

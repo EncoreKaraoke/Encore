@@ -27,11 +27,14 @@ test('mid-song: each On screen row saved from a phone redraws the stage at once'
 		const tv = await ctx.newPage();
 		await tv.goto('/tv?ui=next');
 		await readySong(world, theo, 'caroline');
+		await readySong(world, jo, 'bohemian');
 		await queueReady(theo, 'caroline');
 		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
 		// Paused, so the 8 s song holds the stage up while the rows change.
 		await sendPlayerCommand(jo, { cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+		// A turn next, so the band has a Next up to show: with none it shows nothing (#4304).
+		await queueReady(jo, 'bohemian');
 		const band = tv.locator(`${STAGE} footer`);
 		await expect(band.locator('.track')).toHaveCount(1);
 		await expect(band.locator('.join .qr')).toHaveCount(0);
