@@ -3,7 +3,7 @@
 import { test, expect } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
 	DISCOVERY_PORT,
 	MAX_PROBE_BYTES,
@@ -188,4 +188,14 @@ test('loopback: a probe gets one reply with the right port and version, a short 
 		client.close();
 		started.stop();
 	}
+});
+
+test("the reply's version is the build's (#4134), and the longest reply still fits a probe", () => {
+	const server = readFileSync(join(resolve(import.meta.dir, '../../..'), 'server.ts'), 'utf8');
+	expect(server).toMatch(/startDiscovery\(\{[\s\S]*?version: releaseVersion\(\)/);
+	expect(server).not.toMatch(/from '\.\/package\.json'/);
+	// The longest name serverName keeps (63 three-byte characters) and the longest version releaseVersion keeps (64).
+	const longest = replyBytes({ id: info.id, name: '語'.repeat(63), port: 65535, version: 'v'.padEnd(64, '9') });
+	expect(longest.length).toBeLessThanOrEqual(MAX_PROBE_BYTES);
+	expect(serverName({ ENCORE_SERVER_NAME: '語'.repeat(80) })).toBe('語'.repeat(63));
 });

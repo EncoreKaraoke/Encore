@@ -44,7 +44,7 @@ import { instanceId, serverName, startDiscovery } from './src/lib/server/discove
 import { startMdns } from './src/lib/server/mdns';
 import { dataDir } from './src/lib/server/db/index';
 import { knownZone } from './src/lib/server/nights/year';
-import pkg from './package.json';
+import { releaseVersion } from './src/lib/server/release-version';
 
 /** The /harness pages are a manual debugging tool, not a feature. Read once so the routes below cannot
  *  disagree with the banner about whether they are mounted. */
@@ -278,13 +278,14 @@ console.log(
 );
 
 // LAN discovery for TV clients (#1691), on the HTTP listener's own address. An ephemeral run keeps no id on disk.
+// Its version is the build's, as on G-36 and A-07 (#4134), not package.json's.
 const discovery = await startDiscovery({
 	hostname: HOST,
 	info: {
 		id: process.env.ENCORE_EPHEMERAL === '1' ? crypto.randomUUID() : instanceId(dataDir()),
 		name: serverName(),
 		port: PORT,
-		version: pkg.version
+		version: releaseVersion()
 	}
 });
 if (discovery) console.log(`[core] LAN discovery on udp ${HOST}:${discovery.port} (ENCORE_DISCOVERY=0 turns it off)`);
