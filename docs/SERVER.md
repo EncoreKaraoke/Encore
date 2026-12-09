@@ -2878,8 +2878,8 @@ stems pair or aligner pin stays.
   - **A failed remake says so.** The room hears nothing (the song stays ready), so `GET /api/admin/library/sizes`
     carries `remakeFailed` while the song's latest remake has failed, and the song sheet shows it under Sound.
   - **An older worker** rejects a remake as an unknown action. The job goes to another connected worker that
-    can serve it, and fails with "update the worker" only when none is left. A new hello from that worker
-    forgets its refusal, so once updated it is offered the job again (#4167).
+    can serve it, and fails with "update the worker" only when none is left. A hello from that worker as
+    another version forgets its refusal, so once updated it is offered the job again (#4167).
   - **Nothing is orphaned.** Eviction and delete read the stored refs, which name the tagged files, and delete
     also removes any tagged stem left on disk by a crash before its swap (`isTaggedStemOf`).
 - **Make it again, the lyrics (PR 3b)**, is an `align-remake` job, the same way round:
