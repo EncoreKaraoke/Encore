@@ -48,6 +48,9 @@ const NEW_LIST_REF = { query: '?at=theo', hash: '#newlist' };
 /** G-31's has login: `#password` → Save password, at the App cell's moment; the prototype lands on Account (`password`). */
 const PASSWORD_STEP = /`#password`\s*→\s*Save password\b/;
 const PASSWORD_REF = { query: '?at=theo', hash: '#password' };
+/** S-05's drawer-open row, "`?at=theo#now/line`, swipe a row": the harness takes your Valerie out from its ⋯ (Remove from
+ *  the line, the swipe's own action) on both sides and holds the Undo toast (`remove-yours`, #4466). */
+const REMOVE_ROW_STEP = /`\?at=theo#now\/line`,\s*swipe a row\b/;
 const FAILED_TURN = { ref: { query: '?at=theo', hash: '#upnow/failed' }, app: '/turn?at=theo&state=failed' };
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
@@ -257,8 +260,8 @@ const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair; nor one that walks
  *  there from one reference to the next (G-24's After-song is `#singing` → `#confirm/endsong` → End my song, none of
  *  them it), or one that closes what the reference opens (S-01's `#now/line` → close). A `→` to a result
- *  (`#person/nobody` → S-03) still pairs. S-05's toasts all need a gesture or a Dev action, so its pair is
- *  behaviour-only and tests/component/s05.spec.ts compares them. */
+ *  (`#person/nobody` → S-03) still pairs. S-05's other toasts need a gesture or a Dev action; tests/component/s05.spec.ts
+ *  checks them. */
 const NEEDS_STEPS =
 	/Dev ›|\+\s*Dev action\b|`\s*→\s*`|→\s*close\b|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
@@ -462,7 +465,8 @@ function references(md: string, id = ''): Reference[] {
 						? DEV_STEPS[0]
 						: undefined;
 			if (dev) u.text = u.text.replace(DEV_ROW, '');
-			if (NEEDS_STEPS.test(u.text)) continue;
+			const removeRow = REMOVE_ROW_STEP.test(u.text);
+			if (NEEDS_STEPS.test(u.text) && !removeRow) continue;
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
 			const swap = SWAP_STEP.test(u.text);
@@ -511,7 +515,9 @@ function references(md: string, id = ''): Reference[] {
 														? ('new-list' as const)
 														: password
 															? ('password' as const)
-															: undefined;
+															: removeRow
+																? ('remove-yours' as const)
+																: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });

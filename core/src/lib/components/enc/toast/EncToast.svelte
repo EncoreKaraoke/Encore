@@ -142,6 +142,10 @@
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: 400;
 	}
+	/* Its TV line too, under the message (app.js `.tt`). */
+	.msg:has(> :global(.icon)) > .tv {
+		padding-inline-start: calc(var(--enc-size-icon-sm) + var(--enc-space-xs));
+	}
 	/* R3-15: at 130 % a guest's toast drops the TV line; the host keeps it. */
 	:global(html[data-text='130']) .enc-toast:not([data-host]) .tv {
 		display: none;

@@ -132,17 +132,18 @@
 	.bare[data-position='bottom-left'] {
 		margin-left: 0;
 	}
-	/* S-05 §3: the tablet's toast is centred, at most 1.3 phone columns wide; the phone's spans the gutters. */
+	/* S-05 §3: the tablet's toast is centred, 1.3 phone columns wide (less the gutters); the phone's spans the gutters.
+	   The toast takes the toaster's whole width, where sonner leaves an unstyled toast as wide as its words. */
 	@media (min-width: 37.5em) {
 		.enc-toaster :global([data-sonner-toaster]) {
 			width: min(100% - 2 * var(--enc-space-sm), var(--enc-size-phone) * 1.3);
 		}
-		/* Wide (place.ts): the toaster takes the page column's width, and its toast all of it, where sonner leaves an
-		   unstyled toast at the left as wide as its words. */
+		/* Wide (place.ts): the toaster takes the page column's width. */
 		.enc-toaster :global([data-sonner-toaster][data-x-position='left']) {
 			width: var(--enc-toast-w);
 		}
-		.enc-toaster :global([data-sonner-toaster][data-x-position='left'] [data-sonner-toast]) {
+		.enc-toaster :global([data-sonner-toaster] [data-sonner-toast]) {
+			left: 0;
 			right: 0;
 		}
 	}

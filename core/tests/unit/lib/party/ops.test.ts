@@ -76,6 +76,26 @@ test('AR-21, AR-22: an op applies at once, is sent with its opId, and its ack sh
 	expect(h.q.onFrame(ack('elsewhere'))).toBe(false);
 });
 
+test('#4479: the Undo toast gets the op icon and its TV line; neither, and it gets no line', () => {
+	const h = harness();
+	const lines: unknown[] = [];
+	const q = new OpQueue({
+		client: { send: () => true },
+		store: h.store,
+		sink: { undo: (_m, _t, o) => void lines.push(o), fail: () => {}, saved: () => {} },
+		newId: (() => {
+			let n = 0;
+			return () => `op-${++n}`;
+		})()
+	});
+	const icon = (() => {}) as never;
+	q.run({ op: 'line.remove', turnId: 't-mine' }, { message: 'Removed Kai', icon, tv: 'Sam took Kai out' });
+	q.run({ op: 'line.remove', turnId: 't-mine' }, { message: 'Removed Valerie' });
+	q.onFrame(ack('op-1', token));
+	q.onFrame(ack('op-2', token));
+	expect(lines).toEqual([{ icon, tv: 'Sam took Kai out' }, undefined]);
+});
+
 test('#4133: `sending` holds from an op sent until its ack or reject, so a phone does not reload over it', () => {
 	const h = harness();
 	expect(h.q.sending).toBe(false);
