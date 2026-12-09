@@ -122,4 +122,10 @@ describe('areaValues', () => {
 		const down = areaValues(room({ checks: [{ id: 'tv', state: 'not-ready' }] as RoomView['checks'] }), [], 1);
 		expect(down['/room/screens']!.tag).toEqual({ variant: 'warn', label: 'Not ready' });
 	});
+
+	test('#3528: Crates shows the room’s crate count once it is known, a 0 included', () => {
+		expect(areaValues(room(), [], 0, 4)['/room/crates']).toEqual({ value: '4' });
+		expect(areaValues(room(), [], 0, 0)['/room/crates']).toEqual({ value: '0' });
+		expect(areaValues(room(), [], 0, null)['/room/crates']).toEqual({});
+	});
 });

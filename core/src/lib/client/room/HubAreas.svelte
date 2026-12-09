@@ -32,6 +32,7 @@
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues } from './hub';
+	import { crateCount, loadCrateCount } from './crate-count';
 	import { endNight, lastSong, showNight } from './end-night';
 
 	const a = t.room.areas;
@@ -41,9 +42,18 @@
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
 	const values = $derived(
 		party.room
-			? areaValues(party.room, [...party.people.values()], toFixOf(party.room, device.hiddenOn(party.room.nightId)))
+			? areaValues(
+					party.room,
+					[...party.people.values()],
+					toFixOf(party.room, device.hiddenOn(party.room.nightId)),
+					$crateCount
+				)
 			: {}
 	);
+	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
+	$effect(() => {
+		if (party.room) void loadCrateCount(party.room.cratesRev);
+	});
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
 	const endLock = $derived.by(() => {

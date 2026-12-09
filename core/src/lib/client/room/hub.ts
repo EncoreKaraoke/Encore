@@ -80,7 +80,8 @@ export interface AreaValue {
 export function areaValues(
 	room: Pick<RoomView, 'settings' | 'phase' | 'phaseMode' | 'checks' | 'screens'>,
 	people: { here: boolean; away: boolean }[],
-	toFix: number
+	toFix: number,
+	crates: number | null = null
 ): Record<string, AreaValue> {
 	const a = t.room.areas;
 	const s = room.settings;
@@ -100,8 +101,7 @@ export function areaValues(
 			value: a.phase(room.phase)
 		},
 		'/room/people': { value: a.peopleValue(here, away) },
-		// shortcut: no crate count until the crates pages (C-12) cache `GET /api/room/crates` (#3528).
-		'/room/crates': {},
+		'/room/crates': crates === null ? {} : { value: String(crates) },
 		'/room/tv/lyrics': {},
 		'/room/tv/behind': { value: a.behindValue[s.tvBehind] },
 		'/room/tv/screen': {},

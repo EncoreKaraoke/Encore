@@ -20,6 +20,7 @@
 	import { areaGroups, HOST_HREF } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues, hostRowOf, locksOf } from './hub';
+	import { crateCount, loadCrateCount } from './crate-count';
 
 	interface Props {
 		/** The current area's href (a child page passes its parent's, C-13 → /room/crates). */
@@ -30,7 +31,11 @@
 	const groups = areaGroups(true);
 	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	// Each row's value or check tag, as the hub's (C-01 §4 Area list); they come with the room.
-	const values = $derived(party.room ? areaValues(party.room, [...party.people.values()], toFix) : {});
+	const values = $derived(party.room ? areaValues(party.room, [...party.people.values()], toFix, $crateCount) : {});
+	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
+	$effect(() => {
+		if (party.room) void loadCrateCount(party.room.cratesRev);
+	});
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
 
