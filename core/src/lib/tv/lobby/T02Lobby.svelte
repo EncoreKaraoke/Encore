@@ -18,7 +18,7 @@
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import { tvViews } from '../views';
-	import { watchFit } from '../fit';
+	import { afterReads, cutsToFit, foldRows, overflowOf, setHidden, shortening, showRows, watchFit } from '../fit';
 	import LineCard from './LineCard.svelte';
 	import IdeaCard from './IdeaCard.svelte';
 	import Rotator from './Rotator.svelte';
@@ -39,8 +39,6 @@
 
 	let { tv }: { tv: TvSnapshot } = $props();
 	const views = tvViews(() => tv);
-
-	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
 
 	const look = $derived(lookOf(tv.room.phase, tv.room.lastCall));
 	const next = $derived(tv.nextUp);
@@ -67,7 +65,9 @@
 	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the
 	// bottom into "+ n more", and Up for grabs drops songs from the bottom, at least one kept. Both read
 	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
-	// (TVS-15).
+	// (TVS-15). Each pass shows everything, reads the overflow and what each hide takes off it in one batch, then
+	// writes the hides once, after every pass due that frame has read (#3798); only the fold, whose height isn't
+	// known until it's laid out, reads again.
 	$effect(() => {
 		if (!left) return;
 		const col = left;
@@ -75,12 +75,22 @@
 			const drop = [...col.querySelectorAll<HTMLElement>('[data-drop]')];
 			const song = col.querySelector<HTMLElement>('[data-song-line]');
 			const card = col.querySelector<HTMLElement>('[data-phase-card]');
-			for (const el of drop) el.hidden = false;
+			for (const el of drop) setHidden(el, false);
 			song?.removeAttribute('data-folded');
-			if (card) card.hidden = false;
-			for (const el of drop) if (overflows(col)) el.hidden = true;
-			if (song && overflows(col)) song.setAttribute('data-folded', '');
-			if (card && overflows(col)) card.hidden = true;
+			if (card) setHidden(card, false);
+			const fit = cutsToFit(
+				overflowOf(col),
+				drop.map((el) => shortening(el))
+			);
+			afterReads(() => {
+				drop.forEach((el, i) => setHidden(el, i < fit.k));
+				let { over } = fit;
+				if (song && over > 0.5) {
+					song.setAttribute('data-folded', '');
+					over = overflowOf(col);
+				}
+				if (card && over > 0.5) card.hidden = true;
+			});
 		});
 		return w.stop;
 	});
@@ -94,19 +104,17 @@
 			const keep = col.closest('.scene[data-band]') ? 0 : 1;
 			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
 			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
-			for (const el of ideas) el.hidden = false;
-			for (let k = ideas.length; k > keep && overflows(col);) ideas[--k]!.hidden = true;
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
-			if (!rows.length || !more) return;
-			const show = (k: number) => {
-				rows.forEach((r, i) => (r.hidden = i >= k));
-				more.textContent = n > k ? t.tv.t02.more(n - k) : '';
-				more.hidden = n <= k;
-			};
-			let k = rows.length;
-			show(k);
-			while (k > keep && overflows(col)) show(--k);
+			for (const el of ideas) setHidden(el, false);
+			if (rows.length && more) showRows(rows, more, n, rows.length);
+			const fromEnd = (els: HTMLElement[]) => els.map((el) => shortening(el, true));
+			const dropped = cutsToFit(overflowOf(col), fromEnd(ideas).reverse(), Math.max(0, ideas.length - keep));
+			const cuts = fromEnd(rows);
+			afterReads(() => {
+				ideas.forEach((el, i) => setHidden(el, i >= ideas.length - dropped.k));
+				if (rows.length && more) foldRows(col, { rows, more, total: n, keep, over: dropped.over, cuts });
+			});
 		});
 		return w.stop;
 	});

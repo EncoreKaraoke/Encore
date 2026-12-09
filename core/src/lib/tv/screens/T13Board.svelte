@@ -17,7 +17,7 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import LineCard from '../lobby/LineCard.svelte';
 	import { boxLineOf, lineTotal } from '../lobby/lobby';
-	import { watchFit } from '../fit';
+	import { afterReads, foldRows, overflowOf, shortening, showRows, watchFit } from '../fit';
 	import { untrack } from 'svelte';
 	import { boardChip, boardNow, fillKeyOf, progressAt } from './board';
 
@@ -58,14 +58,11 @@
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
 			if (!rows.length || !more) return;
-			const show = (k: number) => {
-				rows.forEach((r, i) => (r.hidden = i >= k));
-				more.textContent = n > k ? t.tv.t02.more(n - k) : '';
-				more.hidden = n <= k;
-			};
-			let k = rows.length;
-			show(k);
-			while (k > 1 && col.scrollHeight > col.clientHeight + 0.5) show(--k);
+			// Shown, read once, then folded (#3798).
+			showRows(rows, more, n, rows.length);
+			const over = overflowOf(col);
+			const cuts = rows.map((r) => shortening(r, true));
+			afterReads(() => foldRows(col, { rows, more, total: n, keep: 1, over, cuts }));
 		});
 		return w.stop;
 	});
