@@ -219,6 +219,12 @@
 		margin-block: calc(-1 * var(--reach));
 		cursor: pointer;
 		list-style: none;
+		/* The prototype's `.chkd > summary`: one line; the name wraps its own words, so the chevron stays at the end. */
+		flex-wrap: nowrap;
+	}
+	.details summary .name {
+		flex: 1 1 0;
+		min-inline-size: 0;
 	}
 	.details summary::-webkit-details-marker {
 		display: none;

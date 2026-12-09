@@ -329,9 +329,10 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
-	/* app.css `.twin > .btn`: the two share the row, and wrap when it's too narrow. */
+	/* app.css `.twin > .btn`: the two share the row, and wrap whole (never a label) when it's too narrow (#4138). */
 	.twin > :global(*) {
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
+		white-space: nowrap;
 	}
 	/* The gone and empty states, the prototype's `.empty` plate: sunken, left-aligned, its button the plate's width. */
 	.plate {

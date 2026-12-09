@@ -2,21 +2,24 @@
   ends on a dot. The dot is each item's `::before`, hung in the margin the line pulls back, so the item that starts a
   line has its dot clipped. One item (no dot) is plain text. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { splitDots } from '$lib/copy/sep';
 
 	interface Props {
 		text: string;
 		/** The first item is the line's bold lead. */
 		lead?: boolean;
+		/** Draws the first item in place of its text, for one with markup inside (S-07's bold title). */
+		first?: Snippet;
 	}
-	let { text, lead = false }: Props = $props();
+	let { text, lead = false, first }: Props = $props();
 	const items = $derived(splitDots(text));
 </script>
 
-{#if items.length < 2 && !lead}{text}{:else}<span class="dl"
+{#if items.length < 2 && !lead && !first}{text}{:else}<span class="dl"
 		><span class="in"
-			>{#each items as item, i (i)}{#if i === 0 && lead}<b class="it">{item}</b>{:else}<span class="it">{item}</span
-					>{/if}{/each}</span
+			>{#each items as item, i (i)}{#if i === 0 && first}<span class="it">{@render first()}</span
+					>{:else if i === 0 && lead}<b class="it">{item}</b>{:else}<span class="it">{item}</span>{/if}{/each}</span
 		></span
 	>{/if}
 

@@ -69,11 +69,12 @@ test('S-07-AT-05: the copy at finale names Alex and Sam, Valerie, the night line
 	await expect(page.locator(`${S07} h1`)).toHaveText(e.title);
 	await expect(page.locator(S07)).toContainText('Alex ended the night. Thanks for singing, Sam.');
 	const facts = page.locator('[data-region="ended-facts"] li');
-	await expect(facts).toHaveText([
-		'You sang Valerie · 7 people cheered',
-		'10 songs · 7 singers · 56 cheers',
-		'Loudest: Mr Brightside · 7 people'
-	]);
+	// Each line is a DotLine (#4140): its items, the dots drawn between them by CSS.
+	await expect(facts).toHaveCount(3);
+	await expect(facts.nth(0).locator('.it')).toHaveText(['You sang Valerie', '7 people cheered']);
+	await expect(facts.nth(1).locator('.it')).toHaveText(['10 songs', '7 singers', '56 cheers']);
+	await expect(facts.nth(2).locator('.it')).toHaveText(['Loudest: Mr Brightside', '7 people']);
+	await expect(facts.nth(2).locator('b')).toHaveText('Mr Brightside');
 	await expect(page.locator('[data-region="nowbar"]')).toHaveCount(0);
 });
 
@@ -82,7 +83,7 @@ test('S-07-AT-05: at late, you cheered everyone on', async ({ page }) => {
 	await open(page, '/ended?at=late&state=ended');
 	const facts = page.locator('[data-region="ended-facts"] li');
 	await expect(facts.nth(0)).toHaveText(e.cheeredOn);
-	await expect(facts.nth(1)).toHaveText('9 songs · 6 singers · 49 cheers');
+	await expect(facts.nth(1).locator('.it')).toHaveText(['9 songs', '6 singers', '49 cheers']);
 });
 
 test('S-07-AT-01: at 320 × 640 and 130 % text, Keep my songs is in the viewport', async ({ page }) => {
