@@ -6,6 +6,10 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
+
+/** The full card's byline is a DotLine (#4219): its dots are `::before` with empty alt text, so its text is the items. */
+const byline = (names: string, artist: string) => splitDots(en.drawer.byline(names, artist)).join('');
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
@@ -74,7 +78,7 @@ test('C1c playing: title, byline, reactions for the singer, progress and the pla
 	await openC1c(page);
 	const s = state(page, 'playing');
 	await expect(s.getByRole('heading', { name: 'Mr Brightside' })).toBeVisible();
-	await expect(s).toContainText(en.drawer.byline('Theo', 'The Killers'));
+	await expect(s).toContainText(byline('Theo', 'The Killers'));
 	await expect(s.getByRole('group', { name: en.cheer.groupAria('Theo') })).toBeVisible();
 	await expect(s.getByRole('progressbar', { name: en.drawer.progressAria })).toHaveAttribute('aria-valuenow', '38');
 	await expect(s).toContainText('1:24');
@@ -82,7 +86,7 @@ test('C1c playing: title, byline, reactions for the singer, progress and the pla
 	await expect(s.getByRole('button', { name: en.room.playback.skip })).toBeEnabled();
 	await expect(state(page, 'paused')).toContainText(en.drawer.pausedAt('1:24'));
 	await expect(state(page, 'paused').getByRole('button', { name: en.room.playback.resume })).toBeVisible();
-	await expect(state(page, 'duet')).toContainText(en.drawer.byline('Theo + Priya', 'Lady Gaga & Bradley Cooper'));
+	await expect(state(page, 'duet')).toContainText(byline('Theo + Priya', 'Lady Gaga & Bradley Cooper'));
 });
 
 test('C1c while you sing: no reactions, the ripple counts people, and Skip is End song', async ({ page }) => {

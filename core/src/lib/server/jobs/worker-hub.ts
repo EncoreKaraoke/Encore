@@ -21,6 +21,7 @@ import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../.
 import { releaseVersion } from '../release-version';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
+import { PRESENT_BOUND_MS } from '../media/present';
 import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
@@ -218,8 +219,9 @@ export interface WorkerHubDeps {
 	 *  survives and the next boot's backfill re-adopts it, pinning the room to superseded stems. */
 	discardGuideMix?: (mediaId: string) => void | Promise<void>;
 	/** `'silent'` REFUSES the completion; `'unknown'` still PUBLISHES — an unmeasurable file (no ffmpeg
-	 *  on the host) is not silence, and refusing on it would be a self-inflicted outage. */
-	verifyInstrumental?: (ref: string) => Promise<'audible' | 'silent' | 'unknown'>;
+	 *  on the host) is not silence, and refusing on it would be a self-inflicted outage. `'missing'`: core cannot find
+	 *  the instrumental or one of `others` (the completion's other stems), so the song would 404 on the TV. */
+	verifyInstrumental?: (ref: string, others?: string[]) => Promise<'audible' | 'silent' | 'unknown' | 'missing'>;
 	toWorker: ToWorker; // send a WorkerCommand to ONE worker session
 	broadcast: Broadcast; // media:status to the whole room
 	/** Fired AFTER a media flips ready, so a held song plays at its fair slot if the room idled. */
@@ -1178,11 +1180,15 @@ export class WorkerHub {
 			this.#verifying.add(msg.jobId);
 			// #3808: guarded, as the socket's own frames are: a throw applying the completion (SQLITE_BUSY) out of this
 			// continuation was an unhandled rejection. The job keeps its lease, and the reaper reclaims it.
+			const others = Object.entries(msg.artifacts?.stems ?? {})
+				.filter(([k, v]) => k !== 'instrumental' && !!v)
+				.map(([, v]) => v!);
 			void this.#d
-				.verifyInstrumental(reported)
+				.verifyInstrumental(reported, others)
 				.then(
-					guarded('worker-hub:verified', (verdict: 'audible' | 'silent' | 'unknown') => {
+					guarded('worker-hub:verified', (verdict: 'audible' | 'silent' | 'unknown' | 'missing') => {
 						if (verdict === 'silent') this.#refuseSilentInstrumental(msg, reported);
+						else if (verdict === 'missing') this.#refuseMissingStems(msg);
 						else this.#completeVerified(msg);
 					}),
 					guarded('worker-hub:verified', () => this.#completeVerified(msg)) // probe threw: unmeasurable, not silent
@@ -1215,6 +1221,24 @@ export class WorkerHub {
 		// A refused re-separation's files are named nowhere else.
 		if (reSeparates(job.jobType)) this.#retireOwnOutput(msg, job.mediaId);
 		reportTerminalFailure(updated, 'worker', this.#failureSinks());
+	}
+
+	/** Retryable, like a completion that names no instrumental: a partial write, the wrong volume or an eviction race
+	 *  is a worker fault a new attempt can fix, and the song keeps whatever it had until one does. */
+	#refuseMissingStems(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
+		const job = this.#d.jobs.byId(msg.jobId);
+		console.warn(
+			`[core] refused a completion for media ${job?.mediaId}: core cannot find a stem the worker reported ` +
+				`within ${PRESENT_BOUND_MS} ms, so it is not published as ready.`
+		);
+		this.#onFailed({
+			type: 'job:failed',
+			workerId: msg.workerId,
+			jobId: msg.jobId,
+			lease: msg.lease,
+			error: 'the worker reported stems core cannot find',
+			retryable: true
+		});
 	}
 
 	/** A completion for a re-separation that was cancelled (song deleted or evicted, or the job superseded, which

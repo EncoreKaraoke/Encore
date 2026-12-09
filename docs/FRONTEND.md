@@ -1092,7 +1092,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   a native select. Each width's control is `display: none` at the other, so only one is in the a11y tree.
 - **The Whisper reader** has its own five-step slider (`ASR_STEPS`).
 - **Warnings:**
-  - A model needing more GPU memory than the worker has asks first ("Needs about {need} GB; this GPU has {have} GB",
+  - A model needing more GPU memory than the worker has asks first ("Needs about {need} GiB; this GPU has {have} GiB",
     `tooBigFor`); cancel keeps the old model.
   - A CPU worker's Whisper medium or large-v3, or Roformer, is tagged `warn` "Slow on CPU" (`slowOnCpu`).
   - A worker with the model-missing problem gets its Stem model row on the warn plate with the helper "Not on this
@@ -1476,6 +1476,8 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     once per `cratesRev` for both lists, C-12's own list fills it too, and it shows once known (#3528). A cold
     `/room/crates` sends both reads.
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
+  - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
+    keep the label and value `xs` apart, not `md`. Only a 320 row cuts it with "…" (#4081, #4293).
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
     song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
@@ -3113,7 +3115,7 @@ open duet.
 - **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box that 1.3 doesn't grow), beside
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
-  DL-BLD-74; "Picking another song" and the quiet On hold tag), `IdeaCard`,
+  DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag), `IdeaCard`,
   `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
   `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
   the join flourish; a live notice takes the row, TVS-17).

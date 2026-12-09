@@ -13,7 +13,20 @@
 			"threads"
 		],
 		"host": {
-			"cpus": 8
+			"accelerator": "cuda",
+			"contained": false,
+			"container": true,
+			"containerEngine": "docker",
+			"cpuCount": 8,
+			"cuda": true,
+			"deviceCount": 1,
+			"deviceName": "RTX 3060",
+			"machine": "x86_64",
+			"memoryBytes": 34359738368,
+			"platform": "Linux",
+			"python": "3.12.11",
+			"torch": "2.8.0",
+			"vramBytes": 12884901888
 		},
 		"lanes": {
 			"compute": 2,

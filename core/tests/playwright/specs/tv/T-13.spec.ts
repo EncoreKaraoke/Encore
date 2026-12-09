@@ -90,6 +90,39 @@ test('T-13-AT-03: at 1.0 a long line shows exactly 5 rows; maker off shows the b
 		// DL-BLD-74 (#3736): every row is one line, so every row is one height and no song sits under its number.
 		const heights = await rows.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
 		expect(new Set(heights).size, `row heights ${heights}`).toBe(1);
+		// #4218: a song shows at least 3 em of itself, or not at all ("· I..." says nothing).
+		const songs = await rows.evaluateAll((els) =>
+			els.map((e) => {
+				const st = e.querySelector<HTMLElement>('.song .st');
+				const shown = !!st && getComputedStyle(st).display !== 'none';
+				return shown ? st.getBoundingClientRect().width / parseFloat(getComputedStyle(st).fontSize) : 99;
+			})
+		);
+		expect(
+			songs.every((em) => em >= 3),
+			`song widths in em ${songs}`
+		).toBe(true);
+		// The other half: in a narrower card the duet's row has under 3 em left, so its song goes whole, and the rows
+		// that keep theirs still show 3 em or more.
+		const narrow = await tv.page.locator('[data-line-card]').evaluate((card) => {
+			card.style.width = '22rem';
+			const out = [...card.querySelectorAll<HTMLElement>('[data-line-row]')].map((e) => {
+				const st = e.querySelector<HTMLElement>('.song .st')!;
+				return getComputedStyle(st).display === 'none'
+					? 99
+					: st.getBoundingClientRect().width / parseFloat(getComputedStyle(st).fontSize);
+			});
+			card.style.width = '';
+			return out;
+		});
+		expect(
+			narrow.some((em) => em === 99),
+			`narrow song widths in em ${narrow}`
+		).toBe(true);
+		expect(
+			narrow.every((em) => em >= 3),
+			`narrow song widths in em ${narrow}`
+		).toBe(true);
 		await tv.load('packed', undefined, { ...BOARD, maker: 'off' });
 		await expect(tv.page.locator('[data-box-line="maker"]')).toHaveText(t.tv.box.maker);
 		await tv.page.screenshot({ path: testInfo.outputPath('t13-packed-maker-off-960.png') });

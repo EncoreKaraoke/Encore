@@ -107,6 +107,49 @@ def test_no_usable_intel_gpu_is_not_xpu(monkeypatch: pytest.MonkeyPatch, xpu: An
     assert box.accelerator != "xpu" and hardware.device_for(None, box) != "xpu"
 
 
+def _gpu(name: str, total: Any, count: Any) -> SimpleNamespace:
+    """A `torch.cuda` / `torch.xpu` stand-in; a `total` or `count` that raises is a failing driver."""
+    return SimpleNamespace(
+        is_available=lambda: True,
+        get_device_name=lambda i: name,
+        get_device_properties=lambda i: SimpleNamespace(total_memory=total() if callable(total) else total),
+        device_count=lambda: count() if callable(count) else count,
+    )
+
+
+def test_the_hello_carries_the_gpus_memory_and_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4278: core's `vramBytes` (the admin view's GPU memory) and `deviceCount`, on NVIDIA and on Intel."""
+    _torch_with(monkeypatch, cuda=False, xpu=_gpu("Intel(R) Arc(TM) A770", 16 * 1024**3, 1))
+    wire = hardware.probe().to_wire()
+    assert (wire["accelerator"], wire["vramBytes"], wire["deviceCount"]) == ("xpu", 16 * 1024**3, 1)
+    sys.modules["torch"].cuda = _gpu("RTX 3060", 12 * 1024**3, 2)  # type: ignore[attr-defined]
+    wire = hardware.probe().to_wire()
+    assert (wire["accelerator"], wire["vramBytes"], wire["deviceCount"]) == ("cuda", 12 * 1024**3, 2)
+
+
+def test_apple_mps_and_a_driver_that_will_not_say_send_no_gpu_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MPS shares the system RAM; a build or driver without the calls leaves them out rather than failing."""
+    _torch_with(monkeypatch, cuda=False, xpu=None)
+    wire = hardware.probe().to_wire()
+    assert wire["accelerator"] == "mps" and "vramBytes" not in wire and "deviceCount" not in wire
+    _torch_with(monkeypatch, cuda=False, xpu=_gpu("Arc", lambda: 1 / 0, lambda: 1 / 0))
+    wire = hardware.probe().to_wire()
+    assert wire["accelerator"] == "xpu" and "vramBytes" not in wire and "deviceCount" not in wire
+
+
+def test_contained_means_a_cgroup_limit_is_in_force(tmp_path: Any) -> None:
+    assert hardware.is_contained(root=str(tmp_path)) is False
+    (tmp_path / "cpu.max").write_text("max 100000")
+    assert hardware.is_contained(root=str(tmp_path)) is False, "`max` is no quota"
+    (tmp_path / "memory.max").write_text(str(8 * 1024**3))
+    assert hardware.is_contained(root=str(tmp_path)) is True
+    (tmp_path / "memory.max").write_text("max")
+    (tmp_path / "cpu.max").write_text("200000 100000")
+    assert hardware.is_contained(root=str(tmp_path)) is True
+    sliced = hardware.Report(machine="m", python="3", platform="p", contained=True)
+    assert sliced.to_wire()["contained"] is True
+
+
 def test_completion_facts_send_no_null_backend() -> None:
     """The backend is the process's and goes in hello; a `null` here used to overwrite what core recorded."""
     from encore_worker.adapters.separate import TorchDemucs

@@ -172,11 +172,14 @@ export const flourish = {
 	mustShow(now = performance.now()): boolean {
 		return now < flourishUntil && flourishEnd === null;
 	},
-	/** True, and the slot is the caller's for `ms`, if it is free; `end` is called if a `take` cuts it short. */
+	/** True, and the slot is the caller's for `ms`, if it is free; `end` is called if a `take` cuts it short. A holder
+	 *  whose time is up but whose own timer hasn't fired yet is ended here, so two never show for one slot (#4288). */
 	ask(ms: number, end: () => void, now = performance.now()): boolean {
 		if (now < flourishUntil) return false;
+		const was = flourishEnd;
 		flourishUntil = now + ms;
 		flourishEnd = end;
+		was?.();
 		return true;
 	},
 	/** The holder is done early. */
@@ -199,8 +202,10 @@ let laneEnd: (() => void) | null = null;
 export const laneSlot = {
 	ask(ms: number, end: () => void, now = performance.now()): boolean {
 		if (now < laneUntil) return false;
+		const was = laneEnd;
 		laneUntil = now + ms;
 		laneEnd = end;
+		was?.();
 		return true;
 	},
 	release(end: () => void): void {
