@@ -16,6 +16,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,12 @@ class Report:
     #: `cpuCount` and `memoryBytes`, which the admin worker view shows (#4256). None where the OS won't say.
     cpu_count: int | None = None
     memory_bytes: int | None = None
+    #: The first GPU's own memory and how many GPUs torch sees (`gpu_of`): core's `vramBytes` (the admin
+    #: view's GPU memory) and `deviceCount` (#4278). None on CPU and on Apple's MPS, which shares system RAM.
+    vram_bytes: int | None = None
+    device_count: int | None = None
+    #: A cgroup CPU quota or memory limit is in force: core's `contained`, "a sliced box, not a small one".
+    contained: bool | None = None
 
     @property
     def cuda(self) -> bool:
@@ -59,6 +66,9 @@ class Report:
             "cuda": self.cuda,
             "accelerator": self.accelerator,
             "deviceName": self.device_name,
+            "vramBytes": self.vram_bytes,
+            "deviceCount": self.device_count,
+            "contained": self.contained,
             "container": self.container_engine is not None,
             "containerEngine": self.container_engine,
         }
@@ -161,8 +171,9 @@ def probe() -> Report:
     try:
         cores: int | None = cpu_count()
         ram_gb = memory_gb()[0]
+        contained: bool | None = is_contained()
     except Exception:  # noqa: BLE001 - a diagnostic, never a reason to fail the probe
-        cores, ram_gb = None, None
+        cores, ram_gb, contained = None, None, None
     base = Report(
         machine=platform.machine(),
         python=platform.python_version(),
@@ -171,6 +182,7 @@ def probe() -> Report:
         container_engine=container_engine(),
         cpu_count=cores,
         memory_bytes=round(ram_gb * 1024**3) if ram_gb else None,
+        contained=contained,
     )
     if not module_available("torch"):
         return base
@@ -179,22 +191,7 @@ def probe() -> Report:
     except Exception:  # noqa: BLE001 - a broken install must degrade to the base report
         return base
 
-    accelerator = "cpu"
-    device_name: str | None = None
-    try:
-        # An NVIDIA card first, then an Intel one (`torch.xpu`, only in an xpu build of torch), then Apple's.
-        xpu = getattr(torch, "xpu", None)
-        if torch.cuda.is_available():
-            accelerator = "cuda"
-            device_name = torch.cuda.get_device_name(0)
-        elif xpu is not None and xpu.is_available():
-            accelerator = "xpu"
-            device_name = xpu.get_device_name(0)
-        elif getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
-            accelerator = "mps"
-            device_name = "Apple GPU"
-    except Exception:  # noqa: BLE001 - probing a driver can fail on a misconfigured box
-        accelerator, device_name = "cpu", None
+    accelerator, device_name, vram_bytes, device_count = gpu_of(torch)
     threads: int | None
     try:
         threads = int(torch.get_num_threads())
@@ -206,9 +203,45 @@ def probe() -> Report:
         accelerator=accelerator,
         torch_version=str(getattr(torch, "__version__", "")) or None,
         device_name=device_name,
+        vram_bytes=vram_bytes,
+        device_count=device_count,
         threads=threads,
         torch_cuda=getattr(getattr(torch, "version", None), "cuda", None) is not None,
     )
+
+
+def gpu_of(torch: Any) -> tuple[str, str | None, int | None, int | None]:
+    """(accelerator, device name, the first device's memory in bytes, device count) as `torch` sees them.
+
+    An NVIDIA card first, then an Intel one (`torch.xpu`, only in an xpu build of torch), then Apple's, whose
+    MPS shares the system RAM, so it reports no memory or count of its own (#4278).
+    """
+    try:
+        xpu = getattr(torch, "xpu", None)
+        for name, api in (("cuda", torch.cuda), ("xpu", xpu)):
+            if api is not None and api.is_available():
+                return name, api.get_device_name(0), _gpu_memory(api), _gpu_count(api)
+        if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+            return "mps", "Apple GPU", None, None
+    except Exception:  # noqa: BLE001 - probing a driver can fail on a misconfigured box
+        pass
+    return "cpu", None, None, None
+
+
+def _gpu_memory(api: Any) -> int | None:
+    try:
+        total = int(api.get_device_properties(0).total_memory)
+    except Exception:  # noqa: BLE001 - a diagnostic: an older build without the call just leaves it out
+        return None
+    return total if total > 0 else None
+
+
+def _gpu_count(api: Any) -> int | None:
+    try:
+        count = int(api.device_count())
+    except Exception:  # noqa: BLE001 - as above
+        return None
+    return count if count > 0 else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,6 +396,12 @@ def cpu_count(*, root: str | None = None) -> int:
         n = os.cpu_count() or 1
     quota = _cgroup_cpus(root or CGROUP_ROOT)
     return min(n, quota) if quota else n
+
+
+def is_contained(*, root: str | None = None) -> bool:
+    """Whether a cgroup CPU quota or memory limit is in force (`docker --cpus` / `--memory`)."""
+    root = root or CGROUP_ROOT
+    return _cgroup_cpus(root) is not None or _cgroup_memory(root)[0] is not None
 
 
 def resolve_demucs_jobs(

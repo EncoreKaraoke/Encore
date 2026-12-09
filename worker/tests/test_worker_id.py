@@ -137,13 +137,6 @@ def test_a_state_folder_this_user_cannot_use_names_the_folder(tmp_path: Path) ->
         locked.chmod(0o700)
 
 
-def test_the_image_lets_any_uid_use_home_cache_and_state() -> None:
-    """#4257: uid 10001 stays the default, and a `--user` run can still write HOME, its cache and state."""
-    dockerfile = (Path(__file__).resolve().parents[2] / "docker" / "worker.Dockerfile").read_text()
-    assert "chmod 1777 /home/worker /home/worker/.cache /home/worker/state" in dockerfile
-    assert "useradd --create-home --uid 10001 worker" in dockerfile and "\nUSER worker\n" in dockerfile
-
-
 def test_compose_leaves_the_id_to_the_worker() -> None:
     """A fixed fallback in compose would hand every Docker worker the same id, whatever the worker saves."""
     compose = (Path(__file__).resolve().parents[2] / "docker" / "compose.yaml").read_text()

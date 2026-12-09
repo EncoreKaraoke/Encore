@@ -1258,7 +1258,8 @@ export const t = keepDots({
 				gpu: (name: string) => `GPU · ${name}`,
 				cpuOnly: 'CPU only',
 				cores: (n: number) => `${n} cores`,
-				gb: (n: number) => `${n} GB`
+				// GiB: saved-workers.ts converts by 1024³, the unit the worker's boot log uses.
+				gb: (n: number) => `${n} GiB`
 			},
 			jobs: {
 				title: 'Last 10 jobs',

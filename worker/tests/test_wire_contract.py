@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from encore_worker.host import hardware
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
 
@@ -24,7 +25,9 @@ WORKER_FIXTURE = "tests/unit/contract/worker-wire.worker.json"
 
 #: A core key the worker reads nothing from, and why that is right for now.
 IGNORED: dict[tuple[str, str], str] = {
-    ("worker:welcome", "mediaStore"): "always local: core refuses MEDIA_STORE=object at boot until #3976",
+    ("worker:welcome", "mediaStore"): (
+        "core's sample is `local`, the same as no key; an `object` one is read (Welcome.media_bucket, #3976)"
+    ),
     ("worker:welcome", "ackTimeoutSec"): "core's own timer on its assignment; the worker accepts at once",
     ("job:cancel", "reason"): "the worker stops the job whatever the cause; the reason is for core's log",
 }
@@ -48,7 +51,21 @@ SAMPLES: tuple[f.ToCore, ...] = (
         warmup=True,
         warm_separator=False,
         hand_set=("threads",),
-        host={"cpus": 8},
+        # The real probe's shape, every field set (#4256, #4278), so a renamed host key shows in core too.
+        host=hardware.Report(
+            machine="x86_64",
+            python="3.12.11",
+            platform="Linux",
+            accelerator="cuda",
+            torch_version="2.8.0",
+            device_name="RTX 3060",
+            container_engine="docker",
+            cpu_count=8,
+            memory_bytes=32 * 1024**3,
+            vram_bytes=12 * 1024**3,
+            device_count=1,
+            contained=False,
+        ).to_wire(),
         warnings=(_NOTE,),
         lanes={"fetch": 1, "compute": 2},
     ),
