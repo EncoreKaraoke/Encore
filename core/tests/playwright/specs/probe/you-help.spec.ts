@@ -41,6 +41,8 @@ test("a box with an admin login names them: the row's value and the door say Sam
 		await page.setViewportSize({ width, height });
 		await page.goto('/you/help');
 		await expect(page.locator(`${G36} [data-row="admin"]`)).toContainText('Sam');
+		// At 320 the admin row sits under the now bar until the page scrolls.
+		await adminRow(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 		await shot(page, `named-p${width}`);
 		await adminRow(page).click();
 		await expect(page.locator(`${DOOR} h3`)).toContainText('For Sam');

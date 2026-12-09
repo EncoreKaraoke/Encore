@@ -30,10 +30,12 @@ const room = (boxAdmin?: string | null) => {
 test('an admin login names the box admin by first name', () => {
 	expect(room('Ruth Okafor').boxAdmin).toEqual({ firstName: 'Ruth' });
 	expect(room('Sam').boxAdmin).toEqual({ firstName: 'Sam' });
+	expect(room('  Ruth Okafor ').boxAdmin).toEqual({ firstName: 'Ruth' });
 });
 
 test('no admin login: no boxAdmin, so the phone falls back to its own words', () => {
 	expect(room(null)).not.toHaveProperty('boxAdmin');
 	expect(room()).not.toHaveProperty('boxAdmin');
 	expect(room('')).not.toHaveProperty('boxAdmin');
+	expect(room('   ')).not.toHaveProperty('boxAdmin');
 });

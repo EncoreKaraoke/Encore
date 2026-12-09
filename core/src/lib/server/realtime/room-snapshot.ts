@@ -142,6 +142,7 @@ function hostFor(facts: RoomFacts): HostState | null {
 }
 
 function roomOf(sync: Sync, facts: RoomFacts): RoomView {
+	const adminFirst = facts.boxAdmin?.trim().split(/\s+/)[0];
 	return {
 		id: facts.roomId,
 		nightId: facts.nightId ?? '',
@@ -159,7 +160,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		checks: facts.checks ?? [],
 		featuredCrateId: facts.featuredCrateId ?? null,
 		cratesRev: facts.cratesRev ?? 0,
-		...(facts.boxAdmin && { boxAdmin: { firstName: facts.boxAdmin.split(/\s+/)[0] ?? facts.boxAdmin } }),
+		...(adminFirst && { boxAdmin: { firstName: adminFirst } }),
 		screens: facts.screens ?? [],
 		started: facts.started ?? true,
 		phasePending: pendingForRoom(facts.phase?.pending),
