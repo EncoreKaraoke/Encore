@@ -81,8 +81,14 @@
 		shown = fitRows(bottoms, end, more, rowFloor(Number(document.documentElement.dataset.text ?? 100)));
 	}
 	$effect(() => {
-		void [rows, coach, list, go, device.textSize];
+		void [rows, coach, list, go];
 		void fit();
+	});
+	// Refit when the root's `data-text` changes with the page open: Bigger text and the gallery's switch both set it.
+	$effect(() => {
+		const watch = new MutationObserver(() => void fit());
+		watch.observe(document.documentElement, { attributeFilter: ['data-text'] });
+		return () => watch.disconnect();
 	});
 </script>
 
