@@ -39,8 +39,9 @@
 		max-inline-size: 100%;
 		padding-inline-start: var(--dot);
 	}
+	/* Empty alt text: a reader never says the dot, so the clipped one can't open a description or toast with "·". */
 	.it::before {
-		content: '\00b7';
+		content: '\00b7' / '';
 		position: absolute;
 		inset-inline-start: 0;
 		inline-size: var(--dot);
