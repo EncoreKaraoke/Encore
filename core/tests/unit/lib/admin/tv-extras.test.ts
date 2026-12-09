@@ -8,6 +8,7 @@ import { SEP } from '$lib/copy/sep';
 
 const k = t.admin.tvExtras;
 const AT = '2026-12-05T21:42:00.000Z';
+const NBSP = String.fromCharCode(0xa0);
 const off = (key: TvExtraState['key']): TvExtraState => ({ key, enabled: false, status: 'off' });
 
 test('a fresh box: five rows in catalogue order, every one Off with its own copy; music-video-bg is not a row', () => {
@@ -26,16 +27,17 @@ test('a fresh box: five rows in catalogue order, every one Off with its own copy
 		label: 'Beat visualizer',
 		what: 'The moving bars behind the lyrics.',
 		fallback: 'one static bar, painted once',
-		budget: "Costs up to 1 more layer and 6 MB while it's on."
+		budget: `Costs up to 1 more layer and 6${NBSP}MB while it's on.`
 	});
 	// No sentence prints a raw key.
 	expect(JSON.stringify(rows.map(({ key: _, ...r }) => r))).not.toMatch(/beat-visualizer|admin\.tvExtras/);
 });
 
 test('a budget names only its non-zero parts, each in the right number', () => {
-	expect(k.budget(2, 2, 1)).toBe("Costs up to 2 more layers, 2 animations and 1 MB while it's on.");
+	// The number and MB never part: a no-break space joins them.
+	expect(k.budget(2, 2, 1)).toBe(`Costs up to 2 more layers, 2 animations and 1${NBSP}MB while it's on.`);
 	expect(k.budget(1, 1, 0)).toBe("Costs up to 1 more layer and 1 animation while it's on.");
-	expect(k.budget(0, 0, 8)).toBe("Costs up to 8 MB while it's on.");
+	expect(k.budget(0, 0, 8)).toBe(`Costs up to 8${NBSP}MB while it's on.`);
 	expect(k.budget(0, 0, 0)).toBe('');
 });
 

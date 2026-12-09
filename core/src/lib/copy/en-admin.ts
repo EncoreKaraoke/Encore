@@ -1047,12 +1047,13 @@ export const t = keepDots({
 				on: (extra: string) => `${extra} is on · watch the TV for a song`,
 				off: (extra: string, fallback: string) => `${extra} is off · the TV shows ${fallback}`
 			},
-			// A zero part is left out: "0 animations" says nothing.
+			// A zero part is left out: "0 animations" says nothing. A no-break space keeps "6 MB" on one line.
 			budget: (layers: number, animations: number, heap: number) => {
+				const nbsp = String.fromCharCode(0xa0);
 				const parts = [
 					layers ? `${layers} more ${layers === 1 ? 'layer' : 'layers'}` : '',
 					animations ? `${animations} ${animations === 1 ? 'animation' : 'animations'}` : '',
-					heap ? `${heap} MB` : ''
+					heap ? `${heap}${nbsp}MB` : ''
 				].filter(Boolean);
 				const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
 				return list ? `Costs up to ${list} while it's on.` : '';
