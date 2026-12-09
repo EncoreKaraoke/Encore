@@ -1,0 +1,85 @@
+{
+ "spec": "T-04, fake worker, singer presses 0 -> +2 -> -2 -> 0; per rAF on the TV",
+ "runs": [
+  {
+   "label": "fix1",
+   "frames": 236,
+   "largest frame step vs wall clock (ms)": -9.1,
+   "frames stepping over 16.7 ms": 0,
+   "mid-line reseeks (wipe+fill writes)": 0,
+   "largest mid-line reseek (ms)": 0,
+   "eased rate range": "not logged",
+   "lyric clock - audio element, mean (ms)": -132
+  },
+  {
+   "label": "fix2",
+   "frames": 229,
+   "largest frame step vs wall clock (ms)": -10.7,
+   "frames stepping over 16.7 ms": 0,
+   "mid-line reseeks (wipe+fill writes)": 0,
+   "largest mid-line reseek (ms)": 0,
+   "eased rate range": "not logged",
+   "lyric clock - audio element, mean (ms)": -133
+  },
+  {
+   "label": "fix3",
+   "frames": 241,
+   "largest frame step vs wall clock (ms)": -9.1,
+   "frames stepping over 16.7 ms": 0,
+   "mid-line reseeks (wipe+fill writes)": 0,
+   "largest mid-line reseek (ms)": 0,
+   "eased rate range": "0.68-1.30",
+   "lyric clock - audio element, mean (ms)": -134
+  },
+  {
+   "label": "fix4",
+   "frames": 236,
+   "largest frame step vs wall clock (ms)": -8.2,
+   "frames stepping over 16.7 ms": 0,
+   "mid-line reseeks (wipe+fill writes)": 0,
+   "largest mid-line reseek (ms)": 0,
+   "eased rate range": "0.67-1.20",
+   "lyric clock - audio element, mean (ms)": -134
+  },
+  {
+   "label": "fix5",
+   "frames": 239,
+   "largest frame step vs wall clock (ms)": -6.7,
+   "frames stepping over 16.7 ms": 0,
+   "mid-line reseeks (wipe+fill writes)": 0,
+   "largest mid-line reseek (ms)": 0,
+   "eased rate range": "0.61-1.24",
+   "lyric clock - audio element, mean (ms)": -135
+  },
+  {
+   "label": "main1",
+   "frames": 243,
+   "largest frame step vs wall clock (ms)": 58.4,
+   "frames stepping over 16.7 ms": 5,
+   "mid-line reseeks (wipe+fill writes)": 14,
+   "largest mid-line reseek (ms)": 58,
+   "eased rate range": "not logged",
+   "lyric clock - audio element, mean (ms)": -139
+  },
+  {
+   "label": "main2",
+   "frames": 232,
+   "largest frame step vs wall clock (ms)": 32.2,
+   "frames stepping over 16.7 ms": 3,
+   "mid-line reseeks (wipe+fill writes)": 12,
+   "largest mid-line reseek (ms)": 32,
+   "eased rate range": "not logged",
+   "lyric clock - audio element, mean (ms)": -138
+  },
+  {
+   "label": "main3",
+   "frames": 231,
+   "largest frame step vs wall clock (ms)": -66.7,
+   "frames stepping over 16.7 ms": 5,
+   "mid-line reseeks (wipe+fill writes)": 16,
+   "largest mid-line reseek (ms)": 67,
+   "eased rate range": "none",
+   "lyric clock - audio element, mean (ms)": -140
+  }
+ ]
+}
