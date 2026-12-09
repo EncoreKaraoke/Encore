@@ -1,6 +1,6 @@
 // `bun run dev` is `vite dev`, which never runs server.ts, so it skipped server.ts's boot refusals. This plugin
-// runs the media-store one before the dev server serves (#4001 review), so a dev box set to MEDIA_STORE=object stops
-// the way a built core does rather than serving songs no worker can make.
+// runs the media-store one before the dev server serves (#4001 review), so a dev box with an unusable object store
+// (no bucket, half a key pair) stops the way a built core does.
 import type { Plugin } from 'vite';
 import { mediaStoreProblem } from '../src/lib/server/media/store-problem';
 

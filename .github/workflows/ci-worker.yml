@@ -80,7 +80,7 @@ jobs:
           uv run --no-sync pytest -v tests/test_korean_rr.py::test_the_alignment_target_is_unchanged_from_main
       # mypy again with torch CPU, after the tests so they still run without it: without torch every torch call
       # reads as Any, and #4057's arg-type error reached main that way (#4206).
-      - run: uv sync --frozen --extra ffmpeg --extra romanize --extra cpu
+      - run: uv sync --frozen --extra ffmpeg --extra romanize --extra object --extra cpu
       - run: uv run --no-sync mypy
 
   worker-gate:

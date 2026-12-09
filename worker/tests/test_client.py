@@ -815,6 +815,19 @@ async def test_the_core_announcement_overrides_the_local_setting() -> None:
     assert c.publish_stem_format == "wav"
 
 
+async def test_the_first_welcome_makes_the_bucket_known() -> None:
+    """Until core welcomes this worker, `media_bucket` None means "not told yet", not "core's volume": a run
+    DBOS resumed at boot waits on `heard_core` before it publishes (`__main__._AfterWelcome`)."""
+    store = {"kind": "object", "bucket": "media", "prefix": "encore"}
+    sock = FakeSocket([{"type": "worker:welcome", "mediaStore": store}])
+    c = client(sock)
+    assert not c.heard_core.is_set() and c.media_bucket is None
+    async with Session(c, sock):
+        pass
+    assert c.heard_core.is_set()
+    assert c.media_bucket == f.MediaBucket(bucket="media", prefix="encore/")
+
+
 async def test_an_older_core_leaves_the_configured_fallback_in_place() -> None:
     """A core that announces nothing must not blank the format — publishing at an empty extension would
     write `m1-instrumental.` and record a ref naming no file."""

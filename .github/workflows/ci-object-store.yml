@@ -1,0 +1,75 @@
+# MEDIA_STORE=object against a real S3 server (#3976): core's ObjectMediaStore through Bun's S3Client, and the
+# worker's ObjectArtifactStore through boto3, so the unit tests' fakes are checked against a server's answers.
+#
+# The server is moto's S3 (pinned below), started on 127.0.0.1 only, so nothing outside the runner can reach it.
+# MinIO was the plan, but its repository is archived and its image is no longer on Docker Hub. The keys are
+# placeholders moto accepts: no secret is read here, and the token is read-only.
+#
+# Actions are pinned by commit SHA (the tag is the comment beside it).
+name: CI · object store
+
+on:
+  pull_request:
+    paths:
+      - core/src/lib/server/media/object-store.ts
+      - core/src/lib/server/media/store.ts
+      - core/tests/unit/server/media/object-store.real.test.ts
+      - core/package.json
+      - core/bun.lock
+      - worker/encore_worker/artifacts/**
+      - worker/tests/test_object_store_real.py
+      - worker/pyproject.toml
+      - worker/uv.lock
+      - .github/workflows/ci-object-store.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUN_VERSION: 1.4.3
+  UV_VERSION: 0.9.30
+  MOTO_VERSION: 5.1.18
+
+jobs:
+  object-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      S3_TEST_ENDPOINT: http://127.0.0.1:9000
+      S3_TEST_BUCKET: encore-test
+      # PLACEHOLDERS, which moto accepts. Read by Bun and by object.py from the env; never echoed.
+      S3_ACCESS_KEY_ID: placeholder-id
+      S3_SECRET_ACCESS_KEY: placeholder-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: worker/uv.lock
+      # Loopback only (-H 127.0.0.1). The step returns once the server answers, and makes the bucket.
+      - name: Start the S3 server on 127.0.0.1
+        run: |
+          nohup uvx --from "moto[server]==${MOTO_VERSION}" moto_server -H 127.0.0.1 -p 9000 > "$RUNNER_TEMP/s3.log" 2>&1 &
+          for _ in $(seq 60); do curl -sf -o /dev/null "$S3_TEST_ENDPOINT" && break; sleep 1; done
+          curl -sf -o /dev/null -X PUT "$S3_TEST_ENDPOINT/$S3_TEST_BUCKET"
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+        working-directory: core
+      - run: bun test tests/unit/server/media/object-store.real.test.ts
+        working-directory: core
+      - run: uv sync --frozen --extra object
+        working-directory: worker
+      - run: uv run --no-sync pytest -q tests/test_object_store_real.py
+        working-directory: worker
+      - if: failure()
+        run: tail -n 50 "$RUNNER_TEMP/s3.log"

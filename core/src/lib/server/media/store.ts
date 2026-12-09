@@ -15,9 +15,10 @@ export type { MediaStoreConfig };
 /** PURE: takes the env bag, not process.env. `MEDIA_STORE=object` requires S3_BUCKET, and a missing bucket
  *  FALLS BACK to local with no throw — the party must still run single-box. */
 export function resolveMediaStoreConfig(env: Record<string, string | undefined>): MediaStoreConfig {
-	if ((env.MEDIA_STORE ?? 'local').toLowerCase() !== 'object') return { kind: 'local' };
+	// Read as `mediaStoreProblem` reads it, which refuses boot before an unusable bucket can fall back here.
+	if ((env.MEDIA_STORE ?? 'local').trim().toLowerCase() !== 'object') return { kind: 'local' };
 	const bucket = env.S3_BUCKET?.trim();
-	if (!bucket) return { kind: 'local' }; // flag set but unusable → safe default
+	if (!bucket) return { kind: 'local' };
 	return {
 		kind: 'object',
 		bucket,

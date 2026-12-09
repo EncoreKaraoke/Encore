@@ -19,7 +19,10 @@ export function fakeS3(): S3Like & { store: Map<string, Blob> } {
 					return (store.get(key) ?? new Blob()).stream();
 				},
 				async stat() {
-					return { size: (store.get(key) ?? new Blob()).size };
+					const blob = store.get(key);
+					// As Bun.S3Client: a HEAD of an absent key throws an S3Error coded NoSuchKey.
+					if (!blob) throw Object.assign(new Error(`${key}: not found`), { name: 'S3Error', code: 'NoSuchKey' });
+					return { size: blob.size };
 				},
 				slice(start: number, end: number) {
 					// Mirrors Bun.S3File.slice: EXCLUSIVE end, like Blob.slice.

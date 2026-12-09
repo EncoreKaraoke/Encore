@@ -50,6 +50,9 @@ def s3_client(where: Bucket, env: dict[str, str] | None = None) -> S3Like:
         ) from exc
     key, secret = env.get("S3_ACCESS_KEY_ID", "").strip(), env.get("S3_SECRET_ACCESS_KEY", "").strip()
     creds = {"aws_access_key_id": key, "aws_secret_access_key": secret} if key and secret else {}
+    # Temporary keys (STS, SSO, an assumed role) need theirs, as core's Bun client reads S3_SESSION_TOKEN.
+    if creds and (token := env.get("S3_SESSION_TOKEN", "").strip()):
+        creds["aws_session_token"] = token
     client: S3Like = boto3.client("s3", endpoint_url=where.endpoint, region_name=where.region, **creds)
     return client
 

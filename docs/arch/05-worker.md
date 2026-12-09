@@ -565,7 +565,9 @@ the bucket no longer has is dropped unless it was written in the last ten minute
 same song ahead of its upload. The video is left out and asked of the bucket with `exists`. The keys come from
 this box's own env (`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, the names core uses, else boto3's own chain),
 are read only where the client is built and never logged; an error names its exception type and nothing of its
-text. boto3 is the `object` extra. Known limits: the working copy is not evicted, so this box's disk holds what
+text. boto3 is the `object` extra. The unit tests run against a fake S3; `ci-object-store.yml` runs this store
+and core's against a real S3 server on 127.0.0.1 (moto's), so what the fake assumes about a missing key or a
+listing is checked against real answers. Known limits: the working copy is not evicted, so this box's disk holds what
 a single-box install would, and a library song's source on core's own disk (`library/…`) is not in the bucket,
 so a remote worker cannot reach it.
 
