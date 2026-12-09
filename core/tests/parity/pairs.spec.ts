@@ -421,7 +421,15 @@ const A06_CMD =
 	"ADM-SH-22: CommandBlock's command wraps anywhere with Copy at its end (A-05-AT-04), where the prototype's `.pre` wraps Copy under the command, so the step is taller";
 /** A-10's sheet is the shared ResponsiveSheet: its size, inset and focus are every sheet's, not this screen's. */
 const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle inset, where the prototype's is 566 px; C-SHT-02: it focuses its title on open (no ring), where the prototype focuses its close button; ${ADMIN_STATUS}`;
-const A10_KNOWN = { p390: A10_SHEET, w1280: A10_SHEET };
+const A10_KNOWN = { p390: A10_SHEET, t768: A10_SHEET, w1024: A10_SHEET, w1280: A10_SHEET };
+const A24_BOTH = `${A24_REMAKE}; ${ADMIN_STATUS}`;
+const A24_KNOWN = { p390: A24_BOTH, t768: A24_BOTH, w1024: A24_BOTH, w1280: A24_BOTH };
+const A06_LAST_TRY =
+	"#4107: the failed song's line names its last try (Kitchen laptop, stopped), where the prototype's names its first (Stage GPU, out of memory); at 1024 the longer line wraps";
+const A09_CONTROLS =
+	"at 1024 the stacked columns run the slider and the Stem model select the pane's width: the shared slider's track is thinner than the prototype's range and the shared select's chevron is an icon, where the prototype's `.sel` draws a gradient caret";
+const A23_TABLET =
+	"#4333: below 70em the date range stays as wide as its labels, where the prototype's spans its row; at 768 the Overview runs 4 across, the prototype's 3";
 const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
 const G21_BAR =
@@ -518,27 +526,29 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
 	// each row holding one is too and the page below it moves (each passes with the plate drawn bare). The others still
 	// differ in more and stay red.
-	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS },
-	'A-06 A song failed tonight': { p390: ADMIN_STATUS },
+	// A portrait tablet (t768) has the phone shell and 1024 the laptop's (00-shell), so each mark there is its shell's.
+	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	'A-06 A song failed tonight': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: `${A06_LAST_TRY}; ${ADMIN_STATUS}` },
 	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x.
-	'A-06 First run': { w1280: CHIP_COLUMN },
-	'A-15 default': { w1280: CHIP_COLUMN },
-	'A-06 Worker offline': { p390: ADMIN_STATUS },
-	'A-06 Model missing': { p390: ADMIN_STATUS },
-	'A-06 Storage low': { p390: ADMIN_STATUS },
-	'A-06 Plain http': { p390: ADMIN_STATUS },
-	'A-06 Hidden for the room': { p390: ADMIN_STATUS },
-	'A-06 A guest asked': { p390: ADMIN_STATUS },
+	'A-06 First run': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
+	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
+	'A-06 Worker offline': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	'A-06 Model missing': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	'A-06 Storage low': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	'A-06 Plain http': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	'A-06 Hidden for the room': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	'A-06 A guest asked': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	// The phones where the header's plate moves the page enough to fail (each passes with the plate drawn bare).
-	'A-08 CPU worker, all default': { p390: ADMIN_STATUS },
+	'A-08 CPU worker, all default': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
-	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
-	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
+	'A-23 Failures': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: ADMIN_STATUS, w1280: ADMIN_STATUS },
+	'A-23 Laptop, 7 days': { t768: A23_TABLET, w1024: A23_TABLET },
+	'A-07 default': { p390: A07_ROWS, t768: A07_ROWS, w1024: A07_ROWS, w1280: A07_ROWS },
 	'A-07 first run': { p390: ADMIN_PILL },
 	'A-08 GPU worker with 2 overrides': { p320: ADMIN_PILL },
-	'A-09 default': { p390: A09_MODEL_ROW },
-	'A-17 default': { p390: A17_ORDER, w1280: A17_ORDER },
-	'A-17 with a host:': { p390: A17_ORDER, w1280: A17_ORDER },
+	'A-09 default': { p390: A09_MODEL_ROW, t768: A09_MODEL_ROW, w1024: A09_CONTROLS },
+	'A-17 default': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
+	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
@@ -550,8 +560,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-29 default, no host, tonight only': { p320: G29_ROWS },
 	'G-29 someone-else-host (Alex, 1 locked)': { p320: G29_ROWS },
 	'G-29 late phase': { p320: G29_ROWS },
-	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
-	'A-07 offline': { p390: A07_OFFLINE, w1280: A07_OFFLINE },
+	'A-07 model missing': { p390: A07_ROWS, t768: A07_ROWS, w1024: A07_ROWS, w1280: A07_ROWS },
+	'A-07 offline': { p390: A07_OFFLINE, t768: A07_OFFLINE, w1024: A07_OFFLINE, w1280: A07_OFFLINE },
 	'A-10 default': A10_KNOWN,
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
@@ -618,14 +628,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'S-07 Night saved (you ended it)': {
 		p320: "the room's ground glow sits lighter behind the sign at 320 (EncShell's)"
 	},
-	"A-24 Couldn't be made (OOM, then hung twice)": {
-		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
-		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
-	},
-	'A-24 Failed tonight, singer kept their spot': {
-		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
-		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
-	},
+	"A-24 Couldn't be made (OOM, then hung twice)": A24_KNOWN,
+	'A-24 Failed tonight, singer kept their spot': A24_KNOWN,
 	// Less text beats the prototype: its pill prints the singer's whole name (`person(…).name`, app.js :290).
 	'G-05 Packed': { w1024: STRIP_NEXT_NAME },
 	// The nightly matrix's 1024 (#2141): the same in the strip, on every page under it.
