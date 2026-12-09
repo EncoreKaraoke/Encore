@@ -178,7 +178,8 @@ export function isTvVisualizer(v: unknown): v is TvVisualizerId {
 }
 
 /** The room's settings row as the server stores it: wider than the wire's `RoomSettings` (`../settings.ts`), which
- *  `toRoomSettings` maps it to. Server-side; a client never receives this shape (#3905). */
+ *  `toRoomSettings` maps it to (#3905). A client sees it only whole, as `EffectiveSettings.room` (GET /api/settings
+ *  and `queue:sync`); /api/room/settings and the room snapshot answer the narrower `RoomSettings`. */
 export interface StoredRoomSettings {
 	/** The ONE room setting that is not a render-time choice, so a write MUST re-derive the live queue. */
 	queueOrder: QueueOrderId;

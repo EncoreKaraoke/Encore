@@ -81,6 +81,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 			now: () => 1_700_000_000_000
 		}),
 		mediaById,
+		restoringMedia: () => false,
 		media: new MediaRepository(db),
 		localLibrary: new LocalLibrary(),
 		rescanLibrary: async () => {},

@@ -18,6 +18,14 @@ export const ok = <T>(data: T) => json({ ok: true, data }, { headers: NO_STORE }
 export const fail = (status: number, code: ErrorCode, headers: Record<string, string> = {}) =>
 	apiFail(status, code, status === 429 || status >= 500, { ...NO_STORE, ...headers });
 
+/** How soon a phone asks again while boot is still putting songs back. */
+const RESTORING_RETRY_S = 2;
+
+/** A song read that missed (#3451): while boot's sidecar restore runs the song may only not be back yet, so the answer
+ *  is a retryable `503 starting` with Retry-After; once it has ended, the song is really missing and it is `404`. */
+export const missingSong = (app: EncoreApp) =>
+	app.restoringMedia() ? fail(503, 'starting', { 'Retry-After': String(RESTORING_RETRY_S) }) : fail(404, 'not_found');
+
 /** Counts one search for this singer; false past 20 in 10 s. */
 export function takeSearch(app: EncoreApp, singerId: string): boolean {
 	let all = searches.get(app);

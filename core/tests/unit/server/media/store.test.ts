@@ -4,13 +4,9 @@ import { test, expect, beforeEach } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-	resolveMediaStoreConfig,
-	normalizePrefix,
-	objectKey,
-	LocalMediaStore,
-	mediaStoreProblem
-} from '$lib/server/media/store';
+import { resolveMediaStoreConfig, normalizePrefix, objectKey, LocalMediaStore } from '$lib/server/media/store';
+import { mediaStoreProblem } from '$lib/server/media/store-problem';
+import { devRefusalsPlugin } from '../../../../config/dev-refusals';
 import { ObjectMediaStore, type S3Like } from '$lib/server/media/object-store';
 
 test('#3844: boot refuses MEDIA_STORE=object, with or without a bucket, and passes local or unset', () => {
@@ -18,6 +14,15 @@ test('#3844: boot refuses MEDIA_STORE=object, with or without a bucket, and pass
 		expect(mediaStoreProblem(env)).toBeNull();
 	for (const env of [{ MEDIA_STORE: 'object' }, { MEDIA_STORE: 'OBJECT', S3_BUCKET: 'encore-media' }])
 		expect(mediaStoreProblem(env)).toContain('MEDIA_STORE=object is not supported yet');
+});
+
+test('`bun run dev` refuses MEDIA_STORE=object too, before it serves, and lets local or unset through', () => {
+	const plugin = devRefusalsPlugin();
+	expect(plugin.apply).toBe('serve');
+	const start = (env: Record<string, string>) => () => plugin.check(env);
+	expect(start({})).not.toThrow();
+	expect(start({ MEDIA_STORE: 'local' })).not.toThrow();
+	expect(start({ MEDIA_STORE: 'object' })).toThrow('MEDIA_STORE=object is not supported yet');
 });
 
 test('resolveMediaStoreConfig defaults to local', () => {

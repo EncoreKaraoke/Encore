@@ -37,6 +37,9 @@ function installApp() {
 	let now = T0;
 	const app = {
 		db,
+		// Boot's sidecar restore has ended unless a test says otherwise (#3451).
+		restoring: false,
+		restoringMedia: () => app.restoring,
 		lyricsReports: new LyricsReports(db),
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
@@ -111,6 +114,12 @@ test('D-29: the request is checked: joined, a known kind, a note of 140 characte
 	expect(await code(theo, { mediaId: 'm1' }, { kind: 'timing', note: 7 })).toEqual([400, 'bad_request']);
 	expect(await code(theo, { mediaId: 'm1' }, { kind: 'timing', note: 'x'.repeat(141) })).toEqual([400, 'bad_request']);
 	expect(await code(theo, { mediaId: 'nope' }, { kind: 'timing' })).toEqual([404, 'not_found']);
+	// While boot restores songs from their sidecars, a song not yet back may only be late: retry, not 404 (#3451).
+	app.restoring = true;
+	const early = await report(event(theo, { mediaId: 'nope' }, { kind: 'timing' }));
+	expect([early.status, early.headers.get('retry-after')]).toEqual([503, '2']);
+	expect(await early.json()).toEqual({ ok: false, code: 'starting', retryable: true });
+	app.restoring = false;
 	// 140 after trimming is allowed.
 	expect(await code(theo, { mediaId: 'm1' }, { kind: 'timing', note: ` ${'x'.repeat(140)} ` })).toEqual([200, 'ok']);
 });
