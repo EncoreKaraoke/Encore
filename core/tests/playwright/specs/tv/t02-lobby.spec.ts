@@ -169,14 +169,25 @@ for (const scale of TV_SCALES)
 		world,
 		browser
 	}) => {
-		const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/notice', scale);
+		const notice = await open(browser, world.baseURL, 'at=jo&state=T-02/notice', scale);
 		try {
+			const { page } = notice;
 			const row = page.locator('[data-whos-here] [data-region="notice"]');
 			await expect(page.locator('[data-host-slot]')).toContainText('Alex');
 			// "Alex is the host" beside the chip's "Alex is host" said it twice; the lock is news, so it holds the row.
 			await expect(row).toBeVisible();
 			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-notice-${scale}.png` });
 			await expect(row).not.toContainText('is the host');
+		} finally {
+			await notice.ctx.close();
+		}
+		// Two locks besides the host's notice: one sentence and "+ 1 more", side by side or "+ 1 more" under it.
+		const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/locks', scale);
+		try {
+			const row = page.locator('[data-whos-here] [data-region="notice"]');
+			await expect(row).toBeVisible();
+			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-locks-${scale}.png` });
+			await expect(row).toContainText('+ 1 more');
 			const boxes = await row.evaluate((r) =>
 				[...r.children].map((c) => {
 					const b = c.getBoundingClientRect();

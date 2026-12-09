@@ -1104,6 +1104,17 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 			{ id: 'fx-lock', key: 'notice.lock', by: { singerId: 'alex' }, what: 'skip', at: endedAt, expiresAt }
 		];
 	}
+	if (name === 'T-02/locks') {
+		// #4447: as `/notice`, and Alex locks the line too, so two notices besides the host's keep "+ 1 more" up.
+		setHost(s, 'alex', nowMs);
+		if (s.room.host) s.room.host.locks = ['skip', 'line'];
+		const expiresAt = new Date(nowMs + TV_TIMINGS.bandMs).toISOString();
+		room.tv.notices = [
+			{ id: 'fx-host', key: 'notice.host', by: { singerId: 'alex' }, at: endedAt, expiresAt },
+			{ id: 'fx-lock', key: 'notice.lock', by: { singerId: 'alex' }, what: 'skip', at: endedAt, expiresAt },
+			{ id: 'fx-lock-line', key: 'notice.lock', by: { singerId: 'alex' }, what: 'line', at: endedAt, expiresAt }
+		];
+	}
 }
 
 /** T-03's states (#2112, the prototype's picks): a turn takes the stage in its intro, which ends `songIntroMs` from
