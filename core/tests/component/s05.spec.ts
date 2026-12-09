@@ -43,7 +43,14 @@ test('S-05-AT-09/AT-01: the toast sits just above the dock, across the gutters; 
 	await page.locator('[data-open="toast-undo"]').click();
 	const toast = toastOf(page);
 	await expect(toast).toBeVisible();
-	await page.waitForTimeout(400); // the rise (320 ms)
+	// Past the rise (320 ms): two reads in a row at the same place.
+	let y = NaN;
+	const still = async () => {
+		const was = y;
+		y = (await toast.boundingBox())!.y;
+		return was === y;
+	};
+	await expect.poll(still, 'the toast settles').toBe(true);
 	const box = (await toast.boundingBox())!;
 	const gap = 844 - DOCK - (box.y + box.height);
 	// space.xs above the dock: never on it, never far above it.

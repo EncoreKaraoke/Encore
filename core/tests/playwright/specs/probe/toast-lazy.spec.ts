@@ -53,7 +53,7 @@ async function firstVisitSam(world: World, browser: Browser, times: number) {
 	const sam = await ctx.newPage();
 	const headers = { origin: world.baseURL };
 	expect((await sam.request.post('/api/join', { data: joinData(world.code, 'Sam'), headers })).ok()).toBe(true);
-	const state: { aborted: number; seen: number; onlineFired?: boolean } = { aborted: 0, seen: 0 };
+	const state: { aborted: number; seen: number } = { aborted: 0, seen: 0 };
 	// A predicate, not a glob: the retry's `?retry=N` URL must be counted too.
 	await ctx.route(
 		(u) => u.pathname.startsWith('/_app/immutable/chunks/') && u.pathname.endsWith('.js'),
@@ -230,9 +230,8 @@ test('the chunk fails once, then the phone goes offline and back online: toasts 
 		await host.context().setOffline(true);
 		await host.waitForTimeout(300);
 		await host.context().setOffline(false);
-		await host.waitForTimeout(1500);
-		state.onlineFired = await host.evaluate(() => (window as unknown as { onlineFired: boolean }).onlineFired);
-		expect(state.onlineFired, 'the blip never fired online').toBe(true);
+		const fired = () => host.evaluate(() => (window as unknown as { onlineFired: boolean }).onlineFired);
+		await expect.poll(fired, 'the blip never fired online').toBe(true);
 		// EncToaster tries the chunk again on the next toast, not on `online` (the old phone layout's toaster did both).
 		await add(host, 0);
 		await expect(host.locator('[data-sonner-toast]').filter({ hasText: /^\s*Added / })).toHaveCount(1, {

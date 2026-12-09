@@ -223,7 +223,7 @@ test('flow 08: Open: anyone → posted on the TV: Open: anyone?, who needs a par
 
 // shortcut: the flow also posts the open call on everyone's Discover, where someone claims it; no Discover screen
 // spec owns that card yet (G-28 §5 hands it to "TV + Discover"), so it lands with that screen.
-test.fixme('flow 08: Open: anyone → posted on Discover, and someone claims it → queued as both', async () => {});
+test.fixme('flow 08: Open: anyone → posted on Discover, and someone claims it → queued as both (#4539)', async () => {});
 
 test('flow 08: nobody claims it before the turn → On deck: No partner yet, Sing solo or Wait a turn', async ({
 	room

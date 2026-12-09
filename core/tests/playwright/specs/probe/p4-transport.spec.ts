@@ -380,7 +380,7 @@ test('T2-oob · a seek beyond the duration must not advance the rotation', async
 	// one — it turned the other ten green tests in here into failures when written that way.
 	test.fail(
 		true,
-		'a seek past EOF advances the rotation — deferred by the owner, so this records the behaviour rather than gating on it'
+		'a seek past EOF advances the rotation — deferred by the owner, so this records the behaviour rather than gating on it (#4538)'
 	);
 	// The assertion names the defect: it asserts the rotation does NOT advance, and its own
 	// message says what it observed instead. Any joined singer can force-skip a song — and possibly chain through

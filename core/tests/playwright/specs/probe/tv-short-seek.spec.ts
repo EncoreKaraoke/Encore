@@ -55,11 +55,16 @@ test('#4419: after a seek of under 1.5 s while paused, the resume plays from the
 		await zed.waitForTimeout(1_000);
 		await sendPlayerCommand(zed, { cmd: 'play' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(true);
+		const heardSoFar = () => zed.evaluate(() => (window as unknown as { __anchors: Anchor[] }).__anchors);
+		const resumeOf = (list: Anchor[]) => list.findIndex((a) => a.state === 'playing' && a.positionSec === to);
+		await expect
+			.poll(async () => resumeOf(await heardSoFar()), `the resume's anchor at ${to} s`)
+			.toBeGreaterThanOrEqual(0);
+		// Then 3 s of later anchors to check against the resume.
 		await zed.waitForTimeout(3_000);
 
-		const heard = await zed.evaluate(() => (window as unknown as { __anchors: Anchor[] }).__anchors);
-		const resume = heard.findIndex((a) => a.state === 'playing' && a.positionSec === to);
-		expect(resume, `the resume's anchor at ${to} s`).toBeGreaterThanOrEqual(0);
+		const heard = await heardSoFar();
+		const resume = resumeOf(heard);
 		const r = heard[resume]!;
 		const off = heard
 			.slice(resume + 1)

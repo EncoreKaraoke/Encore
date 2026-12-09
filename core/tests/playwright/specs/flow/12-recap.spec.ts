@@ -212,4 +212,4 @@ test('flow 12: a phone offline at the end → its recap appears next time the ap
 
 // shortcut: the flow's late-night "Wrap up? End the party / Keep going" on the host's Now bar has no screen spec or
 // build yet; it lands with them.
-test.fixme('flow 12: late night, the line empty for 10 min → host Now bar: Wrap up?', async () => {});
+test.fixme('flow 12: late night, the line empty for 10 min → host Now bar: Wrap up? (#4539)', async () => {});

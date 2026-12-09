@@ -94,9 +94,13 @@ test('H-03-AT-11: with reduced motion, the arrival scroll to the first problem i
 	await room.load('theo', 'first');
 	await expect(page.locator(NEXT)).toHaveAttribute('data-step', STEP.first);
 	await expect(page.locator('[data-region="checks"] [data-look="not-ready"] button').first()).toBeFocused();
-	await page.waitForTimeout(500);
-	const scrolls = await page.evaluate(() => (window as unknown as { __scrolls: number[] }).__scrolls);
-	expect(scrolls.length, 'the page scrolled to the first problem').toBeGreaterThan(0);
+	const read = () => page.evaluate(() => (window as unknown as { __scrolls: number[] }).__scrolls);
+	await expect.poll(async () => (await read()).length, 'the page scrolled to the first problem').toBeGreaterThan(0);
+	// Settled: 400 ms past the last scroll, longer than a smooth one runs, so a smooth scroll is all counted.
+	const quiet = () =>
+		page.evaluate(() => performance.now() - (window as unknown as { __scrolls: number[] }).__scrolls.at(-1)!);
+	await expect.poll(quiet).toBeGreaterThan(400);
+	const scrolls = await read();
 	expect(scrolls.at(-1)! - scrolls[0]!, 'all in one frame').toBeLessThan(34);
 });
 
