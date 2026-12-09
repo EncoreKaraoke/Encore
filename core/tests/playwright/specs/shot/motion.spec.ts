@@ -11,7 +11,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong, singOnce, transportTap } from '../../world/actors';
+import { lineOp, queueReady, readySong, singOnce, transportTap } from '../../world/actors';
 import { helloRoom } from '../../world/frames';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -547,6 +547,7 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-words-only': tvLayout('words'),
 	'tv-up-next': tvLayout('board'),
 	'tv-featured-crate': tvFeaturedCrate(),
+	'tv-song-being-made': tvSongBeingMade(),
 	'tv-lyrics-fix': (browser, world, cleanup) => {
 		let phone: Page | undefined;
 		let tv: BrowserContext | undefined;
@@ -849,6 +850,78 @@ function tvFeaturedCrate(): Make {
 						.map((a) => {
 							const fx = a.effect as KeyframeEffect;
 							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
+						})
+				}))
+		};
+	};
+}
+
+/** T-05 on the room's real path: Ana's pick of a song not made yet is the first turn, so the lobby powers down and
+ *  T-05 flickers on with her steps. A demo track is a file, so there is no fetch step, and the worker takes its vocals
+ *  out for minutes: every run shows Working, with its spinner, then Next. Each run takes her turn off first, which puts
+ *  the lobby back. A fresh box has no history, so T-05 gives no "About 2 minutes" here. */
+function tvSongBeingMade(): Make {
+	return (browser, world, cleanup) => {
+		let ana: Page | undefined;
+		let songId = '';
+		let turnId: string | null = null;
+		const T05 = `${SCENE}[data-screen="T-05"]`;
+		return {
+			name: 'tv-song-being-made',
+			what: 'New TV 1920x1080 in the lobby: Ana picks a song not made yet; the lobby powers down and T-05 flickers on, "Getting Ana\'s song ready" over its steps (Taking out the vocals: Working, with its spinner; Timing the lyrics: Next)',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!ana) {
+					// keepaliveMs holds the job's lease while its stems step sits at Working.
+					const worker = await startFakeWorker(world, { slowMsFor: { stems: 600_000 }, keepaliveMs: 2_000 });
+					cleanup(() => worker.stop());
+					ana = await world.openPhone('Ana');
+					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
+					expect((await ana.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
+					songId = (await world.awaitDemoTrack('caroline')).id;
+				}
+				if (turnId) await lineOp(ana, { op: 'line.remove', turnId });
+				turnId = null;
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: the making scene is the main TV's.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await openNewTv(ctx, world);
+				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				turnId = crypto.randomUUID();
+				await lineOp(ana!, { op: 'line.add', turnId, songId });
+				await expect(page.locator(`${T05} .step[data-state="working"]`)).toBeVisible({ timeout: 10_000 });
+			},
+			subject: T05,
+			// The scene's power-down and flicker-on; the Working pill's spinner loops for as long as the step works.
+			only: SCENE,
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					steps: [...document.querySelectorAll<HTMLElement>('main.scene .step')].map(
+						(s) => `${s.dataset.job} ${s.dataset.state}`
+					),
+					// T-05 §8: at base the spinner is the one infinite animation, and it moves `transform` only.
+					loops: document
+						.getAnimations()
+						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+						.map((a) => {
+							const fx = a.effect as KeyframeEffect;
+							const props = [...new Set(fx.getKeyframes().flatMap((k) => Object.keys(k)))].filter(
+								(k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)
+							);
+							return `${(fx.target as Element).className.split(' ')[0]} ${(a as CSSAnimation).animationName ?? ''} ${props.join(',')}`;
 						})
 				}))
 		};

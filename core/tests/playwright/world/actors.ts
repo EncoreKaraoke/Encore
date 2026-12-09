@@ -189,6 +189,29 @@ export async function singOnce(phone: Page, query: string): Promise<void> {
 		.not.toBeNull();
 }
 
+/** One D-05 line op (`line.add`, `line.remove`, ...) on a new socket from this phone's page, so it rides the phone's
+ *  session. Throws on the server's `reject`, naming its code. */
+export async function lineOp(phone: Page, op: { op: `line.${string}` } & Record<string, unknown>): Promise<void> {
+	const answer = await phone.evaluate(
+		(op) =>
+			new Promise<{ t: string; code?: string }>((resolve, reject) => {
+				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
+				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
+				ws.onmessage = (m) => {
+					const f = JSON.parse(String(m.data));
+					if (f.t === 'snapshot') ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op }));
+					if (f.t === 'ack' || f.t === 'reject') {
+						ws.close();
+						resolve({ t: f.t, code: f.code });
+					}
+				};
+				ws.onerror = () => reject(new Error(`${op.op}: the socket failed`));
+			}),
+		op
+	);
+	expect(answer.t, `${op.op} was refused: ${answer.code}`).toBe('ack');
+}
+
 /** Take a phone offline. A Chromium that already reports offline fires no `offline` event, so the app's drop cue
  *  waits out its heartbeat instead: fail on the environment, not on the cue. See docs/E2E.md#running-in-docker. */
 export async function goOffline(page: Page): Promise<void> {
