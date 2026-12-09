@@ -731,9 +731,11 @@ queue and playback state was actually lost.
 - **The build (#4133).** A TV's and a phone's snapshot carry `build`: SvelteKit's build version of the client core
   serves (`build/client/_app/version.json`, read once at boot by `server/build-version.ts`; absent with no build). A
   new core's epoch is new, so every page gets a snapshot on its first frame after the restart. A page on another
-  build reloads at a quiet moment: a TV at T-01, T-02, T-09 to T-11 or T-16 and never while a song plays
-  (`quietToReload`); a phone on its next link, or back from the background with no sheet up and no field in focus.
-  Both count against the TV lazy screens' reload cap (`lib/reload-cap.ts`, two in five minutes).
+  build reloads at a quiet moment, never while a song plays (`quietToReload`): the Android shell at T-01, T-02, T-09
+  to T-11 or T-16; a browser TV, whose sound may block after a reload (T-07), only at T-01, T-02 or T-16. A phone
+  moves on its next link, or back from the background, with no op awaiting its ack, no sheet up and no field in
+  focus. Both count against the TV lazy screens' reload cap (`lib/reload-cap.ts`, two in five minutes); once it
+  refuses a build reload, that page stops trying (`onceCap`).
 - **Place and time (D-25).** Every waiting `Turn` carries `round` (its singer's 1st to 5th turn in the line), `place`
   (1-based, null after the first round or when `out`) and `etaMin`, from the same pure `party/derive.ts` `etaOf` a
   phone uses for a "You'd be" preview: what is left of the song on stage, plus each turn ahead's song and the room's

@@ -76,6 +76,18 @@ test('AR-21, AR-22: an op applies at once, is sent with its opId, and its ack sh
 	expect(h.q.onFrame(ack('elsewhere'))).toBe(false);
 });
 
+test('#4133: `sending` holds from an op sent until its ack or reject, so a phone does not reload over it', () => {
+	const h = harness();
+	expect(h.q.sending).toBe(false);
+	const a = h.q.run({ op: 'line.remove', turnId: 't-mine' }, { apply: () => () => {} })!;
+	const b = h.q.run({ op: 'line.remove', turnId: 't-theirs' }, { apply: () => () => {} })!;
+	expect(h.q.sending).toBe(true);
+	h.q.onFrame(ack(a));
+	expect(h.q.sending).toBe(true);
+	h.q.onFrame(reject(b, 'not_found'));
+	expect(h.q.sending).toBe(false);
+});
+
 test('G-24 §6: onSettled hears the ack as true and a refusal as false, once each, and the refusal still toasts', () => {
 	const h = harness();
 	const heard: boolean[] = [];

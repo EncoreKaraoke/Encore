@@ -1,6 +1,6 @@
 // #4133: a page on an older build moves to core's at a quiet moment, within #3927's reload cap.
 import { expect, test } from 'bun:test';
-import { mayReload } from '$lib/reload-cap';
+import { mayReload, onceCap } from '$lib/reload-cap';
 import { phoneBusy } from '$lib/client/shell/phone-busy';
 
 function storage() {
@@ -18,6 +18,16 @@ test('the cap allows two reloads in five minutes, one count for lazy screens and
 	expect(mayReload(undefined, 0)).toBe(false);
 	const broken = { getItem: () => 'not json', setItem: () => {} };
 	expect(mayReload(broken, 0)).toBe(false);
+});
+
+test('#4151 review: once the cap refuses a build reload, it refuses for the page’s life, window or not', () => {
+	const s = storage();
+	let now = 0;
+	const cap = onceCap(() => mayReload(s, now));
+	expect([cap(), cap(), cap()]).toEqual([true, true, false]);
+	now = 10 * 60_000;
+	expect(mayReload(s, now), 'the window has passed').toBe(true);
+	expect(cap()).toBe(false);
 });
 
 test('a phone is busy with a sheet up, a held confirm, or a field in focus; idle otherwise', () => {

@@ -23,7 +23,7 @@
 	import { provideTvViews } from './views';
 	import { OFFLINE_SCREEN_MS, quietToReload, screenOf } from './screen-of';
 	import { version } from '$app/environment';
-	import { mayReload } from '$lib/reload-cap';
+	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
@@ -121,11 +121,12 @@
 	$effect(() => {
 		if (screen) markReady();
 	});
-	// #4133: core serves another build than this page's (its snapshot says). The page moves to it at the lobby or
-	// between turns, never mid-song, within #3927's reload cap.
+	// #4133: core serves another build than this page's (its snapshot says). The page moves to it at a quiet moment,
+	// never mid-song, within #3927's reload cap, and stops trying once the cap is spent.
 	let newBuild = $state(false);
+	const buildReload = onceCap();
 	$effect(() => {
-		if (newBuild && tv && screen && quietToReload(tv, screen) && mayReload()) location.reload();
+		if (newBuild && tv && screen && quietToReload(tv, screen, shell ?? 'browser') && buildReload()) location.reload();
 	});
 	/** Live updates a second (the coalescer's rate); `dbg.uiHz` in the Android shell's debug build. */
 	const uiHz = tvHints().uiHz ?? 4;
