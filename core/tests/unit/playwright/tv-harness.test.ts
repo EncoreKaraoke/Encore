@@ -116,6 +116,10 @@ test('ENC-TVP-002: nightly records every T- state with the budgets off', () => {
 	expect(rec).toContain('GITHUB_TOKEN: ${{ github.token }}');
 	expect(rec).toMatch(/permissions:\n\s+contents: read\n\s+actions: read/);
 	expect(rec).toMatch(/apt-get install .*\bunzip\b/);
+	// Its unit test needs zip and unzip in CI's core job on every run, a PR's too, or it skips.
+	const core = job('../.github/workflows/ci.yml', 'core');
+	expect(core).toContain('--no-install-recommends zip unzip');
+	expect(core).not.toMatch(/if: github\.event_name != 'pull_request'\n\s+run: apt-get/);
 	expect(rec).toContain('core/tv-perf-record.json');
 	const script = JSON.parse(read('package.json')).scripts['tv:perf:record'] as string;
 	expect(script).not.toContain('ENCORE_BUDGETS');

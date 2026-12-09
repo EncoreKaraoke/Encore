@@ -222,8 +222,10 @@ test("memory and latency show each number's change against the base, worse marke
 	expect(lat).toContain('12, 9, 11 <small>-2</small>');
 });
 
-// The nightly record's base (#4251): the last nightly whose tv-perf-record job passed, from its own artifact.
-test.skipIf(!Bun.which('zip'))('--base-artifact tv-perf-record reads the last green record night', async () => {
+// The nightly record's base (#4251): the last nightly whose tv-perf-record job passed, from its own artifact. The test
+// zips the artifact and the report unzips it; CI's core job installs both.
+const zipTools = !!(Bun.which('zip') && Bun.which('unzip'));
+test.skipIf(!zipTools)('--base-artifact tv-perf-record reads the last green record night', async () => {
 	const dir = mkdtempSync(join(tmpdir(), 'tv-perf-report-'));
 	dirs.push(dir);
 	writeFileSync(join(dir, 'tv-perf-record.json'), JSON.stringify(report([mem])));
