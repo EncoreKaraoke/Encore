@@ -1259,6 +1259,11 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   and ops from another night are dropped unsent, so an Add left from an earlier night never lands in the next one.
   `adding(songId)` says an Add of that song is on its way or kept for tonight, and `AddSong` treats it like a song
   already yours, so a second tap does not book it twice (#4173).
+- **Two tabs** (#4188): tabs share `enc-ops`, and a browser syncs each tab's view of it later, so a tab may write
+  the list without the other tab's newest op. On the `storage` event, `storageChanged()` puts back this tab's
+  queued ops that are missing from the list. An op some tab took off (it landed, was refused, or is from another
+  night) is not put back: taking one off also writes its opId to `enc-ops-done`, the last 100. If that list is lost
+  too, the cost is one resend, and the server re-acks it without changing anything (D-20).
 - **Replay:** when the socket opens (`onOpen`: a short drop is answered with the missed deltas, not a snapshot) and
   after each snapshot (`onSnapshot`), one pass at a time, one op at a time, in order, each with its original `opId`,
   which the server dedupes; an op already sent on this socket isn't sent again, and one sent on a dropped socket is.

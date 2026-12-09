@@ -4,7 +4,7 @@
 // toasts send a line Undo through it.
 import { openParty, type PartyClient } from '$lib/party/client';
 import { createCoalescer } from '$lib/party/coalesce';
-import { OpQueue } from '$lib/party/ops';
+import { OpQueue, QUEUE_KEY } from '$lib/party/ops';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
@@ -59,6 +59,8 @@ function listenForSession(): void {
 	onSessionChange(sessionChanged);
 	// Always a redial: the session cookie is httpOnly, so the page can't tell whether it changed while hidden.
 	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sessionChanged());
+	// #4188: another tab wrote the offline queue from its own view; what this tab queued goes back if it was lost.
+	window.addEventListener('storage', (e) => e.key === QUEUE_KEY && queue?.storageChanged());
 }
 
 /** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays.
