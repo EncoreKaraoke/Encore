@@ -1,6 +1,5 @@
 <script lang="ts" module>
-	/* The Encore button (02 C8). Names carry the `enc-` infix where Tailwind owns the plain one (DS-10). See
-	   docs/FRONTEND.md#shared-components. */
+	/* The Encore button (02 C8). See docs/FRONTEND.md#shared-components. */
 	import { type VariantProps, tv } from 'tailwind-variants';
 	import { cn, type WithElementRef } from '$lib/utils.js';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';

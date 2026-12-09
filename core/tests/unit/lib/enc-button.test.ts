@@ -35,6 +35,11 @@ describe('the Encore button (02 C8)', () => {
 		expect(secondary).not.toContain('bg-secondary');
 	});
 
+	test("#2182: the variants are 02 C8's six; no old shadcn one (default, destructive, outline, ghost, link) is left", () => {
+		const tvs = button.encButtonVariants as { variants: { variant: Record<string, string> } };
+		expect(Object.keys(tvs.variants.variant).sort()).toEqual(['add', 'danger', 'ok', 'primary', 'quiet', 'secondary']);
+	});
+
 	test('no props renders the primary at action height; each variant has its own fill', () => {
 		expect(classOf(html({}))).toContain('bg-accent-primary');
 		expect(classOf(html({}))).toContain('min-h-action');

@@ -122,9 +122,8 @@ does not recognise can land in the text-colour group, where a later colour class
 1. `cd. &&./node_modules/.bin/shadcn-svelte add <name> --yes` (`bunx` can fail against
    a private global registry). Run `bun test` from the **repo root** afterwards; `bunfig.toml` and its preload live there,
    and running from `.` reports phantom failures.
-2. Strip every motion utility (§4) and check `var()` references resolve — a name that exists only in
-   the `@theme` bridge mints a utility but emits **no** custom property, so reading it as
-   `var(--color-popover)` paints nothing. Check each `var()` by hand.
+2. Strip every motion utility (§4), and swap the registry's theme classes (`bg-popover`, `text-muted-foreground`)
+   and any `var()` that isn't an `--enc-` token for the design system's: `cln-001.test.ts` fails on either.
 3. Give it Encore's appearance where the registry's differs, and record **why** in a comment at the top
    of the file, naming the test that enforces each item where one does. Those comments are what make an
    `--overwrite` reviewable. They are free-form prose (`input/input.svelte` opens with one); `button/` keeps its
