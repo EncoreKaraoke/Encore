@@ -1,4 +1,4 @@
-// #3799: a first paint on a lazy screen (T-03, T-05, T-08 to T-16) waits for its module here, on the
+// #3799: a first paint on a lazy screen (T-03 to T-05, T-08 to T-16; T-04 since #4289) waits for its module here, on the
 // server and again before hydration, so the page paints it as it did when every screen was in the route's chunk.
 // #2204's debug hints are read here too, with debug on, so TvApp mounts with them.
 import { screenOf } from '$lib/tv/screen-of';

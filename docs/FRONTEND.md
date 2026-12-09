@@ -3525,9 +3525,13 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   the lobby's hand-overs (T-09, T-10), and a second screen's roles the room's TV never shows (T-13, T-14; a role TV's
   first paint awaits the chunk, below), are one chunk (`tv/lazy-screens.ts`; eleven would be eleven stylesheets in the
   head) that `tv/screens-load.svelte.ts` loads with a dynamic `import()`, so the `/tv` boot path carries none of their
-  JS. Their words (`copy/en-tv-screens.ts`) and T-08's test tone come with them. It is fetched before any of them
+  JS. Their words (`copy/en-tv-screens.ts`) and T-08's test tone come with them. T-04, the stage, is lazy too (#4289),
+  with the page's player (`stage/page-audio.ts`), in a chunk of its own (`tv/lazy-stage.ts`): it was a third of the
+  route's chunk, and apart from the others a boot mid-song waits for it alone. Both are fetched before any of them
   can show: while the lobby is up (the intro follows it) and two seconds after the first paint (so T-16 is in before a
-  drop: an offline TV can't fetch it). A screen draws once the chunk is in; until then T-02 stands in for it, and
+  drop: an offline TV can't fetch it), the stage's once the others' is in, so each lands in a task of its own. The
+  cost is a mid-song reload: its first lyric waits for the stage's chunk after the route's, about 170 ms later at 6×
+  CPU. A screen draws once its chunk is in; until then T-02 stands in for it, and
   `tv/screens-retry.ts` tries again after 2, 5 and 15 s, then reloads the page if the socket is up (the chunk went with
   an old build); offline it keeps trying every 15 s. At most 2 reloads in 5 minutes (counted in sessionStorage); past
   that, or with no sessionStorage, it stays on the lobby and tries every 60 s. Chromium keeps a failed `import()`
@@ -3537,11 +3541,12 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   (`config/tv-chunks.ts`'s `entryExtensionPlugin`), so the route's modules the screens share stay in the route's chunk
   instead of about 20 chunks of their own. `scripts/tv-bundle.mjs` lists a lazy screen's JS apart from the budget's
   total (its CSS, which SvelteKit links in the head, still counts), and fails a static import of one from the boot
-  path (the lobby's warm-up takes T-03, T-05, T-10 and T-11 from the chunk once it is in). The phone's PartyStore
+  path (the lobby's warm-up takes T-03, T-04, T-05, T-10 and T-11 from the chunks once they are in). The phone's PartyStore
   stays off `/tv` too, about 2.5 KB gz: the TV's socket writes `tv/link.svelte.ts`, the stores' `patch` is
   `party/patch.ts`, and the root error page's banner takes its route check from EncShell (`client/shell/own-banner.ts`)
   instead of importing the store. tv-bundle fails the store reached from the TV's own route. Tests:
-  `tests/unit/scripts/tv-bundle.test.ts` and `tests/unit/lib/tv/on-screen.test.ts` (the TV's settings default, a literal so the settings contract stays off
+  `tests/unit/scripts/tv-bundle.test.ts`, `tests/unit/lib/tv/screens-load.test.ts` (each screen waits for its own
+  chunk only), `tests/unit/lib/tv/screens-retry.test.ts` and `tests/unit/lib/tv/on-screen.test.ts` (the TV's settings default, a literal so the settings contract stays off
   `/tv`).
 - **TV extras (D-48, ENC-TVX-005):** the screen reads only its effective map, `TvSnapshot.extras` and each
   `tv.extras` delta (whole), which the party client also keeps in `party.tvExtras` (AR-47). Each extra's render path
