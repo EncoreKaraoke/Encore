@@ -90,6 +90,18 @@ test('T-13-AT-03: at 1.0 a long line shows exactly 5 rows; maker off shows the b
 		// DL-BLD-74 (#3736): every row is one line, so every row is one height and no song sits under its number.
 		const heights = await rows.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
 		expect(new Set(heights).size, `row heights ${heights}`).toBe(1);
+		// #4218: a song shows at least 3 em of itself, or not at all ("· I..." says nothing).
+		const songs = await rows.evaluateAll((els) =>
+			els.map((e) => {
+				const st = e.querySelector<HTMLElement>('.song .st');
+				const shown = !!st && getComputedStyle(st).display !== 'none';
+				return shown ? st.getBoundingClientRect().width / parseFloat(getComputedStyle(st).fontSize) : 99;
+			})
+		);
+		expect(
+			songs.every((em) => em >= 3),
+			`song widths in em ${songs}`
+		).toBe(true);
 		await tv.load('packed', undefined, { ...BOARD, maker: 'off' });
 		await expect(tv.page.locator('[data-box-line="maker"]')).toHaveText(t.tv.box.maker);
 		await tv.page.screenshot({ path: testInfo.outputPath('t13-packed-maker-off-960.png') });

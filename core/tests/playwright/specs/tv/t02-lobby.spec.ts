@@ -241,6 +241,8 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
 		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
 		await expect(fact).toContainText(/Loudest: .+ - \d+ cheers?\b/);
+		// #4218: "9 cheers" never parts over two lines.
+		expect(await fact.locator('.count').evaluate((e) => e.getClientRects().length)).toBe(1);
 		// Slot b's tick comes every other 6 s turn of the rotation clock.
 		await expect(fact).not.toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });
 	} finally {

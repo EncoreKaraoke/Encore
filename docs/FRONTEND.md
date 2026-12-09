@@ -3110,7 +3110,7 @@ open duet.
 - **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box that 1.3 doesn't grow), beside
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
-  DL-BLD-74; "Picking another song" and the quiet On hold tag), `IdeaCard`,
+  DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag), `IdeaCard`,
   `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
   `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
   the join flourish; a live notice takes the row, TVS-17).

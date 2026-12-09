@@ -19,9 +19,9 @@
 		{@const f = facts[k]!}
 		<div class="card" data-ticker={f.key} class:hot={f.key === 'loudest'}>
 			{#if f.key === 'loudest'}
-				{@const [b, rest] = t.tv.t02.ticker.loudest(f.title, f.cheers)}
+				{@const [b, song, count] = t.tv.t02.ticker.loudest(f.title, f.cheers)}
 				<Clap class="big-icon" aria-hidden="true" />
-				<p><strong>{b}</strong>{rest}</p>
+				<p class="loud"><span class="lead"><strong>{b}</strong>{song}</span><strong class="count">{count}</strong></p>
 			{:else if f.key === 'newest'}
 				{@const who = personOf(people, f.by.singerId)}
 				<People class="big-icon" aria-hidden="true" />
@@ -64,6 +64,24 @@
 	}
 	strong {
 		font-weight: 700;
+	}
+	/* #4218: the count (the prototype's `.num`) is never cut or parted. "Loudest: {song}" is one line, the song cut
+	   with "...", and "- 9 cheers" sits beside it or on the line under it. */
+	.loud {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		column-gap: 0.25em;
+	}
+	.lead {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.count {
+		flex: none;
+		white-space: nowrap;
 	}
 	.dim {
 		color: var(--enc-color-text-secondary);
