@@ -1,0 +1,37 @@
+{
+ "q": "at=doors&state=T-08",
+ "units": "960-px",
+ "note": "still, not motion",
+ "1080": [
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 861.1,
+   "y": 38.1,
+   "w": 39.8,
+   "h": 39.8,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ],
+ "720": [
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 861.1,
+   "y": 38.1,
+   "w": 39.8,
+   "h": 39.8,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ]
+}

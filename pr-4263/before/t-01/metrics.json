@@ -1,0 +1,93 @@
+{
+ "q": "at=doors",
+ "units": "960-px",
+ "note": "still, not motion",
+ "1080": [
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 66.5,
+   "y": 144.5,
+   "w": 251,
+   "h": 251,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "sign",
+   "text": "Open",
+   "x": 384,
+   "y": 115.8,
+   "w": 71.2,
+   "h": 35.3,
+   "fs": 24,
+   "ff": "Encore Sign",
+   "fw": "700",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "p",
+   "cls": "code",
+   "text": "PINE 42",
+   "x": 384,
+   "y": 328.8,
+   "w": 159.7,
+   "h": 50.4,
+   "fs": 48,
+   "ff": "Encore Sign",
+   "fw": "800",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ],
+ "720": [
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 66.2,
+   "y": 144.2,
+   "w": 251.5,
+   "h": 251.5,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "sign",
+   "text": "Open",
+   "x": 384,
+   "y": 115.4,
+   "w": 73.2,
+   "h": 35.5,
+   "fs": 24,
+   "ff": "Encore Sign",
+   "fw": "700",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "p",
+   "cls": "code",
+   "text": "PINE 42",
+   "x": 384,
+   "y": 329,
+   "w": 161.2,
+   "h": 50.4,
+   "fs": 48,
+   "ff": "Encore Sign",
+   "fw": "800",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ]
+}
