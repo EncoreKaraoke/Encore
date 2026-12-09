@@ -33,6 +33,7 @@ const LINES = [
 	[/^DOM:/, 'perf', 'DOM nodes'],
 	[/^layers:/, 'perf', 'promoted layers'],
 	[/^animations:/, 'perf', 'animations'],
+	[/^frame guard:/, 'perf', 'extra turned off by the frame guard'],
 	[/^paint outside/, 'damage', 'paint outside the exempt boxes'],
 	[/^exempt box/, 'damage', 'exempt box paint rate'],
 	[/^(layout|style recalc) between lines/, 'damage', 'recalc between lines'],

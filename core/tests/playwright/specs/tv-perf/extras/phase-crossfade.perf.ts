@@ -7,7 +7,8 @@ import { test, expect } from '../../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { screenBudget } from '../../../world/tv-budgets';
-import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
+import { extraLeg, guardOffs, heapOver } from '../../../world/tv-extra-leg';
+import { recordSent, sentOf } from '../../../world/tv-extra-off';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 /** `TvExtraDef.budget` for `phase-crossfade`: the catalogue's own numbers (04 §12.1). */
@@ -38,6 +39,7 @@ for (const rate of TV_RATES)
 		try {
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
+			await page.addInitScript(recordSent);
 			// Off first, so the heap the extra adds is measured on the same page.
 			await page.goto('/tv?ui=next&at=doors&state=T-09/warmup&extras=none');
 			const phase = page.locator('main.scene[data-screen="T-09"] .phase');
@@ -47,7 +49,9 @@ for (const rate of TV_RATES)
 			const base = await heapMb(cdp);
 			expect((await load(page, 'T-09/warmup', 'phase-crossfade')).status()).toBe(200);
 			await expect(page.locator('.backdrop[data-phase-layer]')).toHaveCount(1);
-			await page.waitForTimeout(2_000);
+			// The forced collection is a long frame of the harness's own, so it runs inside the frame guard's 2 s settle
+			// after the load (SETTLE_MS): later, the guard took it for the extra's and turned the extra off (#4315).
+			await page.waitForTimeout(1_000);
 			const added = (await heapMb(cdp)) - base;
 			await cdp.detach();
 			const state = 'T-09 warmup → peak + phase-crossfade';
@@ -61,7 +65,11 @@ for (const rate of TV_RATES)
 			found.push(...(await traced));
 			// And the budgets sampled while a fade runs (the next change, peak → late).
 			expect((await load(page, 'T-09/late', 'phase-crossfade')).status()).toBe(200);
-			await expect(page.locator('[data-phase-layer]')).toHaveCount(2);
+			// Two phase layers while it fades, unless the frame guard turned the extra off (a slow frame at 6×), which is
+			// recorded as its own line. Read before tvBudget: its layer-tree sampling is a long frame of the harness's own.
+			const fading = async () => (await page.locator('[data-phase-layer]').count()) === 2;
+			await expect.poll(async () => (await fading()) || (await sentOf(page)).length > 0).toBe(true);
+			found.push(...(await guardOffs(page)));
 			found.push(...(await tvBudget(page, { ...T09, extra: BUDGET, sampleMs: 3_000 })));
 			extraLeg(testInfo, { extra: 'phase-crossfade', state, rate, heapAddedMb: added }, found);
 		} finally {
