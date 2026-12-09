@@ -6,7 +6,7 @@ import { at } from '$test';
 import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contract';
 import type { RoomSnapshot } from '$lib/party/types';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
-import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { diffSnapshots, same } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 
 // ENC-API-002 AC3 (D-01): the deltas the server emits, applied by the real client store to the previous snapshot, give
@@ -163,6 +163,10 @@ function expected(snap: RoomSnapshot): unknown {
 	);
 }
 
+/** The diff's `same` gives the answer of the JSON compare it replaced (#4243). */
+const asJson = (a: unknown, b: unknown) =>
+	expect(same(a, b), `${JSON.stringify(a)} vs ${JSON.stringify(b)}`).toBe(JSON.stringify(a) === JSON.stringify(b));
+
 describe('applying the deltas to the previous snapshot equals the next snapshot (ENC-API-002 AC3)', () => {
 	for (const viewer of ['s0', undefined])
 		for (const seed of [1, 7, 42, 2024, 99991])
@@ -182,11 +186,37 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 				for (let i = 1; i <= 200; i++) {
 					step(w, r);
 					const next = buildRoomSnapshot(syncOf(w), w.playback, facts(viewer, i * 1000));
+					// #4243: the diff's compare answers as the JSON compare it replaced did, row by row and part by part.
+					for (const k of ['songs', 'people', 'turns'] as const)
+						for (const a of prev[k]) for (const b of next[k]) asJson(a, b);
+					for (const k of Object.keys(next) as (keyof RoomSnapshot)[]) asJson(prev[k], next[k]);
 					store.applyDeltas(diffSnapshots(prev, next));
 					expect(JSON.parse(JSON.stringify(held(store)))).toEqual(expected(next));
 					prev = next;
 				}
 			});
+
+	test('#4243: the compare is JSON equality: undefined keys left out, undefined array slots null, key order aside', () => {
+		const cases: [unknown, unknown][] = [
+			[{ a: 1, b: undefined }, { a: 1 }],
+			[{ a: null }, {}],
+			[{ a: null }, { a: undefined }],
+			[
+				[1, undefined],
+				[1, null]
+			],
+			[[1], [1, 2]],
+			[{ a: [1, { b: 'x' }] }, { a: [1, { b: 'y' }] }],
+			[[], {}],
+			[{ 0: 'x' }, ['x']],
+			[null, undefined],
+			[0, false],
+			['1', 1],
+			[{ a: { b: { c: true } } }, { a: { b: { c: true } } }],
+			[undefined, undefined]
+		];
+		for (const [a, b] of cases) asJson(a, b);
+	});
 
 	test('a snapshot that did not change gives no deltas', () => {
 		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [] };
