@@ -53,7 +53,9 @@ test.describe('previewed', () => {
 		}
 
 		// AT-06: a worker joins, the warning clears (room.patch), and the page turns to Made again where it is.
-		const worker = await startFakeWorker(world);
+		// A slow separation (2 x 10 s, inside the 30 s progress lease): a quick one makes the song and starts Sam's turn,
+		// whose You're singing closes S-10 about 0.3 s after Made again shows, under the check.
+		const worker = await startFakeWorker(world, { slowMsFor: { stems: 10_000 } });
 		await expect(page.locator(`${S10} h2`)).toHaveText(s.onTitle, { timeout: 30_000 });
 		await expect(plate(page)).toHaveCount(0);
 		// The plate's status unmounts, so a status region mounted in both states announces it (rule 8).
