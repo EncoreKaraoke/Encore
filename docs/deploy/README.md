@@ -39,8 +39,9 @@ Both overrides now contain **only what is genuinely host-side**: the GPU device 
 `/dev/dri` passthrough, the numeric render/video group ids, and the `TORCH_EXTRA` build arg. They
 set **no `ENCORE_*` environment at all**. The worker probes its accelerator, derives its alignment
 device from the same decision, and advertises only the capabilities it can prove — so anything these
-files declared would be a second, staler copy of facts the box already knows. (Job concurrency is not
-probed: it is `ENCORE_WORKER_CONCURRENCY`, default 1, passed through by the base `compose.yaml`.) The drift between an override's capability list and the
+files declared would be a second, staler copy of facts the box already knows. (Job concurrency is picked
+too: 1 on a GPU, where the separators take turns on the card, and 2 on a CPU box with 16 cores and 24 GiB;
+`ENCORE_WORKER_CONCURRENCY`, passed through by the base `compose.yaml`, overrides it.) The drift between an override's capability list and the
 base compose file's is exactly what once left songs stuck at 0%.
 
 A driver or passthrough mistake does not need a hand setting to show up either. When torch is a CUDA build
