@@ -214,3 +214,20 @@ test('the reaper tick announces a dead turn once, skips the job query on an empt
 		warn.mockRestore();
 	}
 });
+
+// #4246: a quiet room's queue is all ready songs, and a 3 s tick asked the ledger about them anyway.
+test('the reaper tick asks the job ledger nothing while every waiting turn is ready to sing', () => {
+	const nothing: unknown = new Proxy(() => {}, { get: () => nothing, apply: () => nothing });
+	let asked = 0;
+	const known = {
+		state: { entries: [entry('e1', 'r1'), entry('e2', 'r2')] },
+		mediaById: catalog(readyMedia('r1'), readyMedia('r2')),
+		jobs: { mediaWithOutstandingJob: () => (asked++, new Set<string>()), pruneDead: () => {} },
+		now: () => T0
+	};
+	const app = new Proxy(known, { get: (t, k) => (k in t ? t[k as keyof typeof t] : nothing) });
+	const tick = reaperTick(() => app as never);
+	tick();
+	tick();
+	expect(asked).toBe(0);
+});
