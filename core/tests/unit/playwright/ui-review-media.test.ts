@@ -71,6 +71,25 @@ test('publish and prune commit as the source clone, not the global identity', ()
 	}
 });
 
+test("a row's reduced-motion filmstrip is published and linked; a row without one links none", () => {
+	const src = source('OnlyOneByte', NOREPLY);
+	const tree = () => git(['ls-tree', '-r', '--name-only', 'ui-review-media'], bare());
+	let r = run(src, 'publish', '7', 'row');
+	expect([r.status, r.stdout.includes('reduced-motion')]).toEqual([0, false]);
+	expect(tree()).not.toContain('filmstrip-reduced.png');
+	writeFileSync(join(root, 'motion', 'row', 'filmstrip-reduced.png'), 'reduced');
+	r = run(src, 'publish', '7', 'row');
+	expect(r.status).toBe(0);
+	expect(r.stdout).toContain('[reduced-motion filmstrip](');
+	expect(r.stdout).toContain('/pr-7/after/row/filmstrip-reduced.png?raw=true)');
+	expect(tree()).toContain('pr-7/after/row/filmstrip-reduced.png');
+	// The real-time run's pair stands alone: the seek run's reduced strip belongs to another run.
+	for (const f of ['realtime.gif', 'filmstrip-realtime.png']) writeFileSync(join(root, 'motion', 'row', f), f);
+	r = run(src, 'publish', '8', '--realtime', 'row');
+	expect([r.status, r.stdout.includes('reduced-motion')]).toEqual([0, false]);
+	expect(tree()).not.toContain('pr-8/after/row/filmstrip-reduced.png');
+});
+
 test('GIT_AUTHOR_* / GIT_COMMITTER_* in the environment do not override the identity', () => {
 	const src = source('OnlyOneByte', NOREPLY);
 	for (const k of ['AUTHOR', 'COMMITTER']) {
