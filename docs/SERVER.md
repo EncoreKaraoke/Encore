@@ -539,6 +539,10 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   oldest, so one phone's burst can't push out another's. A replayed `cmd` (line, Undo or playback op) gets the
   first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
   ruling R3); a refused op keeps no answer, so it can be sent again.
+- **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
+  phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
+  is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
+  taken. A turn removed before it was sung leaves no such record.
 - **A replay from an ended night is refused** (#4027): a phone's queued `cmd` goes back with the `nightId` it was
   made on, and one that is not `nightOf` the room now gets `reject room_ended`, applied nowhere. The phone replays on
   the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the

@@ -127,6 +127,16 @@ export class OpQueue {
 		return this.#pending.size > 0;
 	}
 
+	/** An Add of this song is on its way or waits on this phone, so it is not one of your turns yet (#4173). */
+	adding(songId: string): boolean {
+		const isAdd = (op?: RoomOp) => op?.op === 'line.add' && op.songId === songId;
+		const nightId = this.#nightId();
+		return (
+			[...this.#pending.values()].some((p) => isAdd(p.op)) ||
+			this.#queued().some((q) => q.kind === 'cmd' && q.nightId === nightId && isAdd(q.op))
+		);
+	}
+
 	/** When this phone last moved the line itself (`line.*`), so a move it caused is not told back to it (deck-bump.ts). */
 	lineOpAt = 0;
 

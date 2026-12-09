@@ -23,7 +23,8 @@ export class AddSong {
 	);
 
 	add(song: Pick<SongView, 'id' | 'title' | 'state'>): void {
-		if (this.mine.has(song.id)) return this.dup();
+		// One saved on this phone offline counts too, or a second tap books the song twice (#4173).
+		if (this.mine.has(song.id) || ops()?.adding(song.id)) return this.dup();
 		// G-21: while a pick is being swapped, Add puts this song in its place.
 		if (swapping.at) return swapIn(song);
 		const turnId = uuid();
