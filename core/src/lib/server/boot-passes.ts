@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BootTask } from './boot-maintenance';
 import { dataDir } from './db/index';
-import type { hydrate } from './db/migrate';
 import type { JobRepository } from './jobs/repository';
 import { BACKFILL_PRIORITY, needsLyricsBackfill } from './jobs/backfill';
 import { markLyricsQueued } from './jobs/process';
@@ -43,8 +42,10 @@ export interface BootPassDeps {
 	playlists: Playlists;
 	/** The app's one loudness probe, so a stem silent enough to refuse at publish is silent enough to refuse here. */
 	loudness: ReturnType<typeof ffmpegLoudnessProbe>;
-	/** The queue and playback hydrate() restored, which eviction must not strip. */
-	queued: Pick<ReturnType<typeof hydrate>, 'entries' | 'playback'>;
+	/** The live queue's entries (the playing one included), whose songs eviction must not strip. Read when the plan
+	 *  is made and again per song: a guest can queue a song while the earlier passes run, or during this one's awaits
+	 *  (#4086). */
+	queued: () => readonly { mediaId: string }[];
 	scanLocalLibrary: () => Promise<void>;
 	/** Called only once a pass runs, after getApp() has built the app they reach. */
 	publish: (e: ServerEvent) => void;
@@ -75,7 +76,7 @@ async function browseSyncTestHold(): Promise<void> {
  *  than folded into one catch that cannot say which pass died. */
 export function bootPasses(deps: BootPassDeps): BootTask[] {
 	const { mediaById, mediaRepo, jobs, playlists, loudness, queued, scanLocalLibrary } = deps;
-	const { entries, playback } = queued;
+	const isQueued = (id: string) => queued().some((e) => e.mediaId === id);
 	return [
 		{
 			name: 'sidecar restore + backfill',
@@ -239,18 +240,21 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 					playlists.lastAddedByOrigin(),
 					readSidecarInOrder
 				);
-				// Never strip a process out from under a live or queued entry: hydrate() restored the queue BEFORE this pass, so a restart mid-party with the cap set would otherwise evict the playing song. Kept songs are never evicted either.
-				const protectedIds = new Set<string>([...entries.map((e) => e.mediaId), ...kept]);
-				const currentMediaId = playback ? entries.find((e) => e.id === playback.currentEntryId)?.mediaId : undefined;
-				if (currentMediaId) protectedIds.add(currentMediaId);
+				// Never strip a process out from under a live or queued entry: the LIVE queue, read now, so a restart
+				// mid-party keeps the playing song and a song queued since boot keeps its stems (#4086). Kept songs are
+				// never evicted either.
+				const protectedIds = new Set<string>([...queued().map((e) => e.mediaId), ...kept]);
 				const doomed = planEviction(candidates, cap, protectedIds);
 				let freed = 0;
 				let evicted = 0;
+				// Read again after the Keep read's await, just before the synchronous eviction: a song queued meanwhile stays.
+				const keptOrQueued = async (id: string) =>
+					(await readSidecarInOrder(id))?.library.keep === true || isQueued(id);
 				for (const id of doomed) {
 					const live = mediaById.get(id);
 					if (!live) continue;
-					const bytes = await evictUnlessKept(live, { jobs, upsert: (m) => mediaRepo.upsert(m), edits });
-					if (bytes === null) continue; // kept since the plan was made
+					const bytes = await evictUnlessKept(live, { jobs, upsert: (m) => mediaRepo.upsert(m), edits }, keptOrQueued);
+					if (bytes === null) continue; // kept or queued since the plan was made
 					freed += bytes;
 					evicted++;
 					// `canceled` is the quiet exit: open phones settle the song to not made and re-read Library.

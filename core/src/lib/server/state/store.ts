@@ -177,21 +177,31 @@ export class AuthoritativeState {
 				// A throw out of this timer is an uncaught exception that kills the party (SQLITE_FULL on a disk
 				// filling with stems, SQLITE_BUSY past busy_timeout). Memory stays authoritative, so log loudly and
 				// retry with backoff; the retry writes the latest snapshot.
-				this.#flushFailures++;
-				const retryMs = Math.min(Math.max(this.#flushDelayMs, 1) * 2 ** this.#flushFailures, 30_000);
-				console.error(`[state] write-behind flush failed (${this.#flushFailures}x), retrying in ${retryMs}ms:`, err);
-				this.#scheduleFlush(retryMs);
+				this.#retryFlush(err);
 			}
 		}, delayMs);
 	}
 
-	/** Force a synchronous flush (e.g. on graceful shutdown / in tests). */
+	#retryFlush(err: unknown): void {
+		this.#flushFailures++;
+		const retryMs = Math.min(Math.max(this.#flushDelayMs, 1) * 2 ** this.#flushFailures, 30_000);
+		console.error(`[state] write-behind flush failed (${this.#flushFailures}x), retrying in ${retryMs}ms:`, err);
+		this.#scheduleFlush(retryMs);
+	}
+
+	/** Force a synchronous flush (e.g. on graceful shutdown / in tests). A failed write is retried as the timer's is
+	 *  (#4088), and still thrown, so the caller knows it is not on disk yet. */
 	flushNow(): void {
 		if (this.#flushTimer) {
 			clearTimeout(this.#flushTimer);
 			this.#flushTimer = null;
 		}
-		this.#persistence.persist({ entries: this.entries, playback: this.playback });
+		try {
+			this.#persistence.persist({ entries: this.entries, playback: this.playback });
+		} catch (err) {
+			this.#retryFlush(err);
+			throw err;
+		}
 		this.#flushFailures = 0;
 	}
 }

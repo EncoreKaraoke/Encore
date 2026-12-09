@@ -60,6 +60,7 @@ function installApp(ids: string[], notReady: string[] = []) {
 			[...ids.map((id) => media(id)), ...notReady.map((id) => media(id, false))].map((m) => [m.id, m])
 		),
 		pendingDeletes: new Set<string>(),
+		state: { entries: [] as Record<string, unknown>[] },
 		clock: T0,
 		now: () => app.clock
 	};
@@ -132,6 +133,21 @@ test('D-10: with no history Ready tonight stands in, most played first; an empty
 	expect(ids(got[0])).toEqual(['c', 'b', 'a']);
 	// A library with nothing ready and no history sends no shelf at all.
 	expect(await discover(installApp([], ['p']))).toEqual([]);
+});
+
+test("#4084: no shelf names another singer's hidden Surprise song; its singer still sees it", async () => {
+	const app = installApp(['a', 'b', 'c', 'secret']);
+	const alice = app.singers.create('Alice', 2, T0, app.activeRoomId);
+	app.state.entries.push({
+		id: 'e-surprise',
+		singerId: alice.id,
+		mediaId: 'secret',
+		status: 'queued',
+		surprise: true,
+		addedAt: T0
+	});
+	expect(ids((await discover(app))[0])).toEqual(['a', 'b', 'c']);
+	expect(ids((await discover(app, jar({ [SESSION_COOKIE]: alice.sessionToken })))[0])).toContain('secret');
 });
 
 test('D-10: room loves is most sung, then most cheered, in the last 90 days; a failed turn was not sung', async () => {

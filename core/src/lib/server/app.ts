@@ -412,7 +412,7 @@ export function getApp(): EncoreApp {
 		jobs,
 		playlists,
 		loudness,
-		queued: { entries, playback },
+		queued: () => state.entries,
 		scanLocalLibrary,
 		publish: (e) => app.publish(e),
 		roomSync: () => roomSyncOf(app, true),

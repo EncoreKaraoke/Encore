@@ -40,7 +40,7 @@ export const GET: RequestHandler = async (event) => {
 		if (part === 'online' && q.length < ONLINE_MIN) return fail(400, 'bad_request');
 		if (!takeSearch(app, caller.singerId)) return fail(429, 'rate_limited', { 'Retry-After': '1' });
 		if (part === 'library') {
-			const result = searchLibrary(app, q, limit);
+			const result = searchLibrary(app, q, limit, caller.singerId);
 			// `log=1`: the person settled on this query (it stayed, or they acted on a result), so if it found something it
 			// feeds the chips. The requests typing sends leave no trace (#2498). Not for "Don't keep my nights".
 			const keeps = app.nights.isRecording([caller.owner.singerId, caller.owner.personId]);
@@ -48,7 +48,7 @@ export const GET: RequestHandler = async (event) => {
 				app.searchLog.log(app.activeRoomId, caller.owner, q.toLowerCase(), app.now());
 			return ok(result);
 		}
-		const online = await searchOnlineSongs(app, q, limit);
+		const online = await searchOnlineSongs(app, q, limit, caller.singerId);
 		return online ? ok(online) : fail(503, 'offline_worker');
 	});
 	// Not joined: an admin still gets the library (asCaller ran nothing for a 401).

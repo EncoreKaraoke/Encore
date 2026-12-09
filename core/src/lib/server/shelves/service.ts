@@ -5,6 +5,7 @@ import type { Phase } from '../../contract';
 import { historyOwner } from '../nights/service';
 import { browsable, roomCrates } from '../crates/service';
 import { phaseCrate } from '../crates/featured';
+import { libraryFor } from '../songs/catalog';
 import { ROOM_LOVES_WINDOW_MS, type ShelfSource } from './shelves';
 
 /** The caller's shelves, or null when they are not joined to the room on now: a live session from an earlier room
@@ -26,7 +27,8 @@ export function shelfSourceFor(
 		roomLoves: () => app.nights.roomFavourites(roomId, now - ROOM_LOVES_WINDOW_MS),
 		sungTonight: () => (tonight ? app.nights.nightSongs(tonight) : []),
 		lastTime: () => (personId ? app.nights.lastNightSongs(personId, tonight) : []),
-		library: () => [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id)),
+		// Without another singer's Surprise songs, so no shelf (Ready tonight above all) names one (#4084).
+		library: () => libraryFor(app, caller.me.id),
 		plays: () => new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays])),
 		leadCrate: () => {
 			const id = app.rooms.featured(roomId).crateId ?? phaseCrate(app, phase ?? app.phases.view().phase);
