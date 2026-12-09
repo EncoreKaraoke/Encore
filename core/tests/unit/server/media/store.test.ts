@@ -1,7 +1,7 @@
 // MediaStore — pure config resolver + helpers + LocalMediaStore round-trip + the
 // ObjectMediaStore (S3/MinIO) driven by an in-memory fake S3 client (no network).
 import { test, expect, beforeEach } from 'bun:test';
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveMediaStoreConfig, normalizePrefix, objectKey, LocalMediaStore } from '$lib/server/media/store';
@@ -327,7 +327,8 @@ test('LocalMediaStore.sizes gives the bytes of a folder’s own files, and no li
 	expect(Object.fromEntries((await store.sizes('test'))!)).toEqual({ 'a.wav': 3, 'b.wav': 1 });
 	expect((await store.sizes('derived/none'))!.size).toBe(0);
 	expect((await store.sizes('../'))!.size).toBe(0);
-	await store.put('meta/m1.json', bytes('{}'));
+	await mkdir(join(dir, 'meta'), { recursive: true });
+	await writeFile(join(dir, 'meta/m1.json'), '{}');
 	expect((await store.sizes('meta'))!.size, 'the sidecars are not media').toBe(0);
 	await rm(join(tmpdir(), `outside-${process.pid}.wav`), { force: true });
 });
