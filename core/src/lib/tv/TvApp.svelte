@@ -26,15 +26,13 @@
 	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
-	import { isLazy, loadScreens, retryScreens, screens } from './screens-load.svelte';
+	import { isIn, loadScreens, loadStage, retryScreens, screens } from './screens-load.svelte';
 	import { audioClock } from './clock';
 	import { serverClock } from './server-clock.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import type { Relayed } from './stage/followClock';
 	import type { TvClock } from './copy-clock';
-	import { roomSec } from './stage/stageAudio';
-	import { stopStageAudio } from './stage/page-audio';
-	import T04Stage from './screens/T04Stage.svelte';
+	import { playheadSec } from '$lib/playhead';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand from './notices/NoticeBand.svelte';
 	import { bandAt, holdFailed, type FailHold } from './notices/queue';
@@ -130,8 +128,8 @@
 	// #3799: the lazy screens load while the lobby is up (the intro follows it), and a moment after the first paint
 	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
 	$effect(() => {
-		if (screen === 'T-02') void loadScreens();
-		else if (isLazy(screen) && !screens.in) return retryScreens(() => link.connection === 'online');
+		if (screen === 'T-02') void loadScreens().then(() => loadStage());
+		else if (!isIn(screen)) return retryScreens(screen, () => link.connection === 'online');
 	});
 	// D-44 `tvBehind: 'beat'`: the song's colours in place of the room glow while it is on stage.
 	const wash = $derived(
@@ -152,7 +150,8 @@
 	// intro: the song changing stops it here, or the old one plays on under the next screen.
 	$effect(() => {
 		const turn = tv?.now?.turnId ?? null;
-		untrack(() => stopStageAudio(turn));
+		// The player comes with the stage's chunk: until it is in, there is none to stop.
+		untrack(() => screens.stage?.stopStageAudio(turn));
 	});
 
 	// T-06: the one band (`bandAt`), read again at each timed band's end: one deadline, never frames.
@@ -351,7 +350,7 @@
 			? {
 					clock: {
 						entryId: tv.now.turnId,
-						positionSec: roomSec(tv.now) - fixtureDrift / 1000,
+						positionSec: playheadSec(tv.now, serverClock.now()) - fixtureDrift / 1000,
 						serverAt: serverClock.core()
 					},
 					at: Date.now()
@@ -420,7 +419,8 @@
 		const unwire = pauseWhileHidden({ resync: () => client?.resync() });
 		// #3799: the lazy screens a moment after the first paint, so even T-16 is in before a drop: an offline TV can't
 		// fetch it (TV-29 keeps idle callbacks off the TV).
-		const ahead = setTimeout(() => void loadScreens(), PREFETCH_MS);
+		// The stage's chunk (#4289) once theirs is in, so each lands in a task of its own.
+		const ahead = setTimeout(() => void loadScreens().then(() => loadStage()), PREFETCH_MS);
 		return () => {
 			clearTimeout(ahead);
 			unwire();
@@ -470,7 +470,7 @@
 		>
 			{#if display === 'T-01'}
 				<T01Attract tv={view!} />
-			{:else if display === 'T-02' || (isLazy(display) && !screens.in)}
+			{:else if display === 'T-02' || !isIn(display)}
 				<!-- #3799: the lobby also stands in for a lazy screen (`screens-load.svelte.ts`) until its chunk is in. -->
 				<T02Lobby tv={view!} />
 			{:else if display === 'T-16'}
@@ -497,7 +497,15 @@
 				{#if screens.in}<screens.in.T14Words tv={view!} relayed={relayed} />{/if}
 			{:else if display === 'T-04'}
 				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
-				<T04Stage tv={view!} send={send} quiet={!main} relayed={relayed} reconnecting={offlineMs > OFFLINE_SCREEN_MS} />
+				{#if screens.stage}
+					<screens.stage.T04Stage
+						tv={view!}
+						send={send}
+						quiet={!main}
+						relayed={relayed}
+						reconnecting={offlineMs > OFFLINE_SCREEN_MS}
+					/>
+				{/if}
 			{:else if display === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}

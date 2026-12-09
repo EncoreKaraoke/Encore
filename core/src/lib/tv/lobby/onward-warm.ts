@@ -1,12 +1,11 @@
 // #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate, T-11's so far and
 // T-04's stage and T-05's making card, a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one
-// in the same page none. T-03, T-05, T-10 and T-11 are lazy screens (#3799), so they come from their chunk once it is
-// in, never a static import; T-04 starts at once, so a chunk that fails to load costs only those four.
+// in the same page none. T-03, T-04 (#4289), T-05, T-10 and T-11 are lazy screens (#3799), so they come from their chunks
+// (T-04's is its own) once they are in, never a static import.
 import type { TvMaking, TvSnapshot } from '$lib/contract';
 import { mountOff, warmOnce } from '../warm';
-import { loadScreens, screens } from '../screens-load.svelte';
+import { loadScreens, loadStage, screens } from '../screens-load.svelte';
 import IdeaCard from './IdeaCard.svelte';
-import T04Stage from '../screens/T04Stage.svelte';
 
 /** Starts the warm-up; the returned stop ends it (T-02 left early). */
 export function warmOnward(tv: TvSnapshot): () => void {
@@ -14,9 +13,12 @@ export function warmOnward(tv: TvSnapshot): () => void {
 	let gone = false;
 	let stopLazy = () => {};
 	const stopEager = warmOnce('onward', eager);
-	void loadScreens().then(() => {
-		if (!gone && screens.in) stopLazy = warmOnce('onward-lazy', lazy(screens.in, now));
-	});
+	void loadScreens()
+		.then(() => loadStage())
+		.then(() => {
+			if (!gone && screens.in && screens.stage)
+				stopLazy = warmOnce('onward-lazy', lazy(screens.in, screens.stage, now));
+		});
 	return () => ((gone = true), stopEager(), stopLazy());
 }
 
@@ -49,9 +51,7 @@ function warmSteps(tv: TvSnapshot) {
 	const last = { ...tv, now: null, room: { ...tv.room, lastCall: true }, line: { turns: [], more: 0 } };
 	const eager = [
 		// T-10's song rows mount a task after its first frame (`afterFirstPaint`), so not in the screen's own mount.
-		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true }),
-		// T-04 itself, quiet so it builds no audio; T-03 warms its bands and rows (`warmStage`).
-		() => now && mountOff(T04Stage, { tv: { ...tv, now: { ...now, state: 'playing' } }, quiet: true })
+		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true })
 	];
 	// T-05 for the turn's singers, a step of each running kind, so a pick that isn't ready yet lands warm.
 	const making: TvMaking = {
@@ -66,7 +66,13 @@ function warmSteps(tv: TvSnapshot) {
 		],
 		pct: 0
 	};
-	const lazy = ({ T03Intro, T05Making, T10Featured, T11SoFar }: NonNullable<typeof screens.in>, on: typeof now) => [
+	const lazy = (
+		{ T03Intro, T05Making, T10Featured, T11SoFar }: NonNullable<typeof screens.in>,
+		{ T04Stage }: NonNullable<typeof screens.stage>,
+		on: typeof now
+	) => [
+		// T-04 itself, quiet so it builds no audio; T-03 warms its bands and rows (`warmStage`).
+		() => on && mountOff(T04Stage, { tv: { ...tv, now: { ...on, state: 'playing' } }, quiet: true }),
 		() => mountOff(T03Intro, { tv: last, quiet: true }),
 		() => mountOff(T03Intro, { tv: { ...last, now: on }, quiet: true }),
 		() => mountOff(T03Intro, { tv: { ...tv, now: on }, quiet: true }),
