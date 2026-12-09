@@ -21,9 +21,9 @@ The loop is deliberately simple:
 
 > phone queues → server decides rotation → TV renders → server broadcasts truth → phones converge.
 
-Round-robin is by **singer**, not FIFO: everyone's first pick before anyone's second, the song on stage counted as its
-singer's pick. A song processing
-at the front is skipped without losing its fairness position (the **held-slot rule**).
+Round-robin is by **singer**, not FIFO: everyone's first pick before anyone's second, the song on stage and every
+queued duet counted as a pick for its singer and its partner. A song processing at the front is skipped without losing
+its fairness position (the **held-slot rule**).
 
 ## 2. Deployment and stack
 

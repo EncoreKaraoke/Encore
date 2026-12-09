@@ -154,6 +154,33 @@ test("fair insert counts the duet partner on stage too: the partner's pick goes 
 	}
 });
 
+test("fair insert counts a queued duet as the partner's pick too: the partner's solo goes behind a later add", () => {
+	for (const order of ['fair', 'least-recently-sung'] as const) {
+		// Theo and Mina's duet is queued; Jo adds, then Mina adds a solo, then Bo. Mina is in round 1, so Bo goes first.
+		let q: QueueEntry[] = [{ ...e('duet', 'theo', 1), partnerId: 'mina' }];
+		for (const [id, singer, at] of [
+			['jo1', 'jo', 2],
+			['mina1', 'mina', 3],
+			['bo1', 'bo', 4]
+		] as const)
+			q = applyAndReseq(q, { op: 'line.add', entry: e(id, singer, at) }, { order });
+		expect(ids(q), order).toEqual(['duet', 'jo1', 'bo1', 'mina1']);
+	}
+});
+
+test("fair insert: the partner's own second pick waits for everyone's first, the duet counted", () => {
+	// Mina partners Theo's duet and has a solo queued; her next pick is round 2 and lands after Jo's round-1 pick.
+	let q: QueueEntry[] = [{ ...e('duet', 'theo', 1), partnerId: 'mina' }];
+	for (const [id, singer, at] of [
+		['mina1', 'mina', 2],
+		['jo1', 'jo', 3],
+		['jo2', 'jo', 4],
+		['mina2', 'mina', 5]
+	] as const)
+		q = applyAndReseq(q, { op: 'line.add', entry: e(id, singer, at) }, { order: 'fair' });
+	expect(ids(q)).toEqual(['duet', 'jo1', 'mina1', 'jo2', 'mina2']);
+});
+
 test('applyAndReseq prunes terminal entries and renumbers what is left', () => {
 	let q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], 'fair');
 	q = applyAndReseq(q, { op: 'status', id: 'a1', status: 'done' });
