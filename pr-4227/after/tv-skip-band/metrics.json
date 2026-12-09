@@ -1,1 +1,829 @@
-{"frames":47}
+{
+ "frames": 47,
+ "note": "rAF log of main.scene and its footer through the skip (ms from the log start): screen, scene opacity, band text",
+ "raf": [
+  {
+   "t": 2,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 19,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 35,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 52,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 69,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 85,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 102,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 119,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 135,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 152,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 169,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 185,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 202,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 219,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 235,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 252,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 269,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 285,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 302,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 318,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 335,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 352,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 368,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 385,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 402,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 420,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 444,
+   "screen": "T-04",
+   "op": "0.999961",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 456,
+   "screen": "T-04",
+   "op": "0.999659",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 469,
+   "screen": "T-04",
+   "op": "0.998734",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 485,
+   "screen": "T-04",
+   "op": "0.996679",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 502,
+   "screen": "T-04",
+   "op": "0.992772",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 519,
+   "screen": "T-04",
+   "op": "0.98601",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 535,
+   "screen": "T-04",
+   "op": "0.974743",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 552,
+   "screen": "T-04",
+   "op": "0.956714",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 569,
+   "screen": "T-04",
+   "op": "0.927855",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 585,
+   "screen": "T-04",
+   "op": "0.881828",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 602,
+   "screen": "T-04",
+   "op": "0.807514",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 619,
+   "screen": "T-04",
+   "op": "0.685281",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 635,
+   "screen": "T-04",
+   "op": "0.484065",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 652,
+   "screen": "T-04",
+   "op": "0.165485",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 669,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 686,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 702,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 719,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 735,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 752,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 769,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 785,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 804,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 819,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 835,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 852,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 868,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 885,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 902,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 918,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 935,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 952,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 968,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 985,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1002,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1018,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1035,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1052,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1068,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1085,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1102,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1118,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1135,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1152,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1168,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1185,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1202,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1218,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1235,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1252,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1268,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1285,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1302,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1318,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1335,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1352,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1368,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1385,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1402,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1419,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1435,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1452,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1468,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1485,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1502,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1518,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1535,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1552,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1568,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1585,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1602,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1618,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1635,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1652,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1668,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1685,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1702,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1718,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1735,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1752,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1768,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1785,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1802,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1818,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1835,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1852,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1868,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1885,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1904,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1918,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1935,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1952,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1968,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1985,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2002,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2018,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2035,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2052,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2068,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2085,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2102,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2118,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2135,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  }
+ ],
+ "screencastMs": [
+  0,
+  16,
+  32,
+  48,
+  66,
+  82,
+  99,
+  115,
+  132,
+  148,
+  165,
+  182,
+  199,
+  215,
+  232,
+  248,
+  266,
+  282,
+  299,
+  315,
+  332,
+  349,
+  365,
+  382,
+  417,
+  430,
+  440,
+  453,
+  470,
+  486,
+  503,
+  520,
+  537,
+  553,
+  570,
+  586,
+  603,
+  619,
+  636,
+  659,
+  749,
+  800,
+  899,
+  950,
+  1016,
+  1417,
+  1877
+ ]
+}
