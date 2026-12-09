@@ -131,6 +131,19 @@ test('a playing entry holds its slot: an insert cannot displace the song on stag
 	expect(q.map((x) => x.rotationSeq)).toEqual(q.map((_, i) => i));
 });
 
+test('fair insert counts the turn on stage: a pick made while singing goes behind a later add (#4503)', () => {
+	for (const order of ['fair', 'least-recently-sung'] as const) {
+		// Theo is singing and queues a pick; then Jo adds one. Jo has sung nothing tonight, so Jo is first.
+		let q: QueueEntry[] = [{ ...e('theo1', 'theo', 1), status: 'playing' }];
+		q = applyAndReseq(q, { op: 'line.add', entry: e('theo2', 'theo', 2) }, { order });
+		q = applyAndReseq(q, { op: 'line.add', entry: e('jo1', 'jo', 3) }, { order });
+		expect(ids(q), order).toEqual(['theo1', 'jo1', 'theo2']);
+		// Theo's next pick while still singing waits behind both.
+		q = applyAndReseq(q, { op: 'line.add', entry: e('theo3', 'theo', 4) }, { order });
+		expect(ids(q), order).toEqual(['theo1', 'jo1', 'theo2', 'theo3']);
+	}
+});
+
 test('applyAndReseq prunes terminal entries and renumbers what is left', () => {
 	let q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], 'fair');
 	q = applyAndReseq(q, { op: 'status', id: 'a1', status: 'done' });
