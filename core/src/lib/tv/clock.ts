@@ -64,7 +64,7 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 		return ctx;
 	}
 
-	// #2546: the pitch worklet's own delay while it shifts; 0 at key 0, where it is a passthrough.
+	// #2546: the pitch worklet's own delay, the same at every key (#4274); 0 with no worklet in the path.
 	let shifterSec = 0;
 
 	/** TV-33: what the room hears now, `currentTime − outputLatency − baseLatency`, less the shifter's delay (a missing
@@ -168,7 +168,7 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 		setKey(semitones: number): void {
 			key = semitones;
 		},
-		/** #2546: the shifter now delays the audio by `sec` (0 at key 0); the clock follows what the room hears. */
+		/** #2546: the shifter delays the audio by `sec` (#4274: at every key); the clock follows what the room hears. */
 		shifted(sec: number): void {
 			shifterSec = Number.isFinite(sec) && sec > 0 ? sec : 0;
 		}

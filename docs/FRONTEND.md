@@ -3829,10 +3829,13 @@ window, at a coarse stride of 8; `tests/unit/lib/tv/pitch-shift-search.test.ts` 
 exhaustive per-channel search picks. A shorter window is cheaper but picks markedly worse offsets.
 The read pointer advances one hop a grain from where it was, not from the grain's chosen offset: absorbing
 the offsets drifted it out of its band and it hard re-anchored by up to a grain, tens of times a second at
-negative keys (#2546). Key 0 drops the queued grain tails, so the next key starts clean. The player posts
-the key through `keySender` (`stageAudio.ts`): the first change at once, a burst after it as one change
-`SHIFT_SETTLE_MS` (100 ms) later, key 0 at once. While it shifts, the clock is also `shifterDelaySec` behind
-(about 31 to 37 ms, measured by `pitch-shift-splice.test.ts`), so the lyrics follow the shifted audio.
+negative keys (#2546). The song is the same `SHIFTER_DELAY` (1800 samples, 37.5 ms at 48 kHz) late at every
+key (#4274): key 0 plays the input that late, bit-exact, and each key's read lag adds to its own delay up to it,
+so a key change neither repeats nor skips any of the song. Into and out of key 0 the two cross over 256
+samples; going out, the grains run on through it and then drop their tails, so the next key starts clean. The
+player posts the key through `keySender` (`stageAudio.ts`): the first change at once, a burst after it as one
+change `SHIFT_SETTLE_MS` (100 ms) later, key 0 at once. With a worklet in the path the clock is also
+`shifterDelaySec` behind, so the lyrics follow what the room hears; `pitch-shift-splice.test.ts` measures it.
 Per-channel state holds content only — the history ring and the output accumulator — because sharing those
 is cross-talk. The analysis hop EQUALS the synthesis hop; the pitch change lives entirely in the intra-grain
 stride, and scaling the hop too makes the read pointer diverge without bound.

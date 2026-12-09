@@ -6,6 +6,7 @@ import {
 	needsShift,
 	readLag,
 	semitonesToRatio,
+	SHIFTER_DELAY,
 	WORKLET_LOAD_MS
 } from '$lib/tv/pitch-shift';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
@@ -53,9 +54,9 @@ test('grainLookahead / readLag: the read pointer must lag the write head, and by
 	expect(grainLookahead(1024, 2)).toBe(2048);
 	expect(grainLookahead(1024, 0.5)).toBe(512);
 	// The lag adds the alignment search and one hop, so neither a block edge nor the SOLA search reads past the newest
-	// input.
-	expect(readLag(1024, 256, 1)).toBe(1024 + ALIGN_SEARCH + 256);
-	expect(readLag(1024, 256, 1.5)).toBe(1536 + ALIGN_SEARCH + 256);
+	// input; then what holds every key at SHIFTER_DELAY (#4274), which only ever adds.
+	expect(readLag(1024, 256, 1)).toBeGreaterThanOrEqual(1024 + ALIGN_SEARCH + 256);
+	expect(readLag(1024, 256, 1.5)).toBeGreaterThanOrEqual(1536 + ALIGN_SEARCH + 256);
 });
 
 // setShift needs an in-flight guard, because `routed` only flips AFTER `await ctx.resume()` and `await addModule(…)`:
@@ -438,32 +439,58 @@ test('the shift is the RIGHT interval, and tempo is preserved', () => {
 	}
 });
 
-test('ratio 1 is a bit-exact passthrough', () => {
-	// The contract the graph design rests on: returning to key 0 must be indistinguishable from never having built the
-	// graph, because the element can never be un-sourced.
-	const Proc = loadProcessor();
-	const p = new Proc();
-	const inCh = new Float32Array(BLOCK);
-	for (let i = 0; i < BLOCK; i++) inCh[i] = Math.sin((2 * Math.PI * 440 * i) / RATE);
-	const outCh = new Float32Array(BLOCK);
-	p.process([[inCh]], [[outCh]]);
-	expect([...outCh]).toEqual([...inCh]);
+type Processor = InstanceType<ReturnType<typeof evaluateWorklet>>;
+
+/** Drive `blocks` blocks of per-channel content `at(c, n)` on `chans` input channels into `outChans` outputs. */
+function runBlocks(
+	p: Processor,
+	chans: number,
+	blocks: number,
+	at: (c: number, n: number) => number,
+	outChans = chans
+) {
+	const ins = Array.from({ length: chans }, () => new Float32Array(blocks * BLOCK));
+	const outs = Array.from({ length: outChans }, () => new Float32Array(blocks * BLOCK));
+	for (let b = 0; b < blocks; b++) {
+		const i = ins.map((s, c) => {
+			for (let k = 0; k < BLOCK; k++) s[b * BLOCK + k] = at(c, b * BLOCK + k);
+			return s.subarray(b * BLOCK, (b + 1) * BLOCK);
+		});
+		const o = outs.map(() => new Float32Array(BLOCK).fill(NaN));
+		p.process([i], [o]);
+		o.forEach((s, c) => outs[c].set(s, b * BLOCK));
+	}
+	return { ins, outs };
+}
+
+/** `input` exactly SHIFTER_DELAY samples late, silence before it. */
+function delayedCopy(input: Float32Array): number[] {
+	return Array.from(input, (_, n) => (n >= SHIFTER_DELAY ? input[n - SHIFTER_DELAY] : 0));
+}
+
+test('ratio 1 is a bit-exact copy of the input, SHIFTER_DELAY late', () => {
+	// The graph can never be un-sourced, so key 0 must be the song itself; late by what every key is, so a change of
+	// key neither repeats nor skips any of it (#4274).
+	const p = new (loadProcessor())();
+	const { ins, outs } = runBlocks(p, 1, 40, (_c, n) => Math.sin((2 * Math.PI * 440 * n) / RATE));
+	expect(Array.from(outs[0])).toEqual(delayedCopy(ins[0]));
 });
 
-test('a shift applied then removed returns to passthrough without a stale pointer', () => {
+test('a shift applied then removed returns to the delayed copy without a stale pointer', () => {
 	const Proc = loadProcessor();
 	const p = new Proc();
 	p.port.onmessage?.({ data: { ratio: semitonesToRatio(5) } });
-	for (let b = 0; b < 200; b++) {
-		const inCh = new Float32Array(BLOCK).fill(0.5);
-		p.process([[inCh]], [[new Float32Array(BLOCK)]]);
-	}
+	runBlocks(p, 1, 200, () => 0.5);
 	p.port.onmessage?.({ data: { ratio: 1 } });
-	const inCh = new Float32Array(BLOCK);
-	for (let i = 0; i < BLOCK; i++) inCh[i] = Math.sin((2 * Math.PI * 300 * i) / RATE);
-	const outCh = new Float32Array(BLOCK);
-	p.process([[inCh]], [[outCh]]);
-	expect([...outCh]).toEqual([...inCh]);
+	// The grains run on for one 256-sample crossover (two blocks); from then on the output is the delayed input.
+	const at = (_c: number, n: number) => Math.sin((2 * Math.PI * 300 * n) / RATE);
+	const { outs } = runBlocks(p, 1, 2 + 20, at);
+	const tail = outs[0].subarray(2 * BLOCK);
+	const want = Array.from(tail, (_, n) => {
+		const src = n + 2 * BLOCK - SHIFTER_DELAY;
+		return src >= 0 ? Math.fround(at(0, src)) : 0.5;
+	});
+	expect(Array.from(tail)).toEqual(want);
 	// And re-engaging must re-anchor rather than resume the pointer it had 200 blocks ago.
 	p.port.onmessage?.({ data: { ratio: semitonesToRatio(-3) } });
 	const { lags } = (() => {
@@ -585,19 +612,12 @@ test('4 channels shifted: identical inputs on two channels stay SAMPLE-LOCKED at
 	expect(out[0].some((v) => v !== 0)).toBe(true);
 });
 
-test('4 channels at ratio 1: every channel is a bit-exact passthrough of ITS OWN input', () => {
+test('4 channels at ratio 1: every channel is a bit-exact delayed copy of ITS OWN input', () => {
 	// The default case: at keyShift 0 a mix song's audio must be byte-identical to the file, per channel, with no pair
 	// leaking into the other.
-	const Proc = loadProcessor();
-	const p = new Proc();
-	const ins = [0, 1, 2, 3].map((c) => {
-		const ch = new Float32Array(BLOCK);
-		for (let i = 0; i < BLOCK; i++) ch[i] = (c + 1) * 0.1 + i * 1e-4;
-		return ch;
-	});
-	const outs = [0, 1, 2, 3].map(() => new Float32Array(BLOCK));
-	p.process([ins], [outs]);
-	for (let c = 0; c < 4; c++) expect(Array.from(outs[c])).toEqual(Array.from(ins[c]));
+	const p = new (loadProcessor())();
+	const { ins, outs } = runBlocks(p, 4, 20, (c, n) => (c + 1) * 0.1 + (n % BLOCK) * 1e-4);
+	for (let c = 0; c < 4; c++) expect(Array.from(outs[c])).toEqual(delayedCopy(ins[c]));
 });
 
 test('4 channels shifted: each channel keeps its OWN content — no cross-talk between the pairs', () => {
@@ -630,17 +650,11 @@ test('4 channels: a missing input channel is silence, not a dropped block', () =
 	// The splitter can hand the worklet fewer input channels than it outputs (a stereo file up-mixed to quad is
 	// [L, R, 0, 0] per the spec's `speakers` rule). Silence on the guide pair — never a click or a copy of the
 	// instrumental — is what makes a NON-mix song safe through a leftover split graph.
-	const Proc = loadProcessor();
-	const p = new Proc();
-	const ins = [0, 1].map(() => {
-		const ch = new Float32Array(BLOCK).fill(0.5);
-		return ch;
-	});
-	const outs = [0, 1, 2, 3].map(() => new Float32Array(BLOCK).fill(NaN));
-	expect(p.process([ins], [outs])).toBe(true);
-	expect(Array.from(outs[0])).toEqual(Array.from(ins[0]));
-	expect(Array.from(outs[2])).toEqual(Array.from(new Float32Array(BLOCK)));
-	expect(Array.from(outs[3])).toEqual(Array.from(new Float32Array(BLOCK)));
+	const p = new (loadProcessor())();
+	const { ins, outs } = runBlocks(p, 2, 20, () => 0.5, 4);
+	expect(Array.from(outs[0])).toEqual(delayedCopy(ins[0]));
+	expect(Array.from(outs[2])).toEqual(Array.from(new Float32Array(20 * BLOCK)));
+	expect(Array.from(outs[3])).toEqual(Array.from(new Float32Array(20 * BLOCK)));
 });
 
 test('histSample refuses an out-of-range index instead of wrapping onto unrelated audio', () => {
