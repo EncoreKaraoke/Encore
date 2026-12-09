@@ -39,8 +39,16 @@ const HASH_LENGTH = 64;
 /** A display name as it is stored: trimmed and capped. The name-taken check keys on this too, so it compares like with like. */
 export const storedDisplayName = (name: string): string => capText(name.trim(), 32);
 
+const byIdQuery = (db: DB) =>
+	db
+		.select()
+		.from(singers)
+		.where(eq(singers.id, sql.placeholder('id')))
+		.prepare();
+
 export class SingerRepository {
 	#db: DB;
+	#byId: ReturnType<typeof byIdQuery> | null = null;
 	constructor(db: DB) {
 		this.#db = db;
 	}
@@ -113,8 +121,10 @@ export class SingerRepository {
 		return legacy.length;
 	}
 
+	/** Prepared once: every phone reaction reads its singer, and building the select again each time was about a
+	 *  tenth of a song's CPU with 30 phones cheering (#4246). */
 	byId(id: string): StoredSinger | null {
-		const row = this.#db.select().from(singers).where(eq(singers.id, id)).all()[0];
+		const row = (this.#byId ??= byIdQuery(this.#db)).all({ id })[0];
 		return row ? asSinger(row) : null;
 	}
 
