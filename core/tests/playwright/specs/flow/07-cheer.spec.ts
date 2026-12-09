@@ -182,8 +182,7 @@ test('flow 07: the song ends → the singer’s phone says who cheered (G-24 aft
 	await worker.stop();
 });
 
-// shortcut: the flow's applause moment with an Encore button for 5 s has no screen spec yet (G-24's after-song is the
-// singer's thanks, T-04 ends on its own); it lands with the screen that owns it.
+// shortcut: not built: no screen draws an applause moment or an Encore button after a song; write it when one does.
 test.fixme('flow 07: the song ends → applause moment, Encore button for 5 s (#4539)', async () => {});
 
 /** Loads `late` until the pill holds it, then runs `check`; a real-room frame that resyncs the phone starts it over. */
