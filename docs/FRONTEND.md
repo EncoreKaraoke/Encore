@@ -361,6 +361,8 @@ goes with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets 
   then the add, and the add only if the process started. The POST marks the song `queued` before it answers, so
   every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
   the hub's `onEntryAdded` reprioritise when the add lands.
+- **C3 `SongCard`'s row never shrinks its text below its longest word**: Add drops under it instead (DL-BLD-79).
+  See [See all (G-07)](#see-all-g-07).
 
 ### The dev gallery on `vite dev`
 
