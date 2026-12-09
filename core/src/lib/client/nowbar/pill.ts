@@ -86,8 +86,9 @@ export function pill(p: PillInput): Pill {
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > Over Waiting > You're next >
 	// In line > the rest.
 	let line2: PillLine;
-	if (offline)
-		line2 = { strong: n.reconnecting, rest: inLine && me.place && !onWait ? t.state.conn.pillPlace(me.place) : '' };
+	// #4080: the connection banner, shown with this tone on the same timer, says "Reconnecting…" and "Connected";
+	// the bar only keeps your place.
+	if (offline) line2 = plain(inLine && me.place && !onWait ? t.state.conn.pillPlace(me.place) : '');
 	else if (tvDown) line2 = split(n.tvReconnecting);
 	else if (pre)
 		line2 = { strong: p.room.onHub ? '' : p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
@@ -101,7 +102,6 @@ export function pill(p: PillInput): Pill {
 	else if (me.kind === 'out') line2 = plain(n.outKept);
 	else if (now) line2 = plain(n.notInLine);
 	else line2 = upToColon(n.beFirst);
-	if (p.connection === 'back') line2 = { strong: t.state.conn.connected, rest: `${SEP}${text(line2)}` };
 
 	const blocked = offline || tvDown;
 	const action =
@@ -115,7 +115,8 @@ export function pill(p: PillInput): Pill {
 				: now && now.state !== 'failed' && p.reactions !== false
 					? 'clap'
 					: null;
-	const status = text(line2);
+	// The pill's name still says it when focused: the banner is read once, as it shows.
+	const status = offline ? [n.reconnecting, text(line2)].filter(Boolean).join(SEP) : text(line2);
 	return {
 		line1,
 		line2,

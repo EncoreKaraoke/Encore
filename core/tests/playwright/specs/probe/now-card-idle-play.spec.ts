@@ -49,7 +49,7 @@ test('idle with a ready song: the drawer card offers Play, and Play starts it', 
 	const ana = await world.openPhone('Ana');
 	await ana.goto('/now');
 	const card = ana.locator('[data-now-card="nothing"]');
-	await expect(card).toContainText(en.drawer.nothingOn, { timeout: 20_000 });
+	await expect(card).toContainText(en.nowbar.nobody, { timeout: 20_000 });
 	await expect(card).toContainText(en.drawer.upNext('Theo', false));
 	// One control, and it is Play.
 	await expect(card.getByRole('button')).toHaveCount(1);

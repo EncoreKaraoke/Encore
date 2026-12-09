@@ -6,7 +6,6 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
-import { dots } from '$lib/copy/sep';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
@@ -111,12 +110,13 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		['pre-setup', n.setupToFix(2)],
 		['pre-ready', n.readyToStart],
 		['out', n.outKept],
-		['offline', n.reconnecting],
-		['offline-in-line', n.reconnecting + en.state.conn.pillPlace(3)],
+		// #4080: the banner says Reconnecting and Connected; the bar keeps only your place.
+		['offline', ''],
+		['offline-in-line', en.state.conn.pillPlace(3)],
 		['tv-reconnecting', n.tvReconnecting],
-		['back', dots(en.state.conn.connected, n.you3rd(3, 10))],
-		['pair-offline-tv', n.reconnecting + en.state.conn.pillPlace(3)],
-		['pair-offline-singing', n.reconnecting],
+		['back', n.you3rd(3, 10)],
+		['pair-offline-tv', en.state.conn.pillPlace(3)],
+		['pair-offline-singing', ''],
 		['pair-tv-singing', n.tvReconnecting],
 		['pair-tv-next', n.tvReconnecting],
 		['pair-singing-next', n.singingLeft('2:14')],
