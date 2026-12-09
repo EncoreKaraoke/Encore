@@ -19,13 +19,16 @@ afterAll(() => {
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
-/** A guest with no session cookie asking for `path`; the redirect the load throws, or what it returned. */
+/** A guest with no session cookie asking for `path`; the redirect the load throws or what it returned, and the
+ *  headers it set. */
 function visit(load: (e: never) => unknown, path: string) {
 	const url = new URL(path, 'http://127.0.0.1');
+	const headers: Record<string, string> = {};
+	const setHeaders = (h: Record<string, string>) => Object.assign(headers, h);
 	try {
-		return { returned: load({ url, cookies: { get: () => undefined }, locals: {} } as never) };
+		return { returned: load({ url, cookies: { get: () => undefined }, locals: {}, setHeaders } as never), headers };
 	} catch (thrown) {
-		return { thrown: thrown as { status?: number; location?: string } };
+		return { thrown: thrown as { status?: number; location?: string }, headers };
 	}
 }
 
@@ -36,4 +39,8 @@ test('a guest who has not joined is sent to Join from a phone page, keeping wher
 test('a guest who has not joined is sent to Join from a full-screen moment too', () => {
 	expect(visit(momentLoad as never, '/turn').thrown).toMatchObject({ status: 303 });
 	expect(visit(momentLoad as never, '/turn').thrown?.location).toStartWith('/join');
+});
+
+test("a moment's page is never cached, so Back onto it asks the guard again (QA-11)", () => {
+	expect(visit(momentLoad as never, '/join').headers).toEqual({ 'cache-control': 'private, no-store' });
 });
