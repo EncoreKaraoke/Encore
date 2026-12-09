@@ -331,7 +331,7 @@ describe("T-02's Up for grabs (#2154)", () => {
 	});
 
 	test('the snapshot carries at most one group of three, none when nothing is offered, and moves in tv.ideas', () => {
-		const songs = [...box.values()].map((m) => songOf(m));
+		const songs = [...box.values()].map((m) => ({ ...songOf(m), why: 'roomLoves' as const }));
 		const r = { ...room('late'), now: null };
 		const tv = buildTvSnapshot(r, facts({ ideas: songs }));
 		expect(tv.ideas.map((s) => s.id)).toEqual(['a', 'b', 'c']);

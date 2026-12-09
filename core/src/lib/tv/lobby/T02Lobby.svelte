@@ -29,6 +29,7 @@
 	import {
 		boxLineOf,
 		groupsOf,
+		ideaWhyOf,
 		lineTitle,
 		lineTotal,
 		lookOf,
@@ -212,7 +213,7 @@
 					{#snippet child(g)}
 						<div class="group" data-up-for-grabs>
 							{#each groups[g] ?? [] as song (song.id)}
-								<IdeaCard song={song} sign={song.signColour} />
+								<IdeaCard song={song} why={ideaWhyOf(song)} sign={song.signColour} />
 							{/each}
 						</div>
 					{/snippet}
@@ -244,7 +245,7 @@
 					{:else}
 						<Rotator count={ideas.length} slot="a">
 							{#snippet child(k)}
-								<IdeaCard song={ideas[k]!} sign={ideas[k]!.signColour} add />
+								<IdeaCard song={ideas[k]!} why={ideaWhyOf(ideas[k]!)} sign={ideas[k]!.signColour} add />
 							{/snippet}
 						</Rotator>
 					{/if}

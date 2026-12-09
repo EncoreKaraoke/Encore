@@ -80,10 +80,14 @@
 		font-size: var(--enc-font-size-tv960-secondary);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The why is one line over the song, as the song is (#4302). */
+	.why,
 	.song {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.song {
 		font-size: var(--enc-font-size-tv960-name);
 	}
 	.song::after {
