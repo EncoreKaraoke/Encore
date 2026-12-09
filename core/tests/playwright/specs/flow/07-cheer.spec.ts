@@ -157,7 +157,8 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await fay.context().setOffline(true);
 		await expect(rx(fay, /^Clap for Zed/)).toBeDisabled({ timeout: 6_000 });
 		await fay.keyboard.press('Escape');
-		await expect(fay.locator(BAR)).toContainText('Reconnecting…', { timeout: 6_000 });
+		// #4080: the connection banner says Reconnecting…; the bar no longer repeats it.
+		await expect(fay.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(pillClap(fay)).toHaveCount(0);
 		await fay.context().setOffline(false);
 	});

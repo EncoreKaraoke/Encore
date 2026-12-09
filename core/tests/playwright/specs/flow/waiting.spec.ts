@@ -37,6 +37,10 @@ test('G-22-AT-06: theo shows Your song, 3rd, the coach mark and Before you: Theo
 			/We'll buzz you. Put your phone down.\s*Got it/
 		);
 		const rows = screen.locator('[data-region="turn-before"] li');
+		// DL-BLD-81 (#4111): with the coach mark up, whole rows only above the pinned actions, then "+1 more before you".
+		await expect(rows).toHaveCount(2);
+		await expect(screen.locator('[data-region="turn-before"] .more')).toHaveText(/\+\s*1 more before you/);
+		await screen.locator('[data-region="turn-coach"]').getByRole('button', { name: 'Got it' }).click();
 		await expect(rows).toHaveCount(3);
 		await expect(rows.nth(0)).toContainText('Now singing');
 		await expect(rows.nth(0)).toContainText('Mr Brightside');
