@@ -1,6 +1,5 @@
-// Sweep 6: a song only someone else's hidden Surprise turn names (#1463) is kept out of /api/library for every other
-// phone (maskLibrary), but D-36's GET /api/songs/search?part=library lists it under its own id and title, with its
-// live state, to anyone in the room.
+// Sweep 6 (#4084): a song only someone else's hidden Surprise turn names (#1463) is kept out of /api/library for every
+// other phone (maskLibrary), and so out of D-36's search and song detail; its own singer still sees it.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -100,8 +99,13 @@ for (const ready of [true, false]) {
 		const r = await search(event(bob.sessionToken, '/api/songs/search?q=bohemian&part=library'));
 		expect(r.status).toBe(200);
 		const data = ((await r.json()) as { data: SearchLibraryResult }).data;
-		// FAILS today: Bob's search lists Alice's surprise by its own id and title.
+		// Bob's search does not list Alice's surprise by its own id and title (#4084).
 		expect(data.ready.map((s) => s.id)).toEqual(['m-open']);
+
+		// Alice, whose surprise it is, still finds it.
+		const own = await search(event(alice.sessionToken, '/api/songs/search?q=bohemian&part=library'));
+		const mine = ((await own.json()) as { data: SearchLibraryResult }).data;
+		expect([...mine.ready, ...mine.cant].map((s) => s.id).sort()).toEqual(['m-open', 'm-secret']);
 	});
 }
 
