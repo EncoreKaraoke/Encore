@@ -51,7 +51,7 @@ test('core-tv-release: release branches and runs by hand size the plain build an
 		'run: bun run build\n',
 		'bun scripts/tv-bundle.mjs --json',
 		'ENCORE_FIXTURES=1 bun run build',
-		"! grep -rlE 'encStageAudio' build/client",
+		"! grep -rlE 'encStageAudio|encFlourish' build/client",
 		'tv:perf:record'
 	];
 	const at = steps.map((s) => rel.indexOf(s));
@@ -70,7 +70,7 @@ test('core-tv-lean: release branches and runs by hand run the tv project with EN
 	expect(lean).toContain("ENCORE_BUDGETS: ''");
 	const steps = [
 		'ENCORE_FIXTURES=1 bun run build',
-		"! grep -rlE 'encStageAudio' build/client",
+		"! grep -rlE 'encStageAudio|encFlourish' build/client",
 		'bun x playwright test --project=tv --shard='
 	];
 	const at = steps.map((s) => lean.indexOf(s));
