@@ -8,9 +8,10 @@ export const IN_FLIGHT_MAX = 6;
 /** A burst's chips gather this long before a group leaves, so a burst rises as one spray. */
 export const GATHER_MS = 250;
 
-/** How many chips the next group takes: what waits, up to a group, within what may be in flight. */
-export function groupSize(waiting: number, inFlight: number): number {
-	return Math.max(0, Math.min(GROUP_MAX, IN_FLIGHT_MAX - inFlight, waiting));
+/** How many chips the next group takes: what waits, up to a group, within what may be in flight (`max`, the Android
+ *  shell's debug build's `dbg.reactionsCap` when it sets one, #2204). */
+export function groupSize(waiting: number, inFlight: number, max = IN_FLIGHT_MAX): number {
+	return Math.max(0, Math.min(GROUP_MAX, max - inFlight, waiting));
 }
 
 /** Ms until a group rising at one constant speed (`travelPx` over `riseMs`) has cleared its own height and `gapPx`,

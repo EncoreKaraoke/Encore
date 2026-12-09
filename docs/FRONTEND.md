@@ -3164,6 +3164,26 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
   takes the lock back if a song still plays. The page's one clock is `audioClock`, which `lifecycle.ts` drives.
 - **Readers:** T-04's player, lyrics and bottom band read `songSec()`, not an `<audio>` element's `currentTime`.
 
+### The TV debug contract (#2204)
+
+For the Android shell's debug builds (performance work on TV boxes). Everything below needs **both**
+`?shell=android` and `debug=1` (`tvDebug()`, `tv/debug.ts`); without them, `tvHints()` is empty and the page behaves,
+loads and times as before.
+
+- **Snapshot:** `window.__encoreDebug = { version: 1, snapshot() }`, from `tv/extras/debug-snapshot/snapshot.ts`, a
+  dynamic import (tv-bundle denies a static one), defined at mount and removed at unmount. `snapshot()` is plain JSON:
+  `state` (`attract`, `lobby`, `song`, `paused`, `ended`, `other`), `audio` (the clock's one context, read with
+  `audioClock.peek()`, which never makes one), `clockDriftMs` (the rolling 10 s max of |lyric wipe − song clock|,
+  sampled in the lyric engine's `sync`), `viz`, `lyricRenders`, `ws` (`reconnects` is opens − 1), `uiUpdates` (the
+  store's snapshots and deltas), `layers`, `reactionsOnScreen` (`[data-cheer]`) and `hints`, the hints in effect.
+  Counters are monotonic; a field the page can't fill is left out. `layers` counts inline `will-change` only (the TV's
+  CSS sets none).
+- **Hints**, read once at load and dropped when out of range: `dbg.latencyHint` (the AudioContext's, over
+  `?audioLatency=`), `dbg.vizFps` (0 keeps the still band), `dbg.vizScale` (the canvas's backing scale), `dbg.reduceMotion`
+  (`data-motion="reduce"`, so only what reads `motion.reduced`), `dbg.uiHz` (the coalescer's rate, 4 by default) and
+  `dbg.reactionsCap` (the fountain's in-flight cap; 0 also stops the base chip).
+- **Ready mark:** `performance.mark('encore:ready')` on every load, in the frame after the first real screen.
+
 ### The TV's lyric engine (TVF-010)
 
 `src/lib/tv/stage/lyricsEngine.ts` (04 §4.2) drives C11's lyric rows from the song clock. `buildLines(doc, duet)`

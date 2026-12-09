@@ -5,6 +5,7 @@
 	import { untrack } from 'svelte';
 	import { onFrame } from '../../frame';
 	import { barsAt } from '../../behind';
+	import { probe, tvHints } from '../../debug';
 	import type { SongClock } from '../../stage/lyricsEngine';
 
 	let {
@@ -17,6 +18,10 @@
 	} = $props();
 
 	const BARS = 24;
+	// 30 fps at the box's own size, unless the Android shell's debug build asks otherwise (#2204). `dbg.vizFps=0` never
+	// mounts this (StageViz).
+	const fps = tvHints().vizFps || 30;
+	const scale = tvHints().vizScale ?? 1;
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	$effect(() => {
@@ -28,9 +33,11 @@
 		const accent = getComputedStyle(el).color;
 		// The box's size, from a ResizeObserver rather than read in the frame: reading clientWidth inside rAF forces a
 		// layout every frame the lyric wipe has dirtied (TVS-38). Setting a canvas's size clears it, so only on a change.
-		const fit = (w: number, h: number) => {
+		const fit = (boxW: number, boxH: number) => {
+			const [w, h] = [Math.round(boxW * scale), Math.round(boxH * scale)];
 			if (el.width !== w) el.width = w;
 			if (el.height !== h) el.height = h;
+			probe.viz = { fps, canvasW: w, canvasH: h };
 		};
 		fit(el.clientWidth, el.clientHeight);
 		const resize = new ResizeObserver(([e]) => {
@@ -50,10 +57,11 @@
 		};
 		// Each frame reads the newest `energy`; a broadcast's new array never re-registers the frame user.
 		untrack(draw);
-		const stop = onFrame(draw, { fps: 30 });
+		const stop = onFrame(draw, { fps });
 		return () => {
 			stop();
 			resize.disconnect();
+			probe.viz = null;
 		};
 	});
 </script>

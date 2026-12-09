@@ -12,6 +12,7 @@
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import { loadExtra } from '../extras-load';
 	import { flourish } from '../frame';
+	import { tvHints } from '../debug';
 	import CheerChip from './CheerChip.svelte';
 	import { createCheerQueue, type CheerChip as Chip } from './cheerQueue';
 
@@ -80,7 +81,8 @@
 	let retry: ReturnType<typeof setTimeout> | undefined;
 	const giveWay = () => (chip = null);
 	function next(): void {
-		if (Fountain || chip || retry || !on || phase === 'late' || !queue.size) return;
+		// `dbg.reactionsCap=0` (the Android shell's debug build, #2204): none in flight; any other cap is ≥ the one here.
+		if (Fountain || chip || retry || !on || phase === 'late' || !queue.size || tvHints().reactionsCap === 0) return;
 		const wait = flourish.waitMs();
 		if (wait > 0) {
 			retry = setTimeout(() => ((retry = undefined), next()), wait);

@@ -6,6 +6,7 @@
 // corrects an animation only past 50 ms of drift (TV-22). Nothing runs per word. See docs/FRONTEND.md#the-tvs-lyric-engine-tvf-010.
 import { DEFAULT_PARTS } from '$lib/party/derive';
 import { onFrame } from '../frame';
+import { noteDrift, probe } from '../debug';
 import type { createClock } from '../clock';
 import { lineBounds, wordGap, type LyricsDoc, type LyricWord } from '../lyrics';
 import type { BuiltLine, LinePart } from './types';
@@ -301,6 +302,7 @@ export function createLyricsEngine(o: {
 		const want = Math.min(rowMs(p, pos), (p.row.end - p.row.start) * 1000);
 		const [wipe, fill] = p.anims;
 		const have = Number(wipe.currentTime ?? 0);
+		if (!force) noteDrift(have - want);
 		if (force || drifted(have, want)) wipe.currentTime = fill.currentTime = want;
 	}
 
@@ -411,6 +413,7 @@ export function createLyricsEngine(o: {
 		row(line: BuiltLine, index: number, el: RowParts): () => void {
 			const timing = line.timing?.[index];
 			if (!timing) return () => {};
+			probe.lyricRenders++;
 			let pair: Pair | null = null;
 			let gone = false;
 			// The wipe, not the text's inline box: an observer never reports an inline box. It covers the row, so a row the

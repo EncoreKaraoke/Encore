@@ -7,6 +7,7 @@
 	import { meanLevel } from '../behind';
 	import { loadExtra } from '../extras-load';
 	import { extraMounted } from '../extras-guard.svelte';
+	import { tvHints } from '../debug';
 	import type { SongClock } from './lyricsEngine';
 
 	let {
@@ -29,7 +30,8 @@
 		document.addEventListener('visibilitychange', onVisibility);
 		return () => document.removeEventListener('visibilitychange', onVisibility);
 	});
-	const on = $derived(live && !hidden);
+	// `dbg.vizFps=0` (the Android shell's debug build, #2204): the visualizer off, its still band in its place.
+	const on = $derived(live && !hidden && tvHints().vizFps !== 0);
 
 	type Live = Component<{ energy: readonly number[]; clock?: SongClock | null }>;
 	let Canvas = $state.raw<Live | null>(null);

@@ -8,6 +8,7 @@ import { noticeViews } from './notices/queue';
 import { hostIdOf, personOf } from './person';
 import { turnViewOf } from './screens/t04';
 import { applyTvDelta } from './tv-apply';
+import { probe } from './debug';
 
 /** #3840: the views every TV screen reads, derived once per change of the snapshot, not once per screen. */
 export class TvViews {
@@ -59,10 +60,13 @@ export class TvStore {
 		else patch(this.tv, s, true);
 		this.#epoch = epoch;
 		this.#rev = Math.max(this.#rev, rev);
+		probe.uiUpdates++;
 	}
 
 	/** One delta, as the coalescer hands it over (≤ 4 batches a second, `tv.now` at once). */
 	delta(d: Delta): void {
-		if (this.tv) applyTvDelta(this.tv, d);
+		if (!this.tv) return;
+		applyTvDelta(this.tv, d);
+		probe.uiUpdates++;
 	}
 }

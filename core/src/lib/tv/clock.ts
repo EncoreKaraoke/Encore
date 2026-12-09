@@ -2,6 +2,7 @@
 // visualizer read, never an `<audio>` element's `currentTime`. It keeps playhead-sync's jump rule, audio-latency's hint
 // and delay and wake-lock's lock behind one module. See docs/FRONTEND.md#the-tvs-audio-clock-tvf-004.
 import { audioLatencyHint, outputDelaySec } from './audio-latency';
+import { tvHints } from './debug';
 import { seekPlan } from './playhead-sync';
 import { keepScreenAwake } from './wake-lock';
 
@@ -25,9 +26,14 @@ const browser: ClockDeps<AudioContext> = {
 	clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>)
 };
 
-/** TV-32: 'playback' always; `?audioLatency=` (#1768) still wins, for a TV that needs another buffer. */
-function hint(): AudioContextLatencyCategory | number {
-	return audioLatencyHint(globalThis.location?.search ?? '', globalThis.navigator?.userAgent ?? '') ?? 'playback';
+/** TV-32: 'playback' always; `?audioLatency=` (#1768) still wins, for a TV that needs another buffer, and the Android
+ *  shell's debug build's `dbg.latencyHint` (#2204) over both. */
+export function latencyHintNow(): AudioContextLatencyCategory | number {
+	return (
+		tvHints().latencyHint ??
+		audioLatencyHint(globalThis.location?.search ?? '', globalThis.navigator?.userAgent ?? '') ??
+		'playback'
+	);
 }
 
 /** A clock; the page keeps one (`audioClock`), so every song shares its context (TV-32). With no `deps` it is the
@@ -51,7 +57,7 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 		if (!ctx || ctx.state === 'closed') {
 			// A new context's time starts at 0: a song playing on carries its position over, read off the closed one.
 			if (ctx && playing) at = songSec();
-			ctx = deps.newContext({ latencyHint: hint() });
+			ctx = deps.newContext({ latencyHint: latencyHintNow() });
 			since = ctx.currentTime;
 		}
 		if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
@@ -91,6 +97,8 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 
 	return {
 		context,
+		/** The context if one was made, without making or resuming it (#2204's snapshot reads it). */
+		peek: (): C | null => ctx,
 		songSec,
 		get playing() {
 			return playing;
