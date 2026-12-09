@@ -41,6 +41,7 @@
 	}
 	/* Empty alt text: a reader never says the dot, so the clipped one can't open a description or toast with "·". */
 	.it::before {
+		content: '\00b7';
 		content: '\00b7' / '';
 		position: absolute;
 		inset-inline-start: 0;
