@@ -114,6 +114,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	let ended: string | null = null;
 	/** Where to start a file whose metadata isn't in yet (a seek before it is lost); null once applied. */
 	let pending: number | null = null;
+	/** The last `now` this element was put under: a new `headRev` in the same state is a move to a new place (#4419). */
+	let under: Pick<TvNow, 'headRev' | 'state'> | null = null;
 
 	function run(on: boolean): void {
 		if (on !== running) hooks.onRun((running = on));
@@ -290,7 +292,13 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				// progress before its sound starts.
 				clock.hold(at);
 				run(false);
-			} else if (seekPlan(el.currentTime, at)) seek(at);
+			} else {
+				// A seek or a restart goes to its place however near; a pause or a resume moves the playhead too, but where
+				// the audio stopped is the TV's own word (#3586), so it keeps the drift rule.
+				const moved = next.headRev !== under?.headRev && next.state === under?.state;
+				if (seekPlan(el.currentTime, at, moved)) seek(at);
+			}
+			under = { headRev: next.headRev, state: next.state };
 			apply();
 			// A pause isn't a stall (the watchdog never counts one, player.ts): one mid-stall drops its timers, so nothing
 			// reloads the song or reports it failed while the room is paused (#3885). The resume starts the watch again.
