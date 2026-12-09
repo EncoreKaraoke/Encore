@@ -26,6 +26,10 @@ const COMPONENT_SHARDS = [
 	/\/(c9|c09|c1|s04)\.spec\.ts$/,
 	/\/(c1f|c22|c25|c1b|c14|motion|admin-charts|tv-notices)\.spec\.ts$/
 ];
+// Shard 5 (#4045): the specs that open real app routes, so server code, on the gallery's `vite dev`. CI runs it on
+// every component PR; shards 1-4, which load gallery frames only, skip a server-only PR. A new spec that opens an app
+// route belongs here.
+const COMPONENT_APP_ROUTES = /\/(g03|g04|s02|s03|s07|s08|s09)\.spec\.ts$/;
 const componentShard = Number(process.env.COMPONENT_SHARD);
 
 export default defineConfig({
@@ -97,16 +101,18 @@ export default defineConfig({
 		},
 		// The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). One worker: each spec
 		// boots a `vite dev`, and two at once race on the shared .svelte-kit output.
-		// COMPONENT_SHARD (1-4) picks one CI shard's specs; unset (locally, nightly) runs them all.
+		// COMPONENT_SHARD (1-5) picks one CI shard's specs; unset (locally, nightly) runs them all.
 		{
 			name: 'component',
 			testDir: './tests/component',
 			workers: 1,
-			...(componentShard === 4
-				? { testIgnore: COMPONENT_SHARDS }
-				: componentShard
-					? { testMatch: COMPONENT_SHARDS[componentShard - 1] }
-					: {})
+			...(componentShard === 5
+				? { testMatch: COMPONENT_APP_ROUTES }
+				: componentShard === 4
+					? { testIgnore: [...COMPONENT_SHARDS, COMPONENT_APP_ROUTES] }
+					: componentShard
+						? { testMatch: COMPONENT_SHARDS[componentShard - 1] }
+						: {})
 		},
 		{
 			name: 'shot',

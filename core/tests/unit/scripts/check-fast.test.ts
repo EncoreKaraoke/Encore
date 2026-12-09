@@ -13,7 +13,7 @@ const { changedFiles, deletedAndImporters, relatedTests, searchKeys } = await im
 /** A throwaway repo with `files` committed as the base, then `after`'s edits on top, uncommitted. */
 function inRepo(
 	files: Record<string, string>,
-	after: (put: (path: string, text?: string) => void, root: string) => void
+	after: (put: (path: string, text?: string) => void, root: string, git: (...args: string[]) => void) => void
 ) {
 	const root = mkdtempSync(join(tmpdir(), 'check-fast-'));
 	const put = (path: string, text = 'x') => {
@@ -32,7 +32,7 @@ function inRepo(
 		git('init', '-q');
 		git('add', '.');
 		git('commit', '-qm', 'base');
-		after(put, root);
+		after(put, root, git);
 	} catch (e) {
 		done();
 		throw e;
@@ -61,7 +61,9 @@ test('a deleted module selects the tests of the files that imported it at the me
 		{
 			'core/src/lib/gone.ts': 'export const g = 1;',
 			'core/src/lib/user.ts': "import { g } from '$lib/gone';",
-			'core/src/lib/other.ts': 'export const o = 2;'
+			'core/src/lib/other.ts': 'export const o = 2;',
+			// Names the path but imports nothing: not an importer.
+			'core/README.md': 'See src/lib/gone.ts.'
 		},
 		(_, root) => rmSync(join(root, 'core/src/lib/gone.ts'))
 	);
@@ -75,6 +77,22 @@ test('a deleted module selects the tests of the files that imported it at the me
 		expect(relatedTests(left, unit)).toEqual(['tests/unit/user.test.ts']);
 		// A deletion is not a change to format or lint.
 		expect(changedFiles('HEAD', repo.core)).toEqual([]);
+	} finally {
+		repo.done();
+	}
+});
+
+test("a moved module (git mv) counts its old path as deleted, so its old importers' tests run", () => {
+	const repo = inRepo(
+		{
+			'core/src/lib/old.ts': 'export const g = 1;',
+			'core/src/lib/user.ts': "import { g } from '$lib/old';"
+		},
+		(_, __, git) => git('mv', 'core/src/lib/old.ts', 'core/src/lib/new.ts')
+	);
+	try {
+		expect(deletedAndImporters('HEAD', repo.core)).toEqual(['src/lib/old.ts', 'src/lib/user.ts']);
+		expect(changedFiles('HEAD', repo.core)).toEqual(['src/lib/new.ts']);
 	} finally {
 		repo.done();
 	}

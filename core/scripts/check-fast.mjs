@@ -53,7 +53,9 @@ export function deletedAndImporters(base, core = CORE) {
 	const importers = r.stdout
 		.split('\n')
 		.filter(Boolean)
-		.map((l) => l.slice(mergeBase.length + 1));
+		.map((l) => l.slice(mergeBase.length + 1))
+		// Code and its tests import a module; a README or doc that names its path does not.
+		.filter((f) => CODE.test(f));
 	return [...new Set([...deleted, ...importers])].sort();
 }
 
