@@ -64,6 +64,20 @@ export interface PersonView {
 	sungTonight: number;
 }
 
+/** 03 D-41. No screen imports it yet; types.test.ts type-checks it through a probe file knip can't see.
+ *  @knipignore */
+export interface ScreenView {
+	id: string;
+	name: string;
+	main: boolean;
+	shows: 'all' | 'board' | 'words';
+	sync: 'ok' | 'behind' | 'syncing';
+	behindSec?: number;
+	status: 'ok' | 'reconnecting' | 'not-connected' | 'removed';
+	removedBy?: PersonView | null;
+	joinedAt: string;
+}
+
 /** A C15 tag on a song row or tile: icon + at most 18 characters. */
 export interface TagView {
 	label: string;
