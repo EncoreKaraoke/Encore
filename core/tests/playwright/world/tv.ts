@@ -904,7 +904,12 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 	// rAF loop asks for frames: that recalc is the animations ticking, not the page restyling, so it is not counted.
 	const work = steady.filter((e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name));
 	const why = steady.filter((e) => e.name.endsWith('InvalidationTracking'));
-	const causesOf = (i: number) => why.filter((w) => w.ts > (work[i - 1]?.ts ?? -Infinity) && w.ts <= work[i]!.ts);
+	// Chrome emits a style pass's invalidations inside the pass's own span (#4488), so a pass's causes run from the end
+	// of the pass before it to its own end. shortcut: the layout invalidations a style pass emits for the Layout after it
+	// are counted as the style pass's, so a Layout's own causes can read "none traced"; split them by event if a layout
+	// report ever needs its causes named.
+	const endOf = (e: TraceEvent | undefined) => (e ? e.ts + (e.dur ?? 0) : -Infinity);
+	const causesOf = (i: number) => why.filter((w) => w.ts > endOf(work[i - 1]) && w.ts <= endOf(work[i]));
 	const ticking = (i: number) =>
 		work[i]!.name !== 'Layout' &&
 		causesOf(i).length > 0 &&
