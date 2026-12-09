@@ -942,6 +942,14 @@ export class WorkerHub {
 			workerNotes(msg.warnings),
 			lanes
 		);
+		// A reconnect mid-job: the fresh count gives back the slots of jobs core still has on this worker, and the
+		// dispatch below runs before the worker's first heartbeat can say so (#4166). That heartbeat sets the real
+		// count, and ends the lease of any job a restarted worker no longer holds.
+		for (const job of this.#d.jobs.listByStatus('assigned', 'running'))
+			if (job.workerId === msg.workerId) this.#d.registry.claimSlot(msg.workerId, laneOf(job.jobType));
+		// Its "unknown action" refusals are forgotten: it may have been updated since (#4167). One still too old
+		// refuses again, and is added back.
+		for (const refusers of this.#unknownTo.values()) refusers.delete(msg.workerId);
 		// The saved row is A-07's record, not routing: a write that fails must not cost the worker its handshake.
 		try {
 			if (this.#d.savedWorkers?.seen(session, this.#d.now()) === false)
