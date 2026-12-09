@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { Now, RecapSong, RecapTotals, Song, Turn } from '$lib/party/types';
-import { cap, etaOf, myTonightOf, nextUpOf, parts, recapOf, state, type SungEntry } from '$lib/party/derive';
+import { cap, etaOf, etasOf, myTonightOf, nextUpOf, parts, recapOf, state, type SungEntry } from '$lib/party/derive';
 import { at } from '$test';
 
 // ENC-ST-001 (AR-07, AR-12, QA-15): every derivation equals the prototype's value at every party.js moment.
@@ -338,6 +338,22 @@ describe('etaOf', () => {
 		const now = { ...l.now!, positionSec: l.now!.durationSec };
 		expect(etaOf({ ...l, now }, 2, 0)).toBe(Math.ceil((231 + 216) / 60));
 		expect(etaOf({ ...l, now }, 2, 30_000)).toBe(Math.ceil((231 + 216 + 60) / 60));
+	});
+
+	test('etasOf gives etaOf for every place, on 500 random lines (#4244)', () => {
+		let seed = 4244;
+		const rand = () => (seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31) / 2 ** 31;
+		for (let run = 0; run < 500; run++) {
+			const n = Math.floor(rand() * 80);
+			const lineOrder = Array.from({ length: n }, (_, i) => `t${i}`);
+			// Fractional lengths, a turn whose song isn't in the catalogue, and a playhead past its song's end.
+			const songs = new Map(lineOrder.map((id) => [`s-${id}`, { durationSec: 60 + rand() * 300 }]));
+			const turns = new Map(lineOrder.map((id) => [id, { songId: rand() < 0.1 ? 'gone' : `s-${id}` }]));
+			const now = rand() < 0.2 ? null : { durationSec: rand() * 300, positionSec: rand() * 320 };
+			const intro = Math.floor(rand() * 20_000);
+			const line = { lineOrder, turns, songs, now };
+			expect(etasOf(line, intro)).toEqual(lineOrder.map((_, i) => etaOf(line, i, intro)));
+		}
 	});
 });
 
