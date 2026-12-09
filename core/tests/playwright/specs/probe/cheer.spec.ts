@@ -144,7 +144,8 @@ test.describe('previewed', () => {
 		await fay.context().setOffline(true);
 		await expect(fay.locator(RX).getByRole('button', { name: /^Clap for Zed/ })).toBeDisabled({ timeout: 6_000 });
 		await fay.keyboard.press('Escape');
-		await expect(fay.locator('[data-region="nowbar"]')).toContainText('Reconnecting…', { timeout: 6_000 });
+		// The banner says "Reconnecting…" now; the bar only keeps your place (#4080).
+		await expect(fay.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(fay.locator('[data-region="nowbar"]').getByRole('button', { name: /^Clap for/ })).toHaveCount(0);
 		await fay.context().setOffline(false);
 		await worker.stop();

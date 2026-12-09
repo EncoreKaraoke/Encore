@@ -121,6 +121,13 @@ describe('diffTv (D-21)', () => {
 		expect(diffTv(stageAt('playing', 18.26), stageAt('playing', 18.26, 5))).toEqual([]);
 	});
 
+	test('#4052: a restart reaches a TV whose last snapshot was the song at 0 (it came after the start)', () => {
+		const [prev, next] = [stageAt('playing', 0), stageAt('playing', 0, 3)];
+		expect(diffTv(prev, next)).toEqual([{ type: 'tv.now', now: next.now }]);
+		// Held at 0 is still no jump: a paused playhead at 0 projects to 0.
+		expect(diffTv(stageAt('paused', 0), stageAt('paused', 0, 3))).toEqual([]);
+	});
+
 	test('#2154: a seek moves tv.now, paused or playing, and a restart to 0 does', () => {
 		for (const [prev, next] of [
 			[stageAt('paused', 0.15), stageAt('paused', 33.95, 2)],

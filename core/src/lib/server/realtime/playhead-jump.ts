@@ -17,10 +17,13 @@ export const HELD_SEC = 0.05;
 const runs = (h: Head) => playheadRuns(h.state);
 
 /** Where `prev` would be at `next.positionAt` (the phones' and TV's `playheadSec`, uncapped: a Head has no length),
- *  or null for another turn or a playhead no report moved (the TV gone or stalled), which is no seek and no drift. */
+ *  or null for another turn or a playhead no report moved (the TV gone or stalled), which is no seek and no drift.
+ *  Except at 0: a restart writes the exact 0 (playhead-sync's zero fixed point), and a room that heard no broadcast
+ *  since its song began (a TV that came after the start) last saw 0 too, so a restart there is no jump without this
+ *  and the TV never rewinds (#4052). */
 function projected(prev: Head | null, next: Head | null): number | null {
 	if (!prev || !next || prev.turnId !== next.turnId) return null;
-	if (prev.positionSec === next.positionSec) return null;
+	if (prev.positionSec === next.positionSec && next.positionSec !== 0) return null;
 	return playheadSec({ ...prev, durationSec: 0 }, Date.parse(next.positionAt));
 }
 

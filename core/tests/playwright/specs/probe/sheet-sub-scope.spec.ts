@@ -35,8 +35,17 @@ test.describe('previewed', () => {
 		expect(await padOf(page, '[data-probe="sub"]')).toBe('0px 0px 0px 0px');
 		// The drawer's song card, the screen the leak indented.
 		await page.locator('[data-region="nowbar"]').getByRole('button').first().click();
-		const sub = page.locator('[data-region="song-card"] .sub');
-		await expect(sub.first()).toBeVisible();
+		const card = page.locator('[data-region="song-card"]');
+		await expect(card).toBeVisible();
+		// An empty room's card has no subtitle of its own since #4079 (only "Up next"), so it gets one, as G-29 did.
+		await card.evaluate((el) => {
+			if (el.querySelector('.sub')) return;
+			const p = document.createElement('p');
+			p.className = 'sub';
+			p.textContent = 'A card subtitle';
+			el.append(p);
+		});
+		await expect(card.locator('.sub').first()).toBeVisible();
 		await page.screenshot({ path: test.info().outputPath('drawer.png') });
 		expect(await padOf(page, '[data-region="song-card"] .sub')).toBe('0px 0px 0px 0px');
 	});

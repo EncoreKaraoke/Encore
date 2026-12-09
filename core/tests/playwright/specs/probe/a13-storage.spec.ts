@@ -7,6 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
+import { toastSaying } from '../../world/toast';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
@@ -101,7 +102,7 @@ test('A-13 §5: a clear that skips files in use says some couldn’t be cleared'
 	await page.goto('/admin/storage');
 	await clearRow(page).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: st.clear.yes }).click();
-	await expect(page.getByText(st.partial('0.1'), { exact: true })).toBeVisible();
+	await expect(toastSaying(page, st.partial('0.1'))).toBeVisible();
 });
 
 // At 320 × 640 at 130 % the four part rows stack (A-13 §3) and Clear space is about 100 px past one screen of scroll:
