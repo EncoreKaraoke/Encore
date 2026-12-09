@@ -720,7 +720,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		].map((k) => [k, { p320: G10_TWIN_STACK }])
 	),
 	'C-07 Auto, late': { p320: DOTS_WHOLE },
-	'G-05 Swapping a pick': { p390: DOTS_WHOLE },
+	'G-05 Swapping a pick': { p390: DOTS_WHOLE, p320: DOTS_WHOLE },
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },
@@ -838,6 +838,10 @@ const TV_KNOWN: Record<string, string> = {
 	'T-01 Scan to sing 2': 'EncoreUI-Assets#18 "Theo is singing" over T-01',
 	'T-01 Crowd': 'EncoreUI-Assets#18 "Anne-Marie is singing" over T-01',
 	'T-01 Someone joins': 'EncoreUI-Assets#18 "Theo is singing" over T-01',
+	// #4218's ruling: a line row's song that would show under 3 em leaves the row. The duet row "Alex & Anne-Marie"
+	// leaves Islands in the Stream that little room, so the app drops it; the prototype wraps it under the chip.
+	'T-02 Crowd': "#4218: a line row's song under 3 em leaves the row; the prototype wraps it under the duet chip",
+	'T-13 Crowd': "#4218: a line row's song under 3 em leaves the row; the prototype wraps it under the duet chip",
 	// The two-line duet sign leaves no room for the Then row at 1.0 by the spec's own sizes, so it folds (fitCol).
 	'T-03 Duet 2': "EncoreUI-Assets#15 the long-name duet's height check",
 	// At theo the people carry C-10's join times (Ruth 20:58), which the TV prototype's Who's here order disagrees with.
