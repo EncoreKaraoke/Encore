@@ -167,6 +167,15 @@ test('the overdraw table lists each screen and rate with its peak', () => {
 	expect(h.split('<h2>Overdraw per screen')[1]).toContain('<tr><td>T-02</td><td>6×</td><td class="n">1.4</td></tr>');
 });
 
+test('a trace Playwright lists on the test and on its result counts once (#4229)', () => {
+	const r = report([perf(60)]);
+	const t = r.suites[0]!.specs[0]!.tests[0]!;
+	t.results = [{ annotations: t.annotations } as never];
+	const out = run(r);
+	expect(out.out).toContain('tv-perf: pass, 1 trace(s) within budget');
+	expect(out.file('c.md').match(/\| t04\.perf\.ts singing at 6× \|/g)).toHaveLength(1);
+});
+
 test("the memory and latency tables list each night's numbers (#4229)", () => {
 	const mem = {
 		leg: 'memory',

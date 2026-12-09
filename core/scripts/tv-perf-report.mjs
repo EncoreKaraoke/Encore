@@ -62,8 +62,10 @@ function readReport(report) {
 		}
 		for (const t of spec.tests ?? []) {
 			const notes = [...(t.annotations ?? []), ...(t.results ?? []).flatMap((r) => r.annotations ?? [])];
+			// Playwright lists a test's annotations on the test and again on its result: each trace once.
 			const seen = new Set();
-			for (const a of notes.filter((n) => n.type === METRICS && !seen.has(n.description))) {
+			for (const a of notes) {
+				if (a.type !== METRICS || seen.has(a.description)) continue;
 				seen.add(a.description);
 				traces.push({ file: spec.file, title: spec.title, ...JSON.parse(a.description) });
 			}
