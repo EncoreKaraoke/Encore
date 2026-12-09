@@ -197,3 +197,27 @@ test('a reaction sends each phone only the cheers row, and its view keeps the ne
 	const deltas = frames.slice(after).filter((f) => f.t === 'delta');
 	expect(deltas.some((f) => f.d?.some((x) => x.type === 'cheers'))).toBe(false);
 });
+
+test('a reaction that finds an unpublished change sends each phone its own room, and the next op resends nothing', async () => {
+	const app = getApp();
+	emitNowPlaying(deps());
+	await Bun.sleep(400);
+	// A turn no publish carried yet: the reaction's broadcast is the first to find it, beside the cheers.
+	app.state.applyQueueOp({
+		op: 'line.add',
+		entry: { id: 'e6', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 3, addedAt: 3 }
+	});
+	const at = frames.length;
+	room.envelope(serverWs!, { t: 'cmd', opId: 'op-love', op: { op: 'react', turnId: 's1', kind: 'love' } }, deps());
+	const loved = await until(() =>
+		frames.slice(at).find((f) => f.t === 'delta' && f.d?.some((x) => x.type === 'cheers'))
+	);
+	const added = (f: Frame) => f.d?.some((x) => x.type === 'turn.upsert' && x.turn?.id === 'e6');
+	expect(loved && added(loved)).toBe(true);
+	// Were the phone's view only the old one with new cheers, it would lack e6, and the next op's delta would resend it.
+	const after = frames.length;
+	room.envelope(serverWs!, { t: 'cmd', opId: 'op-mv2', op: { op: 'line.move', turnId: 'e4', toIndex: 0 } }, deps());
+	await until(() => frames.find((f) => f.opId === 'op-mv2'));
+	await until(() => frames.slice(after).find((f) => f.t === 'delta' && f.d?.some((x) => x.type === 'turn.upsert')));
+	expect(frames.slice(after).some((f) => f.t === 'delta' && added(f))).toBe(false);
+});
