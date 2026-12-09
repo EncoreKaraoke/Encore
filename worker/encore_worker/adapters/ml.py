@@ -14,7 +14,7 @@ import time
 import zipfile
 from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import Future
+from concurrent.futures import CancelledError, Future
 from dataclasses import dataclass, field
 from typing import Any, cast
 from urllib.parse import urlparse
@@ -270,6 +270,7 @@ def clear_cache() -> None:
     _MODELS.clear()
     _EMISSIONS.clear()
     _PASSES.clear()
+    # Forgets pending prefetches without stopping them: a running pass finishes and its matrix is dropped.
     with _PREFETCH_LOCK:
         _PREFETCH.clear()
     with _AUDIO_16K_LOCK:
@@ -804,10 +805,19 @@ class WhisperXAligner:
         def run() -> None:
             try:
                 future.set_result(self._run_passes(audio_path, language))
-            except BaseException as failed:  # noqa: BLE001 - handed to the claiming call, which reruns
+            except Exception as failed:  # noqa: BLE001 - handed to the claiming call, which reruns
                 future.set_exception(failed)
+            finally:
+                if not future.done():  # a BaseException left it unset: the claim must not wait forever
+                    future.cancel()
 
-        threading.Thread(target=run, name="emission-prefetch", daemon=True).start()
+        try:
+            threading.Thread(target=run, name="emission-prefetch", daemon=True).start()
+        except Exception:  # noqa: BLE001 - e.g. "can't start new thread": no prefetch, the claim runs the pass
+            with _PREFETCH_LOCK:
+                if _PREFETCH.get(key) is future:
+                    del _PREFETCH[key]
+            future.cancel()
 
     def _claim_prefetch(self, audio_path: str, language: str) -> Emissions | None:
         """The matrix `prefetch` started for this audio, waited for; None when there is none or it failed."""
@@ -820,7 +830,7 @@ class WhisperXAligner:
             return None
         try:
             return future.result()
-        except Exception:  # noqa: BLE001 - the caller's own pass reruns it and raises the typed fault
+        except (Exception, CancelledError):  # noqa: BLE001 - the caller's own pass reruns it, typed fault and all
             return None
 
     def _run_passes(

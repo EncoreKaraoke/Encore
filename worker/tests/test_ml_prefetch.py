@@ -4,6 +4,7 @@ and claimed by the `emissions` call that wants it (#4433). The stand-in model an
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,10 @@ LOADED = ("cpu", "align:en:default")
 def _clean() -> Any:
     ml.clear_cache()
     yield
+    # No pass may outlive its test: torch threads still running at interpreter exit abort the process.
+    for thread in [t for t in threading.enumerate() if t.name == "emission-prefetch"]:
+        thread.join(timeout=60)
+        assert not thread.is_alive(), "a prefetch pass outlived its test"
     ml.clear_cache()
 
 
@@ -101,6 +106,21 @@ def test_a_failed_prefetch_is_run_again_by_emissions(tmp_path: Path, monkeypatch
     with pytest.raises(InfraFault):
         pending.result(timeout=30)
     assert aligner.emissions(path, "en").frames == -(-40 * ml._EMISSION_SAMPLE_RATE // ml._FRAME_HOP_SAMPLES)
+
+
+def test_a_prefetch_thread_that_cannot_start_leaves_nothing_to_wait_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = _LocalModel()
+    aligner, path = _rigged(tmp_path, monkeypatch, model)
+
+    def refuse(_thread: Any) -> None:
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(threading.Thread, "start", refuse)
+    aligner.prefetch(path, "en")
+    assert not ml._PREFETCH, "no pending entry for emissions to wait on"
+    assert aligner.emissions(path, "en").frames and model.fed, "emissions ran the pass itself"
 
 
 def test_unclaimed_prefetches_are_bounded_like_the_matrices(
