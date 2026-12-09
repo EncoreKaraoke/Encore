@@ -295,9 +295,13 @@ export async function startMdns(opts: {
 	socket?: (o: SocketOptions) => MulticastDns;
 	/** A test's clock for the error backoff. */
 	now?: () => number;
+	/** A test's speed-up: how long each wait (a probe, an announcement, a backoff, in ms) really takes. */
+	wait?: (ms: number) => number;
 }): Promise<{ stop: () => Promise<void>; recheck: () => Promise<void> } | null> {
 	if (!mdnsConfig(opts.env).enabled) return null;
 	const now = opts.now ?? Date.now;
+	const real = opts.wait ?? ((ms: number) => ms);
+	const pause = (ms: number) => sleep(real(ms));
 	const ifaces = opts.interfaces ?? networkInterfaces;
 	const read = (): Link | null => mdnsLinks(opts.hostname, opts.primary(), ifaces())[0] ?? null;
 	const first = read();
@@ -329,7 +333,7 @@ export async function startMdns(opts: {
 	const say = (s: MulticastDns, packet: MdnsPacket) =>
 		Promise.race([
 			new Promise<boolean>((done) => s.send(packet, undefined, (e?: Error | null) => done(!e))),
-			sleep(WAIT_MS).then(() => false)
+			pause(WAIT_MS).then(() => false)
 		]);
 	const announcement = (l: Link, ttl?: number): MdnsPacket => ({
 		type: 'response',
@@ -375,7 +379,7 @@ export async function startMdns(opts: {
 		lastError = now();
 		const wait = Math.min(WAIT_MS * 2 ** errors++, RECHECK_MS);
 		console.warn(`[mdns] socket error (${e.message}): joining again in ${wait / 1000} s`);
-		void leave().then(() => setTimeout(() => void recheck(), wait).unref?.());
+		void leave().then(() => setTimeout(() => void recheck(), real(wait)).unref?.());
 	};
 	const guard =
 		<A extends unknown[]>(fn: (...a: A) => void) =>
@@ -457,10 +461,10 @@ export async function startMdns(opts: {
 		while (n <= MAX_TRIES) {
 			claim = claimFor(candidate(label, n), opts.port);
 			conflict = lost = false;
-			await sleep(Math.random() * PROBE_MS);
+			await pause(Math.random() * PROBE_MS);
 			for (let i = 0; i < 3 && !conflict && !lost && mine() && phase === 'probing'; i++) {
 				s.send(probePacket(claim, links()));
-				await sleep(PROBE_MS);
+				await pause(PROBE_MS);
 			}
 			if (!mine() || phase !== 'probing') return;
 			if (conflict) {
@@ -468,7 +472,7 @@ export async function startMdns(opts: {
 				continue;
 			}
 			if (lost) {
-				await sleep(WAIT_MS);
+				await pause(WAIT_MS);
 				continue;
 			}
 			phase = 'live';
@@ -476,7 +480,7 @@ export async function startMdns(opts: {
 			// The name is typed only while it still resolves to an address this box holds, between checks too.
 			setLive({ host: claim.host, addresses: () => (link && read()?.v4 === link.v4 ? [link.v4] : []) });
 			console.log(`[core] mDNS: http://${claim.host}:${opts.port} (ENCORE_MDNS=0 turns it off)`);
-			await sleep(WAIT_MS);
+			await pause(WAIT_MS);
 			if (mine() && phase === 'live') void say(s, announcement(link!));
 			return;
 		}
