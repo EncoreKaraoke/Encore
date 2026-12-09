@@ -396,6 +396,8 @@ const STRIP_NEXT_NAME =
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
+const ADMIN_PILL =
+	"#4203: the status pill's lines are DotLines, so on a phone they wrap only between items, where the prototype's wrap mid-item; here the pill is a line taller or shorter";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
 // The seed sends the prototype's line (#3632), but D-29's POST takes no time, and its kinds are the phone's labels.
 const A12_REPORT =
@@ -530,6 +532,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
+	'A-07 first run': { p390: ADMIN_PILL },
+	'A-08 GPU worker with 2 overrides': { p320: ADMIN_PILL },
 	'A-09 default': { p390: A09_MODEL_ROW },
 	'A-17 default': { p390: A17_ORDER, w1280: A17_ORDER },
 	'A-17 with a host:': { p390: A17_ORDER, w1280: A17_ORDER },
