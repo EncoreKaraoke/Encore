@@ -40,7 +40,7 @@
 	import { songWash } from './behind';
 	import { flourish, sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
-	import { anyOn, extraMounts, extraOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
+	import { anyOn, blame, extraMounts, extraOn, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { Component } from 'svelte';
@@ -332,15 +332,13 @@
 			from ??= at;
 			if (at - from < SETTLE_MS) return;
 			frames.add(at, ms);
-			const v = frames.verdict();
-			if (!v) return;
-			// A verdict with no extra to blame (a burst extra between bursts) is spent too, so an old slow frame is
-			// never pinned on the next burst.
-			frames.clear();
-			const key = nextOff(untrack(() => tv?.extras ?? {}));
-			if (!key) return;
-			turnOff(key);
-			send({ type: 'tv:extra-off', key, ...v });
+			const b = blame(
+				frames,
+				untrack(() => tv?.extras ?? {})
+			);
+			if (!b) return;
+			turnOff(b.key);
+			send({ type: 'tv:extra-off', key: b.key, ...b.verdict });
 		});
 		return () => sampleFrames(null);
 	});

@@ -1,7 +1,16 @@
 // ENC-TVX-002 (D-48, TV-66, AR-48): the TV's rolling 10 s frame window and which extra goes first.
 import { afterEach, expect, test } from 'bun:test';
 import { FrameWindow, WINDOW_MS } from '$lib/tv/frame-guard';
-import { anyOn, drawing, extraOn, nextOff, resetExtrasGuard, seeMap, turnOff } from '$lib/tv/extras-guard.svelte';
+import {
+	anyOn,
+	blame,
+	drawing,
+	extraOn,
+	nextOff,
+	resetExtrasGuard,
+	seeMap,
+	turnOff
+} from '$lib/tv/extras-guard.svelte';
 
 /** `n` frames of `ms` each, ending at `from + i * ms`. */
 function feed(w: FrameWindow, n: number, ms: number, from = 0): number {
@@ -73,4 +82,27 @@ test('a burst extra (a flicker, a fade) is blamed only while it draws; a mounted
 	expect(nextOff({ 'phase-crossfade': true })).toBe('phase-crossfade');
 	fading();
 	expect(nextOff({ 'phase-crossfade': true })).toBeNull();
+});
+
+test('blame: glow-flicker alone and idle gets nothing, and still nothing once a draw starts (the verdict was spent)', () => {
+	const map = { 'glow-flicker': true };
+	seeMap(map);
+	const w = new FrameWindow();
+	w.add(60, 60);
+	expect(blame(w, map)).toBeNull();
+	const stop = drawing('glow-flicker');
+	expect(blame(w, map)).toBeNull();
+	stop();
+});
+
+test('blame: beat-visualizer on gets blamed, with the verdict, and the window clears', () => {
+	const map = { 'beat-visualizer': true };
+	seeMap(map);
+	const w = new FrameWindow();
+	w.add(60, 60);
+	expect(blame(w, map)).toEqual({
+		key: 'beat-visualizer',
+		verdict: { reason: 'long-frames', medianFps: expect.any(Number), longFrames: 1 }
+	});
+	expect(w.verdict()).toBeNull();
 });

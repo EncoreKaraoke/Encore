@@ -3,6 +3,7 @@
 // and until a reload or the admin's switch turns it on again. Screens read an extra through `extraOn`.
 import { SvelteSet, createSubscriber } from 'svelte/reactivity';
 import type { TvExtraKey, TvExtrasMap } from '$lib/contract';
+import type { FrameVerdict, FrameWindow } from './frame-guard';
 
 /** This session's own auto-offs. */
 const off = new SvelteSet<TvExtraKey>();
@@ -52,6 +53,16 @@ export function drawing(key: TvExtraKey): () => void {
 export function nextOff(map: TvExtrasMap): TvExtraKey | null {
 	const on = (k: TvExtraKey) => extraOn(map, k) && (!BURSTS.has(k) || (drawingNow.get(k) ?? 0) > 0);
 	return order.findLast(on) ?? (Object.keys(map) as TvExtraKey[]).find(on) ?? null;
+}
+
+/** D-48: the frame guard's step after a frame lands. Any verdict is spent (the window clears), blamed or not, so an
+ *  old slow frame is never pinned on the next burst; the extra to turn off comes with it, if one is to blame. */
+export function blame(frames: FrameWindow, map: TvExtrasMap): { key: TvExtraKey; verdict: FrameVerdict } | null {
+	const verdict = frames.verdict();
+	if (!verdict) return null;
+	frames.clear();
+	const key = nextOff(map);
+	return key ? { key, verdict } : null;
 }
 
 let mounts = 0;
