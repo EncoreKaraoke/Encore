@@ -21,6 +21,7 @@ import { openBrowseFromHome, openLine, isJoined, transportTap } from '../../worl
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { adminGet, TEST_HOST_KEY } from '../../world/core';
+import { en } from '$lib/copy/en';
 
 // A real multi-character term: the remote does not search on a single character, so 'a' returns nothing and looks
 // exactly like a broken UI.
@@ -213,18 +214,11 @@ test('two guests join in isolated sessions', async ({ world }) => {
 	]);
 });
 
-test('a wheel hue survives the round trip instead of collapsing to a preset', async ({ world }) => {
-	// `End` is the far end of the ring — a colour the default never lands on, and not one of the eight presets.
+test('a picked colour slot survives the round trip instead of collapsing to the default', async ({ world }) => {
+	// `End` is the last of C7's slots (D-27), one the default never lands on. The singer carries a slot, not a hex.
 	const ada = await world.openPhone('Ada', { stop: 'End' });
-	const me = (await (await ada.request.get('/api/me')).json()) as { singer?: { color?: string } };
-	const colour = me.singer?.color ?? '';
-
-	expect(
-		colour,
-		`the server returned ${colour || '(nothing)'} for a hue picked off the wheel — #7c5cff would mean the old ` +
-			`allowlist is back`
-	).toMatch(/^#[0-9a-f]{6}$/);
-	expect(colour, 'the wheel hue collapsed to the default preset').not.toBe('#7c5cff');
+	const me = (await (await ada.request.get('/api/me')).json()) as { singer?: { slot?: number } };
+	expect(me.singer?.slot, 'the server kept a different slot than the one picked').toBe(en.join.colour.names.length);
 });
 
 // The two TV tests read the new TV (preview). The attract test above still reads the old one: it is a delete

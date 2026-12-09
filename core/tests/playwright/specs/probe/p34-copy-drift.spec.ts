@@ -13,6 +13,11 @@ import { sendPlayerCommand } from './audio-probe-support';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { writeFileSync } from 'node:fs';
+import { DEMO_LIBRARY } from '../../world/seed';
+
+// The 60 s songs the header names, as long as the fake worker's stems: no playhead runs past a song's length (#3982),
+// so on the seeded 8 s songs the seek to 44 s held at 8 and the first song never reached its natural end in time.
+test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: 60 })), { scope: 'test' }] });
 
 type Marks = {
 	lines: [at: number, text: string][];

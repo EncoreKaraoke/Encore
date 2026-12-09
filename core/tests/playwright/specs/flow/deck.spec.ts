@@ -99,8 +99,9 @@ test('G-18 R10: On deck has the Now bar and the tabs under it, with Clap for Get
 		]);
 		expect(leave!.y + leave!.height).toBeLessThanOrEqual(top!.y + 1);
 	});
-	// In the line, the pill opens the drawer on the line (G-18 §5), which /turn has as its own page.
-	await bar.getByRole('button', { name: /You're next/ }).click();
+	// In the line, the pill opens the drawer on the line (G-18 §5), which /turn has as its own page. Over On deck it
+	// names the song on stage, not You're next: the screen above says that (R5-26, #3740).
+	await bar.getByRole('button', { name: /^Priya \+ Mina · Shallow\..*Open the line$/ }).click();
 	await expect(page).toHaveURL(/\/line$/);
 });
 
