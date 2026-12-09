@@ -80,6 +80,8 @@
 	const paused = $derived(now?.state === 'paused');
 	const frac = $derived(now ? progressFraction(elapsedSec, now.durationSec) : null);
 	const singer = $derived(now?.singer.firstName ?? '');
+	// A song with no artist (an untagged file) is just the names, never "Zed ·".
+	const byline = $derived(now?.song.artist ? d.byline(names, now.song.artist) : names);
 
 	// The compact card's Clap keeps the accordion's cooldown rule.
 	const cooldown = useCheerCooldown();
@@ -128,8 +130,11 @@
 							data-for-room
 						/>{/if}
 				</h3>
-				<!-- A song with no artist (an untagged file) is just the names, never "Zed ·". -->
-				<p><DotLine text={now.song.artist ? d.byline(names, now.song.artist) : names} /></p>
+				<!-- Compact, the byline is one line cut with "…", which never wraps: plain text, since DotLine's clipped,
+				  unbreakable items would cut it with no ellipsis. -->
+				<p>
+					{#if compact}{byline}{:else}<DotLine text={byline} />{/if}
+				</p>
 			</div>
 			{#if compact}
 				{#if !mine && reactions !== 'off'}
