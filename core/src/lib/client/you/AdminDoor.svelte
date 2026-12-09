@@ -12,7 +12,7 @@
 
 	let { open }: { open: boolean } = $props();
 	const h = t.you.help;
-	const who = $derived(t.box.adminWho(party.room?.boxAdmin?.firstName));
+	const name = $derived(party.room?.boxAdmin?.firstName);
 </script>
 
 <ResponsiveSheet
@@ -23,11 +23,13 @@
 	onclose={closeOverlay}
 	footer={doorFoot}
 >
-	<div class="door">
-		<Host aria-hidden="true" />
-		<h3>{h.adminFor(who)}</h3>
-		<p>{h.adminBody}</p>
-	</div>
+	<!-- The title says whose door it is and the key question says a key is needed, so the block adds only the name. -->
+	{#if name}
+		<div class="door">
+			<Host aria-hidden="true" />
+			<h3>{h.adminFor(name)}</h3>
+		</div>
+	{/if}
 	<details class="key">
 		<summary>{h.keyQ}</summary>
 		<ol>
@@ -61,16 +63,12 @@
 		height: var(--enc-size-avatar-lg);
 		color: var(--enc-color-accent-cheer);
 	}
-	.door h3,
-	.door p {
-		margin: 0;
-	}
 	.door h3 {
+		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
 	}
-	.door p,
 	.key ol {
 		color: var(--enc-color-text-secondary);
 	}
