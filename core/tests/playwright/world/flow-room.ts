@@ -147,6 +147,10 @@ const STAND_INS: Record<string, string> = {
 	// Failure paths (ENC-QA-023): /turn's failed screen, S-10 over a (client) page, and the parts #3298 names too.
 	'G-25': '[data-turn-screen="failed"]',
 	'S-10': '[data-region="cantmake"]',
+	// Shared states that are parts over another screen's page (#4471): the banner, the skeletons, the confirm.
+	'S-01': '[data-region="conn-banner"]',
+	'S-04': '[data-skeleton]',
+	'S-06': '[data-region="confirm"]',
 	'H-04': '[data-screen="C-01"] [data-region="checks"]',
 	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
 	// Flows 09 to 11 (ENC-QA-014). Room settings' first run (its next step), the drawer's room controls, and the host
