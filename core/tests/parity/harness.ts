@@ -366,7 +366,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
 	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.
-	// The door's title is the row's label too ("The box's admin").
+	// The door's title is the row's label too ("The box's admin"). The door says each thing once (#4121): its lock card
+	// is "For Ruth" with no "It needs the admin key." line, and its help asks for the admin link (#4130).
 	'G-36': {
 		proto: ['details.detr:first-child .tx > b', 'a.setr[data-go="admin"] .tx > b', '.sheet .sh h2'],
 		app: [
@@ -374,7 +375,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-row="admin"] .tx > b',
 			'[data-region="admin-door"] .head .title'
 		],
-		protoDrop: ['.setcard > div.setr .val:not(.code)'],
+		protoCopy: [
+			['.lockp h3', "For Ruth, the box's admin", 'For Ruth'],
+			['details.how summary', "Where's my admin key?", "Where's my admin link?"]
+		],
+		protoDrop: ['.setcard > div.setr .val:not(.code)', '.lockp p.muted'],
 		appDrop: ['[data-row="version"] .val']
 	},
 	// G-16 and G-17: the playlist under the sheet is G-13's, whose own pairs compare it; the sheet, portalled out of the
