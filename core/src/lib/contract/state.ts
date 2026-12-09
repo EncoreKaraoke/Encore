@@ -101,6 +101,9 @@ export interface Now {
 	positionSec: number;
 	/** Server time anchor for `positionSec`. */
 	positionAt: string;
+	/** The rev of the playhead's last move (`AuthoritativeState.headRev`): the TV sends it back on each report, so core
+	 *  can drop a report the TV sent before that move reached it (#4207). Absent from a fixture's `now`. */
+	headRev?: number;
 	durationSec: number;
 	pausedBy?: PersonRef;
 	keyShift: number;

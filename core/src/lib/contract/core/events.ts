@@ -158,7 +158,8 @@ export const SKIP_NOTICE_MS = 4000;
 
 export type ClientEvent =
 	| { type: 'queue:command'; command: ClientCommand }
-	| { type: 'tv:telemetry'; positionSec: number; status: string; entryId?: string }
+	// `headRev`: the `Now.headRev` the TV played under when it measured (#4207).
+	| { type: 'tv:telemetry'; positionSec: number; status: string; entryId?: string; headRev?: number }
 	// "Make this the TV": the sending screen takes the room's seat.
 	| { type: 'tv:claim' }
 	// A copy timing its offset to core's clock; `t0` is echoed back in `tv:pong`.

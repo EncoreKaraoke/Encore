@@ -178,7 +178,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	});
 
 	const report = (status: string) =>
-		hooks.send(telemetryFrame(status, now ? { id: now.turnId } : null, clock.songSec()));
+		hooks.send(telemetryFrame(status, now ? { id: now.turnId, headRev: now.headRev } : null, clock.songSec()));
 
 	function setSlow(on: boolean): void {
 		if (on !== slow) hooks.onSlow((slow = on));

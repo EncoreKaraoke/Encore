@@ -49,6 +49,8 @@ export class AuthoritativeState {
 	#lastAddedAt = 0;
 	// See `positionAt`.
 	#positionAt: number | null = null;
+	// See `headRev`.
+	#headRev = 0;
 
 	/** `orderingOf` is a GETTER, not a value: the room's ordering algorithm is a setting that can change mid-party, and the sing-history it may read changes every time a song starts. Reading it per mutation means nothing has to be re-wired when either moves. Defaults to `{}` — fair rotation — so a caller with no settings to hand (tests, a boot path) gets the pre-setting behaviour. */
 	constructor(
@@ -87,6 +89,12 @@ export class AuthoritativeState {
 	 *  not that old position as of the redial, which pulled its audio back by the gap (#4191). Saved with the position, so a restart keeps it too (#4192). */
 	get positionAt(): number | null {
 		return this.#positionAt;
+	}
+	/** The rev of the playhead's last move (a seek, a pause or play, a new song or intro). The TV echoes the one it
+	 *  played under on each report (`Now.headRev`), so a report it sent before a move reached it is told from one sent
+	 *  after (#4207). Memory only, like `rev`: a restart starts both again, and a TV's older echo then reads as current. */
+	get headRev(): number {
+		return this.#headRev;
 	}
 
 	/** Seed from durable storage on boot (does NOT bump rev or schedule a flush). */
@@ -175,9 +183,11 @@ export class AuthoritativeState {
 		) as Partial<PlaybackState>;
 		if ('currentEntryId' in defined && defined.currentEntryId !== this.#playback.currentEntryId) this.#stageTurns++;
 		// The playhead moved, or stopped or started running: what it reads is true now, not at the TV's last report.
-		if (MOVES_PLAYHEAD.some((k) => k in defined)) this.#positionAt = null;
+		const moved = MOVES_PLAYHEAD.some((k) => k in defined);
+		if (moved) this.#positionAt = null;
 		this.#playback = { ...this.#playback, ...defined };
 		this.#rev++;
+		if (moved) this.#headRev = this.#rev;
 		this.#scheduleFlush();
 		return { rev: this.#rev, playback: this.playback };
 	}
