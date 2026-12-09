@@ -176,6 +176,12 @@
 		top: 3cqi;
 		right: 3cqi;
 	}
+	/* Next takes the row the code leaves, not a fixed share, so a short name is whole at 320 (#4177); a long one
+	   still truncates. */
+	.next {
+		max-width: none;
+		min-width: 0;
+	}
 	/* The code never shrinks in the row; Next gives way (its name truncates). */
 	.qr {
 		flex: none;

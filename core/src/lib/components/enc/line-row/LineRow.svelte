@@ -584,13 +584,17 @@
 	}
 	.fix {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--enc-space-2xs);
 		width: 100%;
 		padding: 0 0 var(--enc-space-3xs) calc(var(--enc-size-avatar) + var(--enc-space-sm));
 	}
+	/* A label never breaks: where the pair is wider than the row (320), Pick another drops whole under Try again
+	   (#4178). */
 	.fixbtn {
 		min-height: var(--enc-size-tap-min);
 		padding: 0 var(--enc-space-md);
+		white-space: nowrap;
 		border-radius: var(--enc-radius-pill);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		background: var(--enc-color-surface-raised);
