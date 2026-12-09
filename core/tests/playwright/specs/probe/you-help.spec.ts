@@ -108,7 +108,9 @@ test.describe('previewed', () => {
 		await expect(page.locator(DOOR)).toBeVisible();
 		// #4115: the title says whose door it is once; nothing under it repeats it or the key question.
 		await expect(page.locator(DOOR).getByText(/the box's admin/i)).toHaveCount(1);
-		await expect(page.locator(DOOR).getByText(/admin key/i)).toHaveCount(1);
+		await expect(page.locator(DOOR).getByText(h.keyQ)).toHaveCount(1);
+		// The question names what the answer hands over: the box's Admin link.
+		expect(h.keyQ).toMatch(/admin link/i);
 		await expect(page).toHaveURL(/\/you\/help$/);
 		await page.goBack();
 		await expect(page.locator(DOOR)).toHaveCount(0);
