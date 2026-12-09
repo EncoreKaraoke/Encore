@@ -1,5 +1,5 @@
 // Create singer -> token set -> resolve from cookie.
-import { test, expect } from 'bun:test';
+import { test, expect, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { lyricsReports, nights, performances, playlists, queueEntries } from '$lib/server/db/schema';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -150,4 +150,19 @@ test('pruneIdleGuests keeps a 120-day guest named only by a lyrics report or a k
 	db.insert(nights).values({ id: 'n1', roomId: ROOM, startedAt: at, endedAt: at, endedBySingerId: ender.id }).run();
 	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
 	for (const s of [reporter, ender]) expect(r.byId(s.id)?.id).toBe(s.id);
+});
+
+// #4246: every phone reaction reads its singer, and Drizzle built and prepared that select each time: about a tenth
+// of a song's CPU with 30 phones cheering. One statement, still reading the row as it is now.
+test('byId builds its query once, and still sees a rename and an unknown id', () => {
+	const db = migratedDb();
+	const r = new SingerRepository(db);
+	const maya = r.create('Maya', 3, 1_700_000_000_000, ROOM);
+	expect(r.byId(maya.id)?.displayName).toBe('Maya');
+	const select = spyOn(db, 'select');
+	r.updateProfile(maya.id, 'Maya R', 4);
+	expect(r.byId(maya.id)).toMatchObject({ displayName: 'Maya R', slot: 4 });
+	expect(r.byId('nobody')).toBeNull();
+	for (let i = 0; i < 5; i++) r.byId(maya.id);
+	expect(select, 'no query built again').not.toHaveBeenCalled();
 });
