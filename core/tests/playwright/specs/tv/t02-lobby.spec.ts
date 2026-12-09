@@ -61,13 +61,13 @@ const clipped = (page: Page) =>
 		})
 	);
 
-/** #4218: the Loudest count ("9 cheers") is one line of text and wholly inside its card: never parted, never cut. The
- *  count is a flex item (one block box), so its text's own line boxes are read through a Range. */
+/** #4218: the Loudest count ("- 9 cheers") is one line of text and wholly inside its card: never parted, never cut.
+ *  The count is a flex item (one block box), so its text's line boxes are read through a Range, one top per line. */
 const countWhole = (fact: import('@playwright/test').Locator) =>
 	fact.locator('.count').evaluate((e) => {
 		const r = document.createRange();
 		r.selectNodeContents(e);
-		const lines = r.getClientRects().length;
+		const lines = new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size;
 		const card = e.closest('[data-ticker]')!.getBoundingClientRect();
 		const box = e.getBoundingClientRect();
 		if (lines !== 1) return `the count is ${lines} lines`;
