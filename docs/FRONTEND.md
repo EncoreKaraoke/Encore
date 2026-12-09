@@ -3137,7 +3137,9 @@ open duet.
 - **The ticker** (Rotator b, R4C-06, #3855) is the server's `tvTickerOf`: the loudest song so far (D-17's recap), the
   newest person in (with more than one here) and the last song unless skipped; a fact with no data is not sent. It
   sits in the left column at peak and with nobody next, and takes the ideas' place at last call.
-- shortcut: room notices are the server's live queue, so `T-02/notice` isn't a fixture yet.
+- **Room notices** take the Who's here row, except the host's own notices the host chip already says (that they are
+  host, a lock it lists; #4447). `T-02/notice` holds two such notices, so its row stays Who's here; `T-02/notices`
+  adds a song taken out and a newcomer, so one holds the row with "+ 1 more", which wraps under it when it doesn't fit.
 
 ### TV component variants (ENC-TVF-008)
 
