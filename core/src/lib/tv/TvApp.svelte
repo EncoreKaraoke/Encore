@@ -46,7 +46,8 @@
 	import { loadExtra } from './extras-load';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { Component } from 'svelte';
-	import type { Phase } from '$lib/contract';
+	import type { Phase, TvSnapshot } from '$lib/contract';
+	import { durations } from '$lib/design/tokens';
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */
 	const BACK_MS = 2_000;
@@ -212,11 +213,54 @@
 		if (Number.isFinite(next)) return tvClock.holdUntil(next, () => (clock = Date.now()));
 	});
 
+	// SHARED §9 (#3857): between screens the old scene powers down (240 ms), then the new one flickers on (1.2 s);
+	// reduced motion swaps. The old one keeps the snapshot and band it had while it goes, so nothing in it moves, and
+	// the band's inset lands with the new scene (no layout shift). T-07 comes and goes at once (it flickers itself).
+	let shown = $state<typeof screen>(null);
+	// The scene's two attributes (see the CSS): `out` stays once set, and `entering`, after it in the cascade, wins
+	// until the next change drops it, so the power-down runs again.
+	let out = $state(false);
+	let entering = $state(false);
+	// T-06's space under a band follows the band, except while a scene powers down: then it lands or goes with the
+	// new scene, so the one going never moves.
+	let bandSpace = $state(false);
+	const instant = (from: typeof screen, to: typeof screen) =>
+		!from || !to || reduced.current || from === 'T-07' || to === 'T-07';
+	// The screen on show: the new one at once when the change is a swap, so no frame shows the old one or none.
+	const display = $derived(instant(shown, screen) ? screen : shown);
+	const leaving = $derived(display !== screen);
+	// What the screen on show last had, so the one going keeps its own snapshot (T-04 never sees the next turn) and
+	// band. Raw, read only while one goes; kept only while motion is allowed.
+	let settled = $state.raw<{ tv: TvSnapshot | null; band: string | undefined }>({ tv: null, band: undefined });
+	$effect.pre(() => {
+		if (tv && !reduced.current && !leaving) settled = { tv: $state.snapshot(tv) as TvSnapshot, band: band?.kind };
+	});
+	$effect(() => {
+		const to = screen;
+		const from = untrack(() => shown);
+		// Back before the swap (A, B, A): the scene that was going comes back on, never left powered down.
+		if (to === from) {
+			if (untrack(() => out && !entering)) entering = true;
+			return;
+		}
+		if (instant(from, to)) {
+			[shown, out, entering, bandSpace] = [to, false, false, untrack(() => !!band)];
+			return;
+		}
+		[out, entering] = [true, false];
+		const t = setTimeout(() => ([shown, entering, bandSpace] = [screen, true, !!band]), durations['power-down']);
+		return () => clearTimeout(t);
+	});
+	$effect(() => {
+		if (!leaving) bandSpace = !!band;
+	});
+	const view = $derived(leaving ? (settled.tv ?? tv) : tv);
+
 	// TVS-30: the one focus rule, on the scene, following whichever screen is up.
 	let scene = $state<HTMLElement | null>(null);
 	$effect(() => {
 		if (!scene) return;
-		return mountFocus(document, scene, () => focusPlanOf(screen));
+		return mountFocus(document, scene, () => focusPlanOf(display));
 	});
 
 	// TV-35: the page's one AudioContext, made on first use. T-08 plays the test tone through it on entry, and again
@@ -398,47 +442,50 @@
 		<main
 			bind:this={scene}
 			class="scene"
-			data-band={band ? band.kind : undefined}
-			data-screen={screen}
-			data-scene={tv.scene}
+			data-band={leaving ? settled.band : band?.kind}
+			data-band-space={bandSpace ? '' : undefined}
+			data-screen={display}
+			data-scene={view?.scene}
+			data-power-down={out ? '' : undefined}
+			data-entering={entering ? '' : undefined}
 			data-shell={shell}
 			data-connection={party.connection}
 		>
-			{#if screen === 'T-01'}
-				<T01Attract tv={tv} />
-			{:else if screen === 'T-02' || (isLazy(screen) && !screens.in)}
+			{#if display === 'T-01'}
+				<T01Attract tv={view!} />
+			{:else if display === 'T-02' || (isLazy(display) && !screens.in)}
 				<!-- #3799: the lobby also stands in for a lazy screen (`screens-load.svelte.ts`) until its chunk is in. -->
-				<T02Lobby tv={tv} />
-			{:else if screen === 'T-16'}
-				{#if screens.in}<screens.in.T16Offline tv={tv} />{/if}
-			{:else if screen === 'T-15'}
-				{#if screens.in}<screens.in.T15ShutOut tv={tv} />{/if}
-			{:else if screen === 'T-11'}
-				{#if screens.in}<screens.in.T11SoFar tv={tv} />{/if}
-			{:else if screen === 'T-03'}
-				{#if screens.in}<screens.in.T03Intro tv={tv} quiet={!main} />{/if}
-			{:else if screen === 'T-05'}
-				{#if screens.in}<screens.in.T05Making tv={tv} />{/if}
-			{:else if screen === 'T-08'}
-				{#if screens.in}<screens.in.T08Test tv={tv} tone={tone} />{/if}
-			{:else if screen === 'T-09'}
-				{#if screens.in}<screens.in.T09Phase tv={tv} />{/if}
-			{:else if screen === 'T-10'}
-				{#if screens.in}<screens.in.T10Featured tv={tv} />{/if}
-			{:else if screen === 'T-12'}
-				{#if screens.in}<screens.in.T12Finale tv={tv} />{/if}
-			{:else if screen === 'T-13'}
-				{#if screens.in}<screens.in.T13Board tv={tv} relayed={relayed} />{/if}
-			{:else if screen === 'T-14'}
-				{#if screens.in}<screens.in.T14Words tv={tv} relayed={relayed} />{/if}
-			{:else if screen === 'T-04'}
+				<T02Lobby tv={view!} />
+			{:else if display === 'T-16'}
+				{#if screens.in}<screens.in.T16Offline tv={view!} />{/if}
+			{:else if display === 'T-15'}
+				{#if screens.in}<screens.in.T15ShutOut tv={view!} />{/if}
+			{:else if display === 'T-11'}
+				{#if screens.in}<screens.in.T11SoFar tv={view!} />{/if}
+			{:else if display === 'T-03'}
+				{#if screens.in}<screens.in.T03Intro tv={view!} quiet={!main} />{/if}
+			{:else if display === 'T-05'}
+				{#if screens.in}<screens.in.T05Making tv={view!} />{/if}
+			{:else if display === 'T-08'}
+				{#if screens.in}<screens.in.T08Test tv={view!} tone={tone} />{/if}
+			{:else if display === 'T-09'}
+				{#if screens.in}<screens.in.T09Phase tv={view!} />{/if}
+			{:else if display === 'T-10'}
+				{#if screens.in}<screens.in.T10Featured tv={view!} />{/if}
+			{:else if display === 'T-12'}
+				{#if screens.in}<screens.in.T12Finale tv={view!} />{/if}
+			{:else if display === 'T-13'}
+				{#if screens.in}<screens.in.T13Board tv={view!} relayed={relayed} />{/if}
+			{:else if display === 'T-14'}
+				{#if screens.in}<screens.in.T14Words tv={view!} relayed={relayed} />{/if}
+			{:else if display === 'T-04'}
 				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
-				<T04Stage tv={tv} send={send} quiet={!main} relayed={relayed} reconnecting={offlineMs > OFFLINE_SCREEN_MS} />
-			{:else if screen === 'T-07'}
+				<T04Stage tv={view!} send={send} quiet={!main} relayed={relayed} reconnecting={offlineMs > OFFLINE_SCREEN_MS} />
+			{:else if display === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}
 				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
-				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>
+				<p class="code" data-tv-code={view!.room.code}>{view!.room.code}</p>
 			{/if}
 		</main>
 		<!-- Over the scene, so nothing paints above the one fading layer and none is promoted with it (TV-71). -->
@@ -501,9 +548,45 @@
 		inset: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x);
 	}
 	/* T-06 §3: while a band is up the scene starts 12 below it (y 87), one write per band; the screens refit to what
-	   is left. No transition: it moves at once. */
-	.scene[data-band] {
+	   is left. No transition: it moves at once, and the space stays until the next screen (`bandSpace`, #3857). */
+	.scene[data-band-space] {
 		inset-block-start: calc(var(--enc-size-tv-safe-y) + 3.75rem);
+	}
+	/* SHARED §9, the prototype's powerDown and flickerOn (tv.css): opacity and transform only, on the one scene. */
+	@media (prefers-reduced-motion: no-preference) {
+		.scene[data-power-down] {
+			animation: power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) both;
+		}
+		.scene[data-entering] {
+			animation: flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) both;
+		}
+	}
+	@keyframes power-down {
+		to {
+			opacity: 0;
+			transform: scaleY(0.94);
+		}
+	}
+	@keyframes flicker-on {
+		0% {
+			opacity: 0.1;
+		}
+		8% {
+			opacity: 1;
+		}
+		12% {
+			opacity: 0.2;
+		}
+		20% {
+			opacity: 1;
+		}
+		24% {
+			opacity: 0.4;
+		}
+		30%,
+		100% {
+			opacity: 1;
+		}
 	}
 	/* TV-39: the rice ring, in rem on purpose so it scales with the root (about 3 px at 960 × 540, 6 px at 1080p) and
 	   stays visible from the sofa (DL-BLD-70). Only .frame clips, and the safe frame keeps it well clear. */

@@ -88,11 +88,14 @@ function page({ width, height, cells }) {
 		for (const shape of SHAPES) {
 			const [w, h] = SHAPE[shape].map((n) => n * HALF);
 			const colour = token(`--enc-color-sign-${tone}-glow`);
+			// #3854: the shape is lit too, at about the shadow's own strength at its edge, so the light runs on
+			// under the word; a shadow alone leaves the shape a dark hole, which read as a slab behind the word.
+			const fill = `color-mix(in srgb, ${colour} 45%, transparent)`;
 			out.push(
 				box(
 					cells[`halo-${tone}-${shape}`],
 					'display:grid;place-items:center',
-					`<div style="width:${w}px;height:${h}px;border-radius:${radius[shape]};box-shadow:${shadow} ${colour}"></div>`
+					`<div style="width:${w}px;height:${h}px;border-radius:${radius[shape]};background:${fill};box-shadow:${shadow} ${colour}"></div>`
 				)
 			);
 		}

@@ -656,6 +656,16 @@ async function seekRun(page: Page, s: MotionScenario, clip: Clip | undefined, ar
 	const times: number[] = [];
 	for (let t = 0; t < end; t += step) times.push(t);
 	times.push(end);
+	// A caught CSS animation its element no longer names (#3857's power-down once the next scene's flicker replaces
+	// it) stays out: paused by the freeze, Chromium keeps it, and a seek would play it on top of what replaced it.
+	await page.evaluate(() => {
+		const m = (window as unknown as { __motion: { caught: Animation[] } }).__motion;
+		m.caught = m.caught.filter((a) => {
+			const el = (a.effect as KeyframeEffect | null)?.target;
+			if (!(a instanceof CSSAnimation) || !el) return true;
+			return getComputedStyle(el).animationName.split(', ').includes(a.animationName);
+		});
+	});
 	for (const [i, t] of times.entries()) {
 		await page.evaluate((ms) => {
 			for (const a of (window as unknown as { __motion: { caught: Animation[] } }).__motion.caught) a.currentTime = ms;

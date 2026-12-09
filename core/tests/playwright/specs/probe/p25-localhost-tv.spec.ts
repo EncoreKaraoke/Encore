@@ -71,7 +71,7 @@ test('a TV opened at localhost advertises the home-network address, and A-14 off
 	// Somebody joined, so the TV shows its lobby, whose warm-up join card names the address too.
 	const { ctx: lobby, tv } = await openNextTv(browser, world, origin);
 	const lobbyScreen = tv.locator('[data-screen="T-02"]');
-	await expect(lobbyScreen).toContainText(t.tv.t02.joinAt(`http://${lan}`));
+	await expect(lobbyScreen).toContainText(t.tv.t02.joinAt(lan));
 	await shot(tv, 'tv-lobby-1920');
 
 	// Only the admin picks the join address, on A-14 (This machine's Joining went there with #2177).
@@ -98,7 +98,7 @@ test('a TV opened at localhost advertises the home-network address, and A-14 off
 			await tv.goto(`/tv?ui=next&room=${world.code}`);
 			return lobbyScreen.innerText();
 		})
-		.toContain(t.tv.t02.joinAt(`http://192.168.1.21:${port}`));
+		.toContain(t.tv.t02.joinAt(`192.168.1.21:${port}`));
 	await lobby.close();
 	await host.close();
 });

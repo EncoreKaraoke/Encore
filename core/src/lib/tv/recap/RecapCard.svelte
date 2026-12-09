@@ -41,11 +41,12 @@
 </div>
 
 <style>
-	/* T-11 §3: surface.base, a hairline, padding 16 / 19, the parts spread down the card, 12.8 apart. */
+	/* T-11 §3: surface.base, a hairline, padding 16 / 19, parts 12.8 apart. DL-BLD-85 (#3862): a fixed three-row grid
+	   (title, stat, sub), so every card's figure sits at one height and a missing part leaves its row empty. */
 	.card {
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto 1fr auto;
 		gap: var(--enc-space-md);
 		min-inline-size: 0;
 		padding: var(--enc-space-base) 1.1875rem;
@@ -60,6 +61,17 @@
 	p,
 	h2 {
 		margin: 0;
+	}
+	.title {
+		grid-row: 1;
+	}
+	.stat,
+	.song {
+		grid-row: 2;
+	}
+	.card > .sub,
+	.who {
+		grid-row: 3;
 	}
 	.title {
 		font-family: var(--enc-font-family-sign);

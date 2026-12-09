@@ -93,9 +93,12 @@
 		text-shadow: 0 0 0.25rem var(--enc-glow-color);
 	}
 	/* The halo: one light behind the word, at the phase's glow strength (TV-19). */
+	/* `fit-content`: in a flex column the word would stretch to the column, and its halo with it (#3854). */
 	[data-halo] {
 		position: relative;
 		display: inline-block;
+		width: fit-content;
+		max-width: 100%;
 		isolation: isolate;
 	}
 	/* The atlas cell, stretched over the word and the shadow's reach (glow/atlas.css); no gradient or blur (TV-54). */

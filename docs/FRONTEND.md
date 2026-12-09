@@ -3429,8 +3429,12 @@ Which band shows is `bandAt` (above).
 - **Layout:** a flat plate 0 → 75 across the whole frame with a 3 px edge in its kind's colour, no blur and no
   shadow; the row (icon, then the sentence with the actor's `sm` chip inside it) sits in the safe frame, one line, the
   sentence ending in "…" only as a last resort. `role="status"`; it never takes focus.
-- **The scene under it:** while a band is up the scene starts at y 87 (`.scene[data-band]`, one write per band, no
-  transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
+- **The scene under it:** while a band is up the scene starts at y 87 (`.scene[data-band-space]`, one write per band,
+  no transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
+  While a scene powers down (below) it keeps the space it had, and the new one lands with its own.
+- **Scene changes (SHARED §9, #3857):** the screen going powers down (`power-down`, 240 ms, opacity and a slight
+  scaleY) with the snapshot and band it had, then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
+  any change to or from T-07 (which flickers itself), swap at once.
 - **Kinds:** Skipped (`notice.skip`, one chip, no "Next up"), Paused (`now.pausedBy`, until the pause ends), Couldn't
   play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
   2 s), Last call (the last song's intro, 5 s).
@@ -3755,7 +3759,7 @@ check says so.
   the frame activation first (`docs/E2E.md#autoplay`), so a new-TV spec now and then sees T-07. `openTvRoom` installs
   `soundOn` (`world/tv-room.ts`), which reads the context as `running`, unless `sound: 'as-is'`; a spec that opens the
   page itself adds it with `addInitScript`.
-- shortcut: the scene's way out (`power-down`) waits for the shared scene transition; T-07 leaves at once.
+- T-07 comes and goes at once: the shared scene change (T-06, "Scene changes") skips it, as it flickers on itself.
 
 ### T-03 Singer intro (ENC-TVS-603)
 

@@ -9,6 +9,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import JoinAt from '../qr/JoinAt.svelte';
 	import { onFrame } from '../frame';
 	import { retryLine } from './offline';
 
@@ -35,7 +36,7 @@
 	</div>
 	<div class="r">
 		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
-		<p class="join">{t.tv.t02.joinAt(tv.room.address)}</p>
+		<p class="join"><JoinAt address={tv.room.address} /></p>
 		<p class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</p>
 	</div>
 </div>
@@ -118,7 +119,6 @@
 	.join {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-name);
-		overflow-wrap: anywhere;
 	}
 	.code {
 		font-size: var(--enc-font-size-tv960-heading);

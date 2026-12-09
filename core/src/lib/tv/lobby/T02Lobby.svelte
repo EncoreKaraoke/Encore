@@ -11,6 +11,7 @@
 	import SignPlate from '../signs/SignPlate.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import JoinAt from '../qr/JoinAt.svelte';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
@@ -198,7 +199,7 @@
 			<div class="join-card" data-join-card>
 				<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
 				<span class="join-text">
-					<span class="name dim">{t.tv.t02.joinAt(tv.room.address)}</span>
+					<span class="name dim"><JoinAt address={tv.room.address} /></span>
 					<span class="lyric-dim" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</span>
 				</span>
 			</div>
@@ -421,12 +422,11 @@
 		flex: none;
 		inline-size: min(7.5rem, 12.5vw);
 	}
-	/* "Join at …" takes 2 lines (§3), wrapping anywhere in a long address, so at 1.3 it never runs out of the column. */
+	/* "Join at …" takes 2 lines (§3): the line wraps before the address, never inside it (DL-BLD-87). */
 	.join-text {
 		display: flex;
 		flex-direction: column;
 		min-inline-size: 0;
-		overflow-wrap: anywhere;
 	}
 	.lyric-dim {
 		font-size: var(--enc-font-size-tv960-lyric-dim);

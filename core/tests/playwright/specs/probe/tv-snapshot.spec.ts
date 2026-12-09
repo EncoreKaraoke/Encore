@@ -44,7 +44,8 @@ test('a TV hello gets the TvSnapshot; a phone hello still gets the RoomSnapshot'
 	const room = tv.room as { joinUrl: string; address: string; qrSvg: string; code: string };
 	// The QR opens the address this TV reached the box at, with the room's code.
 	expect(room.joinUrl).toBe(`${core.baseURL}/join/${encodeURIComponent(room.code)}`);
-	expect(room.address).toBe(core.baseURL);
+	// The address as people type it, with no scheme (DL-BLD-87).
+	expect(room.address).toBe(new URL(core.baseURL).host);
 	expect(room.qrSvg.match(/<svg/g)?.length).toBe(1);
 	expect(room.qrSvg.match(/<path/g)?.length).toBe(1);
 

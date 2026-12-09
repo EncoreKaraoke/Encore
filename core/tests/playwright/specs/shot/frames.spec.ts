@@ -179,10 +179,9 @@ const FRAMES: Frame[] = [
 			await world.becomeHost(phone);
 			const put = await phone.request.put('/api/admin/network', { data: { joinOrigin: 'http://192.168.7.42:3000' } });
 			expect(put.ok()).toBe(true);
-			await expect(page.locator(`${TV.lobby} [data-join-card]`)).toContainText(
-				t.tv.t02.joinAt('http://192.168.7.42:3000'),
-				{ timeout: 15_000 }
-			);
+			await expect(page.locator(`${TV.lobby} [data-join-card]`)).toContainText(t.tv.t02.joinAt('192.168.7.42:3000'), {
+				timeout: 15_000
+			});
 			await expect(page.locator(`${TV.lobby} [data-join-card] svg`).first()).toBeVisible();
 		}
 	}
