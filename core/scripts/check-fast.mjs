@@ -35,6 +35,28 @@ export function changedFiles(base, core = CORE) {
 	return [...new Set(paths.map((p) => relative(realpathSync(core), join(root, p))))].sort();
 }
 
+/** A deleted core code file, relative to core/, and every core file that named it at the merge base: those
+ *  importers' tests are the ones a deletion breaks, though the importers may not have changed. */
+export function deletedAndImporters(base, core = CORE) {
+	const git = (...args) => gitIn(core, ...args);
+	const root = git('rev-parse', '--show-toplevel')[0];
+	const mergeBase = git('merge-base', base, 'HEAD')[0];
+	// --no-renames: a moved module's old path counts as deleted, so its old importers' tests run too.
+	const deleted = git('diff', '--name-only', '--no-renames', '--diff-filter=D', mergeBase)
+		.map((p) => relative(realpathSync(core), join(root, p)))
+		.filter((f) => !f.startsWith('../') && CODE.test(f));
+	if (deleted.length === 0) return [];
+	const keys = deleted.flatMap(searchKeys).flatMap((k) => ['-e', k]);
+	// `git grep` exits 1 when nothing matches; it prints `<commit>:<path relative to core/>`.
+	const r = spawnSync('git', ['grep', '-l', '-F', ...keys, mergeBase, '--', '.'], { cwd: core, encoding: 'utf8' });
+	if (r.status !== 0 && r.status !== 1) throw new Error(`git grep at ${mergeBase}: ${r.stderr.trim()}`);
+	const importers = r.stdout
+		.split('\n')
+		.filter(Boolean)
+		.map((l) => l.slice(mergeBase.length + 1));
+	return [...new Set([...deleted, ...importers])].sort();
+}
+
 /** Strings a unit test that exercises `file` would contain: its import path, or for non-code its file name. */
 export function searchKeys(file) {
 	if (!CODE.test(file)) return [basename(file)];
@@ -77,7 +99,8 @@ if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
 	const base = i > 0 ? process.argv[i + 1] : 'origin/main';
 	const changed = changedFiles(base);
 	const inCore = changed.filter((f) => !f.startsWith('../'));
-	const tests = relatedTests(changed, unitTests());
+	// Deleted files select tests only: there is nothing left to format or lint.
+	const tests = relatedTests([...changed, ...deletedAndImporters(base)], unitTests());
 	console.log(`check:fast against ${base}: ${changed.length} changed files, ${tests.length} related unit tests`);
 	for (const t of tests) console.log(`  ${t}`);
 	const bun = process.execPath;

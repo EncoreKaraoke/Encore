@@ -6,34 +6,77 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { repoRoot } from '$test';
 
-const { changedFiles, relatedTests, searchKeys } = await import(join(repoRoot, 'scripts/check-fast.mjs'));
+const { changedFiles, deletedAndImporters, relatedTests, searchKeys } = await import(
+	join(repoRoot, 'scripts/check-fast.mjs')
+);
 
-test("changed files: tracked edits anywhere, untracked only under core/ and worker/, never a checkout's scratch", () => {
+/** A throwaway repo with `files` committed as the base, then `after`'s edits on top, uncommitted. */
+function inRepo(
+	files: Record<string, string>,
+	after: (put: (path: string, text?: string) => void, root: string) => void
+) {
 	const root = mkdtempSync(join(tmpdir(), 'check-fast-'));
 	const put = (path: string, text = 'x') => {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		writeFileSync(join(root, path), text);
 	};
 	const git = (...args: string[]) => {
-		const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
+		const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+			cwd: root
+		});
 		if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
 	};
+	const done = () => rmSync(root, { recursive: true, force: true });
 	try {
-		put('core/src/a.ts');
-		put('docs/A.md');
-		put('.gitignore', 'core/build/\n');
+		for (const [path, text] of Object.entries(files)) put(path, text);
 		git('init', '-q');
 		git('add', '.');
 		git('commit', '-qm', 'base');
+		after(put, root);
+	} catch (e) {
+		done();
+		throw e;
+	}
+	return { core: join(root, 'core'), done };
+}
+
+test("changed files: tracked edits anywhere, untracked only under core/ and worker/, never a checkout's scratch", () => {
+	const repo = inRepo({ 'core/src/a.ts': 'x', 'docs/A.md': 'x', '.gitignore': 'core/build/\n' }, (put) => {
 		put('docs/A.md', 'edited');
 		put('core/src/new.ts');
 		put('core/build/out.js');
 		put('worker/w.py');
 		put('.worktrees/scratch/index.html');
 		put('reviews/pr-1.md');
-		expect(changedFiles('HEAD', join(root, 'core'))).toEqual(['../docs/A.md', '../worker/w.py', 'src/new.ts']);
+	});
+	try {
+		expect(changedFiles('HEAD', repo.core)).toEqual(['../docs/A.md', '../worker/w.py', 'src/new.ts']);
 	} finally {
-		rmSync(root, { recursive: true, force: true });
+		repo.done();
+	}
+});
+
+test('a deleted module selects the tests of the files that imported it at the merge base', () => {
+	const repo = inRepo(
+		{
+			'core/src/lib/gone.ts': 'export const g = 1;',
+			'core/src/lib/user.ts': "import { g } from '$lib/gone';",
+			'core/src/lib/other.ts': 'export const o = 2;'
+		},
+		(_, root) => rmSync(join(root, 'core/src/lib/gone.ts'))
+	);
+	try {
+		const left = deletedAndImporters('HEAD', repo.core);
+		expect(left).toEqual(['src/lib/gone.ts', 'src/lib/user.ts']);
+		const unit = new Map([
+			['tests/unit/user.test.ts', "import { u } from '$lib/user';"],
+			['tests/unit/other.test.ts', "import { o } from '$lib/other';"]
+		]);
+		expect(relatedTests(left, unit)).toEqual(['tests/unit/user.test.ts']);
+		// A deletion is not a change to format or lint.
+		expect(changedFiles('HEAD', repo.core)).toEqual([]);
+	} finally {
+		repo.done();
 	}
 });
 
