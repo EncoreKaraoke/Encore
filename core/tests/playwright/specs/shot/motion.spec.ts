@@ -656,6 +656,76 @@ function tvScreenRemoved(): Make {
 	};
 }
 
+/** The room's TV on the lobby losing the box and getting it back (T-16 §1, §10). `off`: the connection drops and after
+ *  3 s the lobby powers down and T-16 flickers on, its spinner the one loop (`transform` only, a static arc under
+ *  reduced motion). `on`: from T-16 the connection returns; the TV resyncs, goes back to the lobby and shows "Connected
+ *  again" for 2 s. Each run opens a new TV online, so each starts from the lobby. */
+function tvConnection(dir: 'off' | 'on'): Make {
+	return (browser, world, cleanup) => {
+		let ready = false;
+		const T16 = `${SCENE}[data-screen="T-16"]`;
+		const LOBBY = /^T-0[12]$/;
+		return {
+			name: dir === 'off' ? 'tv-offline' : 'tv-online',
+			what:
+				dir === 'off'
+					? 'New TV 1920x1080 on the lobby: the connection drops; after 3 s the lobby powers down and T-16 flickers on, "Trying again", its spinner turning (the one loop)'
+					: 'New TV 1920x1080 on T-16: the connection returns; the TV resyncs, T-16 powers down, the lobby flickers on and "Connected again" shows for 2 s',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!ready) {
+					await world.becomeHost(await world.openPhone('Alex'));
+					ready = true;
+				}
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: T-16 shows on any role, the main TV's here.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await openNewTv(ctx, world);
+				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', LOBBY, { timeout: 30_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				if (dir === 'on') {
+					await ctx.setOffline(true);
+					await expect(page.locator(`${T16} [data-offline]`)).toBeVisible({ timeout: 8_000 });
+				}
+				return page;
+			},
+			trigger: async (page) => {
+				await page.context().setOffline(dir === 'off');
+				if (dir === 'off') await expect(page.locator(`${T16} [data-offline]`)).toBeVisible({ timeout: 8_000 });
+				else await expect(page.locator('.band[data-band="back"]')).toBeVisible({ timeout: 10_000 });
+			},
+			subject: dir === 'off' ? T16 : `${SCENE}:not([data-screen="T-16"])`,
+			only: dir === 'off' ? SCENE : `${SCENE}, .band`,
+			realtime:
+				dir === 'off'
+					? { each: `${T16} [data-offline]`, throttle: 6, windowMs: 4_500 }
+					: { each: '.band[data-band="back"]', throttle: 6, windowMs: 4_500 },
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					connection: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.connection ?? null,
+					band: document.querySelector('.band[data-band]')?.getAttribute('data-band') ?? null,
+					// T-16 §8 and §10: the spinner is its one loop; the lobby has its own.
+					loops: document
+						.getAnimations()
+						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+						.map((a) => {
+							const fx = a.effect as KeyframeEffect;
+							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
+						})
+				}))
+		};
+	};
+}
+
 /** The room's TV between songs as someone taps Show the night (T-11 §1, §10, base tier): the lobby powers down, T-11
  *  comes in with "The night so far" humming (the screen's one loop, `opacity` on the halo), and after `soFarMs` the
  *  lobby comes back, so the next run starts from the lobby again. */
@@ -725,6 +795,8 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-so-far': tvSoFar(),
 	'tv-attract-join': tvAttractJoin(),
 	'tv-screen-removed': tvScreenRemoved(),
+	'tv-offline': tvConnection('off'),
+	'tv-online': tvConnection('on'),
 	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': tvFailedToNext(),
