@@ -133,7 +133,7 @@
 								>{` (${t.line.forRoomAria})`}</span
 							>{/if}<span class="join">{n.join}</span></span
 					>
-					<span class="l2" class:hinted={hinted}
+					<span class="l2" class:hinted={hinted} class:bare={!p.line2.strong && !p.line2.rest}
 						><span class="was"
 							><!-- Keyed on the bold lead: a reused text node behind a lead that comes or goes starts somewhere
 							else, which is a layout shift (CLAIM 11); new nodes are not. -->{#key p.line2.strong}{#if p.line2.strong}<b
@@ -520,6 +520,11 @@
 			overflow: visible;
 			clip-path: none;
 			white-space: inherit;
+		}
+		/* An empty line 2 (Waiting, On deck: the page says your place) takes no line, so the strip stays one row and the
+		   song sits level with the bubble, as the prototype's; its joins are still read. */
+		:global([data-region='nowbar']) .l2.bare {
+			font-size: 0;
 		}
 		:global([data-region='nowbar']) .prog {
 			left: 0;

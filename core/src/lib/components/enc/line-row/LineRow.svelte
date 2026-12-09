@@ -517,6 +517,12 @@
 	.later {
 		display: inline;
 	}
+	/* Its DotLine (#4219) is a clipped block; inline-block, full width, it keeps the clip (no line starts on a dot) and
+	   the line keeps the row's line height, as the prototype's inline `.small` does. */
+	.later :global(.dl) {
+		display: inline-block;
+		inline-size: 100%;
+	}
 	.who {
 		display: flex;
 		align-items: center;
