@@ -122,6 +122,9 @@ class LocalArtifactStore:
             if os.path.exists(staged):
                 os.unlink(staged)
 
+    async def placed(self, ref: str) -> None:
+        """Already where core reads it."""
+
     async def exists(self, ref: str) -> bool:
         try:
             return os.path.isfile(self.path_of(ref))

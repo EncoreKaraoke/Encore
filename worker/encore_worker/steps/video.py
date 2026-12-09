@@ -54,8 +54,8 @@ async def keep_video(
     if not wanted(job, config) or not source:
         return ""
     ref = keys.video_key(job.media_id)
-    if os.path.isfile(os.path.join(job.media_dir, ref)):
-        return ref  # a requeued job: kept by its earlier attempt
+    if await store.exists(ref):
+        return ref  # a requeued job: kept by its earlier attempt (asked of the store: hydrate skips videos)
     try:
         scratch = os.path.join(job_dir(job.media_dir, job.job_id), "video")
         os.makedirs(scratch, exist_ok=True)

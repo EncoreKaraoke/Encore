@@ -68,7 +68,8 @@ jobs:
           cache-dependency-glob: worker/uv.lock
       # Base + dev, no torch. `ffmpeg` (a bundled binary) so the codec checks run, and `romanize` (about 49 MB,
       # no compile on x86_64) so the alignment-target pin and the real romanizers run here too, not only in the image.
-      - run: uv sync --frozen --extra ffmpeg --extra romanize
+      # `object` (boto3) so the bucket client is built for real, against a fake endpoint.
+      - run: uv sync --frozen --extra ffmpeg --extra romanize --extra object
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync mypy

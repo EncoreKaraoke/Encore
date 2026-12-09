@@ -95,11 +95,14 @@ def job(tmp: Path, **params: object) -> JobRef:
     )
 
 
-def steps(tmp: Path, *, reporter: Reporter | None = None, **adapters: object) -> AlignStepsImpl:
+def steps(
+    tmp: Path, *, reporter: Reporter | None = None, store: object | None = None, **adapters: object
+) -> AlignStepsImpl:
     return AlignStepsImpl(
         config=CFG,
         adapters=Adapters(**adapters),  # type: ignore[arg-type]
         reporter=reporter or Reporter(),
+        store=store,  # type: ignore[arg-type]
     )
 
 
@@ -1504,6 +1507,37 @@ async def test_attempts_are_staged_in_scratch_and_placed_only_once_the_job_is_ou
     for attempt in (first, retry):
         placed = tmp_path / store_ref(job(tmp_path), attempt.ref)
         assert placed.read_bytes() == (tmp_path / attempt.ref).read_bytes()
+
+
+class Placed:
+    """A store that records what `publish` told it was placed (a bucket uploads each)."""
+
+    def __init__(self) -> None:
+        self.refs: list[str] = []
+
+    async def placed(self, ref: str) -> None:
+        self.refs.append(ref)
+
+
+async def test_publish_tells_the_store_of_every_document_it_places(tmp_path: Path) -> None:
+    """Align writes its documents in place, not through `put`, so a bucket learns of them only by
+    `placed`: a lyrics document missing from it is a song a remote core shows as lyrics-ready with none."""
+    from encore_worker.steps.api import store_ref
+
+    told = Placed()
+    impl = steps(tmp_path, reporter=Reporter(owns=True), store=told, aligner=FakeAligner())
+    first = await impl.time_text(
+        TimeRequest(job=job(tmp_path), text=lrc_text(), audio=audio(tmp_path), language="en")
+    )
+    assert isinstance(first, TimedDoc)
+    await impl.publish(job(tmp_path), first, placing=[first])
+    assert told.refs == [store_ref(job(tmp_path), first.ref)]
+    # Ownership lost: nothing is placed, so nothing is told.
+    told.refs.clear()
+    with pytest.raises(NotOurJob):
+        lost = steps(tmp_path, reporter=Reporter(owns=False), store=told, aligner=FakeAligner())
+        await lost.publish(job(tmp_path), first)
+    assert told.refs == []
 
 
 async def test_a_lyrics_remake_publishes_beside_the_documents_it_replaces(tmp_path: Path) -> None:

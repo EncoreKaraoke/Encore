@@ -106,6 +106,8 @@ class Client:
     #: The live published-stem container, overwritten by what core announces in `worker:welcome` — core
     #: owns the storage layout. Mutable because a reconnect may reach a differently-configured core.
     publish_stem_format: str = ""
+    #: The bucket core keeps media in, as `worker:welcome` last named it; None for core's own volume.
+    media_bucket: f.MediaBucket | None = None
     #: `(job_id, resumable)` — called once per job when its run ends. Injected because scratch layout is
     #: `artifacts`' business while only this layer knows the outcome (docs/arch/05-worker.md §4).
     on_settled: Callable[[str, bool], None] | None = None
@@ -372,6 +374,15 @@ class Client:
                             f"(was {self.publish_stem_format!r})"
                         )
                     self.publish_stem_format = welcome.publish_stem_format
+                # Every welcome, so a reconnect to a core on its own volume stops using the bucket.
+                if welcome.media_bucket != self.media_bucket:
+                    where = welcome.media_bucket
+                    self._note(
+                        f"core keeps media in bucket {where.bucket!r}"
+                        if where
+                        else "core keeps media on its volume"
+                    )
+                    self.media_bucket = where
                 if welcome.heartbeat_interval_sec is not None:
                     if self._beat is not None:
                         self._beat.cancel()

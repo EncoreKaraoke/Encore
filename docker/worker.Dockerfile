@@ -52,7 +52,7 @@ ENV UV_LINK_MODE=copy \
 ARG TARGETARCH
 RUN --mount=type=cache,target=/root/.cache/uv \
 	case "${TARGETARCH:-$(uname -m)}" in arm64 | aarch64) skip="--no-install-package torchcodec" ;; *) skip="" ;; esac \
-	&& uv sync --frozen --no-install-project ${skip} --extra "${TORCH_EXTRA}" --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin --extra translate
+	&& uv sync --frozen --no-install-project ${skip} --extra "${TORCH_EXTRA}" --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin --extra translate --extra object
 
 # ── the runtime ──────────────────────────────────────────────────────────────────────────────────
 FROM ${PYTHON_IMAGE} AS runtime

@@ -543,16 +543,31 @@ The local store does three things more than a move, each of which was a real bug
    `derived/../../etc/passwd` is an arbitrary-write primitive. The containment test is `commonpath` and not
    `startswith`, which `/media/derived-evil` satisfies against `/media/derived`.
 
-The seam is a **Protocol with two methods**, because core runs one of two media-store backends and announces
+The seam is a **Protocol with three methods**, because core runs one of two media-store backends and announces
 which at handshake: both are keyed by the same ref, so the only thing that differs is how bytes get there, and
-an object backend is then an added file rather than a change to every publish site. `put` must be atomic **as
-observed by a reader** — a half-written FLAC is a corrupt stream rather than a missing one, which the player
+an object backend is then an added file rather than a change to every publish site. `placed` is the third: align
+writes its lyrics documents in place rather than through `put`, and a bucket must still receive them. `put` must
+be atomic **as observed by a reader** — a half-written FLAC is a corrupt stream rather than a missing one, which the player
 reports as a decode failure with nothing pointing back here — and it takes a path rather than bytes, which it
 consumes. `exists` is for idempotency and never for correctness: a `False` is not proof that publishing is
 safe, since ownership answers that. Reading bytes back is core's job; the worker never serves media. A store
 error is **retryable by default**, which is the honest default for storage — a full disk, a permission problem
 or an S3 5xx are all worth another attempt, and a malformed key is a programming error a retry surfaces
 identically rather than hides.
+
+**A bucket (`MEDIA_STORE=object`, #3976): the media volume stays the working copy.** When core's
+`worker:welcome` names a bucket (`mediaStore`), `artifacts/object.py` wraps the local store: every step still
+reads and writes files under the job's media directory exactly as on one box, `put` and `placed` also upload to
+`<prefix><ref>`, and before any job but a fetch, `hydrate` brings that song's files in line with the bucket
+(`audio/<id>.`, its stems, lyrics, visual and captions, and a source the job names outside them). A file
+missing here, a different size or older than the bucket's is fetched through a temp file and `os.replace`; one
+the bucket no longer has is dropped unless it was written in the last ten minutes, which is another job on the
+same song ahead of its upload. The video is left out and asked of the bucket with `exists`. The keys come from
+this box's own env (`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, the names core uses, else boto3's own chain),
+are read only where the client is built and never logged; an error names its exception type and nothing of its
+text. boto3 is the `object` extra. Known limits: the working copy is not evicted, so this box's disk holds what
+a single-box install would, and a library song's source on core's own disk (`library/…`) is not in the bucket,
+so a remote worker cannot reach it.
 
 **Scratch has two reclaim mechanisms, because neither alone is sufficient.** Every job decodes its source
 to WAV and every separation writes raw stems beside it — hundreds of megabytes a song — and nothing used
