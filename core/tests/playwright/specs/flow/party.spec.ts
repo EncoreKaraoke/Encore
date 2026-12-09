@@ -215,7 +215,8 @@ test('two guests join in isolated sessions', async ({ world }) => {
 });
 
 test('a picked colour slot survives the round trip instead of collapsing to the default', async ({ world }) => {
-	// `End` is the last of C7's slots (D-27), one the default never lands on. The singer carries a slot, not a hex.
+	// `End` is the last of C7's slots (D-27), one the default never lands on. The singer carries a slot, not a hex;
+	// slots start at 1, so the last is the count of colour names.
 	const ada = await world.openPhone('Ada', { stop: 'End' });
 	const me = (await (await ada.request.get('/api/me')).json()) as { singer?: { slot?: number } };
 	expect(me.singer?.slot, 'the server kept a different slot than the one picked').toBe(en.join.colour.names.length);
