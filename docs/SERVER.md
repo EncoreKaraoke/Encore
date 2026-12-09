@@ -2035,8 +2035,10 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
 `lastChecked` is when the list last changed. Nor does the free space drifting: the space check keeps the figure the
 room saw until it moves 1 GB or the check turns red or back (#4246). It sizes the library again only when the ready
 songs or the cap changed, or every 10 minutes, and a sizing lists each media folder once rather than stat every file a
-song might have: the local store sizes a folder's own regular files from that listing. A symlink in media is not
-counted (core never writes one, and the `/media` route only follows one that stays inside). `boxWarnings` are the box checks with a sentence (`make` → `maker`,
+song might have: the local store checks the folder once with `safeMediaPath` and sizes its own regular files from
+that listing. A symlink in media is not counted (core never writes one, and the `/media` route only follows one that
+stays inside). The per-file name blocks (the database, the worker token) are not run on those files: a sizing reads
+and serves nothing, so the worst case is a byte count in the admin library total. `boxWarnings` are the box checks with a sentence (`make` → `maker`,
 `space` → `storage`) that are not ready and not hidden for the room.
 
 | Route                                                               | Answers                                                                                                                                                                           | Who                 |
