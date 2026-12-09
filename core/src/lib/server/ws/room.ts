@@ -165,6 +165,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			screens: app.screens?.screens() ?? [],
 			canKey: tv.canKey(),
 			now: app.now(),
+			positionAt: state.positionAt,
 			cheers: cheersNow(),
 			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
 			// A turn's row is written just after its handoff frame; recordTurn broadcasts again once it is.

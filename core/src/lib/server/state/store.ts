@@ -19,6 +19,9 @@ export interface StatePersistence {
 
 const NOOP_PERSIST: StatePersistence = { persist() {} };
 
+/** The playback fields whose change moves the playhead, or stops or starts it running (`positionAt`). */
+const MOVES_PLAYHEAD: readonly (keyof PlaybackState)[] = ['positionSec', 'isPlaying', 'currentEntryId', 'introUntil'];
+
 /** The resolution predicate: does `currentEntryId` name a live entry? The SINGLE production statement of it — both `hydrate`'s boot self-heal (below) and `reconcileOnReady`'s runtime recovery (player.ts) call this, so "what resolves" has one answer instead of two copies that could drift. Lives here because store owns both `entries` and `PlaybackState`; `realtime` already imports from `state`. */
 export function entryResolves(entries: readonly QueueEntry[], currentEntryId: string | null): boolean {
 	return entries.some((e) => e.id === currentEntryId);
@@ -44,6 +47,8 @@ export class AuthoritativeState {
 	#orderingOf: () => Ordering;
 	// Monotonic source of the server-owned `addedAt` stamp, re-stamped on every add at the hub seam (nextAddedAt) so the ordering input a room ranks singers by is never client-minted. Seeded on hydrate from the max persisted stamp so the monotonic guarantee holds across a reboot, not just within one process lifetime.
 	#lastAddedAt = 0;
+	// See `positionAt`.
+	#positionAt: number | null = null;
 
 	/** `orderingOf` is a GETTER, not a value: the room's ordering algorithm is a setting that can change mid-party, and the sing-history it may read changes every time a song starts. Reading it per mutation means nothing has to be re-wired when either moves. Defaults to `{}` — fair rotation — so a caller with no settings to hand (tests, a boot path) gets the pre-setting behaviour. */
 	constructor(
@@ -75,6 +80,13 @@ export class AuthoritativeState {
 	}
 	get playback(): PlaybackState {
 		return { ...this.#playback };
+	}
+	/** When `positionSec` was true, if a TV's report of the song playing on set it (`setPosition`'s `at`), on the clock
+	 *  that report was timed by; null when a change of the playback set it since (a seek, a pause, a new song) or no report
+	 *  came since boot, and then it is true now. A TV that redials mid-song is told the playhead it left, still running,
+	 *  not that old position as of the redial, which pulled its audio back by the gap (#4191). Memory only: a restart still loses it (#4192). */
+	get positionAt(): number | null {
+		return this.#positionAt;
 	}
 
 	/** Seed from durable storage on boot (does NOT bump rev or schedule a flush). */
@@ -158,6 +170,8 @@ export class AuthoritativeState {
 			Object.entries(patch).filter(([, v]) => v !== undefined && !(typeof v === 'number' && !Number.isFinite(v)))
 		) as Partial<PlaybackState>;
 		if ('currentEntryId' in defined && defined.currentEntryId !== this.#playback.currentEntryId) this.#stageTurns++;
+		// The playhead moved, or stopped or started running: what it reads is true now, not at the TV's last report.
+		if (MOVES_PLAYHEAD.some((k) => k in defined)) this.#positionAt = null;
 		this.#playback = { ...this.#playback, ...defined };
 		this.#rev++;
 		this.#scheduleFlush();
@@ -165,9 +179,10 @@ export class AuthoritativeState {
 	}
 
 	/** Update ONLY the playback position WITHOUT bumping rev: TV `ontimeupdate` fires ~4×/sec, and routing it through setPlayback would advance rev with no broadcast, freezing every client's localRev and forcing a full resync on the next real patch. Position is ephemeral telemetry, not authoritative queue state — it never gates reconciliation. */
-	setPosition(positionSec: number): void {
+	setPosition(positionSec: number, at?: number): void {
 		// A non-finite position is IGNORED, not floored: `Math.floor(undefined)` is NaN, and SQLite stores NaN as NULL, which would violate `NOT NULL playback_state.position_sec` from inside the flush timer. Dropping a bad telemetry sample costs nothing; crashing the room costs the party.
 		if (!Number.isFinite(positionSec)) return;
+		this.#positionAt = at ?? null;
 		// Keep SUB-SECOND precision in the broadcast/in-memory position — flooring here made the first ~1.25s of every song (and every restart) broadcast an exact `positionSec: 0`, which guide-sync.ts's `restartToZero` clause reads as an unambiguous rewind, so any command in that window re-seeked the master and guide back to 0. The floor for the `integer` DB column moves to the persistence boundary instead; the negative clamp stays here (a negative playhead is nonsense).
 		this.#playback = { ...this.#playback, positionSec: Math.max(0, positionSec) };
 		this.#scheduleFlush(); // still persisted (write-behind) so a resumed session is roughly correct
