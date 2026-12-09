@@ -13,6 +13,7 @@
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import JoinAt from '../qr/JoinAt.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import LineCard from '../lobby/LineCard.svelte';
@@ -126,7 +127,7 @@
 			<div class="join">
 				<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
 				<div class="where">
-					<p class="addr" bind:this={addr}>{t.tv.t02.joinAt(tv.room.address)}</p>
+					<p class="addr" bind:this={addr}><JoinAt address={tv.room.address} /></p>
 					<p class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</p>
 				</div>
 			</div>

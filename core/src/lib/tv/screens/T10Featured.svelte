@@ -7,6 +7,7 @@
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv-screens';
 	import TvQr from '../qr/TvQr.svelte';
+	import JoinAt from '../qr/JoinAt.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
@@ -92,7 +93,7 @@
 	</div>
 	<div class="r">
 		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
-		<p class="join">{t.tv.t02.joinAt(tv.room.address)}</p>
+		<p class="join"><JoinAt address={tv.room.address} /></p>
 		<p class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</p>
 	</div>
 	{#if host}
@@ -126,7 +127,6 @@
 	.join {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-name);
-		overflow-wrap: anywhere;
 	}
 	/* Painted over its neighbours, so the hum's one layer has nothing above it to promote (TV-71). */
 	.name {

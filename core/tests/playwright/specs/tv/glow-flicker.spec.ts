@@ -27,12 +27,14 @@ const fetchedChunk = (page: Page) =>
 		flickerChunk()
 	);
 
-/** The flicker runs now: each 1.2 s opacity-only run on the page, with what it is on. */
+/** The flicker runs now: each 1.2 s opacity-only run on the page, with what it is on. Not the scene's own flicker-on
+ *  at a screen change (#3857), which is the base's, not this extra's. */
 const flickers = (page: Page) =>
 	page.evaluate(() =>
 		document
 			.getAnimations()
 			.filter((a) => Number(a.effect?.getComputedTiming().duration) === 1200)
+			.filter((a) => !((a.effect as KeyframeEffect | null)?.target as Element | null)?.matches('main.scene'))
 			.map((a) => {
 				const fx = a.effect as KeyframeEffect;
 				const props = new Set(fx.getKeyframes().flatMap((k) => Object.keys(k)));
@@ -67,6 +69,7 @@ const opacityAt = (page: Page, ms: number[]) =>
 			document
 				.getAnimations()
 				.filter((a) => Number(a.effect?.getComputedTiming().duration) === 1200)
+				.filter((a) => !((a.effect as KeyframeEffect | null)?.target as Element | null)?.matches('main.scene'))
 				.map((a) => {
 					const fx = a.effect as KeyframeEffect;
 					a.pause();
@@ -140,7 +143,30 @@ test('T-03, on: the singer dot ring flickers once as the screen arrives', async 
 	}
 });
 
-test("T-04, on: the singer's lit ring flickers once as the stage arrives, in the flourish slot; ≤ 4 layers", async ({
+// A stage the TV opens on (a reload, a first load) has no scene change: the ring's own flicker is its arrival.
+test("T-04, on, a direct load: the singer's lit ring flickers once, in the flourish slot; ≤ 4 layers", async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: ON, motion: 'no-preference' });
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['ring']);
+		for (const f of await flickers(tv.page)) expect(f).toMatchObject({ props: ['opacity'], iterations: 1 });
+		// TVS-28c: over T-04's 4 the flicker takes the flourish slot, never a fifth layer.
+		expect(await tvBudget(tv.page, { ...screenBudget('T-04'), sampleMs: 900 })).toEqual([]);
+		// Once: after its 1.2 s the ring is lit and still at full strength.
+		await expect.poll(async () => (await flickers(tv.page)).length, { timeout: 3_000 }).toBe(0);
+		await expect(tv.page.locator('[data-band-chip]')).toHaveCSS('opacity', '1');
+	} finally {
+		await tv.close();
+	}
+});
+
+// #3857: a stage arriving through a scene change flickers on as a whole, and that flicker is T-04's one flourish
+// (TVS-28b), so the ring doesn't flicker a second time beside it; it is lit at full once the scene is.
+test('T-04, on, through a scene change: the scene flickers on and the ring stays lit, no second flicker', async ({
 	browser,
 	world
 }) => {
@@ -154,12 +180,16 @@ test("T-04, on: the singer's lit ring flickers once as the stage arrives, in the
 	try {
 		await tv.load('theo', undefined, ON);
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
-		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['ring']);
-		for (const f of await flickers(tv.page)) expect(f).toMatchObject({ props: ['opacity'], iterations: 1 });
-		// TVS-28c: over T-04's 4 the flicker takes the flourish slot, never a fifth layer.
-		expect(await tvBudget(tv.page, { ...screenBudget('T-04'), sampleMs: 900 })).toEqual([]);
-		// Once: after its 1.2 s the ring is lit and still at full strength.
-		await expect.poll(async () => (await flickers(tv.page)).length, { timeout: 3_000 }).toBe(0);
+		await expect(tv.root).toHaveAttribute('data-entering', '');
+		const scene = await tv.root.evaluate((el) => el.getAnimations().map((a) => (a as CSSAnimation).animationName));
+		expect(
+			scene.some((n) => n.endsWith('flicker-on')),
+			'the scene flickers on'
+		).toBe(true);
+		for (let i = 0; i < 6; i++) {
+			expect(await flickers(tv.page), 'a ring flicker beside the scene').toEqual([]);
+			await tv.page.waitForTimeout(250);
+		}
 		await expect(tv.page.locator('[data-band-chip]')).toHaveCSS('opacity', '1');
 	} finally {
 		await tv.close();

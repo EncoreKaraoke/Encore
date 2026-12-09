@@ -114,7 +114,12 @@
 		stroke: currentColor;
 		stroke-width: 3;
 		stroke-linecap: round;
-		animation: spin 800ms linear infinite;
+	}
+	/* SHARED §9 (#3858): under reduced motion the spinner is a static arc, as on T-01, T-05 and T-16. */
+	@media (prefers-reduced-motion: no-preference) {
+		.spin {
+			animation: spin var(--enc-motion-duration-spin) linear infinite;
+		}
 	}
 	@keyframes spin {
 		to {

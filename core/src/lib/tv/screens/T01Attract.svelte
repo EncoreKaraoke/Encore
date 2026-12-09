@@ -186,6 +186,8 @@
 	}
 	.address b {
 		color: var(--enc-color-text-primary);
+		/* DL-BLD-87 (#3860): never broken inside; the line wraps before it. */
+		white-space: nowrap;
 	}
 	.code {
 		margin: 0;

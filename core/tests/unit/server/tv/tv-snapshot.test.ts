@@ -191,13 +191,16 @@ describe('the join address (#1791, DL-BLD-34)', () => {
 	test('the QR always carries the IP; the typed address is the mDNS name once it is claimed', () => {
 		const named = buildTvSnapshot(room('theo'), facts({ typed: () => 'http://encore.local:3000' }));
 		expect(named.room.joinUrl).toBe(`${IP}/join/${encodeURIComponent(room('theo').room.code)}`);
-		expect(named.room.address).toBe('http://encore.local:3000');
+		// DL-BLD-87 (#3860): the typed address has no scheme.
+		expect(named.room.address).toBe('encore.local:3000');
 		const tv: TvSnapshot = buildTvSnapshot(room('theo'), facts());
-		expect(tv.room.address).toBe(IP);
+		expect(tv.room.address).toBe(IP.replace(/^http:\/\//, ''));
 		expect(tv.room.joinUrl).toBe(named.room.joinUrl);
 	});
 	test('with no mDNS name claimed, the typed address is the IP (typedOrigin)', () => {
-		expect(buildTvSnapshot(room('theo'), facts({ typed: typedOrigin })).room.address).toBe(IP);
+		expect(buildTvSnapshot(room('theo'), facts({ typed: typedOrigin })).room.address).toBe(
+			IP.replace(/^http:\/\//, '')
+		);
 	});
 	test('the QR is one <svg> with one <path>, and it encodes the join URL', () => {
 		const tv = buildTvSnapshot(room('theo'), facts());

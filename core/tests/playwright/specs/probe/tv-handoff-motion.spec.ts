@@ -1,6 +1,6 @@
 // THE HANDOFF ON THE NEW TV (proposal 15), at a skip and at a natural end. Each turn goes from one T-04 through the
-// next singer's T-03 "Now singing" to their T-04: the stage is never empty or the lobby between queued songs. T-03 cuts
-// in at full and holds still, with no fade and no line rising, while its count steps down through the room's intro,
+// next singer's T-03 "Now singing" to their T-04: the stage is never empty or the lobby between queued songs. T-03's own
+// lines come in at full and hold still, with no fade and no line rising (the scene itself flickers on, #3857), while its count steps down through the room's intro,
 // then cuts to the new singer's band at full with one band on screen, and the new song's current line is up within two
 // seconds. Every animation frame is logged in the page, so the probe reads the swap itself rather than a screenshot of
 // it, in both motion modes.
@@ -14,6 +14,8 @@ import type { Page } from '@playwright/test';
 interface Frame {
 	t: number;
 	screen: string;
+	/** The scene's own opacity: its power-down and flicker-on at a screen change (#3857), 1 under reduced motion. */
+	scene: number;
 	/** `header.band`s on the scene: one while a song is up. */
 	bands: number;
 	/** The band's singer, '' with none. */
@@ -36,9 +38,10 @@ async function logFrames(tv: Page): Promise<void> {
 	await tv.addInitScript(() => {
 		const w = window as unknown as { handoffFrames: Frame[] };
 		w.handoffFrames = [];
+		// The screen's own opacity, under the scene: the scene's power-down and flicker-on (#3857) are `scene`.
 		const composited = (el: Element | null) => {
 			let o = el ? 1 : 0;
-			for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+			for (let e = el; e && !e.matches('main.scene'); e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
 			return Math.round(o * 100) / 100;
 		};
 		const words = (el: Element | null) => (el as HTMLElement | null)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
@@ -50,6 +53,7 @@ async function logFrames(tv: Page): Promise<void> {
 			const f: Frame = {
 				t: performance.now(),
 				screen: scene?.getAttribute('data-screen') ?? '',
+				scene: scene ? Math.round(Number(getComputedStyle(scene).opacity) * 100) / 100 : 0,
 				bands: scene?.querySelectorAll('header.band').length ?? 0,
 				band: words(stage?.querySelector('header.band .chip .name') ?? null),
 				stageOpacity: composited(stage),
@@ -119,6 +123,11 @@ for (const reduced of [false, true]) {
 				const intro = span.filter((f) => f.screen === 'T-03' && f.intro === name && f.t < at.t);
 				expect(intro.length, `T-03 never named ${name} before their band`).toBeGreaterThan(0);
 				expect(intro[0]!.introOpacity, `${name}'s T-03 fades in rather than cutting`).toBe(1);
+				// The scene flickers on with motion (#3857, SHARED §9), and cuts under reduced motion.
+				const flicker = intro.some((f) => f.scene < 1);
+				expect(flicker, `${name}'s T-03 scene ${reduced ? 'flickers under reduced motion' : 'never flickers on'}`).toBe(
+					!reduced
+				);
 				// It holds still: no line rising into place, no fade on the way out.
 				const moving = intro.filter((f) => f.introOpacity !== 1 || f.introMoved).map((f) => [f.t, f.introOpacity]);
 				expect(moving, `${name}'s T-03 frames that fade or move [t, opacity]`).toEqual([]);

@@ -28,6 +28,7 @@ import type {
 	TvTurn
 } from '../../contract/state';
 import { nextUpOf } from '../../party/derive';
+import { joinAddressLabel } from '../../tv/join-address';
 import { lyricsUrlOf, songOf } from '../realtime/room-snapshot';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
@@ -279,7 +280,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			...(facts.previousCode && { previousCode: facts.previousCode }),
 			qrSvg: qrSvg(joinUrl),
 			joinUrl,
-			address: facts.typed(facts.joinOrigin),
+			// DL-BLD-87 (#3860): as people type it, no scheme (`joinAddressLabel`).
+			address: joinAddressLabel(facts.typed(facts.joinOrigin)),
 			phase: r.phase,
 			lastCall: r.lastCall,
 			started: r.started,

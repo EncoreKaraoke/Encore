@@ -32,12 +32,11 @@ type Make = (browser: Browser, world: World, cleanup: (fn: () => Promise<unknown
 /** Rows whose honest record today is a CUT: the capture must catch NO animation. Flip a row out of here in the
  *  PR that gives it motion, so the strip it makes is the before/after of that change. */
 const CUTS = new Set([
-	// The new TV changes scene, role and words at once, and T-06's band leaves with no exit: no transition (TvApp,
-	// T-03, T-13, T-14). The rows whose lyric lines change (outro, words only, lyrics fix) glide them since #3684.
-	'tv-song-intro',
+	// A new screen powers down and flickers on since #3857 (TvApp); these stay on their screen: T-03 names the next
+	// singer in place, and T-04 takes the next song in place as T-06's band goes, with no exit (its space is kept).
+	// The rows whose lyric lines change (outro, words only, lyrics fix) glide them since #3684.
 	'tv-song-singer-change',
 	'tv-song-failed-to-card',
-	'tv-up-next',
 	'phone-tab-left-390',
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
@@ -397,6 +396,8 @@ function tvLayout(show: 'words' | 'board'): Make {
 		let copyId: string | undefined;
 		const screen = show === 'words' ? 'T-14' : 'T-13';
 		const shown = `${SCENE}[data-screen="${screen}"] ${show === 'words' ? '[data-words] .body' : '.board'}`;
+		// The scene that flickers on with it (#3857).
+		const scene = `${SCENE}[data-screen="${screen}"]`;
 		return {
 			name: show === 'words' ? 'tv-words-only' : 'tv-up-next',
 			what:
@@ -458,7 +459,7 @@ function tvLayout(show: 'words' | 'board'): Make {
 			subject: shown,
 			// Not what follows the playhead, which runs for the whole song (T-14's line wipe, T-13's song bar), nor
 			// T-14's "catching up" spinner, which turns while a copy's clock settles.
-			only: `${shown}, ${shown} :not(.ly-wipe, .ly-fill, .bar .fill)`
+			only: `${scene}, ${shown}, ${shown} :not(.ly-wipe, .ly-fill, .bar .fill)`
 		};
 	};
 }
@@ -634,8 +635,8 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 		};
 		const name = { in: 'tv-song-intro', out: 'tv-song-outro', change: 'tv-song-singer-change' }[phase];
 		const what = {
-			in: 'New TV 1920x1080: Ana skips, and Maya’s "Now singing" intro (T-03) takes the screen from Ana’s stage as a CUT',
-			out: 'New TV 1920x1080: Maya’s intro hold ends, and her stage (T-04) takes the screen with her lyrics, the lyric lines gliding in (#3684)',
+			in: 'New TV 1920x1080: Ana skips, and her stage powers down (power-down, 240 ms) as Maya’s "Now singing" intro (T-03) flickers on (flicker-tv, 1.2 s, #3857)',
+			out: 'New TV 1920x1080: Maya’s intro hold ends, and the intro powers down (240 ms) and her stage (T-04) flickers on (1.2 s, #3857) with her lyrics, the lyric lines gliding in (#3684)',
 			change: 'New TV 1920x1080: the room moves on to Theo while Maya’s intro is up: T-03 names Theo in place, as a CUT'
 		}[phase];
 		return {
@@ -706,7 +707,9 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 			// The screen that takes over, in every frame after the trigger.
 			subject: phase === 'out' ? LYRICS : INTRO,
 			// Not the line wipe, which follows the playhead for the whole song.
-			only: phase === 'out' ? `${LYRICS}, ${LYRICS} :not(.ly-wipe, .ly-fill)` : `${INTRO}, ${INTRO} *`
+			// The scene itself powers down and flickers on (#3857), both ways.
+			only:
+				phase === 'out' ? `${SCENE}, ${LYRICS}, ${LYRICS} :not(.ly-wipe, .ly-fill)` : `${SCENE}, ${INTRO}, ${INTRO} *`
 		};
 	};
 }
