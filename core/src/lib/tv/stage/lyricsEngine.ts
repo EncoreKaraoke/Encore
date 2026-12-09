@@ -511,6 +511,8 @@ export function createLyricsEngine(o: {
 			if (on === resting) return;
 			resting = on;
 			running = null;
+			// A pause is no gap between checks: the first check after the resume eases over EASE_MS, not the pause.
+			lastCheck = null;
 			if (on) stop();
 			else stop = onFrame(check, { fps: CHECK_FPS });
 			check();
