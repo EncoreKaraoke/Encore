@@ -642,7 +642,7 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	if (t.paused && t.entryId && !state.playback.isPlaying && Math.abs(state.playback.positionSec - held) > HELD_SEC)
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	if (!t.playing || !t.entryId) return;
-	const moved = reanchor(deps, t.entryId, t.positionSec);
+	const moved = reanchor(deps, t.entryId, t.positionSec, t.headRev === state.headRev);
 	// Past 0, not at it: a dead file's element can report 0 without ever playing. One broadcast tells both.
 	const confirmed = t.positionSec > 0 && confirmStart(deps, t.entryId);
 	if (moved && !confirmed) deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
@@ -656,8 +656,9 @@ const REANCHOR_EVERY_MS = 1_000;
 /** A TV that started late after a resume, or stalled, is off what the phones were told by more than REANCHOR_SEC:
  *  the room hears its playhead again, and the phones' diffs (`drifted`) re-anchor on it. A song's first report past 0
  *  moves the playhead itself: its start told the room the song ran from the play, but the TV's audio starts a beat
- *  later, under any drift the diffs pass on, so every copy and phone ran that beat early (#4226). */
-function reanchor(deps: HubDeps, entryId: string, sec: number): boolean {
+ *  later, under any drift the diffs pass on, so every copy and phone ran that beat early (#4226). Only a report under
+ *  the playhead's last move (`current`) moves it: one with no `headRev` may be from before a seek, and would undo it. */
+function reanchor(deps: HubDeps, entryId: string, sec: number, current: boolean): boolean {
 	const at = nowMs(deps);
 	const was = anchors.get(deps.state);
 	const first = !was || was.entryId !== entryId;
@@ -666,10 +667,10 @@ function reanchor(deps: HubDeps, entryId: string, sec: number): boolean {
 		if (Math.abs(was.sec + (at - was.at) / 1000 - sec) <= REANCHOR_SEC) return false;
 	} else if (sec <= 0 || !deps.state.playback.isPlaying) return false;
 	anchors.set(deps.state, { entryId, sec, at });
+	if (!first) return true;
+	if (!current) return false;
 	// A move of the playhead (`headRev`), so every diff passes it on, still running from the report (#4191).
-	if (first) {
-		deps.state.setPlayback({ positionSec: sec });
-		deps.state.setPosition(sec, at);
-	}
+	deps.state.setPlayback({ positionSec: sec });
+	deps.state.setPosition(sec, at);
 	return true;
 }
