@@ -97,13 +97,19 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	const tv = await open('tv', maya.cookie);
 	tv.ws.send(HELLO);
 	await sleep(600);
-	// Maya moves the surprise behind her public turn from a second phone (her waiting turns: e-secret, e-public); the
-	// TV hears it only as deltas, and those name the turn without its song.
+	// Maya moves the surprise behind her public turn from a second phone; the TV hears it only as deltas, and those
+	// name the turn without its song. Her waiting turns are all of the line's but the one on stage, if any.
 	const phone2 = await open('phone', maya.cookie);
 	phone2.ws.send(HELLO);
 	await sleep(300);
+	const snapshot = phone2.raw.map((f) => JSON.parse(f)).find((f) => f.t === 'snapshot') as {
+		room: { turns: { id: string }[]; now: { turnId: string } | null };
+	};
+	const waiting = snapshot.room.turns.map((t) => t.id).filter((id) => id !== snapshot.room.now?.turnId);
+	expect(waiting.indexOf('e-secret')).toBeLessThan(waiting.indexOf('e-public'));
 	const seenBefore = tv.raw.length;
-	phone2.ws.send(command({ op: 'line.move-mine', turnId: 'e-secret', toMineIndex: 1 }, 'op-move'));
+	const behind = waiting.indexOf('e-public');
+	phone2.ws.send(command({ op: 'line.move-mine', turnId: 'e-secret', toMineIndex: behind }, 'op-move'));
 	await sleep(800);
 	expect(phone2.raw.some((f) => f.includes('"ack"') && f.includes('op-move'))).toBe(true);
 	phone2.ws.close();
