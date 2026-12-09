@@ -1778,6 +1778,35 @@ async def test_a_transcription_is_the_asr_tier_and_has_no_own_timings(tmp_path: 
     assert got.has_own_timings is False
 
 
+async def test_the_stems_emission_pass_starts_before_whisper_in_the_bundles_language(tmp_path: Path) -> None:
+    """The timing's stem pass reads no text, so it is started beside whisper (#4433): English for a Latin
+    song or an undetected one, a non-Latin song's own bundle otherwise."""
+    order: list[tuple[str, str, str]] = []
+
+    class Prefetching:
+        def prefetch(self, audio_path: str, language: str) -> None:
+            order.append(("prefetch", audio_path, language))
+
+    class FakeTranscriber:
+        def transcribe(self, audio_path: str, *, language: str | None = None) -> ports.Transcribed:
+            order.append(("transcribe", audio_path, language or ""))
+            return ports.Transcribed(segments=({"start": 0.0, "end": 1.0, "text": "heard this"},))
+
+    impl = steps(tmp_path, transcriber=FakeTranscriber(), aligner=Prefetching())
+    stem = str(tmp_path / "vocals.wav")
+    await impl.transcribe(job(tmp_path), audio(tmp_path), on_vocals=True)
+    await impl.transcribe(job(tmp_path, language="fr"), audio(tmp_path), on_vocals=True)
+    await impl.transcribe(job(tmp_path, language="ja"), audio(tmp_path), on_vocals=True)
+    assert order == [
+        ("prefetch", stem, "en"),
+        ("transcribe", stem, ""),
+        ("prefetch", stem, "en"),
+        ("transcribe", stem, "fr"),
+        ("prefetch", stem, "ja"),
+        ("transcribe", stem, "ja"),
+    ]
+
+
 async def test_no_transcriber_yields_none(tmp_path: Path) -> None:
     """Which the search reads as "ASR had its turn and heard nothing"."""
     assert await steps(tmp_path).transcribe(job(tmp_path), audio(tmp_path), on_vocals=True) is None

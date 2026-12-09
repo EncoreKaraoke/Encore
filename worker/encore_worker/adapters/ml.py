@@ -14,6 +14,7 @@ import time
 import zipfile
 from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import CancelledError, Future
 from dataclasses import dataclass, field
 from typing import Any, cast
 from urllib.parse import urlparse
@@ -269,6 +270,9 @@ def clear_cache() -> None:
     _MODELS.clear()
     _EMISSIONS.clear()
     _PASSES.clear()
+    # Forgets pending prefetches without stopping them: a running pass finishes and its matrix is dropped.
+    with _PREFETCH_LOCK:
+        _PREFETCH.clear()
     with _AUDIO_16K_LOCK:
         _AUDIO_16K.clear()
 
@@ -299,6 +303,11 @@ _EMISSIONS: OrderedDict[tuple[Any, ...], Emissions] = OrderedDict()
 #: The passes windowed calls ran for a song not yet whole, by pass index, under the full matrix's key and
 #: the same bound; promoted to `_EMISSIONS` once every pass has run (#3940).
 _PASSES: OrderedDict[tuple[Any, ...], dict[int, Any]] = OrderedDict()
+
+#: Full passes `WhisperXAligner.prefetch` started OUTSIDE `ML_LOCK`, under the full matrix's key, until
+#: `emissions` claims one; oldest first, bounded like `_EMISSIONS`. Guarded by its own lock, never `ML_LOCK`.
+_PREFETCH: OrderedDict[tuple[Any, ...], Future[Emissions]] = OrderedDict()
+_PREFETCH_LOCK = threading.Lock()
 
 #: Matrices ONE align job can be reading at once: its target, and the MIX witness R4 decodes.
 _MATRICES_PER_JOB = 2
@@ -774,6 +783,138 @@ class WhisperXAligner:
         a calibrated reader trusts it and the cache keys on it (XA-06)."""
         return align_model_name(language, self._model, self._nonlatin_routes)
 
+    def prefetch(self, audio_path: str, language: str) -> None:
+        """Start the full emission pass for `audio_path` on its own thread, OUTSIDE `ML_LOCK`, for the
+        `emissions` call that will want it; the align job starts it beside whisper (docs/arch/05-worker.md
+        §9.2). CPU only, once per song, and only with the bundle already loaded."""
+        if self._device != "cpu":
+            return
+        content = _content_key(audio_path)
+        loaded = (self._device, f"align:{language}:{self._bundle_of(language) or 'default'}") in _MODELS
+        if content is None or not loaded:
+            return
+        key = (*content, self._bundle_name(language), language, self._device)
+        future: Future[Emissions] = Future()
+        with _PREFETCH_LOCK:
+            if key in _EMISSIONS or key in _PREFETCH:
+                return
+            _PREFETCH[key] = future
+            while len(_PREFETCH) > max(1, self._matrices):  # unclaimed: the audio changed or the job ended
+                _PREFETCH.popitem(last=False)
+
+        def run() -> None:
+            try:
+                future.set_result(self._run_passes(audio_path, language))
+            except Exception as failed:  # noqa: BLE001 - handed to the claiming call, which reruns
+                future.set_exception(failed)
+            finally:
+                if not future.done():  # a BaseException left it unset: the claim must not wait forever
+                    future.cancel()
+
+        try:
+            threading.Thread(target=run, name="emission-prefetch", daemon=True).start()
+        except Exception:  # noqa: BLE001 - e.g. "can't start new thread": no prefetch, the claim runs the pass
+            with _PREFETCH_LOCK:
+                if _PREFETCH.get(key) is future:
+                    del _PREFETCH[key]
+            future.cancel()
+
+    def _claim_prefetch(self, audio_path: str, language: str) -> Emissions | None:
+        """The matrix `prefetch` started for this audio, waited for; None when there is none or it failed."""
+        content = _content_key(audio_path)
+        if content is None:
+            return None
+        with _PREFETCH_LOCK:
+            future = _PREFETCH.pop((*content, self._bundle_name(language), language, self._device), None)
+        if future is None:
+            return None
+        try:
+            return future.result()
+        except (Exception, CancelledError):  # noqa: BLE001 - the caller's own pass reruns it, typed fault and all
+            return None
+
+    def _run_passes(
+        self,
+        audio_path: str,
+        language: str,
+        *,
+        windows: Sequence[tuple[float, float]] | None = None,
+        done: dict[int, Any] | None = None,
+    ) -> Emissions:
+        """The emission passes themselves, touching no cache: `emissions` holds `ML_LOCK` around this, and
+        `prefetch` runs it without. `done`: a windowed call's pass blocks by index, read and added to."""
+        import torch  # noqa: PLC0415
+
+        bundle = self._bundle_name(language)
+
+        def wanted(plan: _Pass) -> bool:
+            if windows is None:
+                return True
+            first = (plan.offset // _FRAME_HOP_SAMPLES) + plan.trim
+            lo, hi = first * FRAME_SEC, (first + plan.keep) * FRAME_SEC
+            return any(start < hi and end > lo for start, end in windows)
+
+        model, metadata = self._aligner(language)
+        # ffmpeg-backed and already 16 kHz; see `load_audio_mono_16k` for why not `read_wav_mono`.
+        mono = torch.from_numpy(load_audio_mono_16k(audio_path))
+
+        # ON THE MODEL'S DEVICE, discovered from its parameters (docs/arch/04-alignment.md §3.1).
+        model_device = next(model.parameters()).device
+        chunks: list[Any] = []
+        width: int | None = None
+        skipped: list[int] = []  # indexes into `chunks` still owed a zero block of `keep` frames
+        try:
+            with torch.inference_mode():
+                for index, plan in enumerate(_frame_passes(len(mono))):
+                    if done is not None and index in done:
+                        chunks.append(done[index])
+                        width = done[index].shape[1]
+                        continue
+                    if not wanted(plan):
+                        skipped.append(len(chunks))
+                        chunks.append(plan.keep)
+                        continue
+                    piece = mono[plan.offset : plan.stop]
+                    # PADDED, NEVER DROPPED (docs/arch/04-alignment.md §3.1).
+                    if len(piece) < plan.samples:
+                        piece = torch.nn.functional.pad(piece, (0, plan.samples - len(piece)))
+                    out = model(piece.unsqueeze(0).to(model_device))
+                    # A tuple from torchaudio-backed models, `.logits` from HF-backed ones.
+                    logits = out[0] if isinstance(out, tuple) else out.logits
+                    # Back to CPU immediately: the matrix outlives this pass in a cache.
+                    got = torch.log_softmax(logits, dim=-1)[0].cpu()
+                    # EQUALITY, NOT A MINIMUM (docs/arch/04-alignment.md §3.1).
+                    expected = (plan.samples - _FRAME_FIELD_SAMPLES) // _FRAME_HOP_SAMPLES + 1
+                    if len(got) != expected:
+                        raise ValueError(
+                            f"{bundle} produced {len(got)} frames from {plan.samples} samples "
+                            f"where the 320/400 grid needs exactly {expected}; this model's "
+                            "frame rate is not the one `FRAME_SEC` describes"
+                        )
+                    # Context frames DISCARDED, and CLONED rather than sliced: a view would hold its
+                    # whole parent alive until the `cat` (docs/arch/04-alignment.md §3.1).
+                    chunks.append(got[plan.trim : plan.trim + plan.keep].clone())
+                    width = got.shape[1]
+                    if done is not None:
+                        done[index] = chunks[-1]
+            filled = 1 if width is None else width  # no window touched the song: nothing is read
+            for i in skipped:
+                chunks[i] = torch.zeros((chunks[i], filled))
+            matrix = torch.cat(chunks) if chunks else torch.zeros((0, 0))
+        except Exception as failed:
+            # The pass reads no text, so whatever it raises is the device's or the model's.
+            raise _machinery_fault(f"the emission pass on {model_device}", failed) from failed
+        dictionary = dict(metadata.get("dictionary") or {})
+        return Emissions(
+            log_probs=matrix,
+            # The MODEL's hop, never a ratio off this matrix; an EMPTY matrix keeps 0.0.
+            frame_sec=FRAME_SEC if matrix.shape[0] else 0.0,
+            dictionary=dictionary,
+            model=bundle,
+            blank_id=blank_id_of(dictionary),
+            specials=specials_of(dictionary),
+        )
+
     def emissions(
         self, audio_path: str, language: str, *, windows: Sequence[tuple[float, float]] | None = None
     ) -> Emissions:
@@ -785,84 +926,20 @@ class WhisperXAligner:
         inside them alone. Those frames are bit-identical to the full pass's; a frame of a pass not run is 0
         and must not be read. A cached full matrix is returned as is. Passes a windowed call ran are kept per
         song, so a later window reuses them, and once every pass has run they become the full matrix."""
+        # `prefetch`'s pass for this audio, waited for BEFORE the lock; a failed one is run again below.
+        ahead = self._claim_prefetch(audio_path, language)
         with ML_LOCK:
             bundle = self._bundle_name(language)
             content = _content_key(audio_path)
             full_key = None if content is None else (*content, bundle, language, self._device)
+            if ahead is not None and full_key is not None:
+                _cached_emissions(full_key, lambda: ahead, self._matrices)
+                _PASSES.pop(full_key, None)  # the full matrix supersedes them
             if windows is not None and full_key is not None and full_key in _EMISSIONS:
                 return _cached_emissions(full_key, lambda: _EMISSIONS[full_key], self._matrices)
 
-            def wanted(plan: _Pass) -> bool:
-                if windows is None:
-                    return True
-                first = (plan.offset // _FRAME_HOP_SAMPLES) + plan.trim
-                lo, hi = first * FRAME_SEC, (first + plan.keep) * FRAME_SEC
-                return any(start < hi and end > lo for start, end in windows)
-
             def build(done: dict[int, Any] | None = None) -> Emissions:
-                """`done`: a windowed call's per-song pass blocks by index, read and added to."""
-                import torch  # noqa: PLC0415
-
-                model, metadata = self._aligner(language)
-                # ffmpeg-backed and already 16 kHz; see `load_audio_mono_16k` for why not `read_wav_mono`.
-                mono = torch.from_numpy(load_audio_mono_16k(audio_path))
-
-                # ON THE MODEL'S DEVICE, discovered from its parameters (docs/arch/04-alignment.md §3.1).
-                model_device = next(model.parameters()).device
-                chunks: list[Any] = []
-                width: int | None = None
-                skipped: list[int] = []  # indexes into `chunks` still owed a zero block of `keep` frames
-                try:
-                    with torch.inference_mode():
-                        for index, plan in enumerate(_frame_passes(len(mono))):
-                            if done is not None and index in done:
-                                chunks.append(done[index])
-                                width = done[index].shape[1]
-                                continue
-                            if not wanted(plan):
-                                skipped.append(len(chunks))
-                                chunks.append(plan.keep)
-                                continue
-                            piece = mono[plan.offset : plan.stop]
-                            # PADDED, NEVER DROPPED (docs/arch/04-alignment.md §3.1).
-                            if len(piece) < plan.samples:
-                                piece = torch.nn.functional.pad(piece, (0, plan.samples - len(piece)))
-                            out = model(piece.unsqueeze(0).to(model_device))
-                            # A tuple from torchaudio-backed models, `.logits` from HF-backed ones.
-                            logits = out[0] if isinstance(out, tuple) else out.logits
-                            # Back to CPU immediately: the matrix outlives this pass in a cache.
-                            got = torch.log_softmax(logits, dim=-1)[0].cpu()
-                            # EQUALITY, NOT A MINIMUM (docs/arch/04-alignment.md §3.1).
-                            expected = (plan.samples - _FRAME_FIELD_SAMPLES) // _FRAME_HOP_SAMPLES + 1
-                            if len(got) != expected:
-                                raise ValueError(
-                                    f"{bundle} produced {len(got)} frames from {plan.samples} samples "
-                                    f"where the 320/400 grid needs exactly {expected}; this model's "
-                                    "frame rate is not the one `FRAME_SEC` describes"
-                                )
-                            # Context frames DISCARDED, and CLONED rather than sliced: a view would hold its
-                            # whole parent alive until the `cat` (docs/arch/04-alignment.md §3.1).
-                            chunks.append(got[plan.trim : plan.trim + plan.keep].clone())
-                            width = got.shape[1]
-                            if done is not None:
-                                done[index] = chunks[-1]
-                    filled = 1 if width is None else width  # no window touched the song: nothing is read
-                    for i in skipped:
-                        chunks[i] = torch.zeros((chunks[i], filled))
-                    matrix = torch.cat(chunks) if chunks else torch.zeros((0, 0))
-                except Exception as failed:
-                    # The pass reads no text, so whatever it raises is the device's or the model's.
-                    raise _machinery_fault(f"the emission pass on {model_device}", failed) from failed
-                dictionary = dict(metadata.get("dictionary") or {})
-                return Emissions(
-                    log_probs=matrix,
-                    # The MODEL's hop, never a ratio off this matrix; an EMPTY matrix keeps 0.0.
-                    frame_sec=FRAME_SEC if matrix.shape[0] else 0.0,
-                    dictionary=dictionary,
-                    model=bundle,
-                    blank_id=blank_id_of(dictionary),
-                    specials=specials_of(dictionary),
-                )
+                return self._run_passes(audio_path, language, windows=windows, done=done)
 
             if full_key is None:
                 return build()

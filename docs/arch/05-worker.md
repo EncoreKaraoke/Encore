@@ -1219,6 +1219,22 @@ interleaved in one process at load 26-47 (#4406): each of the three songs is 8 V
 work in one pass (medians 53.2 and 58.0 s across the three songs against 8's 46.0, the load's spread). 4 took
 54.4 s and peaked at 1.4 GB against 1.9 GB. The words were identical at every size.
 
+**On CPU the stem's emission pass runs beside whisper (#4433).** The align job calls
+`ml.WhisperXAligner.prefetch` just before it transcribes: the full English (or routed) pass over the stem
+starts on a thread of its own, OUTSIDE `ML_LOCK`, and time_text's `emissions` call waits for it before taking
+the lock and caches it as its own. It is safe outside the lock because it loads nothing (it runs only when the
+bundle is already in `_MODELS`), touches no cache until the claiming call holds the lock, and reads no text.
+A failed prefetch is run again by the claiming call, which raises the typed fault. Off CPU it does nothing.
+The cost: the pass runs at the VAD's torch thread count while whisper runs (`threads_for` is process-wide),
+so its matrix differs from the serial one by up to 0.005 in log-probability, every frame's best character
+the same. Whisper plus the pass, the three bench songs' vocals, two interleaved rounds at load 27-41
+(medians): Chosen 37.3 s against 51.2 s, Fly Away 42.4 against 49.7, MAYDAY 38.6 against 57.3, whisper
+itself 5-10 s slower beside the pass. End to end on one CPU worker at load 32-39, main then this change: the
+align job took 38.5 s against 52.3 (Chosen), 32.0 against 42.3 (Fly Away) and 52.7 against 69.4 (MAYDAY),
+time_text 14.2, 9.7 and 26.7 s against 33.4, 24.5 and 39.7. The published words and every word's timing
+were identical, the word scores within 0.0003, and memory inside the align job peaked at 6.9-7.7 GB
+against 7.1-7.6.
+
 The pick (`hardware.resolve_vad_threads`), first that applies:
 
 | setting | voice detection threads |

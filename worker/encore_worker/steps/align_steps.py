@@ -531,6 +531,12 @@ class AlignStepsImpl:
                 None,
             )
         target = audio.vocals_path if (on_vocals and audio.vocals_path) else audio.path
+        # The stem's emission pass the timing reads, started beside whisper: it reads no text (#4433). In the
+        # bundle's language, which is English for a Latin-script song and for one not yet detected.
+        prefetch = getattr(self._a.aligner, "prefetch", None)
+        if callable(prefetch):
+            spoken = language.model_language(job.param_str("language") or "", on_mix=False)
+            prefetch(audio.align_target(on_mix=False), spoken)
         heard = await asyncio.to_thread(transcriber.transcribe, target, language=job.param_str("language"))
         segments = heard.segments
         if not segments:
