@@ -32,7 +32,7 @@ test('the page plate says what is locked under "{host} is the host", as written 
 	expect(l.plateBody('Turns')).toBe('Turns locked');
 	expect(l.plateBody(en.host.control.settings.label)).toBe('Turns, TV look and sound locked');
 	// R5-135: a quiet host's countdown follows it on the same line.
-	expect(l.plateBody('Turns') + l.plateQuiet(5)).toBe(`Turns locked${SEP}unlocks in 5\u00a0min`);
+	expect(l.plateBody('Turns') + l.plateQuiet(5)).toBe(`Turns locked${SEP}unlocks\u00a0in\u00a05\u00a0min`);
 });
 
 describe('controlOfOp', () => {
