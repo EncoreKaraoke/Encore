@@ -361,6 +361,63 @@ function loginAdmin(app: App, personId: string) {
 	return jar({ [DEVICE_COOKIE]: app.people.addDevice(personId, T0) });
 }
 
+const phonesOf = (app: App, personId: string) =>
+	app.db.select().from(personDevices).where(eq(personDevices.personId, personId)).all().length;
+
+test('#4529 a merge with an admin login on either side needs the key; a login admin gets 403 need key', async () => {
+	const { app } = installApp();
+	const ruth = person(app, 'Ruth', 'a', 'ruth');
+	const guestP = person(app, 'Pat', 'b');
+	const noLogin = person(app, 'Quinn', 'c');
+	const asRuth = loginAdmin(app, ruth.id);
+	for (const [from, into] of [
+		[guestP.id, ruth.id],
+		[ruth.id, noLogin.id]
+	] as const) {
+		const res = await merge(asRuth, from, into);
+		expect(res.status).toBe(403);
+		expect(await res.json()).toMatchObject({ code: 'forbidden', detail: { need: 'key' } });
+	}
+	expect(mergeStatuses(app)).toEqual([]);
+	// With no admin login on either side, a login admin may still merge.
+	expect((await merged(app, asRuth, guestP.id, noLogin.id)).status).toBe(200);
+	expect(app.people.exists(guestP.id)).toBe(false);
+});
+
+test('#4529 merging a person into an admin login signs that person’s phones out first', async () => {
+	const { app, host } = installApp();
+	const ruth = person(app, 'Ruth', 'a', 'ruth');
+	const pat = person(app, 'Pat', 'b');
+	app.people.setAdmin(ruth.id, true, T0);
+	expect((await merged(app, host, pat.id, ruth.id)).status).toBe(200);
+	// Ruth's own phone stays; Pat's never becomes an admin phone.
+	expect(phonesOf(app, ruth.id)).toBe(1);
+	expect(app.people.loginOf(ruth.id)?.admin).toBe(true);
+});
+
+test('#4529 an admin login merged into a person with none signs out that person’s phones first', async () => {
+	const { app, host } = installApp();
+	const ruth = person(app, 'Ruth', 'a', 'ruth');
+	const quinn = person(app, 'Quinn', 'b');
+	app.people.addDevice(quinn.id, T0);
+	app.people.setAdmin(ruth.id, true, T0);
+	expect((await merged(app, host, ruth.id, quinn.id)).status).toBe(200);
+	// The admin login moves to Quinn with Ruth's phone only; Quinn's two phones are signed out.
+	expect(app.people.loginOf(quinn.id)?.admin).toBe(true);
+	expect(phonesOf(app, quinn.id)).toBe(1);
+});
+
+test('#4529 a merge that makes nobody admin signs nobody out', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	const ruth = person(app, 'Ruth', 'b', 'ruth');
+	app.people.setAdmin(ruth.id, true, T0);
+	// Ruth's admin login goes with her; Theo's login wins and is not admin, so no phone gains admin.
+	expect((await merged(app, host, ruth.id, theo.id)).status).toBe(200);
+	expect(app.people.loginOf(theo.id)?.admin).toBe(false);
+	expect(phonesOf(app, theo.id)).toBe(2);
+});
+
 test('D-46 GET /accounts: every kept person as an AccountRow, last seen newest first, 50 a page', async () => {
 	const { app, host } = installApp();
 	const theo = person(app, 'Theo', 'a', 'theo');

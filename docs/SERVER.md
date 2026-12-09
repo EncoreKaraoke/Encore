@@ -1674,7 +1674,10 @@ undo_expired` after, or for a token that isn't this person's). While either side
     columns are listed once in `people/person-refs.ts`, and a unit test fails on a schema column naming a person that
     the list misses. A song both saved keeps `into`'s row;
     `into`'s login wins, or takes `from`'s when it has none; the stricter night choice wins, so if either had opted
-    out of kept nights, `into` ends up opted out. One person is `409 duplicate`, an unknown id `404`.
+    out of kept nights, `into` ends up opted out. One person is `409 duplicate`, an unknown id `404`. A merge can
+    carry an admin login to other phones, so with one on either side it needs the key's own session, as giving admin
+    does (`403 forbidden`, `detail.need: 'key'`); and a side whose phones would come out admin without having been is
+    signed out in the same transaction (#4529).
   - The ids come from the admin's own list and are checked to exist; the routes read and change nothing else.
 - **Plain HTTP.** On `http://` the password, and a reset code, cross the Wi-Fi in clear when used, as every cookie
   does; see the README's Security section. A reset code is short-lived and single use. Nothing about the listener
