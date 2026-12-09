@@ -1131,7 +1131,9 @@ and HuBERT, on it at once. With it, a second job on a card overlaps only CPU-sid
 decode, the probe, the profile, the encodes and publish. **On CPU the separators take no lock**: each
 separator child gets the cores divided by the jobs running as it starts (`Profile.separator_share`), and a
 separation running beside another song's alignment is the overlap concurrency 2 exists for. The in-process
-models keep the lock on every device, so they take turns and keep every core. The MLX Mel-Band separator
+models keep the lock on every device, so they take turns and keep every core, with one exception on CPU: the
+stem's emission pass runs outside `ML_LOCK` beside whisper, loading nothing and writing no cache until the
+locked call claims it (§9.2, #4433). The MLX Mel-Band separator
 (`adapters/melband.py`, a job's `engine: "melband"`, #3962) is one of them: it runs in this process on Metal
 whatever the box's `device` says, so it takes `ML_LOCK` itself. With no child to kill, a stop is honoured
 between its chunks, and its progress is the share of chunks done.
@@ -1197,9 +1199,13 @@ against 55.1 s at 16. It did not suit the pyannote models. whisperx runs pyannot
 the whole vocal stem inside every transcription, and that pass was 5–12x slower at 32 threads than at 16. So
 `threads` stays the process value, and `vad_threads` is what the pyannote models run at: whisperx's VAD and
 the diarizer. Each such call goes through `mlrt.threads_for(k)`, which sets `torch.set_num_threads(k)` inside
-`ML_LOCK` and puts the process value back afterwards, on an exception too: the setting is process-wide, and
-the lock is what keeps it from changing under another model. Whisper itself runs on CTranslate2 with its own
-threads, passed explicitly so a library upgrade cannot move them unseen.
+`ML_LOCK` and puts the process value back afterwards, on an exception too. On the OpenMP backend the Linux and
+macOS wheels ship, the setting is per thread: it changes the calling thread, and the count a thread started
+later begins with, never a thread already running (one that started before `threads_for(16)` read 32 inside
+it; one started inside `threads_for(2)` read 2). Every locked model runs on whichever thread holds the lock,
+so the lock is what keeps the count from changing under another model. Whisper
+itself runs on CTranslate2 with its own threads, passed explicitly so a library upgrade cannot move them
+unseen.
 
 **Whisper's two knobs are picked at boot too (#3831, #3899).** `hardware.resolve_asr_threads` gives
 CTranslate2 the cores up to 4 (`ASR_THREADS_CAP`: 4 measured fastest on 32 cores, 16 no faster), and
@@ -1225,9 +1231,11 @@ starts on a thread of its own, OUTSIDE `ML_LOCK`, and time_text's `emissions` ca
 the lock and caches it as its own. It is safe outside the lock because it loads nothing (it runs only when the
 bundle is already in `_MODELS`), touches no cache until the claiming call holds the lock, and reads no text.
 A failed prefetch is run again by the claiming call, which raises the typed fault. Off CPU it does nothing.
-The cost: the pass runs at the VAD's torch thread count while whisper runs (`threads_for` is process-wide),
-so its matrix differs from the serial one by up to 0.005 in log-probability, every frame's best character
-the same. Whisper plus the pass, the three bench songs' vocals, two interleaved rounds at load 27-41
+Its thread would start at whatever count was stored last, another job's `threads_for` included, so the pass
+first sets the boot's resolved torch pick (all 32 cores here) on its own thread. Capping it at the
+cores whisper and the VAD leave (12 of 32) was slower: MAYDAY whisper plus the pass at 40.5 s against 35.4
+(medians, four alternating pairs, load 6-36). Its matrix differs from the serial one by up to 0.005 in
+log-probability, every frame's best character the same: the same model on another thread beside whisper. Whisper plus the pass, the three bench songs' vocals, two interleaved rounds at load 27-41
 (medians): Chosen 37.3 s against 51.2 s, Fly Away 42.4 against 49.7, MAYDAY 38.6 against 57.3, whisper
 itself 5-10 s slower beside the pass. End to end on one CPU worker at load 32-39, main then this change: the
 align job took 38.5 s against 52.3 (Chosen), 32.0 against 42.3 (Fly Away) and 52.7 against 69.4 (MAYDAY),

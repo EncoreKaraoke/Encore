@@ -711,8 +711,11 @@ class WhisperXAligner:
         jobs: int = 1,
         model: str | None = None,
         nonlatin_routes: Mapping[str, str] | None = None,
+        threads: int = 0,
     ) -> None:
         self._device = device
+        #: torch threads `prefetch`'s pass sets on its thread, the boot's pick; 0 keeps what it starts at.
+        self._threads = threads
         #: The emission LRU's bound, from the box's configured concurrency (`_emission_cache_size`).
         self._matrices = _emission_cache_size(jobs)
         #: The ENGLISH bundle to load, or None for whisperx's own per-language table, which is what a bare
@@ -727,7 +730,9 @@ class WhisperXAligner:
     def with_english(self, model: str) -> WhisperXAligner:
         """This aligner with another English bundle, for one job's `aligner` (D-15 B5). Cheap: loaded weights
         are cached per bundle in `_MODELS`, so jobs on one bundle share them."""
-        twin = WhisperXAligner(device=self._device, model=model, nonlatin_routes=self._nonlatin_routes)
+        twin = WhisperXAligner(
+            device=self._device, model=model, nonlatin_routes=self._nonlatin_routes, threads=self._threads
+        )
         twin._matrices = self._matrices
         return twin
 
@@ -804,6 +809,12 @@ class WhisperXAligner:
 
         def run() -> None:
             try:
+                if self._threads > 0:
+                    # Its own count, never the one it started with: that is whichever `threads_for` was
+                    # running when this thread began (docs/arch/05-worker.md §9.2).
+                    import torch  # noqa: PLC0415
+
+                    torch.set_num_threads(self._threads)
                 future.set_result(self._run_passes(audio_path, language))
             except Exception as failed:  # noqa: BLE001 - handed to the claiming call, which reruns
                 future.set_exception(failed)
@@ -1188,11 +1199,12 @@ def build_aligner(
     jobs: int = 1,
     model: str | None = None,
     nonlatin_routes: Mapping[str, str] | None = None,
+    threads: int = 0,
 ) -> WhisperXAligner | None:
     """The aligner, or None on a box with no whisperx. `jobs` is `Config.concurrency` and sizes the emission
     LRU; `model` is the English bundle, already checked for a calibration row by `__main__.align_model_for`,
     and unset takes THIS DEVICE's default. `nonlatin_routes` is the per-language stage-2 table as
-    `__main__.nonlatin_routes_for` resolved it (XA-21)."""
+    `__main__.nonlatin_routes_for` resolved it (XA-21). `threads` is the boot's torch pick, the prefetch's."""
     from encore_worker.host.hardware import module_available
 
     if not module_available("whisperx"):
@@ -1202,6 +1214,7 @@ def build_aligner(
         jobs=jobs,
         model=model or default_align_model(device),
         nonlatin_routes=nonlatin_routes,
+        threads=threads,
     )
 
 

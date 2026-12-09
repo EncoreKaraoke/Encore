@@ -350,6 +350,7 @@ class BenchAligner(WhisperXAligner):
         jobs: int = 1,
         model: str | None = None,
         nonlatin_routes: Mapping[str, str] | None = None,
+        threads: int = 0,  # the prefetch's; the bench drives `time_text`, never `transcribe`, so none starts
         store: lib.EmissionStore | None = None,
         read: bool = True,
         write: Literal["always", "missing"] = "missing",
@@ -360,6 +361,7 @@ class BenchAligner(WhisperXAligner):
             jobs=jobs,
             model=model or ml.default_align_model(device),
             nonlatin_routes=nonlatin_routes,
+            threads=threads,
         )
         self._store = store
         self._read = read

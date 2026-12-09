@@ -86,6 +86,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
             jobs=config.concurrency,
             model=align_model_for(config, device),
             nonlatin_routes=nonlatin_routes_for(config),
+            threads=config.threads or 0,
         ),
         diarizer=ml.build_diarizer(device=device, vad_threads=config.vad_threads or 0),
         # Built ONCE per process: lingua holds n-gram models per language. None without the `text` extra,
