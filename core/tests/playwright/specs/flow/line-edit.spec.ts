@@ -2,7 +2,7 @@
 // cases and the acceptance tests they come from are listed in docs/E2E.md#line-editing; each test names its cases.
 // The room is line-edit-room.ts's: Zed on stage, Yan On deck, then Sam ("You" on Sam's phone), Xi and Wu.
 import type { Page } from '@playwright/test';
-import { test, expect } from '../../world/flow-room';
+import { test, expect, expectScreen } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 import { sendPlayerCommand } from '../probe/audio-probe-support';
 import { dragGrip, LINE, lineRoom, openLine, ops, rowOf, rows, singers, titleOf, touchPhone } from './line-edit-room';
@@ -166,6 +166,7 @@ test('LINE-EDIT-16, 17 (QA-12, H-07): ⋯ › Play next puts Wu`s song right aft
 		await openLine(sam);
 		const title = await titleOf(sam, 'Wu');
 		await rowOf(sam, 'Wu').locator('button.more').click();
+		await expectScreen(sam, 'H-07');
 		await sam.getByRole('menuitem', { name: en.line.menuPlayNext }).click();
 		// LINE-EDIT-16: Yan keeps On deck (proposal 14), so the toast says where it really lands.
 		await expect(sam.getByText(en.toast.playsAfter(title, 'Yan'))).toBeVisible(TOAST);

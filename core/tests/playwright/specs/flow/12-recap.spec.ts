@@ -31,7 +31,7 @@ async function openConfirm(page: Page) {
 		.getByRole('button', { name: new RegExp(`^${en.room.sheet.endNight}`) })
 		.click();
 	const confirm = page.getByRole('alertdialog', { name: c.title });
-	await expect(confirm).toBeVisible();
+	await expectScreen(page, 'H-09');
 	return confirm;
 }
 
