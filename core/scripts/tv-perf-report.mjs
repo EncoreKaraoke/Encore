@@ -158,15 +158,39 @@ function comment(read, rows, baseNote, runUrl) {
 		for (const f of read.fails) out.push(`- ${f.leg} · ${f.metric}: ${f.line} (${f.where})`);
 		out.push('');
 	}
+	const c = (d, m) => (d[m] ? `${d[m][0]} (${signed(d[m][1])}${d[m][2] ? ', worse' : ''})` : '–');
+	// The memory and latency legs first (#4251's deltas, in the nightly record's run summary): a few rows, kept by the cap.
+	const memory = rows.filter((r) => r.trace.leg === 'memory');
+	if (memory.length)
+		out.push(
+			'| memory | JS heap per song, MB | song 3 heap MB | page MB |',
+			'|---|---|---:|---:|',
+			...memory.map(
+				({ trace: t, d }) =>
+					`| ${where(t)} | ${(t.heapMb ?? []).join(', ')} | ${c(d, 'song3HeapMb')} | ${c(d, 'pageMb')} |`
+			),
+			''
+		);
+	const latency = rows.filter((r) => r.trace.leg === 'latency');
+	if (latency.length)
+		out.push(
+			'| latency | ms | first lyric / slowest press ms |',
+			'|---|---|---:|',
+			...latency.map(
+				({ trace: t, d }) =>
+					`| ${where(t)} | ${t.firstLyricMs ?? (t.focusMs ?? []).join(', ')} | ${c(d, d.firstLyricMs ? 'firstLyricMs' : 'worstFocusMs')} |`
+			),
+			''
+		);
 	out.push(
 		'| trace | median fps | p5 fps | worst gap ms | long tasks |',
 		'|---|---:|---:|---:|---:|',
 		...rows
 			.filter((r) => r.trace.leg === 'perf')
-			.map(({ trace: t, d }) => {
-				const c = (m) => (d[m] ? `${d[m][0]} (${signed(d[m][1])}${d[m][2] ? ', worse' : ''})` : '–');
-				return `| ${t.file.split('/').pop()} ${where(t)} | ${c('medianFps')} | ${c('p5Fps')} | ${c('worstGapMs')} | ${c('longTasks')} |`;
-			}),
+			.map(
+				({ trace: t, d }) =>
+					`| ${t.file.split('/').pop()} ${where(t)} | ${c(d, 'medianFps')} | ${c(d, 'p5Fps')} | ${c(d, 'worstGapMs')} | ${c(d, 'longTasks')} |`
+			),
 		''
 	);
 	// GitHub refuses a comment over 65536 characters. Capped in bytes at a line end, as tv-perf-comment.yml caps it.

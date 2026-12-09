@@ -667,7 +667,9 @@ and a frame-time histogram, and the five largest damage frames by layer (ENC-TVP
   budget with its delta, the frame-time chart, T-04's damage per frame (largest first, by layer) and the `/tv` bundle
   table, each screen's peak overdraw (`tvOverdraw`), the heap per song with song 1 → song 3's counts, and the latency
   rows. A failing memory test also attaches a heap snapshot.
-- **`tv-perf-comment.md`**: a one-line summary, the failures and the fps table.
+- **`tv-perf-comment.md`**: a one-line summary, the failures, the memory and latency rows with their change when the
+  run has them, and the fps table. The same body is the job's run summary, so the nightly record's page shows the heap,
+  page memory, first lyric and slowest D-pad press without opening the artifact.
 
 The delta is against the last nightly run on main whose `tv-perf` job passed: its kept `tv-perf.json`, read through
 the Actions API. The nightly `tv-perf-record` report (`--base-artifact tv-perf-record`, #4251) takes the last night
