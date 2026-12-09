@@ -79,6 +79,10 @@ const HIST = 4096;
 const DELAY = ${SHIFTER_DELAY};
 // Into and out of key 0, the delayed input and the shifted output cross over this many samples (~5 ms).
 const FADE = 256;
+// #2546: a grain's first SPLIT samples are laid when it starts, the rest at the start of the next render quantum, so
+// a grain's work spans both quanta of its hop instead of one doing it all. At least a quantum (128), since those are
+// played before the rest is laid; at most a hop, so the next grain's search reads a finished accumulator.
+const SPLIT = 128;
 function ownDelay(r) {
 	return Math.min(1130 + 540 * r, 1500 + 185 * r);
 }
@@ -111,6 +115,13 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		this.anchored = false; // has readPos been tied to writePos yet?
 		this.outHead = 0;      // how many finished output samples are queued in each channel's outAcc
 		this.sinceGrain = 0;   // output samples emitted since the last grain was laid down
+		// The last grain's rest, still to lay (#2546): from its SPLIT-th sample on, at the base, ratio, output head and
+		// channel count it started with. -1: none.
+		this.tailFrom = -1;
+		this.tailBase = 0;
+		this.tailOla = 1;
+		this.tailHead = 0;
+		this.tailCh = 0;
 		// Per-channel state holds only CONTENT — the history ring and the output accumulator. Sharing THOSE is the
 		// cross-talk failure: the guide pair carries the instrumental's audio.
 		this.chan = [];
@@ -138,6 +149,43 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		this.mono.outAcc.fill(0);
 		this.outHead = 0;
 		this.sinceGrain = 0;
+		this.tailFrom = -1;
+	}
+
+	// The last grain's rest. Before the quantum's input is written, so it reads the ring exactly as the grain's start did.
+	layTail() {
+		if (this.tailFrom < 0) return;
+		const from = this.tailFrom;
+		this.tailFrom = -1;
+		this.lay(this.tailBase, this.tailOla, this.tailHead, this.tailCh, from, GRAIN);
+	}
+
+	// Windowed, resampled grain samples k0..k1 into every channel's accumulator and the sum's. Computed once per k and
+	// reused, which is what keeps the channels sample-locked.
+	lay(base, ola, head, channels, k0, k1) {
+		const accLen = this.chan[0].outAcc.length;
+		const writePos = this.writePos;
+		const monoAcc = this.mono.outAcc;
+		for (let k = k0; k < k1; k++) {
+			const rp = base + k * ola;        // resample: this is where the pitch changes
+			const idx = Math.floor(rp);
+			const frac = rp - idx;
+			const w = WINDOW[k];
+			const oi = (head + k) % accLen;
+			const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
+			let sum = 0;
+			for (let c = 0; c < channels; c++) {
+				const s = this.chan[c];
+				const h = s.hist;
+				const a = inRange ? h[idx % HIST] : this.histSample(s, idx);
+				const b = inRange ? h[(idx + 1) % HIST] : this.histSample(s, idx + 1);
+				const v = a * (1 - frac) + b * frac;
+				s.outAcc[oi] += v * w;
+				s.outNorm[oi] += w;
+				sum += v;
+			}
+			monoAcc[oi] += sum * w;
+		}
 	}
 
 	ensure(ch) {
@@ -159,6 +207,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		const frames = output[0].length;
 		const channels = output.length;
 		this.ensure(channels);
+		this.layTail();
 
 			// A missing input channel is silence rather than a dropped block, which would click.
 		const monoHist = this.mono.hist;
@@ -190,6 +239,8 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		const step = this.ratio === 1 ? -1 : 1;
 
 		for (let i = 0; i < frames; i++) {
+				// A quantum longer than SPLIT reaches the last grain's rest before the next quantum does: lay it first.
+			if (this.tailFrom >= 0 && this.outHead - this.tailHead >= this.tailFrom) this.layTail();
 				// On EVERY channel at once from the SAME read position, or the four channels drift.
 			if (this.sinceGrain <= 0) {
 					// ANCHOR TO THE WRITE HEAD. The pitch change lives in the intra-grain stride (k * ratio), NOT the hop, so
@@ -211,31 +262,12 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 					best = this.align(1, best);
 				}
 				const base = this.readPos + best;
-
-					// Computed once per k and reused, which is what keeps the channels sample-locked.
-				const accLen = this.chan[0].outAcc.length;
-				const writePos = this.writePos;
-				const monoAcc = this.mono.outAcc;
-				for (let k = 0; k < GRAIN; k++) {
-					const rp = base + k * this.ola;        // resample: this is where the pitch changes
-					const idx = Math.floor(rp);
-					const frac = rp - idx;
-					const w = WINDOW[k];
-					const oi = (this.outHead + k) % accLen;
-					const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
-					let sum = 0;
-					for (let c = 0; c < channels; c++) {
-						const s = this.chan[c];
-						const h = s.hist;
-						const a = inRange ? h[idx % HIST] : this.histSample(s, idx);
-						const b = inRange ? h[(idx + 1) % HIST] : this.histSample(s, idx + 1);
-						const v = a * (1 - frac) + b * frac;
-						s.outAcc[oi] += v * w;
-						s.outNorm[oi] += w;
-						sum += v;
-					}
-					monoAcc[oi] += sum * w;
-				}
+				this.lay(base, this.ola, this.outHead, channels, 0, SPLIT);
+				this.tailFrom = SPLIT;
+				this.tailBase = base;
+				this.tailOla = this.ola;
+				this.tailHead = this.outHead;
+				this.tailCh = channels;
 					// From the NOMINAL pointer, not the chosen base: a grain's natural offset is about SYNTH_HOP * (1 - ratio),
 					// so absorbing it drifted the pointer out of the band, and it hard re-anchored by up to a grain tens of
 					// times a second (#2546). Each offset now stays within the search (±SEARCH), never a grain's jump.
