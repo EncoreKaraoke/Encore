@@ -44,9 +44,14 @@ test('T-08 layout: ring 120, current sample 48 px, dim 32, smallest 24; QR top-r
 			.locator('.tone, .sizes')
 			.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
 		for (const y of top) expect(y).toBeGreaterThanOrEqual(120 - 0.5);
-		const qr = await tv.page.locator('.test > .qr').boundingBox();
+		// The SHARED corner plate (#4247), as on T-02, T-03, T-05: top-right at y 27, the "Join" / code label beside the QR.
+		const corner = tv.page.locator('.test > [data-corner-qr]');
+		const qr = await corner.boundingBox();
 		expect(qr!.x + qr!.width).toBeCloseTo(960 - 48, 0);
 		expect(qr!.y).toBeCloseTo(27, 0);
+		expect(Math.abs(qr!.height - 77)).toBeLessThanOrEqual(4);
+		await expect(corner.locator('[data-corner-label]')).toContainText('Join');
+		await expect(corner.locator('[data-tv-code]')).toHaveText(/^[A-Z]{4} \d{2}$/);
 		await tv.page.screenshot({ path: testInfo.outputPath('t08-960.png') });
 	} finally {
 		await tv.close();
@@ -119,7 +124,17 @@ test('T-08 tone (TV-35): played by an AudioBufferSourceNode on entry, no <audio>
 		expect(s.audios).toBe(0);
 		expect(await tv.page.locator('audio').count()).toBe(0);
 
-		// While it plays: the pulse is the one animation, on the ring, transform and opacity only, within the row.
+		// While it plays: the pulse is the one animation, on the ring, transform and opacity only, within the row. The
+		// scene's own flicker-on (TvApp, #4145) is the scene in, a transient counted apart; it ends first (#4239).
+		await tv.page.evaluate(() =>
+			Promise.all(
+				document
+					.querySelector('main.scene')!
+					.getAnimations()
+					.map((a) => a.finished)
+			)
+		);
+		await expect(ring(tv.page)).toHaveAttribute('data-tone', 'on');
 		const anims = await tv.page.evaluate(() =>
 			document.getAnimations().map((a) => {
 				const fx = a.effect as KeyframeEffect;

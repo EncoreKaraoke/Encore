@@ -23,6 +23,10 @@ test('T-09 layout: the phase word at 96 px, the column centred in the safe frame
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-09');
 		const px = await tv.page.locator('.word .word').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 		expect(px).toBeCloseTo(96, 1);
+		// The SHARED sign plate (#4248): ≈ 30 tall, its caps at text-tv-secondary 20.
+		const sign = tv.page.locator('.sign[data-word="open"]');
+		expect(await sign.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(20, 1);
+		expect(Math.abs((await sign.boundingBox())!.height - 30)).toBeLessThanOrEqual(2);
 		const col = await tv.page.locator('.col').evaluate((el) => {
 			const r = el.getBoundingClientRect();
 			return { cx: r.x + r.width / 2, cy: r.y + r.height / 2 };
