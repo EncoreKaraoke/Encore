@@ -65,10 +65,14 @@ export function pulse(b: PulseInput): Pulse {
 				(missing ? p.missing(missing) : '') +
 				(low ? p.storageLow : '');
 	const line2 = p.line2(waiting, failed, up.length, all);
-	const check = b.needsYou.filter((i) => i.level === 'warn' || i.level === 'no').length;
-	// With no worker the pill says so, not "1 to check" (#4082's first run).
+	const asks = b.needsYou.filter((i) => i.level === 'warn' || i.level === 'no');
+	const check = asks.length;
+	// With no worker the pill says so, not "1 to check" (#4082's first run), and still counts the rest.
+	const more = asks.filter((i) => i.kind !== 'no-worker').length;
 	const short = !all
-		? p.noWorker
+		? more
+			? p.noWorkerAnd(more)
+			: p.noWorker
 		: (blocked ? p.cantMake : '') + (check ? p.toCheck(check) : running ? p.making(running) : p.allGood);
 	return {
 		level,
