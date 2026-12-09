@@ -147,7 +147,6 @@ export const t = keepDots({
 				running: (r: number, w: number) => `${r} running · ${w} waiting`,
 				onHold: (r: number, w: number) => `${r} running · ${w} on hold`,
 				failed: 'Failed today',
-				// A C15 tag (18 characters at most) beside "Failed today", which already says what failed.
 				failedN: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
 				none: 'Nothing failed',
 				key: 'Admin key and link'
@@ -191,26 +190,20 @@ export const t = keepDots({
 				tvExtraOff: { fix: 'Open TV extras' },
 				failed: {
 					title: (song: string) => `${song} couldn't be made`,
-					// A-06's line (`failLine`): "{Job} on {worker}: {reason}", then who was waiting.
+					// The lean line (fail.ts `failLine`) on A-06, A-23 and A-24: "{Job} on {worker}: {reason}", then who waited.
 					at: (job: string, w: string, reason: string) => `${job} on ${w}: ${reason}`,
 					kept: (at: string, singer: string) => `${at} · ${singer} kept their spot`,
 					nobody: (at: string) => `${at} · nobody was waiting`,
-					// R5-141 on A-06; A-24's sentence keeps `reason.hung` until its own lean pass.
-					why: { hung: 'stopped: no progress for 10 min' } as Record<string, string>,
-					// A-24's sentence (`failSentence`).
-					noSinger: (song: string, job: string, w: string, reason: string) =>
-						`${song} failed at ${job} on ${w} (${reason}). Nobody was waiting for it; phones show it as Can't make tonight.`,
 					fix: 'Open its log',
-					// admin.js:158
+					// admin.js:158; a hung try in the log's own words (R5-141).
 					reason: {
 						'out-of-memory': 'out of memory',
-						hung: 'stopped as hung',
+						hung: 'stopped: no progress for 10 min',
 						'worker-lost': 'the worker dropped off',
 						'rate-limited': 'YouTube said too many requests',
 						removed: 'the video was removed',
 						silent: 'no voice found'
-					} as Record<string, string>,
-					job: { fetch: 'download', stems: 'split the voice', align: 'time the lyrics' } as Record<string, string>
+					} as Record<string, string>
 				},
 				ask: {
 					title: (name: string, check: string) => `${name} asked about ${check}`,
@@ -898,7 +891,7 @@ export const t = keepDots({
 			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
 			jobOff: (job: string) => `${job} off`,
 			jobWhenBack: (job: string) => `${job} · when it's back`,
-			badge: { changed: (n: number) => `${n} set for this worker` }
+			badge: { changed: (n: number) => `${n} changed from default` }
 		},
 		// A-19 Rooms (screens/admin/INDEX.md, ENC-ADMM-519).
 		rooms: {
@@ -1344,9 +1337,9 @@ export const t = keepDots({
 			sync: { label: 'Lyric timing', word: 'Word by word', line: 'Line by line' },
 			aligner: { label: 'Timer (aligner) model' },
 			asr: { label: 'Lyrics reader (Whisper)' },
-			// R5-103: the normal case has no label; only the worker's own setting says so. A pick equal to the main
-			// settings' is still this worker's own (#3703), so not "changed from default".
-			line: { changed: 'Set for this worker', reset: 'Reset' },
+			// R5-103: the normal case has no label; only the worker's own setting says so (A-08 §8). A pick equal to
+			// the main settings' is still kept as this worker's own (#3703), so Reset still has something to undo.
+			line: { changed: 'Changed from default', reset: 'Reset' },
 			notOnWorker: 'Not on this worker',
 			missing: 'Not on this worker. Pick one it has.',
 			slowCpu: 'Slow on CPU',

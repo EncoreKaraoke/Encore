@@ -452,9 +452,10 @@
 		display: grid;
 		gap: var(--enc-space-md);
 	}
+	/* DL-BLD-84: the state column is as wide as the widest state word's chip ("After step 1"), so the titles line up. */
 	.step {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-columns: minmax(6.7em, auto) minmax(0, 1fr);
 		gap: var(--enc-space-3xs) var(--enc-space-md);
 		align-items: start;
 		padding: var(--enc-space-md);

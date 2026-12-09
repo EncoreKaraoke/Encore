@@ -122,6 +122,7 @@
 				<QualitySlider
 					label={j.quality.label}
 					steps={[j.quality.faster, j.quality.balanced, j.quality.better]}
+					models={STEM_STEPS.map((s) => stemLabel(s.model))}
 					value={stepOf(prof.stems.model)}
 					model={stemLabel(prof.stems.model)}
 					disabledReason={off}

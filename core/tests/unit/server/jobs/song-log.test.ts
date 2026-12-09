@@ -81,7 +81,7 @@ describe('songLog', () => {
 		});
 	});
 
-	test('after retries the sentence names what first went wrong in that run, not the last hung try', () => {
+	test('after retries the line names the last failed try, where the admin has to look (#3872), not the first', () => {
 		const old = attempt({ id: 'a0', processingId: 'p0', enqueuedAt: T0 - 9_000, outcome: 'failed', error: 'x' });
 		const oom = attempt({ id: 'a1', enqueuedAt: T0, outcome: 'failed', error: 'CUDA out of memory' });
 		const hung = attempt({
@@ -94,7 +94,7 @@ describe('songLog', () => {
 		});
 		const ctx = { nameOf: (w: string) => (w === 'w2' ? 'Kitchen laptop' : 'Stage GPU') };
 		const log = songLog({ ...deps([old, oom, hung]), ctx: { ...deps([]).ctx, ...ctx } }, 'm1');
-		expect(log?.failure).toMatchObject({ worker: 'Stage GPU', reason: 'out-of-memory' });
+		expect(log?.failure).toMatchObject({ worker: 'Kitchen laptop', reason: 'hung' });
 	});
 
 	test("each attempt carries its own step's boot settings and what was set by hand; an older worker's none", () => {

@@ -59,7 +59,9 @@ test('A-06-AT-02: ?at=late: the failed song says where it failed and that Kai ke
 	const page = await admin(world, browser, LAPTOP);
 	await page.goto('/admin?at=late');
 	const failed = row(page, "Livin' on a Prayer couldn't be made");
-	await expect(failed).toContainText('Split the voice on Stage GPU: out of memory · Kai kept their spot');
+	await expect(failed).toContainText(
+		'Split the voice on Kitchen laptop: stopped: no progress for 10 min · Kai kept their spot'
+	);
 	await expect(failed.getByRole('link', { name: h.needs.failed.fix })).toHaveAttribute(
 		'href',
 		'/admin/metrics/livin-prayer'

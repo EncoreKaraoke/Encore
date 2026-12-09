@@ -67,6 +67,11 @@
 		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
 	}
+	/* DL-BLD-84: the chip's column is as wide as the widest state word's chip ("Not ready", 5.9em in the sign face), so
+	   every row's title starts at the same x. A wider word (A-15's "Checking…") still widens its own row. */
+	.row > :global(.chip) {
+		min-inline-size: 6em;
+	}
 	/* `.ck .stt`: the state word in the sign face, black. */
 	.row > :global(.chip .tag) {
 		gap: var(--enc-space-2xs);

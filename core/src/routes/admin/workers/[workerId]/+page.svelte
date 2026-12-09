@@ -399,6 +399,7 @@
 								<QualitySlider
 									label={j.quality.label}
 									steps={[j.quality.faster, j.quality.balanced, j.quality.better]}
+									models={STEM_STEPS.map((s) => stemLabel(s.model))}
 									value={stepOf(eff.stems.model)}
 									model={stemLabel(eff.stems.model)}
 									disabledReason={off}
@@ -489,6 +490,7 @@
 								<QualitySlider
 									label={j.asrQuality}
 									steps={ASR_STEPS.map((_, i) => stepWord(i, ASR_STEPS.length, j.quality))}
+									models={ASR_STEPS.map(asrLabel)}
 									value={ASR_STEPS.indexOf(eff.align.asrModel)}
 									model={asrLabel(eff.align.asrModel)}
 									disabledReason={off}
@@ -692,7 +694,14 @@
 		color: var(--enc-color-status-error-text);
 	}
 	/* Audio source's link to Sources, the prototype's bare `a` in a helper. */
+	/* 00-shell §9 AT6: a 44 px target, its tap height kept off the line's, as A-09's (profile `.src`). Positioned, so
+	   its padding paints (and takes taps) above the lines next to it. */
 	.src {
+		position: relative;
+		display: inline-block;
+		min-width: var(--enc-size-tap-min);
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 		color: var(--enc-color-accent-add);
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
@@ -815,7 +824,7 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	/* Each overridable row's state: "Default" dim, or the info "Set for this worker · Reset". It reads as the row's
+	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". It reads as the row's
 	   last line (the prototype's `.line` inside `.setr .tx`), so no divider above it and no gap under the helper. */
 	p.line {
 		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;

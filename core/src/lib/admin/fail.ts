@@ -1,10 +1,8 @@
-// Decision 3 (`failRule.admin`): what an admin surface says about a song that couldn't be made. A-24's banner is the
-// sentence (01 §8 `fail.admin`, or the no-singer variant when nobody was waiting); A-06's Needs you line is the lean one.
+// Decision 3 (`failRule.admin`): what an admin surface says about a song that couldn't be made. One lean line from the
+// song's newest failed attempt, the same on A-06, A-23 and A-24 (A-24 §5: the lean pass cut `fail.admin`'s sentence).
 import { t } from '$lib/copy/en-admin';
-import { t as tp } from '$lib/copy';
 
 export interface FailFacts {
-	song: string;
 	/** The job type (`fetch`, `stems`, `align`); a name not in the copy reads as itself. */
 	job: string;
 	worker: string;
@@ -14,18 +12,10 @@ export interface FailFacts {
 	singer?: string;
 }
 
-/** "{song} failed at {job} on {worker} ({reason}). {singer} kept their spot and is picking another." */
-export function failSentence(f: FailFacts): string {
-	const c = t.admin.home.needs.failed;
-	const job = c.job[f.job] ?? f.job;
-	const reason = c.reason[f.reason] ?? f.reason;
-	return f.singer ? tp.fail.admin(f.song, job, f.worker, reason, f.singer) : c.noSinger(f.song, job, f.worker, reason);
-}
-
-/** A-06's Needs you line: "{Job} on {worker}: {reason} · {singer} kept their spot" (or "· nobody was waiting"). */
+/** "{Job} on {worker}: {reason} · {singer} kept their spot" (or "· nobody was waiting"). */
 export function failLine(f: FailFacts): string {
 	const c = t.admin.home.needs.failed;
 	const job = t.admin.home.making.job[f.job as keyof typeof t.admin.home.making.job] ?? f.job;
-	const at = c.at(job, f.worker, c.why[f.reason] ?? c.reason[f.reason] ?? f.reason);
+	const at = c.at(job, f.worker, c.reason[f.reason] ?? f.reason);
 	return f.singer ? c.kept(at, f.singer) : c.nobody(at);
 }

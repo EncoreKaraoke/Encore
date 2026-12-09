@@ -6,6 +6,7 @@
 	import { t } from '$lib/copy/en-admin';
 	import StackBar, { type StackPart } from '../parts/StackBar.svelte';
 	import MetricsTable from '../parts/MetricsTable.svelte';
+	import DetailsRow from '$lib/components/enc/disclosure/DetailsRow.svelte';
 	import { dur } from '../format';
 
 	let { m, onnavigate }: { m: Metrics; onnavigate?: () => void } = $props();
@@ -53,14 +54,13 @@
 			<li><StackBar label={s.title} href={logHref(s.mediaId)} parts={parts(s)} scale={scale} /></li>
 		{/each}
 	</ol>
-	<details>
-		<summary>{tm.inside}</summary>
+	<DetailsRow label={tm.inside}>
 		<MetricsTable caption={tm.inside} columns={columns} rows={rows}>
 			{#snippet cell(id, row)}
 				{#if id === 'part'}<code>{row.part}</code>{:else}{row[id as Col]}{/if}
 			{/snippet}
 		</MetricsTable>
-	</details>
+	</DetailsRow>
 </div>
 
 <style>
@@ -116,13 +116,6 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-	}
-	summary {
-		cursor: pointer;
-		min-block-size: var(--enc-size-tap-min);
-		display: flex;
-		align-items: center;
-		font-weight: var(--enc-font-weight-semibold);
 	}
 	code {
 		font-family: var(--enc-font-family-mono);

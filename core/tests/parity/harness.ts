@@ -535,9 +535,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoCopy: [
 			...NO_HOST('.phead > p', true),
 			// A model is named as the worker catalogue names it (separators.ts), as A-09's.
-			['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer'],
-			// A pick equal to the main settings' is still the worker's own (#3703), not "changed from default".
-			['.setr .chg', 'Changed from default', 'Set for this worker']
+			['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer']
 		]
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
@@ -587,9 +585,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 				'p.note > code:first-of-type',
 				'ws://192.168.1.20:3000/ws?role=worker',
 				'wss://encore.example.local/ws?role=worker'
-			],
-			// A worker's own picks, which can equal the main settings' (#3703): not "changed from default".
-			['.list .item .end .tag.info', ' changed from default', ' set for this worker']
+			]
 		]
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
@@ -660,7 +656,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.list .item .tx > small:not(.rule)', ...ADMIN_WHO],
 		app: ['.list .tx > small:not(.rule)', ...ADMIN_WHO]
 	},
-	// A-24: `fail.admin` ends "…is picking another."; the prototype's adds the song they swapped to. And a run's start,
+	// A-24: the lean fail line ends "…kept their spot"; the prototype's adds the song they swapped to. And a run's start,
 	// on the box's clock (A-23's).
 	'A-24': {
 		proto: ['.banner.no p:first-of-type', 'h2[id^="run"]'],

@@ -40,7 +40,7 @@ test('A-06-AT-02: ?at=late: the failed-song row says where it failed and that Ka
 	expect(b.queue.running).toEqual([]);
 	const row = rowsOf(b).find((r) => r.level === 'info')!;
 	expect(row.title).toBe("Livin' on a Prayer couldn't be made");
-	expect(row.line).toBe(`Split the voice on Stage GPU: out of memory${SEP}Kai kept their spot`);
+	expect(row.line).toBe(`Split the voice on Kitchen laptop: stopped: no progress for 10 min${SEP}Kai kept their spot`);
 	expect(row.fixes).toEqual([{ kind: 'link', label: 'Open its log', href: '/admin/metrics/livin-prayer' }]);
 });
 

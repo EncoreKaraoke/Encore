@@ -168,7 +168,7 @@ test('rows from before the aligner column read null ("Not recorded"); other step
 	expect(page.next).toBeUndefined();
 });
 
-test('a song that gave up carries its fail.admin facts on its newest try only (A-23 §5)', async () => {
+test("a song that gave up carries its newest try's fail facts on that try only, with the run's singer (A-23 §5)", async () => {
 	const fail = (id: string, attempt: number, error: string, ago: number, jobId = `j-${id}`) =>
 		row({ id, jobId, processingId: 'q', jobType: 'stems', workerId: 'cpu1', attempt, outcome: 'failed', error }, ago);
 	const cookies = boot([
@@ -180,7 +180,7 @@ test('a song that gave up carries its fail.admin facts on its newest try only (A
 	]);
 	const page = await data<FailurePage>(await call(failuresGET, cookies, '/api/admin/metrics/failures?days=1'));
 	expect(page.items.map((r) => [r.id, r.failure])).toEqual([
-		['q2', { job: 'stems', worker: 'cpu1', reason: 'out-of-memory', by: { singerId: 'kai', name: 'Kai' } }],
+		['q2', { job: 'stems', worker: 'cpu1', reason: 'hung', by: { singerId: 'kai', name: 'Kai' } }],
 		['r1', undefined],
 		['q1', undefined]
 	]);

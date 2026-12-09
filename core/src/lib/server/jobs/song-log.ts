@@ -1,5 +1,5 @@
 // D-16 (A-24): one song's processing log for the admin: the song, how often it was sung, every attempt newest first,
-// and, when its newest attempt failed, what A-24's failure sentence names: that run's first failure. See docs/SERVER.md#processing-metrics.
+// and, when its newest attempt failed, what A-24's fail line names, from that attempt. See docs/SERVER.md#processing-metrics.
 import type { AttemptRow, JobAttempt, Song, SongFailure, SongLog } from '../../contract';
 import { attemptRow, type MetricsContext } from './admin-metrics';
 
@@ -24,19 +24,20 @@ function logRows(attempts: JobAttempt[], ctx: Pick<MetricsContext, 'nameOf' | 't
 		.map((a) => attemptRow(a, ctx));
 }
 
-/** When the newest of `rows` (newest first) failed: its id, and what the sentence names, the first failure in that
- *  run (the out-of-memory, not the hung retries after it), as party.js `failures` and A-06 do. */
+/** When the newest of `rows` (newest first) failed: its id, and what the lean line names, from that same attempt
+ *  (the last hung try, not the out-of-memory before it), as A-06's Needs you item does (#3872). Who was waiting is
+ *  whoever asked for any job of that run: a retry is its own job, which nobody asked for. */
 function failureOf(rows: AttemptRow[], askedBy: AskedBy): { newestId: string; failure: SongFailure } | null {
 	const newest = rows[0];
 	if (newest?.outcome !== 'failed') return null;
-	const first = rows.findLast((a) => a.processingId === newest.processingId && a.outcome === 'failed')!;
-	const by = askedBy(first.jobId);
+	const run = rows.filter((a) => a.processingId === newest.processingId);
+	const by = run.map((a) => askedBy(a.jobId)).find(Boolean);
 	return {
 		newestId: newest.id,
 		failure: {
-			job: first.jobType,
-			worker: first.workerName,
-			reason: first.reason ?? first.error ?? '',
+			job: newest.jobType,
+			worker: newest.workerName,
+			reason: newest.reason ?? newest.error ?? '',
 			...(by ? { by: { singerId: by.singerId, name: by.name } } : {})
 		}
 	};
