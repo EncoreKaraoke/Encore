@@ -59,5 +59,15 @@ jobs:
           file: docker/worker.Dockerfile
           platforms: ${{ matrix.platform }}
           push: false
+          load: true
+          tags: encore-worker:ci
           cache-from: type=gha,scope=${{ env.CACHE }}
           cache-to: type=gha,scope=${{ env.CACHE }},mode=max
+      # #4257: the image's own user stays 10001, and any other uid (`--user`) can still write HOME, its cache and
+      # its state, read from the built image rather than the Dockerfile's text.
+      - name: Any uid can use HOME, the cache and the state
+        run: |
+          set -eu
+          test "$(docker run --rm --entrypoint id encore-worker:ci -u)" = 10001
+          docker run --rm --user 4321:4321 --entrypoint sh encore-worker:ci -c \
+            'stat -c "%a %n" "$HOME" "$XDG_CACHE_HOME" "$(dirname "$ENCORE_DBOS_DB")" && touch "$HOME/.probe" "$XDG_CACHE_HOME/.probe" "$ENCORE_DBOS_DB.probe"'
