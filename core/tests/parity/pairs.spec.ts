@@ -493,6 +493,14 @@ const C10_PACKED =
 // (top/left in px) cuts it to 303 px from 359; dropping contain, the transition or the scrollers' overflow doesn't.
 const G10_ALT_ROW =
 	"#3760: wide, the cant sheet's first alternative draws its artist line and Sung tag 1 px higher than the prototype's; the dialog's edges and the title match";
+const G10_TWIN_STACK =
+	"DL-BLD-79 (#3866): at 320 the sheet's twin buttons keep one-line labels and stack, where the prototype's sit side by side, each label on two lines; the subtitle wraps between DotLine items (#3865), where the prototype's starts a line with its dot";
+const TWIN_WHOLE =
+	"#4148: at 320 a twin row wraps whole buttons, each label on one line, where the prototype's sit side by side and break their labels";
+const S07_DOTS =
+	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
+const CHECK_CHEVRON =
+	'#4148: a check row keeps its chevron beside its title, so at 130 % the title wraps beside its tag and the rows below start lower';
 const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const SING_START =
@@ -697,6 +705,20 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// under the Now bar, whose handle inset (#3295) starts it 18 px above the prototype's.
 	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
 	"G-10 Can't make tonight": { w1024: G10_ALT_ROW, w1280: G10_ALT_ROW, w1440: G10_ALT_ROW },
+	...Object.fromEntries(
+		[
+			'G-10 Ready, not in line ("You\'d be 3rd · about 10 min")',
+			'G-10 Your next pick ("Your next turn · 3rd · …")',
+			'G-10 In the line, another song ("Goes in your songs, a later round")',
+			'G-10 Needs prep',
+			'G-10 Wide (centred dialog)'
+		].map((k) => [k, { p320: G10_TWIN_STACK }])
+	),
+	'G-24 Singing': { p320: TWIN_WHOLE },
+	'G-24 Singing 2': { p320: TWIN_WHOLE },
+	'G-13 empty (new list)': { p320: TWIN_WHOLE },
+	'S-07 Already kept (See your night is the button)': { p320: S07_DOTS },
+	"S-07 Party's over, you sang": { p320: S07_DOTS },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
 	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY },
 	'C-03 Sound works (default)': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
@@ -1171,6 +1193,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	'C-01 Offline t130 @p320': { why: C01_WRAP },
+	// #4148: a check row keeps its chevron beside its title, so at 1440 and 130 % "Making new songs" wraps beside its
+	// Not ready tag, where the prototype's sits under it on one line; the rows below start lower.
+	'C-01 No host, 1 box problem t130 @w1440': { why: CHECK_CHEVRON },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
