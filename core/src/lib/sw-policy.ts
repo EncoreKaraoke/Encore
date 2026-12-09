@@ -23,6 +23,7 @@ export interface RequestFacts {
 export interface ResponseFacts {
 	ok: boolean;
 	status: number;
+	headers: Pick<Headers, 'get'>;
 }
 
 /**
@@ -57,7 +58,10 @@ export function isStream(r: RequestFacts): boolean {
  * Only a complete success: `cache.put` REJECTS on a 206 and on an opaque cross-origin response, and an
  * unhandled rejection there is one console error per media range probe. A cached 4xx/5xx would be served
  * back later as though it were the page.
+ *
+ * Nor a `no-store` one: the server says no cache may keep it, as the (moment) pages do, each this session's guard
+ * answer (QA-11, #4421). Served back offline, the join form would reach a phone that has joined.
  */
 export function isCacheable(res: ResponseFacts): boolean {
-	return res.ok && res.status === 200;
+	return res.ok && res.status === 200 && !/(^|,)\s*no-store\s*(,|$)/i.test(res.headers.get('cache-control') ?? '');
 }

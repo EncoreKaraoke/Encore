@@ -62,17 +62,31 @@ test('ordinary documents and assets are not streams', () => {
 
 // ── cacheability ─────────────────────────────────────────────────────────────────────────────────
 
+const res = (ok: boolean, status: number, cacheControl?: string) => ({
+	ok,
+	status,
+	headers: new Headers(cacheControl ? { 'cache-control': cacheControl } : {})
+});
+
 test('only a complete success is cached', () => {
-	expect(isCacheable({ ok: true, status: 200 })).toBe(true);
+	expect(isCacheable(res(true, 200))).toBe(true);
 });
 
 test('a 206 is NOT cached — `cache.put` rejects on one, and that rejection was unhandled', () => {
 	// `ok` is true for a 206, so an `res.ok` test alone was not enough and is what let this through.
-	expect(isCacheable({ ok: true, status: 206 })).toBe(false);
+	expect(isCacheable(res(true, 206))).toBe(false);
 });
 
 test('an error response is not cached, or it would be served back as though it were the page', () => {
-	expect(isCacheable({ ok: false, status: 404 })).toBe(false);
-	expect(isCacheable({ ok: false, status: 500 })).toBe(false);
-	expect(isCacheable({ ok: false, status: 0 })).toBe(false); // opaque cross-origin
+	expect(isCacheable(res(false, 404))).toBe(false);
+	expect(isCacheable(res(false, 500))).toBe(false);
+	expect(isCacheable(res(false, 0))).toBe(false); // opaque cross-origin
+});
+
+test("a no-store response is not cached: a (moment) page is this session's guard answer (QA-11)", () => {
+	expect(isCacheable(res(true, 200, 'private, no-store'))).toBe(false);
+	expect(isCacheable(res(true, 200, 'No-Store'))).toBe(false);
+	// Other directives still cache, and a token that only contains the word is not no-store.
+	expect(isCacheable(res(true, 200, 'private, no-cache'))).toBe(true);
+	expect(isCacheable(res(true, 200, 'max-age=60, x-no-store-hint'))).toBe(true);
 });
