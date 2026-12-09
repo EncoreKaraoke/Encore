@@ -20,4 +20,22 @@ for (const text of [100, 130] as const)
 			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 			const box = await row.boundingBox();
 			expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+			// DL-BLD-79: no title or artist breaks inside a word ("Valeri/e", "Wineh/ouse" once did at 320 × 130 %).
+			const broken = await page
+				.locator('[data-region="browse-list"] [data-song-card="row"] .tx > :is(b, .ar)')
+				.evaluateAll((els) =>
+					els.flatMap((el) => {
+						const range = document.createRange();
+						const out: string[] = [];
+						const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+						for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null)
+							for (const m of node.data.matchAll(/\S+/g)) {
+								range.setStart(node, m.index);
+								range.setEnd(node, m.index + m[0].length);
+								if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(m[0]);
+							}
+						return out;
+					})
+				);
+			expect(broken, 'words broken across lines').toEqual([]);
 		});

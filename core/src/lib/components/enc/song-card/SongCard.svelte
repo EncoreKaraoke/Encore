@@ -175,14 +175,25 @@
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-base);
 		min-width: 0;
+		/* DL-BLD-79 (#4449 review): the text never shrinks below its longest word, so when that word and Add don't fit on
+		   one line (G-07 at 320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under it. Only a word
+		   wider than the row itself breaks, at the row's width (`cqi`), so the row never widens the page. */
+		flex-wrap: wrap;
+		container-type: inline-size;
+	}
+	.srow > :global(.add) {
+		margin-left: auto;
 	}
 	.srow .open {
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-md);
 		flex: 1;
-		min-width: 0;
 		border-radius: var(--enc-radius-sm);
+	}
+	.srow .tx b,
+	.srow .tx .ar {
+		max-width: calc(100cqi - var(--enc-size-art-row) - var(--enc-space-md));
 	}
 	.srow:has(.open:active) {
 		background: var(--enc-color-surface-bezel);
@@ -194,7 +205,6 @@
 	/* A row's title wraps in full; only tiles keep their clamp (R4A-19, app.css `.srow .tx b`). */
 	.srow .tx b {
 		display: block;
-		overflow-wrap: anywhere;
 		font-weight: var(--enc-font-weight-bold);
 		line-height: var(--enc-font-line-height-snug);
 	}
