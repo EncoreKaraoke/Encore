@@ -528,8 +528,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// differ in more and stay red.
 	// A portrait tablet (t768) has the phone shell and 1024 the laptop's (00-shell), so each mark there is its shell's.
 	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 A song failed tonight': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: `${A06_LAST_TRY}; ${ADMIN_STATUS}` },
-	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x.
+	'A-06 A song failed tonight': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: A06_LAST_TRY },
+	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x. That
+	// column is there once a chip sits beside its title, at 768 and up; at 390 and 320 the chip sits above it.
 	'A-06 First run': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
 	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
 	'A-06 Worker offline': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
