@@ -248,10 +248,10 @@ test('CLAIM 4 a control on every screen draws the 3px / 3px cyan ring', async ({
 	// An admin, so the admin screens are served rather than its sign-in.
 	await world.becomeHost(page);
 	for (const where of RING_SCREENS) {
-		await page.goto(where);
-		await page.waitForTimeout(600);
+		await page.goto(where, { waitUntil: 'networkidle' });
 		// A screen that is an open sheet (/line's drawer) traps focus inside it, so the probes go in the sheet.
 		const modal = '[aria-modal="true"]';
+		if (where === '/line') await expect(page.locator(modal)).toBeVisible();
 		const m = await measureEncRings(page, PHONE_RING, (await page.locator(modal).count()) ? modal : 'body');
 
 		expect([m.phonePx.width, m.phonePx.offset], `${where}: the ring tokens resolve to 3px / 3px`).toEqual([
