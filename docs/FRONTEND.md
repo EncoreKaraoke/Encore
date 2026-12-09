@@ -2882,7 +2882,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   condensed face: in the prototype's body face, the row wraps at 320 beside the search icon.
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
-  - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read four times a second). It
+  - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read at the next line's start or
+    the time's next second, and four times a second under reduced motion). It
     reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
     has lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
     lyrics it says so; an instrumental says how long is left.

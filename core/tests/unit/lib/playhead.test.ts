@@ -1,7 +1,7 @@
 // #3810: the playhead every surface reads, the phone's and the TV's (`playheadSec`), as one rule: it moves only while the
 // song plays, holds exactly on its anchor otherwise, and never runs behind the anchor nor past the song's end. A pure
 // function of the anchor and a clock, so a backgrounded tab (throttled or stopped rAF) has no loop-carried state to lose.
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { playheadRuns, playheadSec, type PlayheadAnchor } from '$lib/playhead';
 
 const T0 = Date.parse('2026-12-08T21:00:00Z');
@@ -59,6 +59,19 @@ test('it stops at the song’s end (a room with no TV reporting never counts on 
 	expect(playheadSec(head({ durationSec: 0 }), T0 + 5_000)).toBe(15);
 	expect(playheadSec(head({ positionSec: -2, state: 'paused' }), T0)).toBe(0);
 	expect(playheadSec(null, T0)).toBe(0);
+});
+
+test('an anchor is parsed once, not at every read of the clock; a new anchor is parsed again', () => {
+	const parse = spyOn(Date, 'parse');
+	try {
+		const a = head({ anchoredAtMs: 1_000 });
+		for (let ms = 2_000; ms < 12_000; ms += 250) playheadSec(a, ms);
+		expect(parse).toHaveBeenCalledTimes(1);
+		expect(playheadSec(head({ positionSec: 20, anchoredAtMs: 4_000 }), 5_000)).toBe(21);
+		expect(parse).toHaveBeenCalledTimes(2);
+	} finally {
+		parse.mockRestore();
+	}
 });
 
 // Why a caller must re-anchor on resume: a paused <audio> fires no `ontimeupdate`, so an anchor captured only from

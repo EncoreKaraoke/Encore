@@ -24,8 +24,9 @@
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import TurnLyric from './TurnLyric.svelte';
-	import { lyricAt, turnLyrics } from './singing';
-	import { playheadSec } from '$lib/playhead';
+	import { lyricAt, nextReadMs, turnLyrics } from './singing';
+	import { playheadRuns, playheadSec } from '$lib/playhead';
+	import { motion } from '$lib/design/motion';
 	import { party } from '$lib/party/store.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
@@ -46,18 +47,40 @@
 	}
 	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, onreport, onsound }: Props = $props();
 
-	// The playhead, read four times a second (the coalesced store's own rate, AR-16), on core's clock: `positionAt` is
-	// stamped on it, and this phone's own can be seconds out (#3586).
-	let clock = $state(party.serverNow());
-	$effect(() => {
-		const id = setInterval(() => (clock = party.serverNow()), 250);
-		return () => clearInterval(id);
-	});
-	const sec = $derived(playheadSec(now, clock));
+	/** Under reduced motion the fill steps at each read of the clock: four a second, the coalesced store's rate (AR-16). */
+	const REDUCED_READ_MS = 250;
 
 	// The turn's lyrics, the lines the TV shows (D-47's `LyricDoc`), fetched only when the song has any (`lyricsUrl`).
 	// Null while they load: the box holds their two lines empty, so neither "No lyrics" nor a shift comes first (CLAIM 11).
 	let lines = $state<LyricLine[] | null>([]);
+
+	// The playhead on core's clock: `positionAt` is stamped on it, and this phone's own can be seconds out (#3586). It is
+	// read when something on the screen can change, the next line's start or the time's next second, not on a fixed tick:
+	// a 250 ms one flushed the whole screen four times a second and changed the line up to 250 ms late. The word fill
+	// runs on its own (TurnLyric's animations), except under reduced motion, where it steps at each read, so there the
+	// clock is still read four times a second (G-24-AT-11). A new anchor (a pause, a seek, a resume) reads it at once;
+	// held, it waits.
+	let clock = $state(party.serverNow());
+	$effect(() => {
+		const anchor = {
+			state: now.state,
+			positionSec: now.positionSec,
+			positionAt: now.positionAt,
+			durationSec: now.durationSec
+		};
+		const ls = lines ?? [];
+		const most = motion.reduced ? REDUCED_READ_MS : Infinity;
+		let id: ReturnType<typeof setTimeout> | undefined;
+		const read = () => {
+			const ms = party.serverNow();
+			clock = ms;
+			if (!playheadRuns(anchor.state)) return;
+			id = setTimeout(read, Math.ceil(Math.min(most, nextReadMs(ls, playheadSec(anchor, ms)))));
+		};
+		read();
+		return () => clearTimeout(id);
+	});
+	const sec = $derived(playheadSec(now, clock));
 	$effect(() => {
 		const has = !!now.lyricsUrl;
 		const id = turnId;
