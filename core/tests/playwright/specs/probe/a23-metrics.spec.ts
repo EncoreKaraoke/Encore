@@ -12,6 +12,7 @@ import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { t } from '$lib/copy/en-admin';
+import { splitDots } from '$lib/copy/sep';
 
 const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_FIXTURE_JOBS: '1' };
 test.use({ coreEnv: FIXTURE_JOBS });
@@ -58,7 +59,9 @@ test('A-23-AT-01: Stage GPU narrows the attempts, and the CSV is that filter, na
 	expect(rows).toHaveLength(76);
 	const worker = header!.split(',').indexOf('workerId');
 	expect(rows.every((r) => r.split(',')[worker] === 'stage-gpu')).toBe(true);
-	await expect(page.getByText(mt.csvToast('encore-attempts-7d-stage-gpu.csv', 76))).toBeVisible();
+	// The toast's line is a DotLine (#4111): its dots are `::before`s, so its text is the items run together.
+	const said = splitDots(mt.csvToast('encore-attempts-7d-stage-gpu.csv', 76)).join('');
+	await expect(page.locator('[data-sonner-toast]').filter({ hasText: said })).toBeVisible();
 });
 
 test('A-23-AT-03: at 390 at 130 % the numbers come first, the rest folds, and each chart opens in a sheet', async ({

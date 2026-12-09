@@ -9,6 +9,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { splitDots } from '$lib/copy/sep';
 
 const w = t.admin.worker;
 const j = t.admin.jobs;
@@ -179,6 +180,10 @@ test('A-08: an unknown id says so, and only an admin reaches the page or its wri
 const stemRow = (page: Page) => page.getByRole('button', { name: new RegExp(`^${j.stemModel.label}`) });
 /** The Changed line in view: ModelPicker draws it in both its phone and its laptop part, one hidden at each width. */
 const changedLine = (page: Page) => page.getByText(j.line.changed).filter({ visible: true });
+/** The toast's line is a DotLine (DL-BLD-78, #4111): its dots are `::before`s with empty alt text, so its text is the
+ *  items run together. */
+const toastSaying = (page: Page, text: string) =>
+	page.locator('[data-sonner-toast]').filter({ hasText: splitDots(text).join('') });
 async function pickStem(page: Page, label: string) {
 	await stemRow(page).click();
 	await page.getByRole('radio', { name: label }).click();
@@ -194,7 +199,7 @@ test('A-08-AT-01, AT-02: a stem model picked in the phone sheet saves, its Reset
 		await open(page, 'a08-model');
 		await expect(changedLine(page)).toHaveCount(0);
 		await pickStem(page, 'HT-Demucs 6-stem');
-		await expect(page.getByText(w.toast.saved('a08-model', 'HT-Demucs 6-stem'))).toBeVisible();
+		await expect(toastSaying(page, w.toast.saved('a08-model', 'HT-Demucs 6-stem'))).toBeVisible();
 		await expect(stemRow(page)).toContainText('HT-Demucs 6-stem');
 		await expect(changedLine(page)).toBeVisible();
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-changed-p390.png'), fullPage: true });
@@ -218,7 +223,7 @@ test('A-08-AT-01, BS-RoFormer: Undo after its Reset puts the engine back with th
 		const page = await admin(world, browser);
 		await open(page, 'a08-rof');
 		await pickStem(page, 'BS-RoFormer');
-		await expect(page.getByText(w.toast.saved('a08-rof', 'BS-RoFormer'))).toBeVisible();
+		await expect(toastSaying(page, w.toast.saved('a08-rof', 'BS-RoFormer'))).toBeVisible();
 		await page.getByRole('button', { name: j.line.reset, exact: true }).click();
 		await expect(changedLine(page)).toHaveCount(0);
 		await page.getByRole('button', { name: t.admin.library.undo }).click();
@@ -311,7 +316,7 @@ test('A-08 at 1280: the models are native selects, and a pick saves', async ({ w
 		await open(page, 'a08-wide');
 		await expect(stemRow(page)).toHaveCount(0);
 		await page.getByRole('combobox', { name: j.stemModel.label }).selectOption('htdemucs_6s');
-		await expect(page.getByText(w.toast.saved('a08-wide', 'HT-Demucs 6-stem'))).toBeVisible();
+		await expect(toastSaying(page, w.toast.saved('a08-wide', 'HT-Demucs 6-stem'))).toBeVisible();
 		await expect(changedLine(page)).toBeVisible();
 	} finally {
 		await up.stop();
@@ -355,7 +360,7 @@ test('A-08: a catalogue that lands after the page opened fills the pickers witho
 		up.sendCatalogue();
 		await asr.click();
 		await page.getByRole('radio', { name: 'large-v3' }).click();
-		await expect(page.getByText(w.toast.saved('a08-late', 'large-v3'))).toBeVisible();
+		await expect(toastSaying(page, w.toast.saved('a08-late', 'large-v3'))).toBeVisible();
 	} finally {
 		await up.stop();
 	}
