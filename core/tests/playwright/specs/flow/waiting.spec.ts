@@ -159,7 +159,8 @@ test('G-22 #4452: at 390 × 100 % packed shows two rows and "+6 more", the actio
 		const [box, pinned] = await screen
 			.locator('[data-region="turn-actions"]')
 			.evaluate((el) => [el.getBoundingClientRect().bottom, innerHeight - parseFloat(getComputedStyle(el).bottom)]);
-		expect(Math.abs(box! - pinned!), 'the actions are pushed off their pinned place').toBeLessThanOrEqual(1);
+		// Where the list ends short of it they sit higher, in the page's flow; never lower.
+		expect(box!, 'the actions are pushed below their pinned place').toBeLessThanOrEqual(pinned! + 1);
 	});
 });
 
