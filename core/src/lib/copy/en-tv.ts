@@ -233,11 +233,10 @@ export const t = {
 				coming: (n: number) => ['One more?', ` Last call soon.${songsLeft(n)}`] as const,
 				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
 			},
-			// The ticker (R4C-06, #3855), the phone recap's wording (H-09, R5-95) with the TV's ASCII "-"; the first part
-			// is bold.
+			// The ticker (R4C-06, #3855) with the TV's ASCII "-"; the first part is bold. The count is cheers, so it
+			// says so (a count of people reads as the room).
 			ticker: {
-				loudest: (song: string, n: number) =>
-					['Loudest:', ` ${song} - ${n === 1 ? '1 person' : `${n} people`}`] as const,
+				loudest: (song: string, n: number) => ['Loudest:', ` ${song} - ${plural(n, 'cheer', 'cheers')}`] as const,
 				newest: 'Newest here',
 				last: (song: string) => ['Last song:', ` ${song}`] as const
 			},
