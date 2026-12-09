@@ -568,7 +568,12 @@
 	/* SHARED §9, the prototype's powerDown and flickerOn (tv.css): opacity and transform only, on the one scene. */
 	@media (prefers-reduced-motion: no-preference) {
 		.scene[data-power-down] {
-			animation: power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) both;
+			animation: power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards;
+		}
+		/* The power-down's end held by the rule, not a fill; `entering` lifts it as the next scene flickers on. */
+		.scene[data-power-down]:not([data-entering]) {
+			opacity: 0;
+			transform: scaleY(0.94);
 		}
 		/* Not filled forwards: its end is the scene's own opacity, and a held fill keeps the scene its own layer after it,
 		   beside the screen's flourish (TVS-28b). */
@@ -577,6 +582,10 @@
 		}
 	}
 	@keyframes power-down {
+		from {
+			opacity: 1;
+			transform: none;
+		}
 		to {
 			opacity: 0;
 			transform: scaleY(0.94);
