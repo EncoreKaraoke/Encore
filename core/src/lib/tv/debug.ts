@@ -36,13 +36,14 @@ export function parseHints(search: string): DebugHints {
 	if (!debugOn(search)) return {};
 	const q = new URLSearchParams(search);
 	const latency = q.get('dbg.latencyHint')?.trim() ?? '';
+	const motion = q.get('dbg.reduceMotion');
 	const hints: DebugHints = {
 		latencyHint: CATEGORIES.includes(latency)
 			? (latency as AudioContextLatencyCategory)
 			: within(num(q, 'dbg.latencyHint'), 0.01, 0.5),
 		vizFps: oneOf(num(q, 'dbg.vizFps'), [0, 15, 30, 60]),
 		vizScale: oneOf(num(q, 'dbg.vizScale'), [0.5, 0.75, 1]),
-		reduceMotion: { '0': false, '1': true }[q.get('dbg.reduceMotion') ?? ''],
+		reduceMotion: motion === '1' ? true : motion === '0' ? false : undefined,
 		uiHz: within(num(q, 'dbg.uiHz'), 1, 10, true),
 		reactionsCap: within(num(q, 'dbg.reactionsCap'), 0, 20, true)
 	};
