@@ -23,3 +23,10 @@ export function mayReload(
 		return false;
 	}
 }
+
+/** A build reload's cap: once `cap` refuses, it refuses for the page's life, so a page whose core keeps changing build
+ *  moves twice, not twice every five minutes (#4151 review). */
+export function onceCap(cap: () => boolean = () => mayReload()): () => boolean {
+	let spent = false;
+	return () => !spent && (cap() || ((spent = true), false));
+}

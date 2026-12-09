@@ -1,6 +1,7 @@
 // SHARED TVS-06: which T- screen the new TV shows, from its snapshot and what only the page knows (its connection, its
 // sound). Pure, so it is tested at every fixture moment. T-06 is never a screen: it is the band over whichever is up.
 import type { TvScene, TvSnapshot } from '$lib/contract';
+import type { TvShell } from './env';
 
 export type TvScreenId =
 	`T-${'01' | '02' | '03' | '04' | '05' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '16'}`;
@@ -34,11 +35,15 @@ const BY_SCENE: Record<TvScene, TvScreenId> = {
 /** #4133: the screens a TV may reload on to move to a new build: the night's start and the moments between turns.
  *  Never an intro or a song (T-03, T-04), the finale, or a screen waiting for a tap (T-07). */
 const QUIET: ReadonlySet<TvScreenId> = new Set(['T-01', 'T-02', 'T-09', 'T-10', 'T-11', 'T-16']);
+/** A browser may block sound after a reload (T-07) with nobody at the TV to tap, so it reloads only before the night's
+ *  first song or offline, never between turns, where a T-07 would stall the hand-off (#4151 review). */
+const QUIET_BROWSER: ReadonlySet<TvScreenId> = new Set(['T-01', 'T-02', 'T-16']);
 
 /** Whether `screen` is a quiet moment to reload on. A board or words copy (T-13, T-14) is quiet when its main is. */
-export function quietToReload(tv: TvSnapshot, screen: TvScreenId): boolean {
+export function quietToReload(tv: TvSnapshot, screen: TvScreenId, shell: TvShell): boolean {
 	if (tv.now?.state === 'playing') return false;
-	return QUIET.has(screen === 'T-13' || screen === 'T-14' ? BY_SCENE[tv.scene] : screen);
+	const quiet = shell === 'android' ? QUIET : QUIET_BROWSER;
+	return quiet.has(screen === 'T-13' || screen === 'T-14' ? BY_SCENE[tv.scene] : screen);
 }
 
 export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {

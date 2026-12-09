@@ -6,8 +6,9 @@ import { version } from '$app/environment';
 import { beforeNavigate } from '$app/navigation';
 import { page } from '$app/state';
 import { heldSheets } from '$lib/components/enc/sheet/back-hold';
-import { mayReload } from '$lib/reload-cap';
+import { onceCap } from '$lib/reload-cap';
 import { phoneBusy } from './phone-busy';
+import { ops } from './session';
 
 /** A snapshot this long after the page shows again still counts as its coming back (the socket reopens first). */
 const RETURN_MS = 15_000;
@@ -17,9 +18,15 @@ let stale = false;
 /** When the page last showed again after being hidden; 0 once that return is spent. */
 let shownAt = 0;
 
+/** #3927's cap, spent for the page's life once it refuses (#4151 review). */
+const mayReload = onceCap();
+/** An op is sent and not yet answered: a reload now would lose its ack and its toast (#4151 review). */
+const sending = () => ops()?.sending ?? false;
+
 function reloadIfQuiet(): void {
 	shownAt = 0;
-	if (stale && !phoneBusy(page.state, heldSheets.open, document.activeElement) && mayReload()) location.reload();
+	if (stale && !sending() && !phoneBusy(page.state, heldSheets.open, document.activeElement) && mayReload())
+		location.reload();
 }
 
 /** session.ts's `onBuild`: each snapshot's build. A phone back from the background hears it once its socket reopens. */
@@ -31,7 +38,7 @@ export function noteBuild(served: string): void {
 /** Both phone shells, (client) and (moment), call this once as they mount. */
 export function useBuildReload(): void {
 	beforeNavigate((nav) => {
-		if (!stale || nav.type !== 'link' || nav.willUnload || !nav.to || !mayReload()) return;
+		if (!stale || nav.type !== 'link' || nav.willUnload || !nav.to || sending() || !mayReload()) return;
 		nav.cancel();
 		location.href = nav.to.url.href;
 	});

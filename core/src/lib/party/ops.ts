@@ -122,6 +122,11 @@ export class OpQueue {
 		return this.#store.connection === 'online';
 	}
 
+	/** An op is sent and not yet acked or rejected (#4133: a phone doesn't move to a new build then). */
+	get sending(): boolean {
+		return this.#pending.size > 0;
+	}
+
 	/** When this phone last moved the line itself (`line.*`), so a move it caused is not told back to it (deck-bump.ts). */
 	lineOpAt = 0;
 

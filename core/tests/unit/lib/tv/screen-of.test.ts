@@ -67,19 +67,27 @@ test('TVS-06: offline past 3 s is T-16 unless a song plays; then shut out, block
 });
 
 test('#4133: a TV moves to a new build at the start or between turns, never in an intro or a song', () => {
-	const quiet = (scene: TvSnapshot['scene'], role: 'main' | 'board' | 'words' = 'main') => {
+	const quiet = (
+		scene: TvSnapshot['scene'],
+		role: 'main' | 'board' | 'words' = 'main',
+		shell: 'android' | 'browser' = 'android'
+	) => {
 		const s = { ...tv('arrive'), scene, now: null };
 		const at = { ...s, screen: { ...s.screen, role } };
-		return quietToReload(at, screenOf(at, ok));
+		return quietToReload(at, screenOf(at, ok), shell);
 	};
 	const scenes = Object.keys(SCENES) as TvSnapshot['scene'][];
 	expect(scenes.filter((s) => quiet(s))).toEqual(['attract', 'waiting', 'lobby', 'phase', 'featured', 'so-far']);
+	// #4151 review: a browser may come back on T-07, so never between turns, where nobody would tap it.
+	expect(scenes.filter((s) => quiet(s, 'main', 'browser'))).toEqual(['attract', 'waiting', 'lobby']);
 	// A copy follows its main: quiet in the lobby, not mid-song.
 	expect([quiet('lobby', 'board'), quiet('lobby', 'words'), quiet('singing', 'board')]).toEqual([true, true, false]);
-	// Offline past 3 s (T-16) is quiet, as nothing plays then.
+	expect([quiet('lobby', 'board', 'browser'), quiet('phase', 'words', 'browser')]).toEqual([true, false]);
+	// Offline past 3 s (T-16) is quiet in either shell, as nothing plays then.
 	const lobby = { ...tv('arrive'), scene: 'lobby' as const, now: null };
-	expect(quietToReload(lobby, screenOf(lobby, { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' }))).toBe(true);
+	const offline = screenOf(lobby, { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' });
+	expect([quietToReload(lobby, offline, 'android'), quietToReload(lobby, offline, 'browser')]).toEqual([true, true]);
 	// A song playing is never quiet, whatever the screen.
 	const singing = tv('theo');
-	expect(quietToReload(singing, 'T-02')).toBe(false);
+	expect(quietToReload(singing, 'T-02', 'android')).toBe(false);
 });
