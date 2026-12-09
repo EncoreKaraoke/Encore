@@ -95,6 +95,45 @@ test('G-22-AT-01: at 320 × 130 % the place and Add another song are in view', a
 	});
 });
 
+// #4427: at 130 % no Before you row runs under the pinned actions: only whole rows, or just "+{n} more before you".
+for (const width of [390, 320])
+	test(`G-22 #4427: at ${width} × 130 % every row shown is whole above the actions, with and without the coach mark`, async ({
+		room
+	}) => {
+		const page = await samOnTurn(room);
+		await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
+		// This phone's Bigger text (`enc-device`), as the You page sets it, read before the first paint.
+		await page.evaluate(() => {
+			const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}');
+			localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, textSize: 130 }));
+		});
+		await page.reload();
+		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
+		const screen = page.locator(WAITING);
+		const before = screen.locator('[data-region="turn-before"]');
+		const whole = async (at: Moment, total: number) => {
+			const go = await screen.locator('[data-region="turn-actions"]').boundingBox();
+			const rows = await before.locator('li').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
+			for (const b of rows) expect(b, `${at}: a row ends under the actions`).toBeLessThanOrEqual(go!.y);
+			const more = before.locator('.more');
+			// At 320 × 640 the Before you heading itself starts under the actions, so the more line is reached by scrolling.
+			if (rows.length < total)
+				await expect(more, at).toHaveText(new RegExp(`\\+\\s*${total - rows.length} more before you`));
+			else await expect(more, at).toHaveCount(0);
+		};
+		for (const coach of [true, false])
+			for (const [at, total] of [
+				['theo', 3],
+				['packed', 8]
+			] as const)
+				await whileWaiting(room, page, at, undefined, async () => {
+					const mark = screen.locator('[data-region="turn-coach"]');
+					if (!coach && (await mark.count())) await mark.getByRole('button', { name: 'Got it' }).click();
+					await expect(mark).toHaveCount(coach ? 1 : 0);
+					await expect.poll(() => whole(at, total).then(() => true), { timeout: 5_000 }).toBe(true);
+				});
+	});
+
 test('G-22-AT-07: when Sam becomes next the screen moves to On deck in place, with no navigation', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await room.load('jo');
