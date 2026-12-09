@@ -166,14 +166,12 @@ export function instrumentalSec(lines: readonly Pick<BuiltLine, 'start' | 'end'>
 	return next ? Math.ceil(next.start! - pos) : null;
 }
 
-/** TV-22: is the animation far enough from the clock to correct? */
-export const drifted = (animMs: number, clockMs: number): boolean => Math.abs(animMs - clockMs) > DRIFT_MS;
-
 /** #4331: the rate that brings a wipe `animMs` to the clock's `clockMs` over `EASE_MS`, in place of a jump: under
- *  `JUMP_MS` off, it moves under 14 ms a frame more or less than the clock. 1 once it is within a few ms. */
-export function easeRate(animMs: number, clockMs: number): number {
+ *  `JUMP_MS` off, it moves under 14 ms a frame more or less than the clock. 1 once it is within a few ms. Checks
+ *  landing `gapMs` apart, past `EASE_MS` (a jank), spread it over that gap, so one rate never runs past the clock. */
+export function easeRate(animMs: number, clockMs: number, gapMs = 0): number {
 	const off = clockMs - animMs;
-	return Math.abs(off) < 4 ? 1 : 1 + off / EASE_MS;
+	return Math.abs(off) < 4 ? 1 : 1 + off / Math.max(EASE_MS, gapMs);
 }
 
 /** A word's left and right edge in its row, in px from the row's left. */
@@ -330,11 +328,17 @@ export function createLyricsEngine(o: {
 		if (place || off >= JUMP_MS) {
 			if (p.easing) rate(p, 1);
 			wipe.currentTime = fill.currentTime = want;
-		} else if (p.easing || off > (resync ? FRAME_MS : DRIFT_MS)) rate(p, easeRate(have, want));
+		} else if (p.easing || off > (resync ? FRAME_MS : DRIFT_MS)) rate(p, easeRate(have, want, gap));
 	}
 
+	// The time between the last two checks: the next one is taken to land as far off (`easeRate`).
+	let lastCheck: number | null = null;
+	let gap = 0;
 	function check(): void {
 		o.onCheck?.();
+		const t = performance.now();
+		gap = lastCheck === null ? 0 : t - lastCheck;
+		lastCheck = t;
 		const pos = o.clock.songSec();
 		// The kept line takes the fix's times once the stage has left it and the fix's own times put the clock off it
 		// too: a fix that moves it later would otherwise light it again, its wipe re-made mid-line, on the next check.

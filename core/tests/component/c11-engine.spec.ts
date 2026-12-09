@@ -162,6 +162,7 @@ test('TV-22, #4331: 30 ms of drift is left alone; 120 ms eases back, never movin
 	await page.waitForTimeout(350);
 	const rows = await pairs(page, 4.5);
 	expect(rows[0]![0]!.off).toBeGreaterThan(15);
+	// 120 ms more: the wipe is about 150 ms off the clock, which it eases back from.
 	await clock(page, (c) => c.drift(120));
 	// Every frame for 1 s, the lit wipe's step against the frame's: a jump would show as a step of its whole gap.
 	const worst = await page.evaluate(

@@ -8,7 +8,7 @@ import { frameStats } from '$lib/tv/frame';
 import {
 	buildLines,
 	createLyricsEngine,
-	drifted,
+	easeRate,
 	instrumentalSec,
 	keepSame,
 	lineAt,
@@ -209,9 +209,13 @@ test('#3611: a hold past the last word keeps the row wiped; the words keep their
 	expect(fill.at(-1)!.transform).toBe('translateX(0%)');
 });
 
-test('TV-22: drift is corrected only past 50 ms', () => {
-	expect(drifted(1000, 1120)).toBe(true);
-	expect(drifted(1000, 1030)).toBe(false);
+test('#4331: an eased wipe closes its gap over EASE_MS, or over the checks’ own gap when they land further apart', () => {
+	expect(easeRate(1000, 1120)).toBeCloseTo(1.4);
+	expect(easeRate(1000, 880)).toBeCloseTo(0.6);
+	expect(easeRate(1000, 1003)).toBe(1);
+	// Checks 600 ms apart (a jank): 120 ms over 600, so the one rate until the next check ends on the clock.
+	expect(easeRate(1000, 1120, 600)).toBeCloseTo(1.2);
+	expect(easeRate(1000, 1120, 100)).toBeCloseTo(1.4);
 });
 
 /** A fake row: fake animations that count every write, on a real text node the engine measures. */
