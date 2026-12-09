@@ -647,14 +647,14 @@
 		margin-block-end: var(--enc-space-2xs);
 	}
 	/* The prototype's `.seg`: equal parts across the field, so below 70em, where the range has a row of its own
-	  (R4B-12), it spans that row (#4333). */
+	  (R4B-12), it spans that row (#4333); the bar and its parts are pills, as the admin prototype's. */
 	.seg {
 		display: grid;
 		grid-auto-flow: column;
 		grid-auto-columns: minmax(0, 1fr);
 		gap: var(--enc-space-3xs);
 		padding: var(--enc-space-3xs);
-		border-radius: var(--enc-radius-md);
+		border-radius: var(--enc-radius-pill);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-base);
 	}
@@ -667,7 +667,7 @@
 		min-width: var(--enc-size-tap);
 		min-height: var(--enc-size-tap);
 		padding: 0 var(--enc-space-2xs);
-		border-radius: var(--enc-radius-sm);
+		border-radius: var(--enc-radius-pill);
 		color: var(--enc-color-text-secondary);
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
