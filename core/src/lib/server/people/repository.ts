@@ -345,10 +345,20 @@ export class PeopleRepository {
 	 * Merge `fromId` into `intoId` in ONE transaction (the admin Accounts page): every column naming the person moves
 	 * (`PERSON_REFS`: phones, nights, duets, cheers, searches, reports), and so do the playlists; `intoId`'s login wins
 	 * and `fromId`'s goes with it. The stricter night choice wins: if either opted out, `intoId` ends up opted out
-	 * (#1676).
+	 * (#1676). A side whose phones would come out admin without having been is signed out first, as granting admin
+	 * does (#4529).
 	 */
 	merge(fromId: string, intoId: string): void {
 		this.#db.transaction((tx) => {
+			const loginOf = (id: string) => tx.select().from(personLogins).where(eq(personLogins.personId, id)).get();
+			const from = loginOf(fromId);
+			const into = loginOf(intoId);
+			const admin = into ? into.admin : !!from?.admin;
+			for (const [id, was] of [
+				[fromId, !!from?.admin],
+				[intoId, !!into?.admin]
+			] as const)
+				if (admin && !was) tx.delete(personDevices).where(eq(personDevices.personId, id)).run();
 			movePersonRefs(tx, fromId, intoId);
 			tx.update(playlists)
 				.set({ ownerId: intoId })
