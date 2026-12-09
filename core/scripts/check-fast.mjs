@@ -3,14 +3,14 @@
 // Prettier and ESLint on the changed files, the unit tests that name a changed file, then the full typecheck.
 // Stops at the first failing step. CI still runs every gate in full.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-const git = (...args) => {
-	const r = spawnSync('git', args, { cwd: CORE, encoding: 'utf8' });
+const gitIn = (cwd, ...args) => {
+	const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
 	if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr.trim()}`);
 	return r.stdout.split('\n').filter(Boolean);
 };
@@ -21,15 +21,18 @@ const FORMATTED = (f) =>
 	/^src\/.*\.(ts|svelte|mjs)$/.test(f) || /^tests\/.*\.(ts|svelte)$/.test(f) || /^[^/]+\.(json|md)$/.test(f);
 const UNIT_TEST = (f) => /^tests\/unit\/.*\.test\.ts$/.test(f);
 
-/** Changed paths relative to core/ (outside core/ they start with `../`): committed, staged, unstaged, untracked. */
-export function changedFiles(base) {
+/** Changed paths relative to core/ (outside core/ they start with `../`): committed, staged and unstaged tracked
+ *  files, plus untracked unignored ones under core/ and worker/ only, so a checkout's scratch never selects tests. */
+export function changedFiles(base, core = CORE) {
+	const git = (...args) => gitIn(core, ...args);
 	const root = git('rev-parse', '--show-toplevel')[0];
 	const mergeBase = git('merge-base', base, 'HEAD')[0];
 	const paths = [
 		...git('diff', '--name-only', '--diff-filter=d', mergeBase),
-		...git('ls-files', '--others', '--exclude-standard', '--full-name', root)
+		...git('ls-files', '--others', '--exclude-standard', '--full-name', '--', join(root, 'core'), join(root, 'worker'))
 	];
-	return [...new Set(paths.map((p) => relative(CORE, join(root, p))))].sort();
+	// git prints the real path; a checkout reached through a symlink would otherwise read as `../../..`.
+	return [...new Set(paths.map((p) => relative(realpathSync(core), join(root, p))))].sort();
 }
 
 /** Strings a unit test that exercises `file` would contain: its import path, or for non-code its file name. */

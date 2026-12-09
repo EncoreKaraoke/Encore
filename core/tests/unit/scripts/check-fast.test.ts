@@ -1,9 +1,41 @@
 // scripts/check-fast.mjs: which unit tests a set of changed files selects.
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { repoRoot } from '$test';
 
-const { relatedTests, searchKeys } = await import(join(repoRoot, 'scripts/check-fast.mjs'));
+const { changedFiles, relatedTests, searchKeys } = await import(join(repoRoot, 'scripts/check-fast.mjs'));
+
+test("changed files: tracked edits anywhere, untracked only under core/ and worker/, never a checkout's scratch", () => {
+	const root = mkdtempSync(join(tmpdir(), 'check-fast-'));
+	const put = (path: string, text = 'x') => {
+		mkdirSync(dirname(join(root, path)), { recursive: true });
+		writeFileSync(join(root, path), text);
+	};
+	const git = (...args: string[]) => {
+		const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
+		if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+	};
+	try {
+		put('core/src/a.ts');
+		put('docs/A.md');
+		put('.gitignore', 'core/build/\n');
+		git('init', '-q');
+		git('add', '.');
+		git('commit', '-qm', 'base');
+		put('docs/A.md', 'edited');
+		put('core/src/new.ts');
+		put('core/build/out.js');
+		put('worker/w.py');
+		put('.worktrees/scratch/index.html');
+		put('reviews/pr-1.md');
+		expect(changedFiles('HEAD', join(root, 'core'))).toEqual(['../docs/A.md', '../worker/w.py', 'src/new.ts']);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
 
 const tests = new Map([
 	['tests/unit/server/queue.test.ts', "import { add } from '$lib/server/queue';"],
