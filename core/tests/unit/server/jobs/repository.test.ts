@@ -342,6 +342,9 @@ test('listByStatus builds its query once per status set, and still sees rows add
 	expect(repo.listByStatus('assigned', 'running').map((j) => j.id)).toEqual([a.id]);
 	expect(repo.listByStatus('assigned', 'running').map((j) => j.id)).toEqual([a.id]);
 	const lists = select.mock.calls.length;
-	for (let i = 0; i < 5; i++) repo.listByStatus('queued'), repo.listByStatus('assigned', 'running');
+	for (let i = 0; i < 5; i++) {
+		repo.listByStatus('queued');
+		repo.listByStatus('assigned', 'running');
+	}
 	expect(select.mock.calls.length, 'no query built again').toBe(lists);
 });
