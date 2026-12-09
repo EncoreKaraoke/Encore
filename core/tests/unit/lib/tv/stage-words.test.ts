@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
-import { at, read } from '$test';
+import { at, read, stripComments } from '$test';
 import { formatRemaining } from '$lib/clock';
 import { OVERDUE_LABEL, processStageLabel } from '$lib/phrasing/process-phrasing';
 import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
@@ -13,12 +13,7 @@ import { keyShiftLabel } from '$lib/song-facts';
  * because the prose in these files quotes the strings it retired. Since the TV switch (ENC-TVC-090) every file here
  * is the new TV's.
  */
-function strip(source: string): string {
-	return source
-		.replace(/<!--[\s\S]*?-->/g, '')
-		.replace(/\/\*[\s\S]*?\*\//g, '')
-		.replace(/^\s*\/\/.*$/gm, '');
-}
+const strip = (source: string) => stripComments(source, { markup: true, drop: true });
 
 const tvFiles = [
 	'src/routes/tv/+page.svelte',
