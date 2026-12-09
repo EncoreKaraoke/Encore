@@ -534,8 +534,8 @@ always wins when set, and a value outside `torch`/`mlx` raises at startup (`host
 The device is a separate choice from the backend: `ENCORE_DEVICE` wins when set, otherwise the probed
 accelerator (`cuda`, then `xpu`, then `mps`) or `cpu`, resolved once at boot by `device_for` in
 `worker/encore_worker/host/hardware.py` so separation, alignment and diarization share it. `xpu` is an Intel GPU,
-found only by an xpu build of torch; `docker/compose.intel.yaml` targets one, and is parked: the image can't
-build that torch yet, as there is no `xpu` extra in `worker/pyproject.toml`.
+found only by an xpu build of torch (the `xpu` extra); `docker/compose.intel.yaml` builds it, and is parked,
+never run on real hardware.
 
 ### What the worker measures, and what it is told
 

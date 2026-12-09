@@ -680,7 +680,8 @@ VENV="$WORKER_DIR/.venv"
 # a CJK sheet is readable and routable in a room rather than only in a test (docs/arch/04-alignment.md
 # §9.2, §11.2). They stay EXTRAS, so `uv sync --only-group dev` still installs neither.
 #
-# The torch wheels: ENCORE_TORCH_EXTRA wins (`cpu` or `cu128`, the same name the Docker build arg takes).
+# The torch wheels: ENCORE_TORCH_EXTRA wins (`cpu`, `cu128` or `xpu`, the same name the Docker build arg
+# takes). shortcut: an Intel GPU is never auto-picked here, as no box has measured one; probe /dev/dri once one has.
 # Unset, CUDA wheels on Linux x86_64 when `nvidia-smi -L` sees a GPU, else CPU. CPU wheels on an NVIDIA box
 # run every song at CPU speed with only `accelerator=cpu` in the worker log to say so. Linux aarch64 with
 # NVIDIA (GH200, DGX Spark) stays CPU by choice: the lock carries cu128 wheels for x86_64 only. The timeout
@@ -691,8 +692,8 @@ torch_extra() {
 	platform="$(uname -s)/$(uname -m)"
 	if [ -n "${ENCORE_TORCH_EXTRA:-}" ]; then
 		case "$ENCORE_TORCH_EXTRA" in
-		cpu | cu128) echo "$ENCORE_TORCH_EXTRA set by ENCORE_TORCH_EXTRA" ;;
-		*) echo "ENCORE_TORCH_EXTRA=$ENCORE_TORCH_EXTRA: expected cpu or cu128" >&2 && return 1 ;;
+		cpu | cu128 | xpu) echo "$ENCORE_TORCH_EXTRA set by ENCORE_TORCH_EXTRA" ;;
+		*) echo "ENCORE_TORCH_EXTRA=$ENCORE_TORCH_EXTRA: expected cpu, cu128 or xpu" >&2 && return 1 ;;
 		esac
 	elif [ "$platform" = Darwin/arm64 ]; then
 		echo "cpu Apple Silicon, so Metal separation comes from the mlx extra"

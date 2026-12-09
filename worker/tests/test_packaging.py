@@ -39,7 +39,7 @@ def extras(config: dict[str, Any]) -> dict[str, list[str]]:
 # ── the torch pins ───────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("backend", ["cpu", "cu128"])
+@pytest.mark.parametrize("backend", ["cpu", "cu128", "xpu"])
 def test_the_torch_trio_is_pinned_exactly(config: dict[str, Any], backend: str) -> None:
     """A `>=` here is not a loose pin but a broken install: torchaudio built against a different torch minor
     fails at import as `ImportError: undefined symbol`, and nothing about the message says why.
@@ -59,14 +59,24 @@ def test_the_two_backends_pin_identical_versions(config: dict[str, Any]) -> None
     version sets drifted apart, moving a box from CPU to CUDA would silently change model behaviour as
     well as the device — and the resulting difference in output would be attributed to the GPU."""
     assert sorted(extras(config)["cpu"]) == sorted(extras(config)["cu128"])
+    # `xpu` adds pytorch-triton-xpu, which only its index carries; its trio is the same.
+    xpu, cpu = ([s for s in extras(config)[b] if s.split("==")[0] in TORCH_TRIO] for b in ("xpu", "cpu"))
+    assert sorted(xpu) == sorted(cpu)
 
 
 def test_the_backends_are_declared_mutually_exclusive(config: dict[str, Any]) -> None:
-    """What lets ONE lockfile hold both. Without it uv tries to satisfy two torch indexes at once, which
-    is unsatisfiable, and reports a resolution error rather than saying the extras conflict."""
+    """What lets ONE lockfile hold them all. Without it uv tries to satisfy several torch indexes at once,
+    which is unsatisfiable, and reports a resolution error rather than saying the extras conflict."""
     conflicts = config["tool"]["uv"]["conflicts"]
     declared = [{entry["extra"] for entry in group} for group in conflicts]
-    assert {"cpu", "cu128"} in declared, f"cpu/cu128 must be declared conflicting, got {declared}"
+    want = {"cpu", "cu128", "xpu"}
+    assert want in declared, f"{sorted(want)} must be declared conflicting, got {declared}"
+
+
+def test_transformers_is_held_to_the_verified_major(config: dict[str, Any]) -> None:
+    """whisperx and pyannote pull transformers in; 4 -> 5 moved with a re-lock (#3900). Moving the major
+    again must be an edit here, with its own real-song A/B, not a side effect of locking."""
+    assert "transformers>=5.17,<6" in extras(config)["ml"]
 
 
 def test_every_pytorch_index_is_explicit(config: dict[str, Any]) -> None:

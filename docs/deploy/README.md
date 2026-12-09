@@ -33,7 +33,7 @@ State now lives in `.encore/`; move an old `data/` and `media/` there by hand if
 | file (in `docker/`)        | target                                                        | notes                                                                      |
 | -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `compose.cuda.yaml`  | NVIDIA (e.g. Windows + WSL2 + an NVIDIA GPU)                  | Needs no custom Dockerfile — see below. Full runbook: [`WSL2.md`](WSL2.md) |
-| `compose.intel.yaml` | Intel Arc (parked, and BLOCKED)                               | Needs an `xpu` extra in `worker/pyproject.toml`, which does not exist  |
+| `compose.intel.yaml` | Intel Arc (parked)                                            | Builds the `xpu` extra; never run on real hardware                     |
 
 Both overrides now contain **only what is genuinely host-side**: the GPU device reservation, the
 `/dev/dri` passthrough, the numeric render/video group ids, and the `TORCH_EXTRA` build arg. They
@@ -129,15 +129,14 @@ reports when it is unavailable so the transpose control can say so instead of mo
 
 `docker/worker.Dockerfile` exposes `ARG TORCH_EXTRA`, so switching accelerator selects a different
 EXTRA rather than swapping an index URL: `[tool.uv.sources]` in `worker/pyproject.toml` maps each extra
-to its own index and declares `cpu` and `cu128` mutually exclusive. Both carry the exact versions the lock
-already pins — `torch 2.8.0`, `torchaudio 2.8.0`, `torchvision 0.23.0` — so **no manifest edit is needed**:
+to its own index and declares `cpu`, `cu128` and `xpu` mutually exclusive. All three carry the exact versions
+the lock already pins — `torch 2.8.0`, `torchaudio 2.8.0`, `torchvision 0.23.0` — so **no manifest edit is needed**:
 
 - `TORCH_EXTRA=cu128` — cp312 manylinux and win_amd64 wheels both published
+- `TORCH_EXTRA=xpu` — Intel GPUs (`compose.intel.yaml`); it also takes `pytorch-triton-xpu` from the same index
 - `TORCH_EXTRA=cpu` — the default
 
-There is no `xpu` extra, which is what currently blocks the Intel target (see `docker/compose.intel.yaml`). The
-worker already picks an Intel GPU by itself once its torch is an xpu build.
-The index URLs below are the ones those extras resolve to:
+The worker picks an Intel GPU by itself on an xpu build. The index URLs below are the ones those extras resolve to:
 
 - `https://download.pytorch.org/whl/cu128` — cp312 manylinux and win_amd64 wheels both published
 - `https://download.pytorch.org/whl/xpu` — cp312 manylinux wheels published
