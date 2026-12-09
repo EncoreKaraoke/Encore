@@ -62,6 +62,25 @@ test('S-05-AT-09/AT-01: the toast sits just above the dock, across the gutters; 
 	expect(undo.height, 'Undo target').toBeGreaterThanOrEqual(43.9);
 });
 
+test('#4480 (R2-26): a toast taller than the room above the open drawer starts at the room’s top, not off screen', async ({
+	page
+}) => {
+	await open(page, { width: 320 });
+	await page.locator('[data-open="toast-tv"]').click();
+	const toast = toastOf(page);
+	await expect(toast).toBeVisible();
+	await page.waitForTimeout(400); // the rise (320 ms)
+	const fits = (await toast.boundingBox())!;
+	// The room EncToaster sets while the drawer is open (place.ts), here 40 px: shorter than this toast.
+	await page.locator('.enc-toaster').evaluate((el: HTMLElement) => el.style.setProperty('--enc-toast-room', '40px'));
+	await expect
+		.poll(async () => (await toast.boundingBox())!.y, { message: 'dropped by its height less the room' })
+		.toBeCloseTo(fits.y + fits.height - 40, 0);
+	// A room it fits in moves nothing.
+	await page.locator('.enc-toaster').evaluate((el: HTMLElement) => el.style.setProperty('--enc-toast-room', '400px'));
+	await expect.poll(async () => (await toast.boundingBox())!.y).toBeCloseTo(fits.y, 0);
+});
+
 test('S-05-AT-07: Escape inside the toast closes it and gives focus back to where it was', async ({ page }) => {
 	await open(page);
 	const opener = page.locator('[data-open="toast-undo"]');

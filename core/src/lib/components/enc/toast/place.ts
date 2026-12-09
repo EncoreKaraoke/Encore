@@ -4,6 +4,9 @@
 const EDGE = 'var(--enc-space-sm)';
 /** The drawer covers 88 % of the screen (C-NOW): its toast sits just above that top edge. */
 const OVER_DRAWER = 'calc(88dvh + var(--enc-space-xs))';
+/** The room above it, down from `space.3xs` under the screen's top: a taller toast starts there and covers the drawer's
+ *  top instead of going off screen (R2-26, the prototype's `align-content: safe end`; EncToast drops it). */
+const ROOM_OVER_DRAWER = 'calc(12dvh - var(--enc-space-xs) - var(--enc-space-3xs))';
 const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
 /** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open.
  *  `100%` is the fixed toaster's viewport less any scrollbar, as the page's own column is (`100vw` counts it). */
@@ -16,6 +19,8 @@ export interface ToasterPlace {
 	offset: { top?: string; bottom?: string; left: string; right: string };
 	/** Wide only: the toast's own width (sonner's unstyled toasts are as wide as their words otherwise). */
 	width?: string;
+	/** Drawer open on a phone or tablet: the height a toast fits in above the drawer. */
+	room?: string;
 }
 
 /** `top`: a full-screen moment, under its top row so Start and I'm in stay clear below and Back above. `wide` (≥ 64em,
@@ -38,8 +43,8 @@ export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = fal
 			width: `min(${col} - ${EDGE} * 2, var(--enc-size-phone) * 1.3)`
 		};
 	}
-	return {
-		position: 'bottom-center',
-		offset: { bottom: drawerOpen ? OVER_DRAWER : OVER_DOCK, left: EDGE, right: EDGE }
-	};
+	const offset = { bottom: drawerOpen ? OVER_DRAWER : OVER_DOCK, left: EDGE, right: EDGE };
+	return drawerOpen
+		? { position: 'bottom-center', offset, room: ROOM_OVER_DRAWER }
+		: { position: 'bottom-center', offset };
 }

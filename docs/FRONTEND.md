@@ -1228,7 +1228,8 @@ frame's size, with toggles.
 C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
-  top edge while it's open; in `(moment)` at the top (`size.tap`), clear of Start and I'm in. On phone and tablet, a
+  top edge while it's open (one too tall for that gap starts `space.3xs` under the screen's top and covers the
+  drawer's top: `place.ts` gives the room, `EncToast` drops by what it lacks, R2-26); in `(moment)` at the top (`size.tap`), clear of Start and I'm in. On phone and tablet, a
   toast that shows while a sheet is still up (G-15's Saved to, G-32's Username changed) goes to the top too, so it
   never covers the sheet's footer button. A sheet is up when it's on a history entry (`page.state.sheet`) or is a
   confirm or event sheet with none (`heldSheets`, `sheet/back-hold.ts`). A toast keeps the place it was shown in until
@@ -1243,7 +1244,7 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   stage changed since the toast was made, it reads "Too late to undo: the song has changed." and sends nothing
   (R3-01). A playlist, crate, person or screen Undo posts its token to that thing's `…/restore`; a `410` is too late,
   and any other failure is the toast's Couldn't save. A removal's toast leads with the minus icon, and a TV line
-  sits under the message, beside the icon (`RunOptions.icon`, #4479).
+  sits under the message, indented past the icon (`RunOptions.icon`, #4479).
 - **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
   before Tab moved in, else to the page's first heading.
 - A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. A guest's "On the TV" line drops at

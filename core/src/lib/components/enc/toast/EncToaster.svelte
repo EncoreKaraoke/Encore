@@ -71,7 +71,7 @@
 </script>
 
 {#if Toaster}
-	<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width}>
+	<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width} style:--enc-toast-room={place.room}>
 		<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
 		<Toaster
 			theme="dark"
