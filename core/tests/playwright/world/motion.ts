@@ -702,6 +702,11 @@ async function liveRun(page: Page, s: MotionScenario): Promise<LiveReport> {
 		await page.waitForTimeout(s.isolate.windowMs);
 		await page.locator(s.subject).first().waitFor({ state: 'visible', timeout: 5_000 });
 		animations = await page.evaluate(describeCaught, 'caught');
+		if (!animations.length)
+			throw new Error(`${s.name}: no animation started within ${s.isolate.windowMs} ms of the trigger`);
+		const end = Math.max(...animations.map((a) => a.endTimeMs));
+		// As below: run past the last animation's end so the settle frame is counted too.
+		await page.waitForTimeout(Math.max(0, Math.max(end + 150, s.isolate.windowMs) - (Date.now() - t0)));
 	} else {
 		await s.trigger(page);
 		const caught = await waitForCatch(page, s.startTimeoutMs ?? 3000);
