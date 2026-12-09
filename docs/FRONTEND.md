@@ -1092,7 +1092,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
   a native select. Each width's control is `display: none` at the other, so only one is in the a11y tree.
 - **The Whisper reader** has its own five-step slider (`ASR_STEPS`).
 - **Warnings:**
-  - A model needing more GPU memory than the worker has asks first ("Needs about {need} GB; this GPU has {have} GB",
+  - A model needing more GPU memory than the worker has asks first ("Needs about {need} GiB; this GPU has {have} GiB",
     `tooBigFor`); cancel keeps the old model.
   - A CPU worker's Whisper medium or large-v3, or Roformer, is tagged `warn` "Slow on CPU" (`slowOnCpu`).
   - A worker with the model-missing problem gets its Stem model row on the warn plate with the helper "Not on this

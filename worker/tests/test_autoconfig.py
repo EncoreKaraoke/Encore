@@ -399,7 +399,7 @@ def test_auto_demucs_jobs_is_capped_by_ram(ram: float | None, at_once: int, jobs
     """About 1 GB per pool worker on top of about 4 GB for the worker (#1284 review)."""
     picked = hardware.resolve_demucs_jobs(None, device="cpu", cores=32, ram_gb=ram, jobs_at_once=at_once)
     assert picked.count == jobs
-    assert ("GB RAM" in picked.why) == (ram is not None and jobs < 4)
+    assert ("GiB RAM" in picked.why) == (ram is not None and jobs < 4)
     told = hardware.resolve_demucs_jobs(6, device="cpu", cores=32, ram_gb=2.0)
     assert told.count == 6, "ENCORE_DEMUCS_JOBS wins over the RAM cap"
 

@@ -1356,7 +1356,7 @@ export const t = keepDots({
 			slowCpu: 'Slow on CPU',
 			asrQuality: 'Lyrics reader quality',
 			resetDefault: 'Reset to the default',
-			memWarn: (need: number, have: number) => `Needs about ${need} GB; this GPU has ${have} GB`,
+			memWarn: (need: number, have: number) => `Needs about ${need} GiB; this GPU has ${have} GiB`,
 			memWarnBody: 'It may run out of memory and fail its songs.',
 			useAnyway: 'Use it anyway'
 		},
