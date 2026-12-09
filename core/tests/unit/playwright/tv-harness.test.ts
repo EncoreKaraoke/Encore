@@ -126,6 +126,13 @@ test('ENC-TVP-002: nightly records every T- state with the budgets off', () => {
 	expect(script).toContain('--project=tv-perf per-screen.perf.ts');
 	const spec = read('tests/playwright/specs/tv-perf/per-screen.perf.ts');
 	for (let i = 1; i <= 16; i++) expect(spec).toContain(`id: 'T-${String(i).padStart(2, '0')}'`);
+	// The five extras' legs are recorded there too, each through extraLeg, so none fails on a budget alone.
+	expect(script.split(' ')).toContain('extras/');
+	for (const key of ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade']) {
+		const extra = read(`tests/playwright/specs/tv-perf/extras/${key}.perf.ts`);
+		expect(extra, key).toContain('extraLeg(testInfo, ');
+		expect(extra, key).not.toMatch(/toBeLessThanOrEqual\(BUDGET\.heapMb\)|\.toEqual\(\[\]\)/);
+	}
 });
 
 // ENC-TVP-013: the comment is posted from the base repository, never runs the PR's code, and edits one comment.

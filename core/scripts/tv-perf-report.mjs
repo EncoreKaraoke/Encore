@@ -105,7 +105,8 @@ const COMPARED = {
 	perf: { medianFps: -1, p5Fps: -1, p95GapMs: 1, worstGapMs: 1, gapsOver: 1, longTasks: 1 },
 	damage: { paintsOutside: 1, peakPx2: 1 },
 	memory: { song3HeapMb: 1, pageMb: 1 },
-	latency: { firstLyricMs: 1, worstFocusMs: 1 }
+	latency: { firstLyricMs: 1, worstFocusMs: 1 },
+	extra: { heapAddedMb: 1 }
 };
 const flat = (t) =>
 	t.leg === 'damage'
@@ -230,9 +231,9 @@ function html(read, rows, baseNote, bundle) {
 	const overdraw = rows.map((r) => r.trace).filter((t) => t.leg === 'overdraw');
 	const memory = rows.filter((r) => r.trace.leg === 'memory');
 	const latency = rows.filter((r) => r.trace.leg === 'latency');
+	const extras = rows.filter((r) => r.trace.leg === 'extra');
 	/** A number's change against the base, as `<small>+1.2 <b>worse</b></small>`; '' when it isn't compared. */
-	const change = (d, m) =>
-		d[m] ? ` <small>${esc(signed(d[m][1]))}${d[m][2] ? ' <b>worse</b>' : ''}</small>` : '';
+	const change = (d, m) => (d[m] ? ` <small>${esc(signed(d[m][1]))}${d[m][2] ? ' <b>worse</b>' : ''}</small>` : '');
 	const cell = (d, m) => (d[m] ? `${esc(d[m][0])}${change(d, m)}` : '–');
 	const p = budgets.perf;
 	const pending = (leg) => (budgets[leg]?.pending ? `not measured yet (${esc(budgets[leg].pending)})` : '');
@@ -274,6 +275,8 @@ ${overdraw.length ? `<table><thead><tr><th>screen</th><th>rate</th><th>peak scre
 ${memory.length ? `<table><thead><tr><th>rate</th><th>JS heap per song, MB</th><th>page MB</th><th>song 1 → song 3</th><th>over</th></tr></thead><tbody>${memory.map(({ trace: t, d }) => `<tr><td>${esc(t.rate)}×</td><td class="n">${esc((t.heapMb ?? []).join(', '))}${change(d, 'song3HeapMb')}</td><td class="n">${cell(d, 'pageMb')}</td><td>${esc(grew(t.song1, t.song3))}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No memory trace in this run.</p>'}
 <h2>Latency</h2><p>First lyric warm &lt; ${budgets.latency.firstLyricMs} ms from navigation; D-pad to focus &lt; ${budgets.latency.dpadFocusMs} ms per press. The first lyric and the slowest press show their change against the base.</p>
 ${latency.length ? `<table><thead><tr><th>row</th><th>rate</th><th>ms</th><th>over</th></tr></thead><tbody>${latency.map(({ trace: t, d }) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.firstLyricMs ?? (t.focusMs ?? []).join(', '))}${change(d, 'firstLyricMs') || change(d, 'worstFocusMs')}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No latency trace in this run.</p>'}
+<h2>Extras</h2><p>Each TV extra over its screen's base, against its own <code>TvExtraDef.budget</code>; the JS heap it adds shows its change against the base. Its frame timing is in the table above. Recorded, never failed (#2148).</p>
+${extras.length ? `<table><thead><tr><th>extra</th><th>trace</th><th>rate</th><th>heap added, MB</th><th>over</th></tr></thead><tbody>${extras.map(({ trace: t, d }) => `<tr><td>${esc(t.extra)}</td><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${cell(d, 'heapAddedMb')}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No extras trace in this run.</p>'}
 <h2>/tv bundle</h2>
 ${
 	bundle

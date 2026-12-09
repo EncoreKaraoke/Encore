@@ -8,6 +8,7 @@ import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { openTvRoom, soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
 import { screenBudget } from '../../../world/tv-budgets';
+import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 /** `TvExtraDef.budget` for `glow-flicker`: the catalogue's own numbers (04 §12.1). */
@@ -86,14 +87,10 @@ for (const rate of TV_RATES)
 					base = await heapMb(cdp);
 				}
 				// T-03's base also stalls 8-10 s after it arrives (#3067), well past the flicker: 6 s there.
-				const trace = () =>
-					tvPerf(tv.page, {
-						seconds: s.id === 'T-03' ? 6 : 10,
-						rate,
-						state: `${s.id} + glow-flicker`,
-						testInfo,
-						frameMsP95: BUDGET.frameMsP95
-					});
+				const state = `${s.id} + glow-flicker`;
+				const seconds = s.id === 'T-03' ? 6 : 10;
+				const trace = () => tvPerf(tv.page, { seconds, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 });
+				const found: string[] = [];
 				if (s.arrives) {
 					// The flicker plays as the screen arrives, whose own cost is base (#3067): trace from 300 ms into it.
 					await tv.load(s.to[0], s.to[1], { ...ON, ...s.to[2] });
@@ -102,22 +99,24 @@ for (const rate of TV_RATES)
 						document.getAnimations().some((a) => Number(a.effect?.getComputedTiming().duration) === 1200)
 					);
 					await tv.page.waitForTimeout(300);
-					expect(await trace()).toEqual([]);
+					found.push(...(await trace()));
 				} else {
 					const traced = trace();
 					await tv.page.waitForTimeout(1_500);
 					await tv.load(s.to[0], s.to[1], { ...ON, ...s.to[2] });
 					await expect(tv.page.locator(s.on)).toBeVisible();
-					expect(await traced).toEqual([]);
+					found.push(...(await traced));
 				}
+				let heapAddedMb: number | undefined;
 				if (cdp) {
-					const added = (await heapMb(cdp)) - base;
-					expect(added, `glow-flicker adds ${added.toFixed(2)} MB of JS heap`).toBeLessThanOrEqual(BUDGET.heapMb);
+					heapAddedMb = (await heapMb(cdp)) - base;
+					found.push(...heapOver('glow-flicker', heapAddedMb, BUDGET.heapMb));
 					await cdp.detach();
 				}
 				// T-02 is at its 4 already: the flicker takes the flourish slot there, so no allowance is added (TVS-28c).
 				const extra = s.id === 'T-02' ? { maxLayers: 0, maxAnimations: 0 } : BUDGET;
-				expect(await tvBudget(tv.page, { ...screenBudget(s.id), extra })).toEqual([]);
+				found.push(...(await tvBudget(tv.page, { ...screenBudget(s.id), extra })));
+				extraLeg(testInfo, { extra: 'glow-flicker', state, rate, heapAddedMb }, found);
 			} finally {
 				await tv.close();
 			}
@@ -144,16 +143,10 @@ for (const rate of TV_RATES)
 			await expect(page.locator('main.scene[data-screen="T-04"] .lane')).toBeVisible();
 			await resumeStageAudio(page);
 			await page.evaluate(() => document.fonts.ready);
-			expect(
-				await tvPerf(page, {
-					seconds: 10,
-					rate,
-					state: 'T-04 theo + glow-flicker',
-					testInfo,
-					frameMsP95: BUDGET.frameMsP95
-				})
-			).toEqual([]);
-			expect(await tvBudget(page, { ...screenBudget('T-04'), extra: { maxLayers: 0, maxAnimations: 0 } })).toEqual([]);
+			const state = 'T-04 theo + glow-flicker';
+			const found = await tvPerf(page, { seconds: 10, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 });
+			found.push(...(await tvBudget(page, { ...screenBudget('T-04'), extra: { maxLayers: 0, maxAnimations: 0 } })));
+			extraLeg(testInfo, { extra: 'glow-flicker', state, rate }, found);
 		} finally {
 			await ctx.close();
 		}

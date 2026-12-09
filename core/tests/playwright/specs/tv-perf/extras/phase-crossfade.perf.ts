@@ -7,6 +7,7 @@ import { test, expect } from '../../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { screenBudget } from '../../../world/tv-budgets';
+import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 /** `TvExtraDef.budget` for `phase-crossfade`: the catalogue's own numbers (04 §12.1). */
@@ -48,25 +49,21 @@ for (const rate of TV_RATES)
 			await expect(page.locator('.backdrop[data-phase-layer]')).toHaveCount(1);
 			await page.waitForTimeout(2_000);
 			const added = (await heapMb(cdp)) - base;
-			expect(added, `phase-crossfade adds ${added.toFixed(2)} MB of JS heap`).toBeLessThanOrEqual(BUDGET.heapMb);
 			await cdp.detach();
+			const state = 'T-09 warmup → peak + phase-crossfade';
+			const found = heapOver('phase-crossfade', added, BUDGET.heapMb);
 			// The night moves on 1.5 s into the trace, so the whole 8 s fade runs inside its 12 s. (Not 30 s: T-09 gives
 			// way to the next scene about 28 s after a change, and that scene's mount is not this extra's cost; T-09's own
 			// trace, T-09.perf.ts, is 10 s.)
-			const traced = tvPerf(page, {
-				seconds: 12,
-				rate,
-				state: 'T-09 warmup → peak + phase-crossfade',
-				testInfo,
-				frameMsP95: BUDGET.frameMsP95
-			});
+			const traced = tvPerf(page, { seconds: 12, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 });
 			await page.waitForTimeout(1_500);
 			expect((await load(page, 'T-09/peak', 'phase-crossfade')).status()).toBe(200);
-			expect(await traced).toEqual([]);
+			found.push(...(await traced));
 			// And the budgets sampled while a fade runs (the next change, peak → late).
 			expect((await load(page, 'T-09/late', 'phase-crossfade')).status()).toBe(200);
 			await expect(page.locator('[data-phase-layer]')).toHaveCount(2);
-			expect(await tvBudget(page, { ...T09, extra: BUDGET, sampleMs: 3_000 })).toEqual([]);
+			found.push(...(await tvBudget(page, { ...T09, extra: BUDGET, sampleMs: 3_000 })));
+			extraLeg(testInfo, { extra: 'phase-crossfade', state, rate, heapAddedMb: added }, found);
 		} finally {
 			await ctx.close();
 		}

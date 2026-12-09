@@ -8,6 +8,7 @@ import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
 import { screenBudget } from '../../../world/tv-budgets';
+import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
@@ -52,18 +53,12 @@ for (const rate of TV_RATES)
 			await expect(stage.locator('canvas[data-viz="live"]')).toBeVisible();
 			await page.waitForTimeout(2_000);
 			const added = (await heapMb(cdp)) - base;
-			expect(added, `beat-visualizer adds ${added.toFixed(2)} MB of JS heap`).toBeLessThanOrEqual(BUDGET.heapMb);
 			await cdp.detach();
-			expect(
-				await tvPerf(page, {
-					seconds: 30,
-					rate,
-					state: 'T-04 theo + beat-visualizer',
-					testInfo,
-					frameMsP95: BUDGET.frameMsP95
-				})
-			).toEqual([]);
-			expect(await tvBudget(page, { ...T04, extra: BUDGET })).toEqual([]);
+			const state = 'T-04 theo + beat-visualizer';
+			const found = heapOver('beat-visualizer', added, BUDGET.heapMb);
+			found.push(...(await tvPerf(page, { seconds: 30, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 })));
+			found.push(...(await tvBudget(page, { ...T04, extra: BUDGET })));
+			extraLeg(testInfo, { extra: 'beat-visualizer', state, rate, heapAddedMb: added }, found);
 		} finally {
 			await ctx.close();
 		}
@@ -85,16 +80,10 @@ for (const rate of TV_RATES)
 			await expect(words.locator('.ly[data-role="cur"]')).toBeVisible();
 			await expect(words.locator('[data-viz]')).toHaveCount(0);
 			await page.evaluate(() => document.fonts.ready);
-			expect(
-				await tvPerf(page, {
-					seconds: 30,
-					rate,
-					state: 'T-14 theo + beat-visualizer',
-					testInfo,
-					frameMsP95: BUDGET.frameMsP95
-				})
-			).toEqual([]);
-			expect(await tvBudget(page)).toEqual([]);
+			const state = 'T-14 theo + beat-visualizer';
+			const found = await tvPerf(page, { seconds: 30, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 });
+			found.push(...(await tvBudget(page)));
+			extraLeg(testInfo, { extra: 'beat-visualizer', state, rate }, found);
 		} finally {
 			await ctx.close();
 		}
