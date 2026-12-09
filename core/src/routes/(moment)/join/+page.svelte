@@ -188,9 +188,15 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
+	/* Its full height (the button, and the reason line under it) from the first paint: a slow phone can paint before
+	   the reason is parsed, and the bottom-pinned block would grow upwards when it lands, a layout shift. */
 	.go {
 		margin-top: auto;
 		display: grid;
+		align-content: start;
+		min-height: calc(
+			var(--enc-size-action) + var(--enc-space-sm) + var(--enc-font-size-phone-small) * var(--enc-font-line-height-body)
+		);
 		gap: var(--enc-space-sm);
 		/* The reason under the held button is centred, as the prototype's `.reason`. */
 		text-align: center;
