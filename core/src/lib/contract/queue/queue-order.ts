@@ -63,8 +63,8 @@ export interface QueueOrderPolicy {
 }
 
 /** The fair round-robin slot: "everyone's Nth pick before anyone's (N+1)th". The new song's ROUND is how many
- *  queued picks its singer already has, a duet as partner and the turn on stage each counted as one, so it lands after the last
- *  entry at or below that round. */
+ *  queued picks its singer already has, a duet as partner and the turn on stage each counted as one, so it lands
+ *  after the last entry at or below that round. */
 function insertFair(queued: readonly QueueEntry[], entry: QueueEntry, ordering: Ordering): number {
 	const seen = stageRounds(ordering);
 	const myRound = queued.filter((e) => singsIn(e, entry.singerId)).length + (seen.get(entry.singerId) ?? 0);
