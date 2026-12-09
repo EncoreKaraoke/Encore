@@ -26,6 +26,7 @@ const STATES = [
 	'then-again',
 	'then-again-duet',
 	'next-picking',
+	'next-picking-soon',
 	'then-again-soon',
 	'last-song',
 	'words-only',
@@ -344,6 +345,8 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('then-again-duet').locator('.next .label[data-look="next"]')).toHaveText('Then again');
 	await expect(s('next-picking').locator('.next .song-copy[data-look="next"]')).toHaveText('Picking another song');
 	await expect(s('next-picking').locator('.next .song-copy[data-look="next"]')).toHaveCSS('font-style', 'italic');
+	await expect(s('next-picking-soon').locator('.next')).not.toHaveAttribute('data-soon');
+	await expect(s('next-picking-soon').locator('.next .label[data-look="next"]')).toHaveText('Next up');
 	// In the last 20 s the singer's own next turn is cued like anyone's.
 	await expect(s('then-again-soon').locator('.next')).toHaveAttribute('data-soon', '');
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');

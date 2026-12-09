@@ -223,6 +223,16 @@
 			name: 'next-picking',
 			props: { ...base, nextUp: { ...next, picking: true }, onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' } }
 		},
+		// In the last 20 s a picking singer has no song to get ready for: still Next up.
+		{
+			name: 'next-picking-soon',
+			props: {
+				...base,
+				nextUp: { ...next, picking: true },
+				now: now({ positionSec: 207 }),
+				onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' }
+			}
+		},
 		{ name: 'then-again-soon', props: { ...base, nextUp: { ...next, singer: theo }, now: now({ positionSec: 207 }) } },
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },

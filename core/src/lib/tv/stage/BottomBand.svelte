@@ -57,7 +57,8 @@
 	const of = (p: number) => (length > 0 ? Math.min(1, Math.max(0, p / length)) : 0);
 	const fraction = $derived(of(position));
 	const late = $derived(!clock && length - position <= 20);
-	const soon = $derived(late && nextUp !== null);
+	// A picking singer has no song to get ready for (#4305).
+	const soon = $derived(late && nextUp !== null && !nextUp.picking);
 	const songLine = $derived(nextUp?.picking ? t.tv.line.picking : (nextUp?.song.title ?? ''));
 
 	// TV-69: one linear WAAPI scaleX per segment, from where the song is to 1 over the time left; no transition and
@@ -101,6 +102,7 @@
 	$effect(() => {
 		const el = elapsed;
 		const next = pill;
+		const picking = !!nextUp?.picking;
 		if (!clock || !el) return;
 		const node = el.appendChild(document.createTextNode(''));
 		const tick = () => {
@@ -111,7 +113,7 @@
 				const was = next.hasAttribute('data-soon');
 				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
 				// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
-				const on = length - at <= 20;
+				const on = !picking && length - at <= 20;
 				if (next.toggleAttribute('data-soon', on) && !was) flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
 				voice(next, on);
 			}
