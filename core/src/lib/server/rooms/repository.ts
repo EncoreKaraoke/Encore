@@ -3,7 +3,7 @@
 import { randomInt } from 'node:crypto';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { forgetOnWrite, readOnce } from '../db/read-scope';
+import { readOnce } from '../db/row-cache';
 import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
@@ -39,12 +39,12 @@ const ROOM = { id: rooms.id, code: rooms.code, createdAt: rooms.createdAt };
 export class RoomRepository {
 	#db: DB;
 	constructor(db: DB) {
-		this.#db = forgetOnWrite(db);
+		this.#db = db;
 	}
 
-	/** The whole `rooms` row, read once per read scope (#4245): every per-room getter below reads it. */
+	/** The whole `rooms` row, kept until a write to `rooms` (db/row-cache.ts): every per-room getter below reads it. */
 	#row(id: string) {
-		return readOnce(`rooms:${id}`, () => this.#db.select().from(rooms).where(eq(rooms.id, id)).all()[0]);
+		return readOnce(this.#db, `rooms:${id}`, () => this.#db.select().from(rooms).where(eq(rooms.id, id)).all()[0]);
 	}
 
 	/** Create a room, minting an `id` and a unique join `code`. Retries on a code collision (the `rooms_code_idx` unique constraint) so the caller always gets a room whose code is genuinely free; throws only after exhausting retries, since a persistent failure there is a bug, not a normal path. `mintCode` is injectable so the retry branch is deterministically testable. */

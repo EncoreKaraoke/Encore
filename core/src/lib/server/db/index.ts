@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import * as schema from './schema';
+import { watchWrites } from './row-cache';
 
 export type DB = ReturnType<typeof drizzle<typeof schema>>;
 
@@ -16,6 +17,8 @@ export function openDb(path: string): { db: DB; sqlite: Database } {
 	sqlite.exec('PRAGMA journal_mode = WAL;');
 	sqlite.exec('PRAGMA foreign_keys = ON;');
 	sqlite.exec('PRAGMA busy_timeout = 5000;');
+	// Before any statement is prepared, so the row cache sees every write made on this handle.
+	watchWrites(sqlite);
 	const db = drizzle(sqlite, { schema });
 	return { db, sqlite };
 }
