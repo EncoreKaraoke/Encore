@@ -276,14 +276,20 @@
 				{:else if context === 'mine' && laterLabel}
 					<span class="line2 later">{laterLabel}</span>
 				{:else if tv}
+					<!-- #4141: each singer's bubble and name are one unit, so a duet wraps after its "+" (the prototype's
+					  `.lrow .who`), never between a bubble and its name. -->
 					<span class="who" class:duet={tv.partner}>
-						<SingerBubble person={tv.singer} size="sm" />
-						<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
-						<span class="n" aria-hidden="true">{rowName(tv.singer, me, t.singer.you)}</span>
+						<span class="one">
+							<SingerBubble person={tv.singer} size="sm" />
+							<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
+							<span class="n" aria-hidden="true">{rowName(tv.singer, me, t.singer.you)}</span>
+							{#if tv.partner}<span aria-hidden="true">+</span>{/if}
+						</span>
 						{#if tv.partner}
-							<span aria-hidden="true">+</span>
-							<SingerBubble person={tv.partner} size="sm" />
-							<span class="n" aria-hidden="true">{rowName(tv.partner, me, t.singer.you)}</span>
+							<span class="one">
+								<SingerBubble person={tv.partner} size="sm" />
+								<span class="n" aria-hidden="true">{rowName(tv.partner, me, t.singer.you)}</span>
+							</span>
 						{/if}
 					</span>
 					{#if picking}<span class="line2">{t.line.picking}</span>{:else if held}<span class="line2"
@@ -520,6 +526,12 @@
 	}
 	.who.duet {
 		flex-wrap: wrap;
+	}
+	.one {
+		display: flex;
+		align-items: center;
+		gap: inherit;
+		min-width: 0;
 	}
 	.n {
 		min-width: 0;
