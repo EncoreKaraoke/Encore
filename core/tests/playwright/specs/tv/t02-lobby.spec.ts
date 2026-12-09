@@ -256,6 +256,12 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 	const { ctx, page } = await open(browser, world.baseURL, 'at=jo');
 	try {
 		await expect(page.locator('[data-rotator="a"] [data-idea]')).toHaveCount(1);
+		// #4302: the idea's first line says why it is there, on one line over its song.
+		const why = page.locator('[data-rotator="a"] [data-idea] .why');
+		await expect(why).toHaveText('The room loves');
+		const [w, s] = [await why.boundingBox(), await page.locator('[data-rotator="a"] [data-idea] .song').boundingBox()];
+		expect(w!.y + w!.height).toBeLessThanOrEqual(s!.y + 1);
+		expect(w!.height).toBeLessThan(s!.height * 1.2);
 		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
 		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
 		await expect(fact).toContainText(/Loudest: .+ - \d+ (person|people)\b/);
