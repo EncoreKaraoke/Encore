@@ -166,21 +166,23 @@ test("T-04, on: the singer's lit ring flickers once as the stage arrives, in the
 	}
 });
 
-test('T-04, off (the default): the lit ring is lit and still, and no flicker code is fetched', async ({
-	browser,
-	world
-}) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-02/open', motion: 'no-preference' });
-	try {
-		await tv.load('theo');
-		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
-		await tv.page.waitForTimeout(500);
-		expect(await flickers(tv.page)).toEqual([]);
-		expect(await fetchedChunk(tv.page)).toBe(false);
-	} finally {
-		await tv.close();
-	}
-});
+for (const [name, overrides, motion] of [
+	['off (the default)', {}, 'no-preference'],
+	['on, reduced motion', ON, 'reduce']
+] as const)
+	test(`T-04, ${name}: the lit ring is lit and still, and no flicker code is fetched`, async ({ browser, world }) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-02/open', overrides, motion });
+		try {
+			await tv.load('theo', undefined, overrides);
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+			await tv.page.waitForTimeout(500);
+			expect(await flickers(tv.page)).toEqual([]);
+			expect(await fetchedChunk(tv.page)).toBe(false);
+			await expect(tv.page.locator('[data-band-chip]')).toHaveCSS('opacity', '1');
+		} finally {
+			await tv.close();
+		}
+	});
 
 for (const [at, state] of [
 	['arrive', 'T-10'],

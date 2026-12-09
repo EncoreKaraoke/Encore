@@ -41,7 +41,8 @@ export function glowFlicker(on: boolean, o: GlowFlickerOptions = {}): Attachment
 		};
 		if (o.slot) {
 			if (!flourish.ask(durations['flicker-tv'], end)) return;
-			done = setTimeout(() => flourish.release(end), durations['flicker-tv']);
+			// The flicker ends with its slot: one that started late (a cold chunk load) never runs past it as a fifth layer.
+			done = setTimeout(() => (end(), flourish.release(end)), durations['flicker-tv']);
 		}
 		// Its own task, so the snapshot's render that brought the moment doesn't also start the animation.
 		void loadExtra<Flicker>('glow-flicker').then((f) => {
