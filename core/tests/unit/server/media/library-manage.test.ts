@@ -1,6 +1,6 @@
 // The host's library actions (proposal 33 PR 1): a rename that nothing overwrites, Keep, real sizes and the Undo window.
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
@@ -16,6 +16,7 @@ import {
 } from '$lib/server/media/library-manage';
 import { applyAnnotation } from '$lib/server/jobs/process';
 import { planEviction } from '$lib/server/media/retention';
+import { LocalMediaStore } from '$lib/server/media/store';
 
 const NOW = 1_788_400_000_000;
 const song = (over: Partial<Media> = {}): Media => ({
@@ -119,6 +120,34 @@ describe('librarySizes', () => {
 		expect(out.songs.m1).toEqual({ bytes: 5_000_000, plays: 4, kept: true });
 		expect(out.songs.m2!.bytes).toBe(2_000_000);
 		expect(out).toMatchObject({ totalBytes: 7_000_000, keptBytes: 5_000_000, capBytes: 10_000_000 });
+	});
+
+	// #4246: about 40 candidate files a song, most never written, each through the safe-path checks. One listing per
+	// folder for the whole library finds the few that exist, and only those are stat'ed: the same bytes.
+	it('lists each folder once and sizes only the files that are there', async () => {
+		mkdirSync(join(root, 'derived', 'stems'), { recursive: true });
+		mkdirSync(join(root, 'audio'), { recursive: true });
+		writeFileSync(join(root, 'derived/stems/m1-instrumental.flac'), 'x'.repeat(500));
+		writeFileSync(join(root, 'audio/m2.mp3'), 'x'.repeat(200));
+		const local = new LocalMediaStore();
+		const sized: string[] = [];
+		const listed: string[] = [];
+		const store = {
+			size: (ref: string) => (sized.push(ref), local.size(ref)),
+			list: (dir: string) => (listed.push(dir), local.list(dir))
+		};
+		const out = await librarySizes(
+			[song(), song({ id: 'm2', instrumentalRef: undefined }), song({ id: 'm3', instrumentalRef: undefined })],
+			store,
+			null,
+			async () => null
+		);
+		expect(out.songs.m1!.bytes).toBe(500);
+		expect(out.songs.m2!.bytes).toBe(200);
+		expect(out.songs.m3!.bytes).toBe(0);
+		expect(out.totalBytes).toBe(700);
+		expect(sized.sort()).toEqual(['audio/m2.mp3', 'derived/stems/m1-instrumental.flac']);
+		expect(listed.length, 'each folder once').toBe(new Set(listed).size);
 	});
 });
 
