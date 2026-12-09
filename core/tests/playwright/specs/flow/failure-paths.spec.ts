@@ -134,7 +134,7 @@ test.describe('The room’s own failures', () => {
 		const tv = await world.openTv();
 		const old = world.code;
 		const { page: admin } = await adminHome(world, browser);
-		// Network and joining (A-14): Make a new room code, which asks first.
+		// Network and joining (A-14): Make a new one, which asks first.
 		await admin.goto('/admin/network');
 		await expectScreen(admin, 'A-14');
 		const made = admin.waitForResponse((r) => /\/api\/admin\/rooms\/[^/]+\/code$/.test(new URL(r.url()).pathname));

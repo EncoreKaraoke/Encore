@@ -971,7 +971,7 @@ hairline between rows. An offline row is dimmed.
   and this browser couldn't, the line says so. The https check names who hid it from the phones.
 - **Join address:** a radio per offered address, shown only when there's more than one; a pick is a `PUT` with Undo
   (a second `PUT`, D-46). With one address, the QR card carries it.
-- **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new room code on a danger row
+- **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new one on a danger row
   behind its confirm. With no room open, only that row says so.
 - **No preview gate:** it ships after the admin switch.
 

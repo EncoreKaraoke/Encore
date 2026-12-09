@@ -967,7 +967,7 @@ export const t = keepDots({
 			},
 			newCode: {
 				group: 'Room code',
-				row: 'Make a new room code',
+				row: 'Make a new one',
 				title: 'Make a new room code?',
 				body: 'Phones already in stay in; the old code ends.',
 				yes: 'New code',

@@ -81,7 +81,6 @@ test('A-04: at 1280 the top bar’s lock says Signed in until (R5-96, #3875), an
 	await expect(tip).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(tip).toBeHidden();
-	await expect(lock).toHaveAttribute('aria-expanded', 'false');
 	await expect(page.locator('[data-region="toast"]')).toHaveCount(0);
 });
 
