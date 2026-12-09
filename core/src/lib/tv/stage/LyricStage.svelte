@@ -214,17 +214,23 @@
 				r.removeAttribute('data-fit');
 				r.removeAttribute('data-sub');
 			});
-			for (const role of ['far', 'prev']) {
+			// Far, then prev; then the next line's reading; then the current line steps down to the dim size, as a row too
+			// wide for the region does (TV-08). With readings and the English bar at ×1.3 that can still overflow: the next
+			// line goes, and last the current line's reading, so the sung words never clip. Once the stack fits it stops:
+			// nothing after changes it (#4345).
+			const hide = (role: string, attr: string) => () => rows(role).forEach((r) => r.setAttribute(attr, 'hidden'));
+			const folds = [
+				hide('far', 'data-fit'),
+				hide('prev', 'data-fit'),
+				hide('next', 'data-sub'),
+				() => rows('cur').forEach((r) => r.hasAttribute('data-step') || r.setAttribute('data-step', 'dim')),
+				hide('next', 'data-fit'),
+				hide('cur', 'data-sub')
+			];
+			for (const fold of folds) {
 				if (!overflows()) break;
-				rows(role).forEach((r) => r.setAttribute('data-fit', 'hidden'));
+				fold();
 			}
-			// Then the next line's reading; then the current line steps down to the dim size, as a row too wide for the
-			// region does (TV-08). With readings and the English bar at ×1.3 that can still overflow: the next line goes,
-			// and last the current line's reading, so the sung words never clip.
-			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-sub', 'hidden'));
-			if (overflows()) rows('cur').forEach((r) => r.hasAttribute('data-step') || r.setAttribute('data-step', 'dim'));
-			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-fit', 'hidden'));
-			if (overflows()) rows('cur').forEach((r) => r.setAttribute('data-sub', 'hidden'));
 		};
 		// Every fold runs from the observer: a new one always reports once, after the frame's layout and before its paint,
 		// so its first read finds layout done and the task that changed the rows forces none (#3077, #3603). Only a fold
