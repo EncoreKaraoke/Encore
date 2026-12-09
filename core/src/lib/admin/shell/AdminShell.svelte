@@ -8,7 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Back from '$lib/components/enc/icons/Back.svelte';
-	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import SessionLock from './SessionLock.svelte';
 	import { t } from '$lib/copy/en-admin';
 	import { adminStore } from '../store.svelte';
 	import { badgesOf, dotsOf, inputOf, pulse } from '../pulse';
@@ -120,7 +120,9 @@
 				>{s.admin}</span
 			>
 		</a>
-		{#if until && !door}<span class="who lap"><Lock aria-hidden="true" />{s.signedInUntil(until)}</span>{/if}
+		<!-- The lock is named as A-20, where the full line stays. -->
+		{#if until && !door}<span class="who lap"><SessionLock label={s.rows.access} text={s.signedInUntil(until)} /></span
+			>{/if}
 		<a class="party" href={resolve('/')} aria-label={s.backToParty}>
 			<Back aria-hidden="true" /><span class="lap">{s.backToParty}</span><span class="phx">{s.party}</span>
 		</a>
@@ -197,15 +199,10 @@
 	}
 	.who {
 		display: flex;
-		align-items: center;
-		gap: var(--enc-space-xs);
 		margin-left: auto;
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
 	}
 	/* Admin's buttons carry the small icon (admin.css `.btn svg`, after the phone's `.btn svg` at icon size). */
 	.shell :global([data-slot='button'] svg),
-	.who :global(svg),
 	.party :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
@@ -233,8 +230,11 @@
 	.party:hover {
 		background: var(--enc-color-surface-pressed);
 	}
-	.who + .party {
-		margin-left: 0;
+	/* #3875: only where the lock shows (≥ 60em) does it take the far right's auto margin; under it Party keeps it. */
+	@media (width >= 60em) {
+		.who + .party {
+			margin-left: 0;
+		}
 	}
 	.layout {
 		display: grid;

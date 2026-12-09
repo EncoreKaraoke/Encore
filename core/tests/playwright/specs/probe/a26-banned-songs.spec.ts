@@ -60,6 +60,8 @@ test('A-26-AT-01, AT-02: Sweet Caroline is first, banned and kept; the empty sta
 	const first = page.locator('[data-ban]').first();
 	await expect(first).toContainText('Sweet Caroline · Neil Diamond');
 	await expect(first).toContainText(b.builtinSub);
+	// #3881: the chip Built in, as the sheet's.
+	await expect(first).toContainText(b.builtin);
 	// #3583: its one control is Allow, off by default.
 	const allow = first.getByRole('switch', { name: b.allowLabel('Sweet Caroline') });
 	await expect(allow).not.toBeChecked();

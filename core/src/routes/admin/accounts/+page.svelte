@@ -1,6 +1,5 @@
 <!-- A-17 Accounts (/admin/accounts): every saved account, last seen newest first, 50 a page (D-46), each row a link to
-  its A-18. Each login's admin power is a switch here too (#2096): giving it needs the key's own session and asks first
-  (R4B-01), taking it away doesn't. The server signs that person's kept phones out when it's given. Back is the More hub. -->
+  its A-18, which owns admin power (A-17 §6, #3873). Back is the More hub. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -21,13 +20,9 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Switch } from '$lib/components/ui/switch';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 
-	let { data } = $props();
 	const k = t.admin.accounts;
-	const p = t.admin.account.power;
 	const HERE = '/admin/accounts';
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 	// ADM-SH-13: the href is `/admin/sign-in?expired=1&next=…`, built by `expiredSignInHref`; Back skips this page.
@@ -35,6 +30,8 @@
 	const lost = (href: string) => void goto(href, { replaceState: true });
 
 	let rows = $state<AccountRow[] | null>(null);
+	// §5: last seen, newest first, as the server sends them; the fixture's are in admin-data.js's order.
+	const byLastSeen = (r: AccountRow[]) => r.toSorted((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen));
 	let next = $state<string | undefined>(undefined);
 	let failed = $state(false);
 	let now = $state(Date.now());
@@ -46,10 +43,10 @@
 		if (!res.ok) return void (failed = true);
 		now = Date.now();
 		// A fixture build's box (the parity pairs, as A-18's): the real core never saw the prototype's accounts, so its
-		// list is theirs, in admin-data.js's order.
+		// list is theirs.
 		if (fixturesBuilt && !cursor && !res.data.items.length && page.url.searchParams.has('at')) {
 			const { accountsFixture } = await import('$lib/admin/fixtures');
-			return void ((rows = accountsFixture(now, page.url.searchParams.get('at'))), (next = undefined));
+			return void ((rows = byLastSeen(accountsFixture(now, page.url.searchParams.get('at')))), (next = undefined));
 		}
 		rows = cursor ? [...(rows ?? []), ...res.data.items] : res.data.items;
 		next = res.data.next;
@@ -77,30 +74,6 @@
 		joinedAt: r.lastSeen,
 		sungTonight: 0
 	});
-
-	// Admin power: on asks first, off goes at once. What happened is said under the list.
-	let asking = $state<AccountRow | null>(null);
-	let busy = $state<string | null>(null);
-	let said = $state<string | null>(null);
-	const canGive = $derived(data.via === 'key');
-	async function setAdmin(r: AccountRow, on: boolean): Promise<void> {
-		asking = null;
-		busy = r.personId;
-		said = null;
-		const res = await adminRequest<{ admin: boolean; signedOutPhones: number }>(
-			`/api/admin/accounts/${encodeURIComponent(r.personId)}/admin`,
-			{ method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on }) },
-			lost,
-			HERE
-		);
-		busy = null;
-		if (!res.ok) {
-			said = res.code === 'forbidden' ? p.needsKey : p.failed;
-			return;
-		}
-		rows = (rows ?? []).map((x) => (x.personId === r.personId ? { ...x, admin: res.data.admin } : x));
-		said = res.data.admin ? p.on(r.name) : p.off(r.name);
-	}
 </script>
 
 <AdminPage
@@ -132,38 +105,12 @@
 						</span>
 						<Back class="chev" aria-hidden="true" />
 					</a>
-					{#if r.hasPassword}
-						<Switch
-							checked={r.admin}
-							aria-label={p.label(r.name)}
-							aria-describedby={!r.admin && !canGive ? 'acc-needs-key' : undefined}
-							disabled={busy === r.personId || (!r.admin && !canGive)}
-							onCheckedChange={(on) => (on ? (asking = r) : void setAdmin(r, false))}
-						/>
-					{/if}
 				</li>
 			{/each}
 		</ul>
-		{#if !canGive}<p class="note" id="acc-needs-key">{p.needsKey}</p>{/if}
-		{#if said}<p class="note" role="status">{said}</p>{/if}
 		{#if next}<Button variant="secondary" onclick={() => void load(next)}>{k.more}</Button>{/if}
 	{/if}
 </AdminPage>
-
-<AlertDialog.Root open={asking !== null} onOpenChange={(open) => !open && (asking = null)}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>{asking ? p.title(asking.name) : ''}</AlertDialog.Title>
-			<AlertDialog.Description>{asking ? p.body(asking.name) : ''} {p.signsOut}</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>{p.cancel}</AlertDialog.Cancel>
-			<AlertDialog.Action onclick={() => asking && void setAdmin(asking, true)}>
-				{asking ? p.yes(asking.name) : ''}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
 
 <style>
 	/* §3: one list, the prototype's `.list` card of `.item` rows, each a link with its chevron. */
@@ -238,7 +185,6 @@
 		letter-spacing: var(--enc-font-tracking-caps);
 	}
 	.meta,
-	.note,
 	.empty {
 		margin: 0;
 		color: var(--enc-color-text-secondary);

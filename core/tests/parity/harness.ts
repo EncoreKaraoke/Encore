@@ -403,9 +403,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).
 	'H-10': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
-	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates; out of the layout,
-	// so the meta lines take the width they have there.
-	'A-17': { proto: [], app: [], appDrop: ['[data-region="accounts"] [role="switch"]'] },
 	// G-04 (G-04-AT-04): the prototype's password help is not shipped. Log in is off while a field is empty, with its
 	// reason under it (§4, `join.login.needBoth`), where the prototype has no off state: the button masked, the reason
 	// out of the layout. Use a reset code has no prototype part (kept from the old join, not in G-04's spec yet).
@@ -513,17 +510,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		app: ['[data-region="code-form"]']
 	},
 	// A-04: the key form's note is the prototype-only "Prototype key: …" (§8: MUST NOT ship), so it goes; the guest
-	// panel's names the admin, and the parity box has no admin login (Ruth's is the prototype's). ‹ Party is at the
-	// bar's far right on both widths (ADM-SH-04), where the prototype's phone bar, signed out, draws it after the brand.
+	// panel's names the admin, and the parity box has no admin login (Ruth's is the prototype's).
 	'A-04': {
-		proto: ['.door .card > p.note', '.top > a.btn', '.top > a.btn *'],
-		app: ['[data-region="admin-sign-in"] > p.note', '.top > a.party', '.top > a.party *'],
+		proto: ['.door .card > p.note'],
+		app: ['[data-region="admin-sign-in"] > p.note'],
 		protoDrop: ['.door .card > p.note:has(> code)']
 	},
-	// A-05 signed out: the same ‹ Party as A-04's.
 	'A-05': {
-		proto: ['.top > a.btn', '.top > a.btn *', ...ADMIN_WHO],
-		app: ['.top > a.party', '.top > a.party *', ...ADMIN_WHO]
+		proto: [...ADMIN_WHO],
+		app: [...ADMIN_WHO]
 	},
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09),
 	// so it drops it and wraps the same. And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
@@ -697,10 +692,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 };
 
 /** Masked in every admin pair, on top of the screen's own. A deliberate difference: the app's admin nav lists areas
- *  the prototype predates (Banned songs, TV extras), so its entries and their order differ on every admin screen. */
+ *  the prototype predates (Banned songs, TV extras), so its entries and their order differ on every admin screen. And
+ *  ‹ Party is at the bar's far right on both widths (ADM-SH-04, #3875), where the prototype's phone bar draws it after
+ *  the brand. */
 export const ADMIN_MASKS = {
-	proto: ['#nav', '#nav *'],
-	app: ['[data-region="admin-nav"]', '[data-region="admin-nav"] *']
+	proto: ['#nav', '#nav *', '.top > a.btn', '.top > a.btn *'],
+	app: ['[data-region="admin-nav"]', '[data-region="admin-nav"] *', '.top > a.party', '.top > a.party *']
 };
 
 /** ADM-SH-05: the admin nav's own pair, the one place it is compared. Its rows that differ by ruling go from both

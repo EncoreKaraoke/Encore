@@ -188,6 +188,8 @@
 						<b>{info.builtin.title}{SEP}{info.builtin.artist}</b>
 						<small>{info.builtinAllowed ? b.builtinAllowedSub : b.builtinSub}</small>
 					</span>
+					<!-- A-26 §4 (#3881): the built-in row says so, with the lock, as the sheet's Built in does. -->
+					<Tag icon={Lock} label={b.builtin} />
 					<label class="allow">
 						<span>{b.allow}</span>
 						<Switch

@@ -63,13 +63,25 @@ test('A-04-AT-01, AT-09: a wrong key, then the right one; A-06 replaces sign-in 
 	await expect(page).not.toHaveURL(/\/admin\/sign-in/);
 });
 
-test('A-04: at 1280 the top bar says Signed in until, and no toast repeats it', async ({ world, browser }) => {
+test('A-04: at 1280 the top bar’s lock says Signed in until (R5-96, #3875), and no toast repeats it', async ({
+	world,
+	browser
+}) => {
 	const page = await fresh(browser, world, { width: 1280, height: 800 });
 	await page.goto('/admin/sign-in');
 	await field(page).fill(TEST_HOST_KEY);
 	await signInButton(page).click();
 	await page.waitForURL((u) => u.pathname === '/admin');
-	await expect(page.getByRole('banner').getByText(/^Signed in until /)).toBeVisible();
+	// The lock's words are its description; focus shows them, Esc hides them.
+	const lock = page.getByRole('banner').getByRole('button', { name: t.admin.shell.rows.access });
+	await expect(lock).toHaveAccessibleDescription(/^Signed in until /);
+	const tip = page.getByRole('banner').getByRole('tooltip');
+	await expect(tip).toBeHidden();
+	await lock.focus();
+	await expect(tip).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(tip).toBeHidden();
+	await expect(lock).toHaveAttribute('aria-expanded', 'false');
 	await expect(page.locator('[data-region="toast"]')).toHaveCount(0);
 });
 
