@@ -95,6 +95,10 @@ export interface MotionScenario {
 	filmMs?: number;
 	/** Scenario-specific facts read after each run (e.g. "did the phrase change"), kept in metrics.json. */
 	observe?(page: Page): Promise<unknown>;
+	/** A TV row whose world opens other pages (the main TV, phones) in this browser: a room has one TV per device, but
+	 *  headless pages share one software compositor, so the live runs close every other page and fire `liveTrigger`
+	 *  without polling the page, then wait `windowMs` in real time (#4517). The subject is checked once it ends. */
+	isolate?: { liveTrigger(page: Page): Promise<void>; windowMs: number };
 	/** Literals that are deliberate exceptions: each `match` is the exact end of one `tokens.problems` line it waives
 	 *  (e.g. `phrase-fade on div.phrase-line: literal timing 0.6s`), `reason` says why. Any other literal still
 	 *  fails. A list names several lines, one entry each, never a shared suffix. */
@@ -683,12 +687,29 @@ async function liveRun(page: Page, s: MotionScenario): Promise<LiveReport> {
 		s.only ?? null
 	);
 	const t0 = Date.now();
-	await s.trigger(page);
-	const caught = await waitForCatch(page, s.startTimeoutMs ?? 3000);
-	const animations = caught ? await page.evaluate(describeCaught, 'caught') : [];
-	const end = animations.length ? Math.max(...animations.map((a) => a.endTimeMs)) : 0;
-	// Run past the end by a vsync-generous margin so the settle frame is counted too.
-	await page.waitForTimeout(Math.max(0, Math.max(end + 150, s.filmMs ?? 0) - (Date.now() - t0)));
+	let animations: AnimationRecord[];
+	if (s.isolate) {
+		const others = page
+			.context()
+			.browser()!
+			.contexts()
+			.flatMap((c) => c.pages())
+			.filter((p) => p !== page);
+		// Closed, not frozen: a frozen or minimised headless page's layers still go through the one compositor. The
+		// contexts stay, so the host's API requests still work.
+		await Promise.all(others.map((p) => p.close()));
+		await s.isolate.liveTrigger(page);
+		await page.waitForTimeout(s.isolate.windowMs);
+		await page.locator(s.subject).first().waitFor({ state: 'visible', timeout: 5_000 });
+		animations = await page.evaluate(describeCaught, 'caught');
+	} else {
+		await s.trigger(page);
+		const caught = await waitForCatch(page, s.startTimeoutMs ?? 3000);
+		animations = caught ? await page.evaluate(describeCaught, 'caught') : [];
+		const end = animations.length ? Math.max(...animations.map((a) => a.endTimeMs)) : 0;
+		// Run past the end by a vsync-generous margin so the settle frame is counted too.
+		await page.waitForTimeout(Math.max(0, Math.max(end + 150, s.filmMs ?? 0) - (Date.now() - t0)));
+	}
 	const raw = await page.evaluate(() => {
 		const m = (
 			window as unknown as {
