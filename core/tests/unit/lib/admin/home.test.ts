@@ -154,11 +154,11 @@ test('At a glance: Workers, Being made and Failed today chips', () => {
 	expect(glance(pulse(box()), [])).toEqual({
 		workers: { level: 'warn', text: '2 of 3 online' },
 		making: { level: 'info', text: `1 running${SEP}0 waiting` },
-		failed: { level: 'warn', text: '4 attempts failed or retried' }
+		failed: { level: 'warn', text: '4 attempts' }
 	});
 	expect(glance(pulse(box(['missing'])), []).workers.text).toBe(`2 of 3 online${SEP}1 model missing`);
 	// The prototype's attempts are the same on a first run (admin.js `fails`); none failed reads as ok.
-	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts failed or retried' });
+	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts' });
 	const none = { ...box(['first']), failedToday: { attempts: 0, newest: [] } };
 	expect(glance(pulse(none), []).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
 	// Songs can't be made and some wait: the chips say so in red.

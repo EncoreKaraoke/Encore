@@ -147,7 +147,7 @@ export const t = keepDots({
 				running: (r: number, w: number) => `${r} running · ${w} waiting`,
 				onHold: (r: number, w: number) => `${r} running · ${w} on hold`,
 				failed: 'Failed today',
-				failedN: (n: number) => (n === 1 ? '1 attempt failed or retried' : `${n} attempts failed or retried`),
+				failedN: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
 				none: 'Nothing failed',
 				key: 'Admin key and link'
 			},

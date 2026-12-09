@@ -1,5 +1,6 @@
-<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Between the ends, the step (or "Custom") and its
-  model, the same words as the thumb's `aria-valuetext` (00 §6, A-08-AT-10), following a drag. Saves on commit. -->
+<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Less text: no readout, as the model row under it
+  names the model. The thumb's `aria-valuetext` says the step (or "Custom") and the model, following a drag
+  (A-08-AT-10). Saves on commit. -->
 <script lang="ts">
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import { t } from '$lib/copy/en-admin';
@@ -39,7 +40,7 @@
 </script>
 
 <!-- The prototype's slider row (admin.js `slider()`): the name (and why it's off, when it is), then the rail, then
-  Faster, the value and Better under it. -->
+  Faster and Better at its ends. -->
 <div class="qs" {@attach valueText}>
 	<span class="tx">
 		<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
@@ -58,7 +59,6 @@
 	/>
 	<div class="ends" aria-hidden="true">
 		<span>{q.faster}</span>
-		<output>{spoken}</output>
 		<span>{q.better}</span>
 	</div>
 </div>
@@ -111,11 +111,5 @@
 		gap: var(--enc-space-xs);
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
-	}
-	/* admin.css `.qs output`. */
-	output {
-		color: var(--enc-color-text-primary);
-		font-weight: var(--enc-font-weight-bold);
-		text-align: center;
 	}
 </style>
