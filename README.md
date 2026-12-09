@@ -69,6 +69,10 @@ Without that, Docker would create a missing folder as root, and a clone made by 
 folders that uid. If core still cannot write a folder, it stops at boot and names the folder, its uid and
 the same fix. Docker Desktop on a Mac needs none of this.
 
+The worker image runs as uid 10001 and writes the media folder through core's group 1000. It also boots
+under any other uid (`docker run --user`, compose's `user:`, rootless Podman): its home, cache and state
+folders are open to every uid, like `/tmp`, and hold no secret.
+
 The worker image builds for linux/amd64 and linux/arm64 (Apple Silicon, ARM Linux); CI builds both on every
 PR that touches it. On arm64 it leaves out torchcodec, which has no aarch64 wheel and which nothing in the
 worker decodes through.
@@ -403,7 +407,8 @@ Everything else is an **override**, with a default that suits one worker beside 
   timeout per song; captions and Whisper still work, if Whisper's model is already cached), `ENCORE_ANNOTATE` (`1`; `0`, `false`, `no` or `off`
   turns off MusicBrainz lookups, and any other value leaves them on), `HF_TOKEN` (a Hugging Face read token
   for the gated pyannote diarizer, which tells a duet's voices apart; accept the model's terms on
-  huggingface.co with that account first. Unset = diarization off, and the boot log says so)
+  huggingface.co with that account first. Unset, diarization runs only from a copy already in the model
+  cache; the boot log says whether it is on)
 - **Music videos** — `ENCORE_SAVE_MUSIC_VIDEOS` (`1` keeps each song's music video, muted, from its first
   separation, for the TV's backdrop: about 13 MB at 480p. Check you're allowed to keep them)
 - **Jobs** — `ENCORE_DBOS_DB` (`encore-worker.sqlite`; the durable job state, per box, never shared),

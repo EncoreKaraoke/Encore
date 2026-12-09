@@ -88,8 +88,8 @@ const hello = (workerId: string, extraHost: Record<string, unknown> = {}): Worke
 			cpuCount: 16,
 			accelerator: 'cuda',
 			deviceName: 'RTX 3060',
-			vramBytes: 12e9,
-			memoryBytes: 32e9,
+			vramBytes: 12 * 1024 ** 3,
+			memoryBytes: 32 * 1024 ** 3, // GiB, as the worker measures it: 32, not 34.4
 			...extraHost
 		}
 	}) as WorkerMessage;

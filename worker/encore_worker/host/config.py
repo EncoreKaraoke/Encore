@@ -379,6 +379,17 @@ def with_saved_worker_id(config: Config) -> Config:
     """
     if not config.auto_worker_id:
         return config
+    try:
+        return _saved_worker_id(config)
+    except PermissionError as e:
+        folder = os.path.dirname(os.path.abspath(config.dbos_db))
+        raise ConfigError(
+            f"{folder} is not readable and writable by the user this worker runs as: give it to that user, "
+            "or point ENCORE_DBOS_DB at a folder it owns"
+        ) from e
+
+
+def _saved_worker_id(config: Config) -> Config:
     path = worker_id_file(config.dbos_db)
     try:
         with open(path, encoding="utf-8") as saved:
