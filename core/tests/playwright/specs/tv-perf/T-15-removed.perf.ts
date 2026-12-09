@@ -24,12 +24,18 @@ async function openScreen(ctx: BrowserContext, code: string): Promise<Page> {
 }
 
 /** Into the traced window: the take-out. The screen is told once the 10 s Undo window and its 2 s grace have passed
- *  (`SHUT_OUT_AFTER_MS`, ws/tv.ts), so T-15 comes in about 12 s later and rests for the window's last seconds. */
+ *  (`SHUT_OUT_AFTER_MS`, ws/tv.ts), so T-15 comes in about 12 s later. It rests, then the host lets it back in, and
+ *  the copy leaves T-15 within 1 s on the socket it has, with no reload (T-15 §1, #4394). */
 const REMOVE_AT_MS = 500;
 const SHUT_OUT_MS = 12_000;
+const REST_MS = 1_000;
+const LET_BACK_IN_MS = 1_000;
 
 for (const rate of TV_RATES)
-	test(`T-15 as the host takes a copy screen out at ${rate}× CPU`, async ({ world, browser }, testInfo) => {
+	test(`T-15 as the host takes a copy screen out and lets it back in at ${rate}× CPU`, async ({
+		world,
+		browser
+	}, testInfo) => {
 		test.setTimeout(180_000);
 		const tvOpts = { viewport: TV_VIEWPORT, deviceScaleFactor: TV_DPR, baseURL: world.baseURL };
 		const seat = await browser.newContext(tvOpts);
@@ -53,8 +59,13 @@ for (const rate of TV_RATES)
 				await expect(page.locator('main.scene[data-screen="T-15"] [data-shut-out="removed"]')).toBeVisible({
 					timeout: SHUT_OUT_MS + 3_000
 				});
+				await page.waitForTimeout(REST_MS);
+				expect((await screenAct(host, 'restore', copyId)).ok(), 'restore').toBe(true);
+				await expect(page.locator('main.scene'), 'let back in within 1 s').not.toHaveAttribute('data-screen', 'T-15', {
+					timeout: LET_BACK_IN_MS
+				});
 			};
-			const failures = await tvPerf(page, { seconds: 16, rate, state: 'T-15-removed', testInfo, during: takeOut });
+			const failures = await tvPerf(page, { seconds: 18, rate, state: 'T-15-removed', testInfo, during: takeOut });
 			expect(failures, failures.join('\n')).toEqual([]);
 		} finally {
 			await ctx.close();

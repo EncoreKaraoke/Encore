@@ -255,4 +255,35 @@ describe('the TV feed (D-47)', () => {
 		copy.ws.close();
 		await Bun.sleep(100);
 	});
+
+	test('a removed screen let back in is told so on the socket it has, whole, and hears the room again (T-15 §1)', async () => {
+		const copy = await connect('tv147f');
+		expect(app.screens?.remove('tv147f', alex)).toBe('ok');
+		await until(() => copy.frames.filter((f) => f.t === 'snapshot').length === 2);
+		expect(app.screens?.restore('tv147f')).toBe('ok');
+		// No reconnect: the same socket is sent one snapshot of its own, `ok` and no one named.
+		await until(() => copy.frames.filter((f) => f.t === 'snapshot').length === 3, 1_000);
+		const back = copy.frames.findLast((f) => f.t === 'snapshot')!.room as TvSnapshot;
+		expect(back.screen).toMatchObject({ id: 'tv147f', status: 'ok' });
+		expect(back.screen).not.toHaveProperty('removedBy');
+		expect(app.screens!.screens().find((s) => s.id === 'tv147f')).toMatchObject({ status: 'ok' });
+
+		const before = copy.frames.length;
+		app.roomChanged?.({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
+		await until(() =>
+			copy.frames.slice(before).some((f) => f.t === 'delta' && (f.d ?? []).some((d) => d.type !== 'tv.status'))
+		);
+		copy.ws.close();
+		await Bun.sleep(100);
+	});
+
+	test('a restore inside the Undo window leaves the screen untouched: no second snapshot', async () => {
+		const copy = await connect('tv147g');
+		expect(app.screens?.remove('tv147g', alex)).toBe('ok');
+		expect(app.screens?.restore('tv147g')).toBe('ok');
+		await Bun.sleep(200);
+		expect(copy.frames.filter((f) => f.t === 'snapshot')).toHaveLength(1);
+		copy.ws.close();
+		await Bun.sleep(100);
+	});
 });

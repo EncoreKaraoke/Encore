@@ -80,7 +80,7 @@ export function createTvChannel(
 	// The room channel's hook: the seat moved, a screen changed, or a gone window ran out, so phones' `tv.status` or
 	// `room.patch { screens }` (D-41) may have. The room broadcasts only when one did.
 	let statusMayHaveMoved = () => {};
-	// The room channel's hook: send a shut-out screen its snapshot (T-15), which says why.
+	// The room channel's hook: send a shut-out screen its snapshot (T-15), which says why, or one let back in its `ok`.
 	let tellShutOut = (_ws: Ws) => {};
 	// The room channel's hook: a screen's own state moved (its `tv:audio`), so its `tv.status` and scene may have.
 	let screenChanged = () => {};
@@ -130,6 +130,13 @@ export function createTvChannel(
 	function shutOut(ws: Ws, by?: PersonRef): void {
 		ws.data.shutOut = { status: 'removed', ...(by ? { by } : {}) };
 		announceSeat(tvSeats.disconnect(ws.data.roomId!, ws.data.tvKey!));
+		tellShutOut(ws);
+	}
+	/** `shutOut` undone: the socket rejoins the seat as on a connect and is sent its whole state again, now `ok`, so
+	 *  the page leaves T-15 by itself and hears the room's deltas from there. */
+	function letBackIn(ws: Ws): void {
+		delete ws.data.shutOut;
+		announceSeat(tvSeats.connect(ws.data.roomId!, ws.data.tvKey!, ws.data.tvId, ws.data.tvScreen));
 		tellShutOut(ws);
 	}
 	// The seat's last `tv:audio`, kept with the socket it came from so a new TV reads as unknown until it says.
@@ -183,6 +190,12 @@ export function createTvChannel(
 			const room = app.activeRoomId;
 			if (!tvScreens.known(room, id)) return 'unknown';
 			if (!tvScreens.restore(room, id)) return 'not-removed';
+			// T-15 §1: a screen already shut out is let back in on the socket it has, with no reload. One restored inside
+			// the Undo window was never told, so it has nothing to undo.
+			for (const k of tvScreens.socketsOf(room, id)) {
+				const ws = tvSockets.get(k);
+				if (ws?.data.shutOut?.status === 'removed') letBackIn(ws);
+			}
 			statusMayHaveMoved();
 			return 'ok';
 		},

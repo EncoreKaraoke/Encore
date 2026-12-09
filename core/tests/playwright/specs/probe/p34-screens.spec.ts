@@ -107,10 +107,8 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		// D-41 keeps the removed row ("Taken out tonight"); restore lets the same screen back in.
 		expect((await screenAct(host, 'restore', kitchen)).status()).toBe(200);
 		await expect.poll(async () => (await rows(host)).map((r) => r.id), { timeout: 15_000 }).toContain(kitchen);
-		// The shut-out socket hears nothing more (D-47): the screen is back in from its next connect.
-		await b.reload();
-		await expect(b.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
-		await expect(b.locator(SHUT_OUT)).toHaveCount(0);
+		// T-15 §1: let back in on the socket it has, within 1 s, with no reload (#4394).
+		await expect(b.locator(SHUT_OUT)).toHaveCount(0, { timeout: 1_000 });
 		await expect(tv.locator(BAND)).toContainText(/Ana/);
 
 		// The TV reloading mid-song is the TV again at once.

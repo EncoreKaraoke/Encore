@@ -585,20 +585,27 @@ function tvAttractJoin(): Make {
 	};
 }
 
-/** A copy screen beside the room's TV as the host takes it out from Room › Screens (T-15 §5, §10): the copy's scene
- *  powers down and T-15 flickers on, "This screen was taken out", and nothing runs once it has settled (§8). Each run
- *  opens a new copy, so each is a new screen to take out; the last run's copy is closed first, under the limit. */
-function tvScreenRemoved(): Make {
+/** A copy screen beside the room's TV as the host takes it out from Room › Screens (T-15 §5, §10). `removed`: the
+ *  copy's scene powers down and T-15 flickers on, "This screen was taken out", and nothing runs once it has settled
+ *  (§8). `restored`: from T-15 the host lets it back in, and within 1 s it leaves T-15 on the socket it has, with no
+ *  reload (§1, #4394). Each run opens a new copy, so each is a new screen to take out; the last run's copy is closed
+ *  first, under the limit. */
+function tvScreenRemoved(dir: 'removed' | 'restored' = 'removed'): Make {
 	return (browser, world, cleanup) => {
 		let host: Page | undefined;
 		let last: BrowserContext | undefined;
 		const T15 = `${SCENE}[data-screen="T-15"]`;
+		const BACK = `${SCENE}:not([data-screen="T-15"])`;
 		/** The 10 s Undo window plus its 2 s grace, and how long before it the capture is handed the page. */
 		const SHUT_OUT_MS = 12_000;
 		const LEAD_MS = 1_500;
+		let copyId = '';
 		return {
-			name: 'tv-screen-removed',
-			what: 'A copy screen 1920x1080 beside the room\'s TV: the host takes it out from Room > Screens; its scene powers down and T-15 flickers on, "This screen was taken out", then nothing runs',
+			name: `tv-screen-${dir}`,
+			what:
+				dir === 'removed'
+					? 'A copy screen 1920x1080 beside the room\'s TV: the host takes it out from Room > Screens; its scene powers down and T-15 flickers on, "This screen was taken out", then nothing runs'
+					: "A copy screen 1920x1080 on T-15, taken out: the host lets it back in from Room > Screens; within 1 s it leaves T-15 for the room's scene, with no reload",
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -627,7 +634,7 @@ function tvScreenRemoved(): Make {
 				await expect
 					.poll(async () => (await screenRows(host!)).filter((r) => !r.isTv && !before.has(r.id)).length)
 					.toBe(1);
-				const copyId = (await screenRows(host)).find((r) => !r.isTv && !before.has(r.id))!.id;
+				copyId = (await screenRows(host)).find((r) => !r.isTv && !before.has(r.id))!.id;
 				await expect(page.locator(SCENE)).not.toHaveAttribute('data-screen', 'T-15');
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				// The take-out reaches the screen only after the Undo window and its grace (`SHUT_OUT_AFTER_MS`, ws/tv.ts):
@@ -635,16 +642,31 @@ function tvScreenRemoved(): Make {
 				const at = Date.now();
 				const res = await screenAct(host, 'remove', copyId);
 				expect(res.ok(), `remove ${copyId}: ${res.status()} ${await res.text()}`).toBe(true);
+				if (dir === 'restored') {
+					// Let in from T-15 itself, settled: the trigger is the host's tap.
+					await expect(page.locator(`${T15} [data-shut-out="removed"]`)).toBeVisible({ timeout: SHUT_OUT_MS + 5_000 });
+					return page;
+				}
 				await page.waitForTimeout(Math.max(0, at + SHUT_OUT_MS - LEAD_MS - Date.now()));
 				await expect(page.locator(SCENE)).not.toHaveAttribute('data-screen', 'T-15');
 				return page;
 			},
 			trigger: async (page) => {
-				await expect(page.locator(`${T15} [data-shut-out="removed"]`)).toBeVisible({ timeout: LEAD_MS + 5_000 });
+				if (dir === 'removed') {
+					await expect(page.locator(`${T15} [data-shut-out="removed"]`)).toBeVisible({ timeout: LEAD_MS + 5_000 });
+					return;
+				}
+				const res = await screenAct(host!, 'restore', copyId);
+				expect(res.ok(), `restore ${copyId}: ${res.status()} ${await res.text()}`).toBe(true);
+				// T-15 §1: back within 1 s, no reload.
+				await expect(page.locator(BACK)).toBeVisible({ timeout: 1_000 });
 			},
-			subject: T15,
+			subject: dir === 'removed' ? T15 : BACK,
 			only: SCENE,
-			realtime: { each: `${T15} [data-shut-out]`, throttle: 6, windowMs: 4_000 },
+			realtime:
+				dir === 'removed'
+					? { each: `${T15} [data-shut-out]`, throttle: 6, windowMs: 4_000 }
+					: { each: BACK, throttle: 6, windowMs: 3_000 },
 			observe: (page) =>
 				page.evaluate(() => ({
 					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
@@ -795,6 +817,7 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-so-far': tvSoFar(),
 	'tv-attract-join': tvAttractJoin(),
 	'tv-screen-removed': tvScreenRemoved(),
+	'tv-screen-restored': tvScreenRemoved('restored'),
 	'tv-offline': tvConnection('off'),
 	'tv-online': tvConnection('on'),
 	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
