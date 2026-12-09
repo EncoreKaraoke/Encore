@@ -365,16 +365,17 @@ goes with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets 
 ### The dev gallery on `vite dev`
 
 The component galleries (`/components/enc`, `/components/primitives`, dev-only) run on `vite dev`, started by
-`tests/playwright/world/gallery.ts`. Five things keep it steady, each found as a flake:
+`tests/playwright/world/gallery.ts`. Six things keep it steady, each found as a flake:
 
 - **No file watching.** The gallery sets `ENCORE_VITE_NO_WATCH`, and `vite.config.ts` then ignores every path
   (`server.watch.ignored: ['**/*']`; `watch: null` does not survive config resolution and left the watcher on). A
   watcher per instance ran the box out of file handles (`EMFILE`), and a trace written under `.artifacts` reloaded
   open pages.
-- **One server per file.** A spec file shares one `vite dev`. Parallel instances share `.svelte-kit/` and reload
-  each other's pages.
+- **One server per file.** A spec file shares one `vite dev`.
 - **A cache per instance.** Each instance gets its own cache dir (`ENCORE_VITE_CACHE_DIR`, unset in normal use), so
   two cold optimisers never collide (`ENOTEMPTY`).
+- **SvelteKit output per instance.** Each instance also gets its own SvelteKit output (`ENCORE_KIT_OUT_DIR`, unset
+  in normal use), so two optimisers never hang on one `.svelte-kit` (#4052).
 - **The artifacts are ignored.** `vite.config.ts` ignores `tests/playwright/.artifacts/`, where a trace `.html`
   reloaded every open page.
 - **Every route is scanned at startup** (`optimizeDeps.entries`), so no late re-bundle breaks an open page.
