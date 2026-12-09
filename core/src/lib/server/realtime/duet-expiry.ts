@@ -3,9 +3,9 @@
 // ending it at once would blame an invitee who never saw it. Swept wherever time or the line moves (player.ts
 // `emitNowPlaying`) and by one timer per invite at its expiry.
 
-import type { DuetQueueOp, QueueEntry, ServerEvent } from '../../contract';
+import type { DuetQueueOp, QueueEntry } from '../../contract';
 import { heldOnDeck } from '../rotation';
-import { mediaFor, orderingOf, type HubDeps } from './hub';
+import { QUEUE_CHANGED, orderingOf, type HubDeps } from './hub';
 
 /** One invite, told apart from a later invite on the same turn by its expiry. */
 const inviteKey = (e: QueueEntry) => `${e.id}|${e.duet?.expiresAt ?? ''}`;
@@ -54,13 +54,7 @@ export function sweepDuets(deps: HubDeps): void {
 		state.applyQueueOp(op);
 		tellInviter(deps, entry, now);
 	}
-	if (due.length) {
-		const after = state.entries;
-		deps.publish({
-			type: 'queue:patch',
-			patch: { rev: state.rev, ops: due, entries: after, media: mediaFor(after, deps) }
-		} satisfies ServerEvent);
-	}
+	if (due.length) deps.publish(QUEUE_CHANGED);
 	// Remember what is waiting off On deck NOW, so the move onto it ends the invite; forget what is gone.
 	const live = new Set<string>();
 	for (const e of state.entries) {

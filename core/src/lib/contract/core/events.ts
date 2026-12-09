@@ -1,7 +1,6 @@
 // The wire contract between core, phones, TV and workers. See docs/ARCHITECTURE.md §3, §7.
 
 import type { Media, QueueEntry, Singer, PlaybackState, JobType, SelectionRecord } from './types';
-import type { ServerPatch } from './ops';
 import type { LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { EffectiveSettings, TvBackgroundStyle } from './settings';
@@ -58,7 +57,8 @@ export type TvShow = (typeof TV_SHOWS)[number];
 
 // core -> all clients (broadcasts)
 export type ServerEvent =
-	| { type: 'queue:patch'; patch: ServerPatch }
+	// The line changed (#3963): no payload, since every socket's deltas are rebuilt from the room as it is now.
+	| { type: 'changed'; kind: 'queue' }
 	// Optional, so a client joining mid-party has the full picture immediately.
 	| {
 			type: 'queue:sync';

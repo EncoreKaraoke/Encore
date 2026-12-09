@@ -1,7 +1,7 @@
 // Imported by BOTH the client's optimistic apply and the server's authoritative one: the same code on both
 // ends is what makes the client's prediction unable to diverge from what the server commits.
 
-import { inLine, isWaiting, type QueueEntry, type EntryStatus, type Media } from './types';
+import { inLine, isWaiting, type QueueEntry, type EntryStatus } from './types';
 
 export type QueueOp =
 	| { op: 'line.add'; entry: QueueEntry } // entry.id is the client-minted ULID
@@ -84,17 +84,6 @@ export function canRetry(e: Pick<QueueEntry, 'status' | 'retries'>): boolean {
 export interface ClientCommand {
 	clientOpId: string; // ULID — idempotency + reject routing
 	op: QueueOp;
-}
-
-export interface ServerPatch {
-	rev: number; // new authoritative rev AFTER applying ops
-	ops: QueueOp[]; // canonical ops (server may rewrite, e.g. assign rotationSeq)
-	causedBy?: string; // echoes clientOpId so the originator can clear 'pending'
-	// Pruned and reseq'd, carried inline so a client adopts server `rotationSeq` in ONE message rather than
-	// a second sync per mutation. Omitted on a pure re-ack, where nothing changed.
-	entries?: QueueEntry[];
-	// Any media `entries` references that the client may not hold yet (someone else's add).
-	media?: Media[];
 }
 
 /** A NEW array sorted by `rotationSeq`, identical on client and server. An unknown id is a no-op, which is

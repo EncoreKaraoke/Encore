@@ -82,9 +82,9 @@ test('(a) a forged second "playing" is NOT applied, NOT broadcast, yields op:rej
 	const patch = handleQueueCommand(statusCmd('q2', 'playing'), deps, (e) => sent.push(e));
 
 	// Seam property: nothing applied, nothing broadcast, op rejected.
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	expect(state.rev).toBe(before); // rev did not advance
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 	expect(sent).toHaveLength(1);
 	expect((sent[0] as { type: string }).type).toBe('op:reject');
 
@@ -101,9 +101,9 @@ test('(b) an off-enum status never reaches the queue — no junk string can be p
 	const { published, state, deps } = harness();
 	const sent: ServerEvent[] = [];
 	const patch = handleQueueCommand(statusCmd('q2', 'banana'), deps, (e) => sent.push(e));
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	expect(state.entries.find((e) => e.id === 'q2')!.status).toBe('queued'); // NOT 'banana'
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 	expect((sent[0] as { type: string }).type).toBe('op:reject');
 });
 
@@ -113,12 +113,12 @@ test('(c) a terminal status op cannot retire a song from the wire — the queue 
 	const sent: ServerEvent[] = [];
 	const patch = handleQueueCommand(statusCmd('q2', 'done'), deps, (e) => sent.push(e));
 
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	// q2 is still in the queue (a terminal status through applyAndReseq would have pruned it), and the
 	// process-cancel hook did not fire — matching that only `remove` reaches cancelJobsForMedia.
 	expect(state.entries.map((e) => e.id).sort()).toEqual(['q1', 'q2']);
 	expect(removed).toEqual([]);
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 	expect((sent[0] as { type: string }).type).toBe('op:reject');
 });
 
@@ -128,7 +128,7 @@ test('the fix is behaviour-preserving: remove/move/add on the same entry still w
 	const removed: string[] = [];
 	const { state, deps } = harness({ onEntryRemoved: (mediaId) => removed.push(mediaId) });
 	const patch = handleQueueCommand({ clientOpId: ulid(), op: { op: 'line.remove', id: 'q2' } }, deps);
-	expect(patch).not.toBeNull();
+	expect(patch).toBe(true);
 	expect(state.entries.map((e) => e.id)).toEqual(['q1']);
 	expect(removed).toEqual(['m2']);
 });

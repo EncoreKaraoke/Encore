@@ -157,11 +157,9 @@ test('restart resets position', () => {
 // queued songs". advance() flips entries to done/playing, but this module only published
 // playback:state + nowplaying:changed — so clients kept the skipped song in their `queued` list
 // until an unrelated resync happened to arrive.
-function queuePatches(published: ServerEvent[]) {
-	return published.filter((e): e is Extract<ServerEvent, { type: 'queue:patch' }> => e.type === 'queue:patch');
-}
+const lineChanged = (published: ServerEvent[]) => published.some((e) => e.type === 'changed' && e.kind === 'queue');
 
-test('THE BUG: skip broadcasts a queue:patch so the song leaves `queued` immediately', () => {
+test('THE BUG: skip publishes a line change so the song leaves `queued` immediately', () => {
 	const { state, deps, published } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
@@ -170,41 +168,19 @@ test('THE BUG: skip broadcasts a queue:patch so the song leaves `queued` immedia
 
 	handlePlayerCommand({ cmd: 'skip', entryId: 'q1' }, deps);
 
-	const patches = queuePatches(published);
-	expect(patches.length).toBeGreaterThan(0);
-	const snapshot = patches.at(-1)!.patch.entries!;
+	expect(lineChanged(published)).toBe(true);
 	// q1 was skipped: it is pruned or no longer queued, and q2 is now the playing one.
-	expect(snapshot.find((e) => e.id === 'q1')?.status ?? 'pruned').not.toBe('queued');
-	expect(snapshot.find((e) => e.id === 'q2')?.status).toBe('playing');
+	expect(state.entries.find((e) => e.id === 'q1')?.status ?? 'pruned').not.toBe('queued');
+	expect(state.entries.find((e) => e.id === 'q2')?.status).toBe('playing');
 });
 
-test('the skip patch carries the authoritative rev and the media inline', () => {
-	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
-	handlePlayerCommand({ cmd: 'play' }, deps);
-	published.length = 0;
-
-	handlePlayerCommand({ cmd: 'skip', entryId: 'q1' }, deps);
-
-	const patch = queuePatches(published).at(-1)!;
-	expect(patch.patch.rev).toBe(state.rev);
-	// media rides along so an observer can still render the title of the newly-playing song
-	expect(patch.patch.media?.some((m) => m.id === 'm2')).toBe(true);
-	// no causedBy: this was not a client op, so no pending op should be cleared by it
-	expect(patch.patch.causedBy).toBeUndefined();
-});
-
-test('play-from-idle also broadcasts the queue (the entry left `queued`)', () => {
+test('play-from-idle also publishes a line change (the entry left `queued`)', () => {
 	const { state, deps, published } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	published.length = 0;
 	handlePlayerCommand({ cmd: 'play' }, deps);
-	expect(
-		queuePatches(published)
-			.at(-1)!
-			.patch.entries!.find((e) => e.id === 'q1')?.status
-	).toBe('playing');
+	expect(lineChanged(published)).toBe(true);
+	expect(state.entries.find((e) => e.id === 'q1')?.status).toBe('playing');
 });
 
 // ── (currentEntryId, isPlaying) must never reach (null, true) — a reachable illegal state ──
@@ -254,12 +230,12 @@ test('restart still REWINDS a loaded song to (positionSec:0, isPlaying:true)', (
 	expect(state.playback.isPlaying).toBe(true);
 });
 
-test('pause/seek do NOT emit a queue:patch (nothing about the queue changed)', () => {
+test('pause/seek do NOT publish a line change (nothing about the queue changed)', () => {
 	const { state, deps, published } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	published.length = 0;
 	handlePlayerCommand({ cmd: 'pause' }, deps);
 	handlePlayerCommand({ cmd: 'seek', positionSec: 10, entryId: 'q1' }, deps);
-	expect(queuePatches(published)).toHaveLength(0);
+	expect(lineChanged(published)).toBe(false);
 });

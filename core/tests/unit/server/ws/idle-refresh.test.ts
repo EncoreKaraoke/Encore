@@ -162,7 +162,7 @@ test('#3958 (#3985 review): the TV ending a song, which puts the last waiting tu
 test('#3958: the same remove over HTTP still refreshes it once, not twice', () => {
 	oneTurn('e2');
 	const deps: HubDeps = { ...serverHub(getApp(), ana.id), mediaById: new Map([['m1', media]]) };
-	expect(handleQueueCommand({ clientOpId: 'op-i2', op: { op: 'line.remove', id: 'e2' } }, deps)).not.toBeNull();
+	expect(handleQueueCommand({ clientOpId: 'op-i2', op: { op: 'line.remove', id: 'e2' } }, deps)).toBe(true);
 	expect(getApp().state.entries).toHaveLength(0);
 	expect(refreshes).toBe(1);
 });

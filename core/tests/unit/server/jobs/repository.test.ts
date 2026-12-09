@@ -299,7 +299,7 @@ test('reprioritize works on an ASSIGNED job (regression/): the reconnect add lan
 	// the event-typed machine this was a raw db.update that never consulted the table; after it,
 	// reprioritize() routes through transition('REPRIORITIZE', …), so `assigned` MUST carry a
 	// REPRIORITIZE self-loop or the whole onEntryAdded → reprioritizeProcessForMedia path throws and the
-	// queue:patch broadcast is dropped (clients silently diverge). This is that guard.
+	// line-change broadcast is dropped (clients silently diverge). This is that guard.
 	const { repo } = makeRepo();
 	const job = repo.enqueue('m-assigned', 'stems', Number.MAX_SAFE_INTEGER, T0); // NO_QUEUE_PRIORITY
 	repo.assign(job.id, 'w', T0 + 10_000, T0 + 1); // assigned, ack lease pending

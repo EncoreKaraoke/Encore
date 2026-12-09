@@ -1,4 +1,4 @@
-// In-memory authoritative state — the source of truth on the hot path. Reads never touch disk; a queue:patch broadcast is computed from RAM (sub-ms). Writes update memory, bump `rev`, and schedule a write-behind flush to SQLite. Hydrated once on boot. See ARCHITECTURE §9.
+// In-memory authoritative state — the source of truth on the hot path. Reads never touch disk; a broadcast's deltas are computed from RAM (sub-ms). Writes update memory, bump `rev`, and schedule a write-behind flush to SQLite. Hydrated once on boot. See ARCHITECTURE §9.
 
 import {
 	applyAndReseq,

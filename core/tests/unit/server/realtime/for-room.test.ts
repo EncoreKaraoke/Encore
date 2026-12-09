@@ -65,9 +65,9 @@ const flagOf = (state: AuthoritativeState, id: string) => state.entries.find((e)
 
 test('the owner marks their waiting song as everyone’s, and takes it back', () => {
 	const { state, deps } = harness([entry('a', 'theo')]);
-	expect(handleQueueCommand(cmd(forRoom('a', true)), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd(forRoom('a', true)), deps)).toBe(true);
 	expect(flagOf(state, 'a')).toBe(true);
-	expect(handleQueueCommand(cmd(forRoom('a', false)), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd(forRoom('a', false)), deps)).toBe(true);
 	expect(flagOf(state, 'a')).toBe(false);
 });
 
@@ -123,12 +123,12 @@ test('shape: unknown entry, a non-boolean `on`, and no joined singer are refused
 test('an add cannot mint the label, and a re-sent add (the optimistic echo) cannot clear it', () => {
 	const { state, deps } = harness([]);
 	const minted = { ...entry('a', 'theo'), forRoom: true };
-	expect(handleQueueCommand(cmd({ op: 'line.add', entry: minted }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.add', entry: minted }), deps)).toBe(true);
 	expect(flagOf(state, 'a')).toBeUndefined();
 	handleQueueCommand(cmd(forRoom('a', true)), deps);
 	// An older phone's add carries no `forRoom` at all: the server keeps its own value.
 	const { forRoom: _drop, ...echo } = state.entries.find((e) => e.id === 'a')!;
-	expect(handleQueueCommand(cmd({ op: 'line.add', entry: echo as QueueEntry }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.add', entry: echo as QueueEntry }), deps)).toBe(true);
 	expect(flagOf(state, 'a')).toBe(true);
 });
 
@@ -137,12 +137,6 @@ test('nothing else about the turn changes: singer, slot, key, guide and the spen
 	const before = { ...state.entries[0]! };
 	handleQueueCommand(cmd(forRoom('a', true)), deps);
 	expect(state.entries[0]).toEqual({ ...before, forRoom: true });
-});
-
-test('the label rides the patch, so every phone gets it without a second sync', () => {
-	const { deps } = harness([entry('a', 'theo')]);
-	const patch = handleQueueCommand(cmd(forRoom('a', true)), deps);
-	expect(patch?.patch.entries?.find((e) => e.id === 'a')?.forRoom).toBe(true);
 });
 
 test('the label survives a reboot, and a row written before it existed reads as not everyone’s', () => {

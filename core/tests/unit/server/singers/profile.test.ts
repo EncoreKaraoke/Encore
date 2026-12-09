@@ -169,7 +169,7 @@ test('leaving un-queues their songs and forgets them immediately', () => {
 	expect(app.state.entries.map((e) => e.id)).toEqual(['m1']); // somebody else's turn is untouched
 	expect(app.presence.stateOf(dana.id, NOW, 999_999, false)).toBe('gone'); // no grace window waited
 	// Removals ride the ordinary patch path, so every client converges the way it would on a tapped remove.
-	expect(published.filter((e: ServerEvent) => e.type === 'queue:patch')).toHaveLength(2);
+	expect(published.filter((e: ServerEvent) => e.type === 'changed')).toHaveLength(2);
 });
 
 test('the song on screen is left alone — leaving does not yank the video', () => {

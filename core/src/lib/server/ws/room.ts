@@ -710,7 +710,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		broadcast,
 		sendTo,
 		refreshMembership,
-		/** Sends what waits for this socket now: its own op's ack (the old wire's `queue:patch` `causedBy`) is in it, and
+		/** Sends what waits for this socket now: its own op's ack is in it, and
 		 *  a row the singer just moved stays locked until that lands. Call it once the op's whole burst is published. */
 		flushTo(ws: Ws): void {
 			ws.data.frames?.flush();

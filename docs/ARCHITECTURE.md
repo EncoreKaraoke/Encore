@@ -81,7 +81,7 @@ Important events:
 
 | Event                | Direction     | Purpose                                                            |
 | -------------------- | ------------- | ------------------------------------------------------------------ |
-| `queue:patch`        | core → all    | authoritative diff plus revision and inline media snapshot         |
+| `changed`            | core (inside) | the line changed; no payload: each socket's deltas are rebuilt     |
 | `queue:sync`         | core → one    | full state on connect/resync, including presence snapshot          |
 | `playback:state`     | core → all    | current entry, position, playing state                             |
 | `nowplaying:changed` | core → all    | current + up-next; drives TV preload                               |

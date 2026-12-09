@@ -82,7 +82,7 @@ test('Try again puts the turn back in the line, and it plays straight after the 
 	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, deps); // Theo's song starts
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps); // and fails: Ana is current
 	expect(nextPlayable(state.entries, deps.mediaById).next?.id).toBe('maya2');
-	expect(send(deps, { op: 'turn.retry', id: 'theo' })).not.toBeNull();
+	expect(send(deps, { op: 'turn.retry', id: 'theo' })).toBe(true);
 	expect(byId(state, 'theo')).toMatchObject({ status: 'queued', retries: 1 });
 	expect(nextPlayable(state.entries, deps.mediaById).next?.id).toBe('theo');
 	// Ana sings on: the retry moved nobody.
@@ -151,7 +151,7 @@ test('Try again is the singer’s own: another phone, the TV and a cookieless so
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
 	const retry = { op: 'turn.retry' as const, id: 'theo' };
 	// Ana's phone: her own session, not Theo's turn.
-	expect(send({ ...deps, actorSingerId: 'ana' }, retry)).toBeNull();
+	expect(send({ ...deps, actorSingerId: 'ana' }, retry)).toBe(false);
 	expect(validateCommand({ clientOpId: 'a', op: retry }, { ...deps, actorSingerId: 'ana' })).toBe(
 		'only the singer can change this entry'
 	);
@@ -161,7 +161,7 @@ test('Try again is the singer’s own: another phone, the TV and a cookieless so
 	);
 	expect(byId(state, 'theo')).toMatchObject({ status: 'picking' });
 	// Theo's own is accepted.
-	expect(send(deps, retry)).not.toBeNull();
+	expect(send(deps, retry)).toBe(true);
 	expect(byId(state, 'theo').status).toBe('queued');
 });
 
@@ -177,7 +177,7 @@ test('Pick another on a picking turn is the singer’s own too: nobody else can 
 		expect(validateCommand({ clientOpId: `s-${mediaId}`, op: swap }, ana)).toBe(
 			'only the singer can change this entry'
 		);
-		expect(send(ana, swap)).toBeNull();
+		expect(send(ana, swap)).toBe(false);
 		expect(validateCommand({ clientOpId: `n-${mediaId}`, op: swap }, { ...deps, actorSingerId: undefined })).toBe(
 			'join the room first'
 		);
@@ -188,7 +188,7 @@ test('Pick another on a picking turn is the singer’s own too: nobody else can 
 		validateCommand({ clientOpId: 'm', op: { op: 'line.swap', id: 'maya2', mediaId: 'm2', keyShift: 0 } }, ana)
 	).toBeNull();
 	// Theo's own swap puts it back.
-	expect(send(deps, { op: 'line.swap', id: 'theo', mediaId: 'm2', keyShift: 0 })).not.toBeNull();
+	expect(send(deps, { op: 'line.swap', id: 'theo', mediaId: 'm2', keyShift: 0 })).toBe(true);
 	expect(byId(state, 'theo').status).toBe('queued');
 });
 
@@ -197,7 +197,7 @@ test('Try again passes the singer’s own turn ahead of whoever is On deck: it m
 	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, deps);
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps); // Ana sings, Bo is On deck
 	const before = state.entries.map((e) => `${e.id}:${e.rotationSeq}`);
-	expect(send(deps, { op: 'turn.retry', id: 'theo' })).not.toBeNull();
+	expect(send(deps, { op: 'turn.retry', id: 'theo' })).toBe(true);
 	expect(state.entries.map((e) => `${e.id}:${e.rotationSeq}`)).toEqual(before);
 	expect(nextPlayable(state.entries, deps.mediaById).next?.id).toBe('theo');
 });

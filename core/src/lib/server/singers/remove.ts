@@ -6,6 +6,7 @@
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
 import { serverHub } from '../app';
+import { QUEUE_CHANGED } from '../realtime/hub';
 import type { Actor } from '../capabilities';
 import { handlePlayerCommand } from '../realtime/player';
 import { neighboursOf, undoIndex } from '../realtime/line-undo';
@@ -148,12 +149,12 @@ export function restorePerson(
 		const others = storedOrder(app.state.entries as QueueEntry[])
 			.filter((e) => isWaiting(e) && e.id !== entry.id)
 			.map((e) => e.id);
-		const { rev, canonicalOps, entries } = app.state.applyQueueOp(
+		const { entries } = app.state.applyQueueOp(
 			{ op: 'line.move', id: entry.id, toIdx: undoIndex(others, before) },
 			{ heldId: null }
 		);
 		hub.onEntryAdded?.(entry.mediaId, entries);
-		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } });
+		app.publish(QUEUE_CHANGED);
 	}
 	app.refreshMembership?.();
 	return 'restored';

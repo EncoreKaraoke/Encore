@@ -56,7 +56,7 @@ const JUNK = [
 test('no malformed queue frame can throw out of handleQueueCommand', () => {
 	for (const junk of JUNK) {
 		expect(() => handleQueueCommand(junk as never, deps())).not.toThrow();
-		expect(handleQueueCommand(junk as never, deps())).toBeNull();
+		expect(handleQueueCommand(junk as never, deps())).toBe(false);
 	}
 });
 

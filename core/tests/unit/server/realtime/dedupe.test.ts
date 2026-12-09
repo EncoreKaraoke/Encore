@@ -57,19 +57,14 @@ test('resent command (same clientOpId) does not double-apply', () => {
 	expect(state.rev).toBe(1); // rev unchanged
 });
 
-test('resend re-acks with causedBy so the originator clears pending', () => {
-	const { published, deps } = harness();
+test('a resend is re-acked with a line change so the originator gets a fresh frame', () => {
+	const { published, state, deps } = harness();
 	const cmd = addCmd('op-1', 'q1');
 	handleQueueCommand(cmd, deps);
 	const beforeCount = published.length;
-	handleQueueCommand(cmd, deps);
-	const reAck = published.slice(beforeCount).find((e) => e.type === 'queue:patch') as Extract<
-		ServerEvent,
-		{ type: 'queue:patch' }
-	>;
-	expect(reAck).toBeDefined();
-	expect(reAck.patch.causedBy).toBe('op-1');
-	expect(reAck.patch.ops).toEqual([]); // empty — no state change, just an ack
+	expect(handleQueueCommand(cmd, deps)).toBe(true);
+	expect(published.slice(beforeCount)).toEqual([{ type: 'changed', kind: 'queue' }]);
+	expect(state.rev).toBe(1); // no state change, just an ack
 });
 
 test('distinct clientOpIds both apply', () => {
@@ -105,16 +100,10 @@ test('Finding 1: a resent already-applied REMOVE is re-acked, not rejected (its 
 	const sent: ServerEvent[] = [];
 	const patch = handleQueueCommand(rm, deps, (e) => sent.push(e));
 
-	// Re-acked, NOT rejected: no op:reject to the originator; a queue:patch re-ack with causedBy + [].
+	// Re-acked, NOT rejected: no op:reject to the originator, one line change.
 	expect(sent.some((e) => e.type === 'op:reject')).toBe(false);
-	expect(patch).toBeNull(); // re-ack path returns null (no fresh apply)
-	const reAck = published.slice(before).find((e) => e.type === 'queue:patch') as Extract<
-		ServerEvent,
-		{ type: 'queue:patch' }
-	>;
-	expect(reAck).toBeDefined();
-	expect(reAck.patch.causedBy).toBe('k-rm');
-	expect(reAck.patch.ops).toEqual([]);
+	expect(patch).toBe(true);
+	expect(published.slice(before)).toEqual([{ type: 'changed', kind: 'queue' }]);
 	// State unchanged by the resend — still just q2.
 	expect(state.entries.map((e) => e.id)).toEqual(['q2']);
 });
@@ -134,14 +123,8 @@ test('Finding 2: a resent already-applied ADD is re-acked once its entry has STA
 	const patch = handleQueueCommand(add, deps, (e) => sent.push(e));
 
 	expect(sent.some((e) => e.type === 'op:reject')).toBe(false);
-	expect(patch).toBeNull();
-	const reAck = published.slice(before).find((e) => e.type === 'queue:patch') as Extract<
-		ServerEvent,
-		{ type: 'queue:patch' }
-	>;
-	expect(reAck).toBeDefined();
-	expect(reAck.patch.causedBy).toBe('k1');
-	expect(reAck.patch.ops).toEqual([]);
+	expect(patch).toBe(true);
+	expect(published.slice(before)).toEqual([{ type: 'changed', kind: 'queue' }]);
 	// The started song is untouched — not re-landed as 'queued', not double-applied.
 	expect(state.entries.find((e) => e.id === 'q1')!.status).toBe('playing');
 	expect(state.entries).toHaveLength(1);
@@ -153,13 +136,13 @@ test('CONTROL: a genuinely-new INVALID op (never applied, not in the ledger) is 
 	// must reject, proving the ledger only short-circuits ALREADY-APPLIED ops, not all failures.
 	const sent: ServerEvent[] = [];
 	const patch = handleQueueCommand(removeCmd('k-new', 'ghost'), deps, (e) => sent.push(e));
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	expect(sent).toHaveLength(1);
 	const rej = sent[0] as Extract<ServerEvent, { type: 'op:reject' }>;
 	expect(rej.type).toBe('op:reject');
 	expect(rej.clientOpId).toBe('k-new');
 	expect(rej.reason).toBe('unknown entry: ghost');
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 });
 
 test('REGRESSION: a resent genuinely-INVALID op is rejected AGAIN, never falsely re-acked (the ledger must not record a never-applied op)', () => {
@@ -175,17 +158,17 @@ test('REGRESSION: a resent genuinely-INVALID op is rejected AGAIN, never falsely
 
 	const sent1: ServerEvent[] = [];
 	const p1 = handleQueueCommand(bad, deps, (e) => sent1.push(e));
-	expect(p1).toBeNull();
+	expect(p1).toBe(false);
 	expect(sent1).toHaveLength(1);
 	expect((sent1[0] as Extract<ServerEvent, { type: 'op:reject' }>).type).toBe('op:reject');
 
-	// Resend the identical command — must reject AGAIN, and must NOT produce a queue:patch re-ack.
-	const beforePatches = published.filter((e) => e.type === 'queue:patch').length;
+	// Resend the identical command — must reject AGAIN, and must NOT produce a re-ack.
+	const beforeChanges = published.filter((e) => e.type === 'changed').length;
 	const sent2: ServerEvent[] = [];
 	const p2 = handleQueueCommand(bad, deps, (e) => sent2.push(e));
-	expect(p2).toBeNull();
+	expect(p2).toBe(false);
 	expect(sent2).toHaveLength(1);
 	expect((sent2[0] as Extract<ServerEvent, { type: 'op:reject' }>).type).toBe('op:reject');
 	// No re-ack was invented for an op that never applied.
-	expect(published.filter((e) => e.type === 'queue:patch').length).toBe(beforePatches);
+	expect(published.filter((e) => e.type === 'changed').length).toBe(beforeChanges);
 });

@@ -249,7 +249,7 @@ can change this entry` for anyone else, the host and an admin session included (
   guest who added it, so rotation (nothing in it reads the flag), the per-singer cap, cancel, Not yet, and key and
   guide ownership work as before, and `for-room.test.ts` plays one night under every queue order with and without the
   label and asserts the same order. The field is server-owned through every other door: the hub strips it from a
-  client `add`, and a re-sent add keeps the server's value. It rides `queue:sync` and `queue:patch` as an optional
+  client `add`, and a re-sent add keeps the server's value. It rides `queue:sync` and the turn's deltas as an optional
   field, so an older phone, which never reads it, just shows the singer's name.
 - **The duet ops (D-07): a partner joins the singer's turn; it stays the singer's turn (OPEN-Q7).**
   `QueueEntry.partnerId` and `.duet` (`queue_entries.partner_singer_id`, `duet_state`, `duet_to`, `duet_expires_at`)
@@ -1977,7 +1977,7 @@ turns it off.
 - **Privacy.** The pick reads `plays`, which has no singer column, so nothing about who sang reaches a screen.
   Each record is `{ mediaId, title, artist }` and nothing else, which a unit test holds.
 - **On the wire.** `queue:sync` carries `upForGrabs` only while nothing is waiting (`queueIdle`: no `queued`
-  entry, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only a `queue:patch`, so the publisher
+  entry, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only its deltas, so the publisher
   (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
   (`grabsSource`), but a song that stops being playable leaves the very next sync. The new TV reads the same pick
@@ -1996,7 +1996,7 @@ waiting song. Rotation never reads it.
   viewer (`redactFor`). For everyone but the singer (other phones, the host and every TV), a hidden turn's `mediaId`
   becomes its own stub id (`surprise:<entryId>`), and the stub `Media` beside it is titled "Surprise song". It carries the
   song's readiness (the stems and lyrics gates, so rotation, On deck and "making" read right) and no title, artist,
-  art, source, length or file ref. `queue:patch` (entries, media and its `line.add` and `line.swap` ops), `queue:sync`,
+  art, source, length or file ref. `queue:sync`, the room snapshot every socket's deltas come from,
   `nowplaying:changed` and `media:status` all pass through it. A song's live status goes out under each hidden turn's stub,
   and not under the song's own id when only hidden turns name it.
 - **Where it is applied.** The room channel (`server/ws/room.ts`) builds each socket's room from the queue as that
@@ -2013,7 +2013,7 @@ waiting song. Rotation never reads it.
   The hold comes only once the song is known and still to make, just before the job starts, and never over another
   singer's live hold (#3818): a ready song, a made-up id or someone else's surprise gets none.
 - **The TV.** It gets the stub too, so it preloads nothing of the song: the song loads when it starts. The reveal is
-  the start itself. `beginSinging` flips the entry to `playing`, the next `queue:patch` names it to everyone, and the
+  the start itself. `beginSinging` flips the entry to `playing`, the next `turn.upsert` names it to everyone, and the
   TV's "Now singing" card shows it.
 - **Known limits.** `shortcut:` the library's artist facets still count a hidden song; drop it there if a host reports
   guessing from them. A guest who searches the exact song can see it is being made, but not who picked it.

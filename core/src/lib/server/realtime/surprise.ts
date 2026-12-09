@@ -12,7 +12,6 @@ import {
 	surpriseStubId,
 	type Media,
 	type QueueEntry,
-	type QueueOp,
 	type ServerEvent
 } from '../../contract';
 
@@ -91,12 +90,6 @@ function maskEntry(e: QueueEntry, v: View): QueueEntry {
 	return v.hidden.has(e.id) ? { ...e, mediaId: surpriseStubId(e.id) } : e;
 }
 
-function maskOp(op: QueueOp, v: View): QueueOp {
-	if (op.op === 'line.add') return { ...op, entry: maskEntry(op.entry, v) };
-	if (op.op === 'line.swap' && v.hidden.has(op.id)) return { ...op, mediaId: surpriseStubId(op.id) };
-	return op;
-}
-
 /** A frame's entries and media as this viewer may see them: hidden turns point at their stubs. */
 function maskList(
 	entries: QueueEntry[],
@@ -127,18 +120,6 @@ export function redactFor(
 	const v = viewOf(entries, viewer, holds);
 	if (!v.hidden.size && !v.secretMedia.size) return [event];
 	switch (event.type) {
-		case 'queue:patch': {
-			const { patch } = event;
-			const list = patch.entries
-				? maskList(patch.entries, patch.media, v, mediaById)
-				: { entries: undefined, media: patch.media };
-			return [
-				{
-					type: 'queue:patch',
-					patch: { ...patch, ops: patch.ops.map((op) => maskOp(op, v)), entries: list.entries, media: list.media }
-				}
-			];
-		}
 		case 'queue:sync': {
 			const list = maskList(event.entries, event.media, v, mediaById);
 			return [{ ...event, entries: list.entries, media: list.media }];

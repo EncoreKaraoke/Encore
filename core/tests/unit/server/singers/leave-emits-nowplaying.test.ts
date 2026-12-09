@@ -1,8 +1,8 @@
 // Regression for the stale Up-next defect on the LEAVE seam.
 //
-// An explicit leave un-queues a singer's queued songs (doLeave → one queue:patch per remove). That
+// An explicit leave un-queues a singer's queued songs (doLeave → one line change per remove). That
 // changes who plays next — a leaving singer's queued pick may be the advertised upNext, or removing it
-// promotes another singer's entry. But doLeave published only queue:patch, never nowplaying:changed,
+// promotes another singer's entry. But doLeave published only the line change, never nowplaying:changed,
 // so the TV's Up next kept naming a song that just left the room.
 //
 // This is the same shape the Up-next fix closed on the socket's line-op seam — "transitions handled where

@@ -14,7 +14,7 @@ import {
 } from '../../contract';
 import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
-import { mediaFor, orderingOf, roomRefusal, type HubDeps } from './hub';
+import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
 import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
@@ -73,11 +73,7 @@ function songStart(entry: QueueEntry): Partial<PlaybackState> {
 /** For a mutation no client command produced (skip/advance/play): without it, clients keep a skipped
  *  song `queued` until an unrelated resync corrects it. One publisher, one broadcast SHAPE. */
 export function publishQueue(deps: HubDeps): void {
-	const entries = deps.state.entries as QueueEntry[];
-	deps.publish({
-		type: 'queue:patch',
-		patch: { rev: deps.state.rev, ops: [], entries, media: mediaFor(entries, deps) }
-	});
+	deps.publish(QUEUE_CHANGED);
 }
 
 /** Both fields are PROJECTIONS of authoritative state, and every caller MUST derive them here rather
