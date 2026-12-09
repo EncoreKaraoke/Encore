@@ -9,7 +9,6 @@
 
 <script lang="ts">
 	import '../../phone.css';
-	import './sign-face.css';
 	import { page } from '$app/state';
 	import EncShell from '$lib/client/shell/EncShell.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
@@ -157,7 +156,7 @@
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
 
-<EncShell toaster="dock" signInline>
+<EncShell toaster="dock">
 	<!-- S-09: while the box is starting (the layout's load, or the socket's answer mid-session: AT-11), the waiting
 	  screen in the page's place, with no Now bar or drawer. -->
 	{#if data.starting || party.starting}

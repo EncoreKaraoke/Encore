@@ -688,7 +688,7 @@ playbook's open work (#3510).
 | TV-60               | ≤ `live.updatesPerSec` applies a second                 | `coalesce.test.ts` (unit); `specs/tv-perf/ws-burst.perf.ts`                            |
 | TV-61               | deltas only                                             | `specs/tv-perf/deltas-only.perf.ts` (60 s live: no snapshot parsed, < 64 KB)           |
 | TV-62               | images: the atlas is the one decorative image           | `glow-atlas.test.ts`                                                                   |
-| TV-63               | subset fonts, `optional`, preload sign 700 and body 400 | `fonts.test.ts` (DS-19, DL-BLD-41)                                                     |
+| TV-63               | subset fonts, `optional`, all three preloaded (header)  | `fonts.test.ts` (DS-19, DL-BLD-41), `font-preload-header.test.ts`                      |
 | TV-21, TV-68, TV-70 | one line animation, no work per word, no blur on lyrics | `c11-engine.spec.ts`, `tv-parts.spec.ts` (component)                                   |
 | TV-73               | no lingering layer                                      | `c11-engine.spec.ts`, `tvOverdraw`                                                     |
 | TV-74               | no damage between lines                                 | `tvDamage`                                                                             |

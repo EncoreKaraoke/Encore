@@ -1,12 +1,11 @@
-// The sign face on a cold first load (#2701). It is `optional`, so a face that misses the first layout is never used;
-// at 1280 the split view sets sign text in the server's HTML, before a fetched face could arrive, so the (client) shell
-// carries it inlined. Read off the painted glyphs (CDP), on a fresh context with no service worker or cache.
+// The phone faces on a cold first load (#2701). They are `optional`, so a face that misses the first layout is never
+// used; a phone page's `Link` header names the three files ahead of Kit's stylesheets, so they land before it. Read
+// off the painted glyphs (CDP), on a fresh context with no service worker or cache.
 import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { joinData } from '../../world/join';
 
-const SIGN = 'Asap Condensed';
-// A segmented choice's label is set in the sign face (C13).
+// A segmented choice's label is set in the sign face (C13); the page's heading is too.
 const CHIP = '[data-slot="toggle-group-item"]';
 
 /** The families Chromium drew a node's glyphs with. */
@@ -41,19 +40,12 @@ test.describe('previewed', () => {
 					expect((await page.request.post('/api/join', { data: joinData(world.code, 'Fen'), headers })).ok()).toBe(
 						true
 					);
-					await page.goto(path);
+					const res = await page.goto(path);
+					expect(res?.headers()['link']).toMatch(/^<\/fonts\/asap-condensed-700\.woff2>; rel=preload/);
 					await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 					await expect(page.locator(CHIP).first()).toBeVisible();
 					await page.evaluate(() => document.fonts.ready);
-					expect(await painted(page, CHIP)).toEqual([SIGN]);
-					// The inlined copy, not the file: the (client) shell never fetches it.
-					const fetched = await page.evaluate(() =>
-						performance
-							.getEntriesByType('resource')
-							.filter((e) => e.name.includes('asap-condensed'))
-							.map((e) => e.name)
-					);
-					expect(fetched).toEqual([]);
+					expect(await painted(page, CHIP)).toEqual(['Asap Condensed']);
 				} finally {
 					await ctx?.close();
 				}

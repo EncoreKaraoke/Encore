@@ -1,6 +1,7 @@
 /* The phone faces (02 §3, DS-19): three subset WOFF2 files in static/fonts, built and licensed as its README says.
    `optional`, not `swap`: a face that misses the first paint is never swapped in, so text never moves (gate
-   claim 11); the service worker precaches static/, so later loads always have it. Each fallback is Arial (or a
+   claim 11); a phone page's `Link` header fetches them first (hooks.server.ts), and the service worker precaches
+   static/, so later loads always have them. Each fallback is Arial (or a
    metric twin) scaled to its face's width over the app's copy and given its vertical metrics. */
 @font-face {
 	font-family: 'Encore Sign';
