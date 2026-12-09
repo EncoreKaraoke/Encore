@@ -1,0 +1,230 @@
+{
+  "scenario": "tv-screen-removed",
+  "what": "A copy screen 1920x1080 beside the room's TV: the host takes it out from Room > Screens; its scene powers down and T-15 flickers on, \"This screen was taken out\", then nothing runs",
+  "capturedAt": "2026-12-09T11:24:36.430Z",
+  "stepMs": 33,
+  "scale": 0.5,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-power-down",
+      "target": "main.scene",
+      "durationMs": 240,
+      "delayMs": 0,
+      "endTimeMs": 240,
+      "easing": "steps(1)",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "opacity",
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-flicker-on",
+      "target": "main.scene",
+      "durationMs": 1200,
+      "delayMs": 0,
+      "endTimeMs": 1200,
+      "easing": "steps(1)",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "svelte-1qhhnlv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 1200,
+  "seekFrames": 39,
+  "seekObserved": {
+    "screen": "T-15",
+    "body": "Alex took it out. Let it back in from a phone: Room > Screens.",
+    "running": 0
+  },
+  "subject": {
+    "selector": "main.scene[data-screen=\"T-15\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-power-down",
+        "target": "main.scene",
+        "durationMs": 240,
+        "delayMs": 0,
+        "endTimeMs": 240,
+        "easing": "steps(1)",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "opacity",
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-flicker-on",
+        "target": "main.scene",
+        "durationMs": 1200,
+        "delayMs": 0,
+        "endTimeMs": 1200,
+        "easing": "steps(1)",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "svelte-1qhhnlv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "observed": {
+      "screen": "T-15",
+      "body": "Alex took it out. Let it back in from a phone: Room > Screens.",
+      "running": 1
+    },
+    "droppedFrames": {
+      "median": 8,
+      "min": 4,
+      "max": 8
+    },
+    "longAnimationFrames": {
+      "median": 4,
+      "min": 2,
+      "max": 4
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 33.3,
+      "min": 33.3,
+      "max": 33.3
+    },
+    "frameIntervalP95Ms": {
+      "median": 50,
+      "min": 50,
+      "max": 66.7
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 10,
+    "observed": {
+      "screen": "T-15",
+      "body": "Alex took it out. Let it back in from a phone: Room > Screens.",
+      "running": 0
+    }
+  },
+  "realtime": {
+    "realtime": {
+      "throttle": 6,
+      "throttleRatio": 5.4,
+      "stall": null,
+      "windowMs": 4000,
+      "sampledFrames": 167,
+      "screencastFrames": 42,
+      "droppedFrames": 61,
+      "rafIntervals": 166,
+      "overlap": {
+        "frames": 0,
+        "eachFrames": 0,
+        "avoidFrames": 0,
+        "worstPx": 0,
+        "first": []
+      },
+      "hiddenOverlap": 0,
+      "minGapPx": null,
+      "blankFrames": 0,
+      "firstFrameMs": {
+        "worst": null,
+        "each": [
+          {
+            "id": "#1",
+            "ms": null
+          }
+        ]
+      },
+      "travelPx": {
+        "max": 0,
+        "each": [
+          {
+            "id": "#1",
+            "px": 0
+          }
+        ]
+      },
+      "line": "realtime 6×        overlap 0 frames · min gap — px · blank 0 · dropped 61/166 · first frame —",
+      "gif": {
+        "frames": 38,
+        "merged": 4,
+        "halved": false
+      }
+    }
+  },
+  "timingsMs": {
+    "seekMs": 24108,
+    "encodeMs": 4713,
+    "liveMs": 43931,
+    "reducedMs": 15972,
+    "reducedEncodeMs": 777,
+    "realtimeMs": 17371,
+    "realtimeEncodeMs": 4305
+  },
+  "files": {
+    "clip.gif": 980534,
+    "clip-slow4x.gif": 980534,
+    "filmstrip.png": 401332,
+    "filmstrip-reduced.png": 127878,
+    "realtime.gif": 1005374,
+    "filmstrip-realtime.png": 293905
+  }
+}
