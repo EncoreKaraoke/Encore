@@ -150,9 +150,10 @@ test('G-22 #4427: when the text size changes with Waiting open, the rows refit',
 	await page.setViewportSize({ width: 390, height: 844 });
 	const rows = page.locator(`${WAITING} [data-region="turn-before"] li`);
 	await whileWaiting(room, page, 'packed', undefined, async () => {
-		await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(2);
+		await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(1);
 		const at100 = await rows.count();
 		await page.evaluate(() => document.documentElement.setAttribute('data-text', '130'));
+		await expect.poll(() => rows.count()).toBeLessThan(at100);
 		await expect.poll(() => wholeRows(page, 'packed', 8, 390).then(() => true), { timeout: 5_000 }).toBe(true);
 		await page.evaluate(() => document.documentElement.removeAttribute('data-text'));
 		await expect(rows).toHaveCount(at100);

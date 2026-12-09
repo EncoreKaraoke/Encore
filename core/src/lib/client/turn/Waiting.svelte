@@ -28,7 +28,7 @@
 	import { device } from '$lib/client/device.svelte';
 	import { tick } from 'svelte';
 	import BeforeYouRow from './BeforeYouRow.svelte';
-	import { fitRows, rowFloor } from './fit-rows';
+	import { fitRows } from './fit-rows';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
@@ -77,8 +77,7 @@
 		const end = innerHeight - parseFloat(css.bottom) - go.offsetHeight - gap;
 		const more = parseFloat(css.getPropertyValue('--enc-size-tap-min')) + parseFloat(getComputedStyle(list).rowGap);
 		const bottoms = [...list.children].map((li) => li.getBoundingClientRect().bottom - top);
-		// The text size the page is drawn at (`data-text`, as the CSS reads it), not only this phone's setting.
-		shown = fitRows(bottoms, end, more, rowFloor(Number(document.documentElement.dataset.text ?? 100)));
+		shown = fitRows(bottoms, end, more);
 	}
 	$effect(() => {
 		void [rows, coach, list, go];

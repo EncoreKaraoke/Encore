@@ -2943,7 +2943,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
   with its place, title and singer or "A + B". See the whole line goes to `/line`. Only whole rows show above
   the actions, then "+{n} more before you" (DL-BLD-81, `fitRows`). No row is ever cut under the actions (#4427).
-  At 100 % at least two rows stay. At 130 % only the rows that fit stay, and when none does, just the more line.
+  At any text size only the rows that fit stay, and when none does, just the more line. DL-BLD-81's two-row floor
+  gives way where two don't fit, as at 320 × 640 or under the S-01 banner.
 - **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Add another song (`/`) and
   Let someone go first. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
   `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its token.

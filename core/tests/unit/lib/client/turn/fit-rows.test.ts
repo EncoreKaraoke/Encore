@@ -28,6 +28,7 @@ test('at 130 % only whole rows: one when it fits, none and just the more line wh
 // At 100 % too the floor of two rows gives way when they don't fit (320 × 640, or under the S-01 banner): one row and
 // the more line, or the more line alone, never a row cut under the actions.
 test('at 100 % the two-row floor gives way when two rows do not fit', () => {
-	expect(fitRows(bottoms, 470, 50)).toBe(1);
+	// 440 - 50 leaves room down to 390: only the row ending at 360.
+	expect(fitRows(bottoms, 440, 50)).toBe(1);
 	expect(fitRows(bottoms, 400, 50)).toBe(0);
 });
