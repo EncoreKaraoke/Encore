@@ -580,8 +580,9 @@ def warm_steps(
 
 
 def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
-    """Time whisperx's VAD at a quarter, half and all of the cores, and run every pyannote model at the
-    fastest from here on (proposal 40). A job that starts before this finishes keeps the fallback pick."""
+    """Time whisperx's VAD at a quarter, half and all of the cores, each at most `VAD_THREADS_CAP`, and run
+    every pyannote model at the fastest from here on (proposal 40). A job that starts before this finishes
+    keeps the fallback pick."""
     transcriber = adapters.transcriber
     assert isinstance(transcriber, ml.WhisperTranscriber)  # `main` adds this step only for one
     counts = hardware.vad_thread_candidates(profile.threads.count)
