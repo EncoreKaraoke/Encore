@@ -227,7 +227,12 @@ function closeNight(app: EncoreApp, at: number): void {
 		const { rev, canonicalOps, entries } = app.state.applyQueueOp({ op: 'line.remove', id: entry.id });
 		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } } satisfies ServerEvent);
 	}
-	app.state.flushNow();
+	// A failed write is logged and retried by the store (#4088); the night still closes.
+	try {
+		app.state.flushNow();
+	} catch {
+		/* retried by the store */
+	}
 	endStage(serverHub(app));
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
 	app.rooms.clearStarted(app.activeRoomId);
