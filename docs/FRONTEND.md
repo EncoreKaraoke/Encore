@@ -22,8 +22,8 @@ preview gate went in #3508, one step of ENC-CLN-001 (#2177).
   `encore/no-literal-ui-strings` lint rule (AR-36, `config/eslint-surfaces.mjs`) fails a literal in a client,
   admin, TV or `components/enc` `.svelte` file; `TvIcon.svelte` alone is exempt.
 - **Gates.** `bun run check:fast`, `bun run typecheck:tests`, `bun run deadcode` and the unit suite before every
-  push; `bun run gates` is the full ten-leg run (unit, worker tests, worker lint and types, typecheck, lint, format,
-  build, the Chrome 111 CSS report, the `/tv` bundle budgets, `gate:measured`). Lint also holds the surface import rule (AR-06), the button set (C8) and the TV's one
+  push; `bun run gates` is the full 11-leg run (unit, worker tests, worker lint and types, typecheck, lint, format,
+  deadcode, build, the Chrome 111 CSS report, the `/tv` bundle budgets, `gate:measured`). Lint also holds the surface import rule (AR-06), the button set (C8) and the TV's one
   frame clock (TV-29). CI runs `core-gate`, `worker-gate`, `core-parity` (prototype parity) and `core-component`
   (the `/components/enc` gallery under axe) on every PR; docs/E2E.md has the projects.
 
