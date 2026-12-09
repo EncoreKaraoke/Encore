@@ -183,16 +183,20 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	function setSlow(on: boolean): void {
 		if (on !== slow) hooks.onSlow((slow = on));
 	}
-	/** #4505: a play() the browser refuses (no gesture yet) is not a stall: no Catching up, no reload. It is asked again
-	 *  once the page's context runs, which is when the page has been unlocked (T-07's tap, or any other gesture). */
+	/** #4505: a play() the browser refuses while the page's context is suspended (no gesture yet) is not a stall: no
+	 *  Catching up, no reload. It is asked again once the context runs, which is when the page has been unlocked (T-07's
+	 *  tap, or any other gesture). */
 	let unlockWait: (() => void) | null = null;
 	function play(): void {
 		el.play().catch((e: unknown) => {
 			if ((e as { name?: string } | null)?.name !== 'NotAllowedError') return;
+			const ctx = graph?.ctx ?? (clock.context() as AudioContext);
+			// A context already running brings no `statechange` to wait on (WebKit asks a gesture per element): the
+			// watchdog's own path stays, so the reload asks again and the room hears `failed` (the #4508 review).
+			if (ctx.state === 'running') return;
 			clearStall();
 			setSlow(false);
 			if (unlockWait) return;
-			const ctx = graph?.ctx ?? (clock.context() as AudioContext);
 			const onState = () => {
 				if (ctx.state !== 'running') return;
 				stopUnlockWait();

@@ -82,8 +82,10 @@ const ctx = Object.assign(new EventTarget(), {
 });
 const clock = { context: () => ctx, songSec: () => 0, play() {}, pause() {}, stop() {}, hold() {} };
 
-test('a refused play() shows no Catching up, reloads nothing and fails nothing; it plays once the page unlocks', async () => {
+/** A playing song asked of a page whose context is `state`, with what the TV sent and showed. */
+async function started(state: AudioContextState) {
 	timers = [];
+	ctx.state = state;
 	const el = new FakeAudio();
 	const sent: TelemetryFrame[] = [];
 	const slow: boolean[] = [];
@@ -103,6 +105,11 @@ test('a refused play() shows no Catching up, reloads nothing and fails nothing; 
 		audio: { stemsUrl: '/stems/a.m4a', guideUrl: null }
 	} as never);
 	await settle();
+	return { el, sent, slow, audio };
+}
+
+test('a refused play() shows no Catching up, reloads nothing and fails nothing; it plays once the page unlocks', async () => {
+	const { el, sent, slow, audio } = await started('suspended');
 	expect(el.plays).toBe(1);
 
 	// Nothing unlocks the page for 20 s (T-07's screen): the watchdog never ran.
@@ -125,5 +132,20 @@ test('a refused play() shows no Catching up, reloads nothing and fails nothing; 
 	// Once is enough: a later state change asks nothing more.
 	ctx.dispatchEvent(new Event('statechange'));
 	expect(el.plays).toBe(2);
+	audio.destroy();
+});
+
+test('refused with the context already running (a gesture per element): the watchdog still reloads and reports failed', async () => {
+	const { el, sent, slow, audio } = await started('running');
+	expect(el.plays).toBe(1);
+	// No `statechange` will come: Catching up at 1 s, the reload (asking again) at 4 s, `failed` at 8 s.
+	advance(1_000);
+	expect(slow.at(-1)).toBe(true);
+	advance(3_000);
+	await settle();
+	expect(el.loads).toBe(1);
+	expect(el.plays).toBe(2);
+	advance(4_000);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
 	audio.destroy();
 });
