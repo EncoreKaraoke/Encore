@@ -76,9 +76,13 @@ export type TakenBy = 'core' | 'worker';
 
 // The `jobs` row shape mirrors `Job` 1:1 (see schema.ts), so reads below return rows directly rather than
 // through a mapper: a column that drifted from the wire type would fail to typecheck at the return.
+const byStatus = (db: DB, statuses: JobStatus[]) =>
+	db.select().from(jobs).where(inArray(jobs.status, statuses)).prepare();
+
 export class JobRepository {
 	#db: DB;
 	#ledger: AttemptLedger | null;
+	#byStatus = new Map<string, ReturnType<typeof byStatus>>();
 	#releaseSlot: ((workerId: string, jobType: JobType) => void) | null = null;
 	#revoke: ((held: Job, event: JobEvent) => void) | null = null;
 	/** OPTIONAL — a missing ledger is a no-op, never a throw: it is observability, not correctness. */
@@ -327,10 +331,15 @@ export class JobRepository {
 		return new Map(rows.map((j) => [j.mediaId, j]));
 	}
 
-	/** All jobs in any of the given statuses — feeds dispatch (queued) and the reaper. */
+	/** All jobs in any of the given statuses — feeds dispatch (queued) and the reaper. Prepared once per status set:
+	 *  the reaper's 3 s tick and dispatch call it every time, and building the SQL again was about half the tick (#4246).
+	 *  Every caller passes literal statuses, so the cache holds a handful of statements. */
 	listByStatus(...statuses: JobStatus[]): Job[] {
 		if (statuses.length === 0) return [];
-		return this.#db.select().from(jobs).where(inArray(jobs.status, statuses)).all();
+		const key = statuses.join(',');
+		let query = this.#byStatus.get(key);
+		if (!query) this.#byStatus.set(key, (query = byStatus(this.#db, statuses)));
+		return query.all();
 	}
 
 	/** A forgotten worker can never take its pinned remakes, so the queued ones fall back to default routing

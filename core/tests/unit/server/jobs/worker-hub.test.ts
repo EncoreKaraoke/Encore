@@ -559,6 +559,20 @@ test('dispatch is need-ordered: the sooner-needed job (lower priority) is assign
 	expect(assigns[0].mediaId).toBe('m1'); // the up-next song wins the slot
 });
 
+// #4246: the queued-jobs query is prepared once, on a tick with nothing queued and no worker, and must still find a
+// job filed later once a worker is there: the next tick assigns it.
+test('a job queued with no worker connected is dispatched on the tick after one connects', () => {
+	const { hub, jobs, registry, sent } = harness();
+	hub.dispatch();
+	const job = jobs.enqueue('m1', 'stems', 0, T0);
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.status, 'no worker yet').toBe('queued');
+	registry.hello('w1', ['stems'], 1, '1', T0);
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.status).toBe('assigned');
+	expect(cmdsOfType(sent, 'job:assign')).toHaveLength(1);
+});
+
 test('a job with no capable worker stays queued (unservable by the current fleet)', () => {
 	const { hub, jobs, sent } = harness();
 	const job = jobs.enqueue('m1', 'align', 0, T0); // needs align
