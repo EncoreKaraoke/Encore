@@ -135,7 +135,10 @@
 					>
 					<span class="l2" class:hinted={hinted}
 						><span class="was"
-							>{#if p.line2.strong}<b>{p.line2.strong}</b>{/if}{p.line2.rest}</span
+							><!-- Keyed on the bold lead: a reused text node behind a lead that comes or goes starts somewhere
+							else, which is a layout shift (CLAIM 11); new nodes are not. -->{#key p.line2.strong}{#if p.line2.strong}<b
+										>{p.line2.strong}</b
+									>{/if}{p.line2.rest}{/key}</span
 						>{#if hinted}<span class="join">{n.join}</span><span class="hl"
 								><Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}</span
 							>{/if}<span class="join">{n.join} {n.openLine}</span></span
