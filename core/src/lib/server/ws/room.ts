@@ -6,7 +6,7 @@ import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
-import { buildHubDeps, setPublish, type EncoreApp } from '../app';
+import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { accountOf } from '../singers/me';
@@ -28,7 +28,7 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 	'line.swap'
 ]);
 import { createPlayback } from '../realtime/playback-cmd';
-import { reconcileOnReady } from '../realtime/player';
+import { reconcileOnReady, resumeWait } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
@@ -700,6 +700,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			});
 			// An End the night a restart cut short closes now, or waits out what is left of its Undo (D-23).
 			resumeNightEnd(app);
+			// A song's intro or a failed song's hold a restart cut short runs on, even in a room where nothing else
+			// happens (#4087).
+			resumeWait(serverHub(app));
 			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
 			app.nights.settlePending(app.now());
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.

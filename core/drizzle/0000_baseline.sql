@@ -317,7 +317,9 @@ CREATE TABLE `playback_state` (
 	`is_playing` integer DEFAULT false NOT NULL,
 	`key_shift` integer DEFAULT 0 NOT NULL,
 	`background` text,
-	`guide_level` real
+	`guide_level` real,
+	`intro_until` integer,
+	`held_until_ms` integer
 );
 --> statement-breakpoint
 CREATE TABLE `playlist_items` (
@@ -443,6 +445,7 @@ CREATE TABLE `rooms` (
 	`ended_at` integer,
 	`ended_by_singer_id` text,
 	`ended_by_person_id` text,
+	`ended_paused` integer DEFAULT false NOT NULL,
 	`end_after_turn_id` text,
 	`end_after_by_singer_id` text,
 	`end_after_at` integer,

@@ -215,8 +215,12 @@ export interface PlaybackState {
 	 *  for it. Null again at every song change. Never persisted. See docs/SERVER.md#the-tv-confirms-a-start. */
 	startedId?: string | null;
 	/** D-37: the song on stage waits in its intro for its singer's Start until this time (ms), when the server starts it
-	 *  itself. Null when not in an intro. Only a turn whose singer has a phone that shows Start gets one. Never persisted. */
+	 *  itself. Null when not in an intro. Only a turn whose singer has a phone that shows Start gets one. Persisted, so a
+	 *  restart inside the intro still starts it (#4087). */
 	introUntil?: number | null;
+	/** D-11: the song on stage waits behind a failed song's Skipped notice until this time (ms), when the server starts it
+	 *  itself. Null when not held. Persisted, as `introUntil` is. */
+	heldUntilMs?: number | null;
 	/** D-37: when the song on stage left its intro (or started without one), ms. Null before. Never persisted. */
 	startedAt?: number | null;
 	/** D-05: who paused the song on stage (a singer id), for "Paused by {a}" on the TV and phones. Null once it plays
