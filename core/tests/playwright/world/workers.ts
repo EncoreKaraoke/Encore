@@ -576,10 +576,11 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 		});
 		if (!held) sendCatalogue();
 		const beat = (): WorkerMessage => {
-			if (!trueSlots) return { type: 'worker:heartbeat', workerId, slotsFree: 1, runningJobIds: [] };
+			// The jobs it holds, always: core ends the lease of a running job a heartbeat leaves out (#4001, #4090).
+			const runningJobIds = [...running.keys()];
+			if (!trueSlots) return { type: 'worker:heartbeat', workerId, slotsFree: 1, runningJobIds };
 			const fetching = [...running.values()].filter((t) => t === 'fetch').length;
 			const computing = running.size - fetching;
-			const runningJobIds = [...running.keys()];
 			if (!lanes)
 				return {
 					type: 'worker:heartbeat',
