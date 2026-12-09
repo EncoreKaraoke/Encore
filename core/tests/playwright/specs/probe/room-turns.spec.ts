@@ -213,8 +213,9 @@ test.describe('previewed', () => {
 		await openTurns(sam);
 		const plate = sam.locator(`${PAGE} [data-region="lock-plate"]`);
 		await expect(plate).toContainText('Alex is the host');
-		// C-02 §3: the plate names the page's own area (`lockWhat`), not the whole `settings` control.
-		await expect(plate).toContainText('Alex locked turns. You can look, not change. Ask Alex.');
+		// C-24 shape F: under Lock everything the plate says so, and its own Ask button names the host.
+		await expect(plate).toContainText('Alex is the host · Everything locked');
+		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toBeEnabled();
 		for (const [row, picked] of [
 			['Who can skip a song', 'Anyone'],
 			['Songs per guest', '3'],

@@ -8,18 +8,19 @@ describe('hostRowOf (the Host row, hub and split view)', () => {
 	test('yours is Host controls and opens the page; someone else’s and nobody’s open C-22', () => {
 		expect(hostRowOf({ kind: 'me' }, 2)).toEqual({
 			label: 'Host controls',
-			helper: `2 locked${SEP}hand over, stop being host`,
+			helper: '2 locked',
 			icon: 'host',
 			mine: true
 		});
-		expect(hostRowOf({ kind: 'me' }, 0).helper).toBe(`Nothing locked yet${SEP}lock controls, hand over`);
+		// C-01 §4: no helper with nothing locked, and none on Take host; the next page says what it does.
+		expect(hostRowOf({ kind: 'me' }, 0).helper).toBeUndefined();
 		expect(hostRowOf({ kind: 'other', name: 'Alex', quiet: true }, 1)).toEqual({
 			label: 'Alex is the host',
 			helper: `1 room control locked${SEP}phone quiet`,
 			icon: 'lock',
 			mine: false
 		});
-		expect(hostRowOf({ kind: 'none' }, 0)).toMatchObject({ label: 'Take host', icon: 'host', mine: false });
+		expect(hostRowOf({ kind: 'none' }, 0)).toEqual({ label: 'Take host', icon: 'host', mine: false });
 	});
 });
 

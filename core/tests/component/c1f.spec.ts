@@ -116,7 +116,6 @@ test('H-05 §5: the host rows: Host controls with HOST, the other host and phone
 
 	await openC1f(page, { state: 'sheet-none' });
 	await expect(sheet(page)).toContainText(s.takeHost);
-	await expect(sheet(page)).not.toContainText(s.takeHostHint);
 
 	await openC1f(page, { state: 'sheet-fix' });
 	await expect(sheet(page)).toContainText(s.toFix(2));

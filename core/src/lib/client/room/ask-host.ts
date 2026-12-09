@@ -1,12 +1,16 @@
-// The host card's "Ask Alex" (C-01, C-11; C-24's ask, D-40): a second ask inside 2 min is a 429 cooldown, shown as
+// The host card's "Ask Alex" (C-01, C-11) and the locked page plate's (C-24 shape F; D-40): a second ask inside 2 min is a 429 cooldown, shown as
 // the same toast.
 import { t } from '$lib/copy';
 import { api } from '$lib/party/api';
 import { party } from '$lib/party/store.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
+import type { RoomControl } from '$lib/contract';
 import type { HostCardView } from './hub';
 
-export async function askHost(view: HostCardView): Promise<void> {
+/** C-24's page plate asks about the page's own control. */
+type PlateAsk = { kind: 'other'; name: string; ask: RoomControl | 'host' };
+
+export async function askHost(view: HostCardView | PlateAsk): Promise<void> {
 	if (view.kind !== 'other') return;
 	const res = await api.post('/api/room/host/ask', { control: view.ask });
 	if (!res.ok && res.code !== 'cooldown') return void toast.fail(t.state.couldntSave);
