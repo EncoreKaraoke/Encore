@@ -36,6 +36,15 @@ export function readLag(grainSize: number, synthesisHopSamples: number, ratio: n
 	return grainLookahead(grainSize, ratio) + ALIGN_SEARCH + synthesisHopSamples;
 }
 
+/** How late the shifted audio is heard, against the input, at `ratio`: 0 in bypass. Fit to the energy centroid of a
+ *  burst through the worklet, within 1 ms across ±7 keys (#2546). shortcut: an empirical fit; re-measure it when the
+ *  grain, the hop or the search change (pitch-shift-splice.test.ts fails then). */
+export function shifterDelaySec(ratio: number, rate: number): number {
+	if (ratio === 1 || !(rate > 0)) return 0;
+	// In samples, so it holds at any context rate: the grain, hop and search are counted in samples too.
+	return Math.min(1130 + 540 * ratio, 1500 + 185 * ratio) / rate;
+}
+
 // The OLA processor as a source string, Blob-URL'd into `audioWorklet.addModule`. A worklet cannot import app
 // modules, so the loop, the window, the hop and the lerp are written out here.
 export const PITCH_WORKLET_SOURCE = /* js */ `
@@ -46,12 +55,13 @@ const SYNTH_HOP = GRAIN / OVERLAP;
 // THIS bound, so widening the clamp trips the assertion below rather than reading past the ring and aliasing.
 const MAX_RATIO = 1.5;
 // SEARCH covers one period down to ~94 Hz at 48 kHz; CORR_LEN is the overlap region the new grain must agree
-// with, read every CORR_TAP-th sample. Coarse (stride CORR_STEP) then fine around the winner: 66 candidates.
+// with, read every CORR_TAP-th sample. Coarse (stride CORR_STEP) then fine around the winner: 82 candidates.
 // The search is most of a grain's cost, and a low-end TV box's audio thread has little to spare (#2546). A shorter
-// CORR_LEN is cheaper still but picks a markedly worse offset; the stride and the tap barely move the winner.
+// CORR_LEN is cheaper still but picks a markedly worse offset. Stride 16 was enough while each offset was absorbed
+// into the pointer; with offsets taken from the nominal pointer the winner sits nearer the edges, and 16 missed it.
 const SEARCH = 256;
 const CORR_LEN = 200;
-const CORR_STEP = 16;
+const CORR_STEP = 8;
 const CORR_TAP = 4;
 // Must hold a grain's whole resampled span, the search range, the lag behind the write head and a render block,
 // so a ring wrap can never overwrite a sample still to be read.
@@ -89,9 +99,21 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 					this.ratio = r;
 						// A ratio change invalidates the anchor.
 					this.anchored = false;
+						// Key 0 drops the queued grains, or the next key replays the last one's tail (#2546).
+					if (r === 1) this.dropTails();
 				}
 			}
 		};
+	}
+
+	dropTails() {
+		for (const s of this.chan) {
+			s.outAcc.fill(0);
+			s.outNorm.fill(0);
+		}
+		this.mono.outAcc.fill(0);
+		this.outHead = 0;
+		this.sinceGrain = 0;
 	}
 
 	ensure(ch) {
@@ -190,8 +212,10 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 					}
 					monoAcc[oi] += sum * w;
 				}
-					// From the CHOSEN base, so the offset is absorbed rather than re-applied every grain.
-				this.readPos = base + SYNTH_HOP;              // analysis hop == synthesis hop
+					// From the NOMINAL pointer, not the chosen base: a grain's natural offset is about SYNTH_HOP * (1 - ratio),
+					// so absorbing it drifted the pointer out of the band, and it hard re-anchored by up to a grain tens of
+					// times a second (#2546). Each offset now stays within the search (±SEARCH), never a grain's jump.
+				this.readPos += SYNTH_HOP;                    // analysis hop == synthesis hop
 				this.sinceGrain += SYNTH_HOP;
 			}
 			const oi = this.outHead % this.chan[0].outAcc.length;

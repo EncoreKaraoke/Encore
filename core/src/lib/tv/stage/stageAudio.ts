@@ -5,10 +5,17 @@
 // clock on the element's own events, so the lyrics and progress read what the room hears. A stall shows Catching up
 // after 1 s, reloads at the watchdog's 4 s (not a first fetch still waiting on its first byte) and reports the song
 // failed at 8 s. Timeouts only, nothing per frame.
-// It builds its own graph; from pitch-shift.ts it takes only the worklet's source and its load bound.
+// It builds its own graph; from pitch-shift.ts it takes the worklet's source, its load bound, the key's settle and
+// the shifter's delay.
 import type { TvSnapshot } from '$lib/contract';
 import type { createClock } from '../clock';
-import { PITCH_WORKLET_SOURCE, semitonesToRatio, WORKLET_LOAD_MS } from '../pitch-shift';
+import {
+	PITCH_WORKLET_SOURCE,
+	SHIFT_SETTLE_MS,
+	semitonesToRatio,
+	shifterDelaySec,
+	WORKLET_LOAD_MS
+} from '../pitch-shift';
 import { seekPlan } from '../playhead-sync';
 import { playheadSec } from '$lib/playhead';
 import { serverClock } from '../server-clock.svelte';
@@ -43,6 +50,40 @@ export interface StageAudioHooks {
 	onRun: (running: boolean) => void;
 	/** The element landed on a new place (a seek, playing or paused): the clock is there now, a new progress segment. */
 	onSeek: () => void;
+}
+
+/** #2546: what reaches the worklet as the key changes. The first change goes at once (a new song's preset key is not
+ *  late); changes inside the next `SHIFT_SETTLE_MS` go as ONE, the last, when it ends, since each re-anchors the
+ *  shifter. Key 0 always goes at once. Within TV-34's "the audio follows in up to 150 ms". */
+export function keySender(
+	send: (ratio: number) => void,
+	timers: { set: (fn: () => void, ms: number) => unknown; clear: (id: unknown) => void } = {
+		set: (fn, ms) => setTimeout(fn, ms),
+		clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>)
+	}
+) {
+	let sent = 1;
+	let wanted = 1;
+	let quiet: unknown;
+	const post = (ratio: number) => {
+		send((sent = ratio));
+		timers.clear(quiet);
+		quiet = timers.set(() => {
+			quiet = undefined;
+			if (wanted !== sent) post(wanted);
+		}, SHIFT_SETTLE_MS);
+	};
+	return {
+		key(ratio: number): void {
+			wanted = ratio;
+			if (ratio === sent) return;
+			if (ratio === 1 || quiet === undefined) post(ratio);
+		},
+		stop(): void {
+			timers.clear(quiet);
+			quiet = undefined;
+		}
+	};
 }
 
 /** The graph's nodes, made once per page on the clock's context. */
@@ -127,8 +168,14 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	function apply(): void {
 		if (!graph || !now) return;
 		graph.guide.gain.value = now.guideLevel ?? 0;
-		graph.shifter?.port.postMessage({ ratio: semitonesToRatio(now.keyShift) });
+		keys.key(semitonesToRatio(now.keyShift));
 	}
+	// The shifter's own delay goes on the clock with the ratio, so the lyrics stay on what the room hears (#2546).
+	const keys = keySender((ratio) => {
+		if (!graph?.shifter) return;
+		graph.shifter.port.postMessage({ ratio });
+		clock.shifted(shifterDelaySec(ratio, graph.ctx.sampleRate));
+	});
 
 	const report = (status: string) =>
 		hooks.send(telemetryFrame(status, now ? { id: now.turnId } : null, clock.songSec()));
@@ -273,6 +320,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		destroy(): void {
 			clearStall();
 			clearTimeout(clearTimer);
+			keys.stop();
 			for (const [type, fn] of listen) el.removeEventListener(type, fn);
 			el.pause();
 		}
