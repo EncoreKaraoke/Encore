@@ -69,12 +69,15 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
+	/* The prototype's `summary.lnk`: More filters reads as a link (#4333). */
 	summary {
 		cursor: pointer;
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		min-block-size: var(--enc-size-tap-min);
-		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-accent-add);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	/* The prototype's `.filters`: one grid of the primary filter and the rest; below 70em the primary has a row of
 	  its own. */
@@ -95,6 +98,10 @@
 		.row > .primary {
 			grid-column: 1 / -1;
 		}
+	}
+	/* The prototype's `.mfmore`: the fold sits a little apart from the primary filter. */
+	details {
+		margin-block-start: var(--enc-space-xs);
 	}
 	details > .more {
 		display: grid;

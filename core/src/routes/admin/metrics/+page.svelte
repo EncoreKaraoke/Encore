@@ -295,7 +295,7 @@
 	<section class="sect" aria-labelledby="ov">
 		<h2 id="ov">{mt.ov.title}</h2>
 		<div class="card">
-			<dl class="facts" class:wide={laptop.current}>
+			<dl class="facts">
 				<div>
 					<dt>{mt.ov.today}</dt>
 					<dd class="big">{x.overview.madeToday}</dd>
@@ -560,12 +560,15 @@
 		padding: 0;
 		gap: 0;
 	}
+	/* The prototype's `summary.lnk`: the fold's summary reads as a link (#4333). */
 	.about summary {
 		cursor: pointer;
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		min-block-size: var(--enc-size-tap-min);
-		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-accent-add);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	.note {
 		display: flex;
@@ -580,28 +583,28 @@
 		inline-size: var(--enc-size-icon-xs);
 		block-size: var(--enc-size-icon-xs);
 	}
-	/* The facts: 2 across at 390, 1 across at 320 at 130 %, more on a laptop. */
+	/* The prototype's facts (admin.css `.facts`) at every width: as many across as fit, so 1 at 390, 3 at 768 and
+	  1024, 5 at 1280 (#4333). */
 	.facts {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-phone) * 0.4)), 1fr));
-		gap: var(--enc-space-md);
-		margin: 0;
-	}
-	/* The prototype's laptop facts (admin.css `.facts`): as many across as fit, five at 1280. */
-	.facts.wide {
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 0.95)), 1fr));
 		gap: var(--enc-space-md) var(--enc-space-xl);
+		margin: 0;
 	}
 	.facts dt {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
+	/* The prototype's `.facts dd`: tabular figures, so a number's width doesn't change with its digits. */
 	.facts dd {
 		margin: 0;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
 	}
 	.big {
 		display: grid;
 		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-bold);
 	}
@@ -643,10 +646,12 @@
 		padding: 0;
 		margin-block-end: var(--enc-space-2xs);
 	}
+	/* The prototype's `.seg`: equal parts across the field, so below 70em, where the range has a row of its own
+	  (R4B-12), it spans that row (#4333). */
 	.seg {
-		display: flex;
-		flex-wrap: wrap;
-		justify-self: start;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
 		gap: var(--enc-space-3xs);
 		padding: var(--enc-space-3xs);
 		border-radius: var(--enc-radius-md);
@@ -658,7 +663,6 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		flex: 1 0 auto;
 		gap: var(--enc-space-3xs);
 		min-width: var(--enc-size-tap);
 		min-height: var(--enc-size-tap);

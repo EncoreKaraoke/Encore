@@ -428,8 +428,6 @@ const A06_LAST_TRY =
 	"#4107: the failed song's line names its last try (Kitchen laptop, stopped), where the prototype's names its first (Stage GPU, out of memory); at 1024 the longer line wraps";
 const A09_CONTROLS =
 	"at 1024 the stacked columns run the slider and the Stem model select the pane's width: the shared slider's track is thinner than the prototype's range and the shared select's chevron is an icon, where the prototype's `.sel` draws a gradient caret";
-const A23_TABLET =
-	"#4333: below 70em the date range stays as wide as its labels, where the prototype's spans its row; at 768 the Overview runs 4 across, the prototype's 3";
 const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
 const G21_BAR =
@@ -543,7 +541,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-08 CPU worker, all default': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: ADMIN_STATUS, w1280: ADMIN_STATUS },
-	'A-23 Laptop, 7 days': { t768: A23_TABLET, w1024: A23_TABLET },
 	'A-07 default': { p390: A07_ROWS, t768: A07_ROWS, w1024: A07_ROWS, w1280: A07_ROWS },
 	'A-07 first run': { p390: ADMIN_PILL },
 	'A-08 GPU worker with 2 overrides': { p320: ADMIN_PILL },
