@@ -48,12 +48,12 @@ for (const rate of TV_RATES)
 			)
 				await t07.click();
 			await expect(page.locator('main.scene')).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
-			const change = page.waitForTimeout(FEATURE_AFTER_MS).then(async () => {
+			const feature = async () => {
+				await page.waitForTimeout(FEATURE_AFTER_MS);
 				const res = await host.request.put('/api/room/featured-crate', { data: { crateId } });
 				expect(res.ok(), `PUT /api/room/featured-crate: ${res.status()}`).toBe(true);
-			});
-			const failures = await tvPerf(page, { seconds: 6, rate, state: 'T-10-from-lobby', testInfo });
-			await change;
+			};
+			const failures = await tvPerf(page, { seconds: 6, rate, state: 'T-10-from-lobby', testInfo, during: feature });
 			await expect(page.locator('main.scene[data-screen="T-10"]')).toBeVisible();
 			expect(failures, failures.join('\n')).toEqual([]);
 		} finally {

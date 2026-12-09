@@ -40,9 +40,13 @@ for (const rate of TV_RATES)
 			)
 				await t07.click();
 			await expect(page.locator('main.scene')).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
-			const change = page.waitForTimeout(PICK_AFTER_MS).then(() => pick('warmup'));
-			const failures = await tvPerf(page, { seconds: 6, rate, state: 'T-09-from-lobby', testInfo });
-			await change;
+			const failures = await tvPerf(page, {
+				seconds: 6,
+				rate,
+				state: 'T-09-from-lobby',
+				testInfo,
+				during: () => page.waitForTimeout(PICK_AFTER_MS).then(() => pick('warmup'))
+			});
 			await expect(page.locator('main.scene[data-screen="T-09"]')).toBeVisible();
 			expect(failures, failures.join('\n')).toEqual([]);
 		} finally {

@@ -582,6 +582,8 @@ export interface PerfOptions {
 	frameMsP95?: number;
 	/** T-04-AT-10: fail a forced reflow too. shortcut: T-04 only, until each screen's §8 row is checked for it. */
 	forcedReflow?: boolean;
+	/** Started the moment the window opens (after the settle) and awaited before it closes: a change to time from there. */
+	during?: () => Promise<unknown>;
 }
 
 /** TVS-38: over `seconds` at `rate`× CPU, 0 long tasks, 0 frame gaps over 50 ms, median ≥ 60 fps and p5 ≥ 55 fps,
@@ -621,7 +623,7 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 			console.timeStamp('tv:perf');
 			return performance.now();
 		});
-		await page.waitForTimeout(o.seconds * 1000);
+		await Promise.all([page.waitForTimeout(o.seconds * 1000), o.during?.()]);
 	});
 	const { frames, long } = await page.evaluate(() => {
 		const w = window as unknown as { __tvFrames: number[]; __tvLong: { start: number; ms: number; who: string }[] };
