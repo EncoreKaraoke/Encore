@@ -1465,7 +1465,9 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
 - **Area list** (`HubAreas`, `areaValues`): The party, The TV, Tonight's moments and The box, as C13 rows (no Host
   group: the card is it).
   - Each row has its value and no helper (lean), but Phases' "Auto paused": who can skip, the phase, here and away,
-    the behind-the-lyrics look, the output.
+    the room's crate count, the behind-the-lyrics look, the output.
+  - The crate count is the one value the room doesn't carry: `crate-count.ts` reads `GET /api/room/crates?all=1`
+    once per `cratesRev` for both lists, C-12's own list feeds it, and it shows once known (#3528).
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
@@ -1476,7 +1478,6 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - The split view hides this list; `RoomAreas` is the list there.
 - shortcut:
   - The next step and the checklist are H-03 and H-04's (below).
-  - Crates has no count yet.
 
 ### First-run setup and Ready for tonight (H-03, H-04)
 

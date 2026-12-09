@@ -467,7 +467,6 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24 §2 names this row prototype only: the prototype locks Skip and TV look but not Turns, and the app's one " +
 		'`settings` lock covers Turns, TV look and sound together (kept, ruled simpler; #3653)'
 };
-const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
 /** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
@@ -610,7 +609,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-04 Song maker off (box)': {
 		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)',
 		// It matches at 1280 since #3518 and at 1440 too (#2161's matrix run); the nightly matrix's 1024 keeps the mark.
-		...splitKnown(SPLIT_MOMENTS_VALUES, ['w1024'])
+		...splitKnown(SPLIT_MOMENTS, ['w1024'])
 	},
 	// C-01's First run is H-03's state, with the same differences; against the lean prototype it matches from 1280.
 	'C-01 First run (H-03)': {
@@ -618,8 +617,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p320: H03_CENTRE,
 		...splitKnown(SPLIT_MOMENTS, ['w1024'])
 	},
-	// The same for C-01's and H-04's split pairs, whose split list draws its values (Crates has no count yet, as the
-	// hub's). C-01 checks 1024 and 1440 too. Since the area list shows each area's value (#3518), some states match at
+	// The same for C-01's and H-04's split pairs, whose split list draws its values, Crates' count included (#3528).
+	// C-01 checks 1024 and 1440 too. Since the area list shows each area's value (#3518), some states match at
 	// the wider splits; each pair lists the widths where it still differs.
 	...Object.fromEntries(
 		(
@@ -637,7 +636,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			k,
 			{
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
-				...splitKnown(SPLIT_MOMENTS_VALUES, at && [...at]),
+				...splitKnown(SPLIT_MOMENTS, at && [...at]),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
 				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {})
 			}
@@ -1140,7 +1139,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	...Object.fromEntries(
 		// The rest match at 130 % since #3518.
-		['Alex locked everything', "You're the host"].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
+		['Alex locked everything', "You're the host"].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS }])
 	),
 	// The 100 % marks hold at 130 %: Take host wraps at 320.
 	...Object.fromEntries(

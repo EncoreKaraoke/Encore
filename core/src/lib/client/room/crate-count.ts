@@ -1,0 +1,41 @@
+// C-01 §4's Crates row value: the room's crate count, hidden and under-3-ready ones too (`GET /api/room/crates?all=1`,
+// as C-12 lists them). Kept per `cratesRev`, so the hub and the split view share one read and C-12's own list feeds it.
+import { writable, type Readable } from 'svelte/store';
+import type { CrateSummary } from '$lib/contract';
+import { request } from '$lib/party/api';
+
+const store = writable<number | null>(null);
+/** The newest revision asked about or seen, so an older answer never replaces a newer count. */
+let latest: number | undefined;
+let have: number | undefined;
+let pending: Promise<void> | null = null;
+
+export const crateCount: Readable<number | null> = { subscribe: store.subscribe };
+
+/** C-12 read the whole list at this revision: that is the count. */
+export function crateCountSeen(rev: number | undefined, list: readonly unknown[]): void {
+	latest = have = rev;
+	pending = null;
+	store.set(list.length);
+}
+
+/** Reads the count unless it is known at `rev`. A failed read keeps the last count shown, and the next call tries again. */
+export function loadCrateCount(rev: number | undefined, f: typeof fetch = fetch): Promise<void> {
+	if (have === rev && have !== undefined) return Promise.resolve();
+	if (pending && latest === rev) return pending;
+	latest = rev;
+	const read = (pending = request<CrateSummary[]>('/api/room/crates?all=1', {}, f).then((res) => {
+		if (pending === read) pending = null;
+		if (latest !== rev || !res.ok || !Array.isArray(res.data)) return;
+		have = rev;
+		store.set(res.data.length);
+	}));
+	return read;
+}
+
+/** Leave, or another room: no count. */
+export function forgetCrateCount(): void {
+	latest = have = undefined;
+	pending = null;
+	store.set(null);
+}
