@@ -278,7 +278,7 @@
 	{@const c = control}
 	{#snippet navEnd()}
 		<span class="end">
-			{#if c.value}<span class="val">{clip(c.value)}</span>{/if}
+			{#if c.value}<span class="val fit"><span>{clip(c.value)}</span></span>{/if}
 			{#if c.badge}<Tag label={c.badge} />{/if}
 			<!-- A status tag sits at the row's end, before the chevron, as the prototype's `setrow` value. -->
 			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
@@ -439,7 +439,7 @@
 		{@render lead()}{@render text(true)}
 		{#if status === 'saving'}{@render saving()}{:else}
 			<span class="end">
-				<span class="val">{clip(c.options.find((o) => o.value === v)?.label ?? v)}</span>
+				<span class="val fit"><span>{clip(c.options.find((o) => o.value === v)?.label ?? v)}</span></span>
 				<Back class="chev" aria-hidden="true" />
 			</span>
 		{/if}
@@ -629,31 +629,46 @@
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
-	/* #4081: a row with a value stays one line at 320, as the short rows do: the value gives way first, to an
-	   ellipsis, and only a label too long for the row on its own wraps beside its icon. */
-	.setr:has(> .end > .val) {
+	/* #4081: a link or picker row with a value stays one line at 320, as the short rows do: the value gives way first,
+	   and only a label too long for the row on its own wraps beside its icon. A read-only row keeps its whole value. */
+	.setr:has(> .end > .fit) {
 		flex-wrap: nowrap;
 	}
 	/* The label never shrinks (even a fraction of a pixel wraps it) and leaves room for the chevron; a label longer
 	   than that wraps within it. */
-	.setr:has(> .end > .val) > .tx {
+	.setr:has(> .end > .fit) > .tx {
 		flex-shrink: 0;
 		max-width: calc(100% - var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs));
 	}
-	.setr:has(> .end > .val) > .tx:not(:first-child) {
+	.setr:has(> .end > .fit) > .tx:not(:first-child) {
 		max-width: calc(
 			100% - var(--enc-size-icon) - 2 * var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs)
 		);
 	}
-	.setr:has(> .end > .val) > .end {
+	.setr:has(> .end > .fit) > .end {
 		flex: 0 1 auto;
 		justify-content: flex-end;
-		/* At 320 "Name and colour" leaves the value less than a letter: it gives way to the chevron (its text is still the
-		   link's name). */
 		min-width: 0;
 	}
-	.setr > .end > .val {
+	/* The value ellipsizes down to about 4 characters; with less room it wraps out of its one-line box and the row
+	   shows the chevron alone (the text is still the link's name). The empty ::before keeps line 1 from being empty. */
+	.fit {
+		display: flex;
+		flex-wrap: wrap;
 		min-width: 0;
+		height: 1lh;
+		overflow: hidden;
+	}
+	/* Full height, so a wrapped value's line starts below the box, not at its top. */
+	.fit::before {
+		content: '';
+		height: 100%;
+	}
+	.fit > span {
+		/* About 4 letters and the ellipsis; "S…" alone reads as noise. */
+		flex: 1 1 5ch;
+		min-width: 0;
+		max-width: max-content;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

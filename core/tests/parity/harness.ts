@@ -590,7 +590,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		// The failed song's swap: the box doesn't send which song the singer picked next.
 		protoCopy: [
 			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
-			['.ck .bd > p', ', picked Wonderwall', '', 'at=late']
+			['.ck .bd > p', ', picked Wonderwall', '', 'at=late'],
+			// The pill names the missing worker, where the prototype's counts it as one to check.
+			['.spill .tx > b', '1 to check', 'No worker connected', 'dev=first']
 		],
 		// #4082: on a first run the app has no helper note, and no Needs you when its one row would repeat step 1.
 		protoDrop: ['[aria-labelledby="fr"] > p.note', '[aria-labelledby="fr"] ~ [aria-labelledby="needs"]']

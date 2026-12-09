@@ -23,7 +23,7 @@ test('?state=first: no worker connected, red; nothing is "blocked" with no worke
 	const p = pulse(b);
 	expect(p.level).toBe('no');
 	expect(p.line1).toBe('No worker connected');
-	expect(p.short).toBe('1 to check');
+	expect(p.short).toBe('No worker connected');
 	expect(badgesOf(b).workers).toBeUndefined();
 	expect(dotsOf(b).box).toBeUndefined();
 });
