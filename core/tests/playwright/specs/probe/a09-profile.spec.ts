@@ -10,6 +10,7 @@ import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { t as shared } from '$lib/copy';
+import { splitDots } from '$lib/copy/sep';
 
 const p = t.admin.profile;
 const j = t.admin.jobs;
@@ -46,7 +47,9 @@ test('A-09-AT-01, AT-02: the counts say who overrides; a new default reaches a w
 
 		await stemRow(page).click();
 		await page.getByRole('radio', { name: 'HT-Demucs FT' }).click();
-		await expect(page.getByText(p.toast.model, { exact: true })).toBeVisible();
+		// The toast's line is a DotLine (#4111): its dots are `::before`s, so its text is the items run together.
+		const toast = page.locator('[data-sonner-toast]').filter({ hasText: splitDots(p.toast.model).join('') });
+		await expect(toast).toBeVisible();
 		await expect(stemRow(page)).toContainText('HT-Demucs FT');
 
 		await page.goto('/admin/workers/a09-laptop');
