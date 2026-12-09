@@ -1,7 +1,7 @@
 <!-- T-12 Finale (screens/tv/T-12): the end of the night. "What a night", then the reel: one FinaleCard at a time, 5 s
   each from the server's `reelStartedAt`, in the server's card order, held on Thanks for singing; the pips count the
-  server's cards. A reload resumes the right card. The only motion is the incoming card's 420 ms fade (the outgoing
-  one stays under it until then); reduced motion swaps. A live room notice takes the pips' place (TVS-17). No corner
+  server's cards. A reload resumes the right card. The only motion is the 420 ms crossfade, the incoming card in as
+  the outgoing one goes; reduced motion swaps. A live room notice takes the pips' place (TVS-17). No corner
   QR, no host chip, nothing to focus (§3, §6). One timeout per card, no rAF (TVS-25). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
@@ -36,7 +36,7 @@
 		return () => clearTimeout(timer);
 	});
 
-	// The outgoing card, under the incoming one for its fade.
+	// The outgoing card, fading out under the incoming one.
 	let leaving = $state<number | null>(null);
 	let shown: number | undefined;
 	$effect(() => {
@@ -106,9 +106,15 @@
 		place-items: center;
 		inline-size: 100%;
 	}
+	/* A crossfade (§10): the outgoing card fades out over the same 420 ms, so a taller one never pops off at the end. */
 	@media (prefers-reduced-motion: no-preference) {
 		.slot[data-in] {
 			animation: card-in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
+		}
+		/* At rest it is already gone, so the frame between the fade's end and its removal shows nothing. */
+		.slot[data-leaving] {
+			opacity: 0;
+			animation: card-out var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
 		}
 	}
 	@keyframes card-in {
@@ -117,6 +123,14 @@
 		}
 		to {
 			opacity: 1;
+		}
+	}
+	@keyframes card-out {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
 		}
 	}
 	.foot {
