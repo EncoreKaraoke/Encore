@@ -129,6 +129,30 @@ test('a published line change reads the settings rows and the rooms row once eac
 		expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 1 });
 });
 
+test("a publish whose sink moves One more song's turn reads the moved turn, not the kept row", () => {
+	const app = getApp();
+	const id = app.activeRoomId;
+	const [a] = app.singers.listPublic(id);
+	// The turn One more song names has left the line, so the sink's `settleEndAfter` moves it to the waiting q2.
+	app.rooms.setEndAfter(id, { turnId: 'gone', bySingerId: a.id, at: 1 });
+	const endAfter = app.rooms.endAfter.bind(app.rooms);
+	const seen: (string | undefined)[] = [];
+	app.rooms.endAfter = (room) => {
+		const v = endAfter(room);
+		seen.push(v?.turnId);
+		return v;
+	};
+	try {
+		app.publish(roomSyncOf(app));
+	} finally {
+		app.rooms.endAfter = endAfter;
+	}
+	expect(seen[0]).toBe('gone');
+	expect(seen.slice(1).length).toBeGreaterThan(0);
+	expect(new Set(seen.slice(1))).toEqual(new Set(['q2']));
+	app.rooms.setEndAfter(id, null);
+});
+
 test('an awaited scope keeps nothing past its first await: a write made meanwhile is read back', async () => {
 	const app = getApp();
 	const id = app.activeRoomId;
