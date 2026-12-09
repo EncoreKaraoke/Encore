@@ -56,8 +56,8 @@ test('a TV opened at localhost advertises the home-network address, and A-14 off
 
 	for (const host of ['localhost', '127.0.0.1']) {
 		const { ctx, tv, frames } = await openNextTv(browser, world, `http://${host}:${port}`);
-		// The new TV prints the address phones type with its scheme, `http://`, where the old TV dropped it.
-		await expect.soft(tv.locator('[data-screen="T-01"]')).toContainText(t.tv.t01.address(`http://${lan}`).join(''));
+		// The TV prints the address as people type it, with no scheme (DL-BLD-87, #3860); the QR's URL keeps it.
+		await expect.soft(tv.locator('[data-screen="T-01"]')).toContainText(t.tv.t01.address(lan).join(''));
 		await expect.poll(() => frames.join('')).toContain(`"joinUrl":"http://${lan}/join/${world.code}"`);
 		await shot(tv, `tv-attract-${host}-1920`);
 		await ctx.close();

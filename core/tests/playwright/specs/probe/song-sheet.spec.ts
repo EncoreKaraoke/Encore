@@ -11,6 +11,8 @@ import { setBigText } from '../../../parity/quality';
 
 const SHELF = '[data-shelf="ready-tonight"]';
 const SHEET = '[data-region="song-sheet"]';
+/** The foot's place line is a DotLine (#4219): its dots are CSS, so the items are read one by one. */
+const WHEN = `${SHEET} [data-region="sheet-foot"] .when .it`;
 
 async function discover(world: World, name: string) {
 	const worker = await startFakeWorker(world);
@@ -65,7 +67,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(SHEET)).toBeVisible({ timeout: 10_000 });
 		await expect(page).toHaveURL(/\/song\/[^/]+$/);
 		await expect(page.getByRole('heading', { name: title })).toBeFocused();
-		await expect(page.locator(`${SHEET} [data-region="sheet-foot"]`)).toContainText("You'd be 1st · about");
+		await expect(page.locator(WHEN)).toHaveText(["You'd be 1st", /^about \d+ min$/]);
 		await page.goBack();
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await expect(page).toHaveURL(/:\d+\/$/);
@@ -152,7 +154,7 @@ test.describe('previewed', () => {
 		await otherOpen(page).click();
 		const foot = page.locator(`${SHEET} [data-region="sheet-foot"]`);
 		await expect(foot.getByRole('button', { name: 'See it in the line' })).toBeVisible({ timeout: 10_000 });
-		await expect(foot).toContainText(/Your next turn\s· \d+(st|nd|rd|th)\s· about \d+ min/);
+		await expect(page.locator(WHEN)).toHaveText(['Your next turn', /^\d+(st|nd|rd|th)$/, /^about \d+ min$/]);
 		await foot.getByRole('button', { name: 'See it in the line' }).click();
 		await expect(page).toHaveURL(/\/line$/);
 		await expect(page.locator(SHEET)).toHaveCount(0);
