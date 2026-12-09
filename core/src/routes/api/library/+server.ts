@@ -23,11 +23,12 @@ export const GET: RequestHandler = async ({ url, request, cookies }) => {
 	// The hub validates adds against the runtime catalog, so anything offered for one-tap re-queue must be resolvable there; re-seeding keeps this endpoint honest if a row was written by another path.
 	hydrateMediaCatalog(library, app.mediaById);
 
-	// A song's descriptive tags, so the library row can show what a song IS ("acoustic", "80s") without a second round-trip. Kept as a mediaId → string[] map alongside `library` rather than folded into each Media: tags live in their own table, written by a separate path (`setTags(id, 'tag', …)` in app.ts), and a map is also what the tag filter needs — "which songs carry tag X" cheaply, which a per-row array doesn't give. `tagsOf` defaults to the 'genre' kind, so 'tag' is passed explicitly — that's the kind the sidecar write path populates. A song with no tags is simply absent from the map.
+	// A song's descriptive tags, so the library row can show what a song IS ("acoustic", "80s") without a second round-trip. Kept as a mediaId → string[] map alongside `library` rather than folded into each Media: tags live in their own table, written by a separate path (`setTags(id, 'tag', …)` in app.ts), and a map is also what the tag filter needs — "which songs carry tag X" cheaply, which a per-row array doesn't give. The 'tag' kind is the one the sidecar write path populates. Read in one query, not one per song: every phone refetches this. A song with no tags is simply absent from the map.
+	const tagged = app.media.tagsByMedia('tag');
 	const tags: Record<string, string[]> = {};
 	for (const m of library) {
-		const t = app.media.tagsOf(m.id, 'tag');
-		if (t.length) tags[m.id] = t;
+		const t = tagged.get(m.id);
+		if (t) tags[m.id] = t;
 	}
 
 	// Processing state is runtime, not durable — read it from the live catalog + job ledger.
