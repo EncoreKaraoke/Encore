@@ -293,13 +293,37 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 	expect(row.anims, 'the same pair through the row').toHaveLength(2);
 	// The fake animation never moves on its own, so every check finds it behind: each one past 50 ms corrects it.
 	const writes = wipe!.writes;
+	const rates = () => row.anims.map((a) => (a as { playbackRate?: number }).playbackRate ?? 1);
 	clock.pos = 2.5 + 0.03;
 	tick();
 	expect(wipe!.writes, '30 ms of drift is left alone').toBe(writes);
+	expect(rates()).toEqual([1, 1]);
+	// #4331: 120 ms eases back over EASE_MS (1.4×, 6.7 ms a frame ahead of the clock), never a 120 ms jump.
 	clock.pos = 2.5 + 0.12;
 	tick();
-	expect(wipe!.writes, '120 ms is corrected in one check').toBe(writes + 1);
+	expect(wipe!.writes, 'no jump under JUMP_MS').toBe(writes);
+	expect(rates()).toEqual([1.4, 1.4]);
+	// Back within a few ms of the clock, it runs at 1 again.
+	wipe!.currentTime = fill!.currentTime = 1618;
+	tick();
+	expect(rates()).toEqual([1, 1]);
+	// A seek's gap jumps, at 1.
+	wipe!.currentTime = fill!.currentTime = 1000;
+	const seeked = wipe!.writes;
+	tick();
+	expect(wipe!.writes, '620 ms is a seek: one jump').toBe(seeked + 1);
 	expect(wipe!.currentTime).toBeCloseTo(1620);
+	// A resync (each room update) within a frame of the clock leaves it be; one 30 ms off eases.
+	wipe!.currentTime = fill!.currentTime = 1610;
+	const resynced = wipe!.writes;
+	engine.resync();
+	expect([wipe!.writes, ...rates()]).toEqual([resynced, 1, 1]);
+	wipe!.currentTime = fill!.currentTime = 1590;
+	engine.resync();
+	expect(wipe!.writes, 'no jump').toBe(resynced + 1);
+	expect(rates()).toEqual([1.1, 1.1]);
+	wipe!.currentTime = fill!.currentTime = 1620;
+	tick();
 
 	clock.playing = false;
 	tick();

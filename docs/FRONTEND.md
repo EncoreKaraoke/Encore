@@ -3245,8 +3245,11 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 - **The clock (TV-22, TV-23):** one `frame.ts` callback at 10 fps reads `clock.songSec()`. It moves `onLine` at most
   once per line, the moment a line's last word ends (in a gap the next line is current), so a sung line never rests
   on show. It corrects an animation only past 50 ms of drift. Pause and play pause and play the same animations;
-  `resync()` (a seek or a key change) puts every pair back on the clock. Nothing runs per word: no class, attribute
-  or custom-property write while a line plays.
+  `resync()` (a seek or a key change, so each room update) puts every pair back on the clock. A playing wipe never
+  jumps for it (#4331): within a frame (`FRAME_MS`) it is left alone, and under `JUMP_MS` (250 ms) it eases back by
+  its `playbackRate` over `EASE_MS`, under 14 ms a frame off the clock's pace. Only a seek's gap, a new pair or a
+  stopped one is set where the clock is. Nothing runs per word: no class, attribute or custom-property write while a
+  line plays.
 - **Parts and the countdown (TV-24, TV-25):** a duet's lines take the document's parts when every line has one, else
   party.js's pattern (`DEFAULT_PARTS`, as `parts()` reads it). `onCount` hears the seconds to the next line, at most
   once a second.

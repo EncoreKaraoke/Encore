@@ -45,6 +45,7 @@ const pairs = (page: Page, lineStart: number) =>
 			return anims.map((a) => ({
 				off: Math.abs(Number(a.currentTime) - want),
 				state: a.playState,
+				rate: a.playbackRate,
 				timing: (a.effect as KeyframeEffect).getTiming(),
 				offsets: (a.effect as KeyframeEffect).getKeyframes().map((k) => k.computedOffset)
 			}));
@@ -148,18 +149,47 @@ test('TV-68: while a line plays, the lyric stack sees no mutation and no custom-
 	expect(seen).toEqual({ mutations: 0, props: 0 });
 });
 
-test('TV-22: 120 ms of drift is corrected within one check; 30 ms is left alone', async ({ page }) => {
+test('TV-22, #4331: 30 ms of drift is left alone; 120 ms eases back, never moving the wipe a frame off its pace', async ({
+	page
+}) => {
 	await open(page);
 	await seek(page, 5);
 	await page.waitForTimeout(300);
 	await clock(page, (c) => c.drift(30));
 	await page.waitForTimeout(350);
-	let rows = await pairs(page, 4.5);
+	const rows = await pairs(page, 4.5);
 	expect(rows[0]![0]!.off).toBeGreaterThan(15);
 	await clock(page, (c) => c.drift(120));
-	await page.waitForTimeout(250);
-	rows = await pairs(page, 4.5);
-	expect(rows.flat().every((a) => a.off < 50)).toBe(true);
+	// Every frame for 1 s, the lit wipe's step against the frame's: a jump would show as a step of its whole gap.
+	const worst = await page.evaluate(
+		() =>
+			new Promise<number>((done) => {
+				const lit = () =>
+					[...document.querySelectorAll('[data-case="live"] .ly[data-role="cur"]:not(.instrumental) .ly-wipe')]
+						.flatMap((el) => el.getAnimations())
+						.find((a) => a.playState === 'running');
+				let last: { a: Animation; ts: number; t: number } | null = null;
+				let worst = 0;
+				const end = performance.now() + 1000;
+				const tick = (ts: number) => {
+					const a = lit();
+					const t = Number(a?.currentTime);
+					if (a && last?.a === a) worst = Math.max(worst, Math.abs(t - last.t - (ts - last.ts)));
+					last = a ? { a, ts, t } : null;
+					if (ts < end) requestAnimationFrame(tick);
+					else done(worst);
+				};
+				requestAnimationFrame(tick);
+			})
+	);
+	expect(worst, 'the largest step off the frame, ms').toBeLessThan(17);
+	// Back on the clock, at 1 again (a third of the gap closes per check, so about a second; slower on a loaded host).
+	await expect
+		.poll(async () => {
+			const lit = (await pairs(page, 4.5)).flat().filter((a) => a.state === 'running');
+			return lit.length > 0 && lit.every((a) => a.off < 20 && a.rate === 1);
+		})
+		.toBe(true);
 });
 
 test('TV-22: pause pauses the pair; play resumes it from the clock, the same animations', async ({ page }) => {

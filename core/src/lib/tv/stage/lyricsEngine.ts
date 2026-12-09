@@ -39,6 +39,12 @@ export function rowCap(duet: boolean, fontScale = 1, look = 1): number {
 export const HOLD_SEC = 0.5;
 /** TV-22: drift below this is left alone. */
 export const DRIFT_MS = 50;
+/** #4331: a resync (each room update) leaves a wipe within a frame of the clock where it is. */
+export const FRAME_MS = 17;
+/** #4331: a wipe this far off or more is a seek, and jumps; a nearer one eases to the clock (`easeRate`). */
+export const JUMP_MS = 250;
+/** #4331: an eased wipe closes its gap over this long, so it gains or loses under a frame per frame. */
+export const EASE_MS = 300;
 /** TV-22: how often the loop reads the clock (read-only, never per word). */
 export const CHECK_FPS = 10;
 /** TVS-44's mark: navigation start to the page's first lit wipe playing (a `performance` mark, once per page). */
@@ -163,6 +169,13 @@ export function instrumentalSec(lines: readonly Pick<BuiltLine, 'start' | 'end'>
 /** TV-22: is the animation far enough from the clock to correct? */
 export const drifted = (animMs: number, clockMs: number): boolean => Math.abs(animMs - clockMs) > DRIFT_MS;
 
+/** #4331: the rate that brings a wipe `animMs` to the clock's `clockMs` over `EASE_MS`, in place of a jump: under
+ *  `JUMP_MS` off, it moves under 14 ms a frame more or less than the clock. 1 once it is within a few ms. */
+export function easeRate(animMs: number, clockMs: number): number {
+	const off = clockMs - animMs;
+	return Math.abs(off) < 4 ? 1 : 1 + off / EASE_MS;
+}
+
 /** A word's left and right edge in its row, in px from the row's left. */
 export interface WordEdge {
 	left: number;
@@ -230,6 +243,8 @@ interface Pair {
 	els: [HTMLElement, HTMLElement];
 	/** Held (`hold`): no animation, the row drawn where it stopped by inline style. */
 	still: boolean;
+	/** #4331: running off 1 to ease back to the clock (`sync`). */
+	easing: boolean;
 }
 
 export interface RowParts {
@@ -296,14 +311,26 @@ export function createLyricsEngine(o: {
 	/** Where a row's animations should be now: ms since the row's start. */
 	const rowMs = (p: Pair, pos: number) => (pos - p.row.start) * 1000;
 
-	function sync(p: Pair, pos: number, force: boolean): void {
+	const rate = (p: Pair, r: number) => {
+		for (const a of p.anims!) a.playbackRate = r;
+		p.easing = r !== 1;
+	};
+
+	/** Puts a pair on the clock. `place` (a new pair, or one the clock stopped) is set where the clock is. A running one
+	 *  never jumps for a resync or drift (#4331): within a frame it is left alone, under `JUMP_MS` it eases back, and
+	 *  only a seek's gap jumps it. */
+	function sync(p: Pair, pos: number, place: boolean, resync: boolean): void {
 		if (!p.anims) return;
 		// Past its last word a row holds at its end, wiped through (`arm`).
 		const want = Math.min(rowMs(p, pos), (p.row.end - p.row.start) * 1000);
 		const [wipe, fill] = p.anims;
 		const have = Number(wipe.currentTime ?? 0);
-		if (!force) noteDrift(have - want);
-		if (force || drifted(have, want)) wipe.currentTime = fill.currentTime = want;
+		if (!place && !resync) noteDrift(have - want);
+		const off = Math.abs(have - want);
+		if (place || off >= JUMP_MS) {
+			if (p.easing) rate(p, 1);
+			wipe.currentTime = fill.currentTime = want;
+		} else if (p.easing || off > (resync ? FRAME_MS : DRIFT_MS)) rate(p, easeRate(have, want));
 	}
 
 	function check(): void {
@@ -367,6 +394,7 @@ export function createLyricsEngine(o: {
 			if (p.anims) drop.push(...p.anims);
 			p.anims = null;
 			p.running = false;
+			p.easing = false;
 			return;
 		}
 		const made = !p.anims;
@@ -376,7 +404,8 @@ export function createLyricsEngine(o: {
 		const flip = made || changed || run !== p.running;
 		if (flip) for (const a of p.anims) a[run ? 'play' : 'pause']();
 		p.running = run;
-		sync(p, pos, flip);
+		// A stopped pair is placed exactly: there is no motion to ease it with.
+		sync(p, pos, made || (!run && (flip || p.easing)), flip);
 		// TVS-44: the page's first lit wipe playing, once, as a mark the perf and first-lyric checks read.
 		if (run && !marked) {
 			marked = true;
@@ -399,6 +428,7 @@ export function createLyricsEngine(o: {
 		for (const a of p.anims) a.cancel();
 		p.anims = null;
 		p.running = false;
+		p.easing = false;
 		p.still = true;
 	}
 
@@ -430,7 +460,17 @@ export function createLyricsEngine(o: {
 					fill: 'backwards'
 				};
 				const make = (): [Animation, Animation] => [el.wipe.animate(kf.wipe, opts), el.fill.animate(kf.fill, opts)];
-				pair = { line, row: timing, index, make, anims: null, running: false, els: [el.wipe, el.fill], still: false };
+				pair = {
+					line,
+					row: timing,
+					index,
+					make,
+					anims: null,
+					running: false,
+					els: [el.wipe, el.fill],
+					still: false,
+					easing: false
+				};
 				pairs.add(pair);
 				// Not yet lit, it has no pair to drop.
 				arm(pair, o.clock.songSec(), true, []);
@@ -455,7 +495,8 @@ export function createLyricsEngine(o: {
 			check();
 			return lines;
 		},
-		/** TV-22: a seek or a key change: every pair goes to the clock at once. */
+		/** TV-22: a seek or a key change (and so each room update): every pair goes back to the clock, a seek's at once and
+		 *  a near one eased (#4331). */
 		resync(): void {
 			running = null;
 			check();
