@@ -21,7 +21,7 @@ import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
 import { openSheet } from './history.svelte';
-import { noteBuild } from './build-reload';
+import { noteBuild, opsSettled } from './build-reload';
 import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
 import { askedToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
@@ -76,6 +76,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		onFrame: (f) => {
 			if (inviteAnswerToast(f, nameOf, askSomeoneElse) || askedToast(f, nameOf) || phasePromptEvent(f)) return;
 			void queue?.onFrame(f);
+			opsSettled();
 		},
 		onSnapshot: () => {
 			// #996: a snapshot that LOST this tab's singer is a session another tab (or the server) ended: AR-31's guard,
@@ -101,7 +102,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
-		onDrop: () => queue?.dropped(),
+		onDrop: () => (queue?.dropped(), opsSettled()),
 		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
 	});
 	queue ??= new OpQueue({
