@@ -290,8 +290,9 @@
 		clearTimeout(toneEnd);
 		toneEnd = setTimeout(() => (tone = false), sec * 1000);
 	}
+	// Rings once the chunk is in, so a chunk that lands late (or on `retryScreens`'s retry) still rings T-08's entry.
 	$effect(() => {
-		if (screen === 'T-08') untrack(() => void ring());
+		if (screen === 'T-08' && screens.in) untrack(() => void ring());
 	});
 	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's). A song's
 	// `ended` or `failed` is said once, by its element, and stays pending until the room moves off its song: a socket
