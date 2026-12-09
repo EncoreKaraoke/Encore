@@ -26,6 +26,8 @@ const STATES = [
 	'then-again',
 	'then-again-duet',
 	'then-again-soon',
+	'host',
+	'host-gives-way',
 	'last-song',
 	'words-only',
 	'words-duet'
@@ -85,7 +87,8 @@ function findings(page: Page) {
 				const el = n.parentElement!;
 				if (!n.textContent?.trim() || el.closest('[aria-hidden="true"]')) continue;
 				const s = getComputedStyle(el);
-				if (s.display === 'none' || s.visibility === 'hidden' || el.closest('[data-fit="hidden"]')) continue;
+				// A fit's `hidden` box (the band's host chip giving way, #4303) is not on screen either.
+				if (s.display === 'none' || s.visibility === 'hidden' || el.closest('[data-fit="hidden"], [hidden]')) continue;
 				const range = document.createRange();
 				range.selectNodeContents(n);
 				// An ellipsised box shows only its own box; the cut text is not on screen.
@@ -346,6 +349,11 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
 	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Next up');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
+	// #4303 (T-04 §4, R4C-26): the host chip sits before the join mark, and gives way to a Next up title cut under 8 em.
+	await expect(s('host').locator('[data-band-host]')).toBeVisible();
+	await expect(s('host').locator('[data-band-host]')).toContainText('Sam');
+	await expect(s('host-gives-way').locator('[data-band-host]')).toBeHidden();
+	await expect(s('singing').locator('[data-band-host]')).toHaveCount(0);
 	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');
 	await expect(s('singing').locator('.join')).toContainText('PINE 42');

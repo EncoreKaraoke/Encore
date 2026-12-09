@@ -6,7 +6,8 @@
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import type { Phase, ReactionBurst, TvLyricsSettings, TvOnScreenSettings } from '$lib/contract';
-	import type { NowView, TvNoticeView, TvTurnView } from '$lib/party/types';
+	import type { NowView, PersonView, TvNoticeView, TvTurnView } from '$lib/party/types';
+	import type { RoomControl } from '$lib/contract/roles';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
 	import TopBand from './TopBand.svelte';
@@ -32,6 +33,8 @@
 		notices = [],
 		nextUp = null,
 		lastCall = false,
+		host = null,
+		locks = [],
 		phase,
 		slow = false,
 		reconnecting = false,
@@ -58,6 +61,9 @@
 		notices?: TvNoticeView[];
 		nextUp?: TvTurnView | null;
 		lastCall?: boolean;
+		/** The room's host, for the bottom band's host chip (T-04 §4); none when there's no host. */
+		host?: PersonView | null;
+		locks?: RoomControl[];
 		phase: Phase;
 		slow?: boolean;
 		reconnecting?: boolean;
@@ -311,6 +317,8 @@
 			nextUp={nextUp}
 			again={!!nextUp && onStage.some((id) => id === nextUp.singer.id || id === nextUp.partner?.id)}
 			lastCall={lastCall}
+			host={host}
+			locks={locks}
 			phase={phase}
 			slow={slow}
 			reconnecting={reconnecting}

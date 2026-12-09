@@ -293,6 +293,8 @@
 			nextUp={nextUp}
 			notices={notices}
 			lastCall={tv.room.lastCall}
+			host={views.host}
+			locks={tv.here.host?.locks ?? []}
 			phase={tv.room.phase}
 			room={room}
 			engine={engine}

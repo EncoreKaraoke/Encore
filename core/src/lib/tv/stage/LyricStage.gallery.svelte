@@ -32,6 +32,7 @@
 	const jo = person('p-jo', 'Jo', 3);
 	const priya = person('p-priya', 'Priya', 5);
 	const sam = person('p-sam', 'Sam', 8);
+	const bart = person('p-bart', 'Bartholomew', 4);
 
 	const song = (id: string, title: string, artist: string, durationSec: number): SongView => ({
 		id,
@@ -219,6 +220,31 @@
 			props: { ...base, nextUp: { ...next, partner: theo }, onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' } }
 		},
 		{ name: 'then-again-soon', props: { ...base, nextUp: { ...next, singer: theo }, now: now({ positionSec: 207 }) } },
+		// #4303: the host chip before the join mark (padlock with a lock), and giving way to a long Next up title.
+		{
+			name: 'host',
+			props: {
+				...base,
+				host: sam,
+				locks: ['skip'],
+				nextUp: { ...next, song: { ...next.song, title: 'Jolene' } },
+				onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' }
+			}
+		},
+		{
+			name: 'host-gives-way',
+			props: {
+				...base,
+				host: bart,
+				locks: ['skip'],
+				nextUp: {
+					...next,
+					partner: priya,
+					song: { ...queen, title: 'I Want to Know What Love Is (Live at the Royal Albert Hall)' }
+				},
+				onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' }
+			}
+		},
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },
 		{ name: 'words-duet', props: { ...base, variant: 'words', now: now({ partner: sam }), lines: duet, current: 2 } }

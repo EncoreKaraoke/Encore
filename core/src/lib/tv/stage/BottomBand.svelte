@@ -10,6 +10,10 @@
 	import type { TvTurnView } from '$lib/party/types';
 	import LyricJoin from './LyricJoin.svelte';
 	import TvChip from '../chips/TvChip.svelte';
+	import HostChip from '../notices/HostChip.svelte';
+	import type { PersonView } from '$lib/party/types';
+	import type { RoomControl } from '$lib/contract/roles';
+	import { afterReads, setHidden, watchFit } from '../fit';
 	import type { StageRoom } from './types';
 	import type { TvOnScreenSettings } from '$lib/contract';
 	import { joinShow, ON_SCREEN_DEFAULT } from '../on-screen';
@@ -23,6 +27,8 @@
 		nextUp,
 		again = false,
 		lastCall,
+		host = null,
+		locks = [],
 		phase,
 		slow = false,
 		reconnecting = false,
@@ -38,6 +44,9 @@
 		/** T-04 `nextUp.again`: the next turn is the singer on stage now, so the label is "Then again" (#4304). */
 		again?: boolean;
 		lastCall: boolean;
+		/** T-04 §4 (TVS-20): the host chip before the join mark, padlock only (R4C-24). */
+		host?: PersonView | null;
+		locks?: RoomControl[];
 		phase: Phase;
 		slow?: boolean;
 		reconnecting?: boolean;
@@ -58,6 +67,24 @@
 	const fraction = $derived(of(position));
 	const late = $derived(!clock && length - position <= 20);
 	const soon = $derived(late && nextUp !== null);
+
+	// R4C-26 (tv.js paintHost): the host chip gives way when Next up's title would get under 8 em and is cut. It is
+	// read after layout off watchFit's batch, so no pass forces a layout inside rAF (TVS-38).
+	let hostSlot: HTMLElement | undefined = $state();
+	$effect(() => {
+		const slot = hostSlot;
+		void [nextUp?.id, nextUp?.song.title, host?.id, locks.length, onScreen.next];
+		if (!slot) return;
+		const w = watchFit(slot, () => {
+			setHidden(slot, false);
+			const title = pill?.querySelector<HTMLElement>('.song-copy[data-look="next"]');
+			if (!title) return;
+			const em = parseFloat(getComputedStyle(title).fontSize);
+			const cut = title.clientWidth < em * 8 && title.scrollWidth > title.clientWidth;
+			afterReads(() => setHidden(slot, cut));
+		});
+		return w.stop;
+	});
 
 	// TV-69: one linear WAAPI scaleX per segment, from where the song is to 1 over the time left; no transition and
 	// no per-second write.
@@ -195,6 +222,9 @@
 				<i></i><i></i><i></i><i></i>
 			</span>
 		{/if}
+		{#if host}
+			<span class="host" bind:this={hostSlot} data-band-host><HostChip host={host} locks={locks} /></span>
+		{/if}
 		<LyricJoin room={room} show={joinShow(onScreen, true)} />
 	</div>
 </footer>
@@ -295,6 +325,9 @@
 	}
 	.gap {
 		margin: 0 auto 0 0;
+	}
+	.host {
+		flex: none;
 	}
 	/* A sentence folds to two lines at 1.3 rather than lose its end (TV-01: fold, never clip). */
 	.sentence {
