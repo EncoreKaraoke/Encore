@@ -21,10 +21,14 @@ export function nightsCountLabel(cached: { singer: string; count: number } | nul
 
 /** GET /api/me/nights: the list for G-33 and the count for G-29, with the phone's zone so the server writes the dates
  *  in it (`encore_tz`, #4016). Null on any failure, with no error state (G-29 §5): the cache is left as it was. */
-export async function loadNights(singer: string | undefined, f: typeof fetch = fetch): Promise<MeNights | null> {
+export async function loadNights(
+	singer: string | undefined,
+	f: typeof fetch = fetch,
+	signal?: AbortSignal
+): Promise<MeNights | null> {
 	if (!singer) return null;
 	asking = singer;
-	const res = await request<MeNights>(`/api/me/nights?tz=${encodeURIComponent(phoneZone())}`, {}, f);
+	const res = await request<MeNights>(`/api/me/nights?tz=${encodeURIComponent(phoneZone())}`, { signal }, f);
 	if (!res.ok || typeof res.data?.count !== 'number') return null;
 	if (asking === singer) store.set({ singer, count: res.data.count });
 	return res.data;
@@ -40,7 +44,8 @@ export function nightsDeleted(singer: string): void {
 let keepSeq = 0;
 let keepSlot: Promise<void> = Promise.resolve();
 let burstRefused = false;
-/** A Keep `PUT` that has not answered by then counts as refused (`network`), so one hang can't hold later taps. */
+/** A Keep `PUT` that has not answered by then counts as refused (`network`), and its list read as failed, so one hang
+ *  can't hold later taps (#4095). */
 const KEEP_PUT_TIMEOUT_MS = 10_000;
 
 /** No one is joined (Leave, or another singer on this phone): keep nothing, a refusal included (#4054). */
@@ -69,16 +74,19 @@ export async function saveKeep(
 	keepSlot = new Promise((done) => (settled = done));
 	await before;
 	try {
-		const res = await request<{ keep: boolean }>(
+		const sent = await request<{ keep: boolean }>(
 			'/api/me/nights/keep',
 			{ method: 'PUT', body: JSON.stringify({ keep }), signal: AbortSignal.timeout(timeoutMs) },
 			f
 		);
+		// A 200 without a boolean `keep` says nothing about what the server holds: a refusal (#4095).
+		const res: typeof sent =
+			sent.ok && typeof sent.data?.keep !== 'boolean' ? { ok: false, code: 'internal', retryable: true } : sent;
 		if (!res.ok) burstRefused = true;
 		if (seq !== keepSeq) return null;
 		if (burstRefused) {
 			burstRefused = false;
-			const truth = await loadNights(singer, f);
+			const truth = await loadNights(singer, f, AbortSignal.timeout(timeoutMs));
 			if (seq !== keepSeq) return null;
 			if (!res.ok) throw { ...res, truth };
 			return truth ?? { ...shown, keep: res.data.keep };
@@ -90,7 +98,7 @@ export async function saveKeep(
 			if (singer) store.set({ singer, count: 0 });
 			return { ...shown, keep: false };
 		}
-		const list = await loadNights(singer, f);
+		const list = await loadNights(singer, f, AbortSignal.timeout(timeoutMs));
 		return seq === keepSeq ? (list ?? { ...shown, keep: true }) : null;
 	} finally {
 		settled();
