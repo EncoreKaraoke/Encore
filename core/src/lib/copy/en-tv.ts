@@ -228,10 +228,11 @@ export const t = {
 			lastSongTitle: 'The last song',
 			// The first part is bold.
 			warmCard: ['Come on in.', ' Pick an easy one.'] as const,
-			// An empty line counts nothing: "0 songs left" is no news (#4078).
+			// An empty line counts nothing: "0 songs left" is no news (#4078). At last call the "New songs on hold" line
+			// under the card says there are no new songs.
 			late: {
 				coming: (n: number) => ['One more?', ` Last call soon.${songsLeft(n)}`] as const,
-				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
+				lastCall: (n: number) => ['One more?', songsLeft(n)] as const
 			},
 			openDuet: {
 				title: 'Open: anyone?',

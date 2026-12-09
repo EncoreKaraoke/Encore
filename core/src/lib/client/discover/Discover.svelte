@@ -36,7 +36,6 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
-	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import More from '$lib/components/enc/icons/More.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
@@ -357,13 +356,9 @@
 						</section>
 					{/if}
 
-					<!-- #4083: with no shelf and no crate to show, the Save tip names a song nobody can see; a control leads on. -->
-					{#if blocks.length === 0}
-						<span class="empty" data-region="discover-empty"
-							><Button size="tap" onclick={() => void goto(resolve('/search'))}><Search />{t.line.findSong}</Button
-							></span
-						>
-					{:else if isFirstTimer(loaded)}
+					<!-- #4083: with no shelf and no crate to show, the Save tip names a song nobody can see; the search field
+					  leads on. -->
+					{#if blocks.length > 0 && isFirstTimer(loaded)}
 						<p class="hint" data-region="discover-hint">
 							<Heart aria-hidden="true" /><span>{d.hintLead}<b>{t.song.saveTo}</b>{d.hintEnd}</span>
 						</p>
@@ -668,9 +663,6 @@
 	.playlists span {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-	}
-	.empty {
-		display: flex;
 	}
 	.hint {
 		display: flex;
