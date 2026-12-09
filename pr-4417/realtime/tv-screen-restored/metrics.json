@@ -1,0 +1,225 @@
+{
+  "scenario": "tv-screen-restored",
+  "what": "A copy screen 1920x1080 on T-15, taken out: the host lets it back in from Room > Screens; within 1 s it leaves T-15 for the room's scene, with no reload",
+  "capturedAt": "2026-12-09T12:04:48.508Z",
+  "stepMs": 33,
+  "scale": 0.5,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-power-down",
+      "target": "main.scene",
+      "durationMs": 240,
+      "delayMs": 0,
+      "endTimeMs": 240,
+      "easing": "steps(1)",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "opacity",
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-flicker-on",
+      "target": "main.scene",
+      "durationMs": 1200,
+      "delayMs": 0,
+      "endTimeMs": 1200,
+      "easing": "steps(1)",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "svelte-1qhhnlv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 1200,
+  "seekFrames": 39,
+  "seekObserved": {
+    "screen": "T-02",
+    "body": null,
+    "running": 0
+  },
+  "subject": {
+    "selector": "main.scene:not([data-screen=\"T-15\"])",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-power-down",
+        "target": "main.scene",
+        "durationMs": 240,
+        "delayMs": 0,
+        "endTimeMs": 240,
+        "easing": "steps(1)",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "opacity",
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-flicker-on",
+        "target": "main.scene",
+        "durationMs": 1200,
+        "delayMs": 0,
+        "endTimeMs": 1200,
+        "easing": "steps(1)",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "svelte-1qhhnlv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "observed": {
+      "screen": "T-02",
+      "body": null,
+      "running": 2
+    },
+    "droppedFrames": {
+      "median": 9,
+      "min": 3,
+      "max": 10
+    },
+    "longAnimationFrames": {
+      "median": 4,
+      "min": 2,
+      "max": 4
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 33.3,
+      "min": 33.3,
+      "max": 33.4
+    },
+    "frameIntervalP95Ms": {
+      "median": 66.7,
+      "min": 50.1,
+      "max": 83.4
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 11,
+    "observed": {
+      "screen": "T-02",
+      "body": null,
+      "running": 0
+    }
+  },
+  "realtime": {
+    "realtime": {
+      "throttle": 6,
+      "throttleRatio": 2.5,
+      "stall": null,
+      "windowMs": 3000,
+      "sampledFrames": 76,
+      "screencastFrames": 65,
+      "droppedFrames": 7,
+      "rafIntervals": 75,
+      "overlap": {
+        "frames": 0,
+        "eachFrames": 0,
+        "avoidFrames": 0,
+        "worstPx": 0,
+        "first": []
+      },
+      "hiddenOverlap": 0,
+      "minGapPx": null,
+      "blankFrames": 0,
+      "firstFrameMs": {
+        "worst": null,
+        "each": []
+      },
+      "travelPx": {
+        "max": 0,
+        "each": [
+          {
+            "id": "#1",
+            "px": 0
+          }
+        ]
+      },
+      "line": "realtime 6×        overlap 0 frames · min gap — px · blank 0 · dropped 7/75 · first frame —",
+      "gif": {
+        "frames": 31,
+        "merged": 3,
+        "halved": true
+      }
+    }
+  },
+  "timingsMs": {
+    "seekMs": 26214,
+    "encodeMs": 5380,
+    "liveMs": 49890,
+    "reducedMs": 16547,
+    "reducedEncodeMs": 791,
+    "realtimeMs": 18776,
+    "realtimeEncodeMs": 6095
+  },
+  "files": {
+    "clip.gif": 1310426,
+    "clip-slow4x.gif": 1310426,
+    "filmstrip.png": 454552,
+    "filmstrip-reduced.png": 150728,
+    "realtime.gif": 845757,
+    "filmstrip-realtime.png": 311789
+  }
+}
