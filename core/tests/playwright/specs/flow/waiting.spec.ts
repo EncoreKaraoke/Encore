@@ -144,6 +144,25 @@ for (const text of [100, 130] as const)
 					});
 		});
 
+// #4452: the fit keeps room for the "+{n} more" line's real height only, so on a 390 phone at 100 % packed keeps two
+// rows with the coach mark up, and the actions stay where they are pinned.
+test('G-22 #4452: at 390 × 100 % packed shows two rows and "+6 more", the actions in their pinned place', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const screen = page.locator(WAITING);
+	await whileWaiting(room, page, 'packed', undefined, async () => {
+		await expect(screen.locator('[data-region="turn-coach"]')).toHaveCount(1);
+		await expect(screen.locator('[data-region="turn-before"] li')).toHaveCount(2);
+		await expect.poll(() => wholeRows(page, 'packed', 8, 390).then(() => true), { timeout: 5_000 }).toBe(true);
+		const [box, pinned] = await screen
+			.locator('[data-region="turn-actions"]')
+			.evaluate((el) => [el.getBoundingClientRect().bottom, innerHeight - parseFloat(getComputedStyle(el).bottom)]);
+		expect(Math.abs(box! - pinned!), 'the actions are pushed off their pinned place').toBeLessThanOrEqual(1);
+	});
+});
+
 // #4427: the text size can change with Waiting open; the gallery's switch and Bigger text both set the root's `data-text`.
 test('G-22 #4427: when the text size changes with Waiting open, the rows refit', async ({ room }) => {
 	const page = await samOnTurn(room);
