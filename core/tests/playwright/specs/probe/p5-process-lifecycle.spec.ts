@@ -261,60 +261,44 @@ test('silent vocals do not fail the process — the song is still singable', asy
 
 // ── 3 · a ref the worker never wrote ────────────────────────────────────────────────────────────────────
 
-// KNOWN LIVE DEFECT, annotated rather than weakened. A worker with a filesystem fault (a partial write, the
-// wrong volume, a race with an eviction) reports refs for files it never wrote, and the core publishes them:
-// app.ts's `verifyInstrumental` answers 'unknown' for a path that does not exist — deliberately, since
-// unmeasurable must not become silence — and #completeVerified then runs markMediaReady, which trusts the
-// reported ref and never fs.exists it. The TV mounts <audio src=/media/…>, the range probe answers 404, and no
-// UI surface says so: the phone shows the row as READY until a singer taps play.
-// REMOVE THE ANNOTATION once the publish path refuses a ref it cannot serve.
-test.fail(
-	'an artifact the worker never wrote must not be published as ready',
-	{
-		annotation: {
-			type: 'known-defect',
-			description:
-				'markMediaReady trusts the reported ref with no fs.exists check, and verifyInstrumental answers ' +
-				"'unknown' for a missing file. The assertion is correct; the publish path is not."
-		}
-	},
-	async ({ world }) => {
-		const worker = await startFakeWorker(world, { skipWrite: true, slowMs: 150 });
+// A worker with a filesystem fault (a partial write, the wrong volume, a race with an eviction) reports refs for
+// files it never wrote. Core asks its media store for every reported stem before it publishes (`media/present.ts`,
+// up to 2 s), and a stem it cannot find fails the attempt as retryable, so the song ends failed, never READY with
+// a TV that 404s on it. This was a known defect, held with `test.fail`, until that check landed.
+test('an artifact the worker never wrote must not be published as ready', async ({ world }) => {
+	const worker = await startFakeWorker(world, { skipWrite: true, slowMs: 150 });
+	try {
+		const phone = await world.openPhone('P5-s3');
+		const media = await world.awaitDemoTrack('caroline');
+		const watch = await watchStatus(phone, world.baseURL, media.id);
 		try {
-			const phone = await world.openPhone('P5-s3');
-			const media = await world.awaitDemoTrack('caroline');
-			const watch = await watchStatus(phone, world.baseURL, media.id);
-			try {
-				const started = await requestProcess(phone, media.id);
-				expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
-				const last = await awaitTerminal(watch, 15_000, 'skip-write terminal');
+			const started = await requestProcess(phone, media.id);
+			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
+			const last = await awaitTerminal(watch, 15_000, 'skip-write terminal');
 
-				// PRECONDITIONS, not the claim: the fault has to have landed, or "published ready" would be about
-				// a ref that is perfectly servable.
-				const onDisk = existsSync(instrumentalPath(world.mediaDir, media.id));
-				const served = await rangeStatus(phone, `/media/derived/stems/${media.id}-instrumental.wav`);
-				if (onDisk || served !== 404) {
-					throw new Error(
-						`skipWrite did not take: on-disk=${onDisk}, GET /media/… range=0-1 → ${served}. The claim below ` +
-							`is about publishing an UNSERVABLE ref, so both must hold first.\n\n${worker.log()}`
-					);
-				}
-				expect(
-					last.status,
-					`the song was published READY while /media 404s its instrumental. transitions=[${watch.transitions()}], ` +
-						`on-disk=${onDisk}, GET /media/… range=0-1 → ${served}. See ` +
-						`src/lib/server/jobs/process.ts markMediaReady (sets stemStatus=ready + instrumentalRef with no ` +
-						`fs.exists check) and src/routes/media/[...path]/+server.ts, whose 404 is silent — no room ` +
-						`broadcast, no automated re-process.`
-				).toBe('failed');
-			} finally {
-				watch.close();
+			// PRECONDITIONS, not the claim: the fault has to have landed, or "published ready" would be about
+			// a ref that is perfectly servable.
+			const onDisk = existsSync(instrumentalPath(world.mediaDir, media.id));
+			const served = await rangeStatus(phone, `/media/derived/stems/${media.id}-instrumental.wav`);
+			if (onDisk || served !== 404) {
+				throw new Error(
+					`skipWrite did not take: on-disk=${onDisk}, GET /media/… range=0-1 → ${served}. The claim below ` +
+						`is about publishing an UNSERVABLE ref, so both must hold first.\n\n${worker.log()}`
+				);
 			}
+			expect(
+				last.status,
+				`the song was published READY while /media 404s its instrumental. transitions=[${watch.transitions()}], ` +
+					`on-disk=${onDisk}, GET /media/… range=0-1 → ${served}. See src/lib/server/media/present.ts, ` +
+					`which worker-hub's completion asks before it publishes.`
+			).toBe('failed');
 		} finally {
-			await worker.stop();
+			watch.close();
 		}
+	} finally {
+		await worker.stop();
 	}
-);
+});
 
 // ── 4 · a completion with no songProfile ────────────────────────────────────────────────────────────────
 

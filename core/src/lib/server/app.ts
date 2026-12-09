@@ -21,6 +21,7 @@ import { BanList } from './banned';
 import { TvExtras } from './tv-extras';
 import { LocalLibrary, rememberedProbe, scanLibrary } from './media/local';
 import { ffmpegMediaProbe } from './media/duration';
+import { artifactsPresent } from './media/present';
 import { YouTubeResolver } from './media/youtube';
 import { innerTubeMusicSearch } from './media/ytmusic';
 import { SpotifyResolver } from './media/spotify-resolver';
@@ -456,7 +457,9 @@ export function getApp(): EncoreApp {
 		savedWorkers,
 		mediaById,
 		// Three-way on purpose: unmeasurable is NOT silence, so only a POSITIVE reading refuses a completion — no ffmpeg on the host must not become a self-inflicted outage.
-		verifyInstrumental: async (ref) => {
+		verifyInstrumental: async (ref, others = []) => {
+			// Every reported stem must be one the TV can fetch, through the same store `/media` serves from.
+			if ((await artifactsPresent(mediaStore, [ref, ...others])) === 'missing') return 'missing';
 			const abs = safeMediaPath(ref);
 			if (!abs || !existsSync(abs)) return 'unknown'; // nothing to measure; the publish path judges the ref
 			const reading = await loudness(abs);

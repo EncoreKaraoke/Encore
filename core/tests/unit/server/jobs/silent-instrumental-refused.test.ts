@@ -29,7 +29,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 });
 
 /** @param verdict what the injected probe reports for the instrumental, or undefined for no probe. */
-function harness(verdict?: 'audible' | 'silent' | 'unknown' | 'throw') {
+function harness(verdict?: 'audible' | 'silent' | 'unknown' | 'missing' | 'throw') {
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
@@ -39,6 +39,7 @@ function harness(verdict?: 'audible' | 'silent' | 'unknown' | 'throw') {
 	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
 	const readied: string[] = [];
 	const measured: string[] = [];
+	const others: string[][] = [];
 	const hub = new WorkerHub({
 		queueEntries: () => [],
 		jobs,
@@ -51,19 +52,24 @@ function harness(verdict?: 'audible' | 'silent' | 'unknown' | 'throw') {
 		now: () => T0,
 		...(verdict
 			? {
-					verifyInstrumental: async (ref: string) => {
+					verifyInstrumental: async (ref: string, rest: string[] = []) => {
 						measured.push(ref);
+						others.push(rest);
 						if (verdict === 'throw') throw new Error('ffmpeg exploded');
 						return verdict;
 					}
 				}
 			: {})
 	});
-	return { hub, jobs, mediaById, broadcasts, readied, measured, registry };
+	return { hub, jobs, mediaById, broadcasts, readied, measured, others, registry };
 }
 
 /** Drive a worker through hello → assign → accept → complete, reporting `ref` as the instrumental. */
-async function runToCompletion(h: ReturnType<typeof harness>, ref: string | undefined) {
+async function runToCompletion(
+	h: ReturnType<typeof harness>,
+	ref: string | undefined,
+	more: { vocals?: string; guideMix?: string } = {}
+) {
 	const { hub, jobs } = h;
 	const enqueued = jobs.enqueue('m1', 'stems', 0, T0);
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
@@ -74,7 +80,7 @@ async function runToCompletion(h: ReturnType<typeof harness>, ref: string | unde
 		workerId: 'w1',
 		jobId: job.id,
 		mediaUri: 'media/m1-instrumental.mp3',
-		artifacts: ref ? { stems: { instrumental: ref } } : {}
+		artifacts: ref ? { stems: { instrumental: ref, ...more } } : {}
 	});
 	// The gate is async: the probe is awaited before the completion body runs. One drain suffices because
 	// the injected verdict resolves immediately; the REAL probe decodes a whole file, which is why the gate
@@ -158,4 +164,22 @@ test('a completion that reports NO instrumental never consults the probe', async
 	const job = await runToCompletion(h, undefined);
 	expect(h.measured).toEqual([]);
 	expect(job.status).toBe('ready');
+});
+
+test('a stem core cannot find is refused as RETRYABLE: the job goes back to the queue, the song not ready', async () => {
+	// A partial write, the wrong volume or an eviction race is a worker fault a fresh attempt can fix.
+	const h = harness('missing');
+	const job = await runToCompletion(h, 'derived/stems/m1-instrumental.flac', {
+		vocals: 'derived/stems/m1-vocals.flac',
+		guideMix: 'derived/stems/m1-guidemix.flac'
+	});
+	// Every other stem the completion names is checked too, not only the instrumental.
+	expect(h.others).toEqual([['derived/stems/m1-vocals.flac', 'derived/stems/m1-guidemix.flac']]);
+	// Back for another attempt, which the idle worker is handed at once.
+	expect(['queued', 'assigned']).toContain(job.status);
+	expect(job.attempts).toBe(1);
+	const m = h.mediaById.get('m1')!;
+	expect(m.stemStatus).not.toBe('ready');
+	expect(m.instrumentalRef).toBeUndefined();
+	expect(h.readied).toEqual([]);
 });
