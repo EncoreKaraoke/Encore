@@ -402,6 +402,8 @@ const A12_REPORT =
 	'A-12\'s report banner: its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
 const ROW_VALUE =
 	"DL-BLD-73 (#3733): a Settings row's value stays beside its label whenever the two fit; the prototype's fixed label width drops it under";
+const G29_ROWS =
+	'#4081, #4113: a Settings row is one line at 320, its value beside the label or hidden when under ~4 letters fit; the prototype drops the value under the label';
 const A09_MODEL_ROW =
 	"A-09's phone Stem model row is SettingsRow (C13) with the wide row's help and its usage words (FRONTEND.md, A-09: each line's last line), where the prototype's phone row keeps only the name and value, so the rows below sit ~40 px lower";
 // A-07's rows: each worker's status is StatusChip (00-shell §6), and the docs' "Kept against the prototype".
@@ -522,6 +524,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-11 Someone else, no host': { p320: ROW_VALUE },
 	'C-11 Away person': { p320: ROW_VALUE },
 	'G-37 After log out / delete': { p320: `${ROW_VALUE} (Account)` },
+	// #4081, #4113: at 320 each row stays one line, so Name and colour drops "Sam" and Account keeps "Tonight" beside.
+	'G-29 default, no host, tonight only': { p320: G29_ROWS },
+	'G-29 someone-else-host (Alex, 1 locked)': { p320: G29_ROWS },
+	'G-29 late phase': { p320: G29_ROWS },
 	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-07 offline': { p390: A07_OFFLINE, w1280: A07_OFFLINE },
 	'A-10 default': A10_KNOWN,
@@ -540,7 +546,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: G30_FIRST,
 		w1440: G30_FIRST
 	},
-	'G-29 packed (long names)': { w1024: BAR_FIRST },
+	'G-29 packed (long names)': { p320: G29_ROWS, w1024: BAR_FIRST },
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple": {
