@@ -505,6 +505,8 @@ export class WorkerHub {
 	#held: { job: Job; msg: Extract<WorkerMessage, { type: 'job:complete' }> }[] = [];
 	/** Workers that refused a job as an action they do not know, so it is offered to another. */
 	#unknownTo = new Map<string, Set<string>>();
+	/** The version each refuser said hello with when it refused: a hello with another one forgets its refusals. */
+	#refusedAs = new Map<string, string>();
 	/** Completions whose instrumental is being probed: the worker has already let them go, so a heartbeat without
 	 *  them is not a lost job. */
 	#verifying = new Set<string>();
@@ -951,12 +953,19 @@ export class WorkerHub {
 		);
 		// A reconnect mid-job: the fresh count gives back the slots of jobs core still has on this worker, and the
 		// dispatch below runs before the worker's first heartbeat can say so (#4166). That heartbeat sets the real
-		// count, and ends the lease of any job a restarted worker no longer holds.
-		for (const job of this.#d.jobs.listByStatus('assigned', 'running'))
-			if (job.workerId === msg.workerId) this.#d.registry.claimSlot(msg.workerId, laneOf(job.jobType));
-		// Its "unknown action" refusals are forgotten: it may have been updated since (#4167). One still too old
-		// refuses again, and is added back.
-		for (const refusers of this.#unknownTo.values()) refusers.delete(msg.workerId);
+		// count, and ends the lease of any job a restarted worker no longer holds. A job offered and not accepted is
+		// taken back now, as its ack timeout would 10 s later: its offer may have gone down with the old socket.
+		for (const job of this.#d.jobs.listByStatus('assigned', 'running')) {
+			if (job.workerId !== msg.workerId) continue;
+			if (job.status === 'assigned') this.#d.jobs.requeue(job.id, job.attempts, this.#d.now());
+			else this.#d.registry.claimSlot(msg.workerId, laneOf(job.jobType));
+		}
+		// Its "unknown action" refusals are forgotten once it says hello as another version (#4167).
+		const refusedAs = this.#refusedAs.get(msg.workerId);
+		if (refusedAs !== undefined && refusedAs !== msg.version) {
+			for (const refusers of this.#unknownTo.values()) refusers.delete(msg.workerId);
+			this.#refusedAs.delete(msg.workerId);
+		}
 		// An older worker is told apart, never refused (#4134): A-07 shows it, and this line says so once per worker.
 		if (isOlder(session) && !this.#warnedOlder.has(msg.workerId)) {
 			this.#warnedOlder.add(msg.workerId);
@@ -1030,7 +1039,11 @@ export class WorkerHub {
 		// attempt row each). It goes to a worker that has not refused it; with none left, the job ends saying what to do.
 		const refusedBy = this.#unknownTo.get(msg.jobId) ?? new Set<string>();
 		const cap = requiredCapability(job.jobType, settingsFor(this.#processSettings(), job));
-		if (msg.reason.startsWith('unknown action')) this.#unknownTo.set(msg.jobId, refusedBy.add(msg.workerId));
+		if (msg.reason.startsWith('unknown action')) {
+			this.#unknownTo.set(msg.jobId, refusedBy.add(msg.workerId));
+			const version = this.#d.registry.get(msg.workerId)?.version;
+			if (version !== undefined) this.#refusedAs.set(msg.workerId, version);
+		}
 		const another = this.#d.registry.list().some((w) => !refusedBy.has(w.workerId) && w.capabilities.includes(cap));
 		if (msg.reason.startsWith('unknown action') && !another) {
 			this.#unknownTo.delete(msg.jobId);

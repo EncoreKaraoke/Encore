@@ -1,6 +1,6 @@
 // A worker's hello resets what core knows of it, and the hello's own dispatch runs before the worker's first
-// heartbeat. #4166: the jobs core still has on it keep their slots. #4167: its "unknown action" refusals go, since
-// it may have been updated.
+// heartbeat. #4166: the jobs it still runs keep their slots, and one offered and not accepted is offered again. #4167:
+// its "unknown action" refusals go when it says hello as another version.
 import { expect, test } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
@@ -79,7 +79,33 @@ test('a restarted worker that lost its job gets work once its heartbeat says it 
 	expect(h.jobs.byId(lost)!.status).toBe('assigned');
 });
 
-test('a worker that refused a job as an unknown action is offered it again after a new hello', () => {
+test('a job offered to a worker that reconnects before accepting is offered again at once, not after its ack timeout', () => {
+	const h = harness();
+	h.hello('w1');
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0).id;
+	h.hub.dispatch();
+	expect(h.assigned('w1')).toEqual([job]);
+	h.registry.remove('w1'); // the socket dropped, maybe with the offer on it
+	h.hello('w1');
+	expect(h.assigned('w1')).toEqual([job, job]);
+	expect(h.jobs.byId(job)!.status).toBe('assigned');
+	expect(h.jobs.byId(job)!.attempts).toBe(0);
+});
+
+test('a refusal as an unknown action outlives a hello from the same version', () => {
+	const h = harness();
+	h.hello('w2');
+	h.running('m2', 'w2');
+	h.hello('w1');
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.dispatch();
+	h.hub.handle({ type: 'job:reject', workerId: 'w1', jobId: job.id, reason: 'unknown action: stems' });
+	h.registry.remove('w1');
+	h.hello('w1'); // reconnected, not updated
+	expect(h.assigned('w1')).toEqual([job.id]);
+});
+
+test('a worker that refused a job as an unknown action is offered it again after a hello as a new version', () => {
 	const h = harness();
 	h.hello('w2');
 	h.running('m2', 'w2'); // capable, and busy, so the refusal does not end the job
