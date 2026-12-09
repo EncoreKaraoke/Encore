@@ -256,7 +256,9 @@
 				type="button"
 				class="open"
 				data-open
-				aria-label={t.song.sheetLabel(turn.song.title, turn.song.artist)}
+				aria-label={[t.song.sheetLabel(turn.song.title, gone ? t.playlist.row.gone : turn.song.artist), tag?.label]
+					.filter(Boolean)
+					.join(', ')}
 				onclick={() => onopen(turn.id)}>{@render song()}</button
 			>
 		{:else if songOnly}

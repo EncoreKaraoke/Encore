@@ -499,7 +499,6 @@ export const en = keepDots({
 			play: 'Play',
 			skip: 'Skip',
 			endSong: 'End song',
-			endSongAria: 'End your song early',
 			lockedAria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`,
 			lockedAriaNoHost: (label: string) => `${label}: locked by the host`
 		},

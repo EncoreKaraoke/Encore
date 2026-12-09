@@ -52,7 +52,7 @@ test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the tag, the
 			await expect(screen.getByText("You're singing")).toBeVisible();
 			// Singing is full screen: no Now bar, no tabs (the dock is On deck's and Waiting's, G-18 R10).
 			await expect(page.locator('[data-region="nowbar"], [data-region="nav"]')).toHaveCount(0);
-			await expect(screen.getByRole('button', { name: 'End your song early' })).toBeInViewport({ ratio: 1 });
+			await expect(screen.getByRole('button', { name: 'End song', exact: true })).toBeInViewport({ ratio: 1 });
 			await expect(screen.getByRole('button', { name: 'Restart' })).toBeInViewport({ ratio: 1 });
 			await expect(screen.locator('[data-region="turn-progress"] .time span').first()).toHaveText(/^1:0\d$/);
 			// `singing` alone serves the TV's lyrics; T-04/nolyrics is the song without them.
@@ -67,7 +67,7 @@ test('G-24-AT-10: End song opens the confirm on its title; Escape closes it back
 }) => {
 	const page = await samOnTurn(room);
 	const ops = await watchOps(page);
-	const end = page.locator(SINGING).getByRole('button', { name: 'End your song early' });
+	const end = page.locator(SINGING).getByRole('button', { name: 'End song', exact: true });
 	const dialog = page.getByRole('alertdialog');
 	await whileSinging(room, page, async () => {
 		// A retry starts clean: a confirm a failed attempt left open closes first.

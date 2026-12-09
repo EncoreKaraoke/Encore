@@ -5,6 +5,7 @@
   are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+	import { focusOnArrival } from '$lib/client/shell/focus';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
@@ -74,7 +75,7 @@
 	// Back: the entry before when it is the app's own, else Discover in its place (G-07 §6).
 	let inApp = false;
 	afterNavigate((nav) => {
-		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== page.url.pathname) inApp = true;
+		if (focusOnArrival(nav)) inApp = true;
 	});
 	function back() {
 		if (inApp) history.back();
