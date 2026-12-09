@@ -260,6 +260,7 @@ export class MediaRepository {
 			.select({ value: mediaTags.value })
 			.from(mediaTags)
 			.where(and(eq(mediaTags.mediaId, mediaId), eq(mediaTags.kind, kind)))
+			.orderBy(mediaTags.value)
 			.all()
 			.map((r) => r.value);
 	}

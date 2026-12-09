@@ -551,6 +551,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// D-26: this broadcast carries the current minute's onset window to every socket.
 		stageBeat.markSent(state.playback.positionSec);
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
+		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
+		// When neither the room as a TV sees it nor any TV screen's own state moved, no socket's view is rebuilt for it.
+		if (e?.type === 'nowplaying:changed' && tvView && roomWide.length === 0 && !tvScreenMoved(topic, nextTv)) return;
 		tvView = nextTv;
 		const entry = ring.append(roomWide, secret);
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
@@ -602,6 +605,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now())) return;
 		if ([...roomSockets].some((ws) => ws.data.tv?.room.previousCode)) broadcast(null);
 	});
+	/** Would any TV screen of the room get a delta from `room` (its notices, holds and scene ride beside the room)? */
+	function tvScreenMoved(topic: string, room: RoomSnapshot): boolean {
+		for (const ws of roomSockets)
+			if (ws.data.tv && ws.isSubscribed(topic) && diffTv(ws.data.tv, tvSnapshotOf(ws, room)).length) return true;
+		return false;
+	}
 	/** A TV's screen from the room it is sent now: the `tv.*` deltas from the screen it last had. */
 	function tvDeltas(ws: Ws, room: RoomSnapshot): Delta[] {
 		const next = tvSnapshotOf(ws, room);
