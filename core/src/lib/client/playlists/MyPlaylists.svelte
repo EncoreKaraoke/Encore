@@ -70,7 +70,7 @@
 			{:else if list.length === 0}
 				<div class="empty">
 					<span class="icon" aria-hidden="true"><Heart /></span>
-					<h3>{p.emptyTitle}</h3>
+					<h2>{p.emptyTitle}</h2>
 					<p>{p.emptyBody}</p>
 					<Button
 						variant="primary"
@@ -152,9 +152,13 @@
 		padding: var(--enc-space-xl) var(--enc-space-md);
 		text-align: center;
 	}
-	.empty h3,
+	.empty h2,
 	.empty p {
 		margin: 0;
+	}
+	/* An h2 under the page's h1, drawn as the h3 it was: phone.css tracks h2 tight, h3 not. */
+	.empty h2 {
+		letter-spacing: normal;
 	}
 	.empty p,
 	.foot p,

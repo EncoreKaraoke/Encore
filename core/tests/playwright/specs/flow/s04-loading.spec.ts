@@ -39,7 +39,7 @@ test("S-04 §5: Discover's heading shows Surprise me while the lists load, in th
 	// The heading's and Surprise me's boxes, where the status line starts (its words differ once the lists come), and
 	// the page's width: a rail of crates once widened it to 634 at 320, pushing Surprise me off the screen.
 	const boxes = async () => [
-		await head.locator('h2').boundingBox(),
+		await head.locator('h1').boundingBox(),
 		await head.locator('.surp').boundingBox(),
 		(await head.locator('.status').boundingBox())?.y,
 		await page.evaluate(() => document.documentElement.scrollWidth)

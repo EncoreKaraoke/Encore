@@ -21,8 +21,10 @@
 		labelId?: string;
 		/** The (i)'s own name when the spec gives one ("How checks work"); else "About {label}". */
 		about?: string;
+		/** Makes the label this heading, with the (i) after it rather than inside it, so the heading's name is the label. */
+		heading?: 'h2' | 'h3';
 	}
-	let { label, text, hover = false, labelId, about }: Props = $props();
+	let { label, text, hover = false, labelId, about, heading }: Props = $props();
 
 	const uid = $props.id();
 	const popId = `${uid}-pop`;
@@ -62,8 +64,10 @@
 
 <svelte:document onpointerdown={outside} onkeydown={onkey} />
 
-<span class="dp-lab"
-	><span id={labId} aria-describedby={popId}>{label}</span><button
+<svelte:element this={heading ? 'div' : 'span'} class="dp-lab"
+	><svelte:element this={heading ?? 'span'} id={labId} aria-describedby={popId} tabindex={heading ? -1 : undefined}
+		>{label}</svelte:element
+	><button
 		bind:this={btn}
 		class="dp-i"
 		type="button"
@@ -75,7 +79,7 @@
 		onpointerleave={hover ? (e) => e.pointerType === 'mouse' && later(false) : undefined}
 		onfocus={hover ? () => later(true) : undefined}
 		onblur={hover ? () => later(false) : undefined}><Info aria-hidden="true" /></button
-	></span
+	></svelte:element
 ><span bind:this={pop} class="dp-pop" id={popId} role="note" hidden={!open}>{text}</span>
 
 <style>

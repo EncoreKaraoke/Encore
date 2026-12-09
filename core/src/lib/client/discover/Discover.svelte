@@ -256,7 +256,7 @@
 		<div class="head" data-region="discover-head">
 			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
 			<div class="top">
-				<h2 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h2>
+				<h1 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h1>
 				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes. It shows while
 				  the lists load too, as the prototype's does (app.js:343): the sheet gets its own pick when none is cached. -->
 				{#if first.surprise}
@@ -443,7 +443,7 @@
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
 	}
-	.top h2 {
+	.top h1 {
 		flex: 1;
 		min-width: 0;
 	}
@@ -460,7 +460,7 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-cheer);
 	}
-	h2 {
+	h1 {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-page-title);
@@ -695,7 +695,7 @@
 		.bd :global([data-shelf] .cap) {
 			display: none;
 		}
-		h2 {
+		h1 {
 			font-size: var(--enc-font-size-phone-title);
 		}
 		.top :global(.surp) {
@@ -714,7 +714,7 @@
 	:global(html[data-text='130']) .bd :global([data-shelf] .cap) {
 		display: none;
 	}
-	:global(html[data-text='130']) h2 {
+	:global(html[data-text='130']) h1 {
 		font-size: var(--enc-font-size-phone-label);
 	}
 	:global(html[data-text='130']) .top :global(.surp) {
@@ -734,7 +734,7 @@
 		.status {
 			display: none;
 		}
-		h2 {
+		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}
 		.top :global(.surp) {

@@ -178,15 +178,17 @@
 <section class="checks" aria-labelledby="chkh" data-region="checks" bind:this={section}>
 	<div class="lbl">
 		<!-- R5-71: one (i) on the heading holds the gating rule. R5-73: in the split view the page's title already says
-		  "Ready for tonight", so the heading's words are there for the section's name only. -->
-		<h2 tabindex="-1">
+		  "Ready for tonight", so the heading's words are there for the section's name only. The h2 is InfoPop's label, so
+		  the (i) sits beside the heading, not in its name. -->
+		<div class="hd">
 			<InfoPop
+				heading="h2"
 				label={t.room.checks.heading}
 				labelId="chkh"
 				about={t.room.checks.howLabel}
 				text={t.room.checks.details}
 			/>
-		</h2>
+		</div>
 		<!-- R5-69: the count once nothing is left to fix; until then the "N to fix" button says it. -->
 		{#if room && fixCount === 0}<Tag variant="ok" label={t.room.checks.count(ready.length, views.length)} />{/if}
 	</div>
@@ -275,17 +277,23 @@
 		gap: var(--enc-space-sm);
 		margin-block-end: var(--enc-space-sm);
 	}
-	h2 {
-		margin: 0;
+	/* Set as the h2 that held the (i) was, so the row lines up as before. */
+	.hd {
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-title);
-		/* The prototype draws this heading as an h3, which has no display tracking. */
+		font-weight: var(--enc-font-weight-bold);
+		line-height: var(--enc-font-line-height-tight);
+	}
+	/* The prototype draws this heading as an h3, which has no display tracking. */
+	.hd :global(h2) {
 		letter-spacing: normal;
 	}
-	h2:focus-visible {
+	.hd :global(h2:focus-visible) {
 		outline: none;
 	}
 	/* The prototype's `.lbl` gap (`sm`) sits between its heading and the (i) too, and stays in the split view. */
-	h2 :global(.dp-i) {
+	.hd :global(.dp-i) {
 		margin-inline-start: calc(var(--enc-space-sm) + var(--enc-space-2xs));
 	}
 	.skel {
@@ -318,7 +326,7 @@
 			display: none;
 		}
 		/* R5-73: visually hidden, kept for the section's name; the (i) stays. */
-		h2 :global(#chkh) {
+		.hd :global(#chkh) {
 			position: absolute;
 			inline-size: 1px;
 			block-size: 1px;

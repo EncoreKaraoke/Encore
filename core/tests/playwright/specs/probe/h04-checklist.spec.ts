@@ -42,7 +42,9 @@ test.describe('previewed', () => {
 		const next = page.locator(NEXT).getByRole('button', { name: /^\d+ to fix$/ });
 		await expect(next).toBeInViewport({ ratio: 1 });
 		expect(await page.evaluate(() => scrollY)).toBe(0);
-		await expect(page.locator(CHECKS).getByRole('heading', { name: en.room.checks.heading })).toBeVisible();
+		await expect(
+			page.locator(CHECKS).getByRole('heading', { name: en.room.checks.heading, exact: true })
+		).toBeVisible();
 		// Lean (R5-71): the gating rule is the heading's (i), not a sub line.
 		await expect(page.locator(CHECKS).getByRole('button', { name: en.room.checks.howLabel })).toBeVisible();
 		await shot(page, 'h04-320-130');

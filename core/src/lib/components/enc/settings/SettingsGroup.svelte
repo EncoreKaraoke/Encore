@@ -15,9 +15,12 @@
 		dimmed?: boolean;
 		/** Drawn at the header's end, after the title (A-08's job switch, R5-100). */
 		head?: Snippet;
+		/** The title's heading level: 2 on a page whose groups sit right under its h1 (G-17 You). */
+		level?: 2 | 3;
 		children: Snippet;
 	}
-	let { title, info, footnote, radiogroup, dimmed = false, head, children }: Props = $props();
+	let { title, info, footnote, radiogroup, dimmed = false, head, level = 3, children }: Props = $props();
+	const tag = $derived(`h${level}`);
 
 	const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 	function onkeydown(e: KeyboardEvent) {
@@ -34,9 +37,9 @@
 </script>
 
 <div class="setgrp">
-	{#if title && head}<h3 class="tgh"><span>{title}</span>{@render head()}</h3>
-	{:else if title && info}<h3><InfoPop label={title} text={info} /></h3>
-	{:else if title}<h3>{title}</h3>{/if}
+	{#if title && head}<svelte:element this={tag} class="gh tgh"><span>{title}</span>{@render head()}</svelte:element>
+	{:else if title && info}<svelte:element this={tag} class="gh"><InfoPop label={title} text={info} /></svelte:element>
+	{:else if title}<svelte:element this={tag} class="gh">{title}</svelte:element>{/if}
 	{#if radiogroup}
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="setcard" role="radiogroup" aria-label={radiogroup} onkeydown={onkeydown}>{@render children()}</div>
@@ -52,13 +55,17 @@
 		gap: var(--enc-space-xs);
 		min-width: 0;
 	}
-	h3 {
+	.gh {
 		margin: var(--enc-space-xs) 0 0;
 		padding: 0 var(--enc-space-base);
 		font-size: var(--enc-font-size-phone-label);
 		color: var(--enc-color-text-secondary);
 	}
-	h3.tgh {
+	/* Drawn as the h3 either way: phone.css tracks h2 tight, h3 not. */
+	h2.gh {
+		letter-spacing: normal;
+	}
+	.gh.tgh {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
