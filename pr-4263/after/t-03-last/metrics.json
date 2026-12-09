@@ -1,0 +1,121 @@
+{
+ "q": "at=late&state=T-03/last",
+ "units": "960-px",
+ "note": "still, not motion",
+ "1080": [
+  {
+   "tag": "span",
+   "cls": "join",
+   "text": "Join",
+   "x": 742.3,
+   "y": 98.3,
+   "w": 91,
+   "h": 53.5,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(180, 190, 223)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "code",
+   "text": "PINE 42",
+   "x": 742.3,
+   "y": 122.8,
+   "w": 91,
+   "h": 29,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 854,
+   "y": 105.2,
+   "w": 39.8,
+   "h": 39.8,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "sign",
+   "text": "Last song of the night",
+   "x": 370,
+   "y": 87,
+   "w": 220.1,
+   "h": 30.3,
+   "fs": 20,
+   "ff": "Encore Sign",
+   "fw": "700",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ],
+ "720": [
+  {
+   "tag": "span",
+   "cls": "join",
+   "text": "Join",
+   "x": 741.1,
+   "y": 98.4,
+   "w": 92.3,
+   "h": 53.3,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(180, 190, 223)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "code",
+   "text": "PINE 42",
+   "x": 741.1,
+   "y": 122.4,
+   "w": 92.3,
+   "h": 29.3,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 854,
+   "y": 105.2,
+   "w": 39.8,
+   "h": 39.8,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "sign",
+   "text": "Last song of the night",
+   "x": 369.7,
+   "y": 87,
+   "w": 220.6,
+   "h": 31,
+   "fs": 20,
+   "ff": "Encore Sign",
+   "fw": "700",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ]
+}

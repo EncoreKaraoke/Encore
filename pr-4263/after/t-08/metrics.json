@@ -1,0 +1,93 @@
+{
+ "q": "at=doors&state=T-08",
+ "units": "960-px",
+ "note": "still, not motion",
+ "1080": [
+  {
+   "tag": "span",
+   "cls": "join",
+   "text": "Join",
+   "x": 742.3,
+   "y": 38.3,
+   "w": 91,
+   "h": 53.5,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(180, 190, 223)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "code",
+   "text": "PINE 42",
+   "x": 742.3,
+   "y": 62.8,
+   "w": 91,
+   "h": 29,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 854,
+   "y": 45.2,
+   "w": 39.8,
+   "h": 39.8,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ],
+ "720": [
+  {
+   "tag": "span",
+   "cls": "join",
+   "text": "Join",
+   "x": 741.1,
+   "y": 38.4,
+   "w": 92.3,
+   "h": 53.3,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(180, 190, 223)",
+   "op": "1"
+  },
+  {
+   "tag": "span",
+   "cls": "code",
+   "text": "PINE 42",
+   "x": 741.1,
+   "y": 62.4,
+   "w": 92.3,
+   "h": 29.3,
+   "fs": 24,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  },
+  {
+   "tag": "svg",
+   "cls": "qr",
+   "text": "",
+   "x": 854,
+   "y": 45.2,
+   "w": 39.8,
+   "h": 39.8,
+   "fs": 20,
+   "ff": "Encore Body",
+   "fw": "400",
+   "color": "rgb(244, 239, 228)",
+   "op": "1"
+  }
+ ]
+}
