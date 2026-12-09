@@ -700,6 +700,12 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   the TV seeked back by the drop (#4191). The time is saved as `playback_state.position_at`, less the fraction the
   floored `position_sec` dropped, so a TV playing on through a core restart keeps its place too (#4192). Boot keeps
   it only for a song saved playing.
+- **A TV report from before the playhead's last move is dropped.** `now.headRev` is the rev of the last seek,
+  pause or play, new song or intro (`state.headRev`), and the TV echoes the one it played under on every
+  `tv:telemetry`. A position report with an older one left the TV before the move reached it: it neither sets
+  the position nor stamps `positionAt`. Kept, a report still on the wire undid a seek sent just after a pause
+  (#4207). A report with no `headRev` (an older TV) applies as before. The rev is memory only, so after a
+  restart a TV's older echo reads as current until its redial.
 
 **Boot order is load-bearing, and this is it:** open the DB and run migrations → migrate the storage layout
 (wrapped, never fatal) → load settings BEFORE constructing the authoritative state, because the state reads

@@ -33,6 +33,12 @@ test('telemetryFrame stamps the current entry on every frame: an id-less frame (
 	expect(f.status).toBe('playing');
 });
 
+test("telemetryFrame echoes the `now`'s headRev, which is how core drops a report from before a seek (#4207)", () => {
+	expect(telemetryFrame('playing', { id: 'q7', headRev: 12 }, 30).headRev).toBe(12);
+	// A fixture's `now` has none: the frame carries none, and core applies it as before.
+	expect(telemetryFrame('playing', entry, 30).headRev).toBeUndefined();
+});
+
 test('telemetryFrame stamps the current entry on every frame: positionSec passes through unchanged', () => {
 	const f = telemetryFrame('playing', entry, 12.5);
 	expect(f.positionSec).toBe(12.5);

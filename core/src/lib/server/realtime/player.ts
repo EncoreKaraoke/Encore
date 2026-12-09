@@ -589,6 +589,9 @@ export interface TvTelemetry {
 	 *  naming an entry that is no longer currentEntryId is stale and ignored, so one bad track cannot consume
 	 *  the next singer's turn. */
 	entryId?: string;
+	/** The `Now.headRev` the TV played under when it measured. Older than the playhead's last move, the frame's position
+	 *  is from before that move reached the TV, and is dropped (#4207). Absent (an older TV) is applied as before. */
+	headRev?: number;
 }
 
 // Once per process: a stale TV would otherwise send one of these per song.
@@ -624,6 +627,10 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 		emitNowPlaying(deps);
 		return;
 	}
+	// A report the TV sent before the playhead's last move (a seek, a pause or play) reached it says where the TV was,
+	// not where the room is: kept, it undid the seek, and the next broadcast sent the TV back (#4207). It neither sets
+	// the position nor stamps its time (#4191), and moves no anchor; the TV's next report, under the move, does.
+	if (t.headRev !== undefined && t.headRev < state.headRev) return;
 	const held = state.playback.positionSec;
 	// setPosition does NOT bump rev, so the ~4Hz ontimeupdate stream cannot desync localRev into a resync storm.
 	// A report of the song playing on is true when it came, and the playhead runs on from then (#4191).

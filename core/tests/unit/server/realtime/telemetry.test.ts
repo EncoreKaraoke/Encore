@@ -253,6 +253,32 @@ test('#3586: where the TV really paused is told to the room once; a paused repor
 	expect(told()).toBe(base + 1);
 });
 
+test('#4207: a report the TV sent before a seek reached it, arriving after the seek, neither moves nor stamps the playhead', () => {
+	// Pause, seek and play inside ~100 ms (word-fill:224, tv-seek:59): the TV's reports from before the seek are still on
+	// the wire when core takes it, and each one wrote the old place back over the seek.
+	const { state, deps } = harness();
+	deps.now = () => 1_000_000;
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	const before = state.headRev;
+	handleTelemetry({ entryId: 'q1', positionSec: 5, playing: true, headRev: before }, deps);
+	expect(state.playback.positionSec).toBe(5);
+
+	handlePlayerCommand({ cmd: 'seek', positionSec: 30, entryId: 'q1' }, deps);
+	expect(state.headRev).toBeGreaterThan(before);
+	// Sent under the old move, heard after the seek: where the TV was, not where the room is.
+	handleTelemetry({ entryId: 'q1', positionSec: 5.25, playing: true, headRev: before }, deps);
+	expect(state.playback.positionSec).toBe(30);
+	expect(state.positionAt).toBeNull();
+	handleTelemetry({ entryId: 'q1', positionSec: 5.3, paused: true, headRev: before }, deps);
+	expect(state.playback.positionSec).toBe(30);
+
+	// Once the seek reached the TV, its reports carry it and count again.
+	handleTelemetry({ entryId: 'q1', positionSec: 30.25, playing: true, headRev: state.headRev }, deps);
+	expect(state.playback.positionSec).toBe(30.25);
+	expect(state.positionAt).toBe(1_000_000);
+});
+
 test('an id-less position frame keeps legacy behaviour (older TV unaffected)', () => {
 	const { state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });

@@ -68,6 +68,8 @@ export interface RoomFacts {
 	/** When `positionSec` was true, if the TV's report of the song playing on set it (`AuthoritativeState.positionAt`);
 	 *  absent or null is now. */
 	positionAt?: number | null;
+	/** `Now.headRev` (`AuthoritativeState.headRev`); absent leaves it off. */
+	headRev?: number;
 	/** The song on now's cheers, counted in people (D-06, `realtime/cheers.ts`). */
 	cheers: Cheers;
 	/** When an away person's last socket closed (D-20); undefined while they hold one. */
@@ -314,6 +316,7 @@ function nowOf(
 		startedAt: playback.startedAt ? iso(playback.startedAt) : null,
 		positionSec: playback.positionSec,
 		positionAt: iso(facts.positionAt ?? facts.now),
+		...(facts.headRev !== undefined && { headRev: facts.headRev }),
 		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
 		keyShift: playback.keyShift,
 		// The level the TV plays (tv-snapshot.ts): the song's own, else the room's default. Raw, a song with no override

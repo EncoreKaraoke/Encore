@@ -353,7 +353,9 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 							playing: evt.status === 'playing',
 							paused: evt.status === 'paused',
 							started: evt.status === 'started',
-							entryId: evt.entryId
+							entryId: evt.entryId,
+							// Unchecked client input: only a number is an echo.
+							...(typeof evt.headRev === 'number' && { headRev: evt.headRev })
 						},
 						deps
 					);
