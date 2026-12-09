@@ -6,8 +6,8 @@
   With the box's `glow-flicker` extra on (D-48), the singer's dot ring (both for a duet, as one) flickers once as the
   screen arrives (`tv/glow-flicker.ts`).
   Behind it all, the singer's light on the wall: the glow atlas's spill cell for their slot, static (TV-54); a room
-  song has none, so the phase's room glow shows. shortcut: `glow-flicker`'s spill flicker (T-03 §Extras, "the scene
-  spill") isn't built yet; T-04's lyric prefetch (#2111) comes with its task. -->
+  song has none, so the phase's room glow shows. It also reads T-04's lyrics ahead (`readAhead`), which T-04 takes for
+  the same turn and song. shortcut: `glow-flicker`'s spill flicker (T-03 §Extras, "the scene spill") isn't built yet. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -27,6 +27,7 @@
 	import { countText, introLeft, introView, nextStep } from './intro';
 	import { onFrame } from '../frame';
 	import { prepareStageAudio } from '../stage/page-audio';
+	import { readAhead } from '../stage/lyrics-fetch';
 	import { warmStage } from './t04-warm';
 	import { untrack } from 'svelte';
 
@@ -49,6 +50,24 @@
 			{ once: true }
 		);
 		return () => (off(), clearTimeout(t), stop());
+	});
+	// T-04's lyrics read starts a task after the intro's first frame (`readAhead`), so the song's arrival doesn't make the
+	// call and the doc is usually in by then. A turn change drops it at once; leaving drops it a task later unless T-04,
+	// arriving in that task, took it (a skip to any other screen). Not on a copy.
+	const aheadTurn = $derived(tv.now?.turnId ?? '');
+	const aheadSong = $derived(tv.now?.songId ?? '');
+	const aheadSrc = $derived(tv.now?.lyricsUrl ?? '');
+	$effect(() => {
+		const f = { turnId: aheadTurn, songId: aheadSong, src: aheadSrc };
+		if (quiet || !f.turnId || !f.src) return;
+		let t: ReturnType<typeof setTimeout> | undefined;
+		let drop = () => {};
+		const off = onFrame(() => (t = setTimeout(() => (drop = readAhead(f)))), { once: true });
+		return () => {
+			off();
+			clearTimeout(t);
+			setTimeout(drop);
+		};
 	});
 
 	const view = $derived(introView(tv));

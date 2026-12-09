@@ -4,23 +4,28 @@
 // animates or registers.
 import { mount, unmount, type Component } from 'svelte';
 
-const warmed = new Set<string>();
+/** How many of each key's steps have run, and the keys warming now. */
+const ran = new Map<string, number>();
+const running = new Set<string>();
 
 /** One off-page mount of `C`, unmounted in the same task. */
 export const mountOff = <P extends Record<string, unknown>>(C: Component<P>, props: P): void =>
 	void unmount(mount(C, { target: document.createElement('div'), props }));
 
-/** Runs `steps` a task each, once per page for `key` (a later call does nothing); the returned stop ends the rest
- *  (the screen left early). Each step stays under 50 ms at 6×. */
+/** Runs `steps` a task each, once per page for `key`: a call while they run, or after they all ran, does nothing. The
+ *  returned stop ends the rest (the screen left early), and the next call for `key` runs only those. Each step stays
+ *  under 50 ms at 6×. */
 export function warmOnce(key: string, steps: (() => void)[]): () => void {
-	if (warmed.has(key)) return () => {};
-	warmed.add(key);
-	const left = [...steps];
+	let i = ran.get(key) ?? 0;
+	if (running.has(key) || i >= steps.length) return () => {};
+	running.add(key);
 	let t: ReturnType<typeof setTimeout> | undefined;
 	const next = () => {
-		left.shift()?.();
-		if (left.length) t = setTimeout(next);
+		steps[i++]!();
+		ran.set(key, i);
+		if (i < steps.length) t = setTimeout(next);
+		else running.delete(key);
 	};
 	t = setTimeout(next);
-	return () => clearTimeout(t);
+	return () => (clearTimeout(t), running.delete(key));
 }
