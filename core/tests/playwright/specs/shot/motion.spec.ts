@@ -529,9 +529,6 @@ function tvPhaseChange(): Make {
 	};
 }
 
-/** The room's TV between songs as someone taps Show the night (T-11 §1, §10, base tier): the lobby powers down, T-11
- *  comes in with "The night so far" humming (the screen's one loop, `opacity` on the halo), and after `soFarMs` the
- *  lobby comes back, so the next run starts from the lobby again. */
 /** The room's TV on T-01 before the party starts as a phone joins (T-01 §5, §10, base tier): the QR plate shows
  *  "Joined" and the newcomer's chip for 2 s, then the plain state comes back, with "Scan to sing" humming throughout.
  *  Each run joins a new phone, so each is a new newest arrival. */
@@ -588,6 +585,80 @@ function tvAttractJoin(): Make {
 	};
 }
 
+/** A copy screen beside the room's TV as the host takes it out from Room › Screens (T-15 §5, §10): the copy's scene
+ *  powers down and T-15 flickers on, "This screen was taken out", and nothing runs once it has settled (§8). Each run
+ *  opens a new copy, so each is a new screen to take out; the last run's copy is closed first, under the limit. */
+function tvScreenRemoved(): Make {
+	return (browser, world, cleanup) => {
+		let host: Page | undefined;
+		let last: BrowserContext | undefined;
+		const T15 = `${SCENE}[data-screen="T-15"]`;
+		/** The 10 s Undo window plus its 2 s grace, and how long before it the capture is handed the page. */
+		const SHUT_OUT_MS = 12_000;
+		const LEAD_MS = 1_500;
+		return {
+			name: 'tv-screen-removed',
+			what: 'A copy screen 1920x1080 beside the room\'s TV: the host takes it out from Room > Screens; its scene powers down and T-15 flickers on, "This screen was taken out", then nothing runs',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!host) {
+					host = await world.openPhone('Alex');
+					await world.becomeHost(host);
+					// The room's own TV, so the copy is a copy: the main TV can't be taken out (D-28).
+					const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
+					cleanup(() => seat.close());
+					await seat.addCookies([world.tvCookie]);
+					await openNewTv(seat, world);
+				}
+				await last?.close();
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				last = ctx;
+				cleanup(() => ctx.close());
+				const before = new Set((await screenRows(host)).map((r) => r.id));
+				const page = await openNewTv(ctx, world);
+				// This run's copy: the screen that wasn't there before it opened.
+				await expect
+					.poll(async () => (await screenRows(host!)).filter((r) => !r.isTv && !before.has(r.id)).length)
+					.toBe(1);
+				const copyId = (await screenRows(host)).find((r) => !r.isTv && !before.has(r.id))!.id;
+				await expect(page.locator(SCENE)).not.toHaveAttribute('data-screen', 'T-15');
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				// The take-out reaches the screen only after the Undo window and its grace (`SHUT_OUT_AFTER_MS`, ws/tv.ts):
+				// the tap goes here, unfilmed, and the trigger is the shut-out itself, so the strips hold the change only.
+				const at = Date.now();
+				const res = await screenAct(host, 'remove', copyId);
+				expect(res.ok(), `remove ${copyId}: ${res.status()} ${await res.text()}`).toBe(true);
+				await page.waitForTimeout(Math.max(0, at + SHUT_OUT_MS - LEAD_MS - Date.now()));
+				await expect(page.locator(SCENE)).not.toHaveAttribute('data-screen', 'T-15');
+				return page;
+			},
+			trigger: async (page) => {
+				await expect(page.locator(`${T15} [data-shut-out="removed"]`)).toBeVisible({ timeout: LEAD_MS + 5_000 });
+			},
+			subject: T15,
+			only: SCENE,
+			realtime: { each: `${T15} [data-shut-out]`, throttle: 6, windowMs: 4_000 },
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					body: document.querySelector('main.scene [data-shut-out] .body')?.textContent?.trim() ?? null,
+					// T-15 §8: nothing runs once the scene has settled.
+					running: document.getAnimations().filter((a) => a.playState === 'running').length
+				}))
+		};
+	};
+}
+
+/** The room's TV between songs as someone taps Show the night (T-11 §1, §10, base tier): the lobby powers down, T-11
+ *  comes in with "The night so far" humming (the screen's one loop, `opacity` on the halo), and after `soFarMs` the
+ *  lobby comes back, so the next run starts from the lobby again. */
 function tvSoFar(): Make {
 	return (browser, world, cleanup) => {
 		let host: Page | undefined;
@@ -653,6 +724,7 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-phase-change': tvPhaseChange(),
 	'tv-so-far': tvSoFar(),
 	'tv-attract-join': tvAttractJoin(),
+	'tv-screen-removed': tvScreenRemoved(),
 	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': tvFailedToNext(),
