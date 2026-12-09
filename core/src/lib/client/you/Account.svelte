@@ -6,6 +6,7 @@
   URL opens it over this page once the phone is known to be kept. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { afterNavigate, goto, pushState, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -117,7 +118,7 @@
 
 	<p class="plate" class:ok={kept} role="status" data-region="account-state">
 		{#if kept}<Check aria-hidden="true" />{:else}<Info aria-hidden="true" />{/if}
-		<span>{hasLogin ? a.stateLogin : kept ? a.stateKept : a.stateTonight}</span>
+		<span><DotLine text={hasLogin ? a.stateLogin : kept ? a.stateKept : a.stateTonight} /></span>
 	</p>
 
 	<div data-region="group-keep">

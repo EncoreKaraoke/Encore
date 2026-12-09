@@ -3,6 +3,8 @@
   and Back closes it in place (AR-34). -->
 <script lang="ts">
 	import type { RoomControl } from '$lib/contract';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
+	import { dots } from '$lib/copy/sep';
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
@@ -42,9 +44,12 @@
 	<!-- R5-68: no body line; Ask names who locked it, and screen readers hear "Locked by {host}". -->
 	{#if locked}
 		{#if lock?.away}
+			{@const mins = l.quiet.mins(lock.away.opensInMin)}
 			<p class="quiet">
 				<Clock aria-hidden="true" /><span
-					><b>{l.quiet.lead(host)}</b>{l.quiet.text}<b class="num">{l.quiet.mins(lock.away.opensInMin)}</b></span
+					><DotLine text={dots(l.quiet.lead(host), l.quiet.unlocks + mins)} lead>
+						{#snippet last()}{l.quiet.unlocks}<b class="num">{mins}</b>{/snippet}
+					</DotLine></span
 				>
 			</p>
 		{/if}

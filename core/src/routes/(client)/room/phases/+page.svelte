@@ -6,6 +6,7 @@
   it replaced. See docs/FRONTEND.md#c-07-night-phases. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { SEP } from '$lib/copy/sep';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
@@ -97,7 +98,9 @@
 			<p id="c07-now">{k.now}</p>
 			<p class="sign" data-t={name(room.phase)}>{name(room.phase)}</p>
 			<!-- No phase start: no "Since …", only what's next, capitalised as it then starts the line (#3024). -->
-			<p class="line">{since ? `${k.since(since)}${SEP}${next}` : next.charAt(0).toUpperCase() + next.slice(1)}</p>
+			<p class="line">
+				<DotLine text={since ? `${k.since(since)}${SEP}${next}` : next.charAt(0).toUpperCase() + next.slice(1)} />
+			</p>
 		</section>
 
 		<SettingsGroup>

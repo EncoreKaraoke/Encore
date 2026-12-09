@@ -97,7 +97,7 @@ test.describe('previewed', () => {
 		await expect(rows(sam)).toHaveCount(2);
 		// Only the next song is numbered; the later one says its round.
 		await expect(rows(sam).nth(0).locator('.pl')).toHaveText('2');
-		await expect(rows(sam).nth(1)).toContainText(/Next round\s· about \d+ min/);
+		await expect(rows(sam).nth(1).locator('.later .it')).toHaveText(['Next round', /^about \d+ min$/]);
 		expect(await sam.evaluate(() => history.length)).toBe(entries);
 		await sam.goBack();
 		await expect(sam).toHaveURL(/:\d+\/$/);

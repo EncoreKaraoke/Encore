@@ -675,6 +675,9 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	.hint b {
+		white-space: nowrap;
+	}
 	.hint :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);

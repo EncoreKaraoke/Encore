@@ -3,6 +3,7 @@
   End song (the caller confirms). Nothing playing says so once, with one way forward. Client-only (AR-06). -->
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import type { NowView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
@@ -128,7 +129,7 @@
 						/>{/if}
 				</h3>
 				<!-- A song with no artist (an untagged file) is just the names, never "Zed ·". -->
-				<p>{now.song.artist ? d.byline(names, now.song.artist) : names}</p>
+				<p><DotLine text={now.song.artist ? d.byline(names, now.song.artist) : names} /></p>
 			</div>
 			{#if compact}
 				{#if !mine && reactions !== 'off'}

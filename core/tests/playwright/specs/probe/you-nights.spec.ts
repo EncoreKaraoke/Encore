@@ -103,9 +103,10 @@ test.describe('previewed', () => {
 		// The rows, newest first; a night whose room is gone says "a party".
 		const rows = page.locator(`${G33} [data-night]`);
 		await expect(rows.nth(0)).toContainText('Sat 14 Nov');
-		await expect(rows.nth(0)).toContainText("Priya's flat · 3 songs · 21 cheers");
-		await expect(rows.nth(1)).toContainText('The Lantern · 1 song · 8 cheers');
-		await expect(rows.nth(2)).toContainText(`${n.placeUnknown} · 2 songs · 12 cheers`);
+		// A DotLine: the dots are CSS, so the items are read one by one.
+		await expect(rows.nth(0).locator('small .it')).toHaveText(["Priya's flat", '3 songs', '21 cheers']);
+		await expect(rows.nth(1).locator('small .it')).toHaveText(['The Lantern', '1 song', '8 cheers']);
+		await expect(rows.nth(2).locator('small .it')).toHaveText([n.placeUnknown, '2 songs', '12 cheers']);
 	});
 
 	test('G-33-AT-05: no nights yet, and Keep off: the empty block says which', async ({ world }) => {
