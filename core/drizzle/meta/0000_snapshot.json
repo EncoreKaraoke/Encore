@@ -2017,6 +2017,13 @@
           "autoincrement": false,
           "default": 0
         },
+        "position_at": {
+          "name": "position_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "is_playing": {
           "name": "is_playing",
           "type": "integer",

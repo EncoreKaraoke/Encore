@@ -331,6 +331,9 @@ export const playbackState = sqliteTable('playback_state', {
 	roomId: text('room_id').primaryKey(),
 	currentEntryId: text('current_entry_id'),
 	positionSec: integer('position_sec').notNull().default(0),
+	// When the saved position was true (ms), if the TV's report of the song playing on set it; null is "at boot". A TV
+	// playing on through a restart is then told where its song is now, not sent back to the saved second (#4192).
+	positionAt: integer('position_at'),
 	isPlaying: integer('is_playing', { mode: 'boolean' }).notNull().default(false),
 	keyShift: integer('key_shift').notNull().default(0), // semitones
 	// Per-song TV background override; NULLABLE means "use the room default" — a real resting value, not a missing one.

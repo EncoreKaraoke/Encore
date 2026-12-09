@@ -314,6 +314,7 @@ CREATE TABLE `playback_state` (
 	`room_id` text PRIMARY KEY NOT NULL,
 	`current_entry_id` text,
 	`position_sec` integer DEFAULT 0 NOT NULL,
+	`position_at` integer,
 	`is_playing` integer DEFAULT false NOT NULL,
 	`key_shift` integer DEFAULT 0 NOT NULL,
 	`background` text,
