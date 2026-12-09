@@ -1,8 +1,8 @@
 // #4087: a song in its intro (D-37) or held behind a failed song's notice (D-11) is persisted as `isPlaying: false`,
 // and the timer that would start it (the countdown, the hold's fallback) lives in memory only. With the wait's end not
 // saved, a core restart inside either window booted a room whose song on stage sat paused at 0 with nobody having
-// paused it, and nothing ever started it. `playback_state.intro_until` / `held_until_ms` keep it, and `reconcileOnReady`
-// arms it again.
+// paused it, and nothing ever started it. `playback_state.intro_until` / `held_until_ms` keep it, and `resumeWait` arms
+// it again: once at boot (the room channel's `bind`), on a TV's hello (`onTvHello`) and from `reconcileOnReady`.
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import { migratedDb } from '$lib/server/db/test-db';
