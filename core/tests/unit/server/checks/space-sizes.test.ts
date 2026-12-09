@@ -59,3 +59,30 @@ test('the library is sized again only when it changed', async () => {
 	await space(lib.app);
 	expect(lib.sized(), 'a new song: sized again').toBeGreaterThan(once);
 });
+
+test('a cap change sizes the library again', async () => {
+	const lib = library('a', 'b');
+	const cap = process.env.ENCORE_MEDIA_MAX_GB;
+	try {
+		await space(lib.app);
+		const once = lib.sized();
+		process.env.ENCORE_MEDIA_MAX_GB = '50';
+		await space(lib.app);
+		expect(lib.sized(), 'cap set: sized again').toBeGreaterThan(once);
+	} finally {
+		if (cap === undefined) delete process.env.ENCORE_MEDIA_MAX_GB;
+		else process.env.ENCORE_MEDIA_MAX_GB = cap;
+	}
+});
+
+test('an unchanged library is sized again after 10 minutes, for files that changed with no song changing', async () => {
+	const lib = library('a', 'b');
+	await space(lib.app);
+	const once = lib.sized();
+	lib.later(10 * 60_000 - 1);
+	await space(lib.app);
+	expect(lib.sized(), 'just under 10 min: the last sizing').toBe(once);
+	lib.later(1);
+	await space(lib.app);
+	expect(lib.sized(), 'at 10 min: sized again').toBeGreaterThan(once);
+});
