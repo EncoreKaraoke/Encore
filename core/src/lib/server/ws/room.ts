@@ -228,7 +228,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (code) return void send(ws, { t: 'reject', opId, code });
 		app.nights.cheered(op.turnId, cheererOf(singer!).key, app.now());
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
-		broadcast(null);
+		broadcast(null, true);
 		send(ws, { t: 'ack', opId, rev: ring.rev });
 	}
 	/** One line op (D-04, D-11): the old `queue:command` path's apply, then its follow-ups (ws/phone.ts), then the answer. */
@@ -541,8 +541,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	};
 
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced. `e` is
-	 *  read only to tell a playback change. */
-	function broadcast(e: ServerEvent | null): void {
+	 *  read only to tell a playback change. `cheered`: a reaction is all that moved, so when the room's only delta is
+	 *  `cheers`, which every viewer's room shares, each phone is sent that row and its view takes the new cheers, no
+	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). */
+	function broadcast(e: ServerEvent | null, cheered = false): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
@@ -566,10 +568,17 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (started) youUpSent = started;
 		else if (state.playback.currentEntryId !== youUpSent) youUpSent = null;
 		const upTo = new Set(upTurn ? [upTurn.singerId, ...(upTurn.partnerId ? [upTurn.partnerId] : [])] : []);
+		const cheersOnly = cheered && !upTurn && removing.size === 0 && roomWide.every((x) => x.type === 'cheers');
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
-			const next = viewOf(ws.data.singerId, sync, facts);
-			const diff = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
+			// A socket with no viewer sees the TV's room, built once above.
+			const next =
+				ws.data.singerId === undefined
+					? nextTv
+					: cheersOnly && !ws.data.tv
+						? { ...ws.data.view, cheers: nextTv.cheers }
+						: viewOf(ws.data.singerId, sync, facts);
+			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? roomWide : diffSnapshots(ws.data.view, next);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
 			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.
 			const removed = ws.data.shutOut?.status === 'removed';
