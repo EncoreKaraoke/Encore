@@ -2434,7 +2434,9 @@ contract, versioned by the reply's `v`.
   this machine too. Under Docker, compose publishes the UDP port on `ENCORE_BIND`, beside port 3000.
 - **Probe** (client to `255.255.255.255:7368`, or the subnet's broadcast address): the ASCII bytes
   `ENCORE_DISCOVER 1`, then padding (spaces, NULs or line ends) to at least the reply's length, at most 512 bytes.
-- **Reply** (unicast, to the probe's source address and port): one JSON object, about 150 bytes.
+  Clients should pad to 512: the reply's length varies with the name and version, and 512 always covers it.
+- **Reply** (unicast, to the probe's source address and port): one JSON object, about 150 bytes and never over 512.
+  `version` is the build's release version, the same one G-36 and A-07 show (#4134).
 
   ```json
   {
@@ -2443,14 +2445,14 @@ contract, versioned by the reply's `v`.
     "id": "<instance id>",
     "name": "<server name>",
     "port": 3000,
-    "version": "0.1.0",
+    "version": "v0.4.0-12-g1a2b3c4",
     "tv": "/tv"
   }
   ```
 
   It carries no address: the client uses the reply's source. `id` is a random UUID kept in `DATA_DIR/instance-id`
   (new each start in an `ENCORE_EPHEMERAL=1` run). `name` is `ENCORE_SERVER_NAME`, else the host name, with control
-  characters dropped and cut to 63 UTF-16 units of whole characters. `version` is core's `package.json` version.
+  characters dropped and cut to 63 UTF-16 units of whole characters.
 
 - **Exposure rules.** A datagram is answered only when all of these hold; anything else gets silence:
   - it is a well-formed probe of at most 512 bytes;
