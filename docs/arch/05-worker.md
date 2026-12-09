@@ -930,7 +930,9 @@ again, and a claim for the old run read `owned`. So `job:assign` carries a `leas
 id, fresh on every assignment and durable across a restart), the client stamps it on every frame about the job
 and names each job's lease in `job:claim` (`_send`), and core counts a frame only when its lease is the current
 attempt's (`#owns`). A refused reassignment answers with the new lease while the run still finishing keeps its
-own. A frame without a lease is an older worker's and keeps the old check. Core also extends the progress lease
+own. A frame without a lease counts only from a worker whose hello names a protocol before 1, which keeps the old
+check and is told to update (#4134). From any other worker it is a run core did not assign: refused, and logged
+once per job (#3986 step 2). Core also extends the progress lease
 when a `job:complete` waits on the instrumental's silence check, which can outlast it.
 
 **A disconnect marks jobs unconfirmed, never lost.** Resetting standing to `LOST` would abandon healthy

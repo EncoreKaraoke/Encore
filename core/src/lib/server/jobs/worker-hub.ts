@@ -131,6 +131,11 @@ function reportedLyricsRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }
 const UPDATE_WORKER = 'update the worker to the same version as core';
 const unknownToFleet = (jobType: string) => `this worker does not know '${jobType}' jobs yet — ${UPDATE_WORKER}`;
 
+/** The first protocol whose worker stamps every frame of an assignment with its lease (#3980). */
+const LEASE_PROTOCOL = 1;
+/** A bound on the lease-less log's memory; past it the log starts over. */
+const LEASELESS_LOGGED_MAX = 256;
+
 /** The wire revision a hello names: 0 for a worker that predates the field, or sends no whole number. */
 const helloProtocol = (p: unknown): number => (typeof p === 'number' && Number.isInteger(p) && p >= 0 ? p : 0);
 
@@ -512,6 +517,8 @@ export class WorkerHub {
 	#verifying = new Set<string>();
 	/** Workers already logged as speaking an older protocol, so a reconnecting one is not logged again. */
 	#warnedOlder = new Set<string>();
+	/** `worker job` pairs already logged for a lease-less frame: a refused run keeps ticking progress. */
+	#leaseless = new Set<string>();
 	/** "Test this worker" (D-15 B8): its frames are taken before any handler here, so a test never touches a job row. */
 	readonly tests: WorkerTests;
 	constructor(deps: WorkerHubDeps) {
@@ -653,11 +660,21 @@ export class WorkerHub {
 		this.#d.toWorker(msg.workerId, { type: 'job:claim-ack', owned, revoked, unknown });
 	}
 
-	/** Whether a frame answers the job's CURRENT assignment (#3807): its worker, and its attempt when the frame
-	 *  names one. Without the lease a run from before a restart or an ack timeout reads as the current one. */
+	/** Whether a frame answers the job's CURRENT assignment (#3807): its worker, and its attempt's lease. A worker on
+	 *  `LEASE_PROTOCOL` stamps every frame of a leased assignment, so one without a lease is a run this core did not
+	 *  assign, and is refused (#3986 step 2). An older worker's keeps the old check until step 3 removes it. */
 	#owns(job: Job | null, msg: { workerId: string; jobId: string; lease?: string }): job is Job {
 		if (!job || job.workerId !== msg.workerId) return false;
-		return msg.lease === undefined || msg.lease === this.#d.attempts?.openFor(msg.jobId)?.id;
+		const open = this.#d.attempts?.openFor(msg.jobId)?.id;
+		if (msg.lease !== undefined) return msg.lease === open;
+		if (!open || (this.#d.registry.get(msg.workerId)?.protocol ?? 0) < LEASE_PROTOCOL) return true;
+		const key = `${msg.workerId} ${msg.jobId}`;
+		if (!this.#leaseless.has(key)) {
+			if (this.#leaseless.size >= LEASELESS_LOGGED_MAX) this.#leaseless.clear();
+			this.#leaseless.add(key);
+			console.warn(`[hub] worker ${msg.workerId} sent a frame for job ${msg.jobId} without its lease: refused`);
+		}
+		return false;
 	}
 
 	/** The trail to persist: the streamed frames when there are any, else whatever the completion carried.

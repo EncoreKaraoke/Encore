@@ -1,17 +1,19 @@
 // #3807: a worker's report is tied to the assignment it answers, so a stale run can neither publish nor be
-// taken for the current one. The lease is the open attempt row's id; a frame without one is an older worker's.
-import { test, expect } from 'bun:test';
+// taken for the current one. The lease is the open attempt row's id; a frame without one counts only from an older
+// worker (#3986 step 2).
+import { test, expect, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
-import type { Media, WorkerCommand, WorkerMessage } from '$lib/contract';
+import { PROTOCOL, type Media, type WorkerCommand, type WorkerMessage } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 type Sent = { workerId: string; cmd: WorkerCommand };
 
-function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible'>) {
+/** `protocol` is the worker's hello's; without one it's an older worker, held to the lease-less fallback. */
+function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible'>, protocol?: number) {
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
@@ -31,7 +33,14 @@ function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible
 	});
 	const job = jobs.enqueue('m1', 'stems', 0, T0);
 	const redial = () =>
-		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+		hub.handle({
+			type: 'worker:hello',
+			workerId: 'w1',
+			capabilities: ['stems'],
+			concurrency: 1,
+			version: '1',
+			...(protocol === undefined ? {} : { protocol })
+		});
 	redial();
 	const leases = () => sent.flatMap((s) => (s.cmd.type === 'job:assign' ? [(s.cmd as { lease?: string }).lease] : []));
 	const claim = (lease?: string) => {
@@ -93,6 +102,40 @@ test("a stale run's accept, progress and completion do not touch the current ass
 	frame({ type: 'job:failed', workerId: 'w1', jobId: job.id, error: 'x', retryable: false, lease: first });
 	expect(jobs.byId(job.id)!.status).toBe('running');
 	frame(done(job.id, second));
+	expect(jobs.byId(job.id)!.status).toBe('ready');
+});
+
+// #3986 step 2: a worker on the lease protocol stamps every frame, so its lease-less one is refused and logged once.
+test("a current worker's lease-less frames are refused and logged once; its leased ones count", () => {
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const { jobs, job, leases, claim, frame } = setup(undefined, PROTOCOL);
+		const lease = leases()[0]!;
+		expect(claim()).toBe('revoked');
+		frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+		expect(jobs.byId(job.id)!.status).toBe('assigned');
+		frame({ type: 'job:accept', workerId: 'w1', jobId: job.id, lease });
+		expect(jobs.byId(job.id)!.status).toBe('running');
+		frame({ type: 'job:progress', workerId: 'w1', jobId: job.id, stage: 'separating', pct: 50 });
+		expect(jobs.byId(job.id)!.progressPct).toBe(0);
+		frame(done(job.id));
+		frame({ type: 'job:failed', workerId: 'w1', jobId: job.id, error: 'x', retryable: false });
+		expect(jobs.byId(job.id)!.status).toBe('running');
+		const refused = warn.mock.calls.filter(([l]) => String(l).includes('without its lease'));
+		expect(refused).toEqual([[`[hub] worker w1 sent a frame for job ${job.id} without its lease: refused`]]);
+		expect(claim(lease)).toBe('owned');
+		frame(done(job.id, lease));
+		expect(jobs.byId(job.id)!.status).toBe('ready');
+	} finally {
+		warn.mockRestore();
+	}
+});
+
+test("an older worker's lease-less frames keep the old check", () => {
+	const { jobs, job, frame } = setup(undefined, 0);
+	frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+	expect(jobs.byId(job.id)!.status).toBe('running');
+	frame(done(job.id));
 	expect(jobs.byId(job.id)!.status).toBe('ready');
 });
 
