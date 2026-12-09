@@ -222,8 +222,8 @@
 			<p class="when">{t.song.when.replaces(swapFor.title)}</p>
 		{:else if song && place}
 			<p class="when">
-				<DotLine text={place.text + (place.late ?? '')} last={place.late ? late : undefined} />
-				{#snippet late()}<b>{place.late}</b>{/snippet}
+				<DotLine text={place.text + (place.late ?? '')} last={place.late ? lateBold : undefined} />
+				{#snippet lateBold()}<b>{place.late}</b>{/snippet}
 			</p>
 		{/if}
 		{#if swapFor && view}

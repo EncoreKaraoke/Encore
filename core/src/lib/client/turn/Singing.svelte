@@ -129,8 +129,7 @@
 			</div>
 		{:else}
 			<div class="twin" data-region="turn-controls">
-				<Button variant="quiet" size="mini" onclick={onend} aria-label={t.room.playback.endSongAria}
-					><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
+				<Button variant="quiet" size="mini" onclick={onend}><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
 				>
 				<Button variant="quiet" size="mini" onclick={onsound} data-opener="sound"
 					><Guide aria-hidden="true" />{t.turn.singing.keyGuide}</Button

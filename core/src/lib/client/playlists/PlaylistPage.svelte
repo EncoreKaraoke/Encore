@@ -35,6 +35,7 @@
 	import { OnePlaylist } from './playlist.svelte';
 	import { playlists } from './playlists.svelte';
 	import { ownerOf } from './cache';
+	import { focusPageHeading } from '$lib/client/shell/focus';
 
 	let { id }: { id: string } = $props();
 
@@ -74,9 +75,13 @@
 	});
 
 	// Back: the entry before when it is the app's own, else My playlists in its place (§6).
+	// Arriving from another page puts focus on the heading, as the tabs do.
 	let inApp = false;
 	afterNavigate((nav) => {
-		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== page.url.pathname) inApp = true;
+		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== page.url.pathname) {
+			inApp = true;
+			focusPageHeading();
+		}
 	});
 	function back() {
 		if (inApp) history.back();

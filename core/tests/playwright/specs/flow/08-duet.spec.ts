@@ -127,7 +127,10 @@ test('flow 08: Sing together → Who with? → invite Sam → Yes → queued as 
 	await test.step("Both singers here → both phones: You're up, with both names", async () => {
 		// Jo ends early, so the duet's turn comes now.
 		await jo.goto('/turn');
-		await jo.getByRole('button', { name: 'End your song early' }).click({ timeout: 15_000 });
+		await jo
+			.locator('[data-region="turn-controls"]')
+			.getByRole('button', { name: 'End song' })
+			.click({ timeout: 15_000 });
 		await jo.getByRole('button', { name: 'End my song' }).click();
 		await expect(priya.locator('[data-screen="G-24"]').getByRole('heading', { level: 1 })).toHaveText(
 			"You're up, Priya and Sam!",

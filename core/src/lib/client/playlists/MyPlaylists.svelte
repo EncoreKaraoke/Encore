@@ -6,6 +6,7 @@
   `/you/account`; the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -19,6 +20,7 @@
 	import { ownerOf } from './cache';
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
 	const online = $derived(party.connection === 'online');
@@ -29,6 +31,10 @@
 	$effect(() => {
 		ownerOf(party.me);
 		untrack(() => void playlists.load());
+	});
+	// Back from a playlist puts focus on the heading, as the tabs do.
+	afterNavigate((nav) => {
+		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== nav.to?.url.pathname) focusPageHeading();
 	});
 	onMount(() => {
 		// No push channel for your own lists (AR-42): read again when the page shows again.
