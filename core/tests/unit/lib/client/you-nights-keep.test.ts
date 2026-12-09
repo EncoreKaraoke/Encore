@@ -160,6 +160,36 @@ test('#4054: a Keep PUT that never answers gives up, so the next tap sends and t
 	expect(sent).toEqual(['PUT /api/me/nights/keep', 'PUT /api/me/nights/keep', 'GET /api/me/nights']);
 });
 
+test('#4095: a list re-read that never answers gives up too, so the next tap sends', async () => {
+	const sent: string[] = [];
+	const f = ((input: RequestInfo | URL, init?: RequestInit) => {
+		const key = `${init?.method ?? 'GET'} ${new URL(String(input), 'http://box').pathname}`;
+		sent.push(key);
+		// Keep on's list read hangs until its signal gives up; every PUT answers at once with what it sent.
+		if (key.startsWith('GET'))
+			return new Promise<Response>((_, reject) =>
+				init?.signal?.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError')))
+			);
+		return Promise.resolve(new Response(JSON.stringify(keepOk(JSON.parse(String(init?.body)).keep))));
+	}) as unknown as typeof fetch;
+	const on = saveKeep('theo', true, OFF, f, 20);
+	await settle();
+	// Keep on's read is out when Keep off is tapped; Keep off waits for it.
+	expect(sent).toEqual(['PUT /api/me/nights/keep', 'GET /api/me/nights']);
+	const off = saveKeep('theo', false, OFF, f, 20);
+	expect(await on).toBeNull();
+	expect(await off).toEqual(OFF);
+	expect(sent).toEqual(['PUT /api/me/nights/keep', 'GET /api/me/nights', 'PUT /api/me/nights/keep']);
+});
+
+test('#4095: a 200 whose keep is not a boolean is a refusal: the list is read for the rollback', async () => {
+	const f = fake({
+		'PUT /api/me/nights/keep': { ok: true, data: { keep: 'yes' } },
+		'GET /api/me/nights': { ok: true, data: KEPT }
+	});
+	await expect(saveKeep('theo', false, KEPT, f)).rejects.toMatchObject({ ok: false, code: 'internal', truth: KEPT });
+});
+
 test('#4054: Keep off stops an unrelated list read on its way from storing its count', async () => {
 	const s = held();
 	const page = loadNights('theo', s.f);
