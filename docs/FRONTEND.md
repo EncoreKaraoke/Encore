@@ -626,7 +626,7 @@ Proposal 30 v2, PR 3 (#1109), on the server routes in [SERVER.md#saved-accounts]
 - **Keep, a login and its password** are G-31 Account and G-32's sheet, at `/you/account`; Log out and Leave are
   G-29's rows, behind G-37's confirms.
 - **Unlock Server with this login** has no phone switch any more (owner's ruling): the admin sets it on any account,
-  their own included, from A-17 Admin → Accounts (#2096, #2902; `PUT /api/admin/accounts/{personId}/admin`, D-46).
+  their own included, from A-18 Admin → Accounts → the person (#2096, #2902, #3873; `PUT /api/admin/accounts/{personId}/admin`, D-46).
 - **Reset code** (PR 5): on `/admin`'s Accounts, a kept person with a login gets **Reset password** beside Reset
   phones; it shows the one-time code in a dialog, big and spaced to read out, with "Works once, for 15 minutes".
 
@@ -744,16 +744,9 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 
 **A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
 first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin
-power, phones, password and nights kept, and last seen. The row links to its A-18. Each login carries its **admin
-power** switch, `PUT /api/admin/accounts/{personId}/admin { on }` (D-46), the key holder's own account included.
-Turning it on asks first (R4B-01), and the confirm says the server signs that person's kept phones out. It needs the
-key's own session: from a login session (`adminVia` is `login`, passed by the page's load) the switch only turns off,
-with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
-layout gate, then `requireHost`. It replaces the old You page's switch. It reads its list again on `ACCOUNTS_CHANGED` (`$lib/admin/accounts`), which A-18's merge and delete Undo send.
-Spec: `probe/a17-accounts.spec.ts`.
-
-- shortcut: this switch has no Undo (A-18's has). No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's
-  parity wait for them.
+power, phones, password and nights kept, and last seen. The row links to its A-18, which holds admin power (§6: no
+mutation here, #3873). Admin only: the layout gate, then `requireHost`. It reads its list again on `ACCOUNTS_CHANGED`
+(`$lib/admin/accounts`), which A-18's merge and delete Undo send. Spec: `probe/a17-accounts.spec.ts`.
 
 **A-18 Account (`/admin/accounts/[personId]`, #2097).** One saved account under its Singer chip, from
 `GET /api/admin/accounts/{personId}` (D-46), in three groups. **Sign-in:** Sign out phones (confirm, no Undo; off at
@@ -852,7 +845,7 @@ wraps every signed-in admin page, and the doors (`/admin/sign-in`, `/admin/key`)
 alone (`door`). CSS switches the shells at 60em, so crossing it keeps the route,
 the scroll and an open sheet.
 
-- **≥ 60em:** a sticky top bar (brand, "Signed in until …", Back to the party), the left nav (`AdminNav`, groups
+- **≥ 60em:** a sticky top bar (brand, the lock whose tip says "Signed in until …", Back to the party far right), the left nav (`AdminNav`, groups
   and rows in `shell/nav.ts`, the current row or its parent marked) and the detail pane.
 - **< 60em:** the top bar, the page, and the dock: `StatusPill` over `AdminTabBar` (Status · Box · Songs · More).
   The dock publishes `--dock-h` (rem, a ResizeObserver) and the page pads its end by it. While a text field or
@@ -978,8 +971,8 @@ hairline between rows. An offline row is dimmed.
   and this browser couldn't, the line says so. The https check names who hid it from the phones.
 - **Join address:** a radio per offered address, shown only when there's more than one; a pick is a `PUT` with Undo
   (a second `PUT`, D-46). With one address, the QR card carries it.
-- **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new room code behind a danger
-  confirm on a plain row. With no room open, only that row says so.
+- **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new room code on a danger row
+  behind its confirm. With no room open, only that row says so.
 - **No preview gate:** it ships after the admin switch.
 
 #### A-23 Processing metrics
