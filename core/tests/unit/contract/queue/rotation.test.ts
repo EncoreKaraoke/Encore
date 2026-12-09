@@ -144,6 +144,16 @@ test('fair insert counts the turn on stage: a pick made while singing goes behin
 	}
 });
 
+test("fair insert counts the duet partner on stage too: the partner's pick goes behind a later add (#4506)", () => {
+	for (const order of ['fair', 'least-recently-sung'] as const) {
+		// Theo and Mina sing a duet; Mina queues a pick mid-duet, then Jo adds one. Jo has not sung, so Jo is first.
+		let q: QueueEntry[] = [{ ...e('duet', 'theo', 1), status: 'playing', partnerId: 'mina' }];
+		q = applyAndReseq(q, { op: 'line.add', entry: e('mina1', 'mina', 2) }, { order });
+		q = applyAndReseq(q, { op: 'line.add', entry: e('jo1', 'jo', 3) }, { order });
+		expect(ids(q), order).toEqual(['duet', 'jo1', 'mina1']);
+	}
+});
+
 test('applyAndReseq prunes terminal entries and renumbers what is left', () => {
 	let q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], 'fair');
 	q = applyAndReseq(q, { op: 'status', id: 'a1', status: 'done' });
