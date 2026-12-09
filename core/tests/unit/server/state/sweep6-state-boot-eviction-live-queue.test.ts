@@ -80,3 +80,47 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	expect(existsSync(join(root, 'derived', 'stems', 'a-instrumental.m4a'))).toBe(true);
 	expect(mediaById.get('a')!.stemStatus).toBe('ready');
 });
+
+it('#4086: a song queued during the eviction pass, after its plan, keeps its stems', async () => {
+	const songs = ['a', 'b', 'c'].map((id) => {
+		writeFileSync(join(root, 'derived', 'stems', `${id}-instrumental.m4a`), Buffer.alloc(1000, 1));
+		return media(id);
+	});
+	const mediaById = new Map(songs.map((m) => [m.id, m]));
+	const state = new AuthoritativeState();
+	const savedAt = new Map(songs.map((m, i) => [`youtube\u0000${m.sourceRef}`, i + 1]));
+	let reads = 0;
+	const pass = bootPasses({
+		mediaById,
+		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
+		jobs: { supersedeForRerun: () => false } as never,
+		playlists: { lastAddedByOrigin: () => savedAt } as never,
+		loudness: (() => null) as never,
+		// The plan reads an empty queue, so it dooms 'a'; a guest queues 'a' right after, before the pass reaches it.
+		queued: () => {
+			const now = state.entries;
+			if (reads++ === 0) {
+				const turn: QueueEntry = {
+					id: 't1',
+					mediaId: 'a',
+					singerId: 's1',
+					status: 'queued',
+					rotationSeq: 0,
+					addedAt: 1
+				};
+				state.applyQueueOp({ op: 'line.add', entry: turn });
+			}
+			return now;
+		},
+		scanLocalLibrary: async () => {},
+		publish: (_e: ServerEvent) => {},
+		roomSync: () => ({}) as ServerEvent,
+		dispatch: () => {}
+	}).find((t) => t.name === 'derived eviction')!;
+
+	await pass.run();
+
+	expect(reads).toBeGreaterThan(1);
+	expect(existsSync(join(root, 'derived', 'stems', 'a-instrumental.m4a'))).toBe(true);
+	expect(mediaById.get('a')!.stemStatus).toBe('ready');
+});

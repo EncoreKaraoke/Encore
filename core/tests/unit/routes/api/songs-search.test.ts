@@ -282,6 +282,24 @@ test('D-36: part=online materialises new hits as prep, leaves library matches ou
 	expect(await json(await find(joined(app, 'Ana'), 'halo', '&part=online'))).toMatchObject({ code: 'offline_worker' });
 });
 
+test("#4084: part=online leaves out another singer's hidden Surprise song; its singer still gets it", async () => {
+	// The library row's title doesn't match `live`, so only the Surprise filter keeps the source's hit for it out.
+	const app = installApp([media('m1', 'Halo')]);
+	const alice = joined(app, 'Alice');
+	const bob = joined(app, 'Bob');
+	app.state.entries.push({ id: 'e1', singerId: alice.id, mediaId: 'm1', status: 'queued', surprise: true } as never);
+	const hit = (ref: string, title: string): Hit => ({ source: 'youtube', sourceRef: ref, title, durationSec: 200 });
+	app.ytmusic = source('youtube', [hit('ref-m1', 'Halo Live'), hit('v1', 'Halo Live Again')]);
+	const ids = async (who: Who) =>
+		((await json(await find(who, 'live', '&part=online'))).data as SearchOnlineResult).online.map((s) => s.id);
+	expect(await ids(alice)).toContain('m1');
+	// A fresh hit beside it, since Alice's search made `v1` a library song.
+	app.ytmusic = source('youtube', [hit('ref-m1', 'Halo Live'), hit('v2', 'Halo Live Once More')]);
+	const bobs = await ids(bob);
+	expect(bobs).not.toContain('m1');
+	expect(bobs).toHaveLength(1);
+});
+
 test('D-36: more than 20 searches in 10 s from one singer is 429 with Retry-After: 1', async () => {
 	const app = installApp([media('m1', 'Halo')]);
 	const me = joined(app);
