@@ -29,7 +29,7 @@ export const GET: RequestHandler = async (event) => {
 	// Empty query returns recent + popular from this session; the readiness groups still come back empty, so the client renders one shape in both states.
 	if (!q) {
 		// A song waiting out its delete Undo window is not offered here either, nor a surprise (#1463): "just added" names it.
-		const secret = secretMediaFor(app.state.entries, undefined, app.surpriseHolds?.live(app.now()));
+		const secret = secretMediaFor(app.state.entries, undefined);
 		const byId = (id: string) => (app.pendingDeletes.has(id) || secret.has(id) ? undefined : app.mediaById.get(id));
 		const recent = app.popularity.recent(6).map(byId).filter(Boolean);
 		const popular = app.popularity.popular(6).map(byId).filter(Boolean);

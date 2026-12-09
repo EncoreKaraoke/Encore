@@ -60,7 +60,6 @@ import { liveConfigFor } from './jobs/model-settings';
 import { recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { onStaged, partyStarted, settleEndAfter, stageHeld } from './nights/night-end';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
-import { SurpriseHolds } from './realtime/surprise';
 import { createPhases, minutesIn, phaseZone, roomPhoneZone, type PhaseStep, type Phases } from './realtime/phases';
 import type { PersonRef } from '../contract/roles';
 
@@ -161,8 +160,6 @@ export interface EncoreApp {
 	mediaStoreConfig: MediaStoreConfig; // the resolved config sent to remote workers in worker:welcome
 	/** Library deletes waiting out their Undo window. */
 	pendingDeletes: PendingDeletes;
-	/** Surprise songs being made before their turn lands (#1463, `realtime/surprise.ts`). */
-	surpriseHolds: SurpriseHolds;
 	/** Night phases (D-22, `realtime/phases.ts`); `ws/room.ts` ticks it and broadcasts what it changes. */
 	phases: Phases;
 	/** The IANA zone the latest phone reported on its socket (`?tz=`, server.ts); the phase clock's zone when `TZ` is
@@ -566,7 +563,6 @@ export function getApp(): EncoreApp {
 				}
 			})
 		),
-		surpriseHolds: new SurpriseHolds(),
 		phases: createPhases({
 			now: () => app.now(),
 			localMinutes: (ms) => {

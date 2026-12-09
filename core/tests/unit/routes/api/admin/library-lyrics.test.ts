@@ -93,7 +93,6 @@ async function boot(clock = { now: T0 }) {
 		singers: { bySessionToken: (t?: string) => (t === 'guest' ? { id: 'g1' } : undefined) },
 		state: new AuthoritativeState(),
 		rooms: { host: () => null },
-		surpriseHolds: undefined,
 		publish: () => {},
 		syncRoom: () => void synced.push('sync'),
 		now: () => clock.now

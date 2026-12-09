@@ -79,7 +79,7 @@ export function metricsContext(app: ReturnType<typeof getApp>): MetricsContext {
 			const m = app.mediaById.get(id) ?? app.media.byId(id);
 			return m ? songDisplay(m).title : '';
 		},
-		hidden: secretMediaFor(entries, undefined, app.surpriseHolds?.live(app.now())),
+		hidden: secretMediaFor(entries, undefined),
 		dayOf: localDay
 	};
 }

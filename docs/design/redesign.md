@@ -220,8 +220,9 @@ it ships screen by screen behind the speed gates instead of as a rewrite.
 **Risks, each needing a check or a ruling.**
 1. **A singer-colour flood in a dark room** can glare. Check it on a real phone at night. The fallback floods at about
    85% lightness.
-2. **Ink on a singer colour** must come from each stop's certified `on_fill` (`colors.ts`). Some stops need white ink,
-   and the prototypes assumed dark.
+2. **Ink on a singer colour** must read on each singer slot (`--enc-color-singer-N`, `lib/design/tokens.css`). The old
+   palette's certified `on_fill` (`colors.ts`) went with ENC-CLN-002. Some slots need white ink, and the prototypes
+   assumed dark.
 3. **Guide becomes Off / Low / Full** instead of a 0–100% slider. *Owner ruling.* The slider stays on the song page for
    fine control.
 4. **Sing drops video thumbnails.** *Owner ruling.* It's a speed and density win, but YouTube results lose a
@@ -242,7 +243,7 @@ times a night, and it's the first screen after join. Queue and On deck follow im
 **hard tenet failure** (G1 at 320). Join is used once per guest, so it comes after the screens used all night.
 
 **The gate every step inherits** (from the tenets' "How the tenets plug in"):
-- The speed-budget probe on the step's rows. A regression is the branch median above main's max.
+- The measured speed gate (`gate/measured-speed-*.spec.ts`) on the step's rows. A regression is the branch median above main's max.
 - S3: no indicator flashes for under 300 ms.
 - CLS 0 at 390 and 320.
 - G1 and G2 at 320×568.

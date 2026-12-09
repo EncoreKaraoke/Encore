@@ -42,7 +42,6 @@ function install(next: QueueEntry = entry('e-next', 'm2', 'queued', 1)) {
 			['m3', media('m3', true)]
 		]),
 		mediaStore: { get: async () => new Response(JSON.stringify(file)).body },
-		surpriseHolds: { live: () => new Map() },
 		now: () => 0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
