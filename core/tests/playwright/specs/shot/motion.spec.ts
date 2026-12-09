@@ -636,7 +636,7 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 		const name = { in: 'tv-song-intro', out: 'tv-song-outro', change: 'tv-song-singer-change' }[phase];
 		const what = {
 			in: 'New TV 1920x1080: Ana skips, and her stage powers down (power-down, 240 ms) as Maya’s "Now singing" intro (T-03) flickers on (flicker-tv, 1.2 s, #3857)',
-			out: 'New TV 1920x1080: Maya’s intro hold ends, and her stage (T-04) takes the screen with her lyrics, the lyric lines gliding in (#3684)',
+			out: 'New TV 1920x1080: Maya’s intro hold ends, and the intro powers down (240 ms) and her stage (T-04) flickers on (1.2 s, #3857) with her lyrics, the lyric lines gliding in (#3684)',
 			change: 'New TV 1920x1080: the room moves on to Theo while Maya’s intro is up: T-03 names Theo in place, as a CUT'
 		}[phase];
 		return {
@@ -707,8 +707,9 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 			// The screen that takes over, in every frame after the trigger.
 			subject: phase === 'out' ? LYRICS : INTRO,
 			// Not the line wipe, which follows the playhead for the whole song.
-			// The scene itself flickers on (#3857).
-			only: phase === 'out' ? `${LYRICS}, ${LYRICS} :not(.ly-wipe, .ly-fill)` : `${SCENE}, ${INTRO}, ${INTRO} *`
+			// The scene itself powers down and flickers on (#3857), both ways.
+			only:
+				phase === 'out' ? `${SCENE}, ${LYRICS}, ${LYRICS} :not(.ly-wipe, .ly-fill)` : `${SCENE}, ${INTRO}, ${INTRO} *`
 		};
 	};
 }

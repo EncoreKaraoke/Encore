@@ -14,6 +14,7 @@ import {
 	TV_SCALES,
 	TV_VIEWPORT
 } from '../../world/tv';
+import { screenBudget } from '../../world/tv-budgets';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
@@ -492,6 +493,31 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 		await ctx.close();
 	}
 });
+
+// #3857: the scene's power-down (240 ms) and flicker-on (1.2 s) run on the screen's own layers, so the commonest scene
+// change of the night, the stage and the next intro both ways, stays within T-04's row the whole time.
+for (const [from, to] of [
+	['T-04', 'T-03'],
+	['T-03', 'T-04']
+] as const) {
+	test(`T-04 scene change ${from} → ${to}: within T-04's layers through the power-down and flicker-on`, async ({
+		browser,
+		world
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: from, motion: 'no-preference' });
+		try {
+			await expect(tv.page.locator(`main.scene[data-screen="${from}"]`)).toBeVisible();
+			// The sample starts first and runs past both halves; the change lands inside it.
+			const sample = tvBudget(tv.page, { ...screenBudget('T-04'), sampleMs: 2_500 });
+			await tv.page.waitForTimeout(300);
+			await tv.load('jo', to);
+			await expect(tv.page.locator(`main.scene[data-screen="${to}"]`)).toBeVisible();
+			expect(await sample).toEqual([]);
+		} finally {
+			await tv.close();
+		}
+	});
+}
 
 // TVS-27: the beat dots are one loop on one element; with motion on they cost one layer, not four.
 test('T-04 beat dots, motion on: one infinite animation, on the group, in place', async ({ browser, world }) => {
