@@ -13,4 +13,6 @@ test('ready songs nobody has, in the room order', () => {
 	} as unknown as Pick<RoomSnapshot, 'songs' | 'turns' | 'now'>;
 	expect(fixtureIdeasOf(room).map((s) => s.id)).toEqual(['a', 'e']);
 	expect(fixtureIdeasOf({ ...room, now: null }).map((s) => s.id)).toEqual(['a', 'd', 'e']);
+	// #4302: each says why it is there, as a live room's do.
+	expect(fixtureIdeasOf(room).map((s) => s.why)).toEqual(['roomLoves', 'roomLoves']);
 });

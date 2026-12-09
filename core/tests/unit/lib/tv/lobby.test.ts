@@ -5,6 +5,7 @@ import { t } from '$lib/copy/en-tv';
 import {
 	boxLineOf,
 	groupsOf,
+	ideaWhyOf,
 	lineTitle,
 	lineTotal,
 	lookOf,
@@ -114,4 +115,13 @@ test('the box line: the maker first, words this build knows, no alarm', () => {
 test('Up for grabs shows the ideas in threes', () => {
 	expect(groupsOf([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
 	expect(groupsOf([], 3)).toEqual([]);
+});
+
+// #4302: each idea card's first line says why the song is there (T-02 section 3), in a few words that never repeat
+// the section's heading.
+test('an idea says why it is offered, short, and not the heading', () => {
+	const why = ideaWhyOf({ why: 'roomLoves' });
+	expect(why).toBe('The room loves');
+	expect(why).not.toBe(t.tv.t02.upForGrabs);
+	expect(why.length).toBeLessThanOrEqual(16);
 });

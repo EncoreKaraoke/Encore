@@ -315,7 +315,12 @@ describe("T-02's Up for grabs (#2154)", () => {
 
 	test('the ideas are the songs the phones are offered, as the room`s songs; one gone from the box is left out', () => {
 		const ideas = tvIdeasOf([grab('b'), grab('gone'), grab('a')], (id) => box.get(id));
-		expect(ideas).toEqual([songOf(box.get('b')!), songOf(box.get('a')!)]);
+		// #4302: each says why it is there. The pick is this room's most-sung songs, so the room loves every one.
+		const why = 'roomLoves' as const;
+		expect(ideas).toEqual([
+			{ ...songOf(box.get('b')!), why },
+			{ ...songOf(box.get('a')!), why }
+		]);
 		expect(ideas.map((s) => s.title)).toEqual(['Song b', 'Song a']);
 		// Titled as the phones show it: a file named "Artist - Title" with no artist reads as its two parts.
 		const raw = { ...media('e', ''), title: 'ABBA - Song 1', artist: undefined } as unknown as Media;
