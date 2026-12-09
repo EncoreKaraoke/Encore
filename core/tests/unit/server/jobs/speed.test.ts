@@ -179,6 +179,7 @@ function attempt(over: Partial<JobAttempt> = {}): JobAttempt {
 		warmSeparator: null,
 		asrThreads: null,
 		asrBatch: null,
+		warmup: null,
 		...over
 	};
 }

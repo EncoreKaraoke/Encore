@@ -241,6 +241,7 @@ export function adminMetrics(
 function attemptSettings(a: JobAttempt, step: AttemptRow['jobType']): AttemptSettings {
 	const picked: AttemptSettings = {
 		concurrency: a.concurrency ?? undefined,
+		warmup: a.warmup ?? undefined,
 		...(step === 'stems' ? { demucsJobs: a.demucsJobs ?? undefined, warmSeparator: a.warmSeparator ?? undefined } : {}),
 		...(step === 'align'
 			? {

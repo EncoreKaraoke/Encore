@@ -51,7 +51,7 @@ const RT: Record<'gpu' | 'cpu', Record<string, number>> = {
 const DEV: Record<string, 'gpu' | 'cpu'> = { 'stage-gpu': 'gpu', 'kitchen-laptop': 'cpu', 'old-mini': 'cpu' };
 type Profile = Pick<
 	JobAttempt,
-	'demucsJobs' | 'vadThreads' | 'asrCompute' | 'warmSeparator' | 'asrThreads' | 'asrBatch' | 'handSet'
+	'demucsJobs' | 'vadThreads' | 'asrCompute' | 'warmSeparator' | 'asrThreads' | 'asrBatch' | 'warmup' | 'handSet'
 >;
 /** Each worker's hello profile, which the prototype has no column for (A-24's settings line): the GPU picked it all,
  *  the laptop's owner set demucs's jobs and whisper's batch by hand, and the old mini is too old to say. */
@@ -63,6 +63,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: true,
 		asrThreads: 4,
 		asrBatch: 8,
+		warmup: true,
 		handSet: ''
 	},
 	'kitchen-laptop': {
@@ -72,6 +73,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: false,
 		asrThreads: 4,
 		asrBatch: 4,
+		warmup: true,
 		handSet: 'demucsJobs,asrBatch'
 	},
 	'old-mini': {
@@ -81,6 +83,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: null,
 		asrThreads: null,
 		asrBatch: null,
+		warmup: null,
 		handSet: null
 	}
 };

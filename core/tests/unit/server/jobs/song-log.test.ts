@@ -51,6 +51,7 @@ function attempt(over: Partial<JobAttempt>): JobAttempt {
 		warmSeparator: null,
 		asrThreads: null,
 		asrBatch: null,
+		warmup: null,
 		...over
 	};
 }
@@ -105,7 +106,8 @@ describe('songLog', () => {
 			vadThreads: 4,
 			asrCompute: 'int8',
 			asrThreads: 8,
-			asrBatch: 4
+			asrBatch: 4,
+			warmup: true
 		};
 		const stems = attempt({ ...profile, handSet: 'demucsJobs,asrThreads' });
 		const align = attempt({ ...profile, id: 'a2', jobId: 'j2', jobType: 'align', enqueuedAt: T0 + 5_000, handSet: '' });
@@ -113,11 +115,11 @@ describe('songLog', () => {
 		const rows = songLog(deps([stems, align, old]), 'm1')!.attempts;
 		const by = (id: string) => rows.find((r) => r.id === id)!;
 		expect([by('a1').settings, by('a1').handSet]).toEqual([
-			{ concurrency: 2, demucsJobs: 3, warmSeparator: true },
+			{ concurrency: 2, warmup: true, demucsJobs: 3, warmSeparator: true },
 			['demucsJobs', 'asrThreads']
 		]);
 		expect([by('a2').settings, by('a2').handSet]).toEqual([
-			{ concurrency: 2, vadThreads: 4, asrCompute: 'int8', asrThreads: 8, asrBatch: 4 },
+			{ concurrency: 2, warmup: true, vadThreads: 4, asrCompute: 'int8', asrThreads: 8, asrBatch: 4 },
 			[]
 		]);
 		expect([by('a3').settings, by('a3').handSet]).toEqual([undefined, undefined]);

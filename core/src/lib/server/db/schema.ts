@@ -580,7 +580,9 @@ export const jobAttempts = sqliteTable(
 		warmSeparator: integer('warm_separator', { mode: 'boolean' }),
 		// whisper's CTranslate2 threads and how many voice segments it decodes at once (#3831, #3899).
 		asrThreads: integer('asr_threads'),
-		asrBatch: integer('asr_batch')
+		asrBatch: integer('asr_batch'),
+		// Whether the worker's boot warm-up ran, so a slow first job reads as a cold model load (#4351).
+		warmup: integer('warmup', { mode: 'boolean' })
 	},
 	(t) => ({
 		byMedia: index('job_attempts_media_idx').on(t.mediaId, t.enqueuedAt),

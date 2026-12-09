@@ -233,6 +233,7 @@ const CSV_COLUMNS = [
 	'warmSeparator',
 	'asrThreads',
 	'asrBatch',
+	'warmup',
 	'handSet',
 	'asrModel',
 	'syncMode',

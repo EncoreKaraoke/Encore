@@ -303,6 +303,18 @@ test('the warm separator reaches every attempt and the audit, set by hand or pic
 	expect(workerProfile({ warmSeparator: 'yes' })).toEqual({});
 });
 
+test('the boot warm-up reaches every model attempt and the audit, set by hand or picked (#4351)', () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, warmup: false, handSet: ['warmup'] }));
+	const [a] = attempts.byMedia('m1');
+	expect([a.warmup, a.handSet]).toEqual([false, 'warmup']);
+	expect([toAudit(a).models.warmup, toAudit(a).handSet]).toEqual(['off', ['warmup']]);
+	expect(stamped('stems', { ...PROFILE, warmup: true }).warmup).toBe(true);
+	expect(stamped('fetch', { ...GPU, warmup: true }).warmup).toBeNull(); // a fetch loads no model
+	expect(stamped('stems', PROFILE).warmup).toBeNull(); // an older worker does not say
+});
+
 test('a worker too old to say what it set by hand records null, not "all auto"', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

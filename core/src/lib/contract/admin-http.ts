@@ -217,9 +217,11 @@ export interface AttemptRow {
 	handSet?: ProfileSetting[];
 }
 
-/** `AttemptRow.settings`: jobs at once on every step, demucs's on stems, whisper's and voice detection's on lyrics. */
+/** `AttemptRow.settings`: jobs at once on every step and the boot warm-up on every model step (a fetch has none),
+ *  demucs's on stems, whisper's and voice detection's on lyrics. */
 export interface AttemptSettings {
 	concurrency?: number;
+	warmup?: boolean;
 	demucsJobs?: number;
 	warmSeparator?: boolean;
 	vadThreads?: number;
