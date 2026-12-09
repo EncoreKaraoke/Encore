@@ -11,7 +11,8 @@ import { uuid } from '$lib/uuid';
 export { setUndoSender, type UndoOp, type UndoResult, type UndoSender } from './undo';
 
 // Deviation: `icon` is the icon component, as ConfirmProps.icon is; the enc icons have no name registry.
-export type ToastOpts = { icon?: Component; tv?: string; durationMs?: number };
+// `lead`: the message's first "·" item is bold, as H-08's "Late night in 1 min".
+export type ToastOpts = { icon?: Component; tv?: string; durationMs?: number; lead?: boolean };
 
 export type ToastKind = 'undo' | 'info' | 'action' | 'fail';
 export interface ToastContent {

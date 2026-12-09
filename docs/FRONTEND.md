@@ -1875,7 +1875,7 @@ for the song's end is `pending` too, for its picker, and is not this prompt.
   `phasePending` clears, its phase moves or it leaves Auto; `toast.action` returns its id for that.
 - **Fixture:** `?state=phaseask` asks this phone, a minute out (peak to late, else to peak), for the parity pairs. A
   wrapped message stays beside the toast's icon (`EncToast`'s `.text`), as the prototype's.
-- shortcut: the prompt's first words are not bold (the toast takes one plain string); no "Too late to undo" for a
+- The prompt's first words are bold (`ToastOpts.lead`), as the prototype's. shortcut: no "Too late to undo" for a
   phase, as `PUT /api/room/phase` has no expiry and the Undo lasts the toast's 5 s.
 
 ### Discover (G-05)
