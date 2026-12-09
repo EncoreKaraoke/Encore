@@ -464,7 +464,69 @@ function tvLayout(show: 'words' | 'board'): Make {
 	};
 }
 
+/** The room's TV between songs as the host picks warm-up (T-09 §10, base tier): the backdrop repaints in one frame and
+ *  one veil in the old phase's colour fades out over `ui` (PhaseVeil), the scene powers down and T-09 flickers on
+ *  (#3857), and its OPEN sign catches once (`flicker-tv`). Each run first picks peak and waits out that phase's own
+ *  8 s scene, so every run starts from the lobby in peak. */
+function tvPhaseChange(): Make {
+	return (browser, world, cleanup) => {
+		let host: Page | undefined;
+		const T09 = `${SCENE}[data-screen="T-09"]`;
+		const pick = async (phase: 'peak' | 'warmup') => {
+			const res = await host!.request.put('/api/room/phase', { data: { phase } });
+			expect(res.ok(), `PUT /api/room/phase ${phase}: ${res.status()} ${await res.text()}`).toBe(true);
+		};
+		return {
+			name: 'tv-phase-change',
+			what: 'New TV 1920x1080 between songs: the host picks warm-up after peak; the backdrop repaints at once under one veil fading out over 320 ms (ui), T-09 flickers on and its OPEN sign catches once (flicker-tv 1.2 s)',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			// The veil's own 320 ms timeout unmounts it; held, the seek sees its whole fade.
+			holdTimers: true,
+			open: async (opts) => {
+				if (!host) {
+					host = await world.openPhone('Host');
+					await world.becomeHost(host);
+				}
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: the phase scene is the main TV's (a copy shows the backdrop only, T-14 §5).
+				await ctx.addCookies([world.tvCookie]);
+				await pick('peak');
+				const page = await openNewTv(ctx, world);
+				// Peak's own scene ends after 8 s (featuredMs' sibling, TvTimings); the run starts in the lobby.
+				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
+				await expect(page.locator('[data-tv-root]')).toHaveAttribute('data-phase', 'peak');
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				await pick('warmup');
+				await expect(page.locator(T09)).toBeVisible({ timeout: 10_000 });
+			},
+			subject: T09,
+			only: `${SCENE}, [data-veil], ${T09} .sign`,
+			// The phase word's heading, not its NeonWord inside (`.word .word`), which would overlap it by construction.
+			realtime: { each: `${T09} h1.word`, throttle: 6 },
+			observe: (page) =>
+				page.evaluate(() => ({
+					phase: (document.querySelector('[data-tv-root]') as HTMLElement | null)?.dataset.phase ?? null,
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					veil: document.querySelectorAll('[data-veil]').length,
+					sign: document.querySelector('main.scene .sign')?.getAttribute('data-word') ?? null
+				}))
+		};
+	};
+}
+
 const SCENARIOS: Record<string, Make> = {
+	'tv-phase-change': tvPhaseChange(),
 	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': tvFailedToNext(),
