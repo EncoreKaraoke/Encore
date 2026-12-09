@@ -101,6 +101,15 @@ test("drift with no move waits for 1.5 s, and a move that is the TV's own place 
 	audio.destroy();
 });
 
+test('a second Play on a playing song (no move, player.ts) leaves the audio where it is, a report ahead of the room', async () => {
+	const { el, audio, set } = await onStage('playing', 10, 5);
+	// The audio ran on 0.3 s past the TV's last report; core's no-op Play sends the same move, at that report's place.
+	el.currentTime = 10.3;
+	await set('playing', 10, 5);
+	expect(el.currentTime).toBe(10.3);
+	audio.destroy();
+});
+
 test('a pause and a resume are moves, not a new place: the audio stays where it stopped (#3586)', async () => {
 	const { el, audio, set } = await onStage('playing', 10, 5);
 	// The room paused where it last heard the TV; the audio ran on 0.3 s until the pause reached it.
