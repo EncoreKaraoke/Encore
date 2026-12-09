@@ -271,18 +271,24 @@ const goodbyeFor = (ip: string) => (e: Event) =>
 	e.packet.answers!.every((r) => r.ttl === 0) &&
 	e.packet.answers!.some((r) => r.type === 'A' && r.data === ip);
 
+/** Every wait in startMdns (probes, announcements, backoff) runs this many times faster here (#4093). */
+const FAST = 20;
+const wait = (ms: number) => ms / FAST;
+/** A real `ms` of startMdns's time, at the stub's speed. */
+const pass = (ms: number) => Bun.sleep(wait(ms));
+
 function startStub(net: { ip: string | null; netmask?: string }, stub = stubSockets(), now?: () => number) {
 	const eth0 = () => [nic(net.ip!, net.netmask ? { netmask: net.netmask } : {})];
 	const interfaces = () => ({ lo: IFACES.lo, ...(net.ip ? { eth0: eth0() } : {}) });
 	const opts = { env: {}, hostname: '0.0.0.0', port: 3000, machineName: 'mybox', interfaces, socket: stub.create };
-	return startMdns({ ...opts, primary: () => net.ip, ...(now && { now }) });
+	return startMdns({ ...opts, wait, primary: () => net.ip, ...(now && { now }) });
 }
 
 test('a live stop sends one response, every record at TTL 0, before closing; a stop while probing sends none', async () => {
 	const stub = stubSockets();
 	const live = (await startStub({ ip: '192.168.1.20' }, stub))!;
 	await until(() => mdnsHost() === 'encore.local');
-	await Bun.sleep(1100); // past the second announcement
+	await pass(1100); // past the second announcement
 	const mark = stub.log.length;
 	await live.stop();
 	const after = stub.log.slice(mark);
@@ -294,7 +300,7 @@ test('a live stop sends one response, every record at TTL 0, before closing; a s
 	const early = stubSockets();
 	const probing = (await startStub({ ip: '192.168.1.20' }, early))!;
 	await probing.stop();
-	await Bun.sleep(1200); // the probe loop's next turn sends nothing either
+	await pass(1200); // the probe loop's next turn sends nothing either
 	expect(responses(early.log)).toHaveLength(0);
 	expect(early.log.at(-1)).toEqual({ at: '192.168.1.20', closed: true });
 	expect(mdnsHost()).toBeNull();
@@ -395,7 +401,7 @@ test('renumbered on the same interface: no reply carries the old address, and th
 	const stub = stubSockets();
 	const m = (await startStub(net, stub))!;
 	await until(() => mdnsHostFor('192.168.1.20') === 'encore.local');
-	await Bun.sleep(1100); // past the second announcement
+	await pass(1100); // past the second announcement
 	net.ip = '192.168.1.21'; // a new lease on the same NIC, before the next check
 	expect(mdnsHost()).toBeNull(); // the allowlist drops it at once
 	const mark = stub.log.length;
