@@ -67,5 +67,7 @@ export function groupsOf<T>(items: readonly T[], size: number): T[][] {
 	return out;
 }
 
-/** An idea card's first line (section 3): why the song is there, in a few words over its "title - artist" (#4302). */
-export const ideaWhyOf = (idea: Pick<TvIdea, 'why'>): string => t.tv.idea.why[idea.why];
+/** An idea card's first line (section 3): why the song is there, over its "title - artist" (#4302). Only when the
+ *  ideas' reasons differ: one line on every card repeats itself and costs a card (today every pick is `roomLoves`). */
+export const ideaWhyOf = (idea: Pick<TvIdea, 'why'>, ideas: readonly Pick<TvIdea, 'why'>[]): string | undefined =>
+	ideas.some((i) => i.why !== idea.why) ? t.tv.idea.why[idea.why] : undefined;
