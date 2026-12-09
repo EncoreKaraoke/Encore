@@ -5,9 +5,11 @@
 // server's, phases.test.ts) land with the fixture-backed probes.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
+import { toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const SOON = en.toast.phase.soon('Late night');
+const soon = (page: Page) => toastSaying(page, SOON);
 const phaseNow = (page: Page) => page.evaluate(() => document.documentElement.dataset.phase);
 
 async function asked(world: World) {
@@ -24,7 +26,7 @@ async function asked(world: World) {
 	await put('/api/room/phase', { phase: 'warmup' });
 	await put('/api/room/settings', { patch: { phasePeakAt: 0, phaseLateAt: 1 } });
 	await put('/api/room/phase', { mode: 'auto' });
-	await expect(ana.getByText(SOON)).toBeVisible({ timeout: 20_000 });
+	await expect(soon(ana)).toBeVisible({ timeout: 20_000 });
 	return { ana, bo };
 }
 
@@ -34,7 +36,7 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { ana, bo } = await asked(world);
-		await expect(bo.getByText(SOON)).toHaveCount(0);
+		await expect(soon(bo)).toHaveCount(0);
 		const sent: string[] = [];
 		ana.on('request', (r) => r.url().endsWith('/api/room/phase/pending/not-yet') && sent.push(r.method()));
 		const depth = await ana.evaluate(() => history.length);
@@ -42,14 +44,14 @@ test.describe('previewed', () => {
 		await expect(ana.getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
 		expect(sent).toEqual(['POST']);
 		expect(await ana.evaluate(() => history.length)).toBe(depth);
-		await expect(ana.getByText(SOON)).toHaveCount(0);
+		await expect(soon(ana)).toHaveCount(0);
 	});
 
 	test('H-08-AT-09: a reload before it switches shows the prompt again', async ({ world }) => {
 		test.setTimeout(120_000);
 		const { ana } = await asked(world);
 		await ana.reload();
-		await expect(ana.getByText(SOON)).toBeVisible({ timeout: 10_000 });
+		await expect(soon(ana)).toBeVisible({ timeout: 10_000 });
 		await expect(ana.getByRole('button', { name: en.toast.phase.notYet })).toBeVisible();
 	});
 
@@ -65,14 +67,14 @@ test.describe('previewed', () => {
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => phaseNow(ana), { timeout: 10_000 }).toBe('warmup');
 		// Still Auto, so the clock asks again at its next tick.
-		await expect(ana.getByText(SOON)).toBeVisible({ timeout: 20_000 });
+		await expect(soon(ana)).toBeVisible({ timeout: 20_000 });
 	});
 
 	test('§11: a phase picked by hand while the prompt is up closes it, with no Undo', async ({ world }) => {
 		test.setTimeout(120_000);
 		const { ana } = await asked(world);
 		expect((await ana.request.put('/api/room/phase', { data: { phase: 'peak' } })).status()).toBe(200);
-		await expect(ana.getByText(SOON)).toHaveCount(0, { timeout: 10_000 });
+		await expect(soon(ana)).toHaveCount(0, { timeout: 10_000 });
 		await expect(ana.getByText(en.toast.phase.switched('peak'))).toHaveCount(0);
 	});
 

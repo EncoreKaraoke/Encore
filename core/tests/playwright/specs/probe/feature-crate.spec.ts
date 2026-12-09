@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const f = en.crate.feature;
@@ -108,7 +109,7 @@ test.describe('previewed', () => {
 		await expect(sam.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({ timeout: 10_000 });
 		await sam.route('**/api/room/featured-crate', (r) => r.fulfill({ status: 500, body: '{}' }));
 		await sam.getByRole('button', { name: 'Undo' }).click();
-		await expect(sam.getByText(en.state.couldntSave)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, en.state.couldntSave)).toBeVisible({ timeout: 10_000 });
 		await expect(sheet(sam)).toContainText(f.now('Belters'));
 		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
 		await worker.stop();

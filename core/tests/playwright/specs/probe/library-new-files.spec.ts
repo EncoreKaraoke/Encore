@@ -4,6 +4,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { seedDemoLibrary } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
+import { toastSaying } from '../../world/toast';
 import type { Page, TestInfo } from '@playwright/test';
 
 /** How many search results name the file: one once it is found, never two. */
@@ -52,7 +53,7 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	copyIn(world, 'zephyr-tune.wav', 300);
 	await look.click();
 	// Exactly one, whichever scan indexed it first (#1657).
-	await expect(host.getByText(FOUND_ONE)).toBeVisible();
+	await expect(toastSaying(host, FOUND_ONE)).toBeVisible();
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 	await look.click();
 	await expect(host.getByText('No new files')).toBeVisible();
@@ -67,7 +68,7 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 	// The watch got there first, and the button still counts it, once (#1657).
 	await look.click();
-	await expect(host.getByText(FOUND_ONE).last()).toBeVisible();
+	await expect(toastSaying(host, FOUND_ONE).last()).toBeVisible();
 	await look.click();
 	await expect(host.getByText('No new files').last()).toBeVisible();
 });
