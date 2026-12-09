@@ -41,3 +41,35 @@ test('the next warm-up after a stop runs only the steps left; one while it runs 
 	for (let k = 0; k < 4; k++) await tick();
 	expect(ran).toEqual(['a1', 'b2', 'b3']);
 });
+
+test("an old warm-up's stop leaves a newer one running", async () => {
+	const ran: string[] = [];
+	const old = warmOnce('warm-test-d', [() => ran.push('d1'), () => ran.push('d2'), () => ran.push('d3')]);
+	await tick();
+	old();
+	warmOnce('warm-test-d', [() => ran.push('x1'), () => ran.push('e2'), () => ran.push('e3')]);
+	old();
+	// Were the newer run's flag cleared, this call would start a second run beside it.
+	warmOnce('warm-test-d', [() => ran.push('f1'), () => ran.push('f2'), () => ran.push('f3')]);
+	for (let k = 0; k < 4; k++) await tick();
+	expect(ran).toEqual(['d1', 'e2', 'e3']);
+});
+
+test('a step that throws ends the run, and the next warm-up resumes past it', async () => {
+	const ran: string[] = [];
+	const errs: unknown[] = [];
+	const report = globalThis.reportError;
+	globalThis.reportError = (e) => void errs.push(e);
+	const boom = () => {
+		throw new Error('boom');
+	};
+	warmOnce('warm-test-e', [boom, () => ran.push('e2')]);
+	await tick();
+	await tick();
+	globalThis.reportError = report;
+	expect(ran).toEqual([]);
+	expect(errs.length).toBe(1);
+	warmOnce('warm-test-e', [boom, () => ran.push('e2')]);
+	await tick();
+	expect(ran).toEqual(['e2']);
+});
