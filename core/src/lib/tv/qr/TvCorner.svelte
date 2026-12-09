@@ -1,5 +1,5 @@
 <!-- The corner QR plate (SHARED corner QR plate row, #3721): the label column "Join" / "PINE 42" beside the tv-corner
-  plate, top-right in the safe frame, on T-02, T-03, T-05, T-09 and T-11. D-44's Join QR and Room code (`joinShow`):
+  plate, top-right in the safe frame, on T-02, T-03, T-05, T-08, T-09 and T-11. D-44's Join QR and Room code (`joinShow`):
   the code always rides with its QR, stands alone with `qr: off`, and with neither there is no corner. A screen whose
   column can fill the frame at 1.3 (T-03's sign) folds the label beside the plate with `fitCorner` (fit.ts). -->
 <script lang="ts">

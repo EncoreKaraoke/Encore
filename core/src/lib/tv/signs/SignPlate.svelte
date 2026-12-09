@@ -35,12 +35,15 @@
 	.sign {
 		display: inline-block;
 		flex: none;
-		padding: var(--enc-space-3xs) var(--enc-space-sm);
+		/* SHARED sign plate: ≈ 30 tall, 20 caps (text-tv-secondary), md each side (#4248). The 30 is the one T-01, T-02
+		   and T-09 lay out by (T-02's sign row is 1.875rem); 2xs above and below would make it 35 with the 2 px tube, so
+		   the block padding is 3xs: 21.5 + 2 × 2.4 + 2 × 2 = 30.3. */
+		padding: var(--enc-space-3xs) var(--enc-space-md);
 		border: var(--enc-border-tv-tube) solid var(--dim);
 		border-radius: var(--enc-radius-tv-sm);
 		color: var(--enc-color-text-secondary);
 		font-family: var(--enc-font-family-sign);
-		font-size: var(--enc-font-size-tv960-name);
+		font-size: var(--enc-font-size-tv960-secondary);
 		font-weight: var(--enc-font-weight-bold);
 		text-transform: uppercase;
 		white-space: nowrap;

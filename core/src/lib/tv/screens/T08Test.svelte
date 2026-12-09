@@ -6,8 +6,7 @@
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Sound from '$lib/components/enc/icons/Sound.svelte';
-	import TvQr from '../qr/TvQr.svelte';
-	import { joinShow } from '../on-screen';
+	import TvCorner from '../qr/TvCorner.svelte';
 	import LyricRow from '../stage/LyricRow.svelte';
 	import { watchFit } from '../fit';
 
@@ -58,14 +57,7 @@
 			<p class="small" data-tv-text="body">{c.smallest}</p>
 		</div>
 	</div>
-	<div class="qr">
-		<TvQr
-			svg={tv.room.qrSvg}
-			code={tv.room.code}
-			size="tv-corner"
-			show={joinShow(tv.room.settings.tvOnScreen, false)}
-		/>
-	</div>
+	<TvCorner room={tv.room} />
 </div>
 
 <style>
@@ -177,10 +169,5 @@
 	/* Each sample row as wide as its words, so the sung share is a share of the words, not of the box. */
 	.sizes :global(.ly .text) {
 		justify-items: start;
-	}
-	.qr {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-end: 0;
 	}
 </style>
