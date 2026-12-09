@@ -68,7 +68,11 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	const maya = await join_('Maya');
 	const phone = await open('phone', maya.cookie);
 	phone.ws.send(HELLO);
-	const media = [await readyLocal('caroline', maya.cookie), await readyLocal('prayer', maya.cookie)];
+	const media = [
+		await readyLocal('caroline', maya.cookie),
+		await readyLocal('prayer', maya.cookie),
+		await readyLocal('bohemian', maya.cookie)
+	];
 	for (let i = 0; i < 240; i++) {
 		const lib = (await (await fetch(`${core.baseURL}/api/library`)).json()) as {
 			library: { id: string; instrumentalRef?: string }[];
@@ -76,14 +80,15 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 		if (media.every((id) => lib.library.some((x) => x.id === id && x.instrumentalRef))) break;
 		await sleep(250);
 	}
-	const [onStage, secret] = media as [string, string];
+	const [onStage, secret, shown] = media as [string, string, string];
 	// A `line.add` is the socket's own singer's turn, and carries no surprise: `turn.surprise` hides it after, so the
 	// surprise is added and hidden before the TV is open (its add names the song to everyone in the room).
 	const entry = (turnId: string, songId: string) => ({ op: 'line.add', turnId, songId });
-	// One song on stage, so the surprise waits in the line, hidden from everyone but Maya.
+	// One song on stage, so the surprise waits in the line, hidden from everyone but Maya, ahead of her public turn.
 	phone.ws.send(command(entry('e-stage', onStage), 'op-stage'));
 	phone.ws.send(command(entry('e-secret', secret), 'op-secret'));
 	phone.ws.send(command({ op: 'turn.surprise', turnId: 'e-secret', on: true }, 'op-hide'));
+	phone.ws.send(command(entry('e-public', shown), 'op-public'));
 	await sleep(600);
 	phone.ws.close();
 	await sleep(300);
@@ -92,20 +97,23 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	const tv = await open('tv', maya.cookie);
 	tv.ws.send(HELLO);
 	await sleep(600);
-	// Maya changes the surprise's key from a second phone; the TV hears it only as deltas and old-UI events.
+	// Maya moves the surprise behind her public turn from a second phone (her waiting turns: e-secret, e-public); the
+	// TV hears it only as deltas, and those name the turn without its song.
 	const phone2 = await open('phone', maya.cookie);
 	phone2.ws.send(HELLO);
 	await sleep(300);
-	phone2.ws.send(command({ op: 'turn.prefs', turnId: 'e-secret', keyShift: 2, guideLevel: null }, 'op-key'));
+	const seenBefore = tv.raw.length;
+	phone2.ws.send(command({ op: 'line.move-mine', turnId: 'e-secret', toMineIndex: 1 }, 'op-move'));
 	await sleep(800);
+	expect(phone2.raw.some((f) => f.includes('"ack"') && f.includes('op-move'))).toBe(true);
 	phone2.ws.close();
 	await sleep(400);
 	tv.ws.close();
 
-	const frames = tv.raw.map((f) => JSON.parse(f) as { t?: string });
+	const moved = tv.raw.slice(seenBefore).filter((f) => (JSON.parse(f) as { t?: string }).t === 'delta');
 	expect(
-		frames.some((f) => f.t === 'delta'),
-		'the TV heard the change'
+		moved.some((f) => f.includes('e-secret')),
+		'the TV’s delta names the surprise turn'
 	).toBe(true);
 	expect(tv.raw.join('\n'), 'the TV is told the surprise').not.toContain(secret);
 	// Non-vacuous: Maya's own phone saw the song in the line.
