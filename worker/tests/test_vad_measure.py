@@ -41,9 +41,16 @@ def profile_for(**overrides: Any) -> hardware.Profile:
 # ── the pick ──────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(("cores", "counts"), [(32, (8, 16, 32)), (8, (2, 4, 8)), (2, (1, 2)), (1, (1,))])
+@pytest.mark.parametrize(("cores", "counts"), [(16, (4, 8, 16)), (8, (2, 4, 8)), (2, (1, 2)), (1, (1,))])
 def test_the_candidates_are_a_quarter_half_and_all_of_the_cores(cores: int, counts: tuple[int, ...]) -> None:
     assert hardware.vad_thread_candidates(cores) == counts
+
+
+@pytest.mark.parametrize(("cores", "counts"), [(32, (8, 16)), (64, (16,)), (128, (16,))])
+def test_no_candidate_is_above_the_cap(cores: int, counts: tuple[int, ...]) -> None:
+    # 32 threads timed 3.0-11.9 s against 0.2 s at 8 and 16 on the 32-core box: never worth a boot pass.
+    assert hardware.vad_thread_candidates(cores) == counts
+    assert max(counts) <= hardware.VAD_THREADS_CAP
 
 
 def test_the_fastest_count_is_picked_and_the_why_names_every_timing() -> None:
@@ -124,8 +131,8 @@ def test_the_measured_pick_reaches_every_pyannote_model_and_the_boot_line(
 ) -> None:
     class Timed(ml.WhisperTranscriber):
         def time_vad(self, counts: Any, *, seconds: float = 10.0, stop: Any = None) -> dict[int, float]:
-            assert tuple(counts) == (8, 16, 32) and stop is hardware.vad_timing_turned
-            return {8: 1.9, 16: 0.9, 32: 6.4}
+            assert tuple(counts) == (8, 16) and stop is hardware.vad_timing_turned
+            return {8: 1.9, 16: 0.9}
 
     transcriber = Timed(device="cpu", vad_threads=16)
     diarizer = ml.PyannoteDiarizer(device="cpu", vad_threads=16)

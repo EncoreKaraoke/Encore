@@ -675,8 +675,10 @@ VAD_TIE = 0.05
 
 
 def vad_thread_candidates(cores: int) -> tuple[int, ...]:
-    """The thread counts the boot measurement times the VAD at: a quarter, half and all of the cores."""
-    return tuple(sorted({max(1, cores // 4), max(1, cores // 2), max(1, cores)}))
+    """The thread counts the boot measurement times the VAD at: a quarter, half and all of the cores, each at
+    most `VAD_THREADS_CAP`. Above it the VAD only got slower (32: 3.0-11.9 s against 0.2 s at 8 and 16 on the
+    32-core box), so timing it costs the boot seconds and risks a noisy pass picking it."""
+    return tuple(sorted({max(1, min(VAD_THREADS_CAP, part)) for part in (cores // 4, cores // 2, cores)}))
 
 
 def vad_timing_turned(timings: Mapping[int, float]) -> bool:

@@ -1225,7 +1225,8 @@ The pick (`hardware.resolve_vad_threads`), first that applies:
 
 **The boot measurement** (#1417) is the warm-up's last step, after whisper loads the VAD. It times the VAD
 alone on 10 s of seeded noise (`ml.WhisperTranscriber.time_vad`; generated, so no recording to licence) at a
-quarter, half and all of the cores, in that order, after one untimed pass. It stops as soon as a count is
+quarter, half and all of the cores, each at most `VAD_THREADS_CAP`, in that order, after one untimed pass. The
+cap keeps 32 out: on the 32-core box it timed 3.0-11.9 s against 0.2 s at 8 and 16. It stops as soon as a count is
 slower than the best so far (`hardware.vad_timing_turned`), because past the knee the VAD only gets slower and
 the all-cores pass is the expensive one on a busy box. The fastest count wins, and a count within 5% of it
 (`VAD_TIE`) is a tie that goes to fewer threads (`hardware.measured_vad_threads`). Every pyannote model runs at
