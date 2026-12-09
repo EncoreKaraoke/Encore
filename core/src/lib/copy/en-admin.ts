@@ -71,8 +71,8 @@ export const t = keepDots({
 			offline: (n: number) => (n === 1 ? ' · 1 worker offline' : ` · ${n} workers offline`),
 			missing: (n: number) => ` · ${n} model missing`,
 			storageLow: ' · storage low',
-			line2: (waiting: number, failed: number, up: number, all: number) =>
-				`${waiting} waiting · ${failed} failed today · ${up} of ${all} workers up`,
+			line2: (waiting: number, failed: number) => `${waiting} waiting · ${failed} failed today`,
+			workersUp: (up: number, all: number) => ` · ${up} of ${all} workers up`,
 			cantMake: "Can't make songs · ",
 			toCheck: (n: number) => `${n} to check`,
 			allGood: 'All good',
@@ -1025,7 +1025,7 @@ export const t = keepDots({
 		tvExtras: {
 			title: 'TV extras',
 			sub: 'Heavier TV effects, off by default',
-			chip: { on: 'On', off: 'Off', autoOff: 'Turned off automatically' },
+			chip: { autoOff: 'Turned off automatically' },
 			// The auto-off plate: the chip says what happened, the plate where and when.
 			autoOffWhere: (screen: string, time: string) => `${screen} · ${time}`,
 			// A-06's Needs you row (D-48), which has no chip beside it, so it says both.
@@ -1047,8 +1047,17 @@ export const t = keepDots({
 				on: (extra: string) => `${extra} is on · watch the TV for a song`,
 				off: (extra: string, fallback: string) => `${extra} is off · the TV shows ${fallback}`
 			},
-			budget: (layers: number, animations: number, heap: number) =>
-				`Costs up to ${layers} more layers, ${animations} animations and ${heap} MB while it's on.`,
+			// A zero part is left out: "0 animations" says nothing. A no-break space keeps "6 MB" on one line.
+			budget: (layers: number, animations: number, heap: number) => {
+				const nbsp = String.fromCharCode(0xa0);
+				const parts = [
+					layers ? `${layers} more ${layers === 1 ? 'layer' : 'layers'}` : '',
+					animations ? `${animations} ${animations === 1 ? 'animation' : 'animations'}` : '',
+					heap ? `${heap}${nbsp}MB` : ''
+				].filter(Boolean);
+				const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+				return list ? `Costs up to ${list} while it's on.` : '';
+			},
 			key: {
 				beatVisualizer: {
 					label: 'Beat visualizer',

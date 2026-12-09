@@ -109,8 +109,8 @@
 				<SettingsRow
 					label={row.label}
 					helper={row.what}
-					badge={row.chip.text}
-					badgeVariant={row.chip.kind}
+					badge={row.chip?.text}
+					badgeVariant={row.chip?.kind}
 					disabledReason={s.offReason}
 					control={{
 						kind: 'toggle',

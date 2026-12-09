@@ -70,7 +70,7 @@
 			<a class="back" class:up={up} href={back.href}><Back aria-hidden="true" />{back.label}</a>
 		{/if}
 		<div class="head">
-			<h1 bind:this={h1} tabindex="-1">{title}</h1>
+			<h1 bind:this={h1} tabindex="-1" class:quiet={Boolean(songsSwitch)}>{title}</h1>
 			{#if headExtra}<div class="extra">{@render headExtra()}</div>{/if}
 		</div>
 		{#if sub}<p class="sub" class:wide-only={subWide}>{sub}</p>{/if}
@@ -186,6 +186,15 @@
 	@media (width < 60em) {
 		.sub.wide-only {
 			display: none;
+		}
+		/* #4202: the switch above already names the page, so its h1 is for readers and focus only. */
+		h1.quiet {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 	@media (width >= 60em) {

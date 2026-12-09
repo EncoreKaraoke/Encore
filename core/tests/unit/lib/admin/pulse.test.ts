@@ -24,6 +24,8 @@ test('?state=first: no worker connected, red; nothing is "blocked" with no worke
 	expect(p.level).toBe('no');
 	expect(p.line1).toBe('No worker connected');
 	expect(p.short).toBe('No worker connected');
+	// No "0 of 0 workers up": the first line already says there is none.
+	expect(p.line2).toBe(`${p.waiting} waiting${SEP}${p.failed} failed today`);
 	// With another warning too, the pill still counts it.
 	const more = pulse(box('first', 'storagelow'));
 	expect(more.short).toBe(`No worker connected${SEP}1 more to check`);

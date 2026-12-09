@@ -1002,8 +1002,8 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `â€
 `/admin/tv-extras` (#2144) is one switch per listed TV extra (D-48), every one off until the admin turns it on.
 
 - **Rows:** `extraRows` (`src/lib/admin/tv-extras.ts`) turns the catalogue and state into one C13 toggle row per
-  listed def, in catalogue order, with its chip (On, Off, Turned off automatically) as the row's badge and its budget
-  as the group's footnote. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
+  listed def, in catalogue order, with its budget as the group's footnote (a zero part left out). Only an auto-off
+  row has a chip: the switch already says on or off. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
 - **On and off:** on asks first with C13's `confirmOn` and waits for the box (ADM-SH-20); off saves at once. Each
   toast's Undo writes the other way without asking.
 - **Auto-off:** the row's switch reads off and its chip says "Turned off automatically"; a warn plate says only where
@@ -1264,6 +1264,7 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   queued ops that are missing from the list. An op some tab took off (it landed, was refused, or is from another
   night) is not put back: taking one off also writes its opId to `enc-ops-done`, the last 100. If that list is lost
   too, the cost is one resend, and the server re-acks it without changing anything (D-20).
+  The server remembers an opId for 10 minutes (`OP_TTL_MS`), so that holds only for a resend inside that window.
 - **Replay:** when the socket opens (`onOpen`: a short drop is answered with the missed deltas, not a snapshot) and
   after each snapshot (`onSnapshot`), one pass at a time, one op at a time, in order, each with its original `opId`,
   which the server dedupes; an op already sent on this socket isn't sent again, and one sent on a dropped socket is.

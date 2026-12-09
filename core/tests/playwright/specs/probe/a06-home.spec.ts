@@ -9,6 +9,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { splitDots } from '$lib/copy/sep';
 
 const h = t.admin.home;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -148,7 +149,9 @@ test('A-06-AT-06: stems turned off on the only worker: "No worker splits the voi
 		await page.goto('/admin');
 		const first = needs(page).locator('li').first();
 		await expect(first).toContainText(h.needs.blocked.title(t.admin.queue.jobs.stems));
-		await expect(page.locator('[data-region="admin-pill"]')).toContainText(t.admin.pulse.cantMake.trim());
+		// The pill is a DotLine: its dots are drawn, not text.
+		const short = t.admin.pulse.cantMake + t.admin.pulse.toCheck(2);
+		await expect(page.locator('[data-region="admin-pill"]')).toContainText(splitDots(short).join(''));
 	} finally {
 		await only.stop();
 	}
