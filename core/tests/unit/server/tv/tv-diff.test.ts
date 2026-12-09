@@ -102,12 +102,12 @@ describe('diffTv (D-21)', () => {
 		expect(buildTvSnapshot({ ...cheered, now: null }, facts()).cheers).toBeUndefined();
 	});
 
-	/** `jo`'s song `state`, at `sec` read `dt` seconds after the snapshot's own moment. */
-	function stageAt(state: 'playing' | 'paused', sec: number, dt = 0): TvSnapshot {
+	/** `jo`'s song `state`, at `sec` read `dt` seconds after the snapshot's own moment, under `headRev` if given. */
+	function stageAt(state: 'playing' | 'paused', sec: number, dt = 0, headRev?: number): TvSnapshot {
 		const s = tv('jo');
 		if (!s.now) throw new Error('jo has someone singing');
 		const positionAt = new Date(Date.parse(s.now.positionAt) + dt * 1000).toISOString();
-		return { ...s, now: { ...s.now, state, positionSec: sec, positionAt } };
+		return { ...s, now: { ...s.now, state, positionSec: sec, positionAt, ...(headRev !== undefined && { headRev }) } };
 	}
 
 	test('the playhead playing on moves no tv.now', () => {
@@ -122,10 +122,16 @@ describe('diffTv (D-21)', () => {
 	});
 
 	test('#4052: a restart reaches a TV whose last snapshot was the song at 0 (it came after the start)', () => {
-		const [prev, next] = [stageAt('playing', 0), stageAt('playing', 0, 3)];
+		// A restart writes the playhead, so its headRev moves, however equal the positions are.
+		const [prev, next] = [stageAt('playing', 0, 0, 3), stageAt('playing', 0, 3, 7)];
 		expect(diffTv(prev, next)).toEqual([{ type: 'tv.now', now: next.now }]);
-		// Held at 0 is still no jump: a paused playhead at 0 projects to 0.
-		expect(diffTv(stageAt('paused', 0), stageAt('paused', 0, 3))).toEqual([]);
+	});
+
+	test('#4052: the song playing on at 0 that no report has moved (the same headRev) moves no tv.now', () => {
+		// Another change (a line.add) broadcasts the same playhead later, before the TV's first report.
+		expect(diffTv(stageAt('playing', 0, 0, 3), stageAt('playing', 0, 0.44, 3))).toEqual([]);
+		expect(diffTv(stageAt('playing', 0, 0, 3), stageAt('playing', 0, 3, 3))).toEqual([]);
+		expect(diffTv(stageAt('paused', 0, 0, 3), stageAt('paused', 0, 3, 3))).toEqual([]);
 	});
 
 	test('#2154: a seek moves tv.now, paused or playing, and a restart to 0 does', () => {
