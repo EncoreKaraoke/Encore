@@ -241,8 +241,10 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
+	/* A label never breaks; a pair too wide for the row wraps whole buttons (#4138). */
 	.twin > :global(*) {
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
+		white-space: nowrap;
 	}
 	.twin > span > :global(button) {
 		width: 100%;
