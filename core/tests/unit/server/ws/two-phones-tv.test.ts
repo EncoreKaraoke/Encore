@@ -295,6 +295,25 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 	});
 });
 
+test('#4133: a phone’s and a TV’s first snapshot name the build core serves, so an older page knows to move', async () => {
+	const { servedBuild } = await import('$lib/server/build-version');
+	const before = servedBuild.version;
+	servedBuild.version = '1765300000000';
+	const phone = await connect('as=ana');
+	const screen = await connect('role=tv');
+	try {
+		for (const c of [phone, screen]) {
+			const deadline = Date.now() + 5_000;
+			while (!c.frames.some((f) => f.t === 'snapshot') && Date.now() < deadline) await Bun.sleep(10);
+			expect(c.frames.find((f) => f.t === 'snapshot')?.build).toBe('1765300000000');
+		}
+	} finally {
+		servedBuild.version = before;
+		phone.ws.close();
+		screen.ws.close();
+	}
+});
+
 describe('one protocol, one API surface (05 phase 3)', () => {
 	test('no frame any socket heard carries a version field', () => {
 		const heard = Object.values(clients).flatMap((c) => c.frames);

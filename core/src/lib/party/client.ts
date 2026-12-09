@@ -53,6 +53,9 @@ export interface PartyClientOptions {
 	onNotice?: (notice: RoomNotice, mine: ReadonlyMap<string, string>) => void;
 	/** After a snapshot is applied: the offline queue replays here (AR-23). */
 	onSnapshot?: () => void;
+	/** Phone and TV: the build core serves, from each snapshot that names one (#4133). A new core sends a snapshot, as
+	 *  its epoch is new, so a page hears of a new build on its first frame after the restart. */
+	onBuild?: (build: string) => void;
 	/** The server ended this socket on purpose (`left`, `removed`, `expired`); the client has stopped. */
 	onTerminal?: (why: Connection) => void;
 	/** The socket is open and `hello` is sent. A short drop is answered with the missed deltas, not a snapshot, so the
@@ -124,6 +127,7 @@ type OptionalHook =
 	| 'onFrame'
 	| 'onNotice'
 	| 'onSnapshot'
+	| 'onBuild'
 	| 'onTerminal'
 	| 'onOpen'
 	| 'onDrop'
@@ -388,6 +392,7 @@ export class PartyClient {
 		// A TvSnapshot is the TV screen's own store's, extras included (tv-apply.ts).
 		else this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
 		this.#o.store.rev = f.rev;
+		if (f.build && this.#o.role !== 'admin') this.#o.onBuild?.(f.build);
 		this.#o.onSnapshot?.();
 	}
 

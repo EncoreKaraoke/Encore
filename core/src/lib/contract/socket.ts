@@ -55,7 +55,9 @@ export type RoomEvent =
 /** One room-global `rev` (DL batch 3): a delta frame covers `from..rev`, and a client applies it when
  *  `from <= its rev + 1`. A frame addressed to one socket bumps nothing. */
 export type ServerFrame =
-	| { t: 'snapshot'; epoch: string; rev: number; room: RoomSnapshot | TvSnapshot | AdminSnapshot }
+	/** `build` (#4133): SvelteKit's build version of the client core serves now, on a TV's and a phone's snapshot. A
+	 *  page on another build moves to this one at its next quiet moment. Absent with no build (tests, pre-build). */
+	| { t: 'snapshot'; epoch: string; rev: number; room: RoomSnapshot | TvSnapshot | AdminSnapshot; build?: string }
 	| { t: 'delta'; epoch: string; from: number; rev: number; d: Delta[] }
 	| { t: 'event'; e: RoomEvent }
 	| { t: 'ack'; opId: OpId; rev: number; undo?: UndoToken }

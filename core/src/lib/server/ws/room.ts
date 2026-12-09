@@ -59,6 +59,7 @@ import { endAfterView, endedView, partyStarted, resumeNightEnd, settleEndAfter }
 import { CHECKS_EVERY_MS } from '../checks/service';
 import { showsStartIn, type SocketData, type Ws } from './socket-data';
 import type { TvChannel } from './tv';
+import { servedBuild } from '../build-version';
 
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
@@ -124,6 +125,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		for (const f of redactedFor(ws, e)) ws.send(JSON.stringify(f));
 	}
 	const send = (ws: Ws, f: ServerFrame) => ws.send(JSON.stringify(f));
+	/** A TV's or a phone's snapshot, with the build core serves now, so a page on an older one moves at a quiet moment (#4133). */
+	const sendSnapshot = (ws: Ws, epoch: string, rev: number, room: RoomSnapshot | TvSnapshot) =>
+		send(ws, { t: 'snapshot', epoch, rev, room, ...(servedBuild.version && { build: servedBuild.version }) });
 
 	// D-26: the song on stage's beat, read once per song; it goes out with the next broadcast once it is in.
 	const stageBeat = new StageBeat({
@@ -325,7 +329,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// next delta) is sent that room, so a T- screen stays on its fixture. Its deltas still count from the real one.
 		if (ws.data.role === 'tv' && fixture) {
 			const room = tvSnapshotOf(ws, fixture.room, fixture.facts);
-			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room });
+			sendSnapshot(ws, fixture.epoch, fixture.rev, room);
 			return;
 		}
 		// A phone in the served room is sent that room too, as the door broadcast it there: its hello, so a page that
@@ -333,10 +337,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// room's next delta (the maker verdict 10 s after boot) does not take it off the fixture. Only a fixture build
 		// loads one, so everywhere else `fixture` stays null and a resync is sent the real room.
 		if (fixture && ws.isSubscribed(broadcastTopicFor(app.activeRoomId))) {
-			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room: fixture.room });
+			sendSnapshot(ws, fixture.epoch, fixture.rev, fixture.room);
 			return;
 		}
-		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room });
+		sendSnapshot(ws, ring.epoch, ring.rev, ws.data.tv ?? room);
 	}
 
 	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
@@ -478,7 +482,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const ws of roomSockets)
 			if (ws.isSubscribed(topic))
-				send(ws, { t: 'snapshot', epoch, rev, room: ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : room });
+				sendSnapshot(ws, epoch, rev, ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : room);
 	};
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.
