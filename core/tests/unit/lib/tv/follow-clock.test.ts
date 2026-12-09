@@ -7,6 +7,7 @@ import {
 	createFollowClock,
 	DRIFT_OFF_MS,
 	DRIFT_ON_MS,
+	SETTLE_MS,
 	type Relayed
 } from '$lib/tv/stage/followClock';
 
@@ -47,6 +48,24 @@ test('a TV 600 ms behind: drift 600, the words jump to it; 50 ms is left alone',
 	report(9.35);
 	expect(clock.take()).toBe(false);
 	expect(clock.songSec()).toBeCloseTo(9.4);
+});
+
+test('#4226: a TV a steady 60 ms behind is taken after 500 ms; jitter of both signs never is', () => {
+	const { s, clock, report } = rig();
+	report(9.94);
+	expect(clock.take()).toBe(false);
+	s.page += SETTLE_MS - 100;
+	expect(clock.take()).toBe(false);
+	s.page += 100;
+	expect(clock.take()).toBe(true);
+	expect(clock.songSec()).toBeCloseTo(9.94);
+	// 60 ms either side, flipping each read: the words stay where they are.
+	for (let i = 0; i < 20; i++) {
+		s.page += 100;
+		report(i % 2 ? 9.88 : 10);
+		expect(clock.take()).toBe(false);
+	}
+	expect(clock.songSec()).toBeCloseTo(9.94);
 });
 
 test("another turn's clock is not followed", () => {

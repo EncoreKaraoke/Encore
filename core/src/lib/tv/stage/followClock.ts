@@ -2,8 +2,13 @@
 // room's playhead, and the "Catching up..." chip shows while the two stay more than 300 ms apart.
 // See docs/FRONTEND.md#t-14-copy-words-only.
 import type { TvClock } from '../copy-clock';
-import { SEEK_OVER_SEC } from '../copy-clock';
+import { SEEK_OVER_SEC, TRIM_OVER_SEC } from '../copy-clock';
 import type { SongClock } from './lyricsEngine';
+
+/** An error under `SEEK_OVER_SEC` but over `TRIM_OVER_SEC` that holds one sign this long is the clock's own, and the
+ *  words take it: the room's playhead runs from the song's start a beat before the TV's audio does, so a copy on it
+ *  was 40 to 100 ms early all through the opening (#4226). A frame's jitter changes sign, so it never gets there. */
+export const SETTLE_MS = 500;
 
 /** Drift over this, held for `DRIFT_ON_MS`, shows the chip; under it for `DRIFT_OFF_MS` takes it away. Shorter than
  *  §4's "1 s" so §11's budgets (on within 1.2 s, off within 1 s) hold with a relayed frame (~250 ms) and a check
@@ -41,6 +46,8 @@ export type FollowClock = SongClock & {
 export function createFollowClock(d: FollowDeps): FollowClock {
 	let offset = 0;
 	let held: number | null = null;
+	// A small error's sign, and since when (this page's clock) it has held.
+	let small: { sign: number; since: number } | null = null;
 
 	const fresh = (): Relayed | null => {
 		const r = d.relayed();
@@ -73,7 +80,17 @@ export function createFollowClock(d: FollowDeps): FollowClock {
 			held = null;
 			const r = fresh();
 			const target = r && d.base.playing ? tvSec(r) - d.base.songSec() : 0;
-			if (Math.abs(target - offset) <= SEEK_OVER_SEC && !wasHeld) return false;
+			const error = target - offset;
+			if (!wasHeld && Math.abs(error) <= SEEK_OVER_SEC) {
+				if (Math.abs(error) <= TRIM_OVER_SEC) {
+					small = null;
+					return false;
+				}
+				const sign = Math.sign(error);
+				if (small?.sign !== sign) small = { sign, since: d.page() };
+				if (d.page() - small.since < SETTLE_MS) return false;
+			}
+			small = null;
 			offset = target;
 			return true;
 		}
