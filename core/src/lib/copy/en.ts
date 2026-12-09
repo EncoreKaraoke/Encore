@@ -1224,7 +1224,16 @@ export const en = keepDots({
 			search: 'Search for a song',
 			back: 'Back to Discover'
 		},
-		error: "This list didn't load."
+		error: "This list didn't load.",
+		// #2881: The room loves' head, all time; the chart's ends name its weeks, its label every one.
+		history: {
+			sung: (n: number) => `${n.toLocaleString('en')} sung here`,
+			week: (back: number, n: number) => `${back ? plural(back, 'week', 'weeks') + ' ago' : 'This week'}: ${n}`,
+			weeks: 'Songs sung per week',
+			ago: '12 weeks ago',
+			now: 'This week',
+			artists: 'Top artists'
+		}
 	},
 	// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
 	crates: {

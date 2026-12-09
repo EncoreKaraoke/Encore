@@ -1935,6 +1935,11 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
   - `total` and `readyCount` count the whole list, for the chips.
   - `next` is the offset of the next page.
   - Any other `f` is 400 `bad_request`. Any other shelf id, and the crate and playlist shelves, are 404 `not_found`.
+- <a id="room-history"></a>**`GET /api/room/history`** (#2881, `media/room-history.ts`) answers The room loves' See
+  all head, behind the same gate: `{ sung, weeks, artists }`. `sung` is the play log's total, all time. `weeks` is 12
+  counts, oldest first, each 7 days, the last ending now. `artists` is at most 5 `{ name, sings }`, most sung first,
+  rolled up by the canonical artist (the raw `artist` is the uploader, so a song without one is left out). It reads
+  the singer-free `plays`, so it names no one. The page draws the head only from 3 plays (`HISTORY_MIN`).
 - **What counts as sung** (DL-BLD-59, `SUNG_MIN_PLAY_MS`). A turn that finished counts, and so does one skipped
   or ended early (End song) after 30 s of playback. A skip under 30 s, a wrong pick or a false start, does not
   count, and a failed turn never does. Playback is the turn's end minus its start, so a pause counts as played.

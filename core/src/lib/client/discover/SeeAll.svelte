@@ -10,7 +10,8 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
+	import { HISTORY_MIN, type RoomHistory, type SeeAllShelfId, type ShelfPage, type Song } from '$lib/contract';
+	import RoomHistoryHead from './RoomHistory.svelte';
 	import { api } from '$lib/party/api';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -26,7 +27,18 @@
 	import { joinPages, type SeeAllFilter } from './see-all';
 	import { songViewOf } from '$lib/party/song-view';
 
-	let { shelf, f, first }: { shelf: SeeAllShelfId; f: SeeAllFilter; first: Promise<ShelfPage | null> } = $props();
+	let {
+		shelf,
+		f,
+		first,
+		loves
+	}: {
+		shelf: SeeAllShelfId;
+		f: SeeAllFilter;
+		first: Promise<ShelfPage | null>;
+		/** The room loves' history head (#2881); null for the other shelves. */
+		loves?: Promise<RoomHistory | null>;
+	} = $props();
 
 	// The streamed first page, then every page after it joined on (no song twice, AR-13).
 	let head = $state<ShelfPage | null | undefined>(undefined);
@@ -130,6 +142,11 @@
 		>
 	</div>
 	{#if sub}<p class="sub">{sub}</p>{/if}
+	{#if loves}
+		{#await loves then h}
+			{#if h && h.sung >= HISTORY_MIN}<RoomHistoryHead history={h} />{/if}
+		{/await}
+	{/if}
 
 	<Loading pending={head === undefined} label={t.state.loading.generic} shape="rows">
 		{#if head === null}

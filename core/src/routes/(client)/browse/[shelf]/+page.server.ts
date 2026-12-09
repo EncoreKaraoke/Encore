@@ -3,7 +3,7 @@
 // error line. An unknown slug is S-03; an `f` the server doesn't take is dropped before any request (AT-14).
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { ApiError, ApiOk, ShelfPage } from '$lib/contract';
+import type { ApiError, ApiOk, RoomHistory, ShelfPage } from '$lib/contract';
 import { badFilter, filterOf, shelfOfSlug } from '$lib/client/discover/see-all';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
 import { whileStarting } from '$lib/client/moment/starting';
@@ -28,5 +28,15 @@ export const load: PageServerLoad = async ({ fetch, locals, params, parent, url 
 			return null;
 		}
 	});
-	return { shelf, f, first };
+	// #2881: The room loves' head, streamed beside the list; a failed read draws no head rather than an error.
+	const history = heldUnlessFixture(locals, async (): Promise<RoomHistory | null> => {
+		if (shelf !== 'room-loves') return null;
+		try {
+			const body = (await (await fetch('/api/room/history')).json()) as ApiOk<RoomHistory> | ApiError;
+			return body.ok ? body.data : null;
+		} catch {
+			return null;
+		}
+	});
+	return { shelf, f, first, history };
 };
