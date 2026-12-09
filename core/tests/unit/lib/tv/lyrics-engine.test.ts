@@ -615,6 +615,39 @@ test('#3800: a held row that cannot commit its place (not rendered) keeps its pa
 	engine.destroy();
 });
 
+test('#4410 review: the first check after a resume eases over EASE_MS, not over the pause as the gap', async () => {
+	const real = performance.now;
+	let now = real.call(performance);
+	performance.now = () => now;
+	const lines = buildLines(doc(line(1, 'a', 'b')), false);
+	const clock = { pos: 1.5, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {} });
+	const row = fakeRow('a b');
+	const off = engine.row(lines[0]!, 0, row.parts);
+	try {
+		await reported();
+		tick();
+		// Not rendered, so the held row keeps its paused pair (#3800), which the resume plays on from where it was.
+		for (const a of row.anims)
+			(a as unknown as { commitStyles: () => void }).commitStyles = () => {
+				throw new Error('InvalidModificationError');
+			};
+		clock.playing = false;
+		engine.hold(true);
+		// 5 s paused; the room resumes 120 ms on from where the wipe stopped.
+		now += 5000;
+		clock.pos += 0.12;
+		clock.playing = true;
+		engine.hold(false);
+		// 120 ms over EASE_MS: over the 5 s pause it would be 1.024, and the wipe would stay behind all line.
+		for (const a of row.anims) expect((a as { playbackRate?: number }).playbackRate).toBeCloseTo(1.4);
+	} finally {
+		off();
+		engine.destroy();
+		performance.now = real;
+	}
+});
+
 test("#3801: `onCheck` runs once per check, inside the engine's one frame callback", () => {
 	const lines = buildLines(doc(line(1, 'a')), false);
 	const clock = { pos: 0, playing: true, songSec: () => clock.pos };
