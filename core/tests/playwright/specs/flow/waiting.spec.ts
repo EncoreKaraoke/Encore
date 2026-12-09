@@ -96,6 +96,23 @@ test('G-22-AT-01: at 320 × 130 % the place and Add another song are in view', a
 });
 
 // #4427: at 130 % no Before you row runs under the pinned actions: only whole rows, or just "+{n} more before you".
+async function wholeRows(page: Page, at: Moment, total: number, width: number): Promise<void> {
+	const screen = page.locator(WAITING);
+	const before = screen.locator('[data-region="turn-before"]');
+	const go = await screen.locator('[data-region="turn-actions"]').boundingBox();
+	const rows = await before.locator('li').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
+	for (const b of rows) expect(b, `${at}: a row ends under the actions`).toBeLessThanOrEqual(go!.y);
+	const more = before.locator('.more');
+	if (rows.length < total) {
+		await expect(more, at).toHaveText(new RegExp(`\\+\\s*${total - rows.length} more before you`));
+		// At 320 × 640 the Before you heading itself starts under the actions, so the more line is reached by scrolling.
+		if (width === 390) {
+			const box = await more.boundingBox();
+			expect(box!.y + box!.height, `${at}: the more line ends under the actions`).toBeLessThanOrEqual(go!.y);
+		}
+	} else await expect(more, at).toHaveCount(0);
+}
+
 for (const width of [390, 320])
 	test(`G-22 #4427: at ${width} × 130 % every row shown is whole above the actions, with and without the coach mark`, async ({
 		room
@@ -110,17 +127,6 @@ for (const width of [390, 320])
 		await page.reload();
 		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
 		const screen = page.locator(WAITING);
-		const before = screen.locator('[data-region="turn-before"]');
-		const whole = async (at: Moment, total: number) => {
-			const go = await screen.locator('[data-region="turn-actions"]').boundingBox();
-			const rows = await before.locator('li').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
-			for (const b of rows) expect(b, `${at}: a row ends under the actions`).toBeLessThanOrEqual(go!.y);
-			const more = before.locator('.more');
-			// At 320 × 640 the Before you heading itself starts under the actions, so the more line is reached by scrolling.
-			if (rows.length < total)
-				await expect(more, at).toHaveText(new RegExp(`\\+\\s*${total - rows.length} more before you`));
-			else await expect(more, at).toHaveCount(0);
-		};
 		for (const coach of [true, false])
 			for (const [at, total] of [
 				['theo', 3],
@@ -130,9 +136,24 @@ for (const width of [390, 320])
 					const mark = screen.locator('[data-region="turn-coach"]');
 					if (!coach && (await mark.count())) await mark.getByRole('button', { name: 'Got it' }).click();
 					await expect(mark).toHaveCount(coach ? 1 : 0);
-					await expect.poll(() => whole(at, total).then(() => true), { timeout: 5_000 }).toBe(true);
+					await expect.poll(() => wholeRows(page, at, total, width).then(() => true), { timeout: 5_000 }).toBe(true);
 				});
 	});
+
+// #4427: the text size can change with Waiting open; the gallery's switch and Bigger text both set the root's `data-text`.
+test('G-22 #4427: when the text size changes with Waiting open, the rows refit', async ({ room }) => {
+	const page = await samOnTurn(room);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const rows = page.locator(`${WAITING} [data-region="turn-before"] li`);
+	await whileWaiting(room, page, 'packed', undefined, async () => {
+		await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(2);
+		const at100 = await rows.count();
+		await page.evaluate(() => document.documentElement.setAttribute('data-text', '130'));
+		await expect.poll(() => wholeRows(page, 'packed', 8, 390).then(() => true), { timeout: 5_000 }).toBe(true);
+		await page.evaluate(() => document.documentElement.removeAttribute('data-text'));
+		await expect(rows).toHaveCount(at100);
+	});
+});
 
 test('G-22-AT-07: when Sam becomes next the screen moves to On deck in place, with no navigation', async ({ room }) => {
 	const page = await samOnTurn(room);
