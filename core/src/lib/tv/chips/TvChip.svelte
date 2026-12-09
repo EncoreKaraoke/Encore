@@ -24,6 +24,7 @@
 	data-size={size}
 	data-lit={lit || arriving ? '' : undefined}
 	data-arriving={arriving ? '' : undefined}
+	data-duet={partner ? '' : undefined}
 	style:--chip={slotColour(person.slot)}
 >
 	<!-- The avatars sit directly in the chip, beside the names their colours belong to (DS-06). -->
@@ -60,6 +61,14 @@
 	}
 	[data-size='lg'] {
 		font-size: var(--enc-font-size-tv960-heading);
+	}
+	/* #4445: a duet capped by its row cuts both names evenly. Each name's track grows from 0 in step with the other's
+	   until it holds its whole name, so a short name stays whole before a long one is cut ("Alex & Anne-M…"), and two
+	   long ones keep the same width; flex shrinks by width, cutting the short one to "A..". */
+	.chip[data-duet] {
+		display: inline-grid;
+		grid-auto-flow: column;
+		grid-template-columns: auto auto minmax(0, max-content) auto minmax(0, max-content);
 	}
 	/* The Ring (04 §4.1): no blur; the phase dims the outline only, so the name stays at full contrast (TV-19). */
 	.chip[data-lit] {

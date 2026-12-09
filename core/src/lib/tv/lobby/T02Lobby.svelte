@@ -116,10 +116,11 @@
 		// A new turn in the line at the same total (a failed turn back in its place, a move) brings a row the last
 		// pass never folded, so the column refits on which turns it holds too (#4305).
 		void lineIds;
+		const open = !!duet;
 		const w = watchFit(col, () => {
-			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px: at 1.3 the card may fold to
-			// its title and "+ n more" rather than be cut (#2761).
-			const keep = col.closest('.scene[data-band]') ? 0 : 1;
+			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px, or over an open duet, which
+			// always stays: at 1.3 the card may fold to its title and "+ n more" rather than be cut (#2761, #4446).
+			const keep = open || col.closest('.scene[data-band]') ? 0 : 1;
 			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
 			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
@@ -129,6 +130,8 @@
 			// duet is no hint, so it always stays.
 			const extra = col.querySelector<HTMLElement>('[data-right-extra]');
 			const line = rows.length && more ? { rows, more, total: n, keep } : null;
+			const lineCard = col.querySelector<HTMLElement>('[data-line-card]');
+			if (lineCard) setHidden(lineCard, false);
 			for (const el of ideas) setHidden(el, false);
 			if (extra) setHidden(extra, false);
 			if (line) showRows(rows, line.more, n, rows.length);
@@ -138,6 +141,8 @@
 			afterReads(() => {
 				ideas.forEach((el, i) => setHidden(el, i >= ideas.length - dropped.k));
 				const k = line ? foldRows(col, { ...line, over: dropped.over, cuts }) : 0;
+				// #4446: an open duet that still doesn't fit under the folded card (1.3) takes the card's place.
+				if (open && lineCard && k === 0 && overflowOf(col) > 0.5) setHidden(lineCard, true);
 				// Only past the fold: one more read, never in a column that fits.
 				if (!extra?.childElementCount || k > keep || overflowOf(col) <= 0.5) return;
 				setHidden(extra, true);
