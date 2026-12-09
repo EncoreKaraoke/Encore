@@ -15,7 +15,9 @@ test("changed files: tracked edits anywhere, untracked only under core/ and work
 		writeFileSync(join(root, path), text);
 	};
 	const git = (...args: string[]) => {
-		const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
+		const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+			cwd: root
+		});
 		if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
 	};
 	try {
