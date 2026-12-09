@@ -1,7 +1,7 @@
 // ENC-API-061 (03 D-21, TV-44, R4C-17): the TV channel on the real room, TV and phone channels over a loopback Bun
 // server. A TV hears `tv.*` deltas, never the phones' rows; a notice is held so a reload shows it again; and a seated
 // TV gone for 6 s reads `tv.status: reconnecting` on the phones.
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -119,10 +119,14 @@ beforeAll(async () => {
 afterAll(() => {
 	phone?.ws.close();
 	void server?.stop(true);
-	app.now = realNow;
 	if (envBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore;
 	rmSync(dataDir, { recursive: true, force: true });
+});
+
+// `advance` freezes the room's clock: each test ends back on the real one.
+afterEach(() => {
+	app.now = realNow;
 });
 
 describe('the TV channel (D-21)', () => {
