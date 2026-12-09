@@ -193,6 +193,10 @@ export const flourish = {
 		return Math.max(0, flourishUntil - now);
 	}
 };
+// The fixture build's handle, so a probe can take the slot mid-flight (#4318); a TV's own build has none.
+declare const __ENCORE_TV_FIXTURES__: boolean | undefined;
+if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__)
+	(globalThis as { encFlourish?: typeof flourish }).encFlourish = flourish;
 
 /** D-48 `dense-cheers`' second cheer slot (04 §12.1: "2 cheer slots"): the cheer lane's own, beside the screen's one
  *  flourish slot, so the fountain can fly two groups at once. Only the lane asks for it; no `take` ends it, and Get

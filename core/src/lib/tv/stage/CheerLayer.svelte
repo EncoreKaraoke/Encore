@@ -77,9 +77,13 @@
 	let chip = $state<Chip | null>(null);
 
 	// TVS-28b: the chip in flight is the screen's one flourish layer; it waits while Get ready's brighten holds it, and
-	// gives way at once if the brighten takes it mid-flight. With the fountain up, the fountain flies the cheers.
+	// gives way at once if the brighten takes it mid-flight; the cheers that came during its flight then fly once the
+	// slot is free, since no delta may come to start them (#4318). With the fountain up, the fountain flies the cheers.
 	let retry: ReturnType<typeof setTimeout> | undefined;
-	const giveWay = () => (chip = null);
+	const giveWay = () => {
+		chip = null;
+		next();
+	};
 	function next(): void {
 		// `dbg.reactionsCap=0` (the Android shell's debug build, #2204): none in flight; any other cap is ≥ the one here.
 		if (Fountain || chip || retry || !on || phase === 'late' || !queue.size || tvHints().reactionsCap === 0) return;
