@@ -277,27 +277,24 @@ describe('nextUpOf (R4C-19)', () => {
 		[id, { singer: ref(who), partner: wth ? ref(wth) : null, songId: song }] as const;
 	const stage = { turnId: 'now', singer: ref('priya'), partner: ref('mina'), songId: 'shallow' };
 
-	test('skips the turn and song on stage and anyone singing now', () => {
-		const turns = new Map([
-			t('now', 'priya', 'shallow', 'mina'),
-			t('a', 'jo', 'shallow'),
-			t('b', 'kai', 'zombie', 'mina'),
-			t('c', 'theo', 'africa')
-		]);
-		expect(nextUpOf(['now', 'a', 'b', 'c'], turns, stage)).toEqual({ turnId: 'c', again: false });
+	test('names the first waiting turn, the one the server plays next, never the turn on stage (#4498)', () => {
+		const turns = new Map([t('now', 'priya', 'shallow', 'mina'), t('c', 'theo', 'africa'), t('a', 'jo', 'shallow')]);
+		expect(nextUpOf(['now', 'c', 'a'], turns, stage)).toEqual({ turnId: 'c', again: false });
 	});
 
-	test('when only singers on stage are left, the first comes back as again', () => {
-		const turns = new Map([t('a', 'mina', 'zombie'), t('b', 'priya', 'torn')]);
-		expect(nextUpOf(['a', 'b'], turns, stage)).toEqual({ turnId: 'a', again: true });
+	test('the song on stage first in line is named, as again, not the turn behind it (#4493, #4498)', () => {
+		// [Jo · Sweet Caroline, Mina · Zombie] while Sweet Caroline is on stage: the server plays Jo, so Jo is named.
+		const caroline = { turnId: 'now', singer: ref('theo'), partner: null, songId: 'caroline' };
+		const turns = new Map([t('jo', 'jo', 'caroline'), t('mina', 'mina', 'zombie')]);
+		expect(nextUpOf(['jo', 'mina'], turns, caroline)).toEqual({ turnId: 'jo', again: true });
+		expect(nextUpOf(['mina', 'jo'], turns, caroline)).toEqual({ turnId: 'mina', again: false });
+	});
+
+	test('a singer or partner on stage first in line is named as again', () => {
+		const turns = new Map([t('a', 'mina', 'zombie'), t('b', 'kai', 'torn', 'priya'), t('c', 'theo', 'africa')]);
+		expect(nextUpOf(['a', 'c'], turns, stage)).toEqual({ turnId: 'a', again: true });
+		expect(nextUpOf(['b', 'c'], turns, stage)).toEqual({ turnId: 'b', again: true });
 		expect(nextUpOf([], turns, stage)).toBeNull();
-	});
-
-	test('when only the song on stage is left, it comes back as again, never nobody (#4493)', () => {
-		const turns = new Map([t('a', 'jo', 'shallow'), t('b', 'mina', 'zombie')]);
-		expect(nextUpOf(['a'], turns, stage)).toEqual({ turnId: 'a', again: true });
-		// Line order holds between the two kinds: the first one waiting comes back.
-		expect(nextUpOf(['b', 'a'], turns, stage)).toEqual({ turnId: 'b', again: true });
 	});
 
 	test('never names a picking turn, so no screen crowns a turn the TV will pass over', () => {

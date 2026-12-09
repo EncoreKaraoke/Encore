@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
+import { DEMO_LIBRARY } from '../../world/seed';
 import { soundOn } from '../../world/tv-room';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
@@ -59,29 +60,48 @@ test('mid-song: each On screen row saved from a phone redraws the stage at once'
 	}
 });
 
-test('the song on stage queued again is named "Then again", never nobody (#4493)', async ({ browser, world }) => {
-	test.setTimeout(180_000);
-	const worker = await startFakeWorker(world, { seconds: 60 });
-	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
-	try {
-		const theo = await world.openPhone('Theo');
-		const jo = await world.openPhone('Jo');
-		await ctx.addInitScript(soundOn);
-		const tv = await ctx.newPage();
-		await tv.goto('/tv?ui=next');
-		await readySong(world, theo, 'caroline');
-		await queueReady(theo, 'caroline');
-		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
-		await sendPlayerCommand(jo, { cmd: 'pause' });
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
-		await queueReady(jo, 'caroline');
-		await save(theo, { next: 'always' });
-		const next = tv.locator(`${STAGE} footer .next`);
-		await expect(next).toBeVisible();
-		await expect(next.locator('.label[data-look="next"]')).toHaveText('Then again');
-		await expect(next).toContainText('Jo');
-	} finally {
-		await ctx.close();
-		await worker.stop();
-	}
+test.describe('the song on stage first in line', () => {
+	// A 60 s Sweet Caroline, so the pill keeps its Next up look ("Get ready" takes it near the end).
+	test.use({
+		demoLibrary: [
+			DEMO_LIBRARY.map((t) => (t.file === 'sweet-caroline.wav' ? { ...t, seconds: 60 } : t)),
+			{ scope: 'test' }
+		]
+	});
+
+	test('is named "Then again", not the turn behind it the server plays later (#4493, #4498)', async ({
+		browser,
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const worker = await startFakeWorker(world, { seconds: 60 });
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+		try {
+			const theo = await world.openPhone('Theo');
+			const jo = await world.openPhone('Jo');
+			const mina = await world.openPhone('Mina');
+			await ctx.addInitScript(soundOn);
+			const tv = await ctx.newPage();
+			await tv.goto('/tv?ui=next');
+			await readySong(world, theo, 'caroline');
+			await readySong(world, mina, 'bohemian');
+			await queueReady(theo, 'caroline');
+			await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
+			await sendPlayerCommand(jo, { cmd: 'pause' });
+			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+			await save(theo, { next: 'always' });
+			// The line: [Jo · Sweet Caroline, Mina · Bohemian Rhapsody]. The server plays Jo next, so Jo is named.
+			await queueReady(jo, 'caroline');
+			await queueReady(mina, 'bohemian');
+			const next = tv.locator(`${STAGE} footer .next`);
+			await expect(next).toBeVisible();
+			await expect(next).not.toHaveAttribute('data-soon');
+			await expect(next.locator('.label[data-look="next"]')).toHaveText('Then again');
+			await expect(next).toContainText('Jo');
+			await expect(next).not.toContainText('Mina');
+		} finally {
+			await ctx.close();
+			await worker.stop();
+		}
+	});
 });
