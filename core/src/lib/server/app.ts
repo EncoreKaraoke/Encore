@@ -98,7 +98,7 @@ import {
 	type Ordering
 } from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
-import type { TvSnapshot } from '../contract/state';
+import type { Cheers, TvSnapshot } from '../contract/state';
 import type { FixtureTv } from './fixture-tv';
 
 export interface EncoreApp {
@@ -209,6 +209,9 @@ export interface EncoreApp {
 	/** D-32: a fixture room to every socket of the served room, each as its channel reads it (a TV its `TvSnapshot`).
 	 *  Assigned by server.ts; OPTIONAL as above. */
 	publishFixture?: (f: FixtureTv) => void;
+	/** D-32: a fixture room's reaction ticker (`?reactions=`), one `cheers` delta to every socket of the served room, a
+	 *  phone's without who (#4308). Assigned by server.ts; OPTIONAL as above. */
+	publishFixtureCheers?: (epoch: string, rev: number, cheers: Cheers) => void;
 	/** D-21: ask the TV for a between-songs card (T-10 a newly featured crate, T-11 "Show the night"); it shows once
 	 *  the stage is clear, for its `TvTimings` hold. Call `roomChanged` after. Assigned by server.ts; OPTIONAL as above. */
 	tvHold?: (card: { kind: 'featured' | 'so-far' }) => void;
