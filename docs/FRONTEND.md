@@ -3564,7 +3564,10 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
     #3062); extras off, the chain stops as before. D-48's rule: median fps < 55,
     or any frame > 50 ms, turns the most recently enabled extra still on off for this session
     (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
-    numbers. The guard skips the first `SETTLE_MS` (2 s) after it arms, and it re-arms on every screen change (#3555),
+    numbers. A burst extra (`glow-flicker`'s flicker, `phase-crossfade`'s fade) is blamed only while it draws
+    (`drawing()`): a slow frame between bursts is the screen's, not the extra's (T-04's row change, #4345), and turning
+    it off then saves nothing, so the verdict is spent and nothing goes off; a mounted extra (`beat-visualizer`,
+    `hype-meter`, `dense-cheers`) is blamed while it is on, drawing or not. The guard skips the first `SETTLE_MS` (2 s) after it arms, and it re-arms on every screen change (#3555),
     so the page's own load, or a screen mounting an extra (T-04's canvas and media), is not counted. Screens read an extra through `extraOn`; one the box turns on again (after the server
     said off) is tried again, and a reload (`fresh=1`) tries them all. Tests:
     `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off and on-from-the-start cases in `tv-extras.spec.ts`,

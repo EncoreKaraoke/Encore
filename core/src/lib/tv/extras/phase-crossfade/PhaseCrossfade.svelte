@@ -7,6 +7,7 @@
 <script lang="ts">
 	import type { Phase } from '$lib/contract';
 	import { durations } from '$lib/design/tokens';
+	import { drawing } from '$lib/tv/extras-guard.svelte';
 
 	let { phase, held = $bindable(null) }: { phase: Phase; held?: Phase | null } = $props();
 
@@ -26,11 +27,14 @@
 	/** The one fade: `opacity` only, finite, gone when it ends (TV-73). */
 	function fade(node: HTMLElement) {
 		const a = node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: durations.phase, easing: 'linear' });
+		// D-48: the frame guard blames the extra only while a fade runs.
+		const stop = drawing('phase-crossfade');
 		a.onfinish = () => {
+			stop();
 			held = null;
 			fading = null;
 		};
-		return () => a.cancel();
+		return () => (stop(), a.cancel());
 	}
 </script>
 

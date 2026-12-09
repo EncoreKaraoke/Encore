@@ -1,7 +1,16 @@
 // ENC-TVX-002 (D-48, TV-66, AR-48): the TV's rolling 10 s frame window and which extra goes first.
 import { afterEach, expect, test } from 'bun:test';
 import { FrameWindow, WINDOW_MS } from '$lib/tv/frame-guard';
-import { anyOn, extraOn, nextOff, resetExtrasGuard, seeMap, turnOff } from '$lib/tv/extras-guard.svelte';
+import {
+	anyOn,
+	blame,
+	drawing,
+	extraOn,
+	nextOff,
+	resetExtrasGuard,
+	seeMap,
+	turnOff
+} from '$lib/tv/extras-guard.svelte';
 
 /** `n` frames of `ms` each, ending at `from + i * ms`. */
 function feed(w: FrameWindow, n: number, ms: number, from = 0): number {
@@ -54,4 +63,46 @@ test('the most recently enabled extra goes first; a turned-off one stays off unt
 	seeMap({ 'dense-cheers': true, 'beat-visualizer': true });
 	expect(extraOn(map, 'beat-visualizer')).toBe(true);
 	expect(extraOn(map, 'dense-cheers')).toBe(false);
+});
+
+test('a burst extra (a flicker, a fade) is blamed only while it draws; a mounted one, drawing or not', () => {
+	// glow-flicker on T-04: its ring flickered as the stage arrived, and the row change's slow frame comes later.
+	const map = { 'dense-cheers': true, 'glow-flicker': true };
+	seeMap({ 'dense-cheers': true, 'glow-flicker': false });
+	seeMap(map);
+	expect(nextOff(map)).toBe('dense-cheers');
+	const stop = drawing('glow-flicker');
+	expect(nextOff(map)).toBe('glow-flicker');
+	stop();
+	stop();
+	expect(nextOff(map)).toBe('dense-cheers');
+	// Alone and between bursts, nothing is to blame.
+	expect(nextOff({ 'phase-crossfade': true })).toBeNull();
+	const fading = drawing('phase-crossfade');
+	expect(nextOff({ 'phase-crossfade': true })).toBe('phase-crossfade');
+	fading();
+	expect(nextOff({ 'phase-crossfade': true })).toBeNull();
+});
+
+test('blame: glow-flicker alone and idle gets nothing, and still nothing once a draw starts (the verdict was spent)', () => {
+	const map = { 'glow-flicker': true };
+	seeMap(map);
+	const w = new FrameWindow();
+	w.add(60, 60);
+	expect(blame(w, map)).toBeNull();
+	const stop = drawing('glow-flicker');
+	expect(blame(w, map)).toBeNull();
+	stop();
+});
+
+test('blame: beat-visualizer on gets blamed, with the verdict, and the window clears', () => {
+	const map = { 'beat-visualizer': true };
+	seeMap(map);
+	const w = new FrameWindow();
+	w.add(60, 60);
+	expect(blame(w, map)).toEqual({
+		key: 'beat-visualizer',
+		verdict: { reason: 'long-frames', medianFps: expect.any(Number), longFrames: 1 }
+	});
+	expect(w.verdict()).toBeNull();
 });

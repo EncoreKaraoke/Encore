@@ -40,7 +40,7 @@
 	import { songWash } from './behind';
 	import { flourish, sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
-	import { anyOn, extraMounts, extraOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
+	import { anyOn, blame, extraMounts, extraOn, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { Component } from 'svelte';
@@ -335,12 +335,13 @@
 			from ??= at;
 			if (at - from < SETTLE_MS) return;
 			frames.add(at, ms);
-			const v = frames.verdict();
-			const key = v && nextOff(untrack(() => tv?.extras ?? {}));
-			if (!v || !key) return;
-			frames.clear();
-			turnOff(key);
-			send({ type: 'tv:extra-off', key, ...v });
+			const b = blame(
+				frames,
+				untrack(() => tv?.extras ?? {})
+			);
+			if (!b) return;
+			turnOff(b.key);
+			send({ type: 'tv:extra-off', key: b.key, ...b.verdict });
 		});
 		return () => sampleFrames(null);
 	});
