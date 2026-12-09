@@ -36,9 +36,7 @@
 	const tier = $derived(hereTier(here.count));
 	const host = $derived(here.host ? personOf(people, here.host.by.singerId) : null);
 	// The host chip stays beside a notice, so a notice that only says who the host is would say it twice (#4447).
-	const told = $derived(
-		host ? notices.filter((n) => !(HOST_NOTICES.has(n.key) && n.by?.id === host.id)) : notices
-	);
+	const told = $derived(host ? notices.filter((n) => !(HOST_NOTICES.has(n.key) && n.by?.id === host.id)) : notices);
 
 	// The join flourish: the newest arrival, for 2 s on the TV's clock; the first paint lights nobody.
 	let seen: string | undefined;
