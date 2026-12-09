@@ -632,8 +632,11 @@ Which legs block a PR:
   screen, an animation of anything but transform and opacity). `memory.perf.ts` and `latency.perf.ts` run there too
   (#4229), so the heap per song, the page's memory, the first lyric and every D-pad press are written each night as
   `leg: 'memory'` and `leg: 'latency'` traces; a page that isn't `crossOriginIsolated`, a stale selector that reads 0
-  rows, a lyric that never paints, or a seeded regression the gate misses still fails. `tv-perf-record.json` and its
-  HTML report are kept.
+  rows, a lyric that never paints, or a seeded regression the gate misses still fails. The five extras' legs
+  (`extras/*.perf.ts`, ENC-TVX-101 to 105) run there too: each writes a `leg: 'extra'` trace (the JS heap the extra
+  adds, beside its frame timing) through `world/tv-extra-leg.ts`, and records its heap, frame and §8.1 lines instead of
+  failing on them; a fixture load that fails, an extra that never shows, or an animation of anything but transform and
+  opacity still fails. `tv-perf-record.json` and its HTML report are kept.
 - **Release branches and runs by hand, never a PR**: `core-tv-lean` (#3785), the `tv` project on
   `ENCORE_FIXTURES=1 ENCORE_TV_FIXTURES=0`. That build keeps the server's fixture door (D-32) and leaves out the TV
   client's own fixture branches (`__ENCORE_TV_FIXTURES__`: TvApp's `?state=T-07` hold and `?drift=`, stageAudio's

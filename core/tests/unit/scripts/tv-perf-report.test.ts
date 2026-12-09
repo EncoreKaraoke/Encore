@@ -292,6 +292,19 @@ test('the run summary carries the memory and latency rows with their change, ahe
 	expect(plain).not.toContain('| latency |');
 });
 
+test("the extras table lists each extra's heap with its change, worse marked, and fails nothing", () => {
+	const hype = { leg: 'extra', extra: 'hype-meter', state: 'T-04 theo + hype-meter', rate: 6, heapAddedMb: 0.4 };
+	const words = { leg: 'extra', extra: 'beat-visualizer', state: 'T-14 theo + beat-visualizer', rate: 4, over: 0 };
+	const r = run(report([{ ...hype, heapAddedMb: 1.3, over: 1 }, words]), report([hype]));
+	expect(r.code).toBe(0);
+	const ex = r.file('r.html').split('<h2>Extras')[1]!;
+	expect(ex).toContain(
+		'<tr><td>hype-meter</td><td>T-04 theo + hype-meter</td><td>6×</td><td class="n">1.3 <small>+0.9 <b>worse</b></small></td><td class="n">1</td></tr>'
+	);
+	expect(ex).toContain('<td>4×</td><td class="n">–</td><td class="n">0</td></tr>');
+	expect(run(report([perf(60)])).file('r.html')).toContain('No extras trace in this run.');
+});
+
 test('the harness and seeded self-tests are left out of the numbers', () => {
 	for (const file of ['harness.perf.ts', 'seeded.perf.ts']) {
 		const self = report([perf(10)]);

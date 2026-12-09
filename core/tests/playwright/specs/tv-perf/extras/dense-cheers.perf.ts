@@ -7,6 +7,7 @@ import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
 import { screenBudget } from '../../../world/tv-budgets';
+import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
@@ -51,18 +52,12 @@ for (const rate of TV_RATES)
 			await expect(stage.locator('.lane [data-fountain="group"]').first()).toBeVisible({ timeout: 8_000 });
 			await page.waitForTimeout(2_000);
 			const added = (await heapMb(cdp)) - base;
-			expect(added, `dense-cheers adds ${added.toFixed(2)} MB of JS heap`).toBeLessThanOrEqual(BUDGET.heapMb);
 			await cdp.detach();
-			expect(
-				await tvPerf(page, {
-					seconds: 30,
-					rate,
-					state: 'T-04 theo + dense-cheers',
-					testInfo,
-					frameMsP95: BUDGET.frameMsP95
-				})
-			).toEqual([]);
-			expect(await tvBudget(page, { ...T04, extra: BUDGET, sampleMs: 3_000 })).toEqual([]);
+			const state = 'T-04 theo + dense-cheers';
+			const found = heapOver('dense-cheers', added, BUDGET.heapMb);
+			found.push(...(await tvPerf(page, { seconds: 30, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 })));
+			found.push(...(await tvBudget(page, { ...T04, extra: BUDGET, sampleMs: 3_000 })));
+			extraLeg(testInfo, { extra: 'dense-cheers', state, rate, heapAddedMb: added }, found);
 		} finally {
 			await ctx.close();
 		}
