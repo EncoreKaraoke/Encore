@@ -169,16 +169,16 @@ export class SingerRepository {
 		this.#db.update(singers).set({ lastSungAt: now }).where(eq(singers.id, singerId)).run();
 	}
 
-	/** Tonight's roster: who joined since the party started (`since`, null before Start), plus everyone in `keep`. */
+	/** Tonight's roster: who joined since the party started (`since`, null before Start), plus everyone in `keep`.
+	 *  One prepared statement for every call (#4246): every room broadcast reads it, once per phone reaction mid-song.
+	 *  `keep` goes in as one JSON array, and a null `since` makes `joined_at >= NULL` null, so only `keep` admits a row,
+	 *  as before Start. */
 	listTonight(roomId: string, since: number | null, keep: Iterable<string>): Omit<Singer, 'sessionToken'>[] {
-		const kept = inArray(singers.id, [...new Set(keep)]);
-		return this.#db
-			.select()
-			.from(singers)
-			.where(and(eq(singers.roomId, roomId), since === null ? kept : or(gte(singers.joinedAt, since), kept)))
-			.all()
+		return (this.#tonight ??= tonightQuery(this.#db))
+			.all({ roomId, since, keep: JSON.stringify([...new Set(keep)]) })
 			.map((row) => publicSinger(asSinger(row)));
 	}
+	#tonight: ReturnType<typeof tonightQuery> | null = null;
 
 	/** Daily, after the guest turn and playlist sweeps: guest rows idle since `cutoff` that nothing still names.
 	 *  `online` is kept too: a guest back on an old cookie is in the room before they sing. */
@@ -218,3 +218,19 @@ export function readSessionToken(cookieHeader: string | null): string | undefine
 	}
 	return undefined;
 }
+
+/** {@link SingerRepository.listTonight}'s statement, with `keep` as one JSON array so its shape never changes. */
+const tonightQuery = (db: DB) =>
+	db
+		.select()
+		.from(singers)
+		.where(
+			and(
+				eq(singers.roomId, sql.placeholder('roomId')),
+				or(
+					gte(singers.joinedAt, sql.placeholder('since')),
+					sql`${singers.id} in (select value from json_each(${sql.placeholder('keep')}))`
+				)
+			)
+		)
+		.prepare();
