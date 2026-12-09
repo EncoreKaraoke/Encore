@@ -84,7 +84,7 @@
 		<details class="details">
 			<!-- The name starts with the head's visible words, its tag and the check, so it holds what the head shows. -->
 			<summary class="head" aria-label={p.detailsLabel(`${tag.label} ${check.name}`)}
-				>{@render head()}<Back class="chev" aria-hidden="true" /></summary
+				><span class="hd">{@render head()}</span><Back class="chev" aria-hidden="true" /></summary
 			>
 			<p>{check.details}</p>
 		</details>
@@ -171,7 +171,10 @@
 		border-style: dashed;
 		background: var(--enc-color-surface-sunken);
 	}
-	.head {
+	/* The prototype's `.chkh`: the chip and the name share a line when both fit; when they don't, the name drops whole
+	   under the chip (#4451, DL-BLD-79), and breaks inside a word only if that word alone is wider than the row. */
+	.head,
+	.hd {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -181,7 +184,8 @@
 		font-size: var(--enc-font-size-phone-body);
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		min-inline-size: 0;
 	}
 	.line,
 	.details p {
@@ -219,10 +223,10 @@
 		margin-block: calc(-1 * var(--reach));
 		cursor: pointer;
 		list-style: none;
-		/* The prototype's `.chkd > summary`: one line; the name wraps its own words, so the chevron stays at the end. */
+		/* The chip and name wrap inside `.hd`, so the chevron stays at the summary's end on the first line. */
 		flex-wrap: nowrap;
 	}
-	.details summary .name {
+	.details summary .hd {
 		flex: 1 1 0;
 		min-inline-size: 0;
 	}

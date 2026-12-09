@@ -508,8 +508,6 @@ const DOTS_WHOLE =
 	"#4219: a guest phone's dot lines break only between items (DotLine), a line row's later line too, so a dotted item wraps whole onto its own line where the prototype's breaks inside it";
 const S07_DOTS =
 	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
-const CHECK_CHEVRON =
-	'#4148: a check row keeps its chevron beside its title, so at 130 % the title wraps beside its tag and the rows below start lower';
 const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const SING_START =
@@ -1217,9 +1215,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	'C-01 Offline t130 @p320': { why: C01_WRAP },
-	// #4148: a check row keeps its chevron beside its title, so at 1440 and 130 % "Making new songs" wraps beside its
-	// Not ready tag, where the prototype's sits under it on one line; the rows below start lower.
-	'C-01 No host, 1 box problem t130 @w1440': { why: CHECK_CHEVRON },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
