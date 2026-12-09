@@ -14,7 +14,7 @@ import {
 
 export interface StatePersistence {
 	/** Write-behind sink. Called (debounced) after mutations; must be side-effect-only. */
-	persist(snapshot: { entries: QueueEntry[]; playback: PlaybackState }): void;
+	persist(snapshot: { entries: QueueEntry[]; playback: PlaybackState; positionAt?: number | null }): void;
 }
 
 const NOOP_PERSIST: StatePersistence = { persist() {} };
@@ -84,13 +84,13 @@ export class AuthoritativeState {
 	/** When `positionSec` was true, if a TV's report of the song playing on set it (`setPosition`'s `at`), on the clock
 	 *  that report was timed by; null when a change of the playback set it since (a seek, a pause, a new song) or no report
 	 *  came since boot, and then it is true now. A TV that redials mid-song is told the playhead it left, still running,
-	 *  not that old position as of the redial, which pulled its audio back by the gap (#4191). Memory only: a restart still loses it (#4192). */
+	 *  not that old position as of the redial, which pulled its audio back by the gap (#4191). Saved with the position, so a restart keeps it too (#4192). */
 	get positionAt(): number | null {
 		return this.#positionAt;
 	}
 
 	/** Seed from durable storage on boot (does NOT bump rev or schedule a flush). */
-	hydrate(entries: QueueEntry[], playback: PlaybackState | null): void {
+	hydrate(entries: QueueEntry[], playback: (PlaybackState & { positionAt?: number | null }) | null): void {
 		this.#entries = assignSeqs(
 			entries.filter((e) => !isTerminal(e)),
 			this.#orderingOf()
@@ -100,7 +100,10 @@ export class AuthoritativeState {
 			if (Number.isFinite(e.addedAt) && e.addedAt > this.#lastAddedAt) this.#lastAddedAt = e.addedAt;
 		}
 		if (playback) {
-			this.#playback = { ...playback };
+			const { positionAt = null, ...saved } = playback;
+			this.#playback = { ...saved };
+			// A song saved playing runs on from its last report through the restart (#4192); any other is true at boot.
+			this.#positionAt = saved.isPlaying ? positionAt : null;
 			// Self-heal a persisted DANGLING currentEntryId: persist() snapshots entries and playback independently, so a room saved while the playing entry was already pruned stores an id naming no live entry, which would otherwise survive the reboot and jam the `!currentEntryId` auto-start gates. Drop it here to unjam them — there is no boot reconcile (boot only resumes a saved intro or hold, `resumeWait` in ws/room.ts's `bind`). The room is left genuinely idle with a ready queue; recovery happens on the next real event that runs reconcileOnReady: a line op or its Undo (ws/room.ts, ws/phone.ts), onMediaReady (app.ts), a party start or End-the-night Undo (night-end.ts), or a manual play.
 			if (this.#playback.currentEntryId !== null && !entryResolves(this.#entries, this.#playback.currentEntryId)) {
 				this.#playback = {
@@ -111,6 +114,7 @@ export class AuthoritativeState {
 					heldUntilMs: null,
 					pausedBy: null
 				};
+				this.#positionAt = null;
 			}
 		}
 	}
@@ -193,7 +197,7 @@ export class AuthoritativeState {
 		this.#flushTimer = setTimeout(() => {
 			this.#flushTimer = null;
 			try {
-				this.#persistence.persist({ entries: this.entries, playback: this.playback });
+				this.#persistence.persist({ entries: this.entries, playback: this.playback, positionAt: this.#positionAt });
 				this.#flushFailures = 0;
 			} catch (err) {
 				// A throw out of this timer is an uncaught exception that kills the party (SQLITE_FULL on a disk
@@ -219,7 +223,7 @@ export class AuthoritativeState {
 			this.#flushTimer = null;
 		}
 		try {
-			this.#persistence.persist({ entries: this.entries, playback: this.playback });
+			this.#persistence.persist({ entries: this.entries, playback: this.playback, positionAt: this.#positionAt });
 		} catch (err) {
 			this.#retryFlush(err);
 			throw err;

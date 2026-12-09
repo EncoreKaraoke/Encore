@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { queueEntries, playbackState } from '../db/schema';
 import type { StatePersistence } from './store';
-import type { QueueEntry, PlaybackState } from '../../contract';
+import type { QueueEntry } from '../../contract';
 
 type EntryRow = typeof queueEntries.$inferSelect;
 
@@ -37,7 +37,7 @@ export function entryOfRow(row: EntryRow): QueueEntry {
 // `roomId` binds this sink to ONE room: both tables are keyed by room_id, so the queue replace and the playback upsert scope to this room and never touch another room's rows.
 export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 	return {
-		persist({ entries, playback }: { entries: QueueEntry[]; playback: PlaybackState }) {
+		persist({ entries, playback, positionAt = null }: Parameters<StatePersistence['persist']>[0]) {
 			db.transaction((tx) => {
 				// Replace-the-world, but only for THIS room — an unscoped delete would wipe every other room's queue on every flush.
 				tx.delete(queueEntries).where(eq(queueEntries.roomId, roomId)).run();
@@ -71,6 +71,11 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 					currentEntryId: playback.currentEntryId,
 					// `position_sec` is an INTEGER column; sub-second precision lives in-memory/on the wire and is floored HERE, at the persistence boundary, so a telemetry frame is never broadcast as an exact `0` that guide-sync.ts reads as a restart.
 					positionSec: Math.floor(playback.positionSec),
+					// When the floored second was true: the report's time, less the fraction the floor dropped (#4192).
+					positionAt:
+						positionAt === null
+							? null
+							: Math.round(positionAt - (playback.positionSec - Math.floor(playback.positionSec)) * 1000),
 					isPlaying: playback.isPlaying,
 					keyShift: playback.keyShift,
 					background: playback.background,

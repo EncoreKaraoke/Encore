@@ -697,7 +697,9 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **`now.positionAt` is the time of the seated TV's last report of the song playing on** (`state.positionAt`),
   else the snapshot's time. A seek, a pause or play, a new song or an intro clears the report's time. Stamped with
   the snapshot's time, the last report before a dropped socket told the TV's redial the song was back there, and
-  the TV seeked back by the drop (#4191). The time is kept in memory only, so a restart still rewinds (#4192).
+  the TV seeked back by the drop (#4191). The time is saved as `playback_state.position_at`, less the fraction the
+  floored `position_sec` dropped, so a TV playing on through a core restart keeps its place too (#4192). Boot keeps
+  it only for a song saved playing.
 
 **Boot order is load-bearing, and this is it:** open the DB and run migrations → migrate the storage layout
 (wrapped, never fatal) → load settings BEFORE constructing the authoritative state, because the state reads
