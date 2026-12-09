@@ -36,16 +36,22 @@
 {/if}
 
 <style>
+	/* A sentence is never broken (its chip sits in its words), so when it and "+{n} more" don't fit one line, "+{n}
+	   more" goes under it rather than over it (#4447, TVS-36). */
 	.row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-2xs) var(--enc-space-md);
 		min-width: 0;
 		margin: 0;
 		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-tv960-name);
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-primary);
+	}
+	.row > :global(.notice-sentence) {
+		flex: none;
 	}
 	.more {
 		flex: none;

@@ -164,6 +164,36 @@ for (const scale of TV_SCALES)
 		}
 	});
 
+for (const scale of TV_SCALES)
+	test(`T-02 room notices (#4447) x${scale}: none says only who the host chip names, and none overlaps "+ n more"`, async ({
+		world,
+		browser
+	}) => {
+		const { ctx, page } = await open(browser, world.baseURL, 'state=T-02/notice', scale);
+		try {
+			const row = page.locator('[data-whos-here] [data-region="notice"]');
+			await expect(page.locator('[data-host-slot]')).toContainText('Alex');
+			// "Alex is the host" beside the chip's "Alex is host" said it twice; the lock is news, so it holds the row.
+			await expect(row).toBeVisible();
+			await expect(row).not.toContainText('is the host');
+			const boxes = await row.evaluate((r) =>
+				[...r.children].map((c) => {
+					const b = c.getBoundingClientRect();
+					return { l: b.left, r: b.right, t: b.top, b: b.bottom };
+				})
+			);
+			for (let i = 0; i < boxes.length; i++)
+				for (let j = i + 1; j < boxes.length; j++) {
+					const [a, b] = [boxes[i]!, boxes[j]!];
+					const over = a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+					expect(over, `notice parts ${i} and ${j} overlap`).toBe(false);
+				}
+			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-notice-${scale}.png` });
+		} finally {
+			await ctx.close();
+		}
+	});
+
 test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the phase', async ({ world, browser }) => {
 	for (const [q, word] of [
 		['at=jo', 'Up next'],

@@ -57,6 +57,22 @@ test('T-13-AT-01, AT-09: the chip, two columns 421 wide, the now card contained;
 	}
 });
 
+for (const scale of TV_SCALES)
+	test(`T-13 join row (#4448) x${scale}: the QR plate is 120, as T-02's, and 1.3 doesn't grow it`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd', overrides: BOARD, scale });
+		try {
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
+			const plate = await rect(tv.page, '.join [data-size="tv-mid"]');
+			expect(Math.abs(plate.w - 120)).toBeLessThanOrEqual(1);
+			if (process.env.SHOT_DIR) await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t13-crowd-${scale}.png` });
+		} finally {
+			await tv.close();
+		}
+	});
+
 test('T-13 mic free: nobody on stage shows "The mic is free", no fill, and the join row', async ({
 	world,
 	browser
