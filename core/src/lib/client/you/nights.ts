@@ -2,7 +2,7 @@
 // repaints it at once. No snapshot field carries it, so `MeView` is untouched. See docs/FRONTEND.md#settings.
 import { get, writable, type Readable } from 'svelte/store';
 import type { MeNights } from '$lib/contract/nights';
-import { api, request } from '$lib/party/api';
+import { request } from '$lib/party/api';
 import { phoneZone } from '$lib/phone-zone';
 
 /** What G-29 shows until an answer is in, and after a `not_joined` / `internal`: never a 0 it does not know. */
@@ -35,17 +35,20 @@ export function nightsDeleted(singer: string): void {
 	if (asking === singer || get(store)?.singer === singer) store.set({ singer, count: 0 });
 }
 
-/** No one is joined (Leave, or another singer on this phone): keep nothing. */
-export function forgetNights(): void {
-	asking = null;
-	store.set(null);
-}
-
 /** The latest switch; the one before it still sending, which the next waits on; whether a switch of this burst was
  *  refused (#4037, the #4038 review). */
 let keepSeq = 0;
 let keepSlot: Promise<void> = Promise.resolve();
 let burstRefused = false;
+/** A Keep `PUT` that has not answered by then counts as refused (`network`), so one hang can't hold later taps. */
+const KEEP_PUT_TIMEOUT_MS = 10_000;
+
+/** No one is joined (Leave, or another singer on this phone): keep nothing, a refusal included (#4054). */
+export function forgetNights(): void {
+	asking = null;
+	burstRefused = false;
+	store.set(null);
+}
 
 /** G-33's switch: `PUT /api/me/nights/keep`, one at a time: each tap's PUT waits for the one before to settle, so the
  *  server ends on the last tap's value unless that one is refused. Keep off answered the list empty while the kept
@@ -57,7 +60,8 @@ export async function saveKeep(
 	singer: string | undefined,
 	keep: boolean,
 	shown: MeNights,
-	f: typeof fetch = fetch
+	f: typeof fetch = fetch,
+	timeoutMs = KEEP_PUT_TIMEOUT_MS
 ): Promise<MeNights | null> {
 	const seq = ++keepSeq;
 	const before = keepSlot;
@@ -65,7 +69,11 @@ export async function saveKeep(
 	keepSlot = new Promise((done) => (settled = done));
 	await before;
 	try {
-		const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep }, f);
+		const res = await request<{ keep: boolean }>(
+			'/api/me/nights/keep',
+			{ method: 'PUT', body: JSON.stringify({ keep }), signal: AbortSignal.timeout(timeoutMs) },
+			f
+		);
 		if (!res.ok) burstRefused = true;
 		if (seq !== keepSeq) return null;
 		if (burstRefused) {
@@ -77,6 +85,8 @@ export async function saveKeep(
 		}
 		if (!res.ok) throw res;
 		if (!res.data.keep) {
+			// A list read already on its way (a page load, Try again) must not store its count after this.
+			asking = null;
 			if (singer) store.set({ singer, count: 0 });
 			return { ...shown, keep: false };
 		}
