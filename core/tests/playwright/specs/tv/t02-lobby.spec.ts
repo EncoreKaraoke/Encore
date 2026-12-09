@@ -249,6 +249,15 @@ test('T-02 test 9: nothing on the lobby takes focus', async ({ world, browser })
 	}
 });
 
+test('T-02 (#4302): an empty room shows a whole group of three ideas', async ({ world, browser }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/empty');
+	try {
+		await expect(page.locator('[data-up-for-grabs] [data-idea]:visible')).toHaveCount(3);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room has ideas', async ({
 	world,
 	browser
@@ -256,12 +265,8 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 	const { ctx, page } = await open(browser, world.baseURL, 'at=jo');
 	try {
 		await expect(page.locator('[data-rotator="a"] [data-idea]')).toHaveCount(1);
-		// #4302: the idea's first line says why it is there, on one line over its song.
-		const why = page.locator('[data-rotator="a"] [data-idea] .why');
-		await expect(why).toHaveText('The room loves');
-		const [w, s] = [await why.boundingBox(), await page.locator('[data-rotator="a"] [data-idea] .song').boundingBox()];
-		expect(w!.y + w!.height).toBeLessThanOrEqual(s!.y + 1);
-		expect(w!.height).toBeLessThan(s!.height * 1.2);
+		// #4302: every idea here has the same reason, so none says it (the line would only repeat itself).
+		await expect(page.locator('[data-idea] .why')).toHaveCount(0);
 		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
 		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
 		await expect(fact).toContainText(/Loudest: .+ - \d+ (person|people)\b/);
