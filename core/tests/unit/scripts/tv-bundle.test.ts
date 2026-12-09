@@ -306,6 +306,47 @@ test('CLAIM 13: the root error page and lazy chunks count against /tv; a TV extr
 	expect(r.code).toBe(0);
 });
 
+test("#3799: a lazy screen's JS, and a chunk only it imports, are summed apart; its CSS and shared chunks count", () => {
+	const out = '.svelte-kit/output/client/_app/immutable';
+	const screen = 'src/lib/tv/lazy-screens.ts';
+	const root = core('export const a = 1;', {
+		extra: {
+			'src/lib/tv/screens-load.svelte.ts': "const p = () => import('./lazy-screens');",
+			[screen]: "export { default as T05Making } from './screens/T05Making.svelte';",
+			[`${out}/chunks/t05.js`]: randomBytes(90_000),
+			[`${out}/chunks/card.js`]: randomBytes(20_000),
+			[`${out}/assets/t05.css`]: 'p{color:red}'
+		},
+		manifest: {
+			[`${NODES}/1.js`]: {
+				file: '_app/immutable/nodes/1.js',
+				isEntry: true,
+				imports: ['_shared.js'],
+				dynamicImports: [screen]
+			},
+			[screen]: {
+				file: '_app/immutable/chunks/t05.js',
+				src: screen,
+				isDynamicEntry: true,
+				imports: ['_shared.js', '_card.js'],
+				css: ['_app/immutable/assets/t05.css']
+			},
+			'_card.js': { file: '_app/immutable/chunks/card.js', name: 'card' }
+		}
+	});
+	const r = run(root);
+	expect(r.out).toMatch(/t05\.js {2}\(src\/lib\/tv\/lazy-screens\.ts; lazy screen, JS not counted\)/);
+	expect(r.out).toMatch(/card\.js {2}\(card; lazy screen, JS not counted\)/);
+	expect(r.out).toMatch(/^lazy screens' js 1\d\d\.\d KB gz, fetched after the first paint: not counted$/m);
+	expect(r.out).toMatch(/^js everything \/tv loads \(counted \+ lazy screens\) 1\d\d\.\d KB gz$/m);
+	// 110 KB of lazy screen JS, none of it counted; the shared chunk is the node's, so it stays counted.
+	expect(r.out).toMatch(/^js total 0\.\d KB gz/m);
+	expect(r.out).toMatch(/shared\.js {2}\(shared\)/);
+	expect(r.out).toMatch(/^css total 0\.\d KB gz/m);
+	expect(r.out).toContain('assets/t05.css');
+	expect(r.code).toBe(0);
+});
+
 const CSS = '.svelte-kit/output/client/_app/immutable/assets/0.css';
 
 test('TV-72: the glow atlas is the one decorative image in the /tv CSS; a second one fails, budgets on or off', () => {

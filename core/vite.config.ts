@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { browserslistToTargets } from 'lightningcss';
 import { defineConfig } from 'vite';
 import { chunkEntries, chunkUrlPlugin } from './config/chunk-url-plugin';
-import { tvIconsPlugin, tvSharedGroup } from './config/tv-chunks';
+import { entryExtensionPlugin, tvIconsPlugin, tvSharedGroup } from './config/tv-chunks';
 import pkg from './package.json' with { type: 'json' };
 
 // Encore core — SvelteKit on Bun. `svelte-adapter-bun` is the one non-first-party seam
@@ -56,6 +56,7 @@ export default defineConfig(({ command, isSsrBuild }) => ({
 	plugins: [
 		chunkUrlPlugin(),
 		tvIconsPlugin(),
+		entryExtensionPlugin(),
 		// Tailwind v4 through its first-party Vite plugin, not PostCSS. Ordered BEFORE `sveltekit()` as
 		// Tailwind's own SvelteKit guidance specifies. Keep it at a release whose peer range admits this
 		// app's Vite major — `@tailwindcss/vite` only widened to `^8` in 4.2.2.

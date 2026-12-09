@@ -23,15 +23,9 @@
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
-	import T11SoFar from './screens/T11SoFar.svelte';
-	import T15ShutOut from './screens/T15ShutOut.svelte';
-	import T16Offline from './screens/T16Offline.svelte';
-	import T03Intro from './screens/T03Intro.svelte';
-	import T05Making from './screens/T05Making.svelte';
-	import T08Test from './screens/T08Test.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
-	import T12Finale from './screens/T12Finale.svelte';
+	import { isLazy, loadScreens, retryScreens, screens } from './screens-load.svelte';
 	import { audioClock } from './clock';
 	import { playTestTone } from './tone';
 	import { serverClock } from './server-clock.svelte';
@@ -58,6 +52,8 @@
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */
 	const BACK_MS = 2_000;
+	/** #3799: the lazy screens are fetched this long after the first paint, off its frames. */
+	const PREFETCH_MS = 2_000;
 
 	let { first }: { first: TvFirstPaint | null } = $props();
 
@@ -118,6 +114,12 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
+	// #3799: the lazy screens load while the lobby is up (the intro follows it), and a moment after the first paint
+	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
+	$effect(() => {
+		if (screen === 'T-02') void loadScreens();
+		else if (isLazy(screen) && !screens.in) return retryScreens(() => party.connection === 'online');
+	});
 	// D-44 `tvBehind: 'beat'`: the song's colours in place of the room glow while it is on stage.
 	const wash = $derived(
 		tv?.room.settings.tvBehind === 'beat' && screen === 'T-04' ? songWash(tv.now?.beat?.palette) : undefined
@@ -324,7 +326,11 @@
 		});
 		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
 		const unwire = pauseWhileHidden({ resync: () => client?.resync() });
+		// #3799: the lazy screens a moment after the first paint, so even T-16 is in before a drop: an offline TV can't
+		// fetch it (TV-29 keeps idle callbacks off the TV).
+		const ahead = setTimeout(() => void loadScreens(), PREFETCH_MS);
 		return () => {
+			clearTimeout(ahead);
 			unwire();
 			stopPing?.();
 			clearTimeout(toneEnd);
@@ -368,25 +374,27 @@
 		>
 			{#if screen === 'T-01'}
 				<T01Attract tv={tv} />
-			{:else if screen === 'T-02'}
+			{:else if screen === 'T-02' || (isLazy(screen) && !screens.in)}
+				<!-- #3799: the lobby also stands in for a lazy screen (`screens-load.svelte.ts`) until its chunk is in. -->
 				<T02Lobby tv={tv} />
 			{:else if screen === 'T-16'}
-				<T16Offline tv={tv} />
+				{#if screens.in}<screens.in.T16Offline tv={tv} />{/if}
 			{:else if screen === 'T-15'}
-				<T15ShutOut tv={tv} />
+				{#if screens.in}<screens.in.T15ShutOut tv={tv} />{/if}
 			{:else if screen === 'T-11'}
-				<T11SoFar tv={tv} />
+				{#if screens.in}<screens.in.T11SoFar tv={tv} />{/if}
 			{:else if screen === 'T-03'}
-				<T03Intro tv={tv} quiet={!main} />
-			{:else if screen === 'T-05'}<T05Making tv={tv} />
+				{#if screens.in}<screens.in.T03Intro tv={tv} quiet={!main} />{/if}
+			{:else if screen === 'T-05'}
+				{#if screens.in}<screens.in.T05Making tv={tv} />{/if}
 			{:else if screen === 'T-08'}
-				<T08Test tv={tv} tone={tone} />
+				{#if screens.in}<screens.in.T08Test tv={tv} tone={tone} />{/if}
 			{:else if screen === 'T-09'}
 				<T09Phase tv={tv} />
 			{:else if screen === 'T-10'}
 				<T10Featured tv={tv} />
 			{:else if screen === 'T-12'}
-				<T12Finale tv={tv} />
+				{#if screens.in}<screens.in.T12Finale tv={tv} />{/if}
 			{:else if screen === 'T-13'}
 				<T13Board tv={tv} relayed={relayed} />
 			{:else if screen === 'T-14'}
