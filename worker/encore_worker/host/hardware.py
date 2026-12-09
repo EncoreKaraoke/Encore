@@ -425,8 +425,8 @@ def resolve_demucs_jobs(
     by_cores = max(1, min(_MAX_DEMUCS_JOBS, cores // _CORES_PER_DEMUCS_JOB))
     cap = _demucs_ram_cap(ram_gb, jobs_at_once)
     if cap is not None and cap < by_cores:
-        held = f"{cores} separator cores but {ram_gb:.0f} GB RAM"
-        return Jobs(cap, f"auto {cap} (cpu, {held}; about 1 GB a worker)")
+        held = f"{cores} separator cores but {ram_gb:.0f} GiB RAM"
+        return Jobs(cap, f"auto {cap} (cpu, {held}; about 1 GiB a worker)")
     if by_cores == 1:
         return Jobs(1, f"auto 1 (cpu, {cores} separator cores; one worker per {_CORES_PER_DEMUCS_JOB})")
     return Jobs(by_cores, f"auto {by_cores} (cpu, {cores} separator cores: {DEMUCS_POOL})")
@@ -496,10 +496,11 @@ def resolve_concurrency(
         return Jobs(configured, f"explicitly configured {configured} (ENCORE_WORKER_CONCURRENCY)")
     if device != "cpu":
         return Jobs(1, f"auto 1 ({device}: the separators take turns on the card)")
-    ram = "unknown RAM" if ram_gb is None else f"{ram_gb:.0f} GB RAM"
+    # GiB (1024³), as `memory_gb` measures and the admin worker view shows (#4278).
+    ram = "unknown RAM" if ram_gb is None else f"{ram_gb:.0f} GiB RAM"
     if cores >= TWO_JOBS_MIN_CORES and ram_gb is not None and ram_gb >= TWO_JOBS_MIN_RAM_GB:
         return Jobs(2, f"auto 2 (cpu, {cores} cores, {ram}: one song separates while another aligns)")
-    need = f"2 needs {TWO_JOBS_MIN_CORES} cores and {TWO_JOBS_MIN_RAM_GB:.0f} GB"
+    need = f"2 needs {TWO_JOBS_MIN_CORES} cores and {TWO_JOBS_MIN_RAM_GB:.0f} GiB"
     return Jobs(1, f"auto 1 (cpu, {cores} cores, {ram}; {need})")
 
 
@@ -518,10 +519,10 @@ def resolve_warmup(configured: bool | None, *, free_ram_gb: float | None, disk_g
         return Jobs(int(configured), f"explicitly {state} (ENCORE_WARMUP)")
     force = "ENCORE_WARMUP=1 runs it anyway"
     if free_ram_gb is not None and free_ram_gb < WARMUP_MIN_FREE_RAM_GB:
-        tight = f"{free_ram_gb:.1f} GB RAM free, under {WARMUP_MIN_FREE_RAM_GB:.0f}"
+        tight = f"{free_ram_gb:.1f} GiB RAM free, under {WARMUP_MIN_FREE_RAM_GB:.0f}"
         return Jobs(0, f"auto off ({tight}; {force})")
     if disk_gb is not None and disk_gb < WARMUP_MIN_FREE_DISK_GB:
-        tight = f"{disk_gb:.1f} GB free for models, under {WARMUP_MIN_FREE_DISK_GB:.0f}"
+        tight = f"{disk_gb:.1f} GiB free for models, under {WARMUP_MIN_FREE_DISK_GB:.0f}"
         return Jobs(0, f"auto off ({tight}; {force})")
     return Jobs(1, "auto on (ENCORE_WARMUP=0 turns it off)")
 
@@ -539,7 +540,7 @@ def resolve_warm_separator(
         return Jobs(0, f"auto off ({device}: measured on CPU only)")
     need = WARMUP_MIN_FREE_RAM_GB + max(1, workers) * _DEMUCS_WORKER_GB
     if free_ram_gb is not None and free_ram_gb < need:
-        tight = f"{free_ram_gb:.1f} GB RAM free, under {need:.0f}"
+        tight = f"{free_ram_gb:.1f} GiB RAM free, under {need:.0f}"
         return Jobs(0, f"auto off ({tight}; ENCORE_WARM_SEPARATOR=1 keeps it anyway)")
     return Jobs(1, "auto on (ENCORE_WARM_SEPARATOR=0 turns it off)")
 
