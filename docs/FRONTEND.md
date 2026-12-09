@@ -1264,6 +1264,8 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
   offline. Each op is kept with the night it was made on (`room.nightId`, D-20; a box keeps one room id for good),
   and ops from another night are dropped unsent, so an Add left from an earlier night never lands in the next one.
+  `adding(songId)` says an Add of that song is on its way or kept for tonight, and `AddSong` treats it like a song
+  already yours, so a second tap does not book it twice (#4173).
 - **Replay:** when the socket opens (`onOpen`: a short drop is answered with the missed deltas, not a snapshot) and
   after each snapshot (`onSnapshot`), one pass at a time, one op at a time, in order, each with its original `opId`,
   which the server dedupes; an op already sent on this socket isn't sent again, and one sent on a dropped socket is.

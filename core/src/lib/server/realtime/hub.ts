@@ -84,6 +84,8 @@ export interface HubDeps {
 	/** A turn for `mediaId` is about to be booked by `singerId` (an add, or Pick another). Starts the song's process
 	 *  when it isn't ready, and returns a refusal when that can't start (jobs/start-process.ts `prepareTurn`). */
 	prepareAdd?: (mediaId: string, singerId: string) => string | null;
+	/** Whether this turn id has been on stage (the play log): an add naming one off the line was sung already. */
+	wasStaged?: (turnId: string) => boolean;
 	/** Mirror of onEntryRemoved: re-prioritizes any in-flight process for that media. */
 	onEntryAdded?: (mediaId: string, entries: QueueEntry[]) => void;
 	/** The playing song's singer changed its key, for that turn's row in their night. */
@@ -378,11 +380,25 @@ export function handleQueueCommand(cmd: ClientCommand, deps: HubDeps, sendToOrig
 	return null;
 }
 
+/** An add resent past the ledger's 10 min, or after a restart, whose turn has been on stage since: it applied once, so
+ *  it is re-acked rather than booked again, or refused as an id taken (#4172). shortcut: a turn removed before it was
+ *  sung leaves no record, so its late resend still adds it. */
+function resentSungAdd(cmd: ClientCommand, deps: HubDeps): boolean {
+	const id = cmd?.op?.op === 'line.add' ? cmd.op.entry?.id : undefined;
+	if (!id || !deps.wasStaged) return false;
+	const turn = deps.state.entries.find((e) => e.id === id);
+	return (!turn || (turn.singerId === deps.actorSingerId && !isWaiting(turn))) && deps.wasStaged(id);
+}
+
 /** `handleQueueCommand` without the old wire: the patch (null for a re-ack), or the refusal for the caller to send. */
 export function runQueueCommand(
 	cmd: ClientCommand,
 	deps: HubDeps
 ): { patch: QueuePatch | null } | { refused: Refusal } {
+	if (resentSungAdd(cmd, deps)) {
+		deps.publish({ type: 'queue:patch', patch: { rev: deps.state.rev, ops: [], causedBy: cmd.clientOpId } });
+		return { patch: null };
+	}
 	// Validate BEFORE touching any property of `cmd`: the idempotency check below reads
 	// `cmd.clientOpId`, itself a crash when the frame carried no command at all.
 	const err = commandRefusal(cmd, deps);
