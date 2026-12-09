@@ -11,7 +11,8 @@ import { isAdminState } from '../../src/lib/admin/fixtures';
 const SURFACES: Surface[] = ['client', 'admin', 'tv'];
 const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	client: ['p390', 'p320', 't768', 'w1280'],
-	admin: ['w1280', 'p390'],
+	// 00-shell: a tablet in portrait gets the phone shell, 1024 the laptop shell's narrowest pane.
+	admin: ['w1280', 'p390', 't768', 'w1024'],
 	tv: ['tv1080']
 };
 /** ENC-WIDE-007…012: a client screen whose wide layout is checked runs at every width C1 names, 1024 and 1440 too. */

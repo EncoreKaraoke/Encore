@@ -191,4 +191,10 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
+	/* A-20 §3: in the phone shell (a portrait tablet too) Show and Copy sit on their own row under the link. */
+	@media (width < 60em) {
+		.pre > code {
+			flex-basis: 100%;
+		}
+	}
 </style>

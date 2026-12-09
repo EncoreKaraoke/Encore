@@ -148,9 +148,9 @@ export interface Run {
 	panel: boolean;
 }
 export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly Vp[] = []): Run[] {
-	// A client pair (the one surface with t768) in the matrix runs at 1024 and 1440 too.
+	// A client pair in the matrix runs at 1024 and 1440 too (admin pairs name their own sizes).
 	const sizes: Vp[] =
-		MATRIX && pair.viewports.includes('t768')
+		MATRIX && pair.viewports.includes('t768') && !pair.screen.startsWith('A-')
 			? [...new Set([...pair.viewports, 'w1024', 'w1440'] as Vp[])]
 			: pair.viewports;
 	return sizes.flatMap((vp) => [
