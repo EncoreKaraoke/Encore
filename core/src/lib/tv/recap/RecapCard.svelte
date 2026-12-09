@@ -111,4 +111,8 @@
 		gap: var(--enc-space-xs) var(--enc-space-md);
 		min-inline-size: 0;
 	}
+	/* The chip is held to its card, so a long name ends in its own "…" (TV-09) rather than past the Ring. */
+	.who > :global(.chip) {
+		max-inline-size: 100%;
+	}
 </style>

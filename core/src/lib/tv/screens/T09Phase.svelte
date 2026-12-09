@@ -87,7 +87,10 @@
 		gap: 0.8rem;
 		margin: 0;
 	}
+	/* §3: only the title takes a second line; the label and the chip hold. */
 	.label {
+		flex: none;
+		white-space: nowrap;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-secondary);
 	}
