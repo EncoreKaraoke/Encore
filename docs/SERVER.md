@@ -1484,8 +1484,8 @@ as the same person. There is no email, no password and no signup screen.
   window is answered with the CURRENT token again and rotates nothing; anything older resolves to no one. The new
   token is `sha256(salt:previous token)` with a fresh salt, so the server can re-send it to whoever presents the
   previous one without storing any token in plain text. The salt and the previous hash are cleared the moment the
-  window ends: on the new token's first use, on a late use of the old one, and on every reaper tick for a window
-  that ran out unused. Until then, the DB plus an old cookie would derive the live token.
+  window ends: on the new token's first use, on a late use of the old one, and on the reaper tick for a window
+  that ran out unused (the tick writes only once the earliest window is due, #4246). Until then, the DB plus an old cookie would derive the live token.
 - **A lost response with no retry un-keeps the phone.** If a returning join's response never reaches the phone
   and the phone does not try again within those 2 minutes, its old token is past its grace and the new one never
   arrived: the phone is no longer kept, and joins as a guest. Nothing else is lost (the person stays, with no
@@ -2032,7 +2032,8 @@ list built.
 
 The list is rebuilt every 15 s, on every `GET`, and after every check action. A rebuild that changes a check calls `roomChanged`,
 so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves `lastChecked` tells nobody, so
-`lastChecked` is when the list last changed. `boxWarnings` are the box checks with a sentence (`make` → `maker`,
+`lastChecked` is when the list last changed. Nor does the free space drifting: the space check keeps the figure the
+room saw until it moves 1 GB or the check turns red or back (#4246). `boxWarnings` are the box checks with a sentence (`make` → `maker`,
 `space` → `storage`) that are not ready and not hidden for the room.
 
 | Route                                                               | Answers                                                                                                                                                                           | Who                 |

@@ -49,6 +49,8 @@ const nextToken = (salt: string, previous: string) =>
 
 export class PeopleRepository {
 	#db: DB;
+	/** When the earliest pending grace runs out; 0 until the first tick has looked. Only `rotate` starts a grace. */
+	#graceDue = 0;
 	constructor(db: DB) {
 		this.#db = db;
 	}
@@ -111,13 +113,20 @@ export class PeopleRepository {
 		}
 	}
 
-	/** For the reaper tick: forget every grace that has run out unused. */
+	/** For the reaper tick: forget every grace that has run out unused. It writes only once the earliest is due
+	 *  (#4246); boot's first tick looks, for a grace left from before a restart. */
 	clearExpiredGrace(now: number): void {
+		if (now < this.#graceDue) return;
 		this.#db
 			.update(personDevices)
 			.set({ prevTokenHash: null, prevValidUntil: null, rotationSalt: null })
 			.where(lte(personDevices.prevValidUntil, now))
 			.run();
+		const [next] = this.#db
+			.select({ at: sql<number | null>`min(${personDevices.prevValidUntil})` })
+			.from(personDevices)
+			.all();
+		this.#graceDue = next?.at ?? Infinity;
 	}
 
 	#endGrace(deviceId: string): void {
@@ -145,6 +154,7 @@ export class PeopleRepository {
 			})
 			.where(eq(personDevices.id, deviceId))
 			.run();
+		this.#graceDue = Math.min(this.#graceDue, now + ROTATION_GRACE_MS);
 		return token;
 	}
 
