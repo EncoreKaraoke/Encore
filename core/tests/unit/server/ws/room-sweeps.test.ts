@@ -22,6 +22,7 @@ const { mintSessionToken } = await import('$lib/server/singers/repository');
 const { joinOrigin } = await import('$lib/server/public-origin');
 const { load: tvLoad } = await import('$routes/tv/+page.server');
 
+(await import('../own-app')).ownApp();
 const app = getApp();
 const nowBefore = app.now;
 let clock = nowBefore();

@@ -90,6 +90,7 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 const dataDirBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-door-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 afterAll(() => {
 	if (dataDirBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = dataDirBefore;

@@ -11,6 +11,7 @@ import type { Ws } from '$lib/server/ws/socket-data';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-opguard-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 afterAll(() => {
 	if (envBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore;

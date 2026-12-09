@@ -8,6 +8,7 @@ import { join } from 'node:path';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-layout-guard-'));
 process.env.DATA_DIR = dataDir;
+(await import('../server/own-app')).ownApp();
 const { getApp } = await import('$lib/server/app');
 const { load: clientLoad } = await import('$routes/(client)/+layout.server');
 const { load: momentLoad } = await import('$routes/(moment)/+layout.server');

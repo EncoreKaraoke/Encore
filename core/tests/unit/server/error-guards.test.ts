@@ -18,6 +18,7 @@ import type { Media } from '$lib/contract';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-guards-'));
 process.env.DATA_DIR = dataDir;
+(await import('./own-app')).ownApp();
 afterAll(() => {
 	if (envBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore;

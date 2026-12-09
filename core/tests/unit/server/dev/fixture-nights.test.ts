@@ -15,6 +15,7 @@ import { GET as nightsRoute } from '../../../../src/routes/api/me/nights/+server
 const dataDirBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-nights-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 afterAll(() => {
 	if (dataDirBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = dataDirBefore;

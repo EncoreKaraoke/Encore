@@ -40,6 +40,7 @@ test('a thrown non-Error is logged on one line too', () => {
 const dataDirBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-s02-'));
 process.env.DATA_DIR = dataDir;
+(await import('../server/own-app')).ownApp();
 const fixturesBefore = process.env.ENCORE_FIXTURES;
 afterEach(() => {
 	if (fixturesBefore === undefined) delete process.env.ENCORE_FIXTURES;

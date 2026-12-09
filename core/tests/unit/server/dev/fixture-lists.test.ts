@@ -16,6 +16,7 @@ import { GET as cratesRoute } from '../../../../src/routes/api/room/crates/+serv
 const dataDirBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-lists-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 afterAll(() => {
 	if (dataDirBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = dataDirBefore;
