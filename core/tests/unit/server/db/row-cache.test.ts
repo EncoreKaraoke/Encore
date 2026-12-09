@@ -147,6 +147,19 @@ test('async: a write another task makes while a reader awaits is what the reader
 	expect(await reader).toEqual([null, 77]);
 });
 
+test("guard: every SQLite handle the server opens is openDb's, so no write reaches the database unseen", async () => {
+	// A second handle on the app's file would write past the cache. Only openDb may open one; local.ts's is its own
+	// in-memory search index, which holds none of the kept tables.
+	const allowed = new Set(['src/lib/server/db/index.ts', 'src/lib/server/media/local.ts']);
+	const opened: string[] = [];
+	for await (const file of new Bun.Glob('src/lib/server/**/*.ts').scan({ cwd: `${import.meta.dir}/../../../..` })) {
+		if (file.includes('.test.')) continue;
+		const text = await Bun.file(`${import.meta.dir}/../../../../${file}`).text();
+		if (/new Database\(/.test(text) && !allowed.has(file)) opened.push(file);
+	}
+	expect(opened).toEqual([]);
+});
+
 test('a kept row is frozen, so no reader can change it under the next one', () => {
 	const { rooms, room, db } = setup();
 	rooms.phase(room.id);
