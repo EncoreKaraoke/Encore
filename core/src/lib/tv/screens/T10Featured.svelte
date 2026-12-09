@@ -31,12 +31,14 @@
 	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
 	let left = $state<HTMLElement>();
 	let refit: (() => void) | undefined;
+	/** How many song rows the fit keeps, so a row that takes a folded held box's place mounts folded too. */
+	let songsShown = $state(Infinity);
 	$effect(() => {
 		if (!left) return;
 		const col = left;
-		const w = watchFit(col, () => {
+		const fit = () => {
 			const footer = col.querySelector<HTMLElement>('[data-footer]');
-			const songs = [...col.querySelectorAll<HTMLElement>('[data-song-row]')];
+			const songs = [...col.querySelectorAll<HTMLElement>('[data-song-row], .hold')];
 			if (footer) footer.hidden = false;
 			for (const s of songs) s.hidden = false;
 			// A live notice in the footer's place outlasts the songs (TVS-17): songs fold first, the notice last.
@@ -44,7 +46,13 @@
 			if (footer && !notice && overflows(col)) footer.hidden = true;
 			for (let k = songs.length - 1; k > 0 && overflows(col); k--) songs[k]!.hidden = true;
 			if (footer && overflows(col)) footer.hidden = true;
-		});
+			songsShown = songs.filter((s) => !s.hidden).length;
+		};
+		// #3084: the first fit runs in the mount's own task, so the frame's first layout is already folded. Fitted a frame
+		// later (watchFit), or from a ResizeObserver's first report (measured: Chrome still counts that relayout), the
+		// centred column paints overflowing and then re-centres as it folds (CLS 0). Later changes refit through watchFit.
+		fit();
+		const w = watchFit(col, fit);
 		refit = w.refit;
 		return w.stop;
 	});
@@ -64,12 +72,14 @@
 				<bdi><NeonWord text={crate.name} size="sign" glow="orange" halo="plate" hum lines={2} flicker={flicker} /></bdi>
 			</h1>
 			<div class="songs">
-				{#each crate.songs as song (song.id)}
+				{#each crate.songs as song, k (song.id)}
 					{#if later.done}
-						<div data-song-row><IdeaCard song={song} sign={song.signColour} variant="row" ready /></div>
+						<div data-song-row hidden={k >= songsShown}>
+							<IdeaCard song={song} sign={song.signColour} variant="row" ready />
+						</div>
 					{:else}
 						<!-- The row's own box (art and padding), empty, so nothing moves when it fills (CLS 0). -->
-						<div class="hold"></div>
+						<div class="hold" hidden={k >= songsShown}></div>
 					{/if}
 				{/each}
 			</div>

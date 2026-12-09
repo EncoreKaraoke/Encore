@@ -3300,6 +3300,11 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   at night the lane is as base. With `hype-meter` also on: ≤ 5 layers, ≤ 6 animations, ≤ 2 cheer slots, the flare
   taking one. Tests: `tests/playwright/specs/tv/dense-cheers.spec.ts`, the "with dense-cheers" case in
   `hype-meter.spec.ts`, `tests/unit/lib/tv/dense-cheers.test.ts`, `tests/playwright/specs/tv-perf/extras/dense-cheers.perf.ts`.
+- **`glow-flicker` (D-48, ENC-TVX-102, #3073):** with the extra on (and motion allowed), the top band's lit ring (the
+  singer's `TvChip`, in `[data-band-chip]`) flickers once as the band mounts, the extra's 1.2 s opacity steps
+  (`tv/glow-flicker.ts`). T-04 is at its 4 layers, so it takes the flourish slot (TVS-28c): a cheer already in flight
+  keeps it lit and still, and chips wait behind it. Off, it is lit and still at full strength. Tests: the T-04 cases
+  in `tests/playwright/specs/tv/glow-flicker.spec.ts`, and T-04's in `tv-perf/extras/glow-flicker.perf.ts`.
 - **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
   flight); a chip asks for it and waits while another holds it. `dense-cheers` adds the lane's second slot.
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
@@ -3607,7 +3612,10 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
 - **Fit:** once per change on `frame.ts`, the column drops the footer first, then songs from the end, one always kept.
-  While a live room notice holds the footer's place, songs go first and the notice last (TVS-17).
+  While a live room notice holds the footer's place, songs go first and the notice last (TVS-17). The first fit runs
+  in the mount's own task, so a long name's column is already folded in the first frame (#3084: fitted a frame later,
+  or from a ResizeObserver's first report, the centred column painted overflowing and then re-centred). A song row
+  that replaces its held box mounts with the box's fold (`songsShown`).
 - **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
   The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
 - **Arrival (#3067):** the song rows mount one task after the first frame (`tv/first-paint.svelte.ts`), into empty

@@ -65,6 +65,8 @@
 		// D-48: the cheer fountain in place of the one chip in flight, while the box has `dense-cheers` on.
 		dense: extraOn(tv.extras, 'dense-cheers')
 	});
+	// D-48 `glow-flicker` (§12.1a, #3073): the singer's lit ring flickers once as the stage arrives.
+	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	let slow = $state(false);
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).
@@ -299,6 +301,7 @@
 			viz={viz}
 			reading={tv.room.settings.lyricsRomanization}
 			translate={tv.room.settings.lyricsTranslation}
+			flicker={flicker}
 		/>
 	</div>
 {/if}

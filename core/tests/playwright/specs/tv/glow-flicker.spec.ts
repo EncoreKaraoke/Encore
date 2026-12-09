@@ -1,6 +1,6 @@
 // ENC-TVX-102 (D-48 `glow-flicker`, 04 §12.1, TVS-10b, TVS-28c): the tube flicker on T-01's Joined plate and chip,
-// T-02's newcomer chip, T-03's singer dot ring and T-10/T-11's halo, on a fixture build with `?extras=glow-flicker`.
-// The traces are tests/playwright/specs/tv-perf/extras/glow-flicker.perf.ts.
+// T-02's newcomer chip, T-03's singer dot ring, T-04's lit ring and T-10/T-11's halo, on a fixture build with
+// `?extras=glow-flicker`. The traces are tests/playwright/specs/tv-perf/extras/glow-flicker.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -47,9 +47,11 @@ const flickers = (page: Page) =>
 								? 'plate'
 								: el.closest('[data-here-chip]')
 									? 'newcomer'
-									: el.classList.contains('word')
-										? 'halo'
-										: el.className,
+									: el.closest('[data-band-chip]')
+										? 'ring'
+										: el.classList.contains('word')
+											? 'halo'
+											: el.className,
 					pseudo: fx.pseudoElement,
 					props: [...props],
 					iterations: fx.getComputedTiming().iterations
@@ -133,6 +135,48 @@ test('T-03, on: the singer dot ring flickers once as the screen arrives', async 
 		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['dots']);
 		// The steps are per keyframe: lit at 200 ms, dim at 300 ms, lit at 800 ms (not held dark for the whole run).
 		expect(await opacityAt(tv.page, [200, 300, 800])).toEqual([['1', '0.2', '1']]);
+	} finally {
+		await tv.close();
+	}
+});
+
+test("T-04, on: the singer's lit ring flickers once as the stage arrives, in the flourish slot; ≤ 4 layers", async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'arrive',
+		state: 'T-02/open',
+		overrides: ON,
+		motion: 'no-preference'
+	});
+	try {
+		await tv.load('theo', undefined, ON);
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['ring']);
+		for (const f of await flickers(tv.page)) expect(f).toMatchObject({ props: ['opacity'], iterations: 1 });
+		// TVS-28c: over T-04's 4 the flicker takes the flourish slot, never a fifth layer.
+		expect(await tvBudget(tv.page, { ...screenBudget('T-04'), sampleMs: 900 })).toEqual([]);
+		// Once: after its 1.2 s the ring is lit and still at full strength.
+		await expect.poll(async () => (await flickers(tv.page)).length, { timeout: 3_000 }).toBe(0);
+		await expect(tv.page.locator('[data-band-chip]')).toHaveCSS('opacity', '1');
+	} finally {
+		await tv.close();
+	}
+});
+
+test('T-04, off (the default): the lit ring is lit and still, and no flicker code is fetched', async ({
+	browser,
+	world
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-02/open', motion: 'no-preference' });
+	try {
+		await tv.load('theo');
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+		await tv.page.waitForTimeout(500);
+		expect(await flickers(tv.page)).toEqual([]);
+		expect(await fetchedChunk(tv.page)).toBe(false);
 	} finally {
 		await tv.close();
 	}

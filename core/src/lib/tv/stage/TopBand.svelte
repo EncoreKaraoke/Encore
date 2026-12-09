@@ -8,18 +8,22 @@
 	import { noticeAt } from '../notices/queue';
 	import TvChip from '../chips/TvChip.svelte';
 	import NoticeSentence from '../notices/NoticeSentence.svelte';
+	import { glowFlicker } from '../glow-flicker';
 
 	let {
 		singer,
 		partner = null,
 		song,
 		notices = [],
+		flicker = false,
 		onnotice
 	}: {
 		singer: PersonView;
 		partner?: PersonView | null;
 		song: SongView;
 		notices?: TvNoticeView[];
+		/** D-48 `glow-flicker` on: the lit ring flickers once as the band mounts (T-04 §12.1a, #3073). */
+		flicker?: boolean;
 		/** Told whether a room notice is up in the title's place (TVS-34a: it covers the visualizer). */
 		onnotice?: (up: boolean) => void;
 	} = $props();
@@ -44,7 +48,11 @@
 </script>
 
 <header class="band">
-	<TvChip person={singer} partner={partner ?? undefined} size="md" lit />
+	<!-- T-04 is at its 4 layers, so the flicker takes the flourish slot (TVS-28c): a cheer in flight keeps it lit and
+	  still, and chips queue behind it for its 1.2 s. -->
+	<span class="ring" data-band-chip {@attach glowFlicker(flicker, { slot: true })}>
+		<TvChip person={singer} partner={partner ?? undefined} size="md" lit />
+	</span>
 	{#if notice}
 		<p class="notice"><NoticeSentence notice={notice} size="sm" /></p>
 	{:else}
@@ -62,7 +70,8 @@
 		min-width: 0;
 		contain: layout paint;
 	}
-	.band > :global(.chip) {
+	.ring {
+		display: flex;
 		flex: none;
 	}
 	/* The title takes the rest of the band, one line then "…" (04 §3, Lyric header). */
