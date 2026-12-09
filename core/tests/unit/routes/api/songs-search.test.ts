@@ -82,6 +82,9 @@ function installApp(songs: Media[] = []) {
 		localLibrary: source('local') as MediaResolver | undefined,
 		spotify: undefined as MediaResolver | undefined,
 		upserted,
+		// Boot's sidecar restore has ended unless a test says otherwise (#3451).
+		restoring: false,
+		restoringMedia: () => app.restoring,
 		clock: T0,
 		now: () => app.clock
 	};
@@ -338,6 +341,24 @@ test('D-36: song detail answers any library song with the caller’s own playlis
 	expect(await json(await detail(event(theo, '/api/songs/ghost', { mediaId: 'ghost' })))).toMatchObject({
 		code: 'not_found'
 	});
+});
+
+// #3451: on a box booted without its SQLite index, a song is back only once the sidecar restore reaches it.
+test('song detail of a song not yet back is a retryable 503 starting while boot restores, then 404', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const theo = joined(app);
+	app.restoring = true;
+	const early = await detail(event(theo, '/api/songs/ghost', { mediaId: 'ghost' }));
+	expect(early.status).toBe(503);
+	expect(early.headers.get('retry-after')).toBe('2');
+	expect(early.headers.get('cache-control')).toBe('private, no-store');
+	expect(await early.json()).toEqual({ ok: false, code: 'starting', retryable: true });
+	// A song already back answers as usual.
+	expect((await detail(event(theo, '/api/songs/m1', { mediaId: 'm1' }))).status).toBe(200);
+	app.restoring = false;
+	const late = await detail(event(theo, '/api/songs/ghost', { mediaId: 'ghost' }));
+	expect(late.status).toBe(404);
+	expect(late.headers.get('retry-after')).toBeNull();
 });
 
 test('G-10: song detail and Surprise carry the song’s plays on this box (C2’s "Sung N× here"); none for never played', async () => {

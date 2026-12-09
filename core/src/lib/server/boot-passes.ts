@@ -47,6 +47,8 @@ export interface BootPassDeps {
 	 *  (#4086). */
 	queued: () => readonly { mediaId: string }[];
 	scanLocalLibrary: () => Promise<void>;
+	/** The sidecar restore has put back every song it will (or failed): a missing song is now really missing (#3451). */
+	restored: () => void;
 	/** Called only once a pass runs, after getApp() has built the app they reach. */
 	publish: (e: ServerEvent) => void;
 	/** A fresh room-wide `queue:sync` that picks Up for grabs again. */
@@ -89,7 +91,7 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 						mediaById.set(m.id, m);
 						mediaRepo.indexRow(m);
 					}
-				});
+				}).finally(deps.restored);
 				if (restored > 0) console.log(`[core] restored ${restored} media from sidecars in meta/`);
 				const written = await backfillSidecars(mediaRepo.all(), Date.now());
 				if (written > 0) console.log(`[core] backfilled ${written} sidecars into meta/`);

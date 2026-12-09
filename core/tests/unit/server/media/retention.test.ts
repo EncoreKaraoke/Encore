@@ -548,6 +548,7 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 			loudness: (() => null) as never,
 			queued: () => [{ mediaId: 'a' }],
 			scanLocalLibrary: async () => {},
+			restored: () => {},
 			publish: (e) => void published.push(e),
 			roomSync: () => ({}) as ServerEvent,
 			dispatch: () => {}

@@ -48,6 +48,7 @@ function installApp(songs: Media[]) {
 		presence: new PresenceTracker(),
 		surpriseHolds: new SurpriseHolds(),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
+		restoringMedia: () => false,
 		pendingDeletes: new Set<string>(),
 		state: { entries: [] as Record<string, unknown>[] },
 		workerHub: { canMake: () => true },

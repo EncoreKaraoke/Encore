@@ -13,7 +13,7 @@ import {
 } from './src/lib/server/jobs/worker-token';
 import { IN_CONTAINER } from './src/lib/server/in-container';
 import { stateDirProblems } from './src/lib/server/state-dirs';
-import { mediaStoreProblem } from './src/lib/server/media/store';
+import { mediaStoreProblem } from './src/lib/server/media/store-problem';
 import { getApp } from './src/lib/server/app';
 import { readSessionToken } from './src/lib/server/singers/repository';
 import { isForeignRoom, broadcastTopicFor } from './src/lib/server/realtime/room-scope';

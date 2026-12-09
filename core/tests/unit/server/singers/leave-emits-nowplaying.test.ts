@@ -81,6 +81,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Ma
 			now: () => NOW
 		}),
 		mediaById,
+		restoringMedia: () => false,
 		media: new MediaRepository(db),
 		localLibrary: new LocalLibrary(),
 		youtube: new YouTubeResolver(async () => []),

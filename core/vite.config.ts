@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { browserslistToTargets } from 'lightningcss';
 import { defineConfig } from 'vite';
 import { chunkEntries, chunkUrlPlugin } from './config/chunk-url-plugin';
+import { devRefusalsPlugin } from './config/dev-refusals';
 import { entryExtensionPlugin, tvIconsPlugin, tvSharedGroup } from './config/tv-chunks';
 import pkg from './package.json' with { type: 'json' };
 
@@ -54,6 +55,7 @@ export default defineConfig(({ command, isSsrBuild }) => ({
 		}
 	},
 	plugins: [
+		devRefusalsPlugin(),
 		chunkUrlPlugin(),
 		tvIconsPlugin(),
 		entryExtensionPlugin(),
