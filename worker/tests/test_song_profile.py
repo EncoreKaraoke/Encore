@@ -370,3 +370,12 @@ def test_a_profile_can_be_built_from_float_stems(tmp_path: Path) -> None:
     got = profile.build_song_profile(inst, voc, "m1")
     assert got["keyTonic"] == 9, f"the key half must work on float input: {got}"
     assert got["lowMidi"] is not None, "the range half must work on float input"
+
+
+def test_the_warm_up_runs_every_reader_for_real() -> None:
+    """#4099: a warm-up that degraded to nulls would pay none of the first song's set-up."""
+    from encore_worker.steps.separate_steps import warm_profile
+
+    got = warm_profile()
+    assert got["loudnessLufs"] is not None, f"the instrumental half must run: {got}"
+    assert got["lowMidi"] is not None, f"the vocal half must run: {got}"

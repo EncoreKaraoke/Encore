@@ -414,7 +414,7 @@ def test_a_song_alone_gets_the_demucs_workers_its_cores_hold_within_the_ram_cap(
 
 def test_warmup_off_loads_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     on = boot(monkeypatch, Config(media_dir=str(tmp_path)))
-    assert on["warmed"] == ["demucs htdemucs checkpoint"], "the torch separator's checkpoint is prefetched"
+    assert on["warmed"] == ["demucs htdemucs checkpoint", "song profile"], "the checkpoint, then the profile"
     off = boot(monkeypatch, Config(media_dir=str(tmp_path), warmup=False))
     assert "warmed" not in off
 
@@ -438,6 +438,16 @@ def test_the_warmup_names_each_model_and_survives_a_failure(capsys: pytest.Captu
     assert "warm: HUBERT_ASR_LARGE failed (OSError: no network); the first job loads it" in out
     assert calls == ["asr"], "a failed step does not stop the next one"
     assert "warm: whisper base float32" in out and "warm-up done in" in out
+
+
+def test_a_box_that_separates_warms_the_song_profile() -> None:
+    """#4099: the first song's profile sits between separation and align, so its set-up is paid at boot."""
+    from encore_worker import __main__ as entry
+    from encore_worker.steps.separate_steps import warm_profile
+
+    adapters = SimpleNamespace(aligner=SimpleNamespace(), transcriber=SimpleNamespace())
+    steps = dict(entry.warm_steps(Config(), adapters, object(), device="cpu"))  # type: ignore[arg-type]
+    assert steps.get("song profile") is warm_profile
 
 
 def test_the_hello_carries_the_demucs_jobs_core_stamps() -> None:

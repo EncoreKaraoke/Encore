@@ -11,6 +11,8 @@ import asyncio
 import contextlib
 import json
 import os
+import tempfile
+import wave
 from collections.abc import Mapping
 
 import numpy as np
@@ -324,6 +326,32 @@ class _Permanent(RuntimeError):
     """A capability this box does not have. No retry can supply it."""
 
     retryable = False
+
+
+#: The warm-up pair's length and rate: long enough that every reader runs its real path.
+_WARM_SEC = 5
+_WARM_RATE = 44_100
+
+
+def warm_profile() -> Mapping[str, object]:
+    """Run the profile once on a generated 5 s pair, at worker start-up (#4099); the profile it measured.
+
+    The first profile in a process pays about 2 s of one-time set-up on top of the measurement (3.5 s against
+    1.4 s for a 230 s song), and it sits between separation and align. The warm-up pays it off that path.
+    """
+    t = np.arange(_WARM_SEC * _WARM_RATE) / _WARM_RATE
+    noise = np.random.default_rng(0).normal(0, 0.2, t.size)
+    voice = 0.3 * np.sin(2 * np.pi * 330 * t)
+    with tempfile.TemporaryDirectory(prefix="encore-warm-") as work:
+        inst, voc = (os.path.join(work, f"{name}.wav") for name in ("instrumental", "vocals"))
+        for path, samples in ((inst, noise), (voc, voice)):
+            pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
+            with wave.open(path, "wb") as out:
+                out.setnchannels(2)
+                out.setsampwidth(2)
+                out.setframerate(_WARM_RATE)
+                out.writeframes(np.repeat(pcm, 2).tobytes())
+        return audio_profile.build_song_profile(inst, voc, "warm-up")
 
 
 def _output_tag(job: JobRef) -> str | None:

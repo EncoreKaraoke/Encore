@@ -39,7 +39,7 @@ from encore_worker.steps.completion import (
     asr_off,
 )
 from encore_worker.steps.records import JobRef
-from encore_worker.steps.separate_steps import FetchStepsImpl, SeparateStepsImpl
+from encore_worker.steps.separate_steps import FetchStepsImpl, SeparateStepsImpl, warm_profile
 from encore_worker.transport import client as transport_client
 from encore_worker.transport.client import Client
 from encore_worker.workflows import durable, stage_clock
@@ -509,10 +509,13 @@ def warm_steps(
     config: Config, adapters: Adapters, separator: Any, *, device: str
 ) -> list[tuple[str, Callable[[], object]]]:
     """What the warm-up loads, in order, each with its log name: the demucs checkpoint (a child process per
-    job, so only the download can be saved), the English align bundle, and the ASR fallback's checkpoint."""
+    job, so only the download can be saved), the song profile's one-time set-up on a box that separates
+    (#4099), the English align bundle, and the ASR fallback's checkpoint."""
     steps: list[tuple[str, Callable[[], object]]] = []
     if isinstance(separator, separate.TorchDemucs):
         steps.append((f"demucs {separator.model} checkpoint", separator.prefetch))
+    if separator is not None:
+        steps.append(("song profile", warm_profile))
     if (warm := getattr(adapters.aligner, "warm", None)) is not None:
         steps.append((align_model_for(config, device), warm))
     if (warm := getattr(adapters.transcriber, "warm", None)) is not None:
