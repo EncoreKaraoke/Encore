@@ -19,6 +19,7 @@ function installApp() {
 		singers: { bySessionToken: () => ({ id: 's1', personId: null, roomId: 'r1' }) },
 		mediaById: new Map(),
 		pendingDeletes: new PendingDeletes(() => {}),
+		state: { entries: [] },
 		jobs: { songFailed: () => false },
 		now: () => T0
 	};

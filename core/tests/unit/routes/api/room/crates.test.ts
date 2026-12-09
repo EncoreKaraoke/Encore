@@ -57,6 +57,7 @@ function installApp() {
 		maker: true,
 		workerHub: { canMake: () => app.maker },
 		pendingDeletes: new PendingDeletes(() => {}),
+		state: { entries: [] as Record<string, unknown>[] },
 		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
 		notices,
 		// The night's phase, as `realtime/phases.ts` reports it; a test moves it by hand.
@@ -575,4 +576,26 @@ test('D-42: every crate change bumps cratesRev, sent as room.patch; a read does 
 	expect(cratesRevOf()).toBe(3);
 	await patch(me, id, { name: 'Bangers' });
 	expect(cratesRevOf()).toBe(4);
+});
+
+test("#4544: another singer's waiting Surprise is out of a crate for every other phone; its singer still sees it", async () => {
+	const app = installApp();
+	const ana = person(app, 'Ana');
+	const theo = person(app, 'Theo');
+	const id = await crateWith(ana, 'Classics', ['m1', 'm2', 'm3']);
+	const theoId = app.singers.bySessionToken(theo.get(SESSION_COOKIE))!.id;
+	app.state.entries.push({ id: 'e-1', singerId: theoId, mediaId: 'm1', status: 'queued', surprise: true, addedAt: T0 });
+
+	const hers = (await json(await get(ana, id))).data as { readyCount: number; songs: { id: string }[] };
+	expect(hers.songs.map((s) => s.id)).toEqual(['m2', 'm3']);
+	expect(hers.readyCount).toBe(2);
+	// Two songs she may see: under Discover's 3, so her browse list has no Classics.
+	expect(((await json(await list(ana))).data as { id: string }[]).map((c) => c.id)).toEqual([]);
+	// Her own edit answers the crate as she sees it too.
+	const added = (await json(await items(ana, id, { op: 'add', songId: 'm4' }))).data as { items: { songId: string }[] };
+	expect(added.items.map((i) => i.songId)).toEqual(['m2', 'm3', 'm4']);
+
+	const his = (await json(await get(theo, id))).data as { readyCount: number; songs: { id: string }[] };
+	expect(his.songs.map((s) => s.id)).toEqual(['m1', 'm2', 'm3', 'm4']);
+	expect(his.readyCount).toBe(4);
 });

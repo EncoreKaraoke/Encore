@@ -7,7 +7,7 @@ import { browsable, roomCrates } from './service';
 
 /** The phase's linked crate that guests can see, first in the room's order; null when it has none. */
 export function phaseCrate(app: EncoreApp, phase: Phase): string | null {
-	return roomCrates(app).find((c) => c.phase === phase && browsable(c))?.id ?? null;
+	return roomCrates(app, undefined).find((c) => c.phase === phase && browsable(c))?.id ?? null;
 }
 
 /** Feature `crateId` by hand, or stop featuring (null). Stopping a hand pick lets the current phase's linked crate

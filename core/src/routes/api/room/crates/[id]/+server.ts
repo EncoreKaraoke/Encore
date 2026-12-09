@@ -12,9 +12,9 @@ import { unfeatureIf } from '$lib/server/crates/featured';
 import { playlistName } from '$lib/server/playlists/service';
 
 export const GET: RequestHandler = (event) =>
-	asJoined(event, 'read', (app, _singerId, canEdit) => {
+	asJoined(event, 'read', (app, singerId, canEdit) => {
 		const row = app.crates.get(app.activeRoomId, event.params.id ?? '');
-		const crate = row && crateOf(app, row);
+		const crate = row && crateOf(app, row, singerId);
 		return crate && (canEdit || browsable(crate)) ? apiOk(withSung(app, crate)) : apiFail(404, 'not_found');
 	});
 
@@ -42,7 +42,7 @@ function patchOf(body: Record<string, unknown>): CratePatch | null {
 }
 
 export const PATCH: RequestHandler = (event) =>
-	asJoined(event, 'write', async (app) => {
+	asJoined(event, 'write', async (app, singerId) => {
 		const body = await readJsonPatch(event.request);
 		const patch = body && patchOf(body);
 		if (!patch) return apiFail(400, 'bad_request');
@@ -50,7 +50,7 @@ export const PATCH: RequestHandler = (event) =>
 		if (!row) return apiFail(404, 'not_found');
 		// Hiding the featured crate stops featuring it: one room.patch to every phone and the TV.
 		if (row.hidden && unfeatureIf(app, row.id)) app.roomChanged?.();
-		return apiOk(summaryOf(app, row.id));
+		return apiOk(summaryOf(app, row.id, singerId));
 	});
 
 export const DELETE: RequestHandler = (event) =>

@@ -10,12 +10,14 @@ import { heldRead } from '$lib/server/fixture-fault';
 export const GET: RequestHandler = (event) =>
 	heldRead(event.locals) ??
 	asCaller(event, 'read', (app, owner) =>
-		apiOk(summaries(app, app.playlists.listFor(owner), event.url.searchParams.get('songId') ?? undefined))
+		apiOk(
+			summaries(app, owner.singerId, app.playlists.listFor(owner), event.url.searchParams.get('songId') ?? undefined)
+		)
 	);
 
 export const POST: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
 		const name = playlistName((await readJsonBody(event.request)).name);
 		if (name === null) return apiFail(400, 'bad_request');
-		return apiOk(summaries(app, [app.playlists.create(owner, name, app.now())])[0]);
+		return apiOk(summaries(app, owner.singerId, [app.playlists.create(owner, name, app.now())])[0]);
 	});

@@ -247,6 +247,7 @@ describe('the featured crate on the TV (D-47)', () => {
 			workerHub: { canMake: () => true },
 			mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4', 'm5'].map((id) => [id, song(id, id !== 'm2')])),
 			pendingDeletes: new PendingDeletes(() => {}),
+			state: { entries: [] as Record<string, unknown>[] },
 			jobs: { songFailed: () => false },
 			nights: { currentNight: () => 'n1', nightSongs: () => sungTonight },
 			now: () => T0
@@ -282,6 +283,16 @@ describe('the featured crate on the TV (D-47)', () => {
 		for (const id of ['m1', 'm2']) raw.crates.addItem(crate.id, id, T0);
 		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
 		expect(tvFeaturedCrate(app)).toBeUndefined();
+	});
+
+	test("#4544: a song a waiting Surprise turn names is never on the TV's crate card", () => {
+		const { app, raw } = appWith([]);
+		const maker = raw.singers.create('Ruth', 2, T0, raw.activeRoomId);
+		const crate = raw.crates.create(raw.activeRoomId, 'Duets', null, maker.id, T0);
+		for (const id of ['m1', 'm3', 'm4', 'm5']) raw.crates.addItem(crate.id, id, T0);
+		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
+		raw.state.entries.push({ id: 'e-1', singerId: maker.id, mediaId: 'm1', status: 'queued', surprise: true });
+		expect(tvFeaturedCrate(app)!.songs.map((s) => s.id)).toEqual(['m3', 'm4', 'm5']);
 	});
 });
 

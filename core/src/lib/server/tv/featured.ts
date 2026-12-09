@@ -12,7 +12,7 @@ export function tvFeaturedCrate(app: EncoreApp): TvFeaturedCrate | undefined {
 	const featured = app.rooms.featured(room);
 	const row = featured.crateId ? app.crates.get(room, featured.crateId) : null;
 	if (!row) return undefined;
-	const crate = crateOf(app, row);
+	const crate = crateOf(app, row, undefined);
 	const night = app.nights.currentNight(room, app.now());
 	const sung = new Set(night ? app.nights.nightSongs(night) : []);
 	const songs = crate.songs.filter((s) => s.state === 'ready' && !sung.has(s.id)).slice(0, TV_CRATE_SONGS);

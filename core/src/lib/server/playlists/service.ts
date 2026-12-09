@@ -2,6 +2,7 @@
 import type { EncoreApp } from '../app';
 import type { Media, Playlist, PlaylistItem, PlaylistSummary, Song } from '../../contract';
 import { songOf } from '../realtime/room-snapshot';
+import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
 import type { HistoryOwner } from '../nights/repository';
 import type { Deleted, PlaylistItemRow, PlaylistRow } from './repository';
@@ -26,6 +27,15 @@ export function library(app: EncoreApp): Map<string, Media> {
 	for (const m of app.mediaById.values())
 		if (!app.pendingDeletes.has(m.id)) byOrigin.set(origin(m.source, m.sourceRef), m);
 	return byOrigin;
+}
+
+/** The library as `viewer`'s playlists show it: another singer's Surprise song reads as gone, so its row names no id
+ *  that would open S-03 (#4084, #4544). */
+function libraryFor(app: EncoreApp, viewer: string): Map<string, Media> {
+	const lib = library(app);
+	const secret = secretMediaFor(app.state.entries, viewer);
+	for (const [key, m] of lib) if (secret.has(m.id)) lib.delete(key);
+	return lib;
 }
 
 function build(app: EncoreApp, row: PlaylistRow, items: PlaylistItemRow[], lib: Map<string, Media>) {
@@ -60,8 +70,8 @@ function build(app: EncoreApp, row: PlaylistRow, items: PlaylistItemRow[], lib: 
 	return { summary, items: out, songs };
 }
 
-export function summaries(app: EncoreApp, rows: PlaylistRow[], songId?: string): PlaylistSummary[] {
-	const lib = library(app);
+export function summaries(app: EncoreApp, viewer: string, rows: PlaylistRow[], songId?: string): PlaylistSummary[] {
+	const lib = libraryFor(app, viewer);
 	const all = app.playlists.itemsOf(rows.map((r) => r.id));
 	return rows.map((row) => {
 		const items = all.filter((i) => i.playlistId === row.id);
@@ -107,7 +117,7 @@ export function restorePlaylist(app: EncoreApp, owner: HistoryOwner, id: string,
 	return app.playlists.restore(owner, d);
 }
 
-export function playlistOf(app: EncoreApp, row: PlaylistRow): Playlist {
-	const { summary, items, songs } = build(app, row, app.playlists.itemsOf([row.id]), library(app));
+export function playlistOf(app: EncoreApp, row: PlaylistRow, viewer: string): Playlist {
+	const { summary, items, songs } = build(app, row, app.playlists.itemsOf([row.id]), libraryFor(app, viewer));
 	return { ...summary, items, songs };
 }

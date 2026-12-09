@@ -7,9 +7,9 @@ import { asJoined } from '$lib/server/crates/http';
 import { restoreCrate, summaryOf } from '$lib/server/crates/service';
 
 export const POST: RequestHandler = (event) =>
-	asJoined(event, 'write', async (app) => {
+	asJoined(event, 'write', async (app, singerId) => {
 		const { undo } = await readJsonBody(event.request);
 		if (typeof undo !== 'string' || !undo) return apiFail(400, 'bad_request');
 		const row = restoreCrate(app, event.params.id ?? '', undo);
-		return row ? apiOk(summaryOf(app, row.id)) : apiFail(410, 'undo_expired');
+		return row ? apiOk(summaryOf(app, row.id, singerId)) : apiFail(410, 'undo_expired');
 	});

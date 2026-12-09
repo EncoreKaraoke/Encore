@@ -25,6 +25,7 @@ function setup() {
 		crates,
 		mediaById,
 		pendingDeletes: new Set<string>(),
+		state: { entries: [] as Record<string, unknown>[] },
 		jobs: { songFailed: () => false },
 		workerHub: { canMake: () => true },
 		now: () => T,
@@ -38,16 +39,18 @@ function setup() {
 	return { app, row, mediaById };
 }
 
-const order = (app: EncoreApp, row: Parameters<typeof crateOf>[1]) => crateOf(app, row).items.map((i) => i.songId);
+const order = (app: EncoreApp, row: Parameters<typeof crateOf>[1], viewer = 'sam') =>
+	crateOf(app, row, viewer).items.map((i) => i.songId);
+const itemOf = (app: EncoreApp, row: Parameters<typeof crateOf>[1], songId: string) =>
+	crateOf(app, row, 'sam').items.find((i) => i.songId === songId)!;
 
 test('move to a shown index lands there when a gone song sits ahead of it', () => {
 	const { app, row, mediaById } = setup();
 	// Song A leaves the library: the crate shows B, C, D at 0, 1, 2.
 	mediaById.delete('A');
 	expect(order(app, row)).toEqual(['B', 'C', 'D']);
-	const b = crateOf(app, row).items.find((i) => i.songId === 'B')!;
 	// Drag B one place down, to the shown index 1.
-	const r = applyItemsOp(app, row, { op: 'move', itemId: b.id, toIndex: 1 });
+	const r = applyItemsOp(app, row, { op: 'move', itemId: itemOf(app, row, 'B').id, toIndex: 1 }, 'sam');
 	expect(r.ok).toBe(true);
 	expect(order(app, row)).toEqual(['C', 'B', 'D']);
 });
@@ -55,15 +58,23 @@ test('move to a shown index lands there when a gone song sits ahead of it', () =
 test('move to the last shown index is accepted when a gone song sits ahead of it', () => {
 	const { app, row, mediaById } = setup();
 	mediaById.delete('A');
-	const b = crateOf(app, row).items.find((i) => i.songId === 'B')!;
-	applyItemsOp(app, row, { op: 'move', itemId: b.id, toIndex: 2 });
+	applyItemsOp(app, row, { op: 'move', itemId: itemOf(app, row, 'B').id, toIndex: 2 }, 'sam');
 	expect(order(app, row)).toEqual(['C', 'D', 'B']);
 });
 
 test('a move past the last shown index is a bad request, though the stored list is longer', () => {
 	const { app, row, mediaById } = setup();
 	mediaById.delete('A');
-	const b = crateOf(app, row).items.find((i) => i.songId === 'B')!;
-	expect(applyItemsOp(app, row, { op: 'move', itemId: b.id, toIndex: 3 })).toMatchObject({ ok: false, status: 400 });
+	const op = { op: 'move', itemId: itemOf(app, row, 'B').id, toIndex: 3 } as const;
+	expect(applyItemsOp(app, row, op, 'sam')).toMatchObject({ ok: false, status: 400 });
 	expect(order(app, row)).toEqual(['B', 'C', 'D']);
+});
+
+test("#4544: another singer's Surprise ahead counts as gone for this phone's move, not for its singer's", () => {
+	const { app, row } = setup();
+	app.state.entries.push({ id: 'e-1', singerId: 'theo', mediaId: 'A', status: 'queued', surprise: true } as never);
+	expect(order(app, row)).toEqual(['B', 'C', 'D']);
+	expect(order(app, row, 'theo')).toEqual(['A', 'B', 'C', 'D']);
+	applyItemsOp(app, row, { op: 'move', itemId: itemOf(app, row, 'B').id, toIndex: 1 }, 'sam');
+	expect(order(app, row)).toEqual(['C', 'B', 'D']);
 });

@@ -8,11 +8,11 @@ import { asJoined } from '$lib/server/crates/http';
 import { applyItemsOp, parseItemsOp } from '$lib/server/crates/service';
 
 export const PUT: RequestHandler = (event) =>
-	asJoined(event, 'write', async (app) => {
+	asJoined(event, 'write', async (app, singerId) => {
 		const op = parseItemsOp(await readJsonBody(event.request));
 		if (!op) return apiFail(400, 'bad_request');
 		const row = app.crates.get(app.activeRoomId, event.params.id ?? '');
 		if (!row) return apiFail(404, 'not_found');
-		const r = applyItemsOp(app, row, op);
+		const r = applyItemsOp(app, row, op, singerId);
 		return r.ok ? apiOk({ items: r.items, undo: r.undo }) : apiFail(r.status, r.code);
 	});

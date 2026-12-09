@@ -13,7 +13,7 @@ export const GET: RequestHandler = (event) =>
 	heldRead(event.locals) ??
 	asCaller(event, 'read', (app, owner) => {
 		const row = app.playlists.get(owner, event.params.id ?? '');
-		return row ? apiOk(playlistOf(app, row)) : apiFail(404, 'not_found');
+		return row ? apiOk(playlistOf(app, row, owner.singerId)) : apiFail(404, 'not_found');
 	});
 
 export const PATCH: RequestHandler = (event) =>
@@ -24,7 +24,7 @@ export const PATCH: RequestHandler = (event) =>
 		const name = body.name === undefined ? undefined : playlistName(body.name);
 		if (name === null) return apiFail(400, 'bad_request');
 		const row = name === undefined ? app.playlists.get(owner, id) : app.playlists.rename(owner, id, name, app.now());
-		return row ? apiOk(summaries(app, [row])[0]) : apiFail(404, 'not_found');
+		return row ? apiOk(summaries(app, owner.singerId, [row])[0]) : apiFail(404, 'not_found');
 	});
 
 export const DELETE: RequestHandler = (event) =>
