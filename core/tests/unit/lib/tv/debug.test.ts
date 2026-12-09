@@ -1,7 +1,7 @@
 // #2204: the TV debug contract for the Android shell. Only `?shell=android&debug=1` turns it on; every `dbg.*` hint is
 // read against its range and dropped when out of it; the snapshot is small, plain and holds only the page's numbers.
-import { expect, test } from 'bun:test';
-import { debugOn, parseHints, probe, watchSocket } from '$lib/tv/debug';
+import { expect, spyOn, test } from 'bun:test';
+import { debugOn, markReady, parseHints, probe, READY_MARK, watchSocket } from '$lib/tv/debug';
 import { driftMax, installDebug, snapshot, stateOf, type SnapshotDeps } from '$lib/tv/extras/debug-snapshot/snapshot';
 import { groupSize, IN_FLIGHT_MAX } from '$lib/tv/extras/dense-cheers/fountain';
 
@@ -39,6 +39,31 @@ test('a hint out of range, or not a number, is ignored, never clamped into anoth
 		`${ON}&dbg.latencyHint=0.6&dbg.vizFps=20&dbg.vizScale=2&dbg.reduceMotion=yes` + '&dbg.uiHz=0&dbg.reactionsCap=21';
 	expect(parseHints(q)).toEqual({});
 	expect(parseHints(`${ON}&dbg.latencyHint=fast&dbg.uiHz=2.5&dbg.reactionsCap=-1&dbg.vizFps=`)).toEqual({});
+});
+
+test("dbg.reduceMotion takes only '0' or '1', never an object's own or inherited key", () => {
+	for (const v of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'true', ''])
+		expect(parseHints(`${ON}&dbg.reduceMotion=${v}`)).toEqual({});
+});
+
+test('encore:ready is marked once, in one frame, however often the screen settles', () => {
+	const g = globalThis as Record<string, unknown>;
+	const saved = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
+	const frames: ((t: number) => void)[] = [];
+	g.requestAnimationFrame = (cb: (t: number) => void) => frames.push(cb);
+	g.cancelAnimationFrame = () => {};
+	const mark = spyOn(performance, 'mark');
+	try {
+		markReady();
+		markReady();
+		for (let t = 16; frames.length && t < 200; t += 16) frames.shift()!(t);
+		markReady();
+		for (let t = 200; frames.length && t < 400; t += 16) frames.shift()!(t);
+		expect(mark.mock.calls.filter(([name]) => name === READY_MARK)).toHaveLength(1);
+	} finally {
+		mark.mockRestore();
+		Object.assign(g, { requestAnimationFrame: saved.raf, cancelAnimationFrame: saved.caf });
+	}
 });
 
 test('without debug the socket is the same object, untouched', () => {
