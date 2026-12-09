@@ -2984,15 +2984,16 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   share. The same field from another kind is dropped. A completion fact that is not a
   bounded string is dropped, and a completion `backend` or `device` must be a name hello would accept, so a
   `null` cannot blank what assign wrote and no path lands in those columns.
-- **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `warmSeparator` and `handSet` finish the
-  profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
+- **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `warmSeparator`, `warmup` and `handSet`
+  finish the profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
   `threads`. `warmSeparator` (migration 0002) says whether torch demucs stayed loaded between songs, so a
   warm stems attempt can be told from a cold one; a fetch gets none, like `threads`. `handSet`
   names which of `PROFILE_SETTINGS` the worker's operator set by hand (comma-joined; `''` means none, and
   `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
   `warmSeparator` booleans, and `handSet` an array of at most 32 entries, of which only known names are kept, so nothing but
-  the allowlist reaches the column. The warm-up is a boot step with no effect on one attempt, so it stays on
-  the worker card only. A-24's song log shows each attempt's step settings and what was set by hand
+  the allowlist reaches the column. `warmup` says whether the worker's boot warm-up ran, because without it the
+  first song pays every model load, so a slow attempt can be told from a cold box (#4351); a fetch gets none.
+  The audit and the metrics CSV carry it, and A-24 does not show it yet. A-24's song log shows each attempt's step settings and what was set by hand
   (`AttemptRow.settings`, `handSet`); `/api/audit` carries `handSet` too. It is [host only](#the-host-key), and a
   guest's `/api/audit` gets the catalog row alone. On an align row the mark on `device` is about
   `ENCORE_DEVICE`, even where the completion replaced the device with the transcriber's (`cpu` on a Mac).

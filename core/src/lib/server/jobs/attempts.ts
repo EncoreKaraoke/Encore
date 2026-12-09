@@ -32,6 +32,7 @@ export interface AttemptFacts {
 	handSet?: string | null;
 	asrThreads?: number | null;
 	asrBatch?: number | null;
+	warmup?: boolean | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -85,7 +86,8 @@ export class AttemptLedger {
 			vadThreads: null,
 			warmSeparator: null,
 			asrThreads: null,
-			asrBatch: null
+			asrBatch: null,
+			warmup: null
 		};
 		this.#db.insert(jobAttempts).values(row).run();
 		return row;
@@ -257,7 +259,8 @@ function pickFacts(facts: AttemptFacts): Partial<JobAttempt> {
 		'warmSeparator',
 		'handSet',
 		'asrThreads',
-		'asrBatch'
+		'asrBatch',
+		'warmup'
 	] as const) {
 		if (facts[k] !== undefined) out[k] = facts[k] as never;
 	}

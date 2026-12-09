@@ -722,6 +722,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "warmup": {
+          "name": "warmup",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {

@@ -36,6 +36,7 @@ export interface AuditAttempt {
 		asrCompute: string | null;
 		asrThreads: string | null;
 		asrBatch: string | null;
+		warmup: string | null;
 		syncMode: string | null;
 	};
 	/** Which of the worker's profile settings were set by hand; null when it did not say. */
@@ -109,6 +110,7 @@ export function toAudit(a: JobAttempt): AuditAttempt {
 			asrCompute: a.asrCompute,
 			asrThreads: a.asrThreads == null ? null : String(a.asrThreads),
 			asrBatch: a.asrBatch == null ? null : String(a.asrBatch),
+			warmup: a.warmup == null ? null : a.warmup ? 'on' : 'off',
 			syncMode: a.syncMode
 		},
 		handSet: attemptHandSet(a),
