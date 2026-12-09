@@ -111,6 +111,12 @@ const SEEDED: [string, string, string][] = [
 		'damage',
 		'recalc between lines'
 	],
+	// #4488: each counted pass's size and the events near it.
+	[
+		'style recalc between lines: 1 (from the nearest line: 3598 ms; causes: none traced; passes: UpdateLayoutTree 0 elements [FireAnimationFrame@-1 FunctionCall:d@-1]), T-04 theo at 6× CPU',
+		'damage',
+		'recalc between lines'
+	],
 	['overdraw: 2.6× the viewport on T-04', 'overdraw', 'overdraw'],
 	['heap: 44 MB, over 40 MB', 'memory', 'JS heap'],
 	// memory.perf.ts's own lines (tv-perf-rules.ts) and latency.perf.ts's (#4229).
