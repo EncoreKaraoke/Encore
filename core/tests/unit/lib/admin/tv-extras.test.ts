@@ -20,19 +20,26 @@ test('a fresh box: five rows in catalogue order, every one Off with its own copy
 		'hype-meter',
 		'phase-crossfade'
 	]);
-	for (const r of rows)
-		expect([r.enabled, r.chip, r.autoOff]).toEqual([false, { kind: 'neutral', text: 'Off' }, undefined]);
+	// No chip: the switch already says off.
+	for (const r of rows) expect([r.enabled, r.chip, r.autoOff]).toEqual([false, undefined, undefined]);
 	expect(rows[0]).toMatchObject({
 		label: 'Beat visualizer',
 		what: 'The moving bars behind the lyrics.',
 		fallback: 'one static bar, painted once',
-		budget: k.budget(1, 0, 6)
+		budget: "Costs up to 1 more layer and 6 MB while it's on."
 	});
 	// No sentence prints a raw key.
 	expect(JSON.stringify(rows.map(({ key: _, ...r }) => r))).not.toMatch(/beat-visualizer|admin\.tvExtras/);
 });
 
-test('on reads On; auto-off reads off with the warn chip and names the screen, or its id once it has gone', () => {
+test('a budget names only its non-zero parts, each in the right number', () => {
+	expect(k.budget(2, 2, 1)).toBe("Costs up to 2 more layers, 2 animations and 1 MB while it's on.");
+	expect(k.budget(1, 1, 0)).toBe("Costs up to 1 more layer and 1 animation while it's on.");
+	expect(k.budget(0, 0, 8)).toBe("Costs up to 8 MB while it's on.");
+	expect(k.budget(0, 0, 0)).toBe('');
+});
+
+test('on has no chip; auto-off reads off with the warn chip and names the screen, or its id once it has gone', () => {
 	const autoOff = { at: AT, screenId: 'tv-1', reason: 'fps' as const, medianFps: 40, longFrames: 0 };
 	const state: TvExtraState[] = [
 		{ key: 'beat-visualizer', enabled: true, status: 'on' },
@@ -45,7 +52,8 @@ test('on reads On; auto-off reads off with the warn chip and names the screen, o
 	expect(box.screens).toEqual([{ id: 'tv-1', name: 'Living room' }]);
 	expect(box.connected).toBe(2);
 	const [beat, glow] = extraRows(box, 'en-GB');
-	expect(beat).toMatchObject({ enabled: true, chip: { kind: 'ok', text: 'On' } });
+	expect(beat).toMatchObject({ enabled: true });
+	expect(beat!.chip).toBeUndefined();
 	expect(glow).toMatchObject({
 		enabled: false,
 		chip: { kind: 'warn', text: 'Turned off automatically' },

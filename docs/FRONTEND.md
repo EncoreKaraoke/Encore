@@ -1002,8 +1002,8 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `â€
 `/admin/tv-extras` (#2144) is one switch per listed TV extra (D-48), every one off until the admin turns it on.
 
 - **Rows:** `extraRows` (`src/lib/admin/tv-extras.ts`) turns the catalogue and state into one C13 toggle row per
-  listed def, in catalogue order, with its chip (On, Off, Turned off automatically) as the row's badge and its budget
-  as the group's footnote. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
+  listed def, in catalogue order, with its budget as the group's footnote (a zero part left out). Only an auto-off
+  row has a chip: the switch already says on or off. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
 - **On and off:** on asks first with C13's `confirmOn` and waits for the box (ADM-SH-20); off saves at once. Each
   toast's Undo writes the other way without asking.
 - **Auto-off:** the row's switch reads off and its chip says "Turned off automatically"; a warn plate says only where

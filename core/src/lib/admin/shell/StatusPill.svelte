@@ -4,6 +4,7 @@
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import type { Pulse } from '../pulse';
 
 	interface Props {
@@ -29,11 +30,15 @@
 			{#if pulse.level === 'ok'}<Check aria-hidden="true" />{:else}<Alert aria-hidden="true" />{/if}
 		</span>
 		<span class="tx">
+			<!-- DotLine: a 390 phone wraps between items, never leaving "up" alone on a line. -->
 			{#if compact}
-				<b>{pulse.short}</b>
+				<b><DotLine text={pulse.short} /></b>
 			{:else}
-				<b><span class="l1">{pulse.line1}</span><span class="s1">{pulse.short}</span></b>
-				<small>{pulse.line2}</small>
+				<b
+					><span class="l1"><DotLine text={pulse.line1} /></span><span class="s1"><DotLine text={pulse.short} /></span
+					></b
+				>
+				<small><DotLine text={pulse.line2} /></small>
 			{/if}
 		</span>
 		<span class="chev"><Back aria-hidden="true" /></span>
@@ -126,7 +131,7 @@
 		display: none;
 	}
 	:global(html[data-text='130']) .s1 {
-		display: inline;
+		display: block;
 	}
 	.chev {
 		display: flex;

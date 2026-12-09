@@ -13,8 +13,8 @@ export interface ExtraRow {
 	budget: string;
 	/** The box's switch. */
 	enabled: boolean;
-	/** The row's Tag: `ok` On, `warn` Turned off automatically, `neutral` Off. */
-	chip: { kind: 'ok' | 'warn' | 'neutral'; text: string };
+	/** The row's Tag, only for Turned off automatically: the switch already says on or off. */
+	chip?: { kind: 'warn'; text: string };
 	/** Only for an auto-off row: the plate's where-and-when line, and each part for the confirm's extra line. */
 	autoOff?: { line: string; time: string; screen: string };
 }
@@ -42,12 +42,7 @@ export function extraRows(x: TvExtrasAdmin, locale?: string): ExtraRow[] {
 				budget: k.budget(def.budget.maxLayers, def.budget.maxAnimations, def.budget.heapMb),
 				// The auto-off row's switch reads off: the extra is off, and the chip says why (§5).
 				enabled: status === 'on',
-				chip:
-					status === 'auto-off'
-						? { kind: 'warn', text: k.chip.autoOff }
-						: status === 'on'
-							? { kind: 'ok', text: k.chip.on }
-							: { kind: 'neutral', text: k.chip.off }
+				...(status === 'auto-off' && { chip: { kind: 'warn' as const, text: k.chip.autoOff } })
 			};
 			if (status === 'auto-off' && s?.autoOff) {
 				// A screen removed since is named by its id, so the line always names something (§7).

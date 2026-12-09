@@ -14,6 +14,7 @@ import { soundOn } from '../../world/tv-room';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { splitDots } from '$lib/copy/sep';
 
 const k = t.admin.tvExtras;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -30,6 +31,9 @@ async function admin(world: World, browser: Browser, viewport = PHONE): Promise<
 		expect((await page.request.put(`/api/admin/tv-extras/${key}`, { data: { enabled: false } })).status()).toBe(200);
 	return page;
 }
+/** A toast is a DotLine (#4111): its dots are drawn, so its text is the items run together. */
+const toastSaying = (page: Page, text: string) =>
+	page.locator('[data-sonner-toast]').filter({ hasText: splitDots(text).join('') });
 const sw = (page: Page, label: string) => page.getByRole('switch', { name: new RegExp(`^${label}`) });
 /** Every PUT to the extras, as `key enabled`. */
 function puts(page: Page): string[] {
@@ -52,7 +56,8 @@ test('A-25-AT-01, AT-06: five rows in catalogue order, every one Off; no music v
 	LABELS.forEach((label, i) => expect(names[i]).toContain(label));
 	for (const label of LABELS) {
 		await expect(sw(page, label)).toHaveAttribute('aria-checked', 'false');
-		await expect(sw(page, label)).toContainText(k.chip.off);
+		// No Off chip beside the switch: it says so itself.
+		await expect(sw(page, label)).not.toContainText(/\bOff\b/);
 		await expect(sw(page, label)).toBeEnabled();
 	}
 	await expect(page.getByText(/music video|coming soon/i)).toHaveCount(0);
@@ -83,16 +88,14 @@ test('A-25-AT-02, AT-03: on asks first and writes once; cancel writes nothing; o
 
 	await beat.click();
 	await confirm.getByRole('button', { name: k.confirm.yes }).click();
-	await expect(page.getByText(k.toast.on('Beat visualizer'))).toBeVisible();
+	await expect(toastSaying(page, k.toast.on('Beat visualizer'))).toBeVisible();
 	await expect(beat).toHaveAttribute('aria-checked', 'true');
-	await expect(beat).toContainText(k.chip.on);
 	expect(sent).toEqual(['beat-visualizer true']);
 
 	await beat.click();
 	await expect(confirm).toBeHidden();
-	await expect(page.getByText(k.toast.off('Beat visualizer', 'one static bar, painted once'))).toBeVisible();
+	await expect(toastSaying(page, k.toast.off('Beat visualizer', 'one static bar, painted once'))).toBeVisible();
 	await expect(beat).toHaveAttribute('aria-checked', 'false');
-	await expect(beat).toContainText(k.chip.off);
 	expect(sent).toEqual(['beat-visualizer true', 'beat-visualizer false']);
 });
 
