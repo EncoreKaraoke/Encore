@@ -116,7 +116,8 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'ENCORE_TEST_BROWSE_SYNC_HOLD', // a probe's knob (boot-passes.ts): holds the boot browse sync until a release file appears
 		'ENCORE_FIXTURES', // dev only (fixture-db.ts): the box must never turn fixtures on
 		'NODE_ENV', // db:reset's refusal (reset.ts), a dev command the box never runs
-		'ENCORE_IMAGE' // set by the image itself: db:reset refuses inside it (reset.ts)
+		'ENCORE_IMAGE', // set by the image itself: db:reset refuses inside it (reset.ts)
+		'ENCORE_VERSION' // stamped by the image from its build arg (release-version.ts, #4134)
 	],
 	worker: [
 		'ENCORE_MEDIA_DIR',
@@ -126,6 +127,7 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'ENCORE_YTDLP_BIN',
 		'ENCORE_MLX_BIN',
 		'ENCORE_WORKER_VERSION',
+		'ENCORE_VERSION', // stamped by the image from its build arg (config.py `release_version`, #4134)
 		'HOME', // the zoo dir's fallback base, set by the image
 		'XDG_CACHE_HOME',
 		'XDG_CONFIG_HOME' // yt-dlp config lookup; the image uses /etc/yt-dlp.conf

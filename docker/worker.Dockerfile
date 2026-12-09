@@ -103,6 +103,10 @@ COPY docker/yt-dlp.conf /etc/yt-dlp.conf
 # Last, so a source edit rebuilds only from here down.
 COPY worker/encore_worker ./encore_worker
 COPY worker/README.md ./README.md
+# The build's version (#4134): the image has no .git to describe, so `dev.sh compose` passes `git describe --tags`.
+# Declared here, below every slow layer, so a new commit's version rebuilds nothing above it.
+ARG ENCORE_VERSION=dev
+ENV ENCORE_VERSION=${ENCORE_VERSION}
 
 ENV PYTHONUNBUFFERED=1 \
 	PYTHONDONTWRITEBYTECODE=1 \

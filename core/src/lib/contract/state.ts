@@ -579,6 +579,8 @@ export interface Worker {
 	differs: number;
 	problem?: string;
 	version: string;
+	/** Connected, and speaking an older wire revision than core's (`PROTOCOL`, #4134): it runs, but needs updating. */
+	outdated?: true;
 	/** What it reported it can run (D-15 B4), while it is connected and once its catalogue has landed. */
 	catalogue?: WorkerCatalogue;
 	/** The settings it resolved and sent in hello, while it is connected. */

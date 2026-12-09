@@ -215,6 +215,11 @@ export interface OfferedModel extends SeparatorOffer {
 // The dial-home protocol: workers connect TO the core. The frame NAMES are mirrored in the worker's
 // `protocol.py` and a parity guard holds the two unions equal.
 
+/** The wire's revision (#4134), which a worker sends in `worker:hello`. Bump it with any change an older peer must be
+ *  told apart by, such as #3980's per-assignment lease. The worker's `PROTOCOL` (`protocol/frames.py`) must match:
+ *  `worker-wire.test.ts` holds the two equal. */
+export const PROTOCOL = 1;
+
 // worker -> core
 export type WorkerMessage =
 	| {
@@ -224,6 +229,8 @@ export type WorkerMessage =
 			capabilities: string[];
 			concurrency: number;
 			version: string;
+			/** The wire revision it speaks (`PROTOCOL`). Absent from a worker that predates it, which counts as 0. */
+			protocol?: number;
 			host?: WorkerHost;
 			/** The worker's resolved profile. UNTRUSTED like the rest of the frame: `#onHello` keeps only the
 			 *  well-shaped fields (`workerProfile`). */

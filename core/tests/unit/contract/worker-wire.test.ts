@@ -9,7 +9,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { WorkerCommand, WorkerMessage } from '$lib/contract';
+import { PROTOCOL, type WorkerCommand, type WorkerMessage } from '$lib/contract';
 import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 
 type OnePerType<U extends { type: string }> = { [K in U['type']]: Extract<U, { type: K }> };
@@ -75,4 +75,12 @@ test('every frame the worker sends passes validateWorkerMessage, and it sends ev
 	const frames = JSON.parse(readFileSync(join(dir, 'worker-wire.worker.json'), 'utf8')) as { type: string }[];
 	for (const frame of frames) expect([frame.type, validateWorkerMessage(frame)]).toEqual([frame.type, null]);
 	expect(frames.map((f) => f.type).sort()).toEqual(Object.keys(WORKER_SENDS).sort());
+});
+
+// #4134: the wire revision is written twice, here and in the worker's frames.py, and its hello must carry it.
+test("the worker's PROTOCOL is core's, and its hello sends it", () => {
+	const py = readFileSync(join(dir, '../../../../worker/encore_worker/protocol/frames.py'), 'utf8');
+	expect(py.match(/^PROTOCOL: Final = (\d+)$/m)?.[1]).toBe(String(PROTOCOL));
+	const frames = JSON.parse(readFileSync(join(dir, 'worker-wire.worker.json'), 'utf8')) as { type: string }[];
+	expect(frames.find((f) => f.type === 'worker:hello')).toMatchObject({ protocol: PROTOCOL });
 });

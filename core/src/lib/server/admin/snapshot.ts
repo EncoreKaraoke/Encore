@@ -14,6 +14,7 @@ import type {
 } from '../../contract';
 import { signColourOf } from '../../contract/sign-colour';
 import type { EncoreApp } from '../app';
+import { releaseVersion } from '../release-version';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
 import { classifyError } from '../jobs/metrics';
@@ -259,8 +260,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 			...(session.via === 'login' && adminName ? { name: adminName } : {})
 		},
 		box: {
-			// shortcut: the build stamps no version yet; A-06's footer reads "dev" until a release names one.
-			version: 'dev',
+			version: releaseVersion(),
 			joinUrl: join ?? '',
 			https,
 			adminName: adminName ?? "the box's admin",

@@ -124,6 +124,8 @@ const EXPECTED = [
 	'NOTICE_KEYS',
 	'PROCESSES_UNCAPPED',
 	'PROFILE_SETTINGS',
+	// The core <-> worker wire's revision (#4134), which the worker's frames.py repeats.
+	'PROTOCOL',
 	'QUEUE_ORDERS',
 	'REACTIONS',
 	'REMOVE_UNDO_MS',

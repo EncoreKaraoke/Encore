@@ -3208,6 +3208,14 @@ undo_expired`. The row is deleted when the window ends, or at the next boot if a
   one last seen over 30 days ago (`dailyWorkerPrune`), so a crash with no socket close leaves a worker at most a day
   stale. A forgotten row is left to Forget's Undo and `purge`. A dropped worker's past attempts show its id, not its
   name; one that comes back is a new row, named after its id, with no settings.
+- **Versions and protocol (#4134).** Core and the worker carry one build version: `ENCORE_VERSION`, which each
+  image stamps from its build arg (`dev.sh compose` passes `git describe --tags --match 'v[0-9]*'`), else that
+  `git describe` of the checkout, else `dev`. `worker:hello` sends it as `version` (`ENCORE_WORKER_VERSION` overrides
+  it) and the wire's revision as `protocol`, the `PROTOCOL` that `contract/core/events.ts` and the worker's
+  `protocol/frames.py` both hold (`worker-wire.test.ts` keeps them equal). Bump it with any change an older peer
+  must be told apart by. A worker on an older one, or with none (0), is never refused: core logs it once per worker
+  id, and A-07 marks its row "Needs an update" while it is connected. Its page shows the worker's version beside
+  core's.
 - `GET /api/admin/workers/<id>/jobs?limit=10` (max 50) lists its finished attempts as `AttemptRow`s, newest first,
   every outcome, without a waiting surprise's song (D-46).
 - Limits (DL-BLD-35). A worker socket speaks for one id, the one its first `worker:hello` named

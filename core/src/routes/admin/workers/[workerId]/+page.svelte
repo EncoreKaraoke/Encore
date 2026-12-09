@@ -38,6 +38,7 @@
 	import TestSheet from '$lib/admin/parts/TestSheet.svelte';
 	import HeadSwitch from '$lib/admin/parts/HeadSwitch.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -318,6 +319,13 @@
 				<div><b id="w-offline">{w.offline(clockOf(worker.lastSeen), agoText(worker.lastSeen, now))}</b></div>
 			</div>
 		{/if}
+		<!-- #4134: connected, on an older wire than core's. It still gets jobs. -->
+		{#if worker.outdated}
+			<div class="banner" role="status">
+				<Alert aria-hidden="true" />
+				<div><b id="w-outdated">{w.outdated}</b></div>
+			</div>
+		{/if}
 
 		<div class="actions">
 			<!-- Offline, Test's reason is the banner's line (AT-08). -->
@@ -552,6 +560,10 @@
 						<div>
 							<dt>{w.machine.version}</dt>
 							<dd>{worker.version || w.machine.none}</dd>
+						</div>
+						<div data-row="core-version">
+							<dt>{w.machine.coreVersion}</dt>
+							<dd>{s.box?.version || w.machine.none}</dd>
 						</div>
 						<div>
 							<dt>{w.machine.runsIn}</dt>
