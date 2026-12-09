@@ -76,7 +76,17 @@ for (const frame of Object.keys(FRAMES) as FrameName[])
 						encoreAllowed: ENCORE_ALLOWED,
 						...(walk ? {} : { skip: ['focus'] as const })
 					});
-					const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+					// TV-74's unshown looks (BottomBand's --unshown, 0.001) are painted ahead and paint nothing, as quality()
+					// reads them (#3682); axe would read one as faint text. They are left out of axe as they are of quality().
+					await page.evaluate(() => {
+						for (const el of document.body.querySelectorAll('*')) {
+							if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+							let opacity = 1;
+							for (let a: Element | null = el; a; a = a.parentElement) opacity *= Number(getComputedStyle(a).opacity);
+							if (opacity * 255 < 0.5) el.setAttribute('data-axe-unshown', '');
+						}
+					});
+					const axe = await new AxeBuilder({ page }).exclude('[data-axe-unshown]').withTags(WCAG_22_AA).analyze();
 					const found = [
 						...(q.length ? [formatFailures(q)] : []),
 						...axe.violations.map(
