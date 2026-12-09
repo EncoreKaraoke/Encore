@@ -1,1 +1,825 @@
-{"frames":49}
+{
+ "frames": 49,
+ "note": "rAF log of main.scene and its footer through the skip (ms from the log start): screen, scene opacity, band text",
+ "raf": [
+  {
+   "t": 7,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 24,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 40,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 57,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 74,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 90,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 107,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 124,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 140,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 157,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 174,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 190,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 207,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 224,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 240,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 257,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 274,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 290,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 307,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 324,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 340,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 357,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 374,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 390,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 407,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready P M Priya & Mina Shallow Shallow Join PINE 42"
+  },
+  {
+   "t": 424,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 443,
+   "screen": "T-04",
+   "op": "1",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 467,
+   "screen": "T-04",
+   "op": "0.999961",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 478,
+   "screen": "T-04",
+   "op": "0.999656",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 490,
+   "screen": "T-04",
+   "op": "0.998735",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 507,
+   "screen": "T-04",
+   "op": "0.996681",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 524,
+   "screen": "T-04",
+   "op": "0.992805",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 540,
+   "screen": "T-04",
+   "op": "0.986014",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 557,
+   "screen": "T-04",
+   "op": "0.97475",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 574,
+   "screen": "T-04",
+   "op": "0.956725",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 590,
+   "screen": "T-04",
+   "op": "0.927657",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 607,
+   "screen": "T-04",
+   "op": "0.881855",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 624,
+   "screen": "T-04",
+   "op": "0.807559",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 640,
+   "screen": "T-04",
+   "op": "0.685356",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 657,
+   "screen": "T-04",
+   "op": "0.484187",
+   "band": "0:02 / 3:51 Next up Get ready S Sam Valerie Valerie Join PINE 42"
+  },
+  {
+   "t": 684,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 692,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 707,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 724,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 740,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 757,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 774,
+   "screen": "T-03",
+   "op": "0.1",
+   "band": null
+  },
+  {
+   "t": 790,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 807,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 825,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 840,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 857,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 874,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 890,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 907,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 924,
+   "screen": "T-03",
+   "op": "0.2",
+   "band": null
+  },
+  {
+   "t": 940,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 957,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 974,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 990,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1007,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1024,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1040,
+   "screen": "T-03",
+   "op": "0.4",
+   "band": null
+  },
+  {
+   "t": 1057,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1074,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1090,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1107,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1124,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1140,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1157,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1174,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1190,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1207,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1224,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1240,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1257,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1274,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1290,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1307,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1324,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1340,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1357,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1374,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1390,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1407,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1424,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1440,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1457,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1474,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1490,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1507,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1524,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1540,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1557,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1574,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1590,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1607,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1624,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1640,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1657,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1674,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1690,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1707,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1724,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1740,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1757,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1774,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1790,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1807,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1824,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1840,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1857,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1874,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1890,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1907,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1924,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1940,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1968,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1974,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 1990,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2008,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2024,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2040,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2057,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2074,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2090,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2107,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  },
+  {
+   "t": 2123,
+   "screen": "T-03",
+   "op": "1",
+   "band": null
+  }
+ ],
+ "screencastMs": [
+  0,
+  16,
+  32,
+  49,
+  65,
+  82,
+  99,
+  115,
+  131,
+  149,
+  165,
+  182,
+  198,
+  215,
+  231,
+  249,
+  265,
+  284,
+  298,
+  316,
+  331,
+  349,
+  365,
+  383,
+  399,
+  434,
+  452,
+  468,
+  485,
+  501,
+  519,
+  535,
+  552,
+  568,
+  585,
+  601,
+  618,
+  634,
+  651,
+  669,
+  684,
+  700,
+  782,
+  837,
+  934,
+  985,
+  1049,
+  1451,
+  1904
+ ]
+}
