@@ -200,6 +200,11 @@ async function holdMoment(
 	expect(res.status, `POST /api/dev/fixture ${at}: build with ENCORE_FIXTURES=1`).toBe(200);
 	const { rev, data } = (await res.json()) as { rev: number; data: { epoch: string } };
 	await expect.poll(() => heard.includes(`${data.epoch}:${rev}`), { message: `${app} got the ${at} room` }).toBe(true);
+	// H-03/C-01 centre their first problem on arrival (ReadyTonight `toFirstFix`), a 12 px page scroll at 1024 × 768 that
+	// the nightly once drew unscrolled (#4486). Centre the focused row again here, on the held room and the app's faces.
+	await page.evaluate(() =>
+		document.activeElement?.closest('[data-check]')?.scrollIntoView({ block: 'center', behavior: 'instant' })
+	);
 	await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
