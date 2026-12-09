@@ -37,16 +37,33 @@ async function bounded<T>(work: () => Promise<T>, fallback: T): Promise<T> {
 /** What is free (under the library cap, when one is set), and how many of the library's median song fit in it. */
 export async function space(app: EncoreApp): Promise<CheckFacts['space']> {
 	const cap = retentionCapBytes();
-	const sizes = await librarySizes(app.media.listReady(), app.mediaStore, cap);
+	const { median, totalBytes } = await sized(app, cap);
+	const disk = statfsSync(mediaRoot());
+	let free = disk.bavail * disk.bsize;
+	if (cap !== null) free = Math.min(free, Math.max(0, cap - totalBytes));
+	return { freeBytes: free, songs: Math.floor(free / median) };
+}
+
+/** The library sized again at least this often, for files that changed with no song changing. */
+const SIZES_EVERY_MS = 10 * 60_000;
+const sizedFor = new WeakMap<EncoreApp, { key: string; at: number; median: number; totalBytes: number }>();
+
+/** The median song and the library's total, sized only when the ready songs (or the cap) changed, or SIZES_EVERY_MS
+ *  passed: sizing stats about 40 files a song, which was nearly all of a quiet room's CPU at once a minute (#4246). */
+async function sized(app: EncoreApp, cap: number | null): Promise<{ median: number; totalBytes: number }> {
+	const ready = app.media.listReady();
+	const key = `${cap}:${JSON.stringify(ready)}`;
+	const last = sizedFor.get(app);
+	if (last && last.key === key && app.now() - last.at < SIZES_EVERY_MS) return last;
+	const sizes = await librarySizes(ready, app.mediaStore, cap);
 	const bytes = Object.values(sizes.songs)
 		.map((s) => s.bytes)
 		.filter((b) => b > 0)
 		.sort((a, b) => a - b);
 	const median = bytes.length ? bytes[Math.floor(bytes.length / 2)]! : DEFAULT_SONG_BYTES;
-	const disk = statfsSync(mediaRoot());
-	let free = disk.bavail * disk.bsize;
-	if (cap !== null) free = Math.min(free, Math.max(0, cap - sizes.totalBytes));
-	return { freeBytes: free, songs: Math.floor(free / median) };
+	const next = { key, at: app.now(), median, totalBytes: sizes.totalBytes };
+	sizedFor.set(app, next);
+	return next;
 }
 
 /** Sizing a large library takes seconds even sliced, so the checks' 15 s refresh reuses the last count. */

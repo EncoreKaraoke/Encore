@@ -29,3 +29,22 @@ test('the tick writes only when a grace is due, and still clears one that is', (
 	people.clearExpiredGrace(T0 + 60_000 + ROTATION_GRACE_MS + 3_000);
 	expect(update.mock.calls.length, 'cleared: no write').toBe(cleared);
 });
+
+test('a grace left pending by the last run is cleared once due, and not written before', () => {
+	const db = migratedDb();
+	const before = new PeopleRepository(db);
+	const { token } = before.create('Sam', 1, T0);
+	const deviceId = db.select().from(personDevices).all()[0]!.id;
+	before.rotate(deviceId, token, T0);
+
+	// The restart: a new repository on the same database, knowing nothing of the grace.
+	const people = new PeopleRepository(db);
+	const update = spyOn(db, 'update');
+	people.clearExpiredGrace(T0 + 3_000);
+	expect(db.select().from(personDevices).all()[0]!.prevValidUntil, 'not due: kept').not.toBeNull();
+	const boot = update.mock.calls.length;
+	for (let t = 2; t * 3_000 < ROTATION_GRACE_MS; t++) people.clearExpiredGrace(T0 + t * 3_000);
+	expect(update.mock.calls.length, 'its due time read at boot: no write before it').toBe(boot);
+	people.clearExpiredGrace(T0 + ROTATION_GRACE_MS);
+	expect(db.select().from(personDevices).all()[0]).toMatchObject({ prevValidUntil: null, rotationSalt: null });
+});
