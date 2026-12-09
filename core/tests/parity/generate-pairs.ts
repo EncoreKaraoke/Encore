@@ -10,7 +10,8 @@ import { isAdminState } from '../../src/lib/admin/fixtures';
 
 const SURFACES: Surface[] = ['client', 'admin', 'tv'];
 const VIEWPORTS: Record<Surface, Pair['viewports']> = {
-	client: ['p390', 'p320', 't768', 'w1280'],
+	// 1024 on every PR: the side panel's first width (WIDE.md), for every client screen, not only the room's (#4361).
+	client: ['p390', 'p320', 't768', 'w1024', 'w1280'],
 	// 00-shell: a tablet in portrait gets the phone shell, 1024 the laptop shell's narrowest pane.
 	admin: ['w1280', 'p390', 't768', 'w1024'],
 	tv: ['tv1080']
@@ -48,16 +49,10 @@ const NEW_LIST_REF = { query: '?at=theo', hash: '#newlist' };
 const PASSWORD_STEP = /`#password`\s*→\s*Save password\b/;
 const PASSWORD_REF = { query: '?at=theo', hash: '#password' };
 const FAILED_TURN = { ref: { query: '?at=theo', hash: '#upnow/failed' }, app: '/turn?at=theo&state=failed' };
-/** The room's screens (C-) also run at 1024 on every PR: the side panel's first width (WIDE.md). */
-const ROOM = /^C-\d{2}$/;
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
-	surface !== 'client'
-		? VIEWPORTS[surface]
-		: WIDE_CHECKED.test(id)
-			? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
-			: ROOM.test(id)
-				? ['p390', 'p320', 't768', 'w1024', 'w1280']
-				: VIEWPORTS[surface];
+	surface === 'client' && WIDE_CHECKED.test(id)
+		? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
+		: VIEWPORTS[surface];
 /** The prototype's `?at=` joins this phone as Sam first (app.js `applyMoment` → `autoJoin`), so a state seen before
  *  you've joined is its hash alone: G-01's empty name is `#join-name` with no moment, whatever §2 adds. */
 const BEFORE_JOINING = new Set(['#join-name']);
