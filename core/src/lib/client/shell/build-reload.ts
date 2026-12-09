@@ -23,10 +23,20 @@ const mayReload = onceCap();
 /** An op is sent and not yet answered: a reload now would lose its ack and its toast (#4151 review). */
 const sending = () => ops()?.sending ?? false;
 
+/** A return's reload waited on ops in flight: asked once more when the last is answered (#4158 review). */
+let afterOps = false;
+
 function reloadIfQuiet(): void {
 	shownAt = 0;
-	if (stale && !sending() && !phoneBusy(page.state, heldSheets.open, document.activeElement) && mayReload())
+	afterOps = stale && sending();
+	if (stale && !afterOps && !phoneBusy(page.state, heldSheets.open, document.activeElement) && mayReload())
 		location.reload();
+}
+
+/** session.ts, after each frame the ops queue reads: the last op in flight may be answered now. Never on a drop: the
+ *  phone is offline then, so a reload would load the cached old build and spend a cap slot (#4165 review). */
+export function opsSettled(): void {
+	if (afterOps && !sending()) reloadIfQuiet();
 }
 
 /** session.ts's `onBuild`: each snapshot's build. A phone back from the background hears it once its socket reopens. */
@@ -44,8 +54,10 @@ export function useBuildReload(): void {
 	});
 	onMount(() => {
 		const seen = () => {
-			if (document.visibilityState === 'hidden') shownAt = 0;
-			else if (stale) reloadIfQuiet();
+			if (document.visibilityState === 'hidden') {
+				shownAt = 0;
+				afterOps = false;
+			} else if (stale) reloadIfQuiet();
 			else shownAt = Date.now();
 		};
 		document.addEventListener('visibilitychange', seen);
