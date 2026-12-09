@@ -99,6 +99,8 @@ export interface HubDeps {
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
 	actorSingerId?: string;
+	/** Who sent it, when `actorSingerId` stands in for the song's owner (a duet partner's playback op, D-07). */
+	senderSingerId?: string;
 	/** May the sender use this room control (D-02 `canRoom()`, against the room's opt-in host and its locks)? Asked only
 	 *  for someone else's song or turn: your own are always yours. Absent reads as a room with no host. */
 	roomGate?: (control: RoomControl) => RoomGate;
