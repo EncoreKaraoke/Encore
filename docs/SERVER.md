@@ -25,11 +25,9 @@ here, because a second copy would drift.
 - **Names are the wire.** Type names, field names, event and command names, capability tokens and registry
   ids are matched as literal strings by guards and parsed as JSON keys by the worker. Renaming one is a
   cross-language change, never a refactor.
-- **Anything shared by both ends of a mutation must be the SAME function, not two agreeing ones.**
-  `applyAndReseq` and `insertIndexFor` run on the phone to predict and on the server to commit; an insert
-  rule that reads a clock, a random source, or anything outside its arguments makes the two diverge, which
-  is the flicker the shared reducer exists to remove. State beyond the queue reaches a rule only through
-  `Ordering`, whose fields are server-owned and broadcast.
+- **The queue's rules run on the server only, and stay pure.** `applyAndReseq` and `insertIndexFor` read only
+  their arguments, never a clock or a random source, so one op on one room always lands in one place. State
+  beyond the queue reaches a rule only through `Ordering`, whose fields are server-owned and broadcast.
 - **Registries, not bare unions.** A flat id-keyed set goes through `makeRegistry`, so a stored value can
   be validated, one source renders every picker, and a new entry cannot ship without its accessor.
 - **Untrusted input degrades per field; it is never rejected wholesale.** A normalizer takes the CURRENT
@@ -145,11 +143,8 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   newly-added song go?" and is consulted ONCE, at insert, in `insertEntry` and nowhere else. After that it has
   no authority over the song, which is what makes a later drag durable by construction — there is no
   re-derivation for it to fight.
-- **Every insert rule must be PURE, TOTAL and DETERMINISTIC.** The same rule runs on the phone to predict and
-  on the server to commit, and nothing reconciles them but the fact that they agree. A rule that reads a
-  clock, a local random source, or anything outside its arguments makes the predicted index diverge from the
-  server's — the flicker the shared reducer exists to prevent. `insertIndexFor` clamps an out-of-range result
-  so the rule stays total.
+- **Every insert rule must be PURE, TOTAL and DETERMINISTIC**, so a resend lands where its first send did.
+  `insertIndexFor` clamps an out-of-range result so the rule stays total.
 - **A rule gets state beyond the queue ONLY through `Ordering`**, whose fields are server-owned and
   broadcast. `lastSungAt` absent means never sung, which is NOT `0`, and is why it is a map rather than a
   field; a locally derived map or a locally rolled `shuffleSeed` orders the queue differently on every device.
@@ -254,7 +249,7 @@ can change this entry` for anyone else, the host and an admin session included (
 - **The duet ops (D-07): a partner joins the singer's turn; it stays the singer's turn (OPEN-Q7).**
   `QueueEntry.partnerId` and `.duet` (`queue_entries.partner_singer_id`, `duet_state`, `duet_to`, `duet_expires_at`)
   are server-owned like `forRoom`: only `line.add { partner }` (an invite or an open call) and the `duet.*` QueueOps
-  in the shared reducer set them, and the hub writes `by` (the session) and `expiresAt` (its clock + 2 min, R12)
+  in the queue reducer set them, and the hub writes `by` (the session) and `expiresAt` (its clock + 2 min, R12)
   itself. `duet-op.ts` gates them (DL-OWN-11): invite, open and Sing it solo are the singer's, Sing it solo only
   while nobody has said yes (a joined duet's is `stale`, DL-BLD-62); accept or decline of
   an invite only `duet.to`'s; an open duet's accept anyone's but the singer's, first accept wins and the second is
@@ -640,8 +635,8 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.move-mine`, `line.remove`, `line.play-next`,
   `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`, and the five
   `duet.*` ops) are
-  translated in `realtime/line-cmd.ts` onto the same `handleQueueCommand` path and answered `ack` or `reject`
-  (`locked`, `not_yours`, `stale`, else `bad_request`; `rejectCodeOf` in `hub.ts`). Every other RoomOp still
+  translated in `realtime/line-cmd.ts` onto the hub's `runQueueCommand` and answered `ack` or `reject`
+  (`locked`, `not_yours`, `stale`, else `bad_request`; each refusal carries its code). Every other RoomOp still
   answers `bad_request`.
 - **On deck is held (proposal 14).** While its On deck card shows — someone else sings and it plays next — the
   room's next playable entry keeps its turn. Which entry that is has ONE rule, `heldEntryId`

@@ -1,5 +1,5 @@
-// Imported by BOTH the client's optimistic apply and the server's authoritative one: the same code on both
-// ends is what makes the client's prediction unable to diverge from what the server commits.
+// The queue's reducer: the server's hub applies a QueueOp here. No client imports it; phones take the result
+// from their deltas (docs/ARCHITECTURE.md §3).
 
 import { inLine, isWaiting, type QueueEntry, type EntryStatus } from './types';
 
