@@ -129,9 +129,25 @@ test('on, reduced motion: the base cut, no phase layer, no crossfade code fetche
 	}
 });
 
+/** One 60 ms frame on the TV's main thread, as a decode or a GC would block it. */
+const slowFrame = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<void>((done) =>
+				requestAnimationFrame(() => {
+					const t = performance.now();
+					while (performance.now() - t < 60);
+					done();
+				})
+			)
+	);
+
 // TV-66 on a screen with no frame callbacks (T-09, 0 rAF users): while an extra is on, the guard keeps `frame.ts`'s one
-// chain running to sample it (the ruling on #3062).
-test('TV-66: a slow frame turns the extra off on T-09; the base veil is back', async ({ browser, world }) => {
+// chain running to sample it (the ruling on #3062). D-48 (#4353): the fade is a burst, blamed only while it runs.
+test('TV-66: a slow frame between fades leaves the extra on; one during a fade turns it off, and the base cut is back', async ({
+	browser,
+	world
+}) => {
 	test.setTimeout(60_000);
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'doors',
@@ -141,21 +157,22 @@ test('TV-66: a slow frame turns the extra off on T-09; the base veil is back', a
 	});
 	try {
 		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(1);
-		// Past the guard's settle, then one 60 ms frame on the TV's main thread, as a decode or a GC would block it.
+		// Past the guard's settle, with no fade running: not the extra's frame.
 		await tv.page.waitForTimeout(2_500);
-		await tv.page.evaluate(
-			() =>
-				new Promise<void>((done) =>
-					requestAnimationFrame(() => {
-						const t = performance.now();
-						while (performance.now() - t < 60);
-						done();
-					})
-				)
-		);
-		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(0);
+		await slowFrame(tv.page);
+		await tv.page.waitForTimeout(1_000);
+		expect((await layers(tv.page)).count).toBe(1);
+		// The next change still fades; a slow frame during it turns the extra off.
 		await tv.load('doors', 'T-09/peak', ON);
 		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
+		expect((await layers(tv.page)).count).toBe(2);
+		// Past the settle the new phase re-arms, still inside the 8 s fade.
+		await tv.page.waitForTimeout(2_500);
+		expect((await layers(tv.page)).count).toBe(2);
+		await slowFrame(tv.page);
+		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(0);
+		await tv.load('doors', 'T-09/late', ON);
+		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'late');
 		expect((await layers(tv.page)).count).toBe(0);
 		await expect(tv.page.locator('.veil')).toHaveCount(0, { timeout: 2_000 });
 	} finally {
