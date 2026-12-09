@@ -2,10 +2,13 @@
 // cheers a second throughout, at both CPU rates. After each, the JS heap (after a full collection) is under 40 MB, song
 // 3's is within 2 MB of song 1's, and after all three the page's own memory is under 200 MB. Song 3 is song 1's moment
 // again, so its lyric rows, running animations, listeners and DOM nodes are held to song 1's. A seeded leak, an array
-// that keeps every lyric row, must fail it.
+// that keeps every lyric row, must fail it. Budgets are recorded, not failed, until the UI is done (#2148): the numbers
+// go in the `tv-perf metrics` annotation each night (`tv:perf:record`, #4229), and an over-budget one fails only with
+// ENCORE_BUDGETS=1. A page that can't be measured is a real bug, and fails.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { TV_RATES } from '../../world/tv';
+import { BUDGETS_ON } from '../../world/budgets';
+import { TV_METRICS, TV_RATES } from '../../world/tv';
 import { TV_BUDGETS } from '../../world/tv-budgets';
 import { growthFailures, memoryFailures } from '../../world/tv-perf-rules';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
@@ -71,8 +74,8 @@ async function heapSnapshot(page: Page): Promise<string> {
 	return chunks.join('');
 }
 
-/** Plays the three songs at `rate`× CPU and returns the gate's failures. */
-async function threeSongs(tv: TvRoom, rate: number, at: string): Promise<string[]> {
+/** Plays the three songs at `rate`× CPU: the gate's failures, and the numbers they come from. */
+async function threeSongs(tv: TvRoom, rate: number, at: string) {
 	const { page } = tv;
 	const stage = page.locator('main.scene[data-screen="T-04"] .ly[data-role="cur"]');
 	expect(await page.evaluate(() => crossOriginIsolated), 'the perf page is crossOriginIsolated').toBe(true);
@@ -99,10 +102,11 @@ async function threeSongs(tv: TvRoom, rate: number, at: string): Promise<string[
 	// A stale selector would read 0 → 0 and pass: song 1 must show the stack's rows and its running wipe.
 	expect(seen[0]!.rows, 'lyric rows seen after song 1').toBeGreaterThan(0);
 	expect(seen[0]!.animations, 'running animations seen after song 1').toBeGreaterThan(0);
-	return [
+	const failures = [
 		...memoryFailures(heaps, pageMb, TV_BUDGETS.memory, at),
 		...growthFailures(seen[0]!, seen.at(-1)!, ALLOW, at)
 	];
+	return { failures, heaps, pageMb, first: seen[0]!, last: seen.at(-1)! };
 }
 
 for (const rate of TV_RATES)
@@ -118,13 +122,27 @@ for (const rate of TV_RATES)
 			overrides: CHEERS
 		});
 		try {
-			const failures = await threeSongs(tv, rate, `${rate}× CPU`);
+			const { failures, ...night } = await threeSongs(tv, rate, `${rate}× CPU`);
+			testInfo.annotations.push({
+				type: TV_METRICS,
+				description: JSON.stringify({
+					leg: 'memory',
+					state: 'T-04',
+					rate,
+					heapMb: night.heaps.map((h) => +h.toFixed(1)),
+					pageMb: +night.pageMb.toFixed(1),
+					song1: night.first,
+					song3: night.last,
+					over: failures.length
+				})
+			});
 			if (failures.length)
 				await testInfo.attach(`heap-${rate}x.heapsnapshot`, {
 					body: await heapSnapshot(tv.page),
 					contentType: 'application/json'
 				});
-			expect(failures).toEqual([]);
+			if (BUDGETS_ON) expect(failures).toEqual([]);
+			else for (const f of failures) console.log(`memory, recorded: ${f}`);
 		} finally {
 			await tv.close();
 		}
@@ -150,7 +168,7 @@ test('a seeded leak (every lyric row kept) fails the memory gate', async ({ worl
 		}
 	});
 	try {
-		const failures = (await threeSongs(tv, TV_RATES[0], 'seeded leak')).join('\n');
+		const failures = (await threeSongs(tv, TV_RATES[0], 'seeded leak')).failures.join('\n');
 		const kept = await tv.page.evaluate(() => {
 			const k = (window as unknown as { __leak?: string[] }).__leak ?? [];
 			return `${k.length} rows, ${k.reduce((n, s) => n + s.length, 0)} chars`;
