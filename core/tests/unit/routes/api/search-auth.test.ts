@@ -39,6 +39,7 @@ function installApp() {
 		singers: { bySessionToken: (t?: string) => (t === 'maya' ? { id: 'maya', roomId: 'room' } : null) },
 		hostKey: { isHost: (t?: string) => t === 'key-session' },
 		people: { byDevice: () => null },
+		state: { entries: [] },
 		now: () => 1_700_000_000_000
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

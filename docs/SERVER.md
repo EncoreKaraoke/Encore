@@ -1017,7 +1017,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/admin/session` is how the host's is. `GET /api/search` asks the online sources and writes
   their hits to the catalog, so it needs a joined singer, an admin, or (a fixture build run with `ENCORE_FIXTURES=1` only) a caller on this
-  machine by its own name, and caps `q` at 100 characters (#3811). `GET` on `/api/library`,
+  machine by its own name, and caps `q` at 100 characters (#3811). A search with words takes D-36's bucket (20 in
+  10 s per singer, one shared by admins; `429 rate_limited`), which that fixture caller skips, and leaves out another
+  singer's surprise as `/api/library` does (#4534). `GET` on `/api/library`,
   `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
   D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global

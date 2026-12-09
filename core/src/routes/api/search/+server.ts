@@ -13,6 +13,7 @@ import { partitionSearch } from '$lib/server/media/readiness';
 import type { Media } from '$lib/contract';
 import { secretMediaFor } from '$lib/server/realtime/surprise';
 import { minutesLeft } from '$lib/on-deck';
+import { fail, takeSearch } from '$lib/server/songs/http';
 
 // #3811: it asks every online source and writes their hits to the catalog, so a caller with no session is refused
 // before either: a joined singer, an admin, or a fixture build's own machine. The query is capped as D-36's is.
@@ -36,10 +37,15 @@ export const GET: RequestHandler = async (event) => {
 		return json({ ready: [], processing: [], results: [], recent, popular });
 	}
 
+	// #4534: D-36's bucket, per singer, an admin's shared. A fixture build's own machine is the specs' polls, not a guest.
+	const me = joinedSingerId(event.cookies);
+	if (!localFixtureCaller(event) && !takeSearch(app, me ?? 'admin'))
+		return fail(429, 'rate_limited', { 'Retry-After': '1' });
 	const { media: materialized } = await searchOnline(app, q, url.searchParams.get('source'));
 
-	// A song the host just deleted is offered nowhere while its Undo window runs.
-	const offered = (m: Media) => !app.pendingDeletes.has(m.id);
+	// A song the host just deleted is offered nowhere while its Undo window runs, nor another singer's surprise (#4534).
+	const secret = secretMediaFor(app.state.entries, me, app.surpriseHolds?.live(app.now()));
+	const offered = (m: Media) => !app.pendingDeletes.has(m.id) && !secret.has(m.id);
 	const { ready, processing, unacquired, clipped } = partitionSearch(
 		q,
 		[...app.mediaById.values()].filter(offered),
