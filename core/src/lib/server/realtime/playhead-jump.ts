@@ -18,18 +18,19 @@ const runs = (h: Head) => playheadRuns(h.state);
 
 /** Where `prev` would be at `next.positionAt` (the phones' and TV's `playheadSec`, uncapped: a Head has no length),
  *  or null for another turn or a playhead no report moved (the TV gone or stalled), which is no seek and no drift.
- *  Except at 0: a restart writes the exact 0 (playhead-sync's zero fixed point), and a room that heard no broadcast
- *  since its song began (a TV that came after the start) last saw 0 too, so a restart there is no jump without this
- *  and the TV never rewinds (#4052). */
-function projected(prev: Head | null, next: Head | null): number | null {
+ *  `atZero` keeps the exact 0 for the TV's jump: a restart writes it (playhead-sync's zero fixed point), and a room
+ *  that heard no broadcast since its song began (a TV that came after the start) last saw 0 too, so a restart there
+ *  is no jump without it and the TV never rewinds (#4052). Not for the phones' drift: a song at 0 no TV has reported
+ *  yet carries each snapshot's own time, so every broadcast would re-anchor every phone at once. */
+function projected(prev: Head | null, next: Head | null, atZero = false): number | null {
 	if (!prev || !next || prev.turnId !== next.turnId) return null;
-	if (prev.positionSec === next.positionSec && next.positionSec !== 0) return null;
+	if (prev.positionSec === next.positionSec && !(atZero && next.positionSec === 0)) return null;
 	return playheadSec({ ...prev, durationSec: 0 }, Date.parse(next.positionAt));
 }
 
 /** The same turn's playhead moved other than by playing on: playhead-sync's jump rule. */
 export function jumped(prev: Head | null, next: Head | null): boolean {
-	const at = projected(prev, next);
+	const at = projected(prev, next, true);
 	return at !== null && seekPlan(at, next!.positionSec);
 }
 
