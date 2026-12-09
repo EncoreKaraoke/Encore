@@ -9,15 +9,16 @@ export type HostCardView =
 	| { kind: 'me'; line: string }
 	| { kind: 'other'; title: string; name: string; quiet: string; line: string; ask: RoomControl | 'host' };
 
-/** C-01 §4's Host row, in the hub and in the split view's area list: Host controls for you, "{Name} is the host" for
- *  someone else, else Take host. Only yours opens `/room/host`; the other two open C-22 over the page. */
+/** C-01 §4's Host row, in the hub and in the split view's area list: Host controls for you ("{n} locked", else no
+ *  helper), "{Name} is the host" for someone else, else Take host with no helper. Only yours opens `/room/host`; the
+ *  other two open C-22 over the page. */
 export function hostRowOf(
 	who: RoomHost,
 	locks: number
-): { label: string; helper: string; icon: 'host' | 'lock'; mine: boolean } {
+): { label: string; helper?: string; icon: 'host' | 'lock'; mine: boolean } {
 	const s = t.room.sheet;
 	if (who.kind === 'me')
-		return { label: s.hostControls, helper: locks ? s.hostLocked(locks) : s.hostNone, icon: 'host', mine: true };
+		return { label: s.hostControls, helper: locks ? s.nLocked(locks) : undefined, icon: 'host', mine: true };
 	if (who.kind === 'other')
 		return {
 			label: s.otherHost(who.name),
@@ -25,7 +26,7 @@ export function hostRowOf(
 			icon: 'lock',
 			mine: false
 		};
-	return { label: s.takeHost, helper: s.takeHostHint, icon: 'host', mine: false };
+	return { label: s.takeHost, icon: 'host', mine: false };
 }
 
 /** The host's locks in ROOM_CONTROLS order; all nine under "Lock everything". */

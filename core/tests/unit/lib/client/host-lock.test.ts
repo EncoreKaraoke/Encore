@@ -26,12 +26,10 @@ describe('lockViewOf', () => {
 	});
 });
 
-test('the page plate names what is locked as it reads mid-sentence, keeping "TV" (C-02: "Alex locked turns.")', () => {
+test('the page plate says what is locked under "{host} is the host", as written (C-24 shape F: "Turns locked")', () => {
 	const l = en.host.locked;
-	expect(l.plateBody('Alex', 'turns')).toBe('Alex locked turns. You can look, not change. Ask Alex.');
-	expect(l.plateBody('Alex', en.room.hostCard.what('settings'))).toBe(
-		'Alex locked turns, TV look and sound. You can look, not change. Ask Alex.'
-	);
+	expect(l.plateBody('Turns')).toBe('Turns locked');
+	expect(l.plateBody(en.host.control.settings.label)).toBe('Turns, TV look and sound locked');
 });
 
 describe('controlOfOp', () => {

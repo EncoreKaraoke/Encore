@@ -23,7 +23,7 @@
 	}
 </script>
 
-<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-02">
+<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title} screen="C-02">
 	{#if settings}
 		<section class="rows" data-region="turns">
 			<!-- One card with no group headers over single controls; only the quiet phone's row keeps a helper (#3548). -->

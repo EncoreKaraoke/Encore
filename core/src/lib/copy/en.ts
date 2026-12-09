@@ -510,14 +510,11 @@ export const en = keepDots({
 			settings: 'Room settings',
 			toFix: (n: number) => `${n} to fix`,
 			hostControls: 'Host controls',
-			// The hub's Host row (hub.ts) still reads these four helpers; the room hub group (#3548 PR 8) trims them.
-			hostLocked: (n: number) => `${n} locked · hand over, stop being host`,
-			hostNone: 'Nothing locked yet · lock controls, hand over',
+			// C-01 §4's Host row (hub.ts) for someone else's host: the count, and a quiet phone.
 			otherHostHint: (n: number) => (n === 0 ? 'Nothing locked' : `${n} room ${controls(n)} locked`),
 			quietSuffix: ' · phone quiet',
-			takeHostHint: 'Nobody is the host: everyone can change everything',
-			// Lean (#3548): the Room sheet's rows are their labels; Host controls counts its locks, and another host's row
-			// says only a quiet phone (R5-65).
+			// Lean (#3548): the Room sheet's rows are their labels; Host controls counts its locks (C-01's Host row too),
+			// and another host's row says only a quiet phone (R5-65).
 			nLocked: (n: number) => `${n} locked`,
 			otherQuiet: 'Phone quiet',
 			otherHost: (name: string) => `${name} is the host`,
@@ -1066,8 +1063,9 @@ export const en = keepDots({
 			openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
 			openNobody: 'Anyone can change this now. Nobody is the host.',
 			plateLead: (host: string) => `${host} is the host`,
-			// `what` as it reads mid-sentence ("turns", "TV look"), so a name keeps its capitals.
-			plateBody: (host: string, what: string) => `${host} locked ${what}. You can look, not change. Ask ${host}.`,
+			// C-24 shape F, the line under the bold `plateLead`: the page's label as written ("Turns locked"); under Lock
+			// everything it is `allPlate`. The plate's own Ask button names the host, so the line doesn't.
+			plateBody: (label: string) => `${label} locked`,
 			plateQuiet: (host: string, label: string, n: number) =>
 				`${host}'s phone is quiet. ${label} opens to everyone in ${n} min.`,
 			allPlate: 'Everything locked',

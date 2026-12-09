@@ -99,7 +99,7 @@
 	</span>
 {/snippet}
 
-<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-05">
+<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title} screen="C-05">
 	{#if settings}
 		<section class="pictures" data-region="behind-pictures">
 			<PicturePicker label={k.groupLabel} value={value} options={options} picture={picture} onchange={pick} />

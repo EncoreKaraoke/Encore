@@ -18,6 +18,7 @@
 	import { screenBanner } from '$lib/client/shell/screen-banner';
 	import RoomAreas from './RoomAreas.svelte';
 	import { areaOf } from './areas';
+	import { askHost } from './ask-host';
 
 	interface Props {
 		/** The page's h1, focused on arrival. */
@@ -28,8 +29,8 @@
 		back: string;
 		/** The lock that gates this page (03 §1.5); null for a page no lock closes (C-01, R4B-07). */
 		control: RoomControl | null;
-		/** What the C-24 plate says is locked, mid-sentence: the page's own area, as the prototype names it (C-02
-		 *  passes "turns"). Defaults to the control's ("turns, TV look and sound"). */
+		/** What the C-24 plate says is locked, as written: the page's own area (C-02 passes "Turns"). Defaults to the
+		 *  control's label ("Turns, TV look and sound"). */
 		lockWhat?: string;
 		/** The screen ID for data-screen (DS-13), e.g. 'C-04'. */
 		screen: string;
@@ -103,11 +104,27 @@
 			<div class="body" data-region="room-body">
 				{@render banner?.()}
 				{#if locked && control}
+					{@const name = host?.firstName ?? t.singer.host}
 					<LockPlate
 						lock={host ? { by: host } : null}
-						title={t.host.locked.plateLead(host?.firstName ?? t.singer.host)}
-						body={t.host.locked.plateBody(host?.firstName ?? t.singer.host, lockWhat ?? t.room.hostCard.what(control))}
-					/>
+						title={t.host.locked.plateLead(name)}
+						body={party.room?.host?.all
+							? t.host.locked.allPlate
+							: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)}
+					>
+						{#snippet action()}
+							{#if host}
+								<Button
+									variant="quiet"
+									size="mini"
+									disabled={!online}
+									disabledReason={online ? undefined : t.state.offlineLine}
+									onclick={() => void askHost({ kind: 'other', name, ask: control ?? 'host' })}
+									data-ask>{t.host.ask(name)}</Button
+								>
+							{/if}
+						{/snippet}
+					</LockPlate>
 				{/if}
 				<fieldset class="contents" disabled={(locked && !ownLocked) || (!online && !ownOffline)}>
 					{@render children()}

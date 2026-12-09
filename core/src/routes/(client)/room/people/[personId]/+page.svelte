@@ -145,7 +145,7 @@
 				<SettingsGroup title={k.you}>
 					<SettingsRow
 						label={hostRow.label}
-						helper={who.kind === 'none' ? undefined : hostRow.helper}
+						helper={hostRow.helper}
 						icon={hostRow.icon === 'lock' ? Lock : Host}
 						badge={who.kind === 'me' ? t.room.hostTag : undefined}
 						control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: onHostRow }}

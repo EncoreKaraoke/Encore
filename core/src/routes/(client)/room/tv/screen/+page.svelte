@@ -87,7 +87,7 @@
 	{/if}
 {/snippet}
 
-<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-06">
+<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title} screen="C-06">
 	{#if room && on && lyr}
 		{#if singer}
 			<div class="sticky" data-region="tv-preview" style:--sc={slotColour(singer.slot)}>
