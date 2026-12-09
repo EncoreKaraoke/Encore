@@ -1,11 +1,10 @@
-// ENC-TVP-001 (TV-75, TV-76, DL-BLD-45): on every T- screen and state, no element with both a text stroke and a
-// text shadow, and none transitioning `all` or anything but transform and opacity. The guard is proved on fixture
-// pages first, so a red screen run is the screen's, not the helper's.
+// ENC-TVP-001 (TV-75, TV-76, DL-BLD-45): no element with both a text stroke and a text shadow, and none transitioning
+// `all` or anything but transform and opacity. The guard is proved on fixture pages here, so a red screen run is the
+// screen's, not the helper's; every T- screen and state runs it in contain.spec.ts, in the same pass as TV-55 (#4094).
 import { expect } from '@playwright/test';
 import { test } from '../../world/flow-room';
 import { openTvFixture } from '../../world/tv-fixture-page';
-import { expectPaintGuards, paintGuards, setTvScale } from '../../world/tv';
-import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { paintGuards } from '../../world/tv';
 
 test('paintGuards: a clean screen passes; stroke with shadow, and transitions of all or layout, fail by name', async ({
 	page
@@ -30,13 +29,3 @@ test('paintGuards: a clean screen passes; stroke with shadow, and transitions of
 	expect(f).toMatch(/TV-76: <p#width> transitions width/);
 	expect(f).not.toMatch(/opacity/);
 });
-
-for (const screen of TV_SCREENS)
-	for (const { state, at, c } of tvRuns(screen))
-		test(`${screen.id} ${state.name} at ${at}, host=${c.host} ×${c.scale}: paint guards`, async ({ room }) => {
-			const sep = screen.path.includes('?') ? '&' : '?';
-			const { tv } = await room.open(at, { guest: '/', host: '/', tv: `${screen.path}${sep}at=${at}` });
-			await room.load(at, state.state, { host: c.host, ...state.overrides });
-			await setTvScale(tv.page, c.scale);
-			await expectPaintGuards(tv.page);
-		});
