@@ -25,7 +25,7 @@ type App = Pick<EncoreApp, 'rooms' | 'activeRoomId' | 'now'>;
 interface Pending {
 	/** `rooms.ended_at`, read once; null while the night goes on. */
 	at: number | null;
-	/** End the night paused the song on stage, so an Undo plays it again. */
+	/** End the night paused the song on stage, so an Undo plays it again. `rooms.ended_paused`, so a restart keeps it. */
 	paused: boolean;
 	/** Bumped by every end, Undo and close, so a timer only closes the end that armed it. */
 	gen: number;
@@ -37,7 +37,11 @@ const PENDING = Symbol.for('encore.nightEnd');
 
 function pending(app: App): Pending {
 	const holder = app as App & { [PENDING]?: Pending };
-	return (holder[PENDING] ??= { at: app.rooms.endedAt(app.activeRoomId), paused: false, gen: 0 });
+	return (holder[PENDING] ??= {
+		at: app.rooms.endedAt(app.activeRoomId),
+		paused: app.rooms.endedPaused(app.activeRoomId),
+		gen: 0
+	});
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -130,6 +134,7 @@ export function endNight(
 		if (isPlaying && !(left > 0 && left < FINISHES_UNDER_SEC)) {
 			app.state.setPlayback({ isPlaying: false });
 			p.paused = true;
+			app.rooms.setEndedPaused(app.activeRoomId, true);
 			app.publish({ type: 'playback:state', state: app.state.playback, rev: app.state.rev } satisfies ServerEvent);
 		}
 	}

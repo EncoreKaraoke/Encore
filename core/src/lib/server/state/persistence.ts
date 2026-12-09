@@ -74,7 +74,10 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 					isPlaying: playback.isPlaying,
 					keyShift: playback.keyShift,
 					background: playback.background,
-					guideLevel: playback.guideLevel
+					guideLevel: playback.guideLevel,
+					// The wait before the song on stage starts by itself, so a restart inside it still starts it (#4087).
+					introUntil: playback.introUntil ?? null,
+					heldUntilMs: playback.heldUntilMs ?? null
 				};
 				tx.insert(playbackState)
 					.values({ roomId, ...row })

@@ -2046,6 +2046,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "intro_until": {
+          "name": "intro_until",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "held_until_ms": {
+          "name": "held_until_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -2896,6 +2910,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "ended_paused": {
+          "name": "ended_paused",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "end_after_turn_id": {
           "name": "end_after_turn_id",

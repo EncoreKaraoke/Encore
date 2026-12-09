@@ -345,9 +345,23 @@ export class RoomRepository {
 		const who = at === null ? null : by;
 		this.#db
 			.update(rooms)
-			.set({ endedAt: at, endedBySingerId: who?.singerId ?? null, endedByPersonId: who?.personId ?? null })
+			.set({
+				endedAt: at,
+				endedBySingerId: who?.singerId ?? null,
+				endedByPersonId: who?.personId ?? null,
+				endedPaused: false
+			})
 			.where(eq(rooms.id, id))
 			.run();
+	}
+
+	/** D-23: the end paused the song on stage, so its Undo plays it on (#4085). Cleared by every `setEndedAt`. */
+	endedPaused(id: string): boolean {
+		return this.#db.select({ p: rooms.endedPaused }).from(rooms).where(eq(rooms.id, id)).all()[0]?.p ?? false;
+	}
+
+	setEndedPaused(id: string, paused: boolean): void {
+		this.#db.update(rooms).set({ endedPaused: paused }).where(eq(rooms.id, id)).run();
 	}
 
 	/** D-39: the ended row's `by`, kept with `ended_at`. */

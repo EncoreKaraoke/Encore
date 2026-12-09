@@ -89,9 +89,15 @@ export class AuthoritativeState {
 		}
 		if (playback) {
 			this.#playback = { ...playback };
-			// Self-heal a persisted DANGLING currentEntryId: persist() snapshots entries and playback independently, so a room saved while the playing entry was already pruned stores an id naming no live entry, which would otherwise survive the reboot and jam the `!currentEntryId` auto-start gates. Drop it here to unjam them — there is no boot resync or boot reconcile. The room is left genuinely idle with a ready queue; recovery happens on the next real event that runs reconcileOnReady: a queue:command (server.ts), onMediaReady (app.ts), or a manual play.
+			// Self-heal a persisted DANGLING currentEntryId: persist() snapshots entries and playback independently, so a room saved while the playing entry was already pruned stores an id naming no live entry, which would otherwise survive the reboot and jam the `!currentEntryId` auto-start gates. Drop it here to unjam them — there is no boot reconcile (boot only resumes a saved intro or hold, `resumeWait` in ws/room.ts's `bind`). The room is left genuinely idle with a ready queue; recovery happens on the next real event that runs reconcileOnReady: a line op or its Undo (ws/room.ts, ws/phone.ts), onMediaReady (app.ts), a party start or End-the-night Undo (night-end.ts), or a manual play.
 			if (this.#playback.currentEntryId !== null && !entryResolves(this.#entries, this.#playback.currentEntryId)) {
-				this.#playback = { ...this.#playback, currentEntryId: null, isPlaying: false };
+				this.#playback = {
+					...this.#playback,
+					currentEntryId: null,
+					isPlaying: false,
+					introUntil: null,
+					heldUntilMs: null
+				};
 			}
 		}
 	}

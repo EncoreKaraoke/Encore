@@ -230,7 +230,10 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   after that, or from anyone but its sender, `undo_expired`. `play.resume` of a song already playing is `stale` for a
   caller who may send it (the second of two Starts), and before the party has started it is `starting`
   (`partyStarted`; nothing sets it until D-39). While the night is ending (`stageHeld`, D-23) the countdown starts
-  nothing; it looks again each second, so an Undo of End the night still lets the song start.
+  nothing; it looks again each second, so an Undo of End the night still lets the song start. The wait's end is kept
+  in `playback_state` (`intro_until`, and `held_until_ms` for a failure's hold), so after a restart inside either wait
+  `resumeWait` arms it again for what is left, at boot (`bind`), on a TV's hello and on every `reconcileOnReady`, and
+  the song still starts by itself (#4087).
 - **Remembered per song (D-37).** A D-01 `line.add` with no `keyShift`/`guideLevel` gets the ones from this person's
   newest finished performance of the song (`performances`, `performances_song_person_idx`); none leaves 0 and the room's
   guide default. A swap by the singer brings back their guide the same way.
@@ -1865,8 +1868,8 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   window still names the ender. The room hears `room.ended { at, undoUntil, by }` at once (`by` is required);
   `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }` clears it. A second
   end while one is open is `410 room_ended` (the first won). A song on stage with under 30 s left finishes; any
-  other is paused where it is. Nothing new starts while the window is open: a song that finishes leaves the stage
-  idle. The TV shows the finale and the phone's room routes go to `/ended`.
+  other is paused where it is (`rooms.ended_paused`, so an Undo after a restart still plays it on, #4085). Nothing
+  new starts while the window is open: a song that finishes leaves the stage idle. The TV shows the finale and the phone's room routes go to `/ended`.
 - **One more song, then end.** `when: 'after-next'` answers `{ when: 'after-next', endAfter }` and stores
   `rooms.end_after_*`: the first waiting turn in line order, never the one on stage. It is `RoomView.endAfter`, and
   the TV marks that turn `lastSong`. When that turn ends, nothing else starts and End now runs with `by` = who asked.

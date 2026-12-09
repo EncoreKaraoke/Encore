@@ -46,6 +46,8 @@ export const rooms = sqliteTable(
 		// D-39: who ended it (`RoomView.ended.by`), kept with `ended_at` so a restart inside the window still names them.
 		endedBySingerId: text('ended_by_singer_id'),
 		endedByPersonId: text('ended_by_person_id'),
+		// The end paused the song on stage, so an Undo plays it on, after a restart too (#4085).
+		endedPaused: integer('ended_paused', { mode: 'boolean' }).notNull().default(false),
 		// D-39 "One more song, then end": the turn the night ends after, who asked and when.
 		endAfterTurnId: text('end_after_turn_id'),
 		endAfterBySingerId: text('end_after_by_singer_id'),
@@ -332,7 +334,11 @@ export const playbackState = sqliteTable('playback_state', {
 	// Per-song TV background override; NULLABLE means "use the room default" — a real resting value, not a missing one.
 	background: text('background', { enum: ['off', 'song', 'video', 'pictures', 'gradient', 'singer', 'solid'] }),
 	// REAL, not integer, which would round every level to 0 or 1. NULL means "inherit the room default", distinct from 0, "explicitly off".
-	guideLevel: real('guide_level')
+	guideLevel: real('guide_level'),
+	// The song on stage waits to start until then (ms): its intro (D-37) or a failed song's hold (D-11). Kept so a
+	// restart inside the wait still starts it (#4087); null otherwise.
+	introUntil: integer('intro_until'),
+	heldUntilMs: integer('held_until_ms')
 });
 
 // A single-row table, because these govern processes EVERYONE shares: authoritative room state, not a per-phone preference. normalizeGlobalSettings() gates writes so a bad payload cannot persist. The model settings are `model_profile`'s (D-15).

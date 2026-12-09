@@ -59,6 +59,7 @@ const EPHEMERAL_RESET = {
 	// Null, not absent: setPlayback drops undefined. A Try again of the same entry must wait for the TV again.
 	startedId: null,
 	introUntil: null,
+	heldUntilMs: null,
 	startedAt: null,
 	pausedBy: null
 } as const satisfies Partial<PlaybackState>;
@@ -170,8 +171,25 @@ export function reconcileOnReady(deps: HubDeps): void {
 			publishQueue(deps);
 			deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		}
-	}
+	} else resumeWait(deps);
 	emitNowPlaying(deps);
+}
+
+/** After a restart: the wait the song on stage was in when core went down (its intro, or a failed song's hold) runs on
+ *  for what is left of it, so the song still starts by itself (#4087). Only the timers were lost; the wait was saved.
+ *  Called once at boot (`bind`), on a TV's hello and from `reconcileOnReady`; a wait already armed is left alone. */
+export function resumeWait(deps: HubDeps): void {
+	const { state } = deps;
+	const { currentEntryId: id, isPlaying, introUntil, heldUntilMs } = state.playback;
+	if (!id || isPlaying) return;
+	const left = (until: number) => Math.max(0, until - nowMs(deps));
+	if (introUntil && !introFor.has(state)) armIntro(deps, id, left(introUntil));
+	else if (heldUntilMs && !heldForNotice.has(state)) {
+		const n = ++stage.holdCount;
+		// shortcut: the failed turn is not saved, so a swap to a ready song (playSwapped) plays after this one instead.
+		heldForNotice.set(state, { id, hold: n, failedId: '' });
+		setTimeout(() => fallBack(deps, n), left(heldUntilMs));
+	}
 }
 
 /**
@@ -246,11 +264,17 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	}
 	const sec = deps.getSettings?.().room.autoStartSec ?? 0;
 	const ms = (sec > 0 ? sec : TAP_ONLY_START_SEC) * 1000;
-	const n = ++stage.introCount;
-	introFor.set(state, { id: entry.id, n });
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
+	armIntro(deps, entry.id, ms);
+}
+
+/** The intro's countdown for the song `id` on stage: in `ms` the server starts it, unless its Start came first. */
+function armIntro(deps: HubDeps, id: string, ms: number): void {
+	const { state } = deps;
+	const n = ++stage.introCount;
+	introFor.set(state, { id, n });
 	const countdownEnds = (): void => {
-		if (introFor.get(state)?.n !== n || !inIntro(deps, entry.id)) return;
+		if (introFor.get(state)?.n !== n || !inIntro(deps, id)) return;
 		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
 		// second, so an Undo of End the night still lets it start, and a closed night (no intro left) ends the wait.
 		if (deps.stageHeld?.()) return void setTimeout(countdownEnds, INTRO_RECHECK_MS);
@@ -273,12 +297,14 @@ function leaveIntro(deps: HubDeps): void {
  *  playing, with `startedAt` stamped now unless this song already had one. A new song (Pick another, an Undo of a
  *  skip) stamps now itself: this reads the state before the new song's reset lands. */
 function playing(deps: HubDeps): Partial<PlaybackState> {
-	return { isPlaying: true, startedAt: deps.state.playback.startedAt ?? nowMs(deps), pausedBy: null };
+	// No wait left either: a start before a restart's wait was resumed still clears the saved one.
+	const startedAt = deps.state.playback.startedAt ?? nowMs(deps);
+	return { isPlaying: true, startedAt, pausedBy: null, introUntil: null, heldUntilMs: null };
 }
 
 /** Ends an intro some other way (a pause, a skip, a restart): nothing is waiting any more. */
 function dropIntro(deps: HubDeps): void {
-	if (!introFor.has(deps.state)) return;
+	if (!introFor.has(deps.state) && !deps.state.playback.introUntil) return;
 	introFor.delete(deps.state);
 	deps.state.setPlayback({ introUntil: null });
 }
@@ -325,6 +351,7 @@ export function introBack(deps: HubDeps, movedId: string, letThroughId: string):
 
 /** A TV said hello. If the hold outlived its fallback with no TV to play it, this TV is the one: start it now. */
 export function onTvHello(deps: HubDeps): void {
+	resumeWait(deps);
 	const held = heldForNotice.get(deps.state);
 	if (held && fallbackDue.has(deps.state)) startHeld(deps, held.id);
 }
@@ -374,7 +401,8 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	state.setPlayback({
 		...(next ? songStart(next) : EPHEMERAL_RESET),
 		currentEntryId: next?.id ?? null,
-		isPlaying: !!next && !hold
+		isPlaying: !!next && !hold,
+		heldUntilMs: hold ? nowMs(deps) + HOLD_FALLBACK_MS : null
 	});
 	// A song held for a failure's notice is not in an intro: the notice is its wait (beginIntro reads `isPlaying`).
 	introFor.delete(state);
@@ -461,8 +489,10 @@ export function handlePlayerCommand(
 	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return null;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
-	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart')
+	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart') {
 		heldForNotice.delete(state);
+		if (state.playback.heldUntilMs) state.setPlayback({ heldUntilMs: null });
+	}
 	switch (cmd.cmd) {
 		case 'play': {
 			if (!state.playback.currentEntryId) {
