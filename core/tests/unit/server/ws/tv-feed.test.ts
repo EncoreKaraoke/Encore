@@ -30,8 +30,21 @@ const app = getApp();
 let server: Server<SocketData>;
 let phone: Client;
 
+// The channel's timers wait for `advance`, which moves the room's clock on and runs what came due, so the 5 s gone
+// window takes no real time (#4093).
+const timers: { at: number; run: () => void }[] = [];
+const realNow = app.now;
+function advance(ms: number) {
+	const at = app.now() + ms;
+	app.now = () => at;
+	for (const t of timers.filter((t) => t.at <= at)) {
+		timers.splice(timers.indexOf(t), 1);
+		t.run();
+	}
+}
+
 function serve() {
-	const tv = createTvChannel(app);
+	const tv = createTvChannel(app, { schedule: (ms, run) => void timers.push({ at: app.now() + ms, run }) });
 	const room = createRoomChannel(app, tv);
 	const phones = createPhoneChannel(app, room);
 	const ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
@@ -106,6 +119,7 @@ beforeAll(async () => {
 afterAll(() => {
 	phone?.ws.close();
 	void server?.stop(true);
+	app.now = realNow;
 	if (envBefore === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore;
 	rmSync(dataDir, { recursive: true, force: true });
@@ -141,18 +155,23 @@ describe('the TV channel (D-21)', () => {
 		const tv = await connect('role=tv&tv=tvA');
 		await Bun.sleep(100);
 		const from = phone.frames.length;
+		const closed = timers.length;
 		tv.ws.close();
-		await Bun.sleep(3_000);
+		await until(() => timers.length > closed);
+		advance(3_000);
+		await Bun.sleep(100);
 		const early = phone.frames.slice(from).flatMap((f) => f.d ?? []);
 		expect(
 			early.some((d) => d.type === 'tv.status'),
 			'not inside the 5 s'
 		).toBe(false);
-		await Bun.sleep(3_000);
-		const status = phone.frames
-			.slice(from)
-			.flatMap((f) => f.d ?? [])
-			.filter((d) => d.type === 'tv.status');
-		expect(status.map((d) => d.status)).toEqual(['reconnecting']);
-	}, 10_000);
+		advance(3_000);
+		const status = () =>
+			phone.frames
+				.slice(from)
+				.flatMap((f) => f.d ?? [])
+				.filter((d) => d.type === 'tv.status');
+		await until(() => status().length > 0);
+		expect(status().map((d) => d.status)).toEqual(['reconnecting']);
+	});
 });

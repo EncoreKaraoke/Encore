@@ -51,8 +51,15 @@ import type { Ws } from './socket-data';
 
 type TvEvent = Extract<ClientEvent, { type: `tv:${string}` }>;
 
-/** `shutOutAfterMs`: for tests, which do not wait out the Undo window. */
-export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTER_MS } = {}) {
+type Schedule = (ms: number, run: () => void) => void;
+const later: Schedule = (ms, run) => void setTimeout(run, ms).unref?.();
+
+/** For tests, which do not wait out the windows: `shutOutAfterMs` for the Undo window, and `schedule` for the timers
+ *  the seat and a closed TV's gone windows run on (#4093). */
+export function createTvChannel(
+	app: EncoreApp,
+	{ shutOutAfterMs = SHUT_OUT_AFTER_MS, schedule = later }: { shutOutAfterMs?: number; schedule?: Schedule } = {}
+) {
 	const state = app.state;
 	// One TV per room: only the seat's socket may end the song or move the playhead. See src/lib/server/rooms/tv-seat.ts.
 	const tvSeats = new TvSeats({
@@ -61,7 +68,7 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 		loadRoomTv: (roomId) => app.rooms.roomTv(roomId),
 		saveRoomTv: (roomId, roomTv) => app.rooms.setRoomTv(roomId, roomTv),
 		now: () => app.now(),
-		schedule: (ms, run) => setTimeout(run, ms).unref?.(),
+		schedule,
 		announce: (notices) => announceSeat(notices),
 		midSong: () => state.playback.currentEntryId !== null,
 		rescreen: (keys) => {
@@ -432,8 +439,8 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			tvScreens.disconnect(ws.data.roomId!, ws.data.tvKey);
 			statusMayHaveMoved();
 			// No socket edge marks the gone windows' end (`tv.status`, a screen's `reconnecting`), so look again after each.
-			setTimeout(() => statusMayHaveMoved(), TV_RECONNECTING_MS + 50).unref?.();
-			setTimeout(() => statusMayHaveMoved(), RECONNECTING_MS + 50).unref?.();
+			schedule(TV_RECONNECTING_MS + 50, () => statusMayHaveMoved());
+			schedule(RECONNECTING_MS + 50, () => statusMayHaveMoved());
 		},
 
 		/** Called on every room broadcast: at a song boundary, a room's TV that came back mid-song takes its seat. */
