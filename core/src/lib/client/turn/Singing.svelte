@@ -8,7 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
-	import type { Cheers, LyricLine, Now } from '$lib/contract/state';
+	import type { LyricLine, Now, PhoneCheers } from '$lib/contract/state';
 	import type { PersonView, SongView } from '$lib/party/types';
 	import { Button } from '$lib/components/ui/button';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -37,7 +37,7 @@
 		partner: PersonView | null;
 		song: SongView;
 		pausedBy: PersonView | null;
-		cheers: Cheers;
+		cheers: PhoneCheers;
 		onend: () => void;
 		onrestart: () => void;
 		/** With the line on the card, if any: the report says where it went wrong (#3632). */
