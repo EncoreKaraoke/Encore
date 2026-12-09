@@ -9,6 +9,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { t as shared } from '$lib/copy';
+import { splitDots } from '$lib/copy/sep';
 import { showCode } from '$lib/components/enc/qr/qr';
 
 const r = t.admin.rules;
@@ -21,7 +22,10 @@ async function admin(world: World, browser: Browser, viewport = { width: 390, he
 	return page;
 }
 const stepper = (page: Page, label: string) => page.getByRole('group', { name: label });
-const toastSaying = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text });
+/** The toast's line is a DotLine (DL-BLD-78, #4111): its dots are `::before`s with empty alt text, so its text is the
+ *  items run together. */
+const toastSaying = (page: Page, text: string) =>
+	page.locator('[data-sonner-toast]').filter({ hasText: splitDots(text).join('') });
 /** The row's own Saved (SettingsRow), said once: no toast repeats it. `row` is the SettingsRow (a switch is its row). */
 const savedOnce = async (page: Page, row: Locator) => {
 	await expect(row.getByRole('status').filter({ hasText: shared.state.saved })).toBeVisible();
