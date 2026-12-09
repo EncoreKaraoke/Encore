@@ -569,11 +569,42 @@ def resolve_asr_threads(asr_threads: int | None, *, cores: int) -> Jobs:
     return Jobs(picked, f"auto {picked} ({cores} cores, at most {ASR_THREADS_CAP})")
 
 
-def resolve_asr_batch(asr_batch: int | None) -> Jobs:
-    """VAD segments whisper decodes at once: `ENCORE_ASR_BATCH`, else `ASR_BATCH`."""
+#: Below this much free RAM a CPU box batches 4: about 0.5 GB less at the same words, about 18% slower on the
+#: three KR songs (#4406). The warm-up's threshold, so a box that skips the warm-up also batches small.
+ASR_BATCH_MIN_FREE_RAM_GB = WARMUP_MIN_FREE_RAM_GB
+ASR_BATCH_SMALL = 4
+#: shortcut: unmeasured here. whisperx's documented GPU batch, 16, from an 8 GB card; 8 from a 4 GB card, 4
+#: below. Torch reports such cards as about 7.8 and 3.8 GiB, hence 7.5 and 3.5. Measure on a CUDA box.
+ASR_BATCH_GPU = 16
+ASR_BATCH_GPU_MIN_VRAM_GB = 7.5
+ASR_BATCH_GPU_SMALL_VRAM_GB = 3.5
+
+
+def resolve_asr_batch(
+    asr_batch: int | None, *, device: str, free_ram_gb: float | None, vram_bytes: int | None
+) -> Jobs:
+    """VAD segments whisper decodes at once: `ENCORE_ASR_BATCH`, else a pick for the device's memory.
+
+    Off CUDA whisper runs on the CPU (`ml.transcriber_device`), so mps batches as a CPU does. A song of four
+    minutes or so is 8 chunks, so 8 decodes it in one pass and more buys nothing there.
+    """
     if asr_batch:
         return Jobs(asr_batch, f"explicitly configured {asr_batch} (ENCORE_ASR_BATCH)")
-    return Jobs(ASR_BATCH, f"auto {ASR_BATCH}")
+    if device == "cuda":
+        if vram_bytes is None:
+            return Jobs(ASR_BATCH, f"auto {ASR_BATCH} (cuda, VRAM unknown)")
+        vram = vram_bytes / 2**30
+        if vram >= ASR_BATCH_GPU_MIN_VRAM_GB:
+            picked = ASR_BATCH_GPU
+        elif vram >= ASR_BATCH_GPU_SMALL_VRAM_GB:
+            picked = ASR_BATCH
+        else:
+            picked = ASR_BATCH_SMALL
+        return Jobs(picked, f"auto {picked} (cuda, {vram:.1f} GiB VRAM)")
+    if free_ram_gb is not None and free_ram_gb < ASR_BATCH_MIN_FREE_RAM_GB:
+        tight = f"{free_ram_gb:.1f} GiB RAM free, under {ASR_BATCH_MIN_FREE_RAM_GB:.0f}"
+        return Jobs(ASR_BATCH_SMALL, f"auto {ASR_BATCH_SMALL} ({tight})")
+    return Jobs(ASR_BATCH, f"auto {ASR_BATCH} ({device})")
 
 
 @dataclass(frozen=True, slots=True)
@@ -712,9 +743,11 @@ def resolve_profile(
     vad_threads: int | None = None,
     asr_threads: int | None = None,
     asr_batch: int | None = None,
+    vram_bytes: int | None = None,
 ) -> Profile:
     """The boot profile: each setting's explicit value when one was set, else the auto pick for this box. The
-    RAM and disk figures come from `memory_gb` and `free_disk_gb`; None means the OS would not say."""
+    RAM and disk figures come from `memory_gb` and `free_disk_gb`, the card's from `Report.vram_bytes`; None
+    means the OS would not say."""
     n = cores if cores is not None else cpu_count()
     jobs = resolve_concurrency(concurrency, device=device, cores=n, ram_gb=ram_gb)
     split = 0
@@ -766,7 +799,7 @@ def resolve_profile(
         vad_threads=vad,
         measure_vad=measure,
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
-        asr_batch=resolve_asr_batch(asr_batch),
+        asr_batch=resolve_asr_batch(asr_batch, device=device, free_ram_gb=free_ram_gb, vram_bytes=vram_bytes),
     )
 
 
