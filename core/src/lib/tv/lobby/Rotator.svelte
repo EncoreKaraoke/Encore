@@ -28,7 +28,10 @@
 	.rotator {
 		display: grid;
 	}
+	/* A grid item's floor is its content's width, so a one-line title would widen the column past its edge; 0 lets
+	   the child's own ellipsis or clamp take it (#3855). */
 	.child {
+		min-width: 0;
 		animation: in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
 	}
 	@keyframes in {

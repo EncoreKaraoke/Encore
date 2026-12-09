@@ -212,8 +212,8 @@ test('flow 08: Open: anyone → posted on the TV: Open: anyone?, who needs a par
 		async () => {
 			await expectScreen(tv.page, 'T-02');
 			await expect(card).toContainText('Open: anyone?', QUICK);
-			// party.js `theo` T-02/open: Priya and Mina's Shallow is the open call.
-			await expect(card).toContainText('Priya & Mina needs a partner for Shallow. Say yes on your phone.', QUICK);
+			// party.js `theo` T-02/open: Priya's Shallow is the open call, with nobody yet (#3856).
+			await expect(card).toContainText('Priya needs a partner for Shallow. Say yes on your phone.', QUICK);
 		}
 	);
 });

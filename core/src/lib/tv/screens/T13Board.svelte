@@ -132,8 +132,14 @@
 			</div>
 		</div>
 		<div class="right" data-card="up-next" bind:this={right}>
-			<LineCard turns={tv.line.turns} more={tv.line.more} title={t.tv.t13.upNext} maxRows={5} people={tv.people} />
-			{#if tv.line.turns.length === 0}<p class="artist">{t.tv.t13.nobodyYet}</p>{/if}
+			<LineCard
+				turns={tv.line.turns}
+				more={tv.line.more}
+				title={t.tv.t13.upNext}
+				maxRows={5}
+				people={tv.people}
+				empty={t.tv.t13.nobodyYet}
+			/>
 			{#if box}
 				<p class="box" data-box-line={box.key}>
 					{#if box.key === 'maker'}<Clock class="icon" aria-hidden="true" />{:else}<Info

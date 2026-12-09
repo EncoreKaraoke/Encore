@@ -34,8 +34,8 @@ async function open(browser: import('@playwright/test').Browser, baseURL: string
 	const page = await ctx.newPage();
 	await watchQuality(page);
 	await page.addInitScript(soundOn);
-	// `state=T-02`: the song on stage just ended, so every moment is between songs.
-	await page.goto(`/tv?ui=next&${q}&state=T-02`);
+	// `state=T-02`: the song on stage just ended, so every moment is between songs (unless `q` names its own state).
+	await page.goto(`/tv?ui=next&${q}${q.includes('state=') ? '' : '&state=T-02'}`);
 	await expect(page.locator('main.scene')).toHaveAttribute('data-screen', 'T-02');
 	// The fit passes settle: each runs just after a frame (`watchFit`), again once the faces load.
 	await page.evaluate(async () => {
@@ -213,5 +213,44 @@ test('T-02 test 9: nothing on the lobby takes focus', async ({ world, browser })
 		expect(focusable).toBe(0);
 	} finally {
 		await ctx.close();
+	}
+});
+
+test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room has ideas', async ({
+	world,
+	browser
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo');
+	try {
+		await expect(page.locator('[data-rotator="a"] [data-idea]')).toHaveCount(1);
+		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
+		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
+		await expect(fact).toContainText(/Loudest: .+ - \d+ people/);
+		// Slot b's tick comes every other 6 s turn of the rotation clock.
+		await expect(fact).not.toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-02 (#3856, #3863): the open call names its one singer; under a band the hero says Next up', async ({
+	world,
+	browser
+}) => {
+	const open1 = await open(browser, world.baseURL, 'at=theo&state=T-02/open');
+	try {
+		await expect(open1.page.locator('[data-open-duet]')).toContainText('Priya needs a partner for Shallow.');
+		// With the UP NEXT plate lit, the plate says it.
+		await expect(open1.page.locator('[data-next-up]')).toBeHidden();
+	} finally {
+		await open1.ctx.close();
+	}
+	const band = await open(browser, world.baseURL, 'at=theo&state=T-06/skipped');
+	try {
+		await expect(band.page.locator('[data-sign-slot]')).toBeHidden();
+		await expect(band.page.locator('[data-next-up]')).toBeVisible();
+		await expect(band.page.locator('[data-next-up]')).toHaveText('Next up');
+	} finally {
+		await band.ctx.close();
 	}
 });

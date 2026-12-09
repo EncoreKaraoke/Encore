@@ -71,6 +71,10 @@ test('an open duet takes the idea card place, never at last call', () => {
 	expect(openDuetOf(line, 'peak')?.id).toBe('b');
 	expect(openDuetOf(line, 'last-call')).toBeNull();
 	expect(openDuetOf([turn('a')], 'peak')).toBeNull();
+	// #3856: a duet someone already joined needs no partner.
+	const joined = turn('c', { openDuet: true, partner: { singerId: 'mina' } });
+	expect(openDuetOf([joined, turn('b', { openDuet: true })], 'peak')?.id).toBe('b');
+	expect(openDuetOf([joined], 'peak')).toBeNull();
 });
 
 test('the open duet card names its song, and with no song drops the clause, never "for ."', () => {

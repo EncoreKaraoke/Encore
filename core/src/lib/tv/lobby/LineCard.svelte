@@ -1,7 +1,8 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
   moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
   (DL-BLD-74); "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
-  fit (T-02's right column) folds rows from the bottom into "+ n more". -->
+  fit (T-02's right column) folds rows from the bottom into "+ n more". `empty` is the card's own line with no turns
+  (T-13's "Nobody yet.", #3861), inside the card, never under it. -->
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -13,9 +14,16 @@
 		more,
 		title,
 		maxRows,
-		people
-	}: { turns: readonly TvTurn[]; more: number; title: string; maxRows: number; people: TvSnapshot['people'] } =
-		$props();
+		people,
+		empty
+	}: {
+		turns: readonly TvTurn[];
+		more: number;
+		title: string;
+		maxRows: number;
+		people: TvSnapshot['people'];
+		empty?: string;
+	} = $props();
 
 	const rows = $derived(turns.slice(0, maxRows));
 	const rest = $derived(turns.length - rows.length + more);
@@ -42,6 +50,7 @@
 			</li>
 		{/each}
 	</ol>
+	{#if empty && turns.length === 0}<p class="empty" data-line-empty>{empty}</p>{/if}
 	<p class="more" data-line-more hidden={rest <= 0}>{rest > 0 ? t.tv.t02.more(rest) : ''}</p>
 </section>
 
@@ -78,10 +87,14 @@
 		min-width: 0;
 		overflow: hidden;
 	}
-	/* Only once the song is gone does the chip give way, its names cut with "…" (TvChip's `.name`): a floor here
-	   would push a short name's On hold out of the row at 1.3. */
-	.rows .row > :global(.chip) {
-		flex: 0 1 auto;
+	/* #3853: the chip never shrinks (`flex: none`, TvChip's own), as even a sub-pixel share of the squeeze cuts a short
+	   name ("J.."); the song gives way instead. Only a duet too long for the row is capped, keeping the number, the
+	   dot and the On hold tag, and its names are cut evenly inside the chip. */
+	.row > :global(.chip) {
+		max-width: calc(100% - 1.625rem - 2 * var(--enc-space-md) - var(--tail, 0rem));
+	}
+	.row[data-status='held'] {
+		--tail: 5rem;
 	}
 	.n {
 		flex: none;
@@ -93,7 +106,7 @@
 	}
 	.song {
 		display: flex;
-		/* Its own width, then it shrinks long before the chip (1000 to 1), so the song is cut first. */
+		/* Its own width, then it is what shrinks (the chip does not), so the song is cut first. */
 		flex: 0 1000 auto;
 		align-items: center;
 		gap: var(--enc-space-xs);
@@ -126,6 +139,11 @@
 		border-radius: var(--enc-radius-tv-xs);
 		background: var(--enc-color-surface-raised);
 		font-size: var(--enc-font-size-tv960-secondary);
+	}
+	.empty {
+		margin: 0;
+		font-size: var(--enc-font-size-tv960-body);
+		color: var(--enc-color-text-secondary);
 	}
 	.more {
 		margin: 0;

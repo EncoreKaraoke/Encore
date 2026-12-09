@@ -69,6 +69,8 @@ test('T-13 mic free: nobody on stage shows "The mic is free", no fill, and the j
 		await expect(card).toContainText(t.tv.t13.pickOnPhone);
 		await expect(tv.page.locator('.fill')).toHaveCount(0);
 		await expect(tv.page.locator('.join [data-tv-code]')).toBeVisible();
+		// #3861: the empty line says so inside its card, never under it.
+		await expect(tv.page.locator('[data-line-card] [data-line-empty]')).toHaveText(t.tv.t13.nobodyYet);
 		await tv.page.screenshot({ path: testInfo.outputPath('t13-doors-960.png') });
 	} finally {
 		await tv.close();

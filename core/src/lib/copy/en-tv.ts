@@ -233,6 +233,14 @@ export const t = {
 				coming: (n: number) => ['One more?', ` Last call soon.${songsLeft(n)}`] as const,
 				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
 			},
+			// The ticker (R4C-06, #3855), the phone recap's wording (H-09, R5-95) with the TV's ASCII "-"; the first part
+			// is bold.
+			ticker: {
+				loudest: (song: string, n: number) =>
+					['Loudest:', ` ${song} - ${n === 1 ? '1 person' : `${n} people`}`] as const,
+				newest: 'Newest here',
+				last: (song: string) => ['Last song:', ` ${song}`] as const
+			},
 			openDuet: {
 				title: 'Open: anyone?',
 				// The name and the song are bold; a song the room doesn't hold drops its clause.

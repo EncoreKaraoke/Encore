@@ -1,7 +1,15 @@
 // D-32 on the new TV (#2587): a fixture room as the TV channel serves it. The door sends each TV socket the
 // `TvSnapshot` the hub builds from it, and a `/tv?at=` page paints from it first. Only a fixture build ever
 // marks a request (dev/fixture-route.ts).
-import type { RoomSnapshot, TvFeaturedCrate, TvLastSong, TvMaking, TvNotice, TvScreenState } from '../contract/state';
+import type {
+	RoomSnapshot,
+	Song,
+	TvFeaturedCrate,
+	TvLastSong,
+	TvMaking,
+	TvNotice,
+	TvScreenState
+} from '../contract/state';
 import type { TvExtrasMap } from '../contract/tv-extras';
 import type { SceneInput } from './tv/scene';
 
@@ -36,6 +44,13 @@ export interface FixtureTvFacts {
 	introEndsAt?: number;
 	/** `extras=<key,key>|all|none` (D-48, AR-49): the effective map this fixture's TV gets, never the box's switches. */
 	extras?: TvExtrasMap;
+}
+
+/** T-02's Up for grabs in a fixture room (#3855): its ready songs nobody has in the line or on stage, in the room's
+ *  order, as a live room's pick would offer them. */
+export function fixtureIdeasOf(room: Pick<RoomSnapshot, 'songs' | 'turns' | 'now'>): Song[] {
+	const taken = new Set([room.now?.songId, ...room.turns.map((x) => x.songId)]);
+	return room.songs.filter((s) => s.state === 'ready' && !taken.has(s.id));
 }
 
 /** T-04: where a fixture's song on stage plays from. Nothing is served there: a spec routes it to a tone it writes

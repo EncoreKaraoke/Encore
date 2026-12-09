@@ -3119,9 +3119,11 @@ open duet.
   `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song.
 - **The ideas** are the room's Up for grabs (SERVER.md, `tvIdeasOf`): the same pick the phones are offered, three at
   most. With none (the host's switch off, or nothing made) the section, heading and all, is not drawn: owner ruling,
-  less text, so no "Ideas empty" row.
-- shortcut: the ticker (Rotator b) waits for its feed, which the server sends empty today (D-17's recap). Room notices
-  are the server's live queue, so `T-02/notice` isn't a fixture yet.
+  less text, so no "Ideas empty" row. A fixture room offers its own ready songs nobody has (`fixtureIdeasOf`, #3855).
+- **The ticker** (Rotator b, R4C-06, #3855) is the server's `tvTickerOf`: the loudest song so far (D-17's recap), the
+  newest person in (with more than one here) and the last song unless skipped; a fact with no data is not sent. It
+  sits in the left column at peak and with nobody next, and takes the ideas' place at last call.
+- shortcut: room notices are the server's live queue, so `T-02/notice` isn't a fixture yet.
 
 ### TV component variants (ENC-TVF-008)
 
