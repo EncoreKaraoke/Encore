@@ -1,0 +1,237 @@
+{
+  "scenario": "tv-online",
+  "what": "New TV 1920x1080 on T-16: the connection returns; the TV resyncs, T-16 powers down, the lobby flickers on and \"Connected again\" shows for 2 s",
+  "capturedAt": "2026-12-09T11:40:20.078Z",
+  "stepMs": 33,
+  "scale": 0.5,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-power-down",
+      "target": "main.scene",
+      "durationMs": 240,
+      "delayMs": 0,
+      "endTimeMs": 240,
+      "easing": "cubic-bezier(0.7, 0, 0.84, 0)",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "opacity",
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-17eq2xx-band-in",
+      "target": "div.band",
+      "durationMs": 320,
+      "delayMs": 0,
+      "endTimeMs": 320,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "svelte-17eq2xx-band-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out) 1",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 320,
+  "seekFrames": 12,
+  "seekObserved": {
+    "screen": "T-02",
+    "connection": "online",
+    "band": "back",
+    "loops": [
+      "word::before svelte-14mqhh7-hum"
+    ]
+  },
+  "subject": {
+    "selector": "main.scene:not([data-screen=\"T-16\"])",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-power-down",
+        "target": "main.scene",
+        "durationMs": 240,
+        "delayMs": 0,
+        "endTimeMs": 240,
+        "easing": "cubic-bezier(0.7, 0, 0.84, 0)",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "opacity",
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) backwards",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-17eq2xx-band-in",
+        "target": "div.band",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "svelte-17eq2xx-band-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out) 1",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "observed": {
+      "screen": "T-02",
+      "connection": "online",
+      "band": "back",
+      "loops": [
+        "word::before svelte-14mqhh7-hum"
+      ]
+    },
+    "droppedFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 1
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 33.3,
+      "min": 33.3,
+      "max": 33.3
+    },
+    "frameIntervalP95Ms": {
+      "median": 33.4,
+      "min": 33.4,
+      "max": 33.4
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 6,
+    "observed": {
+      "screen": "T-02",
+      "connection": "online",
+      "band": "back",
+      "loops": []
+    }
+  },
+  "realtime": {
+    "realtime": {
+      "throttle": 6,
+      "throttleRatio": 5.4,
+      "stall": null,
+      "windowMs": 4500,
+      "sampledFrames": 177,
+      "screencastFrames": 168,
+      "droppedFrames": 12,
+      "rafIntervals": 176,
+      "overlap": {
+        "frames": 0,
+        "eachFrames": 0,
+        "avoidFrames": 0,
+        "worstPx": 0,
+        "first": []
+      },
+      "hiddenOverlap": 0,
+      "minGapPx": null,
+      "blankFrames": 0,
+      "firstFrameMs": {
+        "worst": 91,
+        "each": [
+          {
+            "id": "#1",
+            "ms": 91
+          }
+        ]
+      },
+      "travelPx": {
+        "max": 0,
+        "each": [
+          {
+            "id": "#1",
+            "px": 0
+          }
+        ]
+      },
+      "line": "realtime 6×        overlap 0 frames · min gap — px · blank 0 · dropped 12/176 · first frame +91 ms",
+      "gif": {
+        "frames": 56,
+        "merged": 56,
+        "halved": true
+      }
+    }
+  },
+  "timingsMs": {
+    "seekMs": 9056,
+    "encodeMs": 1782,
+    "liveMs": 19582,
+    "reducedMs": 6581,
+    "reducedEncodeMs": 550,
+    "realtimeMs": 10847,
+    "realtimeEncodeMs": 10067
+  },
+  "files": {
+    "clip.gif": 367415,
+    "clip-slow4x.gif": 367415,
+    "filmstrip.png": 291717,
+    "filmstrip-reduced.png": 130397,
+    "realtime.gif": 1526810,
+    "filmstrip-realtime.png": 356640
+  }
+}
