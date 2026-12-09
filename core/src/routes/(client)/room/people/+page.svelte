@@ -101,6 +101,14 @@
 	.people :global(.setcard > [data-person]) {
 		border-top: 0;
 	}
+	/* AT-10 (#4235): the label's track never grows past the row and the chip's name wraps, so a long name stays whole
+	   and clear of the chevron (it ran under it at 320). Never cut: a cut name reads as someone else. */
+	.people :global([data-person] .tx) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.people :global([data-person] .chip .name) {
+		white-space: normal;
+	}
 	/* The prototype's `.empty`: a sunken card with a hairline, its heading at the title size. */
 	.empty {
 		display: grid;

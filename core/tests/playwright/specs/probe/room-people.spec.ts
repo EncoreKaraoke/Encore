@@ -118,6 +118,12 @@ test.describe('previewed', () => {
 		await expect(rowOf(sam, 'Sam (you)')).toBeInViewport();
 		await expect(rowOf(sam, 'Anne-Marie')).toBeVisible();
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		// #4235: the chip wraps the whole name and stays clear of the chevron (it ran under it), never cut to "…".
+		const row = rowOf(sam, 'Anne-Marie');
+		const chip = (await row.locator('.chip').boundingBox())!;
+		const chev = (await row.locator('.end').boundingBox())!;
+		expect(chip.x + chip.width).toBeLessThanOrEqual(chev.x);
+		expect(await row.locator('.chip .name').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 	});
 
 	// The PR's frames: PEOPLE_SHOTS=<dir> writes them; any other run skips this.
