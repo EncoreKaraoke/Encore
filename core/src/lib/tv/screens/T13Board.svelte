@@ -90,18 +90,24 @@
 	// The fill depends on the stage's turn, its playhead and a clock jump only, never on the derived card, so a line
 	// update leaves it.
 	let fill = $state<HTMLElement>();
-	const fillKey = $derived(fillKeyOf(tv));
+	// The last key, so a re-anchor in step keeps it (#4375).
+	let fillWas: string | null = null;
+	const fillKey = $derived.by(() => {
+		fillWas = fillKeyOf(tv, fillWas);
+		return fillWas;
+	});
 	$effect(() => {
 		void jump;
 		if (!fill || !fillKey) return;
-		const n = untrack(() => tv.now)!;
-		const { from, leftMs } = progressAt(follow.songSec(), n.durationSec);
+		// The clock reads `tv.now` too, so it is read untracked: tracked, every room update made the fill again (#4375).
+		const [n, at, playing] = untrack(() => [tv.now!, follow.songSec(), follow.playing] as const);
+		const { from, leftMs } = progressAt(at, n.durationSec);
 		const run = fill.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(1)' }], {
 			duration: leftMs,
 			easing: 'linear',
 			fill: 'forwards'
 		});
-		if (n.state !== 'playing' || !follow.playing) run.pause();
+		if (n.state !== 'playing' || !playing) run.pause();
 		return () => run.cancel();
 	});
 </script>

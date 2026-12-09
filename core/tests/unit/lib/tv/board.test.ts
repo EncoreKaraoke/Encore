@@ -61,3 +61,15 @@ test('the progress fill is made again only for the stage: a line or people updat
 	expect(fillKeyOf({ now: { ...s.now!, turnId: 'other' } })).not.toBe(key);
 	expect(fillKeyOf({ now: null })).toBeNull();
 });
+
+test("#4375: playing, a TV's position report re-anchors the playhead in step and keeps the key; a 300 ms move doesn't", () => {
+	const s = tvAt('theo');
+	const n = { ...s.now!, state: 'playing' as const, positionSec: 10, positionAt: '2026-12-09T10:00:00.000Z' };
+	const key = fillKeyOf({ now: n });
+	// 4 s on, the same place in the song, 40 ms off by the report's own timing.
+	const again = { ...n, positionSec: 14.04, positionAt: '2026-12-09T10:00:04.000Z' };
+	expect(fillKeyOf({ now: again }, key)).toBe(key);
+	expect(fillKeyOf({ now: { ...n, positionSec: 14.3, positionAt: again.positionAt } }, key)).not.toBe(key);
+	// Paused, the key is the playhead as sent.
+	expect(fillKeyOf({ now: { ...again, state: 'paused' } }, key)).not.toBe(key);
+});
