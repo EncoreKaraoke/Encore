@@ -845,6 +845,9 @@ const TV_KNOWN: Record<string, string> = {
 	'T-13 Crowd': "#4218: a line row's song under 3 em leaves the row; the prototype wraps it under the duet chip",
 	// The two-line duet sign leaves no room for the Then row at 1.0 by the spec's own sizes, so it folds (fitCol).
 	'T-03 Duet 2': "EncoreUI-Assets#15 the long-name duet's height check",
+	// #4458's ruling: a room notice that repeats the host chip (host, a lock it lists) leaves Who's here; the
+	// prototype's #T-02/notice still draws them. t02-lobby.spec.ts pins the app's side.
+	'T-02 Room notices': "#4458: a notice the host chip already says leaves Who's here; the prototype draws it",
 	// At theo the people carry C-10's join times (Ruth 20:58), which the TV prototype's Who's here order disagrees with.
 	'T-02 Up for grabs (empty)': "EncoreUI-Assets#10 theo's join times",
 	'T-02 Open duet': 'EncoreUI-Assets#10',
