@@ -111,20 +111,22 @@ function awaitStart(deps: HubDeps): void {
 	const { currentEntryId: id, isPlaying, startedId } = state.playback;
 	if (!id || startedId === id) return void awaiting.delete(state);
 	if (!isPlaying || awaiting.get(state)?.id === id) return;
-	if (deps.tvConnected?.() === false) return confirmStart(deps, id);
+	if (deps.tvConnected?.() === false) return void confirmStart(deps, id);
 	const n = ++stage.awaitCount;
 	awaiting.set(state, { id, n });
 	setTimeout(() => awaiting.get(state)?.n === n && confirmStart(deps, id), START_CONFIRM_MS);
 }
 
-/** The song `id` really started (the TV played it, or the fallback ran out): phones may now say "You're up". */
-function confirmStart(deps: HubDeps, id: string): void {
+/** The song `id` really started (the TV played it, or the fallback ran out): phones may now say "You're up". True
+ *  if the room was told. */
+function confirmStart(deps: HubDeps, id: string): boolean {
 	const { state } = deps;
 	awaiting.delete(state);
 	const p = state.playback;
-	if (p.currentEntryId !== id || !p.isPlaying || p.startedId === id) return;
+	if (p.currentEntryId !== id || !p.isPlaying || p.startedId === id) return false;
 	state.setPlayback({ startedId: id });
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	return true;
 }
 
 /** Flip to `playing`, stamp the singer sang, THEN re-derive ordering: least-recently-sung reads the
@@ -639,9 +641,11 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	// it really stopped, and a resume starts there (#3586). Once per pause, so it is no stream.
 	if (t.paused && t.entryId && !state.playback.isPlaying && Math.abs(state.playback.positionSec - held) > HELD_SEC)
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
-	// Past 0, not at it: a dead file's element can report 0 without ever playing.
-	if (t.playing && t.entryId && t.positionSec > 0) confirmStart(deps, t.entryId);
-	if (t.playing && t.entryId) reanchor(deps, t.entryId, t.positionSec);
+	if (!t.playing || !t.entryId) return;
+	const moved = reanchor(deps, t.entryId, t.positionSec);
+	// Past 0, not at it: a dead file's element can report 0 without ever playing. One broadcast tells both.
+	const confirmed = t.positionSec > 0 && confirmStart(deps, t.entryId);
+	if (moved && !confirmed) deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 }
 
 /** #3586: where each room's TV playhead was last told to it, and when. */
@@ -650,16 +654,22 @@ const { anchors } = stage;
 const REANCHOR_EVERY_MS = 1_000;
 
 /** A TV that started late after a resume, or stalled, is off what the phones were told by more than REANCHOR_SEC:
- *  the room hears its playhead again, and the phones' diffs (`drifted`) re-anchor on it. A song's first report only
- *  sets the anchor; its start already told the room. */
-function reanchor(deps: HubDeps, entryId: string, sec: number): void {
+ *  the room hears its playhead again, and the phones' diffs (`drifted`) re-anchor on it. A song's first report past 0
+ *  moves the playhead itself: its start told the room the song ran from the play, but the TV's audio starts a beat
+ *  later, under any drift the diffs pass on, so every copy and phone ran that beat early (#4226). */
+function reanchor(deps: HubDeps, entryId: string, sec: number): boolean {
 	const at = nowMs(deps);
 	const was = anchors.get(deps.state);
-	if (was && was.entryId === entryId) {
-		if (at - was.at < REANCHOR_EVERY_MS) return;
-		if (Math.abs(was.sec + (at - was.at) / 1000 - sec) <= REANCHOR_SEC) return;
-	}
+	const first = !was || was.entryId !== entryId;
+	if (!first) {
+		if (at - was.at < REANCHOR_EVERY_MS) return false;
+		if (Math.abs(was.sec + (at - was.at) / 1000 - sec) <= REANCHOR_SEC) return false;
+	} else if (sec <= 0 || !deps.state.playback.isPlaying) return false;
 	anchors.set(deps.state, { entryId, sec, at });
-	if (was && was.entryId === entryId)
-		deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
+	// A move of the playhead (`headRev`), so every diff passes it on, still running from the report (#4191).
+	if (first) {
+		deps.state.setPlayback({ positionSec: sec });
+		deps.state.setPosition(sec, at);
+	}
+	return true;
 }

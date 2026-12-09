@@ -238,6 +238,28 @@ test('#3586: a playing TV that falls 0.3 s off where its last report put it is t
 	expect(told()).toBe(base + 1);
 });
 
+test("#4226: a song's first report past 0 moves the room's playhead onto the TV's, in one broadcast, once", () => {
+	const { published, state, deps } = harness();
+	let now = 1_000_000;
+	deps.now = () => now;
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	const told = () => published.filter((e) => e.type === 'playback:state').length;
+	const base = told();
+	const moved = state.headRev;
+	handleTelemetry({ entryId: 'q1', positionSec: 0, playing: true }, deps); // a dead file's 0 moves nothing
+	expect([told(), state.headRev]).toEqual([base, moved]);
+	// The TV's audio started 90 ms after the play: 0.16 s in, 0.25 s after it.
+	now += 250;
+	handleTelemetry({ entryId: 'q1', positionSec: 0.16, playing: true }, deps);
+	expect(state.headRev).toBeGreaterThan(moved);
+	expect([state.playback.positionSec, state.positionAt]).toEqual([0.16, now]);
+	expect(told()).toBe(base + 1);
+	now += 1_000;
+	handleTelemetry({ entryId: 'q1', positionSec: 1.16, playing: true }, deps); // on time from the TV's anchor
+	expect(told()).toBe(base + 1);
+});
+
 test('#3586: where the TV really paused is told to the room once; a paused report at the held place is not', () => {
 	const { published, state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
