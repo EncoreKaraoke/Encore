@@ -32,9 +32,25 @@ export function anyOn(map: TvExtrasMap): boolean {
 	return (Object.keys(map) as TvExtraKey[]).some((k) => extraOn(map, k));
 }
 
-/** The extra to turn off next: the most recently enabled one still on, else any on. */
+/** D-48: the extras that draw in bursts (a flicker, a fade), not all the time they are on. A slow frame between bursts
+ *  is not theirs, and turning one off then saves nothing, so the guard blames one only while it draws. */
+const BURSTS: ReadonlySet<TvExtraKey> = new Set(['glow-flicker', 'phase-crossfade']);
+const drawingNow = new Map<TvExtraKey, number>();
+
+/** A burst extra starts drawing; the returned stop ends it (once). */
+export function drawing(key: TvExtraKey): () => void {
+	drawingNow.set(key, (drawingNow.get(key) ?? 0) + 1);
+	let done = false;
+	return () => {
+		if (done) return;
+		done = true;
+		drawingNow.set(key, drawingNow.get(key)! - 1);
+	};
+}
+
+/** The extra to turn off next: the most recently enabled one still on, else any on; a burst extra only while it draws. */
 export function nextOff(map: TvExtrasMap): TvExtraKey | null {
-	const on = (k: TvExtraKey) => extraOn(map, k);
+	const on = (k: TvExtraKey) => extraOn(map, k) && (!BURSTS.has(k) || (drawingNow.get(k) ?? 0) > 0);
 	return order.findLast(on) ?? (Object.keys(map) as TvExtraKey[]).find(on) ?? null;
 }
 
@@ -64,6 +80,7 @@ export function turnOff(key: TvExtraKey): void {
 /** Tests only: a fresh session. */
 export function resetExtrasGuard(): void {
 	off.clear();
+	drawingNow.clear();
 	order = [];
 	seen = {};
 }

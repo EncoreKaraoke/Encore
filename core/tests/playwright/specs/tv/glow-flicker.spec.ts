@@ -262,7 +262,9 @@ test('on, reduced motion: T-01 joined is lit and still, and no flicker code is f
 	}
 });
 
-test('TV-66: a slow frame on T-01 (0 rAF users) turns the extra off, and tells the server', async ({
+// D-48: a burst extra is blamed only while it draws. T-01's glow is lit and still here, so a slow frame is not the
+// flicker's (unit: frame-guard.test.ts), and the join that comes next still flickers.
+test('TV-66: a slow frame on T-01 between flickers leaves the extra on, and the next join flickers', async ({
 	browser,
 	world
 }) => {
@@ -286,13 +288,11 @@ test('TV-66: a slow frame on T-01 (0 rAF users) turns the extra off, and tells t
 					})
 				)
 		);
-		await expect
-			.poll(async () => (await sentOf(tv.page)).filter((f) => f.key === 'glow-flicker').length, { timeout: 5_000 })
-			.toBe(1);
+		await tv.page.waitForTimeout(1_000);
+		expect(await sentOf(tv.page)).toEqual([]);
 		await tv.load('doors', 'T-01/joined', ON);
 		await expect(tv.page.locator('.arriving')).toBeVisible();
-		await tv.page.waitForTimeout(500);
-		expect(await flickers(tv.page)).toEqual([]);
+		await expect.poll(async () => (await flickers(tv.page)).length).toBeGreaterThan(0);
 	} finally {
 		await tv.close();
 	}

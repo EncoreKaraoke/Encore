@@ -6,6 +6,7 @@
 import type { Attachment } from 'svelte/attachments';
 import { durations } from '$lib/design/tokens';
 import { loadExtra } from './extras-load';
+import { drawing } from './extras-guard.svelte';
 import { flourish } from './frame';
 
 type Flicker = (node: Element, pseudo?: string) => () => void;
@@ -33,10 +34,15 @@ export function glowFlicker(on: boolean, o: GlowFlickerOptions = {}): Attachment
 		let cancel: (() => void) | undefined;
 		let done: ReturnType<typeof setTimeout> | undefined;
 		let start: ReturnType<typeof setTimeout> | undefined;
+		// D-48: the frame guard blames the extra only while its flicker runs.
+		let stop: (() => void) | undefined;
+		let drawn: ReturnType<typeof setTimeout> | undefined;
 		const end = () => {
 			gone = true;
 			clearTimeout(done);
 			clearTimeout(start);
+			clearTimeout(drawn);
+			stop?.();
 			cancel?.();
 		};
 		if (o.slot) {
@@ -46,7 +52,13 @@ export function glowFlicker(on: boolean, o: GlowFlickerOptions = {}): Attachment
 		}
 		// Its own task, so the snapshot's render that brought the moment doesn't also start the animation.
 		void loadExtra<Flicker>('glow-flicker').then((f) => {
-			if (!gone && f) start = setTimeout(() => !gone && (cancel = f(node, o.pseudo)));
+			if (!gone && f)
+				start = setTimeout(() => {
+					if (gone) return;
+					cancel = f(node, o.pseudo);
+					stop = drawing('glow-flicker');
+					drawn = setTimeout(stop, durations['flicker-tv']);
+				});
 		});
 		return () => {
 			end();

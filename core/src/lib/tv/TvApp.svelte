@@ -333,9 +333,12 @@
 			if (at - from < SETTLE_MS) return;
 			frames.add(at, ms);
 			const v = frames.verdict();
-			const key = v && nextOff(untrack(() => tv?.extras ?? {}));
-			if (!v || !key) return;
+			if (!v) return;
+			// A verdict with no extra to blame (a burst extra between bursts) is spent too, so an old slow frame is
+			// never pinned on the next burst.
 			frames.clear();
+			const key = nextOff(untrack(() => tv?.extras ?? {}));
+			if (!key) return;
 			turnOff(key);
 			send({ type: 'tv:extra-off', key, ...v });
 		});
