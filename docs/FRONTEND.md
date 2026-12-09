@@ -3493,7 +3493,8 @@ the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
 - **Layout:** two columns, .7fr / 1.6fr, from y 120 under the corner QR. Left, the sound ring (120, a 3 px
   `accent.add` ring, no glow), the title and the ask; right, a dashed box with the kicker, a current lyric sample at
   48 px with its first words sung (`LyricRow`, static), a dim one at 32 and the smallest sentence at 24. The samples
-  are `tv.t08.sample`, party.js's first two lines.
+  are `tv.t08.sample`, party.js's first two lines. At 1.3 the box is never narrower than its own lines (the kicker on
+  one line, the rows inside its 19 px padding); the left column takes what is left and wraps (#4444).
 - **The tone (TV-35):** TvApp plays it on entering T-08, and again for a `tv:chime` while T-08 shows (a second test).
   `tone.ts` renders the chime's two bells once on an `OfflineAudioContext` and plays the buffer through `audioClock`'s
   context with one `AudioBufferSourceNode`; no `<audio>`. A context that won't resume reports `tv:audio` blocked, so
