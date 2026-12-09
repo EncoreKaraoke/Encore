@@ -119,7 +119,17 @@ test('T-08 tone (TV-35): played by an AudioBufferSourceNode on entry, no <audio>
 		expect(s.audios).toBe(0);
 		expect(await tv.page.locator('audio').count()).toBe(0);
 
-		// While it plays: the pulse is the one animation, on the ring, transform and opacity only, within the row.
+		// While it plays: the pulse is the one animation, on the ring, transform and opacity only, within the row. The
+		// scene's own flicker-on (TvApp, #4145) is the scene in, a transient counted apart; it ends first (#4239).
+		await tv.page.evaluate(() =>
+			Promise.all(
+				document
+					.querySelector('main.scene')!
+					.getAnimations()
+					.map((a) => a.finished)
+			)
+		);
+		await expect(ring(tv.page)).toHaveAttribute('data-tone', 'on');
 		const anims = await tv.page.evaluate(() =>
 			document.getAnimations().map((a) => {
 				const fx = a.effect as KeyframeEffect;
