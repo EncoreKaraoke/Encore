@@ -116,10 +116,12 @@
 		if (!following || !own) return;
 		return untrack(() => onFrame(() => void (own.take() && copyRev++), { fps: 10 }));
 	});
+	// The player holds the room's song; a stage powering down after a skip (#4149) keeps its own song's playhead.
+	const heard = () => (audio && audio.player.turnId() === (tv.now?.turnId ?? null) ? audio : null);
 	const clock: SongClock = {
-		songSec: () => (audio ? audio.clock.songSec() : roomClock.songSec()),
+		songSec: () => heard()?.clock.songSec() ?? roomClock.songSec(),
 		get playing() {
-			return audio ? audio.clock.playing : roomClock.playing;
+			return heard()?.clock.playing ?? roomClock.playing;
 		}
 	};
 	// TV-22: once the page knows core's time (a pong moved the offset), the song goes back to the room's playhead.

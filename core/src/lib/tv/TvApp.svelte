@@ -19,7 +19,7 @@
 	import { tvEnv, type TvShell } from './env';
 	import { markReady, probe, tvDebug, tvHints, watchSocket } from './debug';
 	import { pauseWhileHidden } from './lifecycle';
-	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
+	import { TvStore, TvViews, type TvFirstPaint } from './tv-store.svelte';
 	import { provideTvViews } from './views';
 	import { OFFLINE_SCREEN_MS, quietToReload, screenOf } from './screen-of';
 	import { version } from '$app/environment';
@@ -60,9 +60,10 @@
 	// svelte-ignore state_referenced_locally
 	const store = new TvStore(first);
 	const tv = $derived(store.tv);
-	// #3840: notices, host, next up and people, derived once here for every screen.
+	// #3840: notices, host, next up and people, derived once here. The bands read the room's now; the screens read
+	// the snapshot they draw, so one powering down keeps its own next up and people (#4149).
 	const views = store.views;
-	provideTvViews(views);
+	provideTvViews(new TvViews(() => view));
 	let shell = $state<TvShell | undefined>(undefined);
 
 	// D-48 `phase-crossfade` (TV-52): the 8 s two-layer form in place of the 320 ms veil, imported only while it is on
