@@ -5,7 +5,7 @@
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 #
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
-# core-component (the gallery's QA-08 / QA-09 checks in 4 shards, which 05 §4.8 requires on PRs), plus core-parity
+# core-component (the gallery's QA-08 / QA-09 checks in 5 shards, which 05 §4.8 requires on PRs), plus core-parity
 # when it touches what renders (the `parity` filter below, 05 §4.9), core-fuzz (the fixed fuzz seeds and the behaviour
 # suites, 05 §4.3) when it touches what they drive (`flow`), core-tv (the TV's text fit in 3 shards) on `flow` or
 # `tvperf`, and tv-perf (the TV's timing traces, ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf`
@@ -52,8 +52,13 @@ jobs:
       # A push to main always runs everything.
       core: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.core }}
       # core-component's PR trigger (#4039): `core` less what no component spec reads. An exclusion list, so a path
-      # nobody listed still runs it. Server code stays in: 7 specs start a real core through world/fixtures.
+      # nobody listed still runs it. Server code stays in for shard 5, whose 7 specs open real app routes (#4045).
       component: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.component }}
+      # Which core-component shards a PR runs (#4045): all five, or only shard 5 when the PR changes nothing but
+      # server-only code (`component_client` is `component` less it). Shards 1-4's 21 specs load gallery frames only.
+      component_shards: >-
+        ${{ (github.event_name != 'pull_request' || steps.filter.outputs.component_client == 'true') && '[1,2,3,4,5]'
+        || '[5]' }}
       # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare, or the harness that judges it. A
       # server-only change is caught on the main push instead, as probes and gate:measured are.
       parity: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.parity }}
@@ -92,6 +97,31 @@ jobs:
               - '!docker/worker.Dockerfile'
               - '!docker/compose*.yaml'
               - '!docker/.env.example'
+            # `component` less server-only code, which only shard 5's app routes run (#4045). Still an exclusion
+            # list: a new client path runs every shard without anyone listing it.
+            component_client:
+              - '**'
+              - '!worker/**'
+              - '!.github/workflows/ci-worker.yml'
+              - '!.github/workflows/nightly.yml'
+              - '!.github/workflows/ml.yml'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!core/tests/unit/**'
+              - '!core/tests/playwright/specs/**'
+              - '!docker/worker.Dockerfile'
+              - '!docker/compose*.yaml'
+              - '!docker/.env.example'
+              - '!core/src/lib/server/**'
+              - '!core/src/hooks.server.ts'
+              - '!core/src/routes/api/**'
+              - '!core/src/routes/media/**'
+              - '!core/src/routes/**/+server.ts'
+              - '!core/src/routes/**/+page.server.ts'
+              - '!core/src/routes/**/+layout.server.ts'
+              - '!core/server.ts'
+              - '!core/drizzle/**'
+              - '!core/tsconfig.server.json'
             parity:
               - 'core/src/routes/**'
               - 'core/src/lib/components/**'
@@ -261,9 +291,10 @@ jobs:
 
   # The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09), as its own check.
   # Sharded: 349 gallery tests on one worker (each spec boots its own `vite dev`) outgrew 20 minutes. One worker per
-  # shard still, each on its own runner, so no two dev servers share a .svelte-kit output.
+  # shard still, each on its own runner, so no two dev servers share a .svelte-kit output. Shard 5 is the 7 specs
+  # that open app routes; a server-only PR runs it alone (#4045).
   core-component:
-    name: core-component (${{ matrix.shard }}/4)
+    name: core-component (${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.component == 'true'
     runs-on: ubuntu-latest
@@ -271,7 +302,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.outputs.component_shards) }}
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
