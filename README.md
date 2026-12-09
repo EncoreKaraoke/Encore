@@ -21,7 +21,7 @@ frames are generated rather than committed, so regenerate them locally when you 
 
 ## Quickstart
 
-**Docker:**
+**Docker** (with the Compose v2 plugin: `docker compose version` must answer):
 
 ```bash
 cp docker/.env.example docker/.env     # optional: every setting in it has a working default
@@ -77,6 +77,12 @@ worker decodes through.
 > happily and then leaves it at `queued` **forever**, because stem separation happens in the worker —
 > a separate process. There is no error on screen; the song just never processes. This is the single most
 > common first-run surprise.
+
+**Your own songs** go in `library/` inside the media folder: `.encore/media/library/` under `dev.sh` and
+compose, `core/media/library/` for a bare `bun run start`. Core takes `mp3`, `m4a`, `flac`, `wav`, `opus`,
+`webm` and `mp4` files placed directly in it (subfolders are not scanned), and watches the folder, so a new
+file shows up in search with no restart. A song there is picked and made into karaoke like a YouTube one,
+with no download, which makes it the way to a first song on a box where YouTube refuses.
 
 **Local dev (Bun ≥ 1.4.3).** The TypeScript project lives in `core/`, with its own `package.json`:
 
@@ -345,6 +351,7 @@ one of them.
 | `S3_BUCKET`                                  | unset                                 | `MEDIA_STORE=object` only: the bucket. Core sends it, with `S3_ENDPOINT`, `S3_REGION` and `S3_PREFIX`, to every worker at handshake, never a key                                                                                                                                                                                                                                                                                                                                                    |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_PREFIX`      | AWS, unset, none                      | `MEDIA_STORE=object` only: the S3-compatible server's URL (unset = AWS), its region, and a key prefix (`encore` stores `audio/x.flac` as `encore/audio/x.flac`)                                                                                                                                                                                                                                                                                                                                     |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`   | unset                                 | `MEDIA_STORE=object` only: a key scoped to the bucket, set on core AND on each worker (the same names in both). Both or neither: unset falls back to `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` (a worker: boto3's own chain). Never logged                                                                                                                                                                                                                                                        |
+| `S3_SESSION_TOKEN`, `AWS_SESSION_TOKEN`      | unset                                 | `MEDIA_STORE=object` only: the session token temporary credentials (STS, SSO, an assumed role) need beside the key pair, on core and on each worker. Never logged |
 | `ENCORE_SONG_INTRO_MS`                       | seeds `2500`                          | song-intro card duration, seeded into the room on **first boot only** (`0` seeds it off, for a pure gapless hard-cut). `INTERSTITIAL_MS` is still read as a deprecated alias. Both the duration and the on/off toggle live in the room's `/settings` afterwards                                                                                                                                                                                                                                           |
 | `ENCORE_LYRICS_BACKFILL`                     | on                                    | set `0` to skip the boot-time lyrics backfill for already-processed songs                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `ENCORE_VOCALS_BACKFILL`                     | on                                    | set `0` to skip the boot-time guiding-track (vocals stem) backfill                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -384,7 +391,7 @@ Everything else is an **override**, with a default that suits one worker beside 
 - **Device** — `ENCORE_DEVICE` (unset = CUDA, then an Intel GPU (`xpu`), then Apple MPS, then CPU, as torch finds them; otherwise a
   torch device string such as `cuda:1` or `xpu`), `ENCORE_SEPARATOR_BACKEND` (`torch` or `mlx`; unset picks
   `mlx` on Apple Silicon when `demucs-mlx` is installed)
-- **Separation** — `ENCORE_FLAC_LEVEL` (`8`), `ENCORE_ZOO_MODEL_DIR` (where the `audio-separator` zoo
+- **Separation** — `ENCORE_FLAC_LEVEL` (`5`), `ENCORE_ZOO_MODEL_DIR` (where the `audio-separator` zoo
   caches its 100–400 MB checkpoints; defaults to `$XDG_CACHE_HOME/encore-worker/separator-models`, which the
   Docker image keeps on a named volume), `ENCORE_PUBLISH_STEM_FORMAT` (`flac`; a fallback only, since core
   announces the real value at handshake)
@@ -394,7 +401,11 @@ Everything else is an **override**, with a default that suits one worker beside 
   (the two lyrics providers, both self-hostable), `ENCORE_HTTPS_PROXY` (for those lookups; unset falls back
   to the standard proxy variables), `ENCORE_OFFLINE` (`1` skips the providers instead of paying their
   timeout per song; captions and Whisper still work, if Whisper's model is already cached), `ENCORE_ANNOTATE` (`1`; `0`, `false`, `no` or `off`
-  turns off MusicBrainz lookups, and any other value leaves them on)
+  turns off MusicBrainz lookups, and any other value leaves them on), `HF_TOKEN` (a Hugging Face read token
+  for the gated pyannote diarizer, which tells a duet's voices apart; accept the model's terms on
+  huggingface.co with that account first. Unset = diarization off, and the boot log says so)
+- **Music videos** — `ENCORE_SAVE_MUSIC_VIDEOS` (`1` keeps each song's music video, muted, from its first
+  separation, for the TV's backdrop: about 13 MB at 480p. Check you're allowed to keep them)
 - **Jobs** — `ENCORE_DBOS_DB` (`encore-worker.sqlite`; the durable job state, per box, never shared),
   `ENCORE_JOB_CEILING_SEC` (`21600`; the backstop for a job nothing else can stop),
   `ENCORE_KEEPALIVE_SEC` (`10`; must stay well under core's 30 s progress lease)

@@ -128,6 +128,11 @@ if [ "${1:-}" = "compose" ]; then
 		set -- --profile stems "$@"
 	fi
 	command -v docker >/dev/null 2>&1 || { echo "dev.sh compose: no docker on PATH" >&2; exit 127; }
+	# Without the plugin, `docker compose` prints docker's whole help page, which names nothing missing (#4259).
+	docker compose version >/dev/null 2>&1 || {
+		echo "dev.sh compose: docker has no 'compose' command; install the Docker Compose v2 plugin (docker-compose-plugin)" >&2
+		exit 127
+	}
 	# The shell's value, else docker/.env's, else empty.
 	env_or_file() {
 		local v="${!1:-}"

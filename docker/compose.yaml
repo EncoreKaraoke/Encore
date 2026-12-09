@@ -80,8 +80,8 @@ services:
       # Unset above, core makes a token here on first boot and the worker reads it (worker-auth volume).
       - ENCORE_WORKER_TOKEN_FILE=/app/auth/worker-token
       # Passed through when set, and left unset otherwise. A value exported in the shell that runs compose
-      # WINS over docker/.env and is forwarded too (an AWS_* key on a dev box, say). Core-only: the Spotify
-      # and S3/AWS credentials never reach the worker. In-container paths are pinned above, not here.
+      # WINS over docker/.env and is forwarded too (an AWS_* key on a dev box, say). The Spotify credentials
+      # never reach the worker; the S3/AWS keys reach it only through its own list below. In-container paths are pinned above, not here.
       # core/tests/unit/server/container-layout.test.ts fails when core reads a setting this list misses,
       # or when this list names one core never reads.
       - ENCORE_ADMIN_TOKEN
@@ -190,6 +190,8 @@ services:
       - AWS_ACCESS_KEY_ID
       - AWS_SECRET_ACCESS_KEY
       - AWS_SESSION_TOKEN
+      # Read by huggingface_hub itself: unlocks the gated pyannote diarizer the boot log asks for (#4253).
+      - HF_TOKEN
     volumes:
       # The SAME host path core mounts, or core serves a ref to a file this worker never wrote. The refs
       # themselves are computed by artifacts/keys.py, mirrored from core's paths.ts.
