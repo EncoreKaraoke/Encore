@@ -14,7 +14,7 @@ import { startFakeWorker } from '../../world/workers';
 import type { Phase } from '$lib/contract/state';
 import { en } from '$lib/copy/en';
 import { splitDots } from '$lib/copy/sep';
-import { t as tvEn } from '$lib/copy/en-tv';
+import { t as tvEn } from '$lib/copy/en-tv-screens';
 
 const QUICK = { timeout: 5_000 };
 const VIEWPORTS = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };

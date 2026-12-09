@@ -1,7 +1,7 @@
 // T-11 So far (§5, §9): the three cards from the server's recap (D-17), never counted on the TV. Pure.
 import type { PersonView } from '$lib/party/types';
 import type { RecapSong, RecapTotals, TvSnapshot } from '$lib/contract';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 import { personIn } from '../person';
 
 export interface SoFar {

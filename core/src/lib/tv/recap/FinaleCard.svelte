@@ -4,7 +4,7 @@
   the cheer colour for the loudest moment, the late colour for the duet, a hairline for the rest. The firsts show the
   chips that fit, then "+ n more" (`fitRow`, once per change). -->
 <script lang="ts">
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import TvChip from '../chips/TvChip.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import { fitRow, watchFit } from '../fit';

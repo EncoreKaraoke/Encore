@@ -21,43 +21,24 @@ export const debugOn = (search: string): boolean => {
 	return q.get('shell') === 'android' && q.get('debug') === '1';
 };
 
-const CATEGORIES: readonly string[] = ['interactive', 'balanced', 'playback'];
-const num = (q: URLSearchParams, key: string): number | null => {
-	const raw = q.get(key)?.trim() ?? '';
-	const n = raw === '' ? Number.NaN : Number(raw);
-	return Number.isFinite(n) ? n : null;
-};
-const oneOf = (n: number | null, values: readonly number[]) => (n !== null && values.includes(n) ? n : undefined);
-const within = (n: number | null, lo: number, hi: number, whole = false) =>
-	n !== null && n >= lo && n <= hi && (!whole || Number.isInteger(n)) ? n : undefined;
-
-/** Each `dbg.*` param checked against #2204's range; an invalid one is ignored, never clamped into something else. */
-export function parseHints(search: string): DebugHints {
-	if (!debugOn(search)) return {};
-	const q = new URLSearchParams(search);
-	const latency = q.get('dbg.latencyHint')?.trim() ?? '';
-	const motion = q.get('dbg.reduceMotion');
-	const hints: DebugHints = {
-		latencyHint: CATEGORIES.includes(latency)
-			? (latency as AudioContextLatencyCategory)
-			: within(num(q, 'dbg.latencyHint'), 0.01, 0.5),
-		vizFps: oneOf(num(q, 'dbg.vizFps'), [0, 15, 30, 60]),
-		vizScale: oneOf(num(q, 'dbg.vizScale'), [0.5, 0.75, 1]),
-		reduceMotion: motion === '1' ? true : motion === '0' ? false : undefined,
-		uiHz: within(num(q, 'dbg.uiHz'), 1, 10, true),
-		reactionsCap: within(num(q, 'dbg.reactionsCap'), 0, 20, true)
-	};
-	for (const k of Object.keys(hints) as (keyof DebugHints)[]) if (hints[k] === undefined) delete hints[k];
-	return hints;
-}
-
-let read: { on: boolean; hints: DebugHints } | null = null;
-const env = (search: () => string) => (read ??= { on: debugOn(search()), hints: Object.freeze(parseHints(search())) });
 const pageSearch = () => globalThis.location?.search ?? '';
+let on: boolean | null = null;
+let hints: Readonly<DebugHints> = Object.freeze({});
+let hintsRead = false;
 
 /** Read once, at load: later changes to the URL don't move them. */
-export const tvDebug = (search: () => string = pageSearch): boolean => env(search).on;
-export const tvHints = (search: () => string = pageSearch): Readonly<DebugHints> => env(search).hints;
+export const tvDebug = (search: () => string = pageSearch): boolean => (on ??= debugOn(search()));
+/** `{}` until `loadHints`, and with debug off. */
+export const tvHints = (): Readonly<DebugHints> => hints;
+
+/** With debug on, parses the hints (`extras/debug-snapshot/hints.ts`); `/tv`'s +page.ts awaits it before TvApp mounts. */
+export async function loadHints(search: () => string = pageSearch): Promise<void> {
+	if (hintsRead || !debugOn(search())) return;
+	hintsRead = true;
+	// A chunk that fails to load leaves the hints empty: the page as without debug, never an error page.
+	const m = await import('./extras/debug-snapshot/hints').catch(() => null);
+	if (m) hints = Object.freeze(m.parseHints(search()));
+}
 
 /** The page's own counts, monotonic, for the snapshot; the shell computes rates from them. */
 export const probe = {

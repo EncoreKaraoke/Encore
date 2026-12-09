@@ -1,7 +1,8 @@
 // #2204: the TV debug contract for the Android shell. Only `?shell=android&debug=1` turns it on; every `dbg.*` hint is
 // read against its range and dropped when out of it; the snapshot is small, plain and holds only the page's numbers.
 import { expect, spyOn, test } from 'bun:test';
-import { debugOn, markReady, parseHints, probe, READY_MARK, watchSocket } from '$lib/tv/debug';
+import { debugOn, loadHints, markReady, probe, READY_MARK, tvHints, watchSocket } from '$lib/tv/debug';
+import { parseHints } from '$lib/tv/extras/debug-snapshot/hints';
 import { driftMax, installDebug, snapshot, stateOf, type SnapshotDeps } from '$lib/tv/extras/debug-snapshot/snapshot';
 import { groupSize, IN_FLIGHT_MAX } from '$lib/tv/extras/dense-cheers/fountain';
 
@@ -44,6 +45,14 @@ test('a hint out of range, or not a number, is ignored, never clamped into anoth
 test("dbg.reduceMotion takes only '0' or '1', never an object's own or inherited key", () => {
 	for (const v of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'true', ''])
 		expect(parseHints(`${ON}&dbg.reduceMotion=${v}`)).toEqual({});
+});
+
+test('the hints are empty until loadHints reads them, once; a later URL does not move them', async () => {
+	expect(tvHints()).toEqual({});
+	await loadHints(() => `${ON}&dbg.uiHz=2`);
+	expect(tvHints()).toEqual({ uiHz: 2 });
+	await loadHints(() => `${ON}&dbg.uiHz=5`);
+	expect(tvHints()).toEqual({ uiHz: 2 });
 });
 
 test('encore:ready is marked once, in one frame, however often the screen settles', () => {

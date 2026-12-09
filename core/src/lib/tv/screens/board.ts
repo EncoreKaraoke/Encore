@@ -1,7 +1,7 @@
 // T-13 Up next board (screens/tv/T-13): what the board shows, from the snapshot. Pure, so unit-tested.
 import type { TvSnapshot } from '$lib/contract';
 import type { PersonView } from '$lib/party/types';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 import { personIn } from '../person';
 
 export interface BoardNow {

@@ -1,7 +1,7 @@
 // T-05 Song being made (screens/tv/T-05 §5, §9): what the screen says, from the `making` payload. Pure, so every
 // state is unit-tested; T05Making renders it.
 import type { JobType, TvMaking, TvSnapshot } from '$lib/contract';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 import { OVERDUE_LABEL } from '$lib/phrasing/process-phrasing';
 
 const ORDER: readonly JobType[] = ['fetch', 'stems', 'align'];

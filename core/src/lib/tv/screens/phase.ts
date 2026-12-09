@@ -1,6 +1,6 @@
 // T-09 Phase change (§4, §5, §9): the card for the phase the room just changed to, from the TV snapshot alone. Pure.
 import type { Phase, TvSnapshot } from '$lib/contract';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 
 export interface PhaseCard {
 	word: string;

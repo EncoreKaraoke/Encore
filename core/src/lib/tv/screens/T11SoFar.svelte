@@ -4,7 +4,7 @@
   corner QR and the host chip sit in the frame's corners. Nothing here takes focus (section 6). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import TvChip from '../chips/TvChip.svelte';

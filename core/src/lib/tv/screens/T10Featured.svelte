@@ -5,7 +5,7 @@
   from the end, one always kept. Nothing here takes focus (section 6). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import TvQr from '../qr/TvQr.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import HostChip from '../notices/HostChip.svelte';

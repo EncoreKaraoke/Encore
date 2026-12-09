@@ -15,7 +15,7 @@ import { openBrowseFromHome, readySong } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { soundOn } from '../../world/tv-room';
 import { en } from '$lib/copy/en';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';

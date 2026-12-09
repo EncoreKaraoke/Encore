@@ -24,6 +24,7 @@ const tvFiles = [
 		.map((f) => `src/lib/tv/${f.replaceAll('\\', '/')}`),
 	// AR-37: the TV copy catalogue and the formatter it imports are TV sources too.
 	'src/lib/copy/en-tv.ts',
+	'src/lib/copy/en-tv-screens.ts',
 	'src/lib/copy/format.ts',
 	'src/lib/copy/keys.ts'
 ];

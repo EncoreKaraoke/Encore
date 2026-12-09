@@ -9,7 +9,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { playheadClock } from './t04';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvQr from '../qr/TvQr.svelte';

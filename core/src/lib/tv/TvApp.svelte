@@ -26,11 +26,8 @@
 	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
-	import T09Phase from './screens/T09Phase.svelte';
-	import T10Featured from './screens/T10Featured.svelte';
 	import { isLazy, loadScreens, retryScreens, screens } from './screens-load.svelte';
 	import { audioClock } from './clock';
-	import { playTestTone } from './tone';
 	import { serverClock } from './server-clock.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import type { Relayed } from './stage/followClock';
@@ -227,7 +224,9 @@
 	let tone = $state(false);
 	let toneEnd: ReturnType<typeof setTimeout> | undefined;
 	async function ring(): Promise<void> {
-		const sec = await playTestTone(audioClock.context());
+		// The tone comes with T-08's chunk; until it's in, T-02 stands in for T-08 and nothing rings.
+		if (!(await loadScreens()) || !screens.in) return;
+		const sec = await screens.in.playTestTone(audioClock.context());
 		client?.send({ type: 'tv:audio', blocked: sec === null });
 		if (sec === null) return;
 		tone = true;
@@ -423,9 +422,9 @@
 			{:else if screen === 'T-08'}
 				{#if screens.in}<screens.in.T08Test tv={tv} tone={tone} />{/if}
 			{:else if screen === 'T-09'}
-				<T09Phase tv={tv} />
+				{#if screens.in}<screens.in.T09Phase tv={tv} />{/if}
 			{:else if screen === 'T-10'}
-				<T10Featured tv={tv} />
+				{#if screens.in}<screens.in.T10Featured tv={tv} />{/if}
 			{:else if screen === 'T-12'}
 				{#if screens.in}<screens.in.T12Finale tv={tv} />{/if}
 			{:else if screen === 'T-13'}

@@ -4,7 +4,7 @@
   role's screen. Nothing moves and nothing takes focus. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import { tvViews } from '../views';
 

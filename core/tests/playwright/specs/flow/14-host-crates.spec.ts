@@ -11,7 +11,7 @@ import type { World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { en } from '$lib/copy/en';
-import { t as tvEn } from '$lib/copy/en-tv';
+import { t as tvEn } from '$lib/copy/en-tv-screens';
 
 const SIZES = [
 	{ name: 'phone', width: 390, height: 844 },

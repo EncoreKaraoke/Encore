@@ -7,7 +7,7 @@
   shortcut: no `tv:drift` report to the server (the old TV's copies sent one); up when a screen's sync row needs it. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import { namesOf } from '../lobby/lobby';

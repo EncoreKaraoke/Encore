@@ -3177,7 +3177,8 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
 
 For the Android shell's debug builds (performance work on TV boxes). Everything below needs **both**
 `?shell=android` and `debug=1` (`tvDebug()`, `tv/debug.ts`); without them, `tvHints()` is empty and the page behaves,
-loads and times as before.
+loads and times as before. With them, `/tv`'s `+page.ts` loads the hints' parser (`extras/debug-snapshot/hints.ts`)
+before TvApp mounts.
 
 - **Snapshot:** `window.__encoreDebug = { version: 1, snapshot() }`, from `tv/extras/debug-snapshot/snapshot.ts`, a
   dynamic import (tv-bundle denies a static one), defined at mount and removed at unmount. `snapshot()` is plain JSON:
@@ -3509,9 +3510,10 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
     `tests/unit/lib/tv/behind.test.ts`.
 - **TV lazy screens (#3799):** the screens a night shows once or never (T-03, T-05, T-08, T-11, T-12, T-15, T-16),
-  and a second screen's roles the room's TV never shows (T-13, T-14; a role TV's first paint awaits the chunk, below),
-  are one chunk (`tv/lazy-screens.ts`; nine would be nine stylesheets in the head) that `tv/screens-load.svelte.ts`
-  loads with a dynamic `import()`, so the `/tv` boot path carries none of their JS. It is fetched before any of them
+  the lobby's hand-overs (T-09, T-10), and a second screen's roles the room's TV never shows (T-13, T-14; a role TV's
+  first paint awaits the chunk, below), are one chunk (`tv/lazy-screens.ts`; eleven would be eleven stylesheets in the
+  head) that `tv/screens-load.svelte.ts` loads with a dynamic `import()`, so the `/tv` boot path carries none of their
+  JS. Their words (`copy/en-tv-screens.ts`) and T-08's test tone come with them. It is fetched before any of them
   can show: while the lobby is up (the intro follows it) and two seconds after the first paint (so T-16 is in before a
   drop: an offline TV can't fetch it). A screen draws once the chunk is in; until then T-02 stands in for it, and
   `tv/screens-retry.ts` tries again after 2, 5 and 15 s, then reloads the page if the socket is up (the chunk went with
@@ -3523,7 +3525,7 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   (`config/tv-chunks.ts`'s `entryExtensionPlugin`), so the route's modules the screens share stay in the route's chunk
   instead of about 20 chunks of their own. `scripts/tv-bundle.mjs` lists a lazy screen's JS apart from the budget's
   total (its CSS, which SvelteKit links in the head, still counts), and fails a static import of one from the boot
-  path (the lobby's warm-up takes T-03 and T-11 from the chunk once it is in). Tests: `tests/unit/scripts/tv-bundle.test.ts`
+  path (the lobby's warm-up takes T-03, T-10 and T-11 from the chunk once it is in). Tests: `tests/unit/scripts/tv-bundle.test.ts`
   and `tests/unit/lib/tv/on-screen.test.ts` (the TV's settings default, a literal so the settings contract stays off
   `/tv`).
 - **TV extras (D-48, ENC-TVX-005):** the screen reads only its effective map, `TvSnapshot.extras` and each

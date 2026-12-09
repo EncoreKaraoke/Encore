@@ -4,7 +4,7 @@
   notices, band or host chip; nothing to focus. At font scale 1.3 the dim sample gives way first (§3). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import Sound from '$lib/components/enc/icons/Sound.svelte';
 	import TvQr from '../qr/TvQr.svelte';
 	import { joinShow } from '../on-screen';
