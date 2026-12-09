@@ -55,6 +55,23 @@ export function forgetNights(): void {
 	store.set(null);
 }
 
+/** What G-33's list follows: the newest tap while any save is on the way, else what the server answered (#4399).
+ *  `start` takes a tap and returns its ticket; only the newest ticket's `end` lets the answer show again. */
+export function keepIntent() {
+	let n = 0;
+	let wanted: boolean | null = null;
+	return {
+		start(keep: boolean): number {
+			wanted = keep;
+			return ++n;
+		},
+		end(mine: number): void {
+			if (mine === n) wanted = null;
+		},
+		shown: (answered: boolean): boolean => wanted ?? answered
+	};
+}
+
 /** G-33's switch: `PUT /api/me/nights/keep`, one at a time: each tap's PUT waits for the one before to settle, so the
  *  server ends on the last tap's value unless that one is refused. Keep off answered the list empty while the kept
  *  nights stayed, so Keep back on reads it again (#4018); Keep off leaves no nights, G-29's count included. Null when a

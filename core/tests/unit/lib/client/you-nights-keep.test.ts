@@ -2,7 +2,7 @@
 // on reads the list again; turning it off reads nothing; a refusal throws for C13's optimistic toggle to undo.
 import { afterEach, expect, test } from 'bun:test';
 import { get } from 'svelte/store';
-import { forgetNights, loadNights, nightsCount, nightsCountLabel, saveKeep } from '$lib/client/you/nights';
+import { forgetNights, keepIntent, loadNights, nightsCount, nightsCountLabel, saveKeep } from '$lib/client/you/nights';
 import type { MeNights } from '$lib/contract/nights';
 
 afterEach(() => forgetNights());
@@ -214,4 +214,41 @@ test('#4054: Leave forgets a refusal, so the next singer’s first tap reads not
 	await settle();
 	expect(s.sent.map((r) => r.key)).toEqual(['PUT /api/me/nights/keep', 'PUT /api/me/nights/keep']);
 	expect(await maya).toEqual(OFF);
+});
+
+// #4399: G-33's list follows the switch while a save is on the way, then the server's answer.
+test('keepIntent: with nothing in flight the list shows the answer', () => {
+	const intent = keepIntent();
+	expect(intent.shown(true)).toBe(true);
+	expect(intent.shown(false)).toBe(false);
+});
+
+test('keepIntent: off, on, off ending out of order shows the last tap until it ends, then the answer', () => {
+	const intent = keepIntent();
+	const a = intent.start(false);
+	const b = intent.start(true);
+	const c = intent.start(false);
+	intent.end(b);
+	expect(intent.shown(true)).toBe(false);
+	intent.end(a);
+	expect(intent.shown(true)).toBe(false);
+	intent.end(c);
+	expect(intent.shown(true)).toBe(true);
+});
+
+test("keepIntent: an earlier tap's early end leaves the newest tap shown", () => {
+	const intent = keepIntent();
+	const a = intent.start(true);
+	intent.start(false);
+	intent.end(a);
+	expect(intent.shown(true)).toBe(false);
+});
+
+test('keepIntent: a refused last tap shows the answered value', () => {
+	const intent = keepIntent();
+	const mine = intent.start(true);
+	expect(intent.shown(false)).toBe(true);
+	// The save throws; the page keeps the server's `keep` and ends the tap in its `finally`.
+	intent.end(mine);
+	expect(intent.shown(false)).toBe(false);
 });

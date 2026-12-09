@@ -16,7 +16,7 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
-	import { loadNights, saveKeep } from './nights';
+	import { keepIntent, loadNights, saveKeep } from './nights';
 	import NightRow from './NightRow.svelte';
 
 	const n = t.you.nights;
@@ -35,13 +35,14 @@
 
 	const online = $derived(party.connection === 'online');
 
-	/** The switch's value while a save is on the way: the list follows the switch at once, as the switch does (#4399). */
-	let wanted = $state<boolean | null>(null);
-	let saving = 0;
+	// The list follows the switch while a save is on the way (#4399); `intentRev` makes the plain helper reactive.
+	const intent = keepIntent();
+	let intentRev = $state(0);
+	const shownKeep = (answered: boolean) => (void intentRev, intent.shown(answered));
 	async function setKeep(keep: boolean): Promise<void> {
 		if (!data) return;
-		const mine = ++saving;
-		wanted = keep;
+		const mine = intent.start(keep);
+		intentRev++;
 		try {
 			const now = await saveKeep(party.me?.singerId, keep, data);
 			if (now) data = now;
@@ -51,7 +52,8 @@
 			if (truth) data = truth;
 			throw refused;
 		} finally {
-			if (mine === saving) wanted = null;
+			intent.end(mine);
+			intentRev++;
 		}
 	}
 
@@ -98,7 +100,7 @@
 						control={{ kind: 'toggle', checked: data.keep, onchange: setKeep }}
 					/>
 				</SettingsGroup>
-				{@const keep = wanted ?? data.keep}
+				{@const keep = shownKeep(data.keep)}
 				{#if keep && data.nights.length}
 					<ul class="rows" data-region="nights-list">
 						{#each data.nights as night (night.id)}
