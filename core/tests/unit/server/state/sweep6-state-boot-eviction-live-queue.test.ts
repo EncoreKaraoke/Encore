@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Media, QueueEntry, ServerEvent } from '$lib/contract';
 import { bootPasses } from '$lib/server/boot-passes';
+import { LocalMediaStore } from '$lib/server/media/store';
 import { migratedDb } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -61,6 +62,7 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
 		jobs: { supersedeForRerun: () => false } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
+		store: new LocalMediaStore(),
 		loudness: (() => null) as never,
 		queued: () => state.entries,
 		scanLocalLibrary: async () => {},
@@ -96,6 +98,7 @@ it('#4086: a song queued during the eviction pass, after its plan, keeps its ste
 		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
 		jobs: { supersedeForRerun: () => false } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
+		store: new LocalMediaStore(),
 		loudness: (() => null) as never,
 		// The plan reads an empty queue, so it dooms 'a'; a guest queues 'a' right after, before the pass reaches it.
 		queued: () => {

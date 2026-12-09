@@ -56,8 +56,8 @@ const total = (fs: { bytes: number }[]) => fs.reduce((n, f) => n + f.bytes, 0);
 /** What Clear space would remove now: the songs whose made files go, their bytes, and the thumbnails besides theirs. */
 async function clearPlan(app: EncoreApp) {
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
-	const edits = editRefsByMedia();
-	const sizes = await derivedBytesOfAll(ready, edits);
+	const edits = await editRefsByMedia(app.mediaStore);
+	const sizes = await derivedBytesOfAll(ready, app.mediaStore, edits);
 	const { candidates, kept } = await evictionCandidates(
 		ready,
 		sizes,
@@ -139,6 +139,7 @@ export async function clearStorage(
 		const bytes = await evictUnlessKept(live, {
 			jobs: app.jobs,
 			upsert: (m) => app.media.upsert(m),
+			store: app.mediaStore,
 			edits: plan.edits
 		});
 		if (bytes === null) {

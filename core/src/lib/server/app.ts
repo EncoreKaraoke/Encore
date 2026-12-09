@@ -416,6 +416,7 @@ export function getApp(): EncoreApp {
 		mediaRepo,
 		jobs,
 		playlists,
+		store: mediaStore,
 		loudness,
 		queued: () => state.entries,
 		scanLocalLibrary,
@@ -601,7 +602,10 @@ export function getApp(): EncoreApp {
 	workerHub.restoreHeld();
 	// What a re-separation replaced or lost but a restart kept from deleting; still held while the song is in its turn.
 	// A running or held re-separation's files are spared: the song does not name them yet.
-	workerHub.retireStale(staleStemsOnDisk(mediaById.values(), (mediaId) => workerHub.writingTags(mediaId)));
+	void staleStemsOnDisk(mediaById.values(), (mediaId) => workerHub.writingTags(mediaId), mediaStore).then(
+		(stale) => workerHub.retireStale(stale),
+		(err) => console.warn('[core] stems: could not list the stems a restart left:', err)
+	);
 	// A worker test a restart cut short left its sample and outputs, which nothing names (D-15 B8).
 	void clearLeftoverTests(mediaStore);
 
@@ -664,7 +668,8 @@ export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: s
 	const out = deleteMediaEntirely(mediaId, {
 		hub: serverHub(app, actorSingerId),
 		media: app.media,
-		cancel: { jobs: app.jobs, now: app.now }
+		cancel: { jobs: app.jobs, now: app.now },
+		store: app.mediaStore
 	});
 	// D-46: a deleted song's open lyrics reports close with it, a merge's dropped song included (#3908).
 	if (out.deleted) app.lyricsReports.closeForMedia(mediaId, 'fixed', 'admin:delete', app.now());

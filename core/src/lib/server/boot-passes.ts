@@ -18,6 +18,7 @@ import {
 	planRecompress,
 	recompressLegacyStems,
 	retentionCapBytes,
+	type RetentionStore,
 	transcodeDiagnostics
 } from './media/retention';
 import { backfillVocalsRefs } from './media/vocals-backfill';
@@ -40,6 +41,8 @@ export interface BootPassDeps {
 	mediaRepo: MediaRepository;
 	jobs: JobRepository;
 	playlists: Playlists;
+	/** Where the songs' files are, which eviction counts and deletes through (#3976). */
+	store: RetentionStore;
 	/** The app's one loudness probe, so a stem silent enough to refuse at publish is silent enough to refuse here. */
 	loudness: ReturnType<typeof ffmpegLoudnessProbe>;
 	/** The live queue's entries (the playing one included), whose songs eviction must not strip. Read when the plan
@@ -77,7 +80,7 @@ async function browseSyncTestHold(): Promise<void> {
 /** The passes, in order. Each is ISOLATED: one throwing must not skip the rest, and its failure must be NAMED rather
  *  than folded into one catch that cannot say which pass died. */
 export function bootPasses(deps: BootPassDeps): BootTask[] {
-	const { mediaById, mediaRepo, jobs, playlists, loudness, queued, scanLocalLibrary } = deps;
+	const { mediaById, mediaRepo, jobs, playlists, store, loudness, queued, scanLocalLibrary } = deps;
 	const isQueued = (id: string) => queued().some((e) => e.mediaId === id);
 	return [
 		{
@@ -232,9 +235,9 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				if (cap === null) return;
 				const ready = mediaRepo.listReady();
 				// One listing of the fix documents for the whole pass: one per song was quadratic (#1279 review).
-				const edits = editRefsByMedia();
+				const edits = await editRefsByMedia(store);
 				// Counted in slices, so phones and the TV are answered while a large library is counted (#1297).
-				const sizes = await derivedBytesOfAll(ready, edits);
+				const sizes = await derivedBytesOfAll(ready, store, edits);
 				// The sidecar read waits behind a Keep still in the queue.
 				const { candidates, kept, keptBytes } = await evictionCandidates(
 					ready,
@@ -255,7 +258,11 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				for (const id of doomed) {
 					const live = mediaById.get(id);
 					if (!live) continue;
-					const bytes = await evictUnlessKept(live, { jobs, upsert: (m) => mediaRepo.upsert(m), edits }, keptOrQueued);
+					const bytes = await evictUnlessKept(
+						live,
+						{ jobs, upsert: (m) => mediaRepo.upsert(m), store, edits },
+						keptOrQueued
+					);
 					if (bytes === null) continue; // kept or queued since the plan was made
 					freed += bytes;
 					evicted++;

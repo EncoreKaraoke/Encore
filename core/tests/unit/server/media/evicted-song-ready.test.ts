@@ -11,6 +11,9 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { instrumentalKey, processState, requestProcess, type ProcessDeps } from '$lib/server/jobs/process';
 import { evictSong } from '$lib/server/media/retention';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
+import { LocalMediaStore } from '$lib/server/media/store';
+
+const local = new LocalMediaStore();
 
 const T0 = 1_700_000_000_000;
 let root: string;
@@ -73,7 +76,7 @@ describe('eviction, then status', () => {
 		const m = await madeSong(d);
 		const upserted: Media[] = [];
 
-		expect(await evictSong(m, { jobs: d.jobs, upsert: (x) => upserted.push({ ...x }) })).toBe(900);
+		expect(await evictSong(m, { jobs: d.jobs, upsert: (x) => upserted.push({ ...x }), store: local })).toBe(900);
 
 		expect(isPlayable(m)).toBe(false);
 		expect(m.lyricsStatus).toBeUndefined();
@@ -87,7 +90,7 @@ describe('eviction, then status', () => {
 	it('the next pick enqueues a fresh stems job instead of marking the deleted stems ready', async () => {
 		const d = deps();
 		const m = await madeSong(d);
-		await evictSong(m, { jobs: d.jobs, upsert: () => {} });
+		await evictSong(m, { jobs: d.jobs, upsert: () => {}, store: local });
 
 		const job = requestProcess('m1', d)!;
 		expect(job.jobType).toBe('stems');

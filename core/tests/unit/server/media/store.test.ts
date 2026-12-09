@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { resolveMediaStoreConfig, normalizePrefix, objectKey, LocalMediaStore } from '$lib/server/media/store';
 import { mediaStoreProblem } from '$lib/server/media/store-problem';
 import { devRefusalsPlugin } from '../../../../config/dev-refusals';
-import { ObjectMediaStore, type S3Like } from '$lib/server/media/object-store';
+import { ObjectMediaStore } from '$lib/server/media/object-store';
+import { fakeS3 } from './fake-s3';
 
 test('#3844: boot refuses MEDIA_STORE=object, with or without a bucket, and passes local or unset', () => {
 	for (const env of [{}, { MEDIA_STORE: 'local' }, { MEDIA_STORE: ' Local ' }])
@@ -144,51 +145,6 @@ test('LocalMediaStore.getRange hands back a Blob of exactly the range length', a
 	expect((body as Blob).size).toBe(3); // inclusive 2..4
 	await rm(dir, { recursive: true, force: true });
 });
-
-// ObjectMediaStore over an in-memory fake S3.
-function fakeS3(): S3Like & { store: Map<string, Blob> } {
-	const store = new Map<string, Blob>();
-	return {
-		store,
-		file(key: string) {
-			return {
-				async exists() {
-					return store.has(key);
-				},
-				async write(data: Uint8Array | ReadableStream | Blob) {
-					store.set(key, data instanceof Blob ? data : await new Response(data as BodyInit).blob());
-				},
-				stream() {
-					return (store.get(key) ?? new Blob()).stream();
-				},
-				async stat() {
-					return { size: (store.get(key) ?? new Blob()).size };
-				},
-				slice(start: number, end: number) {
-					// Mirrors Bun.S3File.slice: EXCLUSIVE end, like Blob.slice.
-					return (store.get(key) ?? new Blob()).slice(start, end);
-				},
-				async delete() {
-					store.delete(key);
-				}
-			};
-		},
-		// Two keys a page, so a folder of three takes the continuation token; a key past the delimiter is a subfolder's.
-		async list({ prefix, delimiter, continuationToken }) {
-			const keys = [...store.keys()]
-				.filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes(delimiter))
-				.sort();
-			const from = continuationToken ? Number(continuationToken) : 0;
-			const page = keys.slice(from, from + 2);
-			const more = from + 2 < keys.length;
-			return {
-				contents: page.map((key) => ({ key })),
-				isTruncated: more,
-				...(more ? { nextContinuationToken: String(from + 2) } : {})
-			};
-		}
-	};
-}
 
 test('ObjectMediaStore put/exists/get round-trips through the (prefixed) S3 key', async () => {
 	const s3 = fakeS3();
