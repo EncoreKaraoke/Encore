@@ -3239,8 +3239,9 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   rows sit a hairline apart, so a running wipe promotes no other row for overlap.
 - **The glide (#3678):** a line change moves the stack in one layout, and the rows keep their elements. In the fit's
   observer report, after that layout and before the paint, `LyricStage` FLIPs each kept row from its old layout box:
-  a `translateY` and a `scale` (dim to sung size) easing to none over `--enc-motion-duration-ui` with
-  `--enc-motion-easing-out`. A row new to the stack fades in with the same shift. Only transform and opacity move.
+  a `translateY`, plus a `scale` (dim to sung size) only on a row whose size changed, easing to none over
+  `--enc-motion-duration-ui` with `--enc-motion-easing-out`. A row that moves 2 px or less and keeps its size snaps
+  (#4383, `glide-plan.ts`). A row new to the stack fades in with the same shift. Only transform and opacity move.
   There is no glide under reduced motion, and none for a stack that is all new (first mount, or a look re-make). A
   panel resize snaps (#3796): it refits with no glide, and a glide still running from a line change ends at once. When
   the glide ends, its layers go and the stack lays out and paints once, so tvDamage counts the end as part of the

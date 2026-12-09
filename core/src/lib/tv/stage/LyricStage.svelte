@@ -19,6 +19,7 @@
 	import { LYRICS_DEFAULT, lookStyle, shownLines } from './lyric-look';
 	import StageViz from './StageViz.svelte';
 	import { motion } from '$lib/design/motion';
+	import { planGlide } from './glide-plan';
 
 	/** `--enc-motion-easing-out`: the TV bundle animates by WAAPI (no svelte/transition, #3638), which takes no var(). */
 	const GLIDE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -158,17 +159,15 @@
 		const now = rows.map((r) => ({ r, top: r.offsetTop, height: r.offsetHeight, was: placed.get(r) }));
 		for (const p of now) placed.set(p.r, { top: p.top, height: p.height });
 		const ms = move ? motion.ms('ui') : 0;
-		const kept = now.filter((p) => p.was && p.height && p.was.height);
-		if (!ms || !kept.length) return;
+		if (!ms) return;
+		// #4383: a row that barely moves snaps, and one that keeps its size glides by translate alone.
+		const { moves, enter: shift } = planGlide(now);
 		const opts = { duration: ms, easing: GLIDE_EASING };
-		let shift = 0;
-		for (const { r, top, height, was } of kept) {
-			const dy = was!.top - top;
-			const s = was!.height / height;
-			if (Math.abs(dy) < 0.5 && Math.abs(s - 1) < 0.01) continue;
-			shift = dy;
-			play(r, [{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
-		}
+		moves.forEach((m, i) => {
+			if (!m) return;
+			const from = `translateY(${m.dy}px)${m.scale === null ? '' : ` scale(${m.scale})`}`;
+			play(now[i]!.r, [{ transform: from }, { transform: 'none' }], opts);
+		});
 		if (!shift) return;
 		const enter = [
 			{ transform: `translateY(${shift}px)`, opacity: 0 },
