@@ -1,0 +1,13 @@
+{
+ "arm": "pr",
+ "animations_started": [
+  "prev translate+scale",
+  "cur translate+scale",
+  "next translate",
+  "far fade-in",
+  "prev translate+scale",
+  "cur translate+scale",
+  "next translate",
+  "far fade-in"
+ ]
+}
