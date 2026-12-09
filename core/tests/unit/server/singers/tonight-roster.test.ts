@@ -76,7 +76,12 @@ test('the roster query is built once, and answers as the per-call query did', ()
 	const before = (roomId: string, since: number | null, keep: string[]) => {
 		const kept = inArray(singersTable.id, keep);
 		const where = since === null ? kept : or(gte(singersTable.joinedAt, since), kept);
-		return db.select().from(singersTable).where(and(eq(singersTable.roomId, roomId), where)).all().map((r) => r.id);
+		return db
+			.select()
+			.from(singersTable)
+			.where(and(eq(singersTable.roomId, roomId), where))
+			.all()
+			.map((r) => r.id);
 	};
 	const cases: [number | null, string[]][] = [
 		[null, []],
@@ -102,7 +107,14 @@ test('the admin name query is built once, and sees an admin added later', () => 
 	const ruth = people.create('Ruth', 1, T0);
 	const select = spyOn(db, 'select');
 	db.insert(personLogins)
-		.values({ personId: ruth.person.id, username: 'ruth', passwordHash: 'x', admin: true, createdAt: T0, updatedAt: T0 })
+		.values({
+			personId: ruth.person.id,
+			username: 'ruth',
+			passwordHash: 'x',
+			admin: true,
+			createdAt: T0,
+			updatedAt: T0
+		})
 		.run();
 	expect(people.adminName()).toBe('Ruth');
 	expect(select, 'no query built again').not.toHaveBeenCalled();
