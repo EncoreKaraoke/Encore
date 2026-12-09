@@ -24,6 +24,7 @@ const STATES = [
 	'room-notice-stale',
 	'nobody-next',
 	'then-again',
+	'then-again-duet',
 	'then-again-soon',
 	'last-song',
 	'words-only',
@@ -339,6 +340,7 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('nobody-next').locator('.next')).toHaveCount(0);
 	await expect(s('then-again').locator('.next .label[data-look="next"]')).toHaveText('Then again');
 	await expect(s('then-again').locator('.next')).not.toHaveAttribute('aria-hidden', 'true');
+	await expect(s('then-again-duet').locator('.next .label[data-look="next"]')).toHaveText('Then again');
 	// In the last 20 s the singer's own next turn is cued like anyone's.
 	await expect(s('then-again-soon').locator('.next')).toHaveAttribute('data-soon', '');
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
