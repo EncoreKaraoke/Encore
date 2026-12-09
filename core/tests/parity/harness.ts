@@ -363,6 +363,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	'G-05': MINE_AND_DISCOVER,
 	'G-09': CRATE_TILE_COUNT,
+	// #2881 (#4159): The room loves' See all heads with the room's history (songs sung here, by week, its top artists),
+	// which the prototype predates; it leaves the app's layout, and the list under it compares as drawn.
+	'G-07': { proto: [], app: [], appDrop: ['[data-region="room-history"]'] },
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
 	// (`git describe`, #4134), not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps
@@ -399,6 +402,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// the page, stays.
 	...Object.fromEntries(
 		['G-10', 'G-11', 'G-14', 'G-15'].map((s) => [s, { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] }])
+	),
+	// Last call with the song already saved (G-10's sheet, which G-15's last call pair is too): DL-BLD-80 (#3867) made
+	// "Saved" a done state, secondary, so nothing on the sheet is primary; the prototype's is still primary at last
+	// call (app.js `late ? 'btn-primary'`). The button is masked, its box kept.
+	...Object.fromEntries(
+		['G-10 Last call, might not make it', 'G-15 last call'].map((k) => [
+			k,
+			{
+				proto: ['#view', '.sheet .sfoot [data-go^="save/"][aria-label]'],
+				app: ['.page', '[data-region="nowbar"]', '.twin > button[aria-label]']
+			}
+		])
 	),
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).
@@ -570,6 +585,16 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// The dock's own screens: Singing is full screen, with no Now bar (G-18 R10), so neither side draws a pill or a tab
 	// bar there; the prototype docks its singer row (`.nb.solo`, app.js:620's `notabs`, drawn only while you sing).
 	'G-18': { proto: [], app: [], protoDrop: ['.nb.solo'] },
+	// #4079 (#4101): the empty panel's now card says the bar's own words, "Nobody's singing", with no "Be first.": Find
+	// a song says it. The prototype's says "Nothing's on yet" over "Be first.".
+	'G-18 Nobody singing, empty': {
+		proto: [],
+		app: [],
+		protoDrop: ['.nb.solo', '#ds-now + p.muted'],
+		protoCopy: [['#ds-now', "Nothing's on yet", "Nobody's singing"]]
+	},
+	// DL-BLD-82 (#3869): no invites is the sheet's title alone; the prototype's body repeats it ("No invites").
+	'G-28 No invites': { proto: [], app: [], protoDrop: ['[data-scroll="sb-inv"]'] },
 	'G-19': { proto: [], app: [], protoDrop: ['.nb.solo'] },
 	'A-07': {
 		// Copy: the empty state's ENCORE_CORE_URL, the box's own address: the app's comes from its join URL (wss on the
