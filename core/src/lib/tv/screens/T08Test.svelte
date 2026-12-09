@@ -61,11 +61,13 @@
 </div>
 
 <style>
-	/* §3: content from y 120 (below the corner QR) to the safe frame's foot; .7fr / 1.6fr, 32 apart. */
+	/* §3: content from y 120 (below the corner QR) to the safe frame's foot; .7fr / 1.6fr, 32 apart. At 1.3 the size
+	   box is never narrower than its own lines (#4444) and the ask takes the rest (7 / 16: fr under 1 in all would
+	   leave some of it empty). */
 	.test {
 		--top: calc(7.5rem - var(--enc-size-tv-safe-y));
 		display: grid;
-		grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.6fr);
+		grid-template-columns: minmax(0, 7fr) minmax(max-content, 16fr);
 		grid-template-rows: minmax(0, 1fr);
 		gap: var(--enc-space-2xl);
 		block-size: 100%;
