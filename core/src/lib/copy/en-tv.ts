@@ -160,10 +160,11 @@ export const t = {
 				coming: (n: number) => ['One more?', ` Last call soon.${songsLeft(n)}`] as const,
 				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
 			},
-			// The ticker (R4C-06, #3855) with the TV's ASCII "-"; the first part is bold. The count is cheers, so it
-			// says so (a count of people reads as the room). The dash and count are kept whole, and only the count is bold.
+			// The ticker (R4C-06, #3855) with the TV's ASCII "-"; the first part is bold. The count is the people who
+			// cheered that song (the recap's `cheers`, as the phone's "7 people", R5-95). The dash and count are kept
+			// whole, and only the count is bold.
 			ticker: {
-				loudest: (song: string, n: number) => ['Loudest:', ` ${song} `, '- ', plural(n, 'cheer', 'cheers')] as const,
+				loudest: (song: string, n: number) => ['Loudest:', ` ${song} `, '- ', plural(n, 'person', 'people')] as const,
 				newest: 'Newest here',
 				last: (song: string) => ['Last song:', ` ${song}`] as const
 			},
@@ -197,7 +198,6 @@ export const t = {
 			nextUp: 'Next up',
 			getReady: 'Get ready',
 			thenAgain: 'Then again',
-			nobodyNext: 'Next up: nobody yet',
 			lastSong: 'Last song of the night',
 			/** A song with no artist is its title alone: no stray " -". */
 			titleArtist: (title: string, artist: string) => (artist ? `${title} - ${artist}` : title),

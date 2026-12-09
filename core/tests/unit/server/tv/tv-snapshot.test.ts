@@ -68,11 +68,18 @@ const FIELDS = [
 ];
 
 describe('TvSnapshot at every party.js moment', () => {
-	test.each(MOMENTS)('%s: nextUp never names a turn whose singer is singing now (R4C-19)', (moment) => {
+	test.each(MOMENTS)('%s: nextUp names a singer not on stage whenever one waits (R4C-19)', (moment) => {
 		const r = room(moment);
 		const tv = buildTvSnapshot(r, facts());
 		const onStage = new Set(r.now ? [r.now.singer.singerId, r.now.partner?.singerId] : []);
-		if (tv.nextUp) {
+		const offStage = r.turns.some(
+			(t) =>
+				t.id !== r.now?.turnId &&
+				t.place !== null &&
+				!onStage.has(t.singer.singerId) &&
+				!(t.partner && onStage.has(t.partner.singerId))
+		);
+		if (tv.nextUp && offStage) {
 			expect(onStage.has(tv.nextUp.singer.singerId)).toBe(false);
 			if (tv.nextUp.partner) expect(onStage.has(tv.nextUp.partner.singerId)).toBe(false);
 			expect(tv.nextUp.id).not.toBe(r.now?.turnId);
@@ -172,13 +179,14 @@ describe('TvSnapshot at every party.js moment', () => {
 });
 
 describe('nextUp when the only turns left are someone on stage (R4C-19)', () => {
-	test('nobody is named rather than the singer on stage', () => {
+	test('the singer on stage is named, never "nobody", while a turn of theirs is next (#4304)', () => {
 		const r = room('duet');
 		const priya = r.turns[0]!;
 		const r2: RoomSnapshot = { ...r, turns: [{ ...priya, singer: r.now!.singer, partner: null, songId: 'valerie' }] };
 		const tv = buildTvSnapshot(r2, facts());
 		expect(tv.line.turns.length).toBe(1);
-		expect(tv.nextUp).toBeNull();
+		expect(tv.nextUp?.id).toBe(priya.id);
+		expect(tv.nextUp?.singer.singerId).toBe(r.now!.singer.singerId);
 	});
 });
 

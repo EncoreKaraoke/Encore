@@ -23,6 +23,7 @@ const STATES = [
 	'room-notice-late',
 	'room-notice-stale',
 	'nobody-next',
+	'then-again',
 	'last-song',
 	'words-only',
 	'words-duet'
@@ -331,7 +332,10 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('reconnecting').locator('.tag')).toHaveText('Reconnecting...');
 	await expectJoined(s('room-notice'));
 	await expect(s('room-notice').locator('.title')).toHaveCount(0);
-	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet');
+	// #4304: with no turn next the band says nothing (no "Next up: nobody yet").
+	await expect(s('nobody-next').locator('.next')).toHaveCount(0);
+	await expect(s('then-again').locator('.next .label[data-look="next"]')).toHaveText('Then again');
+	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Next up');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
 	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');

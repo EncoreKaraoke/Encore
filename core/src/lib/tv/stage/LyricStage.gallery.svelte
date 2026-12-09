@@ -206,6 +206,8 @@
 			}
 		},
 		{ name: 'nobody-next', props: { ...base, nextUp: null } },
+		// #4304: only Theo's own next turn waits.
+		{ name: 'then-again', props: { ...base, nextUp: { ...next, singer: theo } } },
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },
 		{ name: 'words-duet', props: { ...base, variant: 'words', now: now({ partner: sam }), lines: duet, current: 2 } }

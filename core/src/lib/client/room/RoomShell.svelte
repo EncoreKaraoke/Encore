@@ -19,6 +19,7 @@
 	import RoomAreas from './RoomAreas.svelte';
 	import { areaOf } from './areas';
 	import { askHost } from './ask-host';
+	import { opensInMin } from '$lib/client/drawer/controls';
 
 	interface Props {
 		/** The page's h1, focused on arrival. */
@@ -59,6 +60,15 @@
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
 	const host = $derived(hostId ? party.personView(hostId) : null);
 	const locked = $derived(control !== null && party.me?.capabilities[control] === 'locked');
+	// C-24 shape F's quiet-host countdown, each minute on core's clock, as the hub's host card (#3903).
+	let nowMs = $state(party.serverNow());
+	$effect(() => {
+		if (!locked) return;
+		nowMs = party.serverNow();
+		const id = setInterval(() => (nowMs = party.serverNow()), 60_000);
+		return () => clearInterval(id);
+	});
+	const quietMin = $derived(opensInMin(party.room?.host?.away, nowMs));
 	// S-01 §3: the shell's connection banner sits first in the body, under the title (every /room/* route owns it).
 	const ownBanner = screenBanner();
 	const banner = $derived(ownBanner());
@@ -108,9 +118,10 @@
 					<LockPlate
 						lock={host ? { by: host } : null}
 						title={t.host.locked.plateLead(name)}
-						body={party.room?.host?.all
+						body={(party.room?.host?.all
 							? t.host.locked.allPlate
-							: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)}
+							: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)) +
+							(quietMin === null ? '' : t.host.locked.plateQuiet(quietMin))}
 					>
 						{#snippet action()}
 							{#if host}
