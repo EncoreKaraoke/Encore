@@ -48,7 +48,7 @@ test.describe('previewed', () => {
 				// The guest text names the box, never the app, a server or its workers (R8, AR-38).
 				const words = await page.locator(`${G36}, ${DOOR}`).allInnerTexts();
 				expect(words.join(' ')).not.toMatch(/\b(Encore|servers?|workers?|machines?)\b/i);
-				expect(words.join(' ')).toContain('the box');
+				expect(words.join(' ')).toMatch(/\bthe box\b/i);
 				await page.keyboard.press('Escape');
 				await expect(page.locator(DOOR)).toHaveCount(0);
 			}
@@ -70,6 +70,9 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${G36} [data-region="about"]`)).toContainText(h.version);
 		await adminRow(page).click();
 		await expect(page.locator(DOOR)).toBeVisible();
+		// #4115: the title says whose door it is once; nothing under it repeats it or the key question.
+		await expect(page.locator(DOOR).getByText(/the box's admin/i)).toHaveCount(1);
+		await expect(page.locator(DOOR).getByText(/admin key/i)).toHaveCount(1);
 		await expect(page).toHaveURL(/\/you\/help$/);
 		await page.goBack();
 		await expect(page.locator(DOOR)).toHaveCount(0);

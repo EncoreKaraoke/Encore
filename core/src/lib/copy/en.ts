@@ -1825,8 +1825,7 @@ export const en = keepDots({
 			adminLabel: "The box's admin",
 			// The C-01 hub's admin row still says it (#3548 PR 8 decides); G-36's has the name as its value.
 			adminHint: (who: string) => `For ${who}: song makers, library, storage`,
-			adminFor: (who: string) => `For ${who}`,
-			adminBody: 'It needs the admin key.',
+			adminFor: (name: string) => `For ${name}`,
 			keyQ: "Where's my admin key?",
 			key1: [
 				'Each time the box starts, its log prints an ',
