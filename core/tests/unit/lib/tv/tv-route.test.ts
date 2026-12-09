@@ -173,7 +173,8 @@ test("the TV channel's snapshot and deltas go to the screen's store, not the pho
 	const first = tv('jo');
 	s.frame({ t: 'snapshot', epoch: 'e', rev: 4, room: first });
 	expect(screen.tv!.room.code).toBe(first.room.code);
-	expect(party.tvExtras).toEqual(first.extras);
+	// The extras are the TV screen's store's alone (#3904).
+	expect(screen.tv!.extras).toEqual(first.extras);
 	const next = tv('duet');
 	s.frame({ t: 'delta', epoch: 'e', from: 5, rev: 5, d: diffTv(first, next) });
 	// Both sides as the wire carries them (the socket drops `undefined` fields).

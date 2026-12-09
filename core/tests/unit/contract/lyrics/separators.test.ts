@@ -26,7 +26,7 @@ import {
 	resolveProcessSeparator,
 	resolveLyricsPresentation,
 	normalizeJoinOrigin,
-	type RoomSettings
+	type StoredRoomSettings
 } from '$lib/contract/core/settings';
 import { DEFAULT_MODEL_PROFILE, normalizeModelProfile, type ModelProfile } from '$lib/contract/core/model-profile';
 import {
@@ -512,7 +512,7 @@ describe('normalizeRoomSettings — lyrics presentation', () => {
 const DEFAULT_LEAD_SEC = DEFAULT_LYRICS_LEAD_MS / 1000;
 
 describe('resolveLyricsPresentation', () => {
-	const settings = (syncMode: 'forced' | 'lines', room: Partial<RoomSettings> = {}) => ({
+	const settings = (syncMode: 'forced' | 'lines', room: Partial<StoredRoomSettings> = {}) => ({
 		global: DEFAULT_GLOBAL_SETTINGS,
 		room: { ...DEFAULT_ROOM_SETTINGS, ...room },
 		profile: {
@@ -581,7 +581,7 @@ describe('resolveLyricsPresentation', () => {
 // of a resolution chain and leaving its siblings wrong.
 describe('resolveLyricsPresentation — the per-song inner bound', () => {
 	const wordRoom = { lyricsBall: 'bounce', lyricsHighlight: 'word' } as const;
-	const settings = (syncMode: 'forced' | 'lines', room: Partial<RoomSettings> = {}) => ({
+	const settings = (syncMode: 'forced' | 'lines', room: Partial<StoredRoomSettings> = {}) => ({
 		global: DEFAULT_GLOBAL_SETTINGS,
 		room: { ...DEFAULT_ROOM_SETTINGS, ...room },
 		profile: {

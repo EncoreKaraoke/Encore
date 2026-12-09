@@ -1,12 +1,7 @@
 // D-43, D-44: the room's settings on the wire, every field with its range, and the PUT patch's hand-written guard (API-02).
 // The server stores today's wider row (`core/settings.ts`); `toRoomSettings` is the one mapping from it.
 // See docs/SERVER.md#settings-scopes.
-import {
-	MAX_SONG_INTRO_MS,
-	MIN_SONG_INTRO_MS,
-	effectiveSongIntroMs,
-	type RoomSettings as StoredRoomSettings
-} from './core/settings';
+import { MAX_SONG_INTRO_MS, MIN_SONG_INTRO_MS, effectiveSongIntroMs, type StoredRoomSettings } from './core/settings';
 
 export type QueueOrder = 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
 export type AudioOutput = 'tv' | 'soundbar' | 'box';

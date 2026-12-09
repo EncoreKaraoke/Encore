@@ -177,7 +177,9 @@ export function isTvVisualizer(v: unknown): v is TvVisualizerId {
 	return tvVisualizerRegistry.isValid(v);
 }
 
-export interface RoomSettings {
+/** The room's settings row as the server stores it: wider than the wire's `RoomSettings` (`../settings.ts`), which
+ *  `toRoomSettings` maps it to. Server-side; a client never receives this shape (#3905). */
+export interface StoredRoomSettings {
 	/** The ONE room setting that is not a render-time choice, so a write MUST re-derive the live queue. */
 	queueOrder: QueueOrderId;
 	/** Which progress treatment the TV renders. */
@@ -237,8 +239,10 @@ export interface RoomSettings {
 
 export type TvBehind = 'beat' | 'one' | 'viz';
 const isTvBehind = (v: unknown): v is TvBehind => v === 'beat' || v === 'one' || v === 'viz';
-const isTvNextMode = (v: unknown): v is RoomSettings['tvNextMode'] => v === 'end' || v === 'always' || v === 'off';
-const isTvQrMode = (v: unknown): v is RoomSettings['tvQrMode'] => v === 'between' || v === 'always' || v === 'off';
+const isTvNextMode = (v: unknown): v is StoredRoomSettings['tvNextMode'] =>
+	v === 'end' || v === 'always' || v === 'off';
+const isTvQrMode = (v: unknown): v is StoredRoomSettings['tvQrMode'] =>
+	v === 'between' || v === 'always' || v === 'off';
 
 export type WhoCanSkip = 'everyone' | 'singer';
 const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 'singer';
@@ -254,7 +258,7 @@ export const MAX_SONG_INTRO_MS = 10_000;
 const DEFAULT_AUTO_START_SEC = 5;
 const MAX_AUTO_START_SEC = 30;
 
-export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
+export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	queueOrder: DEFAULT_QUEUE_ORDER,
 	tvProgressStyle: 'edge',
 	tvBehind: 'beat',
@@ -288,12 +292,12 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 };
 
 /** The hold the TV applies: 0 when the intro is off, which the controller's hard-cut branch handles. */
-export function effectiveSongIntroMs(room: Pick<RoomSettings, 'songIntroEnabled' | 'songIntroMs'>): number {
+export function effectiveSongIntroMs(room: Pick<StoredRoomSettings, 'songIntroEnabled' | 'songIntroMs'>): number {
 	return room.songIntroEnabled ? room.songIntroMs : 0;
 }
 
 /** EVERY field falls back to the CURRENT room value. */
-const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
+const ROOM_FIELD_RULES: FieldRules<StoredRoomSettings> = {
 	// An unlisted algorithm leaves the room on the one it is running, never swapping mid-party.
 	queueOrder: admitted(isQueueOrder),
 	tvProgressStyle: admitted(isTvProgressStyle),
@@ -335,18 +339,18 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	phaseLateAt: clampedInt(0, MAX_PHASE_AT)
 };
 
-/** Coerce a partial/untrusted object to valid RoomSettings, falling back per-field. */
+/** Coerce a partial/untrusted object to valid StoredRoomSettings, falling back per-field. */
 export function normalizeRoomSettings(
-	input: Partial<RoomSettings> | null | undefined,
-	base: RoomSettings = DEFAULT_ROOM_SETTINGS
-): RoomSettings {
+	input: Partial<StoredRoomSettings> | null | undefined,
+	base: StoredRoomSettings = DEFAULT_ROOM_SETTINGS
+): StoredRoomSettings {
 	return normalizeFields(ROOM_FIELD_RULES, input, base);
 }
 
 /** The layers as one payload — what a client renders and what `queue:sync` carries. */
 export interface EffectiveSettings {
 	global: GlobalSettings;
-	room: RoomSettings;
+	room: StoredRoomSettings;
 	/** The model profile (D-15): the defaults every worker uses unless its own overrides change them. */
 	profile: ModelProfile;
 }

@@ -30,8 +30,8 @@ export * from './core/text';
 export * from './presentation/song-display';
 export * from './core/days-window';
 export * from './core/room-code';
-// The redesign contract (03 §1, D-01). Today's RoomSettings and JobType keep their barrel names until D-43 and D-45
-// replace them; the new ones are reached through the types that use them. `REACTIONS` and `ReactionKind` are ops.ts's
+// The redesign contract (03 §1, D-01). Today's JobType keeps its barrel name until D-45 replaces it; the new one is
+// reached through the types that use it. `REACTIONS` and `ReactionKind` are ops.ts's
 // (the old phone's labelled list went with its Cheer tray).
 export * from './errors';
 export * from './notices';
@@ -51,5 +51,7 @@ export type * from './nights';
 export type * from './night';
 export * from './banned';
 export * from './tv-extras';
-export type { RoomSettings } from './core/settings';
+// The wire's settings (D-43): `RoomSettings`, `TvLyricsSettings` and `TvOnScreenSettings` come through ./state; the
+// stored row is `StoredRoomSettings` (#3905).
+export type { RoomSettingsPatch } from './settings';
 export type { JobType } from './core/types';

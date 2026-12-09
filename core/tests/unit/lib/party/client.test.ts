@@ -10,7 +10,7 @@ import { at } from '$test';
 // ENC-ST-004 (AR-18, AR-20, AR-25, AR-26): PartyClient against a scripted socket and a manual clock.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { PartyClient, BACKOFF_MS, DIAL_TIMEOUT_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, NOTICE_MS, openParty } =
+const { PartyClient, BACKOFF_MS, DIAL_TIMEOUT_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, openParty } =
 	await import('$lib/party/client');
 
 const snap = (m: string): RoomSnapshot =>
@@ -471,8 +471,9 @@ test('the connection state drives connection: online, reconnecting and offline',
 	expect(states).toEqual(['connecting', 'online', 'reconnecting', 'offline', 'online']);
 });
 
-test('turn.you-up and room.removed-you are routed to the screens, and a notice stays 5 s', () => {
-	const { client, last, youUp, removed, store, c } = setup();
+test('turn.you-up and room.removed-you are routed to the screens, and a notice to onNotice only (#3904)', () => {
+	const heard: string[] = [];
+	const { client, last, youUp, removed, store } = setup({ onNotice: (n) => heard.push(n.key) });
 	client.open();
 	last().open();
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
@@ -486,15 +487,9 @@ test('turn.you-up and room.removed-you are routed to the screens, and a notice s
 	expect(removed).toEqual([{ singerId: 's-1' }]);
 	const notice = { key: 'notice.skip', by: { singerId: 's-1' }, at: '2026-12-03T20:00:00Z' } as const;
 	last().frame({ t: 'event', e: { kind: 'notice', notice } });
-	expect(store.notices).toEqual([notice]);
-	c.advance(2000);
-	const second = { ...notice, key: 'notice.play' } as const;
-	last().frame({ t: 'event', e: { kind: 'notice', notice: second } });
-	expect(store.notices).toEqual([second, notice]);
-	c.advance(NOTICE_MS - 2000);
-	expect(store.notices).toEqual([second]);
-	c.advance(2000);
-	expect(store.notices).toEqual([]);
+	expect(heard).toEqual(['notice.skip']);
+	// The phone's toast is the screen's (onNotice); the store keeps no copy of it.
+	expect('notices' in store).toBe(false);
 });
 
 test('D-38: a notice reaches onNotice with your turns, still naming one a delta already took out', () => {

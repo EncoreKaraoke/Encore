@@ -5,7 +5,7 @@ import type { DB } from '../db/index';
 import { globalSettings, modelProfile, roomSettings } from '../db/schema';
 import {
 	type GlobalSettings,
-	type RoomSettings,
+	type StoredRoomSettings,
 	type EffectiveSettings,
 	type ModelProfile,
 	type ProcessSettings,
@@ -80,7 +80,7 @@ export class SettingsRepository {
 			.run();
 	}
 
-	getRoom(roomId: string): RoomSettings {
+	getRoom(roomId: string): StoredRoomSettings {
 		const row = this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all()[0];
 		if (!row) return { ...DEFAULT_ROOM_SETTINGS };
 		return normalizeRoomSettings({
@@ -109,7 +109,7 @@ export class SettingsRepository {
 			upForGrabs: row.upForGrabs,
 			whoCanSkip: row.whoCanSkip,
 			autoStartSec: row.autoStartSec,
-			songsPerGuest: row.songsPerGuest as RoomSettings['songsPerGuest'],
+			songsPerGuest: row.songsPerGuest as StoredRoomSettings['songsPerGuest'],
 			audioOutput: row.audioOutput,
 			songIntro: row.songIntro,
 			phasePeakAt: row.phasePeakAt,
@@ -117,7 +117,7 @@ export class SettingsRepository {
 		});
 	}
 
-	setRoom(input: Partial<RoomSettings> | null | undefined, roomId: string): RoomSettings {
+	setRoom(input: Partial<StoredRoomSettings> | null | undefined, roomId: string): StoredRoomSettings {
 		const current = this.getRoom(roomId);
 		const next = normalizeRoomSettings({ ...current, ...(input ?? {}) }, current);
 		this.db

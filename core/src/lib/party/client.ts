@@ -1,6 +1,6 @@
 // The redesign's one socket per page (01 §5.1-§5.4, AR-18, AR-20, AR-25, AR-26): hello with epoch and rev, a
 // resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
-// visible. It is the only writer of the store's connection, rev and notices.
+// visible. It is the only writer of the store's connection and rev; a notice goes to `onNotice`.
 // The contract's own files, not its barrel: the TV loads this client, and the barrel brings every schema (tv-bundle).
 import { LEFT_CLOSE_CODE, TV_REMOVED_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract/core/events';
 import { ADMIN_REFUSED_CLOSE_CODE } from '$lib/contract/socket';
@@ -94,8 +94,6 @@ export const LIVENESS_MS = 10_000;
 export const DIAL_TIMEOUT_MS = 10_000;
 
 type TimerSlot = 'retry' | 'hb' | 'live' | 'dial';
-/** R23: a notice shows for 5 s. */
-export const NOTICE_MS = 5_000;
 
 // shortcut: until ST-003 (#2247) is wired in, batches apply as they arrive; pass `coalesce` to batch them.
 const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({
@@ -258,11 +256,7 @@ export class PartyClient {
 		};
 		if (this.#o.role === 'tv' && this.#o.tv) {
 			moments();
-			for (const d of batch) {
-				// D-48: the whole effective map for this screen, as the snapshot's `extras` (AR-47).
-				if (d.type === 'tv.extras') this.#party.tvExtras = d.extras;
-				this.#o.tv.delta(d);
-			}
+			for (const d of batch) this.#o.tv.delta(d);
 			return;
 		}
 		// One batch, one prune: a delta at a time would drop a song the batch's next turn.upsert names (a swap's Undo
@@ -391,11 +385,8 @@ export class PartyClient {
 			this.#party.applySnapshot(room);
 			this.#rememberMine();
 		}
-		// The rest of TvSnapshot is the TV screen's own store's; this store keeps the extras only.
-		else {
-			this.#party.tvExtras = (f.room as TvSnapshot).extras ?? {};
-			this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
-		}
+		// A TvSnapshot is the TV screen's own store's, extras included (tv-apply.ts).
+		else this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
 		this.#o.store.rev = f.rev;
 		this.#o.onSnapshot?.();
 	}
@@ -426,10 +417,6 @@ export class PartyClient {
 	#notice(n: RoomNotice): void {
 		this.#rememberMine();
 		this.#o.onNotice?.(n, this.#mine);
-		const store = this.#party;
-		store.notices = [n, ...store.notices];
-		// Every notice lives the same 5 s and the list is newest first, so the one expiring is always the last.
-		this.#o.setTimeoutFn(() => (store.notices = store.notices.slice(0, -1)), NOTICE_MS);
 	}
 
 	/** One heartbeat while the page is visible; the next is always scheduled. */
