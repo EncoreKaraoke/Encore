@@ -54,6 +54,14 @@ def s3_client(where: Bucket, env: dict[str, str] | None = None) -> S3Like:
     return client
 
 
+def _touch(path: str) -> None:
+    """Set a file's mtime to now: what `_drop_gone` reads as "just placed here"."""
+    try:
+        os.utime(path, None)
+    except OSError:
+        pass  # a missing source fails the move that follows, by name
+
+
 def _missing(exc: BaseException) -> bool:
     """A boto3 ClientError for an absent key (a HEAD answers a bare 404)."""
     code = str(getattr(exc, "response", {}).get("Error", {}).get("Code", ""))
@@ -72,21 +80,26 @@ class ObjectArtifactStore:
         return f"{self._where.prefix}{ref.lstrip('/')}"
 
     async def put(self, ref: str, source: str) -> None:
+        # Stamped NOW before the move, which keeps a file's mtime: an hour-old scratch file landing under
+        # the ref would otherwise read as long gone from the bucket to another job's hydrate (`_drop_gone`).
+        _touch(source)
         await self._local.put(ref, source)
         await self.placed(ref)
 
     async def placed(self, ref: str) -> None:
         path = self._local.path_of(ref)
+        _touch(path)
         try:
             await asyncio.to_thread(self._client.upload_file, path, self._where.bucket, self._key(ref))
         except Exception as exc:  # noqa: BLE001 - any upload failure is a retryable publish failure
             raise ArtifactStoreError(f"could not upload {ref!r}: {type(exc).__name__}") from exc
-        # Stamped with the bucket's time, so the next hydrate on this box sees its copy as current, not older.
+        # No older than the bucket's copy, so the next hydrate here sees it current; never older than now, so
+        # a bucket clock behind this box's cannot make it read as stale either.
         try:
             head = await asyncio.to_thread(
                 self._client.head_object, Bucket=self._where.bucket, Key=self._key(ref)
             )
-            stamp = head["LastModified"].timestamp()
+            stamp = max(head["LastModified"].timestamp(), time.time())
             os.utime(path, (stamp, stamp))
         except Exception:  # noqa: BLE001 - unstamped, it is only fetched again: never a publish failure
             pass
@@ -103,11 +116,14 @@ class ObjectArtifactStore:
     def _listed(self, prefix: str) -> Iterator[dict[str, Any]]:
         token: str | None = None
         while True:
-            page = self._client.list_objects_v2(
-                Bucket=self._where.bucket,
-                Prefix=self._key(prefix),
-                **({"ContinuationToken": token} if token else {}),
-            )
+            try:
+                page = self._client.list_objects_v2(
+                    Bucket=self._where.bucket,
+                    Prefix=self._key(prefix),
+                    **({"ContinuationToken": token} if token else {}),
+                )
+            except Exception as exc:  # noqa: BLE001 - as an upload's: retryable, named by its type alone
+                raise ArtifactStoreError(f"could not list {prefix!r}: {type(exc).__name__}") from exc
             yield from page.get("Contents") or []
             token = page.get("NextContinuationToken")
             if not page.get("IsTruncated") or not token:

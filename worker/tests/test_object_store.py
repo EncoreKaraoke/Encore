@@ -6,7 +6,9 @@ carry a real credential, and none needs one.
 
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -113,9 +115,50 @@ async def test_put_lands_on_this_box_and_in_the_bucket_under_cores_key(
     await store.put(ref, a_file(tmp_path / "scratch" / "v.flac", b"vocals"))
     assert (media / ref).read_bytes() == b"vocals"
     assert s3.objects[f"encore/{ref}"][0] == b"vocals"
-    # Stamped with the bucket's time, so the next hydrate here does not fetch it back.
-    assert os.path.getmtime(media / ref) == s3.objects[f"encore/{ref}"][1].timestamp()
+    # Stamped no older than the bucket's copy, so the next hydrate here does not fetch it back.
+    assert os.path.getmtime(media / ref) >= s3.objects[f"encore/{ref}"][1].timestamp()
     assert await store.hydrate("m1") == 0
+
+
+async def test_a_file_published_while_another_jobs_hydrate_runs_is_not_dropped(
+    tmp_path: Path, media: Path, s3: FakeS3, store: ObjectArtifactStore
+) -> None:
+    """The move into place keeps the scratch file's mtime. An hour-old separation output, landed but not yet
+    uploaded, would read to a hydrate as a file the bucket dropped long ago, and be deleted mid-publish."""
+    scratch = a_file(tmp_path / "work" / "vocals.flac", b"vocals")
+    os.utime(scratch, (time.time() - 3600, time.time() - 3600))
+    uploading, release = threading.Event(), threading.Event()
+    upload = s3.upload_file
+
+    def held(Filename: str, Bucket: str, Key: str) -> None:  # noqa: N803
+        uploading.set()
+        assert release.wait(10), "the test never released the upload"
+        upload(Filename, Bucket, Key)
+
+    s3.upload_file = held  # type: ignore[method-assign]
+    publishing = asyncio.create_task(store.put("derived/stems/m1-vocals.flac", scratch))
+    try:
+        assert await asyncio.to_thread(uploading.wait, 10), "the upload never started"
+        # The other job's hydrate, between this one's move and its upload: the bucket has no such file yet.
+        await store.hydrate("m1")
+        assert (media / "derived/stems/m1-vocals.flac").read_bytes() == b"vocals"
+    finally:
+        release.set()
+        await publishing
+    assert s3.objects["encore/derived/stems/m1-vocals.flac"][0] == b"vocals"
+
+
+async def test_a_failed_listing_is_retryable_and_names_only_its_type(
+    s3: FakeS3, store: ObjectArtifactStore
+) -> None:
+    def broken(**kw: Any) -> dict[str, Any]:
+        raise RuntimeError("https://bucket.test/?X-Amz-Credential=PLACEHOLDER")
+
+    s3.list_objects_v2 = broken  # type: ignore[method-assign]
+    with pytest.raises(ArtifactStoreError) as raised:
+        await store.hydrate("m1")
+    assert raised.value.retryable
+    assert "PLACEHOLDER" not in str(raised.value) and "RuntimeError" in str(raised.value)
 
 
 async def test_placed_uploads_a_file_a_step_wrote_in_place(
