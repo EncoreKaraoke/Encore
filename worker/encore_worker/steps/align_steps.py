@@ -447,9 +447,10 @@ class AlignStepsImpl:
         )
         if started is not None:
             try:
-                return await asyncio.wrap_future(started)
-            except Exception as failed:  # noqa: BLE001 - a failed prefetch costs nothing: look it up as before
-                await self.note(job, "texts", 0, "prefetch-failed", f"{provider.name}: {failed}", None)
+                return await asyncio.wait_for(asyncio.wrap_future(started), lyrics_prefetch.WAIT_SEC)
+            except Exception as failed:  # noqa: BLE001 - failed or too slow (#4525): look it up as before
+                why = str(failed) or f"no answer in {lyrics_prefetch.WAIT_SEC:.0f} s"
+                await self.note(job, "texts", 0, "prefetch-failed", f"{provider.name}: {why}", None)
         return await asyncio.to_thread(provider.fetch, artist=artist, track=track, duration_sec=duration_sec)
 
     async def fetch_pinned_text(self, job: JobRef) -> TextRef | None:

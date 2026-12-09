@@ -21,6 +21,9 @@ from encore_worker.domain.document import Segment
 TTL_SEC = 1800.0
 #: A bound on what songs nobody aligned (a re-separation, a deleted song) can leave behind.
 MAX_ENTRIES = 64
+#: How long align waits on a started lookup before it asks the provider itself (#4525); a lookup is two
+#: 8 s attempts at most.
+WAIT_SEC = 60.0
 
 Key = tuple[str, str, str, str, float]
 
@@ -41,7 +44,8 @@ def start(
     duration_sec: float,
     clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """Start each provider's lookup on a daemon thread, unless one for the same keys is already held."""
+    """Start each provider's lookup on a daemon thread, unless one for the same keys is already held. Never
+    raises: a thread that won't start leaves its future failed with that error (#4525)."""
     now = clock()
     with _LOCK:
         _expire(now)
@@ -51,12 +55,15 @@ def start(
                 continue
             future: Future[Sequence[Segment]] = Future()
             _PENDING[key] = (now, future)
-            threading.Thread(
-                target=_run,
-                args=(future, provider, artist, track, duration_sec),
-                name="lyrics-prefetch",
-                daemon=True,
-            ).start()
+            try:
+                threading.Thread(
+                    target=_run,
+                    args=(future, provider, artist, track, duration_sec),
+                    name="lyrics-prefetch",
+                    daemon=True,
+                ).start()
+            except Exception as failed:  # noqa: BLE001 - e.g. "can't start new thread": align looks it up itself
+                future.set_exception(failed)
         while len(_PENDING) > MAX_ENTRIES:
             _PENDING.popitem(last=False)
 
