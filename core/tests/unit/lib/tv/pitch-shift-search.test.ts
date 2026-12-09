@@ -1,4 +1,4 @@
-// The alignment search reads the channels' SUM, every 4th sample of its window, at a coarse stride of 16: a fraction of
+// The alignment search reads the channels' SUM, every 4th sample of its window, at a coarse stride of 8: a fraction of
 // an exhaustive per-channel search's cost (#2546). These pin that it still lands where that search would, and that
 // summing a guide mix into one stereo bus before the shifter changes nothing audible.
 import { test, expect } from 'bun:test';

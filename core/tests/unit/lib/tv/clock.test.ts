@@ -251,3 +251,17 @@ test('TV-34: a new key shows at once, before any audio follows', () => {
 	clock.setKey(-2);
 	expect(clock.key).toBe(-2);
 });
+
+test('#2546: while the key shifts, the clock is the shifter delay behind too, and back at key 0 it is not', () => {
+	const { clock, ctx } = world({ baseLatency: 0.01, outputLatency: 0.04 });
+	ctx.currentTime = 10;
+	clock.play(30);
+	ctx.currentTime = 12.5;
+	expect(clock.songSec()).toBeCloseTo(32.45, 6);
+	clock.shifted(0.031);
+	expect(clock.songSec()).toBeCloseTo(32.419, 6);
+	clock.shifted(0);
+	expect(clock.songSec()).toBeCloseTo(32.45, 6);
+	clock.shifted(Number.NaN);
+	expect(clock.songSec()).toBeCloseTo(32.45, 6);
+});

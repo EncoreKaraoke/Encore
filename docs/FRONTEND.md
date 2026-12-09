@@ -3760,16 +3760,22 @@ The old TV's probe for it went with the old TV (#3170); the stage's treatment br
 ### The pitch-shift worklet
 
 The TV's song player (`src/lib/tv/stage/stageAudio.ts`) builds its own graph and takes from
-`src/lib/tv/pitch-shift.ts` only the worklet's source (`PITCH_WORKLET_SOURCE`) and its load bound
-(`WORKLET_LOAD_MS`, 10 s, #1293). shortcut: `PitchShiftGraph`, the old player's graph, is left in that file only
+`src/lib/tv/pitch-shift.ts` the worklet's source (`PITCH_WORKLET_SOURCE`), its load bound
+(`WORKLET_LOAD_MS`, 10 s, #1293), the key's settle (`SHIFT_SETTLE_MS`) and the shifter's delay (`shifterDelaySec`). shortcut: `PitchShiftGraph`, the old player's graph, is left in that file only
 for two probe specs, and goes with their port (ENC-TVC-090).
 
 Inside the worklet there is ONE read pointer, ONE write head and ONE grain schedule for all channels, and
 ONE alignment offset, searched on the channels' SUM (a mono history ring and accumulator kept beside the
 per-channel ones). Per-channel offsets would drift the channels apart by up to ±256 samples. The search
 is most of a grain's cost on a low-end TV box (#2546), so it reads every 4th sample of its 200-sample
-window, at a coarse stride of 16; `tests/unit/lib/tv/pitch-shift-search.test.ts` pins it to the offset an
+window, at a coarse stride of 8; `tests/unit/lib/tv/pitch-shift-search.test.ts` pins it to the offset an
 exhaustive per-channel search picks. A shorter window is cheaper but picks markedly worse offsets.
+The read pointer advances one hop a grain from where it was, not from the grain's chosen offset: absorbing
+the offsets drifted it out of its band and it hard re-anchored by up to a grain, tens of times a second at
+negative keys (#2546). Key 0 drops the queued grain tails, so the next key starts clean. The player posts
+the key through `keySender` (`stageAudio.ts`): the first change at once, a burst after it as one change
+`SHIFT_SETTLE_MS` (100 ms) later, key 0 at once. While it shifts, the clock is also `shifterDelaySec` behind
+(about 31 to 37 ms, measured by `pitch-shift-splice.test.ts`), so the lyrics follow the shifted audio.
 Per-channel state holds content only — the history ring and the output accumulator — because sharing those
 is cross-talk. The analysis hop EQUALS the synthesis hop; the pitch change lives entirely in the intra-grain
 stride, and scaling the hop too makes the read pointer diverge without bound.
