@@ -226,6 +226,26 @@ for (const scale of TV_SCALES)
 		}
 	});
 
+for (const scale of TV_SCALES)
+	test(`T-02 held (#4533) x${scale}: the On hold tag is whole inside its row; the chip gives way`, async ({
+		world,
+		browser
+	}) => {
+		const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-02/held', scale);
+		try {
+			const tag = page.locator('[data-line-row] [data-held]').first();
+			await expect(tag).toBeVisible();
+			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-held-${scale}.png` });
+			const { t, r } = await tag.evaluate((el) => ({
+				t: el.getBoundingClientRect().right,
+				r: el.closest('[data-line-row]')!.getBoundingClientRect().right
+			}));
+			expect(t).toBeLessThanOrEqual(r + 0.5);
+		} finally {
+			await ctx.close();
+		}
+	});
+
 test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the phase', async ({ world, browser }) => {
 	for (const [q, word] of [
 		['at=jo', 'Up next'],

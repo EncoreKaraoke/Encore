@@ -38,14 +38,16 @@
 			{@const partner = (turn.partner && personOf(people, turn.partner.singerId)) || undefined}
 			<li class="row" data-line-row data-status={turn.status}>
 				<span class="n" aria-hidden="true">{i + 1}</span>
-				{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}
-				<span class="song">
-					<span class="st">
-						{#if turn.status === 'picking'}
-							<em>{t.tv.line.picking}</em>
-						{:else}
-							<bdi>{turn.song?.title ?? ''}</bdi>
-						{/if}
+				<span class="who">
+					{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}
+					<span class="song">
+						<span class="st">
+							{#if turn.status === 'picking'}
+								<em>{t.tv.line.picking}</em>
+							{:else}
+								<bdi>{turn.song?.title ?? ''}</bdi>
+							{/if}
+						</span>
 					</span>
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
@@ -91,14 +93,19 @@
 		min-width: 0;
 		overflow: hidden;
 	}
-	/* #3853: the chip never shrinks (`flex: none`, TvChip's own), as even a sub-pixel share of the squeeze cuts a short
-	   name ("J.."); the song gives way instead. Only a duet too long for the row is capped, keeping the number, the
-	   dot and the On hold tag, and its names are cut evenly inside the chip. */
-	.row > :global(.chip) {
-		max-width: calc(100% - 1.625rem - 2 * var(--enc-space-md) - var(--tail, 0rem));
+	/* The chip and the song share what the number and the On hold tag leave (#4533: a guessed tag width clipped it at
+	   1.3). */
+	.who {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		flex: 1 1 0;
+		min-width: 0;
 	}
-	.row[data-status='held'] {
-		--tail: 5rem;
+	/* #3853: the chip never shrinks (`flex: none`, TvChip's own), as even a sub-pixel share of the squeeze cuts a short
+	   name ("J.."); the song gives way instead. Only a chip too long for the row is capped, its names cut inside it. */
+	.who > :global(.chip) {
+		max-width: 100%;
 	}
 	.n {
 		flex: none;
