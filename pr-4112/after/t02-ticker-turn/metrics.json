@@ -1,0 +1,83 @@
+{
+ "what": "T-02 jo: the ticker (Rotator b) turns over, Loudest -> Newest here, real time; incoming card fades by opacity over --enc-motion-duration-sheet",
+ "frames": [
+  {
+   "i": 28,
+   "ms": 2018,
+   "key": "loudest",
+   "opacity": "1"
+  },
+  {
+   "i": 29,
+   "ms": 2094,
+   "key": "loudest",
+   "opacity": "1"
+  },
+  {
+   "i": 30,
+   "ms": 2161,
+   "key": "loudest",
+   "opacity": "1"
+  },
+  {
+   "i": 31,
+   "ms": 2229,
+   "key": "loudest",
+   "opacity": "1"
+  },
+  {
+   "i": 32,
+   "ms": 2294,
+   "key": "newest",
+   "opacity": "0"
+  },
+  {
+   "i": 33,
+   "ms": 2363,
+   "key": "newest",
+   "opacity": "0.667286"
+  },
+  {
+   "i": 34,
+   "ms": 2431,
+   "key": "newest",
+   "opacity": "0.891268"
+  },
+  {
+   "i": 35,
+   "ms": 2497,
+   "key": "newest",
+   "opacity": "0.965965"
+  },
+  {
+   "i": 36,
+   "ms": 2562,
+   "key": "newest",
+   "opacity": "0.991352"
+  },
+  {
+   "i": 37,
+   "ms": 2630,
+   "key": "newest",
+   "opacity": "0.998769"
+  },
+  {
+   "i": 38,
+   "ms": 2695,
+   "key": "newest",
+   "opacity": "0.999988"
+  },
+  {
+   "i": 39,
+   "ms": 2762,
+   "key": "newest",
+   "opacity": "1"
+  },
+  {
+   "i": 40,
+   "ms": 2830,
+   "key": "newest",
+   "opacity": "1"
+  }
+ ]
+}
