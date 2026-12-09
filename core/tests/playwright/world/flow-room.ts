@@ -128,6 +128,8 @@ const STAND_INS: Record<string, string> = {
 	'G-08': '[data-region="crate"]',
 	'G-09': '[data-region="crates"]',
 	'G-10': '[data-region="song-sheet"]',
+	// T-06 is never a screen (screen-of.ts): it is the band over whichever is up.
+	'T-06': '[data-region="band"]',
 	'G-11': '[data-region="surprise"]',
 	'G-17': '[role="alertdialog"]:has-text("Delete")',
 	// The Now bar's dock, on (client) pages and /turn.

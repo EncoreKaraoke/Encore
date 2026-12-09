@@ -480,6 +480,8 @@ steer the clock with the room's phase times. Each spec's header lists the steps 
 room: Settings' rows, Library's rows on a song a fake worker made, and Accounts' row for a guest kept with a login.
 `specs/flow/tv-screens.spec.ts` does the same for a copy screen the host sets from its sheet (T-13, T-14, then
 removed, T-15) and for a TV whose network drops (T-16).
+`specs/flow/tv-stage-screens.spec.ts` loads the parity pairs' fixture states on the TV: a song still being made
+(T-05), a skip's and a failed song's band (T-06), sound blocked until a press (T-07) and the night so far (T-11).
 
 ### Screen coverage
 
