@@ -1482,7 +1482,12 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     `/room/crates` sends both reads.
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
   - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
-    keep the label and value `xs` apart, not `md`. Only a 320 row cuts it with "…" (#4081, #4293).
+    keep the label and value `xs` apart, not `md` (#4293).
+  - A value is never cut by its box: it is whole, or ends in "…" past 20 characters (C-SET-04, `clip`). At 320, one
+    that doesn't fit beside its label drops under it, at the row's end (#4450; #4081's one-line rows cut "Song
+    colours" to nothing).
+  - On this page's checks (C12), the "Not ready" chip and the name share a line when both fit; else the name drops
+    whole under the chip, as the prototype's `.chkh` does, and never breaks inside a word (#4451, DL-BLD-79).
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
     song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock

@@ -278,7 +278,7 @@
 	{@const c = control}
 	{#snippet navEnd()}
 		<span class="end">
-			{#if c.value}<span class="val fit"><span>{clip(c.value)}</span></span>{/if}
+			{#if c.value}<span class="val fit">{clip(c.value)}</span>{/if}
 			{#if c.badge}<Tag label={c.badge} />{/if}
 			<!-- A status tag sits at the row's end, before the chevron, as the prototype's `setrow` value. -->
 			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
@@ -439,7 +439,7 @@
 		{@render lead()}{@render text(true)}
 		{#if status === 'saving'}{@render saving()}{:else}
 			<span class="end">
-				<span class="val fit"><span>{clip(c.options.find((o) => o.value === v)?.label ?? v)}</span></span>
+				<span class="val fit">{clip(c.options.find((o) => o.value === v)?.label ?? v)}</span>
 				<Back class="chev" aria-hidden="true" />
 			</span>
 		{/if}
@@ -629,53 +629,21 @@
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
-	/* #4081: a link or picker row with a value stays one line at 320, as the short rows do: the value gives way first,
-	   and only a label too long for the row on its own wraps beside its icon. A read-only row keeps its whole value. */
+	/* C-SET-04 (#4450): a link or picker row's value shows whole, cut with "…" only past 20 characters (`clip`), never
+	   clipped by its box (#4081's ellipsis left "Behind the lyrics" at 320 with no value at all). It stays beside the
+	   label whenever both fit, and drops under it, at the row's end, when they don't (DL-BLD-73). The label and its
+	   value sit xs apart, not md, so at 390 "Sound and output" keeps "TV speakers" beside it (#4293): the row's gap is
+	   xs and the icon keeps its md with a margin. */
 	.setr:has(> .end > .fit) {
-		flex-wrap: nowrap;
+		column-gap: var(--enc-space-xs);
 	}
-	/* The label never shrinks (even a fraction of a pixel wraps it) and leaves room for the chevron; a label longer
-	   than that wraps within it. */
-	.setr:has(> .end > .fit) > .tx {
-		flex-shrink: 0;
-		max-width: calc(100% - var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs));
+	.setr:has(> .end > .fit) > :global(.si) {
+		margin-inline-end: calc(var(--enc-space-md) - var(--enc-space-xs));
 	}
-	.setr:has(> .end > .fit) > .tx:not(:first-child) {
-		max-width: calc(
-			100% - var(--enc-size-icon) - 2 * var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs)
-		);
-	}
-	/* The label and its value sit xs apart, not md (as the icon's gap is), so at 390 "Sound and output" keeps "TV
-	   speakers" whole (#4293). The end takes the row's rest and right-aligns the value, so with room to spare the value
-	   still sits at the row's end. */
-	.setr:has(> .end > .fit) > .end {
-		flex: 1 1 auto;
-		justify-content: flex-end;
-		min-width: 0;
-		margin-left: calc(var(--enc-space-xs) - var(--enc-space-md));
-	}
-	/* The value ellipsizes down to about 4 characters; with less room it wraps out of its one-line box and the row
-	   shows the chevron alone (the text is still the link's name). The empty ::before keeps line 1 from being empty. */
+	/* A value wraps only at its spaces, and only when it alone is wider than the row (DL-BLD-79). */
 	.fit {
-		display: flex;
-		flex-wrap: wrap;
-		min-width: 0;
-		height: 1lh;
-		overflow: hidden;
-	}
-	/* Full height, so a wrapped value's line starts below the box, not at its top. */
-	.fit::before {
-		content: '';
-		height: 100%;
-	}
-	.fit > span {
-		/* About 4 letters and the ellipsis; "S…" alone reads as noise. */
-		flex: 1 1 5ch;
-		min-width: 0;
-		max-width: max-content;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: break-word;
+		text-align: end;
 	}
 	.end :global(.chev) {
 		flex: none;

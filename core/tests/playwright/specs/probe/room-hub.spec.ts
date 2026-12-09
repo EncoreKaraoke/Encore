@@ -412,11 +412,28 @@ test.describe('previewed', () => {
 		await expect(ana).toHaveURL(/\/room\/turns$/);
 	});
 
-	// #4293: at 390 and 430 an area row's value sits whole beside its label ("Sound and output · TV speakers" lost
-	// 3 px to "…" at 390); only a 320 row gives way (#4081). A fresh room's sound check is Not ready (a tag, not the
-	// value), so this reads the fixture door's every-check-ready moment (D-32).
+	// A fresh room's sound check is Not ready (a tag, not the value), so these read the fixture door's every-check-ready
+	// moment (D-32).
 	test.describe('fixture door', () => {
 		test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+		/** Each shown area value: its text, whether its box cuts it, and whether it sits under its label. */
+		const values = (page: Page) =>
+			page.locator(`${HUB} .fit`).evaluateAll((els) =>
+				els
+					.filter((e) => e.getBoundingClientRect().width > 0)
+					.map((e) => {
+						const r = e.getBoundingClientRect();
+						const tx = e.closest('.setr')!.querySelector('.tx')!.getBoundingClientRect();
+						const row = e.closest('.setr')!.getBoundingClientRect();
+						return {
+							text: e.textContent!.trim(),
+							cut: e.scrollWidth > e.clientWidth + 0.5 || r.right > row.right + 0.5,
+							under: r.top >= tx.bottom - 0.5
+						};
+					})
+			);
+
+		// #4293: at 390 and 430 an area row's value sits whole beside its label ("Sound and output · TV speakers").
 		test('C-01: at 390 and 430 every area value shows whole beside its label', async ({ world }) => {
 			const ana = await world.openPhone('Ana');
 			for (const width of [390, 430]) {
@@ -424,32 +441,31 @@ test.describe('previewed', () => {
 				await ana.goto('/room?at=theo&host=me');
 				await expect(row(ana, en.room.areas.sound)).toContainText(en.room.areas.soundValue.tv);
 				await ana.evaluate(() => document.fonts.ready);
-				const cut = await ana
-					.locator(`${HUB} .fit > span`)
-					.evaluateAll((els) =>
-						els
-							.filter((e) => e.getBoundingClientRect().width > 0 && e.scrollWidth > e.clientWidth + 0.5)
-							.map((e) => `${e.textContent} (${e.scrollWidth} > ${e.clientWidth})`)
-					);
-				expect(cut, `values cut at ${width}`).toEqual([]);
+				const v = await values(ana);
+				expect(
+					v.filter((x) => x.cut || x.under).map((x) => x.text),
+					`values cut or dropped at ${width}`
+				).toEqual([]);
 			}
 		});
 
-		// #4081: at 320 a row with a value stays one line: the value gives way ("…") rather than dropping under its label.
-		test('C-01: at 320 every area row with a value is one line', async ({ world }) => {
+		// C-SET-04 (#4450): at 320, at 100 % and 130 %, every area value shows whole ("…" only past 20 characters); one
+		// that doesn't fit beside its label drops under it, never clipped to nothing (#4081's ellipsis was).
+		test('C-01: at 320 every area value shows whole, beside or under its label', async ({ world }) => {
 			const ana = await world.openPhone('Ana');
 			await ana.setViewportSize({ width: 320, height: 900 });
 			await ana.goto('/room?at=theo&host=me');
 			await expect(row(ana, en.room.areas.sound)).toBeVisible();
 			await ana.evaluate(() => document.fonts.ready);
-			const dropped = await ana.locator(`${HUB} .fit`).evaluateAll((els) =>
-				els
-					.filter((e) => e.getBoundingClientRect().width > 0)
-					.map((e) => ({ e, tx: e.closest('.setr')!.querySelector('.tx')!.getBoundingClientRect() }))
-					.filter(({ e, tx }) => e.getBoundingClientRect().top >= tx.bottom - 0.5)
-					.map(({ e }) => e.closest('.setr')!.textContent!.trim())
-			);
-			expect(dropped, 'rows whose value dropped under the label at 320').toEqual([]);
+			for (const big of [false, true]) {
+				await setBigText(ana, big);
+				const v = await values(ana);
+				expect(v.map((x) => x.text)).toContain(en.room.areas.soundValue.tv);
+				expect(
+					v.filter((x) => x.cut || [...x.text].length > 21).map((x) => x.text),
+					`cut at 320 (big ${big})`
+				).toEqual([]);
+			}
 		});
 	});
 
