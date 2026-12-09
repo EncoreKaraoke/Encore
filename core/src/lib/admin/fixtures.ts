@@ -22,7 +22,9 @@ export const ADMIN_STATES = [
 	'hidden',
 	'asked',
 	'expired',
-	'nolog'
+	'nolog',
+	// The app's own, with no prototype `?dev=`: the kitchen laptop speaks an older protocol than core's (#4134).
+	'outdated'
 ] as const;
 export type AdminState = (typeof ADMIN_STATES)[number];
 
@@ -133,6 +135,7 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 	const failed = !first && moment.pct === null;
 	// Its missing model is an override (admin.js `lap.over.stemsModel`), so it differs once (workerSettingsFixture).
 	if (laptop && on.has('missing')) Object.assign(laptop, { status: 'problem', differs: 1 });
+	if (laptop && on.has('outdated')) Object.assign(laptop, { outdated: true, version: '0.1.0' });
 	if (gpu && on.has('testfail'))
 		gpu.lastTest = { at: iso(nowMs - MIN), ok: false, failedJob: 'stems', testId: 'test-stage-gpu' };
 

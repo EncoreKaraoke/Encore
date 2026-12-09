@@ -1231,7 +1231,7 @@ export const t = keepDots({
 			forget: 'Forget this worker',
 			offline: (time: string, ago: string) => `Offline since ${time} (${ago})`,
 			// #4134: it still runs jobs; core never turns an older worker away.
-			outdated: 'Older than core. Update the worker to the same version as core.',
+			outdated: 'Older than core. Update it.',
 			notFoundTitle: 'Worker',
 			notFound: 'Not connected or saved',
 			backToWorkers: 'Back to Workers',
