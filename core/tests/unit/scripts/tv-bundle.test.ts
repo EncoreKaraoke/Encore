@@ -212,6 +212,30 @@ test("the contract barrel fails from the TV's own code; a contract file of its o
 	expect(direct.code).toBe(0);
 });
 
+test("the phone party store fails through the root error page too, which loads on /tv; a phone path there doesn't", () => {
+	// #4265: the error page's banner reached the store, made on import, onto the TV's boot.
+	const errorPage = (imports: string) => ({
+		extra: {
+			'src/routes/+error.svelte': `<script>\n${imports}\n</script>`,
+			'src/lib/client/X.svelte': "<script>\n\timport { party } from '$lib/party/store.svelte';\n</script>",
+			'src/lib/client/Y.svelte': '<p></p>',
+			'src/lib/party/store.svelte.ts': 'export const party = {};',
+			[`${NODES}/3.js`]: node('+error.svelte'),
+			'.svelte-kit/output/client/_app/immutable/nodes/3.js': 'export const error = 1;'
+		},
+		manifest: { [`${NODES}/3.js`]: { file: '_app/immutable/nodes/3.js', isEntry: true } }
+	});
+	const store = run(core('export const a = 1;', errorPage("\timport X from '$lib/client/X.svelte';")));
+	expect(store.code).toBe(1);
+	expect(store.err).toContain(
+		'denylisted module src/lib/party/store.svelte.ts (phone party store) reached: src/routes/+error.svelte -> src/lib/client/X.svelte ->'
+	);
+	// DENY's phone paths are the error page's own on the phone's routes, so `src/lib/client/**` alone is no hit.
+	const phone = run(core('export const a = 1;', errorPage("\timport Y from '$lib/client/Y.svelte';")));
+	expect(phone.err).not.toContain('denylisted');
+	expect(phone.code).toBe(0);
+});
+
 test("fails over tv-budgets.json's gz JS budget", () => {
 	const js = BUDGETS.bundle.jsGzBytes!;
 	const r = run(core('export const a = 1;', { tvPageBytes: randomBytes(js).toString('latin1') }));

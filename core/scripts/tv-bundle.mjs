@@ -41,7 +41,8 @@ const TV_DENY = [
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
 // SvelteKit's client loads the root error page on every route, so its bytes count against /tv (CLAIM 13's finding).
-// Sizes only: it draws the phone's S-02/S-03 moments on their routes, so it is not walked for the denylist.
+// It draws the phone's S-02/S-03 moments on their routes, so it is not walked for DENY; it is for TV_DENY, whose
+// modules would load on /tv through it.
 const ERROR_FILE = /^src\/routes\/\+error\.svelte$/;
 // A TV extra's render path loads only while it is on, and has its own allowance (TV-67), so lazy chunks under it are
 // listed in the table but not counted.
@@ -183,7 +184,8 @@ function deny(reached, rules) {
 const walked = [...nodes].filter(([k]) => !errorNodes.has(k)).flatMap(([, files]) => files);
 const reached = walk(walked.filter((f) => f.startsWith('src/') && !ERROR_FILE.test(f)));
 deny(reached, DENY);
-deny(walk(TV_OWN.filter((f) => existsSync(join(root, f)))), TV_DENY);
+const errorFiles = [...errorNodes].flatMap((k) => nodes.get(k)).filter((f) => ERROR_FILE.test(f));
+deny(walk([...TV_OWN, ...errorFiles].filter((f) => existsSync(join(root, f)))), TV_DENY);
 // #3799: a lazy screen, or the chunk that re-exports them, imported statically puts its JS back on the boot path.
 const lazyFiles = [...LAZY_SCREEN].filter((f) => existsSync(join(root, f)));
 const LAZY_MODULES = new Set([

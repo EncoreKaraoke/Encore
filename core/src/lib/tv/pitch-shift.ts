@@ -30,19 +30,27 @@ export function grainLookahead(grainSize: number, ratio: number): number {
 // aligning — 256 samples reaches ~94 Hz at 48 kHz — or a steady tone can arrive in antiphase.
 export const ALIGN_SEARCH = 256;
 
-// The lag to hold the read pointer behind the write pointer: a grain's resampled span, the search, and one hop of
-// slack, so nothing reads past the newest input. ~40 ms of added latency at 48 kHz.
-export function readLag(grainSize: number, synthesisHopSamples: number, ratio: number): number {
-	return grainLookahead(grainSize, ratio) + ALIGN_SEARCH + synthesisHopSamples;
+// #4274: the worklet delays the song by this many samples at EVERY key, key 0 included, so a key change neither
+// repeats nor skips any of it. It's the slowest key's own delay (+7, ~1777 samples) with a little to spare.
+export const SHIFTER_DELAY = 1800;
+
+/** How late the shifted audio comes out at `ratio` with the read pointer at the minimum lag. Fit to the energy
+ *  centroid of a burst through the worklet (#2546). shortcut: an empirical fit; re-measure it when the grain, the hop
+ *  or the search change (pitch-shift-splice.test.ts fails then). The worklet has its own copy. */
+function ownDelay(ratio: number): number {
+	return Math.min(1130 + 540 * ratio, 1500 + 185 * ratio);
 }
 
-/** How late the shifted audio is heard, against the input, at `ratio`: 0 in bypass. Fit to the energy centroid of a
- *  burst through the worklet, within 1 ms across ±7 keys (#2546). shortcut: an empirical fit; re-measure it when the
- *  grain, the hop or the search change (pitch-shift-splice.test.ts fails then). */
-export function shifterDelaySec(ratio: number, rate: number): number {
-	if (ratio === 1 || !(rate > 0)) return 0;
-	// In samples, so it holds at any context rate: the grain, hop and search are counted in samples too.
-	return Math.min(1130 + 540 * ratio, 1500 + 185 * ratio) / rate;
+// The lag to hold the read pointer behind the write pointer: a grain's resampled span, the search, and one hop of
+// slack, so nothing reads past the newest input; then as much again as brings this key's delay to `SHIFTER_DELAY`.
+export function readLag(grainSize: number, synthesisHopSamples: number, ratio: number): number {
+	const least = grainLookahead(grainSize, ratio) + ALIGN_SEARCH + synthesisHopSamples;
+	return least + Math.max(0, Math.round(SHIFTER_DELAY - ownDelay(ratio)));
+}
+
+/** How late the room hears the song through the worklet: the same at every key (#4274). */
+export function shifterDelaySec(rate: number): number {
+	return rate > 0 ? SHIFTER_DELAY / rate : 0;
 }
 
 // The OLA processor as a source string, Blob-URL'd into `audioWorklet.addModule`. A worklet cannot import app
@@ -66,7 +74,19 @@ const CORR_TAP = 4;
 // Must hold a grain's whole resampled span, the search range, the lag behind the write head and a render block,
 // so a ring wrap can never overwrite a sample still to be read.
 const HIST = 4096;
-if (HIST < GRAIN * MAX_RATIO + SEARCH + 2 * SYNTH_HOP) throw new Error('pitch-shift: HIST too small');
+// #4274: the delay at every key, in samples. Key 0 plays its input this late, and each key's read lag adds to its own
+// delay (OWN_DELAY, the fit shifterDelaySec's file explains) until it is this late too.
+const DELAY = ${SHIFTER_DELAY};
+// Into and out of key 0, the delayed input and the shifted output cross over this many samples (~5 ms).
+const FADE = 256;
+function ownDelay(r) {
+	return Math.min(1130 + 540 * r, 1500 + 185 * r);
+}
+function lagFor(r) {
+	return Math.ceil(GRAIN * r) + SEARCH + SYNTH_HOP + Math.max(0, Math.round(DELAY - ownDelay(r)));
+}
+const LONGEST = Math.max(lagFor(MAX_RATIO), lagFor(1 / MAX_RATIO), DELAY);
+if (HIST < LONGEST + SEARCH + 2 * SYNTH_HOP) throw new Error('pitch-shift: HIST too small');
 
 function hann(n) {
 	const w = new Float32Array(n);
@@ -79,6 +99,10 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 	constructor() {
 		super();
 		this.ratio = 1;
+		// The ratio the grains run at, 1 while they don't: going back to key 0, they run on at the last key while the
+		// delayed input fades in over them. fade counts that crossover, FADE meaning all shifted (#4274).
+		this.ola = 1;
+		this.fade = 0;
 		// THE TIMELINE IS SHARED ACROSS CHANNELS — one read pointer, one write head, one grain schedule. A mix's four
 		// channels are one file and must stay sample-locked; per-channel pointers let each SOLA search pick a
 		// different offset, and the guide drifts off the instrumental at every non-zero shift.
@@ -95,12 +119,12 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		this.port.onmessage = (e) => {
 			if (e.data && typeof e.data.ratio === 'number' && isFinite(e.data.ratio)) {
 				const r = e.data.ratio <= 0 ? 1 : Math.min(e.data.ratio, MAX_RATIO);
-				if (r !== this.ratio) {
-					this.ratio = r;
-						// A ratio change invalidates the anchor.
+				this.ratio = r;
+					// A new key re-anchors at its own lag, which holds the same delay, so the song's timeline stays put and
+					// the grains' overlap crosses the old key into the new. Key 0 keeps the grains going until the fade ends.
+				if (r !== 1 && r !== this.ola) {
+					this.ola = r;
 					this.anchored = false;
-						// Key 0 drops the queued grains, or the next key replays the last one's tail (#2546).
-					if (r === 1) this.dropTails();
 				}
 			}
 		};
@@ -151,19 +175,19 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 			this.writePos++;
 		}
 
-			// Bit-exact bypass, so "return to key 0" matches the pre-WebAudio path.
-		if (this.ratio === 1) {
+			// Key 0: the input DELAY samples late, bit-exact, so the song is where it is at every other key (#4274).
+		const first = this.writePos - frames - DELAY;
+		if (this.ola === 1) {
 			for (let c = 0; c < channels; c++) {
-				const inCh = input && input[c] ? input[c] : null;
-				if (inCh) output[c].set(inCh);
-				else output[c].fill(0);
+				const h = this.chan[c].hist;
+				const o = output[c];
+				for (let i = 0; i < frames; i++) o[i] = first + i >= 0 ? h[(first + i) % HIST] : 0;
 			}
-			this.anchored = false; // a later shift must re-anchor rather than resume a stale pointer
 			return true;
 		}
 
-		const lookahead = Math.ceil(GRAIN * this.ratio);
-		const need = lookahead + SEARCH + SYNTH_HOP;
+		const need = lagFor(this.ola);
+		const step = this.ratio === 1 ? -1 : 1;
 
 		for (let i = 0; i < frames; i++) {
 				// On EVERY channel at once from the SAME read position, or the four channels drift.
@@ -182,7 +206,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 					// RMS on a unit sine swung 0.055 to 0.695 on frequency and ratio alone). ONE OFFSET FOR ALL CHANNELS —
 					// it is searched on the channels' sum, because a per-channel winner drifts the pairs apart.
 				let best = 0;
-				if (this.outHead > GRAIN) {
+				if (this.outHead >= SYNTH_HOP) {
 					best = this.align(CORR_STEP);
 					best = this.align(1, best);
 				}
@@ -193,7 +217,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 				const writePos = this.writePos;
 				const monoAcc = this.mono.outAcc;
 				for (let k = 0; k < GRAIN; k++) {
-					const rp = base + k * this.ratio;      // resample: this is where the pitch changes
+					const rp = base + k * this.ola;        // resample: this is where the pitch changes
 					const idx = Math.floor(rp);
 					const frac = rp - idx;
 					const w = WINDOW[k];
@@ -219,16 +243,30 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 				this.sinceGrain += SYNTH_HOP;
 			}
 			const oi = this.outHead % this.chan[0].outAcc.length;
+				// The crossover: the delayed input and the shifted output are the same moment of the song, so a straight
+				// line between them neither dips nor doubles it.
+			this.fade = Math.max(0, Math.min(FADE, this.fade + step));
+			const wet = this.fade / FADE;
+			const at = first + i;
 			for (let c = 0; c < channels; c++) {
 				const s = this.chan[c];
 				const norm = s.outNorm[oi];
-				output[c][i] = norm > 1e-6 ? s.outAcc[oi] / norm : 0;
+				const shifted = norm > 1e-6 ? s.outAcc[oi] / norm : 0;
+				const dry = at >= 0 ? s.hist[at % HIST] : 0;
+				output[c][i] = wet === 1 ? shifted : wet === 0 ? dry : dry + wet * (shifted - dry);
 				s.outAcc[oi] = 0;
 				s.outNorm[oi] = 0;
 			}
 			this.mono.outAcc[oi] = 0;
 			this.outHead++;
 			this.sinceGrain--;
+		}
+			// Back at key 0 once the fade is out: drop the queued grains, or the next key replays their tails (#2546), and
+			// re-anchor then rather than resume a stale pointer.
+		if (this.ratio === 1 && this.fade === 0) {
+			this.dropTails();
+			this.ola = 1;
+			this.anchored = false;
 		}
 		return true;
 	}
@@ -256,7 +294,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 				const n = outNorm[oi];
 				if (n <= 1e-6) continue;
 				const have = outAcc[oi] / n;
-				const rp = this.readPos + off + k * this.ratio;
+				const rp = this.readPos + off + k * this.ola;
 				const idx = Math.floor(rp);
 				const frac = rp - idx;
 				const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;

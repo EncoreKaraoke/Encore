@@ -157,6 +157,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			// Last: the capture, so nothing after it can throw and leave the element owned by a broken graph.
 			ctx.createMediaElementSource(el).connect(splitter);
 			graph = { ctx, guide, shifter, tap };
+			// The shifter delays the song by the same at every key, key 0 too (#4274): on the clock once, so the lyrics
+			// stay on what the room hears and no key change moves them.
+			if (shifter) clock.shifted(shifterDelaySec(ctx.sampleRate));
 			if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__)
 				(globalThis as { encStageAudio?: Graph & { el: HTMLAudioElement } }).encStageAudio = { ...graph, el };
 			apply();
@@ -170,12 +173,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		graph.guide.gain.value = now.guideLevel ?? 0;
 		keys.key(semitonesToRatio(now.keyShift));
 	}
-	// The shifter's own delay goes on the clock with the ratio, so the lyrics stay on what the room hears (#2546).
-	const keys = keySender((ratio) => {
-		if (!graph?.shifter) return;
-		graph.shifter.port.postMessage({ ratio });
-		clock.shifted(shifterDelaySec(ratio, graph.ctx.sampleRate));
-	});
+	const keys = keySender((ratio) => graph?.shifter?.port.postMessage({ ratio }));
 
 	const report = (status: string) =>
 		hooks.send(telemetryFrame(status, now ? { id: now.turnId, headRev: now.headRev } : null, clock.songSec()));
