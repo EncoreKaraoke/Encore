@@ -950,20 +950,30 @@ test('T-04 no lyrics: the title, Sing your heart out, and the no-lyrics line', a
 	}
 });
 
-test('T-04: a lyrics document that fails to load (an error, or no answer) is the no-lyrics state', async ({
+// #3837 (#3936): only a 404 is a song with no lyrics. An error or no answer is a blip, tried again with backoff
+// (lyrics-fetch.ts), and the region stays empty meanwhile; tv-lyrics-retry's probe shows the words come up after.
+test('T-04: a 404 lyrics document is the no-lyrics state; an error or no answer is tried again, never "No lyrics"', async ({
 	browser,
 	world
 }) => {
-	for (const fail of ['500', 'abort'] as const) {
+	for (const fail of ['404', '500', 'abort'] as const) {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 		try {
-			await ctx.route('**/api/tv/turns/*/lyrics', (r) =>
-				fail === 'abort' ? r.abort() : r.fulfill({ status: 500, body: '' })
-			);
+			let reads = 0;
+			await ctx.route('**/api/tv/turns/*/lyrics', (r) => {
+				reads++;
+				return fail === 'abort' ? r.abort() : r.fulfill({ status: Number(fail), body: '' });
+			});
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next&at=theo');
-			await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics');
+			if (fail === '404') {
+				await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics');
+			} else {
+				// The first retry waits 1 s (LYRICS_RETRY_MS).
+				await expect.poll(() => reads, { message: `${fail}: read again`, timeout: 10_000 }).toBeGreaterThan(1);
+				await expect(page.locator(`${STAGE} .none-line`), fail).toHaveCount(0);
+			}
 			await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
 		} finally {
 			await ctx.close();
