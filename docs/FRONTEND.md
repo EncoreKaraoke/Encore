@@ -2720,6 +2720,9 @@ that URL renders the join page with the sheet open on the same entry, so closing
   A wrong name or code is "Wrong name or code" (ask the host for a new one); a password the server refuses shows its
   own sentence. Log in with a password goes back.
 - **Dev fixtures:** `?state=login-error` and `?state=login-locked` show the plates with no request.
+- **Parity:** G-04 Default is a visual pair over Welcome back (`?at=arrive&state=returning`). The prototype's password
+  help and the app's Use a reset code leave the layout, and Log in is masked, since the prototype has no off state.
+  The Error pair stays behaviour-only: the prototype's plate needs a typed password and a tap.
 - shortcut: the Name field takes the server's username length (24), not the spec's 16, so no saved login is cut off;
   a 500 is a plate in the sheet, not S-02.
 

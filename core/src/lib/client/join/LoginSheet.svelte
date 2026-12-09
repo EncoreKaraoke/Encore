@@ -190,13 +190,14 @@
 </ResponsiveSheet>
 
 <style>
+	/* The prototype's sheet body and field gaps (`.sbody`, `.field`), as the Password and Username sheets. */
 	.form {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-base);
 	}
 	.field {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 	}
 	label {
 		font-weight: var(--enc-font-weight-bold);
