@@ -545,10 +545,13 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 	world
 }) => {
 	test.setTimeout(60_000);
-	// The last 20 s (Get ready brightens once), the host's lock notice entering, and 30 cheers a second, all at load.
-	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/soon,T-04/notice&reactions=30');
+	// The last 20 s (Get ready brightens once), the host's lock notice entering, and 30 cheers a second, all at load,
+	// with the host chip in the band (TVS-20).
+	const q = 'at=theo&host=alex&state=T-04/soon,T-04/notice&reactions=30';
+	const { ctx, page } = await open(browser, world.baseURL, q);
 	try {
 		await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
+		await expect(page.locator(`${STAGE} footer [data-host]`)).toBeVisible();
 		// Sample the layer tree through the brighten, the notice's fade and the first chips.
 		expect(await tvBudget(page, { maxLayers: TV_BUDGET.layers, sampleMs: 3_000 })).toEqual([]);
 	} finally {
@@ -841,12 +844,14 @@ test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a 
 	world
 }) => {
 	for (const [q, scale] of [
-		['at=crowd20&line=200', 1],
-		['at=duet', 1.3]
+		['at=crowd20&line=200&host=alex', 1],
+		['at=duet&host=alex', 1.3]
 	] as const) {
 		const { ctx, page } = await open(browser, world.baseURL, q, scale);
 		try {
 			await expect(cur(page)).toBeVisible();
+			// The host chip's slot is in the band, shown or given way (TVS-20).
+			await expect(page.locator(`${STAGE} footer .host-slot`), q).toHaveCount(1);
 			expect(await page.evaluate(() => document.querySelectorAll('*').length), q).toBeLessThanOrEqual(250);
 		} finally {
 			await ctx.close();

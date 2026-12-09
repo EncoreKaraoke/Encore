@@ -17,7 +17,7 @@
 	import type { PersonView } from '$lib/party/types';
 	import type { RoomControl } from '$lib/contract/roles';
 	import { afterReads, setHidden, watchFit } from '../fit';
-	import { hostFits } from './band-host';
+	import { hostFits, hostKey, remeasureHost } from './band-host';
 
 	/** How late the brighten's CSS animation may start after its attribute is set, ms (a few frames on a busy TV). */
 	const BRIGHTEN_SLACK_MS = 300;
@@ -141,10 +141,14 @@
 		const r = row;
 		const el = hostSlot;
 		if (!r || !el) return;
-		/** The chip's width and the gap after it, as last measured while it showed. */
+		/** The chip's width and the gap after it, as last measured while it showed, and which chip that was. */
 		let took = 0;
+		let tookFor: string | null = null;
 		fitHost = watchFit(r, () => {
 			const title = r.querySelector<HTMLElement>('.song-copy[data-look="next"]');
+			const key = host ? hostKey(host, locks) : '';
+			// A new host or new locks while hidden: shown again before the reads, one layout, as fit.ts's remeasure.
+			if (remeasureHost(el.hidden, tookFor, key)) el.hidden = false;
 			const shown = !el.hidden;
 			const w = shown ? el.getBoundingClientRect().width + (parseFloat(getComputedStyle(r).columnGap) || 0) : took;
 			const fits =
@@ -157,6 +161,7 @@
 				});
 			afterReads(() => {
 				took = w;
+				if (shown) tookFor = key;
 				setHidden(el, !fits);
 			});
 		});
@@ -165,7 +170,7 @@
 	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
 	// Anything else in the row takes its width too: the tag or the beat dots coming and going, the join mark's look.
 	$effect(() => {
-		void [nextUp?.song.title, nextUp?.partner?.id, host?.firstName, locks.length, onScreen.next];
+		void [nextUp?.song.title, nextUp?.partner?.id, host?.id, host?.firstName, locks.join(), onScreen.next];
 		void [tag, beat, joinShow(onScreen, true)];
 		untrack(() => fitHost?.refit());
 	});

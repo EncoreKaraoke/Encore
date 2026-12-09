@@ -7,3 +7,11 @@ export function hostFits(m: { title: number; scroll: number; em: number; chip: n
 	const room = m.chip === null ? m.title : m.title - m.chip;
 	return m.scroll <= room + 0.5 || room >= 8 * m.em;
 }
+
+/** What the chip draws, so a hidden chip's last width is known to be its own. */
+export const hostKey = (host: { id: string; firstName: string }, locks: readonly string[]): string =>
+	`${host.id} ${host.firstName} ${locks.join(',')}`;
+
+/** A hidden chip last measured as another chip (or never) is shown again, so the pass measures it as it is now. */
+export const remeasureHost = (hidden: boolean, measured: string | null, key: string): boolean =>
+	hidden && measured !== key;
