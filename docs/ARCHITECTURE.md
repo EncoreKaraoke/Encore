@@ -55,7 +55,7 @@ Repository shape:
 
 ```
 core/                       the Bun + SvelteKit app
-  src/lib/contract/         realtime contract + pure shared reducers, imported by browser AND server
+  src/lib/contract/         the socket contract and types for both ends; the queue reducers, server only
   src/                      SvelteKit surfaces, the authoritative backend under src/lib/server/
   server.ts                 Bun.serve entry: the SvelteKit handler and the WS hub in ONE process
   drizzle/                  SQLite migrations
@@ -77,38 +77,34 @@ TV     ── telemetry ─► core
 worker ── dial-home job protocol ─► core
 ```
 
-Important events:
+The socket's frames (D-01, `core/src/lib/contract/socket.ts`):
 
-| Event                | Direction     | Purpose                                                            |
-| -------------------- | ------------- | ------------------------------------------------------------------ |
-| `changed`            | core (inside) | the line changed; no payload: each socket's deltas are rebuilt     |
-| `queue:sync`         | core → one    | full state on connect/resync, including presence snapshot          |
-| `playback:state`     | core → all    | current entry, position, playing state                             |
-| `nowplaying:changed` | core → all    | current + up-next; drives TV preload                               |
-| `media:status`       | core → all    | processing stage/progress/readiness; `requestedBy` names who asked |
-| `singer:presence`    | core → all    | ref-counted online transition                                      |
-| `player:command`     | phone → core  | play/pause/skip/seek/restart                                       |
-| `tv:telemetry`       | TV → core     | actual playback position/end/buffering                             |
-| `job:*`              | worker ↔ core | assign/accept/progress/complete/fail                               |
+| Frame                          | Direction  | Purpose                                                       |
+| ------------------------------ | ---------- | ------------------------------------------------------------- |
+| `hello {epoch, rev}`, `resync` | in         | join or rejoin; a resync asks for a whole snapshot            |
+| `cmd {opId, op}`               | in         | every command, one intake                                     |
+| `snapshot`                     | out, one   | the room as this viewer sees it, with `epoch` and `rev`       |
+| `delta {from, rev, d}`         | out, each  | what changed since this socket's last view                    |
+| `ack {opId, rev, undo?}`       | out, one   | the command applied, or was applied before                    |
+| `reject {opId, code}`          | out, one   | the command refused, with a typed `ErrorCode`                 |
+| `event`, `hb`                  | out        | notices, and the heartbeat                                    |
 
-### Optimistic reconciliation invariant
+### One command, from frame to every socket
 
-> **`client.predict(op) === server.apply(op)` for every mutation path**, including round-robin resequencing.
+1. The phone sends `cmd`; `parseClientFrame` checks the frame. Its op applies on the phone at once
+   (`party/ops.ts`), not through the server's reducer: the deltas that follow are the truth.
+2. `ws/room.ts` routes the op (react, the line ops through `realtime/line-cmd.ts`, `line.undo`, `play.*`); the hub
+   checks it, and a refusal is `reject` with its code (`locked`, `not_yours`, `stale`, `not_joined`, …).
+3. Applied, the hub persists and publishes `changed {kind: 'queue'}`, a signal with no payload, through the one
+   sink (`setPublish`; HTTP routes use the same one).
+4. The sink diffs the room once, logs those deltas as one `rev` in the ring, and sends each socket its own deltas
+   from the view it last had. Then the sender gets `ack` at that `rev`.
+5. A resend that already applied (the op ledger, or a sung turn's late Add, #4172) applies nothing. The hub
+   publishes the same `changed` signal, and the sender gets `ack`.
+6. A reconnect's `hello {epoch, rev}` gets nothing, the missed deltas from the ring, or a snapshot. The ring keeps
+   deltas only, no event payloads; a replay across a hidden surprise is a snapshot. A rev gap sends `resync`.
 
-The mechanism is intentionally small:
-
-1. Client mints a ULID for both the operation and any new queue entry.
-2. Client applies the shared `QueueOp` immediately and stores its inverse in a pending-op map.
-3. Server validates, applies the **same shared reducer**, increments monotonic `rev`, persists, then
-   publishes the payload-free `changed` signal (`kind: 'queue'`); each socket's deltas are rebuilt from the room.
-4. Origin gets an `ack` for its `opId` at the new `rev`, clears pending and adopts the canonical fields from its
-   deltas; other phones take the same change from theirs.
-5. Reject applies the stored inverse and shows the reason.
-6. Revision gap or reconnect requests `queue:sync`; pending operations rebase and resend
-   idempotently.
-
-`core/src/lib/contract/queue/rotation.ts` is imported by both sides. Never fork its logic. Validate every
-client field before it reaches state/SQLite — one missing `singerId` once killed the whole server.
+Validate every client field before it reaches state or SQLite: one missing `singerId` once killed the whole server.
 
 ### Where the client's copy of that truth lives
 
