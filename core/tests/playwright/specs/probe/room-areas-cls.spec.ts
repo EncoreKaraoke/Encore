@@ -26,14 +26,15 @@ test.describe('previewed', () => {
 					serviceWorkers: 'block',
 					viewport: VIEW[text]
 				});
-				// The text size is the phone's from its first paint, as a system setting is (TVS-35's form).
+				// The text size is the phone's from its first paint, as a system setting is (TVS-35's form). It goes in
+				// at document start, as a sheet the document adopts (no node for the parser to place): added at
+				// DOMContentLoaded, a slow runner can paint the page at 100 % first, and the 130 % rem sizes landing
+				// after it move the whole shell as one shift.
 				if (text !== 100)
 					await ctx.addInitScript((t) => {
-						document.addEventListener('DOMContentLoaded', () => {
-							const st = document.createElement('style');
-							st.textContent = `html{font-size:${t}% !important}`;
-							document.head.append(st);
-						});
+						const sheet = new CSSStyleSheet();
+						sheet.replaceSync(`html{font-size:${t}% !important}`);
+						document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 					}, text);
 				await ctx.addInitScript(() => {
 					const w = window as unknown as { __shifts: string[] };
