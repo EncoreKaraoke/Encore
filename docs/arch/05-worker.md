@@ -1214,7 +1214,7 @@ on the three bench songs' separated vocals at 4 CTranslate2 and 8 torch threads,
 load 28-44 on the 32-core box (medians): Chosen 14.1 s against 17.6 s, Fly Away 17.1 against 19.3, MAYDAY
 17.1 against 18.3, the same words per song. End to end, at load 33-40, the published words and their truth
 scores were identical and pick-to-ready moved less than the load did. Sizes 4, 8, 16 and 32, interleaved in
-one process at load 26-47 (#3955): each of the three songs is 8 VAD chunks, so 16 and 32 do 8's work in one
+one process at load 26-47 (#4406): each of the three songs is 8 VAD chunks, so 16 and 32 do 8's work in one
 pass (medians 53.2 and 58.0 s across the three songs against 8's 46.0, the load's spread). 4 took 54.4 s and
 peaked at 1.4 GB against 1.9 GB. The words were identical at every size.
 

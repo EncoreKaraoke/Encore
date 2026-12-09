@@ -570,7 +570,7 @@ def resolve_asr_threads(asr_threads: int | None, *, cores: int) -> Jobs:
 
 
 #: Below this much free RAM a CPU box batches 4: about 0.5 GB less at the same words, about 18% slower on the
-#: three KR songs (#3955). The warm-up's threshold, so a box that skips the warm-up also batches small.
+#: three KR songs (#4406). The warm-up's threshold, so a box that skips the warm-up also batches small.
 ASR_BATCH_MIN_FREE_RAM_GB = WARMUP_MIN_FREE_RAM_GB
 ASR_BATCH_SMALL = 4
 #: shortcut: unmeasured here. whisperx's documented GPU batch, 16, from 8 GiB of card memory; 8 below that,
