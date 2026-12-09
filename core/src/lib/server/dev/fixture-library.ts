@@ -211,16 +211,19 @@ export function fixtureSongDetail(room: FixtureRoom, id: string): SongDetail | n
 	return { song, savedIn, alternatives, alternativesFrom: 'shelf' };
 }
 
-/** The prototype has no history, so a fixed 12 weeks: a quiet start, a busy run, and the night on now. */
+/** The prototype has no history, so a fixed shape of 12 weeks: a quiet start, a busy run, and the night on now. */
 const FIXTURE_WEEKS = [3, 0, 5, 8, 4, 9, 12, 7, 10, 14, 9, 16];
+const SHAPE_SUM = FIXTURE_WEEKS.reduce((a, b) => a + b, 0);
 
-/** #2881's head: every library song's "Sung n× here" summed, and rolled up by artist. */
+/** #2881's head: every library song's "Sung n× here" summed, the weeks scaled to never add up past it, and the
+ *  songs rolled up by artist. */
 export function fixtureHistory(at: Moment): RoomHistory {
 	const songs = fixtureSongs(at).filter((s) => s.id !== SECOND_COPY);
 	const artist = new Map(songs.map((s) => [s.id, s.artist]));
+	const sung = songs.reduce((n, s) => n + s.sung, 0);
 	return {
-		sung: songs.reduce((n, s) => n + s.sung, 0),
-		weeks: FIXTURE_WEEKS,
+		sung,
+		weeks: FIXTURE_WEEKS.map((w) => Math.floor((w * sung) / SHAPE_SUM)),
 		artists: artistsOf(
 			songs.map((s) => ({ mediaId: s.id, plays: s.sung })),
 			(id) => artist.get(id)

@@ -5,6 +5,7 @@ import { buildFixture } from '$lib/server/dev/fixtures';
 import {
 	answerLibrary,
 	fixtureCratePage,
+	fixtureHistory,
 	fixtureSearchLibrary,
 	fixtureShelfPage,
 	fixtureShelves,
@@ -141,6 +142,15 @@ test('G-11: a ready song not on stage, in the line or sung tonight, and not the 
 	expect(pick.state).toBe('ready');
 	expect(busy.has(pick.id)).toBe(false);
 	expect(fixtureSurprise('theo', r.snapshot, r.sungTonight, pick.id)!.id).not.toBe(pick.id);
+});
+
+test("#2881: the room's history never charts more weeks' plays than it says were sung", () => {
+	for (const at of ['arrive', 'theo', 'late'] as const) {
+		const h = fixtureHistory(at);
+		expect(h.weeks).toHaveLength(12);
+		expect(h.weeks.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(h.sung);
+		expect(h.artists.length).toBeLessThanOrEqual(5);
+	}
 });
 
 test("C-08: the room's screens are the living room TV in sync and the kitchen tablet 0.8 s behind", () => {

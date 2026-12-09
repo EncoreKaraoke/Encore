@@ -43,6 +43,7 @@ export function roomHistory(app: EncoreApp): RoomHistory {
 			now
 		),
 		// The canonical artist only: the raw `artist` column holds the uploader (schema.ts).
+		// shortcut: reads every song's count and rolls up in memory; a GROUP BY joined to media when the log is large.
 		artists: artistsOf(log.topSongs(Number.MAX_SAFE_INTEGER), (id) => app.mediaById.get(id)?.artistCanonical)
 	};
 }

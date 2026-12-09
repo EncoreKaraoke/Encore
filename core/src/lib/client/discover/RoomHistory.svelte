@@ -86,7 +86,7 @@
 	/* One line an artist: the name, its bar, the count; the names take one width so the bars start together. */
 	.artists li {
 		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(2ch, auto);
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(2ch, auto);
 		gap: var(--enc-space-sm);
 		align-items: center;
 	}
