@@ -480,7 +480,11 @@ const C10_ONLY = 'EncoreUI-Assets#25';
 const C10_PACKED =
 	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
 // The dialog's edges and the row's title land on the prototype's rows (centred in layout or by translate alike); the
-// row's artist line and tag sit 1 px higher, so card0 differs (~1 %).
+// row's artist line and tag sit 1 px higher, so card0 differs (~1 %). #3760's probe: every part of the row has the same
+// box, font, size and line height as the prototype's (to 0.001 px), so this is not a layout gap. The row's fractional
+// top (289.063 at w1280) rasterizes inside the app's fixed, contained dialog and the prototype's absolute .sheet
+// differently: the artist ink lands on rows 33-43 not 34-44, the tag's on 54-79 not 53-79. Dropping the translate
+// (top/left in px) cuts it to 303 px from 359; dropping contain, the transition or the scrollers' overflow doesn't.
 const G10_ALT_ROW =
 	"#3760: wide, the cant sheet's first alternative draws its artist line and Sung tag 1 px higher than the prototype's; the dialog's edges and the title match";
 const G21_PANEL =

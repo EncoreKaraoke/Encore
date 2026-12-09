@@ -64,6 +64,7 @@ export const t = keepDots({
 		// §5.2
 		pulse: {
 			noWorker: 'No worker connected',
+			noWorkerAnd: (n: number) => `No worker connected · ${n} more to check`,
 			blocked: "New songs can't be made",
 			making: (n: number) => (n === 1 ? '1 song being made' : `${n} songs being made`),
 			nothing: 'Nothing being made',
