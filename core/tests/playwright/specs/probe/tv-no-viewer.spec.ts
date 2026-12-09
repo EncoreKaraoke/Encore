@@ -97,8 +97,8 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	const tv = await open('tv', maya.cookie);
 	tv.ws.send(HELLO);
 	await sleep(600);
-	// Maya moves the surprise behind her public turn from a second phone; the TV hears it only as deltas, and those
-	// name the turn without its song. Her waiting turns are all of the line's but the one on stage, if any.
+	// Maya moves the surprise behind her public turn from a second phone; the TV hears it only as deltas. Her waiting
+	// turns are all of the line's but the one on stage, if any.
 	const phone2 = await open('phone', maya.cookie);
 	phone2.ws.send(HELLO);
 	await sleep(300);
@@ -116,11 +116,18 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	await sleep(400);
 	tv.ws.close();
 
-	const moved = tv.raw.slice(seenBefore).filter((f) => (JSON.parse(f) as { t?: string }).t === 'delta');
-	expect(
-		moved.some((f) => f.includes('e-secret')),
-		'the TV’s delta names the surprise turn'
-	).toBe(true);
+	// The TV listed the surprise as a stub; moved behind her public turn it takes no place in the TV's line, so the move
+	// reaches the TV as the public turn stepping up to first.
+	type TvLine = { type: string; line?: { turns: { id: string; place: number }[] } };
+	const moved = tv.raw
+		.slice(seenBefore)
+		.map((f) => JSON.parse(f) as { t?: string; d?: TvLine[] })
+		.filter((f) => f.t === 'delta')
+		.flatMap((f) => f.d ?? [])
+		.filter((x) => x.type === 'tv.line');
+	expect(moved.at(-1)?.line?.turns, 'the TV heard the move').toEqual([
+		expect.objectContaining({ id: 'e-public', place: 1 })
+	]);
 	expect(tv.raw.join('\n'), 'the TV is told the surprise').not.toContain(secret);
 	// Non-vacuous: Maya's own phone saw the song in the line.
 	expect(phone2.raw.join('\n')).toContain(secret);
