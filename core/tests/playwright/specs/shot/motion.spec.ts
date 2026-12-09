@@ -37,6 +37,8 @@ const CUTS = new Set([
 	// The rows whose lyric lines change (outro, words only, lyrics fix) glide them since #3684.
 	'tv-song-singer-change',
 	'tv-song-failed-to-card',
+	// T-01 §10: at base "Joined" and the newcomer's chip appear and go in a frame; they flicker only with `glow-flicker`.
+	'tv-attract-join',
 	'phone-tab-left-390',
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
@@ -53,6 +55,8 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 	'tv-up-next': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
 	'tv-lyrics-fix': [...DEMO_LIBRARY, LONG_TRACK]
 };
+/** Rows whose phones join without pressing Start the party, so the TV stays on T-01 (attract). */
+const UNSTARTED = new Set(['tv-attract-join']);
 
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
@@ -528,6 +532,62 @@ function tvPhaseChange(): Make {
 /** The room's TV between songs as someone taps Show the night (T-11 §1, §10, base tier): the lobby powers down, T-11
  *  comes in with "The night so far" humming (the screen's one loop, `opacity` on the halo), and after `soFarMs` the
  *  lobby comes back, so the next run starts from the lobby again. */
+/** The room's TV on T-01 before the party starts as a phone joins (T-01 §5, §10, base tier): the QR plate shows
+ *  "Joined" and the newcomer's chip for 2 s, then the plain state comes back, with "Scan to sing" humming throughout.
+ *  Each run joins a new phone, so each is a new newest arrival. */
+function tvAttractJoin(): Make {
+	return (browser, world, cleanup) => {
+		let runs = 0;
+		const T01 = `${SCENE}[data-screen="T-01"]`;
+		return {
+			name: 'tv-attract-join',
+			what: 'New TV 1920x1080 on T-01 before the party starts: a phone joins; the QR plate shows "Joined" and the newcomer\'s chip for 2 s (a cut at base), then the plain state, "Scan to sing" humming throughout',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: T-01 is the main TV's.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await openNewTv(ctx, world);
+				// The last run's 2 s of "Joined" over: the plain state.
+				await expect(page.locator(`${T01} .attract`)).toHaveAttribute('data-state', 'default', { timeout: 10_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				const phone = await world.openPhone(`Guest ${++runs}`);
+				cleanup(() => phone.context().close());
+				await expect(page.locator(`${T01} .attract`)).toHaveAttribute('data-state', 'joined', { timeout: 5_000 });
+			},
+			subject: T01,
+			only: SCENE,
+			// The join's round, then its 2 s hold and the plain state back.
+			realtime: { each: `${T01} .attract`, windowMs: 4_500 },
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					state: document.querySelector('main.scene .attract')?.getAttribute('data-state') ?? null,
+					chip: document.querySelector('main.scene .arriving')?.textContent?.trim() ?? null,
+					// T-01 §8 and §10: at base, exactly one loop, the hero's hum, and none under reduced motion.
+					loops: document
+						.getAnimations()
+						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+						.map((a) => {
+							const fx = a.effect as KeyframeEffect;
+							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
+						})
+				}))
+		};
+	};
+}
+
 function tvSoFar(): Make {
 	return (browser, world, cleanup) => {
 		let host: Page | undefined;
@@ -592,6 +652,7 @@ function tvSoFar(): Make {
 const SCENARIOS: Record<string, Make> = {
 	'tv-phase-change': tvPhaseChange(),
 	'tv-so-far': tvSoFar(),
+	'tv-attract-join': tvAttractJoin(),
 	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': tvFailedToNext(),
@@ -998,6 +1059,7 @@ function register(name: string, make: Make) {
 	test.describe(() => {
 		// The tuple form: Playwright reads any array whose second item is an object as `[value, options]`.
 		if (LIBRARY[name]) test.use({ demoLibrary: [LIBRARY[name], { scope: 'test' }] });
+		if (UNSTARTED.has(name)) test.use({ startParty: false });
 		test(`motion ${name}`, async ({ browser, world }, testInfo) => {
 			test.setTimeout(180_000);
 			const cleanups: (() => Promise<unknown>)[] = [];
