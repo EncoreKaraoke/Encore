@@ -164,8 +164,8 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
  *  H-05): the prototype's `#now/now` puts a song on stage when none plays, after the night (`late`) and before the
  *  party starts (`doors`, its line empty too), while the spec hides the now card there (G-27-AT-05 tests the app).
  *  The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a
- *  prototype note; its plate shows only once an old code is typed. Log in (G-03, G-04): the prototype's sheet is over
- *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. From
+ *  prototype note; its plate shows only once an old code is typed. Log in's Error (G-04): the prototype's plate shows
+ *  only once a short password is typed and Log in pressed; its Default is a visual pair (PAIR_MASKS' G-04). From
  *  the log link (A-04): the prototype holds "Signing you in…", a moment the app's sign-in answers within (A-04-AT-02).
  *  An unknown song's log (A-24): the prototype's `#log/nope` draws a song named "nope" made before the job log, where
  *  §5 says S-03, "That song isn't in the library any more." (a24-log.spec.ts tests the app). Every check ready
@@ -181,7 +181,6 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/client/index.html?at=doors#now/now',
 	'prototypes/app/client/index.html#join-code/expired',
 	'prototypes/app/client/index.html#login',
-	'prototypes/app/client/index.html?at=arrive#login',
 	'prototypes/app/admin/index.html#log/nope',
 	'prototypes/app/client/index.html?state=crates-empty'
 ]);
@@ -402,6 +401,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates; out of the layout,
 	// so the meta lines take the width they have there.
 	'A-17': { proto: [], app: [], appDrop: ['[data-region="accounts"] [role="switch"]'] },
+	// G-04 (G-04-AT-04): the prototype's password help is not shipped. Log in is off while a field is empty, with its
+	// reason under it (§4, `join.login.needBoth`), where the prototype has no off state: the button masked, the reason
+	// out of the layout. Use a reset code has no prototype part (kept from the old join, not in G-04's spec yet).
+	'G-04': {
+		proto: ['.sheet .sfoot .btn'],
+		app: ['[data-screen="G-04"] [data-region="sheet-foot"] > button'],
+		protoDrop: ['.sheet .field .help'],
+		appDrop: ['[data-screen="G-04"] .lnk', '[data-screen="G-04"] [data-region="sheet-foot"] > span[id]']
+	},
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.

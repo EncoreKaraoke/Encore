@@ -114,6 +114,8 @@ const STATE_ROUTES: Record<
 	'join-ended': { path: '/join/PINE42', state: 'join-ended', at: 'arrive' },
 	// G-03: Welcome back needs the preview to know this phone; the App cell names the route alone (`overCell`).
 	'join-back': { path: '/join/PINE42', state: 'returning', at: 'arrive', overCell: true },
+	// G-04-AT-04: the log-in sheet over Welcome back, as the prototype's `#login` draws it (app.js:1909, #3305).
+	login: { path: '/join/PINE42/login', state: 'returning', at: 'arrive', overCell: true, only: ['G-04'] },
 	// S-01's You're up is G-24's: Sam's own turn, at theo, where Sam has one (`#upnow` alone is arrive, with none).
 	upnow: { path: '/turn', state: 'youre-up', at: 'theo' },
 	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true },
