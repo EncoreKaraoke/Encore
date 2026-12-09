@@ -1,7 +1,7 @@
 {
   "scenario": "tv-finale",
   "what": "New TV 1920x1080 in the lobby after one song: the host ends the night; the lobby powers down and T-12 flickers on, \"What a night\" over its first card, and at 5 s the next card fades in over it (sheet, 420 ms)",
-  "capturedAt": "2026-12-09T09:50:59.518Z",
+  "capturedAt": "2026-12-09T10:07:54.313Z",
   "stepMs": 33,
   "scale": 0.5,
   "declared": [
@@ -62,7 +62,7 @@
   "seekFrames": 39,
   "seekObserved": {
     "screen": "T-12",
-    "card": "firsts",
+    "card": "songs",
     "pips": 3,
     "loops": []
   },
@@ -131,14 +131,14 @@
       "loops": []
     },
     "droppedFrames": {
-      "median": 7,
-      "min": 6,
-      "max": 7
+      "median": 9,
+      "min": 8,
+      "max": 10
     },
     "longAnimationFrames": {
       "median": 0,
       "min": 0,
-      "max": 1
+      "max": 0
     },
     "longAnimationFramesSupported": true,
     "frameIntervalP50Ms": {
@@ -149,7 +149,7 @@
     "frameIntervalP95Ms": {
       "median": 33.3,
       "min": 33.3,
-      "max": 33.3
+      "max": 33.4
     },
     "clsMax": 0
   },
@@ -159,7 +159,7 @@
     "honoured": true,
     "noVestibularMotion": true,
     "others": [],
-    "burstFrames": 17,
+    "burstFrames": 14,
     "observed": {
       "screen": "T-12",
       "card": "songs",
@@ -170,13 +170,13 @@
   "realtime": {
     "realtime": {
       "throttle": 6,
-      "throttleRatio": 6.1,
+      "throttleRatio": 5.1,
       "stall": null,
       "windowMs": 7000,
-      "sampledFrames": 410,
-      "screencastFrames": 48,
-      "droppedFrames": 19,
-      "rafIntervals": 409,
+      "sampledFrames": 403,
+      "screencastFrames": 46,
+      "droppedFrames": 24,
+      "rafIntervals": 402,
       "overlap": {
         "frames": 0,
         "eachFrames": 0,
@@ -200,29 +200,29 @@
           }
         ]
       },
-      "line": "realtime 6×        overlap 0 frames · min gap — px · blank 0 · dropped 19/409 · first frame —",
+      "line": "realtime 6×        overlap 0 frames · min gap — px · blank 0 · dropped 24/402 · first frame —",
       "gif": {
-        "frames": 44,
+        "frames": 42,
         "merged": 4,
         "halved": false
       }
     }
   },
   "timingsMs": {
-    "seekMs": 17059,
-    "encodeMs": 3597,
-    "liveMs": 9910,
-    "reducedMs": 3781,
-    "reducedEncodeMs": 533,
-    "realtimeMs": 9443,
-    "realtimeEncodeMs": 3909
+    "seekMs": 17063,
+    "encodeMs": 4079,
+    "liveMs": 10546,
+    "reducedMs": 3970,
+    "reducedEncodeMs": 719,
+    "realtimeMs": 9585,
+    "realtimeEncodeMs": 3911
   },
   "files": {
-    "clip.gif": 863978,
-    "clip-slow4x.gif": 863978,
-    "filmstrip.png": 329962,
-    "filmstrip-reduced.png": 111612,
-    "realtime.gif": 1004717,
-    "filmstrip-realtime.png": 292158
+    "clip.gif": 862240,
+    "clip-slow4x.gif": 862240,
+    "filmstrip.png": 325953,
+    "filmstrip-reduced.png": 110791,
+    "realtime.gif": 944240,
+    "filmstrip-realtime.png": 322828
   }
 }
