@@ -118,10 +118,11 @@
 					{#each visible as row (row.id)}
 						<li><BeforeYouRow {...row} /></li>
 					{/each}
-					{#if visible.length < rows.length}
-						<li><a class="lnk more" href={resolve('/line')}>{t.turn.waiting.more(rows.length - visible.length)}</a></li>
-					{/if}
 				</ol>
+				<!-- Plain text after the list, so the list counts songs only; See the whole line above is the way there. -->
+				{#if visible.length < rows.length}
+					<p class="more">{t.turn.waiting.more(rows.length - visible.length)}</p>
+				{/if}
 			</section>
 
 			<div class="go" data-region="turn-actions" bind:this={go}>
@@ -313,8 +314,13 @@
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 	}
-	/* The "+{n} more" row: quiet, a tap-min high, in the list's place for the rows left out. */
+	/* "+{n} more": quiet text a tap-min high (the room `fit` keeps for it), the list's gap above. */
 	.more {
+		display: flex;
+		align-items: center;
+		min-height: var(--enc-size-tap-min);
+		margin: var(--enc-space-2xs) 0 0;
+		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
 	.before ol {
