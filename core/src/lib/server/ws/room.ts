@@ -751,7 +751,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				if (tvView.tv.status !== tv.status() || JSON.stringify(tvView.room.screens) !== JSON.stringify(screens))
 					broadcast(null);
 			});
-			// A shut-out screen (T-15) is told why in one snapshot of its own.
+			// A shut-out screen (T-15) is told why in one snapshot of its own; one let back in is told `ok` the same way.
 			tv.onShutOut((ws) => snapshotTo(ws, depsOf(ws)));
 			// D-37: `now.canKey` follows the room's TV; one broadcast when it says.
 			tv.onCaps(() => broadcast(null));
