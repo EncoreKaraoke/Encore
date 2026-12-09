@@ -280,7 +280,8 @@ test('B8: the boot cleanup skips a test-named directory, deletes the test files,
 		expect(existsSync(at('audio/m1.m4a'))).toBe(true);
 		expect(existsSync(at('derived/stems/enc-test-dir'))).toBe(true);
 	} finally {
-		process.env.MEDIA_DIR = was;
+		if (was === undefined) delete process.env.MEDIA_DIR;
+		else process.env.MEDIA_DIR = was;
 		rmSync(root, { recursive: true, force: true });
 	}
 });
