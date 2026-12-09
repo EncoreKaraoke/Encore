@@ -49,6 +49,26 @@ test('TV-41: the page load paints the store; the socket snapshot of the same mom
 	expect(empty.tv!.room.code).toBe(tv('jo').room.code);
 });
 
+test('#3857: `held` keeps the moment a write left, through every later write, and follows each write', () => {
+	const jo = tv('jo');
+	const store = new TvStore({ epoch: 'e', rev: 1, tv: tv('jo') });
+	const was = store.held!;
+	expect(was).toEqual(jo);
+	// Every kind of write: the deltas of another moment, the room's look, a patch, and the same moment's snapshot.
+	for (const d of diffTv(jo, tv('duet'))) store.delta(d);
+	// `room.patch` writes inside `room`, the one write that does not replace a top-level part.
+	const duet = store.held!;
+	const duetLook = structuredClone(duet.room.settings);
+	const look = { ...jo.room.settings, tvBehind: 'beat' };
+	store.delta({ type: 'room.patch', patch: { settings: look } } as Delta);
+	expect(duet.room.settings, "the room's look as the write before it left it").toEqual(duetLook);
+	expect(store.held!.room.settings.tvBehind).toBe('beat');
+	store.delta({ type: 'tv.patch', patch: { boxWarnings: [{ id: 'w', key: 'box.maker' }] } });
+	store.snapshot({ ...tv('late'), screen: { ...jo.screen, name: 'Den' } }, 'e', 1);
+	expect(was, 'the copy the first write left').toEqual(jo);
+	expect(store.held, 'the copy the last write left').toEqual(store.tv);
+});
+
 test('TVS-21: deltas through the coalescer reach the store; tv.now goes at once; patches in one batch merge in place', () => {
 	const store = new TvStore({ epoch: 'e', rev: 1, tv: tv('jo') });
 	const timers: (() => void)[] = [];
