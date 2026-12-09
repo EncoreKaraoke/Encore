@@ -63,7 +63,7 @@
 		font-size: var(--enc-font-size-tv960-heading);
 	}
 	/* #4445: a duet capped by its row cuts both names evenly. Each name's track grows from 0 in step with the other's
-	   until it holds its whole name, so a short name stays whole before a long one is cut ("Alex & Anne-M…"), and two
+	   until it holds its whole name, so a short name stays whole before a long one is cut ("Alex & An…"), and two
 	   long ones keep the same width; flex shrinks by width, cutting the short one to "A..". */
 	.chip[data-duet] {
 		display: inline-grid;
