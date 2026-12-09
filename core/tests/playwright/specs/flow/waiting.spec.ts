@@ -113,32 +113,36 @@ async function wholeRows(page: Page, at: Moment, total: number, width: number): 
 	} else await expect(more, at).toHaveCount(0);
 }
 
-for (const width of [390, 320])
-	test(`G-22 #4427: at ${width} × 130 % every row shown is whole above the actions, with and without the coach mark`, async ({
-		room
-	}) => {
-		const page = await samOnTurn(room);
-		await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
-		// This phone's Bigger text (`enc-device`), as the You page sets it, read before the first paint.
-		await page.evaluate(() => {
-			const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}');
-			localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, textSize: 130 }));
-		});
-		await page.reload();
-		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
-		const screen = page.locator(WAITING);
-		for (const coach of [true, false])
-			for (const [at, total] of [
-				['theo', 3],
-				['packed', 8]
-			] as const)
-				await whileWaiting(room, page, at, undefined, async () => {
-					const mark = screen.locator('[data-region="turn-coach"]');
-					if (!coach && (await mark.count())) await mark.getByRole('button', { name: 'Got it' }).click();
-					await expect(mark).toHaveCount(coach ? 1 : 0);
-					await expect.poll(() => wholeRows(page, at, total, width).then(() => true), { timeout: 5_000 }).toBe(true);
+// At 100 % too: the two-row floor gives way at 320 × 640 rather than cut a row.
+for (const text of [100, 130] as const)
+	for (const width of [390, 320])
+		test(`G-22 #4427: at ${width} × ${text} % every row shown is whole above the actions, with and without the coach mark`, async ({
+			room
+		}) => {
+			const page = await samOnTurn(room);
+			await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
+			if (text === 130) {
+				// This phone's Bigger text (`enc-device`), as the You page sets it, read before the first paint.
+				await page.evaluate(() => {
+					const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}');
+					localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, textSize: 130 }));
 				});
-	});
+				await page.reload();
+				await expect(page.locator('html')).toHaveAttribute('data-text', '130');
+			}
+			const screen = page.locator(WAITING);
+			for (const coach of [true, false])
+				for (const [at, total] of [
+					['theo', 3],
+					['packed', 8]
+				] as const)
+					await whileWaiting(room, page, at, undefined, async () => {
+						const mark = screen.locator('[data-region="turn-coach"]');
+						if (!coach && (await mark.count())) await mark.getByRole('button', { name: 'Got it' }).click();
+						await expect(mark).toHaveCount(coach ? 1 : 0);
+						await expect.poll(() => wholeRows(page, at, total, width).then(() => true), { timeout: 5_000 }).toBe(true);
+					});
+		});
 
 // #4427: the text size can change with Waiting open; the gallery's switch and Bigger text both set the root's `data-text`.
 test('G-22 #4427: when the text size changes with Waiting open, the rows refit', async ({ room }) => {
