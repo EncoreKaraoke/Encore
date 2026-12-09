@@ -71,11 +71,13 @@
 		await tick();
 		if (!list || !go || getComputedStyle(go).position !== 'sticky') return;
 		const css = getComputedStyle(go);
-		const end =
-			innerHeight - parseFloat(css.bottom) - go.offsetHeight - parseFloat(getComputedStyle(go.parentElement!).rowGap);
+		// In page coordinates: where each row ends, and the lowest a row may end above the pinned actions.
+		const top = -scrollY;
+		const gap = parseFloat(getComputedStyle(go.parentElement!).rowGap);
+		const end = innerHeight - parseFloat(css.bottom) - go.offsetHeight - gap;
 		const more = parseFloat(css.getPropertyValue('--enc-size-tap-min')) + parseFloat(getComputedStyle(list).rowGap);
-		const bottoms = [...list.children].map((li) => li.getBoundingClientRect().bottom + scrollY);
-		shown = fitRows(bottoms, end, more, rows[0]?.place === null ? 3 : 2);
+		const bottoms = [...list.children].map((li) => li.getBoundingClientRect().bottom - top);
+		shown = fitRows(bottoms, end, more, 2);
 	}
 	$effect(() => {
 		void [rows, coach, list, go];
