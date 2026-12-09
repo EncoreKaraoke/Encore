@@ -21,6 +21,7 @@
 		position,
 		durationSec,
 		nextUp,
+		again = false,
 		lastCall,
 		phase,
 		slow = false,
@@ -34,6 +35,8 @@
 		position: number;
 		durationSec: number;
 		nextUp: TvTurnView | null;
+		/** T-04 `nextUp.again`: the next turn is the singer on stage now, so the label is "Then again" (#4304). */
+		again?: boolean;
 		lastCall: boolean;
 		phase: Phase;
 		slow?: boolean;
@@ -144,7 +147,8 @@
 		{:else}
 			<p class="time" data-damage-exempt="time">{t.tv.t04.time(position, durationSec)}</p>
 		{/if}
-		{#if onScreen.next === 'off'}
+		<!-- #4304: with no turn next the band says nothing, unless it's the night's last song. -->
+		{#if onScreen.next === 'off' || (!nextUp && !lastCall)}
 			<span class="gap"></span>
 		{:else if nextUp}
 			<!-- Both looks are built up front and switched by opacity only (T-04 §5, TV-74): the label and the song each
@@ -159,7 +163,9 @@
 			>
 				<span class="overlay" aria-hidden="true"></span>
 				<span class="labels">
-					<span class="label" data-look="next" aria-hidden={soon ? 'true' : undefined}>{t.tv.t04.nextUp}</span>
+					<span class="label" data-look="next" aria-hidden={soon ? 'true' : undefined}
+						>{again ? t.tv.t04.thenAgain : t.tv.t04.nextUp}</span
+					>
 					<span class="label" data-look="ready" aria-hidden={soon ? undefined : 'true'}>{t.tv.t04.getReady}</span>
 				</span>
 				<TvChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
@@ -176,7 +182,7 @@
 				data-soon={late ? '' : undefined}
 				aria-hidden={onScreen.next === 'end' && !late ? 'true' : undefined}
 			>
-				{lastCall ? t.tv.t04.lastSong : t.tv.t04.nobodyNext}
+				{t.tv.t04.lastSong}
 			</p>
 		{/if}
 		{#if tag}

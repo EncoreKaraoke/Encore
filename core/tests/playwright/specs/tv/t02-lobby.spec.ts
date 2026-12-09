@@ -61,7 +61,7 @@ const clipped = (page: Page) =>
 		})
 	);
 
-/** #4218: the Loudest count ("- 9 cheers") is one line of text and wholly inside its card: never parted, never cut.
+/** #4218: the Loudest count ("- 9 people") is one line of text and wholly inside its card: never parted, never cut.
  *  The count is a flex item (one block box), so its text's line boxes are read through a Range, one top per line. */
 const countWhole = (fact: import('@playwright/test').Locator) =>
 	fact.locator('.count').evaluate((e) => {
@@ -258,7 +258,7 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 		await expect(page.locator('[data-rotator="a"] [data-idea]')).toHaveCount(1);
 		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
 		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
-		await expect(fact).toContainText(/Loudest: .+ - \d+ cheers?\b/);
+		await expect(fact).toContainText(/Loudest: .+ - \d+ (person|people)\b/);
 		expect(await countWhole(fact)).toBe('');
 		// Slot b's tick comes every other 6 s turn of the rotation clock.
 		await expect(fact).not.toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });

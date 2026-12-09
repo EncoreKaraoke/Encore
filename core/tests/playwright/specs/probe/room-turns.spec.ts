@@ -67,7 +67,11 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 568 });
 		await openTurns(sam);
+		// The 24 px title keeps the sign face's own spacing here, so "rn" doesn't close into "m" (phone.css).
+		const title = sam.getByRole('heading', { level: 1, name: 'Turns' });
+		expect(await title.evaluate((h) => getComputedStyle(h).letterSpacing)).toBe('normal');
 		await expect(group(sam, 'Who can skip a song')).toBeInViewport({ ratio: 1 });
+		if (process.env.TURNS_SHOTS) await sam.screenshot({ path: `${process.env.TURNS_SHOTS}/c02-title-320.png` });
 		await expect(option(sam, 'Who can skip a song', 'Anyone')).toHaveAttribute('aria-checked', 'true');
 		await expect(option(sam, 'Songs per guest', '3')).toHaveAttribute('aria-checked', 'true');
 		await expect(option(sam, 'Skip a quiet phone after', '5 min')).toHaveAttribute('aria-checked', 'true');
@@ -228,6 +232,13 @@ test.describe('previewed', () => {
 		const forced = await sam.request.put('/api/room/settings', { data: { patch: { whoCanSkip: 'singer' } } });
 		expect(forced.status()).toBe(403);
 		expect(((await forced.json()) as { code: string }).code).toBe('locked');
+		// Offline, the plate's Ask is disabled with the offline reason; it sits outside the page's disabled fieldset.
+		await sam.waitForLoadState('networkidle');
+		await sam.context().setOffline(true);
+		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toBeDisabled({ timeout: 20_000 });
+		await expect(plate).toContainText(en.state.offlineLine);
+		await sam.context().setOffline(false);
+		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toBeEnabled({ timeout: 20_000 });
 		// The host's own page stays editable.
 		await openTurns(alex);
 		await expect(alex.locator(`${PAGE} [data-region="lock-plate"]`)).toHaveCount(0);

@@ -154,6 +154,30 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/room\/people\//);
 	});
 
+	test('C-11 §4: the host’s own page says HOST once, on the name chip; the Host row has no badge', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
+		await openPerson(sam, await idOf(sam, 'Sam'), 'Sam');
+		const head = sam.locator(`${PAGE} [data-region="person-head"]`);
+		await expect(head.getByText(en.singer.host, { exact: true })).toBeVisible();
+		// (The split view's hidden area list has a Host heading of its own; only what's on screen counts.)
+		await expect(sam.locator(PAGE).getByText(en.singer.host, { exact: true }).filter({ visible: true })).toHaveCount(1);
+		// The row is there (its helper reads the lock count), with no HOST tag of its own.
+		await expect(sam.locator(PAGE).getByRole('link', { name: new RegExp(en.room.sheet.hostControls) })).toBeVisible();
+		await expect(sam.locator(PAGE).getByText(en.room.hostTag, { exact: true }).filter({ visible: true })).toHaveCount(
+			0
+		);
+		const shots = process.env.C11_SHOTS;
+		if (shots)
+			for (const width of [320, 390]) {
+				await sam.setViewportSize({ width, height: 640 });
+				await sam.waitForTimeout(300);
+				await sam.screenshot({ path: `${shots}/c11-host-you-${width}.png` });
+			}
+	});
+
 	test('C-11-AT-08: locked by Alex, the plate and Remove disabled; offline, Remove disabled and S-01', async ({
 		world
 	}) => {

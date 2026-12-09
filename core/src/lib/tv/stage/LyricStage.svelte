@@ -307,6 +307,7 @@
 			position={now.positionSec}
 			durationSec={now.durationSec}
 			nextUp={nextUp}
+			again={!!nextUp && [now.singer.id, now.partner?.id].includes(nextUp.singer.id)}
 			lastCall={lastCall}
 			phase={phase}
 			slow={slow}

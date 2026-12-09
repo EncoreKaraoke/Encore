@@ -4,6 +4,7 @@ import { ROOM_CONTROLS, type RoomOp } from '$lib/contract';
 import type { PersonView } from '$lib/party/types';
 import { controlOfOp, lockViewOf } from '$lib/client/host/lock';
 import { en } from '$lib/copy/en';
+import { SEP } from '$lib/copy/sep';
 
 const NOW = Date.parse('2026-12-04T22:40:00Z');
 const alex = { id: 'p-alex', firstName: 'Alex' } as PersonView;
@@ -30,6 +31,8 @@ test('the page plate says what is locked under "{host} is the host", as written 
 	const l = en.host.locked;
 	expect(l.plateBody('Turns')).toBe('Turns locked');
 	expect(l.plateBody(en.host.control.settings.label)).toBe('Turns, TV look and sound locked');
+	// R5-135: a quiet host's countdown follows it on the same line.
+	expect(l.plateBody('Turns') + l.plateQuiet(5)).toBe(`Turns locked${SEP}unlocks in 5\u00a0min`);
 });
 
 describe('controlOfOp', () => {

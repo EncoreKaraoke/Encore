@@ -141,13 +141,13 @@
 				<SettingsRow label={k.songs} control={{ kind: 'info', value: String(person.sungTonight) }} />
 			</SettingsGroup>
 			{#if me}
-				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row. The lean row's Take host has no hint. -->
+				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row. The lean row's Take host has no hint,
+					 and no HOST badge: the name chip above already carries it. -->
 				<SettingsGroup title={k.you}>
 					<SettingsRow
 						label={hostRow.label}
 						helper={hostRow.helper}
 						icon={hostRow.icon === 'lock' ? Lock : Host}
-						badge={who.kind === 'me' ? t.room.hostTag : undefined}
 						control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: onHostRow }}
 					/>
 				</SettingsGroup>

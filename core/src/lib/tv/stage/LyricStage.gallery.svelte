@@ -14,6 +14,7 @@
 	import type { Slot } from '$lib/contract';
 	import type { NowView, PersonView, SongView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import LyricStage from './LyricStage.svelte';
+	import { ON_SCREEN_DEFAULT } from '../on-screen';
 	import type { BuiltLine } from './types';
 
 	const person = (id: string, firstName: string, slot: Slot): PersonView => ({
@@ -206,6 +207,13 @@
 			}
 		},
 		{ name: 'nobody-next', props: { ...base, nextUp: null } },
+		// #4304: only Theo's own next turn waits. With Next up on `always` the label is on screen; in its last 20 s the
+		// pill reads Get ready, as for anyone (the prototype's nextUpHTML).
+		{
+			name: 'then-again',
+			props: { ...base, nextUp: { ...next, singer: theo }, onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' } }
+		},
+		{ name: 'then-again-soon', props: { ...base, nextUp: { ...next, singer: theo }, now: now({ positionSec: 207 }) } },
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },
 		{ name: 'words-duet', props: { ...base, variant: 'words', now: now({ partner: sam }), lines: duet, current: 2 } }

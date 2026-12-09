@@ -191,8 +191,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		new Map(waiting.map((t) => [t.id, t])),
 		now
 	);
-	// Never a turn with someone singing now (R4C-19): when only those are left, nobody is named.
-	const nextTurn = next && !next.again ? waiting.find((t) => t.id === next.turnId) : undefined;
+	// A turn with someone singing now only when nothing else waits (R4C-19); then it's named, never "nobody" (#4304).
+	const nextTurn = next ? waiting.find((t) => t.id === next.turnId) : undefined;
 	const endAfter = r.endAfter?.turnId;
 	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter, room.songs) : null;
 	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter, room.songs));

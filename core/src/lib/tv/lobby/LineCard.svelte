@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import { personOf } from '../person';
 
@@ -48,7 +49,8 @@
 					</span>
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
-				{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
+				{#if turn.status === 'held'}<span class="held" data-held><Clock aria-hidden="true" />{t.tv.line.onHold}</span
+					>{/if}
 			</li>
 		{/each}
 	</ol>
@@ -144,13 +146,23 @@
 		white-space: nowrap;
 	}
 	/* The song's own xs from its title, inside the row's md gap. */
+	/* T-02 §3: the quiet On hold tag, a clock before its word. */
 	.held {
 		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		color: var(--enc-color-text-secondary);
 		margin-inline-start: calc(var(--enc-space-xs) - var(--enc-space-md));
 		padding: 0 var(--enc-space-xs);
 		border-radius: var(--enc-radius-tv-xs);
 		background: var(--enc-color-surface-raised);
 		font-size: var(--enc-font-size-tv960-secondary);
+	}
+	.held :global(svg) {
+		flex: none;
+		width: 1em;
+		height: 1em;
 	}
 	.empty {
 		margin: 0;

@@ -23,6 +23,8 @@ const STATES = [
 	'room-notice-late',
 	'room-notice-stale',
 	'nobody-next',
+	'then-again',
+	'then-again-soon',
 	'last-song',
 	'words-only',
 	'words-duet'
@@ -168,6 +170,7 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 			const timing = effect.getComputedTiming();
 			return {
 				name: (a as CSSAnimation).animationName,
+				at: (effect.target as Element | null)?.closest('[data-case]')?.getAttribute('data-case'),
 				props: [...props],
 				iterations: timing.iterations,
 				ms: Number(timing.duration)
@@ -181,7 +184,8 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 			JSON.stringify(m)
 		).toBe(true);
 	// The live case's wipes are script animations (ENC-TVF-010), which have no CSS name.
-	const brighten = motion.filter((m) => m.name?.includes('brighten'));
+	// (then-again-soon is cued the same way; get-ready's is the one replayed and read.)
+	const brighten = motion.filter((m) => m.name?.includes('brighten') && m.at === 'get-ready');
 	expect(brighten.length).toBe(1);
 	expect(brighten[0].iterations).toBe(1);
 	expect(brighten[0].ms).toBeLessThanOrEqual(1500);
@@ -331,7 +335,14 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('reconnecting').locator('.tag')).toHaveText('Reconnecting...');
 	await expectJoined(s('room-notice'));
 	await expect(s('room-notice').locator('.title')).toHaveCount(0);
-	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet');
+	// #4304: with no turn next the band says nothing (no "Next up: nobody yet").
+	await expect(s('nobody-next').locator('.next')).toHaveCount(0);
+	await expect(s('then-again').locator('.next .label[data-look="next"]')).toHaveText('Then again');
+	await expect(s('then-again').locator('.next')).not.toHaveAttribute('aria-hidden', 'true');
+	// In the last 20 s the singer's own next turn is cued like anyone's.
+	await expect(s('then-again-soon').locator('.next')).toHaveAttribute('data-soon', '');
+	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
+	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Next up');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
 	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');
