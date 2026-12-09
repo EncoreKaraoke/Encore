@@ -9,6 +9,7 @@ import type { PersonRef } from '../../contract/roles';
 import type { EndAfterState, EndedState, EndNightResult, EndWhen } from '../../contract/night';
 import type { ErrorCode } from '../../contract/errors';
 import { serverHub, type EncoreApp } from '../app';
+import { QUEUE_CHANGED } from '../realtime/hub';
 import { endStage, reconcileOnReady } from '../realtime/player';
 import { rotateRoomCode } from '../rooms/code';
 
@@ -229,8 +230,8 @@ function closeNight(app: EncoreApp, at: number): void {
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
 	// The waiting turns go first, so the stage's end below finds nothing to start; on disk now, not 250 ms later.
 	for (const entry of app.state.entries.filter(isWaiting)) {
-		const { rev, canonicalOps, entries } = app.state.applyQueueOp({ op: 'line.remove', id: entry.id });
-		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } } satisfies ServerEvent);
+		app.state.applyQueueOp({ op: 'line.remove', id: entry.id });
+		app.publish(QUEUE_CHANGED);
 	}
 	// A failed write is logged and retried by the store (#4088); the night still closes.
 	try {

@@ -249,8 +249,8 @@ test('unlinks EVERY lyrics candidate JSON, not only the chosen one (F2)', () => 
 
 // F3. `applyQueueOp` mutates and publishes NOTHING, and on the non-playing path the only broadcast was
 // `media:status canceled`, which no client turns into a queue mutation — so the server had removed the turn
-// while every phone kept rendering it, healing only when a later `queue:patch` tripped the ws gap detector.
-test('deleting a QUEUED, non-playing song broadcasts the authoritative queue (F3)', () => {
+// while every phone kept rendering it, healing only when a later queue change tripped the ws gap detector.
+test('deleting a QUEUED, non-playing song publishes a line change (F3)', () => {
 	const { deps, state, published, hub } = harness(['m1', 'm2']);
 	seed(state, 'a', 'm1', 's1'); // the doomed turn
 	seed(state, 'b', 'm2', 's2'); // the survivor
@@ -259,24 +259,20 @@ test('deleting a QUEUED, non-playing song broadcasts the authoritative queue (F3
 	expect(res.wasPlaying).toBe(false); // the reconcile branch is NOT the one under test
 	expect(res.removedEntries).toBe(1);
 
-	const patch = published.find((e) => e.type === 'queue:patch') as
-		Extract<ServerEvent, { type: 'queue:patch' }> | undefined;
-	expect(patch).toBeDefined();
-	expect(patch!.patch.entries?.map((e) => e.id)).toEqual(['b']); // the snapshot is authoritative
-	expect(patch!.patch.rev).toBe(state.rev);
-	// The media projection must not re-advertise the deleted song, whose row is dropped after the publish.
+	expect(published.some((e) => e.type === 'changed')).toBe(true);
+	expect(state.entries.map((e) => e.id)).toEqual(['b']);
+	// The room snapshot reads media from here, so the deleted song is not re-advertised.
 	expect(hub.mediaById.has('m1')).toBe(false);
-	expect(patch!.patch.media?.map((m) => m.id)).toEqual(['m2']);
 });
 
 // The publish is conditioned on entries actually removed, so deleting an unqueued song is not a resync.
-test('deleting a song with NO queue entries publishes no queue:patch (F3)', () => {
+test('deleting a song with NO queue entries publishes no line change (F3)', () => {
 	const { deps, state, published } = harness(['m1', 'm2']);
 	seed(state, 'b', 'm2', 's2'); // unrelated turn; nothing points at m1
 
 	const res = deleteMediaEntirely('m1', deps);
 	expect(res.removedEntries).toBe(0);
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 	expect(published.some((e) => e.type === 'media:status')).toBe(true);
 });
 

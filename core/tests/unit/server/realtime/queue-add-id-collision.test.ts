@@ -110,11 +110,11 @@ test('END-TO-END: the overwrite add is NOT applied, NOT broadcast, yields op:rej
 	const sent: unknown[] = [];
 	const patch = handleQueueCommand(overwriteQ1(), deps, (e) => sent.push(e));
 
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	expect(sent).toHaveLength(1);
 	expect((sent[0] as { type: string }).type).toBe('op:reject');
 	// Nothing broadcast: the frame never reached the write-behind flush.
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 
 	// s1's turn is intact and the queue is exactly the two seeded entries.
 	const q1 = state.entries.find((e) => e.id === 'q1');
@@ -134,7 +134,7 @@ test('CONTROL: a legitimate remove of q1 still fires onEntryRemoved (the process
 	const { removedCalls, deps } = harness('s1');
 	const remove: ClientCommand = { clientOpId: 'c5', op: { op: 'line.remove', id: 'q1' } };
 	const patch = handleQueueCommand(remove, deps);
-	expect(patch).not.toBeNull();
+	expect(patch).toBe(true);
 	expect(removedCalls).toHaveLength(1);
 	expect(removedCalls[0][0]).toBe('m1'); // m1 lost its claim -> cancelJobsForMedia would run
 });
@@ -155,9 +155,9 @@ test('END-TO-END: the same-media steal is NOT applied/broadcast and s1 still hol
 	const sent: unknown[] = [];
 	const patch = handleQueueCommand(overwriteQ1('m1'), deps, (e) => sent.push(e));
 
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	expect((sent[0] as { type: string }).type).toBe('op:reject');
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 
 	// s1's turn survives and the queue is the two seeded entries.
 	const q1 = state.entries.find((e) => e.id === 'q1');
@@ -210,9 +210,9 @@ test('END-TO-END: the live re-add is not applied/broadcast, stays playing, and L
 	const patch = handleQueueCommand(readdLiveQ1, deps, (e) => sent.push(e));
 
 	// Rejected at the seam, nothing broadcast.
-	expect(patch).toBeNull();
+	expect(patch).toBe(false);
 	expect((sent[0] as { type: string }).type).toBe('op:reject');
-	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+	expect(published.some((e) => e.type === 'changed')).toBe(false);
 
 	// q1 is STILL playing: a downgrade would read 'queued' here.
 	expect(state.entries.find((e) => e.id === 'q1')!.status).toBe('playing');

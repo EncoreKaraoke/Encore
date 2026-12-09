@@ -65,7 +65,7 @@ const queuedIds = (state: AuthoritativeState) => state.entries.filter((e) => e.s
 test('the repro: Maya cannot drag Ana`s second song in front of Theo`s On deck', () => {
 	const { state, deps } = room();
 	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe('on deck is held: believin');
-	expect(handleQueueCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe(false);
 	expect(queuedIds(state)).toEqual(['believin', 'prayer', 'brightside']);
 });
 

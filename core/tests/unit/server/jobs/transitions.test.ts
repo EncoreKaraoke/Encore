@@ -84,7 +84,7 @@ test('REPRIORITIZE is a legal in-machine self-loop on EVERY non-terminal status 
 	// Every non-terminal status carries the self-loop, matching reprioritize()'s terminal-only guard.
 	// `assigned` is load-bearing: reprioritizeProcessForMedia fires on the onEntryAdded path and
 	// findOutstandingForMedia returns assigned jobs, so a missing assigned edge throws and drops the
-	// queue:patch broadcast (the regression).
+	// line-change broadcast (the regression).
 	expect(nextStatus('queued', 'REPRIORITIZE')).toBe('queued');
 	expect(nextStatus('assigned', 'REPRIORITIZE')).toBe('assigned'); // the reconnect add during the ack window
 	expect(nextStatus('running', 'REPRIORITIZE')).toBe('running');

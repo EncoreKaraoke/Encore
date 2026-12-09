@@ -40,7 +40,7 @@ test('add with unknown media -> reject to origin, NO broadcast', () => {
 	});
 	const result = handleQueueCommand(c, deps, (e) => toOrigin.push(e));
 
-	expect(result).toBeNull();
+	expect(result).toBe(false);
 	expect(published).toHaveLength(0); // nothing broadcast to the room
 	expect(toOrigin).toHaveLength(1);
 	const rej = toOrigin[0] as Extract<ServerEvent, { type: 'op:reject' }>;
@@ -96,7 +96,7 @@ test('validateCommand returns precise reasons', () => {
 test('reject is targeted: with no sendToOrigin sink, nothing is broadcast either', () => {
 	const { published, deps } = harness();
 	const result = handleQueueCommand(cmd({ op: 'line.remove', id: 'ghost' }), deps); // no origin sink
-	expect(result).toBeNull();
+	expect(result).toBe(false);
 	expect(published).toHaveLength(0);
 });
 

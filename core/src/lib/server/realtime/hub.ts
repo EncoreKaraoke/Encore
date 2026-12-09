@@ -369,15 +369,16 @@ export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | nul
 	}
 }
 
-type QueuePatch = Extract<ServerEvent, { type: 'queue:patch' }>;
+/** The line changed: every socket's deltas are rebuilt from the room as it is now (#3963). */
+export const QUEUE_CHANGED = { type: 'changed', kind: 'queue' } as const satisfies ServerEvent;
 
-/** On success, apply + broadcast queue:patch and return it; on failure, op:reject the originator. */
-export function handleQueueCommand(cmd: ClientCommand, deps: HubDeps, sendToOrigin?: SendToOrigin): QueuePatch | null {
+/** On success, apply + broadcast the change and return true; on failure, op:reject the originator. */
+export function handleQueueCommand(cmd: ClientCommand, deps: HubDeps, sendToOrigin?: SendToOrigin): boolean {
 	const run = runQueueCommand(cmd, deps);
-	if (!('refused' in run)) return run.patch;
+	if (!('refused' in run)) return true;
 	// Nothing to correlate a rejection to — drop silently.
 	if (cmd?.clientOpId) sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: run.refused.reason });
-	return null;
+	return false;
 }
 
 /** An add resent past the ledger's 10 min, or after a restart, whose turn has been on stage since: it applied once, so
@@ -390,14 +391,12 @@ function resentSungAdd(cmd: ClientCommand, deps: HubDeps): boolean {
 	return (!turn || (turn.singerId === deps.actorSingerId && !isWaiting(turn))) && deps.wasStaged(id);
 }
 
-/** `handleQueueCommand` without the old wire: the patch (null for a re-ack), or the refusal for the caller to send. */
-export function runQueueCommand(
-	cmd: ClientCommand,
-	deps: HubDeps
-): { patch: QueuePatch | null } | { refused: Refusal } {
+/** `handleQueueCommand` without the old wire: whether it applied (false for a re-ack), or the refusal for the caller
+ *  to send. */
+export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: boolean } | { refused: Refusal } {
 	if (resentSungAdd(cmd, deps)) {
-		deps.publish({ type: 'queue:patch', patch: { rev: deps.state.rev, ops: [], causedBy: cmd.clientOpId } });
-		return { patch: null };
+		deps.publish(QUEUE_CHANGED);
+		return { applied: false };
 	}
 	// Validate BEFORE touching any property of `cmd`: the idempotency check below reads
 	// `cmd.clientOpId`, itself a crash when the frame carried no command at all.
@@ -408,8 +407,8 @@ export function runQueueCommand(
 		// MUST be the NON-RECORDING `hasOp`, never `seenOp` — recording a genuinely-invalid, never-applied
 		// op here would make its own resend falsely re-ack.
 		if (cmd?.clientOpId && deps.hasOp?.(cmd.clientOpId)) {
-			deps.publish({ type: 'queue:patch', patch: { rev: deps.state.rev, ops: [], causedBy: cmd.clientOpId } });
-			return { patch: null };
+			deps.publish(QUEUE_CHANGED);
+			return { applied: false };
 		}
 		return { refused: err };
 	}
@@ -430,8 +429,8 @@ export function runQueueCommand(
 	// A resend that still validates: re-ack at the current rev so the originator clears its pending op,
 	// without mutating state again.
 	if (deps.seenOp?.(cmd.clientOpId)) {
-		deps.publish({ type: 'queue:patch', patch: { rev: deps.state.rev, ops: [], causedBy: cmd.clientOpId } });
-		return { patch: null };
+		deps.publish(QUEUE_CHANGED);
+		return { applied: false };
 	}
 
 	if (cmd.op.op === 'line.add') deps.recordAdd?.(cmd.op.entry.mediaId); // popularity shortcut tracking
@@ -485,7 +484,7 @@ export function runQueueCommand(
 		op.op === 'line.add'
 			? heldOnDeck(deps.state.entries as QueueEntry[], deps.mediaById, orderingOf(deps), deps.listAway?.() ?? [])
 			: null;
-	const { rev, canonicalOps, entries } = deps.state.applyQueueOp(op, { heldId: held?.id ?? null });
+	const { entries } = deps.state.applyQueueOp(op, { heldId: held?.id ?? null });
 
 	// AFTER applying, so the hook sees the post-remove queue and can decide whether to cancel.
 	if (removedMediaId) deps.onEntryRemoved?.(removedMediaId, entries);
@@ -495,13 +494,7 @@ export function runQueueCommand(
 	if (cmd.op.op === 'line.add') deps.onEntryAdded?.(cmd.op.entry.mediaId, entries);
 	if (cmd.op.op === 'line.swap') deps.onEntryAdded?.(cmd.op.mediaId, entries);
 
-	// ONE broadcast: pruned, reseq'd entries plus referenced media inline, so clients adopt server
-	// rotationSeq without a second full queue:sync per mutation.
-	const patch: QueuePatch = {
-		type: 'queue:patch',
-		patch: { rev, ops: canonicalOps, causedBy: cmd.clientOpId, entries, media: mediaFor(entries, deps) }
-	};
-	deps.publish(patch);
+	deps.publish(QUEUE_CHANGED);
 	const what = LINE_NOTICE[cmd.op.op as keyof typeof LINE_NOTICE];
 	if (what && target && target.singerId !== deps.actorSingerId)
 		deps.notice?.({
@@ -512,7 +505,7 @@ export function runQueueCommand(
 			at: new Date().toISOString()
 		});
 	if (target) duetNotice(cmd.op, target, deps);
-	return { patch };
+	return { applied: true };
 }
 
 const nowOf = (deps: Pick<HubDeps, 'now'>) => deps.now?.() ?? Date.now();

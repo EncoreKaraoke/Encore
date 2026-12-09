@@ -37,39 +37,28 @@ const addCmd = (entryId: string, mediaId = 'm1'): ClientCommand => ({
 	}
 });
 
-test('valid add broadcasts queue:patch with new rev + causedBy', () => {
-	const { published, deps } = harness();
-	const cmd = addCmd('q1');
-	const patch = handleQueueCommand(cmd, deps);
+test('a valid add applies the entry and publishes one payload-free line change', () => {
+	const { published, state, deps } = harness();
+	expect(handleQueueCommand(addCmd('q1'), deps)).toBe(true);
 
-	expect(patch).not.toBeNull();
-	expect(patch!.patch.rev).toBe(1);
-	expect(patch!.patch.causedBy).toBe(cmd.clientOpId);
-	// The server re-stamps the add's addedAt server-side, so the canonical op is NOT byte-equal
-	// to the client's — the ServerPatch contract declares ops as "server may rewrite". It IS the same
-	// op otherwise: same id/mediaId/singerId/status, only addedAt is server-owned.
-	const canon = patch!.patch.ops[0]!;
-	expect(canon.op).toBe('line.add');
-	const canonAdd = canon as Extract<typeof canon, { op: 'line.add' }>;
-	expect(canonAdd.entry.id).toBe('q1');
-	expect(canonAdd.entry.mediaId).toBe('m1');
-	expect(canonAdd.entry.singerId).toBe('s1');
-	expect(canonAdd.entry.status).toBe('queued');
-	expect(Number.isFinite(canonAdd.entry.addedAt)).toBe(true);
+	// The add is applied as sent except addedAt, which the server stamps.
+	const added = state.entries[0]!;
+	expect(added.id).toBe('q1');
+	expect(added.mediaId).toBe('m1');
+	expect(added.singerId).toBe('s1');
+	expect(added.status).toBe('queued');
+	expect(Number.isFinite(added.addedAt)).toBe(true);
 
-	// hub emits exactly ONE message: a queue:patch carrying the authoritative entries inline
-	// (Finding #3 — no redundant second queue:sync per mutation)
-	expect(published).toHaveLength(1);
-	expect(published[0]!.type).toBe('queue:patch');
-	const p = published[0] as Extract<ServerEvent, { type: 'queue:patch' }>;
-	expect(p.patch.rev).toBe(1);
-	expect(p.patch.entries!.map((e) => e.id)).toEqual(['q1']);
+	// Exactly one event and no payload: each socket's deltas are rebuilt from the room.
+	expect(published).toEqual([{ type: 'changed', kind: 'queue' }]);
 });
 
 test('rev advances across successive commands', () => {
-	const { deps } = harness();
-	expect(handleQueueCommand(addCmd('q1'), deps)!.patch.rev).toBe(1);
-	expect(handleQueueCommand(addCmd('q2'), deps)!.patch.rev).toBe(2);
+	const { state, deps } = harness();
+	handleQueueCommand(addCmd('q1'), deps);
+	expect(state.rev).toBe(1);
+	handleQueueCommand(addCmd('q2'), deps);
+	expect(state.rev).toBe(2);
 });
 
 test('state reflects the applied op after handling', () => {
@@ -167,15 +156,12 @@ test('a legitimate later add still lands AFTER an earlier one (fix is not clamp-
 });
 
 test('server stamps are strictly increasing across two adds in the same singerId', () => {
-	const { deps } = harness();
-	const p1 = handleQueueCommand(addCmd('q1'), deps)!;
-	const p2 = handleQueueCommand(addCmd('q2'), deps)!;
-	const a1 = (
-		p1.patch.ops[0] as Extract<ServerEvent, { type: 'queue:patch' }>['patch']['ops'][number] & { op: 'line.add' }
-	).entry.addedAt;
-	const a2 = (
-		p2.patch.ops[0] as Extract<ServerEvent, { type: 'queue:patch' }>['patch']['ops'][number] & { op: 'line.add' }
-	).entry.addedAt;
+	const { state, deps } = harness();
+	handleQueueCommand(addCmd('q1'), deps);
+	handleQueueCommand(addCmd('q2'), deps);
+	const stamp = (id: string) => state.entries.find((e) => e.id === id)!.addedAt;
+	const a1 = stamp('q1');
+	const a2 = stamp('q2');
 	// Distinct + increasing even if both landed in the same millisecond (Finding #4 monotonicity).
 	expect(a2).toBeGreaterThan(a1);
 	// And the client's minted addedAt (1) was NOT what got stored — the server owns it now.

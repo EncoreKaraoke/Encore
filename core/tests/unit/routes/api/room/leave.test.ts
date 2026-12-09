@@ -170,11 +170,8 @@ test('their queued turns are removed through the line (turn.remove), and othersâ
 	app.state.hydrate([turn('e1', theo.id, 'm1'), turn('e2', maya.id, 'm2'), turn('e3', maya.id, 'm3')], null);
 	await post(maya.cookies, {});
 	expect(app.state.entries.map((e) => e.id)).toEqual(['e1']);
-	const removed = published
-		.filter((e): e is Extract<ServerEvent, { type: 'queue:patch' }> => e.type === 'queue:patch')
-		.flatMap((e) => e.patch.ops)
-		.filter((op) => op.op === 'line.remove');
-	expect(removed.map((op) => (op as { id: string }).id).sort()).toEqual(['e2', 'e3']);
+	// One line change per removed turn.
+	expect(published.filter((e) => e.type === 'changed')).toHaveLength(2);
 });
 
 test('drops them from here: presence forgets them and the room re-derives who is in it', async () => {

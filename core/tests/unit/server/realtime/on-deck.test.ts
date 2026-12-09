@@ -129,14 +129,14 @@ test('an add may carry a guide (Your songs), but only a valid one', () => {
 test('Not yet moves the entry one place back, and works only ONCE per entry', () => {
 	const { state, deps } = harness([entry('a', 'maya'), entry('b', 'theo'), entry('c', 'ana')]);
 	const order = () => state.entries.map((e) => e.id);
-	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 1 }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 1 }), deps)).toBe(true);
 	expect(order()).toEqual(['b', 'a', 'c']);
 	expect(state.entries.find((e) => e.id === 'a')?.deferred).toBe(true);
 	// The second ask is refused and changes nothing.
 	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBe(
 		'not yet was already used for this song'
 	);
-	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBe(false);
 	expect(order()).toEqual(['b', 'a', 'c']);
 });
 
@@ -155,15 +155,13 @@ test('Not yet past my own next pick moves both picks behind the singer it names'
 	const { state, deps } = harness([entry('m1', 'maya'), entry('m2', 'maya'), entry('t1', 'theo')]);
 	// Letting my own pick through lets nobody go first, so the server refuses it.
 	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'm1', toIdx: 1 }), deps)).toBe('that is your own song');
-	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'm1', toIdx: 2 }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'm1', toIdx: 2 }), deps)).toBe(true);
 	expect(state.entries.map((e) => e.id)).toEqual(['t1', 'm1', 'm2']);
 });
 
 test('a client cannot mint a spent "Not yet": `deferred` is stripped from an add', () => {
 	const { state, deps } = harness([]);
-	expect(
-		handleQueueCommand(cmd({ op: 'line.add', entry: entry('n', 'maya', { deferred: true }) }), deps)
-	).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.add', entry: entry('n', 'maya', { deferred: true }) }), deps)).toBe(true);
 	expect(state.entries.find((e) => e.id === 'n')?.deferred).toBeUndefined();
 });
 
@@ -174,7 +172,7 @@ test('re-sending the same add keeps a spent "Not yet" spent', () => {
 	expect(a.deferred).toBe(true);
 	// The optimistic echo path: the same id, singer, media and status, from a client that never knew about deferral.
 	const echo = { ...a, deferred: undefined };
-	expect(handleQueueCommand(cmd({ op: 'line.add', entry: echo }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.add', entry: echo }), deps)).toBe(true);
 	expect(state.entries.find((e) => e.id === 'a')?.deferred).toBe(true);
 });
 

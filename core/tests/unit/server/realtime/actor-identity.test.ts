@@ -40,7 +40,7 @@ const addAs = (singerId: string): ClientCommand => ({
 test('a socket that never joined cannot mutate the queue', () => {
 	const { deps, state, published } = harness(undefined);
 	expect(validateCommand(addAs('s1'), deps)).toBe('join the room first');
-	expect(handleQueueCommand(addAs('s1'), deps)).toBeNull();
+	expect(handleQueueCommand(addAs('s1'), deps)).toBe(false);
 	expect(state.rev).toBe(0);
 	expect(published).toHaveLength(0);
 });
@@ -68,7 +68,7 @@ test('an add cannot be credited to a different singer than the session', () => {
 test('an add carrying the session own singerId is accepted', () => {
 	const { deps, state } = harness('s1');
 	expect(validateCommand(addAs('s1'), deps)).toBeNull();
-	expect(handleQueueCommand(addAs('s1'), deps)).not.toBeNull();
+	expect(handleQueueCommand(addAs('s1'), deps)).toBe(true);
 	expect(state.entries).toHaveLength(1);
 	expect(state.entries[0]!.singerId).toBe('s1');
 });

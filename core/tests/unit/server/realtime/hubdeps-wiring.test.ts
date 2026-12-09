@@ -113,7 +113,7 @@ test('play tracking: advancing to the next song feeds the new entry, and only ge
 test('popularity: an accepted queue-add feeds the media id through HubDeps.recordAdd', () => {
 	const h = harness();
 	const patch = handleQueueCommand(add('q1', 'm1', '1'), h.deps);
-	expect(patch).not.toBeNull(); // the add was accepted (baseline the hook fires from)
+	expect(patch).toBe(true); // the add was accepted (baseline the hook fires from)
 	// Removing hub.ts's `deps.recordAdd?.(cmd.op.entry.mediaId)` leaves popularity empty — these reds.
 	expect(h.popularity.recent(6)).toEqual(['m1']);
 	expect(h.popularity.popular(6)).toEqual(['m1']);

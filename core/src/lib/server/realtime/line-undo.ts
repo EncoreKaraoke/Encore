@@ -2,12 +2,12 @@
 // app's one signer (signed-token.ts) over ids only; `line.undo` applies the inverse against the line as it is now.
 // See docs/SERVER.md#line-undo. Relative imports only: server.ts reaches this.
 
-import { inLine, isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
+import { inLine, isWaiting, type QueueEntry, type QueueOp } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
-import { mediaFor, pickLimitRefusal, roomRefusal, type HubDeps } from './hub';
+import { QUEUE_CHANGED, pickLimitRefusal, roomRefusal, type HubDeps } from './hub';
 import { inIntro, introBack } from './player';
 
 export const LINE_UNDO_USE = 'line-undo';
@@ -226,35 +226,21 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return introBack(deps, data.turnId, data.epochNowTurnId!) ? { ok: true } : { ok: false, code: 'undo_expired' };
 			}
 			if (data.kind === 'step-out') {
-				const stepIn = deps.state.applyQueueOp({ op: 'line.step-in', singerId: data.by }, { heldId: null });
+				deps.state.applyQueueOp({ op: 'line.step-in', singerId: data.by }, { heldId: null });
 				deps.seenOp?.(opId);
-				deps.publish({
-					type: 'queue:patch',
-					patch: {
-						rev: stepIn.rev,
-						ops: stepIn.canonicalOps,
-						causedBy: opId,
-						entries: stepIn.entries,
-						media: mediaFor(stepIn.entries, deps)
-					}
-				});
+				deps.publish(QUEUE_CHANGED);
 				return { ok: true };
 			}
 
 			const back = data.kind === 'remove' ? removed.get(data.turnId)!.entry : null;
 			removed.delete(data.turnId);
-			const added = back ? deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null }) : null;
-			const { rev, canonicalOps, entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
+			if (back) deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null });
+			const { entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
 			deps.seenOp?.(opId);
 			// The remove gave up the song's claim on the worker (hub.ts `onEntryRemoved`); the turn takes it back.
 			if (back) deps.onEntryAdded?.(back.mediaId, entries);
 			if (data.kind === 'swap') deps.onEntryAdded?.(data.prevSongId!, entries);
-			const ops = [...(added?.canonicalOps ?? []), ...canonicalOps];
-			const patch: Extract<ServerEvent, { type: 'queue:patch' }> = {
-				type: 'queue:patch',
-				patch: { rev, ops, causedBy: opId, entries, media: mediaFor(entries, deps) }
-			};
-			deps.publish(patch);
+			deps.publish(QUEUE_CHANGED);
 			return { ok: true };
 		}
 	};

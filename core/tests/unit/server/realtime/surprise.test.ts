@@ -117,7 +117,7 @@ const view = (h: ReturnType<typeof harness>, e: ServerEvent, viewer: string | un
 
 test('the singer hides and shows their own waiting song; the flag is absolute', () => {
 	const h = harness([entry('a', 'theo', { mediaId: 'm-secret' })]);
-	expect(handleQueueCommand(cmd(surprise('a', true)), h.deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd(surprise('a', true)), h.deps)).toBe(true);
 	expect(h.state.entries[0]?.surprise).toBe(true);
 	handleQueueCommand(cmd(surprise('a', true)), h.deps);
 	expect(h.state.entries[0]?.surprise).toBe(true);
@@ -157,7 +157,7 @@ test('the singer may add a song as a surprise, and a re-sent add keeps the serve
 test('anyone the `line` control lets in can still remove a surprise song they cannot see', () => {
 	const h = room('maya');
 	h.deps.roomGate = () => ({ ok: true });
-	expect(handleQueueCommand(cmd({ op: 'line.remove', id: 'theo1' }), h.deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.remove', id: 'theo1' }), h.deps)).toBe(true);
 	expect(h.state.entries.map((e) => e.id)).toEqual(['maya1']);
 });
 
@@ -174,32 +174,34 @@ test('it survives a reboot, and a row written before the column reads as no surp
 
 // ---- what everyone else is told -----------------------------------------------------------------------------------
 
-test('queue:patch: another phone gets the stand-in, with no trace of the song; the singer gets the song', () => {
+test('after hiding: another phone gets the stand-in, with no trace of the song; the singer gets the song', () => {
 	const h = room();
-	const patch = handleQueueCommand(cmd(surprise('theo1', true)), h.deps)!;
-	const maya = view(h, patch, 'maya');
+	expect(handleQueueCommand(cmd(surprise('theo1', true)), h.deps)).toBe(true);
+	const sync = syncEvent(h.state, h.deps);
+	const maya = view(h, sync, 'maya');
 	expect(leaks(maya)).toEqual([]);
-	const sent = maya[0] as Extract<ServerEvent, { type: 'queue:patch' }>;
-	const row = sent.patch.entries!.find((e) => e.id === 'theo1')!;
+	const sent = maya[0] as Extract<ServerEvent, { type: 'queue:sync' }>;
+	const row = sent.entries.find((e) => e.id === 'theo1')!;
 	expect(row.mediaId).toBe(surpriseStubId('theo1'));
-	expect(sent.patch.media!.find((m) => m.id === row.mediaId)?.title).toBe(SURPRISE_TITLE);
+	expect(sent.media!.find((m) => m.id === row.mediaId)?.title).toBe(SURPRISE_TITLE);
 	// Everything else in the frame is untouched: Maya's own song and the singer's name.
-	expect(sent.patch.entries!.find((e) => e.id === 'maya1')?.mediaId).toBe('m-open');
+	expect(sent.entries.find((e) => e.id === 'maya1')?.mediaId).toBe('m-open');
 	expect(row.singerId).toBe('theo');
-	expect(view(h, patch, 'theo')).toEqual([patch]);
+	expect(view(h, sync, 'theo')).toEqual([sync]);
 });
 
-test('queue:patch ops: an add or a Pick another of a hidden turn names only the stub', () => {
+test('an add or a Pick another of a hidden turn names only the stub', () => {
 	const h = harness([entry('maya1', 'maya')]);
-	const added = handleQueueCommand(
+	handleQueueCommand(
 		cmd({ op: 'line.add', entry: entry('theo1', 'theo', { mediaId: 'm-secret', surprise: true }) }),
 		h.deps
-	)!;
-	expect(leaks(view(h, added, 'maya'))).toEqual([]);
+	);
+	expect(leaks(view(h, syncEvent(h.state, h.deps), 'maya'))).toEqual([]);
 	h.mediaById.set('m-other', { ...SECRET, id: 'm-other' });
-	const swapped = handleQueueCommand(cmd({ op: 'line.swap', id: 'theo1', mediaId: 'm-other', keyShift: 0 }), h.deps)!;
-	expect(JSON.stringify(view(h, swapped, 'maya'))).not.toContain('m-other');
-	expect(leaks(view(h, swapped, 'maya'))).toEqual([]);
+	handleQueueCommand(cmd({ op: 'line.swap', id: 'theo1', mediaId: 'm-other', keyShift: 0 }), h.deps);
+	const swapped = view(h, syncEvent(h.state, h.deps), 'maya');
+	expect(JSON.stringify(swapped)).not.toContain('m-other');
+	expect(leaks(swapped)).toEqual([]);
 });
 
 test('queue:sync (a phone’s hello): the same stand-in, so a reload cannot read the song', () => {
@@ -264,8 +266,9 @@ test('the reveal: once it starts, every frame names it, to everyone', () => {
 	const h = harness([entry('theo1', 'theo', { mediaId: 'm-secret', surprise: true })]);
 	reconcileOnReady(h.deps);
 	expect(h.state.entries[0]?.status).toBe('playing');
-	const patch = h.sent.find((e) => e.type === 'queue:patch')!;
-	expect(view(h, patch, 'maya')).toEqual([patch]);
+	expect(h.sent.some((e) => e.type === 'changed')).toBe(true);
+	const sync = syncEvent(h.state, h.deps);
+	expect(view(h, sync, 'maya')).toEqual([sync]);
 	expect(view(h, nowPlayingEvent(h.deps), undefined)[0]).toMatchObject({ current: { mediaId: 'm-secret' } });
 });
 

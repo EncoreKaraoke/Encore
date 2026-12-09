@@ -99,14 +99,14 @@ test('a bad-shape add is NOT applied to the queue and NOT broadcast — the pois
 	// This is the end-to-end assertion the crash violated: on base, validateCommand returns null, the
 	// entry is applied and broadcast, and the non-finite addedAt / off-enum status then reaches the
 	// write-behind snapshot. With the fix it is rejected, so the authoritative queue that gets flushed
-	// stays empty and no queue:patch is broadcast.
+	// stays empty and no line change is broadcast.
 	for (const bad of [add({ addedAt: NaN }), add({ status: 'nope' as QueueEntry['status'] })]) {
 		const { published, state, deps } = harness();
 		const sent: unknown[] = [];
 		const patch = handleQueueCommand(bad, deps, (e) => sent.push(e));
-		expect(patch).toBeNull();
+		expect(patch).toBe(false);
 		expect(state.entries).toHaveLength(0);
-		expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
+		expect(published.some((e) => e.type === 'changed')).toBe(false);
 		expect(sent).toHaveLength(1);
 		expect((sent[0] as { type: string }).type).toBe('op:reject');
 	}
