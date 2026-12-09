@@ -1,5 +1,6 @@
 // C-01 §4's Crates row value: the room's crate count, hidden and under-3-ready ones too (`GET /api/room/crates?all=1`,
-// as C-12 lists them). Kept per `cratesRev`, so the hub and the split view share one read and C-12's own list feeds it.
+// as C-12 lists them). Kept per `cratesRev`: the hub and the split view share one read, and C-12's own list fills it
+// (on a cold /room/crates the split view's read and C-12's both go out).
 import { writable, type Readable } from 'svelte/store';
 import type { CrateSummary } from '$lib/contract';
 import { request } from '$lib/party/api';
