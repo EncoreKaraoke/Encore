@@ -281,6 +281,11 @@
 		gap: var(--enc-space-base);
 		margin-block-start: auto;
 	}
+	/* The join plate is 120, as T-02's warm-up card (02 C14: tv-mid is 120 to 160 by screen); 1.3 doesn't grow it. */
+	.join :global([data-size='tv-mid']) {
+		flex: none;
+		inline-size: min(7.5rem, 12.5vw);
+	}
 	.where {
 		display: grid;
 		gap: var(--enc-space-2xs);

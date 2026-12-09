@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { TvNoticeView } from '$lib/party/types';
 	import type { TvSnapshot } from '$lib/contract';
+	import { ROOM_CONTROLS } from '$lib/contract/roles';
 	import { t } from '$lib/copy/en-tv';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvBubbles from '../chips/TvBubbles.svelte';
@@ -30,9 +31,21 @@
 	} = $props();
 	$effect(() => warmFlicker(flicker));
 
+	const HOST_NOTICES = new Set(['notice.host', 'notice.hostNow']);
+
 	const shown = $derived(here.newest.map((p) => personOf(people, p.singerId)).filter((p) => !!p));
 	const tier = $derived(hereTier(here.count));
 	const host = $derived(here.host ? personOf(people, here.host.by.singerId) : null);
+	// The host chip stays beside a notice, so the host's own notice of what it already says (that they are host, a
+	// lock it lists) would say it twice (#4447).
+	const chipSays = (n: TvNoticeView) => {
+		if (!host || !here.host || n.by?.id !== host.id) return false;
+		if (HOST_NOTICES.has(n.key)) return true;
+		if (n.key !== 'notice.lock') return false;
+		const locks: readonly string[] = here.host.locks;
+		return !n.what || n.what === 'all' ? locks.length >= ROOM_CONTROLS.length : locks.includes(n.what);
+	};
+	const told = $derived(notices.filter((n) => !chipSays(n)));
 
 	// The join flourish: the newest arrival, for 2 s on the TV's clock; the first paint lights nobody.
 	let seen: string | undefined;
@@ -71,7 +84,7 @@
 
 <div class="here" data-whos-here data-tier={tier}>
 	<div class="people">
-		<RoomNotice notices={notices}>
+		<RoomNotice notices={told}>
 			<p class="label">{t.tv.whosHere.label(here.count)}</p>
 			<div class="row" bind:this={row}>
 				{#if tier === 'bubbles'}

@@ -121,10 +121,11 @@ function whole(input: Float32Array[], block: number): Float32Array[] {
 
 test('#2546: spread over two quanta, the output is the same sample for sample, stereo and 4 channels', () => {
 	// 128 is every browser's quantum. 64 lays a grain's rest after less of it has played; 2048 holds several grains, so
-	// each rest is laid inside the quantum, before its first sample is played.
+	// each rest is laid inside the quantum, before its first sample is played. 256 is a quantum a renderSizeHint can ask
+	// for (#4429 review).
 	for (const channels of [2, 4]) {
 		const input = music(3, channels, 5);
-		for (const block of [128, 64, 2048]) {
+		for (const block of [128, 64, 256, 2048]) {
 			const out = run(input, block);
 			const ref = whole(input, block);
 			for (let c = 0; c < channels; c++) expect(out[c], `${channels} channels, block ${block}`).toEqual(ref[c]);
