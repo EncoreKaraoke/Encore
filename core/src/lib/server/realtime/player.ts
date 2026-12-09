@@ -626,7 +626,8 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	}
 	const held = state.playback.positionSec;
 	// setPosition does NOT bump rev, so the ~4Hz ontimeupdate stream cannot desync localRev into a resync storm.
-	state.setPosition(t.positionSec);
+	// A report of the song playing on is true when it came, and the playhead runs on from then (#4191).
+	state.setPosition(t.positionSec, t.playing && t.entryId && state.playback.isPlaying ? nowMs(deps) : undefined);
 	// The room paused on the TV's last report, but its audio ran on until the pause reached it: the phones hold where
 	// it really stopped, and a resume starts there (#3586). Once per pause, so it is no stream.
 	if (t.paused && t.entryId && !state.playback.isPlaying && Math.abs(state.playback.positionSec - held) > HELD_SEC)
