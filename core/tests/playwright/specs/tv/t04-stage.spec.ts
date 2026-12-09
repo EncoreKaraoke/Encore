@@ -48,6 +48,35 @@ async function expectHeldAtSongTime(page: Page): Promise<void> {
 	).toBeLessThanOrEqual(1 / h.length!);
 }
 
+// #4149: the stage that powers down as the room moves to the next intro shows its own moment to the end: its bottom
+// band (time, Next up) never takes the next turn's line.
+test('T-04 powering down keeps its own bottom band', async ({ world, browser }) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-04', motion: 'no-preference' });
+	try {
+		const band = tv.page.locator(`${STAGE} footer`);
+		await expect(band).toBeVisible();
+		const before = (await band.textContent())?.replace(/\d+:\d\d \//, '');
+		await tv.page.evaluate(() => {
+			const seen: string[] = [];
+			(window as unknown as { __seen: string[] }).__seen = seen;
+			const tick = () => {
+				const f = document.querySelector('main.scene[data-screen="T-04"] footer');
+				if (!f) return;
+				seen.push(f.textContent?.replace(/\d+:\d\d \//, '') ?? '');
+				requestAnimationFrame(tick);
+			};
+			requestAnimationFrame(tick);
+		});
+		await tv.load('jo', 'T-03');
+		await expect(tv.page.locator('main.scene[data-screen="T-03"]')).toBeVisible();
+		const seen = await tv.page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+		expect(seen.length, 'T-04 painted while it powered down').toBeGreaterThan(2);
+		expect([...new Set(seen)]).toEqual([before]);
+	} finally {
+		await tv.close();
+	}
+});
+
 async function open(browser: Browser, baseURL: string, q: string, scale = 1, device?: object) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	await ctx.addInitScript(soundOn);

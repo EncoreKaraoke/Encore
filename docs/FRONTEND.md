@@ -1113,6 +1113,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
+
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1–3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -3433,7 +3434,8 @@ Which band shows is `bandAt` (above).
   no transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
   While a scene powers down (below) it keeps the space it had, and the new one lands with its own.
 - **Scene changes (SHARED §9, #3857):** the screen going powers down (`power-down`, 240 ms, opacity and a slight
-  scaleY) with the snapshot and band it had, then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
+  scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149),
+  then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
   any change to or from T-07 (which flickers itself), swap at once.
 - **Kinds:** Skipped (`notice.skip`, one chip, no "Next up"), Paused (`now.pausedBy`, until the pause ends), Couldn't
   play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
