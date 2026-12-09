@@ -170,11 +170,12 @@ export const t = {
 			},
 			openDuet: {
 				title: 'Open: anyone?',
-				// The name and the song are bold; a song the room doesn't hold drops its clause.
+				// The name and the song are bold; a song the room doesn't hold drops its clause. "by phone", not "on your
+				// phone": at 1.3 the card's three lines end on "phone." (#4455 review).
 				body: (a: string, song: string) =>
 					song
-						? ([a, ' needs a partner for ', song, '. Say yes on your phone.'] as const)
-						: ([a, ' needs a partner. Say yes on your phone.', '', ''] as const)
+						? ([a, ' needs a partner for ', song, '. Say yes by phone.'] as const)
+						: ([a, ' needs a partner. Say yes by phone.', '', ''] as const)
 			}
 		},
 		idea: {

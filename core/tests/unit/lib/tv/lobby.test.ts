@@ -80,9 +80,9 @@ test('an open duet takes the idea card place, never at last call', () => {
 
 test('the open duet card names its song, and with no song drops the clause, never "for ."', () => {
 	expect(t.tv.t02.openDuet.body('Priya', 'Valerie').join('')).toBe(
-		'Priya needs a partner for Valerie. Say yes on your phone.'
+		'Priya needs a partner for Valerie. Say yes by phone.'
 	);
-	expect(t.tv.t02.openDuet.body('Priya', '').join('')).toBe('Priya needs a partner. Say yes on your phone.');
+	expect(t.tv.t02.openDuet.body('Priya', '').join('')).toBe('Priya needs a partner. Say yes by phone.');
 });
 
 test('the phase card: warm-up and late; peak has the ticker instead', () => {
