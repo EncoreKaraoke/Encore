@@ -30,7 +30,7 @@ export type Holds = ReadonlyMap<string, string>;
 export const SURPRISE_HOLD_MS = 120_000;
 
 /**
- * Sing on an unmade song asks for it to be made BEFORE the turn exists (`processAndQueue`), so for that round trip no
+ * Sing on an unmade song asks for it to be made BEFORE the turn exists (`/api/process` with `surprise`), so for that round trip no
  * entry says it is a surprise. The request says so instead: the song's progress is its singer's alone until the add
  * lands, or until the hold lapses (a refused add).
  */

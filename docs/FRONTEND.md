@@ -508,8 +508,7 @@ kept with the socket down and replayed on reconnect. A PLAYER command — play, 
 track — has no pending ledger behind it: **dropped means lost.** An offline cue that covers both may only say
 "Reconnecting…", the one sentence true of both, in `--enc-color-status-warn-fg` rather than `--enc-color-status-error-fg`, because a dropped socket
 self-heals on the next backoff tick. The old dock's cue, its `RoomPending` rows for a tab loaded offline (#1637) and
-the old store's `RoomLink.command` went with it; `tests/unit/lib/player-command-drop.test.ts` now holds that nothing in
-`src/` calls a `.command(` on the old store (its scan derives the importer list and asserts it reaches all of it). (The
+the old store's `RoomLink.command` went with it. (The
 one deliberate silent drop in the tree is the TV's `tv:telemetry`; the TV socket section says why.)
 
 A control can owe one of two things, and which one depends on whether it holds an optimistic value:

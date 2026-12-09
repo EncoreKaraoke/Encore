@@ -3094,8 +3094,8 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   predicate built on its truthiness calls every finished song "still working", which inverts this test.
 - **The answer is DERIVED on every read and MARKED NOWHERE.** There is no `stem_status: 'failed'` (a dead
   process settles back to un-processed by design, so a mark would un-reprocess the song forever), no new
-  `EntryStatus` (it would be a parallel mechanism to `isTerminal`/`applyAndReseq` and would race the add
-  that `QueueStore.resendPending()` re-sends on resync), and no cancel — cancelling is the rollback that
+  `EntryStatus` (it would be a parallel mechanism to `isTerminal`/`applyAndReseq` and would race an add a
+  phone re-sends on resync), and no cancel — cancelling is the rollback that
   deletes a turn the guest genuinely asked for the moment the refusal was transient.
 - **Ledger-only, not `stem_status`-based.** `settleStemsGate` resets that column to `'none'`, so the media
   row erases the failure by design, and `TerminalFailureDeps.persist` is optional in the type — a
@@ -3103,9 +3103,15 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Nothing is broadcast, because every `queue:sync` already carries the turn's media** and each screen draws
   the turn from it; the only thing `media:status` could add is `'failed'`, which claims a process ran. The missing witness was the OPERATOR's: a boot census plus a per-pass warning when
   a turn newly dies, on the reaper's existing `onTick` (core keeps exactly two periodic timers).
-- **Two consecutive passes, not a grace constant.** `processAndQueue` starts the job before it adds the
-  turn, so Sing leaves no window where a turn exists and no job does; the grace stays for a tab still
-  running the old queue-first code, and requiring the same song twice closes that with no number to defend.
+- **Two consecutive passes, not a grace constant.** The hub's `prepareAdd` starts the job before the add is
+  booked (below), so Sing leaves no window where a turn exists and no job does; requiring the same song dead on
+  two passes covers any other gap with no number to defend.
+- **Snapshot shortcuts were measured and rejected.** On the owner's library copy `instrumental_ref IS NULL`
+  matched the same turns only because no job was in flight; `attempts` is 0 on the unservable kills too;
+  `lease_expires_at` is never written for them; and job age is confounded (the long rows are the dead ones).
+- **One window is judged, not measured:** core dying between `jobs.complete(fetch)` and the `stems` enqueue
+  leaves a turn this reader calls dead, which it is. It stays rare only while both sit in one synchronous block
+  in `WorkerHub`'s `#onCompleted`.
   A server-side `addedAt` grace would also be sound, since the hub re-stamps `addedAt` from the room's own clock; the same comparison on a CLIENT is cross-clock and is not.
 
 ### Idempotency and the process cap

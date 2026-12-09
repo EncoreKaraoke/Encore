@@ -28,8 +28,8 @@ state it before anything else:
 
 - `src/lib/components/ui/` — **vendored.** The `shadcn-svelte` copy-in target. Reorganising this directory is
   forbidden (§3). Its own [README](../core/src/lib/components/ui/README.md) carries the rules for editing it.
-- `src/lib/ui/` — **authored.** Encore's own primitives for the old screens (`PageHeader.svelte`,
-  `FieldSlider.svelte`, the toasts). The old phone chrome (`NowPlayingStrip.svelte`, `QueueSheet.svelte`,
+- `src/lib/ui/` — **authored.** Encore's own primitives left from the old screens (`FieldSlider.svelte`, the
+  icons, the toasts). The old phone chrome (`PageHeader.svelte`, `NowPlayingStrip.svelte`, `QueueSheet.svelte`,
   `PhoneHeader.svelte`) is gone; the new phone's lives under `src/lib/client/`.
 
 Read it as _vendored_ vs _ours_, never as _the ui library_ vs _our ui_. Neither name predicts its contents,
@@ -128,8 +128,8 @@ The enforcement is asymmetric:
   one does not resolve. It also checks that a cited `path §N` names a heading that exists. Its roots are
   Python directories, so it sees no `core/` source at all.
 - **Docs → code is a convention on the core side.** No test walks `docs/` extracting `src`/`tests` paths and
-  resolving them. The core tests that open a document (`comment-pointers.test.ts`,
-  `library-wide-head.test.ts`) read it for pinned substrings. So a `src/…` path in a
+  resolving them. The core test that opens a document (`comment-pointers.test.ts`) reads it for pinned
+  substrings. So a `src/…` path in a
   document can rot silently, and deleting a source file does not red anything that cites it in prose. A
   source deletion has to sweep the docs by hand.
 
