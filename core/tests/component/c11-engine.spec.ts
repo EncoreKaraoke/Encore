@@ -203,13 +203,15 @@ test('TV-22: pause pauses the pair; play resumes it from the clock, the same ani
 	// Tag the running animation, so the one that plays on after the pause is shown to be the same object.
 	const wipe = cur(page).locator('.ly-wipe').first();
 	await wipe.evaluate((w) => void (w.getAnimations()[0]!.id = 'tagged'));
+	// The engine reads the clock once a check (CHECK_FPS), so the pause lands on the next one. The play does too, a check
+	// behind the clock at most, and eases back over EASE_MS or a late check's gap (#4331, #4410): polled, not read at a
+	// fixed 250 ms, which a busy runner catches mid-ease (#4458).
+	const settled = (state: string) => async () =>
+		(await pairs(page, 4.5)).flat().every((a) => a.state === state && (state === 'paused' || a.off < 50));
 	await clock(page, (c) => c.pause());
-	await page.waitForTimeout(250);
-	expect((await pairs(page, 4.5)).flat().every((a) => a.state === 'paused')).toBe(true);
+	await expect.poll(settled('paused'), { timeout: 2_000 }).toBe(true);
 	await clock(page, (c) => c.play());
-	await page.waitForTimeout(250);
-	const rows = (await pairs(page, 4.5)).flat();
-	expect(rows.every((a) => a.state === 'running' && a.off < 50)).toBe(true);
+	await expect.poll(settled('running'), { timeout: 2_000 }).toBe(true);
 	expect(await wipe.evaluate((w) => w.getAnimations().map((a) => a.id))).toEqual(['tagged']);
 });
 
