@@ -21,6 +21,7 @@ import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
 import { openSheet } from './history.svelte';
+import { noteBuild } from './build-reload';
 import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
 import { askedToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
@@ -92,6 +93,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		// asked again, sends this tab to `/join`.
 		// A removal closes it the same way, right after `room.removed-you`: S-08 is on its way then, and the guard's
 		// `/join` would cancel it.
+		onBuild: noteBuild,
 		onTerminal: (why) => {
 			if (why !== 'left') return;
 			if (removedNow) removedNow = false;

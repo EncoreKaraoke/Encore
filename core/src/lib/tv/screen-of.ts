@@ -31,6 +31,16 @@ const BY_SCENE: Record<TvScene, TvScreenId> = {
 	finale: 'T-12'
 };
 
+/** #4133: the screens a TV may reload on to move to a new build: the night's start and the moments between turns.
+ *  Never an intro or a song (T-03, T-04), the finale, or a screen waiting for a tap (T-07). */
+const QUIET: ReadonlySet<TvScreenId> = new Set(['T-01', 'T-02', 'T-09', 'T-10', 'T-11', 'T-16']);
+
+/** Whether `screen` is a quiet moment to reload on. A board or words copy (T-13, T-14) is quiet when its main is. */
+export function quietToReload(tv: TvSnapshot, screen: TvScreenId): boolean {
+	if (tv.now?.state === 'playing') return false;
+	return QUIET.has(screen === 'T-13' || screen === 'T-14' ? BY_SCENE[tv.scene] : screen);
+}
+
 export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	// Mid-song the stage stays up (its own "Reconnecting..." tag), and T-16 waits for the song to end.
 	if (local.offlineMs > OFFLINE_SCREEN_MS && tv.now?.state !== 'playing') return 'T-16';

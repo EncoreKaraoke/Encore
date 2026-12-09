@@ -21,7 +21,9 @@
 	import { pauseWhileHidden } from './lifecycle';
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
 	import { provideTvViews } from './views';
-	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
+	import { OFFLINE_SCREEN_MS, quietToReload, screenOf } from './screen-of';
+	import { version } from '$app/environment';
+	import { mayReload } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
@@ -118,6 +120,12 @@
 	// #2204: the first real screen's frame, on every load.
 	$effect(() => {
 		if (screen) markReady();
+	});
+	// #4133: core serves another build than this page's (its snapshot says). The page moves to it at the lobby or
+	// between turns, never mid-song, within #3927's reload cap.
+	let newBuild = $state(false);
+	$effect(() => {
+		if (newBuild && tv && screen && quietToReload(tv, screen) && mayReload()) location.reload();
 	});
 	/** Live updates a second (the coalescer's rate); `dbg.uiHz` in the Android shell's debug build. */
 	const uiHz = tvHints().uiHz ?? 4;
@@ -327,6 +335,7 @@
 				watchSocket(new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)) as unknown as PartySocket,
 			coalesce: (apply) => createCoalescer(1000 / uiHz, apply, { leading: true }),
 			screenId: (fresh) => tvScreenId(undefined, fresh),
+			onBuild: (build) => (newBuild = build !== version),
 			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
 			onOpen: () => {
 				probe.opens++;

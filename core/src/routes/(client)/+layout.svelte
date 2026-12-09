@@ -31,6 +31,7 @@
 		openSheetCold,
 		useLandedUrl
 	} from '$lib/client/shell/history.svelte';
+	import { useBuildReload } from '$lib/client/shell/build-reload';
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -92,6 +93,7 @@
 	});
 	useDuetToasts();
 	useLandedUrl();
+	useBuildReload();
 
 	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
 	// D-32's `?state=cantmake` opens it on load. shortcut: the line's "Held" link pushes it once G-20 builds The line.

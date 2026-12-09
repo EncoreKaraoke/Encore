@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { MOMENTS } from '$lib/server/dev/fixture-registry';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
-import { OFFLINE_SCREEN_MS, screenOf, type TvLocal, type TvScreenId } from '$lib/tv/screen-of';
+import { OFFLINE_SCREEN_MS, quietToReload, screenOf, type TvLocal, type TvScreenId } from '$lib/tv/screen-of';
 import { at } from '$test';
 
 // ENC-TVF-002 (SHARED TVS-06, QA-15): which T- screen the new TV shows, at every fixture moment and in the table's
@@ -64,4 +64,22 @@ test('TVS-06: offline past 3 s is T-16 unless a song plays; then shut out, block
 	// A copy has no sound of its own to unblock.
 	expect(screenOf(board, { offlineMs: 0, audio: 'blocked' })).toBe('T-13');
 	expect(screenOf({ ...lobby, screen: { ...lobby.screen, role: 'words' } }, ok)).toBe('T-14');
+});
+
+test('#4133: a TV moves to a new build at the start or between turns, never in an intro or a song', () => {
+	const quiet = (scene: TvSnapshot['scene'], role: 'main' | 'board' | 'words' = 'main') => {
+		const s = { ...tv('arrive'), scene, now: null };
+		const at = { ...s, screen: { ...s.screen, role } };
+		return quietToReload(at, screenOf(at, ok));
+	};
+	const scenes = Object.keys(SCENES) as TvSnapshot['scene'][];
+	expect(scenes.filter((s) => quiet(s))).toEqual(['attract', 'waiting', 'lobby', 'phase', 'featured', 'so-far']);
+	// A copy follows its main: quiet in the lobby, not mid-song.
+	expect([quiet('lobby', 'board'), quiet('lobby', 'words'), quiet('singing', 'board')]).toEqual([true, true, false]);
+	// Offline past 3 s (T-16) is quiet, as nothing plays then.
+	const lobby = { ...tv('arrive'), scene: 'lobby' as const, now: null };
+	expect(quietToReload(lobby, screenOf(lobby, { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' }))).toBe(true);
+	// A song playing is never quiet, whatever the screen.
+	const singing = tv('theo');
+	expect(quietToReload(singing, 'T-02')).toBe(false);
 });

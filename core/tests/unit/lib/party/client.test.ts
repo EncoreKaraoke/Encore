@@ -72,6 +72,7 @@ function setup(
 		online?: () => boolean;
 		coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'];
 		onSnapshot?: () => void;
+		onBuild?: (build: string) => void;
 		onNotice?: ConstructorParameters<typeof PartyClient>[0]['onNotice'];
 		onDrop?: () => void;
 		keepClock?: boolean;
@@ -92,6 +93,7 @@ function setup(
 		},
 		coalesce: o.coalesce,
 		onSnapshot: o.onSnapshot,
+		onBuild: o.onBuild,
 		onNotice: o.onNotice,
 		onDrop: o.onDrop,
 		keepClock: o.keepClock,
@@ -142,6 +144,16 @@ test('AR-23: onSnapshot runs after each snapshot is applied, so the offline queu
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 9, room: S });
 	expect(seen).toEqual([7, 9]);
+});
+
+test('#4133: onBuild hears the build each snapshot names, and nothing from one that names none', () => {
+	const builds: string[] = [];
+	const { client, last } = setup({ onBuild: (b) => builds.push(b) });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
+	last().frame({ t: 'snapshot', epoch: 'e2', rev: 1, room: S, build: '1765300000000' });
+	expect(builds).toEqual(['1765300000000']);
 });
 
 test('01 §7.1 ?offline=1: holdOffline keeps the page offline while the snapshot still lands; a terminal close wins', () => {

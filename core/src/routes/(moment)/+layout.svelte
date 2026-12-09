@@ -7,9 +7,11 @@
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { useLandedUrl } from '$lib/client/shell/history.svelte';
+	import { useBuildReload } from '$lib/client/shell/build-reload';
 
 	let { data, children } = $props();
 	useLandedUrl();
+	useBuildReload();
 </script>
 
 <EncShell toaster="top">
