@@ -498,6 +498,8 @@ const G10_TWIN_STACK =
 	"DL-BLD-79 (#3866): at 320 the sheet's twin buttons keep one-line labels and stack, where the prototype's sit side by side, each label on two lines; the subtitle wraps between DotLine items (#3865), where the prototype's starts a line with its dot";
 const TWIN_WHOLE =
 	"#4148: at 320 a twin row wraps whole buttons, each label on one line, where the prototype's sit side by side and break their labels";
+const DOTS_WHOLE =
+	"#4219: a guest phone's dot lines break only between items (DotLine), a line row's later line too, so a dotted item wraps whole onto its own line where the prototype's breaks inside it";
 const S07_DOTS =
 	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
 const CHECK_CHEVRON =
@@ -717,6 +719,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			'G-10 Wide (centred dialog)'
 		].map((k) => [k, { p320: G10_TWIN_STACK }])
 	),
+	'C-07 Auto, late': { p320: DOTS_WHOLE },
+	'G-05 Swapping a pick': { p390: DOTS_WHOLE },
+	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
+	'G-15 last call': { p320: DOTS_WHOLE },
+	'G-31 not kept': { p320: DOTS_WHOLE },
 	'G-24 Singing': { p320: TWIN_WHOLE },
 	'G-24 Singing 2': { p320: TWIN_WHOLE },
 	'G-13 empty (new list)': { p320: TWIN_WHOLE },
