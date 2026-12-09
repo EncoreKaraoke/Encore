@@ -3508,8 +3508,9 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
     it loads, the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.
   - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
     `tests/unit/lib/tv/behind.test.ts`.
-- **TV lazy screens (#3799):** the screens a night shows once or never (T-03, T-05, T-08, T-11, T-12, T-15, T-16)
-  are one chunk (`tv/lazy-screens.ts`; seven would be seven stylesheets in the head) that `tv/screens-load.svelte.ts`
+- **TV lazy screens (#3799):** the screens a night shows once or never (T-03, T-05, T-08, T-11, T-12, T-15, T-16),
+  and a second screen's roles the room's TV never shows (T-13, T-14; a role TV's first paint awaits the chunk, below),
+  are one chunk (`tv/lazy-screens.ts`; nine would be nine stylesheets in the head) that `tv/screens-load.svelte.ts`
   loads with a dynamic `import()`, so the `/tv` boot path carries none of their JS. It is fetched before any of them
   can show: while the lobby is up (the intro follows it) and two seconds after the first paint (so T-16 is in before a
   drop: an offline TV can't fetch it). A screen draws once the chunk is in; until then T-02 stands in for it, and

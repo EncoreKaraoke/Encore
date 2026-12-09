@@ -5,7 +5,17 @@ import type * as Lazy from './lazy-screens';
 import type { TvScreenId } from './screen-of';
 import { lazyLoader, retryLoad } from './screens-retry';
 
-const LAZY: ReadonlySet<TvScreenId | null> = new Set(['T-03', 'T-05', 'T-08', 'T-11', 'T-12', 'T-15', 'T-16']);
+const LAZY: ReadonlySet<TvScreenId | null> = new Set([
+	'T-03',
+	'T-05',
+	'T-08',
+	'T-11',
+	'T-12',
+	'T-13',
+	'T-14',
+	'T-15',
+	'T-16'
+]);
 /** One of the lazy screens: TvApp draws T-02 in its place until the chunk is in. */
 export const isLazy = (id: TvScreenId | null): boolean => LAZY.has(id);
 

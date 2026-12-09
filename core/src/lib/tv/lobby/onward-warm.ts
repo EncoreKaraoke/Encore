@@ -1,6 +1,7 @@
 // #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate, T-11's so far and
 // T-04's stage, a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one in the same page none.
-// T-03 and T-11 are lazy screens (#3799), so they come from their chunk once it is in, never a static import.
+// T-03 and T-11 are lazy screens (#3799), so they come from their chunk once it is in, never a static import; the
+// rest starts at once, so a chunk that fails to load costs only those two.
 import type { TvSnapshot } from '$lib/contract';
 import { mountOff, warmOnce } from '../warm';
 import { loadScreens, screens } from '../screens-load.svelte';
@@ -8,17 +9,19 @@ import IdeaCard from './IdeaCard.svelte';
 import T10Featured from '../screens/T10Featured.svelte';
 import T04Stage from '../screens/T04Stage.svelte';
 
-/** Starts the warm-up once the lazy screens are in; the returned stop ends it (T-02 left early). */
+/** Starts the warm-up; the returned stop ends it (T-02 left early). */
 export function warmOnward(tv: TvSnapshot): () => void {
+	const { now, eager, lazy } = warmSteps(tv);
 	let gone = false;
-	let stop = () => {};
+	let stopLazy = () => {};
+	const stopEager = warmOnce('onward', eager);
 	void loadScreens().then(() => {
-		if (!gone && screens.in) stop = warmSteps(tv, screens.in);
+		if (!gone && screens.in) stopLazy = warmOnce('onward-lazy', lazy(screens.in, now));
 	});
-	return () => ((gone = true), stop());
+	return () => ((gone = true), stopEager(), stopLazy());
 }
 
-function warmSteps(tv: TvSnapshot, { T03Intro, T11SoFar }: NonNullable<typeof screens.in>): () => void {
+function warmSteps(tv: TvSnapshot) {
 	// The line's first turn on stage, so the intro's dots, song and Then row all render; none of its effects run.
 	const turn = tv.nextUp ?? tv.line.turns[0];
 	const now: TvSnapshot['now'] = turn
@@ -45,15 +48,18 @@ function warmSteps(tv: TvSnapshot, { T03Intro, T11SoFar }: NonNullable<typeof sc
 	// At 6× the intro in one task is ~70 ms (a template parse per block, on its first use), so it is drawn in three: as
 	// the last song with nobody on stage (its frame), then with the turn on stage (its dots and song), then the Then row.
 	const last = { ...tv, now: null, room: { ...tv.room, lastCall: true }, line: { turns: [], more: 0 } };
-	return warmOnce('onward', [
-		() => mountOff(T03Intro, { tv: last, quiet: true }),
-		() => mountOff(T03Intro, { tv: { ...last, now }, quiet: true }),
-		() => mountOff(T03Intro, { tv: { ...tv, now }, quiet: true }),
+	const eager = [
 		// T-10's song rows mount a task after its first frame (`afterFirstPaint`), so not in the screen's own mount.
 		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true }),
 		() => mountOff(T10Featured, { tv: { ...tv, featuredCrate: crate } }),
-		() => mountOff(T11SoFar, { tv }),
 		// T-04 itself, quiet so it builds no audio; T-03 warms its bands and rows (`warmStage`).
 		() => now && mountOff(T04Stage, { tv: { ...tv, now: { ...now, state: 'playing' } }, quiet: true })
-	]);
+	];
+	const lazy = ({ T03Intro, T11SoFar }: NonNullable<typeof screens.in>, on: typeof now) => [
+		() => mountOff(T03Intro, { tv: last, quiet: true }),
+		() => mountOff(T03Intro, { tv: { ...last, now: on }, quiet: true }),
+		() => mountOff(T03Intro, { tv: { ...tv, now: on }, quiet: true }),
+		() => mountOff(T11SoFar, { tv })
+	];
+	return { now, eager, lazy };
 }

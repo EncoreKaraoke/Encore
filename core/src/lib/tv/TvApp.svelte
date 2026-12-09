@@ -33,8 +33,6 @@
 	import { playTestTone } from './tone';
 	import { serverClock } from './server-clock.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
-	import T13Board from './screens/T13Board.svelte';
-	import T14Words from './screens/T14Words.svelte';
 	import type { Relayed } from './stage/followClock';
 	import type { TvClock } from './copy-clock';
 	import { roomSec } from './stage/stageAudio';
@@ -431,9 +429,9 @@
 			{:else if screen === 'T-12'}
 				{#if screens.in}<screens.in.T12Finale tv={tv} />{/if}
 			{:else if screen === 'T-13'}
-				<T13Board tv={tv} relayed={relayed} />
+				{#if screens.in}<screens.in.T13Board tv={tv} relayed={relayed} />{/if}
 			{:else if screen === 'T-14'}
-				<T14Words tv={tv} relayed={relayed} />
+				{#if screens.in}<screens.in.T14Words tv={tv} relayed={relayed} />{/if}
 			{:else if screen === 'T-04'}
 				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
 				<T04Stage tv={tv} send={send} quiet={!main} relayed={relayed} reconnecting={offlineMs > OFFLINE_SCREEN_MS} />
