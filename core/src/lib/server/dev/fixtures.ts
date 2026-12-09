@@ -975,7 +975,11 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 	const spot = failed ? s.turns.findIndex((t) => t.id === s.now?.turnId) : -1;
 	const kept = s.turns[spot];
 	betweenSongs(room, 'T-02', nowMs);
-	if (kept) s.turns.splice(spot, 0, { ...kept, status: 'picking' });
+	// It keeps the stage's slot, first in the line (the prototype's queue keeps the entry, #4305).
+	if (kept) {
+		for (const t of s.turns) if (t.place != null) t.place += 1;
+		s.turns.splice(spot, 0, { ...kept, status: 'picking', place: 1 });
+	}
 	if (room.tv.last) room.tv.last.skipped = true;
 	if (!by) return;
 	const at = new Date(nowMs).toISOString();

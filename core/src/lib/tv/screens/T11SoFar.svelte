@@ -50,7 +50,8 @@
 				<p class="next" data-region="next-up">
 					<span class="label">{t.tv.t09.upNext}</span>
 					<TvChip person={next.singer} partner={next.partner ?? undefined} size="md" />
-					{#if next.song.title}<bdi class="next-title">{next.song.title}</bdi>{/if}
+					{#if next.picking}<em class="next-title">{t.tv.line.picking}</em>
+					{:else if next.song.title}<bdi class="next-title">{next.song.title}</bdi>{/if}
 				</p>
 			{/if}
 		</RoomNotice>

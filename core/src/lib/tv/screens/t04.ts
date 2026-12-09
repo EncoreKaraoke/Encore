@@ -57,7 +57,8 @@ export function turnViewOf(turn: TvTurn | null, people: TvSnapshot['people'], ho
 		partner: who(turn.partner, people, hostId),
 		song: song(turn.songId, turn.song),
 		place: turn.place,
-		...(turn.lastSong && { lastSong: true })
+		...(turn.lastSong && { lastSong: true }),
+		...(turn.status === 'picking' && { picking: true })
 	};
 }
 
