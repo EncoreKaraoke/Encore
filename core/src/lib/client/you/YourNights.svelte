@@ -35,8 +35,13 @@
 
 	const online = $derived(party.connection === 'online');
 
+	/** The switch's value while a save is on the way: the list follows the switch at once, as the switch does (#4399). */
+	let wanted = $state<boolean | null>(null);
+	let saving = 0;
 	async function setKeep(keep: boolean): Promise<void> {
 		if (!data) return;
+		const mine = ++saving;
+		wanted = keep;
 		try {
 			const now = await saveKeep(party.me?.singerId, keep, data);
 			if (now) data = now;
@@ -45,6 +50,8 @@
 			const truth = (refused as { truth?: MeNights | null }).truth;
 			if (truth) data = truth;
 			throw refused;
+		} finally {
+			if (mine === saving) wanted = null;
 		}
 	}
 
@@ -91,7 +98,8 @@
 						control={{ kind: 'toggle', checked: data.keep, onchange: setKeep }}
 					/>
 				</SettingsGroup>
-				{#if data.keep && data.nights.length}
+				{@const keep = wanted ?? data.keep}
+				{#if keep && data.nights.length}
 					<ul class="rows" data-region="nights-list">
 						{#each data.nights as night (night.id)}
 							<li><NightRow night={night} /></li>
@@ -101,7 +109,7 @@
 					<div class="empty" data-region="nights-empty">
 						<Moon aria-hidden="true" />
 						<h2>{n.emptyTitle}</h2>
-						{#if !data.keep}<p>{n.emptyOff}</p>{/if}
+						{#if !keep}<p>{n.emptyOff}</p>{/if}
 					</div>
 				{/if}
 			{/if}
