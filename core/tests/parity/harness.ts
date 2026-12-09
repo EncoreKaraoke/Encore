@@ -322,6 +322,9 @@ const QS_READOUT = '.qs .ends output';
 /** The admin top bar's session line, masked on the lean admin pairs: lean draws a lock button with a tooltip (R5-96),
  *  shared chrome every admin page has, so it changes in #3548's last Admin PR, with the rest of Admin's pairs. */
 const ADMIN_WHO = ['.top .who', '.top .who *'];
+/** The title of a page under the Library / Processing switch (A-11, A-23), which the app's phone layout (under 60em)
+ *  keeps for readers only. The prototype draws its tab bar only in that layout, at the same breakpoint. */
+const SWITCH_TITLE = 'body:has(.tabbar) .phead #ph';
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
@@ -641,7 +644,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		],
 		protoSort: [['.list:has(> .item > a.tx)', 'a.tx > b', '#library']],
 		// Banned songs (A-26), which the prototype predates, as the nav's (ADMIN_NAV).
-		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]']
+		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]'],
+		// #4202 (#4203): the Library / Processing switch above names the page, so its h1 is for readers only.
+		protoDrop: [SWITCH_TITLE]
 	},
 	// A-12. A re-make row's helper is masked: on a box with no worker online the app's says why it waits (the fixture
 	// door names the prototype's two).
@@ -675,7 +680,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// prototype draws worker and clock as one text node.
 	'A-23': {
 		proto: ['.list .item .tx > small:not(.rule)', ...ADMIN_WHO],
-		app: ['.list .tx > small:not(.rule)', ...ADMIN_WHO]
+		app: ['.list .tx > small:not(.rule)', ...ADMIN_WHO],
+		// #4202 (#4203), as A-11's: the switch above names the page.
+		protoDrop: [SWITCH_TITLE]
 	},
 	// A-24: the lean fail line ends "…kept their spot"; the prototype's adds the song they swapped to. And a run's start,
 	// on the box's clock (A-23's).
