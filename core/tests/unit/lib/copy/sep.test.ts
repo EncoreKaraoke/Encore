@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { en } from '$lib/copy/en';
 import { t as admin } from '$lib/copy/en-admin';
-import { SEP, dots, keepDots } from '$lib/copy/sep';
+import { SEP, dots, keepDots, splitDots } from '$lib/copy/sep';
 
 const NBSP = String.fromCharCode(0xa0);
 const DOT = String.fromCharCode(0xb7);
@@ -24,6 +24,17 @@ test('keepDots rewrites strings, arrays and what functions return, and leaves th
 	expect(c.f(2)).toEqual({ lead: 'L', text: `${SEP}2${SEP}` });
 	expect(c.list).toEqual([`p${SEP}q`]);
 	expect(c.n).toBe(3);
+});
+
+test('splitDots gives DotLine its items, from SEP or a spaced dot, with no empty ones (DL-BLD-78)', () => {
+	expect(splitDots(`You're the host${en.host.ctl.youAre('22:07').text}Nothing locked`)).toEqual([
+		"You're the host",
+		'since 22:07',
+		'Nothing locked'
+	]);
+	expect(splitDots(`a${spaced}b`)).toEqual(['a', 'b']);
+	expect(splitDots('Got it')).toEqual(['Got it']);
+	expect(splitDots('')).toEqual([]);
 });
 
 test("the issue's three lines, and no spaced dot left in either catalogue", () => {

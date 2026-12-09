@@ -26,7 +26,9 @@
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { device } from '$lib/client/device.svelte';
+	import { tick } from 'svelte';
 	import BeforeYouRow from './BeforeYouRow.svelte';
+	import { fitRows } from './fit-rows';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
@@ -58,9 +60,30 @@
 	$effect(() => {
 		if (coach) return seeCoach;
 	});
+
+	// DL-BLD-81 packed: whole rows only above the pinned actions, then "+{n} more before you"; no row runs under them.
+	let list = $state<HTMLOListElement | null>(null);
+	let go = $state<HTMLElement | null>(null);
+	let shown = $state(Infinity);
+	const visible = $derived(rows.slice(0, shown));
+	async function fit(): Promise<void> {
+		shown = Infinity;
+		await tick();
+		if (!list || !go || getComputedStyle(go).position !== 'sticky') return;
+		const css = getComputedStyle(go);
+		const end =
+			innerHeight - parseFloat(css.bottom) - go.offsetHeight - parseFloat(getComputedStyle(go.parentElement!).rowGap);
+		const more = parseFloat(css.getPropertyValue('--enc-size-tap-min')) + parseFloat(getComputedStyle(list).rowGap);
+		const bottoms = [...list.children].map((li) => li.getBoundingClientRect().bottom + scrollY);
+		shown = fitRows(bottoms, end, more, rows[0]?.place === null ? 3 : 2);
+	}
+	$effect(() => {
+		void [rows, coach, list, go];
+		void fit();
+	});
 </script>
 
-<svelte:window onkeydown={(e) => coach && e.key === 'Escape' && seeCoach()} />
+<svelte:window onkeydown={(e) => coach && e.key === 'Escape' && seeCoach()} onresize={() => void fit()} />
 
 <main data-region="turn" data-turn-screen="waiting" data-screen="G-22" aria-label={t.turn.waiting.label}>
 	<div class="bd" data-scroll="wait">
@@ -89,14 +112,17 @@
 					<h3 id="before-h">{t.turn.waiting.beforeYou}</h3>
 					<a class="lnk" href={resolve('/line')}>{t.turn.waiting.seeLine}</a>
 				</div>
-				<ol>
-					{#each rows as row (row.id)}
+				<ol bind:this={list}>
+					{#each visible as row (row.id)}
 						<li><BeforeYouRow {...row} /></li>
 					{/each}
+					{#if visible.length < rows.length}
+						<li><a class="lnk more" href={resolve('/line')}>{t.turn.waiting.more(rows.length - visible.length)}</a></li>
+					{/if}
 				</ol>
 			</section>
 
-			<div class="go" data-region="turn-actions">
+			<div class="go" data-region="turn-actions" bind:this={go}>
 				<Button variant="secondary" size="action" block onclick={onfind}
 					><Browse aria-hidden="true" />{t.turn.waiting.pickAnother}</Button
 				>
@@ -284,6 +310,10 @@
 		color: var(--enc-color-accent-add);
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
+	}
+	/* The "+{n} more" row: quiet, a tap-min high, in the list's place for the rows left out. */
+	.more {
+		color: var(--enc-color-text-secondary);
 	}
 	.before ol {
 		display: grid;

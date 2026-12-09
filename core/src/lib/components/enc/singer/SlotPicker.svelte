@@ -24,6 +24,14 @@
 	};
 </script>
 
+<!-- RoT §3.9.8 (DL-BLD-79): "{Name} too" wraps only at its space; a name too long for the slot is cut with "…" and
+  the suffix stays. -->
+{#snippet hasIt(who: string)}
+	{@const label = t.you.name.slotTaken(who)}
+	{@const cut = label.lastIndexOf(' ')}
+	<span class="nm">{label.slice(0, cut)}</span>{label.slice(cut)}
+{/snippet}
+
 <div class="slots" role="group" aria-label={t.join.colour.group}>
 	{#each SLOTS as s (s)}
 		{@const who = taken[s]}
@@ -41,12 +49,12 @@
 			</button>
 			{#if named}
 				<span class="who" class:on={value === s} aria-hidden="true"
-					>{who ? t.you.name.slotTaken(who) : t.join.colour.names[s - 1]}</span
+					>{#if who}{@render hasIt(who)}{:else}{t.join.colour.names[s - 1]}{/if}</span
 				>
 			{:else}
 				<!-- G-01 §3: the colour's name under the swatch, "Alex too" under that (R5-03, as G-30's). -->
 				<span class="who line" class:on={value === s} aria-hidden="true">{t.join.colour.names[s - 1]}</span>
-				{#if who}<span class="who line holder" aria-hidden="true">{t.you.name.slotTaken(who)}</span>{/if}
+				{#if who}<span class="who line holder" aria-hidden="true">{@render hasIt(who)}</span>{/if}
 			{/if}
 		</div>
 	{/each}
@@ -67,8 +75,8 @@
 		padding-block: var(--enc-space-3xs);
 		min-width: 0;
 	}
-	/* G-30, the prototype's `.slots button` and `.nm`: a hairline above, between and below; a long name wraps, never
-	   clips (R4A-19). */
+	/* G-30, the prototype's `.slots button` and `.nm`: a hairline above, between and below; a caption wraps at spaces
+	   only, 2 lines at most (DL-BLD-79). */
 	.slot.named {
 		gap: var(--enc-space-3xs);
 		padding: var(--enc-space-3xs) 0;
@@ -76,8 +84,16 @@
 	.named .who {
 		text-align: center;
 		white-space: normal;
-		overflow-wrap: anywhere;
 		line-height: 1.25;
+	}
+	/* The name is one unit, cut with "…" when wider than the slot, so "too" keeps its own line. */
+	.nm {
+		display: inline-block;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		vertical-align: bottom;
 	}
 	.swatch {
 		appearance: none;
@@ -141,11 +157,10 @@
 		color: var(--enc-color-text-primary);
 		font-weight: var(--enc-font-weight-semibold);
 	}
-	/* The prototype's `.nm` and `.hasit`: the colour's name wraps, never clips, at 1.25. */
+	/* The prototype's `.nm` and `.hasit`: the colour's name wraps at spaces, at 1.25 (DL-BLD-79). */
 	.line {
 		text-align: center;
 		white-space: normal;
-		overflow-wrap: anywhere;
 		line-height: 1.25;
 	}
 </style>

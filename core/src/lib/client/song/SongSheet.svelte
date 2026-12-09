@@ -252,8 +252,9 @@
 			  Sing together, which takes the sheet's place, for a song you could add. At last call with a turn already
 			  yours (R4A-11), Save is the primary and Add anyway sits beside it. -->
 			<div class="twin">
+				<!-- DL-BLD-80: once saved, "Saved" is a done state, so at last call nothing on the sheet is primary. -->
 				<Button
-					variant={primary === 'late' ? 'primary' : 'secondary'}
+					variant={primary === 'late' && !detail?.savedIn.length ? 'primary' : 'secondary'}
 					size="mini"
 					aria-label={detail?.savedIn.length ? t.song.savedAria : undefined}
 					onclick={() => openSaveSheet(id)}
@@ -348,7 +349,7 @@
 	.menu :global(.menu) {
 		margin: 0;
 	}
-	/* §3's twin row (app.css `.twin`): side by side, one per row once they don't fit (320 at 130 %). */
+	/* §3's twin row (app.css `.twin`): side by side, one per row once their one-line labels don't fit (DL-BLD-79). */
 	.twin {
 		display: flex;
 		flex-wrap: wrap;
@@ -356,5 +357,6 @@
 	}
 	.twin > :global(*) {
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
+		white-space: nowrap;
 	}
 </style>

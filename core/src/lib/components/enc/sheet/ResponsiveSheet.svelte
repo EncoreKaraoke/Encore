@@ -9,6 +9,7 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
 	import BottomSheet from './BottomSheet.svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { toast } from '$lib/ui/toast';
 
 	interface Props {
@@ -98,7 +99,7 @@
 			<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title"
 				>{title}{#if tag}{' '}{@render tag()}{/if}</Prim.Title
 			>
-			{#if subtitle}<Prim.Description class="enc-sheet-sub">{subtitle}</Prim.Description>{/if}
+			{#if subtitle}<Prim.Description class="enc-sheet-sub"><DotLine text={subtitle} /></Prim.Description>{/if}
 		</div>
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}

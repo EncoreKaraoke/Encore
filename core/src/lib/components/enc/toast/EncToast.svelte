@@ -5,6 +5,7 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { durations } from '$lib/design/tokens';
 	import { t } from '$lib/copy';
 	import { dismiss, replace, type ToastContent } from './toast';
@@ -83,7 +84,7 @@
 >
 	<p class="msg">
 		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
-		<span class="text">{failed ? t.state.couldntSave : content.message}</span>
+		<span class="text"><DotLine text={failed ? t.state.couldntSave : content.message} /></span>
 		{#if content.opts.tv}
 			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{t.toast.onTv(content.opts.tv)}</span>
 		{/if}

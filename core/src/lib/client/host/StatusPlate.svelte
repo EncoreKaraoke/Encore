@@ -2,6 +2,7 @@
   no fill), with an icon, a bold lead and the rest of the line, and an optional action. -->
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 
 	interface Props {
 		tone: 'ok' | 'warn' | 'hint';
@@ -16,7 +17,7 @@
 
 <div class="plate" data-tone={tone} {...rest}>
 	<Icon aria-hidden="true" />
-	<p><b>{lead}</b>{text}</p>
+	<p><DotLine text={lead + text} lead /></p>
 	{#if action}{@render action()}{/if}
 </div>
 
@@ -64,7 +65,7 @@
 	.plate[data-tone='hint'] p {
 		color: var(--enc-color-text-secondary);
 	}
-	b {
+	p :global(b) {
 		color: var(--enc-color-text-primary);
 	}
 </style>
