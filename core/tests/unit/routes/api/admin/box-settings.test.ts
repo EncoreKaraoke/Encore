@@ -279,3 +279,21 @@ test('storage: the parts, and Clear space takes only the made files of songs nob
 		expect(res.status, JSON.stringify(body)).toBe(400);
 	}
 });
+
+test('#4524: Clear space keeps the made files of a song queued while it reads that song’s Keep', async () => {
+	const { app, admin, entries } = install([song('old')]);
+	file('derived/stems/old-instrumental.flac', 1_000);
+	await writeSidecar(sidecarFromMedia(song('old'), T0));
+	// The plan reads the line once, then the loop checks it for `old`. A guest queues `old` just after that check,
+	// while Clear space awaits the song's Keep read.
+	let reads = 0;
+	Object.defineProperty(app, 'state', {
+		get: () => {
+			if (++reads === 2) queueMicrotask(() => entries.push({ id: 't1', mediaId: 'old', status: 'queued' }));
+			return { entries };
+		}
+	});
+	const done = await clearRoute(event('/api/admin/storage/clear', admin, 'POST', { expectBytes: 1_000 }));
+	expect(await data(done)).toEqual({ clearedBytes: 0, skipped: 1 });
+	expect(existsSync(join(root, 'derived/stems/old-instrumental.flac'))).toBe(true);
+});
