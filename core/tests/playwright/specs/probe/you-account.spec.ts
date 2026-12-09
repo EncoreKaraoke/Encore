@@ -6,9 +6,12 @@
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const a = en.you.account;
+/** The plate is a DotLine (#4219): its dots are `::before` with empty alt text, so its text is the items. */
+const tonight = splitDots(a.stateTonight).join('');
 const G31 = '[data-screen="G-31"]';
 const keep = (page: Page) => page.locator(G31).getByRole('switch', { name: a.keep });
 const plate = (page: Page) => page.locator(`${G31} [data-region="account-state"]`);
@@ -59,7 +62,7 @@ test.describe('previewed', () => {
 				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %`).toEqual([]);
 			}
 		// AT-05 default: the state plate, the password row disabled, no footnote (R5-42), no Sign out.
-		await expect(plate(page)).toHaveText(a.stateTonight);
+		await expect(plate(page)).toHaveText(tonight);
 		const pw = pwRow(page);
 		await expect(pw).toHaveAttribute('aria-disabled', 'true');
 		await expect(page.locator(`${G31} [data-region="footnote"]`)).toHaveCount(0);
@@ -137,7 +140,7 @@ test.describe('previewed', () => {
 			.getByRole('alertdialog', { name: a.keepOffConfirm.title })
 			.getByRole('button', { name: a.keepOffConfirm.yes })
 			.click();
-		await expect(plate(page)).toHaveText(a.stateTonight);
+		await expect(plate(page)).toHaveText(tonight);
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'false');
 		await expect(pwRow(page)).toHaveAttribute('aria-disabled', 'true');
 		expect(sent.filter((s) => s === 'DELETE /api/me/keep')).toHaveLength(1);
@@ -152,6 +155,8 @@ test.describe('previewed', () => {
 			r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"code":"internal"}' })
 		);
 		await page.goto('/you/account');
+		// Hydrated (G-31 focuses its heading on mount): a tap on the server's switch sends nothing (#4092).
+		await expect(page.locator(`${G31} h1`)).toBeFocused({ timeout: 15_000 });
 		await keep(page).click();
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'false');
 		await expect(keep(page)).toContainText(en.state.couldntSave);

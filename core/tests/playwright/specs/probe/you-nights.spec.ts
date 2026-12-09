@@ -133,6 +133,9 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Sam');
 		await withNights(page);
 		await page.goto('/you');
+		// Hydrated (G-29 focuses its heading on mount): a tap before it is a full load, so Back has no /you to go back
+		// to and replaces this entry, leaving Forward nothing (#4092's race, as keep-me.spec.ts).
+		await expect(page.locator('[data-screen="G-29"] h1')).toBeFocused({ timeout: 15_000 });
 		await page
 			.locator('[data-screen="G-29"]')
 			.getByRole('link', { name: new RegExp(en.you.home.nights) })
