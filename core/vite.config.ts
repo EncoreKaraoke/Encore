@@ -80,6 +80,9 @@ export default defineConfig(({ command, isSsrBuild }) => ({
 			// build has no server route, client node or CSS for them (#1143). `svelte-kit sync` resolves as a build.
 			extensions: command === 'serve' ? ['.svelte', '.devsvelte'] : ['.svelte'],
 			adapter: adapter(),
+			// Unset in normal use. The test gallery gives each `vite dev` its own generated tree: two writing one
+			// `.svelte-kit` hung the second's dependency optimiser for good (#4052).
+			...(process.env.ENCORE_KIT_OUT_DIR && { outDir: process.env.ENCORE_KIT_OUT_DIR }),
 			// NO CUSTOM ALIASES. Both internal trees are reached through `$lib`, which SvelteKit provides:
 			// `$lib/server` is server-only and SvelteKit REFUSES to bundle it into client code, failing the
 			// build — a guarantee, not a convention. `$lib/contract` is the isomorphic contract imported by

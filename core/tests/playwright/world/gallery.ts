@@ -37,6 +37,7 @@ export async function startGallery(path: string): Promise<Gallery> {
 			// The test key, as `startCore` sets it: `activeRoomCode` reads the room through the host's snapshot here.
 			ENCORE_ADMIN_TOKEN: TEST_HOST_KEY,
 			ENCORE_VITE_CACHE_DIR: join(dir, 'vite'),
+			ENCORE_KIT_OUT_DIR: join(dir, 'kit'),
 			ENCORE_VITE_NO_WATCH: '1'
 		}
 	});
