@@ -129,7 +129,10 @@
 	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
 	$effect(() => {
 		if (screen === 'T-02') void loadScreens().then(() => loadStage());
-		else if (!isIn(screen)) return retryScreens(screen, () => link.connection === 'online');
+		// T-04 follows the intro, so its stage loads while T-03 is up: a TV that boots on T-03 had it only at the
+		// prefetch, and an intro ending inside it showed T-02 for the stage (#4289's review).
+		else if (screen === 'T-03') void loadStage();
+		if (screen !== 'T-02' && !isIn(screen)) return retryScreens(screen, () => link.connection === 'online');
 	});
 	// D-44 `tvBehind: 'beat'`: the song's colours in place of the room glow while it is on stage.
 	const wash = $derived(

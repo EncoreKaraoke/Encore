@@ -3529,7 +3529,8 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   with the page's player (`stage/page-audio.ts`), in a chunk of its own (`tv/lazy-stage.ts`): it was a third of the
   route's chunk, and apart from the others a boot mid-song waits for it alone. Both are fetched before any of them
   can show: while the lobby is up (the intro follows it) and two seconds after the first paint (so T-16 is in before a
-  drop: an offline TV can't fetch it), the stage's once the others' is in, so each lands in a task of its own. The
+  drop: an offline TV can't fetch it), the stage's once the others' is in, so each lands in a task of its own; the
+  stage's also while T-03 is up, which T-04 always follows, so a TV that boots on an intro has it before the song. The
   cost is a mid-song reload: its first lyric waits for the stage's chunk after the route's, about 170 ms later at 6×
   CPU. A screen draws once its chunk is in; until then T-02 stands in for it, and
   `tv/screens-retry.ts` tries again after 2, 5 and 15 s, then reloads the page if the socket is up (the chunk went with
