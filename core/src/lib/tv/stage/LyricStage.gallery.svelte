@@ -213,6 +213,11 @@
 			name: 'then-again',
 			props: { ...base, nextUp: { ...next, singer: theo }, onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' } }
 		},
+		// 1699's nit: Jo's duet with Theo, who is singing now, is also Theo's own next turn.
+		{
+			name: 'then-again-duet',
+			props: { ...base, nextUp: { ...next, partner: theo }, onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' } }
+		},
 		{ name: 'then-again-soon', props: { ...base, nextUp: { ...next, singer: theo }, now: now({ positionSec: 207 }) } },
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },

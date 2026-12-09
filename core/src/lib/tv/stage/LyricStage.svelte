@@ -92,6 +92,8 @@
 	const words = $derived(variant === 'words');
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
+	// "Then again" when the next turn's singer or partner is on stage: derive.ts nextUpOf's `again` rule.
+	const onStage = $derived([now.singer.id, ...(now.partner ? [now.partner.id] : [])]);
 
 	// While paused, T-06's Paused band is over the top band and wins: a room notice live then waits (the top band shows
 	// none), and on resume gets its whole window (its own `at` → `expiresAt` length) from the resume, so none is lost.
@@ -307,7 +309,7 @@
 			position={now.positionSec}
 			durationSec={now.durationSec}
 			nextUp={nextUp}
-			again={!!nextUp && [now.singer.id, now.partner?.id].includes(nextUp.singer.id)}
+			again={!!nextUp && onStage.some((id) => id === nextUp.singer.id || id === nextUp.partner?.id)}
 			lastCall={lastCall}
 			phase={phase}
 			slow={slow}
