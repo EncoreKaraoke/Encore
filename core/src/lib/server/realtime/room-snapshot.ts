@@ -47,7 +47,7 @@ import type {
 } from '../../contract/state';
 import { effectiveSongIntroMs } from '../../contract/core/settings';
 import type { Screen } from '../../contract/screens';
-import { etaOf, recapOf } from '../../party/derive';
+import { etasOf, recapOf } from '../../party/derive';
 import type { PhaseView } from './phases';
 
 export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
@@ -337,16 +337,17 @@ export const lyricsUrlOf = (m: Pick<Media, 'lyricsRef'> | undefined): string | n
 	m?.lyricsRef ? `/media/${m.lyricsRef}` : null;
 
 /** D-25: each waiting turn's round (its singer's 1st, 2nd… turn in the line, capped at 5), its place (null after the
- *  first round), and its minutes to start through the shared `etaOf`. A turn's numbers depend only on the turns
- *  ahead of it, so a reorder changes the moved range's turns and nobody else's. */
+ *  first round), and its minutes to start through the shared `etaOf`, all in one pass (`etasOf`, #4244). A turn's
+ *  numbers depend only on the turns ahead of it, so a reorder changes the moved range's turns and nobody else's. */
 export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, songIntroMs: number): Turn[] {
 	const order = { lineOrder: line.map((t) => t.id), turns: new Map(line.map((t) => [t.id, t])), songs, now };
+	const etas = etasOf(order, songIntroMs);
 	const seen = new Map<string, number>();
 	return line.map((t, i) => {
 		const k = (seen.get(t.singer.singerId) ?? 0) + 1;
 		seen.set(t.singer.singerId, k);
 		const round = Math.min(k, 5) as Turn['round'];
-		return { ...t, round, place: round > 1 || t.out ? null : t.place, etaMin: etaOf(order, i, songIntroMs) };
+		return { ...t, round, place: round > 1 || t.out ? null : t.place, etaMin: etas[i]! };
 	});
 }
 

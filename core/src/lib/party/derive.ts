@@ -156,6 +156,18 @@ export function etaOf(
 	return Math.max(1, Math.ceil(sec / 60));
 }
 
+/** `etaOf(line, i, songIntroMs)` for every `i` in the line, in one pass (#4244): the same sum, added in the same order,
+ *  so each answer is the same number the phone's `etaOf` gets. */
+export function etasOf(line: Parameters<typeof etaOf>[0], songIntroMs: number): number[] {
+	let sec = line.now ? Math.max(0, line.now.durationSec - line.now.positionSec) : 0;
+	return line.lineOrder.map((id) => {
+		const eta = Math.max(1, Math.ceil(sec / 60));
+		const song = line.songs.get(line.turns.get(id)?.songId ?? '');
+		if (song) sec += song.durationSec + songIntroMs / 1000;
+		return eta;
+	});
+}
+
 /**
  * Where you stand tonight, for the Now bar (G-18 §7): singing (lead or partner) beats next (1st in the line) beats
  * in line beats out (every turn stepped out, songs kept) beats browsing. Your place and eta
