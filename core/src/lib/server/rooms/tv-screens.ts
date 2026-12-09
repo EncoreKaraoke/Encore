@@ -355,6 +355,8 @@ export interface ScreensControl {
 	list(): ScreenView[];
 	/** Whether a song is current: a screen becomes the TV mid-song only when tapped (owner ruling, proposal 34). */
 	midSong(): boolean;
+	/** Whether the room's TV seat has a live socket (`TvChannel.connected`), for hub deps no socket built (#4137). */
+	connected?(): boolean;
 	rename(screenId: string, name: string): boolean;
 	/** 'is-tv': the room's TV. A screen standing in for it can be removed, and the seat waits for the TV again. `by` is
 	 *  who took it out, which the screen is told (T-15). */

@@ -1038,8 +1038,8 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | A socket with no cookie                                                                                 | Never holds the seat and cannot claim it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Each TV socket hears whether it holds the seat as its own screen state: its snapshot's `screen`, then a `tv.status`
-delta whenever that moves, with `copy: true` while it is a copy (D-47). `rooms.tv_seat` stores a SHA-256 of the
-cookie, never the cookie itself.
+delta whenever that moves, with `copy: true` while it is a copy (D-47). `rooms.tv_seat` and `rooms.room_tv` store a
+SHA-256 of the cookie, never the cookie itself.
 
 **The room's TV** is the screen last named with **Make this the TV**, or, while none is named, the first screen into an
 empty room: a free seat with no other `/tv` open, cookieless ones included (#1249).
@@ -1048,11 +1048,10 @@ Naming it is the `screens` room control: on the Screens page anyone may unless t
 the tap moves nothing, so a guest's tab or script never takes the seat round a skip lock. Any other screen holding the
 seat only stands in: one promoted because the holder was gone. The host can remove it, and the room's TV takes the seat
 back when it returns (#1204's review, R1).
-shortcut: the room's TV is kept in memory, and after a core restart none is named: the saved holder gets its seat back
-but is a stand-in until a screen is named or one enters an empty room. Removing a stand-in then hands the
-seat to the newest other open screen with a cookie, as a stand-in, and frees it only when none is open, so a removed
-script that redials never finds a free seat to be named in (#1254's review, M1). Persist it next to `rooms.tv_seat`
-if hosts mind.
+The room's TV is saved next to the holder (`rooms.room_tv`, the same SHA-256), so after a core restart a stand-in still
+gives the seat back when the TV returns, and Remove still refuses the TV (#4136). While no room's TV is named, removing
+a stand-in hands the seat to the newest other open screen with a cookie, as a stand-in, and frees it only when none is
+open, so a removed script that redials never finds a free seat to be named in (#1254's review, M1).
 
 No admin cookie is read on `/ws` at all (API-07): a `tv:claim` asks the room's host and its locks at that moment,
 never who the tapping browser is.

@@ -38,8 +38,11 @@ function screen(tvId?: string, show?: TvShow) {
 	return { ws, closed };
 }
 
-/** A fresh channel with the room's TV (the first cookie screen) and one copy, both open. */
+/** A fresh channel with the room's TV (the first cookie screen) and one copy, both open. A fresh room too: the seat
+ *  and the room's TV are saved (#4136), so a channel over the last test's row would read as a restart. */
 function room() {
+	app.rooms.setTvSeat(app.activeRoomId, null);
+	app.rooms.setRoomTv(app.activeRoomId, null);
 	const tv = createTvChannel(app, { shutOutAfterMs: SHUT_OUT_MS });
 	const main = screen('tv-main');
 	const copy = screen('tv-copy');
