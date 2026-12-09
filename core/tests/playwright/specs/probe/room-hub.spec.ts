@@ -412,6 +412,30 @@ test.describe('previewed', () => {
 		await expect(ana).toHaveURL(/\/room\/turns$/);
 	});
 
+	// #4293: at 390 and 430 an area row's value sits whole beside its label ("Sound and output · TV speakers" lost
+	// 3 px to "…" at 390); only a 320 row gives way (#4081). A fresh room's sound check is Not ready (a tag, not the
+	// value), so this reads the fixture door's every-check-ready moment (D-32).
+	test.describe('fixture door', () => {
+		test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+		test('C-01: at 390 and 430 every area value shows whole beside its label', async ({ world }) => {
+			const ana = await world.openPhone('Ana');
+			for (const width of [390, 430]) {
+				await ana.setViewportSize({ width, height: 900 });
+				await ana.goto('/room?at=theo&host=me');
+				await expect(row(ana, en.room.areas.sound)).toContainText(en.room.areas.soundValue.tv);
+				await ana.evaluate(() => document.fonts.ready);
+				const cut = await ana
+					.locator(`${HUB} .fit > span`)
+					.evaluateAll((els) =>
+						els
+							.filter((e) => e.getBoundingClientRect().width > 0 && e.scrollWidth > e.clientWidth + 0.5)
+							.map((e) => `${e.textContent} (${e.scrollWidth} > ${e.clientWidth})`)
+					);
+				expect(cut, `values cut at ${width}`).toEqual([]);
+			}
+		});
+	});
+
 	// As G-36-AT-07: the split list's admin row is a document load of /admin (its own bundle, AR-03), never a client
 	// route, whenever its href is followed rather than the door (its click handler gone, as a copy without it).
 	test("The box: the split list's admin row loads /admin as a document (data-sveltekit-reload)", async ({ world }) => {
