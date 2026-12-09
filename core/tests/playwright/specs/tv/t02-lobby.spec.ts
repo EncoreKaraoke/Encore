@@ -61,6 +61,21 @@ const clipped = (page: Page) =>
 		})
 	);
 
+/** #4218: the Loudest count ("9 cheers") is one line of text and wholly inside its card: never parted, never cut. The
+ *  count is a flex item (one block box), so its text's own line boxes are read through a Range. */
+const countWhole = (fact: import('@playwright/test').Locator) =>
+	fact.locator('.count').evaluate((e) => {
+		const r = document.createRange();
+		r.selectNodeContents(e);
+		const lines = r.getClientRects().length;
+		const card = e.closest('[data-ticker]')!.getBoundingClientRect();
+		const box = e.getBoundingClientRect();
+		if (lines !== 1) return `the count is ${lines} lines`;
+		if (e.scrollWidth > e.clientWidth || box.right > card.right + 0.5)
+			return `the count is cut (${box.right} > ${card.right})`;
+		return '';
+	});
+
 const CASES = [
 	'at=jo',
 	'at=jo&phase=warmup',
@@ -103,6 +118,9 @@ for (const scale of TV_SCALES)
 					.locator('[data-box-line]')
 					.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
 				expect(cut, 'the box line cuts its text').toEqual([]);
+				// Wherever the Loudest card is shown (the fit may drop it, `data-drop`), its count is whole (#4218).
+				const loud = page.locator('[data-ticker="loudest"]:visible');
+				if (await loud.count()) expect(await countWhole(loud.first()), 'the Loudest count').toBe('');
 				// T-02's 04 section 8.1 row (section 8).
 				expect(await tvBudget(page, screenBudget('T-02'))).toEqual([]);
 				expect(await paintGuards(page)).toEqual([]);
@@ -241,8 +259,7 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
 		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
 		await expect(fact).toContainText(/Loudest: .+ - \d+ cheers?\b/);
-		// #4218: "9 cheers" never parts over two lines.
-		expect(await fact.locator('.count').evaluate((e) => e.getClientRects().length)).toBe(1);
+		expect(await countWhole(fact)).toBe('');
 		// Slot b's tick comes every other 6 s turn of the rotation clock.
 		await expect(fact).not.toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });
 	} finally {
