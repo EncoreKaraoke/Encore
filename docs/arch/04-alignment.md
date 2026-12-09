@@ -1371,7 +1371,7 @@ no model and no audio; the step's only job is to run the diarizer and hand the t
 A Chinese, Japanese, Korean, Cyrillic or Arabic line is published in its own script, as it must be — it is
 the text the room asked for. A guest who cannot read that script sees nothing they can sing, so a line may
 also carry **`romanization`**, a second script printed UNDER the original at a smaller size
-(`core/src/lib/tv/LyricsOverlay.svelte`, `.romanization`). Three rules make it safe to add:
+(`core/src/lib/tv/stage/LyricStage.svelte`, each line's `reading`). Three rules make it safe to add:
 
 1. **It never replaces the text and is never a target.** The boundary is per FUNCTION rather than per
    module: `romanize.build_romanizer` + `romanization_of` are reached only from

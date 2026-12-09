@@ -55,7 +55,8 @@ only when an unrelated event called `dispatch()` (`XR-JOB-11`).
   duration or a count is therefore `UNSOURCED` **by necessity**, not by omission. None of the existing
   numbers is second-guessed here and no new number is invented.
 - **No durable record of a process failure exists on the song.** There is no server-side
-  `last_error` column; the reload signal is a per-device client scar (`src/lib/stores/process-scars.ts`).
+  `last_error` column; the reload signal was a per-device client scar (`process-scars.ts`, deleted with the
+  old client in #3337; see `XR-JOB-09`).
   The failure _is_ durable in the attempt ledger (`job_attempts.error`) and readable at
   `GET /api/audit/[mediaId]`; what does not exist is a path from there to a guest's phone.
 - **Nothing in the test tree drives a restart across a real SQLite file.** `recoverOnBoot` is covered
@@ -206,6 +207,10 @@ only when an unrelated event called `dispatch()` (`XR-JOB-11`).
 
 ### XR-JOB-09 — A failed process is legible to the guest who asked for it, and the register states who else can see it
 
+> **Stale source.** The client scar (`process-scars.ts`), `RoomLink` (`stores/room.ts`) and both tests cited below
+> were deleted with the old client (#3337). The Source and Check rows describe that mechanism and need re-sourcing
+> against the new client; the requirement stands.
+
 | Field          | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Statement**  | A guest whose process failed can find out that it failed — after a page reload, and without asking an operator — and the product **states which other surfaces learn about it**, including "none" as a legitimate stated answer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -306,8 +311,8 @@ only when an unrelated event called `dispatch()` (`XR-JOB-11`).
 7. **Specific values for the lease, the TTL, the debounce or the process cap.** No source supports any of
    them and inventing one would present a choice as a finding. Each appears above as a _stated-policy_
    requirement, never as a number this document chose.
-8. **A durable server-side failure record on the song.** The mechanism is the client scar
-   (`process-scars.ts`); `XR-JOB-09` requires its _scope_ to be stated rather than its mechanism
+8. **A durable server-side failure record on the song.** The mechanism was the client scar
+   (`process-scars.ts`, deleted in #3337); `XR-JOB-09` requires its _scope_ to be stated rather than its mechanism
    reopened.
 9. **Authentication on the audit and metrics surfaces.** Closed by proposal 30: the metrics (now
    `/api/admin/metrics`) and the attempt history on `GET /api/audit/[mediaId]` are the host's (`docs/SERVER.md#the-host-key`); anyone
@@ -344,4 +349,4 @@ party is arguably fine because the first guest is standing right there.
 **B** — yes, plus a "why?" link into the existing audit endpoint. _Cost:_ one link; no new state, no
 migration. **Recommended in `XR-JOB-09`.**
 **C** — broadcast the failure to every phone. _Cost:_ a room-wide notice for one guest's failed
-process; `RoomLink` (`src/lib/stores/room.ts`) deliberately keeps the failure notice personal.
+process; the old client's `RoomLink` (deleted in #3337) deliberately kept the failure notice personal.

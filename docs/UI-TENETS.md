@@ -172,9 +172,7 @@ because a throttled page on a shared, loaded box swings 2–3× between runs. Th
 `tv-budgets.json`'s `bundle` row instead (`scripts/tv-bundle.mjs`, which counts the root error page and the lazy chunks
 `/tv` loads). The root `+error.svelte` loads on every route, so it imports neither the phone copy catalogue nor the
 Button (its strings are `copy/en-error.ts`, its action `error-action.ts`). The server resolves
-routes, so the client ships no manifest of every page and a new page adds nothing to the others (#1364). The bundle carries only the slice of the
-palette registry the app reads (`palette-slice.ts`), not the generator's whole record, which saved about 4.9 KB per
-route (#1246). The toaster's code and styles load with the first toast, through `$lib/ui/toast`, which saved about
+routes, so the client ships no manifest of every page and a new page adds nothing to the others (#1364). The toaster's code and styles load with the first toast, through `$lib/ui/toast`, which saved about
 8.7 KB of JS and 2.6 KB of CSS on each phone tab. Every other row is reported by the PR that touches it, measured on `main` and on the branch.
 
 | Moment                                              | Target                                    | Today (1×)       | Today (4×)    | Notes                                                                      |
