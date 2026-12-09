@@ -19,9 +19,11 @@
 		{@const f = facts[k]!}
 		<div class="card" data-ticker={f.key} class:hot={f.key === 'loudest'}>
 			{#if f.key === 'loudest'}
-				{@const [b, song, count] = t.tv.t02.ticker.loudest(f.title, f.cheers)}
+				{@const [b, song, dash, count] = t.tv.t02.ticker.loudest(f.title, f.cheers)}
 				<Clap class="big-icon" aria-hidden="true" />
-				<p class="loud"><span class="lead"><strong>{b}</strong>{song}</span><strong class="count">{count}</strong></p>
+				<p class="loud">
+					<span class="lead"><strong>{b}</strong>{song}</span><span class="count">{dash}<strong>{count}</strong></span>
+				</p>
 			{:else if f.key === 'newest'}
 				{@const who = personOf(people, f.by.singerId)}
 				<People class="big-icon" aria-hidden="true" />

@@ -161,9 +161,9 @@ export const t = {
 				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
 			},
 			// The ticker (R4C-06, #3855) with the TV's ASCII "-"; the first part is bold. The count is cheers, so it
-			// says so (a count of people reads as the room). The count is its own part, bold and kept whole.
+			// says so (a count of people reads as the room). The dash and count are kept whole, and only the count is bold.
 			ticker: {
-				loudest: (song: string, n: number) => ['Loudest:', ` ${song} `, `- ${plural(n, 'cheer', 'cheers')}`] as const,
+				loudest: (song: string, n: number) => ['Loudest:', ` ${song} `, '- ', plural(n, 'cheer', 'cheers')] as const,
 				newest: 'Newest here',
 				last: (song: string) => ['Last song:', ` ${song}`] as const
 			},
