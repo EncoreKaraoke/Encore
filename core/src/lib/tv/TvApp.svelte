@@ -40,7 +40,7 @@
 	import { bandAt, holdFailed, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
-	import { sampleFrames } from './frame';
+	import { flourish, sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
 	import { anyOn, extraMounts, extraOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
@@ -224,6 +224,8 @@
 	// T-06's space under a band follows the band, except while a scene powers down: then it lands or goes with the
 	// new scene, so the one going never moves.
 	let bandSpace = $state(false);
+	/** How late a scene's CSS animation may start after its attribute is set, ms (BottomBand's brighten slack). */
+	const SCENE_SLACK_MS = 300;
 	const instant = (from: typeof screen, to: typeof screen) =>
 		!from || !to || reduced.current || from === 'T-07' || to === 'T-07';
 	// The screen on show: the new one at once when the change is a swap, so no frame shows the old one or none.
@@ -240,15 +242,26 @@
 		const from = untrack(() => shown);
 		// Back before the swap (A, B, A): the scene that was going comes back on, never left powered down.
 		if (to === from) {
-			if (untrack(() => out && !entering)) entering = true;
+			if (untrack(() => out && !entering)) {
+				if (to === 'T-04') flourish.take(durations['flicker-tv'] + SCENE_SLACK_MS);
+				entering = true;
+			}
 			return;
 		}
 		if (instant(from, to)) {
 			[shown, out, entering, bandSpace] = [to, false, false, untrack(() => !!band)];
 			return;
 		}
+		// TVS-28b: T-04 is at its 4 layers, so a change into or out of it makes the scene's power-down and flicker-on
+		// its one flourish, as Get ready's brighten: a cheer in flight gives way, and the ring's own flicker (#4132)
+		// doesn't start beside it. The other screens have room for the scene's layer. Taken again at the swap, so a late
+		// timer or a slow first paint never frees it before the flicker ends.
+		if (from === 'T-04' || to === 'T-04') flourish.take(durations['power-down'] + SCENE_SLACK_MS);
 		[out, entering] = [true, false];
-		const t = setTimeout(() => ([shown, entering, bandSpace] = [screen, true, !!band]), durations['power-down']);
+		const t = setTimeout(() => {
+			if (screen === 'T-04') flourish.take(durations['flicker-tv'] + SCENE_SLACK_MS);
+			[shown, entering, bandSpace] = [screen, true, !!band];
+		}, durations['power-down']);
 		return () => clearTimeout(t);
 	});
 	$effect(() => {
@@ -557,8 +570,10 @@
 		.scene[data-power-down] {
 			animation: power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) both;
 		}
+		/* Not filled forwards: its end is the scene's own opacity, and a held fill keeps the scene its own layer after it,
+		   beside the screen's flourish (TVS-28b). */
 		.scene[data-entering] {
-			animation: flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) both;
+			animation: flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards;
 		}
 	}
 	@keyframes power-down {

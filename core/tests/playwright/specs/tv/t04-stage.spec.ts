@@ -504,13 +504,24 @@ for (const [from, to] of [
 		browser,
 		world
 	}) => {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: from, motion: 'no-preference' });
+		// The worst case: D-48 glow-flicker on (T-04's ring and T-03's dot ring flicker as they arrive, #4132) and the
+		// cheer wave running through the change. The scene's flicker takes the flourish slot (TVS-28b), so neither the
+		// ring's flicker nor a cheer chip is a fifth layer.
+		const busy = { extras: 'glow-flicker', reactions: '30' };
+		const tv = await openTvRoom(browser, world.baseURL, {
+			at: 'jo',
+			state: from,
+			overrides: busy,
+			motion: 'no-preference'
+		});
 		try {
 			await expect(tv.page.locator(`main.scene[data-screen="${from}"]`)).toBeVisible();
+			// Past the first screen's own arrival (its ring flicker, 1.2 s), so the sample sees only the change.
+			await tv.page.waitForTimeout(2_000);
 			// The sample starts first and runs past both halves; the change lands inside it.
 			const sample = tvBudget(tv.page, { ...screenBudget('T-04'), sampleMs: 2_500 });
 			await tv.page.waitForTimeout(300);
-			await tv.load('jo', to);
+			await tv.load('jo', to, busy);
 			await expect(tv.page.locator(`main.scene[data-screen="${to}"]`)).toBeVisible();
 			expect(await sample).toEqual([]);
 		} finally {
