@@ -4,7 +4,7 @@
   `transform`, still under reduced motion. Nothing is focusable (TVS-33). -->
 <script lang="ts">
 	import type { TvMaking, TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';

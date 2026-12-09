@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import type { STATES } from '$lib/server/dev/fixture-registry';
 import { buildTvSnapshot, TV_TIMINGS } from '$lib/server/tv/tv-snapshot';

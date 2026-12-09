@@ -5,7 +5,7 @@
   on frame.ts's one 1 Hz tick, which writes its text and nothing else. Nothing takes focus. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import { party } from '$lib/party/store.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import TvQr from '../qr/TvQr.svelte';

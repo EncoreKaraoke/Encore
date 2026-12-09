@@ -9,7 +9,7 @@ import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 import { SEL } from '../../world/selectors';
 import { seedGrabs } from '../../world/grabs';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 import type { Page, TestInfo } from '@playwright/test';
 
 test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });

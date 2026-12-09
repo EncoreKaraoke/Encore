@@ -10,7 +10,7 @@ import type { Moment } from '$lib/server/dev/fixture-registry';
 import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { mockBlocked, openTvRoom, type TvRoom } from '../../world/tv-room';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 

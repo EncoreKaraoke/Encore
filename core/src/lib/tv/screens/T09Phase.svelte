@@ -4,7 +4,7 @@
   corners. The backdrop's change is TvApp's (its veil); nothing here moves but the sign, once. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import SignPlate from '../signs/SignPlate.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';

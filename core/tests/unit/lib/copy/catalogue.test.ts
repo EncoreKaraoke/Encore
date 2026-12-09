@@ -5,10 +5,16 @@ import { at, read, srcDir, stripComments } from '$test';
 import { BOX_KEYS, NOTICE_KEYS, renderBox, renderNotice, t } from '$lib/copy';
 import { t as admin } from '$lib/copy/en-admin';
 import { renderTvBox, renderTvNotice, t as tvCopy } from '$lib/copy/en-tv';
+import { t as tvScreensCopy } from '$lib/copy/en-tv-screens';
 import { ord, plural } from '$lib/copy/format';
 import { SEP } from '$lib/copy/sep';
 
-const catalogues = { '$lib/copy': t, '$lib/copy/en-tv': tvCopy, '$lib/copy/en-admin': admin } as const;
+const catalogues = {
+	'$lib/copy': t,
+	'$lib/copy/en-tv': tvCopy,
+	'$lib/copy/en-tv-screens': tvScreensCopy,
+	'$lib/copy/en-admin': admin
+} as const;
 type CatalogueId = keyof typeof catalogues;
 
 const sources = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
@@ -18,7 +24,9 @@ const sources = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
 
 /** The catalogue a file binds to `t`, from its own `import { t } from '…'` line. */
 function catalogueOf(text: string): CatalogueId | null {
-	const m = text.match(/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"](\$lib\/copy(?:\/en-tv|\/en-admin)?)['"]/);
+	const m = text.match(
+		/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"](\$lib\/copy(?:\/en-tv-screens|\/en-tv|\/en-admin)?)['"]/
+	);
 	return (m?.[1] as CatalogueId) ?? null;
 }
 

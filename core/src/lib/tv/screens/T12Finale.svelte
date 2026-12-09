@@ -5,7 +5,7 @@
   QR, no host chip, nothing to focus (§3, §6). One timeout per card, no rAF (TVS-25). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv-screens';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import FinaleCard from '../recap/FinaleCard.svelte';

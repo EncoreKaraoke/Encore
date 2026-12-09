@@ -1,12 +1,11 @@
 // #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate, T-11's so far and
 // T-04's stage, a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one in the same page none.
-// T-03 and T-11 are lazy screens (#3799), so they come from their chunk once it is in, never a static import; the
-// rest starts at once, so a chunk that fails to load costs only those two.
+// T-03, T-10 and T-11 are lazy screens (#3799), so they come from their chunk once it is in, never a static import;
+// T-04 starts at once, so a chunk that fails to load costs only those three.
 import type { TvSnapshot } from '$lib/contract';
 import { mountOff, warmOnce } from '../warm';
 import { loadScreens, screens } from '../screens-load.svelte';
 import IdeaCard from './IdeaCard.svelte';
-import T10Featured from '../screens/T10Featured.svelte';
 import T04Stage from '../screens/T04Stage.svelte';
 
 /** Starts the warm-up; the returned stop ends it (T-02 left early). */
@@ -51,14 +50,14 @@ function warmSteps(tv: TvSnapshot) {
 	const eager = [
 		// T-10's song rows mount a task after its first frame (`afterFirstPaint`), so not in the screen's own mount.
 		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true }),
-		() => mountOff(T10Featured, { tv: { ...tv, featuredCrate: crate } }),
 		// T-04 itself, quiet so it builds no audio; T-03 warms its bands and rows (`warmStage`).
 		() => now && mountOff(T04Stage, { tv: { ...tv, now: { ...now, state: 'playing' } }, quiet: true })
 	];
-	const lazy = ({ T03Intro, T11SoFar }: NonNullable<typeof screens.in>, on: typeof now) => [
+	const lazy = ({ T03Intro, T10Featured, T11SoFar }: NonNullable<typeof screens.in>, on: typeof now) => [
 		() => mountOff(T03Intro, { tv: last, quiet: true }),
 		() => mountOff(T03Intro, { tv: { ...last, now: on }, quiet: true }),
 		() => mountOff(T03Intro, { tv: { ...tv, now: on }, quiet: true }),
+		() => mountOff(T10Featured, { tv: { ...tv, featuredCrate: crate } }),
 		() => mountOff(T11SoFar, { tv })
 	];
 	return { now, eager, lazy };

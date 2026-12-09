@@ -8,7 +8,7 @@ import { readySong, queueReady } from '../../world/actors';
 import { openScreenSheet, screenAct, screenRows, showsPicker } from '../../world/screens';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 
 async function openScreen(browser: Browser, world: World, real = false, w = 1920, h = 1080): Promise<Page> {
 	const ctx = await browser.newContext({ viewport: { width: w, height: h }, baseURL: world.baseURL });

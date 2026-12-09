@@ -9,6 +9,8 @@ const LAZY: ReadonlySet<TvScreenId | null> = new Set([
 	'T-03',
 	'T-05',
 	'T-08',
+	'T-09',
+	'T-10',
 	'T-11',
 	'T-12',
 	'T-13',

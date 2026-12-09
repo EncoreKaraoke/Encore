@@ -3,7 +3,7 @@ import type { RoomSnapshot, TvScreenState } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
 import { screenOf } from '$lib/tv/screen-of';
-import { t } from '$lib/copy/en-tv';
+import { t } from '$lib/copy/en-tv-screens';
 
 // T-15 Copy: shut out (§5, §7): who took the screen out reaches the TV by name, whether or not anything else on the TV
 // names them; the fixture's `screen=` shuts it out whatever the scene. The page half is specs/tv/T-15.spec.ts.
