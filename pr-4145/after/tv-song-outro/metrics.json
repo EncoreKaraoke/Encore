@@ -1,0 +1,519 @@
+{
+  "scenario": "tv-song-outro",
+  "what": "New TV 1920x1080: Maya’s intro hold ends, and the intro powers down (240 ms) and her stage (T-04) flickers on (1.2 s, #3857) with her lyrics, the lyric lines gliding in (#3684)",
+  "capturedAt": "2026-12-09T04:50:53.962Z",
+  "stepMs": 33,
+  "scale": 0.5,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-power-down",
+      "target": "main.scene",
+      "durationMs": 240,
+      "delayMs": 0,
+      "endTimeMs": 240,
+      "easing": "steps(1)",
+      "iterations": 1,
+      "fill": "both",
+      "properties": [
+        "opacity",
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) both",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1qhhnlv-flicker-on",
+      "target": "main.scene",
+      "durationMs": 1200,
+      "delayMs": 0,
+      "endTimeMs": 1200,
+      "easing": "steps(1)",
+      "iterations": 1,
+      "fill": "both",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "svelte-1qhhnlv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) both",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 1200,
+  "seekFrames": 39,
+  "subject": {
+    "selector": "main.scene[data-screen=\"T-04\"] .lyrics",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-power-down",
+        "target": "main.scene",
+        "durationMs": 240,
+        "delayMs": 0,
+        "endTimeMs": 240,
+        "easing": "steps(1)",
+        "iterations": 1,
+        "fill": "both",
+        "properties": [
+          "opacity",
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-1qhhnlv-power-down var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) both",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1qhhnlv-flicker-on",
+        "target": "main.scene",
+        "durationMs": 1200,
+        "delayMs": 0,
+        "endTimeMs": 1200,
+        "easing": "steps(1)",
+        "iterations": 1,
+        "fill": "both",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "svelte-1qhhnlv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) both",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-wipe",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-fill",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "div.fill",
+        "durationMs": 7728.5,
+        "delayMs": 0,
+        "endTimeMs": 7728.5,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-wipe",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-fill",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "div.fill",
+        "durationMs": 7728.5,
+        "delayMs": 0,
+        "endTimeMs": 7728.5,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "droppedFrames": {
+      "median": 13,
+      "min": 13,
+      "max": 38
+    },
+    "longAnimationFrames": {
+      "median": 1,
+      "min": 0,
+      "max": 5
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.7
+    },
+    "frameIntervalP95Ms": {
+      "median": 16.8,
+      "min": 16.8,
+      "max": 33.3
+    },
+    "clsMax": 0.0441
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": false,
+    "others": [
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "div.fill",
+        "durationMs": 7976,
+        "delayMs": 0,
+        "endTimeMs": 7976,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "div.fill",
+        "durationMs": 7976,
+        "delayMs": 0,
+        "endTimeMs": 7976,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-wipe",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-fill",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-wipe",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-fill",
+        "durationMs": 850,
+        "delayMs": 0,
+        "endTimeMs": 850,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-wipe",
+        "durationMs": 849.9999999999999,
+        "delayMs": 0,
+        "endTimeMs": 849.9999999999999,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-fill",
+        "durationMs": 849.9999999999999,
+        "delayMs": 0,
+        "endTimeMs": 849.9999999999999,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-wipe",
+        "durationMs": 850.0000000000001,
+        "delayMs": 0,
+        "endTimeMs": 850.0000000000001,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.ly-fill",
+        "durationMs": 850.0000000000001,
+        "delayMs": 0,
+        "endTimeMs": 850.0000000000001,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "burstFrames": 14
+  },
+  "timingsMs": {
+    "seekMs": 24138,
+    "encodeMs": 5457,
+    "liveMs": 42930,
+    "reducedMs": 14366,
+    "reducedEncodeMs": 671
+  },
+  "files": {
+    "clip.gif": 1426804,
+    "clip-slow4x.gif": 1426804,
+    "filmstrip.png": 683483,
+    "filmstrip-reduced.png": 167817
+  }
+}
