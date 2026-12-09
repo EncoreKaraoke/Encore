@@ -182,6 +182,13 @@ test('#4274: a key change neither repeats nor skips the song: the delay holds ac
 			there: true
 		});
 	}
+	// The first burst into a key from 0 keeps its level, as the grains align from the second one: 0.32, 0.26 and 0.82
+	// of its input into +2, +7 and -5. Aligned from past a grain, as main did, it fades to 0.07, 0.20 and 0.12.
+	keys.forEach((semis, k) => {
+		if (k === 0 || keys[k - 1] !== 0 || semis === 0) return;
+		const first = rows.find((r) => Math.round(r.at * RATE) === k * span)!;
+		expect({ into: semis, kept: first.energy > 0.2 }).toEqual({ into: semis, kept: true });
+	});
 	// And each key's bursts on average where key 0's are, within 1 ms.
 	keys.forEach((semis, k) => {
 		const mine = rows.filter((r) => r.at * RATE >= k * span + lead && r.at * RATE < (k + 1) * span + lead);
