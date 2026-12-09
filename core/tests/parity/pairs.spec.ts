@@ -638,8 +638,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
-		// The nightly matrix's 1024 and 1440 (#2141); against the lean prototype it matches at 1280.
-		...splitKnown(SPLIT_MOMENTS, ['w1024', 'w1440'])
+		// The nightly matrix's 1024 (#2141); against the lean prototype it matches at 1280 and 1440.
+		...splitKnown(SPLIT_MOMENTS, ['w1024'])
 	},
 	'H-04 Song maker off (box)': {
 		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)',
@@ -722,7 +722,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		].map((k) => [k, { p320: G10_TWIN_STACK }])
 	),
 	'C-07 Auto, late': { p320: DOTS_WHOLE },
-	'G-05 Swapping a pick': { p390: DOTS_WHOLE, p320: DOTS_WHOLE },
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },
@@ -1088,7 +1087,12 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			{ why: G22_BAR }
 		])
 	),
-	'G-23 No partner yet (open duet unclaimed) t130 @t768': { why: G23_BAR },
+	// The strip's Next names Bartholomew by first name, so the prototype's middle stacks and its song wraps beside it;
+	// at 1440 both fit on one line.
+	...Object.fromEntries(
+		['w1024', 'w1280'].map((vp) => [`G-22 Waiting, packed (8th, long names) t130 @${vp}`, { why: BAR_FIRST }])
+	),
+	'G-30 packed (long names) t130 @w1280': { why: G30_FIRST },
 	// At 1440 the wait's line fits at 130 % too, and passes.
 	...Object.fromEntries(
 		['t768', 'w1024', 'w1280'].map((vp) => [`G-28 Invite to answer t130 @${vp}`, { why: G28_WAIT }])

@@ -519,6 +519,15 @@
 	.later {
 		display: inline;
 	}
+	/* Its DotLine (#4219) is a clipped block; inline-block, full width, it keeps the clip (no line starts on a dot).
+	   Each of its lines is the row's line height, as each line of the prototype's inline `.small` is, so a later
+	   line that wraps (320) is as tall as the prototype's, not the small text's. */
+	.later :global(.dl) {
+		display: inline-block;
+		inline-size: 100%;
+		line-height: calc(var(--enc-font-size-phone-body) * var(--enc-font-line-height-body));
+		vertical-align: top;
+	}
 	.who {
 		display: flex;
 		align-items: center;
