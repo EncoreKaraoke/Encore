@@ -1205,18 +1205,19 @@ threads, passed explicitly so a library upgrade cannot move them unseen.
 CTranslate2 the cores up to 4 (`ASR_THREADS_CAP`: 4 measured fastest on 32 cores, 16 no faster), and
 `resolve_asr_batch` decodes 8 voice segments at once on a CPU (`ASR_BATCH`, whisperx's own CLI default) where
 whisperx left alone decodes them one at a time. It picks by memory: 4 on a CPU box with under 4 GiB RAM free
-(the warm-up's threshold), and on CUDA 16 from 8 GiB of card memory, 8 from 4 GiB, 4 below. mps batches as a
-CPU, since whisper runs there. The CUDA thresholds are whisperx's documented GPU batch, unmeasured here. `ENCORE_ASR_THREADS` and `ENCORE_ASR_BATCH` override each; the boot's
-`asr compute` line prints both picks, `Hello` sends them as `asrThreads` and `asrBatch`, and `handSet` names
-either when set by hand. Core stamps both on every attempt (`job_attempts.asr_threads`, `asr_batch`), and A-24
-shows them on the lyrics step. Batch 8 against unbatched, whisperx alone
-on the three bench songs' separated vocals at 4 CTranslate2 and 8 torch threads, three interleaved rounds at
-load 28-44 on the 32-core box (medians): Chosen 14.1 s against 17.6 s, Fly Away 17.1 against 19.3, MAYDAY
-17.1 against 18.3, the same words per song. End to end, at load 33-40, the published words and their truth
-scores were identical and pick-to-ready moved less than the load did. Sizes 4, 8, 16 and 32, interleaved in
-one process at load 26-47 (#4406): each of the three songs is 8 VAD chunks, so 16 and 32 do 8's work in one
-pass (medians 53.2 and 58.0 s across the three songs against 8's 46.0, the load's spread). 4 took 54.4 s and
-peaked at 1.4 GB against 1.9 GB. The words were identical at every size.
+(the warm-up's threshold), and on CUDA 16 from an 8 GB card, 8 from a 4 GB card, 4 below (7.5 and 3.5 GiB, as
+torch reports such cards at about 7.8 and 3.8). mps batches as a CPU, since whisper runs there. The CUDA
+thresholds are whisperx's documented GPU batch, unmeasured here. `ENCORE_ASR_THREADS` and `ENCORE_ASR_BATCH`
+override each; the boot's `asr compute` line prints both picks, `Hello` sends them as `asrThreads` and
+`asrBatch`, and `handSet` names either when set by hand. Core stamps both on every attempt
+(`job_attempts.asr_threads`, `asr_batch`), and A-24 shows them on the lyrics step. Batch 8 against unbatched,
+whisperx alone on the three bench songs' separated vocals at 4 CTranslate2 and 8 torch threads, three
+interleaved rounds at load 28-44 on the 32-core box (medians): Chosen 14.1 s against 17.6 s, Fly Away 17.1
+against 19.3, MAYDAY 17.1 against 18.3, the same words per song. End to end, at load 33-40, the published words
+and their truth scores were identical and pick-to-ready moved less than the load did. Sizes 4, 8, 16 and 32,
+interleaved in one process at load 26-47 (#4406): each of the three songs is 8 VAD chunks, so 16 and 32 do 8's
+work in one pass (medians 53.2 and 58.0 s across the three songs against 8's 46.0, the load's spread). 4 took
+54.4 s and peaked at 1.4 GB against 1.9 GB. The words were identical at every size.
 
 The pick (`hardware.resolve_vad_threads`), first that applies:
 

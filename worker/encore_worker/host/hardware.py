@@ -573,11 +573,11 @@ def resolve_asr_threads(asr_threads: int | None, *, cores: int) -> Jobs:
 #: three KR songs (#4406). The warm-up's threshold, so a box that skips the warm-up also batches small.
 ASR_BATCH_MIN_FREE_RAM_GB = WARMUP_MIN_FREE_RAM_GB
 ASR_BATCH_SMALL = 4
-#: shortcut: unmeasured here. whisperx's documented GPU batch, 16, from 8 GiB of card memory; 8 below that,
-#: 4 under 4 GiB. Measure on a CUDA box before trusting the thresholds.
+#: shortcut: unmeasured here. whisperx's documented GPU batch, 16, from an 8 GB card; 8 from a 4 GB card, 4
+#: below. Torch reports such cards as about 7.8 and 3.8 GiB, hence 7.5 and 3.5. Measure on a CUDA box.
 ASR_BATCH_GPU = 16
-ASR_BATCH_GPU_MIN_VRAM_GB = 8.0
-ASR_BATCH_GPU_SMALL_VRAM_GB = 4.0
+ASR_BATCH_GPU_MIN_VRAM_GB = 7.5
+ASR_BATCH_GPU_SMALL_VRAM_GB = 3.5
 
 
 def resolve_asr_batch(
@@ -600,7 +600,7 @@ def resolve_asr_batch(
             picked = ASR_BATCH
         else:
             picked = ASR_BATCH_SMALL
-        return Jobs(picked, f"auto {picked} (cuda, {vram:.0f} GiB VRAM)")
+        return Jobs(picked, f"auto {picked} (cuda, {vram:.1f} GiB VRAM)")
     if free_ram_gb is not None and free_ram_gb < ASR_BATCH_MIN_FREE_RAM_GB:
         tight = f"{free_ram_gb:.1f} GiB RAM free, under {ASR_BATCH_MIN_FREE_RAM_GB:.0f}"
         return Jobs(ASR_BATCH_SMALL, f"auto {ASR_BATCH_SMALL} ({tight})")

@@ -59,7 +59,10 @@ def test_mps_batches_as_a_cpu_since_whisper_runs_there() -> None:
 
 def test_the_batch_on_cuda_follows_the_card_memory() -> None:
     assert _batch("cuda", free_ram_gb=1, vram_gb=24).count == 16
-    assert _batch("cuda", vram_gb=8).count == 16
+    # An 8 GB and a 4 GB card, as torch reports them.
+    eight = _batch("cuda", vram_gb=7.8)
+    assert eight.count == 16 and "7.8 GiB" in eight.why
+    assert _batch("cuda", vram_gb=3.8).count == 8
     assert _batch("cuda", vram_gb=6).count == 8
     assert _batch("cuda", vram_gb=3).count == 4
     unknown = _batch("cuda", vram_gb=None)
