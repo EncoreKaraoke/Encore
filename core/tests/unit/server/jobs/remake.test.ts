@@ -12,6 +12,9 @@ import { assignParams, waitsForTurn, separatorFor } from '$lib/server/jobs/dispa
 import { requestRemake } from '$lib/server/jobs/process';
 import { instrumentalKey, isTaggedStemOf, stemOutputTag, stemTagOf } from '$lib/server/media/paths';
 import { staleStemsOnDisk } from '$lib/server/media/retention';
+import { LocalMediaStore } from '$lib/server/media/store';
+
+const local = new LocalMediaStore();
 import { queueSidecarTask } from '$lib/server/media/sidecar';
 import { readyToSing, type Media, type ServerEvent, type WorkerCommand } from '$lib/contract';
 
@@ -222,7 +225,8 @@ test('held when core restarts mid-song (#1317): the remake survives, its files a
 		const after = harness(queue, now, db);
 		after.hub.restoreHeld();
 		// The boot sweep spares the held remake's files, which the song does not name yet.
-		expect(staleStemsOnDisk([after.mediaById.get('m1')!], (id) => after.hub.writingTags(id)).get('m1')).toBeUndefined();
+		const spared = await staleStemsOnDisk([after.mediaById.get('m1')!], (id) => after.hub.writingTags(id), local);
+		expect(spared.get('m1')).toBeUndefined();
 
 		// Still singing: no swap.
 		after.hub.settle();
@@ -448,7 +452,7 @@ test('an old worker’s refusal goes to a newer worker that is connected, not to
 	).toHaveLength(2);
 });
 
-test('at boot, what a restart kept from deleting is found: replaced and lost stems, never a live job’s', () => {
+test('at boot, what a restart kept from deleting is found: replaced and lost stems, never a live job’s', async () => {
 	const saved = process.env.MEDIA_DIR;
 	const root = mkdtempSync(join(tmpdir(), 'encore-stale-'));
 	process.env.MEDIA_DIR = root;
@@ -471,7 +475,7 @@ test('at boot, what a restart kept from deleting is found: replaced and lost ste
 			guideMixRef: undefined
 		});
 		const m2 = ready({ id: 'm2', instrumentalRef: 'derived/stems/m2-instrumental.flac' });
-		const stale = staleStemsOnDisk([m1, m2], (id) => (id === 'm1' ? ['live'] : []));
+		const stale = await staleStemsOnDisk([m1, m2], (id) => (id === 'm1' ? ['live'] : []), local);
 		expect(stale.get('m1')?.sort()).toEqual(
 			[
 				'derived/stems/m1-instrumental.flac',

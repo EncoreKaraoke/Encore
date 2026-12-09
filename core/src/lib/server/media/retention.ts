@@ -3,10 +3,10 @@
 // legacy WAV stems in place, and EVICT derived artifacts over a soft cap. Both planning halves are pure, so the
 // policy tests without a filesystem.
 
-import { existsSync, statSync, rmSync, readdirSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { existsSync, statSync, rmSync } from 'node:fs';
 import type { Media } from '../../contract';
 import { safeMediaPath } from './local-files';
+import type { MediaStore } from './store';
 import {
 	instrumentalKey,
 	vocalsKey,
@@ -18,7 +18,6 @@ import {
 	visualKey,
 	CAPTION_KINDS,
 	KNOWN_CAPTION_EXTS,
-	resolveBase,
 	stemTagOf
 } from './paths';
 import { candidateVocalsRefs } from './vocals-backfill';
@@ -207,8 +206,9 @@ export function planEviction(
 	return evict;
 }
 
-/** A ref's file: the media route's guard, or the thumb cache, which that guard refuses to serve. */
-const fileOf = (ref: string) => safeMediaPath(ref) ?? thumbFileOf(ref);
+/** What retention reads and deletes through: the media store, which is a bucket when MEDIA_STORE=object (#3976). The
+ *  thumb cache is core's own and stays on its volume, so a thumb ref is read off the disk instead. */
+export type RetentionStore = Pick<MediaStore, 'list' | 'size' | 'delete'>;
 
 /**
  * The ONE list `evictDerived`, `derivedBytesOf` and `media/delete.ts` all read. Omitting a category
@@ -248,18 +248,11 @@ export type EditRefs = ReadonlyMap<string, readonly string[]>;
 
 const EDIT_FILE = /^(.+)-edit-r\d+\.json$/;
 
-/** `derived/lyrics/<id>-edit-r<n>.json` files on disk (`editLyricsRef`), grouped by id, from ONE listing; empty
- *  when the folder can't be read. A pass over the library takes this once, never a listing per song. */
-export function editRefsByMedia(): Map<string, string[]> {
+/** `derived/lyrics/<id>-edit-r<n>.json` files in the store (`editLyricsRef`), grouped by id, from ONE listing; empty
+ *  when the folder is absent. A pass over the library takes this once, never a listing per song. */
+export async function editRefsByMedia(store: Pick<MediaStore, 'list'>): Promise<Map<string, string[]>> {
 	const byId = new Map<string, string[]>();
-	const { base, rest } = resolveBase('derived/lyrics');
-	let names: string[];
-	try {
-		names = readdirSync(resolve(join(base, rest)));
-	} catch {
-		return byId;
-	}
-	for (const name of names) {
+	for (const name of await store.list('derived/lyrics')) {
 		const id = EDIT_FILE.exec(name)?.[1];
 		if (id) byId.set(id, [...(byId.get(id) ?? []), `derived/lyrics/${name}`]);
 	}
@@ -268,19 +261,15 @@ export function editRefsByMedia(): Map<string, string[]> {
 
 /** At boot, each song's stem files that a re-separation replaced or lost and a restart kept from deleting: tagged
  *  files the song does not name and no live job (`writing`, its tags) still writes, and the untagged ones once the
- *  song plays tagged stems. From ONE listing; empty when the folder can't be read. */
-export function staleStemsOnDisk(
+ *  song plays tagged stems. From ONE listing of the store; empty when the folder is absent. */
+export async function staleStemsOnDisk(
 	songs: Iterable<Media>,
-	writing: (mediaId: string) => readonly string[]
-): Map<string, string[]> {
+	writing: (mediaId: string) => readonly string[],
+	store: Pick<MediaStore, 'list'>
+): Promise<Map<string, string[]>> {
 	const out = new Map<string, string[]>();
-	const { base, rest } = resolveBase('derived/stems');
-	let names: string[];
-	try {
-		names = readdirSync(resolve(join(base, rest)));
-	} catch {
-		return out;
-	}
+	const names = await store.list('derived/stems');
+	// After the listing, so a job that started while it ran is read as writing.
 	for (const m of songs) {
 		const named = new Set([m.instrumentalRef, m.vocalsRef, m.guideMixRef]);
 		const own = names.filter((n) => n.startsWith(`${m.id}-`) && !named.has(`derived/stems/${n}`));
@@ -301,35 +290,46 @@ export function staleStemsOnDisk(
 	return out;
 }
 
-/** One song's fix documents on disk. */
-export function editRefsOnDisk(mediaId: string): string[] {
-	return editRefsByMedia().get(mediaId) ?? [];
+/** One song's fix documents in the store. */
+export async function editRefsOnDisk(mediaId: string, store: Pick<MediaStore, 'list'>): Promise<string[]> {
+	return (await editRefsByMedia(store)).get(mediaId) ?? [];
 }
 
 /** What eviction frees: every derived file but a host's fix (small), which the remake re-times from, so a
  *  fix comes back as good as it went. That is a pin with pasted words, or one naming a fix document by ref.
  *  Every other fix document goes by id, even one nothing names any more (Undo re-times when its document is
  *  gone). Deleting the song removes the kept one too (`delete.ts`). */
-function evictableRefsOf(m: Media, edits?: EditRefs): Set<string> {
-	const refs = new Set([...derivedRefsOf(m), ...(edits ? (edits.get(m.id) ?? []) : editRefsOnDisk(m.id))]);
+function evictableRefsOf(m: Media, edits: EditRefs): Set<string> {
+	const refs = new Set([...derivedRefsOf(m), ...(edits.get(m.id) ?? [])]);
 	const pin = m.lyricsOverrideRef;
 	const pinnedFix = pin && EDIT_FILE.exec(pin.slice('derived/lyrics/'.length))?.[1] === m.id;
 	if (pin && (m.lyricsOverrideText || pinnedFix)) refs.delete(pin);
 	return refs;
 }
 
-/** NEVER touches `meta/`, or `audio/` beyond a fetched song's kept original. `evictSong` resets the media to
- *  un-processed, so rotation stops treating it as playable. `edits` is the pass's one listing, when it has one. */
-export function evictDerived(m: Media, edits?: EditRefs): { removed: string[]; bytes: number } {
+/** A ref's size, or null when it is absent: the thumb cache off core's disk, everything else from the store. */
+async function sizeOf(ref: string, store: RetentionStore): Promise<number | null> {
+	const thumb = thumbFileOf(ref);
+	if (!thumb) return (await store.size?.(ref)) ?? null;
+	try {
+		return statSync(thumb).size;
+	} catch {
+		return null;
+	}
+}
+
+/** Deletes the refs that are there, and counts what went. */
+async function freeRefs(refs: Iterable<string>, store: RetentionStore): Promise<{ removed: string[]; bytes: number }> {
 	const removed: string[] = [];
 	let bytes = 0;
-	for (const ref of evictableRefsOf(m, edits)) {
-		const abs = fileOf(ref);
-		if (!abs || !existsSync(abs)) continue;
+	for (const ref of refs) {
 		try {
-			const size = statSync(abs).size;
-			// Counted only AFTER the delete succeeds, or a file still on disk reads as reclaimed.
-			rmSync(abs, { force: true });
+			const size = await sizeOf(ref, store);
+			if (size === null) continue;
+			const thumb = thumbFileOf(ref);
+			if (thumb) rmSync(thumb, { force: true });
+			else await store.delete(ref);
+			// Counted only AFTER the delete succeeds, or a file still there reads as reclaimed.
 			bytes += size;
 			removed.push(ref);
 		} catch (err) {
@@ -340,7 +340,17 @@ export function evictDerived(m: Media, edits?: EditRefs): { removed: string[]; b
 	return { removed, bytes };
 }
 
-/** What an evicted song's row forgets, so nothing names a file `evictDerived` just deleted and the next process
+/** NEVER touches `meta/`, or `audio/` beyond a fetched song's kept original. `evictSong` resets the media to
+ *  un-processed, so rotation stops treating it as playable. `edits` is the pass's one listing, when it has one. */
+export async function evictDerived(
+	m: Media,
+	store: RetentionStore,
+	edits?: EditRefs
+): Promise<{ removed: string[]; bytes: number }> {
+	return freeRefs(evictableRefsOf(m, edits ?? (await editRefsByMedia(store))), store);
+}
+
+/** What an evicted song's row forgets, so nothing names a file the eviction deletes and the next process
  *  reads a fetched song's watch URL again. The caller persists the row, then `clearArtifacts` the sidecar. */
 export function forgetEvicted(m: Media, jobs: Pick<JobRepository, 'supersedeForRerun'>): void {
 	forgetProcess(m, jobs);
@@ -350,44 +360,44 @@ export function forgetEvicted(m: Media, jobs: Pick<JobRepository, 'supersedeForR
 	}
 }
 
-/** One song's eviction: the files, then the DB row and the sidecar, so no screen still calls it made. */
-export async function evictSong(
-	m: Media,
-	deps: { jobs: Pick<JobRepository, 'supersedeForRerun'>; upsert: (m: Media) => void; edits?: EditRefs }
-): Promise<number> {
-	const { bytes } = evictDerived(m, deps.edits);
+export interface EvictSongDeps {
+	jobs: Pick<JobRepository, 'supersedeForRerun'>;
+	upsert: (m: Media) => void;
+	store: RetentionStore;
+	edits?: EditRefs;
+}
+
+/** One song's eviction: the DB row and the sidecar forget the files, so no screen still calls it made, then the
+ *  files go. The deletes wait on the store, so the row goes first: a song queued meanwhile reads as not made rather
+ *  than playing stems half deleted, and a crash between leaves only files nothing names. */
+export async function evictSong(m: Media, deps: EvictSongDeps): Promise<number> {
+	// Taken before the row forgets them. With the pass's listing in hand there is no await before the upsert.
+	const refs = evictableRefsOf(m, deps.edits ?? (await editRefsByMedia(deps.store)));
 	forgetEvicted(m, deps.jobs);
 	deps.upsert(m);
 	// upsert's sidecar merge would RESTORE the refs just cleared — see clearArtifacts.
 	await clearArtifacts(m.id);
-	return bytes;
+	return (await freeRefs(refs, deps.store)).bytes;
 }
 
 /** `evictSong`, unless the song is kept NOW. The pass plans from Keep reads taken earlier, so a Keep tapped
  *  since then is read again behind the song's queued writes. @returns the bytes freed, or null when kept. */
 export async function evictUnlessKept(
 	m: Media,
-	deps: Parameters<typeof evictSong>[1],
+	deps: EvictSongDeps,
 	isKept: (mediaId: string) => Promise<boolean> = async (id) => (await readSidecarInOrder(id))?.library.keep === true
 ): Promise<number | null> {
+	// Listed before the check, so nothing is awaited between it and the eviction's upsert.
+	const edits = deps.edits ?? (await editRefsByMedia(deps.store));
 	if (await isKept(m.id)) return null;
 	// Keep evictSong's steps before its first await synchronous: a queued Keep must not run between check and eviction.
-	return evictSong(m, deps);
+	return evictSong(m, { ...deps, edits });
 }
 
 /** MUST agree with evictDerived. */
-export function derivedBytesOf(m: Media, edits?: EditRefs): number {
+export async function derivedBytesOf(m: Media, store: RetentionStore, edits?: EditRefs): Promise<number> {
 	let n = 0;
-	for (const ref of evictableRefsOf(m, edits)) {
-		const abs = fileOf(ref);
-		if (!abs || !existsSync(abs)) continue;
-		try {
-			n += statSync(abs).size;
-		} catch {
-			// A file that vanished between the existence check and the stat contributes nothing, and this
-			// runs per artifact per song on every boot — unlike `evictDerived`, a warning here would be noise.
-		}
-	}
+	for (const ref of evictableRefsOf(m, edits ?? (await editRefsByMedia(store)))) n += (await sizeOf(ref, store)) ?? 0;
 	return n;
 }
 
@@ -395,13 +405,15 @@ export function derivedBytesOf(m: Media, edits?: EditRefs): number {
  *  back every `sliceMs` (#1297). */
 export async function derivedBytesOfAll(
 	songs: readonly Media[],
+	store: RetentionStore,
 	edits?: EditRefs,
 	sliceMs = SLICE_MS
 ): Promise<number[]> {
+	const listed = edits ?? (await editRefsByMedia(store));
 	const bytes: number[] = [];
 	const letIn = slicer(sliceMs);
 	for (const m of songs) {
-		bytes.push(derivedBytesOf(m, edits));
+		bytes.push(await derivedBytesOf(m, store, listed));
 		await letIn();
 	}
 	return bytes;

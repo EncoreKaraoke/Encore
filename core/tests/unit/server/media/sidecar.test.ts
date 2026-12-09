@@ -23,6 +23,7 @@ import {
 } from '$lib/server/media/sidecar';
 import { finishDelete, requestDelete, setKeep } from '$lib/server/media/library-manage';
 import { evictUnlessKept } from '$lib/server/media/retention';
+import { LocalMediaStore } from '$lib/server/media/store';
 import { metaDir } from '$lib/server/media/paths';
 import { assignParams } from '$lib/server/jobs/dispatch';
 
@@ -652,7 +653,8 @@ describe('concurrent writers of one record (#1188, #1185)', () => {
 		const upserts: string[] = [];
 		const evicting = evictUnlessKept(m, {
 			jobs: { supersedeForRerun: () => false },
-			upsert: (row) => upserts.push(row.id)
+			upsert: (row) => upserts.push(row.id),
+			store: new LocalMediaStore()
 		});
 		release();
 		await keep;

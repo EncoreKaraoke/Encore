@@ -9,9 +9,11 @@ import { cancelJobsForMedia, type CancelJobsDeps } from '../jobs/cancel';
 import { reconcileOnReady, emitNowPlaying, publishQueue } from '../realtime/player';
 import type { MediaRepository } from './repository';
 import { derivedRefsOf, editRefsOnDisk } from './retention';
-import { thumbRef } from './thumbs';
+import type { MediaStore } from './store';
+import { thumbFileOf, thumbRef } from './thumbs';
 import { queueSidecarTask } from './sidecar';
 import {
+	classOf,
 	metaKey,
 	candidateAudioRefs,
 	instrumentalKey,
@@ -28,16 +30,18 @@ import {
 	isTaggedStemOf,
 	lyricsTagOf
 } from './paths';
-import { readdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 
-/** `cancel` is the cancelJobsForMedia bag MINUS the fields this module supplies itself. `deleteFile` is
- *  injected so a test can assert the ORDER of unlinks without touching a disk. */
+/** `cancel` is the cancelJobsForMedia bag MINUS the fields this module supplies itself. `store` holds the song's
+ *  audio and derived files (a bucket when MEDIA_STORE=object, #3976); the sidecar and the thumb cache are core's own
+ *  and go off its disk. `deleteFile` is injected so a test can assert the ORDER of unlinks without touching either. */
 export interface DeleteMediaDeps {
 	hub: HubDeps;
 	media: MediaRepository;
 	cancel: Omit<CancelJobsDeps, 'remainingEntries' | 'mediaById' | 'broadcast'>;
-	deleteFile?: (ref: string) => void;
+	store: Pick<MediaStore, 'list' | 'delete'>;
+	deleteFile?: (ref: string) => void | Promise<void>;
 }
 
 export interface DeleteMediaResult {
@@ -47,21 +51,36 @@ export interface DeleteMediaResult {
 	wasPlaying: boolean;
 	/** How many queue entries were removed (across all singers). */
 	removedEntries: number;
-	/** IN ORDER — the mutation proof reads this to pin sidecar-first. */
+	/** IN ORDER — the mutation proof reads this to pin sidecar-first. The files only the store's listing finds join it
+	 *  once `files` settles. */
 	unlinked: string[];
+	/** Settles when every file is deleted, best effort: the song is gone from the catalog before, and a file that
+	 *  will not go is left, not thrown. */
+	files: Promise<void>;
 }
 
 /** Never throws on a missing file. */
-function realDeleteFile(ref: string): void {
+function deleteLocal(ref: string): void {
 	const { base, rest } = resolveBase(ref);
 	const abs = resolve(join(base, rest));
 	rmSync(abs, { force: true, recursive: true });
 }
 
+/** The sidecar and the thumb cache off core's disk, synchronously, so the sidecar is gone before anything else;
+ *  everything else through the store. */
+const fileDeleter =
+	(store: DeleteMediaDeps['store']) =>
+	(ref: string): void | Promise<void> => {
+		const thumb = thumbFileOf(ref);
+		if (thumb) return rmSync(thumb, { force: true });
+		if (classOf(ref) === 'meta') return deleteLocal(ref);
+		return store.delete(ref);
+	};
+
 /**
  * DELEGATES to `retention.ts`'s `derivedRefsOf` rather than re-listing, so the two cannot drift. Adds only
  * what retention has no reason to name: id-derived keys for a legacy scheme that stored no ref. A missing
- * file is a no-op for the unlink, so a superset is free.
+ * file is a no-op for the unlink, so a superset is free. The files named nowhere come from `listedRefsFor`.
  */
 function derivedRefsFor(mediaId: string, m: Media | undefined): string[] {
 	const refs = new Set<string>(m ? derivedRefsOf(m) : []);
@@ -75,10 +94,6 @@ function derivedRefsFor(mediaId: string, m: Media | undefined): string[] {
 	}
 	for (const ext of KNOWN_VOCALS_EXTS) refs.add(vocalsKey(mediaId, ext));
 	refs.add(lyricsKey(mediaId));
-	// Every fix document by id: one Undo or Back to automatic replaced, or one an eviction kept, is named nowhere.
-	for (const ref of editRefsOnDisk(mediaId)) refs.add(ref);
-	for (const ref of remadeLyricsOnDisk(mediaId)) refs.add(ref);
-	for (const ref of taggedStemsOnDisk(mediaId)) refs.add(ref);
 	for (const kind of CAPTION_KINDS) for (const ext of KNOWN_CAPTION_EXTS) refs.add(rawCaptionKey(mediaId, kind, ext));
 	if (m?.instrumentalRef) {
 		for (const r of legacyVocalsRefs(m.instrumentalRef)) refs.add(r);
@@ -86,41 +101,31 @@ function derivedRefsFor(mediaId: string, m: Media | undefined): string[] {
 	return [...refs];
 }
 
-/** A lyrics remake's `<id>-<tag>-….json` documents, if it crashed before its swap: named nowhere. None when the
- *  folder can't be read. */
-function remadeLyricsOnDisk(mediaId: string): string[] {
-	const { base, rest } = resolveBase('derived/lyrics');
-	try {
-		return readdirSync(resolve(join(base, rest)))
-			.filter((name) => lyricsTagOf(mediaId, name) !== null)
-			.map((name) => `derived/lyrics/${name}`);
-	} catch {
-		return [];
-	}
-}
-
-/** A re-separation's stems on disk (`<id>-<tag>-instrumental.flac`, ...): one that crashed before its swap, or
- *  before deleting what it replaced, is named nowhere. None when the folder can't be read. */
-function taggedStemsOnDisk(mediaId: string): string[] {
-	const { base, rest } = resolveBase('derived/stems');
-	try {
-		return readdirSync(resolve(join(base, rest)))
-			.filter((name) => isTaggedStemOf(mediaId, name))
-			.map((name) => `derived/stems/${name}`);
-	} catch {
-		return [];
-	}
+/** The song's files that only a listing of the store finds, named nowhere: every fix document by id (one Undo or
+ *  Back to automatic replaced, or one an eviction kept), a lyrics remake's `<id>-<tag>-….json` and a re-separation's
+ *  `<id>-<tag>-instrumental.flac`, … that crashed before their swap. None for a folder that is absent. */
+async function listedRefsFor(mediaId: string, store: DeleteMediaDeps['store']): Promise<string[]> {
+	const [edits, lyrics, stems] = await Promise.all([
+		editRefsOnDisk(mediaId, store),
+		store.list('derived/lyrics'),
+		store.list('derived/stems')
+	]);
+	return [
+		...edits,
+		...lyrics.filter((name) => lyricsTagOf(mediaId, name) !== null).map((name) => `derived/lyrics/${name}`),
+		...stems.filter((name) => isTaggedStemOf(mediaId, name)).map((name) => `derived/stems/${name}`)
+	];
 }
 
 /** In the load-bearing order documented above. Idempotent for a media absent from the runtime catalog,
  *  and the file unlinks are ENOENT-tolerant. */
 export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): DeleteMediaResult {
 	const { hub, media } = deps;
-	const del = deps.deleteFile ?? realDeleteFile;
+	const del = deps.deleteFile ?? fileDeleter(deps.store);
 	const m = hub.mediaById.get(mediaId);
 
 	if (!m) {
-		return { deleted: false, wasPlaying: false, removedEntries: 0, unlinked: [] };
+		return { deleted: false, wasPlaying: false, removedEntries: 0, unlinked: [], files: Promise.resolve() };
 	}
 
 	// Empty remainingEntries → cancel unconditionally, since every referencing entry is about to go.
@@ -142,8 +147,11 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 
 	// SIDECAR FIRST (see header), then audio, then derived.
 	const unlinked: string[] = [];
+	const pending: Promise<void>[] = [];
+	// The store's deletes are started in this order and not awaited: a file that will not go is left behind.
 	const unlink = (ref: string) => {
-		del(ref);
+		const done = del(ref);
+		if (done) pending.push(done.catch(() => {}));
 		unlinked.push(ref);
 	};
 	unlink(metaKey(mediaId));
@@ -157,7 +165,14 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 		m.thumbnail && [...hub.mediaById.values()].some((o) => o.id !== mediaId && o.thumbnail === m.thumbnail)
 			? thumbRef(m.thumbnail)
 			: null;
-	for (const ref of derivedRefsFor(mediaId, m)) if (ref !== sharedThumb) unlink(ref);
+	const named = derivedRefsFor(mediaId, m);
+	for (const ref of named) if (ref !== sharedThumb) unlink(ref);
+	const files = listedRefsFor(mediaId, deps.store)
+		.then((listed) => {
+			for (const ref of listed) if (!named.includes(ref)) unlink(ref);
+		})
+		.catch(() => {})
+		.then(async () => void (await Promise.all(pending)));
 
 	// Index row, tags and the runtime catalog, so no surface resolves the song after this returns.
 	media.remove(mediaId);
@@ -168,5 +183,5 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 	const event: ServerEvent = { type: 'media:status', mediaId, status: 'canceled', pct: 0 };
 	hub.publish(event);
 
-	return { deleted: true, wasPlaying, removedEntries: doomed.length, unlinked };
+	return { deleted: true, wasPlaying, removedEntries: doomed.length, unlinked, files };
 }

@@ -15,16 +15,24 @@ import {
 	planEviction,
 	evictionCandidates,
 	evictDerived,
+	evictSong,
 	forgetEvicted,
 	derivedBytesOf,
 	derivedBytesOfAll,
 	derivedRefsOf,
 	editRefsByMedia,
 	ffmpegTranscoder,
-	transcodeDiagnostics
+	transcodeDiagnostics,
+	type RetentionStore
 } from '$lib/server/media/retention';
 import { assignParams } from '$lib/server/jobs/dispatch';
 import { thumbRef } from '$lib/server/media/thumbs';
+import { LocalMediaStore } from '$lib/server/media/store';
+import { ObjectMediaStore } from '$lib/server/media/object-store';
+import { fakeS3 } from './fake-s3';
+
+/** The volume under MEDIA_DIR, which each test points at its own temp dir. */
+const local = new LocalMediaStore();
 
 const media = (id: string, over: Partial<Media> = {}): Media => ({
 	id,
@@ -217,19 +225,19 @@ describe('the eviction pass: a save counts as use (proposal 36)', () => {
 });
 
 describe('evictDerived', () => {
-	it('removes every derived artifact and reports the bytes', () => {
+	it('removes every derived artifact and reports the bytes', async () => {
 		put('derived/stems/a-instrumental.m4a', 500);
 		put('derived/stems/a-vocals.m4a', 400);
 		const m = media('a');
 
-		expect(derivedBytesOf(m)).toBe(900);
-		const { removed, bytes } = evictDerived(m);
+		expect(await derivedBytesOf(m, local)).toBe(900);
+		const { removed, bytes } = await evictDerived(m, local);
 		expect(bytes).toBe(900);
 		expect(removed.length).toBe(2);
 		expect(existsSync(join(root, 'derived/stems/a-instrumental.flac'))).toBe(false);
 	});
 
-	it("keeps a host's fix, so the remake re-times from it rather than from scratch (#1199)", () => {
+	it("keeps a host's fix, so the remake re-times from it rather than from scratch (#1199)", async () => {
 		mkdirSync(join(root, 'derived', 'lyrics'), { recursive: true });
 		put('derived/stems/a-instrumental.m4a', 500);
 		put('derived/lyrics/a-asr-word.json', 30);
@@ -243,17 +251,17 @@ describe('evictDerived', () => {
 			lyricsCandidates: candidates
 		});
 
-		expect(derivedBytesOf(m)).toBe(530); // the plan counts only what eviction frees
-		expect(evictDerived(m).bytes).toBe(530);
+		expect(await derivedBytesOf(m, local)).toBe(530); // the plan counts only what eviction frees
+		expect((await evictDerived(m, local)).bytes).toBe(530);
 		expect(existsSync(join(root, fix))).toBe(true);
 		expect(existsSync(join(root, 'derived/lyrics/a-asr-word.json'))).toBe(false);
 		// A picked candidate (no pasted words) is the worker's own output, made again with the song.
 		put('derived/lyrics/b-x.json', 10);
 		const picked = media('b', { lyricsRef: 'derived/lyrics/b-x.json', lyricsOverrideRef: 'derived/lyrics/b-x.json' });
-		expect(evictDerived(picked).bytes).toBe(10);
+		expect((await evictDerived(picked, local)).bytes).toBe(10);
 	});
 
-	it('sweeps every other fix document of the song by id, even one nothing names (#1238 review)', () => {
+	it('sweeps every other fix document of the song by id, even one nothing names (#1238 review)', async () => {
 		mkdirSync(join(root, 'derived', 'lyrics'), { recursive: true });
 		const fix = 'derived/lyrics/a-edit-r3.json';
 		// r1 was replaced by Undo on an evicted song, so nothing names it; r2 is still a candidate.
@@ -269,8 +277,8 @@ describe('evictDerived', () => {
 		});
 		put('derived/stems/a-instrumental.m4a', 500);
 
-		expect(derivedBytesOf(m)).toBe(520);
-		expect(evictDerived(m).removed.sort()).toEqual([
+		expect(await derivedBytesOf(m, local)).toBe(520);
+		expect((await evictDerived(m, local)).removed.sort()).toEqual([
 			'derived/lyrics/a-edit-r1.json',
 			'derived/lyrics/a-edit-r2.json',
 			'derived/stems/a-instrumental.m4a'
@@ -281,27 +289,27 @@ describe('evictDerived', () => {
 		// A fix pinned by ref with no pasted words (an API pick of an old fix) keeps its document too.
 		put('derived/lyrics/a-edit-r1.json', 10);
 		const pick = media('a', { lyricsOverrideRef: 'derived/lyrics/a-edit-r1.json', lyricsOverrideText: undefined });
-		expect(evictDerived(pick).removed).toEqual(['derived/lyrics/a-edit-r3.json']);
+		expect((await evictDerived(pick, local)).removed).toEqual(['derived/lyrics/a-edit-r3.json']);
 		// With no fix in force (Back to automatic), none is kept.
 		const auto = media('a', { lyricsOverrideRef: undefined, lyricsOverrideText: undefined });
-		expect(evictDerived(auto).removed).toEqual(['derived/lyrics/a-edit-r1.json']);
+		expect((await evictDerived(auto, local)).removed).toEqual(['derived/lyrics/a-edit-r1.json']);
 	});
 
-	it("reads a pass's one listing, grouped by song, instead of listing the folder for each song", () => {
+	it("reads a pass's one listing, grouped by song, instead of listing the folder for each song", async () => {
 		mkdirSync(join(root, 'derived', 'lyrics'), { recursive: true });
 		for (const ref of ['a-edit-r1', 'a-edit-r2', 'b-edit-r1', 'a-edit-rx', 'a-asr-word']) {
 			put(`derived/lyrics/${ref}.json`, 10);
 		}
-		const edits = editRefsByMedia();
+		const edits = await editRefsByMedia(local);
 		expect(Object.fromEntries([...edits].map(([id, refs]) => [id, [...refs].sort()]))).toEqual({
 			a: ['derived/lyrics/a-edit-r1.json', 'derived/lyrics/a-edit-r2.json'],
 			b: ['derived/lyrics/b-edit-r1.json']
 		});
 		// A file written after the listing is not seen, so the count read the listing, not the folder.
 		put('derived/lyrics/a-edit-r3.json', 10);
-		expect(derivedBytesOf(media('a'), edits)).toBe(20);
-		expect(derivedBytesOf(media('a'))).toBe(30);
-		expect(evictDerived(media('a'), edits).removed.sort()).toEqual([
+		expect(await derivedBytesOf(media('a'), local, edits)).toBe(20);
+		expect(await derivedBytesOf(media('a'), local)).toBe(30);
+		expect((await evictDerived(media('a'), local, edits)).removed.sort()).toEqual([
 			'derived/lyrics/a-edit-r1.json',
 			'derived/lyrics/a-edit-r2.json'
 		]);
@@ -321,7 +329,7 @@ describe('evictDerived', () => {
 		expect(derivedRefsOf(m)).toContain(fix);
 	});
 
-	it('counts the vocals stem under the CURRENT extensions, not just when they happen to match', () => {
+	it('counts the vocals stem under the CURRENT extensions, not just when they happen to match', async () => {
 		// The modern layout is BOTH stems FLAC, so `vocalsKey` and the ext-blind "-instrumental."→"-vocals." swap
 		// both resolve. derivedBytesOf feeds planEviction's cap comparison, so undercounting means retention
 		// concludes there is nothing to reclaim while the volume is genuinely over budget.
@@ -329,12 +337,12 @@ describe('evictDerived', () => {
 		put('derived/stems/a-vocals.flac', 400);
 		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
 
-		expect(derivedBytesOf(m)).toBe(900); // and NOT 500
+		expect(await derivedBytesOf(m, local)).toBe(900); // and NOT 500
 		// the plan and the eviction must agree, or the plan cannot predict what it frees
-		expect(evictDerived(m).bytes).toBe(900);
+		expect((await evictDerived(m, local)).bytes).toBe(900);
 	});
 
-	it('counts an INTERIM process (flac instrumental + m4a vocals) via the stored m.vocalsRef', () => {
+	it('counts an INTERIM process (flac instrumental + m4a vocals) via the stored m.vocalsRef', async () => {
 		// Both `vocalsKey` and the ext-blind swap derive `-vocals.flac`, so neither names the interim `.m4a`
 		// vocals stem a process actually left on disk. The ONLY thing that still counts it is the STORED
 		// `m.vocalsRef`; deleting it from derivedRefsOf reds this at 500, proving the stored ref is load-bearing.
@@ -345,24 +353,24 @@ describe('evictDerived', () => {
 			vocalsRef: 'derived/stems/a-vocals.m4a'
 		});
 
-		expect(derivedBytesOf(m)).toBe(900); // and NOT 500 — only m.vocalsRef counts the.m4a vocals here
-		expect(evictDerived(m).bytes).toBe(900);
+		expect(await derivedBytesOf(m, local)).toBe(900); // and NOT 500 — only m.vocalsRef counts the.m4a vocals here
+		expect((await evictDerived(m, local)).bytes).toBe(900);
 	});
 
-	it('NEVER touches audio/ or meta/ — those are the unrecoverable classes', () => {
+	it('NEVER touches audio/ or meta/ — those are the unrecoverable classes', async () => {
 		mkdirSync(join(root, 'audio'), { recursive: true });
 		mkdirSync(join(root, 'meta'), { recursive: true });
 		put('audio/a.webm', 900);
 		put('meta/a.json', 50);
 		put('derived/stems/a-instrumental.m4a', 500);
 
-		evictDerived(media('a'));
+		await evictDerived(media('a'), local);
 		expect(existsSync(join(root, 'audio/a.webm'))).toBe(true); // cannot be re-acquired
 		expect(existsSync(join(root, 'meta/a.json'))).toBe(true); // IS the library
 		expect(existsSync(join(root, 'derived/stems/a-instrumental.flac'))).toBe(false);
 	});
 
-	it("counts and evicts a fetched song's kept original with its captions: both come back from the URL", () => {
+	it("counts and evicts a fetched song's kept original with its captions: both come back from the URL", async () => {
 		mkdirSync(join(root, 'audio'), { recursive: true });
 		mkdirSync(join(root, 'derived/captions/captions'), { recursive: true });
 		put('audio/a.webm', 900);
@@ -370,26 +378,26 @@ describe('evictDerived', () => {
 		put('derived/stems/a-instrumental.m4a', 500);
 		const m = media('a', { originalRef: 'audio/a.webm', originalBytes: 900 });
 
-		expect(derivedBytesOf(m)).toBe(1430);
-		expect(evictDerived(m).bytes).toBe(1430);
+		expect(await derivedBytesOf(m, local)).toBe(1430);
+		expect((await evictDerived(m, local)).bytes).toBe(1430);
 		expect(existsSync(join(root, 'audio/a.webm'))).toBe(false);
 		expect(existsSync(join(root, 'derived/captions/captions/a.captions.vtt'))).toBe(false);
 	});
 
-	it("never evicts an upload's original, even one named as a kept ref", () => {
+	it("never evicts an upload's original, even one named as a kept ref", async () => {
 		mkdirSync(join(root, 'audio'), { recursive: true });
 		put('audio/a.webm', 900);
 		const m = media('a', { source: 'local', sourceRef: 'library/a.flac', originalRef: 'audio/a.webm' });
 
-		evictDerived(m);
+		await evictDerived(m, local);
 		expect(existsSync(join(root, 'audio/a.webm'))).toBe(true);
 	});
 
-	it('is safe on a song with no artifacts on disk', () => {
-		expect(evictDerived(media('ghost'))).toEqual({ removed: [], bytes: 0 });
+	it('is safe on a song with no artifacts on disk', async () => {
+		expect(await evictDerived(media('ghost'), local)).toEqual({ removed: [], bytes: 0 });
 	});
 
-	it('deletes and counts ALL lyrics-candidate JSONs, not just the chosen lyricsRef (§3)', () => {
+	it('deletes and counts ALL lyrics-candidate JSONs, not just the chosen lyricsRef (§3)', async () => {
 		// A song carries one lyrics JSON per text source, all retained in m.lyricsCandidates, and `lyricsRef` is
 		// only the CHOSEN one. Listing it alone saw 1 of N: the other N-1 were never counted toward the cap and,
 		// worse, never deleted on eviction, orphaning them on disk permanently.
@@ -421,8 +429,8 @@ describe('evictDerived', () => {
 		});
 
 		// 500 instrumental + 200 + 150 + 120 across the three candidate JSONs = 970
-		expect(derivedBytesOf(m)).toBe(970); // and NOT 700 (chosen only)
-		const { removed, bytes } = evictDerived(m);
+		expect(await derivedBytesOf(m, local)).toBe(970); // and NOT 700 (chosen only)
+		const { removed, bytes } = await evictDerived(m, local);
 		expect(bytes).toBe(970);
 		// every lyrics candidate file is gone, not just the chosen one
 		expect(existsSync(join(root, 'derived/lyrics/a-chosen.json'))).toBe(false);
@@ -438,7 +446,7 @@ describe('evictDerived', () => {
 		);
 	});
 
-	it('counts AND evicts the retained raw caption track the cap claims to bound', () => {
+	it('counts AND evicts the retained raw caption track the cap claims to bound', async () => {
 		// Eviction is ref-driven and derivedRefsOf enumerated no raw-caption key, so derivedBytesOf undercounted
 		// and evictDerived orphaned the file on disk PERMANENTLY. The worker writes it to
 		// derived/captions/<kind>/<id>.captions.<ext> keyed per media id with no ref stored on Media, so
@@ -450,8 +458,8 @@ describe('evictDerived', () => {
 		put('derived/captions/auto-captions/a.captions.srt', 90); // machine,.srt (both known exts covered)
 		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
 
-		expect(derivedBytesOf(m)).toBe(660); // 500 + 70 + 90, and NOT 500 (raw caption tracks omitted)
-		const { removed, bytes } = evictDerived(m);
+		expect(await derivedBytesOf(m, local)).toBe(660); // 500 + 70 + 90, and NOT 500 (raw caption tracks omitted)
+		const { removed, bytes } = await evictDerived(m, local);
 		expect(bytes).toBe(660);
 		// the retained raw tracks are actually reclaimed, not orphaned
 		expect(existsSync(join(root, 'derived/captions/captions/a.captions.vtt'))).toBe(false);
@@ -465,31 +473,31 @@ describe('evictDerived', () => {
 		);
 	});
 
-	it('counts AND evicts the kept music video and its brightness (proposal 31)', () => {
+	it('counts AND evicts the kept music video and its brightness (proposal 31)', async () => {
 		mkdirSync(join(root, 'derived', 'video'), { recursive: true });
 		put('derived/stems/a-instrumental.flac', 500);
 		put('derived/video/a.mp4', 300);
 		put('derived/video/a.json', 20);
 		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
 
-		expect(derivedBytesOf(m)).toBe(820);
-		expect(evictDerived(m).bytes).toBe(820);
+		expect(await derivedBytesOf(m, local)).toBe(820);
+		expect((await evictDerived(m, local)).bytes).toBe(820);
 		expect(existsSync(join(root, 'derived/video/a.mp4'))).toBe(false);
 		expect(existsSync(join(root, 'derived/video/a.json'))).toBe(false);
 	});
 
-	it("counts AND evicts the song's colours (proposal 31)", () => {
+	it("counts AND evicts the song's colours (proposal 31)", async () => {
 		mkdirSync(join(root, 'derived', 'visual'), { recursive: true });
 		put('derived/stems/a-instrumental.flac', 500);
 		put('derived/visual/a.json', 12);
 		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
 
-		expect(derivedBytesOf(m)).toBe(512);
-		expect(evictDerived(m).bytes).toBe(512);
+		expect(await derivedBytesOf(m, local)).toBe(512);
+		expect((await evictDerived(m, local)).bytes).toBe(512);
 		expect(existsSync(join(root, 'derived/visual/a.json'))).toBe(false);
 	});
 
-	it('counts AND evicts the proxied cover image the cap claims to bound (XR-MED-03, #1469)', () => {
+	it('counts AND evicts the proxied cover image the cap claims to bound (XR-MED-03, #1469)', async () => {
 		const url = 'https://i.ytimg.com/vi/abc/hqdefault.jpg';
 		mkdirSync(join(root, 'derived', 'thumbs'), { recursive: true });
 		put('derived/stems/a-instrumental.flac', 500);
@@ -497,9 +505,52 @@ describe('evictDerived', () => {
 		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac', thumbnail: url });
 
 		expect(derivedRefsOf(m)).toContain(thumbRef(url));
-		expect(derivedBytesOf(m)).toBe(540);
-		expect(evictDerived(m).bytes).toBe(540);
+		expect(await derivedBytesOf(m, local)).toBe(540);
+		expect((await evictDerived(m, local)).bytes).toBe(540);
 		expect(existsSync(join(root, thumbRef(url)))).toBe(false);
+	});
+});
+
+// #3976: with MEDIA_STORE=object the made files are in a bucket, so the count and the eviction read it, not the disk.
+describe('eviction over an object store', () => {
+	it('counts and frees the song’s files in the bucket, a fix document found by listing it, and no other song’s', async () => {
+		const s3 = fakeS3();
+		const bucket = new ObjectMediaStore(s3, { prefix: 'encore/' });
+		const putObject = (ref: string, n: number) => bucket.put(ref, new Uint8Array(n));
+		await putObject('derived/stems/a-instrumental.flac', 500);
+		await putObject('derived/stems/a-vocals.flac', 400);
+		await putObject('derived/lyrics/a-edit-r1.json', 10); // named nowhere
+		await putObject('derived/stems/b-instrumental.flac', 300);
+		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
+
+		expect(await derivedBytesOf(m, bucket)).toBe(910);
+		expect(await derivedBytesOfAll([m], bucket)).toEqual([910]);
+		const { removed, bytes } = await evictDerived(m, bucket);
+		expect(bytes).toBe(910);
+		expect(removed.sort()).toEqual([
+			'derived/lyrics/a-edit-r1.json',
+			'derived/stems/a-instrumental.flac',
+			'derived/stems/a-vocals.flac'
+		]);
+		expect([...s3.store.keys()]).toEqual(['encore/derived/stems/b-instrumental.flac']);
+	});
+
+	it('evictSong forgets the files on the row before it deletes them from the bucket', async () => {
+		const s3 = fakeS3();
+		const bucket = new ObjectMediaStore(s3, { prefix: 'encore/' });
+		await bucket.put('derived/stems/a-instrumental.flac', new Uint8Array(500));
+		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
+		const seen: [string | undefined, number][] = [];
+		const freed = await evictSong(m, {
+			jobs: { supersedeForRerun: () => false },
+			upsert: (row) => void seen.push([row.instrumentalRef, s3.store.size]),
+			store: bucket,
+			edits: new Map()
+		});
+		expect(freed).toBe(500);
+		// The row was persisted unmade while the stem was still in the bucket: nothing plays a half-deleted song.
+		expect(seen).toEqual([[undefined, 1]]);
+		expect(s3.store.size).toBe(0);
 	});
 });
 
@@ -545,6 +596,7 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 			mediaRepo: { listReady: () => songs, upsert: (m: Media) => void upserted.push({ ...m }) } as never,
 			jobs: { supersedeForRerun: () => false } as never,
 			playlists: { lastAddedByOrigin: () => savedAt } as never,
+			store: local,
 			loudness: (() => null) as never,
 			queued: () => [{ mediaId: 'a' }],
 			scanLocalLibrary: async () => {},
@@ -584,28 +636,33 @@ import { join as _join } from 'node:path';
 import { candidateVocalsRefs } from '$lib/server/media/vocals-backfill';
 
 describe("the library's byte count lets requests in (#1297)", () => {
-	const library = (n: number) =>
-		Array.from({ length: n }, (_, i) => {
-			put(`derived/stems/s${i}-instrumental.m4a`, i % 7);
-			return media(`s${i}`);
-		});
+	const songs = Array.from({ length: 150 }, (_, i) => media(`s${i}`));
+	// Sizes that take a while but never give the event loop back, as a disk stat did, where a real store's I/O may: what
+	// lets the request in is then the slicing alone. The stem is the only file each song has.
+	const instant: RetentionStore = {
+		list: async () => [],
+		size: async (ref) => {
+			for (const until = performance.now() + 0.05; performance.now() < until;);
+			return ref.endsWith('-instrumental.m4a') ? Number(ref.match(/s(\d+)-/)![1]) % 7 : null;
+		},
+		delete: async () => {}
+	};
 
 	it('answers an HTTP request while a large library is still being counted, with the same totals', async () => {
-		const songs = library(150);
 		const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('ok') });
 		try {
 			// One song per slice, the worst a slow box can do; the request is sent before the count starts.
 			let counted = false;
 			const asked = fetch(`http://127.0.0.1:${server.port}/`).then((r) => r.text());
-			const count = derivedBytesOfAll(songs, undefined, 0).then((b) => ((counted = true), b));
+			const count = derivedBytesOfAll(songs, instant, undefined, 0).then((b) => ((counted = true), b));
 			expect(await asked).toBe('ok');
 			expect(counted, 'the request waited for the whole library').toBe(false);
-			expect(await count).toEqual(songs.map((m) => derivedBytesOf(m)));
+			expect(await count).toEqual(await Promise.all(songs.map((m) => derivedBytesOf(m, instant))));
 
 			// And the test can tell: a count that never yields answers only after the whole library.
 			counted = false;
 			const late = fetch(`http://127.0.0.1:${server.port}/`).then((r) => r.text());
-			const whole = derivedBytesOfAll(songs, undefined, Infinity).then(() => (counted = true));
+			const whole = derivedBytesOfAll(songs, instant, undefined, Infinity).then(() => (counted = true));
 			expect(await late).toBe('ok');
 			expect(counted).toBe(true);
 			await whole;
@@ -616,7 +673,7 @@ describe("the library's byte count lets requests in (#1297)", () => {
 });
 
 describe('§1 — evictDerived reports only bytes it actually freed', () => {
-	it('counts ZERO bytes for a file it could not delete, and leaves it on disk', () => {
+	it('counts ZERO bytes for a file it could not delete, and leaves it on disk', async () => {
 		// The reachable trigger: a derived file `existsSync` can see but `rmSync` cannot dispose of. `force`
 		// suppresses ENOENT only; EACCES/EPERM/EROFS/EBUSY still throw, reproduced with a non-writable parent
 		// directory. Root ignores mode bits, so skip under uid 0.
@@ -626,7 +683,10 @@ describe('§1 — evictDerived reports only bytes it actually freed', () => {
 		chmodSync(parent, 0o555); // read+execute, no write → unlink throws EACCES
 		const warn = spyOn(console, 'warn').mockImplementation(() => {});
 		try {
-			const { removed, bytes } = evictDerived(media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' }));
+			const { removed, bytes } = await evictDerived(
+				media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' }),
+				local
+			);
 			// A count taken before the delete reported 4096 bytes for a file that was still on disk.
 			expect(bytes).toBe(0);
 			expect(removed).toEqual([]);

@@ -4,7 +4,7 @@
 // ALL singers, since there is no FK cascade. PLAYING-SONG SKIP: deleting the playing song skips to the next
 // entry — it neither refuses nor leaves a dangling current.
 import { test, expect } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deleteMediaEntirely, type DeleteMediaDeps } from '$lib/server/media/delete';
@@ -14,6 +14,9 @@ import { type Media, type QueueEntry, type ServerEvent, type LyricsCandidate } f
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { metaKey, audioKey } from '$lib/server/media/paths';
 import { thumbRef } from '$lib/server/media/thumbs';
+import { LocalMediaStore } from '$lib/server/media/store';
+import { ObjectMediaStore } from '$lib/server/media/object-store';
+import { fakeS3 } from './fake-s3';
 
 const media = (id: string): Media => ({
 	id,
@@ -61,7 +64,9 @@ function harness(mediaIds: string[]) {
 		hub,
 		media: repo,
 		cancel: { jobs: noJobs, now: () => 1 },
-		deleteFile: (ref) => unlinked.push(ref)
+		// An empty store: the listing finds nothing, so `unlinked` is what the song's row and id name.
+		store: { list: async () => [], delete: async () => {} },
+		deleteFile: (ref) => void unlinked.push(ref)
 	};
 	return { published, state, hub, deps, unlinked, removed };
 }
@@ -92,7 +97,7 @@ test("takes the song's cached cover image, unless another song still shows the s
 	expect(shared.unlinked).not.toContain(thumbRef(url));
 });
 
-test('unlinks every fix document of the song by id, named or not, and no other song’s (#1238)', () => {
+test('unlinks every fix document of the song by id, named or not, and no other song’s (#1238)', async () => {
 	const saved = process.env.MEDIA_DIR;
 	const root = mkdtempSync(join(tmpdir(), 'encore-del-'));
 	process.env.MEDIA_DIR = root;
@@ -105,7 +110,8 @@ test('unlinks every fix document of the song by id, named or not, and no other s
 		const { deps, unlinked, hub } = harness(['m1']);
 		// Evicted, then Undo: the row names no candidate, and r1 (replaced by r3, then r3 by Undo) is named nowhere.
 		Object.assign(hub.mediaById.get('m1')!, { lyricsCandidates: [], lyricsOverrideRef: undefined });
-		deleteMediaEntirely('m1', deps);
+		// Found only by listing the store, so they join once the delete's files settle.
+		await deleteMediaEntirely('m1', { ...deps, store: new LocalMediaStore() }).files;
 		expect(unlinked).toContain('derived/lyrics/m1-edit-r1.json');
 		expect(unlinked).toContain('derived/lyrics/m1-edit-r3.json');
 		expect(unlinked).not.toContain('derived/lyrics/m10-edit-r1.json');
@@ -272,4 +278,39 @@ test('deleting a song with NO queue entries publishes no queue:patch (F3)', () =
 	expect(res.removedEntries).toBe(0);
 	expect(published.some((e) => e.type === 'queue:patch')).toBe(false);
 	expect(published.some((e) => e.type === 'media:status')).toBe(true);
+});
+
+// #3976: with MEDIA_STORE=object the song's files are in a bucket. The delete takes them out of it, found by name or by
+// listing it, while the sidecar (core's own record) still goes first, off core's disk.
+test('deletes the song’s files from an object store, sidecar first and off the disk, and no other song’s', async () => {
+	const saved = process.env.MEDIA_DIR;
+	const root = mkdtempSync(join(tmpdir(), 'encore-del-obj-'));
+	process.env.MEDIA_DIR = root;
+	try {
+		mkdirSync(join(root, 'meta'), { recursive: true });
+		writeFileSync(join(root, metaKey('m1')), '{}');
+		const s3 = fakeS3();
+		const store = new ObjectMediaStore(s3, { prefix: 'encore/' });
+		const mine = [
+			'audio/m1.m4a',
+			'derived/stems/m1-instrumental.flac',
+			'derived/stems/m1-01m88ts6qe5e7thf4y25vntx2e-instrumental.flac', // a re-separation named nowhere
+			'derived/lyrics/m1-edit-r2.json', // a fix document named nowhere
+			'derived/lyrics/m1-01m88ts6qe5e7thf4y25vntx2e-lrclib-word.json' // a lyrics remake named nowhere
+		];
+		const theirs = ['audio/m10.m4a', 'derived/stems/m10-instrumental.flac', 'derived/lyrics/m10-edit-r1.json'];
+		for (const ref of [...mine, ...theirs]) await store.put(ref, new TextEncoder().encode('x'));
+		const { deps } = harness(['m1']);
+		const res = deleteMediaEntirely('m1', { ...deps, deleteFile: undefined, store });
+		// The sidecar is gone before the call returns, so a restart cannot bring the song back.
+		expect(res.unlinked[0]).toBe(metaKey('m1'));
+		expect(existsSync(join(root, metaKey('m1')))).toBe(false);
+		await res.files;
+		expect([...s3.store.keys()].sort()).toEqual(theirs.map((ref) => `encore/${ref}`).sort());
+		for (const ref of mine) expect(res.unlinked).toContain(ref);
+	} finally {
+		if (saved === undefined) delete process.env.MEDIA_DIR;
+		else process.env.MEDIA_DIR = saved;
+		rmSync(root, { recursive: true, force: true });
+	}
 });
