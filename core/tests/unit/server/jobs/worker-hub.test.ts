@@ -477,9 +477,10 @@ test('job:reject → back to queued (no attempt burned), worker held until its h
 	expect(cmdsOfType(sent, 'job:assign')).toHaveLength(2); // initial + redispatch
 });
 
-test('a FULL worker that rejects after a reconnect is not re-offered the job at network speed', () => {
-	// hello resets slotsFree to concurrency, so a worker reconnecting mid-job is offered a second job it must refuse.
-	// Releasing the slot on that reject handed the same job straight back, 50 times in a row, for the rest of the run.
+test('a FULL worker that reconnects is not offered a second job, by the hello or after it', () => {
+	// hello resets slotsFree to concurrency. It used to offer a worker reconnecting mid-job a second job it had to
+	// refuse, and releasing the slot on that reject handed the same job straight back, 50 times in a row. The hello
+	// now counts the job it still holds (#4166), and the hold keeps any reject that still comes from looping.
 	const { hub, jobs, sent } = harness();
 	const running = jobs.enqueue('m1', 'stems', 0, T0);
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
@@ -489,13 +490,13 @@ test('a FULL worker that rejects after a reconnect is not re-offered the job at 
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
 	hub.handle({ type: 'worker:heartbeat', workerId: 'w1', slotsFree: 0, runningJobIds: [running.id] });
 	const offers = () => cmdsOfType(sent, 'job:assign').filter((c) => c.type === 'job:assign' && c.jobId === waiting.id);
-	expect(offers()).toHaveLength(1);
+	expect(offers()).toHaveLength(0);
 	for (let i = 0; i < 5; i++) {
 		hub.handle({ type: 'job:reject', workerId: 'w1', jobId: waiting.id, reason: 'no free slots' });
 		hub.handle({ type: 'worker:heartbeat', workerId: 'w1', slotsFree: 0, runningJobIds: [running.id] });
 		hub.dispatch();
 	}
-	expect(offers()).toHaveLength(1);
+	expect(offers()).toHaveLength(0);
 	expect(jobs.byId(waiting.id)!.status).toBe('queued');
 });
 

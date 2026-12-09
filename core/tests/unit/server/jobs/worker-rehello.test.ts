@@ -1,0 +1,97 @@
+// A worker's hello resets what core knows of it, and the hello's own dispatch runs before the worker's first
+// heartbeat. #4166: the jobs core still has on it keep their slots. #4167: its "unknown action" refusals go, since
+// it may have been updated.
+import { expect, test } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { JobReaper } from '$lib/server/jobs/reaper';
+import type { Media, WorkerCommand } from '$lib/contract';
+
+const T0 = 1_700_000_000_000;
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'vid-' + id,
+	title: id,
+	durationSec: 200,
+	stemStatus: 'none'
+});
+
+function harness() {
+	const db = migratedDb();
+	const attempts = new AttemptLedger(db);
+	const jobs = new JobRepository(db, attempts);
+	const registry = new WorkerRegistry();
+	const sent: Array<{ to: string; cmd: WorkerCommand }> = [];
+	const hub = new WorkerHub({
+		queueEntries: () => [],
+		jobs,
+		attempts,
+		registry,
+		mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
+		toWorker: (to, cmd) => sent.push({ to, cmd }),
+		broadcast: () => {},
+		now: () => T0
+	});
+	const hello = (workerId: string, version = '1') =>
+		hub.handle({ type: 'worker:hello', workerId, capabilities: ['stems'], concurrency: 1, version });
+	const assigned = (to: string) =>
+		sent.flatMap((s) => (s.to === to && s.cmd.type === 'job:assign' ? [s.cmd.jobId] : []));
+	/** `mediaId`'s stems job, dispatched and accepted by `workerId`. */
+	const running = (mediaId: string, workerId: string) => {
+		const job = jobs.enqueue(mediaId, 'stems', 0, T0);
+		hub.dispatch();
+		hub.handle({ type: 'job:accept', workerId, jobId: job.id });
+		expect(jobs.byId(job.id)!.status).toBe('running');
+		return job.id;
+	};
+	return { hub, jobs, registry, hello, assigned, running };
+}
+
+test('a worker back mid-job is not offered a job for the slot its running one holds', () => {
+	const h = harness();
+	h.hello('w1');
+	const held = h.running('m1', 'w1');
+	h.registry.remove('w1'); // the socket dropped: the job keeps its lease
+	const next = h.jobs.enqueue('m2', 'stems', 0, T0).id;
+	h.hello('w1');
+	expect(h.jobs.byId(held)!.workerId).toBe('w1');
+	expect(h.assigned('w1')).toEqual([held]);
+	expect(h.jobs.byId(next)!.status).toBe('queued');
+
+	// A free second worker takes it, rather than waiting behind the busy one's refusal.
+	h.hello('w2');
+	expect(h.assigned('w2')).toEqual([next]);
+});
+
+test('a restarted worker that lost its job gets work once its heartbeat says it is free', () => {
+	const h = harness();
+	h.hello('w1');
+	const lost = h.running('m1', 'w1');
+	h.hello('w1'); // the new process: its slot still counts the old job until it says otherwise
+	expect(h.assigned('w1')).toEqual([lost]);
+	h.hub.handle({ type: 'worker:heartbeat', workerId: 'w1', slotsFree: 1, runningJobIds: [] });
+	new JobReaper(h.jobs, { now: () => T0, onReaped: () => h.hub.dispatch() }).tick();
+	expect(h.assigned('w1')).toEqual([lost, lost]);
+	expect(h.jobs.byId(lost)!.status).toBe('assigned');
+});
+
+test('a worker that refused a job as an unknown action is offered it again after a new hello', () => {
+	const h = harness();
+	h.hello('w2');
+	h.running('m2', 'w2'); // capable, and busy, so the refusal does not end the job
+	h.hello('w1');
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.dispatch();
+	expect(h.assigned('w1')).toEqual([job.id]);
+	h.hub.handle({ type: 'job:reject', workerId: 'w1', jobId: job.id, reason: 'unknown action: stems' });
+	h.hub.dispatch();
+	expect(h.assigned('w1')).toEqual([job.id]);
+
+	h.registry.remove('w1');
+	h.hello('w1', '2'); // updated
+	expect(h.assigned('w1')).toEqual([job.id, job.id]);
+});
