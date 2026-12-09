@@ -46,6 +46,14 @@ describe('artifactsPresent', () => {
 		expect(await artifactsPresent(r.store, ['derived/stems/a.flac'], r.opts)).toBe('unknown');
 	});
 
+	test('a store whose exists() never answers: unknown once the time left is spent, not held forever', async () => {
+		const hung = { exists: () => new Promise<boolean>(() => {}) };
+		const start = performance.now();
+		expect(await artifactsPresent(hung, ['derived/stems/a.flac'], { boundMs: 0 })).toBe('unknown');
+		// Bound 0: one ask, cut off at the 250 ms floor the ask at the bound gets.
+		expect(performance.now() - start).toBeLessThan(1_000);
+	});
+
 	test('no refs, and empty ones: present', async () => {
 		const r = rig(() => false);
 		expect(await artifactsPresent(r.store, [undefined, ''], r.opts)).toBe('present');
