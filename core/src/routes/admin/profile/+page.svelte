@@ -92,7 +92,8 @@
 		const reported = Object.values(byId);
 		const all = reported.length ? reported : fallback;
 		const opts = all.map((m) => ({ value: m.id, label: m.label }));
-		return opts.some((o) => o.value === current) ? opts : [{ value: current, label: current }, ...opts];
+		const label = t.admin.log.aligners[current] ?? current;
+		return opts.some((o) => o.value === current) ? opts : [{ value: current, label }, ...opts];
 	}
 	const missing = (list: 'stems' | 'aligners' | 'asr', model: string) =>
 		noneHave(s.workerList, list, model) ? p.noneHave : undefined;
