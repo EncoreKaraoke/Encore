@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setDefaultTimeout, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,12 +8,16 @@ const CORE = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(CORE, 'scripts', 'check-handoff.mjs');
 const DESIGN = join(CORE, 'tests', 'parity', 'design');
 
+// Each test spawns the script (up to twice) and some copy and hash the whole design tree. bun's 5 s default is a hard
+// stop: at it, bun SIGTERMs the test's running child, which read as "[no exit: signal SIGTERM]" on a busy runner.
+setDefaultTimeout(30_000);
+
 function run(body: string | undefined, ...args: string[]) {
 	const dir = mkdtempSync(join(tmpdir(), 'check-handoff-'));
 	const bodyArgs = body === undefined ? [] : ['--body-file', join(dir, 'body.md')];
 	if (body !== undefined) writeFileSync(join(dir, 'body.md'), body);
 	const once = () => spawnSync(process.execPath, [SCRIPT, ...bodyArgs, ...args], { encoding: 'utf8' });
-	// A loaded host can fail the spawn or kill the child (no exit code); that is retried once, a real exit never is.
+	// A loaded host can fail the spawn (no exit code); that is retried once, a real exit never is.
 	let r = once();
 	if (r.status === null) r = once();
 	const why = r.status === null ? `\n[no exit: signal ${r.signal}, ${r.error?.message ?? 'no spawn error'}]` : '';

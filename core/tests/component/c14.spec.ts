@@ -10,6 +10,7 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { frameQuery } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SIZES = {
@@ -218,7 +219,8 @@ test('C-14-AT-09: a save that fails toasts "Couldn\'t save · Try again"; the sh
 	await openC14(page, { state: 'save-fails' });
 	await tick(page, 6);
 	await add(page).click();
-	await expect(page.getByText(en.state.couldntSave)).toBeVisible();
+	// The toast's line is a DotLine (#4111): its dot is a `::before`, so its text is the items run together.
+	await expect(page.getByText(splitDots(en.state.couldntSave).join(''))).toBeVisible();
 	await expect(sheet(page)).toBeVisible();
 	await expect(rows(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(6);
 	await expect(add(page)).toHaveText(a.addN(6));

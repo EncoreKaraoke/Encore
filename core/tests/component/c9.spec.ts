@@ -6,6 +6,11 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
+
+/** The toast's line is a DotLine (DL-BLD-78, #4111): its dots are `::before`s with empty alt text, so its text is the
+ *  items run together. */
+const couldntSave = splitDots(en.state.couldntSave).join('');
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SHEETS = ['sheet-auto', 'sheet-half', 'sheet-tall', 'sheet-lead', 'sheet-long'];
@@ -352,7 +357,7 @@ test('S-05 §5: a stale Undo turns into Too late for 2.5 s; one toast at a time;
 	await page.locator('[data-open="toast-fail"]').click();
 	await expect(toast).toHaveCount(1);
 	await expect(toast).toHaveAttribute('role', 'alert');
-	await expect(toast).toContainText(en.state.couldntSave);
+	await expect(toast).toContainText(couldntSave);
 });
 
 test("S-05 §5 (#2296 review): an Undo whose send throws keeps the toast, says Couldn't save, and Undo works again", async ({
@@ -363,7 +368,7 @@ test("S-05 §5 (#2296 review): an Undo whose send throws keeps the toast, says C
 	const toast = page.locator('[data-region="toast"]');
 	const undo = toast.getByRole('button', { name: en.toast.undo });
 	await undo.click();
-	await expect(toast).toContainText(en.state.couldntSave);
+	await expect(toast).toContainText(couldntSave);
 	await expect(toast).toHaveAttribute('role', 'alert');
 	await expect(undo).toBeEnabled();
 });
