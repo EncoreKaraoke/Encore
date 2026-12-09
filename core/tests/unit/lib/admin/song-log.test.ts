@@ -1,11 +1,10 @@
 // A-24 Song making log: attempts as runs, newest first, whether a run reached ready, what each cell says, and the one
-// failure sentence A-06 and A-24 both say (decision 3).
+// lean fail line A-06, A-23 and A-24 all say (decision 3).
 import { describe, expect, test } from 'bun:test';
 import type { AttemptRow } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
-import { t as tp } from '$lib/copy';
 import { idBreaks, modelCell, reached, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
-import { failSentence } from '$lib/admin/fail';
+import { failLine } from '$lib/admin/fail';
 import { SEP } from '$lib/copy/sep';
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 5, 20, min)).toISOString();
@@ -120,22 +119,19 @@ describe('cells', () => {
 	});
 });
 
-describe('the failure sentence', () => {
-	test('with a singer it is fail.admin, the same words A-06 says', () => {
-		expect(
-			failSentence({
-				song: "Livin' on a Prayer",
-				job: 'stems',
-				worker: 'Stage GPU',
-				reason: 'out-of-memory',
-				singer: 'Kai'
-			})
-		).toBe(tp.fail.admin("Livin' on a Prayer", 'split the voice', 'Stage GPU', 'out of memory', 'Kai'));
+describe('the fail line', () => {
+	test('with a singer: who kept their spot', () => {
+		expect(failLine({ job: 'stems', worker: 'Stage GPU', reason: 'out-of-memory', singer: 'Kai' })).toBe(
+			`Split the voice on Stage GPU: out of memory${SEP}Kai kept their spot`
+		);
 	});
 
-	test('with nobody waiting it is the no-singer variant; an unknown reason reads as itself', () => {
-		expect(failSentence({ song: 'Bohemian Rhapsody', job: 'stems', worker: 'Kitchen laptop', reason: 'odd' })).toBe(
-			t.admin.home.needs.failed.noSinger('Bohemian Rhapsody', 'split the voice', 'Kitchen laptop', 'odd')
+	test('with nobody waiting it says so; a hung try reads as the log does, an unknown reason as itself', () => {
+		expect(failLine({ job: 'stems', worker: 'Kitchen laptop', reason: 'hung' })).toBe(
+			`Split the voice on Kitchen laptop: stopped: no progress for 10 min${SEP}nobody was waiting`
+		);
+		expect(failLine({ job: 'stems', worker: 'Kitchen laptop', reason: 'odd' })).toBe(
+			`Split the voice on Kitchen laptop: odd${SEP}nobody was waiting`
 		);
 	});
 });

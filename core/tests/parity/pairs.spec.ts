@@ -404,6 +404,8 @@ const ROW_VALUE =
 	"DL-BLD-73 (#3733): a Settings row's value stays beside its label whenever the two fit; the prototype's fixed label width drops it under";
 const G29_ROWS =
 	'#4081, #4113: a Settings row is one line at 320, its value beside the label or hidden when under ~4 letters fit; the prototype drops the value under the label';
+const CHIP_COLUMN =
+	"DL-BLD-84: a row's state chip sits in one column as wide as the widest word, so every title starts at one x, where the prototype's starts after each chip";
 const A09_MODEL_ROW =
 	"A-09's phone Stem model row is SettingsRow (C13) with the wide row's help and its usage words (FRONTEND.md, A-09: each line's last line), where the prototype's phone row keeps only the name and value, so the rows below sit ~40 px lower";
 // A-07's rows: each worker's status is StatusChip (00-shell §6), and the docs' "Kept against the prototype".
@@ -505,6 +507,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// differ in more and stay red.
 	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS },
 	'A-06 A song failed tonight': { p390: ADMIN_STATUS },
+	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x.
+	'A-06 First run': { w1280: CHIP_COLUMN },
+	'A-15 default': { w1280: CHIP_COLUMN },
 	'A-06 Worker offline': { p390: ADMIN_STATUS },
 	'A-06 Model missing': { p390: ADMIN_STATUS },
 	'A-06 Storage low': { p390: ADMIN_STATUS },

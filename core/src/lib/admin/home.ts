@@ -174,7 +174,6 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 						level: 'info',
 						title: f.title(song),
 						line: failLine({
-							song,
 							job: str(p.job),
 							worker: str(p.worker),
 							reason: str(p.reason),

@@ -148,13 +148,13 @@ describe('the answer', () => {
 			[2, 'Kitchen laptop', 'hung'],
 			[3, 'Kitchen laptop', 'hung']
 		]);
-		// The sentence names the run's first failure, as party.js `failures` and A-06 do.
-		expect(bo.failure).toEqual({ job: 'stems', worker: 'Stage GPU', reason: 'out-of-memory' });
+		// The line names the last failed try, where the admin has to look (#3872), as A-06 does.
+		expect(bo.failure).toEqual({ job: 'stems', worker: 'Kitchen laptop', reason: 'hung' });
 		const kai = await data<SongLog>(answerMetrics('late', url('/api/admin/metrics/songs/livin-prayer'), admin, NOW));
 		expect(kai.failure).toEqual({
 			job: 'stems',
-			worker: 'Stage GPU',
-			reason: 'out-of-memory',
+			worker: 'Kitchen laptop',
+			reason: 'hung',
 			by: { singerId: 'kai', name: 'Kai' }
 		});
 		expect(answerMetrics('theo', url('/api/admin/metrics/songs/nope'), admin, NOW)!.status).toBe(404);

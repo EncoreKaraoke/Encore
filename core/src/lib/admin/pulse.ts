@@ -67,13 +67,14 @@ export function pulse(b: PulseInput): Pulse {
 	const line2 = p.line2(waiting, failed, up.length, all);
 	const asks = b.needsYou.filter((i) => i.level === 'warn' || i.level === 'no');
 	const check = asks.length;
-	// With no worker the pill says so, not "1 to check" (#4082's first run), and still counts the rest.
+	// With no worker the pill says so, not "1 to check" (#4082's first run), and still counts the rest. With workers
+	// but none up nothing is "blocked", yet songs still can't be made (§9 AT5).
 	const more = asks.filter((i) => i.kind !== 'no-worker').length;
 	const short = !all
 		? more
 			? p.noWorkerAnd(more)
 			: p.noWorker
-		: (blocked ? p.cantMake : '') + (check ? p.toCheck(check) : running ? p.making(running) : p.allGood);
+		: (blocked || !up.length ? p.cantMake : '') + (check ? p.toCheck(check) : running ? p.making(running) : p.allGood);
 	return {
 		level,
 		line1,

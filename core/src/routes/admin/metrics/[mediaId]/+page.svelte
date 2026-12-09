@@ -13,9 +13,10 @@
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { queueLine } from '$lib/admin/pulse';
 	import { dur, whenText } from '$lib/admin/format';
-	import { failSentence } from '$lib/admin/fail';
+	import { failLine } from '$lib/admin/fail';
 	import { fixtureNoLog, idBreaks, modelCell, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import DetailsRow from '$lib/components/enc/disclosure/DetailsRow.svelte';
 	import ErrorLine from '$lib/admin/parts/ErrorLine.svelte';
 	import StatusChip from '$lib/admin/parts/StatusChip.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
@@ -208,8 +209,7 @@
 					<AlertTitle>{l.cant.title}</AlertTitle>
 					<AlertDescription>
 						<p>
-							{failSentence({
-								song: log.media.title,
+							{failLine({
 								job: failure.job,
 								worker: failure.worker,
 								reason: failure.reason,
@@ -257,8 +257,7 @@
 							</header>
 							{@render attemptRows(run)}
 							{#if parts.length}
-								<details>
-									<summary>{l.inside}</summary>
+								<DetailsRow label={l.inside}>
 									<ul class="parts">
 										{#each parts as a (a.id)}
 											<li>
@@ -267,7 +266,7 @@
 											</li>
 										{/each}
 									</ul>
-								</details>
+								</DetailsRow>
 							{/if}
 						</section>
 					{/each}
@@ -378,15 +377,6 @@
 	}
 	.errrow td {
 		padding-block-start: 0;
-	}
-	details summary {
-		min-block-size: var(--enc-size-tap-min);
-		display: flex;
-		align-items: center;
-		font-size: var(--enc-font-size-phone-small);
-		font-weight: var(--enc-font-weight-semibold);
-		text-decoration: underline;
-		cursor: pointer;
 	}
 	.parts {
 		display: grid;

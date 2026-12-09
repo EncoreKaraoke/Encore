@@ -1,5 +1,5 @@
-<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Less text: no readout, as the model row under it
-  names the model. The thumb's `aria-valuetext` says the step (or "Custom") and the model (A-08-AT-10). Saves on commit. -->
+<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Between the ends, the step (or "Custom") and its
+  model, the same words as the thumb's `aria-valuetext` (00 §6, A-08-AT-10), following a drag. Saves on commit. -->
 <script lang="ts">
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import { t } from '$lib/copy/en-admin';
@@ -9,15 +9,17 @@
 		help?: string;
 		/** Each step's name, Faster first. */
 		steps: string[];
+		/** Each step's model name, in the same order. */
+		models: string[];
 		/** The current step, or -1 when the model is on none. */
 		value: number;
-		/** The current model's name, for the thumb's words. */
+		/** The current model's name, for a model on no step. */
 		model: string;
 		disabledReason?: string;
 		/** A refused save rejects, and the thumb goes back to `value`. */
 		onchange: (step: number) => Promise<unknown>;
 	}
-	let { label, help, steps, value, model, disabledReason, onchange }: Props = $props();
+	let { label, help, steps, models, value, model, disabledReason, onchange }: Props = $props();
 
 	const q = t.admin.jobs.quality;
 	/** Controlled (FieldSlider's header): the thumb follows a move, then `value` again once the save settles. */
@@ -26,7 +28,9 @@
 		void onchange(v)
 			.catch(() => {})
 			.finally(() => (draft = null));
-	const spoken = $derived(q.output(value >= 0 ? steps[value]! : q.custom, model));
+	const spoken = $derived(
+		draft !== null ? q.output(steps[draft]!, models[draft]!) : q.output(value >= 0 ? steps[value]! : q.custom, model)
+	);
 
 	/** The thumb is the element with `role="slider"`; the ends are hidden from it, so its words say the step. */
 	function valueText(root: Element) {
@@ -35,7 +39,7 @@
 </script>
 
 <!-- The prototype's slider row (admin.js `slider()`): the name (and why it's off, when it is), then the rail, then
-  Faster and Better at its ends. -->
+  Faster, the value and Better under it. -->
 <div class="qs" {@attach valueText}>
 	<span class="tx">
 		<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
@@ -52,9 +56,10 @@
 		disabled={Boolean(disabledReason)}
 		onValueCommit={(v) => commit(v as number)}
 	/>
-	<div class="ends">
-		<span aria-hidden="true">{q.faster}</span>
-		<span aria-hidden="true">{q.better}</span>
+	<div class="ends" aria-hidden="true">
+		<span>{q.faster}</span>
+		<output>{spoken}</output>
+		<span>{q.better}</span>
 	</div>
 </div>
 
@@ -106,5 +111,11 @@
 		gap: var(--enc-space-xs);
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+	}
+	/* admin.css `.qs output`. */
+	output {
+		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-bold);
+		text-align: center;
 	}
 </style>

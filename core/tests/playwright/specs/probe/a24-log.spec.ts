@@ -9,7 +9,6 @@ import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-import { t as tp } from '$lib/copy';
 import { dots } from '$lib/copy/sep';
 
 const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_FIXTURE_JOBS: '1' };
@@ -44,6 +43,10 @@ test("A-24-AT-01: Bohemian Rhapsody couldn't be made: out of memory on Stage GPU
 	const page = await admin(world, browser);
 	await page.goto('/admin/metrics/bohemian');
 	await expect(page.locator('[data-part="cant"]')).toContainText(l.cant.title);
+	// #3872: the banner names the last failed try, the Kitchen laptop hang, not the out-of-memory before it.
+	await expect(page.locator('[data-part="cant"] p')).toHaveText(
+		'Split the voice on Kitchen laptop: stopped: no progress for 10 min · nobody was waiting'
+	);
 	const newest = runs(page).first();
 	// Under the "Couldn't be made" banner the run carries no "Not ready" tag too (#3712).
 	await expect(newest.locator('header')).not.toContainText(l.run.notReady);
@@ -56,18 +59,16 @@ test("A-24-AT-01: Bohemian Rhapsody couldn't be made: out of memory on Stage GPU
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a24-log-l1280.png'), fullPage: true });
 });
 
-test("A-24-AT-02: at late, Livin' on a Prayer says fail.admin for Kai, the words A-06 says too", async ({
+test("A-24-AT-02: at late, Livin' on a Prayer's banner is the lean fail line for Kai, the words A-06 says too", async ({
 	world,
 	browser
 }) => {
-	const sentence = tp.fail.admin("Livin' on a Prayer", 'split the voice', 'Stage GPU', 'out of memory', 'Kai');
+	const line = 'Split the voice on Kitchen laptop: stopped: no progress for 10 min · Kai kept their spot';
 	const page = await admin(world, browser);
 	await page.goto('/admin/metrics/livin-prayer?at=late');
-	const banner = page.locator('[data-part="cant"] p');
-	await expect(banner).toHaveText([sentence]);
+	await expect(page.locator('[data-part="cant"] p')).toHaveText([line]);
 	await page.goto('/admin?at=late');
-	// A-06's line is the lean one (fail.ts `failLine`), not A-24's sentence.
-	await expect(page.getByText('Split the voice on Stage GPU: out of memory · Kai kept their spot')).toBeVisible();
+	await expect(page.getByText(line)).toBeVisible();
 });
 
 test('A-24-AT-03, AT-04, AT-08: at 320 at 130 % each attempt is a card, the error two lines with a tap, Re-make in view', async ({

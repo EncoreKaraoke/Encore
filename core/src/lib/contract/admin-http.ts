@@ -317,7 +317,7 @@ export interface LyricsReportRow {
 }
 
 /** D-16 `GET /api/admin/metrics/songs/{mediaId}` (A-24): one song's log, newest attempt first. `failure`, when its newest
- *  attempt failed, is that run's first failure, with what A-24's `fail.admin` sentence names. */
+ *  attempt failed, is what A-24's fail line names from that attempt. */
 export interface SongLog {
 	media: Song;
 	sung: number;
@@ -325,7 +325,7 @@ export interface SongLog {
 	failure?: SongFailure;
 }
 
-/** What `fail.admin` names for a song whose newest attempt failed: that run's first failure (A-23, A-24). */
+/** What the fail line names for a song whose newest attempt failed, from that attempt (A-06, A-23, A-24). */
 export interface SongFailure {
 	job: JobType;
 	worker: string;

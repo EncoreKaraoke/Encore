@@ -40,6 +40,10 @@ test('?state=offline: Stage GPU drops too, so nothing is being made and one wait
 	const p = pulse(box('offline'));
 	expect(p).toMatchObject({ level: 'warn', offline: 2, running: 0, waiting: 1 });
 	expect(p.line1).toBe(`Nothing being made${SEP}2 workers offline`);
+	// §9 AT5: with every worker offline nothing is "blocked", but the short pill still says songs can't be made.
+	const none = box('offline');
+	none.workers = none.workers.map((w) => ({ ...w, status: 'offline' as const }));
+	expect(pulse(none).short).toMatch(/^Can't make songs/);
 });
 
 test('?state=missing counts a model missing; plain http alone is warn', () => {

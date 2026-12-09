@@ -8,7 +8,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import ErrorLine from '../parts/ErrorLine.svelte';
 	import StatusChip from '../parts/StatusChip.svelte';
-	import { failSentence } from '../fail';
+	import { failLine } from '../fail';
 	import { whenText } from '../format';
 
 	interface Props {
@@ -46,8 +46,7 @@
 					<!-- A song that gave up says what happened to the singer, in the same words as A-06 and A-24. -->
 					{#if r.failure}
 						<small class="rule"
-							>{failSentence({
-								song: r.title,
+							>{failLine({
 								job: r.failure.job,
 								worker: r.failure.worker,
 								reason: r.failure.reason,
@@ -104,7 +103,13 @@
 	.tx b {
 		overflow-wrap: anywhere;
 	}
+	/* 00-shell §9 AT6: the title link is a 44 px target, its tap height kept off the line's (as A-09's `.src`).
+	   Positioned, so its padding takes taps above the lines next to it. */
 	.tx a {
+		position: relative;
+		display: inline-block;
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 		color: inherit;
 	}
 	.tx small {

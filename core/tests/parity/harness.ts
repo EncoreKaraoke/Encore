@@ -316,8 +316,8 @@ const NO_HOST = (sel: string, own = false): [string, string, string, string?][] 
 		'',
 		own ? `#worker/${id}` : undefined
 	]);
-/** Less text: the quality slider has no readout between Faster and Better, as the model row under it names the
- *  model; the prototype's ("Faster · Demucs htdemucs") leaves its layout. */
+/** The quality slider's readout between Faster and Better (#3874), masked: its model is named as each side's
+ *  catalogue names it ("Faster · Demucs htdemucs" there, "Faster · HT-Demucs" here). */
 const QS_READOUT = '.qs .ends output';
 /** The admin top bar's session line, masked on the lean admin pairs: lean draws a lock button with a tooltip (R5-96),
  *  shared chrome every admin page has, so it changes in #3548's last Admin PR, with the rest of Admin's pairs. */
@@ -524,15 +524,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// so it drops it and wraps the same. And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
 	// box's clock (A-23's).
 	'A-08': {
-		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b', ...ADMIN_WHO],
-		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b', ...ADMIN_WHO],
-		protoDrop: [QS_READOUT],
+		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b', QS_READOUT, ...ADMIN_WHO],
+		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b', QS_READOUT, ...ADMIN_WHO],
 		protoCopy: [
 			...NO_HOST('.phead > p', true),
 			// A model is named as the worker catalogue names it (separators.ts), as A-09's.
-			['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer'],
-			// A pick equal to the main settings' is still the worker's own (#3703), not "changed from default".
-			['.setr .chg', 'Changed from default', 'Set for this worker']
+			['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer']
 		]
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
@@ -582,19 +579,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 				'p.note > code:first-of-type',
 				'ws://192.168.1.20:3000/ws?role=worker',
 				'wss://encore.example.local/ws?role=worker'
-			],
-			// A worker's own picks, which can equal the main settings' (#3703): not "changed from default".
-			['.list .item .end .tag.info', ' changed from default', ' set for this worker']
+			]
 		]
 	},
-	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
-	// already says what failed; the prototype's adds "failed or retried".
 	// Copy: a model is named as the worker catalogue names it (separators.ts), in the one state that names it.
 	// Masked: a hidden warning's line, which names the room as each side's seed does and the time by each side's clock
 	// (the app's fixture is hidden 9 min before now, the prototype's before its fixed 22:05).
 	'A-06': {
-		proto: ['.setr[href="#metrics/fails"] .status', '[aria-labelledby="hid"] .setr small', ...ADMIN_WHO],
-		app: ['.glance a[href*="#fails"] .tag', '.hid .item small', ...ADMIN_WHO],
+		proto: ['[aria-labelledby="hid"] .setr small', ...ADMIN_WHO],
+		app: ['.hid .item small', ...ADMIN_WHO],
 		// The failed song's swap: the box doesn't send which song the singer picked next.
 		protoCopy: [
 			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
@@ -634,9 +627,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// phone's model row: C13's select row (SettingsRow) ends in its value, as every phone Settings row does, where the
 	// prototype's puts the value under the name.
 	'A-09': {
-		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', ...ADMIN_WHO],
-		app: ['.cards .line', '.cards .phone', ...ADMIN_WHO],
-		protoDrop: [QS_READOUT],
+		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', QS_READOUT, ...ADMIN_WHO],
+		app: ['.cards .line', '.cards .phone', QS_READOUT, ...ADMIN_WHO],
 		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
 		// Better already rank them (less text).
 		protoCopy: [
@@ -655,7 +647,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.list .item .tx > small:not(.rule)', ...ADMIN_WHO],
 		app: ['.list .tx > small:not(.rule)', ...ADMIN_WHO]
 	},
-	// A-24: `fail.admin` ends "…is picking another."; the prototype's adds the song they swapped to. And a run's start,
+	// A-24: the lean fail line ends "…kept their spot"; the prototype's adds the song they swapped to. And a run's start,
 	// on the box's clock (A-23's).
 	'A-24': {
 		proto: ['.banner.no p:first-of-type', 'h2[id^="run"]'],

@@ -3028,7 +3028,7 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
 - **`GET /api/admin/metrics/failures`** answers `{ items: (AttemptRow & { failure? })[]; next? }`: the filter's failed
   and retried attempts, newest first, 50 a page, `next` an opaque cursor (an unknown one is a 400). An align row's
   `aligner` is null when not recorded; other steps have none. A row that is its song's newest attempt, when that
-  failed, carries the song log's `failure` (`lastFailure`, song-log.ts), so A-23 §5 shows the `fail.admin` sentence.
+  failed, carries the song log's `failure` (`lastFailure`, song-log.ts), so A-23 §5 shows the same lean fail line as A-06 and A-24, named from that newest attempt.
 - **`GET /api/admin/metrics.csv`** takes the same filters and serves the same attempts as `text/csv`, one row each
   with `CSV_COLUMNS` (times in epoch ms), so its row count is `/api/admin/metrics`'s `n`. A cell that starts with
   `= + - @`, a tab or a return is prefixed with `'`, so a spreadsheet never runs it as a formula.
