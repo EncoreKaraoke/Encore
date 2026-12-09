@@ -36,9 +36,18 @@
 		phaseCardOf,
 		signOf
 	} from './lobby';
+	import { onFrame } from '../frame';
+	import { warmOnward } from './onward-warm';
+	import { untrack } from 'svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 	const views = tvViews(() => tv);
+	// #3067: a task after the first frame, the screens T-02 hands over to are warmed (`warmOnward`).
+	$effect(() => {
+		let stop = () => {};
+		const off = onFrame(() => (stop = untrack(() => warmOnward(tv))), { once: true });
+		return () => (off(), stop());
+	});
 
 	const look = $derived(lookOf(tv.room.phase, tv.room.lastCall));
 	const next = $derived(tv.nextUp);

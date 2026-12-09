@@ -1,0 +1,47 @@
+// #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate and T-11's so far,
+// a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one in the same page none.
+import type { TvSnapshot } from '$lib/contract';
+import { mountOff, warmOnce } from '../warm';
+import IdeaCard from './IdeaCard.svelte';
+import T03Intro from '../screens/T03Intro.svelte';
+import T10Featured from '../screens/T10Featured.svelte';
+import T11SoFar from '../screens/T11SoFar.svelte';
+
+/** Starts the warm-up; the returned stop ends it (T-02 left early). */
+export function warmOnward(tv: TvSnapshot): () => void {
+	// The line's first turn on stage, so the intro's dots, song and Then row all render; none of its effects run.
+	const turn = tv.nextUp ?? tv.line.turns[0];
+	const now: TvSnapshot['now'] = turn
+		? {
+				turnId: turn.id,
+				singer: turn.singer,
+				partner: turn.partner,
+				songId: turn.songId,
+				state: 'intro',
+				startedAt: null,
+				positionSec: 0,
+				positionAt: '',
+				durationSec: 0,
+				keyShift: 0,
+				guideLevel: null,
+				lyricsUrl: '',
+				canKey: false,
+				audio: { stemsUrl: '' },
+				...(turn.song && { song: turn.song })
+			}
+		: null;
+	const song = { title: '...', artist: '...' };
+	const crate = tv.featuredCrate ?? { id: 'warm', name: '...', songs: [] };
+	// At 6× the intro in one task is ~70 ms (a template parse per block, on its first use), so it is drawn in three: as
+	// the last song with nobody on stage (its frame), then with the turn on stage (its dots and song), then the Then row.
+	const last = { ...tv, now: null, room: { ...tv.room, lastCall: true }, line: { turns: [], more: 0 } };
+	return warmOnce('onward', [
+		() => mountOff(T03Intro, { tv: last, quiet: true }),
+		() => mountOff(T03Intro, { tv: { ...last, now }, quiet: true }),
+		() => mountOff(T03Intro, { tv: { ...tv, now }, quiet: true }),
+		// T-10's song rows mount a task after its first frame (`afterFirstPaint`), so not in the screen's own mount.
+		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true }),
+		() => mountOff(T10Featured, { tv: { ...tv, featuredCrate: crate } }),
+		() => mountOff(T11SoFar, { tv })
+	]);
+}
