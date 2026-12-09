@@ -30,6 +30,16 @@ export interface ShelfPage {
 	next?: string;
 }
 
+/** #2881 `GET /api/room/history`: the room's songs sung, all time, from the singer-free play log. `weeks` is 12 weeks
+ *  oldest first, the last ending now; `artists` at most 5, most sung first. */
+export interface RoomHistory {
+	sung: number;
+	weeks: number[];
+	artists: { name: string; sings: number }[];
+}
+/** Below this many plays all time, The room loves' See all draws no history head. */
+export const HISTORY_MIN = 3;
+
 /** The shelves G-07 has a See-all page for; the others' See all goes to their crate or playlist pages. */
 export const SEE_ALL_SHELVES = ['room-loves', 'sung-tonight', 'you-sang-last-time', 'ready-tonight'] as const;
 export type SeeAllShelfId = (typeof SEE_ALL_SHELVES)[number];

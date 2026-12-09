@@ -8,6 +8,7 @@ import { PlayLog } from '$lib/server/media/play-log';
 import { NIGHT_GAP_MS, NightLog, type TurnEnd } from '$lib/server/nights/repository';
 import { GET as shelves } from '$routes/api/room/shelves/+server';
 import { GET as seeAll } from '$routes/api/room/shelves/[id]/+server';
+import { GET as history } from '$routes/api/room/history/+server';
 import { shelvesFor, type ShelfSource } from '$lib/server/shelves/shelves';
 import { Crates } from '$lib/server/crates/repository';
 import { Playlists } from '$lib/server/playlists/repository';
@@ -18,6 +19,7 @@ import {
 	type Media,
 	type Phase,
 	type Shelf,
+	type RoomHistory,
 	type ShelfPage
 } from '$lib/contract';
 
@@ -423,4 +425,28 @@ test('D-10: the crates marker needs a crate guests can browse; your playlists ne
 	expect((await asTheo()).map((s) => s.id)).not.toContain('your-playlists');
 	app.playlists.create({ singerId: theo.id, personId: null }, 'Belters', T0);
 	expect((await asTheo()).map((s) => s.id)).toContain('your-playlists');
+});
+
+test('#2881: the room history is for a joined caller, aggregate only, by canonical artist', async () => {
+	const app = installApp(['a', 'b', 'c']);
+	app.mediaById.get('a')!.artistCanonical = 'Queen';
+	app.mediaById.get('b')!.artistCanonical = 'ABBA';
+	app.clock = T0 + 100 * DAY;
+	['a', 'a', 'b', 'c'].forEach((id, i) => app.playLog.record(id, `h${i}`, app.clock - i * 8 * DAY));
+	const old = jar({ [SESSION_COOKIE]: app.singers.create('Theo', 1, T0, 'an-earlier-room').sessionToken });
+	expect((await history(event(old, '/api/room/history'))).status).toBe(401);
+	expect((await history(event(jar(), '/api/room/history'))).status).toBe(401);
+	const { status, body } = await answer<RoomHistory>(await history(event(guest(app), '/api/room/history')));
+	expect(status).toBe(200);
+	expect(body).toEqual({
+		ok: true,
+		data: {
+			sung: 4,
+			weeks: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+			artists: [
+				{ name: 'Queen', sings: 2 },
+				{ name: 'ABBA', sings: 1 }
+			]
+		}
+	});
 });

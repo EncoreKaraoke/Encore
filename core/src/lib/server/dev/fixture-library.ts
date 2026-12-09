@@ -17,6 +17,7 @@ import {
 	type SearchOnlineResult,
 	type SearchSuggestions,
 	type Phase,
+	type RoomHistory,
 	type SeeAllShelfId,
 	type Shelf,
 	type ShelfPage,
@@ -29,6 +30,7 @@ import { fixtureCrate, fixtureCrates, fixturePlaylists } from './fixture-lists';
 import { isPhase } from '$lib/server/crates/service';
 import { crateShelf, pageOf, shelvesOf } from '$lib/server/shelves/shelves';
 import { LIMIT_MAX, ONLINE_MIN, Q_MAX } from '$lib/server/songs/catalog';
+import { artistsOf } from '$lib/server/media/room-history';
 
 // Each library song keeps party.js's colour (`cols[i % 4]`, one per song): the parity pairs diff the app against the
 // prototype's own frame, so a fixture song wears the colour the prototype draws (#3960).
@@ -209,6 +211,23 @@ export function fixtureSongDetail(room: FixtureRoom, id: string): SongDetail | n
 	return { song, savedIn, alternatives, alternativesFrom: 'shelf' };
 }
 
+/** The prototype has no history, so a fixed 12 weeks: a quiet start, a busy run, and the night on now. */
+const FIXTURE_WEEKS = [3, 0, 5, 8, 4, 9, 12, 7, 10, 14, 9, 16];
+
+/** #2881's head: every library song's "Sung n× here" summed, and rolled up by artist. */
+export function fixtureHistory(at: Moment): RoomHistory {
+	const songs = fixtureSongs(at).filter((s) => s.id !== SECOND_COPY);
+	const artist = new Map(songs.map((s) => [s.id, s.artist]));
+	return {
+		sung: songs.reduce((n, s) => n + s.sung, 0),
+		weeks: FIXTURE_WEEKS,
+		artists: artistsOf(
+			songs.map((s) => ({ mediaId: s.id, plays: s.sung })),
+			(id) => artist.get(id)
+		)
+	};
+}
+
 /** The served room's answer to a library read (G-05's shelves, G-07's See all, G-06's search, G-11's surprise), with its routes'
  *  own checks on the query; null for any other path, which goes on to the real route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
@@ -224,6 +243,7 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		const page = fixtureShelfPage(room.at, shelf as SeeAllShelfId, q.get('cursor'), q.get('f'), room.sungTonight);
 		return page === 'bad_request' ? no(400, 'bad_request') : ok(page);
 	}
+	if (url.pathname === '/api/room/history') return ok(fixtureHistory(room.at));
 	if (url.pathname === '/api/songs/search') {
 		const text = (q.get('q') ?? '').trim();
 		const part = q.get('part') ?? 'library';

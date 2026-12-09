@@ -1938,6 +1938,10 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
 - **Paging:** a sentinel near the end asks for the next page with the response's `next` cursor; pages are joined by
   song id, so no row shows twice (AR-13). A `song.upsert` re-renders its row: the list holds its songs in the store.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
+- **The room loves' head** (#2881, `RoomHistory.svelte`) streams beside the first page from `GET /api/room/history`:
+  "N sung here", 12 weekly columns (enc's `Columns`, shared with A-23's TrendColumns) and the top 5 artists with a bar
+  each. It shows only from 3 plays, and a failed read just leaves it out. It has no helper copy and no design frame
+  yet.
 - Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
 
 ### Crate (G-08)
