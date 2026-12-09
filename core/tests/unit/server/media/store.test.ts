@@ -1,7 +1,7 @@
 // MediaStore — pure config resolver + helpers + LocalMediaStore round-trip + the
 // ObjectMediaStore (S3/MinIO) driven by an in-memory fake S3 client (no network).
 import { test, expect, beforeEach } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveMediaStoreConfig, normalizePrefix, objectKey, LocalMediaStore } from '$lib/server/media/store';
@@ -314,6 +314,23 @@ for (const [name, make] of BOTH) {
 		expect(await store.list('../')).toEqual([]);
 	});
 }
+
+// #4246: the library's sizes from one listing a folder, with no safe-path check a file. Only the folder's own regular
+// files: not a subfolder, not a link (one could lead out of media), and nothing for an absent or unsafe folder.
+test('LocalMediaStore.sizes gives the bytes of a folder’s own files, and no link or subfolder', async () => {
+	const store = new LocalMediaStore();
+	await store.put('test/a.wav', bytes('xxx'));
+	await store.put('test/b.wav', bytes('x'));
+	await store.put('test/sub/c.wav', bytes('x'));
+	await writeFile(join(tmpdir(), `outside-${process.pid}.wav`), 'secret');
+	await symlink(join(tmpdir(), `outside-${process.pid}.wav`), join(dir, 'test/link.wav'));
+	expect(Object.fromEntries((await store.sizes('test'))!)).toEqual({ 'a.wav': 3, 'b.wav': 1 });
+	expect((await store.sizes('derived/none'))!.size).toBe(0);
+	expect((await store.sizes('../'))!.size).toBe(0);
+	await store.put('meta/m1.json', bytes('{}'));
+	expect((await store.sizes('meta'))!.size, 'the sidecars are not media').toBe(0);
+	await rm(join(tmpdir(), `outside-${process.pid}.wav`), { force: true });
+});
 
 test('ObjectMediaStore refuses the syntax the local guard does, and an empty or backslash segment besides', async () => {
 	const s3 = fakeS3();

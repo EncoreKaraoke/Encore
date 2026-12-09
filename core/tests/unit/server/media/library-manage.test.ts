@@ -149,6 +149,32 @@ describe('librarySizes', () => {
 		expect(sized.sort()).toEqual(['audio/m2.mp3', 'derived/stems/m1-instrumental.flac']);
 		expect(listed.length, 'each folder once').toBe(new Set(listed).size);
 	});
+
+	// The files that are there still went through the safe-path checks one by one (several realpaths each), and were
+	// most of a sizing's CPU after the listing. A store that sizes a folder whole answers with no stat a file.
+	it('takes the bytes from the folder sizes when the store has them, with no stat a file', async () => {
+		mkdirSync(join(root, 'derived', 'stems'), { recursive: true });
+		mkdirSync(join(root, 'audio'), { recursive: true });
+		writeFileSync(join(root, 'derived/stems/m1-instrumental.flac'), 'x'.repeat(500));
+		writeFileSync(join(root, 'audio/m2.mp3'), 'x'.repeat(200));
+		const local = new LocalMediaStore();
+		let sized = 0;
+		const folders: string[] = [];
+		const store = {
+			size: (ref: string) => (sized++, local.size(ref)),
+			list: (dir: string) => local.list(dir),
+			sizes: (dir: string) => (folders.push(dir), local.sizes(dir))
+		};
+		const out = await librarySizes(
+			[song(), song({ id: 'm2', instrumentalRef: undefined }), song({ id: 'm3', instrumentalRef: undefined })],
+			store,
+			null,
+			async () => null
+		);
+		expect([out.songs.m1!.bytes, out.songs.m2!.bytes, out.songs.m3!.bytes, out.totalBytes]).toEqual([500, 200, 0, 700]);
+		expect(sized, 'no file stat').toBe(0);
+		expect(folders.length, 'each folder once').toBe(new Set(folders).size);
+	});
 });
 
 describe('what the host may manage', () => {
