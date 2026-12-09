@@ -111,6 +111,11 @@ test('ENC-TVP-002: nightly records every T- state with the budgets off', () => {
 	expect(rec).toContain('ENCORE_FIXTURES=1 bun run build');
 	expect(rec).toContain('bun run tv:perf:record');
 	expect(rec).toContain('--report tv-perf-record.json');
+	// #4251: its report reads last green night's record for the delta, with actions: read and unzip, nothing more.
+	expect(rec).toContain('--base-nightly --base-artifact tv-perf-record');
+	expect(rec).toContain('GITHUB_TOKEN: ${{ github.token }}');
+	expect(rec).toMatch(/permissions:\n\s+contents: read\n\s+actions: read/);
+	expect(rec).toMatch(/apt-get install .*\bunzip\b/);
 	expect(rec).toContain('core/tv-perf-record.json');
 	const script = JSON.parse(read('package.json')).scripts['tv:perf:record'] as string;
 	expect(script).not.toContain('ENCORE_BUDGETS');

@@ -670,7 +670,10 @@ and a frame-time histogram, and the five largest damage frames by layer (ENC-TVP
 - **`tv-perf-comment.md`**: a one-line summary, the failures and the fps table.
 
 The delta is against the last nightly run on main whose `tv-perf` job passed: its kept `tv-perf.json`, read through
-the Actions API. A PR's run can't write to the PR, so `.github/workflows/tv-perf-comment.yml` runs after CI from the
+the Actions API. The nightly `tv-perf-record` report (`--base-artifact tv-perf-record`, #4251) takes the last night
+whose `tv-perf-record` job passed and its `tv-perf-record.json`, so the record shows each number's change night to
+night: the traces, song 3's heap and the page's memory, the first lyric and the slowest D-pad press. A step the wrong
+way is marked **worse** and fails nothing (#2148). A PR's run can't write to the PR, so `.github/workflows/tv-perf-comment.yml` runs after CI from the
 base repository. It checks out nothing and runs none of the PR's code. It finds the open PR whose head is the run's
 commit, then edits its one marked comment in place, or posts it.
 
