@@ -412,6 +412,12 @@ function tvLayout(show: 'words' | 'board'): Make {
 			scale: 0.5,
 			columns: 5,
 			startTimeoutMs: 1_500,
+			// The copy timed as its own device: the main TV's and the phones' pages closed, the pick sent, then the power-down
+			// (240 ms) and flicker-on (1.2 s) and a margin, unpolled (#4517).
+			isolate: {
+				liveTrigger: async () => void (await screenAct(host!, 'show', copyId!, { shows: show })),
+				windowMs: 1_600
+			},
 			open: async (opts) => {
 				if (!host) {
 					const worker = await startFakeWorker(world, {
