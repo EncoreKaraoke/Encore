@@ -46,7 +46,6 @@ export type {
 export type PersonId = string;
 export type SongId = string;
 export type TurnId = string;
-export type OpId = string;
 
 /** What a control is to me: mine to use, locked by the host, waiting on the network, or not offered at all. */
 export type Capability = 'yes' | 'locked' | 'offline' | 'none';
@@ -63,19 +62,6 @@ export interface PersonView {
 	joinedAt: string;
 	awaySince?: string;
 	sungTonight: number;
-}
-
-/** 03 D-41. */
-export interface ScreenView {
-	id: string;
-	name: string;
-	main: boolean;
-	shows: 'all' | 'board' | 'words';
-	sync: 'ok' | 'behind' | 'syncing';
-	behindSec?: number;
-	status: 'ok' | 'reconnecting' | 'not-connected' | 'removed';
-	removedBy?: PersonView | null;
-	joinedAt: string;
 }
 
 /** A C15 tag on a song row or tile: icon + at most 18 characters. */

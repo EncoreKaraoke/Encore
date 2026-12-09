@@ -41,15 +41,8 @@ const config: KnipConfig = {
 	],
 	project: ['src/**/*.{ts,svelte}', 'tests/**/*.{ts,mjs}'],
 	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
-	// shortcut: the device store (ENC-FND-014) and the shared view types (ENC-FND-016) have no screen yet; drop each
-	// once one imports it.
-	ignore: [
-		'tests/parity/design/**',
-		'src/lib/client/device.svelte.ts',
-		'src/lib/party/types.ts',
-		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.
-		'src/lib/components/enc/icons/**'
-	],
+	// The DS-20 set is one component per design sprite symbol (enc-icons.test.ts), so an icon no screen uses yet stays.
+	ignore: ['tests/parity/design/**', 'src/lib/components/enc/icons/Drag.svelte'],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a
 	// package: now-card-idle-play.spec.ts opens the test DB with it, and knip run under Bun reports it as unlisted.
