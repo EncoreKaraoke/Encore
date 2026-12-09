@@ -166,6 +166,18 @@ const STAND_INS: Record<string, string> = {
 	// A line row's ⋯ menu with Play next, or the deep link's row sheet (`/line?row=`).
 	'H-07': '[role="menu"]:has([role="menuitem"]:text-is("Play next")), [data-region="row-sheet"]',
 	'H-09': '[role="alertdialog"]:has-text("End the night for everyone?")',
+	'A-07': '[data-region="admin-page"]:has(h1:text-is("Workers"))',
+	'A-11': '[data-region="admin-page"]:has(h1:text-is("Library"))',
+	'A-12': '[data-region="admin-page"]:has(:text-is("Make it again"))',
+	'A-13': '[data-region="admin-page"]:has(h1:text-is("Storage"))',
+	'A-15': '[data-region="admin-page"]:has(h1:text-is("Sources"))',
+	'A-16': '[data-region="admin-page"]:has(h1:text-is("Song-making rules"))',
+	'A-17': '[data-region="admin-page"]:has(h1:text-is("Accounts"))',
+	// A-18 is headed with the person's name, and A-24 with the song's: each by a part only it has.
+	'A-18': '[data-region="admin-page"]:has(a[href="/admin/accounts"]):has([role="switch"])',
+	'A-20': '[data-region="admin-page"]:has(h1:text-is("Admin access"))',
+	'A-23': '[data-region="admin-page"]:has(h1:text-is("Processing metrics"))',
+	'A-24': '[data-region="admin-page"]:has(:text-is("Fix this song"))',
 	// The phase prompt is a toast with its Not yet, on the asked phone.
 	'H-08': '[data-region="toast"][data-kind="action"]:has-text("in 1 min")'
 };
