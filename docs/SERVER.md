@@ -2995,7 +2995,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   `warmSeparator` booleans, and `handSet` an array of at most 32 entries, of which only known names are kept, so nothing but
   the allowlist reaches the column. `warmup` says whether the worker's boot warm-up ran, because without it the
   first song pays every model load, so a slow attempt can be told from a cold box (#4351); a fetch gets none.
-  The audit and the metrics CSV carry it, and A-24 does not show it yet. A-24's song log shows each attempt's step settings and what was set by hand
+  The audit, the metrics CSV and the song log API (`AttemptRow.settings.warmup`, on every step but a fetch) carry
+  it, and A-24 says "no warm-up" when it did not run. A-24's song log shows each attempt's step settings and what was set by hand
   (`AttemptRow.settings`, `handSet`); `/api/audit` carries `handSet` too. It is [host only](#the-host-key), and a
   guest's `/api/audit` gets the catalog row alone. On an align row the mark on `device` is about
   `ENCORE_DEVICE`, even where the completion replaced the device with the transcriber's (`cpu` on a Mac).

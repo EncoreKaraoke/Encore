@@ -54,7 +54,8 @@ type Profile = Pick<
 	'demucsJobs' | 'vadThreads' | 'asrCompute' | 'warmSeparator' | 'asrThreads' | 'asrBatch' | 'warmup' | 'handSet'
 >;
 /** Each worker's hello profile, which the prototype has no column for (A-24's settings line): the GPU picked it all,
- *  the laptop's owner set demucs's jobs and whisper's batch by hand, and the old mini is too old to say. */
+ *  the laptop's owner set demucs's jobs and whisper's batch by hand and it skipped its warm-up (too little free RAM),
+ *  and the old mini is too old to say. */
 const PROFILES: Record<string, Profile> = {
 	'stage-gpu': {
 		demucsJobs: 1,
@@ -73,7 +74,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: false,
 		asrThreads: 4,
 		asrBatch: 4,
-		warmup: true,
+		warmup: false,
 		handSet: 'demucsJobs,asrBatch'
 	},
 	'old-mini': {

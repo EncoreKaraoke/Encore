@@ -145,7 +145,8 @@ test("A-24: the worker cell's second line groups each engine's settings and mark
 	await expect(download.locator('.set')).toHaveCount(0);
 });
 
-// The longest line is a lyrics step's: the kitchen laptop's, whose whisper batch was set by hand.
+// The longest line is a lyrics step's: the kitchen laptop's, which skipped its warm-up and whose whisper batch was set
+// by hand.
 for (const [name, viewport, big] of [
 	['p320', SMALL, false],
 	['p390', PHONE, true]
@@ -157,7 +158,7 @@ for (const [name, viewport, big] of [
 		const s = l.set;
 		const lyrics = runs(page).first().locator('tbody.att').filter({ hasText: t.admin.jobs.name.align });
 		await expect(lyrics.locator('.set')).toHaveText(
-			dots(s.vad(s.threads(4)), s.whisper(['int8', s.threads(4), s.byHand(s.batch(4))].join(', ')))
+			dots(s.noWarmup, s.vad(s.threads(4)), s.whisper(['int8', s.threads(4), s.byHand(s.batch(4))].join(', ')))
 		);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a24-lyrics-${name}.png`), fullPage: true });

@@ -112,7 +112,8 @@ describe('songLog', () => {
 		const stems = attempt({ ...profile, handSet: 'demucsJobs,asrThreads' });
 		const align = attempt({ ...profile, id: 'a2', jobId: 'j2', jobType: 'align', enqueuedAt: T0 + 5_000, handSet: '' });
 		const old = attempt({ id: 'a3', jobId: 'j3', enqueuedAt: T0 + 9_000 });
-		const rows = songLog(deps([stems, align, old]), 'm1')!.attempts;
+		const fetch = attempt({ ...profile, id: 'a4', jobId: 'j4', jobType: 'fetch', enqueuedAt: T0 - 5_000, handSet: '' });
+		const rows = songLog(deps([fetch, stems, align, old]), 'm1')!.attempts;
 		const by = (id: string) => rows.find((r) => r.id === id)!;
 		expect([by('a1').settings, by('a1').handSet]).toEqual([
 			{ concurrency: 2, warmup: true, demucsJobs: 3, warmSeparator: true },
@@ -123,6 +124,8 @@ describe('songLog', () => {
 			[]
 		]);
 		expect([by('a3').settings, by('a3').handSet]).toEqual([undefined, undefined]);
+		// A download loads no model, so even a row that carries the flag shows no warm-up.
+		expect(by('a4').settings).toEqual({ concurrency: 2 });
 	});
 
 	test('a song not in the library has no log', () => {

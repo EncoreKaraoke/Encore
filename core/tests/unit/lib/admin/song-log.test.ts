@@ -101,6 +101,14 @@ describe('cells', () => {
 		expect(settingsLine(row())).toBeNull();
 	});
 
+	test('the warm-up shows only when it did not run, marked when set by hand (#4351)', () => {
+		expect(settingsLine(row({ settings: { warmup: true, demucsJobs: 1 }, handSet: [] }))).toBe('demucs 1 job');
+		expect(settingsLine(row({ settings: { warmup: false, demucsJobs: 1 }, handSet: [] }))).toBe(
+			`no warm-up${SEP}demucs 1 job`
+		);
+		expect(settingsLine(row({ settings: { warmup: false }, handSet: ['warmup'] }))).toBe('no warm-up by hand');
+	});
+
 	test('the model cell: the stem model, the lyrics reader with the aligner id, the download source', () => {
 		expect(modelCell(row({ model: 'htdemucs', modelLabel: 'Demucs v4' }))).toEqual({ label: 'Demucs v4' });
 		expect(
