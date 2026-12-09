@@ -810,7 +810,7 @@ class WhisperXAligner:
                 # ON THE MODEL'S DEVICE, discovered from its parameters (docs/arch/04-alignment.md §3.1).
                 model_device = next(model.parameters()).device
                 chunks: list[Any] = []
-                width = None
+                width: int | None = None
                 skipped: list[int] = []  # indexes into `chunks` still owed a zero block of `keep` frames
                 try:
                     with torch.inference_mode():
@@ -846,10 +846,9 @@ class WhisperXAligner:
                             width = got.shape[1]
                             if done is not None:
                                 done[index] = chunks[-1]
-                    if skipped and width is None:  # no window touched the song: nothing is read
-                        width = 1
+                    filled = 1 if width is None else width  # no window touched the song: nothing is read
                     for i in skipped:
-                        chunks[i] = torch.zeros((chunks[i], width))
+                        chunks[i] = torch.zeros((chunks[i], filled))
                     matrix = torch.cat(chunks) if chunks else torch.zeros((0, 0))
                 except Exception as failed:
                     # The pass reads no text, so whatever it raises is the device's or the model's.
