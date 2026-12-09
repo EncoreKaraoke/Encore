@@ -420,6 +420,39 @@ test('T-04-AT-05: at crowd8#duet, Next up never names the two on stage', async (
 	}
 });
 
+test('T-04 (#4303, TVS-20): the host chip sits in the bottom band just before the join mark; no host, no chip', async ({
+	browser,
+	world
+}) => {
+	const hosted = await open(browser, world.baseURL, 'at=theo&host=alex');
+	try {
+		const chip = hosted.page.locator(`${STAGE} footer [data-host]`);
+		await expect(chip).toBeVisible();
+		await expect(chip).toContainText('Alex');
+		const [c, j] = [await chip.boundingBox(), await hosted.page.locator(`${STAGE} footer .join`).boundingBox()];
+		expect(c!.x + c!.width, 'before the join mark').toBeLessThanOrEqual(j!.x);
+		// Its row in the band: the chip and the join mark share a line.
+		expect(Math.abs(c!.y + c!.height / 2 - (j!.y + j!.height / 2))).toBeLessThan(j!.height / 2);
+	} finally {
+		await hosted.ctx.close();
+	}
+	// R4C-26: at ×1.3 Next up's title would be cut under 8 em, so the chip gives way (it's in Who's here too).
+	const big = await open(browser, world.baseURL, 'at=theo&host=alex', 1.3);
+	try {
+		await expect(big.page.locator(`${STAGE} .next`)).toBeVisible();
+		await expect(big.page.locator(`${STAGE} footer [data-host]`)).toBeHidden();
+	} finally {
+		await big.ctx.close();
+	}
+	const none = await open(browser, world.baseURL, 'at=theo&host=none');
+	try {
+		await expect(none.page.locator(`${STAGE} footer .join`)).toBeVisible();
+		await expect(none.page.locator(`${STAGE} footer [data-host]`)).toHaveCount(0);
+	} finally {
+		await none.ctx.close();
+	}
+});
+
 test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyrics never move', async ({
 	browser,
 	world

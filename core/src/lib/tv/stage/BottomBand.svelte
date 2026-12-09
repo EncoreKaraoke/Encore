@@ -162,11 +162,13 @@
 		});
 		return () => (fitHost?.stop(), (fitHost = null));
 	});
+	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
+	// Anything else in the row takes its width too: the tag or the beat dots coming and going, the join mark's look.
 	$effect(() => {
 		void [nextUp?.song.title, nextUp?.partner?.id, host?.firstName, locks.length, onScreen.next];
+		void [tag, beat, joinShow(onScreen, true)];
 		untrack(() => fitHost?.refit());
 	});
-	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
 	const beat = $derived(!paused && phase !== 'late');
 	const edge = $derived(nextUp ? `var(--enc-color-singer-${nextUp.singer.slot})` : undefined);
 	// The time's still part (" / 3:40") and the width its ticking part keeps: the length, every figure a nought.
