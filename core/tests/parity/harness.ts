@@ -44,9 +44,11 @@ export interface Pair {
 	 *  `#sound/turn` opens on load (G-26); `delhist`, the prototype's Delete my history then Your nights, empty (G-33's
 	 *  No nights; the app's URL already says `no-nights`); `new-list`, the prototype's New playlist makes "Go-tos" and
 	 *  lands on it (G-13's empty new list; the app's URL already says `playlist-empty`); `password`, the prototype's
-	 *  Set a password saved, back on Account (G-31's has login; the app's URL already says `login`). */
+	 *  Set a password saved, back on Account (G-31's has login; the app's URL already says `login`); `remove-yours`, your
+	 *  Valerie taken out of the line from its ⋯, its Undo toast held open (S-05 with the drawer open). */
 	step?:
 		| 'offline'
+		| 'remove-yours'
 		| 'makeoff'
 		| 'hostme'
 		| 'menu-jo'

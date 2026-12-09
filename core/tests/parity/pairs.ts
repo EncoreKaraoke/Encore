@@ -256,7 +256,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"S-04","name":"Playlist rows (3)","proto":"prototypes/app/client/index.html#playlists","app":"/playlists?at=arrive&state=joined","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},
 	{"screen":"S-04","name":"Tiles grid (crates)","proto":"prototypes/app/client/index.html#crates","app":"/crates?at=arrive&state=joined","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},
 	{"screen":"S-04","name":"Story card (your night)","proto":"prototypes/app/client/index.html#night/n-oct","app":"/you/nights/n-oct?at=arrive&state=joined","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},
-	{"screen":"S-05","name":"no prototype","proto":null,"app":null,"viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"behaviour"},
+	{"screen":"S-05","name":"With the drawer open (above its top edge)","proto":"prototypes/app/client/index.html?at=theo#now/line","app":"/line?at=theo","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual","step":"remove-yours"},
 	{"screen":"S-06","name":"Leave (plain)","proto":"prototypes/app/client/index.html?at=theo#confirm/leave","app":"/you?at=theo&state=confirm-leave","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},
 	{"screen":"S-06","name":"With a name in the title","proto":"prototypes/app/client/index.html#confirm/rmperson:jo","app":null,"viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},
 	{"screen":"S-06","name":"With the alt action","proto":"prototypes/app/client/index.html?at=theo#confirm/endnight","app":"/room?at=theo&state=confirm-endnight","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},

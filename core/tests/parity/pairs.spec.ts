@@ -882,6 +882,40 @@ async function startSwap(page: Page): Promise<void> {
 		.waitFor();
 }
 
+/** S-05: a fixture room is a published snapshot, not the hub's line, so core refuses its ops ("unknown entry"). The
+ *  app's socket answers its own `line.remove` with the ack core would send, Undo token and all. */
+function ackLineRemoves(): void {
+	const send = WebSocket.prototype.send;
+	WebSocket.prototype.send = function (this: WebSocket, data: string | ArrayBufferLike | Blob | ArrayBufferView) {
+		if (typeof data !== 'string' || !data.includes('"op":"line.remove"')) return send.call(this, data);
+		const f = JSON.parse(data) as { opId: string; op: { turnId: string } };
+		const undo = {
+			id: 'parity',
+			kind: 'remove',
+			turnId: f.op.turnId,
+			before: { prevId: null, nextId: null },
+			epochNowTurnId: null,
+			expiresAt: '2100-01-01T00:00:00.000Z'
+		};
+		// A microtask, not a timer: the page's clock is held at the moment's.
+		queueMicrotask(() =>
+			this.dispatchEvent(
+				new MessageEvent('message', { data: JSON.stringify({ t: 'ack', opId: f.opId, rev: 0, undo }) })
+			)
+		);
+	};
+}
+
+/** S-05 (#4466): your Valerie out of the line from its ⋯, a one-line toast with no TV line, as the gap above the open
+ *  drawer holds (a taller one is #4480's). The pointer then rests on the toast's message so neither side's 5 s timer
+ *  takes it (sonner and app.js `toast` pause on hover). */
+async function removeYours(page: Page, message: string): Promise<void> {
+	await openFirstMineMenu(page);
+	await page.getByRole('menuitem', { name: 'Remove from the line' }).click();
+	await page.locator(message).first().hover();
+	await still(page);
+}
+
 /** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate. */
 async function pickAnother(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Pick another song' }).click();
@@ -1552,6 +1586,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			// A phone at 130 % has G-35's setting before the first paint (app.html), as the prototype has its switch, so what
 			// the page does on arrival (H-03's scroll to the first fix) runs at 130 % too.
 			if (big && phoneSide) await page.addInitScript(appBigText);
+			if (pair.step === 'remove-yours') await page.addInitScript(ackLineRemoves);
 			// The page's clock is pinned at the moment's, and the door builds the room at that same time (`clock=`), so a
 			// song's progress and a state's own times (an undo window, an invite, your turn starting) read as the prototype's.
 			const q = new URL(pair.app!, core.baseURL).searchParams;
@@ -1590,6 +1625,10 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
 			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
 			if (pair.step === 'pick-another') for (const p of [page, proto]) await pickAnother(p);
+			if (pair.step === 'remove-yours') {
+				await removeYours(page, '[data-region="toast"] .text');
+				await removeYours(proto, '#toasts .toast > span');
+			}
 			// G-26: the prototype's `#sound/turn` opens the sheet on load; the app's Singing opens it from its button.
 			if (pair.step === 'key-guide') {
 				await page.getByRole('button', { name: 'Key and guide' }).click();

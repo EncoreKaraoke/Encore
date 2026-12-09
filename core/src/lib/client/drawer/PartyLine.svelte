@@ -29,6 +29,7 @@
 	import { page } from '$app/state';
 	import { closeRoomSheet, openInviteSheet, openSaveSheet } from '$lib/client/shell/history.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Minus from '$lib/components/enc/icons/Minus.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
@@ -188,6 +189,7 @@
 					[id]
 				),
 				message,
+				icon: Minus,
 				...(context === 'everyone' ? tvLine(id, 'remove') : {})
 			}
 		);

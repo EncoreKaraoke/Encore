@@ -4,6 +4,7 @@
 // their original opId, which the server dedupes (D-20). Undo is `line.undo` with the ack's token (AR-24). UI-free: the
 // layout hands in the toasts. See docs/FRONTEND.md#the-ops-queue.
 import { en } from '../copy/en';
+import type { Component } from 'svelte';
 import type { BanShame, ErrorCode, OpId, RoomOp, UndoToken } from '../contract';
 import type { ServerFrame } from '../contract/socket';
 import { request } from './api';
@@ -26,9 +27,11 @@ export interface OpSink {
 	banned?(shame: BanShame, songId: string, title: string | undefined): void;
 }
 
-/** A landed op's second toast line: what the TV says about it (H-05 §6, `toast.onTv`). */
+/** A landed op's second toast line: what the TV says about it (H-05 §6, `toast.onTv`), and the icon before its
+ *  sentence (S-05 §3). */
 export interface ToastLine {
 	tv?: string;
+	icon?: Component;
 }
 
 export interface Sender {
@@ -59,6 +62,8 @@ export interface RunOptions {
 	inverseWhile?: () => boolean;
 	/** The TV's line under the toast's sentence. */
 	tv?: string;
+	/** The icon before the toast's sentence (a removal's minus). */
+	icon?: Component;
 	/** The song's title, for the banned-song popup when the server refuses it (D-49). */
 	title?: string;
 	/** Told once the op lands (true) or is refused (false), after which the usual toast still shows: for a screen
@@ -80,6 +85,7 @@ interface Pending {
 	inverse?: RoomOp;
 	inverseWhile?: () => boolean;
 	tv?: string;
+	icon?: Component;
 	/** A queued replay: a refusal of a turn that is already gone says nothing (AR-23). */
 	replayed?: boolean;
 	/** The op as sent, and its song's title: a `song_banned` reject names the song it tried (D-49). */
@@ -167,6 +173,7 @@ export class OpQueue {
 			inverse: o.inverse,
 			inverseWhile: o.inverseWhile,
 			tv: o.tv,
+			icon: o.icon,
 			op,
 			title: o.title,
 			onSettled: o.onSettled,
@@ -228,7 +235,7 @@ export class OpQueue {
 				const message = typeof p.message === 'function' ? p.message() : p.message;
 				if (!message) return;
 				const { inverse, inverseWhile } = p;
-				const line = p.tv ? { tv: p.tv } : undefined;
+				const line = p.tv || p.icon ? { ...(p.tv && { tv: p.tv }), ...(p.icon && { icon: p.icon }) } : undefined;
 				if (f.undo) this.#sink.undo(message, f.undo, line);
 				else if (inverse && this.#sink.inverse)
 					this.#sink.inverse(
