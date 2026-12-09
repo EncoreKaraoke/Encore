@@ -55,7 +55,8 @@ export function finaleCards(r: RecapTotals | undefined): TvRecapCardKind[] {
 	if (!r) return ['thanks'];
 	const cards: TvRecapCardKind[] = [];
 	if (r.songs > 0) cards.push('songs');
-	if (r.loud) cards.push('loud');
+	// T-12 §4: a loudest moment nobody cheered says nothing true.
+	if (r.loud && r.loud.cheers > 0) cards.push('loud');
 	if (r.duets.length) cards.push('duet');
 	if (r.firsts.length) cards.push('firsts');
 	if (r.cheers > 0) cards.push('cheers');
