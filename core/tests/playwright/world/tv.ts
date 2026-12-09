@@ -932,6 +932,31 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 	const counted = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i) && !ofTick(i));
 	const away = (ts: number) =>
 		lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
+	// #4488: a counted pass as the trace has it: how much it touched (a style pass's elements, a Layout's dirty
+	// objects), and the main-thread events from a frame before it to its end, so a pass with no cause still says
+	// what ran it.
+	const pass = (e: TraceEvent) => {
+		const size =
+			e.name === 'Layout'
+				? (e.args?.beginData as { dirtyObjects?: number } | undefined)?.dirtyObjects
+				: e.args?.elementCount;
+		const near: string[] = [];
+		// The frame markers (`AnimationFrame…`) and the style resolver's own steps are left out: they say nothing of a cause.
+		const around = main.filter(
+			(x) =>
+				x !== e &&
+				x.ph !== 'M' &&
+				x.ts >= e.ts - frameUs &&
+				x.ts <= endOf(e) &&
+				!/^(StyleResolver|ProfileChunk|AnimationFrame)|InvalidationTracking$/.test(x.name)
+		);
+		for (const x of around.sort((a, b) => a.ts - b.ts)) {
+			const d = x.args?.data;
+			const what = `${x.name}${d?.functionName ? `:${d.functionName}` : ''}${d?.nodeName ? `:${String(d.nodeName).replace(/ svelte-\w+/g, '')}` : ''}@${Math.round((x.ts - e.ts) / 1000)}`;
+			if (near.at(-1) !== what) near.push(what);
+		}
+		return `${e.name} ${size ?? '?'} ${e.name === 'Layout' ? 'dirty' : 'elements'} [${near.slice(-12).join(' ')}]`;
+	};
 	// A layout and a style recalc are reported apart, each with every cause: a node and the reason Chrome gives, most
 	// often first, so a known-red pattern can name exactly the causes it covers.
 	for (const [what, layout] of [
@@ -952,7 +977,10 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 			`${what} between lines: ${these.length} (from the nearest line: ${these
 				.slice(0, 5)
 				.map(({ e }) => away(e.ts))
-				.join(', ')}; causes: ${causes.map(([k, n]) => `${k} ×${n}`).join(', ') || 'none traced'}), ${at}`
+				.join(', ')}; causes: ${causes.map(([k, n]) => `${k} ×${n}`).join(', ') || 'none traced'}; passes: ${these
+				.slice(0, 5)
+				.map(({ e }) => pass(e))
+				.join('; ')}), ${at}`
 		);
 	}
 	// ENC-TVP-013: the largest frames' damage, by layer, for the report.
