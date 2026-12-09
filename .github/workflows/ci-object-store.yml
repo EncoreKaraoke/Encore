@@ -44,7 +44,8 @@ jobs:
     env:
       S3_TEST_ENDPOINT: http://127.0.0.1:9000
       S3_TEST_BUCKET: encore-test
-      # PLACEHOLDERS, which moto accepts. Read by Bun and by object.py from the env; never echoed.
+      # PLACEHOLDERS only, which moto accepts: a plain `env:` value prints in the run's log. A real key must come
+      # from a repository secret (`${{ secrets.NAME }}`), which Actions masks, and never be written here.
       S3_ACCESS_KEY_ID: placeholder-id
       S3_SECRET_ACCESS_KEY: placeholder-secret
     steps:
