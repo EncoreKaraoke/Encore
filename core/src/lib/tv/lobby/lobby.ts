@@ -37,9 +37,10 @@ export function niceOneOf(last: TvLastSong | undefined, people: TvSnapshot['peop
 	return who ? t.tv.t02.niceOne(who) : null;
 }
 
-/** The waiting turn that asked anyone to sing with them (D-07), the right column's Open duet card; never at last call. */
+/** The waiting turn that asked anyone to sing with them (D-07) and still has no partner, the right column's Open duet
+ *  card; never at last call. */
 export const openDuetOf = (line: readonly TvTurn[], look: LobbyLook): TvTurn | null =>
-	look === 'last-call' ? null : (line.find((x) => x.openDuet) ?? null);
+	look === 'last-call' ? null : (line.find((x) => x.openDuet && !x.partner) ?? null);
 
 /** How many turns are left in all: the rows the TV was sent and the rest. */
 export const lineTotal = (line: TvSnapshot['line']): number => line.turns.length + line.more;

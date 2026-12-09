@@ -45,7 +45,7 @@ import { phaseAsk, TvHolds } from '../tv/holds';
 import { FAILED_HOLD_MS, makingOverdue, makingSteps, type MakingFacts } from '../tv/making';
 import { typicalMinutes } from '../checks/facts';
 import type { JobStatus } from '../../contract/core/types';
-import { FIXTURE_STAGE_AUDIO, type FixtureTv, type FixtureTvFacts } from '../fixture-tv';
+import { FIXTURE_STAGE_AUDIO, fixtureIdeasOf, type FixtureTv, type FixtureTvFacts } from '../fixture-tv';
 import { tvExtrasOf } from '../tv-extras';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
@@ -394,8 +394,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// D-48: the box's extras for this screen; a fixture room's `?extras=` stands in for them (AR-49).
 			extras: tvExtrasOf(app).effectiveFor(screen.id, fixture?.extras),
 			...(featuredCrate && { featuredCrate }),
-			// T-02's Up for grabs, the room's own pick; a fixture room's songs aren't the box's, so it has none.
-			...(!fixture && { ideas: tvIdeasOf(app.upForGrabs?.(), (id) => app.mediaById.get(id)) }),
+			// T-02's Up for grabs, the room's own pick; a fixture room's songs aren't the box's, so it offers its own
+			// (#3855: every fixture lobby has ideas to review, as a live room does).
+			ideas: fixture ? fixtureIdeasOf(room) : tvIdeasOf(app.upForGrabs?.(), (id) => app.mediaById.get(id)),
 			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
 			scene: {
 				audioBlocked: tv.seated(ws) && screen.audioBlocked,

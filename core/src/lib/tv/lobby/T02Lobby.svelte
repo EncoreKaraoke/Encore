@@ -3,8 +3,8 @@
   here; each column fits by height once per change on frame.ts (left drops "Nice one", right folds line rows into
   "+ n more" and drops Up for grabs songs from the bottom). Nothing here takes focus (section 6).
   The ideas are the room's Up for grabs (`tvIdeasOf`); with none there is no Up for grabs section at all
-  (owner ruling: less text, so no "Ideas empty" row).
-  shortcut: the ticker (Rotator b) waits for its feed (the server sends none yet: D-17's recap). -->
+  (owner ruling: less text, so no "Ideas empty" row). The ticker (Rotator b, #3855) takes the left column at peak and
+  in an empty room, and the ideas' place at last call. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -22,6 +22,7 @@
 	import LineCard from './LineCard.svelte';
 	import IdeaCard from './IdeaCard.svelte';
 	import Rotator from './Rotator.svelte';
+	import Ticker from './Ticker.svelte';
 	import WhosHere from './WhosHere.svelte';
 	import { extraOn } from '../extras-guard.svelte';
 	import {
@@ -67,12 +68,14 @@
 	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes.
 	const ideas = $derived(look === 'last-call' ? [] : tv.ideas);
 	const groups = $derived(groupsOf(ideas, 3));
+	// The prototype's `ticker()` places: the left column at peak and with nobody next, the right one at last call.
+	const tickerLeft = $derived(tv.ticker.length > 0 && (!next || look === 'peak'));
 
 	let left = $state<HTMLElement>();
 	let right = $state<HTMLElement>();
 	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
-	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the
-	// bottom into "+ n more", and Up for grabs drops songs from the bottom, at least one kept. Both read
+	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the bottom
+	// into "+ n more", then drops the hint under the line, and Up for grabs drops songs from the bottom, at least one kept. Both read
 	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
 	// (TVS-15). Each pass shows everything, reads the overflow and what each hide takes off it in one batch, then
 	// writes the hides once, after every pass due that frame has read (#3798); only the fold, whose height isn't
@@ -115,14 +118,26 @@
 			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
+			// The card under the line (an idea, the last-call ticker, #3855): the line folds first (T-02 section 3), and
+			// the card goes only when the kept row and it still don't fit; then the line unfolds into its room. An open
+			// duet is no hint, so it always stays.
+			const extra = col.querySelector<HTMLElement>('[data-right-extra]');
+			const line = rows.length && more ? { rows, more, total: n, keep } : null;
 			for (const el of ideas) setHidden(el, false);
-			if (rows.length && more) showRows(rows, more, n, rows.length);
+			if (extra) setHidden(extra, false);
+			if (line) showRows(rows, line.more, n, rows.length);
 			const fromEnd = (els: HTMLElement[]) => els.map((el) => shortening(el, true));
 			const dropped = cutsToFit(overflowOf(col), fromEnd(ideas).reverse(), Math.max(0, ideas.length - keep));
 			const cuts = fromEnd(rows);
 			afterReads(() => {
 				ideas.forEach((el, i) => setHidden(el, i >= ideas.length - dropped.k));
-				if (rows.length && more) foldRows(col, { rows, more, total: n, keep, over: dropped.over, cuts });
+				const k = line ? foldRows(col, { ...line, over: dropped.over, cuts }) : 0;
+				// Only past the fold: one more read, never in a column that fits.
+				if (!extra?.childElementCount || k > keep || overflowOf(col) <= 0.5) return;
+				setHidden(extra, true);
+				if (!line) return;
+				showRows(rows, line.more, n, rows.length);
+				foldRows(col, { ...line, over: overflowOf(col), cuts });
 			});
 		});
 		return w.stop;
@@ -137,14 +152,16 @@
 	{#if look !== 'warmup'}<TvCorner room={tv.room} />{/if}
 
 	<div class="col left" bind:this={left} data-col="left">
-		{#if empty}
+		<!-- Always a hero (T-02 section 5, #3859): with nobody ready (the line all held or picking) the mic is free. -->
+		{#if !next}
 			<NeonWord text={t.tv.t02.micFree} size="lyric" glow="phase" halo="pill" hum />
 			<p class="name sub">{t.tv.t02.micFreeSub}</p>
-		{:else if next}
+		{:else}
 			{#if niceOne}<p class="name dim" data-drop data-nice-one>{niceOne}</p>{/if}
 			<!-- R5-94: only with no lit UP NEXT sign (late, last call), which would say it too. Dropped after "Nice one"
 			     when the column still can't fit (1.3). -->
-			{#if sign !== 'up-next'}<p class="name dim" data-drop>{t.tv.t02.nextUp}</p>{/if}
+			<!-- DL-BLD-86 (#3863): a T-06 band hides the lit plate, so the label shows under one too (`.under-band`). -->
+			<p class="name dim" class:under-band={sign === 'up-next'} data-drop data-next-up>{t.tv.t02.nextUp}</p>
 			<p class="hero" data-hero><NeonWord text={namesOf(next, tv.people)} size="lyric" glow={nextSlot} /></p>
 			<!-- One text box clamped at 2 lines: the artist is the title's `::after`, in the secondary colour, so a wrapped
 			     line is one box and the clamp is that box's own (no line hidden past it reads as cut or overlapping). -->
@@ -156,6 +173,7 @@
 				{/if}
 			</p>
 		{/if}
+		{#if tickerLeft}<div data-drop><Ticker facts={tv.ticker} people={tv.people} /></div>{/if}
 		{#if card}
 			<div class="card ring" data-phase-card data-look={look}>
 				{#if look === 'warmup'}<People class="big-icon" aria-hidden="true" />{:else}<Moon
@@ -210,6 +228,7 @@
 				/>
 			{/if}
 			{#if duet}
+				<!-- The open call is asked of the room, so it stays and the line folds under it. -->
 				<div class="card ring duet" data-open-duet>
 					<Duet class="big-icon" aria-hidden="true" />
 					<span>
@@ -218,11 +237,17 @@
 					</span>
 				</div>
 			{:else}
-				<Rotator count={ideas.length} slot="a">
-					{#snippet child(k)}
-						<IdeaCard song={ideas[k]!} sign={ideas[k]!.signColour} add />
-					{/snippet}
-				</Rotator>
+				<div class="extra" data-right-extra>
+					{#if look === 'last-call'}
+						<Ticker facts={tv.ticker} people={tv.people} />
+					{:else}
+						<Rotator count={ideas.length} slot="a">
+							{#snippet child(k)}
+								<IdeaCard song={ideas[k]!} sign={ideas[k]!.signColour} add />
+							{/snippet}
+						</Rotator>
+					{/if}
+				</div>
 			{/if}
 		{/if}
 	</div>
@@ -270,6 +295,13 @@
 	:global(.scene[data-band]) .left {
 		grid-row: 1 / 3;
 	}
+	/* With the plate lit it says "next" itself (R5-94); under a band it is gone, so the label is back. */
+	.under-band {
+		display: none;
+	}
+	:global(.scene[data-band]) .under-band {
+		display: block;
+	}
 	/* Under the corner QR (y 120); warm-up has no corner, so it starts at the top. */
 	.right {
 		grid-column: 2;
@@ -279,6 +311,10 @@
 	}
 	.lobby[data-look='warmup'] .right {
 		padding-top: 2.875rem;
+	}
+	/* No box of its own: the column's gap and the fit pass see its card. */
+	.extra {
+		display: contents;
 	}
 	.here-row {
 		grid-column: 1 / -1;

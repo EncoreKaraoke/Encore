@@ -12,6 +12,7 @@ import {
 	TV_IDEAS,
 	TV_LINE,
 	tvIdeasOf,
+	tvTickerOf,
 	type TvFacts
 } from '$lib/server/tv/tv-snapshot';
 import { songOf } from '$lib/server/realtime/room-snapshot';
@@ -100,7 +101,8 @@ describe('TvSnapshot at every party.js moment', () => {
 			...(tv.here.host ? [tv.here.host.by] : []),
 			...tv.line.turns.flatMap((t) => [t.singer, t.partner]),
 			...(tv.nextUp ? [tv.nextUp.singer, tv.nextUp.partner] : []),
-			...(tv.now ? [tv.now.singer, tv.now.partner] : [])
+			...(tv.now ? [tv.now.singer, tv.now.partner] : []),
+			...tv.ticker.flatMap((f) => (f.key === 'newest' ? [f.by] : []))
 		].filter((p): p is { singerId: string } => !!p);
 		for (const p of named) expect(tv.people[p.singerId], p.singerId).toBeDefined();
 		expect(tv.here.count).toBe(room(moment).people.filter((p) => p.here).length);
@@ -322,5 +324,33 @@ describe("T-02's Up for grabs (#2154)", () => {
 		expect(none.ideas).toEqual([]);
 		expect(diffTv(none, tv)).toEqual([{ type: 'tv.ideas', ideas: tv.ideas }]);
 		expect(diffTv(tv, none)).toEqual([{ type: 'tv.ideas', ideas: [] }]);
+	});
+});
+
+describe("T-02's ticker (R4C-06, #3855)", () => {
+	const loud = {
+		turnId: 't1',
+		songId: 'valerie',
+		song: { id: 'valerie', title: 'Valerie', artist: 'Amy', signColour: 'orange' as const },
+		singer: { singerId: 'theo' },
+		cheers: 4
+	};
+	const last = { turnId: 't2', songId: 'zombie', singer: { singerId: 'jo' }, skipped: false, endedAt: '' };
+	const titles: Record<string, string> = { zombie: 'Zombie' };
+	const titleOf = (id: string) => titles[id];
+
+	test('the three true facts, in the prototype order; the newest is a bare ref', () => {
+		const who = { singerId: 'mina', firstName: 'Mina' } as { singerId: string };
+		expect(tvTickerOf(loud, who, 3, last, titleOf)).toEqual([
+			{ key: 'loudest', songId: 'valerie', title: 'Valerie', cheers: 4 },
+			{ key: 'newest', by: { singerId: 'mina' } },
+			{ key: 'last', songId: 'zombie', title: 'Zombie' }
+		]);
+	});
+
+	test('a fact with no data is left out: no cheers, one person here, a skip, an unknown song', () => {
+		const who = { singerId: 'mina' };
+		expect(tvTickerOf({ ...loud, cheers: 0 }, who, 1, { ...last, skipped: true }, titleOf)).toEqual([]);
+		expect(tvTickerOf(null, undefined, 4, { ...last, songId: 'gone' }, titleOf)).toEqual([]);
 	});
 });

@@ -349,11 +349,11 @@ export interface TvTurn {
 	/** T-02's Open duet card (D-07): someone asked anyone to sing with them. */
 	openDuet?: boolean;
 }
-export interface TvTicker {
-	key: string;
-	by?: PersonRef;
-	songId?: string;
-}
+/** T-02's ticker (R4C-06, #3855): the night's true facts, one at a time; a fact with no data is not sent. */
+export type TvTicker =
+	| { key: 'loudest'; songId: string; title: string; cheers: number }
+	| { key: 'newest'; by: PersonRef }
+	| { key: 'last'; songId: string; title: string };
 
 /** D-47: what a screen is told about itself, whole on every `tv.status` (the TV never merges a half state). */
 export interface TvScreenState {

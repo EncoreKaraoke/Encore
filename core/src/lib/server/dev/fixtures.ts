@@ -1085,7 +1085,8 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 		s.now = null;
 	}
 	const waiting = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!);
-	if (name === 'T-02/open' && waiting[1]) waiting[1].duet = { state: 'open' };
+	// An open call has nobody yet (#3856): Priya asks alone, as the prototype's "Priya needs a partner".
+	if (name === 'T-02/open' && waiting[1]) Object.assign(waiting[1], { partner: null, duet: { state: 'open' } });
 	if (name === 'T-02/held' && waiting[0]) waiting[0].status = 'held';
 	if (name === 'T-02/empty') s.turns = [];
 	if (name === 'T-02/nospace') addWarning(s, { id: 'space', key: 'storage' });

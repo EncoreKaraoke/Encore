@@ -13,14 +13,17 @@ import {
 	type UpForGrabsSong
 } from '../../contract';
 import type {
+	RecapTotals,
 	RoomSnapshot,
 	Song,
 	Turn,
 	TvFeaturedCrate,
+	TvLastSong,
 	TvMaking,
 	TvNotice,
 	TvScreenState,
 	TvSnapshot,
+	TvTicker,
 	TvTimings,
 	TvTurn
 } from '../../contract/state';
@@ -107,6 +110,24 @@ export function stageMediaOf(m: Media | undefined): StageMedia {
 		lyricsUrl: lyricsUrlOf(m) ?? '',
 		...(m?.lyricsRef && { lyricsVersion: lyricsVersionOf(m) })
 	};
+}
+
+/** T-02's ticker (R4C-06, #3855; the prototype's `ticker()`): the loudest song so far, the newest person in (with
+ *  more than one here) and the last song unless it was skipped. Only true facts: one with no data is left out. */
+export function tvTickerOf(
+	loud: RecapTotals['loud'],
+	newest: PersonRef | undefined,
+	hereCount: number,
+	last: TvLastSong | undefined,
+	titleOf: (songId: string) => string | undefined
+): TvTicker[] {
+	const out: TvTicker[] = [];
+	if (loud?.cheers) out.push({ key: 'loudest', songId: loud.songId, title: loud.song.title, cheers: loud.cheers });
+	// Only the ref: `newest` may be the room's whole person, which the TV is never sent.
+	if (newest && hereCount > 1) out.push({ key: 'newest', by: { singerId: newest.singerId } });
+	const lastTitle = last && !last.skipped ? titleOf(last.songId) : undefined;
+	if (last && lastTitle) out.push({ key: 'last', songId: last.songId, title: lastTitle });
+	return out;
 }
 
 /** T-02's Up for grabs: the songs the phones' `queue:sync` offers (`grabsSource`, so the same pick), as the TV's
@@ -293,8 +314,13 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		nextUp,
 		ideas: (facts.ideas ?? []).slice(0, TV_IDEAS),
 		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),
-		// shortcut: the ticker reads D-17's recap (ENC-API-055); none until then.
-		ticker: [],
+		ticker: tvTickerOf(
+			room.recap?.loud ?? null,
+			newest[0],
+			here.length,
+			payload.scene === 'lobby' ? payload.last : undefined,
+			(id) => songOf(id)?.title
+		),
 		notices: facts.notices ?? [],
 		// Always a list: a fixture room may carry none (D-32), and T-02 reads it whole.
 		boxWarnings: r.boxWarnings ?? [],
