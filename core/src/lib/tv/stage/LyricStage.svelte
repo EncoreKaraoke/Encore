@@ -98,7 +98,7 @@
 	const words = $derived(variant === 'words');
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
-	// "Then again" when the next turn's singer or partner is on stage: derive.ts nextUpOf's `again` rule.
+	// "Then again" when the next turn's song, singer or partner is on stage: derive.ts nextUpOf's `again` rule.
 	const onStage = $derived([now.singer.id, ...(now.partner ? [now.partner.id] : [])]);
 
 	// While paused, T-06's Paused band is over the top band and wins: a room notice live then waits (the top band shows
@@ -321,7 +321,8 @@
 			position={now.positionSec}
 			durationSec={now.durationSec}
 			nextUp={nextUp}
-			again={!!nextUp && onStage.some((id) => id === nextUp.singer.id || id === nextUp.partner?.id)}
+			again={!!nextUp &&
+				(nextUp.song.id === now.song.id || onStage.some((id) => id === nextUp.singer.id || id === nextUp.partner?.id))}
 			lastCall={lastCall}
 			phase={phase}
 			slow={slow}

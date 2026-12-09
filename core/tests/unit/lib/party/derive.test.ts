@@ -293,6 +293,13 @@ describe('nextUpOf (R4C-19)', () => {
 		expect(nextUpOf([], turns, stage)).toBeNull();
 	});
 
+	test('when only the song on stage is left, it comes back as again, never nobody (#4493)', () => {
+		const turns = new Map([t('a', 'jo', 'shallow'), t('b', 'mina', 'zombie')]);
+		expect(nextUpOf(['a'], turns, stage)).toEqual({ turnId: 'a', again: true });
+		// Line order holds between the two kinds: the first one waiting comes back.
+		expect(nextUpOf(['b', 'a'], turns, stage)).toEqual({ turnId: 'b', again: true });
+	});
+
 	test('never names a picking turn, so no screen crowns a turn the TV will pass over', () => {
 		// The server's rotation holds a failed song's turn as `picking` (play-failed.test.ts); the screens must agree.
 		const turns = new Map([

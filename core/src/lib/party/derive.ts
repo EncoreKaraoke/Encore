@@ -111,10 +111,10 @@ type LineTurn = Pick<Turn, 'singer' | 'partner' | 'songId'> & Partial<Pick<Turn,
 type Stage = Pick<Now, 'turnId' | 'singer' | 'partner' | 'songId'>;
 
 /**
- * The turn the TV names as next: never the turn or song on stage, and never anyone singing now (R4C-19).
- * When only such turns are left, the first of them comes back with `again`. A `picking` turn is never named: its
- * song failed and it keeps its place until its singer picks another (D-11). Nor is a `failed` one: its song can't be
- * made, so it can't start. The TV alone passes `picking`: T-02 and T-04 name that turn with "Picking another song"
+ * The turn every screen names as next: never the turn on stage, nor anyone singing now (R4C-19) or the song on stage
+ * while another turn waits. When only such turns are left, the first of them comes back with `again`, never nobody
+ * (#4304, #4493). A `picking` turn is never named: its song failed and it keeps its place until its singer picks
+ * another (D-11). Nor is a `failed` one: its song can't be made, so it can't start. The TV alone passes `picking`: T-02 and T-04 name that turn with "Picking another song"
  * (T-02 §5), while phones and the call-up still pass over it (#4305).
  */
 export function nextUpOf(
@@ -126,17 +126,13 @@ export function nextUpOf(
 	const onStage = new Set(now ? [now.singer.singerId, now.partner?.singerId] : []);
 	const rest = lineOrder.filter((id) => {
 		const t = turns.get(id);
-		return (
-			t &&
-			(picking || t.status !== 'picking') &&
-			t.status !== 'failed' &&
-			id !== now?.turnId &&
-			t.songId !== now?.songId
-		);
+		return t && (picking || t.status !== 'picking') && t.status !== 'failed' && id !== now?.turnId;
 	});
 	const free = rest.find((id) => {
 		const t = turns.get(id)!;
-		return !onStage.has(t.singer.singerId) && !(t.partner && onStage.has(t.partner.singerId));
+		return (
+			t.songId !== now?.songId && !onStage.has(t.singer.singerId) && !(t.partner && onStage.has(t.partner.singerId))
+		);
 	});
 	if (free) return { turnId: free, again: false };
 	return rest[0] ? { turnId: rest[0], again: true } : null;
