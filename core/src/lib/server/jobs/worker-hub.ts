@@ -1031,7 +1031,9 @@ export class WorkerHub {
 			// Not retryable: the next attempt runs the same engine on the same song, and each would hang to its own
 			// 1 h wall clock before the guest hears "didn't work". Core's fail, so the revoke hook stops the engine.
 			const error = `took far longer than usual (${Math.round(hungSec)}s) — stopped as hung`;
-			this.#onFailed({ type: 'job:failed', workerId: msg.workerId, jobId: msg.jobId, error, retryable: false }, 'core');
+			// #3986: the progress frame's lease, so this fail is held to the same assignment once the fallback goes.
+			const { workerId, jobId, lease } = msg;
+			this.#onFailed({ type: 'job:failed', workerId, jobId, lease, error, retryable: false }, 'core');
 			return;
 		}
 		const updated = this.#d.jobs.progress(
@@ -1110,6 +1112,7 @@ export class WorkerHub {
 				type: 'job:failed',
 				workerId: msg.workerId,
 				jobId: msg.jobId,
+				lease: msg.lease, // #3986: the completion's own, as for any frame of this assignment
 				error: 'the worker reported a completion with no instrumental',
 				retryable: true
 			});
