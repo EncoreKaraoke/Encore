@@ -167,11 +167,11 @@ test('A-06-AT-07: ?state=first: the four steps, and Test a worker is off with it
 	}
 	await expect(card).toContainText(h.first.s4.title);
 	await expect(card).toContainText(t.admin.workers.empty.cmd);
-	await expect(card).toContainText(h.first.note);
 	const test3 = card.getByRole('button', { name: h.first.s3.fix });
 	await expect(test3).toBeDisabled();
 	await expect(test3).toHaveAccessibleDescription(h.first.testOff);
-	await expect(row(page, h.needs.noWorker.title)).toBeVisible();
+	// #4082: step 1 is the one place the missing worker shows; with nothing else to say, no Needs you.
+	await expect(needs(page)).toHaveCount(0);
 	await expect(making(page)).toHaveCount(0);
 	await expect(hiddenSect(page)).toHaveCount(0);
 });

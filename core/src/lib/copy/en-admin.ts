@@ -284,8 +284,7 @@ export const t = keepDots({
 					line: (origin: string) => `Guests open ${origin}`,
 					fix: 'Check the join address'
 				},
-				testOff: 'Connect a worker first',
-				note: 'TV, sound and a test song: Room settings › Ready for tonight, on any phone.'
+				testOff: 'Connect a worker first'
 			}
 		},
 		role: { host: 'host', admin: 'admin' },

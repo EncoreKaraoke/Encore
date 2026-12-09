@@ -629,6 +629,35 @@
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
+	/* #4081: a row with a value stays one line at 320, as the short rows do: the value gives way first, to an
+	   ellipsis, and only a label too long for the row on its own wraps beside its icon. */
+	.setr:has(> .end > .val) {
+		flex-wrap: nowrap;
+	}
+	/* The label never shrinks (even a fraction of a pixel wraps it) and leaves room for the chevron; a label longer
+	   than that wraps within it. */
+	.setr:has(> .end > .val) > .tx {
+		flex-shrink: 0;
+		max-width: calc(100% - var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs));
+	}
+	.setr:has(> .end > .val) > .tx:not(:first-child) {
+		max-width: calc(
+			100% - var(--enc-size-icon) - 2 * var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs)
+		);
+	}
+	.setr:has(> .end > .val) > .end {
+		flex: 0 1 auto;
+		justify-content: flex-end;
+		/* At 320 "Name and colour" leaves the value less than a letter: it gives way to the chevron (its text is still the
+		   link's name). */
+		min-width: 0;
+	}
+	.setr > .end > .val {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.end :global(.chev) {
 		flex: none;
 		width: var(--enc-size-icon-sm);

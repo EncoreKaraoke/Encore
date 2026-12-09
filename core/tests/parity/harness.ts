@@ -591,7 +591,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoCopy: [
 			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
 			['.ck .bd > p', ', picked Wonderwall', '', 'at=late']
-		]
+		],
+		// #4082: on a first run the app has no helper note, and no Needs you when its one row would repeat step 1.
+		protoDrop: ['[aria-labelledby="fr"] > p.note', '[aria-labelledby="fr"] ~ [aria-labelledby="needs"]']
 	},
 	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
 	// a report's kind, in the phone's own words (the report sheet's), and its age, on each side's clock. The songs are

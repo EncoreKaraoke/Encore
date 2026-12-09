@@ -78,7 +78,8 @@
 			workers: s.workerList,
 			storage: s.storage,
 			openReports: s.openReports,
-			now
+			now,
+			firstRun: first
 		})
 	);
 	const jobs = $derived([...s.queue.running, ...s.queue.waiting]);
@@ -209,7 +210,6 @@
 					)}
 					{@render step('no', h.first.state.todo, h.first.s4.title, h.first.s4.line(s.box?.joinUrl ?? ''), s4)}
 				</ol>
-				<p class="note">{h.first.note}</p>
 			</section>
 		{:else}
 			<div class="glance">
@@ -241,37 +241,40 @@
 			</div>
 		{/if}
 
-		<section class="sect" aria-labelledby="a06-needs">
-			<h2 id="a06-needs">{h.needs.title}</h2>
-			<ul class="checks">
-				{#each rows as r (r.id)}
-					{@const hid = hiddenFor(hidden, r.checkId)}
-					{#snippet hidTag()}<StatusChip kind="info" text={hiddenTag(hid!)} />{/snippet}
-					<!-- Only a hidden row has a tag: an empty one would add a gap to the row's text. -->
-					<NeedsYouRow level={r.level} title={r.title} line={r.line} tag={hid ? hidTag : undefined}>
-						{#snippet actions()}
-							{#each r.fixes as f (f.label)}
-								{#if f.kind === 'link'}
-									<Button variant="secondary" size="mini" href={at(f.href)}>{f.label}</Button>
-								{:else}
-									<Button variant="quiet" size="mini" onclick={() => seen(r.id)} {...s.mutating()}>{f.label}</Button>
+		<!-- #4082: on a first run with nothing else to say, no Needs you: First run's step 1 has the missing worker. -->
+		{#if !first || rows.length}
+			<section class="sect" aria-labelledby="a06-needs">
+				<h2 id="a06-needs">{h.needs.title}</h2>
+				<ul class="checks">
+					{#each rows as r (r.id)}
+						{@const hid = hiddenFor(hidden, r.checkId)}
+						{#snippet hidTag()}<StatusChip kind="info" text={hiddenTag(hid!)} />{/snippet}
+						<!-- Only a hidden row has a tag: an empty one would add a gap to the row's text. -->
+						<NeedsYouRow level={r.level} title={r.title} line={r.line} tag={hid ? hidTag : undefined}>
+							{#snippet actions()}
+								{#each r.fixes as f (f.label)}
+									{#if f.kind === 'link'}
+										<Button variant="secondary" size="mini" href={at(f.href)}>{f.label}</Button>
+									{:else}
+										<Button variant="quiet" size="mini" onclick={() => seen(r.id)} {...s.mutating()}>{f.label}</Button>
+									{/if}
+								{/each}
+								{#if hideable(r) && r.checkId}
+									{@const id = r.checkId}
+									{#if hid}
+										<Button variant="quiet" size="mini" onclick={() => show(id)} {...s.mutating()}>{h.unhide}</Button>
+									{:else}
+										<Button variant="quiet" size="mini" onclick={() => hide(id)} {...s.mutating()}>{h.hide}</Button>
+									{/if}
 								{/if}
-							{/each}
-							{#if hideable(r) && r.checkId}
-								{@const id = r.checkId}
-								{#if hid}
-									<Button variant="quiet" size="mini" onclick={() => show(id)} {...s.mutating()}>{h.unhide}</Button>
-								{:else}
-									<Button variant="quiet" size="mini" onclick={() => hide(id)} {...s.mutating()}>{h.hide}</Button>
-								{/if}
-							{/if}
-						{/snippet}
-					</NeedsYouRow>
-				{:else}
-					<NeedsYouRow level="ok" title={h.needs.allGood.title} line="" />
-				{/each}
-			</ul>
-		</section>
+							{/snippet}
+						</NeedsYouRow>
+					{:else}
+						<NeedsYouRow level="ok" title={h.needs.allGood.title} line="" />
+					{/each}
+				</ul>
+			</section>
+		{/if}
 
 		{#if !first}
 			<!-- R5-97: the section shows only when something is hidden. -->
@@ -471,8 +474,7 @@
 		min-width: 0;
 	}
 	/* Admin paragraphs keep to a reading measure (admin.css `p`). */
-	.step p,
-	.note {
+	.step p {
 		margin: 0;
 		max-width: var(--enc-size-measure);
 		font-size: var(--enc-font-size-phone-small);
