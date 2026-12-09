@@ -110,8 +110,12 @@
 		background: var(--enc-color-surface-raised);
 		box-shadow: var(--enc-depth-toast);
 		color: var(--enc-color-text-primary);
+		/* Body face even inside a sign-face heading (#3864): the hint is quiet. */
+		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-regular);
+		letter-spacing: normal;
+		text-transform: none;
 		max-width: 28em;
 	}
 	.dp-pop[hidden] {

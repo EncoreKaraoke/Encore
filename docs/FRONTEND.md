@@ -432,6 +432,10 @@ a route carries only the icons it imports. `tests/unit/lib/enc-icons.test.ts` fa
 guide's sprite or the set stops matching it. The `@lucide/svelte` barrel fails lint everywhere; a Lucide icon comes in
 by `@lucide/svelte/icons/<name>`. The old screens keep the sets above until their switch PRs.
 
+**A "·" line that may wrap (DL-BLD-79, #3865)** draws through `src/lib/components/enc/DotLine.svelte`: each item is
+its own box with the dot before it, and the line's start is pulled back a dot's width and clipped, so a wrapped line
+never ends or starts with a lone "·". The phone's status plate, sheet subtitles and toasts use it; admin keeps NBSP.
+
 ### The phone header
 
 The old phone pages and their `PageHeader` are gone (the last, `/settings/server`, with #2177). The error page keeps

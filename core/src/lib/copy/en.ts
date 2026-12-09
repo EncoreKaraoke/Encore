@@ -1409,6 +1409,8 @@ export const en = keepDots({
 			inLine: 'in line',
 			eta: (min: number) => [' · about ', String(min), ' min'] as const,
 			beforeYou: 'Before you',
+			// DL-BLD-81: a packed list's last row, for the rows that don't fit above the actions; opens The line.
+			more: (n: number) => `+${n} more before you`,
 			seeLine: 'See the whole line',
 			nowSinging: 'Now singing',
 			you: 'YOU',
@@ -1473,8 +1475,8 @@ export const en = keepDots({
 			when: (name: string, min: number) => [`${name} is `, ` in line, about ${min} min`] as const,
 			yes: (name: string) => `Sing with ${name}`,
 			no: 'Not this time',
-			noneTitle: 'No invites right now',
-			noneBody: 'No invites'
+			// DL-BLD-82: the title alone (noneBody cut, it repeated it).
+			noneTitle: 'No invites right now'
 		},
 		askElse: 'Ask someone else'
 	},

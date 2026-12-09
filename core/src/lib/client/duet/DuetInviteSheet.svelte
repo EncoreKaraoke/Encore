@@ -144,9 +144,9 @@
 				{/if}
 				<p class="when">{when[0]}<b>{ord(live.place ?? 1)}</b>{when[1]}</p>
 			</div>
-		{:else}
-			{#if expired}<p class="small" role="status">{t.duet.expired}</p>{/if}
-			<p class="none">{t.duet.invite.noneBody}</p>
+		{:else if expired}
+			<!-- DL-BLD-82: no invites is the title alone. -->
+			<p class="small" role="status">{t.duet.expired}</p>
 		{/if}
 	</Loading>
 </ResponsiveSheet>
@@ -210,11 +210,6 @@
 	.small {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	/* No invites: the prototype's `p.muted`, in the sheet's body size. */
-	.none {
-		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
 	/* The "when" box (§3): sunken, a hairline, the ordinal in the sign face. Wide it loses its fill (phase 5). */
