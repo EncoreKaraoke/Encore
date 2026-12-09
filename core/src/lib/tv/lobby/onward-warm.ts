@@ -1,15 +1,24 @@
 // #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate, T-11's so far and
 // T-04's stage, a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one in the same page none.
+// T-03 and T-11 are lazy screens (#3799), so they come from their chunk once it is in, never a static import.
 import type { TvSnapshot } from '$lib/contract';
 import { mountOff, warmOnce } from '../warm';
+import { loadScreens, screens } from '../screens-load.svelte';
 import IdeaCard from './IdeaCard.svelte';
-import T03Intro from '../screens/T03Intro.svelte';
 import T10Featured from '../screens/T10Featured.svelte';
-import T11SoFar from '../screens/T11SoFar.svelte';
 import T04Stage from '../screens/T04Stage.svelte';
 
-/** Starts the warm-up; the returned stop ends it (T-02 left early). */
+/** Starts the warm-up once the lazy screens are in; the returned stop ends it (T-02 left early). */
 export function warmOnward(tv: TvSnapshot): () => void {
+	let gone = false;
+	let stop = () => {};
+	void loadScreens().then(() => {
+		if (!gone && screens.in) stop = warmSteps(tv, screens.in);
+	});
+	return () => ((gone = true), stop());
+}
+
+function warmSteps(tv: TvSnapshot, { T03Intro, T11SoFar }: NonNullable<typeof screens.in>): () => void {
 	// The line's first turn on stage, so the intro's dots, song and Then row all render; none of its effects run.
 	const turn = tv.nextUp ?? tv.line.turns[0];
 	const now: TvSnapshot['now'] = turn

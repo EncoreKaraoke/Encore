@@ -347,6 +347,22 @@ test("#3799: a lazy screen's JS, and a chunk only it imports, are summed apart; 
 	expect(r.code).toBe(0);
 });
 
+test('#3799: a lazy screen imported statically fails, naming the chain; one reached through import() passes', () => {
+	const extra = {
+		'src/lib/tv/screens-load.svelte.ts': "const p = () => import('./lazy-screens');",
+		'src/lib/tv/lazy-screens.ts': "export { default as T03Intro } from './screens/T03Intro.svelte';",
+		'src/lib/tv/screens/T03Intro.svelte': '<p></p>'
+	};
+	const caught = run(core("import T03Intro from './screens/T03Intro.svelte';\nexport const a = T03Intro;", { extra }));
+	expect(caught.code).toBe(1);
+	expect(caught.err).toContain(
+		'denylisted module src/lib/tv/screens/T03Intro.svelte (a lazy screen, statically imported (#3799)) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> src/lib/tv/screens/T03Intro.svelte'
+	);
+	const lazy = run(core("export const a = () => import('./lazy-screens');", { extra }));
+	expect(lazy.err).toBe('');
+	expect(lazy.code).toBe(0);
+});
+
 const CSS = '.svelte-kit/output/client/_app/immutable/assets/0.css';
 
 test('TV-72: the glow atlas is the one decorative image in the /tv CSS; a second one fails, budgets on or off', () => {

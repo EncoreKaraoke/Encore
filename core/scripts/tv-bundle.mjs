@@ -180,6 +180,13 @@ const walked = [...nodes].filter(([k]) => !errorNodes.has(k)).flatMap(([, files]
 const reached = walk(walked.filter((f) => f.startsWith('src/') && !ERROR_FILE.test(f)));
 deny(reached, DENY);
 deny(walk(TV_OWN.filter((f) => existsSync(join(root, f)))), TV_DENY);
+// #3799: a lazy screen, or the chunk that re-exports them, imported statically puts its JS back on the boot path.
+const lazyFiles = [...LAZY_SCREEN].filter((f) => existsSync(join(root, f)));
+const LAZY_MODULES = new Set([
+	...lazyFiles,
+	...lazyFiles.flatMap((f) => valueImports(f, readFileSync(join(root, f), 'utf8')).map((s) => resolveSpec(f, s)))
+]);
+deny(reached, [[{ test: (id) => LAZY_MODULES.has(id) }, 'a lazy screen, statically imported (#3799)']]);
 
 const sorted = [...rows.values()].sort((a, b) => b.gz - a.gz);
 const total = { js: 0, css: 0 };
