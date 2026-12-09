@@ -27,6 +27,9 @@
 @source './lib/admin/**/*.svelte';
 @source './lib/client/**/*.svelte';
 @source './routes/**/*.svelte';
+/* Pages' own classes named `ring` (NowCard's ripple, T-04's band chip in the C11 gallery) and the word in comments
+   minted Tailwind's `.ring`, a 1 px box-shadow on each of them. Nothing uses the utility: base.css draws the one ring. */
+@source not inline('ring');
 
 * {
 	box-sizing: border-box;
