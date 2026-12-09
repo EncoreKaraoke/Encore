@@ -18,8 +18,20 @@ export interface S3Like {
 		/** A ranged GET, EXCLUSIVE-end like `Blob.slice`, without downloading the whole object. A Blob, so
 		 *  the response carries `Content-Length`. */
 		slice(start: number, end: number): Blob;
+		/** Absent is not an error. */
+		delete(): Promise<void>;
 	};
+	/** One page of keys under `prefix`; with `delimiter: '/'`, only the folder's own files are in `contents`. */
+	list(opts: { prefix: string; delimiter: string; continuationToken?: string }): Promise<{
+		contents?: { key: string }[];
+		isTruncated?: boolean;
+		nextContinuationToken?: string;
+	}>;
 }
+
+/** A ref names one object under the prefix, or nothing: no `..` or empty segment, no leading `/`, no `\`, as the
+ *  local store's path guard refuses them. */
+const safeRef = (ref: string) => !!ref && !ref.includes('\\') && ref.split('/').every((s) => s && s !== '..');
 
 export class ObjectMediaStore implements MediaStore {
 	readonly kind = 'object' as const;
@@ -31,36 +43,59 @@ export class ObjectMediaStore implements MediaStore {
 		this.#prefix = config.prefix;
 	}
 
-	#key(ref: string): string {
-		return objectKey(this.#prefix, ref);
+	#file(ref: string) {
+		return safeRef(ref) ? this.#client.file(objectKey(this.#prefix, ref)) : null;
+	}
+
+	#must(ref: string) {
+		const f = this.#file(ref);
+		if (!f) throw new Error(`unsafe media ref: ${ref}`);
+		return f;
 	}
 
 	async exists(ref: string): Promise<boolean> {
-		return this.#client.file(this.#key(ref)).exists();
+		return (await this.#file(ref)?.exists()) ?? false;
 	}
 
 	async get(ref: string): Promise<ReadableStream | null> {
-		const f = this.#client.file(this.#key(ref));
-		return (await f.exists()) ? f.stream() : null;
+		const f = this.#file(ref);
+		return f && (await f.exists()) ? f.stream() : null;
 	}
 
 	/** Half the range capability `/media` needs: without it the route degrades to a range-less `200` and
 	 *  WebKit never plays. */
 	async size(ref: string): Promise<number | null> {
-		const f = this.#client.file(this.#key(ref));
-		return (await f.exists()) ? (await f.stat()).size : null;
+		const f = this.#file(ref);
+		return f && (await f.exists()) ? (await f.stat()).size : null;
 	}
 
 	/** INCLUSIVE, via a ranged GET. `slice`'s end is EXCLUSIVE, hence `end + 1`: wrong here drops the final
 	 *  byte and reads as a corrupt stream. A Blob, so the response carries `Content-Length`. */
 	async getRange(ref: string, start: number, end: number): Promise<Blob | null> {
-		const f = this.#client.file(this.#key(ref));
-		if (!(await f.exists())) return null;
+		const f = this.#file(ref);
+		if (!f || !(await f.exists())) return null;
 		return f.slice(start, end + 1);
 	}
 
 	async put(ref: string, data: Uint8Array | ReadableStream | Blob): Promise<void> {
-		await this.#client.file(this.#key(ref)).write(data);
+		await this.#must(ref).write(data);
+	}
+
+	async delete(ref: string): Promise<void> {
+		await this.#must(ref).delete();
+	}
+
+	async list(dir: string): Promise<string[]> {
+		if (!safeRef(dir)) return [];
+		const prefix = objectKey(this.#prefix, `${dir}/`);
+		const names: string[] = [];
+		let continuationToken: string | undefined;
+		do {
+			const page = await this.#client.list({ prefix, delimiter: '/', continuationToken });
+			for (const { key } of page.contents ?? []) if (key.length > prefix.length) names.push(key.slice(prefix.length));
+			continuationToken = page.isTruncated ? page.nextContinuationToken : undefined;
+		} while (continuationToken);
+		return names;
 	}
 }
 

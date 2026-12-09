@@ -30,8 +30,14 @@ function fakeS3(): S3Like {
 				},
 				slice(start: number, end: number) {
 					return (store.get(key) ?? new Blob()).slice(start, end);
+				},
+				async delete() {
+					store.delete(key);
 				}
 			};
+		},
+		async list() {
+			return { contents: [] };
 		}
 	};
 }
@@ -96,7 +102,11 @@ test('DEGRADE floor: a store missing size()/getRange() serves a range-less 200 (
 		async get() {
 			return new Blob([new TextEncoder().encode('0123456789')]).stream();
 		},
-		async put() {}
+		async put() {},
+		async delete() {},
+		async list() {
+			return [];
+		}
 	};
 	installStore(bare);
 	const res = await call('stems/x.flac', 'bytes=0-1');

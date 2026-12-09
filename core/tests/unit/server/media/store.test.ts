@@ -167,7 +167,24 @@ function fakeS3(): S3Like & { store: Map<string, Blob> } {
 				slice(start: number, end: number) {
 					// Mirrors Bun.S3File.slice: EXCLUSIVE end, like Blob.slice.
 					return (store.get(key) ?? new Blob()).slice(start, end);
+				},
+				async delete() {
+					store.delete(key);
 				}
+			};
+		},
+		// Two keys a page, so a folder of three takes the continuation token; a key past the delimiter is a subfolder's.
+		async list({ prefix, delimiter, continuationToken }) {
+			const keys = [...store.keys()]
+				.filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes(delimiter))
+				.sort();
+			const from = continuationToken ? Number(continuationToken) : 0;
+			const page = keys.slice(from, from + 2);
+			const more = from + 2 < keys.length;
+			return {
+				contents: page.map((key) => ({ key })),
+				isTruncated: more,
+				...(more ? { nextContinuationToken: String(from + 2) } : {})
 			};
 		}
 	};
@@ -276,4 +293,46 @@ test('INTEGRATION: a remote worker publishes stems to the bucket; the core reads
 	// by range off this store. Bytes DO transit the core, deliberately.
 	expect(await coreStore.size(ref)).toBe('REMOTE-INSTRUMENTAL'.length);
 	expect(await new Response(await coreStore.getRange(ref, 0, 5)).text()).toBe('REMOTE');
+});
+
+// #3976: core's own writes and deletes go through the store, so both stores delete and list the same way.
+const bytes = (s: string) => new TextEncoder().encode(s);
+const BOTH = [
+	['LocalMediaStore', () => new LocalMediaStore()],
+	['ObjectMediaStore', () => new ObjectMediaStore(fakeS3(), { prefix: 'encore/' })]
+] as const;
+
+for (const [name, make] of BOTH) {
+	test(`${name}.delete removes a ref, and an absent one is a no-op`, async () => {
+		const store = make();
+		await store.put('derived/stems/m1-instrumental.flac', bytes('X'));
+		await store.delete('derived/stems/m1-instrumental.flac');
+		expect(await store.exists('derived/stems/m1-instrumental.flac')).toBe(false);
+		await expect(store.delete('derived/stems/m1-instrumental.flac')).resolves.toBeUndefined();
+	});
+
+	test(`${name}.list names a folder's own files, not a subfolder's, and nothing for an absent folder`, async () => {
+		const store = make();
+		for (const ref of ['test/a.wav', 'test/b.wav', 'test/c.wav', 'test/sub/d.wav', 'testing/e.wav'])
+			await store.put(ref, bytes('x'));
+		expect((await store.list('test')).sort()).toEqual(['a.wav', 'b.wav', 'c.wav']);
+		expect(await store.list('derived/none')).toEqual([]);
+	});
+
+	test(`${name} refuses an unsafe ref on delete, and lists nothing for one`, async () => {
+		const store = make();
+		await expect(store.delete('../escape.wav')).rejects.toThrow('unsafe media ref');
+		expect(await store.list('../')).toEqual([]);
+	});
+}
+
+test('ObjectMediaStore refuses a ref with a `..`, empty or backslash segment, as the local guard does', async () => {
+	const s3 = fakeS3();
+	const store = new ObjectMediaStore(s3, { prefix: 'encore/' });
+	for (const ref of ['stems/../x.wav', '/stems/x.wav', 'stems//x.wav', 'stems\\x.wav']) {
+		await expect(store.put(ref, bytes('x'))).rejects.toThrow('unsafe media ref');
+		expect(await store.get(ref)).toBeNull();
+		expect(await store.exists(ref)).toBe(false);
+	}
+	expect(s3.store.size).toBe(0);
 });

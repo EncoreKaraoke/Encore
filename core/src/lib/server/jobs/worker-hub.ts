@@ -230,9 +230,9 @@ export interface WorkerHubDeps {
 	currentEntryId?: () => string | null;
 	/** Deletes stem files a re-separation replaced, or wrote and lost, once no screen needs them (`settle`). Optional
 	 *  so the hub unit-tests bare. */
-	deleteRefs?: (refs: string[]) => void;
+	deleteRefs?: (refs: string[]) => void | Promise<void>;
 	/** Writes a test's sample into the store (D-15 B8). Optional so the hub unit-tests bare. */
-	writeRef?: (ref: string, bytes: Uint8Array) => void;
+	writeRef?: (ref: string, bytes: Uint8Array) => void | Promise<void>;
 	/** Fired when `canMake()` or `canFetch()` flips, so app.ts can re-send the room its `queue:sync`. */
 	onMakerChange?: () => void;
 	/** The live settings the admin set for this worker (D-15 B7), sent after its hello, since a worker forgets them on
@@ -516,8 +516,8 @@ export class WorkerHub {
 			settings: () => this.#processSettings(),
 			busy: (workerId) => deps.jobs.listByStatus('assigned', 'running').some((j) => j.workerId === workerId),
 			params: (jobType, media, jobId) => assignParams(jobType, media, this.#processSettings(), jobId),
-			writeRef: (ref, bytes) => deps.writeRef?.(ref, bytes),
-			deleteRefs: (refs) => deps.deleteRefs?.(refs),
+			writeRef: async (ref, bytes) => deps.writeRef?.(ref, bytes),
+			deleteRefs: async (refs) => deps.deleteRefs?.(refs),
 			now: () => deps.now()
 		});
 		// Slot release is EVENT-keyed and covers REJECT/COMPLETE only; FAIL releases explicitly at its
