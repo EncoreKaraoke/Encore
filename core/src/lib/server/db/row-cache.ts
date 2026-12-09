@@ -2,7 +2,7 @@
 // and song second. Each is kept after its first read until a write could change it. Writes are seen on the SQLite
 // handle itself, under drizzle and raw SQL alike: one that names a table forgets that table's rows, and one it cannot
 // name (raw SQL past the pattern, `exec`, a transaction's start or end) forgets every row. No row is kept inside a
-// transaction, so a rolled-back write is never served.
+// transaction, so a rolled-back write is never served. A write from another process (the sqlite3 CLI) is not seen.
 import type { Database, Statement } from 'bun:sqlite';
 
 // On the handle, not in this module: a SvelteKit route's bundle has its own copy of this file (#4336).
