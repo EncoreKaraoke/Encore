@@ -76,8 +76,23 @@ const countWhole = (fact: import('@playwright/test').Locator) =>
 		return '';
 	});
 
+/** #4445: a duet chip cuts its names evenly: a cut name is never narrower than a whole one, and two cut ones match. */
+const unevenDuets = (page: Page) =>
+	page.locator('[data-t02] .chip:has(.name + * + .name)').evaluateAll((chips) =>
+		chips.flatMap((chip) => {
+			const [a, b] = [...chip.querySelectorAll<HTMLElement>('.name')].map((n) => ({
+				w: n.clientWidth,
+				cut: n.scrollWidth > n.clientWidth
+			}));
+			if (!a || !b || (!a.cut && !b.cut)) return [];
+			const even = a.cut && b.cut ? Math.abs(a.w - b.w) <= 1 : (a.cut ? a.w : b.w) >= (a.cut ? b.w : a.w);
+			return even ? [] : [`${chip.textContent?.trim()}: ${a.w} / ${b.w} px`];
+		})
+	);
+
 const CASES = [
 	'at=jo',
+	'at=theo&state=T-02/open',
 	'at=jo&phase=warmup',
 	'at=late',
 	'at=jo&line=0',
@@ -98,6 +113,7 @@ for (const scale of TV_SCALES)
 			try {
 				expect(await tvQuality(page)).toEqual([]);
 				expect(await clipped(page), 'a column cuts a box').toEqual([]);
+				expect(await unevenDuets(page), 'a duet chip cuts one name more').toEqual([]);
 				// Section 3: the line folds first; the hint under it goes only when one kept row, "+ n more" and it still
 				// overflow. Laid out that way for one read, then put back.
 				const order = await page.locator('[data-t02] [data-col="right"]').evaluate((col) => {
