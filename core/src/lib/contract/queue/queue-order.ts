@@ -21,9 +21,14 @@ export interface Ordering {
 	/** The entry the On deck hold protects (`heldEntryId`), or absent. A new entry lands no higher than just after it,
 	 *  under every policy, so an add cannot take On deck either. */
 	heldId?: string | null;
-	/** The singer of the turn on stage, which is not in the queued list. `insertEntry` sets it from the stored list. */
-	stageSingerId?: string | null;
+	/** The singer and duet partner of the turn on stage, which is not in the queued list. `insertEntry` sets them from
+	 *  the stored list. */
+	stageSingerIds?: readonly string[];
 }
+
+/** Each singer's round so far: the turn on stage is one pick for its singer and its duet partner (#4503, #4506). */
+const stageRounds = (ordering: Ordering) =>
+	new Map<string, number>((ordering.stageSingerIds ?? []).map((id) => [id, 1]));
 
 /**
  * An ordering policy in the registry. The behaviour is `insertIndex`: where a NEW entry lands in the
@@ -47,12 +52,11 @@ export interface QueueOrderPolicy {
 }
 
 /** The fair round-robin slot: "everyone's Nth pick before anyone's (N+1)th". The new song's ROUND is how many
- *  queued picks its singer already has, the turn on stage counted as one (#4503), so it lands after the last entry at
- *  or below that round. */
+ *  queued picks its singer already has, the turn on stage counted as one (`stageRounds`), so it lands after the last
+ *  entry at or below that round. */
 function insertFair(queued: readonly QueueEntry[], entry: QueueEntry, ordering: Ordering): number {
-	const stage = ordering.stageSingerId;
-	const myRound = queued.filter((e) => e.singerId === entry.singerId).length + (stage === entry.singerId ? 1 : 0);
-	const seen = new Map<string, number>(stage ? [[stage, 1]] : []);
+	const seen = stageRounds(ordering);
+	const myRound = queued.filter((e) => e.singerId === entry.singerId).length + (seen.get(entry.singerId) ?? 0);
 	let at = queued.length; // default: append (every existing entry is in an earlier round)
 	for (let i = 0; i < queued.length; i++) {
 		const r = seen.get(queued[i]!.singerId) ?? 0;
@@ -89,9 +93,8 @@ function insertLeastRecentlySung(queued: readonly QueueEntry[], entry: QueueEntr
 	// -Infinity and NOT 0: an unsung singer ranks before everyone, at any clock value.
 	const rankOf = (singerId: string) => sung?.get(singerId) ?? -Infinity;
 	const myRank = rankOf(entry.singerId);
-	const stage = ordering.stageSingerId;
-	const myRound = queued.filter((e) => e.singerId === entry.singerId).length + (stage === entry.singerId ? 1 : 0);
-	const seen = new Map<string, number>(stage ? [[stage, 1]] : []);
+	const seen = stageRounds(ordering);
+	const myRound = queued.filter((e) => e.singerId === entry.singerId).length + (seen.get(entry.singerId) ?? 0);
 	let at = queued.length;
 	for (let i = 0; i < queued.length; i++) {
 		const s = queued[i]!.singerId;
