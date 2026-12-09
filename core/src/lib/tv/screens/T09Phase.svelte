@@ -13,9 +13,18 @@
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { tvViews } from '../views';
 	import { phaseCard } from './phase';
+	import { untrack } from 'svelte';
+	import { onFrame } from '../frame';
+	import { warmLobby } from '../lobby/lobby-warm';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 	const views = tvViews(() => tv);
+	// #3797: the card hands over to T-02 when it ends; a task after its first frame, the lobby is warmed (`warmLobby`).
+	$effect(() => {
+		let stop = () => {};
+		const off = onFrame(() => (stop = untrack(() => warmLobby(tv))), { once: true });
+		return () => (off(), stop());
+	});
 
 	const card = $derived(phaseCard(tv));
 	// The turn's own song (T-02's contract); its title is empty when the song isn't in the room's list.
