@@ -63,6 +63,7 @@ export function usePhasePrompt(): void {
 		if (room.phaseMode !== 'auto' || shown?.key === key || done.has(key) || ms <= 0 || room.phase === a.to) return;
 		const id = toast.action(t.toast.phase.soon(nameOf(a.to)), {
 			icon: iconOf(a.to),
+			lead: true,
 			label: t.toast.phase.notYet,
 			durationMs: ms,
 			onaction: () => void notYet()

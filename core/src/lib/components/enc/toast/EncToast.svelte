@@ -84,7 +84,9 @@
 >
 	<p class="msg">
 		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
-		<span class="text"><DotLine text={failed ? t.state.couldntSave : content.message} /></span>
+		<span class="text"
+			><DotLine text={failed ? t.state.couldntSave : content.message} lead={!failed && !!content.opts.lead} /></span
+		>
 		{#if content.opts.tv}
 			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{t.toast.onTv(content.opts.tv)}</span>
 		{/if}

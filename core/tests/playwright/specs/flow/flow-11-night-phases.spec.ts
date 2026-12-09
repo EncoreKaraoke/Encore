@@ -122,6 +122,8 @@ test.describe('Flow 11 · on a real room', () => {
 		const { alex, sam, tv } = await night(world, { phasePeakAt: 0, phaseLateAt: NEVER });
 		await expect(prompt(alex, 'peak')).toBeVisible(TICK);
 		await expectScreen(alex, 'H-08');
+		// Its lead is bold, as the prototype's.
+		await expect(prompt(alex, 'peak').locator('b', { hasText: 'Peak in 1 min' })).toBeVisible();
 		await expect(prompt(sam, 'peak'), 'only the host is asked').toHaveCount(0);
 		await alex.getByRole('button', { name: en.toast.phase.notYet }).click();
 		await expect(alex.getByText(en.toast.phase.held)).toBeVisible();
