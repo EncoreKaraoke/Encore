@@ -41,7 +41,7 @@ tokens, the `@theme` names, base, motion, fonts, skeleton), declares the breakpo
 Tailwind is imported in PARTS (theme, `preflight.css` in `base`, utilities), never as the one-line
 `@import 'tailwindcss'`, so utilities keep `source(none)`. Preflight has been on since ENC-CLN-004 (#2179): no old
 screen is left for its reset to restyle, so the copies of it `app.css` and `base.css` carried are gone. Utilities are imported with `source(none)` plus one `@source` per folder
-(`lib/components/ui`, `lib/components/enc`, `lib/client`, `routes`): auto-detection mints a utility from any bare token anywhere in the
+(`lib/components/ui`, `lib/components/enc`, `lib/admin`, `lib/client`, `routes`): auto-detection mints a utility from any bare token anywhere in the
 project, and the lyrics `ball` setting's values became real utilities on the television that way.
 
 Two consequences a change has to respect:

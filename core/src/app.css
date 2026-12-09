@@ -24,6 +24,7 @@
    A folder appends one line when its first screen lands. */
 @source './lib/components/ui/**/*.svelte';
 @source './lib/components/enc/**/*.svelte';
+@source './lib/admin/**/*.svelte';
 @source './lib/client/**/*.svelte';
 @source './routes/**/*.svelte';
 
@@ -58,7 +59,7 @@ body {
 }
 
 /* THE VISUALLY-HIDDEN IDIOM, and it has to live here: `source(none)` plus one `@source` per folder means Tailwind
-   mints nothing for a folder not listed above (src/lib/admin/, src/lib/tv/ and others), so `class="sr-only"` written
+   mints nothing for a folder not listed above (src/lib/tv/ and others), so `class="sr-only"` written
    there renders as ORDINARY VISIBLE TEXT. `.vh` works in every file. `clip-path` alone
    is not enough for older AT, so both stay. NOT `display: none` and NOT `visibility: hidden`: most screen readers skip
    both. */
