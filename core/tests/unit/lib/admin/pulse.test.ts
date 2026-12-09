@@ -25,7 +25,9 @@ test('?state=first: no worker connected, red; nothing is "blocked" with no worke
 	expect(p.line1).toBe('No worker connected');
 	expect(p.short).toBe('No worker connected');
 	// With another warning too, the pill still counts it.
-	expect(pulse(box('first', 'storagelow')).short).toBe(`No worker connected${SEP}1 more to check`);
+	const more = pulse(box('first', 'storagelow'));
+	expect(more.short).toBe(`No worker connected${SEP}1 more to check`);
+	expect(more.label).toStartWith(`The box right now: No worker connected${SEP}1 more to check. `);
 	expect(badgesOf(b).workers).toBeUndefined();
 	expect(dotsOf(b).box).toBeUndefined();
 });

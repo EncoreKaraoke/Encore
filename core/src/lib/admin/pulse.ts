@@ -79,7 +79,8 @@ export function pulse(b: PulseInput): Pulse {
 		line1,
 		line2,
 		short,
-		label: p.label(line1, line2),
+		// With no worker the pill's count is in `short` only, so its name reads that.
+		label: p.label(all ? line1 : short, line2),
 		up: up.length,
 		all,
 		offline,
