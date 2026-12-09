@@ -478,6 +478,8 @@ phase clock's prompt, its switch with no answer, a pick held for the song's end 
 steer the clock with the room's phase times. Each spec's header lists the steps it leaves out and why.
 `specs/flow/admin-screens.spec.ts` opens the other Server admin screens from the links that lead to them, on a real
 room: Settings' rows, Library's rows on a song a fake worker made, and Accounts' row for a guest kept with a login.
+`specs/flow/tv-screens.spec.ts` does the same for a copy screen the host sets from its sheet (T-13, T-14, then
+removed, T-15) and for a TV whose network drops (T-16).
 
 ### Screen coverage
 
