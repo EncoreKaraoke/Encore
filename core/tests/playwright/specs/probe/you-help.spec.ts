@@ -5,6 +5,7 @@
 // own probes, so this checks the room's code as the phone holds it.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { TEST_HOST_KEY } from '../../world/core';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
 
@@ -13,6 +14,41 @@ const G36 = '[data-screen="G-36"]';
 const DOOR = '[data-region="admin-door"]';
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g36-${name}.png`) });
 const adminRow = (page: Page) => page.locator(`${G36} [data-row="admin"] a`);
+
+// #4125: once a login is an admin's, core names them on every phone, so the row's value and the door say Sam.
+test("a box with an admin login names them: the row's value and the door say Sam", async ({ world, playwright }) => {
+	const sam = await world.openPhone('Sam');
+	expect((await sam.request.post('/api/me/keep')).ok()).toBe(true);
+	const login = await sam.request.put('/api/me/password', { data: { username: 'sam', password: 'moon river 77' } });
+	expect(login.ok()).toBe(true);
+	const desk = await playwright.request.newContext({ baseURL: world.baseURL });
+	try {
+		expect((await desk.post('/api/admin/session', { data: { key: TEST_HOST_KEY } })).ok()).toBe(true);
+		const list = (await (await desk.get('/api/admin/accounts')).json()) as {
+			data: { items: { personId: string; name: string }[] };
+		};
+		const id = list.data.items.find((r) => r.name === 'Sam')!.personId;
+		expect((await desk.put(`/api/admin/accounts/${id}/admin`, { data: { on: true } })).ok()).toBe(true);
+	} finally {
+		await desk.dispose();
+	}
+
+	const page = await world.openPhone('Maya');
+	for (const [width, height] of [
+		[390, 844],
+		[320, 640]
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await page.goto('/you/help');
+		await expect(page.locator(`${G36} [data-row="admin"]`)).toContainText('Sam');
+		await shot(page, `named-p${width}`);
+		await adminRow(page).click();
+		await expect(page.locator(`${DOOR} h3`)).toContainText('For Sam');
+		await shot(page, `named-door-p${width}`);
+		await page.keyboard.press('Escape');
+		await expect(page.locator(DOOR)).toHaveCount(0);
+	}
+});
 
 test.describe('previewed', () => {
 	test('G-36-AT-01, AT-02: at 320 × 130 % the door opens with Open the admin area in view; quality() and the copy, closed and open', async ({

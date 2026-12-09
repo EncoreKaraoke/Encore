@@ -85,6 +85,8 @@ export interface RoomFacts {
 	featuredCrateId?: string | null;
 	/** D-42: the room's crate revision; absent is 0. */
 	cratesRev?: number;
+	/** The box admin's name (`people.adminName()`, D-14's "Ask Ruth"); absent or null when no login is an admin's. */
+	boxAdmin?: string | null;
 	/** D-26: the song on stage's beat at this position (`realtime/beat.ts`); absent until its record is read. */
 	beat?: (songId: string, positionSec: number) => BeatData | undefined;
 	/** The setup checks as this viewer may see them (D-13), and the box problems among them. */
@@ -157,6 +159,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		checks: facts.checks ?? [],
 		featuredCrateId: facts.featuredCrateId ?? null,
 		cratesRev: facts.cratesRev ?? 0,
+		...(facts.boxAdmin && { boxAdmin: { firstName: facts.boxAdmin.split(/\s+/)[0] ?? facts.boxAdmin } }),
 		screens: facts.screens ?? [],
 		started: facts.started ?? true,
 		phasePending: pendingForRoom(facts.phase?.pending),
