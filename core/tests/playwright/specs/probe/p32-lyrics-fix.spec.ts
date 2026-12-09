@@ -133,6 +133,18 @@ async function startSampling(tv: Page): Promise<void> {
 		// is stamped when it happens and each shift by its own frame (`startTime`): the observer reports a frame late,
 		// so a swap that lands just after a line change must not take that line's shift (the #3220 runs).
 		const changes: { at: number; kind: 'swap' | 'line' }[] = [{ at: 0, kind: 'line' }];
+		// A line's step has its own shape: each row moves up into the place of the row above it. A swap is timed to a
+		// line change, and on a loaded TV the line's step can paint after the swap's mutation, so the step is told by
+		// that shape, not only by which change came last (#4399).
+		type Moved = { previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly };
+		const lineStep = (moved: Moved[]) => {
+			const rows = [...moved].sort((a, b) => a.previousRect.y - b.previousRect.y);
+			return (
+				rows.length > 1 &&
+				rows[0]!.currentRect.y < rows[0]!.previousRect.y &&
+				rows.slice(1).every((r, i) => Math.abs(r.currentRect.y - rows[i]!.previousRect.y) <= 1)
+			);
+		};
 		new MutationObserver(() => {
 			const mark = markOf();
 			const text = page.cur()?.text;
@@ -145,8 +157,8 @@ async function startSampling(tv: Page): Promise<void> {
 			lastText = text;
 		}).observe(document.body, { childList: true, subtree: true, characterData: true });
 		new PerformanceObserver((list) => {
-			for (const e of list.getEntries() as unknown as { value: number; startTime: number }[])
-				if (changes.findLast((c) => c.at <= e.startTime)!.kind === 'swap') w.cls += e.value;
+			for (const e of list.getEntries() as unknown as { value: number; startTime: number; sources: Moved[] }[])
+				if (changes.findLast((c) => c.at <= e.startTime)!.kind === 'swap' && !lineStep(e.sources)) w.cls += e.value;
 		}).observe({ type: 'layout-shift', buffered: false });
 		// A timer as well as frames: under load headless Chromium paints a few frames a second. The reel moves on the
 		// page's own frames, so a sample pairs the rows with the position AT THE LAST FRAME, read in the probe's own
