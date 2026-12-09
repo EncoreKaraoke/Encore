@@ -310,10 +310,9 @@ $EC exec worker python -c \
    `accelerator=` is what the probe found; `device=` is what the models are built on — `ENCORE_DEVICE` if you
    set it, else the detected accelerator (`device_for` in `worker/encore_worker/host/hardware.py`). If it reports `accelerator=cpu`, the
    GPU is not reachable inside the container — driver, `nvidia-container-toolkit`, or the device reservation.
-   Detection falls back to CPU **quietly**, which on this workload is the difference between minutes and most
-   of an hour, so on a box you _expect_ to have a GPU it is worth putting `ENCORE_DEVICE=cuda` in
-   `docker/.env`: the configured device wins over detection, so a missing GPU surfaces as a torch error
-   instead of a silent CPU run.
+   A CUDA build on CPU takes most of an hour per song instead of minutes, so the worker prints a `WARNING`
+   naming those causes, and the admin home shows the same note. To have the worker refuse to start instead,
+   put `ENCORE_DEVICE=cuda` in `docker/.env`.
 
 3. **Core is reachable from Windows:** open `http://localhost:3000/tv` in a Windows browser.
 

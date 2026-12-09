@@ -9,10 +9,11 @@ from __future__ import annotations
 import socket
 import ssl
 import subprocess
+import sys
 import urllib.error
 from collections.abc import Sequence
 from dataclasses import replace
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -149,8 +150,6 @@ def test_no_faster_setup_note_where_the_box_already_runs_its_best_or_was_set_by_
     assert faster(LINUX) is None  # no GPU to waste
     assert faster(LINUX, gpu=True, set_device=True) is None  # ENCORE_DEVICE=cpu on purpose
     assert faster(replace(LINUX, accelerator="cuda", torch_cuda=True), gpu=True) is None
-    # A CUDA build that cannot reach the GPU (a driver older than the wheels): cu128 again changes nothing.
-    assert faster(replace(LINUX, torch_cuda=True), gpu=True) is None
     # No torch at all, so nothing to say what its wheels are.
     assert faster(replace(LINUX, torch_cuda=None), gpu=True) is None
     # A GPU hidden on purpose is a hand setting, like ENCORE_DEVICE.
@@ -159,6 +158,54 @@ def test_no_faster_setup_note_where_the_box_already_runs_its_best_or_was_set_by_
     assert faster(LINUX, gpu=True, env={"CUDA_VISIBLE_DEVICES": "0"}) == CUDA_FIX
     # Linux aarch64 has no CUDA wheels in the lock, so dev.sh has no fix to name.
     assert faster(replace(LINUX, machine="aarch64", platform="Linux-6.8-aarch64"), gpu=True) is None
+
+
+NO_GPU = (
+    "torch is a CUDA build but finds no GPU, so this box runs on CPU. Check the NVIDIA driver, "
+    "nvidia-container-toolkit and the compose GPU reservation (docs/deploy/README.md)"
+)
+
+
+def _cuda_torch_without_a_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stand-in for a cu128 torch in a container the GPU never reached: built for CUDA, sees no device."""
+    fake = ModuleType("torch")
+    fake.__version__ = "2.8.0+cu128"  # type: ignore[attr-defined]
+    fake.get_num_threads = lambda: 4  # type: ignore[attr-defined]
+    fake.version = SimpleNamespace(cuda="12.8")  # type: ignore[attr-defined]
+    fake.cuda = SimpleNamespace(is_available=lambda: False)  # type: ignore[attr-defined]
+    fake.backends = SimpleNamespace(mps=None)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "torch", fake)
+    monkeypatch.setattr(hardware, "module_available", lambda name: name == "torch")
+
+
+def test_a_cuda_build_that_finds_no_gpu_warns_instead_of_running_on_cpu_quietly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#4292: so no NVIDIA deployer has to set ENCORE_DEVICE=cuda by hand to hear about a missing GPU."""
+    _cuda_torch_without_a_gpu(monkeypatch)
+    box = hardware.probe()
+    assert (box.accelerator, box.torch_cuda) == ("cpu", True)
+    # No nvidia-smi gate: a container without the toolkit has none either. The image's default wheels are
+    # cpu, so this build only exists where a GPU was meant to be.
+    assert faster(box) == NO_GPU
+    assert faster(box, gpu=True) == NO_GPU
+    (note,) = readiness.boot_notes(
+        capabilities=frozenset({"stems"}),
+        diarize_off=None,
+        lyrics_off=None,
+        youtube_gap=None,
+        faster_setup=faster(box),
+    )
+    assert (note.code, note.text) == ("faster-setup", f"This box could be faster: {NO_GPU}")
+
+
+def test_a_cpu_run_chosen_by_hand_on_a_cuda_build_says_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    _cuda_torch_without_a_gpu(monkeypatch)
+    box = hardware.probe()
+    assert faster(box, set_device=True) is None  # ENCORE_DEVICE=cpu
+    for hidden in ("", "-1"):
+        assert faster(box, env={"CUDA_VISIBLE_DEVICES": hidden}) is None
+    assert faster(box, env={"CUDA_VISIBLE_DEVICES": "0"}) == NO_GPU
 
 
 def test_the_gpu_probe_reads_nvidia_smi_and_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:

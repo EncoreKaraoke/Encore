@@ -43,11 +43,11 @@ files declared would be a second, staler copy of facts the box already knows. (J
 probed: it is `ENCORE_WORKER_CONCURRENCY`, default 1, passed through by the base `compose.yaml`.) The drift between an override's capability list and the
 base compose file's is exactly what once left songs stuck at 0%.
 
-The one thing still worth stating by hand is `ENCORE_DEVICE=cuda` (or `xpu`) in `docker/.env`, if you want a
-driver or passthrough mistake to fail **loudly** at startup: an explicitly named device that cannot be
-reached is a hard error, whereas auto-detection quietly falls back to CPU. That is a deployer's
-judgement about how they want to be told, not a property of the hardware, which is why it is not baked
-in here.
+A driver or passthrough mistake does not need a hand setting to show up either. When torch is a CUDA build
+but finds no GPU, the worker still boots on CPU, but it prints a `WARNING` that names the driver,
+`nvidia-container-toolkit` and the GPU reservation, and the admin home shows the same note. If you would
+rather the worker refuse to start at all, set `ENCORE_DEVICE=cuda` (or `xpu`) in `docker/.env`: a named
+device that cannot be reached is a hard error.
 
 ## The TV needs a SECURE CONTEXT, or it silently loses ±key and the guiding track
 

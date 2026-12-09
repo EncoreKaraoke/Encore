@@ -314,15 +314,24 @@ def faster_setup(
     env: Mapping[str, str] | None = None,
 ) -> str | None:
     """Why this box runs slower than its hardware allows, with the command that fixes it, or None. Only where
-    `dev.sh` has the fix (no CUDA wheels for Linux aarch64). A hand-set backend silences the Mac note; a
-    hand-set device, or a GPU hidden with `CUDA_VISIBLE_DEVICES` "" or -1, silences the NVIDIA one."""
+    `dev.sh` has the fix (no CUDA wheels for Linux aarch64), or where torch was built for a GPU it cannot
+    reach. A hand-set backend silences the Mac note; a hand-set device, or a GPU hidden with
+    `CUDA_VISIBLE_DEVICES` "" or -1, silences the NVIDIA ones."""
     if report.apple_silicon and backend.name == "torch" and not backend_set:
         return "Apple Silicon without demucs-mlx. Fix: bash dev.sh"
-    hidden = (os.environ if env is None else env).get("CUDA_VISIBLE_DEVICES") in ("", "-1")
+    if device_set or (os.environ if env is None else env).get("CUDA_VISIBLE_DEVICES") in ("", "-1"):
+        return None
+    if report.accelerator == "cpu" and report.torch_cuda is True:
+        # Only a CUDA deploy builds these wheels (the image default is cpu), so a GPU was meant to be here.
+        # No nvidia-smi gate: without the container toolkit it is missing too. Not a dev.sh fix: new wheels
+        # would not help.
+        return (
+            "torch is a CUDA build but finds no GPU, so this box runs on CPU. Check the NVIDIA driver, "
+            "nvidia-container-toolkit and the compose GPU reservation (docs/deploy/README.md)"
+        )
     linux_x86 = report.platform.startswith("Linux") and report.machine == "x86_64"
-    # CPU-only WHEELS, not merely no usable GPU: a CUDA build on an old driver would get the same wheels.
     cpu_wheels = report.accelerator == "cpu" and report.torch_cuda is False
-    if linux_x86 and cpu_wheels and not device_set and not hidden and nvidia_seen():
+    if linux_x86 and cpu_wheels and nvidia_seen():
         return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
     return None
 
