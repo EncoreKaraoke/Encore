@@ -5,7 +5,29 @@
 import type { Delta, Now, RoomSnapshot } from '../../contract/state';
 import { drifted } from './playhead-jump';
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Equal as JSON reads them, without building either string: stringifying both sides of every row for every socket
+ *  was 14% of core's CPU at 30 guests (#4243). A key holding undefined is a key left out, and an undefined in an array
+ *  is null. Key order is no difference, where JSON's was; one builder makes every row, so it never was one. Snapshots
+ *  are plain data: no toJSON, no non-finite numbers. */
+export function same(a: unknown, b: unknown): boolean {
+	if (a === b) return true;
+	if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+	if (Array.isArray(a)) {
+		if (!Array.isArray(b) || a.length !== b.length) return false;
+		for (let i = 0; i < a.length; i++) if (!same(a[i] ?? null, b[i] ?? null)) return false;
+		return true;
+	}
+	if (Array.isArray(b)) return false;
+	const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+	let keys = 0;
+	for (const k in x) {
+		if (x[k] === undefined) continue;
+		keys++;
+		if (y[k] === undefined || !same(x[k], y[k])) return false;
+	}
+	for (const k in y) if (y[k] !== undefined) keys--;
+	return keys === 0;
+}
 
 // The playhead moves between broadcasts without one (the TV clock carries it), so it is no reason for a delta; a seek,
 // or the TV falling off where the phones were told it would be, is (`drifted`, #3586).
