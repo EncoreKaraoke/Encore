@@ -313,6 +313,25 @@ test('#4207: a report the TV sent before a seek reached it, arriving after the s
 	expect(state.positionAt).toBe(1_000_000);
 });
 
+test("#4419: a play on a song already playing moves nothing, so neither the TV nor the phones go back to the last report's place", () => {
+	// Two phones tapping Play on a resume: the second lands on a playing room. Moving `headRev` there made the TV read a
+	// seek to its last report's place, up to a report behind the audio.
+	const { state, deps } = harness();
+	deps.now = () => 1_000_000;
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps); // the intro
+	handlePlayerCommand({ cmd: 'play' }, deps); // Start: the song plays
+	handleTelemetry({ entryId: 'q1', positionSec: 10, playing: true, headRev: state.headRev }, deps);
+	const at = { headRev: state.headRev, positionSec: state.playback.positionSec, positionAt: state.positionAt };
+	expect(state.playback.isPlaying).toBe(true);
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect({ headRev: state.headRev, positionSec: state.playback.positionSec, positionAt: state.positionAt }).toEqual(at);
+	// A play after a pause still starts it again.
+	handlePlayerCommand({ cmd: 'pause' }, deps);
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(state.playback.isPlaying).toBe(true);
+});
+
 test('an id-less position frame keeps legacy behaviour (older TV unaffected)', () => {
 	const { state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });

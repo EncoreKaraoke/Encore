@@ -10,8 +10,10 @@ export const PLAYHEAD_ALIGN_SEC = 0.04;
 
 /** #4419: after a MOVE of the room's playhead (a new `headRev` in the same state: a seek, a restart), how far the room's
  *  place may sit from the playhead before the master goes there. Under SEEK_JUMP_SEC, so a short seek lands (a seek of
- *  0.55 s while paused was dropped, and the resume played from the old place); over a report's lag, so #4226's
- *  re-anchor on the TV's own last report, a move too, seeks nothing. */
+ *  0.55 s while paused was dropped, and the resume played from the old place); over a LAN's upstream lag, so #4226's
+ *  re-anchor on the TV's own report, a move too, seeks nothing: it puts the room where the report was heard, about
+ *  that lag behind the audio. A Play on a song already playing would be a move a whole report behind, so core makes
+ *  it no move at all (player.ts). */
 export const MOVE_SEEK_SEC = 0.25;
 
 /**

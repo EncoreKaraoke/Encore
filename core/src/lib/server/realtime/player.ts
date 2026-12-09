@@ -512,7 +512,10 @@ export function handlePlayerCommand(
 			}
 			// Start (D-37): play on a song in its intro ends the intro and stamps when the song began.
 			if (inIntro(deps, state.playback.currentEntryId)) leaveIntro(deps);
-			else state.setPlayback(playing(deps));
+			// On a song already playing (a second phone's Play on a resume) there is nothing to start: writing `isPlaying`
+			// would move the playhead to the TV's last report, up to a report behind the audio, and the TV would seek back
+			// to it (#4419).
+			else if (!state.playback.isPlaying) state.setPlayback(playing(deps));
 			break;
 		}
 		case 'pause':
