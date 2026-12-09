@@ -97,6 +97,12 @@ describe('scene payloads (D-47)', () => {
 			firsts: [{ singerId: 'sam' }]
 		} as unknown as Partial<RecapTotals>);
 		expect(finaleCards(full)).toEqual(['songs', 'loud', 'duet', 'firsts', 'cheers', 'thanks']);
+		// One song nobody cheered: it is the loudest only by default, so no Loudest moment card (T-12 §4).
+		const quiet = recap({
+			songs: 1,
+			loud: { turnId: 't', songId: 'm', singer: { singerId: 'a' }, cheers: 0 }
+		} as unknown as Partial<RecapTotals>);
+		expect(finaleCards(quiet)).toEqual(['songs', 'thanks']);
 	});
 });
 

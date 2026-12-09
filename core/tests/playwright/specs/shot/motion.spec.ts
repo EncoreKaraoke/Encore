@@ -548,6 +548,7 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-up-next': tvLayout('board'),
 	'tv-featured-crate': tvFeaturedCrate(),
 	'tv-song-being-made': tvSongBeingMade(),
+	'tv-finale': tvFinale(),
 	'tv-lyrics-fix': (browser, world, cleanup) => {
 		let phone: Page | undefined;
 		let tv: BrowserContext | undefined;
@@ -922,6 +923,81 @@ function tvSongBeingMade(): Make {
 								(k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)
 							);
 							return `${(fx.target as Element).className.split(' ')[0]} ${(a as CSSAnimation).animationName ?? ''} ${props.join(',')}`;
+						})
+				}))
+		};
+	};
+}
+
+/** T-12 on the room's real path: after one song, the host ends the night, the lobby powers down and the finale
+ *  flickers on with "What a night" and its first card; at 5 s the second card fades in over it (`sheet`). Each run
+ *  undoes the last run's end first (inside its minute), which puts the lobby back. */
+function tvFinale(): Make {
+	return (browser, world, cleanup) => {
+		let host: Page | undefined;
+		let ended = false;
+		const T12 = `${SCENE}[data-screen="T-12"]`;
+		const night = async (method: 'post' | 'delete') => {
+			const res = await host!.request[method]('/api/room/night/end', {
+				data: method === 'post' ? { when: 'now' } : {}
+			});
+			expect(res.ok(), `${method} /api/room/night/end: ${res.status()} ${await res.text()}`).toBe(true);
+		};
+		return {
+			name: 'tv-finale',
+			what: 'New TV 1920x1080 in the lobby after one song: the host ends the night; the lobby powers down and T-12 flickers on, "What a night" over its first card, and at 5 s the next card fades in over it (sheet, 420 ms)',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!host) {
+					const worker = await startFakeWorker(world);
+					cleanup(() => worker.stop());
+					host = await world.openPhone('Alex');
+					await world.becomeHost(host);
+					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
+					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
+					await readySong(world, host, 'caroline');
+					await singOnce(host, 'caroline');
+				}
+				if (ended) await night('delete');
+				ended = false;
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: the finale is the main TV's.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await openNewTv(ctx, world);
+				// The 8 s song is over, and the last run's finale undone: the lobby.
+				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 30_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				await night('post');
+				ended = true;
+				await expect(page.locator(`${T12} .fin`)).toBeVisible({ timeout: 10_000 });
+			},
+			subject: T12,
+			// The scene's power-down and flicker-on, then the reel's card fade.
+			only: SCENE,
+			realtime: { each: `${T12} .slot[data-in]`, windowMs: 7_000 },
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					card: (document.querySelector('main.scene .fin') as HTMLElement | null)?.dataset.reelCard ?? null,
+					pips: document.querySelectorAll('main.scene .pips i').length,
+					// T-12 §8 and §10: no hum and no loop on this screen, because the reel is the motion.
+					loops: document
+						.getAnimations()
+						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+						.map((a) => {
+							const fx = a.effect as KeyframeEffect;
+							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
 						})
 				}))
 		};
