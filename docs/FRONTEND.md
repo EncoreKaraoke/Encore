@@ -992,9 +992,9 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `â€
 - **Phone:** About folded, Overview first, then the range with More filters and CSV folded, four sparkline rows that
   each open their chart in a sheet (`?chart=`, a shallow entry, so Back closes it), the queue and the newest 5
   failures. The sparklines read at least a week, so Today fetches a second, 7-day answer for them.
-- **Every width (#4333):** the date range's parts share its field equally, so it spans its own row below 70em; the
-  Overview is the prototype's `.facts` grid (1 across at 390, 3 at 768 and 1024, 5 at 1280); the folds' summaries
-  (About these numbers, More filters) read as links.
+- **Every width (#4333):** the date range is a pill bar whose parts share its field equally, so it spans its own row
+  below 70em; the Overview is the prototype's `.facts` grid (1 across at 390, 3 at 768 and 1024, 5 at 1280); the
+  folds' summaries (About these numbers, More filters) read as links. Inside each step keeps #3879's Details row.
 - **Failures** (`FailureList`): each failed or retried attempt with its error line and Re-make
   (`POST â€¦/library/{id}/remake`, `what: 'auto'`). Re-make only applies to a song that was made once; for a first make
   that failed, the toast says to pick it on a phone. Show all opens every failure in a sheet, 50 at a time. A song
