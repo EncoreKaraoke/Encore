@@ -77,6 +77,12 @@ export function createTvChannel(
 	});
 	const tvSockets = new Map<number, Ws>();
 	let nextTvKey = 0;
+	/** Each removed screen's pending shut-out, by room and id: an Undo or a second removal drops it (#4535). */
+	const shutOutTimers = new Map<string, ReturnType<typeof setTimeout>>();
+	const dropShutOut = (key: string) => {
+		clearTimeout(shutOutTimers.get(key));
+		shutOutTimers.delete(key);
+	};
 	// The room channel's hook: the seat moved, a screen changed, or a gone window ran out, so phones' `tv.status` or
 	// `room.patch { screens }` (D-41) may have. The room broadcasts only when one did.
 	let statusMayHaveMoved = () => {};
@@ -175,7 +181,10 @@ export function createTvChannel(
 			statusMayHaveMoved();
 			// The screen itself is told once the toast's Undo has passed, so an Undo leaves it untouched, seat included
 			// (the old /tv closes itself on that snapshot). A reconnect in the meantime is shut out at once (`open`).
-			setTimeout(() => {
+			const key = `${room}\n${id}`;
+			dropShutOut(key);
+			const timer = setTimeout(() => {
+				shutOutTimers.delete(key);
 				if (!tvScreens.isRemoved(room, id)) return;
 				// A screen standing in for the room's TV: the seat waits for that TV again before it closes.
 				announceSeat(tvSeats.release(room, id));
@@ -183,13 +192,16 @@ export function createTvChannel(
 					const ws = tvSockets.get(k);
 					if (ws && !ws.data.shutOut) shutOut(ws, tvScreens.removedBy(room, id));
 				}
-			}, shutOutAfterMs).unref?.();
+			}, shutOutAfterMs);
+			timer.unref?.();
+			shutOutTimers.set(key, timer);
 			return 'ok';
 		},
 		restore: (id) => {
 			const room = app.activeRoomId;
 			if (!tvScreens.known(room, id)) return 'unknown';
 			if (!tvScreens.restore(room, id)) return 'not-removed';
+			dropShutOut(`${room}\n${id}`);
 			// T-15 §1: a screen already shut out is let back in on the socket it has, with no reload. One restored inside
 			// the Undo window was never told, so it has nothing to undo.
 			for (const k of tvScreens.socketsOf(room, id)) {

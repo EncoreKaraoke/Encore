@@ -40,10 +40,10 @@ function screen(tvId?: string, show?: TvShow) {
 
 /** A fresh channel with the room's TV (the first cookie screen) and one copy, both open. A fresh room too: the seat
  *  and the room's TV are saved (#4136), so a channel over the last test's row would read as a restart. */
-function room() {
+function room(shutOutAfterMs = SHUT_OUT_MS) {
 	app.rooms.setTvSeat(app.activeRoomId, null);
 	app.rooms.setRoomTv(app.activeRoomId, null);
-	const tv = createTvChannel(app, { shutOutAfterMs: SHUT_OUT_MS });
+	const tv = createTvChannel(app, { shutOutAfterMs });
 	const main = screen('tv-main');
 	const copy = screen('tv-copy');
 	tv.open(main.ws);
@@ -96,6 +96,21 @@ test('a removed screen is told after the Undo window, naming who, and its socket
 	expect(app.screens!.restore('tv-copy')).toBe('ok');
 	await Bun.sleep(SHUT_OUT_MS * 3);
 	expect(again.copy.ws.data.shutOut).toBeUndefined();
+});
+
+test('#4535: remove, Undo, remove again: the second removal gets its whole window, not the first one', async () => {
+	const window = 200;
+	const { copy } = room(window);
+	const by = { singerId: 'host-1' };
+	app.screens!.remove('tv-copy', by);
+	app.screens!.restore('tv-copy');
+	await Bun.sleep(window * 0.6);
+	app.screens!.remove('tv-copy', by);
+	// Past the first removal's time, inside the second's.
+	await Bun.sleep(window * 0.6);
+	expect(copy.ws.data.shutOut).toBeUndefined();
+	await Bun.sleep(window * 0.8);
+	expect(copy.ws.data.shutOut).toEqual({ status: 'removed', by });
 });
 
 test('one cookieless screen too many is told too-many and refused, never closed; a screen with a cookie never is', () => {
