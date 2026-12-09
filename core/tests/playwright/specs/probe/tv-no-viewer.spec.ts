@@ -129,6 +129,14 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 		expect.objectContaining({ id: 'e-public', place: 1 })
 	]);
 	expect(tv.raw.join('\n'), 'the TV is told the surprise').not.toContain(secret);
-	// Non-vacuous: Maya's own phone saw the song in the line.
+	// Nor its words: the song's title and artist, as Maya's library names them, never reach the TV either.
+	const lib = (await (await fetch(`${core.baseURL}/api/library`, { headers: { cookie: maya.cookie } })).json()) as {
+		library: { id: string; title: string; artist?: string }[];
+	};
+	const song = lib.library.find((x) => x.id === secret)!;
+	for (const words of [song.title, song.artist].filter((w): w is string => !!w))
+		expect(tv.raw.join('\n'), `the TV is told the surprise's "${words}"`).not.toContain(words);
+	// Non-vacuous: Maya's own phone saw the song and its title in the line.
 	expect(phone2.raw.join('\n')).toContain(secret);
+	expect(phone2.raw.join('\n')).toContain(song.title);
 });
