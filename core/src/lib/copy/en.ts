@@ -1067,7 +1067,7 @@ export const en = keepDots({
 			// everything it is `allPlate`. The plate's own Ask button names the host, so the line doesn't.
 			plateBody: (label: string) => `${label} locked`,
 			// R5-135: a quiet host's countdown, after the line on the same line.
-			plateQuiet: (n: number) => ` · unlocks in ${n} min`,
+			plateQuiet: (n: number) => ` · unlocks in ${n}\u00a0min`,
 			allPlate: 'Everything locked',
 			tag: 'Locked',
 			by: (host: string) => `Locked by ${host}`,
