@@ -1,0 +1,140 @@
+{
+  "scenario": "tv-attract-join",
+  "what": "New TV 1920x1080 on T-01 before the party starts: a phone joins; the QR plate shows \"Joined\" and the newcomer's chip for 2 s (a cut at base), then the plain state, \"Scan to sing\" humming throughout",
+  "capturedAt": "2026-12-09T11:05:00.384Z",
+  "stepMs": 33,
+  "scale": 0.5,
+  "declared": [],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: nothing caught to check"
+  },
+  "motionEndMs": 0,
+  "seekFrames": 2,
+  "seekObserved": {
+    "screen": "T-01",
+    "state": "joined",
+    "chip": "G  Guest",
+    "loops": [
+      "word::before svelte-14mqhh7-hum"
+    ]
+  },
+  "subject": {
+    "selector": "main.scene[data-screen=\"T-01\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [],
+    "others": [],
+    "observed": {
+      "screen": "T-01",
+      "state": "joined",
+      "chip": "G  Guest",
+      "loops": [
+        "word::before svelte-14mqhh7-hum"
+      ]
+    },
+    "droppedFrames": {
+      "median": 9,
+      "min": 2,
+      "max": 44
+    },
+    "longAnimationFrames": {
+      "median": 2,
+      "min": 0,
+      "max": 8
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 33.3,
+      "min": 16.7,
+      "max": 33.3
+    },
+    "frameIntervalP95Ms": {
+      "median": 49.9,
+      "min": 49.9,
+      "max": 50.1
+    },
+    "clsMax": 0.0081
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 3,
+    "observed": {
+      "screen": "T-01",
+      "state": "joined",
+      "chip": "G  Guest",
+      "loops": []
+    }
+  },
+  "realtime": {
+    "realtime": {
+      "throttle": 6,
+      "throttleRatio": 4,
+      "stall": null,
+      "windowMs": 4500,
+      "sampledFrames": 95,
+      "screencastFrames": 78,
+      "droppedFrames": 12,
+      "rafIntervals": 94,
+      "overlap": {
+        "frames": 0,
+        "eachFrames": 0,
+        "avoidFrames": 0,
+        "worstPx": 0,
+        "first": []
+      },
+      "hiddenOverlap": 0,
+      "minGapPx": null,
+      "blankFrames": 0,
+      "firstFrameMs": {
+        "worst": null,
+        "each": []
+      },
+      "travelPx": {
+        "max": 0,
+        "each": [
+          {
+            "id": "#1",
+            "px": 0
+          }
+        ]
+      },
+      "line": "realtime 6×        overlap 0 frames · min gap — px · blank 0 · dropped 12/94 · first frame —",
+      "gif": {
+        "frames": 33,
+        "merged": 13,
+        "halved": true
+      }
+    }
+  },
+  "timingsMs": {
+    "seekMs": 5803,
+    "encodeMs": 802,
+    "liveMs": 14633,
+    "reducedMs": 3438,
+    "reducedEncodeMs": 574,
+    "realtimeMs": 7307,
+    "realtimeEncodeMs": 6469
+  },
+  "files": {
+    "clip.gif": 69907,
+    "clip-slow4x.gif": 69907,
+    "filmstrip.png": 93768,
+    "filmstrip-reduced.png": 88723,
+    "realtime.gif": 987658,
+    "filmstrip-realtime.png": 381088
+  }
+}
