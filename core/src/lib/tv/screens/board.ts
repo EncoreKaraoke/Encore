@@ -27,11 +27,22 @@ export function boardNow(tv: TvSnapshot): BoardNow | null {
 
 /** What the progress fill is made from: the turn on stage and its playhead segment, or null with nobody on stage.
  *  A line, people or song change leaves it the same string, so the fill is made again only for a pause, resume,
- *  seek or new turn (the #2688 review). */
-export function fillKeyOf(tv: Pick<TvSnapshot, 'now'>): string | null {
+ *  seek or new turn (the #2688 review). Playing, the playhead is the server time its song started: the TV's position
+ *  reports re-anchor `positionSec`/`positionAt` with no broadcast, so the next broadcast for anything else carries a
+ *  new pair for the same place, and within `FILL_SAME_MS` of `was` it keeps that key (#4375). */
+export function fillKeyOf(tv: Pick<TvSnapshot, 'now'>, was: string | null = null): string | null {
 	const n = tv.now;
-	return n ? `${n.turnId}|${n.state}|${n.positionSec}|${n.positionAt}|${n.durationSec}` : null;
+	if (!n) return null;
+	const head = `${n.turnId}|${n.state}|${n.durationSec}`;
+	const at = Date.parse(n.positionAt);
+	if (n.state !== 'playing' || !Number.isFinite(at)) return `${head}|${n.positionSec}|${n.positionAt}`;
+	const origin = at - n.positionSec * 1000;
+	const cut = was?.lastIndexOf('|') ?? -1;
+	const same = was?.slice(0, cut) === head && Math.abs(Number(was.slice(cut + 1)) - origin) <= FILL_SAME_MS;
+	return same ? was : `${head}|${origin}`;
 }
+/** #4375: as the copy clock's own jump (`createFollowClock`), a playhead under this far from the fill's is in step. */
+export const FILL_SAME_MS = 100;
 
 /** How far into the song, 0..1, and how many ms are left to play, at `sec` (the copy clock, #2863): the progress
  *  fill runs from one to the end. */
