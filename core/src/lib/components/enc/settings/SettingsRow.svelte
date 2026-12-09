@@ -645,10 +645,14 @@
 			100% - var(--enc-size-icon) - 2 * var(--enc-space-md) - var(--enc-size-icon-sm) - var(--enc-space-xs)
 		);
 	}
+	/* The label and its value sit xs apart, not md (as the icon's gap is), so at 390 "Sound and output" keeps "TV
+	   speakers" whole (#4293). The end takes the row's rest and right-aligns the value, so with room to spare the value
+	   still sits at the row's end. */
 	.setr:has(> .end > .fit) > .end {
-		flex: 0 1 auto;
+		flex: 1 1 auto;
 		justify-content: flex-end;
 		min-width: 0;
+		margin-left: calc(var(--enc-space-xs) - var(--enc-space-md));
 	}
 	/* The value ellipsizes down to about 4 characters; with less room it wraps out of its one-line box and the row
 	   shows the chevron alone (the text is still the link's name). The empty ::before keeps line 1 from being empty. */
