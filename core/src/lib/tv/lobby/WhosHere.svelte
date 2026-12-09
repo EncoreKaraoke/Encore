@@ -43,6 +43,7 @@
 		if (HOST_NOTICES.has(n.key)) return true;
 		if (n.key !== 'notice.lock') return false;
 		const locks: readonly string[] = here.host.locks;
+		// "Locked everything" repeats the chip only when every control is locked: only then does HostChip say so.
 		return !n.what || n.what === 'all' ? locks.length >= ROOM_CONTROLS.length : locks.includes(n.what);
 	};
 	const told = $derived(notices.filter((n) => !chipSays(n)));
