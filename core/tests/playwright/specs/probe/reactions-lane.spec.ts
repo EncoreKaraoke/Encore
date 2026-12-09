@@ -234,6 +234,35 @@ test('a room of five bursting at once: one chip in flight, the rest riding on it
 	}
 });
 
+// TVS-28b (#4318): a chip that gives way to a flourish mid-flight never lands, so the cheers that came during its flight
+// fly once the slot is free, with no further cheer to start them. The chip is held mid-flight (its animation paused) so
+// the second burst surely waits behind it, and the take is the fixture build's handle on the one slot (`encFlourish`).
+test('cheers waiting behind a chip that gives way to a flourish fly once the slot is free', async ({ world }) => {
+	const { worker, fans, tv, told } = await stage(world, 5);
+	await countChips(tv);
+	try {
+		await burst(fans.slice(0, 1));
+		await tv.waitForFunction((q) => {
+			const a = document.querySelector(q)?.getAnimations() ?? [];
+			for (const x of a) x.pause();
+			return a.length > 0;
+		}, CHIP);
+		const flown = await chips(tv);
+		const before = told.size;
+		await burst(fans.slice(1));
+		await expect.poll(() => told.size, { message: 'the TV was told the second burst' }).toBeGreaterThan(before);
+		// Every frame the server sends has arrived, so no later delta starts the waiting cheers on its own.
+		await tv.waitForTimeout(SETTLE_MS);
+		await tv.evaluate(() => (window as unknown as { encFlourish: { take(ms: number): void } }).encFlourish.take(1_200));
+		await expect(tv.locator(CHIP), 'the held chip gave way').toHaveCount(0);
+		await expect
+			.poll(() => chips(tv), { message: 'the waiting cheers never flew', timeout: 6_000 })
+			.toBeGreaterThan(flown);
+	} finally {
+		await worker.stop();
+	}
+});
+
 // As the old TV's discs did, the new TV's chip only fades in place under reduced motion. UI-TENETS: reduced motion cuts.
 test('with reduced motion a cheer fades in place: no rise', async ({ world }) => {
 	const { worker, fans, tv } = await stage(world, 1);
