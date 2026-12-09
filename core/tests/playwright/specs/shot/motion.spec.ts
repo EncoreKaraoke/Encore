@@ -525,8 +525,73 @@ function tvPhaseChange(): Make {
 	};
 }
 
+/** The room's TV between songs as someone taps Show the night (T-11 §1, §10, base tier): the lobby powers down, T-11
+ *  comes in with "The night so far" humming (the screen's one loop, `opacity` on the halo), and after `soFarMs` the
+ *  lobby comes back, so the next run starts from the lobby again. */
+function tvSoFar(): Make {
+	return (browser, world, cleanup) => {
+		let host: Page | undefined;
+		const T11 = `${SCENE}[data-screen="T-11"]`;
+		return {
+			name: 'tv-so-far',
+			what: 'New TV 1920x1080 in the lobby after one song: the host taps Show the night; the lobby powers down and T-11 comes in, "The night so far" over three recap cards, its halo humming (the one loop)',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!host) {
+					const worker = await startFakeWorker(world);
+					cleanup(() => worker.stop());
+					host = await world.openPhone('Alex');
+					await world.becomeHost(host);
+					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
+					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
+					await readySong(world, host, 'caroline');
+					await singOnce(host, 'caroline');
+				}
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: T-11 is the main TV's.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await openNewTv(ctx, world);
+				// The song is over, and the last run's 10 s of T-11 too: the lobby.
+				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 30_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				const res = await host!.request.post('/api/room/night/show', { data: {} });
+				expect(res.ok(), `POST /api/room/night/show: ${res.status()} ${await res.text()}`).toBe(true);
+				await expect(page.locator(`${T11} [data-so-far]`)).toBeVisible({ timeout: 10_000 });
+			},
+			subject: T11,
+			only: SCENE,
+			realtime: { each: `${T11} [data-so-far]`, throttle: 6 },
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					cards: document.querySelectorAll('main.scene [data-so-far] .cards > *').length,
+					// T-11 §8 and §10: exactly one loop, the title's hum, and none under reduced motion.
+					loops: document
+						.getAnimations()
+						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+						.map((a) => {
+							const fx = a.effect as KeyframeEffect;
+							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
+						})
+				}))
+		};
+	};
+}
+
 const SCENARIOS: Record<string, Make> = {
 	'tv-phase-change': tvPhaseChange(),
+	'tv-so-far': tvSoFar(),
 	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': tvFailedToNext(),
