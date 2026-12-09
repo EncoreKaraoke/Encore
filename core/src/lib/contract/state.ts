@@ -260,7 +260,14 @@ export interface Cheers {
 	recent: ReactionBurst[];
 }
 
-export interface RoomSnapshot {
+/** The cheers a phone is sent (#4308): its bursts without `by`, which only the TV's lane reads (`roomReactionOf`
+ *  takes `kind` and `at`). */
+export interface PhoneCheers extends Omit<Cheers, 'recent'> {
+	recent: Pick<ReactionBurst, 'kind' | 'at'>[];
+}
+
+/** The room as the server builds it; a phone is sent it as a `PhoneRoom`. */
+export interface RoomSnapshot<C extends PhoneCheers = Cheers> {
 	room: RoomView;
 	me: MeView;
 	people: Person[];
@@ -269,10 +276,13 @@ export interface RoomSnapshot {
 	now: Now | null;
 	/** Every song referenced above, and only those. */
 	songs: Song[];
-	cheers: Cheers;
+	cheers: C;
 	tv: { status: TvStatus };
 	recap: RecapTotals;
 }
+
+/** The room a phone is sent (#4308). */
+export type PhoneRoom = RoomSnapshot<PhoneCheers>;
 
 export type Delta =
 	| { type: 'turn.upsert'; turn: Turn }
@@ -282,7 +292,7 @@ export type Delta =
 	| { type: 'person.remove'; id: string }
 	| { type: 'song.upsert'; song: Song }
 	| { type: 'playback'; now: Now | null }
-	| ({ type: 'cheers' } & Cheers)
+	| ({ type: 'cheers' } & PhoneCheers)
 	| { type: 'room.patch'; patch: Partial<RoomView> }
 	| { type: 'me.patch'; patch: Partial<MeView> }
 	| { type: 'tv.status'; status: TvStatus }

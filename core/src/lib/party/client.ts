@@ -4,7 +4,7 @@
 // The contract's own files, not its barrel: the TV loads this client, and the barrel brings every schema (tv-bundle).
 import { LEFT_CLOSE_CODE, TV_REMOVED_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract/core/events';
 import { ADMIN_REFUSED_CLOSE_CODE } from '$lib/contract/socket';
-import type { AdminDelta, AdminSnapshot, RoomSnapshot, TvSnapshot } from '$lib/contract/state';
+import type { AdminDelta, AdminSnapshot, PhoneRoom, TvSnapshot } from '$lib/contract/state';
 import type { Connection, PartyStore } from './store.svelte';
 import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
 import { phoneZone } from '../phone-zone';
@@ -393,7 +393,7 @@ export class PartyClient {
 		if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applySnapshot(f.room as AdminSnapshot);
 		else if (this.#o.role === 'phone') {
 			this.#party.starting = false;
-			const room = f.room as RoomSnapshot;
+			const room = f.room as PhoneRoom;
 			// Another person's room (a join, another tab's session): the turns that were yours are not any more.
 			if (room.me?.singerId !== this.#party.me?.singerId) this.#mine.clear();
 			else this.#rememberMine();

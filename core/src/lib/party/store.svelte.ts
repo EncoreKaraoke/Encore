@@ -11,7 +11,7 @@ import type {
 	PersonId,
 	PersonView,
 	RecapTotals,
-	RoomSnapshot,
+	PhoneRoom,
 	RoomView,
 	Song,
 	SongId,
@@ -23,8 +23,8 @@ import type {
 
 import { patch, same } from './patch';
 
-type Cheers = RoomSnapshot['cheers'];
-type TvStatus = RoomSnapshot['tv']['status'];
+type Cheers = PhoneRoom['cheers'];
+type TvStatus = PhoneRoom['tv']['status'];
 
 /** `left`, `removed`, `full` and `expired` are terminal: the server closed the socket on purpose and nothing redials
  *  (#2265). `expired` is the admin channel's 4401 (D-45). */
@@ -76,7 +76,7 @@ export class PartyStore {
 	#unused = new Set<SongId>();
 	/* eslint-enable svelte/prefer-svelte-reactivity */
 
-	applySnapshot(s: RoomSnapshot) {
+	applySnapshot(s: PhoneRoom) {
 		this.snapshots++;
 		if (this.room) patch(this.room, s.room, true);
 		else this.room = s.room;

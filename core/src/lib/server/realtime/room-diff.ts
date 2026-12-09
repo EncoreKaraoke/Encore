@@ -2,7 +2,7 @@
 // broadcast point today's events leave from, and applying them to the previous snapshot gives the next one
 // (tests/unit/server/realtime/room-diff.test.ts). Relative imports only: server.ts reaches this.
 
-import type { Delta, Now, RoomSnapshot } from '../../contract/state';
+import type { Delta, Now, PhoneCheers, PhoneRoom } from '../../contract/state';
 import { drifted } from './playhead-jump';
 
 /** Equal as JSON reads them, without building either string: stringifying both sides of every row for every socket
@@ -38,7 +38,7 @@ function byId<T>(rows: readonly T[], id: (r: T) => string): Map<string, T> {
 }
 
 /** Rows a reader needs before the rows that name them: songs and people, then turns, then the order and stage. */
-export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
+export function diffSnapshots(prev: PhoneRoom, next: PhoneRoom): Delta[] {
 	const d: Delta[] = [];
 
 	const songsWere = byId(prev.songs, (s) => s.id);
@@ -55,7 +55,7 @@ export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
 	for (const turn of next.turns) if (!same(turnsWere.get(turn.id), turn)) d.push({ type: 'turn.upsert', turn });
 	for (const id of turnsWere.keys()) if (!turnsNow.has(id)) d.push({ type: 'turn.remove', id });
 	// A stepped-out turn (D-37) keeps its row in `turns` but is not in the line.
-	const lineOf = (s: RoomSnapshot) => s.turns.filter((t) => !t.out).map((t) => t.id);
+	const lineOf = (s: PhoneRoom) => s.turns.filter((t) => !t.out).map((t) => t.id);
 	const order = lineOf(next);
 	const orderWas = lineOf(prev);
 	if (!same(orderWas, order)) d.push({ type: 'line.order', ids: order });
@@ -97,8 +97,14 @@ function changed<T extends object>(prev: T, next: T): Partial<T> | null {
 }
 
 /** A room-wide delta as one viewer reads it: only `Turn.mine` differs between viewers once nothing is hidden. */
+/** A phone's copy of the cheers (#4308): each burst's `kind` and `at`; only the TV's lane (T-04) names who. */
+export function phoneCheers(c: PhoneCheers): PhoneCheers {
+	return { ...c, recent: c.recent.map(({ kind, at }) => ({ kind, at })) };
+}
+
 export function deltasFor(d: readonly Delta[], viewer: string | undefined): Delta[] {
 	return d.map((x) => {
+		if (x.type === 'cheers') return { type: 'cheers', ...phoneCheers(x) };
 		if (x.type !== 'turn.upsert') return x;
 		const mine = x.turn.singer.singerId === viewer;
 		return x.turn.mine === mine ? x : { ...x, turn: { ...x.turn, mine } };

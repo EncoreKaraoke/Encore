@@ -70,7 +70,8 @@ function recordCheers(page: Page): Set<string> {
 			if (typeof payload !== 'string') return;
 			const f = JSON.parse(payload);
 			if (f.t === 'snapshot') add(f.room?.cheers);
-			if (f.t === 'delta') for (const d of f.d as Delta[]) if (d.type === 'cheers') add(d);
+			// The TV's channel: its `cheers` name who (#4308).
+			if (f.t === 'delta') for (const d of f.d as Delta[]) if (d.type === 'cheers') add(d as Cheers);
 		})
 	);
 	return told;

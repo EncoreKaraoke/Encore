@@ -3,7 +3,7 @@
 
 import type { ServerWebSocket } from 'bun';
 import type { TvShow } from '../../contract';
-import type { RoomSnapshot, TvSnapshot } from '../../contract/state';
+import type { PhoneRoom, TvSnapshot } from '../../contract/state';
 import type { PersonRef } from '../../contract/roles';
 import type { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { SnapshotPacer } from '../realtime/ring';
@@ -60,7 +60,7 @@ export type SocketData = {
 	/** Paces this socket's snapshots (`hello`, `resync`). */
 	pacer?: SnapshotPacer;
 	/** The room as this socket last had it: each broadcast is sent as the deltas from it. None before its snapshot. */
-	view?: RoomSnapshot;
+	view?: PhoneRoom;
 	/** A TV's screen as it last had it: its broadcasts are the `tv.*` deltas from this (D-21). */
 	tv?: TvSnapshot;
 	/** D-37: this phone said in its `hello` that it shows the turn moment's Start; a TV, that it shows T-03. */

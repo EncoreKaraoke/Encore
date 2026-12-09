@@ -5,7 +5,7 @@ import type { Server } from 'bun';
 import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
-import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
+import type { Cheers, Delta, JobType as StepJob, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
@@ -30,7 +30,7 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 import { createPlayback } from '../realtime/playback-cmd';
 import { reconcileOnReady, resumeWait } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
-import { deltasFor, diffSnapshots } from '../realtime/room-diff';
+import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
 import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
 import { visualKey } from '../media/paths';
@@ -126,7 +126,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 	const send = (ws: Ws, f: ServerFrame) => ws.send(JSON.stringify(f));
 	/** A TV's or a phone's snapshot, with the build core serves now, so a page on an older one moves at a quiet moment (#4133). */
-	const sendSnapshot = (ws: Ws, epoch: string, rev: number, room: RoomSnapshot | TvSnapshot) =>
+	const sendSnapshot = (ws: Ws, epoch: string, rev: number, room: PhoneRoom | TvSnapshot) =>
 		send(ws, { t: 'snapshot', epoch, rev, room, ...(servedBuild.version && { build: servedBuild.version }) });
 
 	// D-26: the song on stage's beat, read once per song; it goes out with the next broadcast once it is in.
@@ -199,6 +199,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
 		return buildRoomSnapshot(seen, state.playback, { ...shared, viewer });
 	}
+	/** The room a phone is sent: its cheers name no one (#4308). A TV's keeps each burst's `by` for T-04's lane. */
+	const asPhone = (room: RoomSnapshot): PhoneRoom => ({ ...room, cheers: phoneCheers(room.cheers) });
 
 	// The song on now's reactions (D-06). One tally for the room: a second tab of the same person adds nothing.
 	const cheers = createCheers(() => app.now());
@@ -325,7 +327,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const sync = syncEvent(state, deps);
 		const room = viewOf(ws.data.singerId, sync);
 		ws.data.frames?.clear();
-		ws.data.view = room;
+		ws.data.view = ws.data.role === 'tv' ? room : asPhone(room);
 		// A TV is sent the D-21 TvSnapshot, built with no viewer (#2320): a TV socket carries no singer.
 		if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
 		// D-32: once the fixture door has loaded a room, a TV that asks again (its hello, a resync after the real room's
@@ -340,10 +342,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// room's next delta (the maker verdict 10 s after boot) does not take it off the fixture. Only a fixture build
 		// loads one, so everywhere else `fixture` stays null and a resync is sent the real room.
 		if (fixture && ws.isSubscribed(broadcastTopicFor(app.activeRoomId))) {
-			sendSnapshot(ws, fixture.epoch, fixture.rev, fixture.room);
+			sendSnapshot(ws, fixture.epoch, fixture.rev, asPhone(fixture.room));
 			return;
 		}
-		sendSnapshot(ws, ring.epoch, ring.rev, ws.data.tv ?? room);
+		sendSnapshot(ws, ring.epoch, ring.rev, ws.data.tv ?? ws.data.view);
 	}
 
 	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
@@ -486,7 +488,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const ws of roomSockets)
 			if (ws.isSubscribed(topic))
-				sendSnapshot(ws, epoch, rev, ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : room);
+				sendSnapshot(ws, epoch, rev, ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : asPhone(room));
 	};
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.
@@ -572,6 +574,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		else if (state.playback.currentEntryId !== youUpSent) youUpSent = null;
 		const upTo = new Set(upTurn ? [upTurn.singerId, ...(upTurn.partnerId ? [upTurn.partnerId] : [])] : []);
 		const cheersOnly = cheered && !upTurn && removing.size === 0 && roomWide.every((x) => x.type === 'cheers');
+		// #4308: the phones' copy of a reaction's row, made once.
+		const phoneWide = cheersOnly ? deltasFor(roomWide, undefined) : roomWide;
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
 			// A socket with no viewer sees the TV's room, built once above.
@@ -581,7 +585,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					: cheersOnly && (quick || !ws.data.tv)
 						? { ...ws.data.view, cheers: nextTv.cheers }
 						: viewOf(ws.data.singerId, sync!, facts!);
-			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? roomWide : diffSnapshots(ws.data.view, next);
+			const seen = ws.data.tv ? next : asPhone(next);
+			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? phoneWide : diffSnapshots(ws.data.view, seen);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
 			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.
 			const removed = ws.data.shutOut?.status === 'removed';
@@ -590,7 +595,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				: youUp
 					? [...diff, { type: 'turn.you-up', turnId: upTurn.id }]
 					: diff;
-			ws.data.view = next;
+			ws.data.view = seen;
 			const by = ws.data.singerId ? removing.get(ws.data.singerId) : undefined;
 			if (by) {
 				// What was waiting is from before the removal; the removal's own frame leads with it, and goes now.
@@ -692,7 +697,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	/** The missed revs, one frame each, as this viewer reads them; the last also carries this socket's `me`. */
 	function replayTo(ws: Ws, missed: { rev: number; d: Delta[] }[], deps: HubDeps): void {
-		const now = viewOf(ws.data.singerId, syncEvent(state, deps));
+		const now = asPhone(viewOf(ws.data.singerId, syncEvent(state, deps)));
 		missed.forEach((entry, i) => {
 			const d = deltasFor(entry.d, ws.data.singerId);
 			if (i === missed.length - 1) {
@@ -830,8 +835,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv')) snapshotTo(ws, deps);
 						else if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
 						if (answer.kind === 'none') {
-							ws.data.view = viewOf(ws.data.singerId, syncEvent(state, deps));
-							if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, ws.data.view);
+							const room = viewOf(ws.data.singerId, syncEvent(state, deps));
+							ws.data.view = ws.data.role === 'tv' ? room : asPhone(room);
+							if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
 						}
 					});
 					break;

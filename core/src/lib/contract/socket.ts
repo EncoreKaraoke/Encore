@@ -5,7 +5,7 @@ import type { ErrorCode } from './errors';
 import type { NoticeWireKey } from './notices';
 import { parseRoomOp, type RoomOp, type UndoToken } from './ops';
 import type { HostAnswer, AskTarget, PersonRef } from './roles';
-import type { AdminDelta, AdminSnapshot, Delta, Phase, RoomSnapshot, TvReload, TvSnapshot } from './state';
+import type { AdminDelta, AdminSnapshot, Delta, Phase, PhoneRoom, TvReload, TvSnapshot } from './state';
 
 export type OpId = string;
 
@@ -57,7 +57,7 @@ export type RoomEvent =
 export type ServerFrame =
 	/** `build` (#4133): SvelteKit's build version of the client core serves now, on a TV's and a phone's snapshot. A
 	 *  page on another build moves to this one at its next quiet moment. Absent with no build (tests, pre-build). */
-	| { t: 'snapshot'; epoch: string; rev: number; room: RoomSnapshot | TvSnapshot | AdminSnapshot; build?: string }
+	| { t: 'snapshot'; epoch: string; rev: number; room: PhoneRoom | TvSnapshot | AdminSnapshot; build?: string }
 	| { t: 'delta'; epoch: string; from: number; rev: number; d: Delta[] }
 	| { t: 'event'; e: RoomEvent }
 	| { t: 'ack'; opId: OpId; rev: number; undo?: UndoToken }

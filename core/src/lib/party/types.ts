@@ -25,6 +25,7 @@ export type {
 	RoomEvent,
 	RoomNotice,
 	RoomOp,
+	PhoneRoom,
 	RoomSnapshot,
 	RoomView,
 	Screen,
