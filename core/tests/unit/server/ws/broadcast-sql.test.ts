@@ -30,11 +30,14 @@ const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 
 let server: Server<SocketData>;
+let room: ReturnType<typeof createRoomChannel>;
 const clients: WebSocket[] = [];
+/** Each phone's socket on the server, by its singer. */
+const sockets = new Map<string, Ws>();
 
 beforeAll(async () => {
 	const app = getApp();
-	const room = createRoomChannel(app, createTvChannel(app));
+	room = createRoomChannel(app, createTvChannel(app));
 	const singers = ([1, 2, 3] as const).map((slot) => app.singers.create(`P${slot}`, slot, app.now(), app.activeRoomId));
 	server = Bun.serve<SocketData>({
 		port: 0,
@@ -51,6 +54,7 @@ beforeAll(async () => {
 		},
 		websocket: {
 			open(ws: Ws) {
+				sockets.set(ws.data.singerId!, ws);
 				room.open(ws);
 				room.join(ws);
 				room.present(ws);
@@ -137,6 +141,37 @@ test('a broadcast the room channel starts itself, not a hub publish, reads them 
 		for (const [sql, n] of [...seen].sort((x, y) => y[1] - x[1])) console.log(n, sql.slice(0, 140));
 	for (const table of ['room_settings', 'global_settings', 'model_profile', 'rooms'])
 		expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 1 });
+});
+
+test("a reaction's broadcast, which no publish or roomChanged scopes, reads the room's rows once in its own", () => {
+	const app = getApp();
+	// Bo cheers Ana's song, on stage since the first test. The react op reads the room's settings once itself, outside
+	// the broadcast; everything the broadcast builds reads each row once more.
+	const [, b] = app.singers.listPublic(app.activeRoomId);
+	const ws = sockets.get(b.id)!;
+	const sent: string[] = [];
+	const send = ws.send.bind(ws);
+	ws.send = ((data: string) => (sent.push(String(data)), send(data))) as typeof ws.send;
+	let seen: Map<string, number>;
+	try {
+		seen = statementsOf(() =>
+			room.envelope(
+				ws,
+				{ t: 'cmd', opId: 'op-cheer', op: { op: 'react', turnId: 'q1', kind: 'clap' } },
+				room.depsFor(ws)
+			)
+		);
+	} finally {
+		ws.send = send;
+	}
+	expect(sent.some((s) => s.includes('"ack"') && s.includes('op-cheer'))).toBe(true);
+	for (const [table, reads] of [
+		['room_settings', 2],
+		['global_settings', 1],
+		['model_profile', 1],
+		['rooms', 1]
+	] as const)
+		expect({ table, reads: on(seen, table) }).toEqual({ table, reads });
 });
 
 test("a phone's arrival, which refreshes who is here, reads the room's settings and its rooms row once each", () => {
