@@ -62,12 +62,12 @@ for (const scale of TV_SCALES)
 		world,
 		browser
 	}) => {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd', overrides: BOARD, scale });
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', overrides: BOARD, scale });
 		try {
 			await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
+			if (process.env.SHOT_DIR) await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t13-crowd-${scale}.png` });
 			const plate = await rect(tv.page, '.join [data-size="tv-mid"]');
 			expect(Math.abs(plate.w - 120)).toBeLessThanOrEqual(1);
-			if (process.env.SHOT_DIR) await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t13-crowd-${scale}.png` });
 		} finally {
 			await tv.close();
 		}

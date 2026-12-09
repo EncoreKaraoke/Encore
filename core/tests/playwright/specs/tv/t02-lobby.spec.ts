@@ -169,12 +169,13 @@ for (const scale of TV_SCALES)
 		world,
 		browser
 	}) => {
-		const { ctx, page } = await open(browser, world.baseURL, 'state=T-02/notice', scale);
+		const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/notice', scale);
 		try {
 			const row = page.locator('[data-whos-here] [data-region="notice"]');
 			await expect(page.locator('[data-host-slot]')).toContainText('Alex');
 			// "Alex is the host" beside the chip's "Alex is host" said it twice; the lock is news, so it holds the row.
 			await expect(row).toBeVisible();
+			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-notice-${scale}.png` });
 			await expect(row).not.toContainText('is the host');
 			const boxes = await row.evaluate((r) =>
 				[...r.children].map((c) => {
@@ -188,7 +189,6 @@ for (const scale of TV_SCALES)
 					const over = a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
 					expect(over, `notice parts ${i} and ${j} overlap`).toBe(false);
 				}
-			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-notice-${scale}.png` });
 		} finally {
 			await ctx.close();
 		}
