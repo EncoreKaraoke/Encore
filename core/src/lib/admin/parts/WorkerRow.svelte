@@ -68,6 +68,7 @@
 			{/if}
 		</span>
 		<span class="end">
+			{#if worker.outdated}<Tag variant="warn" label={w.badge.outdated} />{/if}
 			{#if differs > 0}<Tag variant="info" label={w.badge.changed(differs)} />{/if}
 			<span class="chev" aria-hidden="true"><Back /></span>
 		</span>

@@ -39,6 +39,9 @@ services:
     build:
       context: .. # the repo root: core.Dockerfile copies from core/
       dockerfile: docker/core.Dockerfile
+      args:
+        # The build's version (#4134): `dev.sh compose` sets it from `git describe --tags`.
+        ENCORE_VERSION: ${ENCORE_VERSION:-dev}
     ports:
       # Every interface by default, so phones on the Wi-Fi can join; ENCORE_BIND=127.0.0.1 is loopback only (#1072).
       - "${ENCORE_BIND:-0.0.0.0}:3000:3000"
@@ -136,6 +139,7 @@ services:
       args:
         # Which torch index, and so which accelerator. Overridden to `cu128` by the CUDA compose override.
         TORCH_EXTRA: ${ENCORE_TORCH_EXTRA:-cpu}
+        ENCORE_VERSION: ${ENCORE_VERSION:-dev}
     profiles: ["stems"]
     environment:
       # `/ws?role=worker` — the path AND the role param are both required: core routes every socket

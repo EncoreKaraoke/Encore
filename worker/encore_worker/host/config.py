@@ -10,10 +10,12 @@ See docs/arch/05-worker.md §9.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import os
 import re
 import secrets
+import subprocess
 import unicodedata
 import uuid
 from collections.abc import Mapping
@@ -35,6 +37,38 @@ def clean_token(raw: str) -> str:
     """Core's `cleanToken` (secret-text.ts): drop control and format characters (U+200B, a BOM), then strip.
     The two agree while Python's and Bun's Unicode tables do; a newer table may class a code point apart."""
     return "".join(c for c in raw if unicodedata.category(c) not in ("Cc", "Cf")).strip()
+
+
+_VERSION = re.compile(r"[\w.+-]{1,64}")
+
+
+@functools.cache
+def _described() -> str | None:
+    """`git describe` of the checkout this package runs from, or None outside one (an image).
+
+    Release tags only: the repo keeps working tags too (`bench-data-v1`), which name no release. Core's
+    `release-version.ts` describes the same way.
+    """
+    try:
+        done = subprocess.run(
+            ["git", "describe", "--tags", "--always", "--match", "v[0-9]*"],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    got = done.stdout.strip()
+    return got if done.returncode == 0 and _VERSION.fullmatch(got) else None
+
+
+def release_version(src: Mapping[str, str]) -> str:
+    """This build's version (#4134), read as core reads its own: `ENCORE_VERSION`, which the image stamps
+    from its build arg, else the checkout's `git describe`, else `dev`."""
+    stamped = src.get("ENCORE_VERSION", "").strip()
+    return stamped if _VERSION.fullmatch(stamped) else _described() or "dev"
 
 
 #: Progress emitted this often while a long step runs. Must stay well under the core's 30 s progress lease,
@@ -120,7 +154,7 @@ class Config:
     worker_id: str = "worker-1"
     #: True when nobody set ENCORE_WORKER_ID, so the boot takes the saved id (`with_saved_worker_id`).
     auto_worker_id: bool = False
-    version: str = "0.1.0"
+    version: str = "dev"
     #: How many jobs at once, which also sizes the emission cache (`adapters.ml._emission_cache_size`). Unset,
     #: `hardware.resolve_profile` picks it at boot.
     concurrency: int = 1
@@ -271,7 +305,7 @@ class Config:
             # Unset, the boot reads the saved id: parsing writes no file.
             worker_id=worker_id or "worker-1",
             auto_worker_id=worker_id is None,
-            version=text("ENCORE_WORKER_VERSION", "0.1.0"),
+            version=optional("ENCORE_WORKER_VERSION") or release_version(src),
             concurrency=concurrency or 1,
             auto_concurrency=not concurrency,
             threads=_positive_int(src, "ENCORE_THREADS", 0) or None,

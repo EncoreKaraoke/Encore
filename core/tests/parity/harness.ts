@@ -365,9 +365,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-09': CRATE_TILE_COUNT,
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
-	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.
-	// The door's title is the row's label too ("The box's admin"). The door says each thing once (#4121): its lock card
-	// is "For Ruth" with no "It needs the admin key." line, and its help asks for the admin link (#4130).
+	// (`git describe`, #4134), not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps
+	// its row. The door's title is the row's label too ("The box's admin"). The door says each thing once (#4121): its
+	// lock card is "For Ruth" with no "It needs the admin key." line, and its help asks for the admin link (#4130).
 	'G-36': {
 		proto: ['details.detr:first-child .tx > b', 'a.setr[data-go="admin"] .tx > b', '.sheet .sh h2'],
 		app: [
@@ -522,11 +522,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09),
 	// so it drops it and wraps the same. And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
-	// box's clock (A-23's).
+	// box's clock (A-23's). The Machine facts' Core version row (#4134) is the app's alone, so it leaves the app's layout.
 	'A-08': {
 		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b', ...ADMIN_WHO],
 		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b', ...ADMIN_WHO],
 		protoDrop: [QS_READOUT],
+		appDrop: ['[data-row="core-version"]'],
 		protoCopy: [
 			...NO_HOST('.phead > p', true),
 			// A model is named as the worker catalogue names it (separators.ts), as A-09's.

@@ -12,6 +12,11 @@ from typing import Any, ClassVar, Final, NoReturn
 
 from encore_worker.protocol.vocabulary import Stage
 
+#: The wire's revision, sent in `Hello` (#4134). Bump it with any change an older peer must be told apart
+#: by, such as #3980's per-assignment lease. Core's `PROTOCOL` (`contract/core/events.ts`) must match: a
+#: parity test holds the two equal.
+PROTOCOL: Final = 1
+
 # ── worker -> core ────────────────────────────────────────────────────────────────────────────────
 HELLO: Final = "worker:hello"
 HEARTBEAT: Final = "worker:heartbeat"
@@ -124,6 +129,8 @@ class Hello:
     #: Slots per lane, `{"fetch": 1, "compute": N}` (#1176): a download gets its own slot instead of waiting
     #: behind a separation. An older core ignores it and counts `concurrency` alone.
     lanes: dict[str, int] | None = None
+    #: The wire revision this worker speaks; core warns the host about one older than its own.
+    protocol: int = PROTOCOL
 
     def to_wire(self) -> dict[str, object]:
         return _wire(
@@ -132,6 +139,7 @@ class Hello:
             capabilities=list(self.capabilities),
             concurrency=self.concurrency,
             version=self.version,
+            protocol=self.protocol,
             backend=self.backend,
             device=self.device,
             threads=self.threads,

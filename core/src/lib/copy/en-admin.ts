@@ -889,7 +889,7 @@ export const t = keepDots({
 			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
 			jobOff: (job: string) => `${job} off`,
 			jobWhenBack: (job: string) => `${job} · when it's back`,
-			badge: { changed: (n: number) => `${n} changed from default` }
+			badge: { changed: (n: number) => `${n} changed from default`, outdated: 'Needs an update' }
 		},
 		// A-19 Rooms (screens/admin/INDEX.md, ENC-ADMM-519).
 		rooms: {
@@ -1228,6 +1228,8 @@ export const t = keepDots({
 			resetAll: (n: number) => `Reset ${n} to default`,
 			forget: 'Forget this worker',
 			offline: (time: string, ago: string) => `Offline since ${time} (${ago})`,
+			// #4134: it still runs jobs; core never turns an older worker away.
+			outdated: 'Older than core. Update it.',
 			notFoundTitle: 'Worker',
 			notFound: 'Not connected or saved',
 			backToWorkers: 'Back to Workers',
@@ -1238,6 +1240,7 @@ export const t = keepDots({
 				cpu: 'CPU',
 				mem: 'Memory',
 				version: 'Worker version',
+				coreVersion: 'Core version',
 				runsIn: 'Runs in',
 				docker: 'Docker',
 				podman: 'Podman',

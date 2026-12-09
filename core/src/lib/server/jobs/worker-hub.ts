@@ -17,14 +17,15 @@ import type {
 	WorkerConfig,
 	WorkerProfile
 } from '../../contract';
-import { capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
+import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
+import { releaseVersion } from '../release-version';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
 import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptFacts, AttemptLedger } from './attempts';
-import { WorkerRegistry, laneOf, workerLanes, type WorkerSession } from './registry';
+import { WorkerRegistry, isOlder, laneOf, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX, type SavedWorkers } from './saved-workers';
 import {
 	planAssignments,
@@ -127,8 +128,11 @@ function reportedLyricsRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }
 }
 
 /** Why a job ends when every worker that could run it refused it as an unknown action. */
-const unknownToFleet = (jobType: string) =>
-	`this worker does not know '${jobType}' jobs yet — update the worker to the same version as core`;
+const UPDATE_WORKER = 'update the worker to the same version as core';
+const unknownToFleet = (jobType: string) => `this worker does not know '${jobType}' jobs yet — ${UPDATE_WORKER}`;
+
+/** The wire revision a hello names: 0 for a worker that predates the field, or sends no whole number. */
+const helloProtocol = (p: unknown): number => (typeof p === 'number' && Number.isInteger(p) && p >= 0 ? p : 0);
 
 export type ToWorker = (workerId: string, cmd: WorkerCommand) => void;
 
@@ -504,6 +508,8 @@ export class WorkerHub {
 	/** Completions whose instrumental is being probed: the worker has already let them go, so a heartbeat without
 	 *  them is not a lost job. */
 	#verifying = new Set<string>();
+	/** Workers already logged as speaking an older protocol, so a reconnecting one is not logged again. */
+	#warnedOlder = new Set<string>();
 	/** "Test this worker" (D-15 B8): its frames are taken before any handler here, so a test never touches a job row. */
 	readonly tests: WorkerTests;
 	constructor(deps: WorkerHubDeps) {
@@ -940,7 +946,8 @@ export class WorkerHub {
 			msg.host,
 			workerProfile(msg),
 			workerNotes(msg.warnings),
-			lanes
+			lanes,
+			helloProtocol(msg.protocol)
 		);
 		// A reconnect mid-job: the fresh count gives back the slots of jobs core still has on this worker, and the
 		// dispatch below runs before the worker's first heartbeat can say so (#4166). That heartbeat sets the real
@@ -950,6 +957,13 @@ export class WorkerHub {
 		// Its "unknown action" refusals are forgotten: it may have been updated since (#4167). One still too old
 		// refuses again, and is added back.
 		for (const refusers of this.#unknownTo.values()) refusers.delete(msg.workerId);
+		// An older worker is told apart, never refused (#4134): A-07 shows it, and this line says so once per worker.
+		if (isOlder(session) && !this.#warnedOlder.has(msg.workerId)) {
+			this.#warnedOlder.add(msg.workerId);
+			console.warn(
+				`[hub] worker ${msg.workerId} speaks protocol ${session.protocol ?? 0}, older than core's ${PROTOCOL} (core ${releaseVersion()}): ${UPDATE_WORKER}`
+			);
+		}
 		// The saved row is A-07's record, not routing: a write that fails must not cost the worker its handshake.
 		try {
 			if (this.#d.savedWorkers?.seen(session, this.#d.now()) === false)

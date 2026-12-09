@@ -14,6 +14,10 @@ RUN bun install --frozen-lockfile
 # copy sources + build the SvelteKit app (svelte-adapter-bun -> build/). core/ ALONE: docs, dev.sh and
 # the worker are not part of this image, and .dockerignore already drops node_modules/build/.svelte-kit.
 COPY core/ .
+# The build's version (#4134), for the client bundle; the image has no .git to describe, so `dev.sh compose` passes
+# `git describe --tags`. The runtime stage declares it again for the server.
+ARG ENCORE_VERSION=dev
+ENV ENCORE_VERSION=${ENCORE_VERSION}
 RUN bun --bun run build
 
 FROM oven/bun:1.4.3-debian AS runtime
@@ -41,12 +45,15 @@ COPY --from=build /app/server.ts ./server.ts
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/src ./src
 
+ARG ENCORE_VERSION=dev
+
 ENV PORT=3000 \
 	HOST=0.0.0.0 \
 	DATA_DIR=/app/data \
 	MEDIA_DIR=/app/media \
 	MEDIA_STORE=local \
-	ENCORE_IMAGE=core
+	ENCORE_IMAGE=core \
+	ENCORE_VERSION=${ENCORE_VERSION}
 EXPOSE 3000
 
 # Run as the non-root `bun` user shipped by the base image: the app never needs root. Own the writable

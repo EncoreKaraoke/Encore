@@ -19,6 +19,7 @@
 			"compute": 2,
 			"fetch": 1
 		},
+		"protocol": 1,
 		"threads": 8,
 		"type": "worker:hello",
 		"vadThreads": 2,

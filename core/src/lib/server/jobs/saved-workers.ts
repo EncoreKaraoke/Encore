@@ -12,7 +12,7 @@ import {
 	type WorkerHost,
 	type WorkerProfile
 } from '../../contract';
-import type { WorkerSession } from './registry';
+import { isOlder, type WorkerSession } from './registry';
 import { requiredCapability } from './dispatch';
 
 /** What a hello leaves in `workers.last_hello`: named fields only, so no hostname can ride in (DL-OWN-09). */
@@ -154,6 +154,7 @@ export function workerView(
 		does: workerDoes(caps, storedSettings(row.settings).off, settings),
 		differs: overrideCount(storedSettings(row.settings).overrides),
 		version: session?.version ?? hello.version,
+		...(session && isOlder(session) ? { outdated: true as const } : {}),
 		...(session?.catalogue ? { catalogue: session.catalogue } : {}),
 		...(session?.profile ? { profile: session.profile } : {})
 	};

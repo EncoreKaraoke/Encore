@@ -282,7 +282,8 @@ const expectState: Record<(typeof ADMIN_STATES)[number], (s: InstanceType<typeof
 		expect(s.connection).toBe('expired');
 		expect(Date.parse(s.session!.until)).toBeLessThan(Date.now());
 	},
-	nolog: (s) => expect(s.needsYou.map((i) => i.id)).toEqual(['worker-offline-old-mini'])
+	nolog: (s) => expect(s.needsYou.map((i) => i.id)).toEqual(['worker-offline-old-mini']),
+	outdated: (s) => expect(s.workers.get('kitchen-laptop')!.outdated).toBe(true)
 };
 
 test('00-shell §7 (GAP-A10): each `?state=` name loads its fixture, dials nothing, and the fixture door accepts it', async () => {

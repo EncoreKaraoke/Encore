@@ -115,6 +115,10 @@ if [ "${1:-}" = "compose" ]; then
 		fi
 	fi
 	if [ "$gpu" = cuda ]; then compose_files+=(-f "$ROOT/docker/compose.cuda.yaml"); fi
+	# The images' build arg (#4134): they have no .git, so the version is described here, from release tags only
+	# (core's release-version.ts). A set one wins.
+	ENCORE_VERSION="${ENCORE_VERSION:-$(git -C "$ROOT" describe --tags --always --match 'v[0-9]*' 2>/dev/null || echo dev)}"
+	export ENCORE_VERSION
 	echo "dev.sh compose: $gpu worker image ($why; --cuda or ENCORE_TORCH_EXTRA=cu128 forces CUDA, =cpu opts out)" >&2
 	# `--stems` is sugar for the worker's compose profile. Spelled here rather than left to the caller
 	# because the two worker profiles must never run together: they advertise overlapping capabilities, so

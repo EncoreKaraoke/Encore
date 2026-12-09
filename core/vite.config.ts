@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 import { chunkEntries, chunkUrlPlugin } from './config/chunk-url-plugin';
 import { devRefusalsPlugin } from './config/dev-refusals';
 import { entryExtensionPlugin, tvIconsPlugin, tvSharedGroup } from './config/tv-chunks';
-import pkg from './package.json' with { type: 'json' };
+import { releaseVersion } from './src/lib/server/release-version';
 
 // Encore core — SvelteKit on Bun. `svelte-adapter-bun` is the one non-first-party seam
 // (docs/ARCHITECTURE.md); if it proves rough, swap to @sveltejs/adapter-node under the Bun runtime.
@@ -29,13 +29,13 @@ export default defineConfig(({ command, isSsrBuild }) => ({
 	// The dev fixture door (D-32) is compiled in only here; CI checks the default build carries no `/api/dev/`.
 	// The TV client's own fixture branches (TvApp's `?state=` hold and `?drift=`, stageAudio's `encStageAudio`) ride
 	// on that, unless ENCORE_TV_FIXTURES=0 leaves them out: the door stays on, and the TV bundle is the one a TV loads
-	// (#3785, the `tv` project's release run). The app's version (G-36's Version row) is package.json's.
+	// (#3785, the `tv` project's release run). The app's version (G-36's Version row) is the build's (#4134).
 	define: {
 		__ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1'),
 		__ENCORE_TV_FIXTURES__: JSON.stringify(
 			command === 'serve' || (process.env.ENCORE_FIXTURES === '1' && process.env.ENCORE_TV_FIXTURES !== '0')
 		),
-		__APP_VERSION__: JSON.stringify(pkg.version)
+		__APP_VERSION__: JSON.stringify(releaseVersion())
 	},
 	// Chrome 111 is the Android TV WebView floor (DS-04); newer CSS such as nesting is lowered at build (DS-15).
 	css: {

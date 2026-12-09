@@ -1,7 +1,15 @@
 // In-memory only, rebuilt from worker reconnects, never persisted. A dropped worker's in-flight
 // jobs are reclaimed by the reaper via lease expiry, not by anything in this file.
 
-import type { JobType, SeparatorOffer, WorkerCatalogue, WorkerHost, WorkerNote, WorkerProfile } from '../../contract';
+import {
+	PROTOCOL,
+	type JobType,
+	type SeparatorOffer,
+	type WorkerCatalogue,
+	type WorkerHost,
+	type WorkerNote,
+	type WorkerProfile
+} from '../../contract';
 
 /** A worker's slots split by what the work needs (#1176): a download is network and ffmpeg, so it gets its
  *  own slot instead of waiting behind a separation. Every non-fetch job is compute. */
@@ -29,6 +37,9 @@ export interface WorkerSession {
 	capabilities: string[]; // capability tokens (superset of JobType, e.g. 'stems:roformer')
 	concurrency: number; // max simultaneous jobs this worker accepts
 	version: string;
+	/** The wire revision its hello named (`PROTOCOL`), 0 for a worker that predates the field. `hello` always sets
+	 *  it; a session built without one counts as current (`isOlder`). */
+	protocol?: number;
 	slotsFree: number; // concurrency minus jobs currently assigned/running to it
 	lastSeen: number; // epoch ms of the last hello/heartbeat (liveness)
 	/** Host info reported at handshake; optional since older workers send none. Lets a reader tell a slow GPU stems run from a shared-core one. */
@@ -55,6 +66,11 @@ export interface WorkerSession {
 	lanesFree?: Lanes;
 }
 
+/** Whether it speaks an older wire revision than core's (#4134): told apart and shown, never refused. */
+export function isOlder(w: Pick<WorkerSession, 'protocol'>): boolean {
+	return (w.protocol ?? PROTOCOL) < PROTOCOL;
+}
+
 /** Free slots for a `lane` job: the lane's own count on a laned worker, the single count otherwise. */
 export function freeFor(w: Pick<WorkerSession, 'slotsFree' | 'lanesFree'>, lane: Lane): number {
 	return w.lanesFree ? w.lanesFree[lane] : w.slotsFree;
@@ -73,13 +89,15 @@ export class WorkerRegistry {
 		host?: WorkerHost,
 		profile?: WorkerProfile,
 		warnings: WorkerNote[] = [],
-		lanes?: Lanes
+		lanes?: Lanes,
+		protocol: number = PROTOCOL
 	): WorkerSession {
 		const session: WorkerSession = {
 			workerId,
 			capabilities: [...capabilities],
 			concurrency,
 			version,
+			protocol,
 			slotsFree: lanes ? lanes.fetch + lanes.compute : concurrency,
 			lastSeen: now,
 			...(host ? { host } : {}),
