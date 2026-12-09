@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { t } from '$lib/copy/en-admin';
 import { t as shared } from '$lib/copy';
+import { splitDots } from '$lib/copy/sep';
 
 const r = t.admin.rules;
 
@@ -24,9 +25,13 @@ for (const [name, viewport] of [
 		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 		// A save that adds to it, the phone cap's number, is the enc toast.
 		await page.getByRole('group', { name: r.rooms.label }).getByRole('button', { name: r.more }).click();
-		const shown = page.locator('[data-sonner-toast]').filter({ hasText: r.toast.cap(21) });
+		// The toast's line is a DotLine (DL-BLD-78, #4111): each item its own box and each dot a `::before` with empty
+		// alt text, so the text has no dot between the items: match them one by one.
+		const items = splitDots(r.toast.cap(21));
+		const shown = page.locator('[data-sonner-toast]').filter({ hasText: items.at(-1)! });
 		await expect(shown).toBeVisible();
 		await expect(shown.locator('.enc-toast')).toHaveCount(1);
+		await expect(shown.locator('.dl .it')).toHaveText(items);
 		if (name !== 'w1280') return;
 		// The laptop's toast sits in the page column, clear of the left nav (S-05 §3's "past the rail").
 		const nav = await page.locator('[data-region="admin-shell"] .side').boundingBox();
