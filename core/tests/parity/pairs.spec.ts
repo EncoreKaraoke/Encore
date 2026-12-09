@@ -565,7 +565,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: SING_START,
 		w1440: SING_START
 	},
-	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_WAIT },
+	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_WAIT, w1024: G28_WAIT },
 	// Discover at theo with the hint seen (HINT_SEEN). G-27 isn't in BAR_BAND, so its bar is compared whole.
 	'G-27 Pill Clap': {
 		p390: '#3295\'s parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar sits 18 px higher than the prototype\'s; its status line also spaces "here" and sets the apostrophe in "What\'ll" a few pixels apart'
@@ -764,7 +764,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: IDLE_PLAY,
 		w1440: IDLE_PLAY
 	},
-	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED },
+	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1024: C10_PACKED, w1440: C10_PACKED },
 	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN_WIDE },
 	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
 		p390: C08_PINNED,
@@ -779,7 +779,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 // 1280 reason. C-01 marks its own split widths (splitKnown).
 for (const [k, vps] of [
 	['C-08 One screen 2', ['w1024', 'w1440']],
-	['C-03 Sound works (default)', ['w1024', 'w1440']],
+	['C-03 Sound works (default)', ['w1024']],
 	['C-03 Split', ['w1024', 'w1440']],
 	['C-13 Default, 7 songs', ['w1024', 'w1440']],
 	['C-13 Delete confirm', ['w1024', 'w1440']],
@@ -1042,7 +1042,10 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	'G-23 No partner yet (open duet unclaimed) t130 @t768': { why: G23_BAR },
-	'G-28 Invite to answer t130': { why: G28_WAIT },
+	// At 1440 the wait's line fits at 130 % too, and passes.
+	...Object.fromEntries(
+		['t768', 'w1024', 'w1280'].map((vp) => [`G-28 Invite to answer t130 @${vp}`, { why: G28_WAIT }])
+	),
 	...Object.fromEntries(
 		['G-18 Packed (long names, budget)', 'G-18 Packed (long names, budget) 2'].flatMap((k) =>
 			WIDE_VPS.map((vp) => [`${k} t130 @${vp}`, { why: vp === 't768' ? PILL_FIRST_NAME : BAR_FIRST }])
@@ -1163,9 +1166,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
-	// G-28's sheets over the open panel, as with it closed. At 1440 they stay in bound.
+	// G-28's sheets over the open panel, as with it closed.
 	...Object.fromEntries(
-		['w1024', 'w1280'].flatMap((vp) => [
+		['w1024', 'w1280', 'w1440'].flatMap((vp) => [
 			[
 				`G-28 Invite to answer panel @${vp}`,
 				{ why: `${G28_WAIT}; the panel's line names the invite's row Priya alone, the prototype's Priya + You` }
@@ -1174,9 +1177,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	// #2141's matrix: the difference this pair carries at 100 % (PHONE_KNOWN), on its t130 run.
 	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
-	'S-01 Join, offline t130 @w1024': {
-		why: "sub-pixel: at 1024 and 130 % the banner's top lands on a half pixel in G-01's centred column, so its crop is a row taller and Try again's label antialiases differently; the layout matches"
-	},
 	// S-02 §3's step-down at 130 %, as at the phones (AT_PAIRS' knownBig): the wide sizes the matrix adds.
 	...Object.fromEntries(
 		['Removed by Alex', 'Removed, (Alex is host)'].flatMap((n) =>
@@ -1188,6 +1188,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-05 Error panel': { why: ERROR_LEAD },
 	// Late, nothing on and you're next: the panel's now card has #2980's Play, on every page beside it.
 	'G-05 Last call panel': { why: IDLE_PLAY },
+	'G-08 Last call (late) panel': { why: IDLE_PLAY },
 	'G-12 late (late-night phase colours) panel': { why: IDLE_PLAY },
 	'G-13 late, packed panel': { why: IDLE_PLAY },
 	// #2141's matrix: the reasons the same pairs carry at their own sizes (PHONE_KNOWN), at 130 % and with the panel open.
