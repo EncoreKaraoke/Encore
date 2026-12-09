@@ -64,7 +64,8 @@ export function pulse(b: PulseInput): Pulse {
 				(offline ? p.offline(offline) : '') +
 				(missing ? p.missing(missing) : '') +
 				(low ? p.storageLow : '');
-	const line2 = p.line2(waiting, failed, up.length, all);
+	// With no worker, "0 of 0 workers up" repeats "No worker connected".
+	const line2 = p.line2(waiting, failed) + (all ? p.workersUp(up.length, all) : '');
 	const asks = b.needsYou.filter((i) => i.level === 'warn' || i.level === 'no');
 	const check = asks.length;
 	// With no worker the pill says so, not "1 to check" (#4082's first run), and still counts the rest. With workers

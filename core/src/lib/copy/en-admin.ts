@@ -71,8 +71,8 @@ export const t = keepDots({
 			offline: (n: number) => (n === 1 ? ' · 1 worker offline' : ` · ${n} workers offline`),
 			missing: (n: number) => ` · ${n} model missing`,
 			storageLow: ' · storage low',
-			line2: (waiting: number, failed: number, up: number, all: number) =>
-				`${waiting} waiting · ${failed} failed today · ${up} of ${all} workers up`,
+			line2: (waiting: number, failed: number) => `${waiting} waiting · ${failed} failed today`,
+			workersUp: (up: number, all: number) => ` · ${up} of ${all} workers up`,
 			cantMake: "Can't make songs · ",
 			toCheck: (n: number) => `${n} to check`,
 			allGood: 'All good',
