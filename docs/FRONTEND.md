@@ -3532,8 +3532,8 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   (`config/tv-chunks.ts`'s `entryExtensionPlugin`), so the route's modules the screens share stay in the route's chunk
   instead of about 20 chunks of their own. `scripts/tv-bundle.mjs` lists a lazy screen's JS apart from the budget's
   total (its CSS, which SvelteKit links in the head, still counts), and fails a static import of one from the boot
-  path (the lobby's warm-up takes T-03, T-10 and T-11 from the chunk once it is in). Tests: `tests/unit/scripts/tv-bundle.test.ts`
-  and `tests/unit/lib/tv/on-screen.test.ts` (the TV's settings default, a literal so the settings contract stays off
+  path (the lobby's warm-up takes T-03, T-05, T-10 and T-11 from the chunk once it is in). Tests:
+  `tests/unit/scripts/tv-bundle.test.ts` and `tests/unit/lib/tv/on-screen.test.ts` (the TV's settings default, a literal so the settings contract stays off
   `/tv`).
 - **TV extras (D-48, ENC-TVX-005):** the screen reads only its effective map, `TvSnapshot.extras` and each
   `tv.extras` delta (whole), which the party client also keeps in `party.tvExtras` (AR-47). Each extra's render path
