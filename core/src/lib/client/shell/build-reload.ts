@@ -33,7 +33,8 @@ function reloadIfQuiet(): void {
 		location.reload();
 }
 
-/** session.ts, after each frame the ops queue reads and each drop: the last op in flight may be answered now. */
+/** session.ts, after each frame the ops queue reads: the last op in flight may be answered now. Never on a drop: the
+ *  phone is offline then, so a reload would load the cached old build and spend a cap slot (#4165 review). */
 export function opsSettled(): void {
 	if (afterOps && !sending()) reloadIfQuiet();
 }
