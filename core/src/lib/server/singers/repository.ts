@@ -118,6 +118,17 @@ export class SingerRepository {
 		return row ? asSinger(row) : null;
 	}
 
+	/** Each singer's person, or null when not kept, in one read; an id with no row is left out. */
+	personIds(ids: readonly string[]): Map<string, string | null> {
+		if (!ids.length) return new Map();
+		const rows = this.#db
+			.select({ id: singers.id, personId: singers.personId })
+			.from(singers)
+			.where(inArray(singers.id, [...new Set(ids)]))
+			.all();
+		return new Map(rows.map((r) => [r.id, r.personId]));
+	}
+
 	/** Change a singer's name and colour slot. The session token is deliberately untouched — renaming is not re-joining, so the phone keeps its cookie and its place in the rotation. */
 	updateProfile(id: string, displayName: string, slot: Slot): StoredSinger | null {
 		const next = storedDisplayName(displayName);

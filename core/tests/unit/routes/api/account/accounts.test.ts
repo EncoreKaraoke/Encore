@@ -31,7 +31,7 @@ import { GET as preview } from '$routes/api/join/[code]/+server';
 import type { JoinPreview } from '$lib/contract/join';
 import type { ApiError, ApiOk, MeView, ServerEvent } from '$lib/contract';
 import { PUT as passwordPut } from '$routes/api/me/password/+server';
-import { accountOf } from '$lib/server/singers/me';
+import { accountOf, accountsOf } from '$lib/server/singers/me';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -637,4 +637,19 @@ test('D-34: the socket `me` carries kept, hasLogin and username, so me.patch can
 	expect(accountOf(app as never, singerId)).toMatchObject({ kept: true, hasLogin: true, username: 'theo' });
 	const guest = app.singers.create('Ana', 3, app.now(), app.activeRoomId);
 	expect(accountOf(app as never, guest.id)).toBeUndefined();
+});
+
+test("D-34: a broadcast's accountsOf reads every socket's singer in one query, and answers as accountOf does", async () => {
+	const { app } = installApp();
+	const p = app.singers.bySessionToken((await withLogin(app)).values.get(SESSION_COOKIE))!.id;
+	const guest = app.singers.create('Ana', 3, app.now(), app.activeRoomId);
+	const outside = app.singers.create('Bo', 4, app.now(), app.activeRoomId);
+	let reads = 0;
+	const personIds = app.singers.personIds.bind(app.singers);
+	app.singers.personIds = (ids) => (reads++, personIds(ids));
+	const account = accountsOf(app as never, () => [p, guest.id]);
+	for (const id of [p, guest.id, p, guest.id]) expect(account(id)).toEqual(accountOf(app as never, id));
+	// A singer none of the sockets is: read alone, the same answer.
+	expect(account(outside.id)).toEqual(accountOf(app as never, outside.id));
+	expect(reads).toBe(1);
 });

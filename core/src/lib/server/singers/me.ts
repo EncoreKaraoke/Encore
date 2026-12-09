@@ -12,12 +12,22 @@ import type { StoredSinger } from './repository';
 /** The socket's view of the account fields (D-34 `me.patch`): a linked session is the phone that kept it. */
 export function accountOf(
 	app: EncoreApp,
-	singerId: string
+	singerId: string,
+	personId: string | null | undefined = app.singers.byId(singerId)?.personId
 ): Pick<MeView, 'kept' | 'hasLogin' | 'personId' | 'username'> | undefined {
-	const personId = app.singers.byId(singerId)?.personId;
 	if (!personId) return undefined;
 	const login = app.people.loginOf(personId);
 	return { personId, kept: true, hasLogin: !!login, ...(login && { username: login.username }) };
+}
+
+/** `accountOf` for one broadcast: every socket's singer (`ids`) is read in one query at the first ask, not one query
+ *  per socket. A singer outside `ids` is read alone. */
+export function accountsOf(app: EncoreApp, ids: () => string[]): (singerId: string) => ReturnType<typeof accountOf> {
+	let links: Map<string, string | null> | null = null;
+	return (singerId) => {
+		links ??= app.singers.personIds(ids());
+		return accountOf(app, singerId, links.has(singerId) ? links.get(singerId) : undefined);
+	};
 }
 
 export function meFor(

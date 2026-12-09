@@ -9,7 +9,7 @@ import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
-import { accountOf } from '../singers/me';
+import { accountsOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
 import type { PersonRef } from '../../contract/roles';
@@ -186,7 +186,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			checks: forGuest(app.checks.list()),
 			boxWarnings: boxWarnings(app.checks.list(), { canMake: app.workerHub.canMake() }),
 			ended: endedView(app),
-			account: (id) => accountOf(app, id),
+			account: accountsOf(app, () => [...roomSockets].flatMap((ws) => (ws.data.singerId ? [ws.data.singerId] : []))),
 			started: partyStarted(app),
 			endAfter: endAfterView(app)
 		};

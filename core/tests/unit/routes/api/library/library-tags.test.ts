@@ -1,9 +1,7 @@
-// runtime companion to library-tags-route-wiring.test.ts. The library route reads a song's tags via
-// `app.media.tagsOf(id, 'tag')`. This pins the property that read DEPENDS on and that the wiring scan
-// cannot see: the 'tag' KIND matters. tagsOf defaults to 'genre', and the sidecar write path stores
-// under 'tag' — so a read with the wrong (or defaulted) kind returns NOTHING even though tags exist.
-// This test proves reading with 'tag' returns exactly what setTags wrote, and that the default 'genre'
-// read does NOT see it — which is why the route must pass the kind explicitly.
+// The library route reads every song's tags in one query, `app.media.tagsByMedia('tag')`. The 'tag' KIND matters:
+// tagsOf defaults to 'genre', and the sidecar write path stores under 'tag', so a read with the wrong (or defaulted)
+// kind returns NOTHING even though tags exist. These tests prove reading with 'tag' returns exactly what setTags
+// wrote, that the default 'genre' read does NOT see it, and that the one-query read gives each song what tagsOf does.
 import { test, expect } from 'bun:test';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb } from '$lib/server/db/test-db';
@@ -44,4 +42,17 @@ test('a song with no tags yields an empty array, so its row omits the chips', ()
 	const repo = new MediaRepository(migratedDb());
 	repo.upsert(processed('m2'));
 	expect(repo.tagsOf('m2', 'tag')).toEqual([]);
+});
+
+test("tagsByMedia('tag') gives each song what tagsOf(id, 'tag') does, in one read; no tags, no entry", () => {
+	const repo = new MediaRepository(migratedDb());
+	for (const id of ['m1', 'm2', 'm3']) repo.upsert(processed(id));
+	repo.setTags('m1', 'tag', ['rock', '80s', 'duet']);
+	repo.setTags('m2', 'tag', ['ballad']);
+	repo.setTags('m2', 'genre', ['pop']);
+	repo.setTags('m3', 'genre', ['jazz']);
+	const all = repo.tagsByMedia('tag');
+	expect(all.get('m1')).toEqual(repo.tagsOf('m1', 'tag'));
+	expect(all.get('m2')).toEqual(['ballad']);
+	expect(all.has('m3')).toBe(false);
 });

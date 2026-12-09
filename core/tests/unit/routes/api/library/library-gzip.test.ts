@@ -26,7 +26,7 @@ function installApp() {
 		mediaById: new Map(library.map((m) => [m.id, m])),
 		media: {
 			listReady: () => library,
-			tagsOf: (id: string) => (id === 'm1' ? ['duet'] : []),
+			tagsByMedia: () => new Map([['m1', ['duet']]]),
 			artistFacets: () => [],
 			tagFacets: () => []
 		},

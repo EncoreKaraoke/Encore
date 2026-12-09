@@ -264,6 +264,23 @@ export class MediaRepository {
 			.map((r) => r.value);
 	}
 
+	/** Every song's tags of one kind, in one read, each song's in `tagsOf`'s order; a song with none is absent. */
+	tagsByMedia(kind: 'genre' | 'tag' | 'mood'): Map<string, string[]> {
+		const byMedia = new Map<string, string[]>();
+		const rows = this.#db
+			.select({ mediaId: mediaTags.mediaId, value: mediaTags.value })
+			.from(mediaTags)
+			.where(eq(mediaTags.kind, kind))
+			.orderBy(mediaTags.value)
+			.all();
+		for (const r of rows) {
+			const list = byMedia.get(r.mediaId);
+			if (list) list.push(r.value);
+			else byMedia.set(r.mediaId, [r.value]);
+		}
+		return byMedia;
+	}
+
 	/** NULL artists (a low-confidence parse) are excluded. Counts the READY set, never SQL `count(*)` —
 	 *  the gate table is not visible to SQL. */
 	artistFacets(): Array<{ artist: string; count: number }> {
