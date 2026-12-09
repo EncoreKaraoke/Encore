@@ -40,7 +40,9 @@
 	}
 	p {
 		display: grid;
-		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
+		/* tile-rail × 1.2 (153.6 px at 100 %), in rem so it grows at 130 % and the action wraps under the text instead
+		   of squeezing it (#4378). */
+		flex: 1 1 9.6rem;
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 		margin: 0;
