@@ -361,6 +361,15 @@ test('#3799: a lazy screen imported statically fails, naming the chain; one reac
 	const lazy = run(core("export const a = () => import('./lazy-screens');", { extra }));
 	expect(lazy.err).toBe('');
 	expect(lazy.code).toBe(0);
+	// A helper the chunk also re-exports is not a screen: the boot path may share it.
+	const helper = {
+		...extra,
+		'src/lib/tv/lazy-screens.ts': `${extra['src/lib/tv/lazy-screens.ts']}\nexport { fmt } from './fmt';`,
+		'src/lib/tv/fmt.ts': 'export const fmt = 1;'
+	};
+	const shared = run(core("export { fmt as a } from './fmt';", { extra: helper }));
+	expect(shared.err).toBe('');
+	expect(shared.code).toBe(0);
 });
 
 const CSS = '.svelte-kit/output/client/_app/immutable/assets/0.css';

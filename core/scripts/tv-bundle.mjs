@@ -184,7 +184,10 @@ deny(walk(TV_OWN.filter((f) => existsSync(join(root, f)))), TV_DENY);
 const lazyFiles = [...LAZY_SCREEN].filter((f) => existsSync(join(root, f)));
 const LAZY_MODULES = new Set([
 	...lazyFiles,
-	...lazyFiles.flatMap((f) => valueImports(f, readFileSync(join(root, f), 'utf8')).map((s) => resolveSpec(f, s)))
+	// The screens it re-exports only: anything else there (a helper) may be shared with the boot path.
+	...lazyFiles
+		.flatMap((f) => valueImports(f, readFileSync(join(root, f), 'utf8')).map((s) => resolveSpec(f, s)))
+		.filter((id) => id?.startsWith('src/lib/tv/screens/'))
 ]);
 deny(reached, [[{ test: (id) => LAZY_MODULES.has(id) }, 'a lazy screen, statically imported (#3799)']]);
 
