@@ -18,6 +18,14 @@ export interface AdminChannelStore {
 	applyDeltas(batch: readonly AdminDelta[]): void;
 }
 
+/** The TV's (`$lib/tv/link.svelte`): its room goes to `tv`, so this store keeps only what the socket writes. */
+export interface TvChannelStore {
+	connection: Connection;
+	rev: number;
+	retryAt: number | null;
+	clockOffsetMs: number;
+}
+
 type AnyDelta = Delta | AdminDelta;
 
 export interface PartySocket {
@@ -40,7 +48,7 @@ export interface Coalescer {
 export interface PartyClientOptions {
 	/** `admin`: `/ws?role=admin` (D-45), feeding an AdminChannelStore; it has no events, notices or `hb` answers. */
 	role: 'phone' | 'tv' | 'admin';
-	store: PartyStore | AdminChannelStore;
+	store: PartyStore | AdminChannelStore | TvChannelStore;
 	connect?: (url: string) => PartySocket;
 	/** Builds the coalescer around `apply`: ST-003's `(apply) => createCoalescer(250, apply)`. */
 	coalesce?: (apply: (batch: AnyDelta[]) => void) => Coalescer;

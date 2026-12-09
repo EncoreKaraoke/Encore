@@ -17,7 +17,8 @@
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
 	import { shamePopup } from '$lib/client/shame/shame.svelte';
 	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
-	import { screenOwnsBanner, setScreenBanner, waking } from './screen-banner';
+	import { setScreenBanner } from './screen-banner';
+	import { screenOwnsBanner, waking } from './own-banner';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
@@ -57,7 +58,7 @@
 	);
 
 	// S-01 §3: a screen that places the banner under its own title row renders this one (screen-banner.ts).
-	setScreenBanner(bannerPlate);
+	setScreenBanner(bannerPlate, screenOwnsBanner);
 
 	// AR-40: the room's phase, held on the singer's own phone until the song ends. Left on <html> when the shell
 	// unmounts, so the other group's shell takes it over.

@@ -3534,7 +3534,10 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   (`config/tv-chunks.ts`'s `entryExtensionPlugin`), so the route's modules the screens share stay in the route's chunk
   instead of about 20 chunks of their own. `scripts/tv-bundle.mjs` lists a lazy screen's JS apart from the budget's
   total (its CSS, which SvelteKit links in the head, still counts), and fails a static import of one from the boot
-  path (the lobby's warm-up takes T-03, T-05, T-10 and T-11 from the chunk once it is in). Tests:
+  path (the lobby's warm-up takes T-03, T-05, T-10 and T-11 from the chunk once it is in). The phone's PartyStore
+  stays off `/tv` too, about 2.5 KB gz: the TV's socket writes `tv/link.svelte.ts`, the stores' `patch` is
+  `party/patch.ts`, and the root error page's banner takes its route check from EncShell (`client/shell/own-banner.ts`)
+  instead of importing the store. tv-bundle fails the store reached from the TV's own route. Tests:
   `tests/unit/scripts/tv-bundle.test.ts` and `tests/unit/lib/tv/on-screen.test.ts` (the TV's settings default, a literal so the settings contract stays off
   `/tv`).
 - **TV extras (D-48, ENC-TVX-005):** the screen reads only its effective map, `TvSnapshot.extras` and each
@@ -3596,7 +3599,7 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
   and "Still stuck?…"; the last known join QR on the right (a 160 plate as a frame box, "Join at …" and the code),
   still valid for phones that can reach the box. No button (R4C-18), no host chip; nothing takes focus.
 - **The retry line:** "Trying again in {n} s" to the next attempt, else "Trying again now...". `PartyClient` writes
-  `party.retryAt` when it arms a retry on the AR-25 backoff and clears it as it dials; the line reads it on
+  `link.retryAt` (`tv/link.svelte.ts`) when it arms a retry on the AR-25 backoff and clears it as it dials; the line reads it on
   `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.

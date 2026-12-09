@@ -33,7 +33,11 @@ const DENY = [
 const TV_OWN = ['src/routes/tv/+page.svelte', 'src/routes/tv/+layout.svelte'];
 // The TV's own rules, on top of DENY. The contract barrel re-exports every schema and catalogue, and a top-level
 // `makeRegistry` call keeps them all in the chunk, so the TV imports the contract files it uses directly.
-const TV_DENY = [[/^src\/lib\/contract\/index\.ts$/, 'contract index']];
+// The phone's PartyStore is made on import; the TV's socket writes `tv/link.svelte.ts` and its room `tv-store`.
+const TV_DENY = [
+	[/^src\/lib\/contract\/index\.ts$/, 'contract index'],
+	[/^src\/lib\/party\/store\.svelte\.ts$/, 'phone party store']
+];
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
 // SvelteKit's client loads the root error page on every route, so its bytes count against /tv (CLAIM 13's finding).
