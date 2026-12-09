@@ -31,17 +31,24 @@ const SAMPLE_WINDOW_MS = 7_000;
 const SETTLE_MS = 1_500;
 const CHIP = 'main.scene .lane .chip.flight';
 
-/** Counts every chip the lane ever flies, so one that lives between samples is still seen. */
+/** Counts every chip the lane ever flies, and keeps the "+N" each one carried, so one that lives between samples
+ *  is still seen. */
 async function countChips(tv: Page): Promise<void> {
 	await tv.evaluate((q) => {
-		const w = window as unknown as { __chips: number };
+		const w = window as unknown as { __chips: number; __more: string[] };
 		w.__chips = 0;
+		w.__more = [];
 		new MutationObserver((ms) => {
 			for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches(q)) w.__chips++;
-		}).observe(document.body, { childList: true, subtree: true });
+			for (const c of document.querySelectorAll(q)) {
+				const more = c.querySelector('.more')?.textContent?.trim();
+				if (more && !w.__more.includes(more)) w.__more.push(more);
+			}
+		}).observe(document.body, { childList: true, subtree: true, characterData: true });
 	}, CHIP);
 }
 const chips = (tv: Page) => tv.evaluate(() => (window as unknown as { __chips: number }).__chips);
+const mores = (tv: Page) => tv.evaluate(() => (window as unknown as { __more: string[] }).__more);
 
 interface Box {
 	l: number;
@@ -214,8 +221,10 @@ test('a room of five bursting at once: one chip in flight, the rest riding on it
 		await burst(fans);
 		const samples = await sampleWindow(tv, SAMPLE_WINDOW_MS);
 		expect(peakOf(samples), 'more than one chip in flight').toBeLessThanOrEqual(1);
+		// From the observer, not the samples: the burst flies as one "+7" chip, and a take of the flourish slot (Get
+		// ready's brighten, the scene's flicker) ends it at once (TVS-28b), on a loaded TV before any sample (#4052).
 		expect(
-			samples.some((s) => s.chips.some((c) => /^\+\d+/.test(c.more.trim()))),
+			(await mores(tv)).some((m) => /^\+\d+/.test(m)),
 			'no chip carried the waiting cheers as "+N"'
 		).toBe(true);
 		// Against the bursts the TV was told, which is what its lane could fly.
