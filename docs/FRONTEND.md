@@ -2941,7 +2941,9 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   Discover's dashed hint box. Got it, Escape or leaving the screen puts it away for good (device hint `wait-coach`).
   The prototype's bell isn't in its icon sprite, so the box has no icon (DS-20).
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
-  with its place, title and singer or "A + B". See the whole line goes to `/line`.
+  with its place, title and singer or "A + B". See the whole line goes to `/line`. Only whole rows show above
+  the actions, then "+{n} more before you" (DL-BLD-81, `fitRows`). No row is ever cut under the actions (#4427).
+  At 100 % at least two rows stay. At 130 % only the rows that fit stay, and when none does, just the more line.
 - **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Add another song (`/`) and
   Let someone go first. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
   `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its token.
