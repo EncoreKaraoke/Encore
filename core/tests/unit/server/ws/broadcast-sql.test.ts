@@ -129,6 +129,24 @@ test('a published line change reads the settings rows and the rooms row once eac
 		expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 1 });
 });
 
+test('a broadcast the room channel starts itself, not a hub publish, reads them once each too', () => {
+	const app = getApp();
+	// `roomChanged` (a host's room change, D-02) broadcasts from the channel: no app.publish, so no publish's scope.
+	const seen = statementsOf(() => app.roomChanged?.());
+	if (process.env.SQL_REPORT)
+		for (const [sql, n] of [...seen].sort((x, y) => y[1] - x[1])) console.log(n, sql.slice(0, 140));
+	for (const table of ['room_settings', 'global_settings', 'model_profile', 'rooms'])
+		expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 1 });
+});
+
+test("a phone's arrival, which refreshes who is here, reads the room's settings and its rooms row once each", () => {
+	const app = getApp();
+	// A join's `present` and every beat run this; it reads the grace, sweeps the code and may broadcast the roster.
+	const seen = statementsOf(() => app.refreshMembership?.());
+	for (const table of ['room_settings', 'rooms'])
+		expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 1 });
+});
+
 test("a publish whose sink moves One more song's turn reads the moved turn, not the kept row", () => {
 	const app = getApp();
 	const id = app.activeRoomId;

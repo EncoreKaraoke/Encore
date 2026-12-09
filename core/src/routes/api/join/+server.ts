@@ -9,6 +9,7 @@ import { parseJoinRequest } from '$lib/contract/join';
 import { join, joinRateLimit } from '$lib/server/singers/join-request';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { requireJsonType } from '$lib/server/http/json-body';
+import { readScope } from '$lib/server/db/read-scope';
 import type { ApiError } from '$lib/contract';
 
 export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
@@ -22,7 +23,8 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
 		});
 	const body = parseJoinRequest(await request.json().catch(() => null));
 	if (!body) return json({ ok: false, code: 'bad_request', retryable: false } satisfies ApiError, { status: 400 });
-	const r = join(app, body, cookies, { request, url }, getClientAddress());
+	// One read scope (#4245): the join asks for the room's settings and `rooms` row several times over.
+	const r = readScope(() => join(app, body, cookies, { request, url }, getClientAddress()));
 	if (!r.ok) {
 		const retryable = r.code === 'room_full';
 		const error: ApiError = { ok: false, code: r.code, retryable, ...(r.detail && { detail: r.detail }) };
