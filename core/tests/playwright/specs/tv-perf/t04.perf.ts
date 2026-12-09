@@ -99,9 +99,12 @@ const startCounting = (page: Page) =>
 			attributes: true,
 			characterData: true
 		});
+		// Read after the task that wrote: an animation that task made is still pending (no `startTime`), so the write came
+		// before it, as the fill's still scaleX handing over to its WAAPI run on play (#3800). Only one already going counts.
 		new MutationObserver((records) => {
 			for (const r of records)
-				if ((r.target as Element).getAnimations().some((a) => a.playState === 'running')) L.animStyle++;
+				if ((r.target as Element).getAnimations().some((a) => a.playState === 'running' && a.startTime !== null))
+					L.animStyle++;
 		}).observe(document.querySelector('main.scene')!, { subtree: true, attributeFilter: ['style'] });
 	});
 
