@@ -10,20 +10,35 @@ import { devRefusalsPlugin } from '../../../../config/dev-refusals';
 import { ObjectMediaStore } from '$lib/server/media/object-store';
 import { fakeS3 } from './fake-s3';
 
-test('#3844: boot refuses MEDIA_STORE=object, with or without a bucket, and passes local or unset', () => {
-	for (const env of [{}, { MEDIA_STORE: 'local' }, { MEDIA_STORE: ' Local ' }])
+test('#3976: boot takes a usable object store, and refuses one with no bucket or half a key pair', () => {
+	const bucket = { MEDIA_STORE: 'object', S3_BUCKET: 'encore-media' };
+	for (const env of [
+		{},
+		{ MEDIA_STORE: 'local' },
+		{ MEDIA_STORE: ' Local ' },
+		bucket,
+		{ ...bucket, MEDIA_STORE: 'OBJECT', S3_ACCESS_KEY_ID: 'placeholder-id', S3_SECRET_ACCESS_KEY: 'placeholder-secret' }
+	])
 		expect(mediaStoreProblem(env)).toBeNull();
-	for (const env of [{ MEDIA_STORE: 'object' }, { MEDIA_STORE: 'OBJECT', S3_BUCKET: 'encore-media' }])
-		expect(mediaStoreProblem(env)).toContain('MEDIA_STORE=object is not supported yet');
+	expect(mediaStoreProblem({ MEDIA_STORE: 'object' })).toContain('needs S3_BUCKET');
+	expect(mediaStoreProblem({ MEDIA_STORE: 'object', S3_BUCKET: ' ' })).toContain('needs S3_BUCKET');
+	const half = mediaStoreProblem({ ...bucket, S3_SECRET_ACCESS_KEY: 'placeholder-secret' });
+	expect(half).toContain('S3_SECRET_ACCESS_KEY set without S3_ACCESS_KEY_ID');
+	// Names the variable, never its value.
+	expect(half).not.toContain('placeholder-secret');
+	expect(mediaStoreProblem({ ...bucket, S3_ACCESS_KEY_ID: 'placeholder-id' })).toContain(
+		'S3_ACCESS_KEY_ID set without S3_SECRET_ACCESS_KEY'
+	);
 });
 
-test('`bun run dev` refuses MEDIA_STORE=object too, before it serves, and lets local or unset through', () => {
+test('`bun run dev` refuses an unusable object store too, before it serves, and lets a usable one through', () => {
 	const plugin = devRefusalsPlugin();
 	expect(plugin.apply).toBe('serve');
 	const start = (env: Record<string, string>) => () => plugin.check(env);
 	expect(start({})).not.toThrow();
 	expect(start({ MEDIA_STORE: 'local' })).not.toThrow();
-	expect(start({ MEDIA_STORE: 'object' })).toThrow('MEDIA_STORE=object is not supported yet');
+	expect(start({ MEDIA_STORE: 'object', S3_BUCKET: 'encore-media' })).not.toThrow();
+	expect(start({ MEDIA_STORE: 'object' })).toThrow('MEDIA_STORE=object needs S3_BUCKET');
 });
 
 test('resolveMediaStoreConfig defaults to local', () => {
@@ -175,6 +190,24 @@ test('ObjectMediaStore.size reports the byte length, and null for an absent ref'
 	expect(await store.size('stems/m1.wav')).toBeNull(); // absent
 	await store.put('stems/m1.wav', new TextEncoder().encode('0123456789'));
 	expect(await store.size('stems/m1.wav')).toBe(10);
+});
+
+test('ObjectMediaStore.size is one request a file, and a fault that is not "absent" still throws', async () => {
+	const s3 = fakeS3();
+	const asked: string[] = [];
+	const counted = {
+		...s3,
+		file: (key: string) => {
+			const f = s3.file(key);
+			return { ...f, exists: () => (asked.push('exists'), f.exists()), stat: () => (asked.push('stat'), f.stat()) };
+		}
+	};
+	const store = new ObjectMediaStore(counted, { prefix: 'encore/' });
+	await store.put('stems/m1.wav', new Uint8Array(4));
+	expect([await store.size('stems/m1.wav'), await store.size('stems/m2.wav')]).toEqual([4, null]);
+	expect(asked).toEqual(['stat', 'stat']);
+	const down = { ...s3, file: (key: string) => ({ ...s3.file(key), stat: () => Promise.reject(new Error('503')) }) };
+	await expect(new ObjectMediaStore(down, {}).size('stems/m1.wav')).rejects.toThrow('503');
 });
 
 test('ObjectMediaStore.getRange treats end as INCLUSIVE, matching HTTP, as a Blob', async () => {

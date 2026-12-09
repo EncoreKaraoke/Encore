@@ -14,7 +14,7 @@ export interface S3Like {
 		exists(): Promise<boolean>;
 		write(data: Uint8Array | ReadableStream | Blob): Promise<unknown>;
 		stream(): ReadableStream;
-		/** HEAD for metadata: `.size` is the byte length, no body. */
+		/** HEAD for metadata: `.size` is the byte length, no body. An absent key throws, `code: 'NoSuchKey'`. */
 		stat(): Promise<{ size: number }>;
 		/** A ranged GET, EXCLUSIVE-end like `Blob.slice`, without downloading the whole object. A Blob, so
 		 *  the response carries `Content-Length`. */
@@ -69,7 +69,14 @@ export class ObjectMediaStore implements MediaStore {
 	 *  WebKit never plays. */
 	async size(ref: string): Promise<number | null> {
 		const f = this.#file(ref);
-		return f && (await f.exists()) ? (await f.stat()).size : null;
+		if (!f) return null;
+		// One HEAD: an absent key throws `NoSuchKey` (Bun's S3Error, checked against a real server in CI).
+		try {
+			return (await f.stat()).size;
+		} catch (err) {
+			if ((err as { code?: unknown })?.code === 'NoSuchKey') return null;
+			throw err;
+		}
 	}
 
 	/** INCLUSIVE, via a ranged GET. `slice`'s end is EXCLUSIVE, hence `end + 1`: wrong here drops the final

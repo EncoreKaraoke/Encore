@@ -313,6 +313,12 @@ def test_the_client_is_keyed_from_this_boxs_env_only_when_both_are_set(
     }
     # Half a pair is no pair: boto3's own chain answers instead.
     assert made[1] == made[2] == {"endpoint_url": "http://127.0.0.1:9000", "region_name": "us-east-1"}
+    # Temporary keys carry their session token; a token without keys is boto3's chain's business.
+    pair = {"S3_ACCESS_KEY_ID": "placeholder-id", "S3_SECRET_ACCESS_KEY": "placeholder-secret"}
+    s3_client(WHERE, {**pair, "S3_SESSION_TOKEN": "placeholder-token"})
+    s3_client(WHERE, {"S3_SESSION_TOKEN": "placeholder-token"})
+    assert made[3] == {**made[0], "aws_session_token": "placeholder-token"}
+    assert made[4] == made[1]
 
 
 # ── the welcome ──────────────────────────────────────────────────────────────────────────────────

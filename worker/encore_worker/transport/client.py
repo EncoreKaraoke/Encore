@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import json
 import random
+import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Protocol, assert_never
@@ -108,6 +109,9 @@ class Client:
     publish_stem_format: str = ""
     #: The bucket core keeps media in, as `worker:welcome` last named it; None for core's own volume.
     media_bucket: f.MediaBucket | None = None
+    #: Set by the first `worker:welcome` and never cleared: until then `media_bucket` is unknown, not None.
+    #: A threading Event, so a run DBOS resumes on its own loop can wait on it (`__main__._AfterWelcome`).
+    heard_core: threading.Event = field(default_factory=threading.Event)
     #: `(job_id, resumable)` — called once per job when its run ends. Injected because scratch layout is
     #: `artifacts`' business while only this layer knows the outcome (docs/arch/05-worker.md §4).
     on_settled: Callable[[str, bool], None] | None = None
@@ -383,6 +387,7 @@ class Client:
                         else "core keeps media on its volume"
                     )
                     self.media_bucket = where
+                self.heard_core.set()
                 if welcome.heartbeat_interval_sec is not None:
                     if self._beat is not None:
                         self._beat.cancel()

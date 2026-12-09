@@ -141,6 +141,10 @@ const BUN_S3_ENV = ['ACCESS_KEY_ID', 'SECRET_ACCESS_KEY', 'SESSION_TOKEN', 'REGI
 	`AWS_${k}`
 ]);
 
+// The worker's bucket keys (artifacts/object.py reads S3_* from an env mapping, which the scan cannot see) and
+// boto3's own fallback chain, read by boto3 itself.
+const WORKER_S3_ENV = ['ACCESS_KEY_ID', 'SECRET_ACCESS_KEY', 'SESSION_TOKEN'].flatMap((k) => [`S3_${k}`, `AWS_${k}`]);
+
 // Read by the JS runtime itself: `TZ` sets the zone every local `Date` is in, which night phases switch on (D-22).
 const RUNTIME_ENV = ['TZ'];
 
@@ -182,6 +186,7 @@ test('compose forwards every setting each service reads from docker/.env', () =>
 	const worker = join(CORE, '../worker');
 	const workerReads = envReads(worker, ['encore_worker/**/*.py'], WORKER_READ);
 	for (const name of envReads(worker, ['encore_worker/host/config.py'], WORKER_CONFIG_READ)) workerReads.add(name);
+	for (const name of WORKER_S3_ENV) workerReads.add(name);
 	expect(coreReads).toContain('ENCORE_MEDIA_MAX_GB'); // the scans really found the reads
 	expect(workerReads).toContain('ENCORE_LRCLIB_URL');
 	for (const [service, reads] of [

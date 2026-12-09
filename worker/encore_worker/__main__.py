@@ -263,8 +263,37 @@ _job_stores: dict[str, ArtifactStore] = {}
 
 
 def _store_of(job: JobRef, client: Client) -> ArtifactStore:
-    """The store `_dispatch` built for this job; a run DBOS resumes outside it builds its own."""
-    return _job_stores.get(job.job_id) or _store_for(job, client)
+    """The store `_dispatch` built for this job. A run DBOS resumes at boot has no `_dispatch` and may start
+    before core's first welcome names the bucket, so it gets one that waits for it (`_AfterWelcome`)."""
+    return _job_stores.get(job.job_id) or _AfterWelcome(job, client)
+
+
+#: How long a resumed run's publish waits for core's first welcome before failing, retryably.
+_WELCOME_WAIT_SEC = 300.0
+
+
+class _AfterWelcome:
+    """An `ArtifactStore` that picks volume or bucket at each call, once core has said which. Built before
+    the welcome, `_store_for` would read "no bucket" and publish only to this box, where core never looks."""
+
+    def __init__(self, job: JobRef, client: Client, wait_sec: float = _WELCOME_WAIT_SEC) -> None:
+        self._job, self._client, self._wait_sec = job, client, wait_sec
+
+    async def _store(self) -> ArtifactStore:
+        heard: Any = getattr(self._client, "heard_core", None)
+        # A thread, not the client's loop: DBOS runs a resumed workflow on a loop of its own.
+        if heard is not None and not await asyncio.to_thread(heard.wait, self._wait_sec):
+            raise ArtifactStoreError(f"core has not said where media goes after {self._wait_sec:.0f} s")
+        return _store_for(self._job, self._client)
+
+    async def put(self, ref: str, source: str) -> None:
+        await (await self._store()).put(ref, source)
+
+    async def placed(self, ref: str) -> None:
+        await (await self._store()).placed(ref)
+
+    async def exists(self, ref: str) -> bool:
+        return await (await self._store()).exists(ref)
 
 
 def _reclaim_scratch(media_dir: str, job_id: str, resumable: bool) -> None:

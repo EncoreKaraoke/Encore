@@ -182,6 +182,14 @@ services:
       - ENCORE_ANNOTATE
       - ENCORE_KEEPALIVE_SEC
       - ENCORE_JOB_CEILING_SEC
+      # MEDIA_STORE=object: core names the bucket at handshake; the key is this service's own (object.py).
+      # Unset S3_* keys fall back to boto3's own chain, which reads the AWS_* ones.
+      - S3_ACCESS_KEY_ID
+      - S3_SECRET_ACCESS_KEY
+      - S3_SESSION_TOKEN
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_SESSION_TOKEN
     volumes:
       # The SAME host path core mounts, or core serves a ref to a file this worker never wrote. The refs
       # themselves are computed by artifacts/keys.py, mirrored from core's paths.ts.
