@@ -29,6 +29,8 @@ const REPO_URL = 'https://github.com/EncoreKaraoke/Encore';
 const PRUNE_AT_BYTES = 200 * 1024 * 1024;
 /** A folder or row name: one path segment, never `.` or `..`, so it cannot climb out of the clone. */
 const SEGMENT = /^(?!\.{1,2}$)[\w.-]+$/;
+/** The seek run's strip under `prefers-reduced-motion: reduce`, published beside it when the row made one. */
+const REDUCED = 'filmstrip-reduced.png';
 
 class Refused extends Error {}
 const git = (args: string[], cwd?: string, input?: string, env?: Record<string, string>) =>
@@ -156,8 +158,10 @@ function publish(args: string[], url: string) {
 				(r) => SEGMENT.test(r) && existsSync(join(out, r, 'metrics.json')) && existsSync(join(out, r, gif))
 			);
 	if (!picked.length) throw new Refused(`no rows under ${out}${gif === 'clip.gif' ? '' : ` with ${gif}`}`);
+	// The seek run's reduced-motion strip rides along where the row made one, so the comment can link it (#4284 review).
+	const reduced = (row: string) => (!modes.has('--realtime') && existsSync(join(out, row, REDUCED)) ? [REDUCED] : []);
 	for (const row of picked)
-		for (const file of [gif, strip]) {
+		for (const file of [gif, strip, ...reduced(row)]) {
 			const path = join(out, row, file);
 			if (!existsSync(path)) throw new Refused(`${path} is missing`);
 			const size = statSync(path).size;
@@ -170,7 +174,7 @@ function publish(args: string[], url: string) {
 			const dest = join(clone, `pr-${pr}`, dir, row);
 			rmSync(dest, { recursive: true, force: true });
 			mkdirSync(dest, { recursive: true });
-			for (const file of [gif, strip, 'metrics.json']) cpSync(join(out, row, file), join(dest, file));
+			for (const file of [gif, strip, 'metrics.json', ...reduced(row)]) cpSync(join(out, row, file), join(dest, file));
 		}
 		git(['add', '--all'], clone);
 		git(['commit', '--quiet', '-m', `media: PR #${pr} (${dir})`], clone, undefined, who.env);
@@ -186,7 +190,9 @@ function publish(args: string[], url: string) {
 	const base = `${REPO_URL}/blob/${BRANCH}/pr-${pr}/${dir}`;
 	for (const row of picked)
 		console.log(
-			`**${row}**\n![${row}](${base}/${row}/${gif}?raw=true)\n[filmstrip](${base}/${row}/${strip}?raw=true)\n`
+			`**${row}**\n![${row}](${base}/${row}/${gif}?raw=true)\n[filmstrip](${base}/${row}/${strip}?raw=true)` +
+				(reduced(row).length ? ` · [reduced-motion filmstrip](${base}/${row}/${REDUCED}?raw=true)` : '') +
+				'\n'
 		);
 }
 

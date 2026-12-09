@@ -546,6 +546,7 @@ const SCENARIOS: Record<string, Make> = {
 
 	'tv-words-only': tvLayout('words'),
 	'tv-up-next': tvLayout('board'),
+	'tv-featured-crate': tvFeaturedCrate(),
 	'tv-lyrics-fix': (browser, world, cleanup) => {
 		let phone: Page | undefined;
 		let tv: BrowserContext | undefined;
@@ -772,6 +773,84 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 			// The scene itself powers down and flickers on (#3857), both ways.
 			only:
 				phase === 'out' ? `${SCENE}, ${LYRICS}, ${LYRICS} :not(.ly-wipe, .ly-fill)` : `${SCENE}, ${INTRO}, ${INTRO} *`
+		};
+	};
+}
+
+/** The room's TV between songs as the host shows a crate on every phone (H-10, T-10 §10): the lobby powers down and
+ *  T-10 flickers on (#3857), the crate's name lit on its plate, which breathes (the hum, a base loop, so not caught).
+ *  Each run takes the crate off first and waits out its 10 s scene, so every run starts from the lobby. */
+function tvFeaturedCrate(): Make {
+	return (browser, world, cleanup) => {
+		let host: Page | undefined;
+		let crateId = '';
+		const T10 = `${SCENE}[data-screen="T-10"]`;
+		const feature = async (id: string | null) => {
+			const res = await host!.request.put('/api/room/featured-crate', { data: { crateId: id } });
+			expect(res.ok(), `PUT /api/room/featured-crate: ${res.status()} ${await res.text()}`).toBe(true);
+		};
+		return {
+			name: 'tv-featured-crate',
+			what: 'New TV 1920x1080 between songs: the host shows the Belters crate on every phone; the lobby powers down and T-10 flickers on with the crate name lit on its humming plate and its three ready songs',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!host) {
+					const worker = await startFakeWorker(world);
+					cleanup(() => worker.stop());
+					host = await world.openPhone('Alex');
+					await world.becomeHost(host);
+					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
+					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
+					const songs = ['caroline', 'prayer', 'bohemian'];
+					for (const q of songs) await readySong(world, host, q);
+					const made = await host.request.post('/api/room/crates', { data: { name: 'Belters' } });
+					expect(made.ok(), `POST /api/room/crates: ${made.status()}`).toBe(true);
+					crateId = ((await made.json()) as { data: { id: string } }).data.id;
+					const songIds = await Promise.all(songs.map(async (q) => (await world.awaitDemoTrack(q)).id));
+					const items = await host.request.put(`/api/room/crates/${crateId}/items`, {
+						data: { op: 'add-many', songIds }
+					});
+					expect(items.ok(), `PUT crate items: ${items.status()}`).toBe(true);
+				}
+				await feature(null);
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: the featured scene is the main TV's.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await openNewTv(ctx, world);
+				// The last run's T-10 holds for 10 s (featuredMs); this one starts in the lobby.
+				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				await feature(crateId);
+				await expect(page.locator(`${T10} h1.name`)).toContainText('Belters', { timeout: 10_000 });
+			},
+			subject: T10,
+			// The scene's power-down and flicker-on; the plate's hum loops for the whole scene, as T-02's does in the lobby.
+			only: SCENE,
+			observe: (page) =>
+				page.evaluate(() => ({
+					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
+					songs: document.querySelectorAll('main.scene .songs [data-idea]').length,
+					hum: document.querySelectorAll('main.scene [data-hum]').length,
+					// T-10 §11 budget 2: at base, the hum is the one infinite animation once the scene is in.
+					loops: document
+						.getAnimations()
+						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
+						.map((a) => {
+							const fx = a.effect as KeyframeEffect;
+							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
+						})
+				}))
 		};
 	};
 }
