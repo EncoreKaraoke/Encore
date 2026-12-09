@@ -4,7 +4,8 @@
 import { SvelteMap } from 'svelte/reactivity';
 import type { AdminDelta, AdminSnapshot, JobType, NeedsYouItem, Worker } from '$lib/contract/state';
 import type { AdminChannelStore } from '$lib/party/client';
-import { patch, same, type Connection } from '$lib/party/store.svelte';
+import { patch, same } from '$lib/party/patch';
+import type { Connection } from '$lib/party/store.svelte';
 import { ConnectionBannerTimer, isTrouble, type BannerShow } from '$lib/party/connection-banner.svelte';
 import { t } from '$lib/copy/en-admin';
 

@@ -53,11 +53,12 @@ function warmSteps(tv: TvSnapshot) {
 		// T-04 itself, quiet so it builds no audio; T-03 warms its bands and rows (`warmStage`).
 		() => now && mountOff(T04Stage, { tv: { ...tv, now: { ...now, state: 'playing' } }, quiet: true })
 	];
-	// T-05 for the turn's singer, a step of each running kind, so a pick that isn't ready yet lands warm.
+	// T-05 for the turn's singers, a step of each running kind, so a pick that isn't ready yet lands warm.
 	const making: TvMaking = {
 		songId: turn?.songId ?? '',
 		...song,
 		for: turn?.singer ?? { singerId: '' },
+		...(turn?.partner && { partner: turn.partner }),
 		steps: [
 			{ job: 'fetch', name: 'fetch', state: 'done' },
 			{ job: 'stems', name: 'stems', state: 'working' },

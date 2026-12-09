@@ -1,12 +1,12 @@
 <!-- T-16 The TV can't reach the box (screens/tv/T-16): the socket has been off for over 3 s between songs (TvApp's
   `offlineMs`; mid-song T-04 stays). Hands off (R4C-18): it retries by itself, phones stay in, and the fix if it
   doesn't is on a phone. Two columns: the state on the left, the last known join QR on the right (still valid for
-  phones that can reach the box). The retry line counts down to PartyClient's next attempt (`party.retryAt`, AR-25)
+  phones that can reach the box). The retry line counts down to PartyClient's next attempt (`link.retryAt`, AR-25)
   on frame.ts's one 1 Hz tick, which writes its text and nothing else. Nothing takes focus. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv-screens';
-	import { party } from '$lib/party/store.svelte';
+	import { link } from '../link.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import TvQr from '../qr/TvQr.svelte';
 	import JoinAt from '../qr/JoinAt.svelte';
@@ -19,7 +19,7 @@
 	$effect(() => {
 		const el = line;
 		if (!el) return;
-		const at = party.retryAt;
+		const at = link.retryAt;
 		const write = () => void (el.textContent = retryLine(at, Date.now()));
 		write();
 		// TVS-25: the countdown is the one frame.ts user here, at 1 Hz.

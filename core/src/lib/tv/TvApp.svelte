@@ -10,7 +10,7 @@
 
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { party } from '$lib/party/store.svelte';
+	import { link } from './link.svelte';
 	import { openParty, type PartyClient, type PartySocket } from '$lib/party/client';
 	import { unlock, watchSound, type SoundCtx } from './sound';
 	import T07TapForSound from './screens/T07TapForSound.svelte';
@@ -90,7 +90,7 @@
 	let offlineMs = $state(0);
 	$effect(() => {
 		// `full`: one screen too many, told so and closed on purpose (T-15), so not a lost connection (T-16).
-		const c = party.connection;
+		const c = link.connection;
 		if (c === 'online' || c === 'connecting' || c === 'full') return void (offlineMs = 0);
 		const since = Date.now();
 		const t = setTimeout(() => (offlineMs = Date.now() - since), OFFLINE_SCREEN_MS + 1);
@@ -104,7 +104,7 @@
 	let client: PartyClient | undefined;
 	// D-47 `tv:audio`, on each change and again on each connect, so a report made before the socket opened lands.
 	$effect(() => {
-		if (audio !== 'unknown' && party.connection === 'online')
+		if (audio !== 'unknown' && link.connection === 'online')
 			client?.send({ type: 'tv:audio', blocked: audio === 'blocked' });
 	});
 	async function onunlock() {
@@ -131,7 +131,7 @@
 	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
 	$effect(() => {
 		if (screen === 'T-02') void loadScreens();
-		else if (isLazy(screen) && !screens.in) return retryScreens(() => party.connection === 'online');
+		else if (isLazy(screen) && !screens.in) return retryScreens(() => link.connection === 'online');
 	});
 	// D-44 `tvBehind: 'beat'`: the song's colours in place of the room glow while it is on stage.
 	const wash = $derived(
@@ -162,7 +162,7 @@
 	let wasOff = false;
 	$effect(() => {
 		if (offlineMs > OFFLINE_SCREEN_MS) wasOff = true;
-		if (party.connection !== 'online' || !wasOff) return;
+		if (link.connection !== 'online' || !wasOff) return;
 		wasOff = false;
 		const at = Date.now();
 		back = { at, until: at + BACK_MS };
@@ -327,7 +327,7 @@
 		void extraMounts();
 		seeMap(map);
 		if (!anyOn(map)) frames.clear();
-		if (!anyOn(map) || party.connection !== 'online') return void sampleFrames(null);
+		if (!anyOn(map) || link.connection !== 'online') return void sampleFrames(null);
 		let from: number | null = null;
 		sampleFrames((at, ms) => {
 			from ??= at;
@@ -387,7 +387,7 @@
 		let stopPing: (() => void) | undefined;
 		client = openParty({
 			role: 'tv',
-			store: party,
+			store: link,
 			tv: store,
 			// TV-46: this page's own origin, never a configured one.
 			connect: (path) =>
@@ -466,7 +466,7 @@
 			data-power-down={out ? '' : undefined}
 			data-entering={entering ? '' : undefined}
 			data-shell={shell}
-			data-connection={party.connection}
+			data-connection={link.connection}
 		>
 			{#if display === 'T-01'}
 				<T01Attract tv={view!} />

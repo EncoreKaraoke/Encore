@@ -21,28 +21,10 @@ import type {
 	TurnView
 } from './types';
 
+import { patch, same } from './patch';
+
 type Cheers = RoomSnapshot['cheers'];
 type TvStatus = RoomSnapshot['tv']['status'];
-
-export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-
-/** Writes only the fields that changed, so a row's other readers don't rerun. True when anything changed. */
-export function patch<T extends object>(row: T, next: Partial<T>, drop = false): boolean {
-	const r = row as Record<string, unknown>;
-	let changed = false;
-	for (const [k, v] of Object.entries(next))
-		if (!same(r[k], v)) {
-			r[k] = v;
-			changed = true;
-		}
-	if (drop)
-		for (const k of Object.keys(r))
-			if (!(k in next)) {
-				delete r[k];
-				changed = true;
-			}
-	return changed;
-}
 
 /** `left`, `removed`, `full` and `expired` are terminal: the server closed the socket on purpose and nothing redials
  *  (#2265). `expired` is the admin channel's 4401 (D-45). */

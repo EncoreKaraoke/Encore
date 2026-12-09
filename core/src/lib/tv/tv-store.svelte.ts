@@ -3,7 +3,7 @@
 // here: a reload rebuilds it from the server.
 import type { Delta, TvSnapshot } from '$lib/contract';
 import type { PersonView, TvNoticeView, TvTurnView } from '$lib/party/types';
-import { patch } from '$lib/party/store.svelte';
+import { patch } from '$lib/party/patch';
 import { noticeViews } from './notices/queue';
 import { hostIdOf, personOf } from './person';
 import { turnViewOf } from './screens/t04';
