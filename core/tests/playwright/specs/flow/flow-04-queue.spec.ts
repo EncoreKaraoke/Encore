@@ -210,5 +210,22 @@ test('Flow 04 · a pick that failed to prepare → its row says so, with Try aga
 		const fix = failed.locator('[data-region="row-fix"]');
 		await expect(fix.getByRole('button', { name: en.line.mineRetry })).toBeVisible(QUICK);
 		await expect(fix.getByRole('button', { name: en.line.minePick })).toBeVisible(QUICK);
+		// #4178: at 320 the pair may stack, but no label breaks inside its button (each text run is one line box).
+		await page.setViewportSize({ width: 320, height: 640 });
+		await expect.poll(() => fix.getByRole('button').evaluateAll(oneLine), QUICK).toBe(true);
 	});
 });
+
+/** Every text run inside the buttons lays out on one line. */
+function oneLine(buttons: Element[]): boolean {
+	return buttons.every((b) => {
+		const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+			if (!n.textContent?.trim()) continue;
+			const r = document.createRange();
+			r.selectNodeContents(n);
+			if (r.getClientRects().length > 1) return false;
+		}
+		return true;
+	});
+}

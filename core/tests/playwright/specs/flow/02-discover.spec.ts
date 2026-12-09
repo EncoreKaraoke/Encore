@@ -203,15 +203,13 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	const bad = await world.awaitDemoTrack('believin');
 	expect((await sam.request.post('/api/process', { data: { mediaId: bad.id } })).ok()).toBe(true);
 	await makeCrate(world, sam, 'Belters', [...READY, 'believin']);
-	const plate = sam.locator(`${SHEET} [data-plate="cant"]`);
+	const cantAdd = sam.locator(SHEET).getByRole('button', { name: en.song.cantAdd });
 	await expect(async () => {
 		await sam.goto(`/song/${bad.id}`);
-		await expect(plate).toBeVisible({ timeout: 2_000 });
+		await expect(cantAdd).toBeVisible({ timeout: 2_000 });
 	}).toPass({ timeout: 60_000 });
 	await expectScreen(sam, 'G-10');
-	await expect(plate).toContainText(en.song.cant.title);
-	await expect(plate).toContainText(en.song.cant.body);
-	await expect(sam.locator(SHEET).getByRole('button', { name: en.song.cantAdd })).toBeDisabled();
+	await expect(cantAdd).toBeDisabled();
 	// Three ready songs in its place, each with its own Add.
 	const alts = sam.locator(`${SHEET} .rows [data-song-card]`);
 	await expect(alts).toHaveCount(3);

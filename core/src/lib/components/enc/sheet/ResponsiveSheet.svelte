@@ -239,6 +239,14 @@
 		/* The prototype's every `p` wraps `pretty`, so a song's last word never sits alone on its line. */
 		text-wrap: pretty;
 	}
+	/* Each "a · b" item stays on one line, cut with an ellipsis where it is wider than the head, so an artist never
+	   breaks mid-name (#4179). */
+	.t :global(.enc-sheet-sub .it) {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		vertical-align: top;
+	}
 	.body {
 		flex: 1;
 		min-height: 0;
