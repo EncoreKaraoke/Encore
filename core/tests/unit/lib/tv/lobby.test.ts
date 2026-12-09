@@ -1,10 +1,11 @@
 // ENC-TVL-602 (T-02 sections 3, 5, 9): the lobby's rules, from a TvSnapshot alone.
 import { test, expect } from 'bun:test';
-import type { TvSnapshot, TvTurn } from '$lib/contract';
+import type { TvIdeaWhy, TvSnapshot, TvTurn } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
 import {
 	boxLineOf,
 	groupsOf,
+	ideaWhyOf,
 	lineTitle,
 	lineTotal,
 	lookOf,
@@ -114,4 +115,19 @@ test('the box line: the maker first, words this build knows, no alarm', () => {
 test('Up for grabs shows the ideas in threes', () => {
 	expect(groupsOf([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
 	expect(groupsOf([], 3)).toEqual([]);
+});
+
+// #4302: an idea card's first line says why the song is there (T-02 section 3), but only when the ideas' reasons
+// differ: the same line on every card repeats itself and costs a card (less text).
+test('the ideas say why they are offered only when their reasons differ', () => {
+	const loved = { why: 'roomLoves' as const };
+	expect(ideaWhyOf(loved, [loved, loved, loved])).toBeUndefined();
+	expect(ideaWhyOf(loved, [loved])).toBeUndefined();
+	// A second reason, which no pick gives yet: the copy has it (`tv.idea.why.slow`).
+	const slow = { why: 'slow' as unknown as TvIdeaWhy };
+	const why = ideaWhyOf(loved, [loved, slow]);
+	expect(why).toBe('The room loves');
+	expect(ideaWhyOf(slow, [loved, slow])).toBe('Something slow');
+	expect(why).not.toBe(t.tv.t02.upForGrabs);
+	expect(why!.length).toBeLessThanOrEqual(16);
 });

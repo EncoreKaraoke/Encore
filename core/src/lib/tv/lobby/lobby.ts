@@ -1,6 +1,6 @@
 // T-02 Lobby / between songs: what the screen shows, from its TvSnapshot alone. Pure, so every section 5 state is a unit
 // test; the components only lay it out.
-import type { Phase, PersonRef, TvLastSong, TvSnapshot, TvTurn } from '$lib/contract';
+import type { Phase, PersonRef, TvIdea, TvLastSong, TvSnapshot, TvTurn } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
 
 /** T-02 section 3 "Phase looks": last call is late's own look. */
@@ -66,3 +66,8 @@ export function groupsOf<T>(items: readonly T[], size: number): T[][] {
 	for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
 	return out;
 }
+
+/** An idea card's first line (section 3): why the song is there, over its "title - artist" (#4302). Only when the
+ *  ideas' reasons differ: one line on every card repeats itself and costs a card (today every pick is `roomLoves`). */
+export const ideaWhyOf = (idea: Pick<TvIdea, 'why'>, ideas: readonly Pick<TvIdea, 'why'>[]): string | undefined =>
+	ideas.some((i) => i.why !== idea.why) ? t.tv.idea.why[idea.why] : undefined;

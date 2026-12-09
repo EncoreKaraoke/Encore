@@ -3,8 +3,8 @@
 // marks a request (dev/fixture-route.ts).
 import type {
 	RoomSnapshot,
-	Song,
 	TvFeaturedCrate,
+	TvIdea,
 	TvLastSong,
 	TvMaking,
 	TvNotice,
@@ -47,10 +47,12 @@ export interface FixtureTvFacts {
 }
 
 /** T-02's Up for grabs in a fixture room (#3855): its ready songs nobody has in the line or on stage, in the room's
- *  order, as a live room's pick would offer them. */
-export function fixtureIdeasOf(room: Pick<RoomSnapshot, 'songs' | 'turns' | 'now'>): Song[] {
+ *  order, as a live room's pick would offer them, each with the live pick's reason (#4302). */
+export function fixtureIdeasOf(room: Pick<RoomSnapshot, 'songs' | 'turns' | 'now'>): TvIdea[] {
 	const taken = new Set([room.now?.songId, ...room.turns.map((x) => x.songId)]);
-	return room.songs.filter((s) => s.state === 'ready' && !taken.has(s.id));
+	return room.songs
+		.filter((s) => s.state === 'ready' && !taken.has(s.id))
+		.map((s) => ({ ...s, why: 'roomLoves' as const }));
 }
 
 /** T-04: where a fixture's song on stage plays from. Nothing is served there: a spec routes it to a tone it writes

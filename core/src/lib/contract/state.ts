@@ -302,7 +302,7 @@ export type TvDelta =
 	| { type: 'tv.notice'; notices: TvNotice[] }
 	/** D-06: the phones' own `cheers` delta, whole; `people: 0` with nobody cheering. */
 	| ({ type: 'cheers' } & Cheers)
-	| { type: 'tv.ideas'; ideas?: Song[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
+	| { type: 'tv.ideas'; ideas?: TvIdea[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
 	| { type: 'tv.status'; screen: TvScreenState }
 	| { type: 'room.patch'; patch: { settings: RoomSettings } }
@@ -467,6 +467,13 @@ export interface LyricLine {
 	translation?: string;
 }
 
+/** Why T-02 offers an idea, the key of its first line (`tv.idea.why.*`, T-02 section 3). Up for grabs picks only the
+ *  songs this room has sung most (`upForGrabs`), so that is the one reason the server has today. */
+export type TvIdeaWhy = 'roomLoves';
+
+/** A T-02 idea: the song, and why it is there. */
+export type TvIdea = Song & { why: TvIdeaWhy };
+
 export interface TvSnapshot {
 	screen: TvScreenState;
 	room: {
@@ -502,7 +509,7 @@ export interface TvSnapshot {
 		  })
 		| null;
 	nextUp: TvTurn | null;
-	ideas: Song[];
+	ideas: TvIdea[];
 	ticker: TvTicker[];
 	featuredCrate?: TvFeaturedCrate;
 	notices: TvNotice[];

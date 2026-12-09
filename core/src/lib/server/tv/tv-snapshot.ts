@@ -15,9 +15,9 @@ import {
 import type {
 	RecapTotals,
 	RoomSnapshot,
-	Song,
 	Turn,
 	TvFeaturedCrate,
+	TvIdea,
 	TvLastSong,
 	TvMaking,
 	TvNotice,
@@ -83,7 +83,7 @@ export interface TvFacts {
 	/** The server-held notices still live, newest first (`tv-notices.ts`). */
 	notices?: TvNotice[];
 	/** T-02's Up for grabs: the songs the room is offered while nobody's queued (`media/up-for-grabs.ts`); absent is none. */
-	ideas?: Song[];
+	ideas?: TvIdea[];
 	/** D-48: the TV extras this screen renders, the effective map only (AR-47). */
 	extras?: TvSnapshot['extras'];
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
@@ -132,11 +132,12 @@ export function tvTickerOf(
 }
 
 /** T-02's Up for grabs: the songs the phones' `queue:sync` offers (`grabsSource`, so the same pick), as the TV's
- *  songs, titled as the phones show them (`songDisplay`). A song gone from the catalog since the pick is left out. */
-export function tvIdeasOf(grabs: UpForGrabsSong[] | undefined, media: (id: string) => Media | undefined): Song[] {
+ *  songs, titled as the phones show them (`songDisplay`). A song gone from the catalog since the pick is left out.
+ *  The pick is the songs this room has sung most, so each says the room loves it (#4302). */
+export function tvIdeasOf(grabs: UpForGrabsSong[] | undefined, media: (id: string) => Media | undefined): TvIdea[] {
 	return (grabs ?? []).flatMap((g) => {
 		const m = media(g.mediaId);
-		return m ? [{ ...songOf(m), title: g.title, artist: g.artist }] : [];
+		return m ? [{ ...songOf(m), title: g.title, artist: g.artist, why: 'roomLoves' as const }] : [];
 	});
 }
 
