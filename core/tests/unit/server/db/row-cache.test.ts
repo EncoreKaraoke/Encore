@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
 import { sql } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
+import { readOnce } from '$lib/server/db/row-cache';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { NightLog } from '$lib/server/nights/repository';
@@ -98,6 +99,52 @@ test('a rolled-back write is never served: nothing read inside a transaction is 
 		})
 	).toThrow('roll back');
 	expect(settings.getRoom(room.id).songsPerGuest).toBe(before);
+});
+
+test('nested: an inner transaction rolled back to its savepoint leaves the outer write, and nothing stale', () => {
+	const { db, settings, room } = setup();
+	settings.getRoom(room.id);
+	db.transaction((outer) => {
+		settings.setRoom({ songsPerGuest: 5 }, room.id);
+		try {
+			outer.transaction(() => {
+				settings.setRoom({ songsPerGuest: null }, room.id);
+				throw new Error('inner');
+			});
+		} catch {
+			// The inner savepoint rolls back; the outer goes on.
+		}
+		expect(settings.getRoom(room.id).songsPerGuest).toBe(5);
+	});
+	expect(settings.getRoom(room.id).songsPerGuest).toBe(5);
+});
+
+test('a throw: a read that throws keeps nothing, and a write that throws leaves the row as stored', () => {
+	const { db, rooms, room } = setup();
+	expect(() =>
+		readOnce(db, `rooms:${room.id}`, () => {
+			throw new Error('read failed');
+		})
+	).toThrow('read failed');
+	expect(rooms.byId(room.id)?.code).toBe(room.code);
+	// A second room with the same id: the insert throws on the primary key, and the kept row still reads as stored.
+	expect(() => rooms.create(1_000, { attempts: 1, mintCode: () => room.code })).toThrow();
+	expect(rooms.byId(room.id)?.code).toBe(room.code);
+});
+
+test('async: a write another task makes while a reader awaits is what the reader reads next', async () => {
+	const { rooms, room, client } = setup();
+	const reader = (async () => {
+		const before = rooms.startedAt(room.id);
+		await Bun.sleep(5);
+		return [before, rooms.startedAt(room.id)];
+	})();
+	const writer = (async () => {
+		await Bun.sleep(1);
+		client.query('UPDATE rooms SET started_at = 77 WHERE id = ?').run(room.id);
+	})();
+	await writer;
+	expect(await reader).toEqual([null, 77]);
 });
 
 test('a kept row is frozen, so no reader can change it under the next one', () => {
