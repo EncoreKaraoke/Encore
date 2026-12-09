@@ -1,6 +1,6 @@
 // G-24 §3.3: the lyric card's two lines (the playhead is lib/playhead's, tested there).
 import { expect, test } from 'bun:test';
-import { fillWords, lyricAt, turnLyricsUrl } from '$lib/client/turn/singing';
+import { fillWords, lyricAt, nextReadMs, turnLyricsUrl } from '$lib/client/turn/singing';
 import type { LyricLine } from '$lib/contract/state';
 
 const line = (text: string, startMs: number, endMs: number): LyricLine => ({
@@ -19,6 +19,19 @@ test('the card shows the line that has started and the next; before the first, t
 	expect(lyricAt(lines, 14.5)).toEqual({ current: lines[0]!, next: lines[1]! });
 	expect(lyricAt(lines, 25)).toEqual({ current: lines[2]!, next: null });
 	expect(lyricAt([], 25)).toEqual({ current: null, next: null });
+});
+
+test('the clock is read again when the next line starts or the time shows a new second, whichever is first', () => {
+	// The time shows 0:12 until 13 s.
+	expect(nextReadMs(lines, 12.3)).toBeCloseTo(700);
+	// The next line starts before the next second: the card changes on it, not up to a tick late.
+	const late = [line('one', 10_000, 14_000), line('two', 15_400, 19_000)];
+	expect(nextReadMs(late, 15.1)).toBeCloseTo(300);
+	expect(nextReadMs(late, 15.4)).toBeCloseTo(600);
+	// Before the first line, and past the last: only the second.
+	expect(nextReadMs(lines, 9.9)).toBeCloseTo(100);
+	expect(nextReadMs(lines, 25.25)).toBeCloseTo(750);
+	expect(nextReadMs([], 3)).toBeCloseTo(1000);
 });
 
 test('#3694: the fill runs word by word at the words’ own times, spaced as the line’s text is', () => {

@@ -26,10 +26,16 @@ export interface PlayheadAnchor {
 	durationSec: number;
 }
 
+// The last anchor's time, parsed once: a surface reads the clock many times a second against one anchor.
+// shortcut: one entry, the room's one anchor; key it per anchor if surfaces ever read several at once.
+let atIso = '';
+let atMs = NaN;
+const anchorMs = (iso: string): number => (iso === atIso ? atMs : ((atIso = iso), (atMs = Date.parse(iso))));
+
 /** Seconds into the song at `clockMs` (core's clock): moving only while it plays, held otherwise, never behind the
  *  anchor nor past the song's end, and 0 with no song on stage. */
 export function playheadSec(now: PlayheadAnchor | null | undefined, clockMs: number): number {
 	if (!now) return 0;
-	const ran = playheadRuns(now.state) ? Math.max(0, (clockMs - Date.parse(now.positionAt)) / 1000) : 0;
+	const ran = playheadRuns(now.state) ? Math.max(0, (clockMs - anchorMs(now.positionAt)) / 1000) : 0;
 	return Math.min(Math.max(0, now.positionSec + ran), now.durationSec || Infinity);
 }

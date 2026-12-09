@@ -32,6 +32,15 @@ export function lyricAt(lines: readonly LyricLine[], sec: number): LyricAt {
 	return { current: i >= 0 ? lines[i]! : null, next: lines[i + 1] ?? null };
 }
 
+/** Ms from `sec` until the card or the time under it can next change: the next line's start, or the time's next
+ *  second, whichever is first. */
+export function nextReadMs(lines: readonly LyricLine[], sec: number): number {
+	const ms = sec * 1000;
+	let at = (Math.floor(sec) + 1) * 1000;
+	for (const l of lines) if (l.startMs > ms && l.startMs < at) at = l.startMs;
+	return at - ms;
+}
+
 /** A word of the sung line, with its time and the gap after it as the line's own text has it (the server joins a
  *  line's words by the TV's rule, so CJK characters have none). */
 export interface FillWord {
