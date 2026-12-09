@@ -307,6 +307,8 @@
 			reading={tv.room.settings.lyricsRomanization}
 			translate={tv.room.settings.lyricsTranslation}
 			flicker={flicker}
+			host={views.host}
+			locks={tv.here.host?.locks ?? []}
 		/>
 	</div>
 {/if}

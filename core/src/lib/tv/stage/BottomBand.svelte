@@ -13,6 +13,11 @@
 	import type { StageRoom } from './types';
 	import type { TvOnScreenSettings } from '$lib/contract';
 	import { joinShow, ON_SCREEN_DEFAULT } from '../on-screen';
+	import HostChip from '../notices/HostChip.svelte';
+	import type { PersonView } from '$lib/party/types';
+	import type { RoomControl } from '$lib/contract/roles';
+	import { afterReads, setHidden, watchFit } from '../fit';
+	import { hostFits } from './band-host';
 
 	/** How late the brighten's CSS animation may start after its attribute is set, ms (a few frames on a busy TV). */
 	const BRIGHTEN_SLACK_MS = 300;
@@ -30,7 +35,9 @@
 		room,
 		clock = null,
 		segment = '',
-		onScreen = ON_SCREEN_DEFAULT
+		onScreen = ON_SCREEN_DEFAULT,
+		host = null,
+		locks = []
 	}: {
 		position: number;
 		durationSec: number;
@@ -49,6 +56,9 @@
 		segment?: string;
 		/** D-44's `tvOnScreen`: the progress bar, Next up (`end`: only in the last 20 s), the join mark. */
 		onScreen?: TvOnScreenSettings;
+		/** TVS-20 (#4303): the room's host, whose chip sits before the join mark, and its locks. */
+		host?: PersonView | null;
+		locks?: RoomControl[];
 	} = $props();
 
 	// By value: the prop reads the room's `now`, so every snapshot would re-run what reads it, the fill's effect
@@ -122,7 +132,43 @@
 		const stop = paused ? () => {} : onFrame(tick, { fps: 1 });
 		return () => (stop(), node.remove());
 	});
+	// R4C-26 (#4303): the host chip gives way when Next up's title would be cut under 8 em (`hostFits`). One pass per
+	// change on frame.ts (`watchFit`): the band's size, the faces, and the title or the chip changing.
+	let row: HTMLElement | undefined = $state();
+	let hostSlot: HTMLElement | undefined = $state();
+	let fitHost: ReturnType<typeof watchFit> | null = null;
+	$effect(() => {
+		const r = row;
+		const el = hostSlot;
+		if (!r || !el) return;
+		/** The chip's width and the gap after it, as last measured while it showed. */
+		let took = 0;
+		fitHost = watchFit(r, () => {
+			const title = r.querySelector<HTMLElement>('.song-copy[data-look="next"]');
+			const shown = !el.hidden;
+			const w = shown ? el.getBoundingClientRect().width + (parseFloat(getComputedStyle(r).columnGap) || 0) : took;
+			const fits =
+				!title ||
+				hostFits({
+					title: title.clientWidth,
+					scroll: title.scrollWidth,
+					em: parseFloat(getComputedStyle(title).fontSize),
+					chip: shown ? null : w
+				});
+			afterReads(() => {
+				took = w;
+				setHidden(el, !fits);
+			});
+		});
+		return () => (fitHost?.stop(), (fitHost = null));
+	});
 	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
+	// Anything else in the row takes its width too: the tag or the beat dots coming and going, the join mark's look.
+	$effect(() => {
+		void [nextUp?.song.title, nextUp?.partner?.id, host?.firstName, locks.length, onScreen.next];
+		void [tag, beat, joinShow(onScreen, true)];
+		untrack(() => fitHost?.refit());
+	});
 	const beat = $derived(!paused && phase !== 'late');
 	const edge = $derived(nextUp ? `var(--enc-color-singer-${nextUp.singer.slot})` : undefined);
 	// The time's still part (" / 3:40") and the width its ticking part keeps: the length, every figure a nought.
@@ -136,7 +182,7 @@
 			<div class="fill" bind:this={fill} style:transform={clock ? undefined : `scaleX(${fraction})`}></div>
 		</div>
 	{/if}
-	<div class="row">
+	<div class="row" bind:this={row}>
 		{#if clock}
 			<!-- Two text nodes: the 1 Hz tick rewrites only the elapsed one (T-04 §3), in a box as wide as the song's
 			     length drawn in noughts: the face draws a "1" narrower even with tabular figures, so " / 3:40" moved
@@ -194,6 +240,10 @@
 			<span class="beat" aria-hidden="true" data-damage-exempt="beat">
 				<i></i><i></i><i></i><i></i>
 			</span>
+		{/if}
+		{#if host}
+			<!-- TVS-20: inline before the join mark (T-04 sections 3 and 4). -->
+			<span class="host-slot" bind:this={hostSlot}><HostChip host={host} locks={locks} /></span>
 		{/if}
 		<LyricJoin room={room} show={joinShow(onScreen, true)} />
 	</div>
@@ -295,6 +345,14 @@
 	}
 	.gap {
 		margin: 0 auto 0 0;
+	}
+	.host-slot {
+		display: flex;
+		flex: none;
+	}
+	/* The fit hides it with `hidden`, which the display above would beat. */
+	.row > :global(.host-slot[hidden]) {
+		display: none;
 	}
 	/* A sentence folds to two lines at 1.3 rather than lose its end (TV-01: fold, never clip). */
 	.sentence {
