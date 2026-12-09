@@ -182,6 +182,8 @@ export interface TvTurnView {
 	song: SongView;
 	place: number | null;
 	lastSong?: boolean;
+	/** Its song failed and its singer is picking another (D-11): T-04 says "Picking another song" (#4305). */
+	picking?: boolean;
 }
 
 /** A TV room notice (T-02, T-04): `TvNotice` (03 D-21) with `by` resolved; the TV renders `key` from en-tv. */

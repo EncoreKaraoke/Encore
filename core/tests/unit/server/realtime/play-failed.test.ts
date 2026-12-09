@@ -76,7 +76,7 @@ test('the rotation holds a failed turn: never next, never up next, on the server
 	expect(upNextAfter('ana', state.entries, mediaById)?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).next?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).held.map((e) => e.id)).toEqual(['theo']);
-	// The screens' `nextUpOf` skips a `picking` turn too (derive.test.ts), so no screen crowns a turn the TV will skip.
+	// The phones' `nextUpOf` skips a `picking` turn too (derive.test.ts); the TV names it as picking, in its kept place.
 	// Ana's song ends: the room skips past Theo's held turn rather than retrying it.
 	handleTelemetry({ entryId: 'ana', positionSec: 100, ended: true }, deps);
 	expect(state.playback.currentEntryId).toBe('maya2');

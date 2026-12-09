@@ -114,17 +114,25 @@ type Stage = Pick<Now, 'turnId' | 'singer' | 'partner' | 'songId'>;
  * The turn the TV names as next: never the turn or song on stage, and never anyone singing now (R4C-19).
  * When only such turns are left, the first of them comes back with `again`. A `picking` turn is never named: its
  * song failed and it keeps its place until its singer picks another (D-11). Nor is a `failed` one: its song can't be
- * made, so it can't start.
+ * made, so it can't start. The TV alone passes `picking`: T-02 and T-04 name that turn with "Picking another song"
+ * (T-02 §5), while phones and the call-up still pass over it (#4305).
  */
 export function nextUpOf(
 	lineOrder: readonly TurnId[],
 	turns: ReadonlyMap<TurnId, LineTurn>,
-	now: Stage | null
+	now: Stage | null,
+	{ picking = false }: { picking?: boolean } = {}
 ): { turnId: TurnId; again: boolean } | null {
 	const onStage = new Set(now ? [now.singer.singerId, now.partner?.singerId] : []);
 	const rest = lineOrder.filter((id) => {
 		const t = turns.get(id);
-		return t && t.status !== 'picking' && t.status !== 'failed' && id !== now?.turnId && t.songId !== now?.songId;
+		return (
+			t &&
+			(picking || t.status !== 'picking') &&
+			t.status !== 'failed' &&
+			id !== now?.turnId &&
+			t.songId !== now?.songId
+		);
 	});
 	const free = rest.find((id) => {
 		const t = turns.get(id)!;

@@ -1,5 +1,5 @@
 // ENC-API-035 (D-11): the failed-song rule. The singer keeps their spot: a failed turn is `picking` in its own place, and
-// the TV's Next up passes over it. A swap to a ready song while the failure still holds the stage plays in the same turn.
+// the TV names it next as "Picking another song" when it leads (T-02 §5, #4305); phones pass over it. A swap to a ready song while the failure still holds the stage plays in the same turn.
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +25,7 @@ const facts: TvFacts = {
 const KAI = 'turn-kai-livin-prayer';
 const SAM = 'turn-sam-valerie';
 
-test('D-11: at the failures fixture the picking turn keeps its place, and the TV’s Next up skips it', () => {
+test('D-11: at the failures fixture the picking turn keeps its place, and the TV names it when it leads', () => {
 	const room = duet();
 	expect(room.turns.find((t) => t.id === KAI)).toMatchObject({ status: 'picking', place: 2 });
 	const tv = buildTvSnapshot(room, facts);
@@ -34,11 +34,11 @@ test('D-11: at the failures fixture the picking turn keeps its place, and the TV
 		[KAI, 2]
 	]);
 	expect(tv.nextUp?.id).toBe(SAM);
-	// Kai first in line is still passed over; with nobody else waiting, nobody is named, and Kai keeps the row.
+	// Kai first in line is named, still picking (the TV says "Picking another song"), and alone too.
 	const first = { ...room, turns: room.turns.map((t) => ({ ...t, place: t.id === KAI ? 1 : 2 })) };
-	expect(buildTvSnapshot(first, facts).nextUp?.id).toBe(SAM);
+	expect(buildTvSnapshot(first, facts).nextUp).toMatchObject({ id: KAI, status: 'picking' });
 	const alone = buildTvSnapshot({ ...room, turns: room.turns.filter((t) => t.id === KAI) }, facts);
-	expect(alone.nextUp).toBeNull();
+	expect(alone.nextUp).toMatchObject({ id: KAI, status: 'picking' });
 	expect(alone.line.turns.map((t) => t.id)).toEqual([KAI]);
 });
 

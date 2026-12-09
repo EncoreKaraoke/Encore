@@ -58,6 +58,7 @@
 	const last = $derived(tv.scenePayload.scene === 'lobby' ? tv.scenePayload.last : undefined);
 	const niceOne = $derived(niceOneOf(last, tv.people));
 	const total = $derived(lineTotal(tv.line));
+	const lineIds = $derived(tv.line.turns.map((turn) => turn.id).join(' '));
 	const card = $derived(phaseCardOf(look, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const duet = $derived(openDuetOf(tv.line.turns, look));
@@ -111,6 +112,9 @@
 		if (!right) return;
 		const col = right;
 		const n = total;
+		// A new turn in the line at the same total (a failed turn back in its place, a move) brings a row the last
+		// pass never folded, so the column refits on which turns it holds too (#4305).
+		void lineIds;
 		const w = watchFit(col, () => {
 			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px: at 1.3 the card may fold to
 			// its title and "+ n more" rather than be cut (#2761).

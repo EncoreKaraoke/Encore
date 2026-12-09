@@ -300,6 +300,8 @@ describe('nextUpOf (R4C-19)', () => {
 			['maya2', { singer: ref('maya'), partner: null, songId: 'zombie' }]
 		]);
 		expect(nextUpOf(['theo', 'maya2'], turns, null)).toEqual({ turnId: 'maya2', again: false });
+		// #4305: the TV alone names it, as "Picking another song" (T-02 §5); it keeps its place in the line.
+		expect(nextUpOf(['theo', 'maya2'], turns, null, { picking: true })).toEqual({ turnId: 'theo', again: false });
 	});
 });
 

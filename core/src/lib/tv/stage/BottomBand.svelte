@@ -58,6 +58,7 @@
 	const fraction = $derived(of(position));
 	const late = $derived(!clock && length - position <= 20);
 	const soon = $derived(late && nextUp !== null);
+	const songLine = $derived(nextUp?.picking ? t.tv.line.picking : (nextUp?.song.title ?? ''));
 
 	// TV-69: one linear WAAPI scaleX per segment, from where the song is to 1 over the time left; no transition and
 	// no per-second write.
@@ -170,8 +171,9 @@
 				</span>
 				<TvChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
 				<span class="song">
-					<span class="song-copy" data-look="next">{nextUp.song.title}</span>
-					<span class="song-copy" data-look="ready" aria-hidden="true">{nextUp.song.title}</span>
+					<!-- #4305: a picking turn is named with "Picking another song", in italics as on T-02. -->
+					<span class="song-copy" class:picking={nextUp.picking} data-look="next">{songLine}</span>
+					<span class="song-copy" class:picking={nextUp.picking} data-look="ready" aria-hidden="true">{songLine}</span>
 				</span>
 			</p>
 		{:else}
@@ -352,6 +354,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		color: var(--enc-color-text-secondary);
+	}
+	.song-copy.picking {
+		font-style: italic;
 	}
 	.song-copy[data-look='ready'] {
 		color: var(--enc-color-text-primary);
