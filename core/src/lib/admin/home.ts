@@ -56,6 +56,8 @@ export interface NeedsInput {
 	storage: AdminSnapshot['storage'] | null;
 	openReports: number;
 	now: number;
+	/** First run shows: its step 1 already says no worker is connected, so Needs you doesn't (#4082). */
+	firstRun?: boolean;
 }
 
 /** Each Needs you row, in §5's order. A seen ask leaves (D-14); a blocked item is one row per job type. */
@@ -65,7 +67,7 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 	// A worker's row sits where the worker does in the list; one not in it (or "several offline") comes first.
 	const at = (i: NeedsYouItem) => b.workers.findIndex((w) => w.name === i.params.name);
 	const items = [...b.needsYou]
-		.filter((i) => !i.seen)
+		.filter((i) => !i.seen && !(b.firstRun && i.kind === 'no-worker'))
 		.sort((x, y) => ORDER[x.kind] - ORDER[y.kind] || (ORDER[x.kind] === 1 ? at(x) - at(y) : 0));
 	const rows = items.flatMap((i): NeedsRow[] => {
 		const p = i.params;

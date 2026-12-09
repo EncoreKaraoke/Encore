@@ -130,6 +130,13 @@ test('no worker: the title alone, and its fix is How to start a worker', () => {
 	expect(row!.fixes[0]).toMatchObject({ label: 'How to start a worker', href: '/admin/workers' });
 });
 
+test('#4082: while First run shows, its step 1 is the one place that says no worker is connected', () => {
+	const b = box(['first']);
+	const titles = needsRows({ ...b, now: NOW, firstRun: true }).map((r) => r.title);
+	expect(titles).not.toContain('No worker connected');
+	expect(rowsOf(b).map((r) => r.title)).toContain('No worker connected');
+});
+
 test('storage low: the free GB and where saving stops', () => {
 	const row = rowsOf(box(['storagelow'])).find((r) => r.checkId === 'space')!;
 	expect(row.line).toBe(`1.9 GB left${SEP}new songs stop at 1 GB`);
