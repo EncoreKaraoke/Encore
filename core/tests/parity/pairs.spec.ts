@@ -722,7 +722,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		].map((k) => [k, { p320: G10_TWIN_STACK }])
 	),
 	'C-07 Auto, late': { p320: DOTS_WHOLE },
-	'G-05 Swapping a pick': { p320: DOTS_WHOLE },
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },
