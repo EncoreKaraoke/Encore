@@ -22,6 +22,7 @@
 	import { rowName } from './who';
 	import { REMOVE_PX } from '../gesture';
 	import { focusGrip } from '$lib/queue-drag';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { motion } from '$lib/design/motion';
 
 	interface Props {
@@ -274,7 +275,7 @@
 				{#if failed}
 					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
-					<span class="line2 later">{laterLabel}</span>
+					<span class="line2 later"><DotLine text={laterLabel} /></span>
 				{:else if tv}
 					<!-- #4141: each singer's bubble and name are one unit, so a duet wraps after its "+" (the prototype's
 					  `.lrow .who`), never between a bubble and its name. -->

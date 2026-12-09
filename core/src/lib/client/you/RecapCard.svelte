@@ -2,6 +2,7 @@
   the position dots. One of the rail's cards; the phone's own (02 §7 C17), not the TV's. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import type { RecapCardView } from './night';
 
 	let { card, index, count }: { card: RecapCardView; index: number; count: number } = $props();
@@ -15,7 +16,7 @@
 >
 	<p class="label">{card.label}</p>
 	<p class="big neon-text" data-t={card.big}>{card.big}</p>
-	<p class="line">{card.sub}</p>
+	<p class="line"><DotLine text={card.sub} /></p>
 	<span class="dots" aria-hidden="true">
 		{#each { length: count }, i (i)}<i class:on={i === index}></i>{/each}
 	</span>

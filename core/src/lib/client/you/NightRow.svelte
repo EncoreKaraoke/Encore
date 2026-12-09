@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { NightSummary } from '$lib/contract/nights';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
@@ -22,7 +23,11 @@
 	>
 	<span class="tx">
 		<b>{night.date}</b>
-		<small>{t.you.nights.rowMeta(night.place || t.you.nights.placeUnknown, night.songCount, night.cheers)}</small>
+		<small
+			><DotLine
+				text={t.you.nights.rowMeta(night.place || t.you.nights.placeUnknown, night.songCount, night.cheers)}
+			/></small
+		>
 	</span>
 	<Back class="chev" aria-hidden="true" />
 </a>

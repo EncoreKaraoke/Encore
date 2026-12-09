@@ -343,6 +343,10 @@
 		background: var(--enc-color-surface-sunken);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
+	/* The control's name is one unit: "Save / to playlist" split at 390. */
+	.plate p b {
+		white-space: nowrap;
+	}
 	.plate h3 {
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);

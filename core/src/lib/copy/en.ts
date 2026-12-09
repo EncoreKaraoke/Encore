@@ -1056,10 +1056,10 @@ export const en = keepDots({
 			title: (label: string) => `${label} is locked`,
 			// Not on C-24's sheet (R5-68). The refused-op toast and the hub's and Screens' own locked sheets still say it.
 			body: (host: string) => `${host} locked it. Your own songs still work.`,
-			// "{lead}{text}{mins}" with the lead and the minutes bold, as the prototype's plate (R5-135).
+			// "{lead} · {unlocks}{mins}" with the lead and the minutes bold, as the prototype's plate (R5-135).
 			quiet: {
 				lead: (host: string) => `${host}'s phone is quiet`,
-				text: ' · unlocks in ',
+				unlocks: 'unlocks in ',
 				mins: (n: number) => `${n} min`
 			},
 			openTitle: (label: string) => `${label} is open`,

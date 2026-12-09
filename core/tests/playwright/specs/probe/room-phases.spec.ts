@@ -33,7 +33,8 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await openPhases(sam);
 		const now = sam.locator(`${PAGE} [data-region="phase-now"]`);
-		await expect(now).toContainText(/Since \d\d:\d\d\s· next: /);
+		// A DotLine: the dot is CSS, so the items are read one by one.
+		await expect(now.locator('.line .it')).toHaveText([/^Since \d\d:\d\d$/, /^next: /]);
 		await expect(now).not.toContainText('NaN');
 	});
 

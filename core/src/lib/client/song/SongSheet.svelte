@@ -8,6 +8,7 @@
   shortcut: G-25's turn swap comes with its screen. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import type { Song, SongDetail } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
@@ -221,7 +222,8 @@
 			<p class="when">{t.song.when.replaces(swapFor.title)}</p>
 		{:else if song && place}
 			<p class="when">
-				{place.text}{#if place.late}<b>{place.late}</b>{/if}
+				<DotLine text={place.text + (place.late ?? '')} last={place.late ? late : undefined} />
+				{#snippet late()}<b>{place.late}</b>{/snippet}
 			</p>
 		{/if}
 		{#if swapFor && view}

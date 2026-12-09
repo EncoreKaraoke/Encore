@@ -4,6 +4,7 @@
   server's `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
@@ -167,7 +168,7 @@
 			<p class="time"><span data-mask="time">{mmss(sec)}</span><span>{mmss(now.durationSec)}</span></p>
 		</div>
 
-		<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>
+		<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" /><span><DotLine text={cheered} /></span></p>
 
 		<div data-region="turn-report">
 			<Button

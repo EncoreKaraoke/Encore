@@ -11,15 +11,19 @@
 		lead?: boolean;
 		/** Draws the first item in place of its text, for one with markup inside (S-07's bold title). */
 		first?: Snippet;
+		/** Draws the last item in place of its text (C-24's bold minutes, G-10's bold "might not make it"). */
+		last?: Snippet;
 	}
-	let { text, lead = false, first }: Props = $props();
+	let { text, lead = false, first, last }: Props = $props();
 	const items = $derived(splitDots(text));
 </script>
 
-{#if items.length < 2 && !lead && !first}{text}{:else}<span class="dl"
+{#if items.length < 2 && !lead && !first && !last}{text}{:else}<span class="dl"
 		><span class="in"
 			>{#each items as item, i (i)}{#if i === 0 && first}<span class="it">{@render first()}</span
-					>{:else if i === 0 && lead}<b class="it">{item}</b>{:else}<span class="it">{item}</span>{/if}{/each}</span
+					>{:else if i === 0 && lead}<b class="it">{item}</b>{:else if i === items.length - 1 && last}<span class="it"
+						>{@render last()}</span
+					>{:else}<span class="it">{item}</span>{/if}{/each}</span
 		></span
 	>{/if}
 
