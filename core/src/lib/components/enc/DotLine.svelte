@@ -30,14 +30,19 @@
 		display: block;
 		margin-inline-start: calc(-1 * var(--dot));
 	}
-	/* Atomic, so the line breaks only between items; one wider than the line still wraps inside. */
+	/* Atomic, so the line breaks only between items; one wider than the line still wraps inside, its later lines
+	   starting after the dot's padding rather than in the clipped margin. */
 	.it {
+		position: relative;
 		display: inline-block;
+		box-sizing: border-box;
 		max-inline-size: 100%;
+		padding-inline-start: var(--dot);
 	}
 	.it::before {
 		content: '\00b7';
-		display: inline-block;
+		position: absolute;
+		inset-inline-start: 0;
 		inline-size: var(--dot);
 		text-align: center;
 		font-weight: var(--enc-font-weight-regular);
