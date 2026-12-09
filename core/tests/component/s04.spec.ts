@@ -97,7 +97,9 @@ test('S-04-AT-05: a 6 s wait says "Taking longer than usual." at 5.0 to 5.1 s', 
 	const slow = page.locator('[data-state="discover"] .slow');
 	await expect(slow).toContainText(en.state.slow.title, { timeout: 6_000 });
 	const t = await read(page);
-	expect(t.slow! - t.began).toBeGreaterThanOrEqual(5_000);
+	// The line's 5 s run from Loading's Date.now() (whole ms), taken as it mounts, a moment before the page's
+	// performance.now() `began`, so a line on time can read a few ms under 5 000 here (#4482: 4 999.9).
+	expect(t.slow! - t.began).toBeGreaterThanOrEqual(4_995);
 	expect(t.slow! - t.began).toBeLessThanOrEqual(5_100);
 	// Placed above the skeleton group, under the page's title row: read by the watcher as the line appeared, since the
 	// 6 s wait may have settled (and taken the skeleton away) by the time this test reads anything.
