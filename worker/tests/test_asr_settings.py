@@ -37,6 +37,41 @@ def test_the_auto_pick_caps_threads_at_the_measured_four_and_batches_eight() -> 
         assert (profile.asr_threads.count, profile.asr_batch.count) == (threads, hardware.ASR_BATCH)
 
 
+def _batch(device: str, *, free_ram_gb: float | None = None, vram_gb: float | None = None) -> hardware.Jobs:
+    return hardware.resolve_profile(
+        concurrency=None, threads=None, demucs_jobs=None, asr_compute=None, warmup=False, device=device,
+        cores=16, free_ram_gb=free_ram_gb, vram_bytes=None if vram_gb is None else int(vram_gb * 2**30),
+    ).asr_batch  # fmt: skip
+
+
+def test_the_batch_on_a_cpu_is_eight_and_four_when_ram_is_tight() -> None:
+    # A song's VAD chunks all fit one batch of 8 (the KR songs are 8 each); 4 saves about 0.5 GB.
+    assert _batch("cpu", free_ram_gb=32).count == hardware.ASR_BATCH == 8
+    assert _batch("cpu", free_ram_gb=None).count == 8
+    tight = _batch("cpu", free_ram_gb=hardware.ASR_BATCH_MIN_FREE_RAM_GB - 0.5)
+    assert tight.count == 4 and "RAM free" in tight.why
+
+
+def test_mps_batches_as_a_cpu_since_whisper_runs_there() -> None:
+    assert _batch("mps", free_ram_gb=32, vram_gb=64).count == 8
+    assert _batch("mps", free_ram_gb=1).count == 4
+
+
+def test_the_batch_on_cuda_follows_the_card_memory() -> None:
+    assert _batch("cuda", free_ram_gb=1, vram_gb=24).count == 16
+    assert _batch("cuda", vram_gb=8).count == 16
+    assert _batch("cuda", vram_gb=6).count == 8
+    assert _batch("cuda", vram_gb=3).count == 4
+    unknown = _batch("cuda", vram_gb=None)
+    assert unknown.count == 8 and "VRAM" in unknown.why
+
+
+def test_the_env_batch_wins_over_every_pick() -> None:
+    for device in ("cpu", "cuda"):
+        picked = hardware.resolve_asr_batch(3, device=device, free_ram_gb=1, vram_bytes=2**40)
+        assert (picked.count, "ENCORE_ASR_BATCH" in picked.why) == (3, True)
+
+
 def test_one_cache_root_for_the_zoo_and_the_other_models() -> None:
     assert Config.from_env({"XDG_CACHE_HOME": "/c"}).cache_dir == "/c"
     config = Config.from_env({"HOME": "/h"})

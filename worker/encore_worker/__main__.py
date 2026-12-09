@@ -343,6 +343,7 @@ async def main() -> None:
         vad_threads=config.vad_threads,
         asr_threads=config.asr_threads,
         asr_batch=config.asr_batch,
+        vram_bytes=report.vram_bytes,
     )
     warm = bool(profile.warm_separator.count)
     # BEFORE any model loads, so torch and every demucs child run the picked thread count.
