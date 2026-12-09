@@ -149,15 +149,31 @@ test('DS-03: no dark: variant anywhere in the stylesheets or the compiled CSS', 
 	expect(await css(APP)).not.toMatch(/dark\\:|prefers-color-scheme: dark/);
 });
 
-// #3607: the words of every file app.css's own `@source` globs reach. `h-tap-min` is written only on route pages
-// (/admin/storage, /admin/workers/[workerId]), so it generates only while src/routes/ is a source.
-test('a utility class written only on a route page generates', async () => {
+/** app.css compiled, and every file its own `@source` globs reach, as the Vite plugin scans them. */
+async function sourced() {
 	const compiled = await compile(APP, { base: SRC, loadStylesheet: loader((_, text) => text) });
 	const reached = compiled.sources
 		.filter((s) => !s.negated)
-		.flatMap((s) => [...new Bun.Glob(s.pattern).scanSync({ cwd: s.base, absolute: true })]);
+		.flatMap((s) => [...new Bun.Glob(s.pattern).scanSync({ cwd: s.base, absolute: true })])
+		.map((f) => resolve(f));
+	return { compiled, reached };
+}
+
+// #3607: `h-tap-min` is written only on route pages (/admin/storage, /admin/workers/[workerId]), so it generates only
+// while src/routes/ is a source.
+test('a utility class written only on a route page generates', async () => {
+	const { compiled, reached } = await sourced();
 	const out = compiled.build([...new Set(reached.flatMap((f) => words(readFileSync(f, 'utf8'))))]);
 	const word = /(?<![\w-])h-tap-min(?![\w-])/;
 	expect(svelteFiles(join(SRC, 'lib')).filter((f) => word.test(readFileSync(f, 'utf8')))).toEqual([]);
 	expect(out.includes('.h-tap-min {')).toBe(true);
+});
+
+// #4123: every admin component is reached, so a utility written only there generates. src/lib/admin/ had none of its
+// own yet, which is why its missing source went unseen.
+test("every src/lib/admin component is in app.css's Tailwind sources", async () => {
+	const reached = new Set((await sourced()).reached);
+	const admin = svelteFiles(join(SRC, 'lib/admin'));
+	expect(admin.length).toBeGreaterThan(0);
+	expect(admin.filter((f) => !reached.has(resolve(f)))).toEqual([]);
 });
