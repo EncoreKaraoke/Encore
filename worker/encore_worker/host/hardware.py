@@ -757,7 +757,9 @@ def resolve_profile(
         warm_separator, device=device, free_ram_gb=free_ram_gb, workers=profile.demucs_share(1)
     )
     vad = resolve_vad_threads(vad_threads, threads=threads, device=device, cores=n)
-    measure = not vad_threads and not threads and device == "cpu" and bool(profile.warmup.count)
+    # One candidate left (64+ cores, or 1) is the fallback pick already: nothing to time.
+    one = len(vad_thread_candidates(n)) == 1
+    measure = not vad_threads and not threads and device == "cpu" and bool(profile.warmup.count) and not one
     return replace(
         profile,
         warm_separator=kept,

@@ -88,6 +88,13 @@ def test_a_count_set_by_hand_or_an_accelerator_skips_the_measurement(overrides: 
         assert profile_for(**overrides).vad_threads.count == 6
 
 
+@pytest.mark.parametrize("cores", [64, 128, 1])
+def test_a_single_candidate_skips_the_measurement_and_keeps_the_same_pick(cores: int) -> None:
+    profile = profile_for(cores=cores)
+    assert not profile.measure_vad
+    assert hardware.vad_thread_candidates(cores) == (profile.vad_threads.count,)
+
+
 # ── the measurement itself ────────────────────────────────────────────────────────────────────────────
 
 
