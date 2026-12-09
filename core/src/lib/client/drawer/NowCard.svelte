@@ -104,8 +104,9 @@
 		</span>
 		<PlaybackRow {...playback} paused={false} mySong={false} />
 	{:else if !now}
-		<h3>{d.nothingOn}</h3>
-		<p class="sub">{upNext ? d.upNext(upNext.names, upNext.many) : d.beFirst}</p>
+		<!-- #4079: the bar's own words; Find a song says "be first" on its own. -->
+		<h3>{t.nowbar.nobody}</h3>
+		{#if upNext}<p class="sub">{d.upNext(upNext.names, upNext.many)}</p>{/if}
 		{#if !upNext}
 			<span class="start"><Button size="tap" onclick={onfind}><Search />{t.line.findSong}</Button></span>
 		{:else if onplay}

@@ -86,6 +86,9 @@ test('the phase card: warm-up and late; peak has the ticker instead', () => {
 	expect(phaseCardOf('late', 1)?.[1]).toBe(' Last call soon. Last song.');
 	expect(phaseCardOf('last-call', 1)?.[1]).toBe(' No new songs. Last song.');
 	expect(phaseCardOf('last-call', 3)?.[1]).toBe(' No new songs. 3 songs left.');
+	// #4078: an empty line counts nothing.
+	expect(phaseCardOf('late', 0)?.[1]).toBe(' Last call soon.');
+	expect(phaseCardOf('last-call', 0)?.[1]).toBe(' No new songs.');
 	expect(phaseCardOf('peak', 4)).toBeNull();
 });
 

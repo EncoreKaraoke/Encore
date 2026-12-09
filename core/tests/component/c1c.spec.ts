@@ -101,8 +101,8 @@ test('C1c while you sing: no reactions, the ripple counts people, and Skip is En
 test('C1c nothing playing: says it once with one Find a song, and no playback row', async ({ page }) => {
 	await openC1c(page);
 	const s = state(page, 'nothing');
-	await expect(s.getByRole('heading', { name: en.drawer.nothingOn })).toBeVisible();
-	await expect(s).toContainText(en.drawer.beFirst);
+	await expect(s.getByRole('heading', { name: en.nowbar.nobody })).toBeVisible();
+	await expect(s.locator('.sub')).toHaveCount(0);
 	await expect(s.getByRole('button', { name: en.line.findSong })).toHaveCount(1);
 	await expect(s.getByRole('group', { name: en.room.playback.label })).toHaveCount(0);
 	const next = state(page, 'nothing-up-next');

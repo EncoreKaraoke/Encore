@@ -136,6 +136,7 @@
 	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
+	const blocks = $derived(loaded?.shelves ? discoverBlocks(loaded.shelves, moreCrates.length > 0) : []);
 
 	// H-10 §3 (a): which crate ⋯ is open, the lead shelf's or More crates'. Closing gives focus back to its ⋯ (§6).
 	let menuAt = $state<'lead' | 'more' | null>(null);
@@ -305,7 +306,7 @@
 				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
 				  under it (app.js:360). -->
 				{#if !loaded.shelves}<ShelfError onretry={() => void invalidateAll()} />{:else}
-					{#each discoverBlocks(loaded.shelves, moreCrates.length > 0) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
+					{#each blocks as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
 						{#if block.kind === 'crates'}
 							{@render crateTiles(moreCrates)}
 						{:else}
@@ -355,7 +356,9 @@
 						</section>
 					{/if}
 
-					{#if isFirstTimer(loaded)}
+					<!-- #4083: with no shelf and no crate to show, the Save tip names a song nobody can see; the search field
+					  leads on. -->
+					{#if blocks.length > 0 && isFirstTimer(loaded)}
 						<p class="hint" data-region="discover-hint">
 							<Heart aria-hidden="true" /><span>{d.hintLead}<b>{t.song.saveTo}</b>{d.hintEnd}</span>
 						</p>

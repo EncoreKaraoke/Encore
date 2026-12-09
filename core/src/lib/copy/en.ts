@@ -30,7 +30,7 @@ export const en = keepDots({
 	state: {
 		conn: {
 			wait: "Changes wait until you're back.",
-			pillPlace: (n: number) => ` · you're still ${ord(n)}`,
+			pillPlace: (n: number) => `You're still ${ord(n)}`,
 			connected: 'Connected',
 			// Lean §3.6b: a header's chip while offline, and the toast a control the connection dimmed shows on a tap.
 			chip: 'Reconnecting…',
@@ -344,8 +344,6 @@ export const en = keepDots({
 		closePanel: 'Close the side panel',
 		nowPlayingVh: 'Now playing',
 		byline: (names: string, artist: string) => `${names} · ${artist}`,
-		nothingOn: "Nothing's on yet",
-		beFirst: 'Be first.',
 		upNext: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} up next.`,
 		preParty: 'Party not started',
 		setupFix: (n: number) => `Setup: ${n} to fix`,

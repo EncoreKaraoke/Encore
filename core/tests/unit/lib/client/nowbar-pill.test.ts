@@ -4,7 +4,8 @@ import { en } from '$lib/copy/en';
 import { SEP } from '$lib/copy/sep';
 import { pill, type PillInput } from '$lib/client/nowbar/pill';
 
-// ENC-DS-101 (02 C1, DL-BLD-09): line 1 keeps "singer · song" (+ " · Paused"); line 2 follows Offline > TV reconnecting
+// ENC-DS-101 (02 C1, DL-BLD-09): line 1 keeps "singer · song" (+ " · Paused"); line 2 follows Offline (your place
+// only, #4080) > TV reconnecting
 // > Singing > You're next > In line > the rest, "Setup: 2 to fix" lowest; no Clap while Offline or TV reconnecting.
 
 const person = (firstName: string): PersonView => ({
@@ -89,12 +90,8 @@ describe('line 1', () => {
 
 describe('line 2 precedence: each overlapping pair shows the higher one', () => {
 	const cases: [string, Partial<PillInput>, string][] = [
-		[
-			'Offline over TV reconnecting',
-			{ connection: 'reconnecting', tv: 'reconnecting', me: third },
-			`Reconnecting…${SEP}you're still 3rd`
-		],
-		['Offline over Singing', { connection: 'reconnecting', me: singing }, en.nowbar.reconnecting],
+		['Offline over TV reconnecting', { connection: 'reconnecting', tv: 'reconnecting', me: third }, "You're still 3rd"],
+		['Offline over Singing', { connection: 'reconnecting', me: singing }, ''],
 		['TV reconnecting over Singing', { tv: 'reconnecting', me: singing }, en.nowbar.tvReconnecting],
 		["TV reconnecting over You're next", { tv: 'reconnecting', me: next }, en.nowbar.tvReconnecting],
 		["Singing over You're next", { me: { ...singing, place: 1 } }, en.nowbar.singingLeft('2:14')],
@@ -120,7 +117,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		[
 			'Offline over pre-party setup',
 			{ connection: 'reconnecting', now: null, room: { started: false, toFix: 2 }, me: third },
-			`Reconnecting…${SEP}you're still 3rd`
+			"You're still 3rd"
 		],
 		['Pre-party setup, nobody in the line', { now: null, room: { started: false, toFix: 2 } }, en.nowbar.setupToFix(2)],
 		['Pre-party ready', { now: null, room: { started: false, toFix: 0 } }, en.nowbar.readyToStart]
@@ -135,12 +132,16 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		}
 	});
 
+	// #4080: the banner says Reconnecting and Connected; the bar doesn't repeat them, though its name still does.
 	test('offline keeps the place only when you are in the line', () => {
-		expect(l2({ connection: 'reconnecting' })).toBe(en.nowbar.reconnecting);
-		expect(l2({ connection: 'reconnecting', me: next })).toBe(`${en.nowbar.reconnecting}${en.state.conn.pillPlace(1)}`);
+		expect(l2({ connection: 'reconnecting' })).toBe('');
+		expect(l2({ connection: 'reconnecting', me: next })).toBe(en.state.conn.pillPlace(1));
+		expect(pill({ ...base, now: null, connection: 'reconnecting', me: next }).aria).toBe(
+			en.nowbar.pillAriaNobody(`${en.nowbar.reconnecting}${SEP}${en.state.conn.pillPlace(1)}`)
+		);
 	});
-	test('the 2 s after a reconnect says Connected first', () => {
-		expect(l2({ connection: 'back', me: third })).toBe(`${en.state.conn.connected}${SEP}${en.nowbar.you3rd(3, 10)}`);
+	test('the 2 s after a reconnect reads as online', () => {
+		expect(l2({ connection: 'back', me: third })).toBe(en.nowbar.you3rd(3, 10));
 	});
 	test('nobody singing bolds "Be first:", as app.js does', () => {
 		expect(pill({ ...base, now: null }).line2).toEqual({ strong: 'Be first:', rest: ' add a song' });
@@ -210,7 +211,7 @@ describe('the right side and the edge', () => {
 			signLine1: false,
 			action: 'clap'
 		});
-		expect(l2({ room: onTurn, me: third, connection: 'reconnecting' })).toBe(en.nowbar.reconnecting);
+		expect(l2({ room: onTurn, me: third, connection: 'reconnecting' })).toBe('');
 		// Out of the line, and your own song, keep their line 2.
 		expect(l2({ room: onTurn, me: { kind: 'out' } })).toBe(en.nowbar.outKept);
 		expect(l2({ room: onTurn, me: singing })).toBe(en.nowbar.singingLeft('2:14'));

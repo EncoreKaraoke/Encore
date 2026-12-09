@@ -16,6 +16,7 @@ const CONTROL: Record<RoomControl, string> = {
 	people: 'people',
 	night: 'end the night'
 };
+const songsLeft = (n: number) => (n === 0 ? '' : n === 1 ? ' Last song.' : ` ${n} songs left.`);
 
 export const t = {
 	tv: {
@@ -227,11 +228,10 @@ export const t = {
 			lastSongTitle: 'The last song',
 			// The first part is bold.
 			warmCard: ['Come on in.', ' Pick an easy one.'] as const,
+			// An empty line counts nothing: "0 songs left" is no news (#4078).
 			late: {
-				coming: (n: number) =>
-					['One more?', n === 1 ? ' Last call soon. Last song.' : ` Last call soon. ${n} songs left.`] as const,
-				lastCall: (n: number) =>
-					['One more?', n === 1 ? ' No new songs. Last song.' : ` No new songs. ${n} songs left.`] as const
+				coming: (n: number) => ['One more?', ` Last call soon.${songsLeft(n)}`] as const,
+				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
 			},
 			openDuet: {
 				title: 'Open: anyone?',
