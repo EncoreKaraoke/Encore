@@ -260,6 +260,11 @@ nonlatin = [
 translate = [
     "sentencepiece==0.2.2",
 ]
+# A worker on a box that shares no volume with core, which keeps media in an S3/MinIO bucket instead
+# (`MEDIA_STORE=object`, #3976): `artifacts/object.py`, imported only when core's welcome names a bucket.
+object = [
+    "boto3>=1.40",
+]
 
 [project.urls]
 Homepage = "https://github.com/EncoreKaraoke/Encore"
@@ -385,6 +390,7 @@ enable_error_code = ["exhaustive-match"]
 [[tool.mypy.overrides]]
 module = [
     "audio_separator.*",
+    "boto3",
     "bs_roformer_infer.*",
     "cmudict",
     "ctranslate2",

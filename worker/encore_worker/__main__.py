@@ -23,6 +23,8 @@ from encore_worker.adapters import catalogue as model_catalogue
 from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, separate, translate, zoo
 from encore_worker.artifacts import scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
+from encore_worker.artifacts.object import ObjectArtifactStore, S3Like, s3_client
+from encore_worker.artifacts.ports import ArtifactStore, ArtifactStoreError
 from encore_worker.domain.lyrics import language, lexical, romanize, units
 from encore_worker.host import ffmpeg, hardware, overrides
 from encore_worker.host.config import ASR_MODELS, Config, ConfigError, with_saved_worker_id
@@ -239,6 +241,32 @@ def _routes_described(config: Config) -> str:
     return "; ".join(out)
 
 
+#: One S3 client per bucket core has named, built on first use.
+_clients: dict[f.MediaBucket, S3Like] = {}
+
+
+def _store_for(job: JobRef, client: Client) -> ArtifactStore:
+    """Where this job publishes: the job's media volume, and the bucket too when core keeps media in one.
+    Roots come from the JOB's media_dir, so a box serving two cores is not forced onto one layout."""
+    local = LocalArtifactStore(Roots.under(job.media_dir))
+    # Read loosely: a test's stand-in client (or none) is a core that named no bucket.
+    where: f.MediaBucket | None = getattr(client, "media_bucket", None)
+    if where is None:
+        return local
+    if where not in _clients:
+        _clients[where] = s3_client(where)
+    return ObjectArtifactStore(local, _clients[where], where)
+
+
+#: The store `_dispatch` built (and hydrated through) for each job it is running, by job id.
+_job_stores: dict[str, ArtifactStore] = {}
+
+
+def _store_of(job: JobRef, client: Client) -> ArtifactStore:
+    """The store `_dispatch` built for this job; a run DBOS resumes outside it builds its own."""
+    return _job_stores.get(job.job_id) or _store_for(job, client)
+
+
 def _reclaim_scratch(media_dir: str, job_id: str, resumable: bool) -> None:
     """Reclaim a finished job's scratch — unless a retry could RESUME it.
 
@@ -419,7 +447,10 @@ async def main() -> None:
         from encore_worker.workflows.dbos_align import DbosAlignSteps  # noqa: PLC0415
 
         impl = AlignStepsImpl(
-            config=config, adapters=adapters_for(adapters, job, config), reporter=_ReporterFor(client, loop)
+            config=config,
+            adapters=adapters_for(adapters, job, config),
+            reporter=_ReporterFor(client, loop),
+            store=_store_of(job, client),
         )
         return DbosAlignSteps(impl, dbos, job_id=job.job_id)
 
@@ -453,8 +484,7 @@ async def main() -> None:
             config=config,
             audio=AlignStepsImpl(config=config, adapters=adapters, reporter=_ReporterFor(client, loop)),
             reporter=_ReporterFor(client, loop),
-            # Roots come from the JOB's media_dir, so a box serving two cores is not forced onto one layout.
-            store=LocalArtifactStore(Roots.under(job.media_dir)),
+            store=_store_of(job, client),
             separator=chosen,
             probe=adapters.probe,
             # What the CORE asked for at handshake, not what this box's env says.
@@ -598,7 +628,7 @@ async def _connect(url: str) -> Any:
 
 
 def _video_alongside(
-    job: JobRef, config: Config, adapters: Adapters, client: Client
+    job: JobRef, config: Config, adapters: Adapters, client: Client, store: ArtifactStore
 ) -> tuple[asyncio.Task[str], cli.CancelToken] | None:
     """The music video's download, started beside separation, with the token that stops it (`_settled`)."""
     if adapters.fetcher is None or not video_step.wanted(job, config):
@@ -609,7 +639,7 @@ def _video_alongside(
         config=config,
         fetcher=cli.YtDlpVideo(config.ytdlp_bin, config.ffmpeg_bin, cancel=token),
         reporter=_ReporterFor(client),
-        store=LocalArtifactStore(Roots.under(job.media_dir)),
+        store=store,
         cancel=token,
     )
     return asyncio.create_task(keep), token
@@ -780,6 +810,30 @@ async def _dispatch(
     An unknown action fails NON-retryably: the core should not have routed it, and three attempts cannot
     teach this worker a new verb.
     """
+    try:
+        store = _store_for(job, client)
+        # A fetch reads nothing of the song's; every other job reads what earlier ones made.
+        if isinstance(store, ObjectArtifactStore) and assign.action != "fetch":
+            await store.hydrate(job.media_id, job.source_uri)
+    except ArtifactStoreError as exc:
+        return f.Failed(config.worker_id, job.job_id, str(exc), retryable=True)
+    # The steps providers (`align_steps_for`, `stems_steps_for`) take only the job: they find this store here.
+    _job_stores[job.job_id] = store
+    try:
+        return await _dispatch_with(store, assign, job, config, adapters, separator, client)
+    finally:
+        _job_stores.pop(job.job_id, None)
+
+
+async def _dispatch_with(
+    store: ArtifactStore,
+    assign: f.Assign,
+    job: JobRef,
+    config: Config,
+    adapters: Adapters,
+    separator: Any,
+    client: Client,
+) -> f.Complete | f.Failed:
     if assign.action in ("align", "align-remake"):
         aligned = await durable.align(job)
         if aligned.abandoned:
@@ -792,7 +846,7 @@ async def _dispatch(
 
     if assign.action in ("stems", "stems-upgrade", "stems-remake"):
         # A first separation also keeps the music video when asked, ALONGSIDE it, so it never delays ready.
-        video = _video_alongside(job, config, adapters, client) if assign.action == "stems" else None
+        video = _video_alongside(job, config, adapters, client, store) if assign.action == "stems" else None
         try:
             separated = await durable.stems(job)
         finally:
@@ -807,7 +861,7 @@ async def _dispatch(
                 config=config,
                 audio=AlignStepsImpl(config=config, adapters=adapters, reporter=_ReporterFor(client)),
                 reporter=_ReporterFor(client),
-                store=LocalArtifactStore(Roots.under(job.media_dir)),
+                store=store,
                 # Built per fetch: it holds no models and no socket, so there is nothing to amortise.
                 annotator=musicbrainz.build_client() if config.annotate else None,
             ),

@@ -33,6 +33,7 @@ from encore_worker.adapters import cli, ports
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.local import write_json_atomically
+from encore_worker.artifacts.ports import ArtifactStore
 from encore_worker.artifacts.scratch import job_dir
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics import (
@@ -202,10 +203,14 @@ def progress_sink(reporter: Reporter, job_id: str, stage: Stage) -> ports.Progre
 class AlignStepsImpl:
     """`AlignSteps`, for real."""
 
-    def __init__(self, *, config: Config, adapters: Adapters, reporter: Reporter) -> None:
+    def __init__(
+        self, *, config: Config, adapters: Adapters, reporter: Reporter, store: ArtifactStore | None = None
+    ) -> None:
         self._cfg = config
         self._a = adapters
         self._out = reporter
+        # Told of each document `publish` places. None is a shared volume, where placing it is publishing it.
+        self._store = store
 
     # ── the language (docs/arch/04-alignment.md §9) ──────────────────────────────────────────────
 
@@ -2388,7 +2393,10 @@ class AlignStepsImpl:
         for attempt in staged:
             # A PINNED re-time becomes visible HERE and only here: the accepted attempt moves from job
             # scratch to the ref core pinned, which its merge then overwrites in place.
-            await asyncio.to_thread(_place, job.media_dir, attempt.ref, store_ref(job, attempt.ref))
+            target = store_ref(job, attempt.ref)
+            await asyncio.to_thread(_place, job.media_dir, attempt.ref, target)
+            if self._store is not None:
+                await self._store.placed(target)
         return store_ref(job, doc.ref) if doc is not None else ""
 
     async def note(

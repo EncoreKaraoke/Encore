@@ -269,6 +269,9 @@ class BrokenStore:
     async def put(self, ref: str, local_path: str) -> str:
         raise ArtifactStoreError(f"s3 upload of {ref} failed: 503")
 
+    async def exists(self, ref: str) -> bool:
+        return False
+
 
 def _job(media: Path, **params: object) -> JobRef:
     return JobRef(job_id="j1", media_id="m1", media_dir=str(media), source_uri=WATCH, params=params)

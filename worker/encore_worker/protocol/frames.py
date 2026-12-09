@@ -476,12 +476,16 @@ class Welcome:
     #: How often core wants `worker:heartbeat`, `None` when it names no usable interval. The heartbeat is
     #: how core learns this box's real free slots after a reconnect resets its count.
     heartbeat_interval_sec: float | None = None
+    #: The bucket core keeps media in (`mediaStore` of kind `object`), `None` for its own volume or an older
+    #: core. Its address only: the keys are this box's own (`artifacts/object.py`).
+    media_bucket: MediaBucket | None = None
 
     @staticmethod
     def parse(raw: dict[str, Any]) -> Welcome:
         got = raw.get("workerId")
         fmt = raw.get("publishStemFormat")
         beat = raw.get("heartbeatIntervalSec")
+        store = raw.get("mediaStore")
         # Normalised the same way core normalises it, so `.FLAC` and `flac` cannot become two formats.
         cleaned = fmt.strip().lstrip(".").lower() if isinstance(fmt, str) and fmt.strip() else None
         # `bool` is an `int`, and a zero or negative interval would spin the heartbeat loop.
@@ -490,6 +494,36 @@ class Welcome:
             worker_id=got if isinstance(got, str) else None,
             publish_stem_format=cleaned,
             heartbeat_interval_sec=float(interval) if interval is not None else None,
+            media_bucket=MediaBucket.parse(store) if isinstance(store, dict) else None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class MediaBucket:
+    """Where core keeps media when `MEDIA_STORE=object`: core's `ObjectStoreConfig`."""
+
+    bucket: str
+    endpoint: str | None = None
+    region: str | None = None
+    #: Core's normalised prefix (`encore/`), or empty.
+    prefix: str = ""
+
+    @staticmethod
+    def parse(raw: dict[str, Any]) -> MediaBucket | None:
+        """`None` unless it names an object store with a bucket: core falls back to its volume without one."""
+        text = {
+            k: v.strip()
+            for k in ("kind", "bucket", "endpoint", "region", "prefix")
+            if isinstance(v := raw.get(k), str)
+        }
+        if text.get("kind") != "object" or not text.get("bucket"):
+            return None
+        prefix = text.get("prefix", "").strip("/")
+        return MediaBucket(
+            bucket=text["bucket"],
+            endpoint=text.get("endpoint") or None,
+            region=text.get("region") or None,
+            prefix=f"{prefix}/" if prefix else "",
         )
 
 

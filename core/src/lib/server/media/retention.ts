@@ -373,11 +373,15 @@ export interface EvictSongDeps {
 export async function evictSong(m: Media, deps: EvictSongDeps): Promise<number> {
 	// Taken before the row forgets them. With the pass's listing in hand there is no await before the upsert.
 	const refs = evictableRefsOf(m, deps.edits ?? (await editRefsByMedia(deps.store)));
+	const original = m.source !== 'local' ? m.originalRef : undefined;
 	forgetEvicted(m, deps.jobs);
 	deps.upsert(m);
 	// upsert's sidecar merge would RESTORE the refs just cleared — see clearArtifacts.
 	await clearArtifacts(m.id);
-	return (await freeRefs(refs, deps.store)).bytes;
+	// The original FIRST: once the row is reset a play can queue its re-fetch, which writes that same ref, and
+	// every delete before it here widens the window for removing the new download instead of the old one.
+	const ordered = original && refs.delete(original) ? [original, ...refs] : refs;
+	return (await freeRefs(ordered, deps.store)).bytes;
 }
 
 /** `evictSong`, unless the song is kept NOW. The pass plans from Keep reads taken earlier, so a Keep tapped

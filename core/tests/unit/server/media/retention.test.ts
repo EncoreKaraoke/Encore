@@ -552,6 +552,33 @@ describe('eviction over an object store', () => {
 		expect(seen).toEqual([[undefined, 1]]);
 		expect(s3.store.size).toBe(0);
 	});
+
+	it("evictSong deletes a fetched song's original before anything else, so a re-fetch's download is not the one removed", async () => {
+		const bucket = new ObjectMediaStore(fakeS3(), { prefix: 'encore/' });
+		await bucket.put('derived/stems/a-instrumental.flac', new Uint8Array(500));
+		await bucket.put('derived/lyrics/a.json', new Uint8Array(10));
+		await bucket.put('audio/a.webm', new Uint8Array(900));
+		const deleted: string[] = [];
+		const spy = {
+			size: (ref: string) => bucket.size(ref),
+			list: (prefix: string) => bucket.list(prefix),
+			delete: (ref: string) => (deleted.push(ref), bucket.delete(ref))
+		};
+		const m = media('a', {
+			instrumentalRef: 'derived/stems/a-instrumental.flac',
+			lyricsRef: 'derived/lyrics/a.json',
+			originalRef: 'audio/a.webm'
+		});
+		const freed = await evictSong(m, {
+			jobs: { supersedeForRerun: () => false },
+			upsert: () => {},
+			store: spy,
+			edits: new Map()
+		});
+		expect(freed).toBe(1410);
+		expect(deleted[0]).toBe('audio/a.webm');
+		expect(deleted.sort()).toEqual(['audio/a.webm', 'derived/lyrics/a.json', 'derived/stems/a-instrumental.flac']);
+	});
 });
 
 describe('forgetEvicted (what the boot eviction pass clears on the row)', () => {
