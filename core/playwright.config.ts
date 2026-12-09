@@ -18,6 +18,15 @@ const PARITY_ORIGIN = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 // 1.7-3 min each, all in shards 4/6 and 6/6. The last five kept 7-shard run 48110199254's 4/7 at 23 min (~9 min of tests).
 const SLOW_PROBES =
 	/\/(wont-play|p21-missed-window|p6-lyrics|p3-key-shift|p2-guiding-track|host-take-become|keep-me|p21-no-dead-ends|p10-tv-reload|p10-tv-copy)\.spec\.ts$/;
+// core-component's CI shards 1-3, grouped by spec time (#4075; 5-run means, ~1,616 s in all). `--shard` splits by test
+// count in file order, which put gallery (~371 s) and c9 (~215 s) in one 16-min shard. Shard 4 runs every spec not
+// named here, so a new spec still runs. shortcut: the groups are hand-balanced; re-measure if a shard passes ~10 min.
+const COMPONENT_SHARDS = [
+	/\/(gallery|c1c)\.spec\.ts$/,
+	/\/(c9|c09|c1|s04)\.spec\.ts$/,
+	/\/(c1f|c22|c25|c1b|c14|motion|admin-charts|tv-notices)\.spec\.ts$/
+];
+const componentShard = Number(process.env.COMPONENT_SHARD);
 
 export default defineConfig({
 	testDir: './tests/playwright/specs',
@@ -88,7 +97,17 @@ export default defineConfig({
 		},
 		// The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). One worker: each spec
 		// boots a `vite dev`, and two at once race on the shared .svelte-kit output.
-		{ name: 'component', testDir: './tests/component', workers: 1 },
+		// COMPONENT_SHARD (1-4) picks one CI shard's specs; unset (locally, nightly) runs them all.
+		{
+			name: 'component',
+			testDir: './tests/component',
+			workers: 1,
+			...(componentShard === 4
+				? { testIgnore: COMPONENT_SHARDS }
+				: componentShard
+					? { testMatch: COMPONENT_SHARDS[componentShard - 1] }
+					: {})
+		},
 		{
 			name: 'shot',
 			testDir: './tests/playwright/specs/shot',
