@@ -3336,7 +3336,9 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
 - **Stalls:** a wait over 1 s shows Catching up (cleared after 1 s of play). At the shared watchdog's retry time the
   file is reloaded at the room's playhead; only at its fail time is the song reported `failed`. Telemetry goes out
-  as `tv:telemetry` frames.
+  as `tv:telemetry` frames. A `play()` the browser refuses while the page's AudioContext is suspended (no gesture
+  yet) is not a stall: no Catching up and no reload. It is asked again once the context runs; until something unlocks
+  the page, T-07 shows (#4505). Refused with the context already running (a gesture per element), it stays a stall.
 - **Bottom band, live:** with a `clock`, the progress is one linear WAAPI `scaleX` per segment (re-made only on a
   resume or seek; no transition, no style write, TV-69). Paused, it has no animation, so no layer: one inline `scaleX`
   holds it where it stopped until the resume removes it (#3800). The elapsed time and Get ready come from one 1 Hz
