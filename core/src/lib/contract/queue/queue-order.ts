@@ -30,6 +30,17 @@ export interface Ordering {
 const stageRounds = (ordering: Ordering) =>
 	new Map<string, number>((ordering.stageSingerIds ?? []).map((id) => [id, 1]));
 
+/** Whether a queued entry is one of the singer's picks: their own, or a duet they're the partner on (#4522). */
+const singsIn = (e: QueueEntry, singerId: string) => e.singerId === singerId || e.partnerId === singerId;
+
+/** A queued entry's round, then counted as one pick for its singer and its duet partner both. */
+function takeRound(seen: Map<string, number>, e: QueueEntry): number {
+	const r = seen.get(e.singerId) ?? 0;
+	seen.set(e.singerId, r + 1);
+	if (e.partnerId && e.partnerId !== e.singerId) seen.set(e.partnerId, (seen.get(e.partnerId) ?? 0) + 1);
+	return r;
+}
+
 /**
  * An ordering policy in the registry. The behaviour is `insertIndex`: where a NEW entry lands in the
  * current stored queue. The metadata fields drive the settings picker and the phone's list heading.
@@ -52,16 +63,14 @@ export interface QueueOrderPolicy {
 }
 
 /** The fair round-robin slot: "everyone's Nth pick before anyone's (N+1)th". The new song's ROUND is how many
- *  queued picks its singer already has, the turn on stage counted as one (`stageRounds`), so it lands after the last
+ *  queued picks its singer already has, a duet as partner and the turn on stage each counted as one, so it lands after the last
  *  entry at or below that round. */
 function insertFair(queued: readonly QueueEntry[], entry: QueueEntry, ordering: Ordering): number {
 	const seen = stageRounds(ordering);
-	const myRound = queued.filter((e) => e.singerId === entry.singerId).length + (seen.get(entry.singerId) ?? 0);
+	const myRound = queued.filter((e) => singsIn(e, entry.singerId)).length + (seen.get(entry.singerId) ?? 0);
 	let at = queued.length; // default: append (every existing entry is in an earlier round)
 	for (let i = 0; i < queued.length; i++) {
-		const r = seen.get(queued[i]!.singerId) ?? 0;
-		seen.set(queued[i]!.singerId, r + 1);
-		if (r > myRound) {
+		if (takeRound(seen, queued[i]!) > myRound) {
 			at = i; // first entry in a LATER round — the new song goes just before it
 			break;
 		}
@@ -94,14 +103,12 @@ function insertLeastRecentlySung(queued: readonly QueueEntry[], entry: QueueEntr
 	const rankOf = (singerId: string) => sung?.get(singerId) ?? -Infinity;
 	const myRank = rankOf(entry.singerId);
 	const seen = stageRounds(ordering);
-	const myRound = queued.filter((e) => e.singerId === entry.singerId).length + (seen.get(entry.singerId) ?? 0);
+	const myRound = queued.filter((e) => singsIn(e, entry.singerId)).length + (seen.get(entry.singerId) ?? 0);
 	let at = queued.length;
 	for (let i = 0; i < queued.length; i++) {
-		const s = queued[i]!.singerId;
-		const r = seen.get(s) ?? 0;
-		seen.set(s, r + 1);
+		const r = takeRound(seen, queued[i]!);
 		// A later round always sorts after; within a round, a smaller rank sorts before.
-		if (r > myRound || (r === myRound && rankOf(s) > myRank)) {
+		if (r > myRound || (r === myRound && rankOf(queued[i]!.singerId) > myRank)) {
 			at = i;
 			break;
 		}

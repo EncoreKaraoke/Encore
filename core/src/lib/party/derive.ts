@@ -115,8 +115,8 @@ type Stage = Pick<Now, 'turnId' | 'singer' | 'partner' | 'songId'>;
  * (`rotation.ts nextPlayable`, #4498). It comes back with `again` when its song or someone on it is on stage now, so
  * T-04 says "Then again" (R4C-19, #4304, #4493). A `picking` turn is never named: its song failed and it keeps its
  * place until its singer picks another (D-11). Nor is a `failed` one: its song can't be made, so it can't start. The
- * TV alone passes `picking`: T-02 and T-04 name that turn with "Picking another song"
- * (T-02 §5), while phones and the call-up still pass over it (#4305).
+ * TV alone passes `picking`: T-02 and T-04 name that turn with "Picking another song" (T-02 §5), while phones and
+ * the call-up still pass over it (#4305).
  */
 export function nextUpOf(
 	lineOrder: readonly TurnId[],
