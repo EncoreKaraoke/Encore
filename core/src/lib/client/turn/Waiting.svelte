@@ -287,8 +287,11 @@
 	.coach span {
 		flex: 1;
 	}
-	/* Got it keeps the tap-min target, its overhang taken back so the box is one line tall, as the prototype's. */
+	/* Got it keeps the tap-min target both ways (#4142: the word alone is 40 wide), its overhang taken back so the box is
+	   one line tall, as the prototype's. */
 	.coach .lnk {
+		justify-content: center;
+		min-inline-size: var(--enc-size-tap-min);
 		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 	}
 	/* The prototype's `.lbl`: the heading at title size, its link on the baseline, `sm` above the list. */
