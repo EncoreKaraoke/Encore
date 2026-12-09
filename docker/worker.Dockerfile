@@ -121,9 +121,12 @@ VOLUME ["/app/media"]
 
 # Non-root, matching the old worker's uid so a shared media volume keeps one owner across both images —
 # a mismatched uid on the same bind mount is a permission failure that reads as a missing file.
+# HOME, its cache and its state are 1777 (sticky, like /tmp), so `--user <any uid>` boots too (#4257): useradd's
+# 0700 home stopped any other uid at the worker-id read. Nothing secret lives there; the token is on worker-auth.
 RUN useradd --create-home --uid 10001 worker \
 	&& mkdir -p /app/media /home/worker/.cache /home/worker/state \
-	&& chown -R worker:worker /app /home/worker
+	&& chown -R worker:worker /app /home/worker \
+	&& chmod 1777 /home/worker /home/worker/.cache /home/worker/state
 USER worker
 ENV HOME=/home/worker XDG_CACHE_HOME=/home/worker/.cache
 

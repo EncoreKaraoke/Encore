@@ -263,6 +263,17 @@ def test_a_container_is_docker_or_podmans_marker_file_and_goes_in_the_hello(tmp_
     assert "containerEngine" not in direct.to_wire()
 
 
+def test_the_hello_carries_the_cores_and_ram_the_admin_worker_view_shows() -> None:
+    """#4256: core's `WorkerHost.cpuCount` and `memoryBytes`, measured as the auto-picks measure them."""
+    wire = hardware.probe().to_wire()
+    assert wire["cpuCount"] == hardware.cpu_count()
+    total = hardware.memory_gb()[0]
+    assert total is not None, "Linux always reports its RAM"
+    assert wire["memoryBytes"] == round(total * 1024**3)
+    unknown = hardware.Report(machine="x86_64", python="3.12", platform="Linux").to_wire()
+    assert "cpuCount" not in unknown and "memoryBytes" not in unknown, "unknown is left out, never guessed"
+
+
 def test_the_models_keep_every_core_and_two_jobs_split_only_the_separators() -> None:
     """The in-process models take turns behind ML_LOCK, so halving their threads was pure loss (#1177)."""
     auto = dict(threads=None, demucs_jobs=None, asr_compute=None, warmup=True, device="cpu")

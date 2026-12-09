@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import os
 import re
 from pathlib import Path
 
@@ -120,6 +121,27 @@ def test_an_explicit_id_core_would_refuse_fails_at_startup() -> None:
     for bad in ("stage\nleft", "stage\x1bleft", "stage\x7fleft"):
         with pytest.raises(ConfigError, match="control character"):
             Config.from_env({"ENCORE_WORKER_ID": bad})
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="root reads and writes any folder")
+def test_a_state_folder_this_user_cannot_use_names_the_folder(tmp_path: Path) -> None:
+    """#4257: `--user <uid>` on a folder another uid owns stopped the worker with a bare PermissionError."""
+    locked = tmp_path / "state"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        named = rf"{re.escape(str(locked))} is not readable and writable.*ENCORE_DBOS_DB"
+        with pytest.raises(ConfigError, match=named):
+            _boot(locked / "encore-worker.sqlite")
+    finally:
+        locked.chmod(0o700)
+
+
+def test_the_image_lets_any_uid_use_home_cache_and_state() -> None:
+    """#4257: uid 10001 stays the default, and a `--user` run can still write HOME, its cache and state."""
+    dockerfile = (Path(__file__).resolve().parents[2] / "docker" / "worker.Dockerfile").read_text()
+    assert "chmod 1777 /home/worker /home/worker/.cache /home/worker/state" in dockerfile
+    assert "useradd --create-home --uid 10001 worker" in dockerfile and "\nUSER worker\n" in dockerfile
 
 
 def test_compose_leaves_the_id_to_the_worker() -> None:

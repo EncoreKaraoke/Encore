@@ -116,7 +116,8 @@ export function workerDoes(
 	) as Record<JobType, boolean>;
 }
 
-const gb = (bytes: number | null | undefined) => (bytes ? Math.round(bytes / 1e8) / 10 : null);
+// GiB (1024³), the unit the worker's own boot log and RAM picks use, so the admin view and the log agree.
+const gb = (bytes: number | null | undefined) => (bytes ? Math.round((bytes / 1024 ** 3) * 10) / 10 : null);
 
 /** One A-07 row. `session` is the live registry entry, null when the worker is offline. */
 export function workerView(

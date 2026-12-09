@@ -37,6 +37,10 @@ class Report:
     torch_cuda: bool | None = None
     #: The container engine it runs in, "docker" or "podman" (A-08's "Runs in"); None when it runs directly.
     container_engine: str | None = None
+    #: Cores and RAM this process may use, a cgroup limit counting (`cpu_count`, `memory_gb`): core's
+    #: `cpuCount` and `memoryBytes`, which the admin worker view shows (#4256). None where the OS won't say.
+    cpu_count: int | None = None
+    memory_bytes: int | None = None
 
     @property
     def cuda(self) -> bool:
@@ -49,6 +53,8 @@ class Report:
             "platform": self.platform,
             "machine": self.machine,
             "python": self.python,
+            "cpuCount": self.cpu_count,
+            "memoryBytes": self.memory_bytes,
             "torch": self.torch_version,
             "cuda": self.cuda,
             "accelerator": self.accelerator,
@@ -152,12 +158,19 @@ def container_engine(root: str = "/") -> str | None:
 
 def probe() -> Report:
     """Describe this box. Never raises — a diagnostic that fails a handshake is worse than a vague one."""
+    try:
+        cores: int | None = cpu_count()
+        ram_gb = memory_gb()[0]
+    except Exception:  # noqa: BLE001 - a diagnostic, never a reason to fail the probe
+        cores, ram_gb = None, None
     base = Report(
         machine=platform.machine(),
         python=platform.python_version(),
         platform=platform.platform(),
         apple_silicon=is_apple_silicon(),
         container_engine=container_engine(),
+        cpu_count=cores,
+        memory_bytes=round(ram_gb * 1024**3) if ram_gb else None,
     )
     if not module_available("torch"):
         return base
@@ -188,17 +201,13 @@ def probe() -> Report:
     except Exception:  # noqa: BLE001 - a diagnostic, never a reason to fail the probe
         threads = None
 
-    return Report(
-        machine=base.machine,
-        python=base.python,
-        platform=base.platform,
+    return replace(
+        base,
         accelerator=accelerator,
-        apple_silicon=base.apple_silicon,
         torch_version=str(getattr(torch, "__version__", "")) or None,
         device_name=device_name,
         threads=threads,
         torch_cuda=getattr(getattr(torch, "version", None), "cuda", None) is not None,
-        container_engine=base.container_engine,
     )
 
 
