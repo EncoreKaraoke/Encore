@@ -124,15 +124,19 @@ export class LocalMediaStore implements MediaStore {
 		}
 	}
 
-	/** The folder passed the safe-path checks once, so its own files are sized as they lie: `lstat`, which never
-	 *  follows a link, and only regular files, so a link swapped in after the listing is skipped too. */
+	/** One safe-path check for the folder, then its own files sized as they lie: `lstat`, which never follows a link,
+	 *  and only regular files, so a link swapped in after the listing is skipped too. The per-file name blocks (the
+	 *  database, the worker token) are not run: nothing is read or served here, so the worst case is a byte count in
+	 *  the admin library total. */
 	async sizes(dir: string): Promise<Map<string, number>> {
 		const abs = this.#abs(dir);
 		const out = new Map<string, number>();
 		if (!abs) return out;
-		for (const name of await this.list(dir)) {
-			const st = await lstat(join(abs, name)).catch(() => null);
-			if (st?.isFile()) out.set(name, st.size);
+		const entries = await readdir(abs, { withFileTypes: true }).catch(() => []);
+		for (const e of entries) {
+			if (!e.isFile()) continue;
+			const st = await lstat(join(abs, e.name)).catch(() => null);
+			if (st?.isFile()) out.set(e.name, st.size);
 		}
 		return out;
 	}

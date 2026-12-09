@@ -1,6 +1,7 @@
 // MediaStore — pure config resolver + helpers + LocalMediaStore round-trip + the
 // ObjectMediaStore (S3/MinIO) driven by an in-memory fake S3 client (no network).
-import { test, expect, beforeEach } from 'bun:test';
+import { test, expect, beforeEach, spyOn } from 'bun:test';
+import * as localFiles from '$lib/server/media/local-files';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -331,6 +332,18 @@ test('LocalMediaStore.sizes gives the bytes of a folder’s own files, and no li
 	await writeFile(join(dir, 'meta/m1.json'), '{}');
 	expect((await store.sizes('meta'))!.size, 'the sidecars are not media').toBe(0);
 	await rm(join(tmpdir(), `outside-${process.pid}.wav`), { force: true });
+});
+
+test('LocalMediaStore.sizes checks its folder once, however many files are in it', async () => {
+	const store = new LocalMediaStore();
+	for (const ref of ['test/a.wav', 'test/b.wav', 'test/c.wav']) await store.put(ref, bytes('x'));
+	const check = spyOn(localFiles, 'safeMediaPath');
+	try {
+		expect((await store.sizes('test')).size).toBe(3);
+		expect(check.mock.calls.map((c) => c[0])).toEqual(['test']);
+	} finally {
+		check.mockRestore();
+	}
 });
 
 test('ObjectMediaStore refuses the syntax the local guard does, and an empty or backslash segment besides', async () => {
