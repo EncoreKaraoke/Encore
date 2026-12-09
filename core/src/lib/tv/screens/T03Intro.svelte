@@ -400,8 +400,11 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-secondary);
 	}
+	/* fitRow folds whole chips, so a slot never shrinks: a duet chip's grid has no min-content width (#4455), and a
+	   shrunk slot ran it over the next chip. */
 	.slot {
 		display: inline-flex;
+		flex: none;
 	}
 	.host {
 		display: inline-flex;
