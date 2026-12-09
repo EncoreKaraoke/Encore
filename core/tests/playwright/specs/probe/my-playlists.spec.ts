@@ -146,11 +146,13 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
 		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).not.toBeNull();
 		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain('Jo secret');
+		const jo = await page.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'));
 		expect((await page.request.post('/api/room/leave')).ok()).toBe(true);
 		await page.context().clearCookies();
-		// Kit joins on the same page; the join itself forgets Jo's copies and who the phone was.
+		// Kit joins on the same page; the join itself forgets Jo's copies and who the phone was. Kit's own first
+		// snapshot (sent whole since #3931) may already name Kit as the owner, never Jo.
 		await world.joinAs(page, 'Kit');
-		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).toBeNull();
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).not.toBe(jo);
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
 		// Then a cold load offline before any snapshot: the socket held, the read failing, the browser offline.
 		await page.routeWebSocket(/\/ws/, () => {});

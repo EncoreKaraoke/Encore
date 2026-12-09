@@ -123,7 +123,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await room.load('theo', 'first-soft');
 			await expect(page.locator('[data-region="next-step"]')).toContainText('1 to fix', QUICK);
 			await expect(page.getByRole('button', { name: 'Start the party anyway' })).toBeVisible(QUICK);
-			await expect(checkRow(page, 'Making new songs')).toContainText('Ready songs still play.', QUICK);
+			await expect(checkRow(page, 'Making new songs')).toContainText(en.room.check.make.not, QUICK);
 		});
 
 		test(`Flow 09b · every check Ready → Start the party → the TV shows the join QR and code (${vp})`, async ({
@@ -149,7 +149,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 		test(`Flow 09b · no host by default; Take host? says it locks nothing yet (${vp})`, async ({ room }) => {
 			const { page } = await onRoom(room, size);
 			await room.load('theo');
-			await expect(page.getByText('No host: everyone can change these.')).toBeVisible(QUICK);
+			await expect(page.getByText(en.room.hostCard.noneTitle, { exact: true })).toBeVisible(QUICK);
 			// The sheet opens from the page's own `?state=` on load; the room is unchanged.
 			await page.goto('/room?at=theo&state=take-host');
 			await expectScreen(page, 'C-22');

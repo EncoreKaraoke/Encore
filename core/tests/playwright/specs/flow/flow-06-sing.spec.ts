@@ -115,15 +115,16 @@ test('Flow 06 · Singing: Key change → Key + is sent for Sam’s song', async 
 	});
 });
 
-// The fixture's Valerie has no guide stem, so the Guide step is its greyed form; sending play.guide is
-// sound-sheet.spec.ts's and turn-sound.test.ts's.
-test('Flow 06 · Singing: Guide → greyed, with its reason, on a song with no guide voice', async ({ room }) => {
+// The fixture's song on stage has its guide voice, as every prototype song does (G-26, #3652), so the Guide step
+// offers Off, Low and Full with no reason under it. The greyed form, on a song with no guide stem, is
+// p16-queue-live-controls.spec.ts's; sending play.guide is sound-sheet.spec.ts's and turn-sound.test.ts's.
+test('Flow 06 · Singing: Guide → Off, Low and Full offered on the song on stage, with no reason', async ({ room }) => {
 	const { page } = await samSings(room);
 	await at(room, 'theo', 'singing', async () => {
 		const sheet = await soundSheet(page);
 		for (const name of [en.turn.guide.off, en.turn.guide.low, en.turn.guide.full])
-			await expect(sheet.getByRole('radio', { name })).toBeDisabled(QUICK);
-		await expect(sheet.getByText(en.turn.sound.guideOff)).toBeVisible(QUICK);
+			await expect(sheet.getByRole('radio', { name })).toBeEnabled(QUICK);
+		await expect(sheet.getByText(en.turn.sound.guideOff)).toHaveCount(0);
 	});
 });
 

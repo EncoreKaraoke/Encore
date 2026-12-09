@@ -9,9 +9,13 @@ import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { playedMedia, trackMedia } from '../../world/media';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
+import { DEMO_LIBRARY } from '../../world/seed';
 
 const STAGE = 'main.scene[data-screen="T-04"]';
 const TARGET = 30;
+// Songs as long as the fake worker's 60 s stems: no playhead runs past a song's length (#3982), so on the seeded 8 s
+// song a seek to 30 s held the TV at 8.
+test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: 60 })), { scope: 'test' }] });
 
 async function openRoomTv(ctx: BrowserContext, cookie: Parameters<BrowserContext['addCookies']>[0][number]) {
 	await ctx.addCookies([cookie]);

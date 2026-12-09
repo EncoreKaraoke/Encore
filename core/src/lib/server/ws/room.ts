@@ -674,7 +674,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				d.push({ type: 'me.patch', patch: now.me });
 				// The logged deltas are the room as a TV sees it, so the host's own view (D-40) rides here: a pending invite,
 				// or none, clearing one that ended in the gap (#3822).
-				if (now.room.host?.by.singerId === ws.data.singerId)
+				// The host's own socket only: with no host and no singer, both ids are undefined.
+				if (ws.data.singerId && now.room.host?.by.singerId === ws.data.singerId)
 					d.push({ type: 'room.patch', patch: { host: now.room.host } });
 			}
 			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d });

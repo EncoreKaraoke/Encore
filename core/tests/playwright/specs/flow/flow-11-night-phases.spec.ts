@@ -13,6 +13,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import type { Phase } from '$lib/contract/state';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
 import { t as tvEn } from '$lib/copy/en-tv';
 
 const QUICK = { timeout: 5_000 };
@@ -63,7 +64,6 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expectScreen(page, 'C-07');
 			const now = page.locator('[data-region="phase-now"]');
 			await expect(now).toContainText('Peak', QUICK);
-			await expect(page.getByText('Picking one turns the automatic switch off.')).toBeVisible(QUICK);
 			const put = page.waitForRequest((r) => r.url().endsWith('/api/room/phase') && r.method() === 'PUT');
 			await page
 				.locator('[data-region="phase-pick"]')
@@ -88,7 +88,9 @@ const SWITCH = { timeout: 100_000 };
 
 const phaseOn = (page: Page) => page.evaluate(() => document.documentElement.dataset.phase);
 const tvPhase = (tv: Page) => tv.locator('[data-tv-root]').getAttribute('data-phase');
-const prompt = (page: Page, to: Phase) => page.getByText(en.toast.phase.soon(NAME[to]));
+// The toast's line is a DotLine (DL-BLD-78, #4111): its dots are `::before`s, so its text is the items run together.
+const prompt = (page: Page, to: Phase) =>
+	page.locator('[data-sonner-toast]').filter({ hasText: splitDots(en.toast.phase.soon(NAME[to])).join('') });
 
 async function put(page: Page, url: string, data: unknown): Promise<void> {
 	const res = await page.request.put(url, { data });

@@ -44,10 +44,13 @@ beforeAll(() => {
 		port: 0,
 		hostname: '127.0.0.1',
 		fetch(req, srv) {
+			// `?as=anon`: a socket with no singer, as a phone that hasn't joined; `?as=ben`: Ben's phone.
+			const as = new URL(req.url).searchParams.get('as');
+			const who = as === 'ben' ? ben : as === 'anon' ? null : ana;
 			const data: SocketData = {
 				role: 'phone',
-				singerId: ana.id,
-				sessionToken: ana.sessionToken,
+				singerId: who?.id,
+				sessionToken: who?.sessionToken,
 				roomId: app.activeRoomId
 			};
 			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
@@ -77,8 +80,8 @@ afterAll(() => {
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
-async function connect(frames: Frame[]): Promise<WebSocket> {
-	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
+async function connect(frames: Frame[], as = 'ana'): Promise<WebSocket> {
+	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?as=${as}`);
 	ws.onmessage = (m) => void frames.push(JSON.parse(String(m.data)) as Frame);
 	await new Promise<void>((resolve, reject) => {
 		ws.onopen = () => resolve();
@@ -142,4 +145,45 @@ test('a host who reconnects after their hand-over invite was declined no longer 
 	// The server's own view of this socket has no invite; the phone must not either.
 	expect(held?.invite).toBeDefined();
 	expect(hostAfter(held, second)?.invite).toBeUndefined();
+});
+
+/** `as`'s replay of what `meanwhile` changed while it was away: the host's-view patches it adds after `me`. */
+async function hostPatchesInReplay(as: string, meanwhile: () => Promise<void>): Promise<unknown[]> {
+	const first: Frame[] = [];
+	const phone = await connect(first, as);
+	phone.send(JSON.stringify({ t: 'hello' }));
+	await until('the snapshot', () => first.some((f) => f.t === 'snapshot'));
+	const { epoch, rev } = first.find((f) => f.t === 'snapshot')!;
+	phone.close();
+	await meanwhile();
+	const back: Frame[] = [];
+	const again = await connect(back, as);
+	again.send(JSON.stringify({ t: 'hello', epoch, rev, ...(as === 'ana' && { viewer: ana.id }) }));
+	await until('the replay', () => back.some(hasMe));
+	again.close();
+	// The host's own view rides after `me` in the replay's last frame; a logged host change sits before it.
+	const last = back.find(hasMe)!.d!;
+	return last.slice(last.findIndex((d) => d.type === 'me.patch') + 1).filter((d) => d.type === 'room.patch');
+}
+
+test('#3961: in a room with no host, an anonymous socket gets no host patch; the host socket still gets its own', async () => {
+	const app = getApp();
+	app.rooms.releaseHost(app.activeRoomId);
+	// Ben's phone opening moves the roster: the delta the anonymous phone missed.
+	let benPhone: WebSocket | undefined;
+	const benOpens = async () => {
+		const frames: Frame[] = [];
+		benPhone = await connect(frames, 'ben');
+		benPhone.send(JSON.stringify({ t: 'hello' }));
+		await until("Ben's snapshot", () => frames.some((f) => f.t === 'snapshot'));
+	};
+	expect(await hostPatchesInReplay('anon', benOpens)).toEqual([]);
+	benPhone?.close();
+	// Ana hosts, and an invite she sent is declined while she's away, as above: her replay still carries her host view.
+	app.rooms.takeHost(app.activeRoomId, ana.id, app.now());
+	const declined = async () => {
+		const sent = sendInvite(app, ana.id, ben.id) as { ok: true; data: { invite: { id: string } } };
+		expect(answerInvite(app, ben.id, sent.data.invite.id, 'decline').ok).toBe(true);
+	};
+	expect((await hostPatchesInReplay('ana', declined)).length).toBe(1);
 });
