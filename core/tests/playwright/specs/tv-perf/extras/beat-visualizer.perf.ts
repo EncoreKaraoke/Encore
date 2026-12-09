@@ -8,7 +8,8 @@ import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
 import { screenBudget } from '../../../world/tv-budgets';
-import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
+import { extraLeg, guardOffs, heapOver } from '../../../world/tv-extra-leg';
+import { recordSent } from '../../../world/tv-extra-off';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
@@ -40,6 +41,7 @@ for (const rate of TV_RATES)
 		try {
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
+			await page.addInitScript(recordSent);
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			// Off first, so the heap the extra adds is measured on the same page.
 			await page.goto('/tv?ui=next&at=theo&behind=viz&extras=none');
@@ -51,12 +53,14 @@ for (const rate of TV_RATES)
 			const base = await heapMb(cdp);
 			expect((await load(page, { behind: 'viz', extras: 'beat-visualizer' })).status()).toBe(200);
 			await expect(stage.locator('canvas[data-viz="live"]')).toBeVisible();
-			await page.waitForTimeout(2_000);
+			// Inside the frame guard's 2 s settle after the load: the forced collection is the harness's own long frame (#4315).
+			await page.waitForTimeout(1_000);
 			const added = (await heapMb(cdp)) - base;
 			await cdp.detach();
 			const state = 'T-04 theo + beat-visualizer';
 			const found = heapOver('beat-visualizer', added, BUDGET.heapMb);
 			found.push(...(await tvPerf(page, { seconds: 30, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 })));
+			found.push(...(await guardOffs(page)));
 			found.push(...(await tvBudget(page, { ...T04, extra: BUDGET })));
 			extraLeg(testInfo, { extra: 'beat-visualizer', state, rate, heapAddedMb: added }, found);
 		} finally {
@@ -74,6 +78,7 @@ for (const rate of TV_RATES)
 		try {
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
+			await page.addInitScript(recordSent);
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			await page.goto('/tv?ui=next&at=theo&role=words&behind=viz&extras=beat-visualizer');
 			const words = page.locator('main.scene[data-screen="T-14"]');
@@ -82,6 +87,7 @@ for (const rate of TV_RATES)
 			await page.evaluate(() => document.fonts.ready);
 			const state = 'T-14 theo + beat-visualizer';
 			const found = await tvPerf(page, { seconds: 30, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 });
+			found.push(...(await guardOffs(page)));
 			found.push(...(await tvBudget(page)));
 			extraLeg(testInfo, { extra: 'beat-visualizer', state, rate }, found);
 		} finally {

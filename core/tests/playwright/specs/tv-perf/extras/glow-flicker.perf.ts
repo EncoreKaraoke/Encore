@@ -8,7 +8,8 @@ import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { openTvRoom, soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
 import { screenBudget } from '../../../world/tv-budgets';
-import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
+import { extraLeg, guardOffs, heapOver } from '../../../world/tv-extra-leg';
+import { recordSent } from '../../../world/tv-extra-off';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 /** `TvExtraDef.budget` for `glow-flicker`: the catalogue's own numbers (04 §12.1). */
@@ -75,7 +76,8 @@ for (const rate of TV_RATES)
 				at: s.from[0],
 				state: s.from[1],
 				overrides: { ...ON, ...s.from[2] },
-				motion: 'no-preference'
+				motion: 'no-preference',
+				init: recordSent
 			});
 			try {
 				await tv.page.evaluate(() => document.fonts.ready);
@@ -115,6 +117,7 @@ for (const rate of TV_RATES)
 				}
 				// T-02 is at its 4 already: the flicker takes the flourish slot there, so no allowance is added (TVS-28c).
 				const extra = s.id === 'T-02' ? { maxLayers: 0, maxAnimations: 0 } : BUDGET;
+				found.push(...(await guardOffs(tv.page)));
 				found.push(...(await tvBudget(tv.page, { ...screenBudget(s.id), extra })));
 				extraLeg(testInfo, { extra: 'glow-flicker', state, rate, heapAddedMb }, found);
 			} finally {
@@ -138,6 +141,7 @@ for (const rate of TV_RATES)
 		try {
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
+			await page.addInitScript(recordSent);
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			await page.goto('/tv?ui=next&at=theo&extras=glow-flicker');
 			await expect(page.locator('main.scene[data-screen="T-04"] .lane')).toBeVisible();
@@ -145,6 +149,7 @@ for (const rate of TV_RATES)
 			await page.evaluate(() => document.fonts.ready);
 			const state = 'T-04 theo + glow-flicker';
 			const found = await tvPerf(page, { seconds: 10, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 });
+			found.push(...(await guardOffs(page)));
 			found.push(...(await tvBudget(page, { ...screenBudget('T-04'), extra: { maxLayers: 0, maxAnimations: 0 } })));
 			extraLeg(testInfo, { extra: 'glow-flicker', state, rate }, found);
 		} finally {

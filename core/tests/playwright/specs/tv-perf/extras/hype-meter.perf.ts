@@ -7,7 +7,8 @@ import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
 import { screenBudget } from '../../../world/tv-budgets';
-import { extraLeg, heapOver } from '../../../world/tv-extra-leg';
+import { extraLeg, guardOffs, heapOver } from '../../../world/tv-extra-leg';
+import { recordSent } from '../../../world/tv-extra-off';
 import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
@@ -39,6 +40,7 @@ for (const rate of TV_RATES)
 		try {
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
+			await page.addInitScript(recordSent);
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			// Off first, so the heap the extra adds is measured on the same page.
 			await page.goto('/tv?ui=next&at=theo&reactions=30&extras=none');
@@ -50,12 +52,14 @@ for (const rate of TV_RATES)
 			const base = await heapMb(cdp);
 			expect((await load(page, { reactions: '30', extras: 'hype-meter' })).status()).toBe(200);
 			await expect(stage.locator('.lane [data-hype="meter"]')).toBeVisible();
-			await page.waitForTimeout(2_000);
+			// Inside the frame guard's 2 s settle after the load: the forced collection is the harness's own long frame (#4315).
+			await page.waitForTimeout(1_000);
 			const added = (await heapMb(cdp)) - base;
 			await cdp.detach();
 			const state = 'T-04 theo + hype-meter';
 			const found = heapOver('hype-meter', added, BUDGET.heapMb);
 			found.push(...(await tvPerf(page, { seconds: 30, rate, state, testInfo, frameMsP95: BUDGET.frameMsP95 })));
+			found.push(...(await guardOffs(page)));
 			found.push(...(await tvBudget(page, { ...T04, extra: BUDGET })));
 			extraLeg(testInfo, { extra: 'hype-meter', state, rate, heapAddedMb: added }, found);
 		} finally {

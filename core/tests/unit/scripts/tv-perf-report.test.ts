@@ -87,6 +87,11 @@ const SEEDED: [string, string, string][] = [
 	['layers: 6 promoted layers at once, over 4: a; b', 'perf', 'promoted layers'],
 	['animations: 5 running, over 4', 'perf', 'animations'],
 	[
+		'frame guard: turned phase-crossfade off (long-frames, median 59.9 fps, 1 long frames)',
+		'perf',
+		'extra turned off by the frame guard'
+	],
+	[
 		'paint outside the exempt boxes between lines: 40 × 20 at 0,500 (layer 7), singing at 6× CPU',
 		'damage',
 		'paint outside the exempt boxes'
