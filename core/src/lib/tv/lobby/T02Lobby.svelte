@@ -71,20 +71,11 @@
 	// The prototype's `ticker()` places: the left column at peak and with nobody next, the right one at last call.
 	const tickerLeft = $derived(tv.ticker.length > 0 && (!next || look === 'peak'));
 
-	// How far hiding the box-less hint wrapper shortens the column: its contents' bottom past the box before it.
-	const extraCut = (extra: HTMLElement): number => {
-		const range = document.createRange();
-		range.selectNodeContents(extra);
-		const prev = extra.previousElementSibling;
-		const top = prev ? prev.getBoundingClientRect().bottom : extra.parentElement!.getBoundingClientRect().top;
-		return range.getBoundingClientRect().bottom - top;
-	};
-
 	let left = $state<HTMLElement>();
 	let right = $state<HTMLElement>();
 	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
-	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right drops the hint under the line,
-	// then folds line rows from the bottom into "+ n more", and Up for grabs drops songs from the bottom, at least one kept. Both read
+	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the bottom
+	// into "+ n more", then drops the hint under the line, and Up for grabs drops songs from the bottom, at least one kept. Both read
 	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
 	// (TVS-15). Each pass shows everything, reads the overflow and what each hide takes off it in one batch, then
 	// writes the hides once, after every pass due that frame has read (#3798); only the fold, whose height isn't
@@ -127,22 +118,26 @@
 			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
-			// The card under the line (an idea, the last-call ticker) is a hint, so it goes before a row does
-			// (#3855); an open duet is not, so the rows fold under it. It has no box of its own, so its cut is its contents' bottom past the line card's.
+			// The card under the line (an idea, the last-call ticker, #3855): the line folds first (T-02 section 3), and
+			// the card goes only when the kept row and it still don't fit; then the line unfolds into its room. An open
+			// duet is no hint, so it always stays.
 			const extra = col.querySelector<HTMLElement>('[data-right-extra]');
+			const line = rows.length && more ? { rows, more, total: n, keep } : null;
 			for (const el of ideas) setHidden(el, false);
 			if (extra) setHidden(extra, false);
-			if (rows.length && more) showRows(rows, more, n, rows.length);
+			if (line) showRows(rows, line.more, n, rows.length);
 			const fromEnd = (els: HTMLElement[]) => els.map((el) => shortening(el, true));
 			const dropped = cutsToFit(overflowOf(col), fromEnd(ideas).reverse(), Math.max(0, ideas.length - keep));
-			const hint = extra && extra.childElementCount ? extraCut(extra) : 0;
-			const dropHint = hint > 0 && dropped.over > 0.5;
-			const over = dropHint ? dropped.over - hint : dropped.over;
 			const cuts = fromEnd(rows);
 			afterReads(() => {
 				ideas.forEach((el, i) => setHidden(el, i >= ideas.length - dropped.k));
-				if (extra) setHidden(extra, dropHint);
-				if (rows.length && more) foldRows(col, { rows, more, total: n, keep, over, cuts });
+				const k = line ? foldRows(col, { ...line, over: dropped.over, cuts }) : 0;
+				// Only past the fold: one more read, never in a column that fits.
+				if (!extra?.childElementCount || k > keep || overflowOf(col) <= 0.5) return;
+				setHidden(extra, true);
+				if (!line) return;
+				showRows(rows, line.more, n, rows.length);
+				foldRows(col, { ...line, over: overflowOf(col), cuts });
 			});
 		});
 		return w.stop;

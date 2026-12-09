@@ -83,6 +83,21 @@ for (const scale of TV_SCALES)
 			try {
 				expect(await tvQuality(page)).toEqual([]);
 				expect(await clipped(page), 'a column cuts a box').toEqual([]);
+				// Section 3: the line folds first; the hint under it goes only when one kept row, "+ n more" and it still
+				// overflow. Laid out that way for one read, then put back.
+				const order = await page.locator('[data-t02] [data-col="right"]').evaluate((col) => {
+					const extra = col.querySelector<HTMLElement>('[data-right-extra]');
+					const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
+					const more = col.querySelector<HTMLElement>('[data-line-more]');
+					if (!extra?.hidden || !extra.childElementCount || !rows.length || !more) return '';
+					const was = [extra, more, ...rows].map((el) => el.hidden);
+					[extra.hidden, more.hidden] = [false, false];
+					rows.forEach((r, i) => (r.hidden = i > 0));
+					const over = col.scrollHeight - col.clientHeight;
+					[extra, more, ...rows].forEach((el, i) => (el.hidden = was[i]!));
+					return over > 0.5 ? '' : `the hint went though it fits with one row (${over} px)`;
+				});
+				expect(order).toBe('');
 				// The box line shows its whole text, never cut inside its own box.
 				const cut = await page
 					.locator('[data-box-line]')
