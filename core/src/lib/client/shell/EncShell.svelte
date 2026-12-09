@@ -27,13 +27,8 @@
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
 	import { usePhasePrompt } from '$lib/client/room/phase-prompt.svelte';
 
-	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top. `signInline`: the group's CSS carries the
-	// sign face inlined (#2701).
-	let {
-		toaster,
-		signInline = false,
-		children
-	}: { toaster: 'dock' | 'top'; signInline?: boolean; children: Snippet } = $props();
+	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top.
+	let { toaster, children }: { toaster: 'dock' | 'top'; children: Snippet } = $props();
 
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
 	useSheetHost();
@@ -83,7 +78,7 @@
 	});
 </script>
 
-<FontPreload signInline={signInline} />
+<FontPreload />
 
 {#snippet bannerPlate()}
 	<ConnectionBanner connection={party.connection} showFor={banner.showFor} onretry={() => client?.reconnectNow()} />
