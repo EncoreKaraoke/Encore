@@ -434,6 +434,23 @@ test.describe('previewed', () => {
 				expect(cut, `values cut at ${width}`).toEqual([]);
 			}
 		});
+
+		// #4081: at 320 a row with a value stays one line: the value gives way ("…") rather than dropping under its label.
+		test('C-01: at 320 every area row with a value is one line', async ({ world }) => {
+			const ana = await world.openPhone('Ana');
+			await ana.setViewportSize({ width: 320, height: 900 });
+			await ana.goto('/room?at=theo&host=me');
+			await expect(row(ana, en.room.areas.sound)).toBeVisible();
+			await ana.evaluate(() => document.fonts.ready);
+			const dropped = await ana.locator(`${HUB} .fit`).evaluateAll((els) =>
+				els
+					.filter((e) => e.getBoundingClientRect().width > 0)
+					.map((e) => ({ e, tx: e.closest('.setr')!.querySelector('.tx')!.getBoundingClientRect() }))
+					.filter(({ e, tx }) => e.getBoundingClientRect().top >= tx.bottom - 0.5)
+					.map(({ e }) => e.closest('.setr')!.textContent!.trim())
+			);
+			expect(dropped, 'rows whose value dropped under the label at 320').toEqual([]);
+		});
 	});
 
 	// As G-36-AT-07: the split list's admin row is a document load of /admin (its own bundle, AR-03), never a client
