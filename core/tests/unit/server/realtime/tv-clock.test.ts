@@ -11,6 +11,7 @@ import { clockFrame, pongFrame } from '$lib/server/realtime/tv-clock';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-tv-clock-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 afterAll(() => {

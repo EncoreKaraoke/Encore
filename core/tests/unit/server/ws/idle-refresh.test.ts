@@ -14,6 +14,7 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = { data: process.env.DATA_DIR };
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-idle-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 
 const { getApp, roomSyncOf, serverHub } = await import('$lib/server/app');
 const { handleQueueCommand } = await import('$lib/server/realtime/hub');

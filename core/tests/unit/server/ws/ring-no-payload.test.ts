@@ -8,6 +8,7 @@ import { join } from 'node:path';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-ring-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { syncEvent } = await import('$lib/server/realtime/hub');

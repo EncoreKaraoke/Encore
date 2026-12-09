@@ -20,6 +20,7 @@ afterAll(() => {
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
+(await import('../own-app')).ownApp();
 const app = getApp();
 const SHUT_OUT_MS = 20;
 

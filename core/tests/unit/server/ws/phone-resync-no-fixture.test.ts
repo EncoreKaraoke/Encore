@@ -15,6 +15,7 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = { data: process.env.DATA_DIR, fixtures: process.env.ENCORE_FIXTURES };
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-resync-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 delete process.env.ENCORE_FIXTURES;
 
 const { getApp } = await import('$lib/server/app');

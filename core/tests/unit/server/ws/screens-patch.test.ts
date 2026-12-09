@@ -30,6 +30,7 @@ interface Client {
 	frames: Frame[];
 }
 
+(await import('../own-app')).ownApp();
 const app = getApp();
 const maya = app.singers.create('Maya', 1, app.now(), app.activeRoomId);
 let server: Server<SocketData>;

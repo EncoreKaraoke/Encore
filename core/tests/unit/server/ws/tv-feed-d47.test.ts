@@ -14,6 +14,7 @@ import { isSeat, tvScreenIn } from '../../../playwright/world/frames';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-147-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');

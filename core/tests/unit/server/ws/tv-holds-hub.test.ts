@@ -11,6 +11,7 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-2672-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');

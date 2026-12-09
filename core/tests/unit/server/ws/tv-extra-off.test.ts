@@ -13,6 +13,7 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-tvx2-'));
 process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel, extraOffReport } = await import('$lib/server/ws/tv');
