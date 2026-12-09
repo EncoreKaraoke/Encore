@@ -31,8 +31,8 @@ import { staleStemsOnDisk } from './media/retention';
 import { ffmpegLoudnessProbe, isDigitalSilence } from './media/loudness';
 import { safeMediaPath } from './media/local-files';
 import { guideMixKey, mediaRoot } from './media/paths';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { reportTerminalFailure } from './jobs/process';
 import { reconcileStrandedGates } from './jobs/gate-reconcile';
@@ -463,15 +463,10 @@ export function getApp(): EncoreApp {
 		},
 		toWorker: (workerId, cmd) => app.toWorker(workerId, cmd),
 		// No guide mix means the on-disk one was built from stems this frame replaced. A stale mix is structurally indistinguishable from a current one, so the next boot's backfill would adopt it.
-		discardGuideMix: (mediaId) => {
-			const abs = safeMediaPath(guideMixKey(mediaId));
-			if (!abs) return;
-			try {
-				rmSync(abs, { force: true });
-			} catch {
+		discardGuideMix: (mediaId) =>
+			mediaStore.delete(guideMixKey(mediaId)).catch(() => {
 				/* best effort — a file we cannot remove is re-probed by the next backfill */
-			}
-		},
+			}),
 		broadcast: (e) => app.publish(e),
 		// Remote workers pull source and push stems via this store config.
 		mediaStore: mediaStoreConfig,
@@ -482,23 +477,10 @@ export function getApp(): EncoreApp {
 		// Whose "no maker" a worker's arrival makes untrue: the queued turns, read at that moment.
 		queueEntries: () => state.entries,
 		currentEntryId: () => state.playback.currentEntryId ?? null,
-		deleteRefs: (refs) => {
-			for (const ref of refs) {
-				const abs = safeMediaPath(ref);
-				if (!abs) continue;
-				try {
-					rmSync(abs, { force: true });
-				} catch {
-					/* best effort — a file left behind is removed with the song (delete.ts) */
-				}
-			}
-		},
-		writeRef: (ref, bytes) => {
-			const abs = safeMediaPath(ref);
-			if (!abs) throw new Error(`not a store ref: ${ref}`);
-			mkdirSync(dirname(abs), { recursive: true });
-			writeFileSync(abs, bytes);
-		},
+		// Through the store, so an object-store box writes and deletes in its bucket (#3976).
+		// All at once, since each is a round trip on a bucket; best effort, as a file left behind goes with the song (delete.ts).
+		deleteRefs: async (refs) => void (await Promise.allSettled(refs.map((ref) => mediaStore.delete(ref)))),
+		writeRef: (ref, bytes) => mediaStore.put(ref, bytes),
 		// Persist the ready flip, or the next boot re-processes a song already on disk.
 		persistMedia: (mediaId) => {
 			const m = mediaById.get(mediaId);
@@ -621,7 +603,7 @@ export function getApp(): EncoreApp {
 	// A running or held re-separation's files are spared: the song does not name them yet.
 	workerHub.retireStale(staleStemsOnDisk(mediaById.values(), (mediaId) => workerHub.writingTags(mediaId)));
 	// A worker test a restart cut short left its sample and outputs, which nothing names (D-15 B8).
-	clearLeftoverTests(safeMediaPath);
+	void clearLeftoverTests(mediaStore);
 
 	// A person whose every phone went idle can never come back, so their nights go too.
 	pruneIdlePeople(app);

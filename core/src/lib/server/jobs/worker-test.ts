@@ -2,7 +2,7 @@
 // that worker alone. Its jobs never enter the jobs table and its media never enters the catalog, so nothing it makes
 // reaches the library or the line; the files it wrote are deleted when it ends. See docs/SERVER.md#test-this-worker.
 import { randomUUID } from 'node:crypto';
-import { lstatSync, readdirSync, rmSync } from 'node:fs';
+import type { MediaStore } from '../media/store';
 import { EMPTY_SONG_PROFILE, type Media, type TestResult, type WorkerTest } from '../../contract';
 import type { JobType } from '../../contract/state';
 import type { JobParams, WorkerCommand, WorkerMessage } from '../../contract/core/events';
@@ -42,27 +42,13 @@ export function leftoverTestRefs(list: (dir: string) => string[]): string[] {
 	);
 }
 
-/** Deletes those leftovers, best effort: a name that is not a plain file, or one that cannot go, is skipped, so a
- *  stray entry never stops core from starting. `pathOf` is the store's ref-to-path, null for no such ref. */
-export function clearLeftoverTests(pathOf: (ref: string) => string | null): string[] {
-	const list = (dir: string) => {
-		const abs = pathOf(dir);
-		try {
-			return abs ? readdirSync(abs) : [];
-		} catch {
-			return [];
-		}
-	};
-	return leftoverTestRefs(list).filter((ref) => {
-		const abs = pathOf(ref);
-		try {
-			if (!abs || !lstatSync(abs).isFile()) return false;
-			rmSync(abs, { force: true });
-			return true;
-		} catch {
-			return false;
-		}
-	});
+/** Deletes those leftovers from the store, best effort: the store lists files only, so a test-named folder stays,
+ *  and one that cannot go is skipped, so a stray entry never stops core from starting. */
+export async function clearLeftoverTests(store: Pick<MediaStore, 'list' | 'delete'>): Promise<string[]> {
+	const listed = new Map(await Promise.all(TEST_DIRS.map(async (dir) => [dir, await store.list(dir)] as const)));
+	const refs = leftoverTestRefs((dir) => listed.get(dir) ?? []);
+	const done = await Promise.allSettled(refs.map((ref) => store.delete(ref)));
+	return refs.filter((_, i) => done[i]!.status === 'fulfilled');
 }
 
 export interface WorkerTestDeps {
@@ -76,8 +62,8 @@ export interface WorkerTestDeps {
 	/** True while the worker has a party job assigned or running: a test waits for the room's songs. */
 	busy: (workerId: string) => boolean;
 	params: (jobType: JobType, media: Media, jobId: string) => JobParams;
-	writeRef: (ref: string, bytes: Uint8Array) => void;
-	deleteRefs: (refs: string[]) => void;
+	writeRef: (ref: string, bytes: Uint8Array) => Promise<void>;
+	deleteRefs: (refs: string[]) => Promise<void>;
 	now: () => number;
 	stepTimeoutMs?: number;
 }
@@ -174,10 +160,18 @@ export class WorkerTests {
 			result: { steps: [] },
 			written: new Set()
 		};
-		this.#d.writeRef(sample, sampleWav());
 		run.written.add(sample);
 		this.#byWorker.set(workerId, run);
-		this.#next(run);
+		// The first step goes once the sample is in the store; a store that refuses it fails every step.
+		this.#d.writeRef(sample, sampleWav()).then(
+			() => this.#byWorker.get(workerId) === run && this.#next(run),
+			() => {
+				if (this.#byWorker.get(workerId) !== run) return;
+				for (const job of run.todo.splice(0))
+					run.result.steps.push({ job, ms: 0, ok: false, error: 'could not write the test sample' });
+				this.#end(run);
+			}
+		);
 		return { testId };
 	}
 
@@ -260,7 +254,7 @@ export class WorkerTests {
 		this.#done.set(run.testId, run);
 		// One finished test per worker is enough to read back; older ones go.
 		for (const [id, r] of this.#done) if (r.workerId === run.workerId && id !== run.testId) this.#done.delete(id);
-		this.#d.deleteRefs([...run.written]);
+		void this.#d.deleteRefs([...run.written]);
 	}
 }
 

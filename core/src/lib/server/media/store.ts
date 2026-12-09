@@ -3,6 +3,7 @@
 // client through the same-origin `/media/<ref>` route. Do NOT re-add a `url(ref)`/presigned member: the
 // same-origin guarantee is depended on elsewhere, and cross-origin media is a product decision.
 
+import { readdir, rm } from 'node:fs/promises';
 import type { MediaStoreConfig } from '../../contract';
 import { safeMediaPath } from './local-files';
 
@@ -52,6 +53,11 @@ export interface MediaStore {
 	getRange?(ref: string, start: number, end: number): Promise<ReadableStream | Blob | null>;
 	/** Write bytes (the worker pushes stems/lyrics). */
 	put(ref: string, data: Uint8Array | ReadableStream | Blob): Promise<void>;
+	/** Remove a ref. An absent one is a no-op; an unsafe one throws. */
+	delete(ref: string): Promise<void>;
+	/** The names of the FILES directly in a store folder (`test`, `derived/stems`), not its subfolders; empty when it
+	 *  is absent. */
+	list(dir: string): Promise<string[]>;
 }
 
 /** The default. Wraps the safeMediaPath guard plus Bun.file. */
@@ -96,5 +102,21 @@ export class LocalMediaStore implements MediaStore {
 		const abs = this.#abs(ref);
 		if (!abs) throw new Error(`unsafe media ref: ${ref}`);
 		await Bun.write(abs, data as Blob);
+	}
+
+	async delete(ref: string): Promise<void> {
+		const abs = this.#abs(ref);
+		if (!abs) throw new Error(`unsafe media ref: ${ref}`);
+		await rm(abs, { force: true });
+	}
+
+	async list(dir: string): Promise<string[]> {
+		const abs = this.#abs(dir);
+		if (!abs) return [];
+		try {
+			return (await readdir(abs, { withFileTypes: true })).filter((e) => e.isFile()).map((e) => e.name);
+		} catch {
+			return [];
+		}
 	}
 }

@@ -13,11 +13,12 @@ import { DB_FILE, dataDir } from '../db';
 const under = (p: string, dir: string) => p === dir || p.startsWith(dir + sep);
 
 /**
- * Resolve a ref to an absolute path PROVABLY inside that ref's storage class root, or null if it
- * escapes — defeats `../`, absolute paths, URL-encoded traversal, NUL, sibling-prefix escapes
- * (`/media-evil`) and symlinks that lead out. Returns null (caller → 404) rather than throwing.
+ * The syntax every media store refuses, on disk or in a bucket: an empty ref, malformed %-encoding, a NUL, a
+ * leading `/` or `\`, and any segment (split on `/` or `\`) starting with `.`, which covers `..` and `.` too.
+ * @returns the decoded ref, or null when it is refused. What a ref may NAME (not `meta/`, not core's own state)
+ * is the disk's rule and stays in `safeMediaPath`.
  */
-export function safeMediaPath(ref: string): string | null {
+export function safeRefSyntax(ref: string): string | null {
 	if (!ref) return null;
 	let decoded: string;
 	try {
@@ -28,6 +29,17 @@ export function safeMediaPath(ref: string): string | null {
 	if (decoded.includes('\0') || decoded.startsWith('/') || decoded.startsWith('\\')) return null;
 	// No media ref is a dot-file, so none is served: caches (.thumbs), AppleDouble files (._x), stray secrets.
 	if (decoded.split(/[/\\]/).some((segment) => segment.startsWith('.'))) return null;
+	return decoded;
+}
+
+/**
+ * Resolve a ref to an absolute path PROVABLY inside that ref's storage class root, or null if it
+ * escapes — defeats `../`, absolute paths, URL-encoded traversal, NUL, sibling-prefix escapes
+ * (`/media-evil`) and symlinks that lead out. Returns null (caller → 404) rather than throwing.
+ */
+export function safeMediaPath(ref: string): string | null {
+	const decoded = safeRefSyntax(ref);
+	if (decoded === null) return null;
 
 	const { base, rest } = resolveBase(decoded);
 	const candidate = resolve(join(base, rest));

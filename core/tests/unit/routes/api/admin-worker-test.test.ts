@@ -9,6 +9,7 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { TEST_LYRICS, clearLeftoverTests, leftoverTestRefs, sampleWav } from '$lib/server/jobs/worker-test';
+import { LocalMediaStore } from '$lib/server/media/store';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
 });
 
-function boot(answer: Answer = (a) => done(a)) {
+function boot(answer: Answer = (a) => done(a), writeRef?: (ref: string) => Promise<void>) {
 	const db = migratedDb();
 	const registry = new WorkerRegistry();
 	const savedWorkers = new SavedWorkers(db);
@@ -55,7 +56,7 @@ function boot(answer: Answer = (a) => done(a)) {
 		broadcast: () => {},
 		now: () => clock,
 		queueEntries: () => [],
-		writeRef: (ref) => void written.push(ref),
+		writeRef: writeRef ?? ((ref) => void written.push(ref)),
 		deleteRefs: (refs) => void deleted.push(...refs)
 	});
 	const app = { db, workerHub: hub, hostKey: new HostKey(db, KEY), now: () => T0 };
@@ -262,18 +263,40 @@ test('the sample is a 20 s 16-bit mono WAV that is not silence', () => {
 	expect(peak).toBeGreaterThan(1000);
 });
 
-test('B8: the boot cleanup skips a test-named directory, deletes the test files, and leaves the rest', () => {
+test('B8: the boot cleanup skips a test-named directory, deletes the test files, and leaves the rest', async () => {
 	const root = mkdtempSync(join(tmpdir(), 'enc-worker-test-'));
+	const was = process.env.MEDIA_DIR;
+	process.env.MEDIA_DIR = root;
 	try {
 		const at = (ref: string) => join(root, ref);
 		for (const dir of ['test', 'audio', 'derived/stems/enc-test-dir']) mkdirSync(at(dir), { recursive: true });
 		for (const ref of ['test/enc-test-a.wav', 'audio/enc-test-a.m4a', 'audio/m1.m4a']) writeFileSync(at(ref), 'x');
-		expect(() => clearLeftoverTests(at)).not.toThrow();
+		expect((await clearLeftoverTests(new LocalMediaStore())).sort()).toEqual([
+			'audio/enc-test-a.m4a',
+			'test/enc-test-a.wav'
+		]);
 		expect(existsSync(at('test/enc-test-a.wav'))).toBe(false);
 		expect(existsSync(at('audio/enc-test-a.m4a'))).toBe(false);
 		expect(existsSync(at('audio/m1.m4a'))).toBe(true);
 		expect(existsSync(at('derived/stems/enc-test-dir'))).toBe(true);
 	} finally {
+		process.env.MEDIA_DIR = was;
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test('B8: a store that refuses the sample fails every step and sends the worker nothing', async () => {
+	const h = boot(undefined, async () => {
+		throw new Error('bucket says no');
+	});
+	h.join('w1', ['fetch:ytdlp']);
+	const started = h.hub.tests.start('w1');
+	const { testId } = started as { testId: string };
+	await Bun.sleep(0);
+	expect(h.hub.tests.get('w1', testId)).toEqual({
+		testId,
+		running: null,
+		result: { steps: [{ job: 'fetch', ms: 0, ok: false, error: 'could not write the test sample' }] }
+	});
+	expect(h.sent.some((c) => c.type === 'job:assign')).toBe(false);
 });
