@@ -162,6 +162,7 @@ const STAND_INS: Record<string, string> = {
 	'A-14': '[data-region="admin-page"]:has(h1:text-is("Network and joining"))',
 	'A-10': '[role="dialog"]:has-text("A 20-second sample")',
 	'A-19': '[data-region="admin-page"]:has(h1:text-is("Rooms"))',
+	'A-25': '[data-region="admin-page"]:has(h1:text-is("TV extras"))',
 	// The phase prompt is a toast with its Not yet, on the asked phone.
 	'H-08': '[data-region="toast"][data-kind="action"]:has-text("in 1 min")'
 };
