@@ -12,7 +12,7 @@ function installApp() {
 	const app = {
 		activeRoomId: 'r1',
 		now: () => 1_700_000_000_000,
-		rooms: { endedAt: () => null, startedAt: () => 1, endAfter: () => null },
+		rooms: { endedAt: () => null, endedPaused: () => false, startedAt: () => 1, endAfter: () => null },
 		singers: { bySessionToken: () => undefined },
 		state: { entries: [] }
 	};
