@@ -126,6 +126,10 @@
 										<Tag icon={Lock} label={t.room.shell.areaLocked} />
 									{:else if v?.tag}
 										<Tag variant={v.tag.variant} label={v.tag.label} />
+									{:else if area.href === '/room/crates'}
+										<!-- Its count is read after the room (#4103): a slot drawn from the first paint, so it lands in
+										  place and nothing moves (#2728). -->
+										<span class="val count">{v?.value ?? ''}</span>
 									{:else if v?.value}
 										<span class="val">{v.value}</span>
 									{/if}<Back aria-hidden="true" class="chev" /></span
@@ -254,6 +258,11 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;
+	}
+	/* Room for the count before it arrives: three digits, as a room holds at most 200 crates (D-09). */
+	.count {
+		min-inline-size: 3ch;
+		text-align: end;
 	}
 	/* The current area (C-04 §3.1): pressed fill, the add accent on its icon, black-weight label. */
 	.row.cur {
