@@ -188,9 +188,13 @@ for (const scale of TV_SCALES)
 			await expect(row).toBeVisible();
 			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-locks-${scale}.png` });
 			await expect(row).toContainText('+ 1 more');
+			// Each part's text, not its box: the sentence is `white-space: pre`, so a squeezed box lets its words run on
+			// past it, under "+ 1 more", with the two boxes still apart.
 			const boxes = await row.evaluate((r) =>
 				[...r.children].map((c) => {
-					const b = c.getBoundingClientRect();
+					const range = document.createRange();
+					range.selectNodeContents(c);
+					const b = range.getBoundingClientRect();
 					return { l: b.left, r: b.right, t: b.top, b: b.bottom };
 				})
 			);
