@@ -27,6 +27,7 @@ import {
 	hideDevChrome,
 	layerProtoSheet,
 	ruleProtoHalfSheet,
+	ruleProtoTitleTracking,
 	injectAppFonts,
 	rescrollProtoDrawer,
 	runsOf,
@@ -348,6 +349,7 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (pair.mode === 'visual') await hideDevChrome(page);
 	if (pair.mode === 'visual') await layerProtoSheet(page);
 	await ruleProtoHalfSheet(page);
+	if (pair.proto?.includes('/client/')) await ruleProtoTitleTracking(page);
 	await rescrollProtoDrawer(page);
 	const settle = pair.proto ? PROTO_SETTLE_MS[pair.proto] : undefined;
 	if (settle) await page.waitForTimeout(settle);

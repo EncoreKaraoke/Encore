@@ -909,3 +909,9 @@ export async function layerProtoSheet(page: Page): Promise<void> {
 export async function ruleProtoHalfSheet(page: Page): Promise<void> {
 	await page.addStyleTag({ content: '.sheet.half{min-height:0!important;max-height:90%!important}' });
 }
+
+/** DL-BLD-88 (#4340): at 360 px and narrower phone page titles (the prototype's `.top h2`) keep the sign face's own
+ *  spacing, since -0.02em closes "rn" into "m" there (phone.css). Sheet titles and the big moment headings keep it. */
+export async function ruleProtoTitleTracking(page: Page): Promise<void> {
+	await page.addStyleTag({ content: '@media (width <= 22.5em){.top h2{letter-spacing:normal!important}}' });
+}
