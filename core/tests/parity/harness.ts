@@ -910,8 +910,12 @@ export async function ruleProtoHalfSheet(page: Page): Promise<void> {
 	await page.addStyleTag({ content: '.sheet.half{min-height:0!important;max-height:90%!important}' });
 }
 
-/** DL-BLD-88 (#4340): at 360 px and narrower phone page titles (the prototype's `.top h2`) keep the sign face's own
- *  spacing, since -0.02em closes "rn" into "m" there (phone.css). Sheet titles and the big moment headings keep it. */
+/** DL-BLD-88 (#4340): at 360 px and narrower phone page titles keep the sign face's own spacing, since -0.02em closes
+ *  "rn" into "m" there (phone.css). The prototype's are `.top h2` and the join and welcome-back h1s (#4462); sheet
+ *  titles and the big moment headings keep it. */
+const PROTO_PAGE_TITLES = '.top h2,.scr[data-id="join-name"] h1,.scr[data-id="join-back"] h1';
 export async function ruleProtoTitleTracking(page: Page): Promise<void> {
-	await page.addStyleTag({ content: '@media (width <= 22.5em){.top h2{letter-spacing:normal!important}}' });
+	await page.addStyleTag({
+		content: `@media (width <= 22.5em){:is(${PROTO_PAGE_TITLES}){letter-spacing:normal!important}}`
+	});
 }
