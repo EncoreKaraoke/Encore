@@ -67,8 +67,11 @@ test('a first hello gets one RoomSnapshot, and nothing rides beside it', async (
 		['cheers', 'me', 'now', 'people', 'recap', 'room', 'songs', 'turns', 'tv'].sort()
 	);
 	expect(snap.room.me.singerId).toBe('');
-	// The old stores' `legacy` events went with the old wire (#2177).
-	expect(Object.keys(snap).sort()).toEqual(['epoch', 'rev', 'room', 't']);
+	// The old stores' `legacy` events went with the old wire (#2177). `build` rides only when this checkout has a
+	// build for core to serve (#4133, `servedBuild`), as after `bun run build` (#4266).
+	const { build, ...rest } = snap;
+	if (build !== undefined) expect(build).toMatch(/\S/);
+	expect(Object.keys(rest).sort()).toEqual(['epoch', 'rev', 'room', 't']);
 });
 
 test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get nothing', async () => {
