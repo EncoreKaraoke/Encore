@@ -312,17 +312,20 @@ test("P32 · the host's saved Earlier taps move every line on the TV live, with 
 	const landed = () => reads.find((r) => r.v === last)?.t;
 	await expect.poll(landed, { timeout: 10_000 }).toBeDefined();
 	const nudged = landed()!;
-	await tv.waitForTimeout(Math.max(0, nudged + 4_000 - Date.now()));
+	// A version's timing takes the sung line at that line's end, so for up to a line after the TV has the nudge it
+	// still sings the old lead: the "after" window starts a line and a margin later (1 s > LINE).
+	const settled = nudged + 1_000;
+	await tv.waitForTimeout(Math.max(0, settled + 4_000 - Date.now()));
 	const all = await samples(tv);
 	// Both windows read the fix's rows while lines still change: a held last line fits every lead alike.
 	const live = (from: number, to: number) =>
 		all.filter((s) => s.t >= from && s.t < to && s.rows === 45 && s.pos < 35).length;
 	expect(live(plain, tapped), 'the sampler saw the reel before the taps').toBeGreaterThan(20);
-	expect(live(nudged, Infinity), 'the sampler saw the reel after the taps').toBeGreaterThan(20);
+	expect(live(settled, Infinity), 'the sampler saw the reel after the taps').toBeGreaterThan(20);
 
 	// The rows run 0.2 s further ahead of the audio than they did before the taps (a quarter of a line, so a move the
 	// wrong way reads as -0.2).
-	const raw = fittedLead(all, nudged, Infinity) - fittedLead(all, plain, tapped);
+	const raw = fittedLead(all, settled, Infinity) - fittedLead(all, plain, tapped);
 	const shift = raw - GRID * Math.round(raw / GRID);
 	// The leads sit on a 0.05 s grid, so 0.1 off is in, and a float sum such as 0.30000000000000004 must not tip it.
 	expect(Math.abs(shift - 0.2), `the rows moved ${shift.toFixed(2)} s, not 0.2`).toBeLessThanOrEqual(0.1 + 1e-9);
