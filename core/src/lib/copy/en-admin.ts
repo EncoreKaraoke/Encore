@@ -298,7 +298,6 @@ export const t = keepDots({
 		// A-18 §8 `admin.account.power.*`, the switch A-17 carries too (#2096), and its confirm (R4B-01).
 		account: {
 			power: {
-				label: (n: string) => `${n}'s login opens Admin without the key`,
 				needsKey: 'Giving admin power needs the admin key. Sign in with the key to change this.',
 				title: (n: string) => `Let ${n} open Admin without the key?`,
 				body: (n: string) => `${n}'s login gets the whole box, like the admin key:`,
@@ -316,11 +315,10 @@ export const t = keepDots({
 				stopYes: 'Stop it',
 				stopped: 'Your login no longer opens Admin',
 				yes: (n: string) => `Let ${n} open Admin`,
-				cancel: 'Not now',
 				on: (n: string) => `${n}'s login opens Admin`,
 				off: (n: string) => `${n}'s login no longer opens Admin`,
 				failed: "Couldn't change that. Try again.",
-				// A-18's own group. §8 names these `title`, `label`, `on`, `off`, which A-17's keys above already hold.
+				// A-18's own group (§8).
 				group: 'Admin power',
 				row: 'Opens Admin without the key',
 				hostNow: (n: string) => `${n} is tonight's host (no admin power)`
@@ -775,7 +773,7 @@ export const t = keepDots({
 			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
-			empty: 'Nothing banned. Brave.',
+			empty: 'Nothing else banned. Brave.',
 			add: 'Add a song',
 			ban: 'Ban',
 			banLabel: (title: string, artist: string) => `Ban ${title}, ${artist}`,
@@ -971,7 +969,7 @@ export const t = keepDots({
 				group: 'Room code',
 				row: 'Make a new one',
 				title: 'Make a new room code?',
-				body: 'The TV shows a new QR. Phones already in stay in. Anyone with the old code sees "That code has changed".',
+				body: 'Phones already in stay in; the old code ends.',
 				yes: 'New code',
 				done: (c: string) => `New code ${c}`
 			},

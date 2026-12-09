@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-import { en } from '$lib/copy/en';
 
 const n = t.admin.network;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -78,9 +77,10 @@ test('A-14-AT-02: picking the http address shows the plain-http check; Undo puts
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a14-http-p390.png'), fullPage: true });
 	await page.getByRole('button', { name: t.admin.library.undo }).click();
 	await expect(page.getByText(n.https.ok, { exact: true })).toBeVisible();
-	// One address left is no choice: the radios go, and the QR card carries the address.
+	// One address left is no choice: the radios go. The QR card carries the address either way (#3877).
 	await expect(page.getByRole('radio')).toHaveCount(0);
-	await expect(page.locator('.qr .url')).toHaveText(PROXY);
+	await expect(page.locator('.qr .url')).toHaveText(new URL(PROXY).host);
+	await expect(page.locator('.qr .caption')).toHaveText(n.newCode.group);
 });
 
 test('A-14-AT-04: a new room code asks first, then the code changes', async ({ world, browser }) => {
@@ -92,8 +92,6 @@ test('A-14-AT-04: a new room code asks first, then the code changes', async ({ w
 	await page.getByRole('button', { name: new RegExp(`^${n.newCode.row}`) }).click();
 	const confirm = page.getByRole('alertdialog', { name: n.newCode.title });
 	await expect(confirm).toContainText(n.newCode.body);
-	// It quotes what a phone with the old code is shown (G-01's expired view).
-	expect(n.newCode.body).toContain(`"${en.join.code.expiredTitle}"`);
 	await confirm.getByRole('button', { name: n.newCode.yes }).click();
 	await expect(page.getByText(/^New code /)).toBeVisible();
 	await expect(caption).not.toHaveText(before ?? '');

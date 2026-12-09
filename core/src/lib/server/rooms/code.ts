@@ -6,7 +6,7 @@ import { CODE_IDLE_MS, type Room } from './repository';
 /** A sweep pushes the idle deadline on at most once an hour, so a busy room does not write every 20 s. */
 const KEEP_ALIVE_SLACK_MS = 3_600_000;
 
-/** A new code for the room: admin's "Make a new room code", End the night after its Undo (D-23), and idle expiry. */
+/** A new code for the room: admin's "Make a new one", End the night after its Undo (D-23), and idle expiry. */
 export function rotateRoomCode(app: Pick<EncoreApp, 'rooms' | 'now' | 'roomChanged'>, roomId: string): Room | null {
 	const room = app.rooms.rotateCode(roomId, app.now());
 	// The room broadcast carries the new code to the TVs' join QR.

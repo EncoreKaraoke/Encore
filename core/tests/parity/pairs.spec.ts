@@ -406,6 +406,8 @@ const G29_ROWS =
 	'#4081, #4113: a Settings row is one line at 320, its value beside the label or hidden when under ~4 letters fit; the prototype drops the value under the label';
 const CHIP_COLUMN =
 	"DL-BLD-84: a row's state chip sits in one column as wide as the widest word, so every title starts at one x, where the prototype's starts after each chip";
+const A17_ORDER =
+	"A-17 §5 (#3873): the rows are by last seen, newest first, where the prototype keeps its data's order";
 const A09_MODEL_ROW =
 	"A-09's phone Stem model row is SettingsRow (C13) with the wide row's help and its usage words (FRONTEND.md, A-09: each line's last line), where the prototype's phone row keeps only the name and value, so the rows below sit ~40 px lower";
 // A-07's rows: each worker's status is StatusChip (00-shell §6), and the docs' "Kept against the prototype".
@@ -522,6 +524,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-09 default': { p390: A09_MODEL_ROW },
+	'A-17 default': { p390: A17_ORDER, w1280: A17_ORDER },
+	'A-17 with a host:': { p390: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
@@ -1128,6 +1132,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'A-06 First run t130': { why: A06_CMD },
 	'A-07 first run t130': { why: A06_CMD },
 	'A-23 Failures t130': { why: ADMIN_STATUS },
+	'A-17 default t130': { why: A17_ORDER },
+	'A-17 with a host: t130': { why: A17_ORDER },
 	'A-12 With 1 report t130': { why: A12_REPORT },
 	"A-24 Couldn't be made (OOM, then hung twice) t130": { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
 	'A-24 Failed tonight, singer kept their spot t130': { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },

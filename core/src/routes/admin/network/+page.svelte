@@ -195,10 +195,12 @@
 			<h2 id="hj">{n.join.title}</h2>
 			<div class="qr">
 				{#if info && s.room}
+					<!-- §5 (#3877): the address and the "Room code" label beside the QR, whichever address is picked. -->
 					<QrBlock
 						url={joinLink(info.joinOrigin, s.room.code)}
 						code={s.room.code}
-						address={choosing ? '' : info.joinOrigin}
+						caption={n.newCode.group}
+						address={info.joinOrigin.replace(/^https?:\/\//, '')}
 						state="default"
 					/>
 				{:else}
@@ -214,7 +216,6 @@
 				disabledReason={off ?? (s.room ? undefined : n.join.noRoom)}
 				control={{
 					kind: 'destructive',
-					plain: true,
 					confirm: {
 						title: n.newCode.title,
 						body: n.newCode.body,
