@@ -58,6 +58,8 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 	const tvSeats = new TvSeats({
 		load: (roomId) => app.rooms.tvSeat(roomId),
 		save: (roomId, holder) => app.rooms.setTvSeat(roomId, holder),
+		loadRoomTv: (roomId) => app.rooms.roomTv(roomId),
+		saveRoomTv: (roomId, roomTv) => app.rooms.setRoomTv(roomId, roomTv),
 		now: () => app.now(),
 		schedule: (ms, run) => setTimeout(run, ms).unref?.(),
 		announce: (notices) => announceSeat(notices),
@@ -147,6 +149,7 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			return tvScreens.list(r, tvSeats.holderKey(r), tvSeats.roomTv(r), tvSeats.replaced(r));
 		},
 		midSong: () => state.playback.currentEntryId !== null,
+		connected: () => tvSeats.hasLiveHolder(app.activeRoomId),
 		rename: (id, name) => changed(tvScreens.rename(app.activeRoomId, id, name)),
 		remove: (id, by) => {
 			const room = app.activeRoomId;

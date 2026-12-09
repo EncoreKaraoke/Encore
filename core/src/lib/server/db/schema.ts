@@ -12,6 +12,8 @@ export const rooms = sqliteTable(
 		createdAt: integer('created_at').notNull(),
 		// The screen holding the room's TV seat: a hash of its `encore_tv` cookie, so a restart hands the seat back.
 		tvSeat: text('tv_seat'),
+		// The room's TV (the same hash), which takes the seat back from a stand-in; kept so a restart knows it (#4136).
+		roomTv: text('room_tv'),
 		// D-19: the code expires after 12 h with nobody here (OD-15); every sweep with someone here pushes this on.
 		codeExpiresAt: integer('code_expires_at'),
 		// The code a rotation replaced: a join with it is `410 code_expired`, and the TV shows it struck until `_until`.

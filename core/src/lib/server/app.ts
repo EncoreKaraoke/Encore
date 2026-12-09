@@ -735,7 +735,8 @@ export interface HubDepsPerFrame {
 	seenOp: (clientOpId: string) => boolean;
 	/** NON-RECORDING peek at the same ledger (validation-failure re-ack path). */
 	hasOp: (clientOpId: string) => boolean;
-	/** Is a TV connected to this room? Only the socket path can know; see HubDeps.tvConnected. */
+	/** Is a TV connected to this room? The socket path's own answer; without one, buildHubDeps asks the TV channel
+	 *  (`app.screens.connected`). See HubDeps.tvConnected. */
 	tvConnected?: () => boolean;
 }
 
@@ -752,7 +753,9 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		listSingers: () => tonightSingers(app),
 		listOnline: perFrame.listOnline,
 		listAway: perFrame.listAway,
-		tvConnected: perFrame.tvConnected,
+		// Boot's resumeWait and every HTTP path build no socket, so they ask the TV channel itself: without it, a held
+		// song read "unknown" as "a TV is here" and started with no TV (#4137). No TV channel (a test's app): as before.
+		tvConnected: perFrame.tvConnected ?? (() => app.screens?.connected?.() ?? true),
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
 		partyStarted: () => partyStarted(app),

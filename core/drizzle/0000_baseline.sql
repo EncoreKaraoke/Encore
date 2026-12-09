@@ -427,6 +427,7 @@ CREATE TABLE `rooms` (
 	`code` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`tv_seat` text,
+	`room_tv` text,
 	`code_expires_at` integer,
 	`previous_code` text,
 	`previous_code_until` integer,

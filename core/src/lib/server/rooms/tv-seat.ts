@@ -65,9 +65,8 @@ type Seat = {
 	holder: string | null;
 	/** The room's TV: the screen the host chose (a host claim) or the first into an empty room (#1249). A screen that
 	 *  got the seat any other way (promoted while the TV was gone, or a guest's claim) stands in; coming back, the
-	 *  room's TV takes the seat back, and the host can remove a stand-in. Null until one is named.
-	 *  shortcut: kept in memory, and null after a core restart, so a saved holder is a stand-in until the host names
-	 *  the TV or a screen enters an empty room; persist it next to `rooms.tv_seat` if hosts mind. */
+	 *  room's TV takes the seat back, and the host can remove a stand-in. Null until one is named. Persisted next to
+	 *  the holder (`rooms.room_tv`), so after a core restart a stand-in still gives the seat back (#4136). */
 	roomTv: string | null;
 	/** The room's TV came back mid-song while a screen stood in, and takes the seat at the next song (`boundary`).
 	 *  Only a return sets it: a guest's claim while the room's TV stays open lasts until the host undoes it. */
@@ -93,6 +92,9 @@ export interface TvSeatStore {
 	/** The persisted holder of a room's seat, read once when the room is first seen. */
 	load(roomId: string): string | null;
 	save(roomId: string, holder: string | null): void;
+	/** The persisted room's TV, read with the holder; absent (a test's store) keeps it in memory only. */
+	loadRoomTv?(roomId: string): string | null;
+	saveRoomTv?(roomId: string, roomTv: string | null): void;
 	now(): number;
 	/** Run `run` once, `ms` from now (the server's timer, a test's fake clock). */
 	schedule(ms: number, run: () => void): void;
@@ -118,7 +120,7 @@ export class TvSeats {
 			// After a restart the holder has no socket yet: it gets the slow-boot window, counted from now.
 			s = {
 				holder,
-				roomTv: null,
+				roomTv: this.#store.loadRoomTv?.(roomId) ?? null,
 				backNext: false,
 				holderSocket: null,
 				goneSince: holder ? this.#store.now() : null,
@@ -135,6 +137,12 @@ export class TvSeats {
 	#setHolder(roomId: string, s: Seat, holder: string | null): void {
 		if (s.holder !== holder) this.#store.save(roomId, holder);
 		s.holder = holder;
+	}
+
+	/** Every write of the room's TV goes through here, so a restart reads the one it was. */
+	#setRoomTv(roomId: string, s: Seat, roomTv: string): void {
+		if (s.roomTv !== roomTv) this.#store.saveRoomTv?.(roomId, roomTv);
+		s.roomTv = roomTv;
 	}
 
 	/** The holder's screen is here now, on `key` (it connected, was promoted, or claimed). */
@@ -236,7 +244,7 @@ export class TvSeats {
 		s.screens.set(screen, tvId);
 		if (was && was !== tvId) {
 			if (s.holder === was) this.#setHolder(roomId, s, tvId);
-			if (s.roomTv === was) s.roomTv = tvId;
+			if (s.roomTv === was) this.#setRoomTv(roomId, s, tvId);
 			for (const x of s.sockets) if (x.tvId === was) x.tvId = tvId;
 		}
 		// Past the cap the oldest goes. The seat's, the room TV's and this screen keep only their newest id each.
@@ -261,7 +269,7 @@ export class TvSeats {
 		const newer = s.sockets.filter((x) => x.cookie === taker && x.screen === screen).map((x) => x.key);
 		const notices = this.#diff(s, () => {
 			s.screens.set(screen, mine);
-			if (s.roomTv === taker) s.roomTv = mine;
+			if (s.roomTv === taker) this.#setRoomTv(roomId, s, mine);
 			for (const x of s.sockets) if (x.cookie === mine) x.tvId = mine;
 			if (s.holder !== taker) return;
 			this.#setHolder(roomId, s, mine);
@@ -288,7 +296,7 @@ export class TvSeats {
 			if (s.holder === null) {
 				this.#setHolder(roomId, s, tvId);
 				// A free seat names the room's TV only when no other screen is open (#1254's review, M1).
-				if (s.sockets.length === 1) s.roomTv ??= tvId;
+				if (s.sockets.length === 1 && s.roomTv === null) this.#setRoomTv(roomId, s, tvId);
 			}
 			// The room's TV back while a screen stands in for it plays again at once, unless the stand-in is playing a
 			// song: then the TV waits for the next song (`boundary`), as a screen becomes the TV mid-song only when tapped.
@@ -362,12 +370,12 @@ export class TvSeats {
 		// A claim by the socket that already holds the seat moves nothing, so it books nothing: a client looping on
 		// "Make this the TV" must not pile up timers. The host can still name a stand-in the room's TV this way.
 		if (s.holderSocket === key) {
-			if (byHost) s.roomTv = me.tvId;
+			if (byHost) this.#setRoomTv(roomId, s, me.tvId);
 			return [];
 		}
 		const notices = this.#diff(s, () => {
 			this.#setHolder(roomId, s, me.tvId!);
-			if (byHost) s.roomTv = me.tvId!;
+			if (byHost) this.#setRoomTv(roomId, s, me.tvId!);
 			this.#seated(s, key);
 		});
 		// The claimer's own live socket holds the seat now, so a claim starts no wait and books no sweep: two tabs trading

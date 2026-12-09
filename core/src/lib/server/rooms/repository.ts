@@ -91,6 +91,15 @@ export class RoomRepository {
 		this.#db.update(rooms).set({ tvSeat }).where(eq(rooms.id, id)).run();
 	}
 
+	/** The room's TV (the seat's `roomTv`), or null before one is named. See $lib/server/rooms/tv-seat. */
+	roomTv(id: string): string | null {
+		return this.#db.select({ roomTv: rooms.roomTv }).from(rooms).where(eq(rooms.id, id)).all()[0]?.roomTv ?? null;
+	}
+
+	setRoomTv(id: string, roomTv: string | null): void {
+		this.#db.update(rooms).set({ roomTv }).where(eq(rooms.id, id)).run();
+	}
+
 	/** D-19: a new code for the room. The old one is kept as `previousCode` (a join with it is told it expired, and the
 	 *  TV shows it struck for 10 min); sessions are untouched, so phones already in stay in. Retries a code collision. */
 	rotateCode(id: string, now: number, mintCode: () => string = mintRoomCode): Room | null {
