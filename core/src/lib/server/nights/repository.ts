@@ -17,7 +17,6 @@ import {
 	type SQL
 } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { wrote } from '../db/read-scope';
 import { nightDiscards, nightOptOuts, nights, performanceCheers, performances, rooms } from '../db/schema';
 import { ulid } from '../../contract';
 import { TONIGHT_NIGHT_ID } from '../../contract/nights';
@@ -169,8 +168,6 @@ export class NightLog {
 	/** Writes `rooms.next_night_id`; the caller updates `#next` once the write has committed (#4061). */
 	#writeNext(roomId: string, id: string | null, db: Pick<DB, 'update'> = this.#db): void {
 		db.update(rooms).set({ nextNightId: id }).where(eq(rooms.id, roomId)).run();
-		// The rooms repository keeps its row for a read scope (#4245); this is the one write to `rooms` outside it.
-		wrote();
 	}
 
 	/** At boot (#2481): drop what a Delete history or Keep off asked for, for each night that ended while we were down. */

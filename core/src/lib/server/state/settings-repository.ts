@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { forgetOnWrite, readOnce } from '../db/read-scope';
+import { readOnce } from '../db/row-cache';
 import { globalSettings, modelProfile, roomSettings } from '../db/schema';
 import {
 	type GlobalSettings,
@@ -25,24 +25,27 @@ const PROFILE_ID = 'default';
 export class SettingsRepository {
 	private readonly db: DB;
 	constructor(db: DB) {
-		this.db = forgetOnWrite(db);
+		this.db = db;
 	}
 
-	// The three rows as stored, read once per read scope (#4245); any write through `db` forgets them.
+	// The three rows as stored, kept until a write to their table (db/row-cache.ts).
 	#globalRow() {
 		return readOnce(
+			this.db,
 			'global_settings',
 			() => this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0]
 		);
 	}
 	#roomRow(roomId: string) {
 		return readOnce(
+			this.db,
 			`room_settings:${roomId}`,
 			() => this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all()[0]
 		);
 	}
 	#profileRow() {
 		return readOnce(
+			this.db,
 			'model_profile',
 			() => this.db.select().from(modelProfile).where(eq(modelProfile.id, PROFILE_ID)).all()[0]
 		);

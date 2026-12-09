@@ -8,7 +8,6 @@ import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contr
 import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
-import { readScope } from '../db/read-scope';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { accountsOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
@@ -501,9 +500,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** Driven by socket edges AND a timer, because "gone" is a function of elapsed time and no socket event
 	 *  announces it. Comparing against the last broadcast keeps a quiet room's sweep silent. */
 	function refreshMembership(): void {
-		readScope(refreshNow);
-	}
-	function refreshNow(): void {
 		const next = app.presence.evaluate({
 			now: app.now(),
 			graceMs: graceMsOf(app.settings.getRoom(app.activeRoomId).presenceGraceMinutes),
@@ -549,11 +545,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  `cheers`, which every viewer's room shares, each phone is sent that row and its view takes the new cheers, no
 	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). */
 	function broadcast(e: ServerEvent | null, cheered = false): void {
-		// One read scope (#4245) for every broadcast, not only a hub publish's: the ones this channel starts itself (a
-		// join, presence, a reaction, `roomChanged`) read the room's settings and `rooms` row once, not once per asker.
-		readScope(() => broadcastNow(e, cheered));
-	}
-	function broadcastNow(e: ServerEvent | null, cheered: boolean): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
@@ -641,11 +632,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  phone as an `event` frame, which bumps no rev. The TV's are held, and reach it as `tv.notice` in those deltas. */
 	function roomChanged(...notices: RoomNotice[]): void {
 		for (const notice of notices) tvNotices.add(notice);
-		// In one read scope with its broadcast, as a hub publish's settle is.
-		readScope(() => {
-			settleEndAfter(app);
-			broadcast(null);
-		});
+		settleEndAfter(app);
+		broadcast(null);
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const notice of notices)
 			for (const ws of roomSockets)
@@ -825,8 +813,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				return true;
 			}
 			const frame = parsed.frame;
-			// Every answer that costs a room goes through the pacer, and is worked out when it is sent, in one read scope.
-			const pace = (answer: () => void) => ws.data.pacer!.request(() => readScope(answer));
+			// Every answer that costs a room goes through the pacer, and is worked out when it is sent.
+			const pace = (answer: () => void) => ws.data.pacer!.request(answer);
 			switch (frame.t) {
 				case 'hello':
 					// D-37: a phone that shows Start, or a TV that shows the intro (T-03).

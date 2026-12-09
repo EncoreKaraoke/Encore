@@ -13,7 +13,6 @@ import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
 import { openDb, defaultDbPath, type DB } from './db/index';
-import { readScope } from './db/read-scope';
 import { runMigrations, hydrate } from './db/migrate';
 import { entryOfRow, sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
@@ -705,15 +704,13 @@ export function setPublish(fn: (e: ServerEvent) => void): void {
 	// Up for grabs rides `queue:sync`, and a queue change sends only a patch, so the queue going empty sends one sync.
 	// So does a song's readiness changing while it is empty: a shown song that stops being offerable is replaced then.
 	let idle = queueIdle(app.state);
-	// One read scope per publish (#4245): the room's settings and `rooms` row are read once, not once per asker.
-	app.publish = (e) =>
-		readScope(() => {
-			fn(e);
-			const now = queueIdle(app.state);
-			if (now && !idle) fn(roomSyncOf(app, true));
-			else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));
-			idle = now;
-		});
+	app.publish = (e) => {
+		fn(e);
+		const now = queueIdle(app.state);
+		if (now && !idle) fn(roomSyncOf(app, true));
+		else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));
+		idle = now;
+	};
 }
 
 /** The genuinely per-socket inputs to a HubDeps bag. Everything else is read off `app` by {@link buildHubDeps}. */
