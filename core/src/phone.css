@@ -4,10 +4,16 @@
 @import './lib/design/phase.css';
 
 /* The phone prototype tracks its h1 and h2 slightly tight (client/app.css); the TV's don't, so this is base.css's
-   heading rule for the phone only. */
+   heading rule for the phone only. At 22.5em (360 px) and narrower, where the page title drops to 24 px, the heavy sign
+   face at that tracking closes "rn" into "m" ("Turns" read "Tums"), so the headings there keep the face's own spacing. */
 @layer base {
 	:is(h1, h2) {
 		letter-spacing: var(--enc-font-tracking-display);
+	}
+	@media (width <= 22.5em) {
+		:is(h1, h2) {
+			letter-spacing: normal;
+		}
 	}
 }
 
