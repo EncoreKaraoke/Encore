@@ -102,7 +102,7 @@ test('the admin name query is built once, and sees an admin added later', () => 
 	const ruth = people.create('Ruth', 1, T0);
 	const select = spyOn(db, 'select');
 	db.insert(personLogins)
-		.values({ personId: ruth.person.id, username: 'ruth', passwordHash: 'x', admin: true, createdAt: T0 })
+		.values({ personId: ruth.person.id, username: 'ruth', passwordHash: 'x', admin: true, createdAt: T0, updatedAt: T0 })
 		.run();
 	expect(people.adminName()).toBe('Ruth');
 	expect(select, 'no query built again').not.toHaveBeenCalled();
