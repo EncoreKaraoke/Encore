@@ -1,4 +1,4 @@
-// ENC-API-099 (API-01): two phone sockets and one TV socket on the real room, TV and phone channels, served by Bun on a
+// ENC-API-099 (API-01): two phone sockets and one TV socket on the real room and TV channels, served by Bun on a
 // loopback port. Each moment is loaded through the real fixture door (D-32), which publishes over that server, and
 // the three snapshots must agree on the singer, the line, the headcount and the cheers. Then: one protocol and one
 // API surface, so no frame carries a version and no `/api/` path is versioned (05 phase 3).
@@ -23,7 +23,6 @@ process.env.ENCORE_FIXTURES = '1';
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handleFixture } = await import('$lib/server/dev/fixture-route');
 const { EXPIRED_CODE, ROTATED_CODE } = await import('$lib/server/dev/fixtures');
 const { parseClientFrame } = await import('$lib/contract/socket');
@@ -46,7 +45,6 @@ function serve() {
 	const app = getApp();
 	const tv = createTvChannel(app);
 	const room = createRoomChannel(app, tv);
-	const phone = createPhoneChannel(app, room);
 	const singers = {
 		ana: app.singers.create('Ana', 1, app.now(), app.activeRoomId),
 		ben: app.singers.create('Ben', 2, app.now(), app.activeRoomId)
@@ -85,7 +83,7 @@ function serve() {
 				tv.heard(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
 				const evt = decoded as ClientEvent;
-				if (!tv.message(ws, evt, deps)) phone.message(ws, evt, deps);
+				tv.message(ws, evt, deps);
 			},
 			close(ws: Ws) {
 				tv.close(ws);

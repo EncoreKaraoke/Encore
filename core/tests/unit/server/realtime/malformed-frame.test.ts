@@ -1,6 +1,6 @@
 // One malformed WebSocket frame must never end a party.
 //
-// HOW THIS WAS FOUND: driving the real server. A frame of `{"type":"queue:command", op:"line.add", ...}` —
+// HOW THIS WAS FOUND: driving the real server. A frame on the old queue-command wire (gone since #3957), `op:"line.add", ...} —
 // the fields at the top level instead of nested under `command` — meant `evt.command` was undefined,
 // `handleQueueCommand` read `cmd.clientOpId` off it, and the process exited with
 // "TypeError: undefined is not an object". The room dies, mid-song, for every singer.

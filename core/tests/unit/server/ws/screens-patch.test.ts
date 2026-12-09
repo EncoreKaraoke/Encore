@@ -1,4 +1,4 @@
-// ENC-API-141 (03 D-41): over the real room, TV and phone channels, the room's screens ride in the phone's snapshot and
+// ENC-API-141 (03 D-41): over the real room and TV channels, the room's screens ride in the phone's snapshot and
 // in `room.patch { screens }` (no polling). A removed screen stays removed across a reconnect until a restore, and a
 // copy's drift reaches the phones only when its card changes.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -19,7 +19,6 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 
 type Frame = { t?: string; d?: { type: string; patch?: { screens?: Screen[] } }[]; room?: unknown } & Record<
 	string,
@@ -39,7 +38,6 @@ let phone: Client;
 function serve() {
 	const tvc = createTvChannel(app, { shutOutAfterMs: 50 });
 	const room = createRoomChannel(app, tvc);
-	const phones = createPhoneChannel(app, room);
 	const s = Bun.serve<SocketData>({
 		port: 0,
 		hostname: '127.0.0.1',
@@ -69,7 +67,7 @@ function serve() {
 				const deps = room.depsFor(ws);
 				tvc.heard(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
-				if (!tvc.message(ws, decoded as ClientEvent, deps)) phones.message(ws, decoded as ClientEvent, deps);
+				tvc.message(ws, decoded as ClientEvent, deps);
 			},
 			close(ws: Ws) {
 				tvc.close(ws);

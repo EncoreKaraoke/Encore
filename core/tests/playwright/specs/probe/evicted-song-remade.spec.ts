@@ -95,32 +95,19 @@ test('evict, then a stale "+": the add makes the song and its turn plays', async
 	try {
 		const tv = await world.openTv();
 		await maya.goto('/');
-		const me = (await (await maya.request.get('/api/me')).json()) as { singer: { id: string } };
 		// The tap as the phone sends it: one queue add over its socket, with no /api/process before it.
 		await maya.evaluate(
-			({ mediaId, singerId }) =>
+			(songId) =>
 				new Promise<void>((resolve, reject) => {
 					const ws = new WebSocket(`ws://${location.host}/ws?role=phone`);
 					ws.onopen = () => {
-						const entry = {
-							id: crypto.randomUUID(),
-							mediaId,
-							singerId,
-							status: 'queued',
-							addedAt: Date.now(),
-							rotationSeq: 0
-						};
-						ws.send(
-							JSON.stringify({
-								type: 'queue:command',
-								command: { clientOpId: crypto.randomUUID(), op: { op: 'line.add', entry } }
-							})
-						);
+						const op = { op: 'line.add', turnId: crypto.randomUUID(), songId };
+						ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op }));
 						setTimeout(() => (ws.close(), resolve()), 500);
 					};
 					ws.onerror = () => reject(new Error('raw socket failed'));
 				}),
-			{ mediaId: made.id, singerId: me.singer.id }
+			made.id
 		);
 		await expect
 			.poll(async () => (await audio(tv))?.paused, { timeout: 60_000, message: 'the turn never played: a dead turn' })

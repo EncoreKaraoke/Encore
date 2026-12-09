@@ -1,7 +1,7 @@
 // The wire contract between core, phones, TV and workers. See docs/ARCHITECTURE.md §3, §7.
 
 import type { Media, QueueEntry, Singer, PlaybackState, JobType, SelectionRecord } from './types';
-import type { ServerPatch, ClientCommand } from './ops';
+import type { ServerPatch } from './ops';
 import type { LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { EffectiveSettings, TvBackgroundStyle } from './settings';
@@ -157,7 +157,6 @@ export type TargetedCommand = Extract<PlayerCommand, { entryId: string }>;
 export const SKIP_NOTICE_MS = 4000;
 
 export type ClientEvent =
-	| { type: 'queue:command'; command: ClientCommand }
 	// `headRev`: the `Now.headRev` the TV played under when it measured (#4207).
 	| { type: 'tv:telemetry'; positionSec: number; status: string; entryId?: string; headRev?: number }
 	// "Make this the TV": the sending screen takes the room's seat.

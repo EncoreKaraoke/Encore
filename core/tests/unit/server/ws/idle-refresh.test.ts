@@ -18,6 +18,7 @@ process.env.DATA_DIR = dataDir;
 
 const { getApp, roomSyncOf, serverHub } = await import('$lib/server/app');
 const { handleQueueCommand } = await import('$lib/server/realtime/hub');
+const { handleTelemetry } = await import('$lib/server/realtime/player');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 
@@ -123,6 +124,38 @@ test('#3958: a phone removing the last turn over the socket refreshes Up for gra
 	room.envelope(serverWs!, { t: 'cmd', opId: 'op-i1', op: { op: 'line.remove', turnId: 'e1' } }, deps);
 	expect(await ackOf('op-i1')).toMatchObject({ t: 'ack' });
 	expect(getApp().state.entries).toHaveLength(0);
+	expect(refreshes).toBe(1);
+});
+
+test('#3958 (#3985 review): the TV ending a song, which puts the last waiting turn on stage, refreshes it once', () => {
+	// A turn on stage is not waiting, so the line goes idle as the last waiting one goes on, not when it ends.
+	const app = getApp();
+	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party, so the stage takes the next turn
+	app.state.hydrate(
+		[
+			{ id: 'e3', singerId: ana.id, mediaId: 'm1', status: 'playing', rotationSeq: 0, addedAt: 0 },
+			{ id: 'e4', singerId: ana.id, mediaId: 'm2', status: 'queued', rotationSeq: 1, addedAt: 1 }
+		],
+		{ ...app.state.playback, currentEntryId: 'e3', isPlaying: true }
+	);
+	app.publish(roomSyncOf(app));
+	refreshes = 0;
+	// What tv.ts hands a seated TV's `tv:telemetry`: the room's deps for that socket.
+	const ready: Media = {
+		...media,
+		id: 'm2',
+		stemStatus: 'ready',
+		instrumentalRef: 'derived/stems/m2-instrumental.flac'
+	};
+	const deps: HubDeps = {
+		...room.depsFor(serverWs!),
+		mediaById: new Map([
+			['m1', media],
+			['m2', ready]
+		])
+	};
+	handleTelemetry({ positionSec: 100, ended: true, entryId: 'e3' }, deps);
+	expect(app.state.playback.currentEntryId).toBe('e4');
 	expect(refreshes).toBe(1);
 });
 

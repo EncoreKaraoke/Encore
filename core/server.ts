@@ -26,7 +26,6 @@ import { guarded } from './src/lib/server/guarded';
 import { createWorkerChannel } from './src/lib/server/ws/worker';
 import { createTvChannel } from './src/lib/server/ws/tv';
 import { createRoomChannel } from './src/lib/server/ws/room';
-import { createPhoneChannel } from './src/lib/server/ws/phone';
 import { createAdminChannel } from './src/lib/server/ws/admin';
 import { adminSessionOf, adminTokens } from './src/lib/server/admin/session';
 import {
@@ -81,7 +80,6 @@ const state = app.state;
 const workers = createWorkerChannel(app);
 const tv = createTvChannel(app);
 const room = createRoomChannel(app, tv);
-const phone = createPhoneChannel(app, room);
 const admin = createAdminChannel(app);
 
 // Runs AFTER getApp()'s boot recovery has already reconciled. See docs/SERVER.md#the-attempt-ledger.
@@ -212,7 +210,8 @@ const server = Bun.serve<SocketData>({
 			if (room.envelope(ws, decoded, deps)) return;
 			if (decoded === null || typeof decoded !== 'object') return;
 			const evt = decoded as ClientEvent;
-			if (!tv.message(ws, evt, deps)) phone.message(ws, evt, deps);
+			// #3957: a phone's frames are all D-01 envelopes above; the TV's own frames are the only others.
+			tv.message(ws, evt, deps);
 		}),
 		close: guarded('ws:close', (ws: Ws) => {
 			if (ws.data.role === 'worker') return workers.close(ws);

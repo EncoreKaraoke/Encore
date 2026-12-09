@@ -24,8 +24,8 @@ async function markForRoom(page: Page, id: string): Promise<void> {
 				ws.onopen = () => ws.send(hello);
 				ws.onmessage = () => {
 					ws.onmessage = null;
-					const op = { op: 'turn.for-room', id, on: true };
-					ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId: crypto.randomUUID(), op } }));
+					const op = { op: 'turn.for-room', turnId: id, on: true };
+					ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op }));
 					setTimeout(() => (ws.close(), resolve()), 500);
 				};
 				ws.onerror = () => reject(new Error('for-room socket failed'));

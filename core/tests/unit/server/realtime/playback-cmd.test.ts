@@ -5,7 +5,6 @@ import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { createPlayback, SKIP_UNDO_MS } from '$lib/server/realtime/playback-cmd';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { createPhoneChannel } from '$lib/server/ws/phone';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import type { RoomControl } from '$lib/contract/roles';
 import { parseRoomOp, type PlaybackOp } from '$lib/contract/ops';
@@ -137,13 +136,6 @@ describe('acceptance (#1916)', () => {
 		expect(r.playback.undo(skipped.undo, 'u1', r.as('jo'))).toEqual({ ok: false, code: 'locked' });
 		r.tick(SKIP_UNDO_MS + 1);
 		expect(r.playback.undo(skipped.undo, 'u2', r.as('ana'))).toEqual({ ok: false, code: 'undo_expired' });
-	});
-
-	test('the player:command frame is gone: a phone sending one changes nothing', () => {
-		const r = room();
-		const phone = createPhoneChannel({} as never, { sendTo: () => {}, refreshMembership: () => {} } as never);
-		phone.message({ data: {} } as never, { type: 'player:command', command: { cmd: 'pause' } } as never, r.as('maya'));
-		expect(r.state.playback).toMatchObject({ currentEntryId: 'maya', isPlaying: true });
 	});
 });
 

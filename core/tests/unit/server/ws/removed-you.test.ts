@@ -1,4 +1,4 @@
-// ENC-API-067 (D-24): over the real room and phone channels, a removed phone hears `room.removed-you {by}` before any
+// ENC-API-067 (D-24): over the real room and TV channels, a removed phone hears `room.removed-you {by}` before any
 // delta of its removal, at once rather than after the coalescing window; then its socket is closed. Another phone hears
 // the removal and no `room.removed-you`.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
@@ -17,7 +17,6 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { removePerson } = await import('$lib/server/singers/remove');
 
 type Delta = { type: string; by?: { singerId: string } };
@@ -57,7 +56,6 @@ function record(ws: Ws, log: string[]): void {
 function serve() {
 	const tvc = createTvChannel(app);
 	const room = createRoomChannel(app, tvc);
-	const phones = createPhoneChannel(app, room);
 	const s = Bun.serve<SocketData>({
 		port: 0,
 		hostname: '127.0.0.1',
@@ -84,7 +82,7 @@ function serve() {
 				const decoded: unknown = JSON.parse(String(raw));
 				const deps = room.depsFor(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
-				if (!tvc.message(ws, decoded as ClientEvent, deps)) phones.message(ws, decoded as ClientEvent, deps);
+				tvc.message(ws, decoded as ClientEvent, deps);
 			},
 			close(ws: Ws) {
 				tvc.close(ws);

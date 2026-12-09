@@ -44,7 +44,7 @@ function harness() {
 	return { published, state, deps };
 }
 
-// mirrors the server.ts queue:command handler
+// mirrors the socket's line cmd (ws/room.ts lineCmd)
 function queueThenAutostart(cmd: ClientCommand, deps: HubDeps) {
 	handleQueueCommand(cmd, deps);
 	if (!deps.state.playback.currentEntryId) reconcileOnReady(deps);

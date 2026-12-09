@@ -21,7 +21,6 @@ delete process.env.ENCORE_FIXTURES;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handleFixture } = await import('$lib/server/dev/fixture-route');
 
 type Frame = { t?: string; epoch?: string; rev?: number; room?: RoomSnapshot } & Record<string, unknown>;
@@ -37,7 +36,6 @@ function serve() {
 	const app = getApp();
 	const tv = createTvChannel(app);
 	const room = createRoomChannel(app, tv);
-	const phone = createPhoneChannel(app, room);
 	const publish = app.publishFixture;
 	app.publishFixture = (f) => {
 		published.push(f);
@@ -69,7 +67,7 @@ function serve() {
 				tv.heard(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
 				const evt = decoded as ClientEvent;
-				if (!tv.message(ws, evt, deps)) phone.message(ws, evt, deps);
+				tv.message(ws, evt, deps);
 			},
 			close(ws: Ws) {
 				tv.close(ws);

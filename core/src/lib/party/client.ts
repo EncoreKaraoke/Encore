@@ -103,6 +103,8 @@ export const HEARTBEAT_MS = 15_000;
 export const LIVENESS_MS = 10_000;
 /** #3970: a dial not open this long is dropped, so a socket stuck connecting backs off and tries again. */
 export const DIAL_TIMEOUT_MS = 10_000;
+/** Each stuck dial in a row waits one step longer, up to this, so a slow link can still finish its handshake. */
+export const DIAL_TIMEOUT_MAX_MS = 30_000;
 
 type TimerSlot = 'retry' | 'hb' | 'live' | 'dial';
 
@@ -288,7 +290,8 @@ export class PartyClient {
 		this.#retryAt(null);
 		const sock = this.#o.connect(this.url);
 		this.#sock = sock;
-		this.#arm('dial', DIAL_TIMEOUT_MS, () => this.#dropped());
+		const deadline = Math.min(DIAL_TIMEOUT_MS * (this.#attempt + 1), DIAL_TIMEOUT_MAX_MS);
+		this.#arm('dial', deadline, () => this.#dropped());
 		sock.onopen = () => {
 			this.#disarm('dial');
 			this.#fresh = false;

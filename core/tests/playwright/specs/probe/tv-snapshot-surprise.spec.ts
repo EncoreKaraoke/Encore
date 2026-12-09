@@ -62,7 +62,7 @@ async function readyLocal(q: string, cookie: string): Promise<string> {
 	throw new Error(`no local track for ${q}`);
 }
 
-const command = (op: object, id: string) => JSON.stringify({ type: 'queue:command', command: { clientOpId: id, op } });
+const command = (op: object, id: string) => JSON.stringify({ t: 'cmd', opId: id, op });
 const snapshotOf = (frames: Frame[]) => frames.find((f) => f.t === 'snapshot');
 
 test("a TV holding a guest's cookie shows that guest's surprise as the stub, not the song", async () => {
@@ -82,12 +82,11 @@ test("a TV holding a guest's cookie shows that guest's surprise as the stub, not
 		)
 		.toBe(true);
 	const [onStage, secret] = media as [string, string];
-	const entry = (id: string, mediaId: string, surprise?: true) => ({
-		op: 'line.add',
-		entry: { id, singerId: maya.id, mediaId, addedAt: Date.now(), status: 'queued', ...(surprise && { surprise }) }
-	});
+	// A `line.add` is the socket's own singer's turn, and carries no surprise: `turn.surprise` hides it after.
+	const entry = (turnId: string, songId: string) => ({ op: 'line.add', turnId, songId });
 	phone.ws.send(command(entry('e-stage', onStage), 'op-stage'));
-	phone.ws.send(command(entry('e-secret', secret, true), 'op-secret'));
+	phone.ws.send(command(entry('e-secret', secret), 'op-secret'));
+	phone.ws.send(command({ op: 'turn.surprise', turnId: 'e-secret', on: true }, 'op-hide'));
 	await sleep(600);
 
 	// The same browser opens /tv: the socket carries Maya's session cookie.

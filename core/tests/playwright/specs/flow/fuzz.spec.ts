@@ -660,7 +660,7 @@ async function openWire(page: Page): Promise<void> {
 				s.onmessage = (ev) => {
 					try {
 						const f = JSON.parse(String(ev.data));
-						if (!f.t && f.type === 'op:reject') w.__fzRejects?.push(f.reason);
+						if (f.t === 'reject') w.__fzRejects?.push(f.code);
 						if (f.t === 'delta') {
 							w.__fzRev = f.rev;
 							for (const d of f.d) if (d.type === 'playback') w.__fzCurrent = d.now?.turnId ?? null;
@@ -704,7 +704,7 @@ async function wireQueueOp(page: Page, op: Record<string, unknown>, opId: string
 		({ op, opId }) => {
 			const w = window as unknown as FuzzWindow;
 			if (!w.__fz || w.__fz.readyState !== 1) return 'closed';
-			w.__fz.send(JSON.stringify({ type: 'queue:command', command: { clientOpId: opId, op } }));
+			w.__fz.send(JSON.stringify({ t: 'cmd', opId, op }));
 			return 'sent';
 		},
 		{ op, opId }
@@ -1306,7 +1306,7 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			const candidates = (world.srv.entries ?? []).filter((e) => e.status === 'queued' || e.status === 'playing');
 			if (candidates.length === 0) return { who, input, detail: 'no-op (nothing in the queue)', noop: true };
 			const target = pick(candidates);
-			const r = await wireQueueOp(page, { op: 'line.remove', id: target.id }, fuzzId());
+			const r = await wireQueueOp(page, { op: 'line.remove', turnId: target.id }, fuzzId());
 			return {
 				who,
 				input,

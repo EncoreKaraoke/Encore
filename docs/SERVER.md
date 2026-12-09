@@ -557,7 +557,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. (The one `queue:sync`
   built elsewhere, `app.ts`'s `onMediaReady` broadcast, reads `presence.online()` live and omits `away`.) It
-  is re-derived on socket edges, on a `queue:command` and on the 20s sweep, so anything that changes who is
+  is re-derived on socket edges, on a line `cmd` or its undo and on the 20s sweep, so anything that changes who is
   in the room OUTSIDE those must say so by calling `app.refreshMembership?.()`. An explicit leave is the
   live example: `presence.forget` deletes their record, but the leaver's own socket closing cannot refresh the
   cache (`disconnect` is a no-op for a record already deleted), so without the call the next snapshot — a TV
@@ -686,7 +686,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **`state.reorder()` returns null when the order is unchanged** and then touches nothing, which is what
   makes it safe to call from the playback path as well as from a settings write.
 - **The store SELF-HEALS a persisted dangling `currentEntryId`**; there is deliberately no boot resync and
-  no boot reconcile. Playback advances only from a `queue:command`, from `onMediaReady`, or from a manual
+  no boot reconcile. Playback advances only from a line `cmd`, from `onMediaReady`, or from a manual
   play — a boot path that started a song would resume a party nobody is in.
 - **`setPlayback` / `setPosition` drop `undefined` and non-finite values before writing.** Either persists
   as SQL `NULL` against a `NOT NULL` column and crashes the process asynchronously from inside the flush
@@ -922,8 +922,7 @@ not_joined` without a session, `500 internal` on a failure.
   The hub still publishes its `ServerEvent`s inside the server, and the room channel turns them into per-viewer
   snapshots and deltas; the old screens' `legacy` copy of those events went with their stores (#2177).
 
-  Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
-  and the `tv:*` frames (061). The old phone's cheer and transport shims (`legacyReact`, `legacyPlayback` and
+  A phone sends only D-01 envelopes. The TV's `tv:*` frames keep today's shape until their D-item (061). The old phone's cheer and transport shims (`legacyReact`, `legacyPlayback` and
   `onReject`) went with its dock and `/queue`: the new phone sends the `react` cmd and the playback ops itself.
 
 ### Sessions and cookies

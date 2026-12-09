@@ -37,10 +37,10 @@ ws.onmessage=ev=>{const f=JSON.parse(ev.data);
   if(d.type==='turn.remove')turns.delete(d.id);
   if(d.type==='line.order')order=d.ids}}
  render()};
-function add(mediaId){const id=ulid();const entry={id,mediaId,singerId:who,status:'queued',rotationSeq:9e15,addedAt:Date.now()};
+function add(mediaId){const id=ulid();
  // optimistic
  turns.set(id,{id,songId:mediaId,singer:{singerId:who},place:null});order=[...order,id];render();
- ws.send(JSON.stringify({type:'queue:command',command:{clientOpId:ulid(),op:{op:'line.add',entry}}}));}
+ ws.send(JSON.stringify({t:'cmd',opId:ulid(),op:{op:'line.add',turnId:id,songId:mediaId}}));}
 function render(){const rows=order.map(id=>turns.get(id)).filter(Boolean);
  document.getElementById('q').innerHTML=rows.map(t=>'<li>#'+t.place+' · '+t.songId+' <span class=who>('+t.singer.singerId+')</span></li>').join('');
  document.getElementById('raw').textContent='rev='+rev+'  turns='+rows.length;}

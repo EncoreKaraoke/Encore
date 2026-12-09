@@ -11,7 +11,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { HELLO, bareEvent, deltasIn, serverRoom } from '../../world/frames';
+import { HELLO, deltasIn, serverRoom } from '../../world/frames';
 import { openBrowseFromHome, openLine, queueReady, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { readMaster, serverPlayback } from './audio-probe-support';
@@ -872,25 +872,25 @@ test('a second failure after a song that played out: also within 8 s of its song
 	}
 });
 
-type ProbeOp = { op: 'turn.retry'; id: string } | { op: 'line.swap'; id: string; mediaId: string; keyShift: number };
-/** One queue op over a fresh socket opened IN `page`, so its cookies go with it: what the server answered. */
+type ProbeOp = { op: 'turn.retry'; turnId: string } | { op: 'line.swap'; turnId: string; songId: string };
+/** One line `cmd` over a fresh socket opened IN `page`, so its cookies go with it: what the server answered. */
 function opFrom(page: Page, wsPath: string, op: ProbeOp): Promise<string> {
 	return page.evaluate(
 		({ wsPath, op }) =>
 			new Promise<string>((resolve) => {
 				const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}${wsPath}`);
-				const clientOpId = `probe-${Math.random().toString(36).slice(2)}`;
+				const opId = `probe-${Math.random().toString(36).slice(2)}`;
 				const t = setTimeout(() => resolve('timeout'), 4_000);
 				ws.onopen = () => {
 					ws.send(JSON.stringify({ t: 'hello' }));
-					ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId, op } }));
+					ws.send(JSON.stringify({ t: 'cmd', opId, op }));
 				};
 				ws.onmessage = (ev) => {
 					const f = JSON.parse(String(ev.data));
 					const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-					// The old arm answers only a refusal; an op it applied shows as the turn's own delta.
-					if (!f.t && f.type === 'op:reject' && f.clientOpId === clientOpId) done(`reject: ${f.reason}`);
-					if (f.t === 'delta' && f.d.some((d: { type: string; turn?: { id: string } }) => d.turn?.id === op.id))
+					// A refusal is its `reject`; an op applied shows as the turn's own delta.
+					if (f.t === 'reject' && f.opId === opId) done(`reject: ${f.code}`);
+					if (f.t === 'delta' && f.d.some((d: { type: string; turn?: { id: string } }) => d.turn?.id === op.turnId))
 						done('applied');
 				};
 			}),
@@ -904,13 +904,13 @@ function opCookieless(baseURL: string, op: ProbeOp): Promise<string> {
 		const t = setTimeout(() => resolve('timeout'), 4_000);
 		ws.onopen = () => {
 			ws.send(HELLO);
-			ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId: 'probe-anon', op } }));
+			ws.send(JSON.stringify({ t: 'cmd', opId: 'probe-anon', op }));
 		};
 		ws.onmessage = (ev: MessageEvent) => {
 			const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-			const e = bareEvent(ev.data);
-			if (e?.type === 'op:reject' && e.clientOpId === 'probe-anon') done(`reject: ${e.reason}`);
-			if (deltasIn(ev.data).some((d) => d.type === 'turn.upsert' && d.turn.id === op.id)) done('applied');
+			const f = JSON.parse(String(ev.data));
+			if (f.t === 'reject' && f.opId === 'probe-anon') done(`reject: ${f.code}`);
+			if (deltasIn(ev.data).some((d) => d.type === 'turn.upsert' && d.turn.id === op.turnId)) done('applied');
 		};
 	});
 }
@@ -928,14 +928,14 @@ test('only Theo can lift his hold: Try again and Pick another from Ana, the TV o
 		const { theoId } = await skipMaya(world, r);
 		await expect(r.tv.locator(NOTICE)).toContainText(couldnt('Theo'), { timeout: 20_000 });
 		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('picking');
-		const retry: ProbeOp = { op: 'turn.retry', id: theoId };
-		const sameSong: ProbeOp = { op: 'line.swap', id: theoId, mediaId: r.theoMedia, keyShift: 0 };
+		const retry: ProbeOp = { op: 'turn.retry', turnId: theoId };
+		const sameSong: ProbeOp = { op: 'line.swap', turnId: theoId, songId: r.theoMedia };
 		const anaSong = (await serverQueue(world.baseURL)).find((e) => e.status === 'playing')!.mediaId;
-		const otherSong: ProbeOp = { op: 'line.swap', id: theoId, mediaId: anaSong, keyShift: 0 };
+		const otherSong: ProbeOp = { op: 'line.swap', turnId: theoId, songId: anaSong };
 		for (const op of [retry, sameSong, otherSong]) {
-			expect(await opFrom(r.ana, '/ws', op), `Ana's ${op.op}`).toBe('reject: only the singer can change this entry');
-			expect(await opFrom(r.tv, '/ws?role=tv', op), `the TV's ${op.op}`).toBe('reject: join the room first');
-			expect(await opCookieless(world.baseURL, op), `a cookieless ${op.op}`).toBe('reject: join the room first');
+			expect(await opFrom(r.ana, '/ws', op), `Ana's ${op.op}`).toBe('reject: not_yours');
+			expect(await opFrom(r.tv, '/ws?role=tv', op), `the TV's ${op.op}`).toBe('reject: not_joined');
+			expect(await opCookieless(world.baseURL, op), `a cookieless ${op.op}`).toBe('reject: not_joined');
 		}
 		// `retries` is optional on the wire until a retry or swap writes it: absent is none spent.
 		const held = await theoEntry(world.baseURL);

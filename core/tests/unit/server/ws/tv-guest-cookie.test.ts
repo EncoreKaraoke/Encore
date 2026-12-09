@@ -1,5 +1,5 @@
 // #2411 item 2 (#2320, D-21): a /tv in a browser that also joined as a guest carries that guest's session cookie. Over
-// the real room, TV and phone channels, its socket must hear nothing that is the guest's own: no `me`, no event sent to
+// the real room and TV channels, its socket must hear nothing that is the guest's own: no `me`, no event sent to
 // the guest's phones, no `me.patch`, and a Leave by the guest does not close the TV.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -17,7 +17,6 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { createPhoneChannel } = await import('$lib/server/ws/phone');
 
 type Frame = Record<string, unknown> & { t?: string; room?: Record<string, unknown> };
 interface Client {
@@ -36,7 +35,6 @@ let tv: Client;
 function serve() {
 	const tvc = createTvChannel(app);
 	const room = createRoomChannel(app, tvc);
-	const phones = createPhoneChannel(app, room);
 	const s = Bun.serve<SocketData>({
 		port: 0,
 		hostname: '127.0.0.1',
@@ -66,7 +64,7 @@ function serve() {
 				const deps = room.depsFor(ws);
 				tvc.heard(ws);
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
-				if (!tvc.message(ws, decoded as ClientEvent, deps)) phones.message(ws, decoded as ClientEvent, deps);
+				tvc.message(ws, decoded as ClientEvent, deps);
 			},
 			close(ws: Ws) {
 				tvc.close(ws);
