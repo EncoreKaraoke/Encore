@@ -262,7 +262,7 @@ test("#4226: a song's first report past 0 moves the room's playhead onto the TV'
 	expect(told()).toBe(base + 1);
 });
 
-test("#4226: a song's first report with no headRev moves no playhead, so one from before a seek can't undo it", () => {
+test("#4226: a song's first report with no headRev makes no playhead move (headRev), only every report's position update", () => {
 	const { state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
