@@ -2511,7 +2511,7 @@ summary reads as a C13 row).
   live, spaced for reading) and one quiet "The box's admin" row (AR-38 keeps "server" out of guest copy), whose value is
   `room.boxAdmin`'s first name (R5-49), with no helper line.
 - **The admin door:** the row opens a sheet on a shallow entry with no URL (AR-32): who it's for, what it runs, and
-  "Where's my admin key?". Open the admin area is a full load of `/admin` (`data-sveltekit-reload`, AR-03), and Back
+  "Where's my admin link?". Open the admin area is a full load of `/admin` (`data-sveltekit-reload`, AR-03), and Back
   to the party, ×, the scrim, Esc or Back close it, focus back on the row. The row's `href` is `/admin`, so a
   middle-click still works.
 - **Guest text** names the box, never the app or its workers (R8, AR-38). Static: no fetch, so it all works offline.

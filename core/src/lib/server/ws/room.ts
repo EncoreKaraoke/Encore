@@ -172,6 +172,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			phase: app.phases.view(),
 			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId,
 			cratesRev: app.cratesRev ?? 0,
+			boxAdmin: app.people.adminName(),
 			handover: inviteViews(app),
 			beat: (id, positionSec) => stageBeat.of(id, positionSec),
 			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
