@@ -28,7 +28,7 @@
 	import { device } from '$lib/client/device.svelte';
 	import { tick } from 'svelte';
 	import BeforeYouRow from './BeforeYouRow.svelte';
-	import { fitRows, rowFloor } from './fit-rows';
+	import { fitRows } from './fit-rows';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
@@ -64,6 +64,9 @@
 	// DL-BLD-81 packed: whole rows only above the pinned actions, then "+{n} more before you"; no row runs under them.
 	let list = $state<HTMLOListElement | null>(null);
 	let go = $state<HTMLElement | null>(null);
+	let moreLine = $state<HTMLElement | null>(null);
+	// The "+{n} more" line's real height with its margin, once drawn (#4452); until then a tap-min, more than it takes.
+	let moreRoom: number | null = null;
 	let shown = $state(Infinity);
 	const visible = $derived(rows.slice(0, shown));
 	async function fit(): Promise<void> {
@@ -75,10 +78,18 @@
 		const top = -scrollY;
 		const gap = parseFloat(getComputedStyle(go.parentElement!).rowGap);
 		const end = innerHeight - parseFloat(css.bottom) - go.offsetHeight - gap;
-		const more = parseFloat(css.getPropertyValue('--enc-size-tap-min')) + parseFloat(getComputedStyle(list).rowGap);
+		const more =
+			moreRoom ?? parseFloat(css.getPropertyValue('--enc-size-tap-min')) + parseFloat(getComputedStyle(list).rowGap);
 		const bottoms = [...list.children].map((li) => li.getBoundingClientRect().bottom - top);
-		// The text size the page is drawn at (`data-text`, as the CSS reads it), not only this phone's setting.
-		shown = fitRows(bottoms, end, more, rowFloor(Number(document.documentElement.dataset.text ?? 100)));
+		shown = fitRows(bottoms, end, more);
+		await tick();
+		if (!moreLine) return;
+		// Drawn at its real height: fit again with that, once, when it differs (the first fit, or a new text size).
+		const room = moreLine.offsetHeight + parseFloat(getComputedStyle(moreLine).marginTop);
+		if (room !== moreRoom) {
+			moreRoom = room;
+			void fit();
+		}
 	}
 	$effect(() => {
 		void [rows, coach, list, go];
@@ -128,7 +139,7 @@
 				</ol>
 				<!-- Plain text after the list, so the list counts songs only; See the whole line above is the way there. -->
 				{#if visible.length < rows.length}
-					<p class="more">{t.turn.waiting.more(rows.length - visible.length)}</p>
+					<p class="more" bind:this={moreLine}>{t.turn.waiting.more(rows.length - visible.length)}</p>
 				{/if}
 			</section>
 
@@ -324,11 +335,8 @@
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 	}
-	/* "+{n} more": quiet text a tap-min high (the room `fit` keeps for it), the list's gap above. */
+	/* "+{n} more": quiet text, not a control, so its own line's height (the room `fit` keeps for it); the list's gap above. */
 	.more {
-		display: flex;
-		align-items: center;
-		min-height: var(--enc-size-tap-min);
 		margin: var(--enc-space-2xs) 0 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
