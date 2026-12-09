@@ -193,7 +193,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		now,
 		{ picking: true }
 	);
-	// A turn with someone singing now only when nothing else waits (R4C-19); then it's named, never "nobody" (#4304).
+	// A turn with someone singing now, or the song on stage, only when nothing else waits (R4C-19); then it's named,
+	// never "nobody" (#4304, #4493).
 	const nextTurn = next ? waiting.find((t) => t.id === next.turnId) : undefined;
 	const endAfter = r.endAfter?.turnId;
 	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter, room.songs) : null;

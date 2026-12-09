@@ -58,3 +58,30 @@ test('mid-song: each On screen row saved from a phone redraws the stage at once'
 		await worker.stop();
 	}
 });
+
+test('the song on stage queued again is named "Then again", never nobody (#4493)', async ({ browser, world }) => {
+	test.setTimeout(180_000);
+	const worker = await startFakeWorker(world, { seconds: 60 });
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+	try {
+		const theo = await world.openPhone('Theo');
+		const jo = await world.openPhone('Jo');
+		await ctx.addInitScript(soundOn);
+		const tv = await ctx.newPage();
+		await tv.goto('/tv?ui=next');
+		await readySong(world, theo, 'caroline');
+		await queueReady(theo, 'caroline');
+		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
+		await sendPlayerCommand(jo, { cmd: 'pause' });
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+		await queueReady(jo, 'caroline');
+		await save(theo, { next: 'always' });
+		const next = tv.locator(`${STAGE} footer .next`);
+		await expect(next).toBeVisible();
+		await expect(next.locator('.label[data-look="next"]')).toHaveText('Then again');
+		await expect(next).toContainText('Jo');
+	} finally {
+		await ctx.close();
+		await worker.stop();
+	}
+});
