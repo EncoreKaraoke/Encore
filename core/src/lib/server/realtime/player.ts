@@ -20,6 +20,31 @@ import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 
+/** The stage's per-room state (the start confirm, the failure hold, the intro, the TV's playhead anchor) and the
+ *  numbers its timers check. On globalThis because server.ts and the SvelteKit bundle each load their own copy of this
+ *  module: a route's skip and a socket's read must see one hold and one intro (#2663), as night-end's state is (#2646). */
+const STAGE_KEY = Symbol.for('encore.playerStage');
+interface Stage {
+	awaiting: WeakMap<object, { id: string; n: number }>;
+	heldForNotice: WeakMap<object, { id: string; hold: number; failedId: string }>;
+	fallbackDue: WeakSet<object>;
+	introFor: WeakMap<object, { id: string; n: number }>;
+	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
+	awaitCount: number;
+	holdCount: number;
+	introCount: number;
+}
+const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
+	awaiting: new WeakMap(),
+	heldForNotice: new WeakMap(),
+	fallbackDue: new WeakSet(),
+	introFor: new WeakMap(),
+	anchors: new WeakMap(),
+	awaitCount: 0,
+	holdCount: 0,
+	introCount: 0
+} satisfies Stage) as Stage;
+
 /**
  * Fields a NEW song clears. PlaybackState is a long-lived singleton and setPlayback takes a Partial, so
  * a reset site that forgets ONE of these leaks the previous singer's transpose/background/guide into the
@@ -77,8 +102,7 @@ export function emitNowPlaying(deps: HubDeps): void {
 /** How long a playing song waits for the TV's first frame before phones are told anyway: past the intro card and the
  *  TV's own stall verdict on a dead file, so only a TV that went silent reaches it. */
 export const START_CONFIRM_MS = 20_000;
-const awaiting = new WeakMap<object, { id: string; n: number }>();
-let awaitCount = 0;
+const { awaiting } = stage;
 
 /** Arms the fallback for the song now playing, once per start; with no TV connected there is nothing to wait for. */
 function awaitStart(deps: HubDeps): void {
@@ -87,7 +111,7 @@ function awaitStart(deps: HubDeps): void {
 	if (!id || startedId === id) return void awaiting.delete(state);
 	if (!isPlaying || awaiting.get(state)?.id === id) return;
 	if (deps.tvConnected?.() === false) return confirmStart(deps, id);
-	const n = ++awaitCount;
+	const n = ++stage.awaitCount;
 	awaiting.set(state, { id, n });
 	setTimeout(() => awaiting.get(state)?.n === n && confirmStart(deps, id), START_CONFIRM_MS);
 }
@@ -156,10 +180,10 @@ export function reconcileOnReady(deps: HubDeps): void {
  * TV's watchdog does not count it, and keyed on the ROOM's state so two rooms never share one. Lifted by the TV's
  * `resume` telemetry, or by anyone's play/pause/skip, which outranks it.
  */
-const heldForNotice = new WeakMap<object, { id: string; hold: number; failedId: string }>();
-/** Numbers every hold, so a fallback timer only ever starts the hold that armed it. Keyed by entry it could not: Try
- *  again lets the SAME entry be held twice inside one fallback window, and the first timer would start the second early. */
-let holdCount = 0;
+const { heldForNotice } = stage;
+/* `stage.holdCount` numbers every hold, so a fallback timer only ever starts the hold that armed it. Keyed by entry it
+ * could not: Try again lets the SAME entry be held twice inside one fallback window, and the first timer would start
+ * the second early. */
 /** Past the notice, how long the server waits for the TV's `resume` before starting the song itself: a TV that lost
  *  the frame (a reload, a socket drop) must not leave the room paused for good. A released hold leaves its timer to find
  *  nothing held. A TV that reconnects INSIDE the hold shows its "Now singing" card silent until this fires (at most
@@ -167,7 +191,7 @@ let holdCount = 0;
 export const HOLD_FALLBACK_MS = SKIP_NOTICE_MS + 2000;
 /** The fallback came while NO TV was connected: the song stays paused (nobody could hear it, and no phone is told
  *  "You're up" for it) until a TV says hello, and then starts from 0 with that TV's card. */
-const fallbackDue = new WeakSet<object>();
+const { fallbackDue } = stage;
 
 /** The held song starts: by the TV's `resume`, or by the fallback. Only the song that was held, only once. */
 function startHeld(deps: HubDeps, id: string): void {
@@ -200,8 +224,7 @@ function fallBack(deps: HubDeps, hold: number): void {
  * conductor's default while EncoreUI rules on it; D-37 has the phone send it). Every other song starts at once, as it
  * always has. One intro per room state, numbered like the failure hold.
  */
-const introFor = new WeakMap<object, { id: string; n: number }>();
-let introCount = 0;
+const { introFor } = stage;
 /** "Tap only" still never stalls the room: the server starts the song after the longest countdown the room may set. */
 export const TAP_ONLY_START_SEC = 30;
 const nowMs = (deps: HubDeps) => deps.now?.() ?? Date.now();
@@ -223,7 +246,7 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	}
 	const sec = deps.getSettings?.().room.autoStartSec ?? 0;
 	const ms = (sec > 0 ? sec : TAP_ONLY_START_SEC) * 1000;
-	const n = ++introCount;
+	const n = ++stage.introCount;
 	introFor.set(state, { id: entry.id, n });
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
 	const countdownEnds = (): void => {
@@ -344,7 +367,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	heldForNotice.delete(state);
 	fallbackDue.delete(state);
 	if (hold) {
-		const n = ++holdCount;
+		const n = ++stage.holdCount;
 		heldForNotice.set(state, { id: next.id, hold: n, failedId: cur! });
 		setTimeout(() => fallBack(deps, n), HOLD_FALLBACK_MS);
 	}
@@ -581,7 +604,7 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 }
 
 /** #3586: where each room's TV playhead was last told to it, and when. */
-const anchors = new WeakMap<HubDeps['state'], { entryId: string; sec: number; at: number }>();
+const { anchors } = stage;
 /** At most one re-anchor a second, however a stalling TV's reports jitter. */
 const REANCHOR_EVERY_MS = 1_000;
 
