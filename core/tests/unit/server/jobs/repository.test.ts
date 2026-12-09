@@ -1,6 +1,6 @@
 // Done-when: full lifecycle (queued→assigned→running→ready) + dedup on (mediaId,jobType) +
 // idempotent re-add. Plus the failure/cancel/requeue edges and the DB-level dedup guarantee.
-import { test, expect } from 'bun:test';
+import { test, expect, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import type { JobType } from '$lib/contract';
@@ -327,4 +327,21 @@ test('reprioritize works on an in-flight (running) job too, not only queued', ()
 	const after = repo.reprioritize(job.id, 2, T0 + 3);
 	expect(after.status).toBe('running');
 	expect(after.priority).toBe(2);
+});
+
+// #4246: the reaper's 3 s tick and dispatch each listed jobs by status, and Drizzle built and prepared the same SQL
+// every time: about half the reaper's CPU in a quiet room. One statement per status set, still reading fresh rows.
+test('listByStatus builds its query once per status set, and still sees rows added after', () => {
+	const { repo, db } = makeRepo();
+	const select = spyOn(db, 'select');
+	expect(repo.listByStatus('queued')).toEqual([]);
+	const a = repo.enqueue('media-1', 'stems', 0, T0);
+	expect(repo.listByStatus('queued').map((j) => j.id)).toEqual([a.id]);
+	repo.assign(a.id, 'worker-A', T0 + 10_000, T0 + 1);
+	expect(repo.listByStatus('queued')).toEqual([]);
+	expect(repo.listByStatus('assigned', 'running').map((j) => j.id)).toEqual([a.id]);
+	expect(repo.listByStatus('assigned', 'running').map((j) => j.id)).toEqual([a.id]);
+	const lists = select.mock.calls.length;
+	for (let i = 0; i < 5; i++) repo.listByStatus('queued'), repo.listByStatus('assigned', 'running');
+	expect(select.mock.calls.length, 'no query built again').toBe(lists);
 });
