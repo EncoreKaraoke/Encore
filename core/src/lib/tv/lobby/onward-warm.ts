@@ -1,11 +1,12 @@
-// #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate and T-11's so far,
-// a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one in the same page none.
+// #3067: T-02 warms the screens it hands over to (`../warm`): T-03's intro, T-10's featured crate, T-11's so far and
+// T-04's stage, a task each. A first arrival on T-03 cost up to 120 ms at 6× on main, a second one in the same page none.
 import type { TvSnapshot } from '$lib/contract';
 import { mountOff, warmOnce } from '../warm';
 import IdeaCard from './IdeaCard.svelte';
 import T03Intro from '../screens/T03Intro.svelte';
 import T10Featured from '../screens/T10Featured.svelte';
 import T11SoFar from '../screens/T11SoFar.svelte';
+import T04Stage from '../screens/T04Stage.svelte';
 
 /** Starts the warm-up; the returned stop ends it (T-02 left early). */
 export function warmOnward(tv: TvSnapshot): () => void {
@@ -42,6 +43,8 @@ export function warmOnward(tv: TvSnapshot): () => void {
 		// T-10's song rows mount a task after its first frame (`afterFirstPaint`), so not in the screen's own mount.
 		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true }),
 		() => mountOff(T10Featured, { tv: { ...tv, featuredCrate: crate } }),
-		() => mountOff(T11SoFar, { tv })
+		() => mountOff(T11SoFar, { tv }),
+		// T-04 itself, quiet so it builds no audio; T-03 warms its bands and rows (`warmStage`).
+		() => now && mountOff(T04Stage, { tv: { ...tv, now: { ...now, state: 'playing' } }, quiet: true })
 	]);
 }
