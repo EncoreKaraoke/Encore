@@ -92,6 +92,10 @@ test('A-08-AT-05, AT-08: an offline worker: the banner, Test disabled with its r
 	await expect(testButton).toBeDisabled();
 	// AT-08: the reason, the banner's line, is linked to the button.
 	await expect(testButton).toHaveAccessibleDescription(/^Offline since /);
+	// #4319: with no catalogue the picker shows the current model alone, by its name, never its id.
+	const aligner = page.locator('.setr', { hasText: j.aligner.label });
+	await expect(aligner).toContainText(t.admin.log.aligners.HUBERT_ASR_LARGE!);
+	await expect(aligner).not.toContainText('HUBERT_ASR_LARGE');
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-offline-p390.png'), fullPage: true });
 	await page.getByRole('button', { name: w.forget }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: w.forgetConfirm.yes }).click();

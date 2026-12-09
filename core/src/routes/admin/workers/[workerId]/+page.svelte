@@ -230,9 +230,12 @@
 	const stemLabel = (model: string) => stems.find((o) => o.model === model)?.label ?? model;
 	const isOverride = (job: ProfileJob, field: string) => field in (settings?.overrides[job] ?? {});
 	/** A catalogue list as picker options: only what is on the worker is pickable; with no catalogue (offline), the current
-	 *  value alone, as the save is checked against its last hello anyway. */
+	 *  value alone, by its name (#4319), as the save is checked against its last hello anyway. */
 	const modelChoices = (list: ModelInfo[] | undefined, current: string) =>
-		(list?.length ? list : [{ id: current, label: current, downloaded: true, rank: 0 }]).map((m) => ({
+		(list?.length
+			? list
+			: [{ id: current, label: t.admin.log.aligners[current] ?? current, downloaded: true, rank: 0 }]
+		).map((m) => ({
 			value: m.id,
 			label: m.label,
 			hint: m.downloaded ? undefined : j.notOnWorker,
