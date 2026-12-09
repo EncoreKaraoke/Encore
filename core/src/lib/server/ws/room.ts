@@ -548,12 +548,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const sync = syncNow();
 		const facts = roomFacts();
 		const nextTv = viewOf(undefined, sync, facts);
-		// D-26: this broadcast carries the current minute's onset window to every socket.
-		stageBeat.markSent(state.playback.positionSec);
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
 		// When neither the room as a TV sees it nor any TV screen's own state moved, no socket's view is rebuilt for it.
+		// A beat whose minute moved is in `roomWide`, so it is never skipped. Pinned by one-broadcast.test.ts.
 		if (e?.type === 'nowplaying:changed' && tvView && roomWide.length === 0 && !tvScreenMoved(topic, nextTv)) return;
+		// D-26: this broadcast carries the current minute's onset window to every socket.
+		stageBeat.markSent(state.playback.positionSec);
 		tvView = nextTv;
 		const entry = ring.append(roomWide, secret);
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song

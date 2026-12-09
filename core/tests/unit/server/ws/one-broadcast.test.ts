@@ -132,6 +132,22 @@ test('#4242: a line op that moves nothing on stage is one broadcast: its ack is 
 	expect(second!.rev! - first!.rev!).toBe(1);
 });
 
+test('#4242: a line op publishes its queue:patch before the nowplaying:changed, which the skip relies on', async () => {
+	// The skip is safe only because the op's own publish already carried the change; were the order reversed, the
+	// nowplaying:changed would find a moved room and the queue:patch would carry it instead, still one broadcast each.
+	const seen: string[] = [];
+	const d = deps();
+	const publish = d.publish;
+	d.publish = (e) => {
+		seen.push(e.type);
+		publish(e);
+	};
+	room.envelope(serverWs!, { t: 'cmd', opId: 'op-order', op: { op: 'line.move', turnId: 'e2', toIndex: 0 } }, d);
+	await until(() => frames.find((f) => f.opId === 'op-order'));
+	expect(seen.indexOf('queue:patch')).toBeGreaterThanOrEqual(0);
+	expect(seen.indexOf('queue:patch')).toBeLessThan(seen.indexOf('nowplaying:changed'));
+});
+
 test('#4242: a nowplaying:changed that finds the room moved still reaches every phone', async () => {
 	const { state } = getApp();
 	const at = frames.length;
