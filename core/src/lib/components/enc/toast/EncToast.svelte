@@ -17,6 +17,7 @@
 	// S-05 §6: a toast never takes focus; when it closes with focus inside, focus goes back where it was before Tab
 	// moved in, else to the page's first heading.
 	let root = $state<HTMLElement>();
+	let height = $state(0);
 	// Sonner's own wrapper (`li[data-sonner-toast]`, tabbable) is part of the toast too.
 	const inside = (el: Element | null) => !!el && !!(root?.closest('[data-sonner-toast]') ?? root)?.contains(el);
 	// The last focus outside the toast, from the moment it is up (the opener, or wherever Tab passed through).
@@ -75,6 +76,8 @@
 
 <div
 	bind:this={root}
+	bind:offsetHeight={height}
+	style:--enc-toast-h="{height}px"
 	class="enc-toast"
 	data-region="toast"
 	data-kind={content.kind}
@@ -114,6 +117,9 @@
 		font-size: var(--enc-font-size-phone-body);
 		font-weight: 600;
 		animation: enc-toast-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		/* R2-26: taller than the room above the open drawer (EncToaster's `--enc-toast-room`), it drops to start at the
+		   room's top, over the drawer, rather than off screen. No room set: it stays where sonner puts it. */
+		translate: 0 max(0px, var(--enc-toast-h, 0px) - var(--enc-toast-room, 100dvh));
 	}
 	.msg {
 		display: flex;

@@ -91,6 +91,9 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 		}
 	});
 	expect(toasterPlace('dock', true).offset.bottom).toBe('calc(88dvh + var(--enc-space-xs))');
+	// #4480: the room a toast fits in above the drawer, down from space.3xs; only while the drawer is open.
+	expect(toasterPlace('dock', true).room).toBe('calc(12dvh - var(--enc-space-xs) - var(--enc-space-3xs))');
+	expect(toasterPlace('dock', false).room).toBeUndefined();
 	// A sheet still up: at the top, clear of its footer button; over the drawer's Room sheet too. Wide keeps its place.
 	expect(toasterPlace('dock', false, false, true)).toEqual(toasterPlace('top', false));
 	expect(toasterPlace('dock', true, false, true).position).toBe('top-center');
