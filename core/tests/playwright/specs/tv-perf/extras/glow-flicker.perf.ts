@@ -1,6 +1,6 @@
 // ENC-TVX-102 (D-48, TV-67): base + `glow-flicker` against its `TvExtraDef.budget` (maxLayers 2, maxAnimations 2,
 // frameMsP95 16, heapMb 1) on each screen in its 04 §8.1 Extras column: T-01 (the Joined plate and chip), T-02 (the
-// newcomer chip), T-03 (the singer dot ring), T-10 and T-11 (the halo). T-01's and T-02's moment comes inside a 10 s
+// newcomer chip), T-03 (the singer dot ring), T-10 and T-11 (the halo), and T-04 (below). T-01's and T-02's moment comes inside a 10 s
 // trace; T-03, T-10 and T-11 flicker as they arrive, so their trace starts 300 ms into the flicker. Both desktop perf passes.
 import type { CDPSession } from '@playwright/test';
 import { test, expect } from '../../../world/fixtures';
@@ -123,8 +123,10 @@ for (const rate of TV_RATES)
 			}
 		});
 
-// shortcut: T-04's own flicker (its lit rings and plates, T-04 §12.1a) isn't built yet (#3073); until it is, the extra
-// on over T-04 must cost it nothing, so its trace holds T-04's base row with no allowance (TVS-37 item 9).
+// T-04's flicker (§12.1a, #3073) is the top band's lit ring, once as the stage mounts, in the flourish slot: T-04 is at
+// its 4 already (TVS-28c), so the extra adds nothing there and the trace holds T-04's base row with no allowance. The
+// ring flickers before the stage's audio is resumed, so the 10 s here is the song after it; the layers while it runs
+// are glow-flicker.spec.ts's.
 const WAV = tone({ seconds: 60, hz: [440], rate: 22050 });
 
 for (const rate of TV_RATES)

@@ -79,15 +79,17 @@ for (const scale of TV_SCALES)
 	});
 
 for (const scale of TV_SCALES)
-	test(`#3067: T-10 arrives with no layout shift at ×${scale}: the song rows fill the boxes held for them`, async ({
+	test(`#3067, #3084: T-10 arrives with no layout shift at ×${scale}: the song rows fill the boxes held for them`, async ({
 		world,
 		browser
 	}) => {
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-02/open', scale });
 		try {
-			for (const [at, host] of [
-				['arrive', 'none'],
-				['crowd20', 'alex']
+			// `T-10/long`'s two-line name folds the footer as it arrives (#3084).
+			for (const [at, host, state] of [
+				['arrive', 'none', 'T-10'],
+				['crowd20', 'alex', 'T-10'],
+				['arrive', 'none', 'T-10/long']
 			] as const) {
 				await tv.load(at, 'T-02/open', { host });
 				await expect(tv.root).toHaveAttribute('data-screen', 'T-02');
@@ -118,20 +120,22 @@ for (const scale of TV_SCALES)
 					po.observe({ type: 'layout-shift' });
 					w.__obs = [mo, po];
 				});
-				await tv.load(at, 'T-10', { host });
+				await tv.load(at, state, { host });
 				await expect(tv.page.locator('[data-song-row] [data-idea]').first()).toBeVisible();
 				await expect(tv.page.locator('.featured .hold')).toHaveCount(0);
 				await tv.page.waitForTimeout(300);
 				const shifts = await tv.page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts);
-				expect(shifts, `${at} host=${host} ×${scale}`).toEqual([]);
+				expect(shifts, `${state} ${at} host=${host} ×${scale}`).toEqual([]);
 				// The shift observer can't see a wrong box once the column fills the frame (×1.3): check each box against
 				// the row that replaced it, within 1 px.
 				const holds = await tv.page.evaluate(() => (window as unknown as { __holds: number[] }).__holds);
 				const rows = await tv.page
 					.locator('[data-song-row]')
 					.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-				expect(holds.length, `${at}: a held box per row`).toBe(rows.length);
-				holds.forEach((h, k) => expect(Math.abs(h - rows[k]!), `${at} row ${k} ×${scale}`).toBeLessThanOrEqual(1));
+				expect(holds.length, `${state} ${at}: a held box per row`).toBe(rows.length);
+				holds.forEach((h, k) =>
+					expect(Math.abs(h - rows[k]!), `${state} ${at} row ${k} ×${scale}`).toBeLessThanOrEqual(1)
+				);
 			}
 		} finally {
 			await tv.close();

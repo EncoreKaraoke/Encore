@@ -94,7 +94,7 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		expect(top.t).toBeGreaterThanOrEqual(26);
 		expect(top.t).toBeLessThanOrEqual(28);
 		// The band is as tall as its singer chip, as the prototype draws it (AT-01 as amended).
-		const chip = await box(page, `${STAGE} header > .chip`);
+		const chip = await box(page, `${STAGE} header .chip`);
 		expect(Math.abs(chip.t - top.t), 'the chip starts the band').toBeLessThanOrEqual(1);
 		expect(Math.abs(top.b - chip.b), 'the band ends with the chip').toBeLessThanOrEqual(1);
 		// #3720: the artist's " - " keeps its leading space, which a flex item would strip: the dash is drawn apart.

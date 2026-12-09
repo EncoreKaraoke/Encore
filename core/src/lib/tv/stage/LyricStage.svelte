@@ -44,7 +44,8 @@
 		look = LYRICS_DEFAULT,
 		viz = null,
 		reading = true,
-		translate = false
+		translate = false,
+		flicker = false
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -84,6 +85,8 @@
 		/** The room's Romanization (proposal 46, on by default) and Translation (proposal 49) switches. */
 		reading?: boolean;
 		translate?: boolean;
+		/** D-48 `glow-flicker` on: the top band's lit ring flickers once as the stage arrives (#3073). */
+		flicker?: boolean;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -250,6 +253,7 @@
 			partner={now.partner}
 			song={now.song}
 			notices={topNotices}
+			flicker={flicker}
 			onnotice={(up) => (noticeUp = up)}
 		/>
 	{/if}
