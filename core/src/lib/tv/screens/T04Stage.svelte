@@ -19,7 +19,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { onFrame } from '../frame';
-	import { readLyricDoc, retryWaiter } from '../stage/lyrics-fetch';
+	import { readLyricDoc, retryWaiter, takeAhead } from '../stage/lyrics-fetch';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
 	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
@@ -193,8 +193,11 @@
 		if (!id || !src) return;
 		let gone = false;
 		// #3837: a blip, a core restart or a 5xx is tried again with backoff while the turn is on stage, and at once when
-		// the connection is back; only a 404 is a song with no lyrics.
-		void readLyricDoc(src, { gone: () => gone, wait: retryWait })
+		// the connection is back; only a 404 is a song with no lyrics. Its first try is T-03's read ahead, when that
+		// was for this same turn, song and URL.
+		const songId = untrack(() => tv.now?.songId ?? '');
+		const get = takeAhead({ turnId: id, songId, src });
+		void readLyricDoc(src, { gone: () => gone, wait: retryWait, fetch: get })
 			.then((doc) => {
 				if (gone || !doc) return;
 				// A song with no lyrics shows so, never an empty region all song; a fix with none leaves the words on stage

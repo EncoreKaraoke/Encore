@@ -2,7 +2,7 @@
 // stage; only a 404 is a song with no lyrics.
 import { describe, expect, test } from 'bun:test';
 import type { LyricDoc } from '$lib/contract';
-import { LYRICS_RETRY_MS, readLyricDoc, retryWaiter } from '$lib/tv/stage/lyrics-fetch';
+import { LYRICS_RETRY_MS, readAhead, readLyricDoc, retryWaiter, takeAhead } from '$lib/tv/stage/lyrics-fetch';
 
 // Opaque to the read: it hands back whatever JSON the route served.
 const DOC = { lines: [{ text: 'Sweet Caroline', start: 0, end: 1 }] } as unknown as LyricDoc;
@@ -69,5 +69,67 @@ describe('readLyricDoc', () => {
 		expect(await r.read()).toBeNull();
 		expect(r.calls()).toBe(1);
 		expect(r.waits).toEqual([]);
+	});
+});
+
+// T-03 starts the read of the turn it introduces; T-04 reuses it only for that same turn, song and URL.
+describe('readAhead and takeAhead', () => {
+	const FOR = { turnId: 't1', songId: 's1', src: '/api/tv/turns/t1/lyrics?v=1' };
+	/** A fetch that keeps each call's abort signal. */
+	function counting() {
+		const signals: (AbortSignal | undefined)[] = [];
+		const get = async (_src: string, init?: RequestInit) => (signals.push(init?.signal ?? undefined), ok());
+		return { get, signals };
+	}
+	const wait = async () => {};
+
+	test("T-04 reads the same turn's doc through the read started ahead, and makes no call of its own", async () => {
+		const ahead = counting();
+		const own = counting();
+		readAhead(FOR, ahead.get);
+		const doc = await readLyricDoc(FOR.src, { gone: () => false, wait, fetch: takeAhead(FOR, own.get) });
+		expect(doc).toEqual(DOC);
+		expect([ahead.signals.length, own.signals.length]).toEqual([1, 0]);
+		expect(ahead.signals[0]!.aborted).toBe(false);
+	});
+
+	const others = [
+		['another turn', { ...FOR, turnId: 't2' }],
+		['another song', { ...FOR, songId: 's2' }],
+		['a fixed URL', { ...FOR, src: '/api/tv/turns/t1/lyrics?v=2' }]
+	] as const;
+	for (const [what, other] of others)
+		test(`for ${what}, T-04 reads its own, and the read ahead is dropped`, async () => {
+			const ahead = counting();
+			const own = counting();
+			readAhead(FOR, ahead.get);
+			await readLyricDoc(other.src, { gone: () => false, wait, fetch: takeAhead(other, own.get) });
+			expect(own.signals.length).toBe(1);
+			expect(ahead.signals[0]!.aborted).toBe(true);
+		});
+
+	test('a drop (a skip during T-03) aborts the read, and T-04 then reads its own', async () => {
+		const ahead = counting();
+		const own = counting();
+		readAhead(FOR, ahead.get)();
+		expect(ahead.signals[0]!.aborted).toBe(true);
+		await readLyricDoc(FOR.src, { gone: () => false, wait, fetch: takeAhead(FOR, own.get) });
+		expect(own.signals.length).toBe(1);
+	});
+
+	test('a drop after T-04 took the read does nothing to it', () => {
+		const ahead = counting();
+		const drop = readAhead(FOR, ahead.get);
+		takeAhead(FOR, counting().get);
+		drop();
+		expect(ahead.signals[0]!.aborted).toBe(false);
+	});
+
+	test('a failed read ahead is a blip: the next try is a fetch of its own', async () => {
+		const own = counting();
+		readAhead(FOR, () => Promise.reject(new Error('offline')));
+		const doc = await readLyricDoc(FOR.src, { gone: () => false, wait, fetch: takeAhead(FOR, own.get) });
+		expect(doc).toEqual(DOC);
+		expect(own.signals.length).toBe(1);
 	});
 });

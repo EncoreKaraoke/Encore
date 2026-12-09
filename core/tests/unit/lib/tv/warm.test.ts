@@ -29,3 +29,15 @@ test('stop ends the steps not yet run', async () => {
 	await tick();
 	expect(ran).toEqual(['b1']);
 });
+
+test('the next warm-up after a stop runs only the steps left; one while it runs does nothing', async () => {
+	const ran: string[] = [];
+	const steps = (tag: string) => [() => ran.push(`${tag}1`), () => ran.push(`${tag}2`), () => ran.push(`${tag}3`)];
+	const stop = warmOnce('warm-test-c', steps('a'));
+	await tick();
+	stop();
+	warmOnce('warm-test-c', steps('b'));
+	warmOnce('warm-test-c', steps('c'));
+	for (let k = 0; k < 4; k++) await tick();
+	expect(ran).toEqual(['a1', 'b2', 'b3']);
+});
