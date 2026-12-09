@@ -130,18 +130,20 @@ export async function clearStorage(
 		return { stale: plan.preview };
 	let clearedBytes = 0;
 	let skipped = 0;
+	const queued = (id: string) => app.state.entries.some((e) => e.mediaId === id);
+	// Read again after the Keep read's await, as the boot pass does (#4086): a song queued meanwhile stays (#4524).
+	const keptOrQueued = async (id: string) => (await readSidecarInOrder(id))?.library.keep === true || queued(id);
 	for (const planned of plan.songs) {
 		const live: Media | undefined = app.mediaById.get(planned.id);
-		if (!live || app.state.entries.some((e) => e.mediaId === live.id)) {
+		if (!live || queued(live.id)) {
 			skipped++;
 			continue;
 		}
-		const bytes = await evictUnlessKept(live, {
-			jobs: app.jobs,
-			upsert: (m) => app.media.upsert(m),
-			store: app.mediaStore,
-			edits: plan.edits
-		});
+		const bytes = await evictUnlessKept(
+			live,
+			{ jobs: app.jobs, upsert: (m) => app.media.upsert(m), store: app.mediaStore, edits: plan.edits },
+			keptOrQueued
+		);
 		if (bytes === null) {
 			skipped++;
 			continue;
