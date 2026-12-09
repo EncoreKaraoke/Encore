@@ -166,6 +166,31 @@ test("a reaction's broadcast, outside any publish or roomChanged, reads none of 
 	for (const table of KEPT) expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 0 });
 });
 
+test('a reaction builds no room: past its own checks and the cheer it writes, it reads nothing', () => {
+	const app = getApp();
+	// Bo cheers again, with a kind of their own, so the cheer is counted and broadcast.
+	const [, b] = app.singers.listPublic(app.activeRoomId);
+	const ws = sockets.get(b.id)!;
+	const sent: string[] = [];
+	const send = ws.send.bind(ws);
+	ws.send = ((data: string) => (sent.push(String(data)), send(data))) as typeof ws.send;
+	let seen: Map<string, number>;
+	try {
+		seen = statementsOf(() =>
+			room.envelope(
+				ws,
+				{ t: 'cmd', opId: 'op-love', op: { op: 'react', turnId: 'q1', kind: 'love' } },
+				room.depsFor(ws)
+			)
+		);
+	} finally {
+		ws.send = send;
+	}
+	if (process.env.SQL_REPORT) for (const [sql, n] of seen) console.log(n, sql.slice(0, 140));
+	expect(sent.some((s) => s.includes('"ack"') && s.includes('op-love'))).toBe(true);
+	expect([...seen.keys()].filter((sql) => /^\s*select/i.test(sql))).toEqual([]);
+});
+
 test("a phone's arrival, which refreshes who is here, reads none of them", () => {
 	const app = getApp();
 	// A join's `present` and every beat run this; it reads the grace, sweeps the code and may broadcast the roster.

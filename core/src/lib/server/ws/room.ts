@@ -543,27 +543,30 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced. `e` is
 	 *  read only to tell a playback change. `cheered`: a reaction is all that moved, so when the room's only delta is
 	 *  `cheers`, which every viewer's room shares, each phone is sent that row and its view takes the new cheers, no
-	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). */
+	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). Nor is the room
+	 *  read again: it is the one last sent with the new cheers, and a change no publish carried yet waits for the next
+	 *  broadcast, as it would were no one cheering. */
 	function broadcast(e: ServerEvent | null, cheered = false): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
-		const sync = syncNow();
-		const facts = roomFacts();
-		const nextTv = viewOf(undefined, sync, facts);
-		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
-		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
-		// When neither the room as a TV sees it nor any TV screen's own state moved, no socket's view is rebuilt for it.
-		// A beat whose minute moved is in `roomWide`, so it is never skipped. Pinned by one-broadcast.test.ts.
-		if (e?.type === 'nowplaying:changed' && tvView && roomWide.length === 0 && !tvScreenMoved(topic, nextTv)) return;
-		// D-26: this broadcast carries the current minute's onset window to every socket.
-		stageBeat.markSent(state.playback.positionSec);
-		tvView = nextTv;
-		const entry = ring.append(roomWide, secret);
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
 		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
 		// (`partnerId` is set only by an accept), never anyone else or the TV.
 		const started = (state.playback.introUntil ? state.playback.currentEntryId : state.playback.startedId) ?? null;
 		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
+		const quick = cheered && tvView !== null && !upTurn && removing.size === 0;
+		const sync = quick ? null : syncNow();
+		const facts = quick ? null : roomFacts();
+		const nextTv = quick ? { ...tvView!, cheers: cheersNow() } : viewOf(undefined, sync!, facts!);
+		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
+		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
+		// When neither the room as a TV sees it nor any TV screen's own state moved, no socket's view is rebuilt for it.
+		// A beat whose minute moved is in `roomWide`, so it is never skipped. Pinned by one-broadcast.test.ts.
+		if (e?.type === 'nowplaying:changed' && tvView && roomWide.length === 0 && !tvScreenMoved(topic, nextTv)) return;
+		// D-26: this broadcast carries the current minute's onset window to every socket (a reaction's carries the last).
+		if (!quick) stageBeat.markSent(state.playback.positionSec);
+		tvView = nextTv;
+		const entry = ring.append(roomWide, secret);
 		// Kept through the gap between an intro's end and the TV's confirm; forgotten once another turn is on stage.
 		if (started) youUpSent = started;
 		else if (state.playback.currentEntryId !== youUpSent) youUpSent = null;
@@ -575,9 +578,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const next =
 				ws.data.singerId === undefined
 					? nextTv
-					: cheersOnly && !ws.data.tv
+					: cheersOnly && (quick || !ws.data.tv)
 						? { ...ws.data.view, cheers: nextTv.cheers }
-						: viewOf(ws.data.singerId, sync, facts);
+						: viewOf(ws.data.singerId, sync!, facts!);
 			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? roomWide : diffSnapshots(ws.data.view, next);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
 			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.

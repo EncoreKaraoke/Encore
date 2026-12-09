@@ -152,9 +152,10 @@ test("guard: every SQLite handle the server opens is openDb's, so no write reach
 	// in-memory search index, which holds none of the kept tables.
 	const allowed = new Set(['src/lib/server/db/index.ts', 'src/lib/server/media/local.ts']);
 	const opened: string[] = [];
-	for await (const file of new Bun.Glob('src/lib/server/**/*.ts').scan({ cwd: `${import.meta.dir}/../../../..` })) {
+	const core = `${import.meta.dir}/../../../..`;
+	for await (const file of new Bun.Glob('{src,scripts}/**/*.{ts,js,mjs}').scan({ cwd: core })) {
 		if (file.includes('.test.')) continue;
-		const text = await Bun.file(`${import.meta.dir}/../../../../${file}`).text();
+		const text = await Bun.file(`${core}/${file}`).text();
 		if (/new Database\(/.test(text) && !allowed.has(file)) opened.push(file);
 	}
 	expect(opened).toEqual([]);
