@@ -223,6 +223,20 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		]);
 	});
 
+	test('#4052: a restart at 0 is a playback delta by its headRev; the song playing on at 0 is none', () => {
+		const jo = JSON.parse(readFileSync(join(at('tests/fixtures/party'), 'jo.json'), 'utf8')).snapshot as RoomSnapshot;
+		const now = jo.now;
+		if (!now) throw new Error('jo has someone singing');
+		const t0 = Date.parse(now.positionAt);
+		const at0 = (dt: number, headRev: number): RoomSnapshot => ({
+			...jo,
+			now: { ...now, state: 'playing', positionSec: 0, positionAt: new Date(t0 + dt * 1000).toISOString(), headRev }
+		});
+		expect(diffSnapshots(at0(0, 3), at0(3, 7))).toEqual([{ type: 'playback', now: at0(3, 7).now }]);
+		// Another change (a line.add) broadcasts the same playhead later, before the TV's first report.
+		expect(diffSnapshots(at0(0, 3), at0(0.44, 3))).toEqual([]);
+	});
+
 	test('#2066: a field that goes away (the invitee’s hostInvite, cancelled) reaches the phone as null', () => {
 		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [] };
 		const base = buildRoomSnapshot(syncOf({ ...w, playback: IDLE, seq: 0 }), IDLE, facts('s0', 0));
