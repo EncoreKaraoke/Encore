@@ -96,12 +96,12 @@ function changed<T extends object>(prev: T, next: T): Partial<T> | null {
 	return any ? out : null;
 }
 
-/** A room-wide delta as one viewer reads it: only `Turn.mine` differs between viewers once nothing is hidden. */
 /** A phone's copy of the cheers (#4308): each burst's `kind` and `at`; only the TV's lane (T-04) names who. */
 export function phoneCheers(c: PhoneCheers): PhoneCheers {
 	return { ...c, recent: c.recent.map(({ kind, at }) => ({ kind, at })) };
 }
 
+/** A room-wide delta as one viewer reads it: `Turn.mine`, and a phone's cheers without who (#4308). */
 export function deltasFor(d: readonly Delta[], viewer: string | undefined): Delta[] {
 	return d.map((x) => {
 		if (x.type === 'cheers') return { type: 'cheers', ...phoneCheers(x) };

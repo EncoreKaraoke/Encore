@@ -4,7 +4,6 @@
 
 import { json, type RequestEvent } from '@sveltejs/kit';
 import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
-import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
 import {
 	buildFixture,
@@ -64,8 +63,6 @@ export function fixtureInvite(s: FixtureRoom['snapshot'], now: number): Response
 	const data: ScreenInvite = { code: 'TV-2', url, expiresAt: new Date(now + 10 * 60_000).toISOString() };
 	return json({ ok: true, data } satisfies ApiOk<ScreenInvite>);
 }
-
-type Publisher = { publish(topic: string, data: string): unknown };
 
 const EPOCH = crypto.randomUUID();
 let rev = 0;
@@ -226,7 +223,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		);
 	// A page's own data refetch (an `invalidate`, e.g. Discover's on a phase change) reads the room the door holds: only a
 	// page load or the endpoint loads one, or a phone's refetch sends the TV its moment without the state just loaded.
-	if (endpoint || !event.isDataRequest) load(room, (event.platform as { server?: Publisher } | undefined)?.server);
+	if (endpoint || !event.isDataRequest) load(room);
 	// The new TV's page paints this room first (#2587).
 	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));
 	if (!endpoint && room.holdLoads) markFixtureHold(event.locals);
@@ -244,19 +241,17 @@ const tvFrame = (room: FixtureRoom): FixtureTv => ({
 });
 
 /** Holds the room and sends its snapshot to every socket of the served room, each as its channel reads it. */
-function load(room: FixtureRoom, server: Publisher | undefined): void {
+function load(room: FixtureRoom): void {
 	current = room;
 	rev += 1;
 	if (ticker) clearInterval(ticker);
 	ticker = null;
 	getApp().publishFixture?.(tvFrame(room));
-	if (!server || !room.reactionsPerSec) return;
-	const topic = broadcastTopicFor(getApp().activeRoomId);
+	if (!getApp().publishFixtureCheers || !room.reactionsPerSec) return;
 	ticker = setInterval(() => {
 		const recent = reactionBursts(room.snapshot, room.reactionsPerSec, Date.now());
 		rev += 1;
-		const cheers = { ...room.snapshot.cheers, recent: recent.slice(-8) };
-		server.publish(topic, JSON.stringify({ t: 'delta', epoch: EPOCH, rev, d: [{ type: 'cheers', ...cheers }] }));
+		getApp().publishFixtureCheers?.(EPOCH, rev, { ...room.snapshot.cheers, recent: recent.slice(-8) });
 	}, 1000);
 	ticker.unref?.();
 }

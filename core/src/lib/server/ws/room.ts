@@ -5,7 +5,15 @@ import type { Server } from 'bun';
 import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
-import type { Cheers, Delta, JobType as StepJob, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
+import type {
+	Cheers,
+	Delta,
+	JobType as StepJob,
+	PhoneCheers,
+	PhoneRoom,
+	RoomSnapshot,
+	TvSnapshot
+} from '../../contract/state';
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
@@ -489,6 +497,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		for (const ws of roomSockets)
 			if (ws.isSubscribed(topic))
 				sendSnapshot(ws, epoch, rev, ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : asPhone(room));
+	};
+	app.publishFixtureCheers = (epoch, rev, cheers) => {
+		const frame = (c: PhoneCheers) => JSON.stringify({ t: 'delta', epoch, rev, d: [{ type: 'cheers', ...c }] });
+		const [tvFrame, phoneFrame] = [frame(cheers), frame(phoneCheers(cheers))];
+		const topic = broadcastTopicFor(app.activeRoomId);
+		for (const ws of roomSockets) if (ws.isSubscribed(topic)) ws.send(ws.data.role === 'tv' ? tvFrame : phoneFrame);
 	};
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.

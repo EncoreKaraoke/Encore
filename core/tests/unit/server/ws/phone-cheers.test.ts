@@ -179,3 +179,19 @@ test("a replay's cheers row, logged as the TV sees it, reaches a phone without w
 		{ type: 'cheers', people: 1, cheering: ['Ana'], recent: [{ kind: 'clap', at }] }
 	]);
 });
+
+test("the fixture door's reaction ticker: a phone's row names no one, a TV's names who (#4308)", async () => {
+	const phone = await connect('role=phone');
+	const tv = await connect('role=tv');
+	const [pAt, tAt] = [phone.frames.length, tv.frames.length];
+	const at = new Date(0).toISOString();
+	getApp().publishFixtureCheers!('fixture', 1, {
+		people: 1,
+		cheering: ['Ana'],
+		recent: [{ kind: 'love', by: { singerId: 'a' }, at }]
+	});
+	expect((await until(() => cheersIn(tv, tAt)))?.recent).toEqual([{ kind: 'love', by: { singerId: 'a' }, at }]);
+	expect((await until(() => cheersIn(phone, pAt)))?.recent).toEqual([{ kind: 'love', at }]);
+	for (const c of [phone, tv]) c.ws.close();
+	await Bun.sleep(100);
+});
