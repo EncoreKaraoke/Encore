@@ -236,7 +236,15 @@ test('silent vocals do not fail the process — the song is still singable', asy
 			const started = await requestProcess(phone, media.id);
 			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
 			const last = await awaitTerminal(watch, 15_000, 'silent-voc terminal');
-			const inLibrary = (await apiGet<LibraryBody>(phone, '/api/library')).body.library.some((m) => m.id === media.id);
+			// `ready` is playable (stems), but the library lists a song only once align has settled too (`readyToSing`),
+			// one job later, so it is polled rather than read once (#4092).
+			const listed = async () =>
+				(await apiGet<LibraryBody>(phone, '/api/library')).body.library.some((m) => m.id === media.id);
+			let inLibrary = false;
+			await expect
+				.poll(async () => (inLibrary = await listed()), { timeout: 15_000 })
+				.toBe(true)
+				.catch(() => {});
 			expect(
 				last.status === 'ready' && inLibrary,
 				`silent vocals must not break the process — this contradicts setMediaVocals: "a song is perfectly ` +

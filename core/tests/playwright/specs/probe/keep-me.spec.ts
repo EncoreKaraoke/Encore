@@ -14,9 +14,12 @@ const a = en.you.account;
 const acc = t.admin.account;
 /** The one Keep toggle, on G-31 Account at `/you/account` (ENC-YOU-090 deleted the old You page's). */
 const keepSwitch = (phone: Page) => phone.locator('[data-screen="G-31"]').getByRole('switch', { name: a.keep });
+/** G-31, hydrated: the server's switch is enabled too, and a click on it before hydration sends nothing (#4092). G-31
+ *  focuses its heading on mount, so that is the sign. */
 const openAccount = async (phone: Page) => {
 	await phone.goto('/you/account');
 	await expect(keepSwitch(phone)).toBeEnabled({ timeout: 15_000 });
+	await expect(phone.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
 };
 
 /** Turn Keep on and wait for the server's answer: the switch flips first, before the device cookie is set (#1310). */
@@ -101,6 +104,8 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 
 		// Party Wi-Fi drops the join's response: the server joined and rotated, the phone never heard.
 		let dropped = false;
+		let settle!: () => void;
+		const lost = new Promise<void>((r) => (settle = r));
 		await theo.route('**/api/join', async (route) => {
 			if (dropped) return route.continue();
 			dropped = true;
@@ -110,8 +115,11 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 			await theo.context().clearCookies();
 			await theo.context().addCookies(jar);
 			await route.abort('connectionreset');
+			settle();
 		});
 		await theo.getByRole('button', { name: SEL.submit }).click();
+		// The checks below already hold before the drop runs, so wait for it: mid-drop the jar is empty (#4092).
+		await lost;
 		// G-03 stays, Start singing ready to tap again (a lost answer says nothing; S-01 speaks for the network).
 		await expect(theo.locator('[data-screen="G-03"]')).toBeVisible();
 		await expect(theo.getByRole('button', { name: SEL.submit })).toBeEnabled();
@@ -157,6 +165,8 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 
 		// Keep off: confirmed in a dialog, and Cancel leaves the switch on; then Forget me, and this phone forgets Theo.
 		await openAccount(theo);
+		// On only once the phone's own state is in: before it the switch reads off, and a tap turns Keep on (#4092).
+		await expect(keepSwitch(theo)).toBeChecked();
 		await keepSwitch(theo).click();
 		const forget = theo.getByRole('alertdialog', { name: a.keepOffConfirm.title });
 		await expect(forget).toBeVisible();

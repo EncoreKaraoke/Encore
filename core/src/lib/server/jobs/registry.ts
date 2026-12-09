@@ -90,6 +90,7 @@ export class WorkerRegistry {
 		profile?: WorkerProfile,
 		warnings: WorkerNote[] = [],
 		lanes?: Lanes,
+		// Defaults to current for direct callers (tests). The hub always passes the hello's own, 0 when it names none.
 		protocol: number = PROTOCOL
 	): WorkerSession {
 		const session: WorkerSession = {
