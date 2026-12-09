@@ -108,9 +108,9 @@
 					<LockPlate
 						lock={host ? { by: host } : null}
 						title={t.host.locked.plateLead(name)}
-						body={t.host.locked.plateBody(
-							party.room?.host?.all ? undefined : (lockWhat ?? t.host.control[control].label)
-						)}
+						body={party.room?.host?.all
+							? t.host.locked.allPlate
+							: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)}
 					>
 						{#snippet action()}
 							{#if host}

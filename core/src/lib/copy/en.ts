@@ -1063,9 +1063,9 @@ export const en = keepDots({
 			openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
 			openNobody: 'Anyone can change this now. Nobody is the host.',
 			plateLead: (host: string) => `${host} is the host`,
-			// C-24 shape F, after the bold `plateLead`: the page's label as written ("Turns locked"), or everything under
-			// Lock everything. The plate's own Ask button names the host, so the line doesn't.
-			plateBody: (label?: string) => `· ${label ? `${label} locked` : 'Everything locked'}`,
+			// C-24 shape F, the line under the bold `plateLead`: the page's label as written ("Turns locked"); under Lock
+			// everything it is `allPlate`. The plate's own Ask button names the host, so the line doesn't.
+			plateBody: (label: string) => `${label} locked`,
 			plateQuiet: (host: string, label: string, n: number) =>
 				`${host}'s phone is quiet. ${label} opens to everyone in ${n} min.`,
 			allPlate: 'Everything locked',

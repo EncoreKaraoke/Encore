@@ -26,11 +26,10 @@ describe('lockViewOf', () => {
 	});
 });
 
-test('the page plate follows "{host} is the host" with what is locked, as written (C-24 shape F: "Turns locked")', () => {
+test('the page plate says what is locked under "{host} is the host", as written (C-24 shape F: "Turns locked")', () => {
 	const l = en.host.locked;
-	expect(l.plateBody('Turns')).toBe('· Turns locked');
-	expect(l.plateBody(en.host.control.settings.label)).toBe('· Turns, TV look and sound locked');
-	expect(l.plateBody()).toBe('· Everything locked');
+	expect(l.plateBody('Turns')).toBe('Turns locked');
+	expect(l.plateBody(en.host.control.settings.label)).toBe('Turns, TV look and sound locked');
 });
 
 describe('controlOfOp', () => {

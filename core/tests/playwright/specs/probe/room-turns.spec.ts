@@ -214,7 +214,8 @@ test.describe('previewed', () => {
 		const plate = sam.locator(`${PAGE} [data-region="lock-plate"]`);
 		await expect(plate).toContainText('Alex is the host');
 		// C-24 shape F: under Lock everything the plate says so, and its own Ask button names the host.
-		await expect(plate).toContainText('Alex is the host · Everything locked');
+		await expect(plate.locator('b')).toHaveText('Alex is the host');
+		await expect(plate.locator('p')).toContainText('Everything locked');
 		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toBeEnabled();
 		for (const [row, picked] of [
 			['Who can skip a song', 'Anyone'],
