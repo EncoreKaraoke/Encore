@@ -167,7 +167,7 @@ function comment(read, rows, baseNote, runUrl) {
 			'|---|---|---:|---:|',
 			...memory.map(
 				({ trace: t, d }) =>
-					`| ${where(t)} | ${(t.heapMb ?? []).join(', ')} | ${c(d, 'song3HeapMb')} | ${c(d, 'pageMb')} |`
+					`| ${where(t)} | ${(t.heapMb ?? []).join(', ') || '–'} | ${c(d, 'song3HeapMb')} | ${c(d, 'pageMb')} |`
 			),
 			''
 		);
@@ -178,7 +178,7 @@ function comment(read, rows, baseNote, runUrl) {
 			'|---|---|---:|',
 			...latency.map(
 				({ trace: t, d }) =>
-					`| ${where(t)} | ${t.firstLyricMs ?? (t.focusMs ?? []).join(', ')} | ${c(d, d.firstLyricMs ? 'firstLyricMs' : 'worstFocusMs')} |`
+					`| ${where(t)} | ${t.firstLyricMs ?? ((t.focusMs ?? []).join(', ') || '–')} | ${c(d, d.firstLyricMs ? 'firstLyricMs' : 'worstFocusMs')} |`
 			),
 			''
 		);

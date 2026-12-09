@@ -290,6 +290,15 @@ test('the run summary carries the memory and latency rows with their change, ahe
 	const plain = run(report([perf(60)])).file('c.md');
 	expect(plain).not.toContain('| memory |');
 	expect(plain).not.toContain('| latency |');
+	// A trace with no numbers shows `–`, as its change cells do, not a blank cell (the #4282 review).
+	const bare = run(
+		report([
+			{ leg: 'memory', state: 'T-04', rate: 6 },
+			{ ...dpad, focusMs: [] }
+		])
+	).file('c.md');
+	expect(bare).toContain('| T-04 at 6× | – | – | – |');
+	expect(bare).toContain('| T-07/d-pad at 4× | – | – |');
 });
 
 test('the harness and seeded self-tests are left out of the numbers', () => {
