@@ -340,7 +340,9 @@ export const playbackState = sqliteTable('playback_state', {
 	// The song on stage waits to start until then (ms): its intro (D-37) or a failed song's hold (D-11). Kept so a
 	// restart inside the wait still starts it (#4087); null otherwise.
 	introUntil: integer('intro_until'),
-	heldUntilMs: integer('held_until_ms')
+	heldUntilMs: integer('held_until_ms'),
+	// D-05: the singer whose pause holds the song on stage, so "Paused by Jo" outlives a restart (#4147); null otherwise.
+	pausedBy: text('paused_by')
 });
 
 // A single-row table, because these govern processes EVERYONE shares: authoritative room state, not a per-phone preference. normalizeGlobalSettings() gates writes so a bad payload cannot persist. The model settings are `model_profile`'s (D-15).

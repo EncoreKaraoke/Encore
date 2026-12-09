@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3d590384-839e-4101-84ff-690734360a93",
+  "id": "49db8047-fc23-4a66-991e-f635e4fc2e56",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2057,6 +2057,13 @@
         "held_until_ms": {
           "name": "held_until_ms",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paused_by": {
+          "name": "paused_by",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

@@ -319,7 +319,8 @@ CREATE TABLE `playback_state` (
 	`background` text,
 	`guide_level` real,
 	`intro_until` integer,
-	`held_until_ms` integer
+	`held_until_ms` integer,
+	`paused_by` text
 );
 --> statement-breakpoint
 CREATE TABLE `playlist_items` (
