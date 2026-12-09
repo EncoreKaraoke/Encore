@@ -3,7 +3,8 @@
 // report (`tv-perf.json`) and prints each over-budget line with its leg and metric; exit 1 when any trace failed, 2 when
 // there is no report. `--html` writes a self-contained `tv-perf-report.html` and `--comment` the PR comment's body, both
 // with the delta against `--base` (a main `tv-perf.json`) or, with `--base-nightly`, the last nightly run on main whose
-// tv-perf job passed (GITHUB_REPOSITORY, GITHUB_TOKEN with actions: read). `--bundle` adds tv-bundle.mjs's `--json`.
+// tv-perf job passed (GITHUB_REPOSITORY, GITHUB_TOKEN with actions: read); `--base-artifact tv-perf-record` takes the
+// nightly record's own job and artifact instead (#4251). `--bundle` adds tv-bundle.mjs's `--json`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -102,9 +103,18 @@ const key = (t) => `${t.file}|${t.leg}|${t.state}|${t.rate}`;
 /** The numbers compared against main, and which way is worse. */
 const COMPARED = {
 	perf: { medianFps: -1, p5Fps: -1, p95GapMs: 1, worstGapMs: 1, gapsOver: 1, longTasks: 1 },
-	damage: { paintsOutside: 1, peakPx2: 1 }
+	damage: { paintsOutside: 1, peakPx2: 1 },
+	memory: { song3HeapMb: 1, pageMb: 1 },
+	latency: { firstLyricMs: 1, worstFocusMs: 1 }
 };
-const flat = (t) => (t.leg === 'damage' ? { ...t, peakPx2: t.frames?.[0]?.px2 ?? 0 } : t);
+const flat = (t) =>
+	t.leg === 'damage'
+		? { ...t, peakPx2: t.frames?.[0]?.px2 ?? 0 }
+		: t.leg === 'memory'
+			? { ...t, song3HeapMb: t.heapMb?.at(-1) }
+			: t.leg === 'latency' && t.focusMs?.length
+				? { ...t, worstFocusMs: Math.max(...t.focusMs) }
+				: t;
 
 /** Each trace's numbers with `{ metric: [now, delta, worse] }` against the base's same trace, when it has one. */
 function deltas(traces, baseTraces) {
@@ -194,10 +204,12 @@ function html(read, rows, baseNote, bundle) {
 	const perfRows = rows.filter((r) => r.trace.leg === 'perf');
 	const t04 = rows.filter((r) => r.trace.leg === 'damage' && /t04|T-04/i.test(`${r.trace.file} ${r.trace.title}`));
 	const overdraw = rows.map((r) => r.trace).filter((t) => t.leg === 'overdraw');
-	const memory = rows.map((r) => r.trace).filter((t) => t.leg === 'memory');
-	const latency = rows.map((r) => r.trace).filter((t) => t.leg === 'latency');
-	const cell = (d, m) =>
-		d[m] ? `${esc(d[m][0])} <small>${esc(signed(d[m][1]))}${d[m][2] ? ' <b>worse</b>' : ''}</small>` : '–';
+	const memory = rows.filter((r) => r.trace.leg === 'memory');
+	const latency = rows.filter((r) => r.trace.leg === 'latency');
+	/** A number's change against the base, as `<small>+1.2 <b>worse</b></small>`; '' when it isn't compared. */
+	const change = (d, m) =>
+		d[m] ? ` <small>${esc(signed(d[m][1]))}${d[m][2] ? ' <b>worse</b>' : ''}</small>` : '';
+	const cell = (d, m) => (d[m] ? `${esc(d[m][0])}${change(d, m)}` : '–');
 	const p = budgets.perf;
 	const pending = (leg) => (budgets[leg]?.pending ? `not measured yet (${esc(budgets[leg].pending)})` : '');
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>tv-perf report</title>
@@ -234,9 +246,10 @@ ${
 <h2>Overdraw per screen</h2><p>Peak full-screen overdraw, budget ≤ ${budgets.overdraw.maxViewports}×${pending('overdraw') ? `: ${pending('overdraw')}` : ''}.</p>
 ${overdraw.length ? `<table><thead><tr><th>screen</th><th>rate</th><th>peak screens of layers</th></tr></thead><tbody>${overdraw.map((t) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.peakViewports)}</td></tr>`).join('')}</tbody></table>` : '<p>No overdraw sample in this run.</p>'}
 <h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB${pending('memory') ? `: ${pending('memory')}` : ''}.</p>
-${memory.length ? `<table><thead><tr><th>rate</th><th>JS heap per song, MB</th><th>page MB</th><th>song 1 → song 3</th><th>over</th></tr></thead><tbody>${memory.map((t) => `<tr><td>${esc(t.rate)}×</td><td class="n">${esc((t.heapMb ?? []).join(', '))}</td><td class="n">${esc(t.pageMb)}</td><td>${esc(grew(t.song1, t.song3))}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No memory trace in this run.</p>'}
-<h2>Latency</h2><p>First lyric warm &lt; ${budgets.latency.firstLyricMs} ms from navigation; D-pad to focus &lt; ${budgets.latency.dpadFocusMs} ms per press.</p>
-${latency.length ? `<table><thead><tr><th>row</th><th>rate</th><th>ms</th><th>over</th></tr></thead><tbody>${latency.map((t) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.firstLyricMs ?? (t.focusMs ?? []).join(', '))}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No latency trace in this run.</p>'}
+<p>Song 3's heap and the page's memory show their change against the base; <b>worse</b> marks a step up. Recorded, never failed (#2148).</p>
+${memory.length ? `<table><thead><tr><th>rate</th><th>JS heap per song, MB</th><th>page MB</th><th>song 1 → song 3</th><th>over</th></tr></thead><tbody>${memory.map(({ trace: t, d }) => `<tr><td>${esc(t.rate)}×</td><td class="n">${esc((t.heapMb ?? []).join(', '))}${change(d, 'song3HeapMb')}</td><td class="n">${cell(d, 'pageMb')}</td><td>${esc(grew(t.song1, t.song3))}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No memory trace in this run.</p>'}
+<h2>Latency</h2><p>First lyric warm &lt; ${budgets.latency.firstLyricMs} ms from navigation; D-pad to focus &lt; ${budgets.latency.dpadFocusMs} ms per press. The first lyric and the slowest press show their change against the base.</p>
+${latency.length ? `<table><thead><tr><th>row</th><th>rate</th><th>ms</th><th>over</th></tr></thead><tbody>${latency.map(({ trace: t, d }) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.firstLyricMs ?? (t.focusMs ?? []).join(', '))}${change(d, 'firstLyricMs') || change(d, 'worstFocusMs')}</td><td class="n">${esc(t.over)}</td></tr>`).join('')}</tbody></table>` : '<p>No latency trace in this run.</p>'}
 <h2>/tv bundle</h2>
 ${
 	bundle
@@ -247,13 +260,15 @@ ${
 `;
 }
 
-/** The last nightly run on main whose tv-perf job passed, and its report. Null, with why, when there is none. */
-async function nightlyBase() {
+/** The last nightly run on main whose `name` job passed, and its `name` artifact's `name.json` (`tv-perf`, or the
+ *  record's `tv-perf-record`, #4251). Null, with why, when there is none. */
+async function nightlyBase(name = 'tv-perf') {
 	const repo = process.env.GITHUB_REPOSITORY;
 	const token = process.env.GITHUB_TOKEN;
 	if (!repo || !token) return { base: null, note: 'no delta (no token to read the nightly runs)' };
+	const root = process.env.GITHUB_API_URL ?? 'https://api.github.com';
 	const api = async (path) => {
-		const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+		const r = await fetch(`${root}/repos/${repo}/${path}`, {
 			headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }
 		});
 		if (!r.ok) throw new Error(`GET ${path}: ${r.status}`);
@@ -265,19 +280,20 @@ async function nightlyBase() {
 		).json();
 		for (const run of runs) {
 			const { jobs } = await (await api(`actions/runs/${run.id}/jobs?per_page=100`)).json();
-			if (!jobs.some((j) => j.name.startsWith('tv-perf') && j.conclusion === 'success')) continue;
-			const { artifacts } = await (await api(`actions/runs/${run.id}/artifacts?name=tv-perf`)).json();
+			// The job's name is `name ·` and its title: `tv-perf` must not match `tv-perf-record`.
+			if (!jobs.some((j) => j.name.startsWith(`${name} `) && j.conclusion === 'success')) continue;
+			const { artifacts } = await (await api(`actions/runs/${run.id}/artifacts?name=${name}`)).json();
 			const art = artifacts.find((a) => !a.expired);
 			if (!art) continue;
 			const zip = join(mkdtempSync(join(tmpdir(), 'tv-perf-base-')), 'a.zip');
 			writeFileSync(zip, Buffer.from(await (await api(`actions/artifacts/${art.id}/zip`)).arrayBuffer()));
-			const json = execFileSync('unzip', ['-p', zip, 'tv-perf.json'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+			const json = execFileSync('unzip', ['-p', zip, `${name}.json`], { encoding: 'utf8', maxBuffer: 1 << 28 });
 			return {
 				base: JSON.parse(json),
 				note: `delta against nightly run ${run.id} (${run.head_sha.slice(0, 8)}) on main`
 			};
 		}
-		return { base: null, note: 'no delta (no green nightly tv-perf on main yet)' };
+		return { base: null, note: `no delta (no green nightly ${name} on main yet)` };
 	} catch (e) {
 		return { base: null, note: `no delta (${e.message})` };
 	}
@@ -293,7 +309,7 @@ if (import.meta.main) {
 	const { base, note } = arg('--base')
 		? { base: read(arg('--base')), note: `delta against ${arg('--base')}` }
 		: process.argv.includes('--base-nightly')
-			? await nightlyBase()
+			? await nightlyBase(arg('--base-artifact'))
 			: { base: null, note: 'no delta (no base given)' };
 	const rows = deltas(now.traces, base ? readReport(base).traces : []);
 	const bundle = arg('--bundle') && existsSync(arg('--bundle')) ? read(arg('--bundle')) : null;

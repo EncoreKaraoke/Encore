@@ -340,13 +340,17 @@ jobs:
 
   # ENC-TVP-002 (#2147): every T- state at 6× and 4× CPU with the budgets off, so its numbers are written each night
   # while the budgets don't fail (the owner's ruling, #2148). Only a real bug fails it: a state that doesn't show its
-  # screen, or an animation of anything but transform and opacity.
+  # screen, or an animation of anything but transform and opacity. Its report shows each number's change against the
+  # last green night's `tv-perf-record.json` (#4251), display only.
   tv-perf-record:
     name: tv-perf-record · every T- state's numbers, budgets recorded
     needs: moved
     if: needs.moved.outputs.run == 'true' && needs.moved.outputs.matrix_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # the last green night's tv-perf-record.json, for the delta
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -357,13 +361,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      # unzip: the report reads the base out of last night's artifact zip; the Playwright image has none.
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg unzip
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
       - run: ENCORE_FIXTURES=1 bun run build
       - run: bun run tv:perf:record --retries=0
       - if: always()
-        run: bun scripts/tv-perf-report.mjs --report tv-perf-record.json --html tv-perf-record.html
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          bun scripts/tv-perf-report.mjs --report tv-perf-record.json --html tv-perf-record.html
+          --base-nightly --base-artifact tv-perf-record
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

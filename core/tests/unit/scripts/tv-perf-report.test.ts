@@ -176,29 +176,106 @@ test('a trace Playwright lists on the test and on its result counts once (#4229)
 	expect(out.file('c.md').match(/\| t04\.perf\.ts singing at 6× \|/g)).toHaveLength(1);
 });
 
+const mem = {
+	leg: 'memory',
+	state: 'T-04',
+	rate: 6,
+	heapMb: [21.4, 22.0, 21.9],
+	pageMb: 88.2,
+	song1: { rows: 4, nodes: 310 },
+	song3: { rows: 4, nodes: 318 },
+	over: 0
+};
+const lyric = { leg: 'latency', state: 'T-04/first-lyric', rate: 6, firstLyricMs: 912, over: 0 };
+const dpad = { leg: 'latency', state: 'T-07/d-pad', rate: 4, focusMs: [12, 14, 11], over: 0 };
+
 test("the memory and latency tables list each night's numbers (#4229)", () => {
-	const mem = {
-		leg: 'memory',
-		state: 'T-04',
-		rate: 6,
-		heapMb: [21.4, 22.0, 21.9],
-		pageMb: 88.2,
-		song1: { rows: 4, nodes: 310 },
-		song3: { rows: 4, nodes: 318 },
-		over: 0
-	};
-	const lyric = { leg: 'latency', state: 'T-04/first-lyric', rate: 6, firstLyricMs: 912, over: 0 };
-	const dpad = { leg: 'latency', state: 'T-07/d-pad', rate: 4, focusMs: [12, 14, 11], over: 0 };
 	const h = run(report([mem, lyric, dpad])).file('r.html');
 	expect(h.split('<h2>Heap per song')[1]).toContain(
-		'<tr><td>6×</td><td class="n">21.4, 22, 21.9</td><td class="n">88.2</td><td>rows 4 → 4, nodes 310 → 318</td><td class="n">0</td></tr>'
+		'<tr><td>6×</td><td class="n">21.4, 22, 21.9 <small>new</small></td><td class="n">88.2 <small>new</small></td><td>rows 4 → 4, nodes 310 → 318</td><td class="n">0</td></tr>'
 	);
 	const lat = h.split('<h2>Latency')[1]!;
-	expect(lat).toContain('<tr><td>T-04/first-lyric</td><td>6×</td><td class="n">912</td><td class="n">0</td></tr>');
-	expect(lat).toContain('<tr><td>T-07/d-pad</td><td>4×</td><td class="n">12, 14, 11</td><td class="n">0</td></tr>');
+	expect(lat).toContain(
+		'<tr><td>T-04/first-lyric</td><td>6×</td><td class="n">912 <small>new</small></td><td class="n">0</td></tr>'
+	);
+	expect(lat).toContain(
+		'<tr><td>T-07/d-pad</td><td>4×</td><td class="n">12, 14, 11 <small>new</small></td><td class="n">0</td></tr>'
+	);
 	const none = run(report([perf(60)])).file('r.html');
 	expect(none).toContain('No memory trace in this run.');
 	expect(none).toContain('No latency trace in this run.');
+});
+
+test("memory and latency show each number's change against the base, worse marked, and fail nothing (#4251)", () => {
+	const worse = [
+		{ ...mem, heapMb: [21.4, 22.5, 23.4], pageMb: 80.1 },
+		{ ...lyric, firstLyricMs: 1012 },
+		{ ...dpad, focusMs: [12, 9, 11] }
+	];
+	const r = run(report(worse), report([mem, lyric, dpad]));
+	expect(r.code).toBe(0);
+	const heap = r.file('r.html').split('<h2>Heap per song')[1]!;
+	expect(heap).toContain('21.4, 22.5, 23.4 <small>+1.5 <b>worse</b></small>');
+	expect(heap).toContain('80.1 <small>-8.1</small>');
+	const lat = r.file('r.html').split('<h2>Latency')[1]!;
+	expect(lat).toContain('1012 <small>+100 <b>worse</b></small>');
+	expect(lat).toContain('12, 9, 11 <small>-2</small>');
+});
+
+// The nightly record's base (#4251): the last nightly whose tv-perf-record job passed, from its own artifact. The test
+// zips the artifact and the report unzips it; CI's core job installs both.
+const zipTools = !!(Bun.which('zip') && Bun.which('unzip'));
+test.skipIf(!zipTools)('--base-artifact tv-perf-record reads the last green record night', async () => {
+	const dir = mkdtempSync(join(tmpdir(), 'tv-perf-report-'));
+	dirs.push(dir);
+	writeFileSync(join(dir, 'tv-perf-record.json'), JSON.stringify(report([mem])));
+	Bun.spawnSync(['zip', '-q', 'a.zip', 'tv-perf-record.json'], { cwd: dir });
+	const zip = readFileSync(join(dir, 'a.zip'));
+	writeFileSync(join(dir, 'now.json'), JSON.stringify(report([{ ...mem, pageMb: 90.2 }])));
+	const asked: string[] = [];
+	const job = (name: string, conclusion: string) => ({ name: `${name} · its title`, conclusion });
+	const runs = [
+		{ id: 2, head_sha: 'b'.repeat(40) },
+		{ id: 1, head_sha: 'a'.repeat(40) }
+	];
+	const routes: Record<string, unknown> = {
+		'/repos/o/r/actions/workflows/nightly.yml/runs': { workflow_runs: runs },
+		// Run 2's record job failed; its tv-perf job passing doesn't count for the record.
+		'/repos/o/r/actions/runs/2/jobs': { jobs: [job('tv-perf-record', 'failure'), job('tv-perf', 'success')] },
+		'/repos/o/r/actions/runs/1/jobs': { jobs: [job('tv-perf', 'skipped'), job('tv-perf-record', 'success')] },
+		'/repos/o/r/actions/runs/1/artifacts': { artifacts: [{ id: 9, expired: false }] }
+	};
+	const server = Bun.serve({
+		hostname: '127.0.0.1',
+		port: 0,
+		fetch(req) {
+			const u = new URL(req.url);
+			asked.push(u.pathname + u.search);
+			if (u.pathname === '/repos/o/r/actions/artifacts/9/zip') return new Response(zip);
+			return u.pathname in routes ? Response.json(routes[u.pathname]) : new Response('no', { status: 404 });
+		}
+	});
+	try {
+		const args = ['--report', 'now.json', '--html', 'r.html', '--base-nightly', '--base-artifact', 'tv-perf-record'];
+		const p = Bun.spawn(['bun', SCRIPT, ...args], {
+			cwd: dir,
+			stdout: 'pipe',
+			env: {
+				...process.env,
+				GITHUB_STEP_SUMMARY: '',
+				GITHUB_API_URL: server.url.origin,
+				GITHUB_REPOSITORY: 'o/r',
+				GITHUB_TOKEN: 't'
+			}
+		});
+		const out = await new Response(p.stdout).text();
+		expect(await p.exited).toBe(0);
+		expect(out).toContain('delta against nightly run 1 (aaaaaaaa) on main');
+		expect(asked).toContain('/repos/o/r/actions/runs/1/artifacts?name=tv-perf-record');
+		expect(readFileSync(join(dir, 'r.html'), 'utf8')).toContain('90.2 <small>+2 <b>worse</b></small>');
+	} finally {
+		await server.stop(true);
+	}
 });
 
 test('the harness and seeded self-tests are left out of the numbers', () => {

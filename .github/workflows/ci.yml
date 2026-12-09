@@ -188,8 +188,10 @@ jobs:
         with:
           persist-credentials: false
       # ffmpeg makes the demo track the gate plays (main only); bun comes from npm because the image has node, not unzip.
-      - if: github.event_name != 'pull_request'
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      # zip and unzip, on every run: tv-perf-report.test.ts zips a fake nightly artifact and the report unzips it (#4251).
+      - run: >-
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends zip unzip
+          ${{ github.event_name != 'pull_request' && 'ffmpeg' || '' }}
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
