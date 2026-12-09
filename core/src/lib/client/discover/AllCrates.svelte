@@ -5,9 +5,8 @@
   Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusOnArrival } from '$lib/client/shell/focus';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary } from '$lib/contract';
@@ -56,13 +55,9 @@
 	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
 
 	// Back: the entry before when it is the app's own, else Discover in its place (G-09 §6).
-	// Arriving from another page puts focus on the heading, as the tabs do.
 	let inApp = false;
 	afterNavigate((nav) => {
-		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== page.url.pathname) {
-			inApp = true;
-			focusPageHeading();
-		}
+		if (focusOnArrival(nav)) inApp = true;
 	});
 	function back() {
 		if (inApp) history.back();

@@ -20,7 +20,7 @@
 	import { ownerOf } from './cache';
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusOnArrival } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
 	const online = $derived(party.connection === 'online');
@@ -32,10 +32,7 @@
 		ownerOf(party.me);
 		untrack(() => void playlists.load());
 	});
-	// Back from a playlist puts focus on the heading, as the tabs do.
-	afterNavigate((nav) => {
-		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== nav.to?.url.pathname) focusPageHeading();
-	});
+	afterNavigate(focusOnArrival);
 	onMount(() => {
 		// No push channel for your own lists (AR-42): read again when the page shows again.
 		const onVisible = () => document.visibilityState === 'visible' && void playlists.load();

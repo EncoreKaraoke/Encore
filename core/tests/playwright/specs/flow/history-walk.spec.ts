@@ -107,7 +107,7 @@ test('QA-11 End your song (AR-30, AR-34): the confirm and the end add no entry; 
 	const singing = page.locator(SINGING);
 	await expect(singing).toBeVisible();
 	const before = await length(page);
-	await singing.getByRole('button', { name: 'End your song early' }).click();
+	await singing.getByRole('button', { name: 'End song', exact: true }).click();
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toBeVisible();
 	expect(await length(page), 'the confirm is no entry').toBe(before);

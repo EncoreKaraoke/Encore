@@ -86,7 +86,7 @@ test('Flow 06 · song loads → Singing: Key and guide, Restart, End song', asyn
 		await expect(singing).toContainText('Valerie', QUICK);
 		await expect(singing.getByRole('button', { name: en.turn.singing.keyGuide })).toBeVisible(QUICK);
 		await expect(singing.getByRole('button', { name: en.room.playback.restart })).toBeVisible(QUICK);
-		await expect(singing.getByRole('button', { name: 'End your song early' })).toBeVisible(QUICK);
+		await expect(singing.getByRole('button', { name: 'End song', exact: true })).toBeVisible(QUICK);
 	});
 });
 
@@ -149,7 +149,7 @@ test('Flow 06 · Singing: End song early, confirm → the song is ended', async 
 		const dialog = page.getByRole('alertdialog');
 		if (await dialog.count()) await page.keyboard.press('Escape');
 		await forget(page);
-		await page.locator(SINGING).getByRole('button', { name: 'End your song early' }).click(QUICK);
+		await page.locator(SINGING).getByRole('button', { name: 'End song', exact: true }).click(QUICK);
 		await dialog.getByRole('button', { name: 'End my song' }).click(QUICK);
 		await expect.poll(() => sent(page), QUICK).toContainEqual(op('play.end-mine', { turnId }));
 	});

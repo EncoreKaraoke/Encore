@@ -129,7 +129,7 @@ test('flow 08: Sing together → Who with? → invite Sam → Yes → queued as 
 		await jo.goto('/turn');
 		await jo
 			.locator('[data-region="turn-controls"]')
-			.getByRole('button', { name: 'End song' })
+			.getByRole('button', { name: 'End song', exact: true })
 			.click({ timeout: 15_000 });
 		await jo.getByRole('button', { name: 'End my song' }).click();
 		await expect(priya.locator('[data-screen="G-24"]').getByRole('heading', { level: 1 })).toHaveText(

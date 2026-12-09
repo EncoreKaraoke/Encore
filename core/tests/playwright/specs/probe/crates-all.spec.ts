@@ -40,7 +40,8 @@ test.describe('previewed', () => {
 			await page.goto('/');
 			await page.locator('[data-region="crate-tiles"]').getByRole('link', { name: 'See all' }).click();
 			await expect(page).toHaveURL(/\/crates$/);
-			await expect(page.getByRole('heading', { level: 2, name: 'All crates' })).toBeVisible();
+			// #4238: arriving from another page puts focus on the heading, here and on the crate, and Back does too.
+			await expect(page.getByRole('heading', { level: 2, name: 'All crates' })).toBeFocused();
 			await expect(tiles(page)).toHaveCount(2);
 			await expect(tiles(page).first()).toContainText('Belters');
 			await expect(tiles(page).first()).toContainText('3 ready');
@@ -73,9 +74,10 @@ test.describe('previewed', () => {
 			await page.keyboard.press('Enter');
 			// AT-03: a tile pushes the crate; Back is All crates, Back again Discover.
 			await expect(page).toHaveURL(new RegExp(`/crates/${ids.Belters}$`));
-			await expect(page.getByRole('heading', { level: 2, name: 'Belters' })).toBeVisible();
+			await expect(page.getByRole('heading', { level: 2, name: 'Belters' })).toBeFocused();
 			await page.goBack();
 			await expect(page).toHaveURL(/\/crates$/);
+			await expect(page.getByRole('heading', { level: 2, name: 'All crates' })).toBeFocused();
 			await page.getByRole('button', { name: 'Back to Discover' }).click();
 			await expect(page).toHaveURL(/:\d+\/$/);
 		} finally {
