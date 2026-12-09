@@ -64,8 +64,8 @@ than surface membership, so it wins where the two disagree.
 **`src/lib/components/ui/` cannot move or be renamed.** Two independent locks, either one sufficient:
 
 1. `components.json` points the generator at it. Moving it breaks every future `shadcn-svelte add`.
-2. `src/app.css` carries exactly one `@source` glob, and it names this directory. Tailwind emits utilities
-   from that glob and nowhere else — move the directory and every stock class in the vendored tree stops
+2. `src/app.css` carries one `@source` glob per folder, and one of them names this directory. Tailwind emits this
+   tree's utilities from that glob alone — move the directory and every stock class in the vendored tree stops
    being emitted. **This fails silently at the CSS layer**, not loudly at the CLI: the app renders unstyled
    with a green test suite.
 

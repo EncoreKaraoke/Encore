@@ -148,3 +148,16 @@ test('DS-03: no dark: variant anywhere in the stylesheets or the compiled CSS', 
 	for (const sheet of sheets) expect(sheet).not.toMatch(/\bdark:/);
 	expect(await css(APP)).not.toMatch(/dark\\:|prefers-color-scheme: dark/);
 });
+
+// #3607: the words of every file app.css's own `@source` globs reach. `h-tap-min` is written only on route pages
+// (/admin/storage, /admin/workers/[workerId]), so it generates only while src/routes/ is a source.
+test('a utility class written only on a route page generates', async () => {
+	const compiled = await compile(APP, { base: SRC, loadStylesheet: loader((_, text) => text) });
+	const reached = compiled.sources
+		.filter((s) => !s.negated)
+		.flatMap((s) => [...new Bun.Glob(s.pattern).scanSync({ cwd: s.base, absolute: true })]);
+	const out = compiled.build([...new Set(reached.flatMap((f) => words(readFileSync(f, 'utf8'))))]);
+	const word = /(?<![\w-])h-tap-min(?![\w-])/;
+	expect(svelteFiles(join(SRC, 'lib')).filter((f) => word.test(readFileSync(f, 'utf8')))).toEqual([]);
+	expect(out.includes('.h-tap-min {')).toBe(true);
+});
