@@ -278,6 +278,20 @@ test.skipIf(!zipTools)('--base-artifact tv-perf-record reads the last green reco
 	}
 });
 
+test('the run summary carries the memory and latency rows with their change, ahead of the fps table', () => {
+	const now = [perf(60), { ...mem, heapMb: [21.4, 22.5, 23.4] }, { ...lyric, firstLyricMs: 1012 }, dpad];
+	const c = run(report(now), report([perf(60), mem, lyric, dpad])).file('c.md');
+	expect(c).toContain('| T-04 at 6× | 21.4, 22.5, 23.4 | 23.4 (+1.5, worse) | 88.2 (±0) |');
+	expect(c).toContain('| T-04/first-lyric at 6× | 1012 | 1012 (+100, worse) |');
+	expect(c).toContain('| T-07/d-pad at 4× | 12, 14, 11 | 14 (±0) |');
+	expect(c.indexOf('| memory |')).toBeLessThan(c.indexOf('| trace |'));
+	expect(c.indexOf('| latency |')).toBeLessThan(c.indexOf('| trace |'));
+	// A run with neither leg (the PR's tv-perf job) keeps its comment as it was.
+	const plain = run(report([perf(60)])).file('c.md');
+	expect(plain).not.toContain('| memory |');
+	expect(plain).not.toContain('| latency |');
+});
+
 test('the harness and seeded self-tests are left out of the numbers', () => {
 	for (const file of ['harness.perf.ts', 'seeded.perf.ts']) {
 		const self = report([perf(10)]);
