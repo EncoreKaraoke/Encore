@@ -17,6 +17,7 @@
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
 	import { tvEnv, type TvShell } from './env';
+	import { markReady, probe, tvDebug, tvHints, watchSocket } from './debug';
 	import { pauseWhileHidden } from './lifecycle';
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
 	import { provideTvViews } from './views';
@@ -114,6 +115,12 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
+	// #2204: the first real screen's frame, on every load.
+	$effect(() => {
+		if (screen) markReady();
+	});
+	/** Live updates a second (the coalescer's rate); `dbg.uiHz` in the Android shell's debug build. */
+	const uiHz = tvHints().uiHz ?? 4;
 	// #3799: the lazy screens load while the lobby is up (the intro follows it), and a moment after the first paint
 	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
 	$effect(() => {
@@ -284,8 +291,23 @@
 				}
 			: lastClock;
 
+	// #2204: the Android shell's debug build. Its snapshot loads on its own, so the base chunk carries none of it.
+	let undebug: (() => void) | undefined;
+	function startDebug(): void {
+		if (!tvDebug()) return;
+		// shortcut: `data-motion` reaches what reads `motion.reduced` (the cheers, every `motion.ms`), not the TV's CSS
+		// `@media (prefers-reduced-motion)` blocks nor the few direct MediaQuery reads; fold those into the helper if
+		// the shell's A/B needs them.
+		if (tvHints().reduceMotion) document.documentElement.dataset.motion = 'reduce';
+		void import('./extras/debug-snapshot/snapshot').then((m) => {
+			if (!client) return; // unmounted before it came in
+			undebug = m.installDebug(() => ({ screen, nowState: tv?.now?.state ?? null, uiHz }));
+		});
+	}
+
 	onMount(() => {
 		shell = tvEnv().shell;
+		startDebug();
 		held =
 			typeof __ENCORE_TV_FIXTURES__ !== 'undefined' &&
 			__ENCORE_TV_FIXTURES__ &&
@@ -301,11 +323,13 @@
 			store: party,
 			tv: store,
 			// TV-46: this page's own origin, never a configured one.
-			connect: (path) => new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`) as unknown as PartySocket,
-			coalesce: (apply) => createCoalescer(250, apply, { leading: true }),
+			connect: (path) =>
+				watchSocket(new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)) as unknown as PartySocket,
+			coalesce: (apply) => createCoalescer(1000 / uiHz, apply, { leading: true }),
 			screenId: (fresh) => tvScreenId(undefined, fresh),
 			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
 			onOpen: () => {
+				probe.opens++;
 				stopPing = serverClock.start((e) => client?.send(e));
 				if (unsent) send(unsent);
 			},
@@ -334,6 +358,7 @@
 			unwire();
 			stopPing?.();
 			clearTimeout(toneEnd);
+			undebug?.();
 			client?.close();
 			client = undefined;
 		};

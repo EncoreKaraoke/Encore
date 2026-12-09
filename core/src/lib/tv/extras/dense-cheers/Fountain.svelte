@@ -13,6 +13,7 @@
 	import CheerChip from '../../stage/CheerChip.svelte';
 	import { createCheerQueue, type CheerChip as Chip } from '../../stage/cheerQueue';
 	import { clearMs, GATHER_MS, groupKeyframes, groupSize } from './fountain';
+	import { tvHints } from '../../debug';
 
 	let {
 		recent = [],
@@ -46,7 +47,7 @@
 		if (phase === 'late' || !queue.size) return;
 		const now = performance.now();
 		if (now < clearAt) return later(clearAt - now);
-		const n = groupSize(queue.size, inFlight());
+		const n = groupSize(queue.size, inFlight(), tvHints().reactionsCap);
 		// Six in flight: the next leaves when a group lands (its finish pumps).
 		if (!n) return;
 		const g: Group = { id: ++seq, chips: [], slot: 'flourish', end: () => (groups = groups.filter((x) => x !== g)) };
