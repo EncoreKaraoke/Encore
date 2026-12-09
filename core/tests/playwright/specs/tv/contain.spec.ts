@@ -110,7 +110,8 @@ for (const screen of TV_SCREENS)
 			const sep = screen.path.includes('?') ? '&' : '?';
 			const { tv } = await room.open(at, { guest: '/', host: '/', tv: `${screen.path}${sep}at=${at}` });
 			await room.load(at, state.state, { host: c.host, ...state.overrides });
-			await setTvScale(tv.page, c.scale);			const { found, failures } = await containment(tv.page);
+			await setTvScale(tv.page, c.scale);
+			const { found, failures } = await containment(tv.page);
 			test.info().annotations.push({ type: 'regions', description: found.join(', ') || 'none' });
 			expect.soft(failures, 'TV-55 contain').toEqual([]);
 			expect.soft(await paintGuards(tv.page), 'TV-75/TV-76 paint guards').toEqual([]);
