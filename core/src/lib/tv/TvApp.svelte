@@ -236,7 +236,9 @@
 	// band. Raw, read only while one goes; kept only while motion is allowed.
 	let settled = $state.raw<{ tv: TvSnapshot | null; band: string | undefined }>({ tv: null, band: undefined });
 	$effect.pre(() => {
-		if (tv && !reduced.current && !leaving) settled = { tv: $state.snapshot(tv) as TvSnapshot, band: band?.kind };
+		// The store's copy of the last write (`held`), not one made here: a deep copy per update was ~5 ms at 6x (#4222).
+		const held = store.held;
+		if (held && !reduced.current && !leaving) settled = { tv: held, band: band?.kind };
 	});
 	$effect(() => {
 		const to = screen;

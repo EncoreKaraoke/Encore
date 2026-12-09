@@ -45,11 +45,21 @@ export class TvStore {
 	/** Null only until the first snapshot, when the page load had none (prerender). */
 	tv = $state<TvSnapshot | null>(null);
 	readonly views = new TvViews(() => this.tv);
+	/** `tv` as the last write left it, as a copy no later write changes: the scene that powers down keeps the moment it
+	 *  had (TvApp, #3857). Shallow, made once per write: every write replaces a top-level part whole, and `room.patch`
+	 *  replaces `room.settings` inside `room`, so `room` is copied too. Nothing it shares with `tv` changes after it.
+	 *  A deep `$state.snapshot` per update in TvApp cost ~5 ms at 6x with the cheer feed on (#4222). */
+	held = $state.raw<TvSnapshot | null>(null);
 	#epoch: string | null = null;
 	#rev = -1;
 
 	constructor(first: TvFirstPaint | null) {
 		if (first) this.snapshot(first.tv, first.epoch, first.rev);
+	}
+
+	#hold(): void {
+		const tv = this.tv;
+		this.held = tv && { ...tv, room: { ...tv.room } };
 	}
 
 	/** A newer moment (another epoch, or a later rev) replaces the screen. The same moment is written field by field:
@@ -60,6 +70,7 @@ export class TvStore {
 		else patch(this.tv, s, true);
 		this.#epoch = epoch;
 		this.#rev = Math.max(this.#rev, rev);
+		this.#hold();
 		probe.uiUpdates++;
 	}
 
@@ -67,6 +78,7 @@ export class TvStore {
 	delta(d: Delta): void {
 		if (!this.tv) return;
 		applyTvDelta(this.tv, d);
+		this.#hold();
 		probe.uiUpdates++;
 	}
 }
