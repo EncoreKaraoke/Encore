@@ -2,7 +2,15 @@
 // at a time with "+n more", keeps skip and pause for the band, and picks the one band by its precedence.
 import { expect, test } from 'bun:test';
 import { nextExpiryIn } from '$lib/tv/stage/notices';
-import { bandAt, holdFailed, noticeAt, noticeSlot, noticeViews, type FailHold } from '$lib/tv/notices/queue';
+import {
+	bandAt,
+	holdFailed,
+	noticeAt,
+	noticeSlot,
+	noticeViews,
+	pausedOnStage,
+	type FailHold
+} from '$lib/tv/notices/queue';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import type { TvNotice } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
@@ -82,6 +90,20 @@ test('T-06: one band; Paused holds over everything; a newer timed band replaces 
 	expect(bandAt({ screen: 'T-02', now: T0 + 5_000, notices: [skip] })).toBeNull();
 	for (const s of ['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16'] as const)
 		expect(bandAt({ screen: s, now: T0, notices: [skip], pausedBy: sam })).toBeNull();
+});
+
+test("#5231: a song held for a failure's notice reads `paused` but is no pause, so Couldn't play shows", () => {
+	const fail = n('f', 5_000, 'fail.tv', 1_000);
+	const held = { state: 'paused', heldUntil: new Date(T0 + 7_000).toISOString() } as const;
+	expect(pausedOnStage(held)).toBe(false);
+	expect(pausedOnStage({ state: 'paused' })).toBe(true);
+	expect(pausedOnStage({ state: 'playing' })).toBe(false);
+	expect(pausedOnStage(null)).toBe(false);
+	expect(bandAt({ screen: 'T-03', now: T0, notices: [fail], paused: pausedOnStage(held) })?.kind).toBe('failed');
+	// A real pause (no hold) still holds over the notice, named or not (#4949).
+	expect(bandAt({ screen: 'T-03', now: T0, notices: [fail], paused: pausedOnStage({ state: 'paused' }) })).toEqual({
+		kind: 'paused'
+	});
 });
 
 test("R4C-12: no couldn't-play band while T-05's own failure is up; it shows on the screen after", () => {

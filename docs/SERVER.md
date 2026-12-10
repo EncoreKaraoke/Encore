@@ -191,6 +191,11 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   singing" card silent for up to ~2 s:** only the TV that raised the notice sends `resume`, so the returning one waits
   out the fallback, by design. Each timer is keyed by a hold NUMBER, not the entry: Try again lets one entry be held
   twice inside one fallback window, and the first timer must not start the second hold early.
+- **A hold is not a pause on the wire (#5231).** While the song is held, `now.state` reads `paused` (it isn't playing),
+  and `now.heldUntil` carries the hold's end (`playback.heldUntilMs`, `nowOf`); `now.pausedBy` is absent, since
+  nobody sent it. The TV reads `heldUntil` to show the failure's Couldn't play over its scene, not Paused (FRONTEND.md
+  "T-06 Notice band"). A person's play, pause, skip or restart ends the hold, so a pause during it drops `heldUntil`
+  and carries its `pausedBy` as any pause does.
 - **The singer's way back from a `picking` turn is owner-only.** `turn.retry` ("Try again") is one of the owner ops in
   `on-deck-ops.ts`, with no `-any` capability: another singer, the TV and a socket with no session are refused. It
   sets the turn `queued` and moves nothing, so the turn plays straight after the current song, ahead of whoever is On
@@ -920,7 +925,8 @@ queue and playback state was actually lost.
 
   A pause also records who sent it (`playback.pausedBy`, never persisted), and `now.pausedBy` carries it while the
   song stays paused, so the TV's Paused band (T-06) and the phone's "Paused by {a}" (G-24) name them. Playing again,
-  a restart and every song change clear it; a pause no person sent names nobody.
+  a restart and every song change clear it; a pause no person sent names nobody. A failure's notice hold also reads
+  `paused` but is no pause: it carries `now.heldUntil` instead, and T-06 shows its notice (#5231, D-11 above).
   - **Shortcuts:** the night log keeps the skip after an Undo; and the old phone's TV `background` command has no
     op and is dropped. Before the party starts (D-39) every playback op is refused `starting` (`playback-cmd.ts`).
 

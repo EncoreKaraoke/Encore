@@ -1,7 +1,7 @@
 // ENC-TVF-009 (SHARED §6, TVS-16/17, T-06 §1): the TV's room-action notices and its one band, as pure rules. The
 // server holds the notices (D-21), so a reload inside a notice's 5 s shows it again; the TV only hides each at its own
 // `expiresAt`. Skip and pause are bands, never notices (R23). Screens read these; none of them keeps its own queue.
-import type { TvNotice, TvSnapshot } from '$lib/contract';
+import type { Now, TvNotice, TvSnapshot } from '$lib/contract';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import { personOf } from '../person';
 import type { TvScreenId } from '../screen-of';
@@ -49,12 +49,17 @@ export interface Band {
 	by?: PersonView;
 }
 
+/** Whether T-06 reads the song on stage as paused: `now.state` is `paused` and it isn't held for a failure's notice
+ *  (`now.heldUntil`, D-11). A hold reads `paused` too, but T-06 shows its Couldn't play, not Paused (#5231). */
+export const pausedOnStage = (now: Pick<Now, 'state' | 'heldUntil'> | null | undefined): boolean =>
+	now?.state === 'paused' && !now.heldUntil;
+
 /** T-06's inputs that aren't notices: the sticky pause (`now.pausedBy`), and the local Connected again band with its window. */
 export interface BandInput {
 	screen: TvScreenId;
 	now: number;
 	notices: readonly TvNoticeView[];
-	/** The song is paused (`now.state`), whether or not anyone is named for it (#4949). */
+	/** The song is paused (`pausedOnStage`), whether or not anyone is named for it (#4949). */
 	paused?: boolean;
 	pausedBy?: PersonView | null;
 	back?: { at: number; until: number };
