@@ -229,3 +229,13 @@ test('AR-36: ord and plural', () => {
 	expect(t.join.name.here(8, 'Theo')).toBe(`8 people here${SEP}Theo is singing`);
 	expect(t.nowbar.you3rd(3, 10)).toBe(`You're 3rd${SEP}10 min`);
 });
+
+test('#4565: a song with no artist leaves no dangling comma or dot', () => {
+	expect(t.song.add.label('Africa', 'Toto')).toBe('Add Africa, Toto');
+	expect(t.song.add.label('Africa', '')).toBe('Add Africa');
+	expect(t.song.add.mineLabel('Africa', '')).toBe('Africa is in your songs');
+	expect(t.song.sheetLabel('Africa', '')).toBe('Africa');
+	expect(admin.admin.banned.banLabel('Africa', '')).toBe('Ban Africa');
+	expect(t.surprise.meta('', 1982)).toBe('1982');
+	expect(t.drawer.byline('Priya', '')).toBe('Priya');
+});

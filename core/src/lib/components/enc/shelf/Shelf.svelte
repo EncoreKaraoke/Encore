@@ -97,7 +97,22 @@
 			</div>
 		{/if}
 		{@render panel?.()}
-		<ul class="rail" role="list" data-layout={layout} bind:this={list}>
+		<!-- Keyboard focus alone leaves a card the rail half shows where it is (#4565): bring the whole card in, to its
+		  own snap point, since the snap pulls a "nearest" scroll back. Not on a tap, so the rail never moves under a
+		  finger. -->
+		<ul
+			class="rail"
+			role="list"
+			data-layout={layout}
+			bind:this={list}
+			onfocusin={(e) => {
+				const li = (e.target as Element).closest('li');
+				if (!li || !list || !(e.target as Element).matches(':focus-visible')) return;
+				const r = li.getBoundingClientRect();
+				const box = list.getBoundingClientRect();
+				if (r.left < box.left || r.right > box.right) li.scrollIntoView({ block: 'nearest', inline: 'start' });
+			}}
+		>
 			{#each items as item, i (`${item.song.id}:${i}`)}
 				<li hidden={!shown[i]} data-dup={item.dup || undefined}>{@render card(item.song)}</li>
 			{/each}

@@ -167,6 +167,10 @@ test('C6: ⋯ opens the menu inline under its row; each context offers its own i
 		'Remove Priya from the room…'
 	]);
 	await expect(menu.getByRole('menuitem', { name: 'Play next' })).toBeDisabled();
+	// #4565: focus skips the danger Remove for the first safe item (the person one asks first), so Enter, Enter
+	// never removes the turn.
+	await expect(menu.getByRole('menuitem', { name: 'Remove Priya from the room…' })).toBeFocused();
+	await page.keyboard.press('ArrowUp');
 	await expect(menu.getByRole('menuitem', { name: 'Remove from the line' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
