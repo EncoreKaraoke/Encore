@@ -49,22 +49,23 @@
 			fitCol(c, { items: [k, h, s], dropOrder: drop });
 			afterReads(() => {
 				if (!c.parentElement) return;
-				const pill = k.firstElementChild instanceof HTMLElement ? k.firstElementChild : null;
-				if (pill) pill.style.maxInlineSize = '';
+				delete k.dataset.capped;
+				const pill = k.firstElementChild;
 				const shown = h.getBoundingClientRect().bottom;
 				const lines = [...(h.querySelector('bdi')?.getClientRects() ?? [])].filter((r) => r.top < shown);
 				fitCorner(c.parentElement, [...lines, ...(pill ? [pill] : [])], { keepCode: true });
-				// #4898: a duet's chip still under the plate is capped, centred, to the room the plate leaves; its names
-				// then cut evenly with "…" (#4445).
+				// #4898: a duet's chip still under the plate leaves the centre: it takes the row from the column's start
+				// to the plate and ends just before it; only past that do its names cut evenly with "…" (#4445).
 				const plate = c.parentElement.querySelector('[data-corner-qr]');
 				if (!pill || !plate) return;
 				const p = plate.getBoundingClientRect();
 				const r = pill.getBoundingClientRect();
 				if (r.left >= p.right || r.right <= p.left || r.top >= p.bottom || r.bottom <= p.top) return;
 				const box = c.getBoundingClientRect();
-				const mid = box.left + box.width / 2;
-				const room = Math.max(p.left - mid, mid - p.right) - parseFloat(getComputedStyle(c).rowGap || '0');
-				pill.style.maxInlineSize = `${Math.max(0, 2 * room)}px`;
+				const gap = parseFloat(getComputedStyle(c).rowGap) || 0;
+				const room = getComputedStyle(c).direction === 'rtl' ? box.right - p.right : p.left - box.left;
+				k.style.setProperty('--chip-room', `${Math.max(0, room - gap)}px`);
+				k.dataset.capped = '';
 			});
 		});
 		return () => fit?.stop();
@@ -133,6 +134,15 @@
 	/* Nothing squeezes: a column that is too tall folds its footer, then its song line (fitCol). */
 	.col > :global(*) {
 		flex-shrink: 0;
+	}
+	/* #4898: set by the fit pass for a chip under the plate; the room runs from the column's start to the plate. */
+	.chip:global([data-capped]) {
+		align-self: flex-start;
+		inline-size: var(--chip-room);
+		text-align: end;
+	}
+	.chip:global([data-capped]) > :global(*) {
+		max-inline-size: 100%;
 	}
 	.hero {
 		margin: 0;
