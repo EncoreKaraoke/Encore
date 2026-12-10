@@ -526,9 +526,11 @@
 		max-width: 100%;
 		margin-top: var(--enc-space-3xs);
 	}
+	/* Half a one-line tag's height, so one line is the same pill and a wrapped tag a rounded box, not a blob. */
 	.tag > :global(.tag) {
 		max-width: 100%;
 		white-space: normal;
+		border-radius: calc(max(0.5lh, var(--enc-size-icon-xs) / 2) + var(--enc-space-3xs));
 	}
 	/* 320 (R4A-09): the art drops so the title keeps its width. */
 	@media (width <= 22.5em) {
