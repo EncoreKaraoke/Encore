@@ -171,6 +171,22 @@ export function endLostSeats(app: EncoreApp, roomId: string, name: string): void
 	}
 }
 
+/** #5377: a `gone` seat's phone that comes back (its socket, or a request with its cookie) takes a place again only
+ *  while one is free. Two gone seats back after a join filled the gaps would put the room over its cap (D-18), so a
+ *  seat that no longer fits has its session ended here, and its phone joins again (G-01/G-03). False when it ended.
+ *  A member (here, or away in its grace) always fits; a seat from before End the night's close is left to Join
+ *  again (#4740), as in {@link endLostSeats}. */
+export function seatFits(app: EncoreApp, singer: { id: string; roomId: string; joinedAt: number }): boolean {
+	const cap = phoneCap(app);
+	if (cap <= 0) return true;
+	const closed = app.nights.closedAt(singer.roomId);
+	if (closed !== null && singer.joinedAt < closed) return true;
+	const { here, away } = roomMembership(app, singer.roomId);
+	if (here.length + away.length < cap || [...here, ...away].some((s) => s.id === singer.id)) return true;
+	app.singers.endSession(singer.id);
+	return false;
+}
+
 /**
  * The person's earlier nights in this room whose queued turns a proven return takes over (docs/SERVER.md#kept-people).
  * Empty while one of them is singing: the room is watching that turn, so the join waits for it as before. Only the
