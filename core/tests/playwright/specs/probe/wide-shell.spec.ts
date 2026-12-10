@@ -70,6 +70,12 @@ test.describe('previewed', () => {
 		expect(pill.x + pill.width).toBeCloseTo(1280, 0);
 		expect(pill.y + pill.height).toBeCloseTo(800, 0);
 		await expect(page.locator(`${BAR} .handle`)).toBeHidden();
+		// G-19 §6 (#4963): the rail comes before the strip in DOM order, so the keyboard reaches it first.
+		const railFirst = await page.evaluate(
+			([n, p]) => !!(document.querySelector(n)!.compareDocumentPosition(document.querySelector(p)!) & 4),
+			[NAV, PILL]
+		);
+		expect(railFirst).toBe(true);
 		// The page makes room for the rail: nothing of it under the rail.
 		const main = (await page.locator('.page').first().boundingBox())!;
 		const pad = await page

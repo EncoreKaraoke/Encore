@@ -83,6 +83,8 @@ const SHOWS: [id: string, state: string][] = [
 	['T-10', 'belters'],
 	['T-05', 'getting ready'],
 	['T-03', 'last song'],
+	// The notice band: the paused band (T-06), now T-03's last call is gone (#4857).
+	['T-04', 'paused'],
 	['T-11', 'so far']
 ];
 test('every region in the list is found on some screen', async ({ room }) => {

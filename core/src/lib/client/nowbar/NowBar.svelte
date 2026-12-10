@@ -44,7 +44,8 @@
 	const tabs = $derived(pill?.me.kind !== 'singing' || started);
 	// G-19 §6 (#4963): wide, the rail is first in DOM order, so the keyboard reaches it before the strip; it's fixed
 	// there, and the strip keeps its place by `order`.
-	const railFirst = $derived(dock && layout.size === 'wide');
+	// The tab bar is a rail only in the layout's dock (TabBar's wide rule); a gallery's bar keeps it under the pill.
+	const railFirst = $derived(dock && layout.size === 'wide' && !!bar?.closest('[data-region="nowbar"]'));
 
 	const FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 	const isField = (el: EventTarget | null) =>
