@@ -289,6 +289,17 @@ test("#4641: someone else's Pause or Restart in the intro keeps the singer's Sta
 		expect(hosted.playback.run({ op: 'play.resume' }, hosted.as('bo'))).toMatchObject({ ok: true });
 		expect(hosted.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_001_000 });
 
+		// A Restart in the intro once no phone shows Start any more plays the song at once, so it says so.
+		const phones = ['theo'];
+		const gone = room({ start: phones });
+		handlePlayerCommand({ cmd: 'play' }, gone.as('jo'));
+		phones.length = 0;
+		expect(gone.playback.run({ op: 'play.restart' }, gone.as('jo'))).toEqual({
+			ok: true,
+			notice: { key: 'notice.restart', turnId: 'theo' }
+		});
+		expect(gone.state.playback).toMatchObject({ isPlaying: true, introUntil: null, positionSec: 0 });
+
 		// The singer's own Resume after a pause in the intro is their Start, a joined partner's too.
 		const own = room({ start: ['theo'] });
 		handlePlayerCommand({ cmd: 'play' }, own.as('jo'));
