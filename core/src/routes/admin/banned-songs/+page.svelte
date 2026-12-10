@@ -130,6 +130,7 @@
 
 	// What the phone says: each change is the whole list, PUT; the reset is its own endpoint.
 	let typed = $state('');
+	let lineField = $state<HTMLInputElement>();
 	async function putLines(lines: string[]): Promise<boolean> {
 		const res = await call<{ phrases: string[] }>('/api/admin/shame-phrases', {
 			method: 'PUT',
@@ -152,6 +153,8 @@
 		if (!next) return;
 		if (!(await putLines(next))) return;
 		typed = '';
+		// §6: focus goes back to the field for the next line.
+		lineField?.focus();
 		toast.info(b.lines.toast.added, { durationMs: 4000 });
 	}
 	async function removeLine(line: string) {
@@ -252,6 +255,7 @@
 				<label class="vh" for="newline">{b.lines.label}</label>
 				<input
 					id="newline"
+					bind:this={lineField}
 					class="inp"
 					bind:value={typed}
 					maxlength={SHAME_PHRASE_MAX}

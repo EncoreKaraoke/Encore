@@ -22,6 +22,12 @@ test('A-08-AT-03: with Stage GPU offline, Kitchen laptop is the last online work
 	expect(lastOnlineFor(off, 'kitchen-laptop', 'stems')).toBe(false);
 });
 
+test("a worker with a problem (its model missing) doesn't take the job, as the prototype's takes() reads it", () => {
+	const { workers } = adminFixture([], NOW);
+	const stuck: Worker[] = workers.map((w) => (w.id === 'kitchen-laptop' ? w : { ...w, status: 'problem' }));
+	expect(lastOnlineFor(stuck, 'kitchen-laptop', 'stems')).toBe(true);
+});
+
 test('an unknown worker is never the last', () => {
 	expect(lastOnlineFor(adminFixture([], NOW).workers, 'nope', 'fetch')).toBe(false);
 });

@@ -15,5 +15,5 @@ export const GET: RequestHandler = async ({ cookies, request, url }) => {
 	const headers = { 'cache-control': 'no-store' };
 	if (!key) return json({ ok: true, data: { fixed: true } }, { headers });
 	const base = `${joinOrigin(request, url)}/admin#k=`;
-	return json({ ok: true, data: { link: `${base}${key}`, masked: `${base}••••••••` } }, { headers });
+	return json({ ok: true, data: { link: `${base}${key}`, masked: `${base}ADMIN-KEY-••••` } }, { headers });
 };

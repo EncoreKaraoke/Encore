@@ -19,10 +19,10 @@ const REFUSAL: Record<string, string> = {
 	'bad-lines': 'up to 400 lines, each up to 300 characters'
 };
 
-function refusalOf(reply: { detail?: { reason?: unknown; message?: unknown } }, fallback: string): string {
+/** The sentence for a refusal's reason, else `fallback`: never the server's `message` (ADM-SH-20). */
+function refusalOf(reply: { detail?: { reason?: unknown } }, fallback: string): string {
 	const reason = reply.detail?.reason;
-	const said = typeof reason === 'string' ? REFUSAL[reason] : undefined;
-	return said ?? (typeof reply.detail?.message === 'string' ? reply.detail.message : fallback);
+	return (typeof reason === 'string' ? REFUSAL[reason] : undefined) ?? fallback;
 }
 
 const lyricsUrl = (mediaId: string) => `/api/admin/library/${encodeURIComponent(mediaId)}/lyrics`;

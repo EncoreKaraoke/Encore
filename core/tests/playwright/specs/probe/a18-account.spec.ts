@@ -251,6 +251,9 @@ test('A-18-AT-10: at 320 × 640, 130 %, the first action row is in view; an unkn
 	await expect(
 		admin.locator('[data-region="admin-page"]').getByRole('link', { name: t.admin.accounts.title, exact: true })
 	).toHaveAttribute('href', '/admin/accounts');
+	// #4868: and a Back to Accounts button under it, as A-08's unknown worker has.
+	await expect(admin.getByRole('link', { name: a.backTo, exact: true })).toHaveAttribute('href', '/admin/accounts');
+	await shot(admin, 'a18-gone-320-130');
 });
 
 test('A-18 gate: signed out it sends you to sign in', async ({ world, browser }) => {

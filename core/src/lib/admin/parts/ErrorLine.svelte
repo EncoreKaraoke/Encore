@@ -44,6 +44,8 @@
 		font-family: var(--enc-font-family-mono);
 		font-size: var(--enc-font-size-phone-min);
 		color: var(--enc-color-status-error-fg);
+		/* A trace keeps its own lines (§11). */
+		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
 	code.whole {
