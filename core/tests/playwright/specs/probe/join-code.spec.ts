@@ -134,13 +134,17 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		const back = page.locator('[data-screen="G-02"]').getByRole('button', { name: en.join.code.back });
+		const shots = process.env.G02_SHOTS;
 		await openJoin(page);
 		await expect(back).toHaveCount(0);
+		if (shots) await page.screenshot({ path: `${shots}/g02-cold-390.png` });
 		// G-01 held at Still looking (D-32), then its main way on.
 		const g01 = `/join/${encodeURIComponent(world.code)}?state=join-slow`;
 		await page.goto(g01);
 		await page.getByRole('button', { name: en.join.finding.typeCode }).click();
 		await expect(page).toHaveURL(/\/join$/);
+		await expect(back).toBeVisible();
+		if (shots) await page.screenshot({ path: `${shots}/g02-pushed-390.png` });
 		await back.click();
 		await expect(page).toHaveURL(new RegExp(`/join/${world.code}\\?state=join-slow$`));
 		// A reload of G-02 at the app's own entry after it keeps Back; the tab's first entry never gets one.
@@ -172,9 +176,13 @@ test.describe('previewed', () => {
 			await page.waitForTimeout(500);
 			await page.screenshot({ path: `${shots}/g04-rest-390.png` });
 		}
-		await cta.click();
+		// Playwright counts aria-disabled as disabled, so the tap is forced: a finger isn't stopped.
+		await cta.click({ force: true });
 		await expect(page.locator('[data-sonner-toast]', { hasText: l.needBoth })).toBeVisible();
-		if (shots) await page.screenshot({ path: `${shots}/g04-tapped-390.png` });
+		if (shots) {
+			await page.waitForTimeout(500);
+			await page.screenshot({ path: `${shots}/g04-tapped-390.png` });
+		}
 		await page.context().close();
 	});
 });
