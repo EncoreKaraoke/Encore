@@ -104,6 +104,7 @@
 					</li>
 				{/each}
 			</ul>
+			{#if featured && featured.readyCount < MIN_READY}<p class="note" data-thin>{f.thin(featured.name)}</p>{/if}
 			{#if offline}<p class="note" id={offlineId}>{t.state.offlineLine}</p>{/if}
 		{/if}
 	</Loading>

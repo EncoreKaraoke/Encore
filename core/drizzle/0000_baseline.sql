@@ -443,6 +443,7 @@ CREATE TABLE `rooms` (
 	`phase_mode` text DEFAULT 'auto' NOT NULL,
 	`last_call` integer DEFAULT false NOT NULL,
 	`phase_since` integer,
+	`phase_held` text,
 	`featured_crate_id` text,
 	`featured_by` text,
 	`featured_at` integer,

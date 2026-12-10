@@ -131,9 +131,16 @@ test("#2795: a couldn't-play that lands on T-05 waits, then shows its whole 5 s 
 	expect(bandAt({ screen: 'T-02', now: left + 5_000, notices: [fail], failed: h.window })).toBeNull();
 	// Back on T-05 with the same notice still live: it is not held a second time.
 	expect(holdFailed(h, 'T-05', [fail], T0 + 4_500, 5_000).pending).toBeUndefined();
-	// Off T-05, nothing held: the hold is left as it was (a fail.tv on any other screen shows by its own `expiresAt`).
+	// Off T-05, nothing held: a live fail.tv shows by its own `expiresAt`, and is marked shown; with none, the hold is
+	// left as it was.
 	const idle: FailHold = { done: [] };
-	expect(holdFailed(idle, 'T-02', [fail], T0, 5_000)).toBe(idle);
+	expect(holdFailed(idle, 'T-02', [], T0, 5_000)).toBe(idle);
+	// #5358: shown on T-02, then the singer's next pick brings T-05 back inside its 5 s: it is not held for later.
+	const seen = holdFailed(idle, 'T-02', [fail], T0, 5_000);
+	expect(seen.done).toEqual(['f']);
+	const back = holdFailed(seen, 'T-05', [fail], T0 + 2_000, 5_000);
+	expect(back.pending).toBeUndefined();
+	expect(holdFailed(back, 'T-03', [fail], T0 + 120_000, 5_000).window).toBeUndefined();
 });
 
 test('a band with no one to name says its sentence whole, with no gap where the chip would be', () => {

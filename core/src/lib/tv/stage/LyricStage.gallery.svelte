@@ -211,7 +211,16 @@
 		{ name: 'paused', props: { ...base, now: now({ state: 'paused', pausedBy: sam }) } },
 		{ name: 'instrumental', props: { ...base, now: now({ state: 'instrumental' }), current: 2, instrumentalSec: 14 } },
 		{ name: 'no-lyrics', props: { ...base, now: now({ lyricsUrl: null }), lines: null } },
-		{ name: 'slow-network', props: { ...base, slow: true } },
+		// A duet next: the widest Up next beside the chip (#5376).
+		{
+			name: 'slow-network',
+			props: {
+				...base,
+				slow: true,
+				nextUp: { ...next, partner: priya },
+				onScreen: { ...ON_SCREEN_DEFAULT, next: 'always' }
+			}
+		},
 		{ name: 'reconnecting', props: { ...base, reconnecting: true } },
 		{ name: 'room-notice', props: { ...base, notices: [notice] } },
 		{ name: 'room-notice-ends', props: { ...base, notices: [ending] } },

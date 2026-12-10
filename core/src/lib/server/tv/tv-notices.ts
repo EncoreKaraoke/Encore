@@ -25,6 +25,10 @@ export function createTvNotices(now: () => number) {
 			};
 			held = [notice, ...live()];
 		},
+		/** An action taken back (a skip's Undo): its notice leaves at once. Only the last skip can be undone. */
+		drop(key: TvNotice['key']): void {
+			held = live().filter((n) => n.key !== key);
+		},
 		/** Newest first, the expired left out. */
 		live
 	};

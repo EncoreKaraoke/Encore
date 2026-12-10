@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'bun';
-import type { QueueEntry } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type QueueEntry } from '$lib/contract';
 import type { SocketData } from '$lib/server/ws/socket-data';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
@@ -21,6 +21,43 @@ afterAll(() => {
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore.data;
 	rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('#5378: boot starts the ready turn a T-09/T-10 card held, the card lost with memory', async () => {
+	const app = getApp();
+	app.rooms.start(app.activeRoomId, app.now());
+	app.mediaById.set('m2', {
+		id: 'm2',
+		source: 'youtube',
+		sourceRef: 'x',
+		title: 'Next',
+		durationSec: 120,
+		stemStatus: 'ready',
+		lyricsStatus: 'ready',
+		instrumentalRef: 'derived/stems/m2-instrumental.flac',
+		songProfile: EMPTY_SONG_PROFILE
+	});
+	const turn: QueueEntry = { id: 'e2', mediaId: 'm2', singerId: 's2', status: 'queued', rotationSeq: 0, addedAt: 1 };
+	// What hydrate reads back from a room saved in the card's gap: song 1 gone, the stage idle, turn 2 ready.
+	app.state.hydrate([turn], {
+		currentEntryId: null,
+		positionSec: 0,
+		isPlaying: false,
+		keyShift: 0,
+		background: null,
+		guideLevel: null
+	});
+	try {
+		const room = createRoomChannel(app, createTvChannel(app));
+		room.bind({} as Server<SocketData>);
+		await Bun.sleep(20);
+		expect(app.state.playback.currentEntryId).toBe('e2');
+	} finally {
+		app.state.hydrate([], null);
+		app.state.setPlayback({ currentEntryId: null, isPlaying: false, startedAt: null, startedId: null });
+		app.rooms.clearStarted(app.activeRoomId);
+		app.mediaById.delete('m2');
+	}
 });
 
 test('boot resumes an intro a restart cut short: the song plays with no event after boot', async () => {

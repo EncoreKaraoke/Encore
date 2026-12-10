@@ -186,6 +186,27 @@ describe('the prompt', () => {
 		expect(phases.tick().switched).toBe('peak');
 	});
 
+	test('#5360: a pick held for the song outlives a core restart and lands as the song ends, naming its picker', () => {
+		const { w, phases } = world();
+		w.song = { endsAt: T0 + 120_000 };
+		phases.pick('late', { singerId: 'maya' });
+		// Core restarts mid-song: a fresh phases reads the store.
+		const again = createPhases({
+			now: () => w.now,
+			localMinutes: () => w.minutes,
+			stage: () => (w.song ? { on: true, endsAt: w.song.endsAt } : { on: false, endsAt: w.now }),
+			host: () => w.host,
+			load: () => w.stored,
+			save: (patch) => void (w.stored = { ...w.stored, ...patch })
+		});
+		expect(again.view().pending?.to).toBe('late');
+		expect(again.heldBy()).toEqual({ singerId: 'maya' });
+		w.song = null;
+		expect(again.songEnded().switched).toBe('late');
+		expect(w.stored.held).toBeNull();
+		expect(again.heldBy()).toBeNull();
+	});
+
 	test("#5086: a pick held for the song stays its picker's when the host changes", () => {
 		const { w, phases } = world();
 		w.song = { endsAt: T0 + 120_000 };

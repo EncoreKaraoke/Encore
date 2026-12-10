@@ -239,6 +239,12 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const { page, titles } = await roadTrip(world, 'Flo');
+		// The tap's reason is a chunk loaded on the tap: offline it comes from the service worker, so the page waits to be
+		// under it first, as my-playlists' P3 test does (a tap before that toasted nothing, the flake).
+		await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+		await page.reload();
+		await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker?.controller), { timeout: 10_000 }).toBe(true);
+		await expect(page.locator(ROWS)).toHaveCount(4);
 		const puts: string[] = [];
 		page.on('request', (r) => {
 			if (r.method() === 'PUT' && r.url().includes('/items')) puts.push(r.headers()['idempotency-key'] ?? '');

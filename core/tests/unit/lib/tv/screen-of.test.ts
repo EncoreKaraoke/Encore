@@ -82,6 +82,17 @@ test('#5263: OK pressed and the sound works, T-07 leaves before the server clear
 	expect(screenOf({ ...flagged, room: { ...flagged.room, started: false } }, ok)).toBe('T-01');
 	const singing = tv('theo');
 	expect(screenOf({ ...singing, scene: 'tap-for-sound' }, { offlineMs: 1000, audio: 'ok' })).toBe('T-04');
+	// #5352: a song still in its intro goes to T-03's count, never to the stage that would play it.
+	const intro = { ...singing, scene: 'tap-for-sound' as const, now: { ...singing.now!, state: 'intro' as const } };
+	expect(screenOf(intro, ok)).toBe('T-03');
+});
+
+test('#5361 (3): a paused song keeps its stage offline, as a playing one does; between songs T-16 shows', () => {
+	const off = { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' as const };
+	const singing = tv('theo');
+	const paused = { ...singing, now: { ...singing.now!, state: 'paused' as const } };
+	expect(screenOf(paused, off)).toBe(SCENES[singing.scene]);
+	expect(screenOf({ ...paused, now: { ...paused.now, state: 'intro' as const } }, off)).toBe('T-16');
 });
 
 test('#5361 nit 11: a browser TV reloaded on the finale shows the reel, not Tap for sound; it plays none', () => {

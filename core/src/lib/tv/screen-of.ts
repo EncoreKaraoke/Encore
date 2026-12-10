@@ -51,7 +51,9 @@ export function quietToReload(tv: TvSnapshot, screen: TvScreenId, shell: TvShell
 export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	// Mid-song the room's TV keeps its stage up (its own "Reconnecting..." tag), and T-16 waits for its song to end
 	// there (#4952). A copy plays no sound of its own, so it shows T-16 after the 3 s (#4954 ruling 1).
-	const singing = tv.now?.state === 'playing' && !local.ended && tv.screen.role === 'main' && !tv.screen.copy;
+	// A paused song is still mid-song (T-04 §5, #5361).
+	const onStage = tv.now?.state === 'playing' || tv.now?.state === 'paused' || tv.now?.state === 'instrumental';
+	const singing = onStage && !local.ended && tv.screen.role === 'main' && !tv.screen.copy;
 	if (local.offlineMs > OFFLINE_SCREEN_MS && !singing) return 'T-16';
 	if (tv.screen.status !== 'ok') return 'T-15';
 	// The finale plays no sound, so a TV reloaded on it shows the reel, not Tap for sound (#5361 nit 11).
@@ -59,8 +61,17 @@ export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	if (tv.screen.role === 'board') return 'T-13';
 	if (tv.screen.role === 'words') return 'T-14';
 	// T-07 leaves on the press (DL-TV-21, #5263): with this page's sound working, the server's blocked flag is old news,
-	// so the TV shows the stage or the room until the next snapshot brings the scene under it.
+	// so the TV shows the intro, the stage or the room until the next snapshot brings the scene under it. A song still
+	// in its intro is T-03's, never the stage's (#5352).
+	// shortcut: T-05, T-09 and T-10 come one round trip later (their payload rides only with their scene); the server
+	// would send the scene under T-07 to show them at once.
 	if (tv.scene === 'tap-for-sound' && local.audio === 'ok')
-		return tv.now ? 'T-04' : tv.room.started && tv.here.count > 0 ? 'T-02' : 'T-01';
+		return tv.now
+			? tv.now.state === 'intro'
+				? 'T-03'
+				: 'T-04'
+			: tv.room.started && tv.here.count > 0
+				? 'T-02'
+				: 'T-01';
 	return BY_SCENE[tv.scene];
 }

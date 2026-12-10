@@ -348,6 +348,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const { detail } = result as { detail?: Record<string, string> };
 			return void send(ws, { t: 'reject', opId, code: result.code, ...(detail ? { detail } : {}) });
 		}
+		// The skip is taken back, so its band goes with it (T-06 §1, #5359).
+		if (undo.kind === 'skip') {
+			tvNotices.drop('notice.skip');
+			broadcast(null);
+		}
 		reconcileOnReady(deps);
 		refreshMembership();
 		ws.data.frames?.flush();
@@ -690,6 +695,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// #5264: a card asked for shows, and gets its end, on core's clock whether or not a TV is connected.
 		const cardWas = holds.endsAt();
 		holds.at(app.now(), nextTv.now === null, turnWaits());
+		// #5351: a card cut short with none to replace it hands the gap on now; its timer was the turn's only start.
+		if (holds.cut() && !holds.due(app.now())) setTimeout(timedBroadcast, 0);
 		const newCard = holds.endsAt() !== cardWas;
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
@@ -813,12 +820,24 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 	// #5264: a switch held for the song applies as it ends, inside the hand-off, so its cards come before the next turn;
 	// the hand-off's own publish carries the new phase.
+	// A pick held for the song names its picker in `notice.phase` when it lands, as one between songs does (#5361).
 	app.songEnded = () => {
+		const by = app.phases.heldBy();
 		const step = app.phases.songEnded();
-		if (step.switched) phaseCards(step.switched);
+		if (!step.switched) return;
+		phaseCards(step.switched);
+		if (!by) return;
+		const notice = { key: 'notice.phase' as const, by, what: step.switched, at: new Date(app.now()).toISOString() };
+		tvNotices.add(notice);
+		const topic = broadcastTopicFor(app.activeRoomId);
+		for (const ws of roomSockets)
+			if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
 	};
 	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
-	const phaseTick = guarded('room:phase', () => phaseChanged(app.phases.tick()));
+	const phaseTick = guarded('room:phase', () => {
+		const by = app.phases.heldBy();
+		phaseChanged(app.phases.tick(), by ?? undefined);
+	});
 	let stageSeen = state.playback.currentEntryId;
 
 	/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
@@ -879,6 +898,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// A song's intro or a failed song's hold a restart cut short runs on, even in a room where nothing else
 			// happens (#4087).
 			resumeWait(serverHub(app));
+			// An empty stage with a ready line: a T-09/T-10 card held it, and the card was lost with memory (#5378).
+			if (!app.state.playback.currentEntryId) reconcileOnReady(depsOf(undefined));
 			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
 			app.nights.settlePending(app.now());
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.

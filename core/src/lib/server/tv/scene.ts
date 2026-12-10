@@ -27,7 +27,7 @@ export interface SceneInput {
 	/** A T-08 test is running on this screen. */
 	testing: boolean;
 	/** The song on stage, or null between songs. `playing`: it plays on, not paused (the hub's `isPlaying`). */
-	stage: { introEndsAt: number | null; songReady: boolean; playing?: boolean } | null;
+	stage: { introEndsAt: number | null; songReady: boolean; playing?: boolean; intro?: boolean } | null;
 	/** A between-songs card on show (phase change, featured crate, the night so far) and when it ends. A phase card
 	 *  names the change. */
 	hold: { kind: 'phase' | 'featured' | 'so-far'; endsAt: number; from?: Phase; to?: Phase } | null;
@@ -113,7 +113,8 @@ export function scene(s: SceneInput): TvScene {
 	if (s.testing && !s.stage) return 'test';
 	if (s.stage) {
 		if (!s.stage.songReady) return 'making';
-		if (s.stage.introEndsAt !== null && s.now < s.stage.introEndsAt) return 'intro';
+		// An intro held past its count (G-24's partner not ready, a night ending) is still one: "Here we go" holds (#5353).
+		if (s.stage.intro || (s.stage.introEndsAt !== null && s.now < s.stage.introEndsAt)) return 'intro';
 		return 'singing';
 	}
 	if (!s.started || s.here === 0) return 'attract';

@@ -15,6 +15,7 @@ export class TvHolds {
 	#waiting: Ask[] = [];
 	/** A card has shown since the stage last held a song. */
 	#gapCard = false;
+	#cut = false;
 
 	constructor(private readonly timings: TvTimings) {}
 
@@ -29,15 +30,30 @@ export class TvHolds {
 			// starts its own time now rather than running out the old card's and then showing again; still behind a
 			// phase card waiting (#5023).
 			const restart = this.#shown?.kind === 'featured';
-			if (restart) this.#shown = null;
+			if (restart) this.#cutShown();
 			if (restart || rest[0]?.kind === 'phase' || this.#shown?.kind === 'phase') {
 				const lead = rest[0]?.kind === 'phase' ? 1 : 0;
 				return void (this.#waiting = [...rest.slice(0, lead), card, ...rest.slice(lead)]);
 			}
 		}
 		if (card.kind !== 'phase') return void (this.#waiting = [...rest, card]);
-		if (this.#shown?.kind === 'phase') this.#shown = null;
+		if (this.#shown?.kind === 'phase') this.#cutShown();
 		this.#waiting = [card, ...rest];
+	}
+
+	/** The card on show ends early (an ask replaces it, or its crate went): what replaces it takes this gap, and with
+	 *  nothing to show the hub starts the waiting turn itself (`cut`, #5351). */
+	#cutShown(): void {
+		this.#shown = null;
+		this.#gapCard = false;
+		this.#cut = true;
+	}
+
+	/** Whether a card on show was cut short since the last call. */
+	cut(): boolean {
+		const was = this.#cut;
+		this.#cut = false;
+		return was;
 	}
 
 	/** The night closed: nothing it asked for shows in the next party (D-23). */
@@ -48,7 +64,7 @@ export class TvHolds {
 
 	/** The card a featured crate's end takes with it (D-09: deleted or unfeatured while T-10 shows). */
 	drop(kind: Hold['kind']): void {
-		if (this.#shown?.kind === kind) this.#shown = null;
+		if (this.#shown?.kind === kind) this.#cutShown();
 		this.#waiting = this.#waiting.filter((a) => a.kind !== kind);
 	}
 

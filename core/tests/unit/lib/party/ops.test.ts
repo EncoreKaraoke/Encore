@@ -670,6 +670,24 @@ test('AR-23c: a playlist edit offline is kept with its opId and replayed with Id
 	expect(h.queued()).toEqual([]);
 });
 
+test("#5315 review: a replayed playlist edit the flood guard refuses (429) stays queued, with no Couldn't save", async () => {
+	const h = harness('reconnecting');
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });
+	h.store.connection = 'online';
+	const f = fakeFetch(async () =>
+		Response.json({ ok: false, code: 'rate_limited', message: 'slow down', retryable: true }, { status: 429 })
+	);
+	try {
+		await h.q.replay();
+	} finally {
+		f.restore();
+	}
+	expect(f.seen).toHaveLength(1);
+	expect(h.queued().map((q) => q.opId)).toEqual(['op-1']);
+	// Only the offline save's own word: no Couldn't save.
+	expect(h.toasts).toEqual([`saved:${en.line.offlineMine}`]);
+});
+
 test('#5315: a playlist edit outlives the night and still replays; a line op of that night does not', async () => {
 	const h = harness('reconnecting');
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });

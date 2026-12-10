@@ -82,6 +82,20 @@ test('#5292: offline, an edit goes on the own-edit queue, and shows over the ser
 	expect(cold.pl!.items.map((i) => i.id)).toEqual(['i-1', 'i-2']);
 });
 
+test('#5315 review: a read before a queued rename is sent shows the new name, not the old one', async () => {
+	const queue = {
+		write: async () => true,
+		waiting: (path: string) => (path === '/api/me/playlists/road' ? [{ name: 'Night drive' }] : [])
+	};
+	const one = new OnePlaylist(
+		'road',
+		answer(() => ok(list())),
+		() => queue
+	);
+	await one.load();
+	expect(one.pl!.name).toBe('Night drive');
+});
+
 test('#5293: an edit on a list deleted on another phone reads it again into the gone state', async () => {
 	const one = new OnePlaylist(
 		'road',

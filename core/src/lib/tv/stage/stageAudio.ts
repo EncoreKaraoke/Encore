@@ -377,7 +377,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			apply();
 			// A pause isn't a stall (the watchdog never counts one, player.ts): one mid-stall drops its timers, so nothing
 			// reloads the song or reports it failed while the room is paused (#3885). The resume starts the watch again.
-			if (next.state === 'paused') {
+			// A song still in its intro never plays either, even with the stage up under it (#5352, #5353).
+			if (next.state === 'paused' || next.state === 'intro') {
 				clearStall();
 				setSlow(false);
 				retried = false;
@@ -394,7 +395,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		},
 		/** Core's time moved under us (a pong changed the offset): back to the room's playhead if the song is off it. */
 		resync(): void {
-			if (!now || !loaded || now.state === 'paused') return;
+			if (!now || !loaded || now.state === 'paused' || now.state === 'intro') return;
 			const at = roomSec(now);
 			if (seekPlan(el.currentTime, at)) seek(at);
 		},

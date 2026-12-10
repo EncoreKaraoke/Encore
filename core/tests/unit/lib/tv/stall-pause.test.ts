@@ -259,3 +259,15 @@ test('#4629: a failed the TV reported on a link that read as up is tried again a
 	expect(el.plays).toBe(plays + 1);
 	audio.destroy();
 });
+
+test('#5352, #5353: a song in its intro never plays on the stage, however it got there; playing starts it', async () => {
+	const { el, set, audio } = await stalled(0);
+	await set('intro');
+	expect(el.paused).toBe(true);
+	const plays = el.plays;
+	await set('intro');
+	expect(el.plays).toBe(plays);
+	await set('playing');
+	expect(el.plays).toBe(plays + 1);
+	audio.destroy();
+});
