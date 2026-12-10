@@ -640,6 +640,9 @@ export function handlePlayerCommand(
 	switch (cmd.cmd) {
 		case 'play': {
 			if (!state.playback.currentEntryId) {
+				// A person's Play while a between-songs card is up ends the card and starts the turn (#5264): it is not a
+				// tap that does nothing.
+				if (deps.cardsDue?.()) deps.endCards?.();
 				const next = nextToStart(deps);
 				if (next) {
 					beginSinging(deps, next);

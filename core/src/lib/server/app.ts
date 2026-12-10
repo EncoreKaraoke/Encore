@@ -761,6 +761,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
 		cardsDue: () => app.tvCardsDue?.() ?? false,
+		endCards: () => app.tvHoldsClear?.(),
 		songEnded: () => app.songEnded?.(),
 		nightEnding: () => endedView(app) !== null,
 		partyStarted: () => partyStarted(app),

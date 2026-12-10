@@ -118,6 +118,8 @@ export interface HubDeps {
 	/** The TV has a between-songs card on show or waiting (T-09, T-10, T-11): the next turn waits for it (#5264). Absent
 	 *  reads as no. */
 	cardsDue?: () => boolean;
+	/** Ends those cards now, for a person's Play (#5264). */
+	endCards?: () => void;
 	/** The song on stage is ending (#5264): a phase switch held for it applies before the next turn is picked. */
 	songEnded?: () => void;
 	/** End the night's Undo is open: the close will clear the line, so a new turn is refused `room_ended` (#5229).

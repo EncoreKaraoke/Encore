@@ -57,3 +57,27 @@ test('the song ends with a phase held for it: the switch is told first, the next
 	reconcileOnReady(deps);
 	expect(state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true });
 });
+
+test("the host's Play while a card is up ends the card and starts the next turn, not a dead tap", () => {
+	const state = new AuthoritativeState();
+	state.hydrate([entry('ana')], null);
+	let card = true;
+	let ends = 0;
+	const deps: HubDeps = {
+		state,
+		publish: () => {},
+		mediaById: new Map([['m1', media]]),
+		tvConnected: () => true,
+		isHost: () => true,
+		cardsDue: () => card,
+		endCards: () => {
+			ends++;
+			card = false;
+		}
+	};
+	reconcileOnReady(deps);
+	expect(state.playback.currentEntryId).toBeNull();
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(ends).toBe(1);
+	expect(state.playback).toMatchObject({ currentEntryId: 'ana', isPlaying: true });
+});
