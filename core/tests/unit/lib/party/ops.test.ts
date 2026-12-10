@@ -406,6 +406,20 @@ test('AR-23: offline, nothing but your own ops queues; a refused replay is dropp
 	expect(h.queued()).toEqual([]);
 });
 
+test('AR-23: a replayed removal the socket answers stale (the turn is gone) is dropped quietly; a live one still says why', async () => {
+	const h = harness('reconnecting');
+	const gone = h.q.run({ op: 'line.remove', turnId: 't-mine' })!;
+	h.toasts.length = 0;
+	h.store.connection = 'online';
+	await h.q.replay();
+	h.q.onFrame(reject(gone, 'stale'));
+	expect(h.toasts).toEqual([]);
+	expect(h.queued()).toEqual([]);
+	const live = h.q.run({ op: 'line.remove', turnId: 't-mine' })!;
+	h.q.onFrame(reject(live, 'stale'));
+	expect(h.toasts).toHaveLength(1);
+});
+
 test('AR-24: Undo sends line.undo with the token; undo_expired is the reason alone, anything else rejects', async () => {
 	const h = harness();
 	const first = h.q.undo(token);
