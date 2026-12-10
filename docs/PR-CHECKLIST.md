@@ -93,6 +93,9 @@ should-fix, and the link goes to that PR; a line with no link is a standing proj
 
 ## Process
 
+- Does new code keep rules pure and I/O at the edge, with none of the banned anti-patterns in
+  [ARCHITECTURE §11](ARCHITECTURE.md#11-code-shape-functional-core-imperative-shell) (a name hiding a side
+  effect, a multi-step client op, a boolean mode flag, a module-level singleton)?
 - Is `git merge-tree --write-tree origin/main HEAD` clean? Does an open PR edit the same compose, server or TV file?
   Two `group_add` blocks merge silently into a duplicate key. [#1194] [#1207] [#1202]
 - Do the docs claim only what the code does ("every screen", "never steps back")? [#1161] [#1183] [#1147]

@@ -793,3 +793,52 @@ Known and accepted, not an oversight:
   `/api/me/*`, which takes the owner from the cookies and never from the URL or body, so another owner's row is
   404 and no frame carries it to the room. Delete me removes all of it, a guest's goes after 90 days unused,
   and `/api/me/export` hands it back as one file with no token or hash (`docs/SERVER.md#playlists`).
+
+## 11. Code shape: functional core, imperative shell
+
+> **Status:** draft, pending the owner's approval (#5417).
+
+One paradigm for all of Encore. Rules are plain data and pure functions; the edges do the I/O and decide nothing.
+
+| Layer | Core (pure) | Shell (I/O, no rules) |
+| --- | --- | --- |
+| Server `core/src/lib/server` | `jobs/transitions.ts`, `tv/scene.ts`, `realtime/phases.ts`, rotation in `lib/contract` | `db/`, repositories, `ws/`, `realtime/hub.ts`, `jobs/worker-hub.ts`, routes |
+| Phone `lib/client`, `lib/party` | `party/derive.ts`, the pure half of `turn/failed.ts` | `shell/session.ts`, `party/client.ts`, `party/ops.ts` |
+| TV `lib/tv` | `screens/*.ts`, `notices/queue.ts` | `stage/stageAudio.ts`, `frame.ts` |
+| Shared `lib/contract`, `lib/*.ts` | `playhead.ts`, `contract/state.ts` | `sw-policy.ts`, `reload-cap.ts` |
+| Worker `worker/encore_worker` | `domain/`, `protocol/` | `adapters/`, `artifacts/`, `transport/`, `host/`; `steps/` and `workflows/` sequence |
+
+**Rules per layer**
+
+- **Core** takes everything it reads as arguments, the clock and ids included, and returns data. It imports no
+  db, fs, socket, timer, `fetch`, `navigator` or app object. A comment may say "pure" only when this holds.
+- **Shell** reads inputs, calls the core, writes the result. A branch on product meaning (who may sing, what the
+  TV shows) belongs in the core. Route handlers and socket handlers parse, call one service, answer.
+- **Components** render state and emit intents (`ops().run(...)`). No `request()`, timers or rotation rules
+  inside a `.svelte` file; a rule two components need is one helper in `lib/`.
+- **State** lives in a factory (`createStageAudio(el, clock, hooks)`) with a small returned interface, one
+  instance per app or page, passed in. No module-level `let`, `Map`, `WeakMap` memo or `$state`, and nothing on
+  `globalThis`. No inheritance except `Error` and platform bases such as `AudioWorkletProcessor`; existing
+  flat classes may stay until touched, new state is a factory.
+- **Actions**: one user tap is one server op, applied atomically (one transaction, one broadcast). Undo is an op.
+- **Worker (Python)**: the same split as ports and adapters. Core is frozen dataclasses, enums and pure
+  functions (numpy allowed); ports are `typing.Protocol`; logging and progress are injected callables;
+  inheritance only for exceptions. A cached read-only factory (`@functools.cache`) is fine, a mutable module
+  dict is not. `tests/test_layers.py` enforces the imports, with a short listed allowance (the WAV reader).
+
+**Banned anti-patterns**
+
+| Anti-pattern | Bad | Good |
+| --- | --- | --- |
+| A name that hides a side effect | `seatFits(app, s)` returns false and ends the seat | `seatFits(...)` only checks; the caller ends the seat, or the name says so: `admitOrEndSeat` |
+| Multi-step client op | Sing instead sends `line.swap`, then `line.remove` | one `line.sing-instead` op |
+| Boolean flag that switches behaviour | `refusalOf(code, true)` | `undoRefusalOf(code)`, or an enum (`automatic: bool` → `CaptionSource`) |
+| Rules in a handler or component | the "who counts tonight" filter inside `ws/room.ts` | `membership(presence, closedAt, singers)` in `realtime/`, called by the socket |
+| Shared mutable singleton | `const awayMemo = new WeakMap()` at module level | the value lives in the presence tracker the app owns |
+| God module | a 1000-line socket channel, a 1000-line alignment method | one responsibility per file; the long one only sequences pure steps |
+| Copy-paste | 23 hand-rolled lazy per-app `WeakMap`s; three API error helpers | one `perApp(key, init)`; one error helper with an options object |
+| "Pure" that isn't | `endedView(app)` is called pure and reads `app.now()` and the DB | `endedView(now, pending, endedBy)` |
+
+**How reviews check it.** `docs/PR-CHECKLIST.md` (Process) asks the builder; the reviewer scores it under
+*extensible*. New code that adds one of the anti-patterns above is a must-fix. Code a PR only moves past is
+not; it gets a cleanup issue.
