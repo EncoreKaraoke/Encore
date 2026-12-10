@@ -1488,7 +1488,14 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		// the upgrade.
 		for (const name of ['FzA', 'FzB']) {
 			const page = await world.openPhone(name);
-			if (name === 'FzA') await world.becomeHost(page);
+			if (name === 'FzA') {
+				await world.becomeHost(page);
+				// A Restart or someone else's Resume in a turn's intro starts its countdown again (#4641), and skips and
+				// removes give each next song one, so at the default 5 s the room seldom played between inputs and I6 was
+				// never evaluated. 1 s keeps the intro in every run and lets each song play.
+				const res = await page.request.put('/api/room/settings', { data: { patch: { autoStartSec: 1 } } });
+				expect(res.ok(), `autoStartSec: ${res.status()} ${await res.text()}`).toBe(true);
+			}
 			await openBrowseFromHome(page);
 			await openWire(page);
 			await restOnLine(page);
