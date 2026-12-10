@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { AckMemo, MAX_OPS_PER_SENDER, OP_TTL_MS, OpLedger } from '$lib/server/realtime/op-ledger';
 import { openOpStores } from '$lib/server/realtime/op-store';
+import { AuthoritativeState } from '$lib/server/state/store';
 
 const dir = mkdtempSync(join(tmpdir(), 'enc-opstore-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -121,6 +122,61 @@ test('an ack row that is not JSON is no answer, and the op is still known applie
 	expect(after.acks.get('op-1')).toBeUndefined();
 	expect(after.ops.has('op-1')).toBe(true);
 	after.stores.close();
+});
+
+test("#5278: the rows are written after the line's pending write, and wait while it fails", () => {
+	const path = fresh();
+	const order: string[] = [];
+	let failing = true;
+	const stores = openOpStores(path, 1, () => {
+		order.push('line');
+		if (failing) throw new Error('SQLITE_FULL');
+	});
+	const ops = new OpLedger(() => 1_000, stores.op);
+	ops.record('op-1', 'ana');
+	stores.flush();
+	// The line could not be written, so neither is the row: a restart must not re-ack a change it lost.
+	expect(order).toEqual(['line']);
+	expect(rows(path)).toEqual([]);
+	failing = false;
+	stores.flush();
+	expect(order).toEqual(['line', 'line']);
+	expect(rows(path)).toEqual([{ kind: 'op', key: 'op-1' }]);
+	stores.close();
+});
+
+test('#5278: as the room wires it, an op recorded before its change is applied still reaches disk after it', () => {
+	const path = fresh();
+	const order: string[] = [];
+	const state = new AuthoritativeState({ persist: () => void order.push('line') }, 60_000);
+	const stores = openOpStores(path, 1, () => state.flushPending());
+	const ops = new OpLedger(() => 1_000, stores.op);
+	// hub.ts's order: `seenOp` records, then the op is applied.
+	ops.record('op-1', 'ana');
+	state.applyQueueOp({ op: 'line.remove', id: 'none' });
+	stores.flush();
+	order.push(rows(path).length ? 'ledger' : 'no ledger');
+	expect(order).toEqual(['line', 'ledger']);
+	// Nothing pending on the line: the ledger writes on its own.
+	ops.record('op-2', 'ana');
+	stores.flush();
+	expect(order).toEqual(['line', 'ledger']);
+	expect(rows(path)).toHaveLength(2);
+	stores.close();
+});
+
+test('#5278: a revive reworks each ack read back at boot, and not one set in this process', () => {
+	const path = fresh();
+	type Ack = { t: 'ack'; rev: number; undo?: string };
+	const strip = ({ undo: _, ...ack }: Ack): Ack => ack;
+	const first = openOpStores(path);
+	const live = new AckMemo<Ack>(() => 1_000, first.ack, strip);
+	live.set('op-1', { t: 'ack', rev: 7, undo: 'tok' }, 'ana');
+	expect(live.get('op-1')).toEqual({ t: 'ack', rev: 7, undo: 'tok' });
+	first.close();
+	const after = openOpStores(path);
+	expect(new AckMemo(() => 2_000, after.ack, strip).get('op-1')).toEqual({ t: 'ack', rev: 7 });
+	after.close();
 });
 
 test('gracefulShutdown flushes the op ledger right after the line, on the first signal and the second', () => {

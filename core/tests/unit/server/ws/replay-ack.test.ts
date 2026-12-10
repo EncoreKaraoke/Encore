@@ -185,7 +185,10 @@ test('#5228: after a restart a resent op gets its first ack back and applies not
 	send(restarted, 'op-k1', { op: 'line.move', turnId: 'k2', toIndex: 1 });
 	send(restarted, 'op-k2', { op: 'line.add', turnId: 'k3', songId: 'm1' });
 	const [again] = (await ackOf('op-k1', 2)).slice(1);
-	expect(again).toEqual(moved!);
+	// The first ack, less its Undo: the old process's token cannot verify any more (#5278).
+	expect(moved!.undo).toBeDefined();
+	const { undo: _, ...plain } = moved!;
+	expect(again).toEqual(plain);
 	expect((await ackOf('op-k2', 2)).map((f) => f.t)).toEqual(['ack', 'ack']);
 	expect(state.entries.map((e) => e.id)).toEqual(line);
 

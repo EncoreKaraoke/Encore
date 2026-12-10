@@ -9,9 +9,10 @@ import { renameSync } from 'node:fs';
 import { openDb } from '../db';
 import type { OpStore } from './op-ledger';
 
-/** The line's own write-behind window (app.ts's `AuthoritativeState`): an op's row is armed after its change is, so
- *  the change reaches disk first, and a restart between them re-acks nothing it did not apply. */
+/** The line's own write-behind window (app.ts's `AuthoritativeState`). */
 const FLUSH_MS = 250;
+/** How long a write held back by a failed `before` may wait at most before it is tried again. */
+const RETRY_MAX_MS = 30_000;
 
 type Row = { at: number; sender: string; ack: string | null };
 
@@ -52,18 +53,38 @@ function openOrReplace(path: string): Database | null {
 
 /** The ledger's store ('op') and the memo's ('ack'), one file between them. Writes are batched into one transaction a
  *  window later: one synchronous write per op cost about 7 ms of the socket loop, for each tap of a flood. `flush`
- *  writes what is pending now (a graceful stop). */
+ *  writes what is pending now (a graceful stop).
+ *
+ *  `before` runs ahead of each write: the room passes the line's pending write (`flushPending`), so an op's change is on
+ *  disk before its row is, and a restart between them re-acks nothing it did not keep (#5278). The row is recorded
+ *  before the change is applied (hub.ts's `seenOp`), so the order of the two timers alone does not give that. While
+ *  `before` throws, the rows stay pending and are tried again with backoff. */
 export function openOpStores(
 	path: string,
-	flushMs = FLUSH_MS
+	flushMs = FLUSH_MS,
+	before: () => void = () => {}
 ): { op: OpStore; ack: OpStore; flush(): void; close(): void } {
 	const db = openOrReplace(path);
 	const pending = new Map<string, { kind: string; key: string; row: Row | null }>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
+	let failures = 0;
+	const arm = (ms: number) => {
+		timer ??= setTimeout(flush, ms);
+		(timer as { unref?: () => void }).unref?.();
+	};
 	const flush = () => {
 		if (timer) clearTimeout(timer);
 		timer = null;
 		if (!db || !pending.size) return void pending.clear();
+		try {
+			before();
+			failures = 0;
+		} catch (err) {
+			failures++;
+			const ms = Math.min(Math.max(flushMs, 1) * 2 ** failures, RETRY_MAX_MS);
+			console.error(`[ops] op ledger write held until the line's is on disk, retrying in ${ms}ms: ${String(err)}`);
+			return arm(ms);
+		}
 		const writes = [...pending.values()];
 		pending.clear();
 		try {
@@ -87,8 +108,7 @@ export function openOpStores(
 			const id = `${kind}\u0000${key}`;
 			pending.delete(id);
 			pending.set(id, { kind, key, row });
-			timer ??= setTimeout(flush, flushMs);
-			(timer as { unref?: () => void }).unref?.();
+			arm(flushMs);
 		};
 		return {
 			load(since) {
@@ -115,6 +135,8 @@ export function openOpStores(
 		flush,
 		close() {
 			flush();
+			if (timer) clearTimeout(timer);
+			timer = null;
 			db?.close();
 		}
 	};

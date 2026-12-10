@@ -458,6 +458,9 @@ export class OpQueue {
 			if (res.code === 'network') return;
 			// AR-23c: a real refusal (a stale or gone list) is dropped with Couldn't save.
 			this.#unqueue(q.opId);
+			// An Add the list already has landed: its own first send after a restart, or another phone's, as the save
+			// sheet reads it (§11). No word (#5277).
+			if (res.code === 'duplicate' && (q.body as { op?: string } | null)?.op === 'add') continue;
 			this.#sink.fail(en.state.couldntSave);
 		}
 	}

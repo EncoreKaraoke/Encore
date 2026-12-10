@@ -642,6 +642,24 @@ test('AR-23c: a network failure on replay keeps the edit for the next snapshot; 
 	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
 });
 
+test('#5277: a replayed Add answered duplicate has landed: dropped with no word; a duplicate Undo still reads', async () => {
+	const h = harness('reconnecting');
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'undo', undo: 'tok' });
+	h.toasts.length = 0;
+	h.store.connection = 'online';
+	const dup = fakeFetch(async () => Response.json({ ok: false, code: 'duplicate', retryable: false }, { status: 409 }));
+	try {
+		await h.q.replay();
+	} finally {
+		dup.restore();
+	}
+	expect(dup.seen.map((s) => s.key)).toEqual(['op-1', 'op-2']);
+	expect(h.queued()).toEqual([]);
+	// Only the Undo's refusal is a word: its item could not go back.
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+});
+
 test('AR-23c: two queued edits and two snapshots go out once each, one at a time, in order', async () => {
 	const h = harness('reconnecting');
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });

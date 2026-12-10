@@ -203,8 +203,50 @@ test('PUT items refuses a bad op, a missing Idempotency-Key, an unknown song or 
 	const noKey = await itemsRoute(event(`/api/me/playlists/${id}/items`, 'PUT', theo.sessionToken, { id }, add));
 	expect(noKey.status).toBe(400);
 	expect((await put(theo.sessionToken, id, { op: 'add', songId: 'nope' })).status).toBe(404);
-	expect((await put(theo.sessionToken, id, { op: 'remove', itemId: 'nope' })).status).toBe(404);
+	expect((await put(theo.sessionToken, id, { op: 'move', itemId: 'nope', toIndex: 0 })).status).toBe(404);
 	expect((await put(maya.sessionToken, id, { op: 'add', songId: 'ready1' })).status).toBe(404);
+	expect((await put(maya.sessionToken, id, { op: 'remove', itemId: 'nope' })).status).toBe(404);
+});
+
+test('#5277: a remove of an item already gone leaves the list as asked: ok, the list, and no Undo', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' });
+	const r = await put(theo.sessionToken, id, { op: 'remove', itemId: 'nope' });
+	const body = await json(r);
+	expect(r.status).toBe(200);
+	expect(songIds(body)).toEqual(['ready1']);
+	expect(body.data.undo).toBeUndefined();
+});
+
+test('#5277: after a restart, a replayed remove whose first reply was lost is ok, and applies nothing twice', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' });
+	const kept = await json(await put(theo.sessionToken, id, { op: 'add', songId: 'ready2' }));
+	const item = kept.data.items[0].id as string;
+	const first = await json(await put(theo.sessionToken, id, { op: 'remove', itemId: item }, 'rm-1'));
+	expect(songIds(first)).toEqual(['ready2']);
+	// A restart: the same database, a new app object, so the reply memo is empty.
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = { ...app };
+	const replay = await put(theo.sessionToken, id, { op: 'remove', itemId: item }, 'rm-1');
+	const body = await json(replay);
+	expect(replay.status).toBe(200);
+	expect(songIds(body)).toEqual(['ready2']);
+	expect(body.data.undo).toBeUndefined();
+});
+
+test('#5277: a replayed add after a restart is still 409 duplicate; the phone reads it as landed (ops.ts)', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	expect((await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' }, 'add-1')).status).toBe(200);
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = { ...app };
+	const replay = await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' }, 'add-1');
+	expect([replay.status, (await json(replay)).code]).toEqual([409, 'duplicate']);
+	expect(app.db.select().from(playlistItems).all()).toHaveLength(1);
 });
 
 /** Theo's list: two ready, two unmade, one that can't be made (a metadata-only source), one gone from the library, and
