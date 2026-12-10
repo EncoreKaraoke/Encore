@@ -29,6 +29,8 @@ test.describe('previewed, a box that takes one phone', () => {
 		await page.goto(`/join/${world.code}`);
 		const screen = page.locator('[data-screen="S-11"]');
 		await expect(screen.getByRole('heading', { name: 'This party is full' })).toBeVisible();
+		// §6: the heading takes focus on arrival (#5080).
+		await expect(screen.getByRole('heading', { name: 'This party is full' })).toBeFocused();
 		await expect(screen).toContainText("It's full at 1 phone. Try again in a minute.");
 		const retry = page.locator(actions).getByRole('button', { name: 'Try again' });
 		const start = page.locator(actions).getByRole('button', { name: 'Back to the start' });
@@ -89,6 +91,38 @@ test.describe('previewed, a box that takes one phone', () => {
 		await expect(page).toHaveURL(/\/join$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/join$/);
+		await page.context().close();
+	});
+
+	test('#5079, #5080: full after the form was sent, Try again stays on S-11, busy, until the join answers', async ({
+		world,
+		browser
+	}) => {
+		const page = await fresh(world, browser);
+		await page.goto(`/join/${world.code}`);
+		await page.getByLabel('Your name').fill('Theo');
+		await world.openPhone('Alex');
+		await page.getByRole('button', { name: "I'm in" }).click();
+		const screen = page.locator('[data-screen="S-11"]');
+		const heading = screen.getByRole('heading', { name: 'This party is full' });
+		await expect(heading).toBeFocused();
+		// Hold the next join, so the in-between is on screen.
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await page.route('**/api/join', async (route) => {
+			await held;
+			await route.continue();
+		});
+		const retry = page.locator(actions).getByRole('button', { name: 'Try again' });
+		await retry.click();
+		await expect(retry).toHaveAttribute('aria-busy', 'true');
+		await expect(screen).toBeVisible();
+		await expect(page.getByLabel('Your name')).toHaveCount(0);
+		release();
+		// Still full: S-11 again, and focus never fell to the page.
+		await expect(retry).not.toHaveAttribute('aria-busy', 'true');
+		await expect(screen).toBeVisible();
+		expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
 		await page.context().close();
 	});
 

@@ -215,6 +215,7 @@
 		if (!out.ok) {
 			joining = false;
 			const code = out.code;
+			if (code !== 'room_full') fullAt = null;
 			// No answer (a drop the connection state may not show): say so; a tap sends it again with the same opId.
 			if (code === 'network') {
 				failed = t.state.couldntSave;
@@ -310,13 +311,15 @@
 	async function retry(): Promise<void> {
 		if (retrying || offline) return;
 		retrying = true;
-		const sent = fullAt;
-		if (sent) {
-			fullAt = null;
-			await join(sent.returning);
-		} else await invalidateAll();
+		// S-11 stays up, Try again busy, until the join answers: `join` clears `fullAt` on any other refusal (#5079).
+		if (fullAt) await join(fullAt.returning);
+		else await invalidateAll();
 		retrying = false;
 	}
+	// §6: S-11's heading takes focus when it shows, from the preview or a refused join (#5080).
+	$effect(() => {
+		if (full) void tick().then(() => document.querySelector<HTMLElement>('[data-screen="S-11"] h1')?.focus());
+	});
 </script>
 
 {#if data.view === 'ended'}

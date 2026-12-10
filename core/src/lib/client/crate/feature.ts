@@ -11,6 +11,16 @@ import { openLocked } from '$lib/client/host/locked.svelte';
 const put = (crateId: string | null, restore = false) =>
 	api.put('/api/room/featured-crate', { crateId, ...(restore && { restore: true }) });
 
+/** A refused put, said as H-10 §7 names it. */
+function refused(res: { code: string; detail?: Record<string, unknown> }): void {
+	if (res.code === 'locked') openLocked('crates');
+	// A crate hidden since the sheet loaded is no longer one guests can see, so it is gone from here too.
+	else if (res.code === 'not_found' || (res.code === 'bad_request' && res.detail?.reason === 'hidden'))
+		toast.info(t.crate.feature.gone);
+	else if (res.code === 'bad_request') toast.info(t.crate.feature.needs3);
+	else toast.fail(t.state.couldntSave);
+}
+
 /** Resolves `false` on a refusal, after rolling back and saying so; `not_found` means the crate is gone. */
 export async function featureCrate(crate: { id: string; name: string } | null, me: string): Promise<boolean> {
 	const room = party.room;
@@ -20,12 +30,7 @@ export async function featureCrate(crate: { id: string; name: string } | null, m
 	const res = await put(crate?.id ?? null);
 	if (!res.ok) {
 		room.featuredCrateId = before;
-		if (res.code === 'locked') openLocked('crates');
-		// A crate hidden since the sheet loaded is no longer one guests can see, so it is gone from here too.
-		else if (res.code === 'not_found' || (res.code === 'bad_request' && res.detail?.reason === 'hidden'))
-			toast.info(t.crate.feature.gone);
-		else if (res.code === 'bad_request') toast.info(t.crate.feature.needs3);
-		else toast.fail(t.state.couldntSave);
+		refused(res);
 		return false;
 	}
 	const after = crate?.id ?? null;
@@ -35,10 +40,9 @@ export async function featureCrate(crate: { id: string; name: string } | null, m
 		const r = await put(before, true);
 		if (r.ok) return;
 		if (party.room) party.room.featuredCrateId = after;
-		// The crate before has fewer than 3 ready songs now and isn't the room's last one off (#4981 review, #5020): say
-		// why, as featuring it would.
-		if (r.code === 'bad_request' && r.detail?.reason === 'needs3') toast.info(t.crate.feature.needs3);
-		else toast.fail(t.state.couldntSave);
+		// Says why as featuring it would: locked (C-24), gone, or under 3 ready songs now and not the room's last one off
+		// (#4981 review, #5020, #5088).
+		refused(r);
 	};
 	const tv = t.notice.crate({ by: me, what: crate ? 'feature' : 'unfeature', name: crate?.name ?? '' });
 	toast.undo(
