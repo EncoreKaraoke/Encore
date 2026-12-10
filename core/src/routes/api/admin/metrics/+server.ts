@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		app.attempts.ofProcesses([...new Set(rows.map((a) => a.processingId))], toMs);
 	const madeSince = (fromMs: number) => {
 		const rows = app.attempts.finishedIn({ fromMs, toMs: now + 1 });
-		return madeIn(rows, runsOf(rows, now + 1), fromMs);
+		return madeIn(rows, runsOf(rows, now + 1));
 	};
 	const rows = app.attempts.finishedIn(filter);
 	return apiOk(

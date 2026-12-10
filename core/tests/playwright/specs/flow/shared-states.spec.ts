@@ -60,4 +60,15 @@ test('S-09: while the box is starting, the room shows it is waking up', async ({
 	await page.goto('/?at=theo&state=waking');
 	await expectScreen(page, 'S-09');
 	await expect(screenOf(page, 'S-09')).toContainText(en.state.waking.title);
+	// The title the route announcer reads is S-09's, not the route's ("Discover").
+	await expect(page).toHaveTitle(en.state.waking.title);
+});
+
+test('#4791: every Room settings page is one main landmark, headed by its h1', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	for (const path of ['/room', '/room/turns', '/room/people']) {
+		await page.goto(path);
+		await expect(page.getByRole('main')).toHaveCount(1);
+		await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+	}
 });

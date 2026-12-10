@@ -146,7 +146,7 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 	const midnight = new Date(p.getFullYear(), p.getMonth(), p.getDate()).getTime() + shift;
 	// Every sealed row up to the window's end: adminMetrics and madeIn keep the runs of the processes they count.
 	const upTo = (toMs: number) => finishedIn(rows, { fromMs: 0, toMs });
-	const madeSince = (fromMs: number) => madeIn(finishedIn(rows, { fromMs, toMs: now + 1 }), upTo(now + 1), fromMs);
+	const madeSince = (fromMs: number) => madeIn(finishedIn(rows, { fromMs, toMs: now + 1 }), upTo(now + 1));
 	return apiOk(
 		adminMetrics(
 			list,

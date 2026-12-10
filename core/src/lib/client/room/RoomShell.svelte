@@ -1,6 +1,6 @@
 <!-- The Room settings shell (C-04 §3.1, ENC-WIDE-005): every /room/* page renders its body inside it. The head (Back
   one level up, the h1), the C-24 plate and a disabled fieldset while the page's control is locked or the phone is
-  offline, then the body. The shell is its own size container (`main`): from a 55em column the area list sits on the
+  offline, then the body. The shell is its own size container (the CSS container named `main`): from a 55em column the area list sits on the
   left and the page beside it, with no Back; below that they stack and only the page shows. The (client) shell's S-01
   banner sits first in the body (screen-banner.ts). -->
 <script lang="ts">
@@ -99,7 +99,8 @@
 <div class="room" data-screen={screen}>
 	<div class="split">
 		<RoomAreas current={areaOf(page.url.pathname)} />
-		<div class="col" data-region="room-page">
+		<!-- The page is the screen's `main` landmark, as on every other tab (#4791); the area list beside it is not. -->
+		<main class="col" data-region="room-page">
 			<div class="head" data-region="room-head">
 				<span class="back"
 					><Button variant="secondary" size="icon" aria-label={t.room.shell.back} onclick={goBack}
@@ -142,7 +143,7 @@
 					{@render children()}
 				</fieldset>
 			</div>
-		</div>
+		</main>
 	</div>
 </div>
 

@@ -87,10 +87,10 @@ function picks(attempts: JobAttempt[], fromMs: number | null): SongPick[] {
 	});
 }
 
-/** Songs whose process has a row in `rows`, reached ready (over its whole run in `history`) and last finished at or
- *  after `fromMs`. */
-export const madeIn = (rows: JobAttempt[], history: JobAttempt[], fromMs: number): number =>
-	picks(runsOf(rows, history), null).filter((p) => p.reached && p.finishedAt >= fromMs).length;
+/** Songs whose process has a row in `rows` (so it last finished in their span) and reached ready over its whole run in
+ *  `history`. */
+export const madeIn = (rows: JobAttempt[], history: JobAttempt[]): number =>
+	picks(runsOf(rows, history), null).filter((p) => p.reached).length;
 
 function modelStats(list: JobAttempt[], keyOf: (a: JobAttempt) => string | null, ctx: MetricsContext): ModelStat[] {
 	const groups = new Map<string, JobAttempt[]>();
