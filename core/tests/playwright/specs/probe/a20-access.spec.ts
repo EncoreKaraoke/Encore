@@ -6,7 +6,7 @@ import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import { jump } from '../../world/clock';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
@@ -150,7 +150,7 @@ test.describe('a minted key', () => {
 		await page.getByRole('button', { name: new RegExp(`^${a.key.newKey}`) }).click();
 		await expect(page.getByRole('alertdialog')).toContainText(a.newKeyConfirm.body);
 		await confirm(page, a.newKeyConfirm.yes);
-		await expect(page.getByText(a.newKeyConfirm.done)).toBeVisible();
+		await expect(toastSaying(page, a.newKeyConfirm.done)).toBeVisible();
 		expect(await signedIn(page)).toBe(true);
 		expect(await signedIn(other)).toBe(false);
 		const stale = await context(browser, world);

@@ -10,7 +10,7 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { t as tvEn } from '$lib/copy/en-tv-screens';
 
@@ -112,7 +112,7 @@ for (const size of SIZES)
 				op: 'add-many',
 				songIds: songs.map((s) => s.id)
 			});
-			await expect(alex.getByText(a.added(3, 'Belters'))).toBeVisible();
+			await expect(toastSaying(alex, a.added(3, 'Belters'))).toBeVisible();
 			await expectScreen(alex, 'C-13');
 			await expect(rows(alex)).toHaveCount(3);
 			await expect(editor(alex)).not.toContainText(k.fewTitle);
@@ -189,7 +189,7 @@ for (const size of SIZES)
 				await sent(alex, 'PUT', /\/items$/, () => alex.getByRole('menuitem', { name: en.line.menuMoveDown }).click())
 			).toEqual({ op: 'move', itemId: items[0], toIndex: 1 });
 			await expect(rows(alex).nth(1)).toContainText(first.title);
-			await expect(alex.getByText(k.moved(first.title))).toBeVisible();
+			await expect(toastSaying(alex, k.moved(first.title))).toBeVisible();
 
 			await more().click();
 			const second = songs[1]!;
@@ -204,7 +204,7 @@ for (const size of SIZES)
 			const { undo } = ((await (await removed).json()) as { data: { undo: string } }).data;
 			expect(undo).toEqual(expect.any(String));
 			await expect(rows(alex)).toHaveCount(2);
-			await expect(alex.getByText(k.removed(second.title, 'Belters'))).toBeVisible();
+			await expect(toastSaying(alex, k.removed(second.title, 'Belters'))).toBeVisible();
 			// The remove's Undo (the move's toast may still be leaving), with the token the remove returned.
 			expect(
 				await sent(alex, 'PUT', /\/items$/, () => alex.getByRole('button', { name: 'Undo' }).last().click())
@@ -236,7 +236,7 @@ for (const size of SIZES)
 			await del;
 			await expectScreen(alex, 'C-12');
 			await expect(alex).toHaveURL(/\/room\/crates$/);
-			await expect(alex.getByText(k.deleted('Last call'))).toBeVisible();
+			await expect(toastSaying(alex, k.deleted('Last call'))).toBeVisible();
 		});
 
 		test(`flow 14 · Feature it now → first on every phone, and the TV shows the featured crate (${size.name})`, async ({

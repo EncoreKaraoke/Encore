@@ -6,6 +6,7 @@ import { queueReady, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { stageClear } from './audio-probe-support';
 import { joinData, returningData } from '../../world/join';
+import { toastSaying } from '../../world/toast';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { t } from '$lib/copy/en-admin';
@@ -44,7 +45,7 @@ async function signOutPhones(host: Page, name: string): Promise<void> {
 	}).toPass({ timeout: 15_000 });
 	const ask = host.getByRole('alertdialog', { name: acc.phonesConfirm.title(name) });
 	await ask.getByRole('button', { name: acc.phonesConfirm.yes }).click();
-	await expect(host.getByText(acc.toast.phonesOut(name))).toBeVisible();
+	await expect(toastSaying(host, acc.toast.phonesOut(name))).toBeVisible();
 	await expect(host.getByText(acc.noPhones)).toBeVisible();
 }
 

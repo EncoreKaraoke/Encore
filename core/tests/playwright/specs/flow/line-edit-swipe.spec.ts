@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import {
 	LINE,
 	lineRoom,
@@ -79,7 +79,7 @@ test('LINE-EDIT-22…28 (G-20-AT-08, H-06-AT-06): a touch swipe snaps back short
 		// LINE-EDIT-25: a swipe past 60 % of the row removes your own at once; your own song has no TV line.
 		const mine = await titleOf(phone, 'You');
 		await swipeRow(phone, 'You', -300);
-		await expect(phone.getByText(en.line.removedYours(mine))).toBeVisible(TOAST);
+		await expect(toastSaying(phone, en.line.removedYours(mine))).toBeVisible(TOAST);
 		// Sam's second song may then join the line at the end, so the check is that this one has gone.
 		await expect(rows(phone).filter({ hasText: mine })).toHaveCount(0, TOAST);
 		// LINE-EDIT-28: the same full swipe on Xi's row toasts what the TV says.

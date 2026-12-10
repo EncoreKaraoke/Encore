@@ -8,7 +8,7 @@ import { en } from '$lib/copy/en';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 
 const PAGE = '[data-screen="C-13"]';
 const k = en.room.crateEdit;
@@ -125,7 +125,7 @@ test.describe('previewed', () => {
 		await firstMore(alex).click();
 		await alex.getByRole('menuitem', { name: en.line.menuMoveDown }).click();
 		await expect(rows(alex).nth(1)).toContainText(firstTitle);
-		await expect(alex.getByText(k.moved(firstTitle))).toBeVisible();
+		await expect(toastSaying(alex, k.moved(firstTitle))).toBeVisible();
 		await firstMore(alex).click();
 		await alex.getByRole('menuitem', { name: en.line.menuRemoveFromList('Belters') }).click();
 		await expect(rows(alex)).toHaveCount(2);
@@ -171,7 +171,7 @@ test.describe('previewed', () => {
 		const crates = alex.locator('[data-screen="C-12"]');
 		await expect(crates).toBeVisible();
 		expect((await alex.request.get(`/api/room/crates/${id}`)).status()).toBe(404);
-		await expect(alex.getByText(k.deleted('Belters'))).toBeVisible();
+		await expect(toastSaying(alex, k.deleted('Belters'))).toBeVisible();
 		// C-12's tile for it (its starter chip is named Belters too).
 		const tile = crates.locator(`[data-region="crate-tiles"] [data-crate="${id}"]`);
 		await expect(tile).toHaveCount(0);
