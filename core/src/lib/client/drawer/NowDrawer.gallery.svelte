@@ -1,5 +1,5 @@
-<!-- C1b in the A-03 gallery (DS-25): the drawer opened at the song card, at The line, at Mine, with an empty line,
-  and from a pull-up. The pill is C1's, so a stand-in handle drives the pull. `?c1b=<state>` opens one on load. -->
+<!-- C1b in the A-03 gallery (DS-25): the drawer (the side panel on wide) opened at the song card, at The line, at
+  Mine, with an empty line, with the line's locked, offline and TV-down notes, and from a pull-up. The pill is C1's, so a stand-in handle drives the pull. `?c1b=<state>` opens one on load. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
@@ -14,6 +14,7 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
 	import NowDrawer from './NowDrawer.svelte';
+	import SidePanel from './SidePanel.svelte';
 	import { SNAPS } from './snaps';
 	import TheLine from './TheLine.svelte';
 
@@ -40,16 +41,23 @@
 	let open = $state(false);
 	let at = $state<'song' | 'line'>('song');
 	let rows = $state(ROWS);
+	// The line's head notes PartyLine passes: the host's lock, offline, the TV down (C-ROW-06).
+	type Note = { lockedBy?: string; offline?: boolean; tvDown?: boolean };
+	let note = $state<Note>({});
 
 	const states: Record<string, () => void> = {
 		'at-song': () => show('song', 'everyone', ROWS),
 		'at-line': () => show('line', 'everyone', ROWS),
 		'at-mine': () => show('line', 'mine', ROWS),
-		empty: () => show('line', 'everyone', [])
+		empty: () => show('line', 'everyone', []),
+		'at-line-locked': () => show('line', 'everyone', ROWS, { lockedBy: 'Alex' }),
+		'at-line-offline': () => show('line', 'everyone', ROWS, { offline: true }),
+		'at-line-tv': () => show('line', 'everyone', ROWS, { tvDown: true })
 	};
-	function show(to: 'song' | 'line', view: 'everyone' | 'mine', r: PlaceholderRow[]): void {
+	function show(to: 'song' | 'line', view: 'everyone' | 'mine', r: PlaceholderRow[], n: Note = {}): void {
 		layout.lineView = view;
 		rows = r;
+		note = n;
 		at = to;
 		open = true;
 	}
@@ -82,34 +90,45 @@
 	</div>
 </div>
 
-<NowDrawer bind:open={open} at={at} pull={pull} onclose={() => (open = false)}>
-	{#snippet card()}
-		<div class="card">
-			<b>{ROWS[0]?.title}</b>
-			<span>{t.drawer.byline(ROWS[0]?.names ?? '', 'Amy Winehouse')}</span>
-		</div>
-	{/snippet}
-	{#snippet line()}
-		{@const shown = layout.lineView === 'mine' ? rows.filter((r) => r.mine) : rows}
-		<TheLine mineCount={rows.filter((r) => r.mine).length}>
-			{#if shown.length}
-				<ol class="rows">
-					{#each shown as r (r.id)}
-						<li class="row" data-mine={r.mine ? '' : undefined} aria-label={t.line.rowLabel(r.title, r.names)}>
-							<span class="place">{r.place}</span>
-							<span class="text"><b>{r.title}</b><span>{r.names}</span></span>
-						</li>
-					{/each}
-				</ol>
-			{:else}
-				<p class="empty">{layout.lineView === 'mine' ? t.line.mineEmpty : t.line.empty}</p>
-			{/if}
-		</TheLine>
-	{/snippet}
-	{#snippet room()}
-		<Button variant="quiet" block>{t.drawer.roomRow}</Button>
-	{/snippet}
-</NowDrawer>
+<!-- As the shell mounts them: the side panel on wide, the bottom-sheet drawer otherwise (C-DRW-03). -->
+{#if layout.size === 'wide'}
+	<SidePanel open={open} at={at} onclose={() => (open = false)} card={card} line={line} room={room} />
+{:else}
+	<NowDrawer bind:open={open} at={at} pull={pull} onclose={() => (open = false)} card={card} line={line} room={room} />
+{/if}
+
+{#snippet card()}
+	<div class="card">
+		<b>{ROWS[0]?.title}</b>
+		<span>{t.drawer.byline(ROWS[0]?.names ?? '', 'Amy Winehouse')}</span>
+	</div>
+{/snippet}
+{#snippet line()}
+	{@const shown = layout.lineView === 'mine' ? rows.filter((r) => r.mine) : rows}
+	<TheLine
+		mineCount={rows.filter((r) => r.mine).length}
+		lockedBy={note.lockedBy ?? null}
+		onlocked={() => {}}
+		offline={note.offline}
+		tvDown={note.tvDown}
+	>
+		{#if shown.length}
+			<ol class="rows">
+				{#each shown as r (r.id)}
+					<li class="row" data-mine={r.mine ? '' : undefined} aria-label={t.line.rowLabel(r.title, r.names)}>
+						<span class="place">{r.place}</span>
+						<span class="text"><b>{r.title}</b><span>{r.names}</span></span>
+					</li>
+				{/each}
+			</ol>
+		{:else}
+			<p class="empty">{layout.lineView === 'mine' ? t.line.mineEmpty : t.line.empty}</p>
+		{/if}
+	</TheLine>
+{/snippet}
+{#snippet room()}
+	<Button variant="quiet" block>{t.drawer.roomRow}</Button>
+{/snippet}
 
 <style>
 	.c1b {

@@ -25,7 +25,8 @@ async function open(page: Page, q: FrameParams = base) {
 
 test('02 C5: the door is a link to /search that looks like the field', async ({ page }) => {
 	await open(page);
-	const door = row(page, 'door').getByRole('link', { name: 'Song or artist' });
+	// G-05's door, with Discover's own placeholder.
+	const door = row(page, 'door').getByRole('link', { name: 'Search' });
 	await expect(door).toHaveAttribute('href', '/search');
 	const [d, f] = await Promise.all(
 		['door', 'empty'].map((s) =>

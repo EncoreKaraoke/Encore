@@ -34,7 +34,7 @@
 	const pattern = new RegExp(CODE_PATTERN);
 	function guard(e: InputEvent) {
 		const el = e.currentTarget as HTMLInputElement;
-		// A type, a delete and a paste alike.
+		// A type, a delete and a paste alike; the input's `readonly` covers an Android keyboard that skips this.
 		if (readonly) return e.preventDefault();
 		if (!e.data) return;
 		const start = el.selectionStart ?? el.value.length;
@@ -43,13 +43,7 @@
 	}
 </script>
 
-<!-- G-02 §6: focused, the boxes scroll clear of a phone's keyboard. -->
-<div
-	class="code"
-	role="group"
-	aria-label={t.join.code.label}
-	onfocusin={(e) => e.currentTarget.scrollIntoView({ block: 'nearest' })}
->
+<div class="code" role="group" aria-label={t.join.code.label}>
 	<InputOTP.Root
 		bind:value={() => value, (v) => (value = v.toUpperCase())}
 		maxlength={CODE_LENGTH}
@@ -59,7 +53,7 @@
 		aria-label={t.join.code.label}
 		aria-invalid={invalid || undefined}
 		aria-describedby={describedBy ? `${describedBy} ${formatId}` : formatId}
-		aria-readonly={readonly || undefined}
+		readonly={readonly}
 		inputmode="text"
 		autocapitalize="characters"
 		autocomplete="off"

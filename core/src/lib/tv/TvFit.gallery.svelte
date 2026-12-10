@@ -1,5 +1,6 @@
-<!-- The measured fit (ENC-TVF-005, SHARED §5, 04 §3): a Who's here row of 20 names with the host chip kept last, fit
-  once per change by `watchFit`, TV frame only (DL-BLD-08). -->
+<!-- The measured fit (ENC-TVF-005, SHARED §5, 04 §3) as T-02's Who's here draws it, TV frame only (DL-BLD-08): 5–8
+  people are chips fit once per change by `watchFit`, "+ n more" for the rest; 9 and up are bubbles and "n here". The
+  host chip sits beside the row, never in it, and is never shrunk (#5115). -->
 <script module lang="ts">
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
@@ -7,24 +8,12 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import type { Slot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv';
-	import { slotColour } from '$lib/components/enc/singer/singer';
-	import { fitRow, watchFit } from './fit';
+	import type { Slot, TvSnapshot } from '$lib/contract';
+	import type { RoomControl } from '$lib/contract/roles';
+	import WhosHere from './lobby/WhosHere.svelte';
 
-	// crowd20's first names, newest first (party.js), the oldest hidden first.
-	const NAMES = [
-		'Valerie',
-		'Theo',
-		'Jo',
-		'Priya',
-		'Sam',
-		'Ruth',
-		'Mia',
-		'Zoe',
-		'Ana',
-		'Lee',
+	// Newest first; Alex is the host. The 8 newest fill the row at 100 %, so at font scale 1.3 some no longer fit.
+	const NAMES = ['Priya', 'Mateo', 'Hannah', 'Jonas', 'Amara', 'Felix', 'Sofia', 'Ravi', 'Ana', 'Lee'].concat([
 		'Kim',
 		'Raj',
 		'Noor',
@@ -34,86 +23,31 @@
 		'Bea',
 		'Finn',
 		'Gus',
-		'Hana'
-	];
-	let row: HTMLElement;
-	let more: HTMLElement;
-	let host: HTMLElement;
-	let items: HTMLElement[] = $state([]);
-
-	onMount(() => {
-		const w = watchFit(row, () => fitRow(row, { items, more, total: NAMES.length, keep: host }));
-		return w.stop;
+		'Alex'
+	]);
+	const people: TvSnapshot['people'] = Object.fromEntries(
+		NAMES.map((n, i) => [`s${i}`, { firstName: n, slot: ((i % 10) + 1) as Slot }])
+	);
+	/** `count` people here, the 8 newest named (the snapshot's `newest`); the host's chip lists its `locks`. */
+	const hereOf = (count: number, locks: RoomControl[] = []): TvSnapshot['here'] => ({
+		count,
+		newest: NAMES.slice(0, Math.min(count, 8)).map((_, i) => ({ singerId: `s${i}` })),
+		host: { by: { singerId: `s${NAMES.length - 1}` }, locks }
 	});
 </script>
 
 <div class="frame">
-	<p class="label">{`Who's here - ${NAMES.length}`}</p>
-	<div class="row" data-fit-row bind:this={row}>
-		{#each NAMES as n, i (n)}
-			<span class="chip" data-fit-item bind:this={items[i]} style:--c={slotColour(((i % 10) + 1) as Slot)}
-				><i aria-hidden="true">{n[0]}</i>{n}</span
-			>
-		{/each}
-		<span class="more" data-fit-more bind:this={more}></span>
-		<span class="host" data-fit-keep bind:this={host}>{t.tv.host.is('Alex').join('')}</span>
-	</div>
+	<!-- A host who locked Skip and The line: the chip says so, so the row has less room (#4689). -->
+	<div data-state="fit"><WhosHere here={hereOf(8, ['skip', 'line'])} people={people} notices={[]} /></div>
+	<div data-state="bubbles"><WhosHere here={hereOf(20)} people={people} notices={[]} /></div>
 </div>
 
 <style>
 	.frame {
 		display: grid;
-		gap: var(--enc-space-xs);
+		/* The lobby's own column: the row gets the frame's width, never its content's, so the fit has a limit. */
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--enc-space-xl);
 		padding: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x);
-	}
-	.label {
-		margin: 0;
-		font-size: var(--enc-font-size-tv960-secondary);
-		color: var(--enc-color-text-secondary);
-	}
-	/* One line: the fit hides whole chips, never wraps or shrinks them (TV-10). */
-	.row {
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		gap: var(--enc-space-xs);
-		overflow: hidden;
-		min-width: 0;
-	}
-	.chip {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		gap: var(--enc-space-xs);
-		padding: var(--enc-space-3xs) var(--enc-space-md) var(--enc-space-3xs) var(--enc-space-3xs);
-		border-radius: var(--enc-radius-tv-pill);
-		background: var(--enc-color-surface-base);
-		font-size: var(--enc-font-size-tv960-name);
-		white-space: nowrap;
-	}
-	/* The fit sets `hidden`, which a styled `display` would override; :global because no markup carries it. */
-	.row > :global([hidden]) {
-		display: none;
-	}
-	i {
-		display: inline-grid;
-		place-items: center;
-		inline-size: 2rem;
-		block-size: 2rem;
-		border-radius: var(--enc-radius-tv-pill);
-		background: var(--c);
-		color: var(--enc-color-text-on-neon);
-		font-style: normal;
-		font-size: var(--enc-font-size-tv960-secondary);
-	}
-	.more,
-	.host {
-		flex: none;
-		font-size: var(--enc-font-size-tv960-secondary);
-		white-space: nowrap;
-		color: var(--enc-color-text-secondary);
-	}
-	.host {
-		margin-inline-start: auto;
 	}
 </style>

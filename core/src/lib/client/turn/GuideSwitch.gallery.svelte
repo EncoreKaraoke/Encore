@@ -1,4 +1,5 @@
-<!-- GuideSwitch in the A-03 gallery (DS-25): live, each option pressed, and disabled with its reason. -->
+<!-- GuideSwitch in the A-03 gallery (DS-25): live, each option pressed, disabled with its reason, and disabled
+  described by a reason the screen shows once. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
@@ -18,7 +19,12 @@
 		<div data-state={v}><GuideSwitch value={v} onchange={() => {}} /></div>
 	{/each}
 	<div data-state="disabled">
-		<GuideSwitch value="off" onchange={() => {}} disabled disabledReason={t.playlist.row.cantAdd} />
+		<GuideSwitch value="off" onchange={() => {}} disabled disabledReason={t.turn.sound.guideOff} />
+	</div>
+	<!-- G-23's Deck form: one reason the screen shows once, by id. -->
+	<div data-state="described">
+		<GuideSwitch value="low" onchange={() => {}} disabled aria-describedby="guide-wait" />
+		<p id="guide-wait">{t.state.conn.wait}</p>
 	</div>
 </div>
 

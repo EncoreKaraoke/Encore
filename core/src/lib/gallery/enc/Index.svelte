@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { DUE, FRAMES, PHASES, TEXT_SIZES, frameQuery, parseFrameParams, type FrameParams } from './registry';
+	import { FRAMES, PHASES, TEXT_SIZES, frameQuery, parseFrameParams, sectionIds, type FrameParams } from './registry';
+
+	// The sections' source text only (no imports), as Frame reads it: every id, DUE or not, admin-only included.
+	const ids = sectionIds(
+		import.meta.glob<string>('/src/lib/**/*.gallery.svelte', { query: '?raw', import: 'default', eager: true })
+	);
 
 	const init = parseFrameParams(page.url.searchParams);
 	let p = $state<FrameParams>(init);
@@ -32,8 +37,8 @@
 		<button aria-pressed={p.reduceMotion} onclick={() => (p.reduceMotion = !p.reduceMotion)}>Reduce motion</button>
 		<select aria-label="Section" bind:value={p.section}>
 			<option value={null}>All</option>
-			{#each DUE as d (d.id)}
-				<option value={d.id}>{d.id}</option>
+			{#each ids as id (id)}
+				<option value={id}>{id}</option>
 			{/each}
 		</select>
 	</div>

@@ -159,15 +159,15 @@ test('C13: select picks in a sheet of tick rows; destructive always asks first, 
 	await expect(rows.nth(1)).not.toHaveClass(/danger/);
 	await expect(rows.nth(1).locator('.chev')).toHaveCount(1);
 	await rows.nth(0).click();
-	const confirm = page.getByRole('alertdialog', { name: 'Forget you on this phone?' });
+	const confirm = page.getByRole('alertdialog', { name: 'Delete your history?' });
 	await expect(confirm).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(confirm).toBeHidden();
 
 	// A confirm whose action fails stays open and says so.
 	await rows.nth(2).click();
-	const failing = page.getByRole('alertdialog', { name: 'Forget you on this phone?' });
-	await failing.getByRole('button', { name: 'Forget me' }).click();
+	const failing = page.getByRole('alertdialog', { name: 'Log out on this phone?' });
+	await failing.getByRole('button', { name: 'Log out' }).click();
 	await expect(failing.getByRole('alert')).toContainText("Couldn't save");
 	await expect(failing).toBeVisible();
 });

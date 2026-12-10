@@ -1257,8 +1257,10 @@ file, `<Name>.gallery.svelte`, next to the component anywhere under `src/lib/`; 
 `import.meta.glob`, so adding one adds its section with no other edit. `src/lib/gallery/enc/registry.ts` lists
 the parts due at GATE-2 (DL-BLD-05); one with no file yet shows as Pending. `/components/enc/frame` renders the
 sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=reduce&section=<id>`): app parts at
-390 / 1280, TV parts only at 960 × 540 (DL-BLD-08). `/components/enc` puts that page in an iframe of the
-frame's size, with toggles.
+390 / 1280, TV parts only at 960 × 540 (DL-BLD-08), admin parts (`surfaces: ['admin']`: AdminParts, AdminCharts)
+only when asked for by id, so a guest frame carries no admin copy. `/components/enc` puts that page in an iframe of
+the frame's size, with toggles; its Section picker lists every section file's id (`sectionIds`), not only the
+GATE-2 ones. A section's fixtures are drawn as its screens draw them: the screen's props and its catalogue copy.
 
 ### Toast with Undo (S-05)
 
@@ -2822,8 +2824,9 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
 - **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`). The box being
-  typed into wears the focus ring, since the real input lies under the boxes (#3735). Focused, the boxes scroll clear
-  of the keyboard; while Find checks they take no edits (`readonly`, #4918).
+  typed into wears the focus ring, since the real input lies under the boxes (#3735). While Find checks, the boxes take
+  no edits: the input is `readonly` (an Android keyboard can write past a refused `beforeinput`), and keeps focus. The
+  browser scrolls the focused input clear of the keyboard itself, so the page adds no scroll.
 - shortcut: G-01 reads the preview again rather than reuse Find's; pass it across when a cold G-01 costs too much.
 - **Less text** (owner's rule): no visible "Room code" over the boxes, which the heading already says (it stays their
   accessible name), and no intro: the boxes show "ABCD 12" (R5-04), one dim character in each empty box with the caret

@@ -27,7 +27,7 @@
 
 	interface Props {
 		turn: TurnView | ListItemView;
-		context: 'everyone' | 'mine' | 'host' | 'playlist' | 'crate';
+		context: 'everyone' | 'mine' | 'playlist' | 'crate';
 		can: { reorder: Capability; remove: Capability; playNext: Capability; removePerson: Capability };
 		/** Mine: "Next round · about 25 min". */
 		laterLabel?: string;
@@ -129,7 +129,7 @@
 			return out;
 		}
 		if (!gone) out.push(...lead);
-		if (context === 'everyone' || context === 'host') {
+		if (context === 'everyone') {
 			// A failed or picking turn yields its place, so it has no Play next (D-11), as in the row sheet.
 			if (yes(can.playNext) && onplaynext && !picking && !failed)
 				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index === 0, onselect: () => onplaynext(id) });

@@ -13,8 +13,12 @@ import { splitDots } from '$lib/copy/sep';
 const couldntSave = splitDots(en.state.couldntSave).join('');
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const SHEETS = ['sheet-auto', 'sheet-half', 'sheet-tall', 'sheet-lead', 'sheet-long'];
-const CONFIRMS = ['leave', 'logout', 'delhist', 'delpl', 'endsong', 'endnight', 'delcrate', 'rmperson', 'rmguest']
+const SHEETS = ['sheet-auto', 'sheet-half', 'sheet-tall', 'sheet-back', 'sheet-art', 'sheet-long'].concat([
+	'sheet-loading',
+	'sheet-error'
+]);
+const CONFIRMS = ['leave', 'logout', 'delhist', 'delpl', 'endsong', 'endnight', 'endnight-empty', 'delcrate']
+	.concat(['rmperson', 'rmguest'])
 	.concat(['signout', 'stophost', 'working', 'failed', 'offline'])
 	.map((k) => `confirm-${k}`);
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;

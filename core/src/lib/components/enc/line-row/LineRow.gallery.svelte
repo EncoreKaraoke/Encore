@@ -82,6 +82,7 @@
 	const failed = turn('f1', null, songs[1]!, sam, { status: 'failed' });
 	const items: ListItemView[] = songs.slice(0, 3).map((s, i) => ({ id: `i${i}`, place: i + 1, song: s }));
 	const playlist = 'Road trip';
+	const crate = '90s bangers';
 
 	const mineItems = (): RowMenuItem[] => [
 		{ label: t.line.menuSwap, icon: Restart, onselect: noop },
@@ -99,8 +100,9 @@
 			<LineRow
 				turn={row}
 				me={sam.id}
-				context="host"
+				context="everyone"
 				can={host}
+				grips
 				index={i}
 				count={everyone.length}
 				onmove={move}
@@ -141,8 +143,9 @@
 	<div data-state-name="picking" class="qlist">
 		<LineRow
 			turn={turn('p1', 2, songs[2]!, priya, { status: 'picking' })}
-			context="host"
+			context="everyone"
 			can={host}
+			grips
 			index={1}
 			count={3}
 			onmove={noop}
@@ -209,6 +212,51 @@
 				onremove={noop}
 			/>
 		{/each}
+	</div>
+
+	<!-- A song gone from the box: struck through, unlit art, and ⋯ offers only Remove (02 C-ROW, :636). -->
+	<div data-state-name="playlist-gone" class="qlist">
+		<LineRow
+			turn={{ id: 'ig', place: 1, song: songs[3]! }}
+			context="playlist"
+			can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
+			listName={playlist}
+			gone
+			index={0}
+			count={1}
+			onmove={noop}
+			onremove={noop}
+		/>
+	</div>
+
+	<!-- G-13's crate, as CrateEditor lists it. -->
+	<div data-state-name="crate" class="qlist">
+		{#each items as item, i (item.id)}
+			<LineRow
+				turn={item}
+				context="crate"
+				can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
+				listName={crate}
+				index={i}
+				count={items.length}
+				onmove={noop}
+				onremove={noop}
+			/>
+		{/each}
+	</div>
+
+	<!-- D-12: nothing can make songs now, so your held row offers Pick another. -->
+	<div data-state-name="mine-held" class="qlist">
+		<LineRow
+			turn={turn('h1', 2, songs[2]!, sam, { status: 'held' })}
+			context="mine"
+			can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
+			index={0}
+			count={1}
+			onmove={noop}
+			onremove={noop}
+			onswap={noop}
+		/>
 	</div>
 </div>
 

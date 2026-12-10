@@ -104,7 +104,11 @@
 				playback: yes
 			}
 		},
-		{ id: 'offline', props: { ...base, now: brightside, names: 'Theo', playback: offline } },
+		// Offline, PartyNowCard disables the reactions too (#5100).
+		{
+			id: 'offline',
+			props: { ...base, now: brightside, names: 'Theo', playback: offline, reactions: 'offline' as const }
+		},
 		{ id: 'nothing', props: { ...base, now: null, names: '', playback: yes } },
 		{
 			id: 'nothing-up-next',
