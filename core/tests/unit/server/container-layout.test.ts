@@ -54,7 +54,7 @@ test('#4551 the worker image is named by its torch build, so a CPU/CUDA switch b
 	for (const [file, extra] of [
 		['compose.yaml', '${ENCORE_TORCH_EXTRA:-cpu}'],
 		['compose.cuda.yaml', '${ENCORE_TORCH_EXTRA:-cu128}'],
-		['compose.intel.yaml', 'cpu']
+		['compose.intel.yaml', 'xpu']
 	] as const) {
 		const worker = read(file).services.worker!;
 		expect([worker.image, worker.build?.args?.TORCH_EXTRA]).toEqual([`encore-worker:${extra}`, extra]);
