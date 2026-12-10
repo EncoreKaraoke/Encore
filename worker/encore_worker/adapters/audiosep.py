@@ -74,12 +74,18 @@ def _heartbeat(on_progress: object, stop: threading.Event) -> None:
 
 
 def _snapshot(out_dir: str) -> dict[str, tuple[int, int, int]]:
-    """Each audio file in `out_dir`, with what changes when it is written: inode, size, mtime."""
+    """Each audio file in `out_dir`, with what changes when it is written: inode, size, mtime.
+
+    A same-size rewrite within one mtime tick would be missed; a separator writes a whole new file, so the
+    size or the inode moves too. A file gone between the listing and the stat is skipped, not a failure."""
     found = {}
     for name in os.listdir(out_dir):
         if name.lower().endswith(_AUDIO_SUFFIXES):
             path = os.path.join(out_dir, name)
-            st = os.stat(path)
+            try:
+                st = os.stat(path)
+            except FileNotFoundError:
+                continue
             found[path] = (st.st_ino, st.st_size, st.st_mtime_ns)
     return found
 
