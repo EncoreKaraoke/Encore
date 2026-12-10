@@ -234,6 +234,25 @@ test('D-40: more than 20 host writes a minute from one singer is 429 rate_limite
 	expect((await call(putLocks, maya, 'PUT', { locks: [], all: false })).status).toBe(200);
 });
 
+test('#5036: invites and their answers are host writes: a hostless guest’s 21st invite in a minute is 429', async () => {
+	const { app, sent } = installApp();
+	const maya = joined(app, 'Maya');
+	const ana = joined(app, 'Ana');
+	let id = '';
+	for (let i = 0; i < 20; i++) {
+		const res = await call(handover, ana, 'POST', { to: maya.id });
+		expect(res.status).toBe(200);
+		id = (await json(res)).data.invite.id;
+	}
+	const before = sent.length;
+	const over = await call(handover, ana, 'POST', { to: maya.id });
+	expect(over.status).toBe(429);
+	expect(over.headers.get('retry-after')).toBe('60');
+	expect(sent).toHaveLength(before);
+	// The invitee's answer is charged to the invitee, not the inviter.
+	expect((await call(decline, maya, 'POST', {}, id)).status).toBe(200);
+});
+
 test('D-40: a hostless invite names who sent it on the invitee’s state, and its answer goes back to them', async () => {
 	const { app, sent } = installApp();
 	const maya = joined(app, 'Maya');

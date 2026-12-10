@@ -656,7 +656,8 @@ test('429 rate_limited past 10 writes a minute per person across these endpoints
 	const app = installApp();
 	const theo = await kept(app, 'Theo');
 	for (let i = 0; i < 5; i++) await data(await keep(theo.p, { keep: i % 2 === 0 }));
-	for (let i = 0; i < 5; i++) await data(await history(theo.p, {}));
+	// Keep me was the tenth (#5036).
+	for (let i = 0; i < 4; i++) await data(await history(theo.p, {}));
 	const limited = await keep(theo.p, { keep: true });
 	await refused(limited, 429, 'rate_limited');
 	expect(limited.headers.get('retry-after')).toBe('6');

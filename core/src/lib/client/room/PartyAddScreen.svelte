@@ -88,6 +88,8 @@
 
 	async function ask(): Promise<void> {
 		const res = await api.post('/api/room/checks/join/ask', {});
+		// `stale`: the check is already ready, so there is nothing to ask about, not a failed save (#5036).
+		if (!res.ok && res.code === 'stale') return void toast.info(t.toast.check.ready(t.room.check.join.name));
 		if (!res.ok) return void toast.fail(t.state.couldntSave);
 		toast.info(t.toast.check.asked(t.box.adminWho(admin), admin));
 	}

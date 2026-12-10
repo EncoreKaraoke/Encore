@@ -8,7 +8,7 @@ import { getApp } from '$lib/server/app';
 import { adminVia, joinedSingerId, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { readJsonRef, settleLyrics } from '$lib/server/media/admin-library-app';
+import { adminSong, readJsonRef, settleLyrics } from '$lib/server/media/admin-library-app';
 import { LYRICS_UNDO_MS, LYRICS_UNDO_USE, applySave, lineCountOf, parseSave } from '$lib/server/media/admin-lyrics';
 import type { LyricsSaveAnswer } from '$lib/contract';
 
@@ -20,8 +20,8 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	if (!body) return apiFail(400, 'bad_request');
 	const save = parseSave(body);
 	if (!save) return apiFail(400, 'bad_request');
-	const m = app.mediaById.get(params.mediaId ?? '');
-	if (!m || app.pendingDeletes.has(m.id)) return apiFail(404, 'not_found');
+	const m = adminSong(app, params.mediaId ?? '');
+	if (!m) return apiFail(404, 'not_found');
 
 	const read = readJsonRef(app);
 	// The admin need not have joined; when they have, in this room, the re-time is theirs in the job ledger (#4663).

@@ -553,6 +553,24 @@ test('sign out other phones revokes them on the server and ends their nights', a
 	expect(app.singers.bySessionToken(p.values.get(SESSION_COOKIE))?.id).toBe(singer.id);
 });
 
+test('#5036: Keep, Forget and Sign out other phones are writes on the shared bucket: 429 with Retry-After past 10', async () => {
+	const { app } = installApp();
+	const { singer, p } = sungGuest(app);
+	await keepPost(event('/api/me/keep', 'POST', p));
+	app.people.setLogin(app.singers.byId(singer.id)!.personId!, 'theo', 'hash', app.now());
+	// Keep was the first; a repeat Keep is a no-op that still spends one.
+	for (let i = 0; i < 4; i++) expect((await keepPost(event('/api/me/keep', 'POST', p))).status).toBe(200);
+	for (let i = 0; i < 5; i++)
+		expect((await signOutOthers(event('/api/me/sessions/others', 'DELETE', p))).status).toBe(200);
+	const limited = await signOutOthers(event('/api/me/sessions/others', 'DELETE', p));
+	expect(limited.status).toBe(429);
+	expect(limited.headers.get('retry-after')).toBe('6');
+	expect(await limited.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+	const forget = await deleteMe(event('/api/me/keep', 'DELETE', p));
+	expect(forget.status).toBe(429);
+	expect(app.singers.byId(singer.id)?.personId).toBeTruthy();
+});
+
 test('delete me removes the person, every device and past nights; tonight stays as a guest', async () => {
 	const { app } = installApp();
 	const { singer, p } = sungGuest(app);

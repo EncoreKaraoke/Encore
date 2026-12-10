@@ -7,6 +7,7 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
+import { waitingSurprise } from '$lib/server/media/admin-library-app';
 import { librarySong } from '$lib/server/media/library-manage';
 import { requestRemake } from '$lib/server/jobs/process';
 import { isUsingRefusal, pinFor } from '$lib/server/jobs/remake-using';
@@ -21,7 +22,7 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const asked = body.what ?? 'sound';
 	if (asked !== 'sound' && asked !== 'lyrics' && asked !== 'auto') return apiFail(400, 'bad_request');
 	const m = librarySong(app, params.mediaId ?? '');
-	if (!m) return apiFail(404, 'not_found');
+	if (!m || waitingSurprise(app, m.id)) return apiFail(404, 'not_found');
 	// 'auto' is what the song needs: its words when it has a vocals stem and no timed lyrics, else its sound.
 	const what = asked === 'lyrics' || (asked === 'auto' && !!m.vocalsRef && !m.lyricsRef) ? 'lyrics' : 'sound';
 	// The aligner times words against the vocals stem; a song with none has nothing to time them on.

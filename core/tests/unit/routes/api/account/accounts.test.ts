@@ -535,8 +535,8 @@ test('D-34: with a login, currentPassword is required; a wrong one is the same 4
 test('#2555: the 11th password write in a minute from one singer is 429 with Retry-After; one is back 6 s on', async () => {
 	const { app } = installApp();
 	const p = await keptTheo(app);
-	// Each from its own address, so only the per-singer cap can refuse.
-	for (let i = 0; i < 10; i++)
+	// Each from its own address, so only the per-singer cap can refuse. Keep me was the first write (#5036).
+	for (let i = 0; i < 9; i++)
 		expect(await codeOf(await putPassword(p, { username: 'ab' }, `10.7.0.${i}`))).toEqual([400, 'bad_request']);
 	const capped = await putPassword(p, { username: 'theo', password: PASSWORD }, '10.7.1.1');
 	expect(capped.status).toBe(429);

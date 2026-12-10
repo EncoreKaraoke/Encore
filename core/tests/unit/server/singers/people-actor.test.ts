@@ -6,6 +6,8 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { PeopleRepository } from '$lib/server/people/repository';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { peopleActor } from '$lib/server/singers/people-actor';
 import { GET as listPeople } from '$routes/api/people/+server';
 import { POST as remove } from '$routes/api/room/people/[singerId]/remove/+server';
@@ -29,6 +31,9 @@ function installApp() {
 		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
+		presence: new PresenceTracker(),
+		settings: new SettingsRepository(db),
+		state: { entries: [], playback: { currentEntryId: null } },
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
 		now: () => T0
 	};
@@ -73,6 +78,17 @@ test('#5036: an admin session alone is not joined, so Remove and its Undo answer
 			const res = await route({ ...(event(admin, { undo: 'x' }) as object), params: { singerId } } as never);
 			expect([res.status, ((await res.json()) as { code: string }).code]).toEqual([401, 'not_joined']);
 		}
+});
+
+test('#5036: removing yourself is 400 bad_request, a request that can never succeed (Leave is yours)', async () => {
+	const { app, here } = installApp();
+	const me = here();
+	const id = app.singers.bySessionToken(me.get(SESSION_COOKIE))!.id;
+	app.presence.connect(id, T0);
+	const res = await remove({ ...(event(me) as object), params: { singerId: id } } as never);
+	expect(res.status).toBe(400);
+	expect(await res.json()).toEqual({ ok: false, code: 'bad_request', retryable: false });
+	expect(app.singers.byId(id)).not.toBeNull();
 });
 
 test('CONTROL: a singer joined here is the actor, in the active room', () => {

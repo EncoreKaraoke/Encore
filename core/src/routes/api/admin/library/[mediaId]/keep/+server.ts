@@ -5,6 +5,7 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
+import { waitingSurprise } from '$lib/server/media/admin-library-app';
 import { librarySong, setKeep } from '$lib/server/media/library-manage';
 
 export const PUT: RequestHandler = async ({ request, cookies, params }) => {
@@ -13,7 +14,9 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');
 	if (typeof body.kept !== 'boolean') return apiFail(400, 'bad_request');
+	const app = getApp();
 	const mediaId = params.mediaId ?? '';
-	if (!librarySong(getApp(), mediaId) || !(await setKeep(mediaId, body.kept))) return apiFail(404, 'not_found');
+	if (!librarySong(app, mediaId) || waitingSurprise(app, mediaId) || !(await setKeep(mediaId, body.kept)))
+		return apiFail(404, 'not_found');
 	return apiOk({ kept: body.kept });
 };

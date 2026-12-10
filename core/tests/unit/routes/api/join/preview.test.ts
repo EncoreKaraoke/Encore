@@ -164,3 +164,13 @@ test(`30 previews a minute per address: the ${PREVIEW_PER_MINUTE + 1}th is 429 r
 	expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
 	expect((await call(room.code, {}, '10.9.9.10')).status).toBe(200);
 });
+
+test('#5036: a malformed code spends a preview like any other, so the bucket meters every guess', async () => {
+	const { room } = installApp();
+	for (let i = 0; i < PREVIEW_PER_MINUTE; i++) {
+		const bad = await call('ABC', {}, '10.9.8.8');
+		expect(bad.status).toBe(400);
+		expect(await bad.json()).toEqual({ ok: false, code: 'bad_request', retryable: false });
+	}
+	expect((await call(room.code, {}, '10.9.8.8')).status).toBe(429);
+});

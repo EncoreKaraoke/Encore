@@ -1,8 +1,8 @@
-// GET /api/admin/library/sizes (D-03, was /api/library/sizes) -> LibrarySizes: each ready song's bytes in the media store, plays and Keep. Admin only, and apart from /api/library so guests never download it. See docs/SERVER.md#managing-the-library.
+// GET /api/admin/library/sizes (D-03, was /api/library/sizes) -> ApiOk<LibrarySizes>: each ready song's bytes in the media store, plays and Keep. Admin only, and apart from /api/library so guests never download it. See docs/SERVER.md#managing-the-library.
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
+import { apiOk } from '$lib/server/http/api';
 import { inTonightsQueue, librarySizes } from '$lib/server/media/library-manage';
 import { retentionCapBytes } from '$lib/server/media/retention';
 
@@ -24,5 +24,5 @@ export const GET: RequestHandler = async ({ cookies }) => {
 	// A-11's rows lock Delete ahead for a song in tonight's queue, which the delete itself refuses (`inTonightsQueue`).
 	for (const [mediaId, song] of Object.entries(sizes.songs))
 		if (inTonightsQueue(app.state.entries, mediaId)) song.queued = true;
-	return json(sizes);
+	return apiOk(sizes);
 };

@@ -10,9 +10,8 @@ import { getApp, roomSyncOf } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { metricsContext } from '$lib/server/jobs/admin-metrics-request';
 import { LIBRARY_RESTORE_USE, LIBRARY_TITLE_MAX } from '$lib/server/media/admin-library';
-import { libraryDetailOf } from '$lib/server/media/admin-library-app';
+import { adminSong, libraryDetailOf, waitingSurprise } from '$lib/server/media/admin-library-app';
 import { readinessOf } from '$lib/server/media/readiness';
 import { renameSong, requestDelete } from '$lib/server/media/library-manage';
 import { DELETE_UNDO_MS, foldText, songDisplay, type LibraryDeleteAnswer } from '$lib/contract';
@@ -21,11 +20,9 @@ export const GET: RequestHandler = async ({ cookies, params, url }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const app = getApp();
-	const mediaId = params.mediaId ?? '';
-	const m = app.mediaById.get(mediaId);
 	// A waiting surprise is no admin's to see either (D-16's metrics never name one).
-	if (!m || app.pendingDeletes.has(mediaId) || metricsContext(app).hidden.has(mediaId))
-		return apiFail(404, 'not_found');
+	const m = adminSong(app, params.mediaId ?? '');
+	if (!m) return apiFail(404, 'not_found');
 	return apiOk(await libraryDetailOf(app, m, url.searchParams.get('lines') === 'all'));
 };
 
@@ -39,8 +36,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	const title = typeof body.title === 'string' ? foldText(body.title) : '';
 	if (!title || title.length > LIBRARY_TITLE_MAX) return apiFail(400, 'bad_request');
 	const mediaId = params.mediaId ?? '';
-	const m = app.mediaById.get(mediaId);
-	if (!m || app.pendingDeletes.has(mediaId)) return apiFail(404, 'not_found');
+	const m = adminSong(app, mediaId);
+	if (!m) return apiFail(404, 'not_found');
 
 	const shown = songDisplay(m);
 	const was = shown.title;
@@ -64,6 +61,8 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	// than 404, so the retry neither reads as a failure nor loses the only way back (XR-API-08). shortcut: the
 	// repeat's undo is a full window's, not what is left of the first; restore still answers 410 once the files go.
 	if (app.mediaById.has(mediaId) && app.pendingDeletes.has(mediaId)) return apiOk(answer());
+	// Not `409 stale` (queued) for a waiting surprise: that would name it.
+	if (waitingSurprise(app, mediaId)) return apiFail(404, 'not_found');
 	const result = await requestDelete(app, mediaId);
 	if ('refused' in result)
 		return result.refused === 'unknown'

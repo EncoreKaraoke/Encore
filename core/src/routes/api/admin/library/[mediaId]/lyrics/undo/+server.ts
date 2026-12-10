@@ -8,7 +8,7 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { clampLyricsOffsetMs } from '$lib/contract';
 import { dropRestored, newestKept, requestLyricsUndo } from '$lib/server/jobs/lyrics-edit';
-import { settleLyrics } from '$lib/server/media/admin-library-app';
+import { adminSong, settleLyrics } from '$lib/server/media/admin-library-app';
 import { LYRICS_UNDO_USE } from '$lib/server/media/admin-lyrics';
 
 interface Inverse {
@@ -26,9 +26,9 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	if (!body) return apiFail(400, 'bad_request');
 	if (typeof body.undo !== 'string' || !body.undo) return apiFail(400, 'bad_request');
 	const mediaId = params.mediaId ?? '';
-	const m = app.mediaById.get(mediaId);
-	// A song in its delete Undo window is gone, as the lyrics PUT reads it (#5036).
-	if (!m || app.pendingDeletes.has(m.id)) return apiFail(404, 'not_found');
+	// A song in its delete Undo window, or a waiting surprise, is gone, as the lyrics PUT reads it (#5036).
+	const m = adminSong(app, mediaId);
+	if (!m) return apiFail(404, 'not_found');
 	const inverse = app.signer.take<Inverse>(body.undo, LYRICS_UNDO_USE, (t) => t.mediaId === mediaId);
 	if (!inverse) return apiFail(410, 'undo_expired');
 	if ((m.lyricsEditRev ?? 0) !== inverse.rev) return apiFail(409, 'stale');
