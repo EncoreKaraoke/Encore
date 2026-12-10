@@ -101,6 +101,44 @@ describe('acceptance (#1916)', () => {
 		expect(r.playback.undo(skipped.undo, 'u2', r.as('ana'))).toEqual({ ok: false, code: 'undo_expired' });
 	});
 
+	test('#4638: the Undo picks the song up where it was skipped, not from the top', () => {
+		const r = room();
+		expect(r.run('ana', { op: 'play.seek', turnId: 'maya', toSec: 60 })).toMatchObject({ ok: true });
+		// The TV's report anchors the playhead, which runs on: 5 s later the song is at 65 s.
+		r.state.setPosition(60, 1_000_000);
+		r.tick(5_000);
+		const skipped = r.run('ana', { op: 'play.skip', turnId: 'maya' });
+		if (!skipped.ok || !skipped.undo) throw new Error('no undo');
+		expect(r.playback.undo(skipped.undo, 'u1', r.as('ana'))).toEqual({ ok: true });
+		expect(r.stage()).toBe('maya');
+		expect(r.state.playback).toMatchObject({ positionSec: 65, isPlaying: true });
+	});
+
+	test('#4639: a skip that starts the skipper’s own turn gets no Undo', () => {
+		const r = room();
+		// Theo is next, so his skip of Maya's song starts his own.
+		const skipped = r.run('theo', { op: 'play.skip', turnId: 'maya' });
+		expect(skipped).toMatchObject({ ok: true });
+		expect(r.stage()).toBe('theo');
+		expect('undo' in skipped && skipped.undo).toBeFalsy();
+	});
+
+	test('#4639: nor when the turn it starts is a duet the skipper joined', () => {
+		const r = room();
+		const theo = r.state.entries.find((e) => e.id === 'theo')!;
+		r.state.hydrate(
+			[
+				r.state.entries.find((e) => e.id === 'maya')!,
+				{ ...theo, partnerId: 'ana', duet: { state: 'joined' } } as QueueEntry,
+				...r.state.entries.filter((e) => e.id !== 'maya' && e.id !== 'theo')
+			],
+			r.state.playback
+		);
+		const skipped = r.run('ana', { op: 'play.skip', turnId: 'maya' });
+		expect(r.stage()).toBe('theo');
+		expect('undo' in skipped && skipped.undo).toBeFalsy();
+	});
+
 	test('once the song after the skipped one has moved on, the Undo is too late', () => {
 		const r = room();
 		const skipped = r.run('ana', { op: 'play.skip', turnId: 'maya' });

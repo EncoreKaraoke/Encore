@@ -18,7 +18,7 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { handlePlayerCommand, handleTelemetry } = await import('$lib/server/realtime/player');
+const { handlePlayerCommand, handleTelemetry, unskip } = await import('$lib/server/realtime/player');
 
 type Who = 'ana' | 'ben' | 'cy';
 type Frame = { t?: string; d?: Delta[] };
@@ -140,4 +140,34 @@ test('turn.you-up reaches the singer and the joined partner, once each, and nobo
 	expect(youUps('ana')).toEqual([{ type: 'turn.you-up', turnId: 't1' }]);
 	expect(youUps('ben')).toEqual([{ type: 'turn.you-up', turnId: 't1' }]);
 	expect(youUps('cy')).toEqual([]);
+});
+
+test("a skip's Undo puts the song back without a second turn.you-up when the TV confirms it", async () => {
+	const deps = room.depsFor(anaSide!);
+	const row = (id: string, singerId: string, seq: number) =>
+		({ id, mediaId: 'm1', singerId, status: 'queued', rotationSeq: seq, addedAt: seq + 10 }) as const;
+	deps.state.hydrate([row('t3', singers.ana.id, 0), row('t4', singers.cy.id, 1)], null);
+	deps.state.setPlayback({ currentEntryId: null, isPlaying: false });
+	const told = (who: Who, turnId: string) => youUps(who).filter((d) => 'turnId' in d && d.turnId === turnId).length;
+	const until = async (ok: () => boolean, what: string) => {
+		const deadline = Date.now() + 2_000;
+		while (!ok()) {
+			if (Date.now() > deadline) throw new Error(what);
+			await Bun.sleep(10);
+		}
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 't3', positionSec: 1, playing: true }, deps);
+	await until(() => told('ana', 't3') === 1, 'Ana never heard turn.you-up for t3');
+	const skipped = { ...deps.state.entries.find((e) => e.id === 't3')! };
+	handlePlayerCommand({ cmd: 'skip', entryId: 't3' }, deps);
+	await until(() => told('cy', 't4') === 1, "Cy never heard turn.you-up for t4's intro");
+	unskip(deps, skipped, 't4', 30);
+	// The TV plays the song it was given back: its confirm is not a new start.
+	handleTelemetry({ entryId: 't3', positionSec: 31, playing: true }, deps);
+	handleTelemetry({ entryId: 't3', positionSec: 32, playing: true }, deps);
+	await until(() => deps.state.playback.startedId === 't3', 'the TV never confirmed t3 again');
+	await Bun.sleep(400); // past the coalescing window, so a late copy would have arrived
+	expect(told('ana', 't3')).toBe(1);
+	expect(told('cy', 't4')).toBe(1);
 });

@@ -345,13 +345,14 @@ test('Pick another and the Undo of a skip stamp now.startedAt for the song they 
 		expect(runLineCmd('s1', { op: 'line.swap', turnId: 'theo', songId: 'm2' }, r.as('theo'), { now: 0 }).ok).toBe(true);
 		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, startedAt: 1_000_700 });
 
-		// Jo skips Theo's song, then takes it back: Theo's song is on again, stamped at the Undo, not at its first start.
+		// Bo skips Theo's song, then takes it back: Theo's song is on again, stamped at the Undo, not at its first start.
+		// (Bo, not Jo: Jo is next, and a skip that starts your own turn has no Undo, #4639.)
 		r.tick(300);
-		const skipped = r.playback.run({ op: 'play.skip', turnId: 'theo' }, r.as('jo'));
+		const skipped = r.playback.run({ op: 'play.skip', turnId: 'theo' }, r.as('bo'));
 		expect(skipped).toMatchObject({ ok: true });
 		r.tick(1_000);
 		const undo = (skipped as { undo: UndoToken }).undo;
-		expect(r.playback.undo(undo, 'u1', r.as('jo'))).toEqual({ ok: true });
+		expect(r.playback.undo(undo, 'u1', r.as('bo'))).toEqual({ ok: true });
 		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, startedAt: 1_002_000 });
 	}));
 

@@ -33,6 +33,8 @@ interface Stage {
 	pausedIntro: WeakMap<object, string>;
 	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
 	endWatch: WeakMap<object, EndWatch>;
+	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
+	resumed: WeakMap<object, { id: string; at: number }>;
 	awaitCount: number;
 	holdCount: number;
 	introCount: number;
@@ -46,6 +48,7 @@ const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	pausedIntro: new WeakMap(),
 	anchors: new WeakMap(),
 	endWatch: new WeakMap(),
+	resumed: new WeakMap(),
 	awaitCount: 0,
 	holdCount: 0,
 	introCount: 0,
@@ -504,10 +507,19 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	return next ?? null;
 }
 
-/** Undo of a skip (D-38, R3-01): the skipped turn, from the row kept when it was skipped, back on stage, and the turn
- *  that started after it back at the front of the waiting line with its singer and prefs. shortcut: the night log keeps
- *  the skip, and the successor keeps the `lastSungAt` stamp its start wrote. */
-export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null): void {
+/** True while the song on stage is the one a skip's Undo put back: its "You're up" went out when it first started,
+ *  and the TV's confirm of the resumed song is not a new start. */
+export function isResumed(state: HubDeps['state']): boolean {
+	const r = stage.resumed.get(state);
+	const p = state.playback;
+	return !!r && r.id === p.currentEntryId && r.at === p.startedAt;
+}
+
+/** Undo of a skip (D-38, R3-01): the skipped turn, from the row kept when it was skipped, back on stage from
+ *  `positionSec`, where it was skipped (#4638), and the turn that started after it back at the front of the waiting line
+ *  with its singer and prefs. shortcut: the night log keeps the skip, and the successor keeps the `lastSungAt` stamp its
+ *  start wrote. */
+export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null, positionSec: number): void {
 	const { state } = deps;
 	heldForNotice.delete(state);
 	fallbackDue.delete(state);
@@ -517,7 +529,9 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 		state.applyQueueOp({ op: 'line.move', id: successorId, toIdx: 0 }, { heldId: null });
 	}
 	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
-	state.setPlayback({ ...songStart(skipped), currentEntryId: skipped.id, isPlaying: true, startedAt: nowMs(deps) });
+	const at = nowMs(deps);
+	state.setPlayback({ ...songStart(skipped), positionSec, currentEntryId: skipped.id, isPlaying: true, startedAt: at });
+	stage.resumed.set(state, { id: skipped.id, at });
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	emitNowPlaying(deps);
