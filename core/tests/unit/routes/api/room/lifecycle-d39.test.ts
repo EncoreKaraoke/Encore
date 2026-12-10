@@ -32,6 +32,7 @@ import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server'
 import { GET as ended } from '$routes/api/room/ended/+server';
 import { GET as history } from '$routes/api/room/history/+server';
 import { GET as me } from '$routes/api/me/+server';
+import { GET as tonight } from '$routes/api/me/nights/tonight/+server';
 import { callerOf as songsCaller } from '$lib/server/songs/catalog';
 import { shelfSourceFor } from '$lib/server/shelves/service';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
@@ -465,7 +466,7 @@ test('#4740: after the close, last night’s seat is not joined, so the guard op
 	expect(guardRoute('/search', routeFacts(jar(jo.sessionToken), '/search')), 'a singer of tonight').toBeNull();
 });
 
-test('#5033: after the close, last night’s seat is no one to songs/*, the shelves, history and GET /api/me', async () => {
+test('#5033: after the close, last night’s seat is no one to songs/*, the shelves, history, tonight and GET /api/me', async () => {
 	const { app, room, clock } = installApp();
 	const maya = joined(app, 'Maya', 1);
 	const theo = joined(app, 'Theo', 2);
@@ -476,17 +477,30 @@ test('#5033: after the close, last night’s seat is no one to songs/*, the shel
 		return {
 			me: (await me(event(cookies, 'GET', '/api/me'))).status,
 			history: (await history(event(cookies, 'GET', '/api/room/history'))).status,
+			tonight: (await tonight({ ...(event(cookies, 'GET', '/api/me/nights/tonight') as object), locals: {} } as never))
+				.status,
 			songs: songsCaller(app as never, cookies, req) !== null,
 			shelves: shelfSourceFor(app as never, cookies, req) !== null
 		};
 	};
-	expect(await gates(theo.cookies), 'inside the Undo window Theo is still in').toMatchObject({ me: 200, songs: true });
+	expect(await gates(theo.cookies), 'inside the Undo window Theo is still in').toMatchObject({
+		me: 200,
+		tonight: 200,
+		songs: true
+	});
 	clock.now += END_UNDO_MS + 1;
 	// The Undo window's own timer closes the night.
 	settleNightEnd(app as never);
-	expect(await gates(theo.cookies)).toEqual({ me: 401, history: 401, songs: false, shelves: false });
+	const closed = { me: 401, history: 401, tonight: 401, songs: false, shelves: false };
+	expect(await gates(theo.cookies)).toEqual(closed);
 	const jo = app.singers.create('Jo', 4, clock.now, room.id);
-	expect(await gates(jar(jo.sessionToken)), 'a singer of tonight').toMatchObject({ me: 200, songs: true });
+	expect(await gates(jar(jo.sessionToken)), 'a singer of tonight').toMatchObject({
+		me: 200,
+		tonight: 200,
+		songs: true
+	});
+	const other = app.singers.create('Ana', 5, clock.now, app.rooms.create(clock.now).id);
+	expect(await gates(jar(other.sessionToken)), 'another room’s session').toEqual(closed);
 });
 
 test('#4811: after the close, last night’s phones still online hold no name and no spot tonight', async () => {

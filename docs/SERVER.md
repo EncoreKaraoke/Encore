@@ -1887,7 +1887,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   reads and deletes only its own night. A night you sang nothing in, one still going, one deleted and the
   reserved id `tonight` are all 404, and with Keep off every night is, as the list hides them (#4018).
   `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that
-  pass, oldest first; a failed turn (D-11) is not one.
+  pass, oldest first; a failed turn (D-11) is not one. It is tonight's room's only: a seat from a night that has
+  closed, or a session from another room, is `401 not_joined` (#5033).
   The phone reads them on G-33 (`/you/nights`) and G-34 (`/you/nights/[id]`); the old You pages that loaded them on
   the server went with ENC-YOU-090.
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
