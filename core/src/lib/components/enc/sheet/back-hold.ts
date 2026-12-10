@@ -48,6 +48,20 @@ export function holdBack(close: () => void, { sheet = true }: { sheet?: boolean 
 	};
 }
 
+/** Resolves once no confirm or event sheet shows, so a toast fired from a confirm's action is placed as the page
+ *  places it, not over a sheet (#5364). */
+export function sheetsClosed(): Promise<void> {
+	return new Promise((done) => {
+		const check = () => {
+			if (open.some((h) => h.sheet)) return;
+			changed.delete(check);
+			done();
+		};
+		changed.add(check);
+		queueMicrotask(check);
+	});
+}
+
 /** The sheet host's half: close the newest open sheet. False when none is open, so Back goes on as usual. */
 export function closeNewest(): boolean {
 	const held = open.at(-1);

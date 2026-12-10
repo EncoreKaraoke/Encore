@@ -21,6 +21,7 @@
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { leaveOutcome } from './leave';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { sheetsClosed } from '$lib/components/enc/sheet/back-hold';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -102,7 +103,7 @@
 	}
 	// The confirm closes once its action returns: a toast shown after that is placed at the dock, not where a sheet
 	// still showing would put it, at the top over the page (#5364).
-	const afterConfirm = (fn: () => void) => void setTimeout(fn);
+	const afterConfirm = (fn: () => void) => void sheetsClosed().then(fn);
 	async function leave(): Promise<void> {
 		// Read before the request: the leave can clear the room from `party` before it returns.
 		const code = party.room?.code;

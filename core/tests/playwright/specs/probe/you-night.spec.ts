@@ -175,6 +175,11 @@ test.describe('previewed', () => {
 		await expect(page.locator(G34).getByRole('button', { name: en.nav.back })).toBeVisible();
 		await expect(page.getByRole('button', { name: n.save })).toHaveCount(0);
 		await shot(page, 'error');
+		// A second failure draws a new alert, so a screen reader announces it again (the #5394 review, nit 3).
+		await alert.evaluate((el) => ((el as HTMLElement & { first?: boolean }).first = true));
+		await alert.getByRole('button', { name: en.state.tryAgain }).click();
+		await expect(page.locator(`${G34} h1`)).toBeFocused();
+		await expect.poll(() => alert.evaluate((el) => !!(el as HTMLElement & { first?: boolean }).first)).toBe(false);
 		fail = false;
 		await alert.getByRole('button', { name: en.state.tryAgain }).click();
 		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);

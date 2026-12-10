@@ -200,6 +200,11 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/you\/nights$/);
 		await expect(page.locator(`${G33} [data-night]`)).toHaveCount(3);
 		await shot(page, 'offline-tap');
+		// A modifier-click is the browser's own (a new tab), offline too (the #5394 review, nit 4).
+		const tab = page.context().waitForEvent('page');
+		await page.locator(`${G33} [data-night="n2"]`).click({ modifiers: ['ControlOrMeta'] });
+		await (await tab).close();
+		await expect(page).toHaveURL(/\/you\/nights$/);
 		await page.context().setOffline(false);
 	});
 
@@ -215,6 +220,11 @@ test.describe('previewed', () => {
 		);
 		await page.goto('/you/nights');
 		const alert = page.locator(G33).getByRole('alert');
+		await expect(alert).toContainText(en.state.someDidntLoad);
+		// A second failure draws a new alert, so a screen reader announces it again (the #5394 review, nit 3).
+		await alert.evaluate((el) => ((el as HTMLElement & { first?: boolean }).first = true));
+		await alert.getByRole('button', { name: en.state.tryAgain }).click();
+		await expect.poll(() => alert.evaluate((el) => !!(el as HTMLElement & { first?: boolean }).first)).toBe(false);
 		await expect(alert).toContainText(en.state.someDidntLoad);
 		fail = false;
 		await alert.getByRole('button', { name: en.state.tryAgain }).click();

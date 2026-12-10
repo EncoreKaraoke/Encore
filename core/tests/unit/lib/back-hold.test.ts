@@ -1,6 +1,28 @@
 // AR-34 (#2390): the sheet host closes the newest confirm or event sheet that holds Back, and none once all let go.
 import { test, expect } from 'bun:test';
-import { closeNewest, closeOnShallowPop, heldSheets, holdBack } from '$lib/components/enc/sheet/back-hold';
+import {
+	closeNewest,
+	closeOnShallowPop,
+	heldSheets,
+	holdBack,
+	sheetsClosed
+} from '$lib/components/enc/sheet/back-hold';
+
+test('#5364: sheetsClosed waits for the last sheet to let go; an info popover never holds it', async () => {
+	const order: string[] = [];
+	const release = holdBack(() => {});
+	const popover = holdBack(() => {}, { sheet: false });
+	const closed = sheetsClosed().then(() => order.push('closed'));
+	await Promise.resolve();
+	await Promise.resolve();
+	expect(order).toEqual([]);
+	order.push('release');
+	release();
+	await closed;
+	expect(order).toEqual(['release', 'closed']);
+	await sheetsClosed();
+	popover();
+});
 
 const kit = (at: number, nav: number) => ({ 'sveltekit:history': at, 'sveltekit:navigation': nav });
 
