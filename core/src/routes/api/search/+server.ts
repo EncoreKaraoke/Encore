@@ -44,7 +44,7 @@ export const GET: RequestHandler = async (event) => {
 	const { media: materialized } = await searchOnline(app, q, url.searchParams.get('source'));
 
 	// A song the host just deleted is offered nowhere while its Undo window runs, nor another singer's surprise (#4534).
-	const secret = secretMediaFor(app.state.entries, me, app.surpriseHolds?.live(app.now()));
+	const secret = secretMediaFor(app.state.entries, me);
 	const offered = (m: Media) => !app.pendingDeletes.has(m.id) && !secret.has(m.id);
 	const { ready, processing, unacquired, clipped } = partitionSearch(
 		q,
