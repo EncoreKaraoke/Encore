@@ -172,7 +172,10 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   as `ended` does, under the same entryId rule, but the server-owned `play-failed` op sets the turn `picking`
   (03 D-11) in the slot it already held. `nextPlayable` and `upNextAfter` skip it — the same
   held-slot rule as a song still processing — and the screens' `nextUpOf` (`lib/party/derive.ts`) skips a `picking`
-  turn too, so no screen crowns a turn the TV will pass over. Nothing moves it, which is the whole of "a failed song keeps its spot". The next
+  turn too, so no screen crowns a turn the TV will pass over, and the Now bar's `myStatusOf` follows it (#4789). One
+  exception, on purpose: a song still being made (`preparing`, or `held` for a maker) keeps its slot as Up next and
+  On deck (G-23, #3148, #3150; the TV prototype's `packed` moment), though `nextPlayable` plays a ready turn behind it
+  if the song on stage ends first. Nothing moves it, which is the whole of "a failed song keeps its spot". The next
   song starts PAUSED behind the TV's Skipped notice; the TV's `resume` telemetry, naming that song, starts it, and a
   play/pause/skip/restart from a phone outranks the hold (key, guide and background do not touch it). A TV that loses
   the `resume` frame (a reload, a socket drop) never sends it, so the server starts the held turn itself after

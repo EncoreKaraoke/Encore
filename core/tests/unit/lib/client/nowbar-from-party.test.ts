@@ -71,6 +71,41 @@ test("myStatusOf: your next turn's song can't be made (failed) or waits for a ma
 	}
 });
 
+test('#4789: a picking turn in 1st place is never You’re next; the turn behind it, which plays next, is', () => {
+	// Ana's song failed tonight: her turn keeps 1st place while she picks another, and the server plays Theo's.
+	const line = (mine: 'a' | 'b') =>
+		new Map([
+			['a', { ...turn({ mine: mine === 'a', place: 1, etaMin: 1 }), status: 'picking' as const }],
+			['b', { ...turn({ mine: mine === 'b', place: 2, etaMin: 4 }), status: 'queued' as const }]
+		]);
+	const ana = myStatusOf({ me, now: null, turns: line('a'), lineOrder: ['a', 'b'] }, T0);
+	expect(ana).toEqual({ kind: 'next', place: 1, etaMin: 1, problem: 'failed' });
+	const room = { started: true, toFix: 0 };
+	const bar = pill({ now: null, me: ana, room, paused: false, connection: 'online', tv: 'ok' });
+	expect(bar.line2).toEqual({ strong: t.nowbar.cantMake, rest: '' });
+	const theo = myStatusOf({ me, now: null, turns: line('b'), lineOrder: ['a', 'b'] }, T0);
+	expect(theo).toEqual({ kind: 'next', place: 2, etaMin: 4 });
+	// Both yours: the one that plays is the one the bar reads.
+	const both = new Map([
+		['a', { ...turn({ mine: true, place: 1 }), status: 'picking' as const }],
+		['b', { ...turn({ mine: true, place: 2, etaMin: 4 }), status: 'queued' as const }]
+	]);
+	expect(myStatusOf({ me, now: null, turns: both, lineOrder: ['a', 'b'] }, T0)).toEqual({
+		kind: 'next',
+		place: 2,
+		etaMin: 4
+	});
+	// A picking turn further back is in line, as a failed one is.
+	const back = new Map([
+		['x', { ...turn({ place: 1 }), status: 'queued' as const }],
+		['a', { ...turn({ mine: true, place: 2, etaMin: 4 }), status: 'picking' as const }]
+	]);
+	expect(myStatusOf({ me, now: null, turns: back, lineOrder: ['x', 'a'] }, T0)).toMatchObject({
+		kind: 'in-line',
+		place: 2
+	});
+});
+
 test('myStatusOf: singing as lead or partner, with time left; out when every turn stepped out; else browsing', () => {
 	const none = new Map<string, ReturnType<typeof turn>>();
 	const lead = myStatusOf({ me, now: now({ singer: me }), turns: none, lineOrder: [] }, T0 + 10_000);

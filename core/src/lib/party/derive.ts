@@ -111,12 +111,29 @@ type LineTurn = Pick<Turn, 'singer' | 'partner' | 'songId'> & Partial<Pick<Turn,
 type Stage = Pick<Now, 'turnId' | 'singer' | 'partner' | 'songId'>;
 
 /**
- * The turn every screen names as next: the first waiting turn in line order, the one the server plays next
- * (`rotation.ts nextPlayable`, #4498). It comes back with `again` when its song or someone on it is on stage now, so
- * T-04 says "Then again" (R4C-19, #4304, #4493). A `picking` turn is never named: its song failed and it keeps its
- * place until its singer picks another (D-11). Nor is a `failed` one: its song can't be made, so it can't start. The
- * TV alone passes `picking`: T-02 and T-04 name that turn with "Picking another song" (T-02 §5), while phones and
- * the call-up still pass over it (#4305).
+ * The turn every screen names as next: the first waiting turn in line order. A `picking` turn is never it: its song
+ * failed and it keeps its place until its singer picks another (D-11). Nor is a `failed` one: its song can't be made,
+ * so it can't start. A song still being made holds its slot as next (G-23, #3150). `picking` set names a `picking`
+ * turn too (the TV's "Picking another song", T-02 §5).
+ */
+function playsNextOf(
+	lineOrder: readonly TurnId[],
+	turns: ReadonlyMap<TurnId, Partial<Pick<Turn, 'status'>>>,
+	{ picking = false, not }: { picking?: boolean; not?: TurnId } = {}
+): TurnId | null {
+	return (
+		lineOrder.find((id) => {
+			const t = turns.get(id);
+			return t && (picking || t.status !== 'picking') && t.status !== 'failed' && id !== not;
+		}) ?? null
+	);
+}
+
+/**
+ * The turn every screen names as next: the one the server plays next (`playsNextOf`, #4498, #4789). It comes back with
+ * `again` when its song or someone on it is on stage now, so T-04 says "Then again" (R4C-19, #4304, #4493). The TV
+ * alone passes `picking`: T-02 and T-04 name that turn with "Picking another song" (T-02 §5), while phones and the
+ * call-up still pass over it (#4305).
  */
 export function nextUpOf(
 	lineOrder: readonly TurnId[],
@@ -125,11 +142,7 @@ export function nextUpOf(
 	{ picking = false }: { picking?: boolean } = {}
 ): { turnId: TurnId; again: boolean } | null {
 	const onStage = new Set(now ? [now.singer.singerId, now.partner?.singerId] : []);
-	const rest = lineOrder.filter((id) => {
-		const t = turns.get(id);
-		return t && (picking || t.status !== 'picking') && t.status !== 'failed' && id !== now?.turnId;
-	});
-	const first = rest[0];
+	const first = playsNextOf(lineOrder, turns, { picking, not: now?.turnId });
 	if (!first) return null;
 	const t = turns.get(first)!;
 	const again =
@@ -172,9 +185,12 @@ export function etasOf(line: Parameters<typeof etaOf>[0], songIntroMs: number): 
 }
 
 /**
- * Where you stand tonight, for the Now bar (G-18 §7): singing (lead or partner) beats next (1st in the line) beats
- * in line beats out (every turn stepped out, songs kept) beats browsing. Your place and eta
- * are the server's (D-25), never computed here; a later round's turn has no place, so its index stands in.
+ * Where you stand tonight, for the Now bar (G-18 §7): singing (lead or partner) beats next beats in line beats out
+ * (every turn stepped out, songs kept) beats browsing. Next is the turn every screen names next (`playsNextOf`,
+ * #4789), so a `picking` turn in 1st place makes nobody next but the turn behind it; or it is your turn in 1st place
+ * whose song can't play, so the bar says why (`problem`, D-11, D-12): a `picking` turn's song failed tonight, as a
+ * `failed` one's can't be made. Your place and eta are the server's (D-25), never computed here; a later round's turn
+ * has no place, so its index stands in.
  */
 export function myStatusOf(
 	p: {
@@ -194,18 +210,23 @@ export function myStatusOf(
 	if (now && now.state !== 'failed' && (now.singer.singerId === me || now.partner?.singerId === me)) {
 		return { kind: 'singing', leftSec: Math.max(0, Math.round(now.durationSec - playheadSec(now, nowMs))) };
 	}
-	const i = p.lineOrder.findIndex((id) => {
+	const mine = (id: TurnId) => {
 		const t = p.turns.get(id);
-		return t?.mine && !t.out;
-	});
+		return !!t?.mine && !t.out;
+	};
+	const pick = playsNextOf(p.lineOrder, p.turns);
+	// The turn of yours the server plays next, else your first in the line.
+	const i = pick && mine(pick) ? p.lineOrder.indexOf(pick) : p.lineOrder.findIndex(mine);
 	if (i >= 0) {
 		const t = p.turns.get(p.lineOrder[i]!)!;
 		const place = t.place ?? i + 1;
 		const etaMin = t.etaMin ?? undefined;
-		const problem = t.status === 'failed' || t.status === 'held' ? t.status : undefined;
-		const ready = place === 1 && t.ready === true;
+		const problem =
+			t.status === 'failed' || t.status === 'picking' ? 'failed' : t.status === 'held' ? 'held' : undefined;
+		const next = p.lineOrder[i] === pick || (place === 1 && !!problem);
+		const ready = next && t.ready === true;
 		return {
-			kind: place === 1 ? 'next' : 'in-line',
+			kind: next ? 'next' : 'in-line',
 			place,
 			etaMin,
 			...(problem && { problem }),
