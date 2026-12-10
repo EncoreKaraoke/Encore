@@ -540,7 +540,7 @@ async def main() -> None:
         dbos,
         align_steps_for=align_steps_for,
         stems_steps_for=stems_steps_for,
-        scratch_kept=lambda job: os.path.isdir(scratch.job_dir(job.media_dir, job.job_id)),
+        scratch_kept=lambda job: scratch.holds_files(job.media_dir, job.job_id),
     )
 
     # The SECOND reclaim mechanism, not redundant with `settled` above: it reaches the two leaks a run-end
@@ -813,6 +813,10 @@ async def _run(
 #: child is reaped in milliseconds, so what outlives this is in-process work (the zoo), which holds the box.
 _STOP_WAIT_SEC = 10.0
 
+#: How long a stop waits on the system database to cancel the workflow before killing the children anyway,
+#: as `_prune_durable` bounds its own call: a hung database must not leave a taken-back job running.
+_CANCEL_WAIT_SEC = 30.0
+
 
 async def _stop(job_id: str) -> None:
     """Stop a job the core took back: its workflow first, so DBOS starts no further step, then its children.
@@ -823,8 +827,8 @@ async def _stop(job_id: str) -> None:
     token = cli.tokens.pop(job_id, None)
     cli.runners.discard(job_id)
     try:
-        await durable.cancel(job_id)
-    except Exception as exc:  # noqa: BLE001 - the children must still be killed
+        await asyncio.wait_for(durable.cancel(job_id), _CANCEL_WAIT_SEC)
+    except Exception as exc:  # noqa: BLE001 - the children must still be killed (TimeoutError included)
         print(
             f"[worker] job {job_id}: could not cancel its workflow ({type(exc).__name__}: {exc})", flush=True
         )

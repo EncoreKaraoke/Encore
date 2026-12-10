@@ -431,6 +431,26 @@ async def test_a_lost_lease_keeps_no_video(tmp_path: Path) -> None:
     assert reporter.notes == [("video", "dropped", "job j1 was taken from us")]
 
 
+class DropNoteLost(Reporter):
+    """Loses the "dropped" note on the socket, and records every other."""
+
+    async def state(
+        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
+    ) -> None:
+        if verdict == "dropped":
+            raise ConnectionError("socket gone")
+        await super().state(job_id, state, attempt, verdict, why, knob)
+
+
+async def test_a_lost_lease_whose_note_is_lost_is_not_recorded_as_failed(tmp_path: Path) -> None:
+    """The download worked and the job was taken back: nothing failed. A note lost on the socket used to fall
+    through to the failure handler, which put "failed" on the trail instead."""
+    media, reporter = tmp_path / "media", DropNoteLost(owns=False)
+    assert await _keep(media, FakeVideo(), cfg=ON, reporter=reporter) == ""
+    assert not (media / "derived").exists()
+    assert [note for note in reporter.notes if note[0] == "video"] == []
+
+
 class NoLumaStore(LocalArtifactStore):
     """Takes the video, and fails the brightness beside it."""
 

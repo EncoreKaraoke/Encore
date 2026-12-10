@@ -52,6 +52,16 @@ def job_dir(media_dir: str, job_id: str) -> str:
     return os.path.join(work_root(media_dir), keys.segment(job_id, "job id"))
 
 
+def holds_files(media_dir: str, job_id: str) -> bool:
+    """Does the job's scratch hold a file, so a resumed run has something to replay into? A directory with
+    none does not: a run that stopped before writing, or one a sweep has not taken yet."""
+    try:
+        path = job_dir(media_dir, job_id)
+    except keys.UnsafeSegment:
+        return False
+    return _newest_mtime(path) is not None
+
+
 def release(media_dir: str, job_id: str) -> int:
     """Delete one job's scratch now. Returns the bytes freed, 0 when there was nothing.
 
@@ -105,10 +115,14 @@ def sweep(
             continue
         touched = _newest_mtime(path)
         if touched is None:
-            # An empty directory: nothing to lose, and it is still litter.
+            # No files: nothing to lose, but it waits out the same quiet by its own mtime. A job that made it
+            # after `keep` was read, or another worker's on a shared volume, is about to write into it.
             with _ignoring_oserror():
-                os.rmdir(path)
-                removed.append(name)
+                if at - os.stat(path).st_mtime < min_age_sec:
+                    live += 1
+                else:
+                    shutil.rmtree(path)
+                    removed.append(name)
             continue
         if at - touched < min_age_sec:
             live += 1

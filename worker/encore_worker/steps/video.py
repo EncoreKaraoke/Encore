@@ -70,9 +70,11 @@ async def keep_video(
             return ""
         path, luma = found
         if not await reporter.confirm_ownership(job.job_id):
-            await reporter.state(
-                job.job_id, STATE, 0, "dropped", reporter.explain_ownership(job.job_id), None
-            )
+            # Dropped is dropped: a note that fails to send must not land as "failed" by the handler below.
+            with contextlib.suppress(Exception):
+                await reporter.state(
+                    job.job_id, STATE, 0, "dropped", reporter.explain_ownership(job.job_id), None
+                )
             return ""
         # The brightness first: a video in the store then always has its own, so a requeue that finds the
         # video (above) never keeps one without it, and a brightness that fails to land keeps no video.
