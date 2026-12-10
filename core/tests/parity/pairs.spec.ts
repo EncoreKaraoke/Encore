@@ -428,6 +428,8 @@ const A07_ROWS = `${A07_CHIP}; A-07: the Now line's song title isn't italic, as 
 const A07_OFFLINE = `${A07_CHIP}; A-07 order: online workers first, then offline by last seen, where the prototype lists its data's order; A-07 sub line: the offline fixture has a song waiting and the summary says so (", 1 waiting", as A-06's), where the prototype's has none`;
 const A06_CMD =
 	"ADM-SH-22: CommandBlock's command wraps anywhere with Copy at its end (A-05-AT-04), where the prototype's `.pre` wraps Copy under the command, so the step is taller";
+const A06_QUICKSTART =
+	"#5279: step 1's command is the Quickstart's `./dev.sh compose --stems up -d` (#5344), where the prototype's is `docker compose up -d worker`, so at 390 the longer command wraps and the step is taller";
 /** A-10's sheet is the shared ResponsiveSheet: its size, inset and focus are every sheet's, not this screen's. */
 const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle inset, where the prototype's is 566 px; C-SHT-02: it focuses its title on open (no ring), where the prototype focuses its close button; ${ADMIN_STATUS}`;
 const A10_KNOWN = { p390: A10_SHEET, t768: A10_SHEET, w1024: A10_SHEET, w1280: A10_SHEET };
@@ -572,7 +574,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x. That
 	// column is there once a chip sits beside its title, at 768 and up; at 390 and 320 the chip sits above it.
-	'A-06 First run': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
+	'A-06 First run': { p390: A06_QUICKSTART, t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
 	// w1280 matches since the lock took .iconb's fill and edge (#5167).
 	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN },
 	'A-14 plain http:': { t768: A14_FORGET, w1024: A14_FORGET },
