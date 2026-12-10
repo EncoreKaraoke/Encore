@@ -274,8 +274,8 @@
 	:global(html[data-motion='reduce']) .num::before {
 		animation: none;
 	}
-	/* 320 wide or 130 % text: the number steps down to the sign size. */
-	@media (max-width: 22.5em) {
+	/* 320 wide or 130 % text: the number steps down to the sign size. Below 360, so a 360 phone keeps it. */
+	@media (width < 22.5em) {
 		.num {
 			font-size: var(--enc-font-size-phone-sign);
 		}
