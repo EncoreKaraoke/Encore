@@ -1,0 +1,18 @@
+diff --git a/dist/Toaster.svelte b/dist/Toaster.svelte
+index 51385c9b78c82edfefb1b12d51ad23383ca08b6f..95bc61991b8a74f599a2287cbb68514afa90b31a 100644
+--- a/dist/Toaster.svelte
++++ b/dist/Toaster.svelte
+@@ -293,9 +293,13 @@
+ 
+ 			if ('addEventListener' in mediaQueryList) {
+ 				mediaQueryList.addEventListener('change', changeHandler);
++				// Encore (#5290): the listener goes with the Toaster, or the unmounted Toaster's DOM stays reachable.
++				return () => mediaQueryList.removeEventListener('change', changeHandler);
+ 			} else {
+ 				// @ts-expect-error deprecated API
+ 				mediaQueryList.addListener(changeHandler);
++				// @ts-expect-error deprecated API
++				return () => mediaQueryList.removeListener(changeHandler);
+ 			}
+ 		}
+ 	});

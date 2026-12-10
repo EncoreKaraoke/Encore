@@ -109,6 +109,7 @@
 	},
 	"patchedDependencies": {
 		"svelte-adapter-bun@1.0.1": "patches/svelte-adapter-bun@1.0.1.patch",
-		"@sveltejs/kit@2.68.0": "patches/@sveltejs%2Fkit@2.68.0.patch"
+		"@sveltejs/kit@2.68.0": "patches/@sveltejs%2Fkit@2.68.0.patch",
+		"svelte-sonner@1.2.1": "patches/svelte-sonner@1.2.1.patch"
 	}
 }
