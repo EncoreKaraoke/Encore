@@ -295,6 +295,22 @@ class BrokenStore:
         return False
 
 
+class UnanswerableStore(BrokenStore):
+    """A store that cannot even say whether a video is kept."""
+
+    async def exists(self, ref: str) -> bool:
+        raise ArtifactStoreError(f"could not check {ref}: 503")
+
+
+class MuteReporter(Reporter):
+    """A reporter whose every note fails."""
+
+    async def state(
+        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
+    ) -> None:
+        raise ConnectionError("socket gone")
+
+
 def _job(media: Path, **params: object) -> JobRef:
     return JobRef(job_id="j1", media_id="m1", media_dir=str(media), source_uri=WATCH, params=params)
 
@@ -410,6 +426,20 @@ async def test_a_store_that_raises_is_recorded_and_keeps_nothing(tmp_path: Path)
     reporter = Reporter()
     assert await _keep(tmp_path / "media", FakeVideo(), cfg=ON, reporter=reporter, store=BrokenStore()) == ""
     assert reporter.notes[-1][:2] == ("video", "failed") and "503" in reporter.notes[-1][2]
+
+
+async def test_a_store_that_cannot_say_what_it_has_fetches_nothing_and_does_not_raise(tmp_path: Path) -> None:
+    """Raised, the error replaced the finished separation's result in `_settled`'s `finally`."""
+    reporter, fetcher = Reporter(), FakeVideo()
+    got = await _keep(tmp_path / "media", fetcher, cfg=ON, reporter=reporter, store=UnanswerableStore())
+    assert got == "" and fetcher.asked == []
+    assert reporter.notes[-1][:2] == ("video", "failed") and "503" in reporter.notes[-1][2]
+
+
+async def test_a_kept_video_whose_note_fails_is_still_reported_kept(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    ref = await _keep(media, FakeVideo(), cfg=ON, reporter=MuteReporter())
+    assert ref == "derived/video/m1.mp4" and (media / ref).is_file()
 
 
 async def test_a_real_out_of_memory_from_yt_dlp_is_caught(tmp_path: Path) -> None:
