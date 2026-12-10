@@ -131,3 +131,17 @@ test('A-13: only an admin reaches the page or clears', async ({ world, browser }
 	await expect(guest.getByRole('heading', { level: 1, name: st.title })).toHaveCount(0);
 	expect((await guest.request.post('/api/admin/storage/clear', { data: { expectBytes: 0 } })).status()).toBe(403);
 });
+
+test('#4895: Clear space stays off until the server’s figures are read, and when they fail', async ({
+	world,
+	browser
+}) => {
+	orphanThumb(world);
+	const page = await admin(world, browser);
+	await page.route('**/api/admin/storage', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ status: 500, body: 'nope' }) : route.continue()
+	);
+	await page.goto('/admin/storage');
+	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(clearRow(page)).toBeDisabled();
+});

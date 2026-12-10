@@ -46,11 +46,17 @@
 	let detail = $state.raw<LibraryDetail | null>(null);
 	/** Every line, once Fix the words' Show all asked for more than the server's first ones. */
 	let allLines = $state(false);
+	/** Why the detail isn't there (#4895): `gone` is its 404 (deleted, in its Undo window, hidden), S-03 like an unknown
+	 *  song; `failed` is anything else, said with Try again. A failed re-read keeps the detail already shown. */
+	let detailMiss = $state<'gone' | 'failed' | null>(null);
 	async function loadDetail(id: string): Promise<void> {
 		const res = await call<LibraryDetail>(
 			`/api/admin/library/${encodeURIComponent(id)}${allLines ? '?lines=all' : ''}`
 		);
-		if (id === mediaId) detail = res.ok ? res.data : null;
+		if (id !== mediaId) return;
+		if (res.ok) return void ((detail = res.data), (detailMiss = null));
+		if (res.code === 'not_found') detail = null;
+		detailMiss = res.code === 'not_found' ? 'gone' : 'failed';
 	}
 
 	let media = $state<Media | null | undefined>(undefined);
@@ -76,6 +82,7 @@
 
 	$effect(() => {
 		detail = null;
+		detailMiss = null;
 		allLines = false;
 		void load(mediaId);
 		void loadDetail(mediaId);
@@ -106,7 +113,8 @@
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: async () => {
-				if ((await lyrics.undo(id)) && id === mediaId) await reread();
+				if (!(await lyrics.undo(id))) toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
+				else if (id === mediaId) await reread();
 			}
 		});
 		return true;
@@ -118,6 +126,8 @@
 		void mediaId;
 		renamedTo = null;
 	});
+	/** §5 Not found: no such song, or one the admin routes don't have (its 404). */
+	const missing = $derived(media === null || detailMiss === 'gone');
 	const title = $derived(renamedTo ?? (display.title || media?.title || (media === null ? f.title : '')));
 
 	const madeWith = $derived(detail ? madeWithLine(detail) : '');
@@ -153,7 +163,7 @@
 			method: 'PATCH',
 			body: JSON.stringify({ title: to })
 		});
-		if (!res.ok) return void toast.fail(f.failed, { durationMs: 4000 });
+		if (!res.ok) return void toast.fail(undoable ? f.failed : t.admin.common.undoFailed, { durationMs: 4000 });
 		renamedTo = res.data.title;
 		renaming = false;
 		if (undoable)
@@ -188,7 +198,7 @@
 					body: JSON.stringify({ undo })
 				}).then((back) => {
 					if (back.ok) window.dispatchEvent(new Event(LIBRARY_CHANGED));
-					else toast.fail(f.failed, { durationMs: 4000 });
+					else toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
 				})
 		});
 	}
@@ -196,16 +206,18 @@
 	const UNDO_MS = 5000;
 </script>
 
-<AdminPage title={title} sub={media === null ? f.gone : sub} back={{ href: resolve('/admin/library'), label: f.back }}>
+<AdminPage title={title} sub={missing ? f.gone : sub} back={{ href: resolve('/admin/library'), label: f.back }}>
 	{#snippet headExtra()}
 		{#if detail}<Tag variant={STATE_TAG[detail.state]} label={f.state[detail.state]} />{/if}
 	{/snippet}
-	{#if failed}
+	{#if failed || (media && !detail && detailMiss === 'failed')}
 		<div role="alert">
 			<p>{f.loadError}</p>
-			<Button variant="quiet" size="mini" onclick={() => void load(mediaId)}>{f.retry}</Button>
+			<Button variant="quiet" size="mini" onclick={() => void (failed ? load(mediaId) : loadDetail(mediaId))}
+				>{f.retry}</Button
+			>
 		</div>
-	{:else if media === null}
+	{:else if missing}
 		<Button variant="secondary" href={resolve('/admin/library')}>{f.backToLibrary}</Button>
 	{:else if media}
 		{#each detail?.reports ?? [] as r (r.id)}

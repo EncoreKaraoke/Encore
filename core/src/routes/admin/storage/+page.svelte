@@ -137,6 +137,7 @@
 				helper={st.clear.help}
 				icon={Disk}
 				disabledReason={s.offReason ?? (info && nothing ? st.nothing : undefined)}
+				disabled={!info}
 				control={{
 					kind: 'destructive',
 					plain: true,

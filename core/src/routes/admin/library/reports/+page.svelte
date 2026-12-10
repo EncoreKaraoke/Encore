@@ -80,7 +80,7 @@
 			label: c.undo,
 			onaction: () =>
 				void call(at(r.id, 'reopen'), { method: 'POST' }).then((back) =>
-					back.ok ? load() : toast.fail(c.failed, { durationMs: 4000 })
+					back.ok ? load() : toast.fail(t.admin.common.undoFailed, { durationMs: 4000 })
 				)
 		});
 	}

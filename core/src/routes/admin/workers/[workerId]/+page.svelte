@@ -136,7 +136,7 @@
 			body: JSON.stringify({ does: { [job]: on } })
 		});
 		if (!res.ok) {
-			toast.fail(w.toast.failed, { durationMs: 4000 });
+			toast.fail(undoable ? w.toast.failed : t.admin.common.undoFailed, { durationMs: 4000 });
 			throw new Error(res.code);
 		}
 		settings = res.data;
@@ -174,6 +174,7 @@
 					body: JSON.stringify(saved)
 				});
 				if (res.ok) settings = res.data;
+				else toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
 			}
 		});
 	}
@@ -188,7 +189,7 @@
 			method: 'PATCH',
 			body: JSON.stringify({ name: to })
 		});
-		if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
+		if (!res.ok) return void toast.fail(undoable ? w.toast.failed : t.admin.common.undoFailed, { durationMs: 4000 });
 		renamedTo = res.data.name;
 		renaming = false;
 		if (undoable)
@@ -216,6 +217,8 @@
 				void call(`/api/admin/workers/${encodeURIComponent(id)}/restore`, {
 					method: 'POST',
 					body: JSON.stringify({ undo })
+				}).then((back) => {
+					if (!back.ok) toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
 				})
 		});
 	}
@@ -245,14 +248,26 @@
 			disabled: !m.downloaded
 		}));
 
-	/** PUT one group's fields; a refusal throws, so the row rolls back. `said` is the toast for the saved answer. */
-	async function saveField(job: ProfileJob, patch: Record<string, unknown>, said: string, model?: string) {
+	/** PUT one group's fields; a refusal throws, so the row rolls back. `said` is the toast for the saved answer; `undo`
+	 *  says a refusal as an Undo's (ADM-SH-23). */
+	async function saveField(
+		job: ProfileJob,
+		patch: Record<string, unknown>,
+		said: string,
+		model?: string,
+		undo = false
+	) {
 		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
 			method: 'PUT',
 			body: JSON.stringify({ [job]: patch })
 		});
 		if (!res.ok) {
-			const why = res.code === 'model_missing' && model ? w.toast.loadFailed(name, model) : w.toast.failed;
+			const why =
+				res.code === 'model_missing' && model
+					? w.toast.loadFailed(name, model)
+					: undo
+						? t.admin.common.undoFailed
+						: w.toast.failed;
 			toast.fail(why, { durationMs: 6000 });
 			throw new Error(res.code);
 		}
@@ -291,7 +306,7 @@
 		toast.action(w.toast.reset(shown(res.data)), {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
-			onaction: () => void saveField(job, before, w.toast.savedPlain).catch(() => {})
+			onaction: () => void saveField(job, before, w.toast.savedPlain, undefined, true).catch(() => {})
 		});
 	}
 </script>
