@@ -99,6 +99,8 @@ export function usePhasePrompt(): void {
 		if (!phase || !s) return;
 		if (pending?.switchesAt === s.switchesAt) s.seen = true;
 		if (phase === s.to) {
+			// Picked by hand too, the prompt goes: its Not yet has nothing left to hold (#5085).
+			dismiss(s.id);
 			settle();
 			// A phase picked by hand turns auto off, and C-07 has its own toast for it.
 			if (mode === 'auto')

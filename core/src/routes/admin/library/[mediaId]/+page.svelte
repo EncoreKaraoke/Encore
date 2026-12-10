@@ -136,7 +136,8 @@
 	});
 	/** §5 Not found: no such song, or one the admin routes don't have (its 404). */
 	const missing = $derived(media === null || detailMiss === 'gone');
-	const title = $derived(renamedTo ?? (display.title || media?.title || (media === null ? f.title : '')));
+	// Not found is "Song fix" whichever way: a song in its delete Undo window still has an audit row (#5074).
+	const title = $derived(missing ? f.title : (renamedTo ?? (display.title || media?.title || '')));
 
 	const madeWith = $derived(detail ? madeWithLine(detail) : '');
 	const sub = $derived(
