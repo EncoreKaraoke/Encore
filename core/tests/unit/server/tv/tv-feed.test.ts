@@ -331,6 +331,14 @@ describe('the lyric document for a turn (D-47)', () => {
 		expect(doc.lines.map((l) => l.part)).toEqual(['a', 'b', 'b', 'a']);
 	});
 
+	test('a line the worker left unlabelled on an attributed duet is unattributed, not the pattern guess (#4878)', () => {
+		const sung = { lines: file.lines.map((l, i) => ({ ...l, part: ['A', undefined, 'B', 'A'][i] })) };
+		const doc = lyricDocFor(sung, { singer: { singerId: 'jo' }, partner: { singerId: 'priya' } }, song)!;
+		expect(doc.lines.map((l) => l.part)).toEqual(['a', null, 'b', 'a']);
+		// Through to the stage: the engine keeps it neutral rather than re-guessing the whole song.
+		expect(buildLines(lyricsOfDoc(doc), true).map((l) => l.part)).toEqual(['a', null, 'b', 'a']);
+	});
+
 	test("a line's reading and English ride along (proposals 46, 49); a line without them carries neither key", () => {
 		const read = {
 			lines: [{ ...file.lines[0]!, romanization: 'wan', translation: 'one' }, file.lines[1]!]
