@@ -141,7 +141,7 @@ test('C-22-AT-06: losing to someone else re-renders the sheet as their view, wit
 test('C-22-AT-05: Take host closes the sheet and toasts with Undo', async ({ page }) => {
 	await openC22(page, { state: 'none' });
 	await sheet(page).getByRole('button', { name: k.yes }).click();
-	await expect(page.getByText(en.toast.host.took)).toBeVisible({ timeout: 10_000 });
+	await expect(page.locator('[data-region="toast"]').getByText(en.toast.host.took)).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByRole('button', { name: /^Undo/ })).toBeVisible();
 	await expect(sheet(page)).toHaveCount(0);
 });

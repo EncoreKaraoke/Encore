@@ -61,6 +61,8 @@ async function openC25(
 }
 
 const sheet = (page: Page) => page.locator('[data-region="become-host"]');
+/** The visible toast: the toaster's hidden live region carries the same words (#4704). */
+const toast = (page: Page) => page.locator('[data-region="toast"]');
 
 async function check(page: Page, surface: 'phone' | 'wide', walk: boolean): Promise<string[]> {
 	const q = await quality(page, { surface, ...(walk ? {} : { skip: ['focus'] as const }) });
@@ -112,12 +114,12 @@ test('C-25 §3, §5: the invite, nothing locked, and expired say what C-25 says'
 test('C-25 §6: Accept toasts with Host controls; No thanks tells the host', async ({ page }) => {
 	await openC25(page, { state: 'invite' });
 	await sheet(page).getByRole('button', { name: k.accept }).click();
-	await expect(page.getByText(en.toast.host.youAreNow('Alex'))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(page).getByText(en.toast.host.youAreNow('Alex'))).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByRole('button', { name: en.toast.host.controls })).toBeVisible();
 	await expect(sheet(page)).toHaveCount(0);
 	await openC25(page, { state: 'invite' });
 	await sheet(page).getByRole('button', { name: k.noThanks }).click();
-	await expect(page.getByText(en.toast.host.toldNo('Alex'))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(page).getByText(en.toast.host.toldNo('Alex'))).toBeVisible({ timeout: 10_000 });
 	await expect(sheet(page)).toHaveCount(0);
 });
 

@@ -27,7 +27,7 @@
 	const errorBody = $derived(page.url.pathname.startsWith('/join') ? undefined : enError.error.body);
 
 	$effect(() => {
-		if (!old) document.querySelector<HTMLElement>('[data-region="moment"] h2')?.focus();
+		if (!old) document.querySelector<HTMLElement>('[data-region="moment"] h1')?.focus();
 	});
 
 	/** Back to the room REPLACES the broken entry, so it is not one Back away (S-02 §6, QA-11). A full load, not the
