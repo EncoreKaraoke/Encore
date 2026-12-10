@@ -75,13 +75,15 @@ test('the route names the reason for a Spotify media (was the generic catch-all 
 
 	const res = await call('sp1');
 	expect(res.status).toBe(409);
-	const body = (await res.json()) as { error?: string; reason?: string };
-	// A machine-readable reason, like the over-limit arm has, so a surface can tell a permanent refusal
-	// from a transient one rather than parsing prose.
-	expect(body.reason).toBe('not-processable');
-	// And it must no longer be the catch-all string, which is the thing the singer actually saw.
-	expect(body.error).not.toBe('could not start process');
-	expect(body.error).toBeTruthy();
+	// On the envelope (XR-API-04): a code the phone branches on, and a machine-readable reason, so a surface
+	// can tell a permanent refusal from a transient one rather than parsing prose. Not the catch-all
+	// `not-started`, which is the thing the singer actually saw.
+	expect(await res.json()).toEqual({
+		ok: false,
+		code: 'cant_make',
+		retryable: false,
+		detail: { reason: 'not-processable' }
+	});
 });
 
 test('CONTROL: an unknown media gets its own arm, 404 not_found as on every mediaId route (XR-API-04)', async () => {

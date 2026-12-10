@@ -4,9 +4,16 @@ import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { joinedSinger } from '$lib/server/host-gate';
 import { apiFail } from '$lib/server/http/api';
-import { processState } from '$lib/server/jobs/process';
+import { processState, type ProcessState } from '$lib/server/jobs/process';
+import type { ErrorCode } from '$lib/contract';
 import { processRefusal, startProcess, stemsPresent } from '$lib/server/jobs/start-process';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
+
+/** A refusal's code: a metadata-only source can't be made, the cap is a limit; the song playing is `stale`. */
+const REFUSED_CODE: Partial<Record<ProcessState, ErrorCode>> = {
+	'not-processable': 'cant_make',
+	'over-limit': 'rate_limited'
+};
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
 	const app = getApp();
@@ -32,12 +39,13 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	}
 	// A song this box doesn't know is 404, as on every other route that takes a mediaId (XR-API-04).
 	if (state === 'unknown') return apiFail(404, 'not_found');
+	// On the envelope, so the phone reads the code and `detail.reason` (XR-API-01, -04); the words stay the hub's.
 	const refused = processRefusal(app, state);
-	if (refused) {
-		const { status, ...body } = refused;
-		return json(body, { status });
-	}
+	if (refused)
+		return apiFail(refused.status, REFUSED_CODE[state] ?? 'stale', false, undefined, {
+			reason: refused.reason ?? state
+		});
 	const job = await startProcess(app, mediaId, singer.id, present);
-	if (!job) return json({ error: 'could not start process' }, { status: 409 });
+	if (!job) return apiFail(409, 'stale', false, undefined, { reason: 'not-started' });
 	return json({ job: { id: job.id, mediaId, status: job.status } });
 };
