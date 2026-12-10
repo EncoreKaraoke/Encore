@@ -1169,11 +1169,12 @@ reads `GET /api/admin/banned-songs` again after each of its own writes.
   by default, one `PUT …/builtin { allowed }`. On, its line says "Anyone can queue it." and phones search
   and add it with no popup; a Ban on it in the sheet turns the switch back off. The admin's bans follow,
   newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, while
-  the admin has none, "Nothing else banned. Brave." with Sweet Caroline banned and "Nothing banned. Brave." with it
-  allowed (#4896).
+  the admin has none, "Nothing else banned. Brave." (DL-BLD-83: it sits under the built-in row, #4896).
 - **Add a song:** a sheet over the library search (D-36, `part=library`). An admin session that isn't a guest in the
   room may search the library this way (SERVER.md, Song search). Each result ends in **Ban**, **Banned** or the locked
   **Built in** (`banEnd`, `src/lib/admin/banned.ts`). Ban is one `POST { mediaId }`, with Undo.
+  A Ban or an answer of `duplicate` (banned meanwhile; done, no toast) marks every result with that ban key Banned
+  (`markBanned`), so a live and a studio take both say so (#4905).
 - **What the phone says:** the pool, each line with **Remove** (off on the last one, with the reason), an input of at
   most 60 characters with **Add line** (trimmed; empty or a duplicate sends nothing, `withLine`), and **Back to the
   default lines** behind a confirm. Each change `PUT`s the whole list; removing and the reset have Undo.

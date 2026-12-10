@@ -76,8 +76,8 @@ test('A-26-AT-01, AT-02: Sweet Caroline is first, banned and kept; the empty sta
 		if (SHOTS) await shotWithSwitchHits(page, join(SHOTS, `a26-hit-${vp.width}.png`));
 	}
 	await page.setViewportSize(PHONE);
-	// #4896: "else", since the built-in row above it is banned.
-	await expect(page.getByText(b.empty(true))).toBeVisible();
+	// #4896 (DL-BLD-83): "else", since the card sits under the built-in row.
+	await expect(page.getByText(b.empty)).toHaveText('Nothing else banned. Brave.');
 	await expect(lineRows(page).locator('.tx')).toHaveText([...DEFAULT_SHAME_PHRASES]);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a26-banned-p390.png'), fullPage: true });
 
@@ -86,6 +86,30 @@ test('A-26-AT-01, AT-02: Sweet Caroline is first, banned and kept; the empty sta
 	expect((await del.json()).code).toBe('forbidden');
 	await page.reload();
 	await expect(page.locator('[data-ban]').first()).toContainText('Sweet Caroline');
+});
+
+test('#4905: a Ban answered `duplicate` (banned since the results came) shows Banned, with no toast', async ({
+	world,
+	browser
+}) => {
+	test.setTimeout(120_000);
+	await world.awaitDemoTrack('Wonderwall');
+	const page = await admin(world, browser, LAPTOP);
+	await page.goto('/admin/banned-songs');
+	await page.getByRole('button', { name: b.add }).click();
+	const sheet = page.getByRole('dialog', { name: b.add });
+	await sheet.getByRole('textbox', { name: b.search.placeholder }).fill('wonder');
+	const ban = sheet.getByRole('button', { name: b.banLabel('Wonderwall', 'Oasis') });
+	await expect(ban).toBeVisible();
+	// Another admin tab bans it first.
+	expect((await page.request.post(API, { data: { title: 'Wonderwall', artist: 'Oasis' } })).status()).toBe(200);
+	const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === API);
+	await ban.click();
+	expect((await (await answered).json()).code).toBe('duplicate');
+	await expect(sheet.locator('li', { hasText: 'Wonderwall' })).toContainText(b.banned);
+	await expect(toast(page).getByText(b.toast.banned('Wonderwall'))).toHaveCount(0);
+	// The box is shared with the tests after this one.
+	expect((await page.request.delete(`${API}/${encodeURIComponent('wonderwall|oasis')}`)).status()).toBe(200);
 });
 
 test('A-26-AT-03, AT-04, AT-05: ban by search, Built in in the sheet, Remove and Undo', async ({ world, browser }) => {
@@ -114,7 +138,7 @@ test('A-26-AT-03, AT-04, AT-05: ban by search, Built in in the sheet, Remove and
 	await expect(toast(page).getByText(b.toast.banned('Wonderwall'))).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.locator('[data-ban]').nth(1)).toContainText('Wonderwall');
-	await expect(page.getByText(b.empty(true))).toHaveCount(0);
+	await expect(page.getByText(b.empty)).toHaveCount(0);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a26-banned-w1280.png'), fullPage: true });
 
 	// AT-05: one DELETE, the row leaves; Undo POSTs the title and artist back.
@@ -188,8 +212,6 @@ test('#3583: Allow Sweet Caroline lets a guest search and add it with no popup; 
 	await tap(allow);
 	await expect(allow).toBeChecked();
 	await expect(page.locator('[data-ban]').first()).toContainText(b.builtinAllowedSub);
-	// #4896: with the built-in let through, nothing at all is banned.
-	await expect(page.getByText(b.empty(false))).toBeVisible();
 	expect(sent).toEqual([`PUT ${API}/builtin`]);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a26-builtin-allowed-p390.png'), fullPage: true });
 

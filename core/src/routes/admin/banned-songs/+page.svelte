@@ -7,10 +7,10 @@
 	import { t } from '$lib/copy/en-admin';
 	import { SEP } from '$lib/copy/sep';
 	import type { BannedSong, BannedSongsAdmin, SearchLibraryResult, Song } from '$lib/contract';
-	import { SHAME_PHRASE_MAX } from '$lib/contract';
+	import { SHAME_PHRASE_MAX, banKey } from '$lib/contract';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
-	import { banEnd, withLine } from '$lib/admin/banned';
+	import { banEnd, markBanned, withLine } from '$lib/admin/banned';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
@@ -48,15 +48,17 @@
 
 	const saveFailed = () => toast.fail(b.failed, { durationMs: 6000 });
 
-	/** Ban one library song, or (Undo) a title and artist; null when the box refused it. */
-	async function ban(body: { mediaId: string } | { title: string; artist: string }): Promise<BannedSong | null> {
+	/** Ban one library song, or (Undo) a title and artist; `duplicate` when it already was, null when refused. */
+	async function ban(
+		body: { mediaId: string } | { title: string; artist: string }
+	): Promise<BannedSong | 'duplicate' | null> {
 		const res = await call<{ song: BannedSong }>('/api/admin/banned-songs', {
 			method: 'POST',
 			body: JSON.stringify(body)
 		});
 		if (!res.ok) {
 			// `duplicate` is done already (§7); the 200th ban says so.
-			if (res.code === 'duplicate') return (await load(), null);
+			if (res.code === 'duplicate') return (await load(), 'duplicate');
 			if (res.code === 'bad_request' && res.detail?.max !== undefined) toast.fail(b.full, { durationMs: 6000 });
 			else saveFailed();
 			return null;
@@ -105,9 +107,10 @@
 	async function banHit(song: Song) {
 		const done = await ban({ mediaId: song.id });
 		if (!done) return;
+		hits = hits && markBanned(hits, done === 'duplicate' ? banKey(song.title, song.artist) : done.key);
+		// Already banned: done, with nothing to undo (§7).
+		if (done === 'duplicate') return;
 		// Banning the built-in song, let through, turns its switch back off; Undo turns it on again.
-		const shame = done.builtin ? 'builtin' : 'custom';
-		hits = hits?.map((h) => (h.id === song.id ? { ...h, banned: true, shame } : h)) ?? null;
 		toast.action(b.toast.banned(song.title), {
 			durationMs: 10_000,
 			label: t.admin.library.undo,
@@ -219,7 +222,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if info.songs.length === 0}<div class="pad"><EmptyCard title={b.empty(!info.builtinAllowed)} /></div>{/if}
+			{#if info.songs.length === 0}<div class="pad"><EmptyCard title={b.empty} /></div>{/if}
 			<p class="rule">{b.rule}</p>
 			<div class="pad">
 				<Button
