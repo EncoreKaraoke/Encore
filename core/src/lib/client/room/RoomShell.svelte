@@ -96,11 +96,11 @@
 	});
 </script>
 
-<div class="room" data-screen={screen}>
+<!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
+<main class="room" data-screen={screen}>
 	<div class="split">
 		<RoomAreas current={areaOf(page.url.pathname)} />
-		<!-- The page is the screen's `main` landmark, as on every other tab (#4791); the area list beside it is not. -->
-		<main class="col" data-region="room-page">
+		<div class="col" data-region="room-page">
 			<div class="head" data-region="room-head">
 				<span class="back"
 					><Button variant="secondary" size="icon" aria-label={t.room.shell.back} onclick={goBack}
@@ -143,9 +143,9 @@
 					{@render children()}
 				</fieldset>
 			</div>
-		</main>
+		</div>
 	</div>
-</div>
+</main>
 
 {#if doorSheet.component}
 	<doorSheet.component open={doorOpen} />

@@ -292,7 +292,9 @@
 				{/if}
 				{@render banner?.()}
 				{#if party.room?.lastCall}
-					<p class="lastcall" role="status">
+					<!-- No status role (the prototype's has one): it is drawn with its text, so it isn't announced as it
+					  appears, and as a region its count would be read again after every song. -->
+					<p class="lastcall">
 						<Moon aria-hidden="true" /><span
 							><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx">{d.lastCallTonight}</span></span
 						>
