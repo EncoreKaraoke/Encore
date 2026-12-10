@@ -10,10 +10,22 @@
 		colour: 'cheer' | 'primary' | 'add' | 'late';
 		pressed?: boolean;
 		disabled?: boolean;
+		/** The id of the line saying why a disabled choice waits (H-10 §5 offline), read with the tile. */
+		describedby?: string;
 		onclick?: () => void;
 	}
 
-	let { href, label, caption, icon: Icon, colour, pressed, disabled = false, onclick }: BrowseTileProps = $props();
+	let {
+		href,
+		label,
+		caption,
+		icon: Icon,
+		colour,
+		pressed,
+		disabled = false,
+		describedby,
+		onclick
+	}: BrowseTileProps = $props();
 
 	const tube = $derived(`--c: var(--enc-color-accent-${colour})`);
 	const choose = () => {
@@ -46,6 +58,7 @@
 		style={tube}
 		aria-pressed={pressed ?? false}
 		aria-disabled={disabled || undefined}
+		aria-describedby={(disabled && describedby) || undefined}
 		onclick={choose}
 	>
 		{@render body()}

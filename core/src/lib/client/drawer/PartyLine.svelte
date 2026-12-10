@@ -192,6 +192,8 @@
 				),
 				message,
 				icon: Minus,
+				// H-06 §11: someone removed it first, so `stale` rolls back silently; the row is already gone.
+				refusalCopy: (code) => (code === 'stale' ? null : undefined),
 				...(context === 'everyone' ? tvLine(id, 'remove') : {})
 			}
 		);

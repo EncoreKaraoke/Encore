@@ -64,6 +64,7 @@
 	// §10: a featured crate under 3 ready songs stays pressed and says so (#5089).
 	const captionOf = (c: CrateSummary) =>
 		c.readyCount < MIN_READY ? f.needs3 : c.id === featuredId ? f.onEveryPhone : f.ready(c.readyCount);
+	const offlineId = $props.id();
 </script>
 
 <ResponsiveSheet
@@ -97,12 +98,13 @@
 							colour={COLOURS[i % COLOURS.length]!}
 							pressed={crate.id === featuredId}
 							disabled={offline || crate.readyCount < MIN_READY}
+							describedby={offline ? offlineId : undefined}
 							onclick={() => void pick(crate)}
 						/>
 					</li>
 				{/each}
 			</ul>
-			{#if offline}<p class="note">{t.state.offlineLine}</p>{/if}
+			{#if offline}<p class="note" id={offlineId}>{t.state.offlineLine}</p>{/if}
 		{/if}
 	</Loading>
 	{#snippet footer()}

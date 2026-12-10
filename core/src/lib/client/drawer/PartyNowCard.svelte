@@ -201,7 +201,11 @@
 			ops()?.run(
 				{ op: 'play.skip', turnId },
 				{
-					message: t.toast.skipped(now?.singer.firstName ?? '', now?.song.title ?? ''),
+					// A duet's toast names both singers, as its byline does (H-05 §5).
+					message: t.toast.skipped(
+						now?.partner ? t.nowbar.duet(now.singer.firstName, now.partner.firstName) : (now?.singer.firstName ?? ''),
+						now?.song.title ?? ''
+					),
 					tv: t.notice.skip({ by: myName }),
 					// A skip that named the last song, in the old dock's words (`staleNotice`): "Tap again to skip this
 					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest).

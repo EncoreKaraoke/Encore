@@ -125,6 +125,11 @@ test('S-05 §5: a restore past its window (410) is too late; any other failure i
 		ok: false,
 		why: 'the song has changed'
 	});
+	// H-07 §5 (#4821): a removed person's Undo past its window says their songs have left the line.
+	expect(await harness(410, expired).send({ kind: 'person', id: 's9', undo: 'u' })).toEqual({
+		ok: false,
+		why: 'their songs have left the line'
+	});
 	expect(harness(500).send({ kind: 'crate', id: 'c', undo: 'u' })).rejects.toThrow();
 	// #3979: no network, or a page that isn't an API answer while core starts, is Couldn't save too.
 	for (const h of [harness(200, 'offline'), harness(503)]) {
