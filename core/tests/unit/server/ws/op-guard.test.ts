@@ -22,7 +22,7 @@ const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 
-type Frame = { t: string; opId?: string; code?: string };
+type Frame = { t: string; opId?: string; code?: string; rev?: number };
 const app = getApp();
 const room = createRoomChannel(app, createTvChannel(app));
 beforeAll(() => room.bind({} as never));
@@ -97,6 +97,41 @@ test('#4664: a resend of an op already acked is answered from the memo, past the
 	const before = maya.frames.length;
 	room.envelope(maya.ws, remove('kept-1', 'e-2'), room.depsFor(maya.ws));
 	expect(maya.frames.slice(before)).toEqual([first!]);
+});
+
+test("an opId names one singer's own op: another phone's op of the same id is applied and acked on its own", () => {
+	const { maya, theo } = line();
+	app.rooms.setEndAfter(app.activeRoomId, null);
+	room.envelope(maya.ws, remove('same-id', 'e-1'), room.depsFor(maya.ws));
+	const mayas = maya.frames.find((f) => f.opId === 'same-id');
+	expect(mayas?.t).toBe('ack');
+	// The ledger too: Maya's op is applied for Maya alone.
+	expect(room.depsFor(maya.ws).hasOp?.('same-id')).toBe(true);
+	expect(room.depsFor(theo.ws).hasOp?.('same-id')).toBe(false);
+	room.envelope(theo.ws, remove('same-id', 'e-2'), room.depsFor(theo.ws));
+	// Theo's own remove ran: not Maya's answer sent back, and not "applied already".
+	expect(app.state.entries.map((e) => e.id)).toEqual([]);
+	const theos = theo.frames.find((f) => f.opId === 'same-id');
+	expect(theos?.t).toBe('ack');
+	expect(theos!.rev!).toBeGreaterThan(mayas!.rev!);
+});
+
+test("a react's resend gets its first ack back, not a second count or a cooldown", () => {
+	// Theo's `e-2` is on stage; Maya, in the room, claps for it.
+	const { maya } = line();
+	app.rooms.setEndAfter(app.activeRoomId, null);
+	app.state.setPlayback({ currentEntryId: 'e-2', isPlaying: true, positionSec: 5 });
+	try {
+		const clap = { t: 'cmd', opId: 'clap-1', op: { op: 'react', turnId: 'e-2', kind: 'clap' } };
+		room.envelope(maya.ws, clap, room.depsFor(maya.ws));
+		const first = maya.frames.find((f) => f.opId === 'clap-1');
+		expect(first?.t).toBe('ack');
+		const before = maya.frames.length;
+		room.envelope(maya.ws, clap, room.depsFor(maya.ws));
+		expect(maya.frames.slice(before).filter((f) => f.opId === 'clap-1')).toEqual([first!]);
+	} finally {
+		app.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
+	}
 });
 
 test('an op that throws part-way is rejected to its sender, and every screen is sent the room as it now is', () => {

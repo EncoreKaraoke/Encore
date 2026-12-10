@@ -12,7 +12,8 @@ import {
 	metaKey,
 	classOf,
 	toRelativeKey,
-	mediaRoot
+	mediaRoot,
+	type StorageClass
 } from '$lib/server/media/paths';
 import { planMigration, applyMigration, ensureLayout } from '$lib/server/media/migrate-layout';
 
@@ -144,6 +145,28 @@ describe('safeMediaPath is class-aware and still traversal-proof', () => {
 		expect(safeMediaPath('meta/m1.json')).toBeNull();
 		expect(safeMediaPath('derived/thumbs/abc.jpg')).toBeNull();
 		expect(safeMediaPath('.thumbs/abc.jpg')).toBeNull();
+	});
+
+	it("never serves a job's scratch: no published ref names work/", () => {
+		for (const ref of ['work/j1/source.wav', 'work/j1', 'work', 'WORK/j1/source.wav', 'derived/../work/j1/x.wav'])
+			expect(safeMediaPath(ref), ref).toBeNull();
+		expect(safeMediaPath('derived/stems/m1-instrumental.flac')).not.toBeNull();
+	});
+
+	it('serves or refuses every storage class, as this table says', () => {
+		// A Record, so a class added to `StorageClass` fails typecheck here until it is put on one side (XR-MED-04).
+		const served: Record<StorageClass, boolean> = {
+			audio: true,
+			derived: true,
+			root: true,
+			meta: false,
+			work: false
+		};
+		for (const [cls, serves] of Object.entries(served)) {
+			const ref = cls === 'root' ? 'song.flac' : `${cls}/m1/song.flac`;
+			expect(classOf(ref), ref).toBe(cls as StorageClass);
+			expect(safeMediaPath(ref) !== null, ref).toBe(serves);
+		}
 	});
 });
 

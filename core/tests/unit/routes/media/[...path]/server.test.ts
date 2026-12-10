@@ -91,6 +91,19 @@ test('object store: a range-less GET is a 200 that ADVERTISES ranges (accept-ran
 	expect(await res.text()).toBe('0123456789');
 });
 
+test('every reply says nosniff: a 200, a 206, a 416, a refused ref and a missing one', async () => {
+	installStore(await objectStoreWith('stems/m1-instrumental.flac', '0123456789'));
+	const replies = await Promise.all([
+		call('stems/m1-instrumental.flac'),
+		call('stems/m1-instrumental.flac', 'bytes=0-1'),
+		call('stems/m1-instrumental.flac', 'bytes=50-60'),
+		call('meta/m1.json'),
+		call('stems/absent.flac')
+	]);
+	expect(replies.map((r) => r.status)).toEqual([200, 206, 416, 404, 404]);
+	for (const res of replies) expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+});
+
 test('DEGRADE floor: a store missing size()/getRange() serves a range-less 200 (no accept-ranges)', async () => {
 	// A future/partial store that omits the range capability keeps the old behaviour — this is the
 	// branch the comment at +server.ts documents, and the exact state that made WebKit silent.
@@ -112,5 +125,6 @@ test('DEGRADE floor: a store missing size()/getRange() serves a range-less 200 (
 	const res = await call('stems/x.flac', 'bytes=0-1');
 	expect(res.status).toBe(200); // NOT 206 — it cannot slice
 	expect(res.headers.get('accept-ranges')).toBeNull(); // and it does NOT advertise ranges
+	expect(res.headers.get('x-content-type-options')).toBe('nosniff');
 	expect(await res.text()).toBe('0123456789');
 });
