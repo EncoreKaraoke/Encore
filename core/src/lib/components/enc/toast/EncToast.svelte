@@ -68,7 +68,7 @@
 		if (result.ok) return close();
 		replace(
 			id,
-			{ kind: 'info', message: t.toast.tooLate(result.why), opts: { icon: Info } },
+			{ kind: 'info', message: 'line' in result ? result.line : t.toast.tooLate(result.why), opts: { icon: Info } },
 			durations['toast-expired']
 		);
 	}

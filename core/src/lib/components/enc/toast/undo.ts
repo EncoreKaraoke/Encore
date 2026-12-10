@@ -13,8 +13,9 @@ export type UndoOp =
 	| { kind: 'phase'; phase: Phase }
 	| { kind: 'local'; run: () => void };
 
-/** What sending an Undo came to: done, or too late with the reason ("the song has changed"). */
-export type UndoResult = { ok: true } | { ok: false; why: string };
+/** What sending an Undo came to: done, too late with the reason ("the song has changed"), or refused with a line of
+ *  its own (the singer's cap, #4743). */
+export type UndoResult = { ok: true } | { ok: false; why: string } | { ok: false; line: string };
 export type UndoSender = (op: Exclude<UndoOp, { kind: 'local' }>) => Promise<UndoResult>;
 
 let sender: UndoSender | null = null;

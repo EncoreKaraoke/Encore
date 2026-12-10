@@ -3229,7 +3229,9 @@ and its `fetch` job dying 120 s later for want of a connected worker.
     The turn is then the honest dead turn, with Try again and Pick another (#1341).
   - **Being made (a live fetch or stems job):** booked onto that job. Rotation holds the turn until the song is made.
   - **Otherwise:** the process starts as `/api/process` starts it, through the same `startProcess`. A process that
-    can't start refuses the add with the route's own words, such as the cap or a name-match-only song.
+    can't start refuses the add with the route's own words, such as the cap or a name-match-only song. The cap's
+    refusal is `bad_request` with `detail.reason: 'over-limit'`, on an add and on a line Undo alike, and the phone
+    shows its one cap line for it (#4743).
 
   A resend of an add already applied is re-acked and never checked again.
 

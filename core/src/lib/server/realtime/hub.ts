@@ -83,7 +83,7 @@ export interface HubDeps {
 	onEntryRemoved?: (mediaId: string, remainingEntries: QueueEntry[]) => void;
 	/** A turn for `mediaId` is about to be booked by `singerId` (an add, or Pick another). Starts the song's process
 	 *  when it isn't ready, and returns a refusal when that can't start (jobs/start-process.ts `prepareTurn`). */
-	prepareAdd?: (mediaId: string, singerId: string) => string | null;
+	prepareAdd?: (mediaId: string, singerId: string) => { error: string; reason?: string } | null;
 	/** Whether this turn id has been on stage (the play log): an add naming one off the line was sung already. */
 	wasStaged?: (turnId: string) => boolean;
 	/** Mirror of onEntryRemoved: re-prioritizes any in-flight process for that media. */
@@ -174,6 +174,10 @@ export const LOCKED_REFUSAL = 'The host locked this.';
 export const PICK_LIMIT_REFUSAL = en.errors.pick_limit;
 const NOT_JOINED: Refusal = refuse('not_joined', 'join the room first');
 const badRequest = (reason: string): Refusal => refuse('bad_request', reason);
+/** A turn `prepareAdd` won't book, for an add, a swap or a line Undo: `detail.reason` says why to the phone
+ *  (`over-limit`, the singer's cap, #4743). */
+export const turnRefusal = (r: { error: string; reason?: string }): Refusal =>
+	refuse('bad_request', r.error, r.reason ? { reason: r.reason } : undefined);
 
 /** Null when the add of `entry` may have one more waiting turn under the room's `songsPerGuest` (D-43), else the
  *  refusal. Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than
@@ -448,7 +452,7 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 		const swapped = cmd.op.op === 'line.swap' ? cmd.op.id : null;
 		const singerId = swapped ? deps.state.entries.find((e) => e.id === swapped)!.singerId : deps.actorSingerId!;
 		const refused = deps.prepareAdd(addedMediaId, singerId);
-		if (refused) return { refused: badRequest(refused) };
+		if (refused) return { refused: turnRefusal(refused) };
 	}
 
 	// A resend that still validates: re-ack at the current rev so the originator clears its pending op,
