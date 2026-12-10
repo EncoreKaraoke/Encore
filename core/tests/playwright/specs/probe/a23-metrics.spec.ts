@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { setBigText } from '../../../parity/quality';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { t } from '$lib/copy/en-admin';
@@ -243,7 +244,7 @@ test.describe('on a real core, with a real failure', () => {
 		const row = page.locator('[data-part="failures"] li').filter({ hasText: title }).first();
 		await row.getByRole('button', { name: mt.fails.remake }).click();
 		await expect(row.getByRole('button', { name: mt.fails.queued })).toBeDisabled();
-		await expect(page.getByText(mt.fails.toast(title))).toBeVisible();
+		await expect(toast(page).getByText(mt.fails.toast(title))).toBeVisible();
 		const queue = page.getByRole('region', { name: mt.queue.title });
 		await expect(queue.getByText(`${title} · ${t.admin.jobs.name['stems-remake']}`)).toBeVisible();
 	});
