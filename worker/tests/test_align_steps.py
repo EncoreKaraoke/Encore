@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from encore_worker.adapters import cli, ports
+from encore_worker.adapters import cli, lrcmux, ports
 from encore_worker.adapters.lrclib import parse_lrc
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
@@ -2049,13 +2049,28 @@ class FakeChainProvider:
         self._cues = cues
         self._raises = raises
         self.calls = 0
-        self.last_source: str | None = None
 
     def fetch(self, *, artist: str, track: str, duration_sec: float | None) -> Sequence[Segment]:
         self.calls += 1
         if self._raises is not None:
             raise self._raises
         return self._cues
+
+
+class FakeMux(FakeChainProvider):
+    """A multiplexer as lrcmux was before #4718: `lookup` names each answer's upstream (here one per track),
+    and `fetch` also left the last one on the shared object, which the label used to read."""
+
+    last_source: str | None = None
+
+    def lookup(self, *, artist: str, track: str, duration_sec: float | None) -> lrcmux.Result:
+        segments = tuple(super().fetch(artist=artist, track=track, duration_sec=duration_sec))
+        return lrcmux.Result(segments=segments, timing=None, source=f"up-{track}")
+
+    def fetch(self, *, artist: str, track: str, duration_sec: float | None) -> Sequence[Segment]:
+        result = self.lookup(artist=artist, track=track, duration_sec=duration_sec)
+        self.last_source = result.source
+        return result.segments
 
 
 LINE = ({"start": 0.0, "end": 2.0, "text": "hello"},)
@@ -2159,12 +2174,10 @@ async def test_an_a2_sheets_word_onsets_make_it_a_word_timed_candidate(tmp_path:
 
 
 async def test_a_multiplexers_upstream_reaches_the_label(tmp_path: Path) -> None:
-    """The trail should say `mux:KuGou`, so a systematically bad source is identifiable."""
-    provider = FakeChainProvider("mux", cues=LINE)
-    provider.last_source = "KuGou"
-    impl = steps(tmp_path, providers=(provider,))
+    """The trail should say `mux:<upstream>`, so a systematically bad source is identifiable."""
+    impl = steps(tmp_path, providers=(FakeMux("mux", cues=LINE),))
     got = await impl.fetch_provider_lyrics(job(tmp_path, artist="a", track="b"), audio(tmp_path))
-    assert [t.label for t in got] == ["mux:KuGou"]
+    assert [t.label for t in got] == ["mux:up-b"]
 
 
 async def test_no_providers_at_all_is_a_quiet_miss(tmp_path: Path) -> None:

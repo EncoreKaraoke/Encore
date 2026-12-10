@@ -72,7 +72,6 @@ class Provider:
     def __init__(self, cues: Sequence[object] = ()) -> None:
         self.cues = cues
         self.calls = 0
-        self.last_source: str | None = None
 
     def fetch(self, *, artist: str, track: str, duration_sec: float | None) -> Sequence[object]:
         self.calls += 1

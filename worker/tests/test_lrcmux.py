@@ -292,10 +292,9 @@ def test_a_hit_returns_segments() -> None:
     assert len(cues) == 2
 
 
-def test_the_last_source_is_exposed_for_the_decision_trail() -> None:
-    got = client(body=json.dumps(WORD_LEVEL))
-    got.fetch(artist="a-ha", track="Take On Me", duration_sec=227)
-    assert got.last_source == "KuGou"
+def test_the_upstream_source_is_on_the_lookups_own_result_for_the_decision_trail() -> None:
+    got = client(body=json.dumps(WORD_LEVEL)).lookup(artist="a-ha", track="Take On Me", duration_sec=227)
+    assert got.source == "KuGou"
 
 
 def test_a_404_is_a_MISS() -> None:
