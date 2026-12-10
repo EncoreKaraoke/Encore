@@ -45,7 +45,7 @@ test('A-13-AT-01: Clear space asks first with the server’s figures, clears, an
 	const confirm = page.getByRole('alertdialog', { name: st.clear.confirmTitle('0.2') });
 	await expect(confirm).toContainText(st.clear.confirmBody(0));
 	await confirm.getByRole('button', { name: st.clear.yes }).click();
-	await expect(page.getByText(st.clear.done('0.2'), { exact: true })).toBeVisible();
+	await expect(toastSaying(page, st.clear.done('0.2'))).toBeVisible();
 	await expect(clearRow(page)).toBeDisabled();
 	await expect(page.getByText(st.nothing)).toBeVisible();
 });
