@@ -7,6 +7,9 @@ import {
 	requestProcess,
 	markMediaReady,
 	setMediaLyrics,
+	setMediaVocals,
+	setMediaGuideMix,
+	remakeMediaLyrics,
 	instrumentalKey,
 	soonestSeqFor,
 	isProcessed,
@@ -126,10 +129,36 @@ test('a processed song stays recognisable by its ORIGIN identity (search dedupe 
 test('setMediaLyrics attaches the align artifact uri, and no-ops without one', () => {
 	const d = deps();
 	d.mediaById.set('m1', media('m1'));
-	expect(setMediaLyrics('m1', 'lyrics/m1-aligned.json', d.mediaById)).toBe(true);
-	expect(d.mediaById.get('m1')!.lyricsRef).toBe('lyrics/m1-aligned.json');
+	expect(setMediaLyrics('m1', 'derived/lyrics/m1-aligned.json', d.mediaById)).toBe(true);
+	expect(d.mediaById.get('m1')!.lyricsRef).toBe('derived/lyrics/m1-aligned.json');
 	expect(setMediaLyrics('m1', undefined, d.mediaById)).toBe(false);
 	expect(setMediaLyrics('ghost', 'x.json', d.mediaById)).toBe(false);
+});
+
+test("a worker's ref is taken only when it names the song's own file in its own folder", () => {
+	const d = deps();
+	d.mediaById.set('m1', media('m1', { vocalsRef: 'derived/stems/m1-vocals.flac' }));
+	const m = d.mediaById.get('m1')!;
+	const cand = (ref: string) => ({ ref, textSource: 'lrclib', timing: 'word', textConfidence: 'high', createdAt: 1 });
+	// Another song's file, a song whose id only starts with this one's, the wrong folder, a subfolder.
+	for (const uri of ['derived/stems/m2-instrumental.flac', 'derived/stems/m10-instrumental.flac', 'audio/m1.flac']) {
+		markMediaReady('m1', d.mediaById, uri);
+		expect(m.instrumentalRef, uri).toBe(instrumentalKey('m1'));
+	}
+	expect(setMediaVocals('m1', 'derived/stems/m2-vocals.flac', d.mediaById)).toBe(false);
+	expect(m.vocalsRef).toBe('derived/stems/m1-vocals.flac');
+	for (const uri of ['derived/lyrics/m2.json', 'derived/stems/m1.json', 'derived/lyrics/x/m1.json'])
+		expect(setMediaLyrics('m1', uri, d.mediaById), uri).toBe(false);
+	expect(setMediaLyrics('m1', undefined, d.mediaById, [cand('derived/lyrics/m2-lrclib-word.json')])).toBe(false);
+	expect(m.lyricsCandidates ?? []).toEqual([]);
+	expect(remakeMediaLyrics('m1', [cand('derived/lyrics/m2-lrclib-word.json')], d.mediaById)).toEqual([]);
+	setMediaGuideMix('m1', 'derived/stems/m2-guidemix.flac', d.mediaById);
+	expect(m.guideMixRef).toBeUndefined();
+	// CONTROL: the song's own files, a re-separation's tagged name included.
+	markMediaReady('m1', d.mediaById, 'derived/stems/m1-01m88ts6qe-instrumental.flac', undefined, true);
+	expect(m.instrumentalRef).toBe('derived/stems/m1-01m88ts6qe-instrumental.flac');
+	expect(setMediaLyrics('m1', 'derived/lyrics/m1.json', d.mediaById)).toBe(true);
+	expect(setMediaGuideMix('m1', 'derived/stems/m1-guidemix.flac', d.mediaById)).toBe(true);
 });
 
 test('ROUND TRIP: process → held while another plays → ready → plays at its preserved slot', () => {
