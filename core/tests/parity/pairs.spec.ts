@@ -1114,7 +1114,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 /** The matrix's t130 sizes past the phones (harness `WIDE`). */
 const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
 const PANEL_VPS = [...PANEL_VIEWPORTS];
-const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
+const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h1' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
@@ -1171,7 +1171,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			{ why: G34_SING }
 		])
 	),
-	'G-34 Not found t130': { why: S02_TITLE, proto: 'h2.big', app: 'h2.title' },
+	'G-34 Not found t130': { why: S02_TITLE, proto: 'h2.big', app: 'h1.title' },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
 	'G-34 Tonight, Sam sang (finale) panel': { why: G34_SING },
 	'G-01 Room full t130': MOMENT_TITLE,

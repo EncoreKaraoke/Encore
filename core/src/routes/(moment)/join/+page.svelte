@@ -95,7 +95,7 @@
 						><Back aria-hidden="true" /></Button
 					>
 				{/if}
-				<h2 class="title">{t.join.code.title}</h2>
+				<h1 class="title">{t.join.code.title}</h1>
 			</div>
 		</div>
 

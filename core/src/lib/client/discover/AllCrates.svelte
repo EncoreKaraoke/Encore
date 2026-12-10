@@ -70,7 +70,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button
 		>
-		<h2 class="big" tabindex="-1">{t.crates.title}</h2>
+		<h1 class="big" tabindex="-1">{t.crates.title}</h1>
 	</div>
 
 	<Loading pending={list === undefined} label={t.state.loading.generic} shape="tiles" count={4}>

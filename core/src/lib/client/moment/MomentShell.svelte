@@ -52,7 +52,7 @@
 			{#if sign}
 				<h1 class={['sign', glow && 'neon-text glow']} data-t={glow ? sign : undefined} tabindex="-1">{sign}</h1>
 			{:else if title}
-				<h2 class="title" tabindex="-1">{title}</h2>
+				<h1 class="title" tabindex="-1">{title}</h1>
 			{/if}
 			{#if text}<p class="text">{text}</p>{/if}
 			<!-- With a disc too, the spinner comes under the paragraph (G-01's Finding, app.js:933-936). -->

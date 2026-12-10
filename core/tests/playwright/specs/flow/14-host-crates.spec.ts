@@ -121,7 +121,7 @@ for (const size of SIZES)
 			await expectScreen(sam, 'G-05');
 			await crateTile(sam, 'Belters').click();
 			await expectScreen(sam, 'G-08');
-			await expect(sam.getByRole('heading', { level: 2 })).toHaveText('Belters');
+			await expect(sam.getByRole('heading', { level: 1 })).toHaveText('Belters');
 			for (const s of songs) await expect(sam.locator('[data-region="crate"]')).toContainText(s.title);
 		});
 

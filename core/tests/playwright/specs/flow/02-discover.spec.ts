@@ -128,7 +128,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	const tiles = sam.locator('[data-region="crate-tiles"]');
 	await tiles.getByRole('link', { name: /Belters/ }).click();
 	await expectScreen(sam, 'G-08');
-	await expect(sam.getByRole('heading', { level: 2 })).toHaveText('Belters');
+	await expect(sam.getByRole('heading', { level: 1 })).toHaveText('Belters');
 	await expect(sam.locator('[data-region="crate-by"]')).toContainText(en.crate.byline('Sam'));
 	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).click();
 	await expect(sam.getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });
@@ -136,7 +136,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	await expectScreen(sam, 'G-05');
 	await tiles.getByRole('link', { name: d.seeAll }).click();
 	await expectScreen(sam, 'G-09');
-	await expect(sam.getByRole('heading', { level: 2, name: en.crates.title })).toBeVisible();
+	await expect(sam.getByRole('heading', { level: 1, name: en.crates.title })).toBeVisible();
 	await expect(sam.locator('[data-region="crates-grid"] li')).toHaveCount(2);
 	await worker.stop();
 });
@@ -146,7 +146,7 @@ test('flow 02, See all on a shelf: G-07 lists the whole shelf, and a row adds', 
 	const { worker, sam, titles } = await discover(world, { busy: true });
 	await sam.locator(SHELF).getByRole('link', { name: d.seeAll }).click();
 	await expectScreen(sam, 'G-07');
-	await expect(sam.getByRole('heading', { level: 2, name: en.shelf['ready-tonight'].title })).toBeVisible();
+	await expect(sam.getByRole('heading', { level: 1, name: en.shelf['ready-tonight'].title })).toBeVisible();
 	await expect(sam.locator('[data-region="browse-list"] [data-song-card="row"]')).toHaveCount(3);
 	await row(sam, titles[0]!).getByRole('button', { name: /^Add / }).click();
 	await expect(sam.getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });

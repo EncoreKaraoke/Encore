@@ -37,7 +37,7 @@ test('S-08-AT-03 (QA-11): removed on /search, the phone is on /removed in its pl
 	const before = await sam.evaluate(() => history.length);
 	await remove(alex, 'Sam');
 	await expect(sam).toHaveURL(/\/removed$/);
-	await expect(sam.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
+	await expect(sam.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
 	expect(await sam.evaluate(() => history.length), '/search was replaced, not pushed over').toBe(before);
 	await sam.goBack();
 	// shortcut: `/` is the old home, which is also the join until G-02's switch PR (route-guard.ts JOIN_NOW).
@@ -104,7 +104,7 @@ test('S-08-AT-09: removed while on /turn, the phone goes to /removed from there 
 		await expect(turn.first()).toBeVisible();
 		await remove(alex, 'Bo');
 		await expect(bo).toHaveURL(/\/removed$/);
-		await expect(bo.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
+		await expect(bo.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
 		await expect(turn).toHaveCount(0);
 	} finally {
 		await worker.stop();

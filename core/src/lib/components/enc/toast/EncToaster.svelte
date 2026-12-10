@@ -70,36 +70,40 @@
 	});
 </script>
 
-{#if Toaster}
-	<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width} style:--enc-toast-room={place.room}>
-		<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
-		<Toaster
-			theme="dark"
-			visibleToasts={1}
-			duration={durations.toast}
-			position={place.position}
-			offset={place.offset}
-			mobileOffset={place.offset}
-			toastOptions={{ unstyled: true }}
-		/>
-	</div>
-{:else if bare}
-	<!-- shortcut: no sonner slide or swipe here, only the toast itself; it's for a first visit offline. -->
-	{#key bare.id}
-		<div
-			class="enc-toaster bare"
-			data-at={at}
-			data-position={place.position}
-			style:top={place.offset.top}
-			style:bottom={place.offset.bottom}
-			style:left={place.offset.left}
-			style:right={place.offset.right}
-			style:width={place.width}
-		>
-			<EncToast id={bare.id} content={bare.content} />
+<!-- In the page from boot, so the first toast lands in a live region already there: sonner's own one mounts with that
+  toast, and a region inserted with its text isn't read (#4686). Later toasts are read once, by sonner's. -->
+<div data-region="toast-live" aria-live="polite">
+	{#if Toaster}
+		<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width} style:--enc-toast-room={place.room}>
+			<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
+			<Toaster
+				theme="dark"
+				visibleToasts={1}
+				duration={durations.toast}
+				position={place.position}
+				offset={place.offset}
+				mobileOffset={place.offset}
+				toastOptions={{ unstyled: true }}
+			/>
 		</div>
-	{/key}
-{/if}
+	{:else if bare}
+		<!-- shortcut: no sonner slide or swipe here, only the toast itself; it's for a first visit offline. -->
+		{#key bare.id}
+			<div
+				class="enc-toaster bare"
+				data-at={at}
+				data-position={place.position}
+				style:top={place.offset.top}
+				style:bottom={place.offset.bottom}
+				style:left={place.offset.left}
+				style:right={place.offset.right}
+				style:width={place.width}
+			>
+				<EncToast id={bare.id} content={bare.content} />
+			</div>
+		{/key}
+	{/if}
+</div>
 
 <style>
 	/* An open sheet makes the page under it inert to taps (pointer-events on body); the toast's Undo stays tappable. */

@@ -45,21 +45,21 @@ test.afterEach(async ({ page }, info) => {
 async function open(page: Page, url = REMOVED): Promise<void> {
 	await page.goto(gallery.baseURL + url);
 	// Focused on mount, so hydrated: a click before then is the browser's own, which pushes.
-	await expect(page.locator(`${S08} h2`)).toBeFocused();
+	await expect(page.locator(`${S08} h1`)).toBeFocused();
 }
 
 test('S-08-AT-06: the copy names Alex; a cold load says Someone and Join again goes to /join', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page);
-	await expect(page.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
+	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
 	await expect(page.locator(S08)).toContainText(en.state.removed.body);
 	await expect(start(page)).toBeVisible();
 	await expect(again(page)).toBeVisible();
 	await expect(page.locator('[data-region="nowbar"]')).toHaveCount(0);
 	await open(page, '/removed?at=duet&state=removed');
-	await expect(page.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
+	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
 	await open(page, '/removed');
-	await expect(page.locator(`${S08} h2`)).toHaveText(en.state.removed.title(en.state.someone));
+	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title(en.state.someone));
 	await expect(again(page)).toHaveAttribute('href', '/join');
 });
 
@@ -75,7 +75,7 @@ test('S-08-AT-07: focus is on the heading; Tab reaches Back to the start, then J
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page);
-	await expect(page.locator(`${S08} h2`)).toBeFocused();
+	await expect(page.locator(`${S08} h1`)).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(start(page)).toBeFocused();
 	await page.keyboard.press('Tab');

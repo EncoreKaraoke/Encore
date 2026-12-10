@@ -98,7 +98,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button
 		>
-		<h2 class="big" tabindex="-1">{data?.name ?? ''}</h2>
+		<h1 class="big" tabindex="-1">{data?.name ?? ''}</h1>
 		<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
 			><Search aria-hidden="true" /></Button
 		>

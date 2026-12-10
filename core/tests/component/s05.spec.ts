@@ -120,6 +120,19 @@ test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % 
 	await expect(toastOf(page).getByText(en.toast.onTv(en.toast.endNight))).toBeHidden();
 });
 
+test('#4686: the first toast lands in a live region that was in the page before it', async ({ page }) => {
+	await open(page);
+	const live = page.locator('[data-region="toast-live"][aria-live="polite"]');
+	await expect(live).toHaveCount(1);
+	// Before any toast: the region is there, empty, and sonner's own isn't mounted yet.
+	expect(await live.evaluate((el) => el.children.length)).toBe(0);
+	await expect(page.locator('section[aria-live]')).toHaveCount(0);
+	const before = await live.elementHandle();
+	await page.locator('[data-open="toast-undo"]').click();
+	await expect(live.locator('[data-region="toast"]')).toBeVisible();
+	expect(await live.evaluate((el, was) => el === was, before)).toBe(true);
+});
+
 test('S-05-AT-08: with reduced motion the toast appears with no animation', async ({ page }) => {
 	await open(page, { reduceMotion: true });
 	await page.locator('[data-open="toast-undo"]').click();

@@ -1179,7 +1179,9 @@ call gets the first client, so moving between them never redials (AR-09). A page
 `lazySheet(name, () => import(…))` (`lazy-sheet.svelte.ts`), so the sheet's chunk is fetched when its shallow entry
 opens and not with the page (AR-08). A chunk that fails to load shows the fail toast "Couldn't load this". Its Try
 again reloads the page, because a browser keeps a failed `import()` failed for the page's life. The groups' route files
-follow the client import rule (AR-06): nothing they reach is admin or TV code.
+follow the client import rule (AR-06): nothing they reach is admin or TV code. EncShell sets each screen's `<title>`
+from `shell/screen-title.ts` (SC 2.4.2, #4686), which the route announcer reads on every move. A new page adds its route
+id there, and a unit test fails until it does. A sheet or the drawer keeps the title of the page under it.
 
 **Every phone screen has switched (DL-BLD-58, PH-01).** Both groups are live for everyone: CLN-001 (#2177) deleted the
 preview gate (`lib/server/preview-ui.ts`, its `SWITCHED` list and `ENCORE_PREVIEW_UI`) once its list held every
@@ -1246,6 +1248,9 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   sits under the message, indented past the icon (`RunOptions.icon`, #4479).
 - **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
   before Tab moved in, else to the page's first heading.
+- **Read out**: the toaster sits in a polite live region (`data-region="toast-live"`) that is in the page from boot.
+  Sonner's own region mounts with the first toast, and a region inserted with its text isn't read, so without it
+  the first toast on a page went unheard (#4686). Later toasts are read once, by sonner's. A failure is `role=alert`.
 - A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. A guest's "On the TV" line drops at
   130 %; the host's stays. With reduced motion it appears and leaves at once.
 

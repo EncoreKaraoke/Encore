@@ -162,7 +162,8 @@
 				<!-- The section's Ready tag says it works; only Play stays (#3548). -->
 				{@render playButton(k.test.play, 'secondary')}
 			{:else}
-				<Alert variant="warn" data-plate="unchecked">
+				<!-- A standing state on arrival, not news: no alert role, so it isn't read out over the page (#4686). -->
+				<Alert variant="warn" role={null} data-plate="unchecked">
 					<Info aria-hidden="true" />
 					<AlertDescription><strong>{k.test.uncheckedTitle}</strong></AlertDescription>
 				</Alert>
