@@ -182,12 +182,12 @@ test.describe('previewed', () => {
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		// The banner says "Reconnecting…" and "Connected"; the bar, on the same timer, only keeps your place (#4080).
+		// The banner says "Reconnecting…" and "Connected again"; the bar, on the same timer, only keeps your place (#4080).
 		await expect(page.locator(BANNER)).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(page.locator(BAR)).toContainText(/You're still (2nd|1st)/);
 		await expect(page.locator(BAR).getByRole('button', { name: /^Clap/ })).toHaveCount(0);
 		await page.context().setOffline(false);
-		await expect(page.locator(BANNER)).toContainText('Connected', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toContainText('Connected again', { timeout: 10_000 });
 		await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 4_000 });
 		await worker.stop();
 	});

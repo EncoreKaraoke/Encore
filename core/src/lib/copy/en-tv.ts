@@ -51,7 +51,7 @@ export const t = {
 		here: { label: (n: number) => `${plural(n, 'person', 'people')} here` },
 		// DL-BLD-25: one entry per 03 D-01 wire key. Skip and pause render as bands (tv.band), never as notices.
 		notice: {
-			join: (n: NoticeArgs) => `${n.by} joined the party`,
+			join: (n: NoticeArgs) => `${n.by} joined`,
 			skip: (n: NoticeArgs) => `${n.by} skipped the song`,
 			pause: (n: NoticeArgs) => `Paused by ${n.by}`,
 			play: (n: NoticeArgs) => `${n.by} pressed play`,
@@ -71,7 +71,7 @@ export const t = {
 					: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
 			open: () => 'Room controls are open',
 			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice`,
-			duetSolo: (n: NoticeArgs) => `${n.by} is singing this one solo`,
+			duetSolo: (n: NoticeArgs) => `${n.by} is singing solo`,
 			// Sent to the inviter's phone only; the TV never shows it, but every key has a sentence (DL-BLD-25).
 			duetDeclined: (n: NoticeArgs) => `${n.by} said not this time`,
 			phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
@@ -147,7 +147,7 @@ export const t = {
 			more: (n: number) => `+ ${n} more`,
 			micFree: 'The mic is free',
 			micFreeSub: 'Pick a song on your phone',
-			nextUp: 'Next up',
+			nextUp: 'Up next',
 			niceOne: (who: string) => `Nice one, ${who}`,
 			upForGrabs: 'Up for grabs',
 			theLine: 'The line',
@@ -169,7 +169,7 @@ export const t = {
 				last: (song: string) => ['Last song:', ` ${song}`] as const
 			},
 			openDuet: {
-				title: 'Open: anyone?',
+				title: 'Open: anyone can join',
 				// The name and the song are bold; a song the room doesn't hold drops its clause. "by phone", not "on your
 				// phone": at 1.3 the card's three lines end on "phone." (#4455 review).
 				body: (a: string, song: string) =>
@@ -196,7 +196,7 @@ export const t = {
 
 		// -- C11 TV lyric stage (T-04 section 9, T-14) --
 		t04: {
-			nextUp: 'Next up',
+			nextUp: 'Up next',
 			getReady: 'Get ready',
 			thenAgain: 'Then again',
 			lastSong: 'Last song of the night',

@@ -565,7 +565,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const open = hostLocksOpen(host, app.now());
 		if (open === locksOpen) return;
 		locksOpen = open;
-		// The TV says "Room controls are open again." only when something was locked.
+		// The TV says "Room controls are open." only when something was locked.
 		const locked = !!host && (host.all || host.locks.length > 0);
 		if (open && locked) roomChanged({ key: 'notice.open', by: host.by, at: new Date(app.now()).toISOString() });
 		else roomChanged();

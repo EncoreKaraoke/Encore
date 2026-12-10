@@ -13,7 +13,7 @@
 	import { mmss } from '$lib/copy/format';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
-	import { STATE_TAG } from '$lib/admin/library';
+	import { LIBRARY_CHANGED, STATE_TAG } from '$lib/admin/library';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
 	import LibraryViews from '$lib/admin/parts/LibraryViews.svelte';
@@ -93,7 +93,12 @@
 		// §11: a song deleted on A-12 is gone on return, and one put back by its Undo is back.
 		const focus = () => void load();
 		window.addEventListener('focus', focus);
-		return () => (window.removeEventListener('focus', focus), clearTimeout(typing));
+		window.addEventListener(LIBRARY_CHANGED, focus);
+		return () => {
+			window.removeEventListener('focus', focus);
+			window.removeEventListener(LIBRARY_CHANGED, focus);
+			clearTimeout(typing);
+		};
 	});
 
 	let looking = $state(false);

@@ -11,7 +11,7 @@ beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
 describe('S-01 banner timing (AR-25)', () => {
-	test('shows after 3 s of trouble, then "Connected" for 2 s on return', () => {
+	test('shows after 3 s of trouble, then "Connected again" for 2 s on return', () => {
 		const b = new ConnectionBannerTimer();
 		b.set(true);
 		jest.advanceTimersByTime(SHOW_AFTER_MS - 1);
@@ -27,7 +27,7 @@ describe('S-01 banner timing (AR-25)', () => {
 		b.stop();
 	});
 
-	test('a blip shorter than 3 s shows nothing, not even "Connected"', () => {
+	test('a blip shorter than 3 s shows nothing, not even "Connected again"', () => {
 		const b = new ConnectionBannerTimer();
 		b.set(true);
 		jest.advanceTimersByTime(2_000);
@@ -37,7 +37,7 @@ describe('S-01 banner timing (AR-25)', () => {
 		b.stop();
 	});
 
-	test('S-01 §11 flapping: a new drop while "Connected" shows goes straight back to Reconnecting…, no second 3 s', () => {
+	test('S-01 §11 flapping: a new drop while "Connected again" shows goes straight back to Reconnecting…, no second 3 s', () => {
 		const b = new ConnectionBannerTimer();
 		b.set(true);
 		jest.advanceTimersByTime(SHOW_AFTER_MS);

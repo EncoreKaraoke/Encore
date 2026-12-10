@@ -357,7 +357,8 @@ with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the s
 - **C3 `SongCard`'s row never shrinks its text below its longest word**: Add drops under it instead (DL-BLD-79).
   See [See all (G-07)](#see-all-g-07). Its tags stay one line, cut with "…", and add nothing to the text's width.
   In a row under 17em (320 at 100 %, and 130 %) "✓ Added" is the ✓ circle, so it keeps Add's side slot; under 12.5em
-  (320 at 130 %) a tag with a short form shows it ("Sung 6×", still read as "Sung 6× here") rather than cut.
+  (320 at 130 %) a tag with a short form shows it ("Sung 6×", "2 min", "Can't tonight", each still read in full)
+  rather than cut.
 
 ### The dev gallery on `vite dev`
 
@@ -705,7 +706,8 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
   All, Needs a fix, Being made, Kept. `?q=` and `?show=` follow with `replaceState`, so a reload or a sign-in keeps
   them. Each row is the song's art, then its words (to A-12): the title, "{artist} · {length} · {size} MB" and tags
   only for exceptions (its state when not Ready, Kept, its open reports); then **Log** (A-24). What made a song is on
-  A-12's head and its Log. Show more reads the next page. The list re-reads on focus, so a song deleted or put back on A-12 is right.
+  A-12's head and its Log. Show more reads the next page. The list re-reads on focus and on `LIBRARY_CHANGED`
+  (`$lib/admin/library`), which A-12's delete Undo sends, so a song deleted or put back on A-12 is right (§11).
 - **Lyrics reports:** the guests' open reports, newest first: "{title} · {what}" in the phone's report words, the note,
   who sent it and when, then **Fix the lyrics** (A-12) and **Not a problem** (`close`, a toast with Undo: `reopen`).
 - Look for new files and Not a problem are off with the reason while the admin channel is offline.
@@ -721,11 +723,12 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 `/turn` (the card's line as they tapped, #3632), their note and when. The prototype's two columns on a laptop:
 
 - **Left, one draft (`LyricsFix`):** **Which lyrics** (radio rows, the sources the song has), **Timing** (a stepper
-  in tenths, ±3 s) and **Fix the words** (a field per line, the first 50 then Show all, which reads `?lines=all`).
+  in tenths, ±3 s: the server's `clampLyricsOffsetMs`, not the spec's ±5 s, #4864) and **Fix the words** (a field per line, the first 50 then Show all, which reads `?lines=all`).
   A song with no lyrics says why in one line (`lyrics.note`: offline, couldn't make out the words, or none found)
   and gives a **Paste the lyrics** box instead of the fields; Save sends its non-blank lines (#3544). The rows are `SettingsRow draft`: no Saving… or Saved per tap. **Save the lyrics** sends only what changed, in one
   `PUT /api/admin/library/{id}/lyrics { source?, offsetMs?, lines?, rev }` (`lyricsEdit`), then a toast with Undo;
-  **Discard changes** puts the saved lyrics back. A refusal shows under the Save row, which sticks to the bottom while
+  **Discard changes** puts the saved lyrics back. A refusal shows under the Save row (a `409 stale` is "Someone else
+  changed these lyrics." with **Reload**, which reads theirs over the draft), which sticks to the bottom while
   a line field has focus; a re-time holds the draft while its job is in the admin queue. A save re-reads the detail,
   so the reports it closed (D-29) leave with their banners.
 - **Make it again:** **Using** is a native select of the server's options (the profile, Best available, each online
@@ -734,7 +737,9 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 - **This song:** Rename (the title under it; a sheet, 1–120 characters, Undo restores the old title), Keep (a switch),
   Song making log (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is
   10 s).
-- **Unknown song:** "Not in the library" and Back to the Library.
+- **Unknown song:** S-03 in the pane: "Not in the library" and a **Back to the Library** button.
+- **Offline (ADM-SH-21):** every write (Re-make, Rename and its Save, Keep, Delete, Save the lyrics) is off with
+  `adminStore.offReason`; the draft and the log link stay.
 - Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
   `unit/lib/admin/lyrics.test.ts`.
 - **Draft safety:** leaving with unsaved changes asks first (§5 Dirty), and a draft is stashed when the session
@@ -823,7 +828,7 @@ value per worker wins, patches merge). Two differences from the phone: a close *
 admin channel answers no `hb` (API-092).
 
 - **Offline (ADM-SH-07, ADM-SH-21).** The store runs S-01's timer itself (`$lib/party/connection-banner`, shared
-  with the phone): `banner` is `offline` 3 s after the socket goes, then `back` ("Connected") for 2 s. While it is
+  with the phone): `banner` is `offline` 3 s after the socket goes, then `back` ("Connected again") for 2 s. While it is
   `offline`, `offReason` is `admin.conn.disabled` and every mutating control takes it through one call:
   `<Button {...adminStore.mutating()}>`, or `mutating({ disabled, disabledReason })` for a control with its own
   reason (offline wins); a settings row takes `disabledReason={adminStore.offReason}`. Reads stay on screen and
@@ -1316,7 +1321,7 @@ The `(client)` and `(moment)` shell shows one `ConnectionBanner` (`data-region="
 flow above the page, the same words everywhere (ENC-PROB-201).
 
 - **When:** after 3 s of `connecting`, `reconnecting` or `offline`; a shorter blip shows nothing. Back online it says
-  "Connected" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
+  "Connected again" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
   `full` never show it: their screen says why. The timer is one per page (`connectionBanner`), like the socket, so
   moving between the groups keeps its count; the Now bar reads the same state through `pillConnection()`.
 - **What:** "Reconnecting…" and Try again, the same on Join and in the line (the lean copy, #3548: the banner says
@@ -2070,9 +2075,10 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.
-- **At 130 % text** on a phone the title takes its own row under the art, ⋯ and × (C9's head with a lead, every
-  phone width; #4833). Where the body would scroll in under about three lines (320 × 568), the whole sheet scrolls
-  instead: head, body and footer in order, so nothing covers the body (any C9 phone sheet, #4841).
+- **Below 22.5em** (320), at any text size, the title takes its own row under the art, ⋯ and × (C9's phone head
+  with a lead, #4843); from 22.5em it stays beside the art. Where the body would scroll in under about three lines
+  (320 × 568 at 130 %), the whole sheet scrolls instead: head, body and footer in order, so nothing covers the body
+  (any C9 phone sheet, #4841).
 - **The song** is the detail's (`GET /api/songs/{id}`, D-36: saved-in, alternatives) with the store's live state over
   it (`party.hold`): a song that fails tonight turns into its can't-make view in place. A failed read shows the error
   line and Try again.
@@ -3160,7 +3166,7 @@ the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone 
 open duet.
 
 - **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
-  its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Next up" label (drawn only with no lit UP NEXT sign, R5-94),
+  its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Up next" label (drawn only with no lit UP NEXT sign, R5-94),
   then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
   the right folds line rows from the bottom into "+ n more", one row kept (under a T-06 band, which takes
   60 px, none: at 1.3 the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
@@ -3520,7 +3526,7 @@ Which band shows is `bandAt` (above).
   scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149),
   then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
   any change to or from T-07 (which flickers itself), swap at once.
-- **Kinds:** Skipped (`notice.skip`, one chip, no "Next up"), Paused (`now.pausedBy`, until the pause ends), Couldn't
+- **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (`now.pausedBy`, until the pause ends), Couldn't
   play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
   2 s). Last call has no band: T-03's last-song plate says it on the same intro (#4830).
 - **Lifetimes:** one `tvClock` deadline at the next band's end (the server's `expiresAt`, or a local window's), so a
@@ -3804,7 +3810,7 @@ second screen with just the lyrics, e.g. a tablet facing the singer.
 - **Layout:** the "Words only" copy chip at the safe frame's top, then T-04's turn and engine (`T04Stage
 variant="words"`, LyricStage's own variant): three centred lines, prev, current at 48, next, with T-04's duet labels
   and no far-ahead line. No bands, cheers, notices, host chip or QR; nothing takes focus.
-- **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Next up"
+- **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Up next"
   and the next singer's names, else "The mic is free".
 - **Muted:** it never makes an AudioContext (`TvApp` makes one only on the main screen).
 - **The copy clock** (`src/lib/tv/stage/followClock.ts`, D-21): the seated TV's `tv:telemetry` comes back to this

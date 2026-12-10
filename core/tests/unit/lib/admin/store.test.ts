@@ -196,7 +196,7 @@ test('ADM-SH-13: a 4401 close is terminal: expired once, no redial, no banner', 
 	expect(store.banner).toBe('none');
 });
 
-test('ADM-SH-07: the banner shows only after 3 s offline; mutating controls are off with the reason; back online is "Connected" for 2 s', async () => {
+test('ADM-SH-07: the banner shows only after 3 s offline; mutating controls are off with the reason; back online is "Connected again" for 2 s', async () => {
 	const { store, last, online } = await setup();
 	online(1);
 	const own = { disabled: true, disabledReason: 'Nothing to save' };

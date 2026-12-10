@@ -11,7 +11,7 @@ export const t = keepDots({
 		conn: {
 			title: 'Reconnecting…',
 			line: "Can't reach the box",
-			back: 'Connected',
+			back: 'Connected again',
 			disabled: 'Reconnecting…'
 		},
 		// With no clipboard (plain http) the text is selected for a copy by hand, and the label still says `done`.
@@ -757,6 +757,11 @@ export const t = keepDots({
 			},
 			failed: "Couldn't save · Try again",
 			gone: 'Not in the library',
+			// §5 Not found (S-03): the pane's way out.
+			backToLibrary: 'Back to the Library',
+			// §7 `409 stale`: another admin saved first; Reload reads their lyrics over the draft.
+			stale: 'Someone else changed these lyrics.',
+			reload: 'Reload',
 			/** The page's own name, the title while there is no song to name it. */
 			title: 'Song fix'
 		},

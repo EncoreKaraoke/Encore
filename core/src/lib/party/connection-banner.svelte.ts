@@ -1,5 +1,5 @@
-// S-01's timing (01 AR-25, AR-25b): the banner shows after 3 s of trouble, and "Connected" for 2 s on return.
-// A blip shorter than 3 s shows nothing at all; a new drop while "Connected" shows goes straight back (S-01 §11).
+// S-01's timing (01 AR-25, AR-25b): the banner shows after 3 s of trouble, and "Connected again" for 2 s on return.
+// A blip shorter than 3 s shows nothing at all; a new drop while "Connected again" shows goes straight back (S-01 §11).
 // Shared by the phone's banner ($lib/client/state) and admin's (ADM-SH-21), which may not import each other.
 import type { Connection } from './store.svelte';
 

@@ -7,7 +7,7 @@
 	import { resolve } from '$app/paths';
 	import { songDisplay, type Media } from '$lib/contract';
 	import type { LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
-	import { auditMedia, madeWithLine, STATE_TAG } from '$lib/admin/library';
+	import { auditMedia, LIBRARY_CHANGED, madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
@@ -57,6 +57,10 @@
 	let failed = $state(false);
 	/** Why the last save was refused, from `LyricsSaves`' `onRefusal`, said under the Save row. */
 	let refusal = $state<string | null>(null);
+	/** The refusal was §7's `409 stale`: it offers Reload. */
+	let stale = $state(false);
+	/** ADM-SH-21, A-12 §5 Offline: every write is off, with the reason. */
+	const off = $derived(adminStore.offReason);
 	/** Its draft is dropped, not asked about, when the song is deleted. */
 	let fix = $state<LyricsFix>();
 	// A re-time the save started holds the controls until its job leaves the admin queue (the admin channel).
@@ -66,7 +70,7 @@
 
 	// A save with the session gone leaves for A-04; LyricsFix has the draft stashed under `here` (ADM-SH-13).
 	const lyrics = new LyricsSaves(
-		(message) => (refusal = message),
+		(message, reason) => ((refusal = message), (stale = reason === 'stale')),
 		() => lost(expiredSignInHref(here))
 	);
 
@@ -93,6 +97,7 @@
 	const reread = () => Promise.all([load(mediaId, true), loadDetail(mediaId)]);
 	async function saveLyrics(edit: LyricsEdit): Promise<boolean> {
 		refusal = null;
+		stale = false;
 		const id = mediaId;
 		const ok = await lyrics.save(id, edit);
 		if (!ok) return false;
@@ -182,7 +187,8 @@
 					method: 'POST',
 					body: JSON.stringify({ undo })
 				}).then((back) => {
-					if (!back.ok) toast.fail(f.failed, { durationMs: 4000 });
+					if (back.ok) window.dispatchEvent(new Event(LIBRARY_CHANGED));
+					else toast.fail(f.failed, { durationMs: 4000 });
 				})
 		});
 	}
@@ -199,6 +205,8 @@
 			<p>{f.loadError}</p>
 			<Button variant="quiet" size="mini" onclick={() => void load(mediaId)}>{f.retry}</Button>
 		</div>
+	{:else if media === null}
+		<Button variant="secondary" href={resolve('/admin/library')}>{f.backToLibrary}</Button>
 	{:else if media}
 		{#each detail?.reports ?? [] as r (r.id)}
 			<div class="banner" role="status">
@@ -218,9 +226,11 @@
 						route={here}
 						busy={working}
 						refusal={refusal}
+						onreload={stale ? () => void ((refusal = null), (stale = false), loadDetail(mediaId)) : undefined}
+						off={off}
 						onsave={saveLyrics}
 						onall={() => void ((allLines = true), loadDetail(mediaId))}
-						ondiscard={() => (refusal = null)}
+						ondiscard={() => ((refusal = null), (stale = false))}
 					/>
 				{/if}
 			</div>
@@ -240,13 +250,13 @@
 						<SettingsRow
 							icon={Restart}
 							label={f.remake.sound}
-							disabledReason={noWorker ? f.remake.noWorker : undefined}
+							disabledReason={off ?? (noWorker ? f.remake.noWorker : undefined)}
 							control={{ kind: 'action', onselect: () => remake('sound') }}
 						/>
 						<SettingsRow
 							icon={Restart}
 							label={f.remake.lyrics}
-							disabledReason={noWorker ? f.remake.noWorker : undefined}
+							disabledReason={off ?? (noWorker ? f.remake.noWorker : undefined)}
 							control={{ kind: 'action', onselect: () => remake('lyrics') }}
 						/>
 					</SettingsGroup>
@@ -254,12 +264,14 @@
 						<SettingsRow
 							icon={Settings}
 							label={f.song.rename}
+							disabledReason={off}
 							control={{ kind: 'action', onselect: async () => void ((draft = title), (renaming = true)) }}
 						/>
 						<SettingsRow
 							icon={Star}
 							label={f.song.keep}
 							helper={f.song.keepHelp}
+							disabledReason={off}
 							control={{ kind: 'toggle', checked: detail.kept, onchange: keep }}
 						/>
 						<SettingsRow
@@ -270,9 +282,16 @@
 						<SettingsRow
 							icon={Close}
 							label={f.song.delete}
+							disabledReason={off}
 							control={{
 								kind: 'destructive',
-								confirm: { title: f.del.title(title), body: f.del.body, confirmLabel: f.del.yes, onconfirm: remove }
+								confirm: {
+									title: f.del.title(title),
+									body: f.del.body,
+									confirmLabel: f.del.yes,
+									offline: Boolean(off),
+									onconfirm: remove
+								}
 							}}
 						/>
 					</SettingsGroup>
@@ -287,12 +306,12 @@
 		class="rename"
 		onsubmit={(e) => {
 			e.preventDefault();
-			if (draftOk) void rename(draft.trim());
+			if (draftOk && !off) void rename(draft.trim());
 		}}
 	>
 		<label for="sf-title">{f.renameSheet.label}</label>
 		<Input id="sf-title" bind:value={draft} maxlength={120} required />
-		<Button type="submit" disabled={!draftOk}>{f.renameSheet.save}</Button>
+		<Button type="submit" disabled={!draftOk || Boolean(off)} disabledReason={off}>{f.renameSheet.save}</Button>
 	</form>
 </ResponsiveSheet>
 

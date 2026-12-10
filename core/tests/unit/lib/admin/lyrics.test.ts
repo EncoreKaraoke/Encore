@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { LyricsSaves, lyricsEdit, type LyricsEdit } from '$lib/admin/lyrics';
 import { MAX_LYRICS_OFFSET_MS } from '$lib/contract';
+import { t } from '$lib/copy/en-admin';
 import { SEP } from '$lib/copy/sep';
 
 /*
@@ -69,12 +70,32 @@ test('Save sends the edit in one PUT, its offset clamped to what the server keep
 });
 
 test("a 409 resolves false and says the reason's sentence", async () => {
-	const message = 'these lyrics changed since you opened them — reload to see the newer version';
+	const message = t.admin.songFix.stale;
 	const { ok, said } = await save(() =>
 		jsonRes({ ok: false, code: 'stale', retryable: false, detail: { reason: 'stale', message: 'x' } }, 409)
 	);
 	expect(ok).toBe(false);
 	expect(said).toEqual([message]);
+});
+
+test('#4864: a refusal hands on its D-46 reason, so a stale save can offer Reload; a dropped one has none', async () => {
+	const real = globalThis.fetch;
+	const heard: [string, string | undefined][] = [];
+	const saves = new LyricsSaves((m, reason) => heard.push([m, reason]));
+	try {
+		globalThis.fetch = asFetch(() =>
+			jsonRes({ ok: false, code: 'stale', retryable: false, detail: { reason: 'stale' } }, 409)
+		);
+		expect(await saves.save('m1', EDIT)).toBe(false);
+		globalThis.fetch = asFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+		expect(await saves.save('m1', EDIT)).toBe(false);
+	} finally {
+		globalThis.fetch = real;
+	}
+	expect(heard).toEqual([
+		[t.admin.songFix.stale, 'stale'],
+		[`Couldn't save${SEP}Try again — check your connection`, undefined]
+	]);
 });
 
 test('a refusal with no parseable body still resolves false, under the generic sentence', async () => {
@@ -166,9 +187,7 @@ test("#4011: Undo's refusals keep their sentences", async () => {
 	const fail = (code: string, status: number, detail?: object) => () =>
 		jsonRes({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) }, status);
 	expect((await undoAfterSave(fail('undo_expired', 410))).said).toEqual(['The time to undo has passed']);
-	expect((await undoAfterSave(fail('stale', 409, { reason: 'stale' }))).said).toEqual([
-		'these lyrics changed since you opened them — reload to see the newer version'
-	]);
+	expect((await undoAfterSave(fail('stale', 409, { reason: 'stale' }))).said).toEqual([t.admin.songFix.stale]);
 	expect((await undoAfterSave(fail('internal', 500))).said).toEqual(['Could not change the lyrics']);
 	const html = await undoAfterSave(() => Promise.resolve(new Response('<html>', { status: 502 })));
 	expect({ ok: html.ok, said: html.said }).toEqual({ ok: false, said: ['Could not change the lyrics'] });

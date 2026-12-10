@@ -6,6 +6,7 @@ import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { toastSaying } from '../../world/toast';
 
 const c = t.admin.library;
 const shoot = async (page: Page, name: string) => {
@@ -104,7 +105,7 @@ test('A-11-AT-01, AT-02, AT-03, AT-05, AT-07: find and filter in the URL, Needs 
 		await ana.getByRole('button', { name: c.rescan }).click();
 		await expect(ana.getByRole('button', { name: c.rescanning })).toBeVisible();
 		release();
-		await expect(ana.getByText(c.rescanNone)).toBeVisible();
+		await expect(toastSaying(ana, c.rescanNone)).toBeVisible();
 		await expect(ana.getByRole('button', { name: c.rescan })).toBeVisible();
 		await ana.unroute('**/api/admin/library/rescan');
 

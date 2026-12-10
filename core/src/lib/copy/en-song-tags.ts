@@ -8,6 +8,8 @@ export const enSongTags = {
 	held: 'On hold',
 	duet: 'Duet',
 	sung: (n: number) => `Sung ${n}× here`,
-	// A song row too narrow for the full tag (320 × 130 %) shows this; the full one is still what's read.
-	sungShort: (n: number) => `Sung ${n}×`
+	// A song row too narrow for the full tag (320 × 130 %) shows these; the full one is still what's read.
+	sungShort: (n: number) => `Sung ${n}×`,
+	prepShort: '2 min',
+	cantShort: "Can't tonight"
 };
