@@ -535,7 +535,7 @@ test('the fourth concurrent process for one singer is refused with 429 and a hum
 		expect(fourth.body, `the 429 must be rate_limited naming reason:"over-limit". ${detail}`).toEqual({
 			ok: false,
 			code: 'rate_limited',
-			retryable: false,
+			retryable: true,
 			detail: { reason: 'over-limit' }
 		});
 	} finally {
