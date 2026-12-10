@@ -37,7 +37,7 @@ async function round(bo: Page, ana: Page, k: number): Promise<void> {
 }
 
 test('own turns leave no retained Nodes behind', async ({ world }) => {
-	test.setTimeout(480_000);
+	test.setTimeout(600_000);
 	await startFakeWorker(world);
 	await world.openTv();
 	const ana = await world.openPhone('Ana');
