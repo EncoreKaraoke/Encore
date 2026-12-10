@@ -94,7 +94,7 @@ type Json = { ok: boolean; code?: string; data?: any; detail?: Record<string, st
 const json = async (r: Response): Promise<Json> => (await r.json()) as Json;
 const list = (c: Jar, q = '') => listRoute(event(`/api/room/crates${q}`, 'GET', c));
 const create = (c: Jar, b: unknown) => createRoute(event('/api/room/crates', 'POST', c, {}, b));
-const get = (c: Jar, id: string) => getRoute(event(`/api/room/crates/${id}`, 'GET', c, { id }));
+const get = (c: Jar, id: string, q = '') => getRoute(event(`/api/room/crates/${id}${q}`, 'GET', c, { id }));
 const patch = (c: Jar, id: string, b: unknown) => patchRoute(event(`/api/room/crates/${id}`, 'PATCH', c, { id }, b));
 const remove = (c: Jar, id: string) => deleteRoute(event(`/api/room/crates/${id}`, 'DELETE', c, { id }));
 const items = (c: Jar, id: string, b: unknown) =>
@@ -269,6 +269,10 @@ test('D-09: a guest opening a hidden or under-3 crate gets 404 (S-03); an editor
 	expect((await get(guest, short)).status).toBe(404);
 	expect((await json(await get(guest, full))).data).toMatchObject({ count: 3, readyCount: 3 });
 	expect((await get(host, short)).status).toBe(200);
+	// #4939: C-13 opens any crate C-12 lists (`?all=1`), read-only while `crates` is locked; an unknown one is still 404.
+	expect((await json(await get(guest, short, '?all=1'))).data).toMatchObject({ count: 1 });
+	expect((await get(guest, 'nope', '?all=1')).status).toBe(404);
+	expect((await get(jar(), short, '?all=1')).status).toBe(401);
 });
 
 test('D-09: items are added, moved and removed one at a time, each with an undo token', async () => {

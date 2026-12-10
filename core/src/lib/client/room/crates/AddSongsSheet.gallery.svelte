@@ -104,7 +104,7 @@
 			},
 			undo: async (_id, token) => {
 				calls.undo = [...calls.undo, token];
-				return true;
+				return null;
 			}
 		};
 	}

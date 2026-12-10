@@ -5,7 +5,7 @@
   on a refusal (AR-22); nothing is queued offline (AR-23). Another phone's edit refetches on `cratesRev`.
   See docs/FRONTEND.md#c-13-crate-editor. -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
@@ -54,7 +54,7 @@
 
 	/** Another phone's edit (D-42 `cratesRev`): read the crate again, unless an op of ours is on its way. */
 	async function refetch(): Promise<void> {
-		const res = await api.get<Crate>(`/api/room/crates/${encodeURIComponent(id)}`);
+		const res = await api.get<Crate>(`/api/room/crates/${encodeURIComponent(id)}?all=1`);
 		if (res.ok && sending.size === 0) crate = res.data;
 		else if (!res.ok && res.code === 'not_found') await gone();
 	}
@@ -68,17 +68,29 @@
 
 	const online = $derived(party.connection === 'online');
 	const cap = $derived<Capability>(!online ? 'offline' : party.me?.capabilities.crates === 'locked' ? 'locked' : 'yes');
-	const rows = $derived(crate ? rowsOf(crate.items, crate.songs) : []);
+	// A song.upsert (made ready, re-tagged) re-renders its row and the ready count: the store's copy wins while the
+	// page holds it, as on G-08 (#4939).
+	$effect(() => party.hold((crate?.songs ?? []).map((s) => s.id)));
+	const songs = $derived((crate?.songs ?? []).map((s) => party.songs.get(s.id) ?? s));
+	const rows = $derived(crate ? rowsOf(crate.items, songs) : []);
+	const ready = $derived(crate ? readyOf(crate.items, songs) : 0);
+	const few = $derived(fewReady({ readyCount: ready }));
 	const featured = $derived(!!crate && party.room?.featuredCrateId === crate.id);
 	const me = $derived((party.me && party.personView(party.me.singerId)?.firstName) || t.state.someone);
 
 	function failedOp(code: string): void {
 		if (code === 'locked') openLocked('crates');
 		else if (code === 'not_found') void gone();
-		else toast.fail(t.state.couldntSave);
+		else toast.fail(code === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
 	}
-	/** C-12 in this page's place, so Back never returns to a crate that's gone. */
-	const toCrates = () => goto(resolve('/room/crates'), { replaceState: true });
+	/** C-12 in this page's place, so Back never returns to a crate that's gone: Back itself when C-12 is the entry
+	 *  under this one, so it isn't in history twice (#4939). */
+	let cameFrom: string | null = null;
+	afterNavigate(({ from }) => (cameFrom = from?.url.pathname ?? null));
+	async function toCrates(): Promise<void> {
+		if (cameFrom === resolve('/room/crates')) history.back();
+		else await goto(resolve('/room/crates'), { replaceState: true });
+	}
 	async function gone(): Promise<void> {
 		toast.info(k.gone);
 		await toCrates();
@@ -90,7 +102,6 @@
 		if (!crate) return;
 		if (sending.size === 0) server = crate.items;
 		crate.items = applyOp(crate.items, op);
-		crate.readyCount = readyOf(crate.items, crate.songs);
 		sending.add(op);
 		const res = await api.put<{ items: Crate['items']; undo?: string }>(
 			// The crate's own id, not the prop: a toast's Undo can run after the page has gone.
@@ -101,12 +112,10 @@
 		if (!crate) return;
 		if (!res.ok) {
 			crate.items = [...sending].reduce(applyOp, server);
-			crate.readyCount = readyOf(crate.items, crate.songs);
 			return failedOp(res.code);
 		}
 		server = res.data.items;
 		crate.items = res.data.items;
-		crate.readyCount = readyOf(res.data.items, crate.songs);
 		const undo = res.data.undo;
 		if (toastOf && undo) toast.undo(toastOf(), { kind: 'local', run: () => void send({ op: 'undo', undo }) });
 	}
@@ -243,10 +252,10 @@
 				/>
 				{#if nameSaved}<p class="saved" role="status"><Check aria-hidden="true" />{k.saved}</p>{/if}
 			</div>
-			{#if fewReady(crate)}
+			{#if few}
 				<Alert variant="warn" data-plate="few">
 					<Info aria-hidden="true" />
-					<AlertDescription><strong>{k.fewTitle}</strong>{k.fewBody(crate.readyCount)}</AlertDescription>
+					<AlertDescription><strong>{k.fewTitle}</strong>{k.fewBody(ready)}</AlertDescription>
 				</Alert>
 			{/if}
 			<Button
@@ -285,7 +294,7 @@
 				<SettingsGroup title={k.showHead}>
 					<SettingsRow
 						label={k.feature}
-						disabledReason={crate.hidden ? k.hiddenNoFeature : fewReady(crate) ? k.needThree : undefined}
+						disabledReason={crate.hidden ? k.hiddenNoFeature : few ? k.needThree : undefined}
 						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
 					/>
 					<SettingsRow

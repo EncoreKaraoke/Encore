@@ -46,6 +46,23 @@ export function expireInvite(app: EncoreApp, id: string): boolean {
 	return true;
 }
 
+/** D-02: the pending invite ends because someone left or hosting ended; call it before `releaseHost`, which would end
+ *  it unsaid. Each side still there hears it as `expireInvite` tells it (#4941): the inviter that it expired (C-23's
+ *  toast), the invitee that it no longer holds (`reason: 'stale'`, C-25's toast). With `singerId`, only an invite to
+ *  or from them (who left). The caller's own broadcast clears both phones' state. */
+export function voidInvites(app: EncoreApp, singerId?: string): void {
+	const row = app.rooms.pendingInvite(app.activeRoomId, app.now());
+	if (!row || (singerId && row.toSingerId !== singerId && row.askedBy !== singerId)) return;
+	if (!app.rooms.settleInvite(row.id, row.toSingerId === singerId ? 'expired' : 'cancelled')) return;
+	// The inviter hears only an invitee leaving; one whose own hosting ended knows why.
+	if (row.toSingerId === singerId) tellInviter(app, row, 'expired');
+	if (row.toSingerId !== singerId)
+		app.toSinger?.(row.toSingerId, {
+			t: 'event',
+			e: { kind: 'host.invite-cancelled', id: row.id, reason: 'stale', from: { singerId: row.askedBy } }
+		});
+}
+
 /** `POST /api/room/host/handover { to }`. Replaces a pending invite (its invitee hears `host.invite-cancelled`); tells
  *  the new invitee (`host.invite`); both phones' state carries it until it is answered, cancelled or expires. */
 export function sendInvite(app: EncoreApp, fromId: string, to: unknown): HandoverResult<{ invite: HostInvite }> {

@@ -1,5 +1,6 @@
 // D-09 GET    /api/room/crates/{id} -> ApiOk<Crate>. Joined; someone who may not edit crates gets 404 for a hidden
-//        crate or one under 3 ready, so G-08 shows S-03.
+//        crate or one under 3 ready, so G-08 shows S-03. `?all=1` (C-13, as C-12's list) is any crate for any joined
+//        person, read-only when `crates` is locked (#4939).
 // D-09 PATCH  /api/room/crates/{id} { name?, phase?, hidden?, order? } -> ApiOk<CrateSummary>. canRoom('crates').
 // D-09 DELETE /api/room/crates/{id} -> ApiOk<{ undo }>: back within 10 s through …/restore. canRoom('crates').
 import type { RequestHandler } from '@sveltejs/kit';
@@ -15,7 +16,8 @@ export const GET: RequestHandler = (event) =>
 	asJoined(event, 'read', (app, singerId, canEdit) => {
 		const row = app.crates.get(app.activeRoomId, event.params.id ?? '');
 		const crate = row && crateOf(app, row, singerId);
-		return crate && (canEdit || browsable(crate)) ? apiOk(withSung(app, crate)) : apiFail(404, 'not_found');
+		const all = event.url.searchParams.get('all') === '1';
+		return crate && (all || canEdit || browsable(crate)) ? apiOk(withSung(app, crate)) : apiFail(404, 'not_found');
 	});
 
 /** The patch a body asks for, or null when any field is malformed. */

@@ -467,7 +467,7 @@ test('the partner leaves the room: the turn goes solo with duetSolo; the inviter
 		now: () => T0,
 		publish: () => {},
 		presence: { forget: () => {} },
-		rooms: { host: () => null, endInvites: () => {} },
+		rooms: { host: () => null, pendingInvite: () => null },
 		roomChanged: (n?: RoomNotice) => n && room.push(n),
 		toSinger: (to: string, frame: ServerFrame) => toOne.push({ to, frame })
 	} as unknown as EncoreApp;
