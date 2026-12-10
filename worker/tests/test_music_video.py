@@ -418,9 +418,30 @@ async def test_an_unmeasured_video_is_kept_without_a_luma_file(tmp_path: Path) -
 
 
 async def test_a_lost_lease_keeps_no_video(tmp_path: Path) -> None:
-    media = tmp_path / "media"
-    assert await _keep(media, FakeVideo(), cfg=ON, reporter=Reporter(owns=False)) == ""
+    """And says so: every other empty answer is on the trail, and this one was not."""
+    media, reporter = tmp_path / "media", Reporter(owns=False)
+    assert await _keep(media, FakeVideo(), cfg=ON, reporter=reporter) == ""
     assert not (media / "derived").exists()
+    assert reporter.notes == [("video", "dropped", "job j1 was taken from us")]
+
+
+class NoLumaStore(LocalArtifactStore):
+    """Takes the video, and fails the brightness beside it."""
+
+    async def put(self, ref: str, local_path: str) -> None:
+        if ref == keys.video_luma_key("m1"):
+            raise ArtifactStoreError(f"s3 upload of {ref} failed: 503")
+        await super().put(ref, local_path)
+
+
+async def test_a_brightness_that_fails_to_land_keeps_no_video(tmp_path: Path) -> None:
+    """The video went in first: left in the store with no ref sent, a requeue then took it from there with no
+    brightness, so the TV held it under the fixed dim rather than its own."""
+    media, reporter = tmp_path / "media", Reporter()
+    store = NoLumaStore(Roots.under(str(media)))
+    assert await _keep(media, FakeVideo(), cfg=ON, reporter=reporter, store=store) == ""
+    assert not (media / keys.video_key("m1")).exists()
+    assert reporter.notes[-1][:2] == ("video", "failed")
 
 
 @pytest.mark.parametrize(

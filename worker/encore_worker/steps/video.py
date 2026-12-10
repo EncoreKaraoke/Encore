@@ -70,13 +70,18 @@ async def keep_video(
             return ""
         path, luma = found
         if not await reporter.confirm_ownership(job.job_id):
+            await reporter.state(
+                job.job_id, STATE, 0, "dropped", reporter.explain_ownership(job.job_id), None
+            )
             return ""
-        await store.put(ref, path)
+        # The brightness first: a video in the store then always has its own, so a requeue that finds the
+        # video (above) never keeps one without it, and a brightness that fails to land keeps no video.
         if luma is not None:
             measured = os.path.join(scratch, "luma.json")
             with open(measured, "w", encoding="utf-8") as handle:
                 json.dump({"lumaMean": luma.mean, "lumaPeak": luma.peak}, handle)
             await store.put(keys.video_luma_key(job.media_id), measured)
+        await store.put(ref, path)
         size = os.path.getsize(os.path.join(job.media_dir, ref))
     except Exception as exc:  # noqa: BLE001 - an S3 error, an out-of-memory kill, a full disk: never the song's
         await _failed(job, reporter, exc)

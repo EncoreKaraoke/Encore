@@ -3,8 +3,10 @@ bad, and never more than one. A fake `--serve` child stands in for demucs, speak
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
+import signal
 import sys
 import threading
 import time
@@ -16,7 +18,7 @@ from typing import cast
 import pytest
 
 from encore_worker import __main__ as worker_main
-from encore_worker.adapters import cli, demucs_pool, demucs_warm
+from encore_worker.adapters import cli, demucs_pool, demucs_warm, proc
 from encore_worker.adapters import separate as sep
 from encore_worker.adapters.ports import ProgressSink
 from encore_worker.host import hardware
@@ -34,6 +36,14 @@ for line in sys.stdin:
         time.sleep(1)
     if "die" in argv:
         sys.exit(3)
+    if "escape" in argv:
+        import subprocess
+        held = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True
+        )
+        with open(os.environ["ESCAPED_PID"], "w") as out:
+            out.write(str(held.pid))
+        time.sleep(60)
     if "oomkill" in argv:
         os.kill(os.getpid(), 9)
     if "pooloom" in argv:
@@ -220,6 +230,64 @@ def test_a_stopped_job_kills_its_song() -> None:
         cli.current_token.reset(bound)
     assert demucs_warm._idle is None
     assert token.wait_idle(0), "the slot is not held after the song is stopped"
+
+
+def test_a_killed_song_holds_its_slot_until_the_group_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As `cli.run`: the pool workers outlive the child by a moment, and the slot must outlast them."""
+    token = cli.CancelToken()
+    idle_then: list[bool] = []
+    gone = cli._await_group_gone
+
+    def await_group_gone(pgid: int) -> None:
+        idle_then.append(token.wait_idle(0))
+        gone(pgid)
+
+    monkeypatch.setattr(proc, "_await_group_gone", await_group_gone)
+    bound = cli.current_token.set(token)
+    try:
+        with pytest.raises(cli.Stalled):
+            song("hang", idle=0.5)
+    finally:
+        cli.current_token.reset(bound)
+    assert idle_then and idle_then[0] is False, "the slot was let go before the group was"
+
+
+def test_a_descendant_that_left_the_group_cannot_hold_the_song(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Killed, the song waits out the group's grace and no longer, as `cli.run` does: a process in its own
+    session with the child's stdout open held the read, and the slot, until it chose to exit."""
+    pid_file = tmp_path / "escaped.pid"
+    monkeypatch.setenv("ESCAPED_PID", str(pid_file))
+    raised: list[BaseException] = []
+
+    def separate() -> None:
+        try:
+            song("escape", idle=0.5)
+        except BaseException as exc:  # noqa: BLE001 - asserted below
+            raised.append(exc)
+
+    worker = threading.Thread(target=separate, daemon=True)
+    worker.start()
+    try:
+        worker.join(15.0)
+        assert not worker.is_alive(), "the song still waits on a descendant's stdout"
+        assert raised and isinstance(raised[0], cli.Stalled)
+    finally:
+        with contextlib.suppress(OSError, ValueError):
+            os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+
+def test_a_child_gone_before_its_song_is_a_tool_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dead since its `poll()`, the write to it raised `BrokenPipeError`, outside the one failure class."""
+    monkeypatch.setattr(demucs_warm, "SERVE_ARGV", [sys.executable, "-c", "pass"])
+    child = demucs_warm._Child(KEY, {})
+    try:
+        child.proc.wait(timeout=10.0)
+        with pytest.raises(cli.ToolFailed):
+            child.separate(["song.wav"], on_progress=None, idle_sec=5.0, timeout_sec=10.0)
+    finally:
+        child.close()
 
 
 def test_it_is_recycled_after_its_songs(monkeypatch: pytest.MonkeyPatch) -> None:
