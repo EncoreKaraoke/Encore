@@ -483,6 +483,9 @@ room: Settings' rows, Library's rows on a song a fake worker made, and Accounts'
 removed, T-15) and for a TV whose network drops (T-16).
 `specs/flow/tv-stage-screens.spec.ts` loads the parity pairs' fixture states on the TV: a song still being made
 (T-05), a skip's and a failed song's band (T-06), sound blocked until a press (T-07) and the night so far (T-11).
+`specs/flow/s05-undo.spec.ts` is S-05's behaviour, on the line-edit room: Remove shows the toast with Undo; Undo inside
+the window sends one `line.undo` and puts the row back on both phones; a toast left alone goes after its 5 s with
+nothing sent; neither adds a history entry.
 
 ### Screen coverage
 
