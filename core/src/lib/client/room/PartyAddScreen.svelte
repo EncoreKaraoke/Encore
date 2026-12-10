@@ -31,7 +31,10 @@
 		if (!open) return;
 		if (!res.ok) {
 			if (res.code === 'locked') openLocked('screens');
-			failed = !invite;
+			// Each fetch is at the code's expiry (or before there is one), so the old code is dead: drop it for the
+			// error and its Try again, not a QR no TV can use (#4938).
+			invite = null;
+			failed = true;
 			return;
 		}
 		invite = res.data;

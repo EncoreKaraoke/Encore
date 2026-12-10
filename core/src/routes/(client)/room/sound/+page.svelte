@@ -22,7 +22,7 @@
 	import CheckIcon from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
-	import { LEVEL, guideOf, playBlocked, testBlock, whereOf, type GuideStep } from '$lib/client/room/sound';
+	import { LEVEL, answerSpent, guideOf, playBlocked, testBlock, whereOf, type GuideStep } from '$lib/client/room/sound';
 
 	const k = t.room.sound;
 	const p = t.room.check;
@@ -36,9 +36,14 @@
 	let lastHeard = $state<boolean | null>(null);
 	let sending = $state(false);
 	const block = $derived(testBlock(sound, { tested, lastHeard }));
-	// Once the check is Ready (here or from another phone) this page's answer is spent: a later reset is Not checked.
+	// Once the check is Ready, the output changes or another phone tests, this page's answer is spent (#4936).
+	let heardOn: string | undefined;
+	let prevState: string | undefined;
 	$effect(() => {
-		if (sound?.state === 'ready') lastHeard = null;
+		const next = sound?.state;
+		if (lastHeard !== null && answerSpent(prevState as typeof next, next, settings?.audioOutput === heardOn))
+			lastHeard = null;
+		prevState = next;
 	});
 
 	const offline = $derived(party.connection !== 'online');
@@ -95,6 +100,7 @@
 		sending = false;
 		if (!res.ok) return void toast.fail(t.state.couldntSave);
 		tested = false;
+		heardOn = settings?.audioOutput;
 		lastHeard = heard;
 		answered = true;
 		if (heard) toast.info(t.toast.check.ready(p.sound.name), { durationMs: 2500 });

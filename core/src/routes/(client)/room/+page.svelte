@@ -53,7 +53,10 @@
 	ownOffline
 >
 	<fieldset class="contents" disabled={offline}>
-		<HostCard view={view} ontake={() => openSheet('', 'take-host')} onask={() => void askHost(view)} />
+		<!-- No room yet is no answer about the host, not "No host" (#4935). -->
+		{#if party.room}
+			<HostCard view={view} ontake={() => openSheet('', 'take-host')} onask={() => void askHost(view)} />
+		{/if}
 	</fieldset>
 	<ReadyTonight starting={starting} onstart={() => void start()} />
 	<fieldset class="contents" disabled={offline}>

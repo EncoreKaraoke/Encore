@@ -193,6 +193,13 @@ test('network: the saved address is offered as the proxy one; PUT answers Networ
 		await network.GET(event('/api/admin/network', admin))
 	);
 	expect(after.options[0]).toEqual({ origin: 'https://karaoke.example', kind: 'proxy' });
+	// DELETE forgets it, but not while it is the join address.
+	const gone = await data<{ options: { kind: string }[] }>(
+		await network.DELETE(event('/api/admin/network', admin, 'DELETE'))
+	);
+	expect(gone.options.some((o) => o.kind === 'proxy')).toBe(false);
+	await network.PUT(event('/api/admin/network', admin, 'PUT', { joinOrigin: 'https://karaoke.example' }));
+	expect((await network.DELETE(event('/api/admin/network', admin, 'DELETE'))).status).toBe(409);
 
 	app.settings.setGlobal({ joinOrigin: 'https://karaoke.example' });
 	const seen: string[] = [];

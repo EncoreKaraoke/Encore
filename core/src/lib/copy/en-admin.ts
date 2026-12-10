@@ -965,7 +965,14 @@ export const t = keepDots({
 				proxy: 'Through your https proxy',
 				lan: 'This machine on the Wi-Fi',
 				env: 'From ENCORE_PUBLIC_ORIGIN',
-				saved: 'Saved · the TV shows the new QR'
+				saved: 'Saved · the TV shows the new QR',
+				// #4926's nit: the kept proxy address can be forgotten once another address is picked.
+				forget: {
+					row: 'Forget the proxy address',
+					title: (a: string) => `Forget ${a}?`,
+					body: 'It leaves the Join address list.',
+					yes: 'Forget'
+				}
 			},
 			join: {
 				title: 'How guests join',

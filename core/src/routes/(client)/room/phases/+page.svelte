@@ -31,12 +31,16 @@
 		room?.host ? (party.people.get(room.host.by.singerId)?.firstName ?? t.singer.host) : t.singer.host
 	);
 
+	// A pick turns auto off (D-22), so a pending phase under auto is auto's own H-08 prompt, which leaves this page
+	// unchanged (§5), not anyone's pick (#4937). shortcut: a pick held for the song's end, then Auto turned back on,
+	// shows the current phase until it switches; the room carries no "who asked" to tell them apart.
+	const held = $derived(auto ? undefined : room?.phasePending?.to);
 	// The picked phase shows pressed at once and stays until the room has it, live or waiting for the song's end.
 	let picked = $state<Phase | null>(null);
 	$effect(() => {
-		if (picked && (room?.phase === picked || room?.phasePending?.to === picked)) picked = null;
+		if (picked && (room?.phase === picked || held === picked)) picked = null;
 	});
-	const pressed = $derived(picked ?? room?.phasePending?.to ?? room?.phase ?? 'warmup');
+	const pressed = $derived(picked ?? held ?? room?.phase ?? 'warmup');
 	const waiting = $derived(!!room && pressed !== room.phase);
 
 	const since = $derived(room ? sinceTime(room.phaseSince) : '');

@@ -44,6 +44,8 @@
 	const split = $derived(mine && !mine.ok && info?.lastCheck?.ok === true);
 	// One address is no choice: the QR card carries it, and the radios show only when there's more than one.
 	const choosing = $derived((info?.options.length ?? 0) > 1);
+	// The kept proxy address, once another is picked: it can be forgotten (#4926's nit).
+	const forgettable = $derived(info?.options.find((o) => o.kind === 'proxy' && o.origin !== info?.joinOrigin)?.origin);
 
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 	const fixture = () => fixturesBuilt && s.fixture;
@@ -108,6 +110,15 @@
 		});
 	}
 
+	async function forget() {
+		const res = await call<NetworkInfo>('/api/admin/network', { method: 'DELETE' });
+		if (!res.ok) {
+			toast.fail(n.failed, { durationMs: 6000 });
+			throw new Error('refused');
+		}
+		info = res.data;
+	}
+
 	async function newCode() {
 		const room = s.room;
 		if (!room) return;
@@ -170,23 +181,44 @@
 			{/if}
 		</ul>
 
-		{#if choosing}
+		{#if choosing || forgettable}
 			<div class="addr">
-				<SettingsGroup title={n.address.title} radiogroup={n.address.title}>
-					{#each info.options as o (o.origin)}
+				{#if choosing}
+					<SettingsGroup title={n.address.title} radiogroup={n.address.title}>
+						{#each info.options as o (o.origin)}
+							<SettingsRow
+								label={o.origin}
+								helper={kindLabel(o.kind)}
+								disabledReason={off}
+								control={{
+									kind: 'radio',
+									group: 'join',
+									checked: info.joinOrigin === o.origin,
+									onchange: () => pick(o.origin)
+								}}
+							/>
+						{/each}
+					</SettingsGroup>
+				{/if}
+				{#if forgettable}
+					<SettingsGroup>
 						<SettingsRow
-							label={o.origin}
-							helper={kindLabel(o.kind)}
+							label={n.address.forget.row}
+							helper={forgettable}
 							disabledReason={off}
 							control={{
-								kind: 'radio',
-								group: 'join',
-								checked: info.joinOrigin === o.origin,
-								onchange: () => pick(o.origin)
+								kind: 'destructive',
+								confirm: {
+									title: n.address.forget.title(forgettable),
+									body: n.address.forget.body,
+									confirmLabel: n.address.forget.yes,
+									danger: true,
+									onconfirm: forget
+								}
 							}}
 						/>
-					{/each}
-				</SettingsGroup>
+					</SettingsGroup>
+				{/if}
 			</div>
 		{/if}
 	{/if}

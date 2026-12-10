@@ -990,7 +990,7 @@ hairline between rows. An offline row is dimmed.
   reach row is Off (Check again's reason says why), not "Checking…", and the check runs once the box is back (#4899).
 - **Join address:** a radio per offered address, shown only when there's more than one; a pick is a `PUT` with Undo
   (a second `PUT`, D-46). With one address, the QR card carries it. A proxy address stays a radio once another is
-  picked (#4899).
+  picked (#4899); Forget the proxy address under the radios, behind a confirm, then takes it off (`DELETE`).
 - **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new one on a danger row
   behind its confirm. With no room open, only that row says so.
 - **No preview gate:** it ships after the admin switch.
@@ -1516,7 +1516,8 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     hub's one Take host (lean, #3548); the split view's area list keeps its Host row.
   - When you're the host it's a green link to `/room/host`, with "N locked" or "Nothing locked".
   - When someone else is, it's a lock plate: "Locked: …" in `ROOM_CONTROLS` order, "Everything locked" under Lock
-    everything, and a quiet phone's "Locks lift in N min", re-read each minute.
+    everything, and a quiet phone's "Locks lift in N min", re-read each minute. Past `opensAt` the locks have lifted: no
+    countdown, "Nothing locked" (#4935). No card until the room is in, so it never says "No host" before it knows.
   - Its Ask button asks about the first lock, or about being the host when nothing is locked (D-40).
 - **Area list** (`HubAreas`, `areaValues`): The party, The TV, Tonight's moments and The box, as C13 rows (no Host
   group: the card is it).
@@ -1524,7 +1525,8 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     the room's crate count, the behind-the-lyrics look, the output.
   - The crate count is the one value the room doesn't carry: `crate-count.ts` reads `GET /api/room/crates?all=1`
     once per `cratesRev` for both lists, C-12's own list fills it too, and it shows once known (#3528). A cold
-    `/room/crates` sends both reads.
+    `/room/crates` sends both reads. The same read names the featured crate on Feature a crate ("Now: {name}",
+    #4935).
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
   - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
     keep the label and value `xs` apart, not `md` (#4293).
@@ -1614,7 +1616,8 @@ in `client/room/sound.ts`, unit-tested.
   Play a test sound), Playing (the chime on the {where}), Did you hear it? (Yes, I heard it / No sound, with focus on
   Yes), No sound (error plate, "Check the TV isn't muted.", Play the test sound again) or Sound works (no plate: the
   tag says Ready, and a secondary Play stays). Playing and Ask only
-  follow a test from this page; another phone's answer moves the block live. `{where}` is the output in a sentence
+  follow a test from this page; another phone's answer moves the block live. This page's answer is spent once the check is Ready, the output
+  changes or another phone tests (`answerSpent`, #4936). `{where}` is the output in a sentence
   (TV speakers, soundbar, box's speaker).
 - **Play waits** (`playBlocked`, first reason wins): offline, locked ("The test is open on Ready for tonight.", where
   the same test stays open under any lock), the TV dropped or not paired (the TV check's line), and while a song is on
@@ -1670,7 +1673,7 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 - **Pick a phase now:** `PhasePicker` (`client/room/PhasePicker.svelte`, the PicturePicker pattern): Warm-up, Peak and
   Late night as `aria-pressed` buttons, each its icon and name with no caption (#4655). A pick is
   `PUT { phase, mode: 'manual' }` (D-22), pressed at once and held until the room has it, live or waiting for the
-  song's end (`phasePending.to`); a pick of the phase already on with auto off sends nothing. Its toast is the
+  song's end (`phasePending.to` with auto off: under auto it is H-08's prompt, not a pick, #4937); a pick of the phase already on with auto off sends nothing. Its toast is the
   phase's voice ("The lights change: Come on in" / "Encore!" / "One more?") with the TV line and Undo, which puts the
   phase back and then auto when it was on (two PUTs: a pick is always manual).
 - **Times:** Peak from (19:00–02:00) and Late night from (an hour after peak to 03:00), C13 steppers in half-hours
@@ -1752,7 +1755,7 @@ with it open on the load's own entry. Over Screens, closing it returns to Screen
 reopens it. The pure rules are `add-screen.ts`, unit-tested.
 
 - **The invite** comes from D-41's `POST /api/room/screens/invite` once online. It's fetched again as it expires, and the
-  old code stays up until the new one lands. The address under the code is the invite's URL without its scheme
+  old code stays up until the new one lands; a failed fetch drops it for the error and Try again (#4938). The address under the code is the invite's URL without its scheme
   (#1791). Copy link copies the URL and reads "Link copied" for 2 s.
 - **A screen joins:** any screen in `room.screens` that wasn't there when the sheet opened, whoever's code it scanned,
   turns the plate green: "Added" and "{name} is on" (or "The new screen is on"), with no what-next line under it (the

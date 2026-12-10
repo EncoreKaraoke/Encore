@@ -1,7 +1,7 @@
 // ENC-ROOM-403 (C-03 §3–§5, §11; D-13, D-43): which test block shows, why Play waits, and the guide's three steps.
 import { expect, test } from 'bun:test';
 import { t } from '$lib/copy';
-import { LEVEL, guideOf, playBlocked, testBlock, whereOf } from '$lib/client/room/sound';
+import { LEVEL, answerSpent, guideOf, playBlocked, testBlock, whereOf } from '$lib/client/room/sound';
 
 const fresh = { tested: false, lastHeard: null };
 
@@ -49,4 +49,12 @@ test('C-03 §8: the output in a sentence, never "the machine" (R4C-08)', () => {
 	expect(whereOf({ audioOutput: 'soundbar' })).toBe('soundbar');
 	expect(whereOf({ audioOutput: 'box' })).toBe("box's speaker");
 	expect(whereOf(null)).toBe('TV speakers');
+});
+
+test("#4936: an answer is spent on Ready, a new output, or another phone's test", () => {
+	expect(answerSpent('needs-you', 'not-ready', true)).toBe(false);
+	expect(answerSpent('not-ready', 'not-ready', true)).toBe(false);
+	expect(answerSpent('not-ready', 'ready', true)).toBe(true);
+	expect(answerSpent('not-ready', 'not-ready', false)).toBe(true);
+	expect(answerSpent('not-ready', 'needs-you', true)).toBe(true);
 });
