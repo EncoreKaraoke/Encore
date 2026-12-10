@@ -34,8 +34,9 @@ MIN_INTERVAL_SEC = 1.0
 RETRY_STATUSES = frozenset({503, 429})
 
 #: The longest `Retry-After` the gate waits out, the lock held. Past it the status is returned at once:
-#: retried early it is declined again, and every lookup in the process would queue behind the wait.
-MAX_RETRY_AFTER_SEC = 30.0
+#: retried early it is declined again, and every lookup in the process would queue behind the wait. 10 s,
+#: because the lyrics lookups share one gate: a longer sleep stalls every song's lyrics behind it.
+MAX_RETRY_AFTER_SEC = 10.0
 
 #: One request's answer: `(status, body)`, or with the seconds its `Retry-After` asked for (`retry_after`).
 Answer = tuple[int, str] | tuple[int, str, float | None]

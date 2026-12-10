@@ -176,6 +176,15 @@ def test_a_retry_after_past_the_cap_ends_the_retries() -> None:
     assert clock.slept == []
 
 
+def test_the_cap_is_ten_seconds() -> None:
+    """The lyrics lookups share one gate, so a 15 s wait would stall every song's lyrics behind it."""
+    assert MAX_RETRY_AFTER_SEC == 10.0
+    clock = Clock()
+    answers: Iterator[Answer] = iter([(429, "slow down", 15.0), (200, "ok")])
+    assert gate(clock).run(lambda: next(answers)) == (429, "slow down")
+    assert clock.slept == []
+
+
 def test_retry_after_reads_seconds_and_http_dates() -> None:
     def headers(value: str | None) -> dict[str, str]:
         return {} if value is None else {"Retry-After": value}
