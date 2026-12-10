@@ -330,6 +330,24 @@ test("the owner's return ends a thief's copied night, live socket and all (#1250
 	}
 });
 
+test('#5322: Start singing refused because the name was taken since the load asks "Is that you?" at once', async ({
+	world
+}) => {
+	test.setTimeout(120_000);
+	const ana = await world.openPhone('Ana');
+	await openAccount(ana);
+	await keepMe(ana);
+	await leaveAndRescan(ana, world.code);
+	await expect(ana.getByRole('heading', { name: en.join.back.title('Ana') })).toBeVisible();
+	// Someone else joins as Ana after Welcome back loaded, so its preview doesn't name them.
+	await world.openPhone('Ana');
+	await ana.getByRole('button', { name: SEL.submit }).click();
+	// G-01's name view, the name kept, and the clash plate asks on arrival: no second refused tap needed.
+	await expect(ana.locator(SEL.nameInput)).toHaveValue('Ana');
+	await expect(ana.getByText(en.join.name.clashTitle('Ana'))).toBeVisible({ timeout: 5_000 });
+	await expect(ana.getByRole('button', { name: SEL.submit })).toBeDisabled();
+});
+
 test('"I\'m someone else" on a kept phone joins as a new guest and leaves the phone kept', async ({ world }) => {
 	test.setTimeout(240_000);
 	const worker = await startFakeWorker(world);

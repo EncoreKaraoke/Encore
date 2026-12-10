@@ -50,6 +50,7 @@
 		joinedAs,
 		returnFallsToName,
 		someoneElse,
+		takenName,
 		type JoinLookup
 	} from '$lib/client/join/name';
 	import { motion } from '$lib/design/motion';
@@ -248,6 +249,11 @@
 			if (back && returnFallsToName(code)) {
 				someone = true;
 				opId = null;
+				// #5322: taken since the load, so the clash plate asks on arrival, as on the name view below.
+				if (code === 'duplicate') {
+					taken = [...taken, takenName(out.detail?.name, trimmed)];
+					void invalidateAll();
+				}
 				return void tick().then(() => field?.focus());
 			}
 			// "That's me" from a phone that isn't theirs (401): G-04's log in, with the name typed (G-01 §6, R1).
@@ -258,8 +264,7 @@
 			if (code === 'duplicate') {
 				opId = null;
 				const asked = !!clash;
-				const said = out.detail?.name;
-				taken = [...taken, typeof said === 'string' && said ? said : trimmed];
+				taken = [...taken, takenName(out.detail?.name, trimmed)];
 				void invalidateAll();
 				if (!asked && clash) return;
 				if (asked && returning && !loggedAs) return openLogin(trimmed);

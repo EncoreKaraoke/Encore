@@ -2958,7 +2958,9 @@ the sign.
 
 - **Start singing** is a returning join (`returning: true`). A device that no longer proves the person (401) or a
   name someone else took tonight (409) drops to G-01's name view with your name and colour kept
-  (`returnFallsToName`); the 409 shows the clash plate. Offline it dims, and a tap says why (lean P3). While it is
+  (`returnFallsToName`); the 409 counts its `detail.name` at once and reads the preview again, so the clash plate
+  asks on arrival even for a name taken since the load (#5322). Any other refusal (429, a fault) is a plate on
+  Welcome back itself, with Start singing one tap away (#5323). Offline it dims, and a tap says why (lean P3). While it is
   on its way, I'm someone else and Log in do nothing: §5 says disabled, but C-BTN-02 wants a reason beside every
   disabled button and Start singing's own loading state is the only one.
 - **I'm someone else** opens G-01's name view on the same URL, empty, with the suggested colour, and adds no history
@@ -3309,14 +3311,14 @@ the page beneath `inert` while it shows. The Now bar stays above it.
   server's `make` check arrives as `{ id: 'make', key: 'maker' }`, and the fixture door's `maker=off` sends the same.
   The rows are the line's `held` turns, in line order, "Your song" or "{name}'s song" (both
   names for a duet). When the warning clears it turns to Made again in place: the title reads "Songs can be made
-  again" with no plate (R5-91), "Being made" heads the turns now being prepared with no tag on each (R5-92), and no
-  admin note.
+  again" (R5-91), "Being made" heads every turn still being made, held or preparing (#5323), with no tag on each
+  (R5-92), and no admin note.
 - **The admin note** names `room.boxAdmin` when the box has an admin account, else "The box's admin was told."
 - **Ready songs** goes to `/browse/room?f=ready` (G-07 with Ready now).
 - **`?state=cantmake`** (D-32, a fixture build only) opens it on a page's first load, on that same entry; its close then replaces the page
   with Discover, as a cold drawer does.
-- **Look:** the prototype's `page()`: the room's ground and glow, the body's `lg` gap, the plate one paragraph with
-  its bold lead run in, and each held row a `.librow` (title, owner and tag on their own lines). Tablet: a column of
+- **Look:** the prototype's `page()`: the room's ground and glow, the body's `lg` gap, no plate (the title says it,
+  #4653), and each held row a `.librow` (title, owner and tag on their own lines). Tablet: a column of
   1.8 phones, centred. Wide: beside the rail (the layout sets its `left`), the column at the content's left edge, the
   title at display size.
 - **The way in** (AT-03): your held pick's "Held" line on The line (G-20, Everyone and Mine) is a button that

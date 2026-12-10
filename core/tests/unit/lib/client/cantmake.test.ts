@@ -37,9 +37,13 @@ test('off: the held turns in line order, yours as "Your song", a duet as both na
 	]);
 });
 
-test('made again: the turns being made, and none once they are queued', () => {
-	const turns = new Map([turn('a', 'preparing', 'p'), turn('b', 'queued', 'p')].map((x) => [x.id, x]));
-	expect(cantMakeRows({ off: false, lineOrder: ['a', 'b'], turns, nameOf }).map((r) => r.turnId)).toEqual(['a']);
+test('made again: every turn still being made, held or preparing, and none once they are queued (#5323)', () => {
+	const turns = new Map(
+		[turn('a', 'preparing', 'p'), turn('b', 'queued', 'p'), turn('c', 'held', 'p')].map((x) => [x.id, x])
+	);
+	const ids = () => cantMakeRows({ off: false, lineOrder: ['a', 'b', 'c'], turns, nameOf }).map((r) => r.turnId);
+	expect(ids()).toEqual(['a', 'c']);
 	turns.set('a', turn('a', 'queued', 'p'));
-	expect(cantMakeRows({ off: false, lineOrder: ['a', 'b'], turns, nameOf })).toEqual([]);
+	turns.set('c', turn('c', 'queued', 'p'));
+	expect(ids()).toEqual([]);
 });
