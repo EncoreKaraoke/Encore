@@ -124,7 +124,8 @@
 		inviting = true;
 		const sent = await handOver(who.id);
 		inviting = false;
-		if (!sent || sent === 'gone') return void toast.fail(t.state.couldntSave);
+		if (sent === 'gone') return gone();
+		if (!sent) return void toast.fail(t.state.couldntSave);
 		toast.info(t.toast.host.inviteSent(who.firstName));
 		await goto(resolve('/room/host'));
 	}

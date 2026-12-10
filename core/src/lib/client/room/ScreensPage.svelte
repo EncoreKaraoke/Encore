@@ -123,11 +123,11 @@
 	const sheetScreen = $derived(sheetId ? (live.find((s) => s.id === sheetId) ?? null) : null);
 	const closeSheet = () => closeSheetTo('/room/screens');
 	// Locked, a screen's entry (a cold `/room/screens/{id}`, or a lock arriving with the sheet up) gives way to C-24's
-	// shared sheet, so a locked guest never has a live rename or remove (#5120).
+	// shared sheet, so a locked guest never has a live rename or remove (#5120). C-24 opens once the pop has landed:
+	// before it, a mounted C-24 would hold Back on the screen's entry and loop Back/Forward.
 	$effect(() => {
 		if (!sheetId || !locked) return;
-		void closeSheet();
-		openLocked('screens');
+		void closeSheet().then(() => openLocked('screens'));
 	});
 
 	async function rename(s: Screen, name: string): Promise<void> {
