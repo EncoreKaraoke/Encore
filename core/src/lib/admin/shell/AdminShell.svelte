@@ -245,10 +245,12 @@
 	.side {
 		display: none;
 	}
+	/* Its block padding as properties, so a page that fills the screen under the bar (A-04's door) takes them off. */
 	.main {
+		--main-pt: var(--enc-space-lg);
+		--main-pb: calc(var(--dock-h, 0rem) + var(--enc-space-xs) + var(--enc-size-tap-min) + var(--enc-space-base));
 		min-width: 0;
-		padding: var(--enc-space-lg) var(--enc-space-base)
-			calc(var(--dock-h, 0rem) + var(--enc-space-xs) + var(--enc-size-tap-min) + var(--enc-space-base));
+		padding: var(--main-pt) var(--enc-space-base) var(--main-pb);
 	}
 	.dock {
 		position: fixed;
@@ -303,7 +305,9 @@
 			display: block;
 		}
 		.main {
-			padding: var(--enc-space-xl) var(--enc-space-2xl) var(--enc-space-4xl);
+			--main-pt: var(--enc-space-xl);
+			--main-pb: var(--enc-space-4xl);
+			padding: var(--main-pt) var(--enc-space-2xl) var(--main-pb);
 		}
 		.dock {
 			display: none;

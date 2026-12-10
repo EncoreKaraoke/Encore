@@ -168,11 +168,11 @@
 
 <style>
 	/* A-04 §3: the card is centred both ways in the page under the top bar (the prototype's `.door`, inside the page's
-	   own inset). */
+	   own inset). The shell's own padding comes off too, so the page doesn't scroll past an empty screen. */
 	.door {
 		display: grid;
 		place-items: center;
-		min-height: calc(100dvh - var(--enc-size-row));
+		min-height: calc(100dvh - var(--enc-size-row) - var(--main-pt, 0px) - var(--main-pb, 0px));
 		padding: var(--enc-space-2xl) var(--enc-space-base);
 	}
 	/* A-04 §3: one card, ≈ 488 px at most. */
