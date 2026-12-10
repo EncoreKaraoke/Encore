@@ -78,8 +78,11 @@ test('an open duet takes the idea card place, never at last call', () => {
 	expect(openDuetOf([joined], 'peak')).toBeNull();
 });
 
-test('#4830: the open duet card names who asks, not the song their line row already shows', () => {
-	expect(t.tv.t02.openDuet.body('Priya').join('')).toBe('Priya needs a partner. Say yes by phone.');
+test('the open duet card names its song, and with no song drops the clause, never "for ."', () => {
+	expect(t.tv.t02.openDuet.body('Priya', 'Valerie').join('')).toBe(
+		'Priya needs a partner for Valerie. Say yes by phone.'
+	);
+	expect(t.tv.t02.openDuet.body('Priya', '').join('')).toBe('Priya needs a partner. Say yes by phone.');
 });
 
 test('the phase card: warm-up and late; peak has the ticker instead', () => {

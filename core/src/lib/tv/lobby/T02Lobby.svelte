@@ -64,7 +64,9 @@
 	const card = $derived(phaseCardOf(look, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const duet = $derived(openDuetOf(tv.line.turns, look));
-	const duetBody = $derived(duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people)) : ['', '']);
+	const duetBody = $derived(
+		duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), duet.song?.title ?? '') : ['', '', '', '']
+	);
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
 	const notices = $derived(views.notices);
 	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes, or in as many as the column
@@ -282,7 +284,7 @@
 					<Duet class="big-icon" aria-hidden="true" />
 					<span>
 						<strong class="name">{t.tv.t02.openDuet.title}</strong>
-						<p><strong>{duetBody[0]}</strong>{duetBody[1]}</p>
+						<p><strong>{duetBody[0]}</strong>{duetBody[1]}<strong>{duetBody[2]}</strong>{duetBody[3]}</p>
 					</span>
 				</div>
 			{:else}

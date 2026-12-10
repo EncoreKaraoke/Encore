@@ -3174,8 +3174,6 @@ open duet.
   lit for the join flourish; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
   `boxWarnings` is always a list.
-- **The open duet card** ("Open: anyone?") names who asks, never the song: their line row beside it shows it
-  (#4830).
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
   `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song; `T-02/surprise` makes
   the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).

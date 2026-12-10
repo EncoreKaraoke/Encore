@@ -445,7 +445,7 @@ test('T-02 (#3856, #3863): the open call names its one singer; under a band the 
 }) => {
 	const open1 = await open(browser, world.baseURL, 'at=theo&state=T-02/open');
 	try {
-		await expect(open1.page.locator('[data-open-duet]')).toContainText('Priya needs a partner. Say yes by phone.');
+		await expect(open1.page.locator('[data-open-duet]')).toContainText('Priya needs a partner for Shallow.');
 		// With the UP NEXT plate lit, the plate says it.
 		await expect(open1.page.locator('[data-next-up]')).toBeHidden();
 	} finally {
