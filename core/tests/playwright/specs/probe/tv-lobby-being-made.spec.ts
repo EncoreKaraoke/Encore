@@ -4,7 +4,7 @@
 //   - the first seconds of a FRESH room: its first add is patch rev 1, which WsClient's gap check (past rev 1) let
 //     through, and the TV applies no patch, so the song reached the TV only with the next 15 s heartbeat;
 //   - stems done → ready: the lobby counted "has no instrumental", so a song still being aligned read as picked-nothing.
-// On the new TV (#2154's switch) the sign is T-05, "Getting Maya's song ready", up to the stems. Once they are done
+// On the new TV (#2154's switch) the sign is T-05, "Getting the song ready" under Maya's chip, up to the stems. Once they are done
 // the song can play, so the room moves it on while its lyrics are still being timed: the TV names it up next (T-02,
 // then T-09's "Up next") and starts it, while the phone still says "Making karaoke…". Either way the TV names her
 // song; the lie would be a screen that doesn't. Sampled from the outside: the TV's screen against the library's own
@@ -20,6 +20,7 @@ import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { t as tvScreens } from '$lib/copy/en-tv-screens';
 
 // The sampler asks /api/search four times a second, past D-36's 20 searches per 10 s: a fixture core's own machine
 // skips the bucket (#4534), so this one runs as one (#4660).
@@ -27,7 +28,8 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const SONG = 'caroline';
 const SAMPLE_MS = 250;
-const MAKING = "Getting Maya's song ready";
+// T-05's hero, "Getting the song ready": its singer's chip names Maya, so the hero doesn't (#4830).
+const MAKING = tvScreens.tv.t05.hero;
 
 interface Sample {
 	t: number;
