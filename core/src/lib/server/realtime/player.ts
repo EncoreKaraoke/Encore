@@ -617,13 +617,18 @@ export function handlePlayerCommand(
 				state.setPlayback({ isPlaying: false });
 				break;
 			}
-			// Start (D-37): play on a song in its intro ends the intro and stamps when the song began.
-			if (inIntro(deps, state.playback.currentEntryId)) leaveIntro(deps);
+			// Start (D-37): play on a song in its intro ends the intro and stamps when the song began. Another guest's
+			// leaves it to the singer and the countdown; the host's and the admin channel's (no singer) start it now.
+			const guest = othersSong && !!deps.actorSingerId && !deps.isHost?.();
+			if (inIntro(deps, state.playback.currentEntryId)) {
+				if (!guest) leaveIntro(deps);
+			}
 			// On a song already playing (a second phone's Play on a resume) there is nothing to start: writing `isPlaying`
 			// would move the playhead to the TV's last report, up to a report behind the audio, and the TV would seek back
 			// to it (#4419).
-			// Someone else's Resume after a pause in the intro goes back to it; the singer's own is their Start (#4641).
-			else if (intro && othersSong) reIntro(deps, intro);
+			// Another guest's Resume after a pause in the intro goes back to it; the singer's, the host's and the admin
+			// channel's are a Start (#4641).
+			else if (intro && guest) reIntro(deps, intro);
 			else if (!state.playback.isPlaying) state.setPlayback(playing(deps));
 			break;
 		}
@@ -741,6 +746,9 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 			}
 			return;
 		}
+		// About a playhead the room has left (a Restart or seek after it, #4650): the TV, moved there, speaks again. A
+		// move to no new place (a pause, a resume) has the TV say `ended` again under it (stageAudio.ts).
+		if (t.headRev !== undefined && t.headRev < state.headRev) return;
 		advance(deps, t.failed ? 'failed' : 'finished');
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);

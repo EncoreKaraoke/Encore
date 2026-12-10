@@ -8,7 +8,7 @@ import { settleMerges } from './people/admin';
 import { pruneIdlePeople } from './people/keep';
 import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
-import { roomGate } from './rooms/room-gate';
+import { hostNow, roomGate } from './rooms/room-gate';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
@@ -798,6 +798,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		actorSingerId: perFrame.actorSingerId,
 		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
 		roomGate: (control) => roomGate(app, perFrame.actorSingerId, control),
+		isHost: () => !!perFrame.actorSingerId && hostNow(app)?.by.singerId === perFrame.actorSingerId,
 		seenOp: perFrame.seenOp,
 		hasOp: perFrame.hasOp,
 		// The actor's kept person rides along, as on every PersonRef, and the room's clock stamps it.

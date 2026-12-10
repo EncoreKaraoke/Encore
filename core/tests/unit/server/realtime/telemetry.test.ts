@@ -313,6 +313,23 @@ test('#4207: a report the TV sent before a seek reached it, arriving after the s
 	expect(state.positionAt).toBe(1_000_000);
 });
 
+test('#4650: an ended or failed the TV sent before a Restart reached it skips nothing; one under it advances', () => {
+	const { state, deps } = harness();
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	const before = state.headRev;
+	handlePlayerCommand({ cmd: 'restart', entryId: 'q1' }, deps);
+	expect(state.headRev).toBeGreaterThan(before);
+
+	handleTelemetry({ entryId: 'q1', positionSec: 180, ended: true, headRev: before }, deps);
+	handleTelemetry({ entryId: 'q1', positionSec: 180, failed: true, headRev: before }, deps);
+	expect(state.playback.currentEntryId).toBe('q1');
+
+	handleTelemetry({ entryId: 'q1', positionSec: 180, ended: true, headRev: state.headRev }, deps);
+	expect(state.playback.currentEntryId).toBe('q2');
+});
+
 test("#4419: a play on a song already playing moves nothing, so neither the TV nor the phones go back to the last report's place", () => {
 	// Two phones tapping Play on a resume: the second lands on a playing room. Moving `headRev` there made the TV read a
 	// seek to its last report's place, up to a report behind the audio.
