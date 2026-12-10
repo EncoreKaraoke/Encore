@@ -386,8 +386,8 @@ uv run pytest -m "not ml"     # the fast suite
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 
-uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin --extra translate    # real jobs, CPU
-uv sync --extra cu128 --extra ml --extra text --extra romanize --extra nonlatin --extra translate  # on an NVIDIA box
+uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin --extra translate    # the ml tests, CPU
+uv sync --extra cu128 --extra ml --extra text --extra romanize --extra nonlatin --extra translate  # the same, NVIDIA
 ```
 
 The extras (`pyproject.toml`): `cpu` / `cu128` pick the torch wheel index, `ml` is the model stack, `mlx`
@@ -429,10 +429,10 @@ the docs it cites. `.github/workflows/ml.yml` runs the whole suite, `ml` include
 
 ## Running it
 
-```bash
-uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin --extra translate  # or cu128 / mlx
-ENCORE_CORE_URL=ws://localhost:3000/ws?role=worker uv run python -m encore_worker
-```
+Run it natively with the main README's command, [The process worker](../README.md#the-process-worker): it picks
+the torch wheels, installs the extras `dev.sh` does, and sets the three variables a run needs
+(core's address, the media folder core serves, and the token file core made). With fewer, core refuses the socket
+or serves files the worker never wrote.
 
 `dev.sh` at the repo root runs the core and the worker together, and `docker/compose.yaml` runs the worker
 image (`docker/worker.Dockerfile`) against `ws://core:3000/ws?role=worker`. `dev.sh` picks the torch wheels by

@@ -27,6 +27,7 @@ frames are generated rather than committed, so regenerate them locally when you 
 cp docker/.env.example docker/.env     # optional: every setting in it has a working default
 ./dev.sh compose up                    # core only, on http://localhost:3000
 ./dev.sh compose --stems up            # core + the worker that makes karaoke tracks
+./dev.sh compose --stems up --build    # after a git pull: rebuild both images, or the old ones keep running
 ```
 
 On an NVIDIA box the same command adds the GPU override by itself when Docker has the `nvidia` runtime
