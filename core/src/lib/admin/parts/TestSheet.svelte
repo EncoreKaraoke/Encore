@@ -51,6 +51,8 @@
 	async function poll(testId: string) {
 		clearTimeout(timer);
 		const res = await call<WorkerTest>(`${base}/${encodeURIComponent(testId)}`);
+		// Left A-08 while this was on its way: no new timer. `testing` keeps the id, so the page's next mount reads on.
+		if (destroyed) return;
 		// Read on whether the sheet is open or not (A-10 §6), but only for the test still running: a Run again started
 		// while this was on its way has its own chain.
 		if (testing[workerId] !== testId) return;
@@ -90,7 +92,11 @@
 		const id = testing[workerId];
 		if (id) untrack(() => void poll(id));
 	});
-	onDestroy(() => clearTimeout(timer));
+	let destroyed = false;
+	onDestroy(() => {
+		destroyed = true;
+		clearTimeout(timer);
+	});
 
 	const errorText = (e: string) => (e === DROPPED ? x.droppedOff(name) : e);
 </script>
