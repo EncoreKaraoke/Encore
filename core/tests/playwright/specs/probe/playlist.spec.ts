@@ -335,9 +335,13 @@ test.describe('previewed', () => {
 			.poll(() => page.evaluate((k) => localStorage.getItem(k), `enc.playlist.v1.${id}`))
 			.toContain('Road trip');
 		// Next load: the socket never answers, so no snapshot names `me`; then the phone goes offline.
-		await page.routeWebSocket(/\/ws/, () => {});
+		let offline = false;
+		// A routed socket opens even with the context offline, which a real offline phone's can't; once offline, a redial
+		// is closed instead, so the phone stays offline rather than reading online with no snapshot.
+		await page.routeWebSocket(/\/ws/, (ws) => void (offline && ws.close()));
 		await page.reload();
 		await expect(page.locator(ROWS)).toHaveCount(4);
+		offline = true;
 		await page.context().setOffline(true);
 		await expect(page.getByRole('button', { name: 'Add all' })).toHaveAttribute('aria-disabled', 'true', {
 			timeout: 6_000
@@ -351,7 +355,18 @@ test.describe('previewed', () => {
 		await expect(page.locator(TOAST)).toContainText('Saved on this phone');
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		expect(puts).toEqual([]);
-		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.pending.v1'))).toContain('remove');
+		// It waits on the shared own-edit queue (`enc-ops`, QUEUE_KEY in src/lib/party/ops.ts), for this list's items,
+		// and the retired page-only store is gone (#5292, #5315).
+		const queued = await page.evaluate(() => JSON.parse(localStorage.getItem('enc-ops') ?? '[]'));
+		expect(queued).toContainEqual(
+			expect.objectContaining({
+				kind: 'http',
+				method: 'PUT',
+				path: `/api/me/playlists/${encodeURIComponent(id)}/items`,
+				body: expect.objectContaining({ op: 'remove' })
+			})
+		);
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.pending.v1'))).toBeNull();
 	});
 
 	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
