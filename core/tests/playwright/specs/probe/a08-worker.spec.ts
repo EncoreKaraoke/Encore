@@ -464,8 +464,11 @@ test('A-08 #4894.2: a failed settings or jobs read says so in its place, and Try
 		await expect(page.getByText(w.jobs.none)).toHaveCount(0);
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-load-failed-p390.png'), fullPage: true });
 		await page.unrouteAll();
-		for (const retry of await failed.getByRole('button', { name: w.retry }).all()) await retry.click();
-		await expect(failed).toHaveCount(0);
+		// Each region's Try again reads only its own, and its alert goes once that read lands.
+		for (const left of [1, 0]) {
+			await failed.first().getByRole('button', { name: w.retry }).click();
+			await expect(failed).toHaveCount(left);
+		}
 		await expect(stems(page)).toBeChecked();
 		await expect(page.getByText(w.jobs.none)).toBeVisible();
 	} finally {
