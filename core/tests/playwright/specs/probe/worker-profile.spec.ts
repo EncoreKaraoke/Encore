@@ -29,8 +29,9 @@ const HELLO = {
 };
 
 test('the profile a worker sends in hello is on /api/admin/workers', async ({ world }) => {
-	const token = encodeURIComponent(world.core.workerToken() ?? '');
-	const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=worker&token=${token}`);
+	const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=worker`, {
+		headers: { authorization: `Bearer ${world.core.workerToken() ?? ''}` }
+	});
 	await new Promise((resolve, reject) => {
 		ws.once('open', resolve);
 		ws.once('error', reject);

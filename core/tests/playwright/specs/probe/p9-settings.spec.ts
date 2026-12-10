@@ -609,8 +609,8 @@ test('the operator JSON is the host only, and the worker socket is open by desig
 	// core made one (#1196): a socket without it is refused, one with it opens, and the token is never served.
 	const dialWorker = (token: string | null) =>
 		new Promise<number | 'open'>((resolve) => {
-			const query = token ? `&token=${encodeURIComponent(token)}` : '';
-			const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=worker${query}`);
+			const headers = token ? { authorization: `Bearer ${token}` } : {};
+			const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=worker`, { headers });
 			ws.once('open', () => (ws.close(), resolve('open')));
 			ws.once('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
 			ws.once('error', () => resolve(0));

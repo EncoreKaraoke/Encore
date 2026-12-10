@@ -9,8 +9,8 @@ import { startCore } from '../../world/core';
 
 const dial = (baseURL: string, token: string | null) =>
 	new Promise<number | 'open'>((resolve) => {
-		const query = token === null ? '' : `&token=${encodeURIComponent(token)}`;
-		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=worker${query}`);
+		const headers = token === null ? {} : { authorization: `Bearer ${token}` };
+		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=worker`, { headers });
 		ws.once('open', () => (ws.close(), resolve('open')));
 		ws.once('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
 		ws.once('error', () => resolve(0));

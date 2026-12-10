@@ -58,7 +58,6 @@ const HOST = process.env.HOST ?? '0.0.0.0';
 // LAN device could register as a worker and fabricate job completions. Unset, core makes one in a file the worker reads.
 const workerToken = resolveWorkerToken(process.env.ENCORE_WORKER_TOKEN, workerTokenFile(), IN_CONTAINER);
 const WORKER_TOKEN = workerToken.token;
-let warnedQueryToken = false;
 
 // Refused before anything boots: a short fixed key or worker token is one a LAN device could guess.
 const refusals = [
@@ -121,16 +120,8 @@ const server = Bun.serve<SocketData>({
 			if (!fromOurOrigin(req, url)) return new Response('websocket from another site refused', { status: 403 });
 			// role=worker carries dispatch authority: refuse with 401 rather than upgrading it.
 			if (role === 'worker') {
-				const presented = presentedWorkerToken(req.headers, url);
-				if (!workerTokenMatches(presented.token, WORKER_TOKEN)) {
+				if (!workerTokenMatches(presentedWorkerToken(req.headers), WORKER_TOKEN)) {
 					return new Response('unauthorized worker', { status: 401 });
-				}
-				// Once a boot, not per reconnect, and never the token: an older worker still sends it in the URL (#4640).
-				if (presented.viaQuery && !warnedQueryToken) {
-					warnedQueryToken = true;
-					console.warn(
-						'[core] a worker sent its token in the /ws URL, where a proxy logs it; update the worker, which sends it in a header. The URL form goes in the next release.'
-					);
 				}
 			}
 			// D-45: the admin session is checked at the upgrade; none, no upgrade.

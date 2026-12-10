@@ -1,5 +1,5 @@
 // #4640: a worker's token rides in `Authorization: Bearer`, not the /ws URL a proxy's access log keeps. The URL form
-// still works for one release, so a newer core takes an older worker, and says so in the log once, never the token.
+// worked for one release (#4678); since #4709 a token in the URL alone is refused, and the token is never logged.
 import { test, expect } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,23 +20,19 @@ const dial = (baseURL: string, { query, bearer }: { query?: string; bearer?: str
 		setTimeout(() => resolve(0), 5_000);
 	});
 
-test('the header is the way in; the URL form still opens, warns once, and the token is never logged', async () => {
+test('the header is the only way in; a token in the URL is refused, and the token is never logged', async () => {
 	const root = mkdtempSync(join(tmpdir(), 'enc-wt-header-'));
 	const mediaDir = join(root, 'media');
 	mkdirSync(mediaDir);
 	try {
 		const core = await startCore({ mediaDir, env: { ENCORE_WORKER_TOKEN: TOKEN } });
 		try {
-			const warning = 'a worker sent its token in the /ws URL';
 			expect(await dial(core.baseURL, { bearer: TOKEN }), 'header, no query').toBe('open');
-			expect(core.log(), 'the header form is not warned about').not.toContain(warning);
 			expect(await dial(core.baseURL, {}), 'neither').toBe(401);
 			expect(await dial(core.baseURL, { bearer: `${TOKEN}x` }), 'a wrong header').toBe(401);
-			expect(await dial(core.baseURL, { bearer: 'wrong', query: TOKEN }), 'a header wins over the query').toBe(401);
-			expect(await dial(core.baseURL, { query: TOKEN }), 'query, from an older worker').toBe('open');
-			expect(await dial(core.baseURL, { query: TOKEN })).toBe('open');
-			await expect.poll(() => core.log()).toContain(warning);
-			expect(core.log().split(warning).length - 1, 'once a boot, not per reconnect').toBe(1);
+			expect(await dial(core.baseURL, { bearer: 'wrong', query: TOKEN }), 'a wrong header and the query').toBe(401);
+			expect(await dial(core.baseURL, { query: TOKEN }), 'query alone, as a worker from before #4640 sends').toBe(401);
+			expect(await dial(core.baseURL, { bearer: TOKEN, query: 'wrong' }), 'the header, whatever the URL').toBe('open');
 			expect(core.log()).not.toContain(TOKEN);
 		} finally {
 			await core.stop();
