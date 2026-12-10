@@ -93,12 +93,19 @@ test.describe('previewed', () => {
 				page.getByRole('link', { name: 'Search' }).or(page.getByRole('button', { name: 'Search' }))
 			).toBeFocused();
 			await page.keyboard.press('Tab');
-			const focusedChip = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+			// #4913: the focused element must be a chip; `<body>`'s text holds every chip's words too.
+			const focusedChip = () =>
+				page.evaluate(() => {
+					const a = document.activeElement;
+					return a?.closest('[data-region="browse-filters"]') ? (a.textContent?.trim() ?? '') : `<${a?.tagName}>`;
+				});
 			expect(await focusedChip()).toMatch(/All 3/);
 			await page.keyboard.press('ArrowRight');
 			expect(await focusedChip()).toMatch(/Ready now 3/);
 			await page.keyboard.press('Space');
 			await expect(page).toHaveURL(/\?f=ready$/);
+			// After the chip's page has loaded too: the chips stay mounted, so focus stays on the chip.
+			await page.waitForLoadState('networkidle');
 			expect(await focusedChip()).toMatch(/Ready now 3/);
 
 			// AT-01: at 320 with 130 % text, Ready now and the first row's Add are in view without scrolling.

@@ -12,6 +12,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { HISTORY_MIN, type RoomHistory, type SeeAllShelfId, type ShelfPage, type Song } from '$lib/contract';
+	import { ShelfPages } from './see-all-pages.svelte';
 	import RoomHistoryHead from './RoomHistory.svelte';
 	import { api } from '$lib/party/api';
 	import { AddSong } from '$lib/client/songs/add.svelte';
@@ -25,7 +26,7 @@
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
-	import { joinPages, type SeeAllFilter } from './see-all';
+	import type { SeeAllFilter } from './see-all';
 	import { songViewOf } from '$lib/party/song-view';
 
 	let {
@@ -41,43 +42,29 @@
 		loves?: Promise<RoomHistory | null>;
 	} = $props();
 
-	// The streamed first page, then every page after it joined on (no song twice, AR-13).
-	let head = $state<ShelfPage | null | undefined>(undefined);
-	let rows = $state<Song[]>([]);
-	let next = $state<string | undefined>(undefined);
-	let more = $state(false);
+	// The streamed first page, then every page after it joined on; a chip filters in place (#4913).
+	const pages = new ShelfPages((path) => api.get(path));
+	$effect(() => pages.show(shelf, f, first));
+
+	// The room loves' head keeps its last answer while a chip's reload brings the next (#4913), rather than blanking.
+	let lovesHead = $state<RoomHistory | null>(null);
 	$effect(() => {
-		const p = first;
-		head = undefined;
-		rows = [];
-		next = undefined;
-		void p.then((pg) => {
-			if (p !== first) return;
-			head = pg;
-			rows = pg?.songs ?? [];
-			next = pg?.next;
+		const p = loves;
+		if (!p) {
+			lovesHead = null;
+			return;
+		}
+		void p.then((h) => {
+			if (p === loves) lovesHead = h;
 		});
 	});
-
-	async function loadMore() {
-		if (!next || more) return;
-		const p = first;
-		more = true;
-		const q = new URLSearchParams({ cursor: next, ...(f === 'ready' ? { f } : {}) });
-		const body = await api.get<ShelfPage>(`/api/room/shelves/${shelf}?${q}`);
-		more = false;
-		// On a failure the sentinel asks again when it next comes into view.
-		if (p !== first || !body.ok) return;
-		rows = joinPages(rows, body.data.songs);
-		next = body.data.next;
-	}
 
 	// The next page is asked for once the last rows come near (G-07 §5), so the list never stops at 50.
 	let sentinel = $state<HTMLElement | null>(null);
 	$effect(() => {
 		const el = sentinel;
 		if (!el) return;
-		const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void loadMore(), {
+		const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void pages.loadMore(), {
 			rootMargin: '0px 0px 50% 0px'
 		});
 		io.observe(el);
@@ -85,13 +72,13 @@
 	});
 
 	// A song.upsert re-renders its row (G-07 §7): the store's copy wins while the list keeps it held.
-	$effect(() => party.hold(rows.map((s) => s.id)));
+	$effect(() => party.hold(pages.rows.map((s) => s.id)));
 	const live = (s: Song): Song => {
 		const now = party.songs.get(s.id);
 		return now ? { ...s, state: now.state } : s;
 	};
 	const views = $derived(
-		rows
+		pages.rows
 			.map(live)
 			.filter((s) => f !== 'ready' || s.state === 'ready')
 			.map(songViewOf)
@@ -122,6 +109,7 @@
 
 	const title = $derived(t.shelf[shelf].title);
 	const sub = $derived(t.browse.sub[shelf]);
+	const head = $derived(pages.head);
 	const chips = $derived(
 		head
 			? [
@@ -143,11 +131,7 @@
 		>
 	</div>
 	{#if sub}<p class="sub">{sub}</p>{/if}
-	{#if loves}
-		{#await loves then h}
-			{#if h && h.sung >= HISTORY_MIN}<RoomHistoryHead history={h} />{/if}
-		{/await}
-	{/if}
+	{#if lovesHead && lovesHead.sung >= HISTORY_MIN}<RoomHistoryHead history={lovesHead} />{/if}
 
 	<Loading pending={head === undefined} label={t.state.loading.generic} shape="rows">
 		{#if head === null}
@@ -177,9 +161,17 @@
 						</li>
 					{/each}
 				</ul>
-				{#if next}
+				{#if pages.next && pages.moreFailed}
+					<div class="error" role="alert" data-region="browse-more-error">
+						<p>{t.browse.moreError}</p>
+						<span
+							><Button variant="secondary" size="tap" onclick={() => void pages.loadMore()}>{t.state.tryAgain}</Button
+							></span
+						>
+					</div>
+				{:else if pages.next}
 					<div bind:this={sentinel} aria-hidden="true"></div>
-					{#if more}<SkeletonRows count={3} label={null} />{/if}
+					{#if pages.more}<SkeletonRows count={3} label={null} />{/if}
 				{/if}
 			{:else if f === 'ready' && head.total > 0}
 				<div data-region="browse-empty">

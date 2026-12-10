@@ -1221,6 +1221,8 @@ export const en = keepDots({
 			back: 'Back to Discover'
 		},
 		error: "This list didn't load.",
+		// #4914 (§5, AT-13): a next page that failed says so under the rows, beside Try again.
+		moreError: "The next songs didn't load.",
 		// #2881: The room loves' head, all time; the chart's ends name its weeks, its label every one.
 		history: {
 			sung: (n: number) => `${n.toLocaleString('en')} sung here`,

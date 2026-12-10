@@ -17,6 +17,9 @@ const song = (id: string) => ({
 	hasGuide: true
 });
 
+/** Every answer already given has landed in the runner's state. */
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
 /** A scripted `get`: each call waits until the test answers its path. */
 function server() {
 	const calls: { path: string; answer: (r: ApiResult<unknown>) => void; signal: AbortSignal }[] = [];
@@ -46,7 +49,7 @@ test('D-36: the library part never waits for the online one; online runs only fr
 	// The older query is aborted.
 	expect(s.calls[0]!.signal.aborted).toBe(true);
 	s.calls[1]!.answer({ ok: true, data: { part: 'library', q: 'valer', ready: [song('v1')], cant: [], total: 1 } });
-	await Promise.resolve();
+	await flush();
 	expect(run.library.status).toBe('ok');
 	expect(run.online.status).toBe('loading');
 	s.calls[2]!.answer({ ok: false, code: 'offline_worker', retryable: true });
@@ -54,7 +57,7 @@ test('D-36: the library part never waits for the online one; online runs only fr
 	expect(run.online).toEqual({ status: 'error', code: 'offline_worker' });
 	// A late answer to the aborted query changes nothing.
 	s.calls[0]!.answer({ ok: true, data: { part: 'library', q: 'va', ready: [], cant: [], total: 0 } });
-	await Promise.resolve();
+	await flush();
 	expect(run.library.status === 'ok' && run.library.data.q).toBe('valer');
 	online = false;
 });
@@ -88,7 +91,7 @@ test('G-06-AT-10: the connection drops under a query: the online part waits, the
 		ok: true,
 		data: { part: 'library', q: 'valer', ready: [song('v1')], cant: [], total: 1 }
 	});
-	await Promise.resolve();
+	await flush();
 	run.wentOffline();
 	expect(run.library.status === 'ok' && run.library.data.ready.map((x) => x.id)).toEqual(['v1']);
 	expect(run.online.status).toBe('offline');
@@ -100,6 +103,23 @@ test('G-06-AT-10: the connection drops under a query: the online part waits, the
 	expect(run.library.status).toBe('offline');
 });
 
+test('#4912 (G-06 §7): a part that never answers ends as an internal error after the timeout, not a skeleton for good', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, timeoutMs: 20 });
+	const done = run.set('valer');
+	s.answer('part=library', {
+		ok: true,
+		data: { part: 'library', q: 'valer', ready: [song('v1')], cant: [], total: 1 }
+	});
+	// The online part hangs: it stays "Looking…" only until the timeout, then says it can't search online.
+	await done;
+	expect(run.library.status).toBe('ok');
+	expect(run.online).toEqual({ status: 'error', code: 'internal' });
+	// A hung library part shows the error line (and its Try again) the same way.
+	await run.set('queen');
+	expect(run.library).toEqual({ status: 'error', code: 'internal' });
+});
+
 test('#2498: only a query that stayed, or one acted on, is sent with log=1, once; typing sends none', async () => {
 	const s = server();
 	const run = new SearchRun({ get: s.get, isOnline: () => true, logAfterMs: 20 });
@@ -107,7 +127,7 @@ test('#2498: only a query that stayed, or one acted on, is sent with log=1, once
 	const found = (q: string) => ({ ok: true, data: { part: 'library', q, ready: [song('v1')], cant: [], total: 1 } });
 	void run.set('va');
 	s.answer('q=va&part=library', found('va') as never);
-	await Promise.resolve();
+	await flush();
 	// The next key comes before the query stays: nothing is logged for "va".
 	void run.set('valer');
 	const libOf = (q: string) => s.calls.filter((c) => c.path.includes(`q=${q}&part=library`)).at(-1)!;
@@ -120,7 +140,7 @@ test('#2498: only a query that stayed, or one acted on, is sent with log=1, once
 	// A query that found nothing is never kept.
 	void run.set('zzpop');
 	libOf('zzpop').answer({ ok: true, data: { part: 'library', q: 'zzpop', ready: [], cant: [], total: 0 } });
-	await Promise.resolve();
+	await flush();
 	run.keep();
 	await Bun.sleep(40);
 	expect(logs()).toHaveLength(1);
@@ -131,7 +151,7 @@ test('G-06 §5: no match is every group empty with nothing still on its way; an 
 	const run = new SearchRun({ get: s.get, isOnline: () => true });
 	const p = run.set('zzpop');
 	s.answer('part=library', { ok: true, data: { part: 'library', q: 'zzpop', ready: [], cant: [], total: 0 } });
-	await Promise.resolve();
+	await flush();
 	expect(noMatch(run)).toBe(false);
 	s.answer('part=online', { ok: true, data: { part: 'online', q: 'zzpop', online: [], clipped: false } });
 	await p;
