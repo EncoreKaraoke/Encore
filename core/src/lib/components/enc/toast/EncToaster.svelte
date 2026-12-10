@@ -120,10 +120,12 @@
 			style:--enc-toast-room={place.room}
 			use:untab
 		>
-			<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
+			<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. No swipe to
+			  dismiss (S-05 §6, #4990): a toast goes by its timer, its action or a newer toast. -->
 			<Toaster
 				theme="dark"
 				visibleToasts={1}
+				swipeDirections={[]}
 				duration={durations.toast}
 				position={place.position}
 				offset={place.offset}

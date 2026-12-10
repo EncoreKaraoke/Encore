@@ -22,6 +22,8 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
+	import User from '$lib/components/enc/icons/User.svelte';
+	import { tapOffline } from '$lib/components/enc/disclosure/reason';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -51,9 +53,9 @@
 
 	/** One D-34 write; its MeView is applied whole (DL-E-02). Throws so C13's row rolls back and says Couldn't save. */
 	async function write(run: () => ReturnType<typeof api.post<MeView>>): Promise<void> {
-		// §5: offline nothing is sent or queued; the row shows its error and the toast says why.
+		// §5: offline nothing is sent or queued; the row shows its error and the toast says why (S-01 §6's tapToast).
 		if (!online) {
-			toast.info(`${t.nowbar.reconnecting} ${t.state.conn.wait}`);
+			tapOffline();
 			throw new Error('offline');
 		}
 		const res = await run();
@@ -160,7 +162,9 @@
 							title: a.signOutConfirm.title,
 							body: a.signOutConfirm.body,
 							confirmLabel: a.signOutConfirm.yes,
-							danger: false,
+							// S-06 §4, §8.1: a danger confirm with the user icon, as Log out's.
+							icon: User,
+							danger: true,
 							offline: !online,
 							onconfirm: signOutOthers
 						}

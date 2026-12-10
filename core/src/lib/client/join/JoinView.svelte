@@ -198,7 +198,9 @@
 	});
 
 	// R5-02: an empty name says why on a tap (P3); while a clash asks, its plate is the reason, so I'm in just dims.
+	// The colour view draws no plate, so there the tap says the clash itself (C-BTN-02, #5001).
 	const needName = $derived(trimmed ? undefined : t.join.name.needName);
+	const holdReason = $derived(needName ?? (colourView && clash ? t.join.name.clashBody(clash) : undefined));
 
 	async function join(returning = false): Promise<void> {
 		if (joining || offline || (!returning && (!trimmed || clash))) return;
@@ -319,6 +321,13 @@
 	}
 </script>
 
+<!-- §6 Back is Enter or Escape: the colour view's Escape goes back to the name, as its Back does (#5001). -->
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && colourView && !e.defaultPrevented) history.back();
+	}}
+/>
+
 {#if data.view === 'ended'}
 	<MomentShell screen="G-01" icon={Moon} tone="late" title={t.join.ended.title}>
 		{#snippet actions()}
@@ -359,7 +368,21 @@
 		text={expired ? t.join.code.expiredBody : data.view === 'rate' ? undefined : t.join.code.wrongBody}
 	>
 		{#snippet actions()}
-			<Button variant="primary" size="action" block onclick={toCode}>{t.join.ended.typeCode}</Button>
+			{#if data.view === 'rate'}
+				<!-- A preview refused 429 is asked again in place (§5, #5001), with Type a room code kept. -->
+				<Button
+					variant="primary"
+					size="action"
+					block
+					loading={retrying}
+					loadingLabel={t.state.tryAgain}
+					offline={offline}
+					onclick={() => void retry()}><Restart aria-hidden="true" />{t.state.tryAgain}</Button
+				>
+			{/if}
+			<Button variant={data.view === 'rate' ? 'quiet' : 'primary'} size="action" block onclick={toCode}
+				>{t.join.ended.typeCode}</Button
+			>
 		{/snippet}
 	</MomentShell>
 {:else if back && you}
@@ -390,7 +413,7 @@
 					onclick={() => void join(true)}><Mic aria-hidden="true" />{t.join.back.cta}</Button
 				>
 				<!-- While Start singing is on its way (its own loading state says so) these two do nothing, rather than
-				  disable with no reason to give. -->
+				  disable with no reason to give (C-BTN-02 over G-03 §5; FRONTEND records it). -->
 				<Button variant="quiet" size="action" block onclick={() => joining || notMe()}>{t.join.name.clashOther}</Button>
 				<Button variant="quiet" size="action" block onclick={() => joining || openLogin(you.name)}
 					><User aria-hidden="true" />{t.join.back.login}</Button
@@ -456,7 +479,9 @@
 							<AlertTitle>{t.join.name.clashTitle(clash)}</AlertTitle>
 							<AlertDescription>{t.join.name.clashBody(clash)}</AlertDescription>
 							<div class="twin">
-								<Button variant="secondary" size="tap" onclick={() => void join(true)}>{t.join.name.clashMe}</Button>
+								<Button variant="secondary" size="tap" offline={offline} onclick={() => void join(true)}
+									>{t.join.name.clashMe}</Button
+								>
 								<Button variant="quiet" size="tap" onclick={other}>{t.join.name.clashOther}</Button>
 							</div>
 						</Alert>
@@ -487,7 +512,7 @@
 					loading={joining}
 					loadingLabel={t.join.name.cta}
 					disabled={!!needName || !!clash || joining}
-					disabledReason={needName}
+					disabledReason={holdReason}
 					reasonToast
 					offline={offline}><Mic aria-hidden="true" />{t.join.name.cta}</Button
 				>

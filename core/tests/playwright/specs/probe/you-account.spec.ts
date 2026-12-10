@@ -168,10 +168,8 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 15_000 });
 		await keep(page).click();
 		await expect(keep(page)).toContainText(en.state.couldntSave);
-		// The toast (the banner says the same words in its own plate).
-		await expect(
-			page.locator('[data-sonner-toaster]').getByText(`${en.nowbar.reconnecting} ${en.state.conn.wait}`)
-		).toBeVisible();
+		// The toast is S-01 §6's tapToast (#4990).
+		await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
 		expect(sent.length).toBe(before);
 		await page.context().setOffline(false);
 	});

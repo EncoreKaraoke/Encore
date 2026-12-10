@@ -193,6 +193,9 @@
 					<div bind:this={sentinel} aria-hidden="true"></div>
 					{#if pages.more}<SkeletonRows count={3} label={null} />{/if}
 				{/if}
+			{:else if pages.filtering}
+				<!-- Ready now's page is on its way and none of the rows up yet are ready: rows, not "None of these…" (#5001). -->
+				<SkeletonRows count={3} label={null} />
 			{:else if f === 'ready' && head.total > 0}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.noneReady.title}>

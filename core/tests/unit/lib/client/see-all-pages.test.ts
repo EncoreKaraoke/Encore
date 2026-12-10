@@ -32,12 +32,16 @@ test('#4913 (G-07 §6): a chip keeps the head and rows up while its first page l
 	expect(p.head).not.toBeUndefined();
 	expect(p.rows.map((x) => x.id)).toEqual(['a', 'b']);
 	expect(p.next).toBeUndefined();
+	// #5001: marked as filtering, so an empty filter of the old rows isn't read as "None of these are ready now".
+	expect(p.filtering).toBe(true);
 	land(page(['a']));
 	await flush();
 	expect(p.rows.map((x) => x.id)).toEqual(['a']);
+	expect(p.filtering).toBe(false);
 	p.show('ready-tonight', 'all', new Promise(() => {}));
 	expect(p.head).toBeUndefined();
 	expect(p.rows).toEqual([]);
+	expect(p.filtering).toBe(false);
 });
 
 test('#4914 (G-07 §7): a failed next page is marked, with the rows kept; Try again asks for it again and joins it on', async () => {

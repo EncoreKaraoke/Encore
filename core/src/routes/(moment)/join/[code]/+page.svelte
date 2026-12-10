@@ -13,6 +13,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
@@ -58,6 +59,15 @@
 		if (!fails || found) return;
 		const id = setTimeout(() => void invalidateAll(), retryDelay(fails));
 		return () => clearTimeout(id);
+	});
+	// The connection back (the S-01 banner's Try again, or by itself) reads the preview now rather than waiting out its
+	// backoff (#4990). Only on the change: a read that fails while online keeps backing off.
+	let wasConn = untrack(() => party.connection);
+	$effect(() => {
+		const now = party.connection;
+		const was = wasConn;
+		wasConn = now;
+		if (now === 'online' && was !== 'online' && untrack(() => fails > 0 && !found)) void invalidateAll();
 	});
 
 	// The two clocks from arrival: Finding after 300 ms, Still looking after 5 s.

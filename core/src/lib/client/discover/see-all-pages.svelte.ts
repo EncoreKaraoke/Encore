@@ -14,6 +14,8 @@ export class ShelfPages {
 	more = $state(false);
 	/** The last next page failed (#4914): the list says so, with Try again, instead of just ending. */
 	moreFailed = $state(false);
+	/** A chip's page is on its way while the last one's rows stay up (#5001): an empty filter of them isn't the answer. */
+	filtering = $state(false);
 
 	#get: Get;
 	#shelf: SeeAllShelfId | undefined;
@@ -33,6 +35,7 @@ export class ShelfPages {
 			this.head = undefined;
 			this.rows = [];
 		}
+		this.filtering = shelf === this.#shelf && this.head !== undefined;
 		this.#shelf = shelf;
 		this.#f = f;
 		this.#first = first;
@@ -40,6 +43,7 @@ export class ShelfPages {
 		this.moreFailed = false;
 		void first.then((pg) => {
 			if (first !== this.#first) return;
+			this.filtering = false;
 			this.head = pg;
 			this.rows = pg?.songs ?? [];
 			this.next = pg?.next;

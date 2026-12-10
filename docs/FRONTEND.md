@@ -1262,7 +1262,8 @@ frame's size, with toggles.
 
 ### Toast with Undo (S-05)
 
-C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
+C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. There is no swipe to dismiss (§6): a toast goes by
+its timer, its action or a newer one.
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open (one too tall for that gap starts `space.3xs` under the screen's top and covers the
@@ -2818,16 +2819,19 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 
 - **The load picks the view** from the join preview (`GET /api/join/{code}`, D-33) after `parent()`: the name view;
   "That code has changed" or "No party with that code" in place, each with a way back to G-02; the ended view (moon,
-  late tone); S-11's full view. A server fault is S-02. The preview is read again every 15 s while the page shows.
+  late tone); S-11's full view. A server fault is Still looking (below). A preview refused 429 says "Too many tries"
+  with Try again, which reads it again in place, over Type a room code. The preview is read again every 15 s while the
+  page shows.
 - **The name view:** "You're joining", the party's name as the sign, the live line, the field (16 at most, focused on
   arrival), the preview chip (blank until a name is typed) and Change colour. With no name, I'm in dims and a tap
   says "Type a name first" (lean P3, R5-02); offline, a tap says "Reconnecting… try again in a moment".
 - **A clash** (the name matches one here tonight, ignoring case and spaces) shows "Is that you, …?" and holds I'm in;
-  the plate is the reason. That's me joins as returning; I'm someone else adds " B", focused and selected, with the
-  toast.
+  the plate is the reason. That's me joins as returning (offline, a tap says "Reconnecting…"); I'm someone else adds
+  " B", focused and selected, with the toast.
 - **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
-  takes any colour (D-27), each named under its swatch with "Alex too" under a taken one (R5-03), and Back returns
-  focus to Change colour.
+  takes any colour (D-27), each named under its swatch with "Alex too" under a taken one (R5-03), and Back or Escape
+  returns focus to Change colour. It draws no clash plate, so there a held I'm in says the clash on a tap.
+- shortcut: the preview chip truncates a long name (#4598) where §11 says it wraps, until the spec says which.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
   (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
@@ -2844,7 +2848,7 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 - **Finding the party…** (§5): the load streams the preview (`lookup`), and the page (`+page.svelte`) shows nothing
   for 300 ms, then "Finding the party…" with a spinner and no form, then from 5 s "Still looking…", with no line
   under it, and Type the room code as the main button. A read that fails (or a server fault) is Still looking too, and is tried again
-  after 3 s, doubling up to 30 s (`retryDelay`). Once the preview is in, the join itself is `client/join/JoinView.svelte`; a refetch keeps it on screen.
+  after 3 s, doubling up to 30 s (`retryDelay`), or at once when the connection comes back (S-01's Try again). Once the preview is in, the join itself is `client/join/JoinView.svelte`; a refetch keeps it on screen.
   `?state=join-finding` and `join-slow` hold those views on a fixture build.
 - **The party's sign flickers on** once, on a cold load's first render, under the `flicker-on` exception; never with
   reduced motion.
@@ -2859,7 +2863,9 @@ the sign.
 
 - **Start singing** is a returning join (`returning: true`). A device that no longer proves the person (401) or a
   name someone else took tonight (409) drops to G-01's name view with your name and colour kept
-  (`returnFallsToName`); the 409 shows the clash plate. Offline it dims, and a tap says why (lean P3).
+  (`returnFallsToName`); the 409 shows the clash plate. Offline it dims, and a tap says why (lean P3). While it is
+  on its way, I'm someone else and Log in do nothing: §5 says disabled, but C-BTN-02 wants a reason beside every
+  disabled button and Start singing's own loading state is the only one.
 - **I'm someone else** opens G-01's name view on the same URL, empty, with the suggested colour, and adds no history
   entry. The device cookie stays until a new join succeeds.
 - **Dev fixtures:** `?state=returning` stands in for a recognised phone as Sam in slot 2, in fixture builds only
