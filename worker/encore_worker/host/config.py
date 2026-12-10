@@ -128,6 +128,9 @@ ALIGN_EXPERIMENTS = (
     "nonlatin-unrouted",
 )
 
+#: The torch devices `ENCORE_DEVICE` may name (lowered first): ROCm cards answer as `cuda`.
+_DEVICE = re.compile(r"cpu|mps|(?:cuda|xpu)(?::\d+)?")
+
 
 class ConfigError(ValueError):
     """A setting that cannot be honoured. NOT retryable: the same environment yields the same value."""
@@ -272,6 +275,14 @@ class Config:
                 f"Expected one of {', '.join(BACKENDS)}, or leave it unset to auto-select."
             )
 
+        # Every `device != "cpu"` branch reads any other string as a card, so a typo stops here (#4613).
+        device = (optional("ENCORE_DEVICE") or "").lower() or None
+        if device is not None and not _DEVICE.fullmatch(device):
+            raise ConfigError(
+                f"ENCORE_DEVICE={device!r} is not a torch device this worker can use. "
+                "Expected cpu, cuda, cuda:N, xpu, xpu:N or mps, or leave it unset to auto-detect."
+            )
+
         core_url = text("ENCORE_CORE_URL", "ws://localhost:3000/ws?role=worker")
         parts = urlsplit(core_url)
         if parts.scheme not in ("ws", "wss") or not parts.netloc:
@@ -321,7 +332,7 @@ class Config:
             media_dir=text("ENCORE_MEDIA_DIR", "/media"),
             dbos_db=dbos_db,
             backend=backend,
-            device=optional("ENCORE_DEVICE"),
+            device=device,
             demucs_jobs=_positive_int(src, "ENCORE_DEMUCS_JOBS", 0) or None,
             asr_model=asr,
             # RESOLVED, not read: unset means "pick the best available" (`host.ffmpeg`). `optional` so an

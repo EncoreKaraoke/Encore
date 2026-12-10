@@ -452,21 +452,38 @@ def _cgroup_cpus(root: str) -> int | None:
     return max(1, q // p) if q > 0 and p > 0 else None
 
 
+def _cgroup_dirs(root: str) -> list[str]:
+    """This process's own cgroup v2 directory and each parent up to `root`, own first (#4615).
+
+    A systemd unit's `CPUQuota=`/`MemoryMax=`, or docker with `--cgroupns=host`, sets the limit on the
+    process's own cgroup, not the mount root. Docker's private namespace reads `0::/`, which is just `root`.
+    shortcut: v1 nests per controller (`N:cpu,cpuacct:/path`) and is read at the root only; v1 hosts are rare.
+    """
+    own = ""
+    for line in (_read("/proc/self/cgroup") or "").splitlines():
+        if line.startswith("0::"):
+            own = line[3:].strip("/")
+    dirs = [root]
+    for part in own.split("/") if own else []:
+        dirs.append(f"{dirs[-1]}/{part}")
+    return [d for d in reversed(dirs) if d == root or os.path.isdir(d)]
+
+
 def cpu_count(*, root: str | None = None) -> int:
     """Cores this process may run on: the affinity mask where the OS has one, so a cpuset counts, and no more
-    than a cgroup CPU quota (`docker --cpus`) allows."""
+    than the tightest cgroup CPU quota (`docker --cpus`, a unit's `CPUQuota=`) allows."""
     try:
         n = len(os.sched_getaffinity(0))
     except AttributeError:  # macOS and Windows have no affinity call
         n = os.cpu_count() or 1
-    quota = _cgroup_cpus(root or CGROUP_ROOT)
-    return min(n, quota) if quota else n
+    quotas = [q for d in _cgroup_dirs(root or CGROUP_ROOT) if (q := _cgroup_cpus(d)) is not None]
+    return min([n, *quotas])
 
 
 def is_contained(*, root: str | None = None) -> bool:
     """Whether a cgroup CPU quota or memory limit is in force (`docker --cpus` / `--memory`)."""
-    root = root or CGROUP_ROOT
-    return _cgroup_cpus(root) is not None or _cgroup_memory(root)[0] is not None
+    dirs = _cgroup_dirs(root or CGROUP_ROOT)
+    return any(_cgroup_cpus(d) is not None or _cgroup_memory(d)[0] is not None for d in dirs)
 
 
 def resolve_demucs_jobs(
@@ -507,15 +524,26 @@ def _meminfo_gb(key: str) -> float | None:
 
 
 def _cgroup_memory(root: str) -> tuple[float | None, float | None]:
-    """The cgroup's memory limit and use in GB (v2, then v1), each None where there is none."""
+    """The cgroup's memory limit and use in GB (v2, then v1), each None where there is none.
+
+    Use leaves out the inactive page cache (`inactive_file`), as docker and the kubelet do: the cgroup's
+    `current` counts every checkpoint and stem the worker read, which the kernel drops under pressure (#4612).
+    """
     limit = _read(f"{root}/memory.max") or _read(f"{root}/memory/memory.limit_in_bytes")
     used = _read(f"{root}/memory.current") or _read(f"{root}/memory/memory.usage_in_bytes")
+    stat = _read(f"{root}/memory.stat") or _read(f"{root}/memory/memory.stat") or ""
+    cache = 0
+    for line in stat.splitlines():
+        key, _, value = line.partition(" ")
+        if key in ("inactive_file", "total_inactive_file") and value.isdigit():
+            cache = int(value)
 
     def gb(raw: str | None) -> float | None:
         # v1 reports "no limit" as a huge number, so anything past 1 PB is no limit either.
         return int(raw) / 1024**3 if raw and raw.isdigit() and int(raw) < 2**50 else None
 
-    return gb(limit), gb(used)
+    in_use = gb(used)
+    return gb(limit), None if in_use is None else max(0.0, in_use - cache / 1024**3)
 
 
 def memory_gb(*, root: str | None = None) -> tuple[float | None, float | None]:
@@ -526,8 +554,10 @@ def memory_gb(*, root: str | None = None) -> tuple[float | None, float | None]:
     except (AttributeError, ValueError, OSError):  # Windows has no sysconf
         total = None
     available = _meminfo_gb("MemAvailable")
-    limit, used = _cgroup_memory(root or CGROUP_ROOT)
-    if limit is not None:
+    for cgroup in _cgroup_dirs(root or CGROUP_ROOT):  # own first; each parent's limit bounds it too (#4615)
+        limit, used = _cgroup_memory(cgroup)
+        if limit is None:
+            continue
         total = min(total, limit) if total is not None else limit
         if used is not None:
             headroom = max(0.0, limit - used)
@@ -549,7 +579,8 @@ def free_disk_gb(path: str) -> float | None:
 #: Two peaked at 8.5 GB, and each separator takes `cores ÷ jobs running`, so a lone pick keeps every core.
 #: shortcut: thresholds from one 32-core aarch64 box; tune them when a smaller box is measured.
 TWO_JOBS_MIN_CORES = 16
-TWO_JOBS_MIN_RAM_GB = 24.0
+#: 23, not 24: Linux reports a 24 GB box as about 23.4 GiB once the kernel's reserve is out (#4614).
+TWO_JOBS_MIN_RAM_GB = 23.0
 
 
 def resolve_concurrency(

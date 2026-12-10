@@ -168,6 +168,7 @@ def test_main_gates_mlx_stems_on_the_bin_it_will_run(tmp_path: Path, monkeypatch
     [
         ("cpu", 32, 64.0, 2),
         ("cpu", 16, 24.0, 2),
+        ("cpu", 16, 23.4, 2),  # a 24 GB box as Linux reports it (#4614)
         ("cpu", 8, 64.0, 1),  # too few cores to split
         ("cpu", 32, 16.0, 1),  # two at once peaked at 8.5 GB, before the models
         ("cpu", 32, None, 1),  # RAM unknown: not a pick to make blind
@@ -247,6 +248,23 @@ def test_memory_reads_a_cgroup_limit(tmp_path: Path) -> None:
     assert hardware.memory_gb(root=str(tmp_path))[0] != 8.0, "no limit means the machine's RAM"
 
 
+def test_reclaimable_page_cache_is_not_counted_as_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4612: 7 GiB `current` of which 5 GiB is clean cache the kernel drops is 6 GiB free, not 1."""
+    monkeypatch.setattr(hardware, "_meminfo_gb", lambda _key: None)
+    (tmp_path / "memory.max").write_text(str(8 * 1024**3))
+    (tmp_path / "memory.current").write_text(str(7 * 1024**3))
+    (tmp_path / "memory.stat").write_text(f"anon {2 * 1024**3}\ninactive_file {5 * 1024**3}\n")
+    assert hardware.memory_gb(root=str(tmp_path))[1] == pytest.approx(6.0)
+    v1 = tmp_path / "v1" / "memory"
+    v1.mkdir(parents=True)
+    (v1 / "memory.limit_in_bytes").write_text(str(8 * 1024**3))
+    (v1 / "memory.usage_in_bytes").write_text(str(7 * 1024**3))
+    (v1 / "memory.stat").write_text(f"cache {6 * 1024**3}\ntotal_inactive_file {5 * 1024**3}\n")
+    assert hardware.memory_gb(root=str(tmp_path / "v1"))[1] == pytest.approx(6.0)
+
+
 def test_a_container_is_docker_or_podmans_marker_file_and_goes_in_the_hello(tmp_path: Path) -> None:
     assert hardware.container_engine(str(tmp_path)) is None
     (tmp_path / ".dockerenv").write_text("")
@@ -299,6 +317,21 @@ def test_a_cgroup_cpu_quota_caps_the_cores(tmp_path: Path, monkeypatch: pytest.M
     v1 = {"cpu/cpu.cfs_quota_us": "200000", "cpu/cpu.cfs_period_us": "100000"}
     assert hardware.cpu_count(root=_cgroup(tmp_path / "v1", v1)) == 2
     assert hardware.cpu_count(root=str(tmp_path / "absent")) == 32
+
+
+def test_a_systemd_units_own_cgroup_limits_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4615: `CPUQuota=400%` and `MemoryMax=8G` sit on the unit's own cgroup, not the mount root."""
+    unit = _cgroup(tmp_path / "system.slice" / "encore.service", {"cpu.max": "400000 100000"})
+    _cgroup(Path(unit), {"memory.max": str(8 * 1024**3), "memory.current": str(2 * 1024**3)})
+    real = hardware._read
+    own = "0::/system.slice/encore.service"
+    monkeypatch.setattr(hardware, "_read", lambda p: own if p == "/proc/self/cgroup" else real(p))
+    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(32)), raising=False)
+    assert hardware.cpu_count(root=str(tmp_path)) == 4
+    total, available = hardware.memory_gb(root=str(tmp_path))
+    assert total is not None and total <= 8.0
+    assert available is not None and available <= 6.0
+    assert hardware.is_contained(root=str(tmp_path)) is True
 
 
 def test_the_profile_reads_the_cgroup_when_not_told(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
