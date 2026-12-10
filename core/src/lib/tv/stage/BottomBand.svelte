@@ -5,6 +5,7 @@
 	import { mmss } from '$lib/copy/format';
 	import type { Phase } from '$lib/contract';
 	import { durations } from '$lib/design/tokens';
+	import { motion } from '$lib/design/motion';
 	import { flourish, onFrame } from '../frame';
 	import type { SongClock } from './lyricsEngine';
 	import type { TvTurnView } from '$lib/party/types';
@@ -123,8 +124,10 @@
 				const was = next.hasAttribute('data-soon');
 				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
 				// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
+				// Reduced motion has no brighten, so nothing waits for one (#4757).
 				const on = !picking && length - at <= 20;
-				if (next.toggleAttribute('data-soon', on) && !was) flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
+				if (next.toggleAttribute('data-soon', on) && !was && !motion.reduced)
+					flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
 				voice(next, on);
 			}
 		};

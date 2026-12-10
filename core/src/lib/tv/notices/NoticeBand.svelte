@@ -9,7 +9,7 @@
 
 	/** The band's sentence as plain text, the chip as its first name: what TvApp's status line says. */
 	export function bandText(band: Band): string {
-		const name = band.by?.firstName ?? '';
+		const name = band.by?.firstName;
 		const say = t.tv.band;
 		if (band.kind === 'skipped') return say.skipped(name).join('');
 		if (band.kind === 'paused') return say.paused(name).join('');
@@ -30,6 +30,7 @@
 
 	const ICON = { skipped: Skip, paused: Pause, failed: Alert, back: Check, lastCall: Moon };
 	const Icon = $derived(ICON[band.kind]);
+	const chipAt = $derived(band.by ? 'chip' : undefined);
 </script>
 
 {#snippet chip()}
@@ -41,11 +42,11 @@
 		<Icon aria-hidden="true" class="ic" />
 		<p class="say">
 			{#if band.kind === 'skipped'}
-				{#each t.tv.band.skipped('chip') as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
+				{#each t.tv.band.skipped(chipAt) as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
 			{:else if band.kind === 'paused'}
-				{#each t.tv.band.paused('chip') as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
+				{#each t.tv.band.paused(chipAt) as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
 			{:else if band.kind === 'failed'}
-				{t.tv.band.failed(band.by?.firstName ?? '')}
+				{t.tv.band.failed(band.by?.firstName)}
 			{:else if band.kind === 'back'}
 				{t.tv.band.back}
 			{:else}

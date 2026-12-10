@@ -283,8 +283,9 @@
 			display: inline;
 		}
 	}
-	/* R4B-21: at 320 with 130 % text only the brand word drops, so the bar stays one row. */
-	@media (width <= 22.5em) {
+	/* R4B-21: at 320 with 130 % text only the brand word drops, so the bar stays one row (the prototype's 22em: 360 keeps
+	   it). */
+	@media (width < 22.5em) {
 		:global(html[data-text='130']) .word {
 			display: none;
 		}
