@@ -352,6 +352,15 @@ test('db:reset remakes an existing dev database, old schema or current, and keep
 	}
 });
 
+test("db:reset deletes the op ledger's sidecar and its WAL and SHM too: its ops belong to the old database", () => {
+	const dir = tempDir();
+	const sidecar = join(dir, 'op-ledger.sqlite');
+	for (const f of [sidecar, `${sidecar}-wal`, `${sidecar}-shm`]) writeFileSync(f, 'stale');
+	const run = dbReset(dir);
+	expect(run.status, run.stderr).toBe(0);
+	for (const f of [sidecar, `${sidecar}-wal`, `${sidecar}-shm`]) expect(existsSync(f), f).toBe(false);
+});
+
 for (const [why, extra] of [
 	['NODE_ENV=production', { env: { NODE_ENV: 'production' } }],
 	['inside the Encore image', { env: { ENCORE_IMAGE: 'core' } }],

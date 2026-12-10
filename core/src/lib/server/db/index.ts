@@ -29,6 +29,8 @@ export function dataDir(): string {
 }
 
 export const DB_FILE = 'encore.sqlite';
+/** The op ledger's sidecar beside it (realtime/op-store.ts). */
+export const OP_LEDGER_FILE = 'op-ledger.sqlite';
 
 /** Default app DB path (overridable for tests / env). */
 export function defaultDbPath(): string {

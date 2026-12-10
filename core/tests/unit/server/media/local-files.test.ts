@@ -80,6 +80,25 @@ test('DATA_DIR equal to MEDIA_DIR still serves every song, and never the databas
 	);
 });
 
+test('DATA_DIR equal to MEDIA_DIR never serves the op ledger sidecar or its family', () => {
+	withTree(({ media }) =>
+		withDataDir(media, () => {
+			writeFileSync(join(media, 'op-ledger.sqlite'), 'db');
+			for (const ref of [
+				'op-ledger.sqlite',
+				'op-ledger.sqlite-wal',
+				'op-ledger.sqlite-shm',
+				'op-ledger.sqlite-journal',
+				'op-ledger.sqlite.corrupt-1796910341314',
+				'OP-LEDGER.SQLITE'
+			]) {
+				expect(safeMediaPath(ref), ref).toBeNull();
+			}
+			expect(safeMediaPath('song.mp3')).toBe(join(media, 'song.mp3'));
+		})
+	);
+});
+
 test('DATA_DIR above MEDIA_DIR (DATA_DIR=X, MEDIA_DIR=X/media) still serves every song', () => {
 	withTree(({ media }) =>
 		withDataDir(join(media, '..'), () => {

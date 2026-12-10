@@ -2806,7 +2806,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   `schema.ts` is edited in place (columns added, renamed, retyped and deleted in the PR that needs them) and
   `bun run db:generate` rebuilds `drizzle/` from it as one `0000_baseline.sql`: pure `CREATE TABLE`, one
   journal entry. No data is preserved, nothing is backfilled. `bun run db:reset` deletes the dev database
-  (`$DATA_DIR/encore.sqlite`, default `./data/encore.sqlite`, with its WAL and SHM files) and builds it again
+  (`$DATA_DIR/encore.sqlite`, default `./data/encore.sqlite`, with its WAL and SHM files, and the op ledger's
+  `op-ledger.sqlite` beside it with its own) and builds it again
   from the baseline. It refuses, exiting non-zero and touching nothing, under `NODE_ENV=production`, inside
   the core image (`ENCORE_IMAGE`, which the image sets and nothing else does), or when given any other path. The fixture database (`ENCORE_FIXTURES=1`, `fixtureDb()`) is an in-memory one on the
   same baseline, and its rows insert by column name, so a fixture written for another schema fails at load.
@@ -2883,6 +2884,7 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   | ------------------------------- | --------------------------------- | -------------------------------------------------- | ------ |
   | inside `MEDIA_DIR` (one-folder) | `MEDIA_DIR=X`, `DATA_DIR=X/data`  | all of `DATA_DIR` and the token's `auth/` dir      | served |
   | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `encore.sqlite` and its `-wal`, `-shm`, `-journal` | served |
+  | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `op-ledger.sqlite` and its `-wal`, `-shm`, `-journal`, `.corrupt-*` | served |
   | above `MEDIA_DIR`               | `DATA_DIR=X`, `MEDIA_DIR=X/media` | nothing extra: the database is outside media       | served |
   - The database and token files are refused by name in every layout. A whole directory is hidden only when it is
     strictly inside the ref's root, because hiding `DATA_DIR` at or above the root would hide every song.

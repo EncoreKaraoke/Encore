@@ -24,6 +24,7 @@ import type { PhaseStep } from '../realtime/phases';
 import type { PersonRef } from '../../contract/roles';
 import { AckMemo, OpLedger } from '../realtime/op-ledger';
 import { openOpStores } from '../realtime/op-store';
+import { OP_LEDGER_FILE } from '../db';
 import { dirname, join } from 'node:path';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
@@ -99,9 +100,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// restart keeps the 10 min: a phone resends an op it heard no answer to after core restarts (#5228).
 	// Beside the room's own database, so an ephemeral or in-memory core keeps it in memory too.
 	const dbFile = (app.db as { $client?: { filename?: string } } | undefined)?.$client?.filename;
-	const opStores = openOpStores(
-		!dbFile || dbFile === ':memory:' ? ':memory:' : join(dirname(dbFile), 'op-ledger.sqlite')
-	);
+	const opStores = openOpStores(!dbFile || dbFile === ':memory:' ? ':memory:' : join(dirname(dbFile), OP_LEDGER_FILE));
 	const ops = new OpLedger(() => app.now(), opStores.op);
 	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token. Its `rev` may
 	// be the old core's; a phone settles the op on its `opId` alone.
