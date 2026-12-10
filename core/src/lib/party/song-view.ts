@@ -10,8 +10,9 @@ import type { SongView, TagView } from './types';
 export function tagsOf(s: Pick<Song, 'state' | 'duet' | 'sung'>): TagView[] {
 	const tag = enSongTags;
 	const out: TagView[] = [];
-	if (s.state === 'prep') out.push({ label: tag.prep, variant: 'warn', icon: 'cloud', spoken: tag.prepLabel });
-	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert' });
+	if (s.state === 'prep')
+		out.push({ label: tag.prep, variant: 'warn', icon: 'cloud', spoken: tag.prepLabel, short: tag.prepShort });
+	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert', short: tag.cantShort });
 	else if (s.state === 'held') out.push({ label: tag.held, variant: 'info', icon: 'pause' });
 	if (s.duet) out.push({ label: tag.duet, variant: 'neutral', icon: 'duet' });
 	if ((s.sung ?? 0) > 2) out.push({ label: tag.sung(s.sung!), variant: 'neutral', short: tag.sungShort(s.sung!) });

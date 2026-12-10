@@ -357,7 +357,8 @@ with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the s
 - **C3 `SongCard`'s row never shrinks its text below its longest word**: Add drops under it instead (DL-BLD-79).
   See [See all (G-07)](#see-all-g-07). Its tags stay one line, cut with "…", and add nothing to the text's width.
   In a row under 17em (320 at 100 %, and 130 %) "✓ Added" is the ✓ circle, so it keeps Add's side slot; under 12.5em
-  (320 at 130 %) a tag with a short form shows it ("Sung 6×", still read as "Sung 6× here") rather than cut.
+  (320 at 130 %) a tag with a short form shows it ("Sung 6×", "2 min", "Can't tonight", each still read in full)
+  rather than cut.
 
 ### The dev gallery on `vite dev`
 

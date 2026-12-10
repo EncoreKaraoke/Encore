@@ -209,8 +209,8 @@
 		font-weight: var(--enc-font-weight-bold);
 		line-height: var(--enc-font-line-height-snug);
 	}
-	/* A row's tag stays one line inside the text column, cut with "…" where the column is narrower (320 × 130 %: "Sung
-	   6× here", "2 min to get ready"), rather than fold into a tall blob or run under Add. */
+	/* A row's tag stays one line inside the text column, cut with "…" where the column is narrower, rather than fold
+	   into a tall blob or run under Add. The tags that would be cut at 320 × 130 % have a short form (below). */
 	/* `width: 0; min-width: 100%`: the tags fill the text column but add nothing to its size, so a one-line tag never
 	   widens the text past its longest word and pushes Add under it. */
 	.srow .tags {
