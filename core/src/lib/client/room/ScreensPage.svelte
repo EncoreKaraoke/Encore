@@ -201,13 +201,13 @@
 		{/each}
 		{#if live.length <= 1}
 			<div class="empty" data-region="only-tv">
-				<h3>{k.onlyTv}</h3>
+				<h2>{k.onlyTv}</h2>
 			</div>
 		{/if}
 	</div>
 	{#if gone.length}
 		<div data-region="screens-gone">
-			<SettingsGroup title={k.goneHead}>
+			<SettingsGroup title={k.goneHead} level={2}>
 				{#each gone as s (s.id)}
 					<div class="gone">
 						<span><b>{nm(s)}</b><small>{k.goneHelp}</small></span>
@@ -303,12 +303,14 @@
 		background: var(--enc-color-surface-sunken);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
-	.empty h3,
+	.empty h2,
 	.empty p {
 		margin: 0;
 	}
-	.empty h3 {
+	/* An h2 under the page's h1, drawn as the h3 it was: phone.css tracks h2 tight, h3 not. */
+	.empty h2 {
 		font-size: var(--enc-font-size-phone-title);
+		letter-spacing: normal;
 	}
 	.empty p {
 		color: var(--enc-color-text-secondary);

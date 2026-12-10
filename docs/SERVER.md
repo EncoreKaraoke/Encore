@@ -2333,8 +2333,8 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
 - **Admin endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or the room's
   host gets `403 admin_only`, nobody joined `401 not_joined` (other admin routes keep the 401 until D-46).
   - `GET /api/admin/banned-songs`: `BannedSongsAdmin`, the built-in row first, the admin's bans newest first, the pool.
-  - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty side, `not_found` for an
-    unknown song, `duplicate` for a ban already there (`detail.builtin` for Sweet Caroline), `bad_request`
+  - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty title (an empty artist is
+    a song with none, matched as that), `not_found` for an unknown song, `duplicate` for a ban already there (`detail.builtin` for Sweet Caroline), `bad_request`
     (`detail.max`) past 200. Sweet Caroline while allowed is banned again: the switch goes off and the built-in row
     comes back.
   - `PUT …/builtin` `{ allowed: boolean }` (#3583): `{ allowed }`; anything but a boolean is `bad_request`.

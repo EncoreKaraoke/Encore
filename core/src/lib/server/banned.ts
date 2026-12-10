@@ -16,8 +16,10 @@ import {
 } from '../contract';
 import type { SettingsRepository } from './state/settings-repository';
 
-/** Both sides of a key are non-empty. */
-export const isWholeKey = (key: string): boolean => /^[^|]+\|[^|]+$/.test(key);
+/** The key names a title. The artist side may be empty: a library song with no artist is banned as just that, and
+ *  the exact-key match keeps it to songs of that title with no artist. Requiring both sides left such a song's Ban
+ *  answering "Couldn't save". */
+const hasTitle = (key: string): boolean => /^[^|]+\|[^|]*$/.test(key);
 
 const BUILTIN: BannedSong = { ...BUILTIN_BAN, builtin: true, addedAt: null };
 
@@ -101,7 +103,7 @@ export class BanList {
 
 	add(title: string, artist: string, now: number): BanWrite<BannedSong> {
 		const key = banKey(title, artist);
-		if (!isWholeKey(key)) return { ok: false, code: 'bad_request' };
+		if (!hasTitle(key)) return { ok: false, code: 'bad_request' };
 		if (key === BUILTIN_BAN.key) {
 			// Let through, its Ban in A-26's search bans it again: the switch goes back off (#3583).
 			if (!this.builtinAllowed()) return { ok: false, code: 'duplicate', detail: { builtin: 'true' } };

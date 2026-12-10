@@ -180,7 +180,7 @@
 	{:else if !info}
 		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-row w-full" /></div>{/each}
 	{:else}
-		<SettingsGroup title={b.group}>
+		<SettingsGroup title={b.group} level={2}>
 			<ul class="list">
 				<li data-ban="builtin">
 					<SongArt song={{ id: info.builtin.key, signColour: 'orange' }} lit={!info.builtinAllowed} />
@@ -230,7 +230,7 @@
 			</div>
 		</SettingsGroup>
 
-		<SettingsGroup title={b.lines.group}>
+		<SettingsGroup title={b.lines.group} level={2}>
 			<p class="rule">{b.lines.helper}</p>
 			<ul class="list">
 				{#each info.phrases as line (line)}

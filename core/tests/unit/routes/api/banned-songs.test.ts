@@ -185,6 +185,23 @@ test('GET lists the built-in row first and the admin bans newest first; POST by 
 	expect(list).toEqual(['mr brightside|the killers', 'wonderwall|oasis']);
 });
 
+test('a library song with no artist bans by mediaId (it said "Couldn\'t save"); only that title with no artist is marked', async () => {
+	const app = installApp([...LIBRARY, media('raw', 'sweet-caroline', ''), media('quo-raw', 'Caroline', '')]);
+	const a = admin(app);
+	const res = await addBan(event(a, BANS, 'POST', { mediaId: 'raw' }));
+	expect(res.status).toBe(200);
+	expect(await json(res)).toMatchObject({
+		data: { song: { key: 'sweet caroline|', title: 'sweet-caroline', artist: '' } }
+	});
+	const marks = (await json(await find(guest(app), 'caroline'))).data as SearchLibraryResult;
+	const shame = Object.fromEntries([...marks.ready, ...marks.cant].map((s) => [s.id, s.shame ?? null]));
+	// Neil Diamond's is still the built-in ban; the no-artist "Caroline" and Status Quo's are not banned.
+	expect(shame).toMatchObject({ raw: 'custom', caroline: 'builtin', quo: null, 'quo-raw': null });
+	expect(await json(await addBan(event(a, BANS, 'POST', { title: 'Sweet Caroline', artist: '' })))).toMatchObject({
+		code: 'duplicate'
+	});
+});
+
 test('admin errors: bad_request, not_found, duplicate (detail.builtin), forbidden for the built-in one', async () => {
 	const app = installApp();
 	const a = admin(app);
@@ -195,6 +212,7 @@ test('admin errors: bad_request, not_found, duplicate (detail.builtin), forbidde
 	expect(await post({})).toMatchObject({ status: 400, code: 'bad_request' });
 	expect(await post({ title: 'Halo' })).toMatchObject({ status: 400, code: 'bad_request' });
 	expect(await post({ title: '!!!', artist: 'Band' })).toMatchObject({ status: 400, code: 'bad_request' });
+	expect(await post({ title: '', artist: '' })).toMatchObject({ status: 400, code: 'bad_request' });
 	expect(await post({ mediaId: 'nope' })).toMatchObject({ status: 404, code: 'not_found' });
 	expect(await post({ mediaId: 'caroline' })).toMatchObject({
 		status: 409,

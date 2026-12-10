@@ -226,7 +226,7 @@
 			</div>
 			{#if detail}
 				<div class="sect">
-					<SettingsGroup title={f.remake.title}>
+					<SettingsGroup title={f.remake.title} level={2}>
 						<div class="using">
 							<label for="sf-using"><b>{f.remake.using}</b></label>
 							<NativeSelect
@@ -250,7 +250,7 @@
 							control={{ kind: 'action', onselect: () => remake('lyrics') }}
 						/>
 					</SettingsGroup>
-					<SettingsGroup title={f.song.title}>
+					<SettingsGroup title={f.song.title} level={2}>
 						<SettingsRow
 							icon={Settings}
 							label={f.song.rename}

@@ -154,7 +154,7 @@
 </script>
 
 {#if candidates.length}
-	<SettingsGroup title={f.which.title} radiogroup={f.which.title}>
+	<SettingsGroup title={f.which.title} radiogroup={f.which.title} level={2}>
 		{#each candidates as s (s)}
 			<SettingsRow
 				label={f.which[s]}
@@ -171,7 +171,7 @@
 	</SettingsGroup>
 {/if}
 
-<SettingsGroup title={f.timing.title}>
+<SettingsGroup title={f.timing.title} level={2}>
 	<SettingsRow
 		label={f.timing.label}
 		disabledReason={empty ? (candidates.length ? f.noLyrics : f.noLyricsNoSource) : undefined}
@@ -192,7 +192,7 @@
 </SettingsGroup>
 
 <section class="grp" aria-labelledby="fw-title">
-	<h3 id="fw-title">{f.words.title}</h3>
+	<h2 id="fw-title">{f.words.title}</h2>
 	<div class="card" data-part="words">
 		{#if empty}
 			<p class="note" data-part="why">{f.words.why[lyrics.note ?? 'none']}</p>
@@ -251,7 +251,7 @@
 		display: grid;
 		gap: var(--enc-space-xs);
 	}
-	h3 {
+	h2 {
 		margin: var(--enc-space-xs) 0 0;
 		padding: 0 var(--enc-space-base);
 		font-size: var(--enc-font-size-phone-label);
@@ -277,6 +277,15 @@
 		min-width: 0;
 	}
 	/* The admin's `.inp` (admin.css): a pill on the raised fill. */
+	/* #4608: the save row sticks over the page's foot while a line has focus, so the page's scroll padding leaves room
+	   for it (its button, its padding and the dock under it, plus a gap), and a focused line is scrolled clear of it.
+	   On the document, not a margin on the field: focus only scrolls a field the viewport cuts, and one under the row
+	   is in the viewport. */
+	:global(html:has(.grp:focus-within + [data-part='save-row'])) {
+		scroll-padding-bottom: calc(
+			var(--dock-h, 0rem) + var(--enc-size-tap) + 2 * var(--enc-space-xs) + var(--enc-space-xs)
+		);
+	}
 	.field :global(input.encore-field) {
 		min-height: var(--enc-size-tap);
 		padding-inline: var(--enc-space-base);
