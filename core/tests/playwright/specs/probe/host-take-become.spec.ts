@@ -32,6 +32,8 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
+		// Someone else is here, so Take host asks first (#5279).
+		await world.openPhone('Jo');
 		await sam.goto('/you');
 		await sam.goto('/room');
 		await expect(sam.locator(CARD)).toContainText(en.room.hostCard.noneTitle);
@@ -60,6 +62,18 @@ test.describe('previewed', () => {
 		await expect(take(sam)).toHaveCount(0);
 		await sam.goForward();
 		await expect(sam).toHaveURL(/\/room\/host$/);
+	});
+
+	test('#5279: alone in the room, Take host takes it at once, toasts with Undo, and stays on /room', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/room');
+		await sam.locator(CARD).getByRole('button', { name: en.room.hostCard.take }).click();
+		await expect(sam.locator(TOAST).filter({ hasText: en.toast.host.took })).toBeVisible();
+		await expect(take(sam)).toHaveCount(0);
+		await expect(sam).toHaveURL(/\/room$/);
+		await expect(sam.locator(CARD)).not.toContainText(en.room.hostCard.noneTitle);
 	});
 
 	test('C-22-AT-05: Take host toasts with Undo; a guest sees no lock anywhere; Undo lands on /room with No host', async ({

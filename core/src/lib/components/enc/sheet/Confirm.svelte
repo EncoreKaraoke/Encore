@@ -122,8 +122,9 @@
 	{#if failed}
 		<p class="plate" role="alert"><Alert aria-hidden="true" />{failed}</p>
 	{/if}
-	<!-- An empty body (End the night with none waiting, R5-56) keeps its place, as the prototype's empty `<p>`. -->
-	<p id={bodyId}>{body}</p>
+	<!-- An empty body (End the night with none waiting, R5-56) is not drawn, so nothing points at it (#5279). An empty
+	  `<p>` has no height, so the sheet looks as the prototype's. -->
+	{#if body}<p id={bodyId}>{body}</p>{/if}
 	{#if bullets?.length}
 		<ul class="bullets">
 			{#each bullets as b (b)}<li>{b}</li>{/each}

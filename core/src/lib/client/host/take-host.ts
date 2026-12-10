@@ -5,6 +5,13 @@ import { ROOM_CONTROLS, type HostState } from '$lib/contract/roles';
 
 export type TakeHostView = 'none' | 'other' | 'you';
 
+/** #5279: no host, and nobody here but me, so Take host needs no confirm. */
+export const aloneHere = (
+	hosted: boolean,
+	here: readonly { singerId: string }[],
+	meId: string | null | undefined
+): boolean => !hosted && !!meId && here.every((p) => p.singerId === meId);
+
 /** No host, someone else, or you. A host away past grace is still the host (D-02), so still `other`. */
 export function takeHostView(host: HostState | null, meId: string | null): TakeHostView {
 	if (!host) return 'none';

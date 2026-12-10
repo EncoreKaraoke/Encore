@@ -167,6 +167,14 @@ describe('recapOf', () => {
 		for (const id of hidden) expect(sent).not.toContain(id);
 	});
 
+	test('#5276: songs nobody cheered have no loudest; the first cheered one is', () => {
+		const sung = fixture('finale').sung.slice(0, 3);
+		const quiet = sung.map((e) => ({ ...e, cheers: 0 }));
+		expect(recapOf(quiet, 3, firstsOf).loud).toBeNull();
+		const one = quiet.map((e, i) => (i === 2 ? { ...e, cheers: 1 } : e));
+		expect(recapOf(one, 3, firstsOf).loud).toMatchObject({ turnId: sung[2]!.turnId, cheers: 1 });
+	});
+
 	test('a hidden person is never a first; with nobody else to name, loud is null', () => {
 		const solo: SungEntry = { ...fixture('finale').sung[4]!, partner: null };
 		expect(solo.singer).toEqual(ref('ruth'));

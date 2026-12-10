@@ -121,7 +121,7 @@ test.describe('previewed', () => {
 		await shot(sam, 'c03-locked-390');
 		await sam.goto('/room');
 		const fromRoom = sam.waitForRequest((r) => r.url().endsWith('/api/room/checks/sound/test'));
-		await sam.locator('[data-check="sound"]').getByRole('button', { name: en.room.check.sound.fix }).click();
+		await sam.locator('[data-check="sound"]').getByRole('button', { name: en.room.check.sound.first }).click();
 		expect((await fromRoom).method()).toBe('POST');
 	});
 

@@ -58,14 +58,17 @@ function tv(f: CheckFacts): Body {
 }
 
 function sound(f: CheckFacts): Body {
-	const again = { fix: { label: c.sound.fix, action: 'sound.test' as const } };
+	// #5279: before the first chime nobody heard anything, so no "Did you hear it?" (lean) and the fix plays it.
+	const first = f.sound === 'untested';
+	const line = first ? '' : c.sound.not;
+	const again = { fix: { label: first ? c.sound.first : c.sound.fix, action: 'sound.test' as const } };
 	// No TV, nothing to ring: the chime answers 409 there (#5082), so the row offers no Play it again until one pairs.
-	if (!f.tvName) return notReady(c.sound.not);
+	if (!f.tvName) return notReady(line);
 	if (f.sound === 'heard') return ready(c.sound.ok);
 	if (f.sound === 'asked')
 		return { state: 'needs-you', line: c.sound.not, fix: { label: c.heard, action: 'sound.heard' } };
 	const locked = f.tvAudio === 'locked' ? 'The TV needs one tap before it can play sound.' : undefined;
-	return notReady(c.sound.not, { ...again, ...(locked && { details: locked }) });
+	return notReady(line, { ...again, ...(locked && { details: locked }) });
 }
 
 function join(f: CheckFacts): Body {

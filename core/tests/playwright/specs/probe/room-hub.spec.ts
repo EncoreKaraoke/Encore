@@ -291,6 +291,8 @@ test.describe('previewed', () => {
 
 	test('C-01: Take host opens C-22 over the hub, and Not now comes back to it', async ({ world }) => {
 		const page = await world.openPhone('Cy');
+		// Someone else is here, so Take host asks first (#5279).
+		await world.openPhone('Jo');
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/you');
 		await page.goto('/room');
@@ -307,6 +309,8 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const page = await world.openPhone('Di');
+		// Someone else is here, so Take host asks first (#5279).
+		await world.openPhone('Jo');
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto('/room');
 		const nav = page.getByRole('navigation', { name: en.room.shell.areasNav });

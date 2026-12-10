@@ -8,13 +8,13 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { openSheet } from '$lib/client/shell/history.svelte';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import HostCard from '$lib/client/room/HostCard.svelte';
 	import HubAreas from '$lib/client/room/HubAreas.svelte';
 	import ReadyTonight from '$lib/client/room/ReadyTonight.svelte';
 	import { hostCardOf } from '$lib/client/room/hub';
 	import { askHost } from '$lib/client/room/ask-host';
+	import { takeHostHere } from '$lib/client/room/take-alone';
 	import { startParty } from '$lib/client/room/check-actions';
 
 	// The quiet host's countdown re-renders each minute (C-01 §5 host away), on core's clock as `opensAt` is (#3903).
@@ -63,7 +63,7 @@
 	<fieldset class="contents" disabled={offline}>
 		<!-- No room yet is no answer about the host, not "No host" (#4935). -->
 		{#if party.room}
-			<HostCard view={view} ontake={() => openSheet('', 'take-host')} onask={() => void askHost(view)} />
+			<HostCard view={view} ontake={() => void takeHostHere()} onask={() => void askHost(view)} />
 		{/if}
 	</fieldset>
 	<ReadyTonight starting={starting} onstart={() => void start()} />

@@ -112,11 +112,13 @@ async function watchLooks(page: Page, id: string): Promise<() => Promise<string[
 test.describe('previewed, H-04 rows (#5081, #5082)', () => {
 	test.use({ startParty: false });
 
-	test('#5081: Play it again holds Checking until Needs you, then focus is on Yes, I heard it', async ({ world }) => {
+	test('#5081: Play the test sound holds Checking until Needs you, then focus is on Yes, I heard it', async ({
+		world
+	}) => {
 		await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await openRoom(sam);
-		const again = row(sam, 'sound').getByRole('button', { name: 'Play it again' });
+		const again = row(sam, 'sound').getByRole('button', { name: en.room.check.sound.first });
 		await expect(again).toBeVisible({ timeout: 15_000 });
 		const seen = await watchLooks(sam, 'sound');
 		await again.click();
@@ -154,7 +156,7 @@ test("#5082: mid-song, the sound row's Play it again says the test waits for the
 	await world.openTv();
 	await holdStage(zed);
 	await openRoom(zed);
-	const again = row(zed, 'sound').getByRole('button', { name: 'Play it again' });
+	const again = row(zed, 'sound').getByRole('button', { name: en.room.check.sound.first });
 	await expect(again).toBeVisible({ timeout: 15_000 });
 	await again.click();
 	await expect(toastSaying(zed, en.room.sound.test.busy)).toBeVisible();

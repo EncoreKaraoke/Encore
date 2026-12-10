@@ -381,4 +381,17 @@ describe("T-02's ticker (R4C-06, #3855)", () => {
 		expect(tvTickerOf({ ...loud, cheers: 0 }, who, 1, { ...last, skipped: true }, titleOf)).toEqual([]);
 		expect(tvTickerOf(null, undefined, 4, { ...last, songId: 'gone' }, titleOf)).toEqual([]);
 	});
+
+	test('#5279: Newest here names the newest who has not sung tonight, and nobody once everyone has', () => {
+		const r = room('theo');
+		const named = (people: RoomSnapshot['people']) =>
+			buildTvSnapshot({ ...r, people }, facts()).ticker.flatMap((f) => (f.key === 'newest' ? [f.by.singerId] : []));
+		const here = r.people.filter((p) => p.here).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+		expect(here.length).toBeGreaterThan(2);
+		// Only the newest has sung: the next newest is named.
+		const sang = (id: string) => (id === here[0]!.singerId ? 1 : 0);
+		const newestSang = r.people.map((p) => ({ ...p, sungTonight: sang(p.singerId) }));
+		expect(named(newestSang)).toEqual([here[1]!.singerId]);
+		expect(named(r.people.map((p) => ({ ...p, sungTonight: 1 })))).toEqual([]);
+	});
 });

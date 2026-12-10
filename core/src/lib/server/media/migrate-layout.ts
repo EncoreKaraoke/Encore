@@ -280,6 +280,8 @@ export function ensureLayout(): void {
 		mkdirSync(dir, { recursive: true });
 		chmodParent(dir);
 	}
+	// The host's drop folder the README names; core only reads it, so its mode is left as made (#5279).
+	mkdirSync(join(mediaRoot(), 'library'), { recursive: true });
 	// Core-only: the authoritative sidecar records. Set explicitly, since the worker shares core's group.
 	mkdirSync(metaDir(), { recursive: true });
 	if (leftAlone(metaDir())) return;

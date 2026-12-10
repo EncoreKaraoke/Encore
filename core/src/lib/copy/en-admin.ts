@@ -888,7 +888,8 @@ export const t = keepDots({
 			empty: {
 				title: 'No workers connected',
 				line: 'Start one:',
-				cmd: 'docker compose up -d worker',
+				// #5279: the Quickstart's own command, which runs from the repo root (compose's file is in docker/).
+				cmd: './dev.sh compose --stems up -d',
 				note: (url: string, tail: string) => [
 					'On another computer, also set ',
 					`ENCORE_CORE_URL=${url}`,
@@ -1000,8 +1001,7 @@ export const t = keepDots({
 				}
 			},
 			join: {
-				title: 'How guests join',
-				noRoom: 'No room is open yet.'
+				title: 'How guests join'
 			},
 			newCode: {
 				group: 'Room code',
