@@ -90,12 +90,25 @@ class _Child:
         if token is not None:
             token._started()
         try:
-            stdin.write(json.dumps({"argv": list(argv)}) + "\n")
-            stdin.flush()
+            try:
+                stdin.write(json.dumps({"argv": list(argv)}) + "\n")
+                stdin.flush()
+            except OSError as gone:
+                # Died since its `poll()`: a dead child, classed as one, not a `BrokenPipeError` (#3918).
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    self.proc.wait(timeout=cli._GROUP_GONE_SEC)
+                raise proc.failure(argv, self.proc.returncode or -1, str(gone), tool="demucs") from gone
             drain.start()
-            drain.reader.join()
+            # As `cli.run`: once killed, the read waits out the group's grace and no longer, so a descendant
+            # that left the group with stdout open cannot hold the song, and its slot, for good.
+            while drain.reader.is_alive() and not drain.why:
+                drain.reader.join(proc._WATCH_SEC)
+            drain.reader.join(cli._GROUP_GONE_SEC)
         finally:
             drain.stop()
+            if drain.why:
+                # As `cli.run`: the slot outlasts the killed group's pool workers, not just the child.
+                proc._await_group_gone(self.proc.pid)
             if token is not None:
                 token._ended()
         drain.raise_if_stopped(argv)
