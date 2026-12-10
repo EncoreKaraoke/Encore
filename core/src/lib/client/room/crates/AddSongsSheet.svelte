@@ -91,6 +91,16 @@
 	let adding = $state(false);
 	const toggle = (s: Song) => (ticked = toggled(ticked, s.id));
 
+	// Closed (×, Esc or Back) while an add is on its way: its answer must not close it again, which would go Back from
+	// C-13 to C-12 (#5125).
+	let closed = false;
+	$effect(() => () => (closed = true));
+	function close(): void {
+		if (closed) return;
+		closed = true;
+		onclose();
+	}
+
 	async function add(): Promise<void> {
 		if (adding || offline || ticked.length === 0) return;
 		adding = true;
@@ -100,13 +110,13 @@
 		if (!r.ok) {
 			// The ticks stay for another go (AR-22); locked or gone closes the sheet for the page to explain.
 			if (r.code === 'failed') return toast.fail(t.state.couldntSave);
-			onclose();
+			close();
 			return onfail?.(r.code);
 		}
 		const token = r.undo;
 		const crateId = crate.id;
 		onadded?.(ids);
-		onclose();
+		close();
 		toast.undo(a.added(ids.length, crate.name), {
 			kind: 'local',
 			run: () =>
@@ -125,7 +135,7 @@
 	}
 </script>
 
-<ResponsiveSheet open={true} title={a.title(crate.name)} size="tall" data-screen="C-14" onclose={onclose}>
+<ResponsiveSheet open={true} title={a.title(crate.name)} size="tall" data-screen="C-14" onclose={close}>
 	<div class="body">
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div data-region="crate-search" onkeydown={onkeydown}>
@@ -165,6 +175,9 @@
 					<p class="none">{a.none}</p>
 				{/if}
 				{#if typing && onlineFailed && !searchFailed}<p class="none" role="status">{t.search.onlineError}</p>{/if}
+				{#if typing && offline && q.trim().length >= ONLINE_MIN}<p class="none" role="status" data-online-offline>
+						{t.search.onlineOffline}
+					</p>{/if}
 			</Loading>
 		</div>
 	</div>

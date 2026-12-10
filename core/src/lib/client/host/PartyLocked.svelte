@@ -16,7 +16,7 @@
 	import { lockViewOf } from './lock';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { lockedSheet, openLocked } from './locked.svelte';
+	import { holdLockClock, lockClock, lockedSheet, openLocked } from './locked.svelte';
 
 	// D-32 `?state=locked-skip|host-quiet`: a fixture build opens Skip's sheet on load, for C-24's parity pairs.
 	let asked = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
@@ -35,14 +35,13 @@
 
 	// The quiet host's minutes, re-read every 15 s while the sheet shows (C-24 §7), on core's clock: `opensAt` is core's,
 	// so a phone whose own clock is off reads the Now card's number here too (#3903).
-	let nowMs = $state(party.serverNow());
+	// The clock is the page plate's too (`lockClock`).
 	$effect(() => {
-		if (!control) return;
-		nowMs = party.serverNow();
-		const id = setInterval(() => (nowMs = party.serverNow()), 15_000);
-		return () => clearInterval(id);
+		if (control) return holdLockClock(() => party.serverNow());
 	});
-	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), nowMs));
+	const lock = $derived(
+		lockViewOf(party.room?.host ?? null, (id) => party.personView(id), lockClock.now || party.serverNow())
+	);
 	// The last control stays rendered while the sheet closes, so it can hand focus back to its opener (C-SHT-02).
 	let last = $state<RoomControl | null>(null);
 	$effect(() => {

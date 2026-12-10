@@ -128,7 +128,7 @@ test('C-22-AT-08: offline, Take host is disabled and its description is the reco
 	await openC22(page, { state: 'offline' });
 	const take = sheet(page).getByRole('button', { name: k.yes });
 	await expect(take).toBeDisabled();
-	await expect(take).toHaveAccessibleDescription(en.state.offlineLine);
+	await expect(take).toHaveAccessibleDescription(en.state.conn.chip);
 });
 
 test('C-22-AT-06: losing to someone else re-renders the sheet as their view, with no toast', async ({ page }) => {

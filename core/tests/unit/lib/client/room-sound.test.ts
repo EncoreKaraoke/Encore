@@ -15,6 +15,10 @@ test('C-03 §3: one block; Playing and Ask only after a test from this page', ()
 	const here = { tested: true, lastHeard: null };
 	expect(testBlock({ state: 'checking' }, here)).toBe('playing');
 	expect(testBlock({ state: 'needs-you' }, here)).toBe('ask');
+	// #5126: the server goes asked → Needs you at once, so the page holds Playing while its chime sounds.
+	expect(testBlock({ state: 'needs-you' }, { ...here, playing: true })).toBe('playing');
+	expect(testBlock({ state: 'ready' }, { ...here, playing: true })).toBe('works');
+	expect(testBlock({ state: 'needs-you' }, { ...fresh, playing: true })).toBe('unchecked');
 	// No sound, until the check moves (another phone says Yes, or the output changes it back to not-ready).
 	expect(testBlock({ state: 'not-ready' }, { tested: false, lastHeard: false })).toBe('no');
 	expect(testBlock({ state: 'ready' }, { tested: false, lastHeard: false })).toBe('works');
@@ -26,7 +30,7 @@ test('C-03 §3: one block; Playing and Ask only after a test from this page', ()
 test('C-03 §5, §11: Play waits offline, locked, with the TV down or unpaired, and mid-song', () => {
 	const base = { offline: false, locked: false, tv: 'ok' as const, tvLine: undefined, now: null };
 	expect(playBlocked(base)).toBeUndefined();
-	expect(playBlocked({ ...base, offline: true, locked: true })).toBe(t.state.conn.wait);
+	expect(playBlocked({ ...base, offline: true, locked: true })).toBe(t.state.conn.chip);
 	expect(playBlocked({ ...base, locked: true })).toBe(t.room.sound.lockedReason);
 	expect(playBlocked({ ...base, tv: 'reconnecting' })).toBe(t.room.check.tv.down);
 	expect(playBlocked({ ...base, tv: 'none', tvLine: 'No TV yet.' })).toBe('No TV yet.');

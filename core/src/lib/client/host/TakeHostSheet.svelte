@@ -133,7 +133,7 @@
 					loading={pending}
 					loadingLabel={k.yes}
 					disabled={offline}
-					disabledReason={offline ? t.state.offlineLine : undefined}
+					disabledReason={offline ? t.state.conn.chip : undefined}
 					onclick={onTake}
 					data-take
 				>

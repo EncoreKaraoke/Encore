@@ -152,14 +152,14 @@ test('C-25-AT-10: focus on the title; Tab goes ×, Accept, No thanks; Esc closes
 	await expect(opener).toBeFocused();
 });
 
-test('C-25-AT-11: offline, both answers are disabled and Accept says why; reduced motion runs nothing', async ({
-	page
-}) => {
+test('C-25-AT-11: offline, both answers are disabled and say why; reduced motion runs nothing', async ({ page }) => {
 	await openC25(page, { state: 'offline' });
 	const accept = sheet(page).getByRole('button', { name: k.accept });
 	await expect(accept).toBeDisabled();
-	await expect(accept).toHaveAccessibleDescription(en.state.offlineLine);
-	await expect(sheet(page).getByRole('button', { name: k.noThanks })).toBeDisabled();
+	await expect(accept).toHaveAccessibleDescription(en.state.conn.chip);
+	const no = sheet(page).getByRole('button', { name: k.noThanks });
+	await expect(no).toBeDisabled();
+	await expect(no).toHaveAccessibleDescription(en.state.conn.chip);
 	await openC25(page, { state: 'invite', reduceMotion: true });
 	const long = await page.evaluate(
 		() =>

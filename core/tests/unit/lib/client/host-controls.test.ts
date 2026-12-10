@@ -56,12 +56,14 @@ test('C-23 §7: PUT …/locks sends { locks, all } and answers the host; a refus
 	expect(putLocks(['line'], false, refused.send)).rejects.toMatchObject({ code: 'forbidden' });
 });
 
-test('C-23 §7: hand over posts { to }; cancel deletes that invite; a failure is null or false', async () => {
+test('C-23 §7: hand over posts { to }; cancel deletes that invite; a failure is null or false, one gone "gone"', async () => {
 	const invite = { id: 'i 1', to: { singerId: 'priya' }, expiresAt: '2026-12-05T22:40:00.000Z' };
 	const sent = fake({ ok: true, data: { invite } });
 	expect(await handOver('priya', sent.send)).toEqual(invite);
 	expect(sent.seen).toEqual([['/api/room/host/handover', { to: 'priya' }]]);
-	expect(await handOver('priya', fake({ ok: false, code: 'not_found', retryable: false }).send)).toBeNull();
+	expect(await handOver('priya', fake({ ok: false, code: 'not_found', retryable: false }).send)).toBe('gone');
+	expect(await handOver('priya', fake({ ok: false, code: 'stale', retryable: false }).send)).toBe('gone');
+	expect(await handOver('priya', fake({ ok: false, code: 'internal', retryable: true }).send)).toBeNull();
 	const del = fake({ ok: true, data: {} });
 	expect(await cancelInvite('i 1', del.send)).toBe(true);
 	expect(del.seen).toEqual([['/api/room/host/handover/i%201', undefined]]);

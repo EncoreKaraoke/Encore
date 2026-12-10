@@ -100,6 +100,8 @@ test('H-03 §3: a hard blocker shows only the reason; soft problems offer Start 
 		toView(c, ctx({ hiddenMine: (id) => id === 'make' }))
 	);
 	expect(toFix(hidden).map((v) => v.id)).toEqual(['test']);
+	// #5127: a check still checking isn't to fix yet, the same as the Now bar's count.
+	expect(nextStep(view({ make: { state: 'checking' } }))).toEqual({ kind: 'ready' });
 });
 
 test('H-04 §4: Skip for tonight is never a hard check; a box check takes the host or an admin; others anyone', () => {

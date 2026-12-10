@@ -26,7 +26,8 @@
 
 	// undefined while on the way, null when it failed.
 	let list = $state<CrateSummary[] | null | undefined>(undefined);
-	let starters = $state<string[]>([]);
+	// The fallback names until GET /suggestions answers, so the starters card never shows with no chips.
+	let starters = $state<string[]>(starterNames(null));
 	let creating = $state<string | null>(null);
 
 	// Loads can overlap (a `cratesRev` bump under Try again, or two bumps close together): only the newest one's answer
@@ -131,7 +132,7 @@
 		{#if list}
 			<div data-region="room-actions">
 				<Button
-					variant="secondary"
+					variant="quiet"
 					size="action"
 					block
 					disabled={creating !== null}

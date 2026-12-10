@@ -49,7 +49,8 @@
 	const me = $derived(nameOf(meId ?? ''));
 	const hostName = $derived(nameOf(host?.by.singerId ?? ''));
 	const invite = $derived(view === 'you' ? (host?.invite ?? null) : null);
-	const offlineReason = $derived(offline ? t.state.offlineLine : undefined);
+	// Nothing here is queued, so the short line (#5127).
+	const offlineReason = $derived(offline ? t.state.conn.chip : undefined);
 	const fail = () => toast.fail(t.state.couldntSave);
 
 	// The switches: each tap sends the whole state built on the last one sent, so quick taps on two rows both count
@@ -75,7 +76,8 @@
 		try {
 			const saved = await putLocks(next, host.all);
 			if (mine === seq) sent = saved.locks;
-			const label = t.host.control[c].label;
+			// The row's own name ("Editing the line"), not the control's ("The line"), so it reads as the row did.
+			const label = k.lockLabel(c) ?? t.host.control[c].label;
 			announce = on ? k.announceLocked(label) : k.announceUnlocked(label);
 		} catch (e) {
 			if (mine === seq) sent = null;
@@ -112,14 +114,23 @@
 		picking = true;
 		const sentTo = await handOver(id);
 		picking = false;
+		if (sentTo === 'gone') {
+			toast.info(t.toast.host.expired(nameOf(id)));
+			return closeOverlay();
+		}
 		if (!sentTo) return fail();
 		toast.info(t.toast.host.inviteSent(nameOf(id)));
 		closeOverlay();
 	}
+	// One DELETE per invite: a second tap's 410 would say Couldn't save after the cancelled toast.
+	let cancelling = false;
 	async function cancel(): Promise<void> {
-		if (!invite) return;
+		if (!invite || cancelling) return;
 		const name = nameOf(invite.to.singerId);
-		if (await cancelInvite(invite.id)) toast.info(t.toast.host.inviteCancelled(name));
+		cancelling = true;
+		const ok = await cancelInvite(invite.id);
+		cancelling = false;
+		if (ok) toast.info(t.toast.host.inviteCancelled(name));
 		else fail();
 	}
 
@@ -202,9 +213,9 @@
 							openSheet('', HAND_OVER_SHEET);
 						}
 					}}
-					disabled={!!invite}
+					disabled={!!invite || !candidates.length}
 					describedBy={invite ? 'host-pending' : undefined}
-					disabledReason={offlineReason}
+					disabledReason={offlineReason ?? (candidates.length ? undefined : k.handNobody)}
 				/>
 				<SettingsRow
 					label={k.stopLabel}

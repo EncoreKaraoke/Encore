@@ -10,3 +10,18 @@ export function openLocked(control: RoomControl): void {
 	lockedSheet.control = control;
 	lockedSheet.told = true;
 }
+
+/** C-24 §7: one 15 s clock for a quiet host's minutes, so the page plate and the sheet never disagree. */
+export const LOCK_TICK_MS = 15_000;
+export const lockClock = $state({ now: 0 });
+let holders = 0;
+let timer: ReturnType<typeof setInterval> | undefined;
+
+/** From an `$effect` while a countdown shows: re-reads `read` (core's clock) now and every tick until released. */
+export function holdLockClock(read: () => number): () => void {
+	lockClock.now = read();
+	if (holders++ === 0) timer = setInterval(() => (lockClock.now = read()), LOCK_TICK_MS);
+	return () => {
+		if (--holders === 0) clearInterval(timer);
+	};
+}

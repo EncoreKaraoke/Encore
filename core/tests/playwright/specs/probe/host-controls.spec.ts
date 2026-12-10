@@ -23,6 +23,8 @@ async function hostAt(page: Page): Promise<void> {
 test.describe('previewed', () => {
 	test('C-23-AT-01: the host at 320 sees the status plate and Hand over host without scrolling', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
+		// Someone to hand it to: alone, Hand over host is disabled (#5127).
+		await world.openPhone('Priya');
 		await sam.setViewportSize({ width: 320, height: 568 });
 		await hostAt(sam);
 		await expect(sam.locator('[data-region="host-status"]')).toBeInViewport();
@@ -271,15 +273,16 @@ test.describe('previewed', () => {
 		await sam.context().setOffline(true);
 		await expect(sw(sam, LOCKS[0]!)).toBeDisabled({ timeout: 15_000 });
 		for (const name of [/^Lock everything/, ...LOCKS]) await expect(sw(sam, name)).toBeDisabled();
-		await expect(sam.locator('[data-region="host-locks"]')).toContainText(
-			"Reconnecting… Changes wait until you're back."
-		);
+		// Nothing here is queued, so the reason is the connection alone (#5127).
+		await expect(sam.locator('[data-region="host-locks"]')).toContainText('Reconnecting…');
+		await expect(sam.locator('[data-region="host-locks"]')).not.toContainText('Changes wait');
 		await sam.context().setOffline(false);
 		await expect(sw(sam, LOCKS[0]!)).toBeEnabled({ timeout: 20_000 });
 	});
 
 	test('C-23-AT-11: under reduced motion, opening Hand over host runs no animation over 1 ms', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
+		await world.openPhone('Priya');
 		await sam.emulateMedia({ reducedMotion: 'reduce' });
 		await hostAt(sam);
 		await sam.getByRole('link', { name: /^Hand over host/ }).click();

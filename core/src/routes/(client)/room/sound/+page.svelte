@@ -22,7 +22,16 @@
 	import CheckIcon from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
-	import { LEVEL, answerSpent, guideOf, playBlocked, testBlock, whereOf, type GuideStep } from '$lib/client/room/sound';
+	import {
+		LEVEL,
+		PLAYING_MS,
+		answerSpent,
+		guideOf,
+		playBlocked,
+		testBlock,
+		whereOf,
+		type GuideStep
+	} from '$lib/client/room/sound';
 
 	const k = t.room.sound;
 	const p = t.room.check;
@@ -35,7 +44,10 @@
 	let tested = $state(false);
 	let lastHeard = $state<boolean | null>(null);
 	let sending = $state(false);
-	const block = $derived(testBlock(sound, { tested, lastHeard }));
+	let playing = $state(false);
+	let playTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => clearTimeout(playTimer));
+	const block = $derived(testBlock(sound, { tested, lastHeard, playing }));
 	// Once the check is Ready, the output changes or another phone tests, this page's answer is spent (#4936).
 	let heardOn: string | undefined;
 	let prevState: string | undefined;
@@ -91,6 +103,9 @@
 		if (!res.ok) return void toast.fail(res.code === 'cooldown' ? k.test.busy : t.state.couldntSave);
 		tested = true;
 		lastHeard = null;
+		playing = true;
+		clearTimeout(playTimer);
+		playTimer = setTimeout(() => (playing = false), PLAYING_MS);
 	}
 
 	async function answer(heard: boolean): Promise<void> {
@@ -131,7 +146,7 @@
 	>
 {/snippet}
 
-<RoomShell title={t.room.areas.sound} back="/room" control="settings" screen="C-03">
+<RoomShell title={t.room.areas.sound} back="/room" control="settings" lockWhat={t.room.areas.sound} screen="C-03">
 	{#if !room || !settings}
 		<div class="skel" aria-hidden="true">
 			<Skeleton variant="cover" />

@@ -155,6 +155,8 @@ test.describe('previewed', () => {
 		const locked = sam.locator('[data-region="locked"]');
 		await list(sam).getByRole('button').first().click();
 		await expect(locked).toContainText('Screens is locked');
+		// C-24's shared sheet (#5120), with its Ask.
+		await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible();
 		await locked.getByRole('button', { name: 'Close' }).click();
 		await sam.getByRole('button', { name: 'Add a screen' }).click();
 		await expect(locked).toBeVisible();
@@ -174,6 +176,46 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(true);
 		await expect(alex.getByRole('button', { name: 'Add a screen' })).toBeDisabled();
 		await alex.context().setOffline(false);
+	});
+
+	test('C-08-AT-08 (#5164 review): a lock landing with a screen sheet up goes to C-24 over /room/screens once, also after C-24 has opened before', async ({
+		browser,
+		world
+	}) => {
+		await openScreen(browser, world, true);
+		const alex = await world.openPhone('Alex');
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		const lock = async (locks: string[]) =>
+			expect((await alex.request.put('/api/room/host/locks', { data: { locks, all: false } })).ok()).toBe(true);
+		await lock(['screens']);
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/room/screens');
+		const locked = sam.locator('[data-region="locked"]');
+		// C-24 once first, so its sheet is already loaded when the lock lands: without this step the bug doesn't show.
+		await list(sam).getByRole('button').first().click();
+		await expect(locked).toContainText('Screens is locked');
+		await locked.getByRole('button', { name: 'Close' }).click();
+		await expect(locked).toBeHidden();
+
+		await lock([]);
+		await expect(list(sam).getByRole('link')).toHaveCount(1, { timeout: 15_000 });
+		await list(sam).getByRole('link').first().click();
+		await expect(sheet(sam)).toBeVisible();
+		await expect(sam).toHaveURL(/\/room\/screens\/[^/]+$/);
+		await sam.evaluate(() => {
+			const w = window as unknown as { __pops: number };
+			w.__pops = 0;
+			addEventListener('popstate', () => w.__pops++);
+		});
+		await lock(['screens']);
+		await expect(locked).toContainText('Screens is locked');
+		await expect(sam).toHaveURL(/\/room\/screens$/);
+		await expect(sheet(sam)).toHaveCount(0);
+		// Settled: one pop for the sheet's entry, not a Back/Forward loop.
+		await sam.waitForTimeout(1_500);
+		await expect(sam).toHaveURL(/\/room\/screens$/);
+		expect(await sam.evaluate(() => (window as unknown as { __pops: number }).__pops)).toBe(1);
+		await expect(locked).toBeVisible();
 	});
 
 	test('C-08-AT-01: at 320 with 130 % text, Add a screen is in view without scrolling', async ({ browser, world }) => {
