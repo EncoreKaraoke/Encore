@@ -34,8 +34,9 @@
 
 	const s = t.turn.sound;
 	const LEVEL = { off: 0, low: 0.5, full: 1 } as const;
-	const keyWhy = $derived(offline ? t.state.conn.wait : !canKey ? s.keyOff : undefined);
-	const guideWhy = $derived(offline ? t.state.conn.wait : !hasGuide ? s.guideOff : undefined);
+	// S-01 §6 (#5130): offline is the controls' `offline` (aria-disabled, a tap toasts), with no line beside them.
+	const keyWhy = $derived(!canKey ? s.keyOff : undefined);
+	const guideWhy = $derived(!hasGuide ? s.guideOff : undefined);
 	const keyId = $props.id();
 	const guideId = `${keyId}-guide`;
 </script>
@@ -54,7 +55,15 @@
 		  voice's sentence is its (i) popover (R5-36, P1). -->
 		<section class="block">
 			<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
-			<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={!!keyWhy} disabledReason={keyWhy} />
+			<KeyStepper
+				value={keyShift}
+				min={-4}
+				max={4}
+				onchange={onkey}
+				disabled={!!keyWhy}
+				disabledReason={keyWhy}
+				offline={offline && !keyWhy}
+			/>
 		</section>
 		<section class="block">
 			<h3 class="lab">
@@ -70,6 +79,7 @@
 				onchange={(g) => onguide(LEVEL[g])}
 				disabled={!!guideWhy}
 				disabledReason={guideWhy}
+				offline={offline && !guideWhy}
 				aria-labelledby={guideId}
 			/>
 		</section>

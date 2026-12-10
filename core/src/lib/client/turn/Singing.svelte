@@ -40,12 +40,15 @@
 		cheers: PhoneCheers;
 		onend: () => void;
 		onrestart: () => void;
+		/** S-01 §6 (#5130): Restart doesn't queue, so offline it is aria-disabled and a tap toasts. */
+		offline: boolean;
 		/** With the line on the card, if any: the report says where it went wrong (#3632). */
 		onreport: (line: string | null) => void;
 		/** G-26: opens the Sound sheet (key and guide). */
 		onsound: () => void;
 	}
-	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, onreport, onsound }: Props = $props();
+	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, offline, onreport, onsound }: Props =
+		$props();
 
 	/** Under reduced motion the fill steps at each read of the clock: four a second, the coalesced store's rate (AR-16). */
 	const REDUCED_READ_MS = 250;
@@ -141,6 +144,7 @@
 						><Button
 							variant="secondary"
 							size="mini"
+							offline={offline}
 							onclick={() => {
 								void ask(false);
 								onrestart();
@@ -158,7 +162,7 @@
 					><Guide aria-hidden="true" />{t.turn.singing.keyGuide}</Button
 				>
 				<span bind:this={restartBtn}
-					><Button variant="quiet" size="mini" onclick={() => void ask(true)}
+					><Button variant="quiet" size="mini" offline={offline} onclick={() => void ask(true)}
 						><Restart aria-hidden="true" />{t.room.playback.restart}</Button
 					></span
 				>

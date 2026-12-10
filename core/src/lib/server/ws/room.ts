@@ -40,7 +40,9 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 	'line.remove',
 	'line.play-next',
 	'line.move-mine',
-	'line.swap'
+	'line.swap',
+	// #5131: Wait a turn on a waiting turn. In its intro it is Move us later, whose token is `introLaterToken`.
+	'line.let-others-first'
 ]);
 import { createPlayback } from '../realtime/playback-cmd';
 import { isResumed, reconcileOnReady, resumeWait } from '../realtime/player';
@@ -272,7 +274,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			});
 		reconcileOnReady(deps);
 		refreshMembership();
-		const undoable = UNDOABLE.has(op.op) && result.moved !== false && 'turnId' in op;
+		const undoable = UNDOABLE.has(op.op) && result.moved !== false && !result.letThrough && 'turnId' in op;
 		// A step-out's one token is keyed on the first turn it took out (D-37).
 		const firstOut =
 			op.op === 'line.step-out' ? was.entries.find((e) => e.singerId === ws.data.singerId && inLine(e)) : null;

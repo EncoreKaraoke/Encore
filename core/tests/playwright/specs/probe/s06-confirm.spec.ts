@@ -5,6 +5,7 @@
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
+import { expectOfflineTap } from '../../world/toast';
 
 const YOU = '[data-screen="G-29"]';
 const length = (page: Page) => page.evaluate(() => history.length);
@@ -66,8 +67,12 @@ test('S-06-AT-01: at 320 the confirm and Cancel are in view; offline, the confir
 		await expect(sheet.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 
 	await page.context().setOffline(true);
-	await expect(sheet.getByRole('button', { name: en.confirm.leave.yes })).toBeDisabled();
-	await expect(sheet.getByText(en.state.conn.wait)).toBeVisible();
+	// S-01 §6 (#5130): aria-disabled and focusable, a tap toasts why, and no reason line (the banner says it).
+	await expect(sheet.getByRole('button', { name: en.confirm.leave.yes })).toHaveAttribute('aria-disabled', 'true', {
+		timeout: 10_000
+	});
+	await expectOfflineTap(page, sheet.getByRole('button', { name: en.confirm.leave.yes }));
+	await expect(sheet.getByText(en.state.conn.wait)).toHaveCount(0);
 	await page.context().setOffline(false);
 	await expect(sheet.getByRole('button', { name: en.confirm.leave.yes })).toBeEnabled({ timeout: 15_000 });
 });

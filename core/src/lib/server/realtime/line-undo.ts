@@ -16,9 +16,17 @@ export const LINE_UNDO_USE = 'line-undo';
 export const LINE_UNDO_MS = 10 * 60_000;
 
 export type UndoableOp =
-	'line.move' | 'line.remove' | 'line.play-next' | 'line.move-mine' | 'line.swap' | 'line.step-out';
+	| 'line.move'
+	| 'line.remove'
+	| 'line.play-next'
+	| 'line.move-mine'
+	| 'line.swap'
+	| 'line.step-out'
+	| 'line.let-others-first';
 const KIND = {
 	'line.move': 'move',
+	// #5131 (G-22 / G-23 Wait a turn): a waiting turn moved back one; the inverse moves it to where it was.
+	'line.let-others-first': 'move',
 	'line.remove': 'remove',
 	'line.play-next': 'play-next',
 	'line.move-mine': 'move-mine',

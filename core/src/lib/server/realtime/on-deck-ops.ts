@@ -40,7 +40,9 @@ export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): Refusal | null {
 	const role = turnRole(target, deps.actorSingerId);
 	const keyKept = op.op === 'turn.prefs' && op.keyShift === (target.keyShift ?? 0);
 	const partnerGuide = op.op === 'turn.prefs' && turnRight('guide', role) && (keyKept || turnRight('key', role));
-	if (role !== 'singer' && !partnerGuide) return notYours;
+	// #5132: a failed duet's Try again is either singer's; the first op wins (G-25 §5).
+	const partnerRetry = op.op === 'turn.retry' && turnRight('retry', role);
+	if (role !== 'singer' && !partnerGuide && !partnerRetry) return notYours;
 	// A playing song's key is the `key` player command's; a preset on it would never apply.
 	if (!isWaiting(target)) return NOT_WAITING;
 	if (op.op === 'turn.prefs') {

@@ -29,10 +29,11 @@ export function turnRole(
 	return null;
 }
 
-export type TurnRight = 'key' | 'end' | 'ready' | 'start' | 'guide';
+export type TurnRight = 'key' | 'end' | 'ready' | 'start' | 'guide' | 'retry';
 
-/** The D-07 / D-37 table: the partner shares the turn (Start, I'm ready, their own guide) but the key and End song stay
- *  the singer's. shortcut: only `key` and `guide` are wired (turn.prefs); D-37's items wire `end`, `ready` and `start`. */
+/** The D-07 / D-37 table: the partner shares the turn (Start, I'm ready, their own guide, a failed song's Try again or
+ *  Pick another, G-25 §5) but the key and End song stay the singer's. shortcut: only `key`, `guide` and `retry` are
+ *  wired (turn.prefs, turn.retry, a picking turn's line.swap); D-37's items wire `end`, `ready` and `start`. */
 export function turnRight(kind: TurnRight, role: TurnRole): boolean {
 	if (role === 'singer') return true;
 	if (role === 'partner') return kind !== 'key' && kind !== 'end';

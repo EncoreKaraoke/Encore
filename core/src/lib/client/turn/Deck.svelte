@@ -18,6 +18,7 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import KeyStepper from './KeyStepper.svelte';
 	import GuideSwitch from './GuideSwitch.svelte';
+	import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
 	import TurnSong from './TurnSong.svelte';
 	import { guideName } from './turnState';
 	import { GUIDE_LEVEL } from './deck';
@@ -28,6 +29,8 @@
 		me: PersonView;
 		/** A joined duet's other singer. */
 		mate: PersonView | null;
+		/** This phone is the turn's joined partner, not its singer: the key and Wait a turn are the singer's (D-07). */
+		partner: boolean;
 		song: SongView;
 		when: string;
 		keyShift: number;
@@ -52,6 +55,7 @@
 		turnId,
 		me,
 		mate,
+		partner,
 		song,
 		when,
 		keyShift,
@@ -72,15 +76,18 @@
 	}: Props = $props();
 
 	const guideId = $props.id();
-	// AR-23: offline every control waits. The footer's main button says why (its disabledReason); every other control
-	// points at that sentence, read once it's drawn, so it is said once (the #2740 review, as G-15).
-	const why = $derived(offline ? t.state.conn.wait : undefined);
+	// AR-23 and S-01 §6: offline every control waits, aria-disabled and focusable, and a tap toasts; the banner says
+	// why, so no reason line.
+	const gated = (fn: () => void) => () => (offline ? tapOfflineSoon() : fn());
+	// #5136: the footer's main button is swapped for another (I'm ready, I'm not ready, Sing it solo); focus follows it
+	// rather than dropping to the page.
 	let actBtn = $state<HTMLElement | null>(null);
-	let off = $state<string | undefined>();
-	$effect(() => {
-		const away = offline;
-		void actBtn;
-		void tick().then(() => (off = away ? (actBtn?.getAttribute('aria-describedby') ?? undefined) : undefined));
+	$effect.pre(() => {
+		void open;
+		void ready;
+		// Before the swap: was the button going away the focused one?
+		const had = !!actBtn && document.activeElement === actBtn;
+		if (had) void tick().then(() => actBtn?.focus());
 	});
 
 	// §9: "You're next" flickers on once per turn per phone (sessionStorage), never under reduced motion.
@@ -130,7 +137,7 @@
 						<p><b>{t.turn.deck.prepTitle}</b></p>
 						<!-- #4656: Wait a turn is the actions' own link below, so the plate offers only another song. -->
 						<div class="textrow">
-							<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onswap}
+							<button class="lnk" type="button" aria-disabled={offline || undefined} onclick={gated(onswap)}
 								>{t.turn.deck.prepSingOther}</button
 							>
 						</div>
@@ -139,19 +146,20 @@
 			{/if}
 
 			<div class="ctls">
-				<div class="ctl">
-					<!-- The prototype's control labels: key-up for Key, the guide wave for Guide voice. -->
-					<p class="ctlab"><KeyUp aria-hidden="true" />{t.turn.sound.key}</p>
-					<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={offline} aria-describedby={off} />
-				</div>
+				{#if !partner}
+					<div class="ctl">
+						<!-- The prototype's control labels: key-up for Key, the guide wave for Guide voice. -->
+						<p class="ctlab"><KeyUp aria-hidden="true" />{t.turn.sound.key}</p>
+						<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} offline={offline} />
+					</div>
+				{/if}
 				<div class="ctl">
 					<p class="ctlab" id={guideId}><Guide aria-hidden="true" />{t.turn.sound.guide}</p>
 					<GuideSwitch
 						value={guideName(guideLevel)}
 						onchange={(g) => onguide(GUIDE_LEVEL[g])}
-						disabled={offline}
+						offline={offline}
 						aria-labelledby={guideId}
-						aria-describedby={off}
 					/>
 				</div>
 			</div>
@@ -168,24 +176,12 @@
 
 			<div class="go" data-region="turn-actions">
 				{#if open}
-					<Button
-						variant="primary"
-						size="action"
-						block
-						disabled={offline}
-						disabledReason={why}
-						bind:ref={actBtn}
-						onclick={onsolo}><Mic aria-hidden="true" />{t.turn.singSolo}</Button
+					<Button variant="primary" size="action" block offline={offline} bind:ref={actBtn} onclick={onsolo}
+						><Mic aria-hidden="true" />{t.turn.singSolo}</Button
 					>
 				{:else if ready}
-					<Button
-						variant="quiet"
-						size="action"
-						block
-						disabled={offline}
-						disabledReason={why}
-						bind:ref={actBtn}
-						onclick={() => onready(false)}>{t.turn.notReady}</Button
+					<Button variant="quiet" size="action" block offline={offline} bind:ref={actBtn} onclick={() => onready(false)}
+						>{t.turn.notReady}</Button
 					>
 				{:else}
 					<Button
@@ -193,17 +189,18 @@
 						size="action"
 						block
 						loading={readyPending}
-						disabled={offline}
-						disabledReason={why}
+						offline={offline}
 						bind:ref={actBtn}
 						onclick={() => onready(true)}><Check aria-hidden="true" />{t.turn.imReady}</Button
 					>
 				{/if}
 				<div class="textrow">
-					<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onlater}
-						>{t.turn.letOthers}</button
-					>
-					<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onleave}
+					{#if !partner}
+						<button class="lnk" type="button" aria-disabled={offline || undefined} onclick={gated(onlater)}
+							>{t.turn.letOthers}</button
+						>
+					{/if}
+					<button class="lnk" type="button" aria-disabled={offline || undefined} onclick={gated(onleave)}
 						>{t.turn.leave}</button
 					>
 				</div>
@@ -416,7 +413,7 @@
 		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
-	.lnk:disabled {
+	.lnk[aria-disabled='true'] {
 		color: var(--enc-color-text-dim);
 		cursor: not-allowed;
 	}

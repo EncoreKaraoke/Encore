@@ -4,6 +4,7 @@
 	import Minus from '$lib/components/enc/icons/Minus.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { t } from '$lib/copy';
+	import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
 
 	interface Props {
 		/** Semitones from the record's key, 0 = as recorded. */
@@ -12,6 +13,8 @@
 		max: number;
 		onchange: (v: number) => void;
 		disabled?: boolean;
+		/** S-01 §6: dimmed by the connection, so − and + stay focusable (aria-disabled) and a tap toasts. */
+		offline?: boolean;
 		/** C-BTN-02: required with `disabled`; shown below and linked by aria-describedby. */
 		disabledReason?: string;
 		/** A reason the screen shows once for several controls (its id), instead of `disabledReason`. */
@@ -23,6 +26,7 @@
 		max,
 		onchange,
 		disabled = false,
+		offline = false,
 		disabledReason,
 		'aria-describedby': describedby
 	}: Props = $props();
@@ -32,9 +36,9 @@
 	const names = t.turn.key.name;
 	const middle = Math.floor(names.length / 2);
 	const name = $derived(names[Math.max(0, Math.min(names.length - 1, middle + value))]);
-	const step = (d: number) => onchange(Math.max(min, Math.min(max, value + d)));
+	const step = (d: number) => (offline ? tapOfflineSoon() : onchange(Math.max(min, Math.min(max, value + d))));
 	const btn =
-		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-[0] text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed [&_svg]:size-icon-sm';
+		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-[0] text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed aria-disabled:cursor-not-allowed aria-disabled:bg-transparent aria-disabled:text-text-dim aria-disabled:border-dashed aria-disabled:active:scale-100 [&_svg]:size-icon-sm';
 </script>
 
 <div class="stepper grid gap-2xs">
@@ -49,6 +53,7 @@
 			class={btn}
 			aria-label={t.turn.key.down}
 			disabled={disabled || value <= min}
+			aria-disabled={offline || undefined}
 			onclick={() => step(-1)}
 		>
 			<Minus />
@@ -70,6 +75,7 @@
 			class={btn}
 			aria-label={t.turn.key.up}
 			disabled={disabled || value >= max}
+			aria-disabled={offline || undefined}
 			onclick={() => step(1)}
 		>
 			<Plus />

@@ -181,8 +181,10 @@ test('Flow 05 · phone offline → the TV still shows Sam is next; back before t
 		await expectScreen(page, 'G-23');
 		await page.context().setOffline(true);
 		try {
-			await expect(deck.getByText("Changes wait until you're back.")).toBeVisible({ timeout: 10_000 });
-			await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeDisabled(QUICK);
+			// S-01 §6 (#5130): aria-disabled, the banner saying why.
+			await expect(deck.getByRole('button', { name: en.turn.imReady })).toHaveAttribute('aria-disabled', 'true', {
+				timeout: 10_000
+			});
 			const next = tv.page.locator('[data-screen="T-04"] p.next');
 			await expect(next).toContainText('Sam', QUICK);
 			await expect(next).toContainText('Valerie', QUICK);

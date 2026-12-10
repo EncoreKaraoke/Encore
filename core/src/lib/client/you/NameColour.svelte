@@ -160,8 +160,7 @@
 				block
 				loading={saving}
 				loadingLabel={k.saving}
-				disabled={offline || saving}
-				disabledReason={offline ? t.state.conn.wait : undefined}
+				offline={offline}
 				onmousedown={(e: MouseEvent) => e.preventDefault()}><Check aria-hidden="true" />{k.save}</Button
 			>
 		</div>

@@ -2,7 +2,6 @@
   the plate saying so (the admin hears on A-06, not here: R5-33), then Sing {another of yours} instead, or Pick another song, and Try
   this one again until the turn's one retry is spent. No bloom, no ignition, nothing moves (R4A-13). -->
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import type { PersonView, SongView } from '$lib/party/types';
 	import { Button } from '$lib/components/ui/button';
@@ -46,17 +45,6 @@
 
 	const f = t.turn.fail;
 	const lead = $derived(cause === 'cant' ? f.cantLead : cause === 'held' ? f.heldLead : f.plateLead);
-	const why = $derived(offline ? t.state.conn.wait : undefined);
-
-	// Offline, Try this one again points at the primary's reason, so the sentence is said once (as G-15, G-23).
-	let primary = $state<HTMLElement | null>(null);
-	let off = $state<string | undefined>();
-	$effect(() => {
-		const away = offline && !!next;
-		void primary;
-		void tick().then(() => (off = away ? (primary?.getAttribute('aria-describedby') ?? undefined) : undefined));
-	});
-
 	let heading = $state<HTMLElement | null>(null);
 	$effect(() => heading?.focus({ preventScroll: true }));
 </script>
@@ -89,15 +77,8 @@
 
 		<div class="go" data-region="turn-actions">
 			{#if next}
-				<Button
-					variant="primary"
-					size="action"
-					block
-					loading={pending}
-					disabled={offline}
-					disabledReason={why}
-					bind:ref={primary}
-					onclick={onswap}><Mic aria-hidden="true" />{t.turn.fail.singInstead(next.title)}</Button
+				<Button variant="primary" size="action" block loading={pending} offline={offline} onclick={onswap}
+					><Mic aria-hidden="true" />{t.turn.fail.singInstead(next.title)}</Button
 				>
 			{:else}
 				<!-- Navigation only, so it works offline too (§5). -->
@@ -106,15 +87,9 @@
 				>
 			{/if}
 			{#if canRetry}
-				<!-- With Sing … instead above it, the reason is the primary's; else this one says it. -->
-				<Button
-					variant="quiet"
-					size="action"
-					block
-					disabled={offline}
-					disabledReason={next ? undefined : why}
-					aria-describedby={off}
-					onclick={onretry}><Restart aria-hidden="true" />{cause === 'played' ? f.retry : t.state.tryAgain}</Button
+				<!-- S-01 §6: offline it is aria-disabled and a tap toasts; the banner says why. -->
+				<Button variant="quiet" size="action" block offline={offline} onclick={onretry}
+					><Restart aria-hidden="true" />{cause === 'played' ? f.retry : t.state.tryAgain}</Button
 				>
 			{/if}
 		</div>

@@ -3,7 +3,7 @@
 // nobody behind), 320 × 130 %, keyboard, and reduced motion.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
-import { toastSaying } from '../../world/toast';
+import { expectOfflineTap, toastSaying } from '../../world/toast';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
 const DECK = '[data-turn-screen="deck"]';
@@ -180,20 +180,23 @@ test('G-23 §7 (AR-22): a refused key change shows at once, then rolls back', as
 	});
 });
 
-test('G-23-AT-11: offline, every control is disabled and the reason shows once, linked from each', async ({ room }) => {
+test('G-23-AT-11, #5130: offline, every control waits in the Tab order, a tap toasts why, and no reason line', async ({
+	room
+}) => {
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);
-	const reason = deck.getByText("Changes wait until you're back.");
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
 		await page.context().setOffline(true);
 		try {
-			await expect(reason).toHaveCount(1, { timeout: 10_000 });
-			const id = await reason.getAttribute('id');
+			await expect(deck.getByRole('button', { name: "I'm ready" })).toHaveAttribute('aria-disabled', 'true', {
+				timeout: 10_000
+			});
+			await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
 			for (const name of ["I'm ready", 'Key down', 'Wait a turn', 'Leave the line'])
-				await expect(deck.getByRole('button', { name })).toBeDisabled();
-			for (const name of ["I'm ready", 'Wait a turn', 'Leave the line'])
-				await expect(deck.getByRole('button', { name })).toHaveAttribute('aria-describedby', id!);
-			await expect(deck.getByRole('group', { name: 'Key' })).toHaveAttribute('aria-describedby', id!);
+				await expectOfflineTap(page, deck.getByRole('button', { name }));
+			await expectOfflineTap(page, deck.getByRole('radio', { name: 'Full' }));
+			await expect(deck.getByText("Changes wait until you're back.")).toHaveCount(0);
+			expect(await ops(page)).toEqual([]);
 		} finally {
 			await page.context().setOffline(false);
 		}

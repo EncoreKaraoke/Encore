@@ -6,6 +6,7 @@
 // `play.key` with `stale`: the "+1" at once, its rollback and the 2 s toast on an ack are `turn-sound.test.ts`'s.
 // shortcut: AT-02's quality matrix and AT-04's parity need the wide dialog sizes and the prototype pair.
 import type { Page } from '@playwright/test';
+import { expectOfflineTap } from '../../world/toast';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 
 const SINGING = '[data-turn-screen="singing"]';
@@ -77,7 +78,7 @@ test('G-26-AT-03, AT-05: Key + sends play.key {keyShift: 1}; Back closes the she
 	});
 });
 
-test('G-26-AT-08, AT-09: offline the controls wait and Done closes; the song ending under it closes it for good', async ({
+test('G-26-AT-08, AT-09, #5130: offline the controls wait (a tap toasts, no reason line) and Done closes; the song ending under it closes it for good', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
@@ -85,8 +86,10 @@ test('G-26-AT-08, AT-09: offline the controls wait and Done closes; the song end
 		await page.context().setOffline(true);
 		const sheet = page.locator(SHEET);
 		try {
-			await expect(sheet.getByRole('button', { name: 'Key up' })).toBeDisabled({ timeout: 6_000 });
-			await expect(sheet.getByText("Changes wait until you're back.").first()).toBeVisible();
+			const up = sheet.getByRole('button', { name: 'Key up' });
+			await expect(up).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+			await expectOfflineTap(page, up);
+			await expect(sheet.getByText("Changes wait until you're back.")).toHaveCount(0);
 			await sheet.getByRole('button', { name: 'Done' }).click();
 			await expect(sheet).toHaveCount(0);
 		} finally {

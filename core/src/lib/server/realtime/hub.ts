@@ -25,7 +25,7 @@ import { queueEntries } from '../db/schema';
 import { FAILED_TWICE, entryPrefsRefusal, notYours, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
-import { DUET_INVITE_MS, duetOpRefusal, inviteeRefusal } from './duet-op';
+import { DUET_INVITE_MS, duetOpRefusal, inviteeRefusal, turnRight, turnRole } from './duet-op';
 import { turnMomentRefusal } from './turn-moment-op';
 import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 import { heldOnDeck, stealsHeld } from '../rotation';
@@ -250,8 +250,9 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 	if ((op.op === 'line.move' || op.op === 'line.play-next') && !inLine(target)) return NOT_WAITING;
 	if (op.op === 'line.swap') {
 		// A `picking` turn's swap puts it back in the line, so it is the singer's own pick, like their Try again
-		// (on-deck-ops.ts): nobody else may spend it or push the turn ahead of whoever is On deck (#1047 r2).
-		if (target.status === 'picking' && target.singerId !== deps.actorSingerId) return notYours;
+		// (on-deck-ops.ts): nobody else may spend it or push the turn ahead of whoever is On deck (#1047 r2). A joined
+		// duet partner shares it (#5132, G-25 §5).
+		if (target.status === 'picking' && !turnRight('retry', turnRole(target, deps.actorSingerId))) return notYours;
 		if (!deps.mediaById.has(op.mediaId)) return badRequest(`unknown media: ${op.mediaId}`);
 		// Swapping TO a banned song is refused; away from one, or a Try again of the same song, is not (D-49).
 		const banned = op.mediaId === target.mediaId ? null : assertNotBanned(deps, op.mediaId);

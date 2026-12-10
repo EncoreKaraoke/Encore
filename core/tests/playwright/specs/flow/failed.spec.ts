@@ -3,6 +3,7 @@
 // swap mode, pushed), the yielded turn, 320 × 130 %, keyboard, offline, and no motion.
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
+import { expectOfflineTap } from '../../world/toast';
 
 const FAILED = '[data-turn-screen="failed"]';
 
@@ -106,7 +107,7 @@ test('G-25-AT-07: focus on the h1; Tab → the primary → Try this one again; T
 	});
 });
 
-test('G-25-AT-09: offline, Sing … instead and Try this one again wait, the reason said once; Pick another song works', async ({
+test('G-25-AT-09, #5130: offline, Sing … instead and Try this one again wait and a tap toasts, no reason line; Pick another song works', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
@@ -115,12 +116,11 @@ test('G-25-AT-09: offline, Sing … instead and Try this one again wait, the rea
 	await whileFailed(room, page, 'failed-has-next', async () => {
 		await page.context().setOffline(true);
 		try {
-			await expect(reason).toHaveCount(1, { timeout: 10_000 });
-			const id = await reason.getAttribute('id');
-			await expect(screen.getByRole('button', { name: 'Sing Jolene instead' })).toBeDisabled();
-			const retry = screen.getByRole('button', { name: 'Try this one again' });
-			await expect(retry).toBeDisabled();
-			await expect(retry).toHaveAttribute('aria-describedby', id!);
+			const sing = screen.getByRole('button', { name: 'Sing Jolene instead' });
+			await expect(sing).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+			await expectOfflineTap(page, sing);
+			await expectOfflineTap(page, screen.getByRole('button', { name: 'Try this one again' }));
+			await expect(reason).toHaveCount(0);
 		} finally {
 			await page.context().setOffline(false);
 		}
@@ -129,7 +129,8 @@ test('G-25-AT-09: offline, Sing … instead and Try this one again wait, the rea
 		await page.context().setOffline(true);
 		try {
 			await expect(screen.getByRole('button', { name: 'Pick another song' })).toBeEnabled({ timeout: 10_000 });
-			await expect(reason).toHaveCount(1);
+			await expect(screen.getByRole('button', { name: 'Try this one again' })).toHaveAttribute('aria-disabled', 'true');
+			await expect(reason).toHaveCount(0);
 		} finally {
 			await page.context().setOffline(false);
 		}
