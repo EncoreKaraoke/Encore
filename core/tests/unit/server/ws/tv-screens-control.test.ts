@@ -100,6 +100,19 @@ test('a removed screen is told after the Undo window, naming who, and its socket
 	expect(again.copy.ws.data.shutOut).toBeUndefined();
 });
 
+test('#4875: restoreAll, the night close, lets every screen taken out tonight back in, a shut-out one on its socket', async () => {
+	const { copy } = room();
+	app.screens!.remove('tv-copy', { singerId: 'host-1' });
+	await Bun.sleep(SHUT_OUT_MS * 3);
+	expect(copy.ws.data.shutOut).toEqual({ status: 'removed', by: { singerId: 'host-1' } });
+	expect(app.screens!.screens().find((s) => s.id === 'tv-copy')?.status).toBe('removed');
+	app.screens!.restoreAll!();
+	expect(copy.ws.data.shutOut).toBeUndefined();
+	expect(app.screens!.screens().find((s) => s.id === 'tv-copy')?.status).not.toBe('removed');
+	expect(app.screens!.restore('tv-copy')).toBe('not-removed');
+	expect(copy.closed).toEqual([]);
+});
+
 test('#4535: remove, Undo, remove again: the second removal gets its whole window, not the first one', async () => {
 	const window = 200;
 	const { copy } = room(window);

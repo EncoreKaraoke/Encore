@@ -250,6 +250,8 @@ function closeNight(app: EncoreApp, at: number): void {
 	// Last night's host, its locks and invites, and a removal's Undo end with it, as a leave ends them (#4850).
 	app.rooms.releaseHost(app.activeRoomId);
 	forgetRemovals(app);
+	// A screen taken out tonight (D-41) is let back in for the next party (#4875).
+	app.screens?.restoreAll?.();
 	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.
 	app.refreshMembership?.();
 	rotateRoomCode(app, app.activeRoomId);
