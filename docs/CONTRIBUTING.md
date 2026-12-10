@@ -74,3 +74,16 @@ a large machine the workers run out of memory.
 
 Reviewers check the docs and comment lines on every pull request, and the docs get a sweep once a week for
 anything that has drifted from the code.
+
+## Merging
+
+`main` merges through a GitHub merge queue, squashing each pull request. Add an approved pull request to the queue
+(`gh pr merge N --squash --match-head-commit <sha>`, or the button) instead of merging it yourself. The queue builds
+a temporary commit of `main` plus the entries ahead of it and runs `core-gate` and `worker-gate` on it. The entry
+merges when both pass, and leaves the queue when either fails.
+
+In the queue each workflow runs only the fast jobs behind its gate, picked by the same path filters as a pull
+request but diffed from the group's base commit: `core`, `core-lint`, `css-baseline` and `tv-bundle` in `ci.yml`,
+and `worker` in `ci-worker.yml`. The Playwright jobs (`core-parity`, `core-component`, `core-fuzz`, `core-tv`,
+`tv-perf`), `extras-graduation` and `gate:measured` ran on the pull request's head, and the push to `main` runs
+them again. Queue runs are never cancelled by a pull request's or `main`'s runs, nor by each other.

@@ -523,7 +523,8 @@ jobs when no path they cover changed. Core's checks run as jobs side by side: `c
 typecheck, format, build, deadcode, `gate:measured`), `core-lint`, `core-fuzz` (the flow fuzz and behaviour suites) and
 `core-tv` (the TV's text fit, in 3 shards). The
 `core-gate` and `worker-gate` checks pass when every job behind them passed or was skipped, and they are the
-required checks on `main`, alongside the local gate run above.
+required checks on `main`, alongside the local gate run above. `main` merges through a merge queue, which runs
+both gates on each queued group ([docs/CONTRIBUTING.md](docs/CONTRIBUTING.md#merging)).
 The `tv-bundle` job, also behind `core-gate`, builds core and runs `core/scripts/tv-bundle.mjs`: the `/tv` route's
 gzipped JS and CSS against the TV budgets, and no phone-only module on the TV.
 
