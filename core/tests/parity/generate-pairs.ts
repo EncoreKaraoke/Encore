@@ -558,6 +558,12 @@ function baseRoutes(md: string, tokens: string[]): Reference[] {
 		}));
 }
 
+/** H-07-AT-04's `H-07/sheet` names Jo's row as `t2`, an id neither side gives it (#4819): the prototype numbers rows
+ *  across every moment it builds (data.js `seq`), so at `?at=theo` Jo's is `t5`, and the app's rows are turn ids. */
+const ROW_IDS: Record<string, { proto: string; app: string }> = {
+	'hostrow/t2': { proto: 'hostrow/t5', app: 'turn-jo-dancing-queen' }
+};
+
 export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 	const { map: routes, byScreen } = routeMap(readFileSync(join(root, 'implementation', '01-architecture.md'), 'utf8'));
 	const all = specs(root);
@@ -570,7 +576,8 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 		const refs: Reference[] = own.length ? own : baseRoutes(md, byScreen.get(id) ?? []);
 		for (const { name, ref, app, step } of refs) {
 			const protoQuery = surface === 'client' && BEFORE_JOINING.has(ref.hash) ? '' : ref.query;
-			const proto = `prototypes/app/${surface}/index.html${protoQuery}${ref.hash}`;
+			const rows = ROW_IDS[ref.hash.slice(1)];
+			const proto = `prototypes/app/${surface}/index.html${protoQuery}${rows ? `#${rows.proto}` : ref.hash}`;
 			// A step makes its own pair of a page another row compares as it loads (G-25's failed turn, then the plate).
 			const key = step ? `${proto} ${step}` : proto;
 			// G-26's Wide row is its Open over Singing at 1280 again, the sheet the `key-guide` step opens.
@@ -584,10 +591,11 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			// An entry marked `overCell` wins over the App cell too: the cell names the route, the entry its state.
 			const entry = stateRouteOf(ref);
 			const routed = () => appUrl(surface, ref, routes, id);
-			const url =
+			const cell =
 				app === undefined || surface === 'tv' || entry?.overCell
 					? routed()
 					: ((app && ownApp(surface, app, routed())) ?? (entry && (entry.only ?? [id]).includes(id) ? routed() : null));
+			const url = rows && cell ? cell.replace(/\brow=[^&]*/, `row=${rows.app}`) : cell;
 			pairs.push({
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,
