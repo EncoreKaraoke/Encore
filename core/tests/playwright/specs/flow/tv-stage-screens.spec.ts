@@ -30,8 +30,10 @@ test('T-06: a skip puts its band over the lobby, naming who skipped', async ({ r
 	await expectScreen(tv.page, 'T-02');
 	const band = screenOf(tv.page, 'T-06');
 	await expect(band).toHaveAttribute('data-band', 'skipped');
-	await expect(band).toHaveAttribute('role', 'status');
 	await expect(band).toContainText(`Sam${tvEn.tv.band.skipped('')[1]}`, QUICK);
+	// The band has no role: TvApp's status line, mounted all along, says it (#4756).
+	await expect(band).not.toHaveAttribute('role');
+	await expect(tv.page.locator('[data-region="band-status"]')).toHaveText(tvEn.tv.band.skipped('Sam').join(''), QUICK);
 });
 
 test("T-06: a song that couldn't play puts its band up, naming whose it was", async ({ room }) => {

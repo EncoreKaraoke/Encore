@@ -22,9 +22,10 @@ test('a guest seeks the song on stage, with no host key', async ({ world }) => {
 		await sendPlayerCommand(ana, { cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
-		// Paused, so only the seek can move the playhead: a whole second at least 2 s away from it, in the 60 s song.
+		// Paused, so only the seek can move the playhead: a whole second at least 2 s away from it, inside the demo
+		// track's 8 s (seed.ts), which a seek is capped to (#4664), though the worker's 60 s file plays on past it (#5213).
 		const now = (await serverPlayback(world.baseURL)).state.positionSec;
-		const target = now >= 3 ? 1 : 59;
+		const target = now >= 3 ? 1 : 6;
 		expect(Math.abs(target - now), `a seek target away from ${now} s`).toBeGreaterThanOrEqual(2);
 		await sendPlayerCommand(ana, { cmd: 'seek', positionSec: target });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.positionSec).toBe(target);

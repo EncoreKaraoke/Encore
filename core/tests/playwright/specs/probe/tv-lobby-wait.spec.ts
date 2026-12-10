@@ -104,7 +104,9 @@ async function frames(tv: Page, name: string): Promise<void> {
 }
 
 const T05 = 'main.scene[data-screen="T-05"]';
+// The singer's chip above the hero names who the song is for, so the hero and footer don't (#4830, #4857).
 const hero = (tv: Page) => tv.locator(`${T05} .hero`);
+const chip = (tv: Page) => tv.locator(`${T05} .col > .chip`);
 const foot = (tv: Page) => tv.locator(`${T05} .foot`);
 /** Whether the phone was last told the song's making is overdue. */
 const phoneOverdue = async (phone: Page, songId: string) => (await wireOf(phone, songId))?.overdue ?? false;
@@ -121,7 +123,8 @@ test("T-05 names the singer's song and its wait, then the overdue line the singe
 		const tv = await world.openTv();
 		const song = await sing(maya, world, 'caroline');
 		await expect.poll(async () => (await wireOf(maya, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
-		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
+		await expect(hero(tv)).toHaveText('Getting the song ready', { timeout: 15_000 });
+		await expect(chip(tv)).toContainText('Maya');
 		await expect(foot(tv)).toHaveText('About a minute', { timeout: 15_000 });
 		// On time on both, sampled together.
 		for (let i = 0; i < 8; i++) {
@@ -143,7 +146,7 @@ test("T-05 names the singer's song and its wait, then the overdue line the singe
 		});
 		await expect.poll(() => phoneOverdue(maya, song), { timeout: 120_000 }).toBe(true);
 		await expect(foot(tv)).toHaveText('Taking longer than usual.', { timeout: 15_000 });
-		await expect(hero(tv)).toHaveText("Getting Maya's song ready");
+		await expect(hero(tv)).toHaveText('Getting the song ready');
 		// The footer itself re-centres: T-05's column shrink-wraps and centres it, so a shorter line starts further
 		// right, which the browser counts as a shift of that one line. The old lobby kept the line's box; here only
 		// the line may move, never the hero, song or steps above it.
@@ -167,7 +170,7 @@ test('with no history to base a wait on, T-05 names no wait', async ({ world }) 
 		const song = await sing(maya, world, 'caroline');
 		// Being made, and with no history no wait to name.
 		await expect.poll(async () => (await wireOf(maya, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
-		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
+		await expect(hero(tv)).toHaveText('Getting the song ready', { timeout: 15_000 });
 		// Held a beat: a footer that lands late is still a wait named.
 		await tv.waitForTimeout(1_000);
 		await expect(tv.locator(T05)).not.toContainText('Usually');
@@ -194,7 +197,7 @@ test('with two songs being made, T-05 names the soonest in rotation and who sing
 		const tv = await world.openTv();
 		await sing(maya, world, 'caroline');
 		await sing(ana, world, 'bohemian');
-		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 30_000 });
+		await expect(hero(tv)).toHaveText('Getting the song ready', { timeout: 30_000 });
 		await expect(foot(tv)).toHaveText('If longer, Ana goes first', { timeout: 15_000 });
 		await frames(tv, 'making-two-pending');
 	} finally {
@@ -212,8 +215,8 @@ test('a failed turn at the front shows no wait, while the next song is still bei
 	try {
 		await sing(maya, world, 'caroline');
 		// Nothing else being made: the screen is the stuck turn's way out.
-		await expect(hero(tv)).toHaveText("Maya's song can't be made", { timeout: 60_000 });
-		await expect(foot(tv)).toHaveText('Maya keeps their spot and picks another.');
+		await expect(hero(tv)).toHaveText("This song can't be made", { timeout: 60_000 });
+		await expect(foot(tv)).toHaveText('They keep their spot and pick another.');
 	} finally {
 		await failing.stop();
 	}

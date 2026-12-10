@@ -42,9 +42,10 @@ test('a pause and each seek reach the new TV, and two seeks sent together get a 
 	await readySong(world, phone, 'caroline');
 	await queueReady(phone, 'caroline');
 	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying, { timeout: 30_000 }).toBe(true);
-	// The first seek takes the host session and redials the phone's socket.
-	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: 10 });
-	await expect.poll(() => heard.some((h) => h.now.positionSec === 10)).toBe(true);
+	// The first seek takes the host session and redials the phone's socket. Every seek stays inside the demo track's
+	// 8 s (seed.ts), which a seek is capped to (#4664), though the worker's file plays on past it (#5213).
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: 7 });
+	await expect.poll(() => heard.some((h) => h.now.positionSec === 7)).toBe(true);
 
 	const reaches = async (command: Record<string, unknown>, match: (n: Now) => boolean, what: string) => {
 		const from = frames;
@@ -53,13 +54,13 @@ test('a pause and each seek reach the new TV, and two seeks sent together get a 
 			.poll(() => heard.some((h) => h.frame > from && match(h.now)), { timeout: 5_000, message: what })
 			.toBe(true);
 	};
-	await reaches({ cmd: 'seek', positionSec: 30 }, (n) => n.positionSec === 30, 'the seek to 0:30 never reached the TV');
-	await reaches({ cmd: 'seek', positionSec: 20 }, (n) => n.positionSec === 20, 'the seek to 0:20 never reached the TV');
+	await reaches({ cmd: 'seek', positionSec: 2 }, (n) => n.positionSec === 2, 'the seek to 0:02 never reached the TV');
+	await reaches({ cmd: 'seek', positionSec: 5 }, (n) => n.positionSec === 5, 'the seek to 0:05 never reached the TV');
 
 	// Timing-independent: two seeks sent together each get a frame of their own. Sharing one is what the TV misread.
 	await phone.evaluate(() => {
 		const w = window as unknown as { probeWs: WebSocket; probeCurrent: string };
-		for (const positionSec of [40, 45])
+		for (const positionSec of [4, 6])
 			w.probeWs.send(
 				JSON.stringify({
 					t: 'cmd',
@@ -69,8 +70,8 @@ test('a pause and each seek reach the new TV, and two seeks sent together get a 
 			);
 	});
 	const frameOf = (sec: number) => heard.find((h) => h.now.positionSec === sec)?.frame;
-	await expect.poll(() => [frameOf(40) !== undefined, frameOf(45) !== undefined]).toEqual([true, true]);
-	expect(frameOf(40), 'the two seeks shared one frame').not.toBe(frameOf(45));
+	await expect.poll(() => [frameOf(4) !== undefined, frameOf(6) !== undefined]).toEqual([true, true]);
+	expect(frameOf(4), 'the two seeks shared one frame').not.toBe(frameOf(6));
 
 	await reaches({ cmd: 'pause' }, (n) => n.state === 'paused', 'the pause never reached the TV');
 });
