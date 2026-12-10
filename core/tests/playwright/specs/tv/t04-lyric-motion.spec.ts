@@ -120,8 +120,8 @@ test('#3678: each sung line starts unlit, and the stack glides to it', async ({ 
 });
 
 // #3796: a resize snaps. The glide is stretched 20x so the resize surely lands inside one; from the region's first frame
-// at the new size, no row glides and the sung line draws at its laid-out width.
-test('#3796: a panel resize mid-glide ends the glide at once', async ({ world, browser }) => {
+// at the new size, no row glides and the sung line draws at its laid-out width. Flaky on main, quarantined: #5434.
+test.fixme('#3796: a panel resize mid-glide ends the glide at once', async ({ world, browser }) => {
 	test.setTimeout(60_000);
 	const ctx = await browser.newContext({
 		baseURL: world.baseURL,

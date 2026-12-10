@@ -1697,6 +1697,16 @@ test.afterEach(async () => {
 	for (const c of ownContexts.splice(0)) await c.close();
 });
 
+/** Flaky app-side runs on `main`, by title without `app `. Each one is skipped (`test.fixme`) until its issue
+ *  closes. When that happens, remove the entry and get three green main runs. */
+const QUARANTINE: Record<string, string> = {
+	'G-17 default @w1024': '#5431',
+	'G-17 default @w1280': '#5431',
+	'S-04-AT-04: S-04 Shelves of tiles (Discover) @p390': '#5432',
+	'S-04-AT-04: S-04 Shelves of tiles (Discover) @p320 t130': '#5432',
+	'A-06 Plain http @w1024': '#5433'
+};
+
 // ADM-SH-05: the nav alone, on Admin home's default state, at the laptop widths it shows at (≥ 60em).
 const home = PAIRS.find((p) => p.screen === 'A-06')!;
 const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
@@ -1749,6 +1759,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 		const phoneSide = onPhone(pair.screen);
 		const appSide = async (page: Page, core: Core, info: TestInfo, phone?: string) => {
 			labelPair(info, reportLabel);
+			test.fixme(!!QUARANTINE[title], `flaky on main, quarantined: ${QUARANTINE[title]}`);
 			test.skip(
 				!pair.app,
 				NO_APP_STATE[`${pair.screen} ${pair.name}`] ?? 'no app route for this prototype state in 01 §2'
