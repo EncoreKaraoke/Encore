@@ -166,7 +166,8 @@ test.describe('previewed', () => {
 		await expect(by(page).getByRole('button', { name: 'Edit crate' })).toBeDisabled({ timeout: 6_000 });
 		await expect(by(page)).toContainText('Reconnecting…');
 		await page.locator('[data-song-card="row"]').first().getByRole('button', { name: /^Add / }).click();
-		await expect(page.getByText('Saved on this phone')).toBeVisible();
+		// The toast itself: the live region repeats its text (#4704).
+		await expect(page.locator('[data-sonner-toast]', { hasText: 'Saved on this phone' })).toBeVisible();
 		await page.context().setOffline(false);
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toBeVisible({ timeout: 15_000 });
 		await worker.stop();

@@ -78,6 +78,47 @@ test.describe('previewed', () => {
 		await page.context().close();
 	});
 
+	test('#4996: a name taken since the last read asks once, at once; That’s me refused the same way opens G-04', async ({
+		world,
+		browser
+	}) => {
+		const { page } = await open(world, browser);
+		// Joined between the preview's reads: every join answers that Zed is here.
+		await page.route('**/api/join', (r) =>
+			r.request().method() === 'POST'
+				? r.fulfill({ status: 409, json: { ok: false, code: 'duplicate', retryable: false, detail: { name: 'Zed' } } })
+				: r.fallback()
+		);
+		await field(page).fill('Zed');
+		await page.getByRole('button', { name: CTA }).click();
+		// The clash plate alone, not a second error plate saying the same.
+		await expect(page.getByText('Is that you, Zed?')).toBeVisible();
+		await expect(page.locator('[data-plate="error"]')).toHaveCount(0);
+		if (process.env.G02_SHOTS) await page.screenshot({ path: `${process.env.G02_SHOTS}/g01-taken-390.png` });
+		await page.getByRole('button', { name: "That's me" }).click();
+		await expect(page.getByRole('dialog', { name: 'Log in on this phone' })).toBeVisible();
+		await page.context().close();
+	});
+
+	test('#4996 (§7): a join whose answer never comes says so; the next tap sends it again', async ({
+		world,
+		browser
+	}) => {
+		const { page, posts } = await open(world, browser);
+		await page.route('**/api/join', (r) => (r.request().method() === 'POST' ? r.abort('failed') : r.fallback()));
+		await field(page).fill('Sam');
+		await page.getByRole('button', { name: CTA }).click();
+		await expect(page.locator('[data-plate="error"]')).toContainText("Couldn't save · Try again");
+		if (process.env.G02_SHOTS) await page.screenshot({ path: `${process.env.G02_SHOTS}/g01-lost-390.png` });
+		await page.unroute('**/api/join');
+		await page.getByRole('button', { name: CTA }).click();
+		await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+		// The same op both times (D-20), so a lost answer never makes two singers.
+		expect(posts).toHaveLength(2);
+		expect(JSON.parse(posts[0]!).opId).toBe(JSON.parse(posts[1]!).opId);
+		await page.context().close();
+	});
+
 	test('"That’s me" from a phone that isn’t Priya’s is refused (401): G-04’s log in opens over the page with the name, and no session is held', async ({
 		world,
 		browser

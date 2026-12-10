@@ -216,7 +216,15 @@
 					<div class="error" role="alert">
 						<p>{s.error}</p>
 						<span
-							><Button variant="secondary" size="tap" onclick={() => void run.retry()}>{t.state.tryAgain}</Button></span
+							><Button
+								variant="secondary"
+								size="tap"
+								onclick={() => {
+									// #4999: the field, as on arrival (§6), so focus never falls to the page as this line goes.
+									root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
+									void run.retry();
+								}}>{t.state.tryAgain}</Button
+							></span
 						>
 					</div>
 				{:else if noMatch(run)}

@@ -5,7 +5,7 @@
   are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { focusOnArrival } from '$lib/client/shell/focus';
+	import { firstChip, focusOnArrival, focusPageHeading, keepRowFocus } from '$lib/client/shell/focus';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -107,7 +107,14 @@
 			<div class="error" role="alert">
 				<p>{t.browse.error}</p>
 				<span
-					><Button variant="secondary" size="tap" onclick={() => void invalidateAll()}>{t.state.tryAgain}</Button></span
+					><Button
+						variant="secondary"
+						size="tap"
+						onclick={() => {
+							focusPageHeading();
+							void invalidateAll();
+						}}>{t.state.tryAgain}</Button
+					></span
 				>
 			</div>
 		{:else if data}
@@ -143,7 +150,8 @@
 			</div>
 
 			{#if views.length}
-				<ul class="rows" data-region="browse-list">
+				<!-- #4999: a row that leaves Ready now while it holds focus hands it to the next row. -->
+				<ul class="rows" data-region="browse-list" use:keepRowFocus>
 					{#each views as song (song.id)}
 						<li>
 							<SongCard
@@ -162,7 +170,14 @@
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
 						{#snippet actions()}
-							<Button variant="primary" size="tap" onclick={() => show('all')}>{t.browse.noneReady.action}</Button>
+							<Button
+								variant="primary"
+								size="tap"
+								onclick={() => {
+									firstChip()?.focus();
+									show('all');
+								}}>{t.browse.noneReady.action}</Button
+							>
 						{/snippet}
 					</EmptyCard>
 				</div>

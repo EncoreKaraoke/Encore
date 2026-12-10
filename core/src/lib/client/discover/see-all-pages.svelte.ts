@@ -1,6 +1,7 @@
 // G-07 See all's pages: the streamed first page, then each next one joined on (no song twice, AR-13).
 import type { ApiResult } from '$lib/party/api';
 import type { SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
+import { PART_TIMEOUT_MS } from '$lib/client/search/query.svelte';
 import { joinPages, type SeeAllFilter } from './see-all';
 
 type Get = <T>(path: string) => Promise<ApiResult<T>>;
@@ -18,9 +19,11 @@ export class ShelfPages {
 	#shelf: SeeAllShelfId | undefined;
 	#f: SeeAllFilter = 'all';
 	#first: Promise<ShelfPage | null> | undefined;
+	#timeoutMs: number;
 
-	constructor(get: Get) {
+	constructor(get: Get, timeoutMs = PART_TIMEOUT_MS) {
 		this.#get = get;
+		this.#timeoutMs = timeoutMs;
 	}
 
 	/** A first page on its way. A chip filters in place (G-07 §6, #4913): the head and rows stay up while it loads, so
@@ -50,7 +53,13 @@ export class ShelfPages {
 		this.more = true;
 		this.moreFailed = false;
 		const q = new URLSearchParams({ cursor: this.next, ...(this.#f === 'ready' ? { f: this.#f } : {}) });
-		const body = await this.#get<ShelfPage>(`/api/room/shelves/${this.#shelf}?${q}`);
+		// A page that hasn't answered in 8 s fails like any other (G-07 §7, #4998), not a skeleton for good.
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<ApiResult<ShelfPage>>((resolve) => {
+			timer = setTimeout(() => resolve({ ok: false, code: 'internal', retryable: true }), this.#timeoutMs);
+		});
+		const asked = this.#get<ShelfPage>(`/api/room/shelves/${this.#shelf}?${q}`);
+		const body = await Promise.race([asked, late]).finally(() => clearTimeout(timer));
 		this.more = false;
 		if (first !== this.#first) return;
 		if (!body.ok) {

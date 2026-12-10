@@ -89,10 +89,14 @@ export class SearchRun {
 			this.online = { status: 'offline' };
 			return;
 		}
+		// G-06 §7: a `rate_limited` part keeps the last results it had, and the next key asks again (#4997).
+		const before = { library: this.library, online: this.online };
+		const keeps = <T>(r: ApiResult<T>, was: Part<T>) => !r.ok && r.code === 'rate_limited' && was.status === 'ok';
 		this.library = { status: 'loading' };
 		this.online = q.length >= ONLINE_MIN ? { status: 'loading' } : { status: 'idle' };
 		const lib = this.#part<SearchLibraryResult>(`/api/songs/search?q=${enc}&part=library`, ctl.signal).then((r) => {
 			if (!live()) return;
+			if (keeps(r, before.library)) return void (this.library = before.library);
 			if (r.ok) this.#cache.set(q, r.data);
 			this.library = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
 			if (r.ok && r.data.total > 0) this.#logTimer = setTimeout(() => this.keep(), this.#logAfterMs);
@@ -101,6 +105,7 @@ export class SearchRun {
 			q.length >= ONLINE_MIN
 				? this.#part<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
 						if (!live()) return;
+						if (keeps(r, before.online)) return void (this.online = before.online);
 						this.online = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
 					})
 				: Promise.resolve();

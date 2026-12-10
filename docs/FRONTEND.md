@@ -2000,7 +2000,8 @@ over it, on the load's own entry (AR-32).
 - **Offline**, the online group shows S-01's plate and the library rows stay. A new query shows the last answer kept
   for that query, if there is one. Back online, the query runs again.
 - The no-match card offers one chip per crate the guest can open. A failed library part shows the error line and
-  Try again.
+  Try again, which puts focus back in the field (#4999). A `rate_limited` part keeps the results it had, and the next
+  key asks again (§7, #4997); with nothing to keep it is the error line.
 - **Only ready songs are Ready tonight.** A library song still being made heads Not ready yet, above the online
   rows, without its prep tag (the head says "about 2 min each"), and "{n} found" doesn't count it. The split reads
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
@@ -2021,6 +2022,10 @@ over it, on the load's own entry (AR-32).
   (`goto` with `replaceState`), so one Back after it still leaves the screen.
 - **Paging:** a sentinel near the end asks for the next page with the response's `next` cursor; pages are joined by
   song id, so no row shows twice (AR-13). A `song.upsert` re-renders its row: the list holds its songs in the store.
+  A next page with no answer in 8 s fails like any other, with Try again (#4998).
+- **Focus never falls to the page** (#4999, `keepRowFocus` in `shell/focus.ts`, also on G-08): a row that leaves Ready
+  now while it holds focus hands it to the next row (else the one before, else the title); Show all leaves it on the
+  All chip; Try again on the title.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
 - **A row's title and artist never break inside a word** (DL-BLD-79). When the longest word and Add don't fit on
   one line (320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under them. Only a word wider than
@@ -2783,6 +2788,11 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   `opId`, and a spot opening shows the form with the typed name kept; Back to the start replaces the entry with
   `/join`. Offline, Try again waits with its reason.
 - **That's me refused** (401) opens G-04's log in with the typed name.
+- **A join refused as taken** (409 `duplicate`, #4996) counts the server's `detail.name` at once, so the clash plate
+  asks with no second error plate, and the names are read again. That's me refused that way opens G-04 too; refused
+  again straight after a log in, it is the error plate. G-04's "Logged in as" toast is only for the join its log in
+  started. A join with no answer (a dropped request) shows "Couldn't save · Try again"; a tap sends it again with the
+  same `opId`. Deviation: §7's finding view for this case is the plate, as G-04's.
 - **Finding the party…** (§5): the load streams the preview (`lookup`), and the page (`+page.svelte`) shows nothing
   for 300 ms, then "Finding the party…" with a spinner and no form, then from 5 s "Still looking…", with no line
   under it, and Type the room code as the main button. A read that fails (or a server fault) is Still looking too, and is tried again
