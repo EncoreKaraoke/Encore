@@ -8,7 +8,7 @@ import { dirname, resolve, join, sep } from 'node:path';
 import { mediaRoot, resolveBase, metaDir, derivedDir, workDir } from './paths';
 import { isTokenDir, workerTokenFile } from '../jobs/worker-token';
 import { realPath } from '../real-path';
-import { DB_FILE, dataDir } from '../db';
+import { DB_FILE, OP_LEDGER_FILE, dataDir } from '../db';
 
 const under = (p: string, dir: string) => p === dir || p.startsWith(dir + sep);
 
@@ -78,8 +78,9 @@ export function safeMediaPath(ref: string): string | null {
 	if (inside(data)) dirs.push(data);
 	if (isTokenDir(tokenDir) && inside(tokenDir)) dirs.push(tokenDir);
 	if (dirs.some((dir) => forms(dir).some((d) => paths.some((p) => under(p, d))))) return null;
-	// A file and its siblings by suffix: the token's `.tmp-` half-writes, the database's -wal, -shm and -journal.
-	const files = [join(data, DB_FILE), tokenFile];
+	// A file and its siblings by suffix: the token's `.tmp-` half-writes, the databases' -wal, -shm, -journal and the
+	// op ledger's `.corrupt-` copies.
+	const files = [join(data, DB_FILE), join(data, OP_LEDGER_FILE), tokenFile];
 	const family = (p: string, f: string) => p === f || p.startsWith(`${f}.`) || p.startsWith(`${f}-`);
 	if (files.some((file) => forms(file).some((f) => paths.some((p) => family(p, f))))) return null;
 

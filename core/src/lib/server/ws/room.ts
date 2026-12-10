@@ -23,6 +23,9 @@ import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
 import type { PersonRef } from '../../contract/roles';
 import { AckMemo, OpLedger } from '../realtime/op-ledger';
+import { openOpStores } from '../realtime/op-store';
+import { OP_LEDGER_FILE } from '../db';
+import { dirname, join } from 'node:path';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
@@ -93,11 +96,16 @@ const CMD_REFILL_MS = 100;
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
 
-	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20).
-	const ops = new OpLedger(() => app.now());
-	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token.
+	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20). On disk, so a
+	// restart keeps the 10 min: a phone resends an op it heard no answer to after core restarts (#5228).
+	// Beside the room's own database, so an ephemeral or in-memory core keeps it in memory too.
+	const dbFile = (app.db as { $client?: { filename?: string } } | undefined)?.$client?.filename;
+	const opStores = openOpStores(!dbFile || dbFile === ':memory:' ? ':memory:' : join(dirname(dbFile), OP_LEDGER_FILE));
+	const ops = new OpLedger(() => app.now(), opStores.op);
+	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token. Its `rev` may
+	// be the old core's; a phone settles the op on its `opId` alone.
 	type Ack = { t: 'ack'; opId: string; rev: number; undo?: UndoToken };
-	const acks = new AckMemo<Ack>(() => app.now());
+	const acks = new AckMemo<Ack>(() => app.now(), opStores.ack);
 	const cmdBucket = new AddressBucket(CMD_BURST, CMD_REFILL_MS);
 	/** The memo's and the ledger's key: an `opId` names one singer's own op in this room, never another phone's. The
 	 *  singer is the socket's own, never a frame's. */
@@ -885,6 +893,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		},
 
 		depsFor: (ws: Ws) => depsOf(ws),
+
+		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). */
+		flushOps: () => opStores.flush(),
 
 		/** The D-01 envelope (`t`), guarded before any field is read (API-02). False for a frame that is not one. */
 		envelope(ws: Ws, decoded: unknown, deps: HubDeps): boolean {

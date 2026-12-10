@@ -567,10 +567,19 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   the first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes
   (D-08, ruling R3); a refused op keeps no answer, so it can be sent again. Both are keyed by room, the socket's
   own singer and `opId`, so an `opId` names one singer's op and another phone's of the same id is its own.
-- **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
+  Both are on disk too, so a restart keeps their 10 minutes: a phone resends an op it heard no answer to after core
+  restarts (#5204), and it gets the first ack back rather than the op applied again (#5228). That ack's `rev` may be
+  the old core's; the phone settles on `opId`. They live in a sidecar, `op-ledger.sqlite` beside `encore.sqlite`
+  (`realtime/op-store.ts`), not in the schema baseline, so an existing install boots without a reset. A missing
+  sidecar is made, a damaged one is moved aside (`.corrupt-<ms>`), and one that cannot be opened leaves the ledger in
+  memory only. Rows are written behind in one transaction on the line's own 250 ms window, armed after the op's
+  change so the change lands first, and a graceful stop writes them right after the line's flush.
+- **A late Add of a turn already sung is re-acked** (#4172): the ledger keeps an op for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
-  taken. A turn removed before it was sung leaves no such record.
+  taken. A turn removed before it was sung leaves no such record. An Add whose turn is still waiting in the line
+  (same singer and song) is re-acked with nothing applied too, so a resend the ledger forgot (a restart, past 10 min)
+  keeps the turn's place and its key and guide (#5228).
 - **A late Remove of a turn already gone is re-acked** (#4603): after a restart the ledger has forgotten it, and the
   turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`, and nothing else:
   nothing moved, so the room is not re-synced. A turn still in the line keeps every check.
@@ -2031,12 +2040,16 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }` clears it. A second
   end while one is open is `410 room_ended` (the first won). A song on stage with under 30 s left finishes; any
   other is paused where it is (`rooms.ended_paused`, so an Undo after a restart still plays it on, #4085). Nothing
-  new starts while the window is open: a song that finishes leaves the stage idle. The TV shows the finale and the phone's room routes go to `/ended`.
+  new starts while the window is open: a song that finishes leaves the stage idle. A new turn (`line.add`) is
+  refused `room_ended` then, since the close would clear it; a re-add of a turn already in the line is re-acked
+  (#5229). The close removes every waiting turn but cancels none of their songs' jobs: a made song is the
+  library's, as on a leave. The TV shows the finale and the phone's room routes go to `/ended`.
 - **One more song, then end.** `when: 'after-next'` answers `{ when: 'after-next', endAfter }` and stores
   `rooms.end_after_*`: the first waiting turn in line order, never the one on stage. It is `RoomView.endAfter`, and
   the TV marks that turn `lastSong`. When that turn ends, nothing else starts and End now runs with `by` = who asked.
   The turn removed before it played moves One more song to the next waiting turn; nothing waiting ends the night at
-  once. Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it. When that turn
+  once. One more song is the next song, not that turn: moved behind another before it reaches the stage (a Wait a
+  turn, a move), it moves to the line's new first waiting turn (#5229). Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it. When that turn
   reaches the stage, `rooms.end_after_staged_at` records it, so a restart while it's on stage still ends the night
   after it (#2548); a new or moved One more song clears it.
 - **Undo and cancel.** `DELETE /api/room/night/end {}` → `ApiOk<{}>`. Inside the minute it undoes End now: the line
@@ -2813,7 +2826,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   `schema.ts` is edited in place (columns added, renamed, retyped and deleted in the PR that needs them) and
   `bun run db:generate` rebuilds `drizzle/` from it as one `0000_baseline.sql`: pure `CREATE TABLE`, one
   journal entry. No data is preserved, nothing is backfilled. `bun run db:reset` deletes the dev database
-  (`$DATA_DIR/encore.sqlite`, default `./data/encore.sqlite`, with its WAL and SHM files) and builds it again
+  (`$DATA_DIR/encore.sqlite`, default `./data/encore.sqlite`, with its WAL and SHM files, and the op ledger's
+  `op-ledger.sqlite` beside it with its own) and builds it again
   from the baseline. It refuses, exiting non-zero and touching nothing, under `NODE_ENV=production`, inside
   the core image (`ENCORE_IMAGE`, which the image sets and nothing else does), or when given any other path. The fixture database (`ENCORE_FIXTURES=1`, `fixtureDb()`) is an in-memory one on the
   same baseline, and its rows insert by column name, so a fixture written for another schema fails at load.
@@ -2890,6 +2904,7 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   | ------------------------------- | --------------------------------- | -------------------------------------------------- | ------ |
   | inside `MEDIA_DIR` (one-folder) | `MEDIA_DIR=X`, `DATA_DIR=X/data`  | all of `DATA_DIR` and the token's `auth/` dir      | served |
   | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `encore.sqlite` and its `-wal`, `-shm`, `-journal` | served |
+  | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `op-ledger.sqlite` and its `-wal`, `-shm`, `-journal`, `.corrupt-*` | served |
   | above `MEDIA_DIR`               | `DATA_DIR=X`, `MEDIA_DIR=X/media` | nothing extra: the database is outside media       | served |
   - The database and token files are refused by name in every layout. A whole directory is hidden only when it is
     strictly inside the ref's root, because hiding `DATA_DIR` at or above the root would hide every song.

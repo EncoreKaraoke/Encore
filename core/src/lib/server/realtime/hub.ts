@@ -115,6 +115,9 @@ export interface HubDeps {
 	tvConnected?: () => boolean;
 	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
 	stageHeld?: () => boolean;
+	/** End the night's Undo is open: the close will clear the line, so a new turn is refused `room_ended` (#5229).
+	 *  Absent reads as no. */
+	nightEnding?: () => boolean;
 	/** D-37: does one of these singers have a phone that shows Start? Then a song of theirs waits in its intro for it.
 	 *  Absent reads as no: the song starts at once, as it always has. */
 	showsStart?: (singerIds: string[]) => boolean;
@@ -322,6 +325,9 @@ export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | nul
 				(existing.singerId !== op.entry.singerId || existing.mediaId !== op.entry.mediaId || !isWaiting(existing))
 			)
 				return badRequest(`entry id already taken: ${op.entry.id}`);
+			// Inside End the night's Undo a new turn would be acked and then cleared by the close; a re-add of a turn
+			// already in the line is still re-acked (#5229).
+			if (!existing && deps.nightEnding?.()) return refuse('room_ended', 'the night is ending');
 			// A new turn only: one already in the line stays when its song is banned later (D-49).
 			const banned = existing ? null : assertNotBanned(deps, op.entry.mediaId);
 			if (banned) return banned;
@@ -447,6 +453,15 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 		return { refused: err };
 	}
 
+	// An add of a turn already in the line (validation allows only the same singer, song and a waiting row) applied
+	// before: a resend the ledger no longer knows, after a restart or past its 10 min. Re-acked with nothing applied, so
+	// the turn keeps its place (`addedAt`) and its key and guide (#5228).
+	if (cmd.op.op === 'line.add' && deps.state.entries.some((e) => e.id === (cmd.op as { entry: QueueEntry }).entry.id)) {
+		deps.seenOp?.(cmd.clientOpId);
+		deps.publish(QUEUE_CHANGED);
+		return { applied: false };
+	}
+
 	// A song in a new turn that isn't ready any more is made now, or the add is refused with why (#1162). Not for a
 	// resend already applied, and before `seenOp`, so a refused add never enters the ledger.
 	const addedMediaId =
@@ -478,33 +493,26 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 	const target = 'id' in cmd.op ? deps.state.entries.find((e) => e.id === (cmd.op as { id: string }).id) : undefined;
 	const removedMediaId = cmd.op.op === 'line.remove' || cmd.op.op === 'line.swap' ? (target?.mediaId ?? null) : null;
 
-	// Re-stamp addedAt from the room's monotonic clock: every queue-order policy ranks singers by it, so
-	// a client-supplied stamp could jump the queue. `deferred` ("Not yet" spent) is server-owned the same way: a
-	// client-minted one is dropped rather than trusted, and a re-add of a live id (the optimistic echo) keeps the
-	// server's own value, so re-sending an add cannot buy a spent "Not yet" back. A `picking` status and `retries` are
-	// the TV's verdict, kept by the same rule: a re-sent add can neither lift a picking turn nor buy back a Try again.
+	// A new turn only (a re-add of a live one was re-acked above). `addedAt` is re-stamped from the room's monotonic
+	// clock: every queue-order policy ranks singers by it, so a client-supplied stamp could jump the queue. The
+	// server-owned fields (`deferred`, `retries`, `forRoom`, `ready`, `outAt`, `partnerId`) are dropped rather than
+	// trusted, and a new turn's ask gets the server's own expiry (D-07).
 	let op: QueueOp = cmd.op;
 	if (op.op === 'line.add') {
 		const { entry } = op;
-		const existing = deps.state.entries.find((e) => e.id === entry.id);
 		op = {
 			op: 'line.add',
 			entry: {
 				...entry,
-				status: existing?.status ?? entry.status,
-				deferred: existing?.deferred,
-				retries: existing?.retries,
-				// Only `turn.for-room` sets the label: an add can neither mint it nor, re-sent, clear it.
-				forRoom: existing?.forRoom,
-				// D-37: only `turn.ready` and step out/in set these; an add can neither mint nor, re-sent, clear them.
-				ready: existing?.ready,
-				outAt: existing?.outAt,
-				// The singer may add a song as a surprise, so not even the add's frame shows it; a re-add keeps the server's.
-				surprise: existing ? existing.surprise : entry.surprise === true || undefined,
-				// D-07: only `duet.accept` names a partner, and a re-add keeps the server's ask; a new turn's ask gets the
-				// server's own expiry.
-				partnerId: existing?.partnerId,
-				duet: existing ? existing.duet : askOf(entry.duet, nowOf(deps)),
+				deferred: undefined,
+				retries: undefined,
+				forRoom: undefined,
+				ready: undefined,
+				outAt: undefined,
+				// The singer may add a song as a surprise, so not even the add's frame shows it.
+				surprise: entry.surprise === true || undefined,
+				partnerId: undefined,
+				duet: askOf(entry.duet, nowOf(deps)),
 				addedAt: deps.state.nextAddedAt()
 			}
 		};
