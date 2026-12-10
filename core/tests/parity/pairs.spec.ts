@@ -1240,8 +1240,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		proto: '.phead > p',
 		app: '.phead > p.sub'
 	},
-	// C-01-AT-09: at 1440 and 130 % the page still splits (at 1280 it doesn't), with the split view's marks (`… @vp`).
-	'C-01 First run (H-03) t130 @w1440': { why: SPLIT_MOMENTS },
 	// H-03's centring above the Now bar, as at 100 %; at 130 % the phone's dock is taller, so the page sits higher still.
 	// At 1280 it matches since #4388 (an empty strip line 2 takes no line).
 	...Object.fromEntries(

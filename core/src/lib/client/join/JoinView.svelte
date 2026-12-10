@@ -391,7 +391,7 @@
 				</div>
 				<SlotPicker bind:value={slot} taken={preview.taken} initial={trimmed} onchange={() => {}} />
 				<div class="preview">
-					<SingerChip person={me} size="lg" blank={!trimmed} />
+					<SingerChip person={me} size="lg" blank={!trimmed} truncate />
 				</div>
 			{:else}
 				<div class="head" data-region="moment-head">
@@ -435,7 +435,7 @@
 					{/if}
 
 					<div class="preview">
-						<SingerChip person={me} size="lg" blank={!trimmed} />
+						<SingerChip person={me} size="lg" blank={!trimmed} truncate />
 						<p>
 							<button type="button" class="lnk" bind:this={colourLink} onclick={() => pushState('', { join: 'colour' })}
 								>{t.join.name.changeColour}</button
@@ -578,9 +578,13 @@
 		box-shadow: var(--enc-glow-sm);
 	}
 	/* The prototype's field (label, input) is `xs` apart; the field and the preview are the page's `lg`. */
+	/* #4598: the column never grows to the chip's one-line name (a flex and a grid item's min-width is its content's);
+	   a long name is cut inside the chip instead, as on the TV. */
 	.form {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-lg);
+		min-width: 0;
 	}
 	.field {
 		display: grid;
@@ -618,6 +622,7 @@
 		gap: var(--enc-space-sm);
 	}
 	.preview {
+		min-width: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

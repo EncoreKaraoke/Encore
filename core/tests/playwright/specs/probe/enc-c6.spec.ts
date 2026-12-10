@@ -318,3 +318,19 @@ test('frame: a picking row with its ⋯ open, 390', async ({ page }) => {
 	await state.scrollIntoViewIfNeeded();
 	await state.screenshot({ path: `${dir}/picking-390.png` });
 });
+
+test('C6: from the menu itself, ArrowUp takes the last item and ArrowDown the first (an all-danger menu starts there)', async ({
+	page
+}) => {
+	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	const row = page.locator('[data-state-name="mine"]');
+	await row.getByRole('button', { name: /^More for Mr. Brightside/ }).click();
+	const menu = row.getByRole('menu');
+	await menu.focus();
+	await page.keyboard.press('ArrowUp');
+	await expect(menu.getByRole('menuitem', { name: 'Remove' })).toBeFocused();
+	await menu.focus();
+	await page.keyboard.press('ArrowDown');
+	// Move up is disabled on the first row, so the first item the arrows reach is Move down.
+	await expect(menu.getByRole('menuitem', { name: 'Move down' })).toBeFocused();
+});

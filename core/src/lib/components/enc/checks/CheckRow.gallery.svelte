@@ -16,14 +16,14 @@
 	const admin = 'Ruth';
 	const sound: CheckView = {
 		id: 'sound',
-		name: 'Sound plays on the TV',
+		name: 'Sound on the TV',
 		state: 'needs-you',
 		line: p.sound.not,
 		fix: { label: 'Play it again', action: 'sound.test' }
 	};
 	const test: CheckView = {
 		id: 'test',
-		name: 'A test song plays',
+		name: 'Test song',
 		state: 'not-ready',
 		line: '',
 		fix: { label: 'Play a test song', action: 'test.play' }
@@ -38,7 +38,7 @@
 	};
 	const join: CheckView = {
 		id: 'join',
-		name: 'Phones can join',
+		name: 'Phones joining',
 		state: 'not-ready',
 		line: '',
 		details: p.join.ask,
@@ -46,7 +46,7 @@
 	};
 	const tv: CheckView = {
 		id: 'tv',
-		name: 'The TV is connected',
+		name: 'TV',
 		state: 'not-ready',
 		line: '',
 		details: p.tv.not('192.168.1.20:3000'),
@@ -54,7 +54,7 @@
 	};
 
 	const rows: { name: string; check: CheckView; canHideForRoom?: boolean; offline?: boolean }[] = [
-		{ name: 'ready', check: { id: 'tv', name: 'The TV is connected', state: 'ready', line: '' } },
+		{ name: 'ready', check: { id: 'tv', name: 'TV', state: 'ready', line: '' } },
 		{ name: 'not-ready', check: test, canHideForRoom: true },
 		{ name: 'details', check: tv },
 		{ name: 'needs-you', check: sound },

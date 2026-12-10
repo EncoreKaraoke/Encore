@@ -115,7 +115,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expectScreen(page, 'C-01');
 			await expectScreen(page, 'H-04');
 			await expect(page.locator('[data-region="next-step"]')).toContainText('2 to fix', QUICK);
-			for (const name of ['Phones can join', 'Making new songs']) {
+			for (const name of ['Phones joining', 'Making new songs']) {
 				await expect(checkRow(page, name)).toContainText('Not ready', QUICK);
 				await expect(checkRow(page, name)).toContainText('Ask Ruth', QUICK);
 			}
@@ -134,8 +134,9 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expectScreen(page, 'H-03');
 			// Lean: no reason line; the next step is Start the party alone.
 			await expect(page.locator('[data-region="next-step"]')).toHaveAttribute('data-step', 'ready', QUICK);
-			for (const name of ['The TV is connected', 'Sound plays on the TV', 'Phones can join', 'Making new songs'])
-				await expect(checkRow(page, name)).toContainText('Ready', QUICK);
+			// By id: "TV" is also in "Sound on the TV".
+			for (const id of ['tv', 'sound', 'join', 'make'])
+				await expect(page.locator(`[data-region="checks"] li[data-check="${id}"]`)).toContainText('Ready', QUICK);
 			const start = page.waitForRequest((r) => r.url().endsWith('/api/room/start') && r.method() === 'POST');
 			await page.getByRole('button', { name: 'Start the party', exact: true }).click();
 			await start;

@@ -135,7 +135,18 @@
 		wasOnline = now;
 	});
 
-	const views = (list: Song[]) => list.map(songViewOf);
+	// #4599: a song.upsert re-renders its card, as on See all: the store's state wins while the results hold the song,
+	// so a song that fails to make stops saying it's getting ready.
+	$effect(() => {
+		const lib = run.library.status === 'ok' ? [...run.library.data.ready, ...run.library.data.cant] : [];
+		const web = run.online.status === 'ok' ? run.online.data.online : [];
+		return party.hold([...lib, ...web].map((x) => x.id));
+	});
+	const live = (s: Song): Song => {
+		const now = party.songs.get(s.id);
+		return now ? { ...s, state: now.state } : s;
+	};
+	const views = (list: Song[]) => list.map(live).map(songViewOf);
 	// R5-14: the group's head says "about 2 min each" once, so its rows carry no prep tag.
 	const onlineViews = (list: Song[]) =>
 		views(list).map((v): SongView => ({ ...v, online: true, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) }));

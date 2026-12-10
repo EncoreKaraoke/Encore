@@ -166,7 +166,8 @@
 		{/if}
 
 		<div class="lyrics" class:big={device.bigLyrics} data-region="turn-lyrics" aria-live="off">
-			<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>
+			<!-- #4597: the caption claims the TV, so it shows only while the room's TV is connected. -->
+			{#if party.tv === 'ok'}<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>{/if}
 			{#if now.state === 'instrumental'}
 				<p class="line">{t.turn.singing.instrumental(mmss(Math.max(0, now.durationSec - sec)))}</p>
 			{:else if !lines}

@@ -275,6 +275,14 @@ const CRATE_TILE_COUNT = {
 	proto: ['.btile[data-go^="browse/crate-"] small'],
 	app: ['a.tile[href^="/crates/"] .caption']
 };
+// Copy (#4600): a check's name is its subject, never a claim ("TV", not "The TV is connected"), so the pill beside it
+// is the only status. C-01's checks, and H-03's and H-04's, which are states of it.
+const CHECK_NAMES: [string, string, string][] = [
+	['[data-chk="tv"] .chkh > b', 'The TV is connected', 'TV'],
+	['[data-chk="sound"] .chkh > b', 'Sound plays on the TV', 'Sound on the TV'],
+	['[data-chk="join"] .chkh > b', 'Phones can join', 'Phones joining'],
+	['[data-chk="test"] .chkh > b', 'A test song plays', 'Test song']
+];
 const MINE_AND_DISCOVER: PairMask = {
 	proto: ['.add.mine', '.qi.mrow .tx > .small', '.qi.mrow.err .fix', ...CRATE_TILE_COUNT.proto],
 	app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]', ...CRATE_TILE_COUNT.app],
@@ -510,17 +518,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Copy: "so Ruth, the box's admin, fixes it" closes the aside with a comma the prototype drops. Less text beats the
 	// prototype: the split view's areas and the hub's Host row carry no hint line (AREA_HINTS). H-03's
 	// first-run page is also C-01's.
-	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
+	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS], protoCopy: CHECK_NAMES },
 	'H-05': H05,
 	'H-05 Room sheet: no host / host / other host': roomOver(H05),
 	'H-06': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
-	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
+	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS], protoCopy: CHECK_NAMES },
 	// Less text beats the prototype: no hint lines in the areas, and in the split view the page title already reads
 	// Ready for tonight, so the list's own heading is for screen readers.
 	'H-04': {
 		proto: ['.grp:has(#chkh) > .lbl'],
 		app: ['[data-region="checks"] > .lbl'],
-		protoDrop: [AREA_HINTS]
+		protoDrop: [AREA_HINTS],
+		protoCopy: CHECK_NAMES
 	},
 	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page
 	// directly. The code is C5's six boxes with no visible label (less text: the heading says Room code), not the

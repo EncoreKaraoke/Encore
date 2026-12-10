@@ -822,9 +822,10 @@ export const en = keepDots({
 		},
 		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
+		// #4600: a check's name is its subject, never a claim, so the pill beside it is the only status.
 		check: {
 			tv: {
-				name: 'The TV is connected',
+				name: 'TV',
 				ok: (screen: string) => `${screen} is showing the party.`,
 				// Lean: the phone shows this under the row's Details, not as its line (the Not ready pill says it).
 				not: (address: string) => `Open ${address}/tv on the TV, then pair it from Screens.`,
@@ -832,13 +833,13 @@ export const en = keepDots({
 				fix: 'Pair the TV'
 			},
 			sound: {
-				name: 'Sound plays on the TV',
+				name: 'Sound on the TV',
 				ok: 'You heard the test sound.',
 				not: 'Did you hear it?',
 				fix: 'Play it again'
 			},
 			join: {
-				name: 'Phones can join',
+				name: 'Phones joining',
 				ok: 'Phones on this wifi can open the party.',
 				// C-09's Add a screen note; the check row has no line of its own (lean) and opens `ask` under Details.
 				not: "Phones can't open the party yet. The box's admin can switch it to the safe address.",
@@ -863,7 +864,7 @@ export const en = keepDots({
 				detail: 'New songs can’t be saved soon.'
 			},
 			test: {
-				name: 'A test song plays',
+				name: 'Test song',
 				ok: (title: string) => `${title} played on the TV with lyrics.`,
 				fix: 'Play a test song'
 			},
@@ -906,7 +907,7 @@ export const en = keepDots({
 			/** The heading's (i), and what it opens. */
 			howLabel: 'How checks work',
 			details:
-				'Guests can come in once the TV and Phones can join are ready. The rest can wait. Checks keep running all night.',
+				'Guests can come in once TV and Phones joining are ready. The rest can wait. Checks keep running all night.',
 			readyFold: (n: number) => `${n} ready`
 		},
 		// C-08 Screens (§8)
