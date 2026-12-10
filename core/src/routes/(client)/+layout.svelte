@@ -100,7 +100,7 @@
 
 	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
 	// Your held pick's "Held" line pushes it (G-20, #5089); D-32's `?state=cantmake` opens it on load.
-	const cantMake = lazySheet('cantmake', () => import('$lib/client/cantmake/CantMake.svelte'));
+	const cantMake = lazySheet('cantmake', () => import('$lib/client/cantmake/PartyCantMake.svelte'));
 	const cantMakeOpen = $derived(page.state.sheet === 'cantmake');
 	$effect(() => {
 		if (cantMakeOpen) void cantMake.load();

@@ -7,7 +7,9 @@
 <script lang="ts">
 	// MomentShell (02 C16) as its screens draw it: S-02 error, S-03 not found, S-09 waking (with its shelves), S-11 full,
 	// G-01's finding (icon and spinner), S-07 Party's over (the glowing sign, EndFacts, Keep and See your night) and
-	// S-08 Removed, each in a phone-tall box so the pinned actions show where they sit.
+	// S-08 Removed, each in a phone-tall box so the pinned actions show where they sit. S-10 Can't make songs is a page
+	// of its own, not a MomentShell; C16 lists it here, so it follows: off with its admin, off with none, and Made again.
+	import type { SongView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import SkeletonShelf from '$lib/components/enc/loading/SkeletonShelf.svelte';
@@ -18,11 +20,43 @@
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import EndFacts from '$lib/client/states/EndFacts.svelte';
+	import CantMake from '$lib/client/cantmake/CantMake.svelte';
 	import MomentShell from './MomentShell.svelte';
 
 	// The demo night's recap, as the server sends it (D-17).
 	const night = t.host.endNight.nightLine({ songs: 14, singers: 6, cheers: 41 });
 	const facts = { sang: t.state.ended.youSang('Valerie', 6), night, loud: { title: 'Mr Brightside', people: 9 } };
+
+	// Fixture data, not copy: two held picks, yours and a duet's (S-10 §3).
+	const songs: Record<string, SongView> = {
+		's-1': {
+			id: 's-1',
+			title: 'Valerie',
+			artist: 'Amy Winehouse',
+			durationSec: 219,
+			state: 'held',
+			duet: false,
+			signColour: 'pink',
+			tags: []
+		},
+		's-2': {
+			id: 's-2',
+			title: 'Shallow',
+			artist: 'Lady Gaga & Bradley Cooper',
+			durationSec: 216,
+			state: 'held',
+			duet: true,
+			signColour: 'cyan',
+			tags: []
+		}
+	};
+	const cm = t.state.cantMake;
+	const held = [
+		{ turnId: 't-1', songId: 's-1', owner: cm.yours },
+		{ turnId: 't-2', songId: 's-2', owner: cm.theirs('Priya and Mina') }
+	];
+	const songOf = (id: string) => songs[id] ?? null;
+	const stay = () => {};
 </script>
 
 {#snippet back()}<Button block>{t.state.backToRoom}</Button>{/snippet}
@@ -74,6 +108,15 @@
 	<div class="demo" data-state="removed">
 		<MomentShell icon={People} title={t.state.removed.title('Alex')} text={t.state.removed.body} actions={removed} />
 	</div>
+	<div class="demo page" data-state="cantmake">
+		<CantMake off rows={held} admin="Ruth" songOf={songOf} onclose={stay} />
+	</div>
+	<div class="demo page" data-state="cantmake-no-admin">
+		<CantMake off rows={held} songOf={songOf} onclose={stay} />
+	</div>
+	<div class="demo page" data-state="cantmake-made">
+		<CantMake off={false} rows={held} songOf={songOf} onclose={stay} />
+	</div>
 </div>
 
 <style>
@@ -86,6 +129,10 @@
 		overflow: auto;
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-md);
+	}
+	/* S-10 is fixed to the screen; `contain` makes its box the screen here. */
+	.page {
+		contain: layout paint;
 	}
 	.demo :global([data-region='moment']) {
 		min-height: 100%;

@@ -1,38 +1,43 @@
 <!-- S-10 Can't make songs right now (D-12, D-13, C16): a full page over the page it was opened on, a shallow state of
   that URL (AR-33). It tells everyone the box can't make new songs, lists the held ones, and says the box's admin was
-  told. Nothing here fixes it; it reads only the party store, and turns to "Made again" in place when the warning
-  clears: the title says so, with no plate and no row tag (R5-91, R5-92). Your held pick's "Held" line on The line opens
-  it (G-20, #5089). -->
+  told. Nothing here fixes it, and it turns to "Made again" in place when the warning clears: the title says so, with no
+  plate and no row tag (R5-91, R5-92). Your held pick's "Held" line on The line opens it (G-20, #5089). PartyCantMake
+  hands it the party store's view; the C16 gallery hands it fixtures. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import { party } from '$lib/party/store.svelte';
+	import type { SongView } from '$lib/party/types';
 	import { Button } from '$lib/components/ui/button';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
-	import { cantMakeRows, makerOff } from './cantmake';
+	import type { CantMakeRow } from './cantmake';
 
-	let { onclose }: { onclose: () => void } = $props();
+	let {
+		off,
+		rows,
+		admin,
+		songOf,
+		onclose
+	}: {
+		/** The maker is off (D-12); false is "Made again". */
+		off: boolean;
+		rows: CantMakeRow[];
+		/** The box admin's first name, when the box has one. */
+		admin?: string;
+		songOf: (id: string) => SongView | null;
+		onclose: () => void;
+	} = $props();
 
 	const s = t.state.cantMake;
-	const off = $derived(makerOff(party.room?.boxWarnings));
-	const rows = $derived(
-		cantMakeRows({
-			off,
-			lineOrder: party.lineOrder,
-			turns: party.turns,
-			nameOf: (id) => party.people.get(id)?.firstName ?? ''
-		})
-	);
-	const admin = $derived(party.room?.boxAdmin?.firstName);
 
 	let title = $state<HTMLElement | null>(null);
-	onMount(() => title?.focus());
+	// The page covers the screen, so its title is already in view; the gallery's box isn't scrolled to.
+	onMount(() => title?.focus({ preventScroll: true }));
 </script>
 
 <!-- Escape on the page itself only, so a sheet or dialog open on top closes alone. -->
@@ -59,7 +64,7 @@
 			<h3>{off ? s.heldHeading : s.makingHeading}</h3>
 			<ul>
 				{#each rows as row (row.turnId)}
-					{@const song = party.songView(row.songId)}
+					{@const song = songOf(row.songId)}
 					<li class="row">
 						<SongArt song={song} size="row" />
 						<span class="tx">
