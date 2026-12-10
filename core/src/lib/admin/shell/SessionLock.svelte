@@ -46,14 +46,17 @@
 		width: var(--enc-size-tap-min);
 		height: var(--enc-size-tap-min);
 		padding: 0;
-		border: 0;
+		/* The prototype's `.iconb` (admin.css): a round raised button with a strong edge at rest (#5167). */
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		border-radius: 50%;
-		background: none;
+		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-secondary);
 		cursor: pointer;
 	}
-	button:hover {
+	button:hover,
+	button[aria-expanded='true'] {
 		background: var(--enc-color-surface-pressed);
+		color: var(--enc-color-text-primary);
 	}
 	button :global(svg) {
 		width: var(--enc-size-icon-sm);
