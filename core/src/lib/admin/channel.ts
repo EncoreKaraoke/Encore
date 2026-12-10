@@ -1,6 +1,7 @@
 // The admin page's one channel (ADM-SH-18, D-45): ST-004's PartyClient on `/ws?role=admin`, its deltas through the
 // coalescer into the AdminStore. Snapshot on hello, resync on a rev gap or new epoch, backoff and 4401 are the
 // client's. A dev or fixture build with an admin `?state=` (00-shell §7) loads that fixture instead and dials nothing.
+import type { AdminSnapshot } from '$lib/contract/state';
 import { PartyClient, type PartyClientOptions } from '$lib/party/client';
 import { adminStore, type AdminStore } from './store.svelte';
 import { createAdminCoalescer } from './coalesce';
@@ -15,6 +16,8 @@ export interface OpenAdminOptions {
 	search?: URLSearchParams;
 	/** A WS close 4401 (ADM-SH-13): the layout stashes drafts and goes to `/admin/sign-in?expired=1&next=…`. */
 	onExpired?: () => void;
+	/** The admin layout's server-side AdminSnapshot, applied before the socket's own. */
+	seed?: AdminSnapshot | null;
 	/** For tests: everything else PartyClient takes. */
 	client?: Partial<Omit<PartyClientOptions, 'role' | 'store' | 'coalesce'>>;
 	/** For tests: load fixtures even outside a fixture build. */
@@ -39,6 +42,8 @@ export async function openAdmin(o: OpenAdminOptions = {}): Promise<PartyClient |
 		}
 	}
 	if (current) return current;
+	// The page load's server seed (00-shell §7): the shell draws the box at once, and keeps it if the socket never comes.
+	if (o.seed && !store.ready) store.applySnapshot(o.seed);
 	current = new PartyClient({
 		...o.client,
 		role: 'admin',

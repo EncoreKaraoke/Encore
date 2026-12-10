@@ -92,6 +92,7 @@
 	import Minus from '../icons/Minus.svelte';
 	import Plus from '../icons/Plus.svelte';
 	import { SaveHold } from '../save-hold.svelte';
+	import { saidElsewhere } from '../said-elsewhere';
 
 	interface Props {
 		label: string;
@@ -162,6 +163,10 @@
 	const softWhy = $derived(tapReason ?? t.state.conn.tapToast);
 	const disabledReason = $derived(ownReason ?? (offline && !tapRow ? t.state.conn.tapToast : undefined));
 	const disabled = $derived(off || Boolean(disabledReason));
+	// #4897: a reason the page's banner already says stays the row's description only; the row keeps its helper.
+	const elsewhere = saidElsewhere();
+	const quiet = $derived(elsewhere(disabledReason));
+	const shownReason = $derived(quiet ? undefined : disabledReason);
 	function softTap(e: MouseEvent): void {
 		e.preventDefault();
 		const now = Date.now();
@@ -215,11 +220,13 @@
 	let asked = $state(false);
 	let acting = $state(false);
 	const tag = $derived(control.kind === 'navigate' ? control.tag : undefined);
-	const sub = $derived(disabledReason || (lock ? lockLine : helper));
+	const sub = $derived(shownReason || (lock ? lockLine : helper));
 	// A disabled or locked row's why wins over its own helper line.
-	const line = $derived(disabledReason || lock ? undefined : helperLine);
+	const line = $derived(shownReason || lock ? undefined : helperLine);
 	const described = $derived(
-		[sub || line ? `${id}-h` : '', soft ? `${id}-o` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined
+		[sub || line ? `${id}-h` : '', soft ? `${id}-o` : '', quiet ? `${id}-r` : '', describedBy ?? '']
+			.filter(Boolean)
+			.join(' ') || undefined
 	);
 	// P1's (i) is a button, so it never sits inside a row that is itself a link or a button (a locked row).
 	const infoHere = $derived(Boolean(info) && !lock && control.kind !== 'navigate' && control.kind !== 'action');
@@ -542,6 +549,7 @@
 {/if}
 <!-- P3's reason stays the row's description while the tap is what shows it, as C8's. -->
 {#if soft}<span id="{id}-o" hidden>{softWhy}</span>{/if}
+{#if quiet}<span id="{id}-r" hidden>{disabledReason}</span>{/if}
 
 <style>
 	.setr {

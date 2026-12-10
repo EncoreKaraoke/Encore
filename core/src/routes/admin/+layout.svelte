@@ -7,6 +7,8 @@
 	import { LINK_KEY, oneShot, takeLinkKey } from '$lib/admin/link-key';
 	import { sessionLost } from '$lib/admin/api';
 	import { closeAdmin, openAdmin } from '$lib/admin/channel';
+	import { adminStore } from '$lib/admin/store.svelte';
+	import { setSaidElsewhere } from '$lib/components/enc/said-elsewhere';
 	import ConnectionBanner from '$lib/admin/parts/ConnectionBanner.svelte';
 	import AdminShell from '$lib/admin/shell/AdminShell.svelte';
 	import { isAdminDoor } from '$lib/admin/next';
@@ -17,6 +19,8 @@
 	// any request this page makes. Signed in it is dropped and nothing is sent; signed out A-04 takes it once.
 	const linkKey = browser ? takeLinkKey(location, history) : null;
 	setContext(LINK_KEY, oneShot(untrack(() => data.admin.signedIn) ? null : linkKey));
+	// ADM-SH-21's banner says "Reconnecting…": controls keep that reason as their description, not a line each (#4897).
+	setSaidElsewhere(() => adminStore.offReason);
 
 	// ADM-SH-07/18: the admin channel, signed in only (a refused socket would read as "offline" on sign-in). A 4401
 	// close goes back through sign-in (ADM-SH-13).
@@ -33,6 +37,7 @@
 			() =>
 				void openAdmin({
 					search: page.url.searchParams,
+					seed: data.admin.seed,
 					// The href is `/admin/sign-in?expired=1&next=…`, built by `expiredSignInHref` from this same-origin page.
 					// eslint-disable-next-line svelte/no-navigation-without-resolve
 					onExpired: () => sessionLost(here(), null, (href) => void goto(href, { replaceState: true }))

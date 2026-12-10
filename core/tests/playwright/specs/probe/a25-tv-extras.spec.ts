@@ -127,10 +127,14 @@ test('A-25-AT-08: offline, every switch is off with the reason, nothing is sent;
 	for (const label of LABELS) {
 		const s = sw(page, label);
 		await expect(s).toBeDisabled();
-		const id = await s.getAttribute('aria-describedby');
-		expect(id).toBeTruthy();
-		await expect(page.locator(`[id="${id}"]`)).toHaveText(t.admin.conn.disabled);
+		// #4897: the reason is the switch's description, not a line under it.
+		const ids = (await s.getAttribute('aria-describedby'))?.split(' ') ?? [];
+		const said = await Promise.all(ids.map((id) => page.locator(`[id="${id}"]`).textContent()));
+		expect(said).toContain(t.admin.conn.disabled);
 	}
+	// Said once on screen: the banner's title.
+	await expect(page.getByText(t.admin.conn.disabled, { exact: true }).filter({ visible: true })).toHaveCount(1);
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a25-offline-p390.png'), fullPage: true });
 	await sw(page, 'Glow flicker').click({ force: true });
 	await page.context().setOffline(false);
 	await expect(page.getByText(t.admin.conn.back, { exact: true })).toBeVisible({ timeout: 15_000 });

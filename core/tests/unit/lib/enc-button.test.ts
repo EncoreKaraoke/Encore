@@ -6,6 +6,7 @@ import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
+import { KEY } from '$lib/components/enc/said-elsewhere';
 
 plugin({
 	name: 'svelte-server',
@@ -63,6 +64,16 @@ describe('the Encore button (02 C8)', () => {
 		expect(out).toMatch(/<button[^>]*\sdisabled(?=[\s>=/])[^>]*>/);
 		expect(out).toContain('>Why not</span>');
 		expect(html({ disabledReason: 'Why not' })).not.toContain('Why not');
+	});
+
+	test('#4897: a reason the banner already says stays the description, hidden, so it is not said beside each button', () => {
+		const context = new Map([[KEY, () => 'Reconnecting…']]);
+		const off = (disabledReason: string) =>
+			strip(render(Button, { props: { children: undefined, disabled: true, disabledReason }, context }).body);
+		const out = off('Reconnecting…');
+		const id = out.match(/aria-describedby="([^"]+)"/)?.[1];
+		expect(out).toMatch(new RegExp(`<span id="${id}"[^>]*\\shidden[^>]*>Reconnecting…</span>`));
+		expect(off('Why not')).not.toMatch(/\shidden[^>]*>Why not/);
 	});
 
 	test('a disabled LINK looks and acts as a disabled <button> does: no href, out of the tab order, inert', () => {
