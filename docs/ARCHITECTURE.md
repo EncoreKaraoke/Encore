@@ -80,15 +80,16 @@ worker ── dial-home job protocol ─► core
 
 The socket's frames (D-01, `core/src/lib/contract/socket.ts`):
 
-| Frame                          | Direction  | Purpose                                                       |
-| ------------------------------ | ---------- | ------------------------------------------------------------- |
-| `hello {epoch, rev}`, `resync` | in         | join or rejoin; a resync asks for a whole snapshot            |
-| `cmd {opId, op}`               | in         | every command, one intake                                     |
-| `snapshot`                     | out, one   | the room as this viewer sees it, with `epoch` and `rev`       |
-| `delta {from, rev, d}`         | out, each  | what changed since this socket's last view                    |
-| `ack {opId, rev, undo?}`       | out, one   | the command applied, or was applied before                    |
-| `reject {opId, code}`          | out, one   | the command refused, with a typed `ErrorCode`                 |
-| `event`, `hb`                  | out        | notices, and the heartbeat                                    |
+| Frame                          | Direction  | Purpose                                                 |
+| ------------------------------ | ---------- | ------------------------------------------------------- |
+| `hello {epoch, rev}`, `resync` | in         | join or rejoin; a resync asks for a whole snapshot      |
+| `cmd {opId, op}`               | in         | every command, one intake                               |
+| `snapshot`                     | out, one   | the room as this viewer sees it, with `epoch` and `rev` |
+| `delta {from, rev, d}`         | out, each  | what changed since this socket's last view              |
+| `ack {opId, rev, undo?}`       | out, one   | the command applied, or was applied before              |
+| `reject {opId, code}`          | out, one   | the command refused, with a typed `ErrorCode`           |
+| `event`                        | out        | notices                                                 |
+| `hb {t0?}`                     | in and out | the heartbeat; the server echoes a client's `t0`        |
 
 ### One command, from frame to every socket
 
@@ -367,7 +368,7 @@ Split by **replaceability**, which makes backup and eviction policy obvious:
 | ------- | -------------------- | -------------------------------------------- | ------------------------------- |
 | state   | `DATA_DIR`           | SQLite index, queue, singers, playback, jobs | small; back up                  |
 | audio   | `ENCORE_AUDIO_DIR`   | native downloaded originals                  | unrecoverable; never auto-evict |
-| derived | `ENCORE_DERIVED_DIR` | stems, pitch, lyrics                         | regenerable; first to evict     |
+| derived | `ENCORE_DERIVED_DIR` | stems, lyrics, captions, video, song colours | regenerable; first to evict     |
 | meta    | `ENCORE_META_DIR`    | authoritative sidecar JSON                   | tiny; portable; back up         |
 
 Refs remain portable relative strings whose first segment selects the root:
@@ -377,8 +378,9 @@ audio/<id>.<ext>
 derived/stems/<id>-instrumental.flac
 derived/stems/<id>-vocals.flac
 derived/stems/<id>-guidemix.flac
-derived/pitch/<id>-pitch.json
 derived/lyrics/<id>.json
+derived/captions/<kind>/<id>.captions.<ext>
+derived/visual/<id>.json
 derived/video/<id>.mp4      (only when asked for: docs/SERVER.md, "A music video is kept only when asked for")
 derived/video/<id>.json
 meta/<id>.json
@@ -423,7 +425,8 @@ The durable SQLite ledger deduplicates `(mediaId, jobType)`.
 ```
 queued → assigned → running → ready
    ▲         │          │
-   └─ timeout/reject ───┘ (attempt++, retry until max)
+   └─ timeout/reject ───┘ (a lease timeout spends an attempt, retry until max;
+                          a reject requeues and spends none)
                           └─ nonretryable/exhausted → failed
 ```
 
@@ -518,13 +521,14 @@ expire its lease.
 
 Separation is selected along three independent axes:
 
-| Axis        | Chosen by  | Meaning                                                     |
-| ----------- | ---------- | ----------------------------------------------------------- |
-| **engine**  | the room   | which algorithm family — `demucs`, `roformer`, `audiosep`   |
-| **model**   | the room   | which checkpoint within that engine, from a fixed whitelist |
-| **backend** | the worker | how that engine executes on this box — `torch`, `mlx`       |
+| Axis        | Chosen by                       | Meaning                                                                          |
+| ----------- | ------------------------------- | -------------------------------------------------------------------------------- |
+| **engine**  | the model profile (admin, D-31) | which algorithm family — `demucs`, `roformer`, `melband`, `audiosep`, `ensemble` |
+| **model**   | the model profile (admin, D-31) | which checkpoint within that engine, from a fixed whitelist                      |
+| **backend** | the worker                      | how that engine executes on this box — `torch`, `mlx`                            |
 
-Engine and model are audible choices and live in room settings, broadcast to every client. Backend is
+Engine and model are audible choices and live in the one-row model profile (`ModelProfile.stems`, `model_profile`),
+which the admin edits through `GET`/`PUT /api/admin/profile` (D-15, D-31). Backend is
 a property of the hardware a worker happens to run on and is never user-visible: the same `demucs`
 engine runs through PyTorch on a Linux box and through MLX on Apple Silicon, producing the same stems.
 
@@ -536,7 +540,8 @@ runs through is deliberately absent from the token — it is a property of the b
 choice, per the rule above — so an MLX worker running demucs still advertises `stems`, not `stems:mlx`.
 
 Backend selection lives in `worker/encore_worker/host/hardware.py` (`resolve_backend`). Unset, it picks
-`mlx` on Apple Silicon when `demucs_mlx` is importable and `torch` otherwise. `ENCORE_SEPARATOR_BACKEND`
+`mlx` on Apple Silicon when `demucs_mlx` is importable AND the `demucs-mlx` CLI is on PATH, and `torch` otherwise
+(with the module but no CLI it says so and picks `torch`). `ENCORE_SEPARATOR_BACKEND`
 always wins when set, and a value outside `torch`/`mlx` raises at startup (`host/config.py`).
 
 The device is a separate choice from the backend: `ENCORE_DEVICE` wins when set, otherwise the probed
@@ -556,15 +561,15 @@ chose their own, two boxes would publish inconsistent instrumentals and quality 
 nothing.
 
 Worker-side, because they change throughput and not output, and only the worker can see them: device and
-backend (see above). The accelerator is **probed, not assumed** (`hardware.probe()`): `cuda` or `mps` only
-when torch is importable and reports it available. The transcriber's device goes through
+backend (see above). The accelerator is **probed, not assumed** (`hardware.probe()`): `cuda`, `xpu` or `mps`
+only when torch is importable and reports it available. The transcriber's device goes through
 `transcriber_device` in `worker/encore_worker/adapters/ml.py` because CTranslate2 accepts only `cpu` and
 `cuda`, so an Apple box separates on its accelerator and still transcribes on the CPU.
 
 **Capabilities are proven too** (`hardware.capabilities()`). Each token is backed by a probe — `yt-dlp` on
 PATH → `fetch:ytdlp`, `whisperx` importable → `align`, `pyannote.audio` → `diarize`, and, only when ffmpeg is
-on PATH, demucs (or `demucs_mlx` under the `mlx` backend) → `stems`, the `bs-roformer-infer` CLI →
-`stems:roformer`, `audio_separator` → `stems:audiosep`. The resolved set
+on PATH, demucs (or the `demucs-mlx` CLI under the `mlx` backend) → `stems`, the `bs-roformer-infer` CLI →
+`stems:roformer`, `mlx_audio` → `stems:melband-mlx`, `audio_separator` → `stems:audiosep`. The resolved set
 is printed at startup. A box claiming work it cannot do is what leaves songs at 0% forever, which is
 indistinguishable from a hung worker. The gates are tabulated in
 [`arch/05-worker.md` §9.1](arch/05-worker.md#91-what-each-capability-gate-is-proving).
@@ -572,7 +577,8 @@ indistinguishable from a hung worker. The gates are tabulated in
 The worker also reports hardware **up**: `worker:hello` carries an optional diagnostic `host` (`WorkerHost`
 in `core/src/lib/contract/core/events.ts`: platform, accelerator, device name, torch version, and more),
 kept on the worker's registry entry (`core/src/lib/server/jobs/registry.ts`) and summarised in the hub's
-join log line. The worker also sends `backend` and `device`, which core neither types nor stores. Every
+join log line. The worker also sends `backend` and `device`: `workerProfile` shape-checks them, and core stamps them on every
+non-fetch attempt (`job_attempts`; SERVER.md, "Jobs and the worker"). Every
 `host` field is optional, so a probe failure omits it rather than failing the handshake.
 
 Symmetrically, the core now says when it cannot place work: a queued job whose capability no connected
@@ -589,16 +595,17 @@ from a search. Either flip re-sends the room a `queue:sync`.
 
 ### Settings scopes
 
-Settings live in two layers, split by **who a setting belongs to**:
+Settings live in two layers, split by **who a setting belongs to**, beside the box's one-row model profile:
 
-| Scope      | Belongs to                          | Examples                                                                                                          |
-| ---------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **global** | the deployment and its worker fleet | default separator engine + model, upgrade policy, the source **fetcher**, the join address                        |
-| **room**   | one party                           | interstitial pacing, a downward-only process-quality ceiling, TV progress + stage background, lyrics presentation |
+| Scope             | Belongs to                          | Examples                                                                                                                  |
+| ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **global**        | the deployment                      | the join address, songs in flight per singer, the phone cap (`GlobalSettings`)                                            |
+| **room**          | one party                           | interstitial pacing, TV progress + stage background, lyrics presentation                                                  |
+| **model profile** | the deployment and its worker fleet | separator engine + model, upgrade policy, the source **fetcher**, the process-quality ceiling (`ModelProfile`, D-15/D-31) |
 
-Separator policy is global rather than per-room because an engine is only usable if some connected
+Separator policy is box-wide (the model profile) rather than per-room because an engine is only usable if some connected
 worker advertises its capability — a fact about the server's hardware, not about a party. Two rooms
-on one core cannot meaningfully disagree about whether a RoFormer worker exists. The fetcher is global
+on one core cannot meaningfully disagree about whether a RoFormer worker exists. The fetcher is box-wide
 for the same reason plus one more: it depends on the box's binaries and credentials, so a room cannot
 choose a downloader its workers cannot run. `local` is never a legal default — it describes one media's
 bytes, so storing it would mean "never download anything" — and the normalizer degrades it on **read**
@@ -688,9 +695,11 @@ Lyrics separate **text acquisition** from **timing**:
   every correct candidate. Ranking it last is not enough when it is the only track present.
 - **Automatic captions are a baseline and never a candidate.** As a source of record they are dangerous —
   ASR wearing a caption's clothes, made from the mixed audio, worse than this worker's own transcription of
-  an isolated stem, and rankable as authoritative. As a baseline the same text is just a third opinion. The
-  two kinds arrive from separate yt-dlp fetches into separate directories, because yt-dlp names them
-  identically and a single directory would leave the distinction to a filename guess.
+  an isolated stem, and rankable as authoritative. As a baseline the same text is just a third opinion. yt-dlp
+  names the two kinds identically, so they are never told apart by filename. The fetch's one yt-dlp call
+  (`fetch_argv`: `--write-subs`, `--write-auto-subs`, `--write-info-json`) writes both and sorts each by the info
+  JSON's `subtitles` and `automatic_captions`, and a kept original's align reads them from the store. Only a song
+  with no kept original makes one yt-dlp call per kind at align (`caption_argv`, `YtDlpCaptions`).
 - **Selection is comparative; the threshold is absolute; both run.** Argmax needs no threshold, which is
   why it separates two versions that both score far above the wrong-song cutoff (measured: 0.548 for the
   wrong version against 0.938 for the right one, cutoff 0.25). The threshold then answers a different

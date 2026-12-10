@@ -4,6 +4,9 @@ Constraints that hold across the server, the job pipeline, the shared contract a
 worker. The narrative model is in [`docs/ARCHITECTURE.md`](ARCHITECTURE.md); this file holds the
 rules a change has to respect and what goes wrong when it does not.
 
+Paths such as `src/lib/…`, `src/routes/…` and `tests/…` are relative to `core/`; the worker's are under `worker/`.
+A spec named `probe/…` or `flow/…` is under `core/tests/playwright/specs/`.
+
 ## The shared contract
 
 ### Contract boundary
@@ -55,14 +58,15 @@ change, answering `ApiOk<RoomSettings>`:
 - **How often.** Each phone gets 60 writes at once and one back a second (an `AddressBucket` per singer, D-44), far
   above anyone moving sliders, so one phone can't flood the room and the TV with deltas. Past it is `429
 rate_limited` with `Retry-After`, and nothing is written.
-- **What.** `patchError` checks each key against D-43's table (`WRITABLE`): an unknown key, the read-only
+- **What.** `patchError` checks each key against D-43's table (`WRITABLE`): an unknown top-level key, the read-only
   `queueOrder` (OD-07), `maxQualityRank` (the profile's) or a value out of range is `400 bad_request` with
-  `detail.field`, and nothing is written. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.
+  `detail.field`, and nothing is written. Inside a group (`tvLyrics`, `tvOnScreen`) a known field out of range is
+  refused the same way (`tvLyrics.size`); an unknown field is ignored. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.
   `handoffMs` (C-02's Now singing card: 0, or 500 to 10 000 ms) writes `songIntroEnabled` and `songIntroMs`, and
   reads back as `effectiveSongIntroMs`; `upForGrabs`, `lyricsRomanization` and `lyricsTranslation` are their own
   columns (#3542).
-- **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`. A new
-  `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
+- **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`, plus a room
+  `queue:sync` when the patch carries `upForGrabs` (its songs ride the sync). A new `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
 - **No column by name** (#3542): every write goes through a wire field, so a stored name the wire does not share
   (`lyricsLeadMs`, `tvReactions`, `songIntroMs`, …) is `400 bad_request`.
 
@@ -91,7 +95,8 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   list before it is saved.
 - **Sources** (A-15). `GET /api/admin/sources` -> `SourcesInfo`: YouTube is ok while a connected worker can fetch
   (named in `by`, with a worker's yt-dlp warning and the newest rate-limited fetch of the last day), lyrics while
-  one can align. Each `env` row's `perWorker` is `null` until workers report those settings.
+  one can align. Each `env` row's `perWorker` maps every saved worker's id to `null` until workers
+  report those settings.
 - **Storage** (A-13). `GET /api/admin/storage` -> `StorageInfo`: the parts of the media volume and `clearPreview`.
   `POST /storage/clear { expectBytes }` removes the made files of songs nobody used in 90 days, never a kept song
   or one in the line, through the retention pass's own eviction, plus the thumbnail cache. A local song's original
@@ -179,7 +184,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   exception, on purpose: a song still being made (`preparing`, or `held` for a maker) keeps its slot as Up next and
   On deck (G-23, #3148, #3150; the TV prototype's `packed` moment), though `nextPlayable` plays a ready turn behind it
   if the song on stage ends first. Nothing moves it, which is the whole of "a failed song keeps its spot". The next
-  song starts PAUSED behind the TV's Skipped notice; the TV's `resume` telemetry, naming that song, starts it, and a
+  song starts held at 0 behind the TV's Couldn't play notice (T-06's `fail.tv` band; a hold, not a pause, below); the TV's `resume` telemetry, naming that song, starts it, and a
   play/pause/skip/restart from a phone outranks the hold (key, guide and background do not touch it). A TV that loses
   the `resume` frame (a reload, a socket drop) never sends it, so the server starts the held turn itself after
   `HOLD_FALLBACK_MS` (the shared `SKIP_NOTICE_MS` plus 2 s), and only while THE TV is connected (`tvConnected`: the
@@ -394,7 +399,7 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
 
 - **A song that settled with no lyrics** keeps why, and A-12 Song fix says it (#3544).
   - The reason is the latest align attempt's `lyricsNote` (`latestLyricsNote`). A-12's `GET /api/admin/library/{id}`
-    carries it as `lyrics.note` while the song has no lines; `/api/audit` returns it to the host only.
+    carries it as `lyrics.note` while the song has no lines; `/api/audit/{mediaId}` returns it to the host only.
   - In its place A-12 takes a pasted sheet: the save's `lines` adds each non-blank line in order (index 0, 1, …),
     pinned and re-timed like any fix, and the later align clears the reason.
   - Core keeps a worker's note only when it is one of `LYRICS_NOTES` (#1221). `asr-offline`: an offline worker
@@ -582,8 +587,10 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   the same `roomFull` the join uses, so a phone sees the full room before it taps; the snapshot's `room.cap` too.
 - **The policy map is not the published roster.** The room's socket handler (`lib/server/ws/room.ts`) holds a `membership` CACHE in its closure, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
-  via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. (The one `queue:sync`
-  built elsewhere, `app.ts`'s `onMediaReady` broadcast, reads `presence.online()` live and omits `away`.) It
+  via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. Every
+  `queue:sync` built elsewhere omits `away` (#5240): `roomSyncOf` (`app.ts`; media ready, a maker change, `syncRoom`,
+  an `upForGrabs` settings patch, `/api/me`, `/api/me/password`, the admin library's item route) reads
+  `presence.online()` live with no away list, and `serverHub`'s syncs pass `listAway: () => []`. It
   is re-derived on socket edges, on a line `cmd` or its undo and on the 20s sweep, so anything that changes who is
   in the room OUTSIDE those must say so by calling `app.refreshMembership?.()`. An explicit leave is the
   live example: `presence.forget` deletes their record, but the leaver's own socket closing cannot refresh the
@@ -689,7 +696,8 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   own picks ask no room control, so a host's `line` lock cannot take a guest's song away; only moving a turn in the
   whole line (`line.move`, `line.play-next`) is the line's.
 - **The actor identity is resolved from the session cookie at WS upgrade and is never client-supplied.** A
-  `line.add` op's `singerId` must MATCH it, or any socket could queue songs as anybody.
+  wire `line.add` carries no singer: the server stamps the socket's own (`line-cmd.ts`), and the hub re-checks
+  that the internal entry's `singerId` MATCHES it (`hub.ts`), or any socket could queue songs as anybody.
 - **`status` is never accepted from the wire.** Only `src/lib/server/realtime/player.ts` applies a status
   change directly. Admitting one from a client lets it forge a second `playing` entry, write an
   off-vocabulary string, or retire a song whose process is still running.
@@ -770,7 +778,7 @@ queue and playback state was actually lost.
 | `hello {epoch?, rev?, start?, viewer?}`, once | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. A phone also says whose room it holds (`viewer`, the singer id or `''`); when that isn't this socket's singer (a join, or another tab's session changed the cookie), it gets one `snapshot` whatever its rev (#3901). |
 | `hb {t0?}`, every 15 s                        | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.                                                                                                                                                                                                                               |
 | `resync`, on a gap                            | One `snapshot`.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `cmd`                                         | `react`, the line ops, `line.undo` and `play.*` run (`room_ended` for another night's `nightId`); those are every `RoomOp`.                                                                                                                                                                                                                                     |
+| `cmd`                                         | `react`, the line ops, `line.undo` and `play.*` run (`room_ended` for another night's `nightId`); those are every `RoomOp`.                                                                                                                                                                                                                                                                                      |
 
 - **A `cmd`'s bounds (#4664).** Its `opId` and `nightId`, and every id its op carries (`turnId`, `songId`, `to`, an
   Undo's turn ids), are at most 64 characters, else `bad_request`. A refused `opId` that is too long is never echoed
@@ -810,7 +818,8 @@ queue and playback state was actually lost.
   names songs only by id. Each rides only in the delta that names it (`tv.line`, `tv.now`), never in `tv.patch`, so
   no later patch in a batched frame can overwrite it.
 - **A TV's deltas (D-21).** A TV keeps the `TvSnapshot` it last had, and each broadcast sends it `tv/tv-diff.ts`'s
-  `tv.*` deltas from that: `tv.scene`, `tv.line` (with `nextUp`), `tv.here`, `tv.now`, `tv.notice`, `tv.ideas`, and
+  `tv.*` deltas from that: `tv.status` (the screen's own state, first), `tv.scene`, `tv.line` (with `nextUp`),
+  `tv.here`, `cheers`, `tv.now`, `tv.notice`, `tv.ideas`, `tv.extras`, and
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
   a phone's, and `tv.now` is the TV's `playback`, sent at once. Neither goes for the playhead playing on, only for a
   jump (`realtime/playhead-jump.ts`): a seek or a restart moves the playhead and nothing else, paused or playing. The
@@ -1012,7 +1021,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   tab as that singer.
 - **Its five attributes are fixed:** `path: '/'`, `httpOnly: true`, `sameSite: 'lax'`, a 30-day `maxAge`,
   and `secure` derived from the real forwarded scheme via `publicOriginIsHttps`. `secure` must NOT come from
-  `url.protocol`: the node adapter reports https for every request, which marks the cookie Secure on a
+  `url.protocol`: the adapter (`svelte-adapter-bun`, as adapter-node) reports https for every request when
+  `PROTOCOL_HEADER` is unset, which marks the cookie Secure on a
   plain-HTTP LAN party and the phone discards it.
 - **A hand-rolled `Set-Cookie` serializer is forbidden.** SvelteKit owns serialization; a second writer is
   a place attributes can be hardened without the browser ever seeing it.
@@ -1069,8 +1079,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     phones, so it is limited. A release build limits loopback like any address, so a proxy on the same box that
     drops those headers opens no door. The same build flag gates every local door: search's, below, and Surprise's
     `seed`.
-  - shortcut: `410 room_ended` waits for the night to have an end (D-39). The QR still opens `/?room=CODE`, read by the
-    old join screen; its switch to `/join/[code]` is the G-01 screen PR.
+  - shortcut: a join's `410 room_ended` waits for the night to have an end (D-39, `join-request.ts`). The TV's QR
+    opens `/join/{code}` (`tv-snapshot.ts`), G-01's join screen (#5241).
 - **A TV carries no singer, and its one cookie names a screen, not a room.** A `/tv` in a browser that also
   joined as a guest still has no viewer: the upgrade drops the session's singer for `role=tv`, so the TV's
   snapshot, deltas and old-UI events are the room's, and it never counts that guest as here (#2320). It binds its room from the
@@ -1273,7 +1283,8 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   it had closed. The socket stays open (D-47): it hears no room deltas from then on, only its own `tv.status`, and
   nothing it sends is read. Reconnecting, it is shut out again, until **restore** lets it back in, with or without the
   `undo`, any time tonight (`notice.screen { what: 'restore' }`); the night's close lets it back in too (#4875). The old page closes itself on that snapshot and
-  says "This screen was removed" with **Open again**. No close code ends a TV socket (4002 is retired, #5053).
+  says "This screen was removed" with **Open again**. No close code ends a removed screen's socket (4002 is retired, #5053); a TV
+  socket still closes for a re-screen (`TV_RESCREEN_CLOSE_CODE`, 4004) or when it goes silent.
   The [room's TV](#the-tv-seat) cannot be removed (`409 stale`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
   next screen stands in.
@@ -1358,8 +1369,8 @@ room (API-07).
   room has none (a plain invite to take host); `to` must be someone else in the room now, here or away
   (`400 bad_request` for yourself or a missing `to`, `404 not_found` for no such member, one who left or was removed, `403 forbidden` from a guest while there is a host). It
   writes a `host_invites` row (`from_singer_id`, the host who handed over or null in a hostless room, and `asked_by`,
-  whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12; a fixtures build may shorten it with
-  `ENCORE_HOST_INVITE_MS` for C-25's AT-07 probe), replaces a pending one (now
+  whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12; with `ENCORE_FIXTURES=1` set at run
+  time, `ENCORE_HOST_INVITE_MS` shortens it for C-25's AT-07 probe), replaces a pending one (now
   `cancelled`), and sends `event { kind: 'host.invite', id, from, expiresAt }` to the invitee's phones only
   (`app.toSinger`). **`POST …/handover/{id}/accept`** (→ `ApiOk<{ host }>`) and **`/decline`** (→ `ApiOk<{}>`):
   the invitee only (`403 forbidden`);
@@ -1404,7 +1415,7 @@ every 10 s and whenever the stage changes.
 
 - **Auto** follows the clock, forward only: peak from 22:00, late from 00:30 (`PEAK_AT` 1320 and `LATE_AT` 1470,
   minutes after local midnight; before 06:00 counts as the night before). "Local" is `TZ` when the core has one
-  (`docker/.env`, e.g. `TZ=America/Chicago`); without it, the zone the host's phone reported on its socket
+  (`docker/.env`, copied from `docker/.env.example`, e.g. `TZ=America/Chicago`); without it, the zone the host's phone reported on its socket
   (`?tz=`, #2346), else the latest joined phone's; before any phone has, the core's own clock, which is UTC in a container. A due phase asks the host, else whoever
   last turned auto on, with `event phase.prompt` to that person only and `phasePending` (`to`, `askedAt`,
   `switchesAt`, never whom it asks) for everyone; the asked person's `MeView.phasePrompt` adds `askedOf`, so a reload
@@ -1525,7 +1536,7 @@ exposure to the internet. What each attack gets:
 | A LAN discovery probe used to amplify, flood or fingerprint                                           | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | An mDNS query used to flood or fingerprint, or a forged answer to take the name                       | Only queries for Encore's own names get a reply, only from a private IPv4 address on the LAN link's subnet, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | DNS rebinding                                                                                         | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping`                   | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong. A socket's `hello` and `resync` together get at most one answer (a replay or a snapshot) a second ([The socket protocol](#the-socket-protocol)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping`                   | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a small fixed-size pong (`t0`, `serverAt`, `wallAt`). A socket's `hello` and `resync` together get at most one answer (a replay or a snapshot) a second ([The socket protocol](#the-socket-protocol)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room                               | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day).                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | A guest renaming, promoting, removing or relaying out screens                                         | Allowed, as the `screens` room control, unless the room's host locked it (`403 locked`); a cookieless caller or the TV gets `401 not_joined`, and nothing on `/ws` but a tap on a `/tv` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | A rogue worker                                                                                        | `role=worker` needs core's token (constant-time compare); with no usable token core refuses every worker. See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the upgrade's `Authorization` header (#4640), cleartext on `ws://`, so it stops "connect to the port", not someone sniffing the Wi-Fi.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -2110,13 +2121,14 @@ turns it off.
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
   (`grabsSource`), but a song that stops being playable leaves the very next sync. The new TV reads the same pick
   into `TvSnapshot.ideas` (`tvIdeasOf`, T-02's Up for grabs), so it moves in `tv.ideas`. Phones get it as
-  `RoomView.upForGrabs` (`{ songId, title, artist }`, absent when there is none), so it moves in `room.patch`; the
+  `RoomView.upForGrabs` (`UpForGrab[]` of `{ songId, title, artist }`; absent or null when there is none), so it moves in `room.patch`; the
   Line's empty Everyone view shows it.
 
 ### Surprise song
 
 #1463. A singer can hide their waiting song from everyone else until it starts. The flag is `QueueEntry.surprise`
-(`queue_entries.surprise`), set on the add itself or by the absolute `{ op: 'surprise'; id; on }`.
+(`queue_entries.surprise`), set by the absolute `{ op: 'turn.surprise'; turnId; on }` (the core form names it `id`);
+the wire `line.add` carries no `surprise`.
 `surprise-op.ts` refuses anyone but the singer (the host too: the host cannot see it either) and anything but a
 waiting song. Rotation never reads it.
 
@@ -2170,14 +2182,14 @@ stays inside). The per-file name blocks (the database, the worker token) are not
 and serves nothing, so the worst case is a byte count in the admin library total. `boxWarnings` are the box checks with a sentence (`make` → `maker`,
 `space` → `storage`) that are not ready and not hidden for the room.
 
-| Route                                                               | Answers                                                                                                                                                                           | Who                 |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `GET /api/room/checks`                                              | `ApiOk<Check[]>`                                                                                                                                                                  | joined, or an admin |
-| `POST /api/room/checks/{id}/recheck`                                | `ApiOk<Check>`; `make` sends every worker `worker:recheck`. 429 `rate_limited` (`Retry-After: 5`) within 5 s for the same check; 404 for an unknown id                            | joined              |
-| `POST /api/room/checks/sound/test`                                  | `ApiOk<{}>`; one `tv:chime` to the seat, then the sound check needs you. 409 `stale` with no TV seated; 429 `cooldown`, `detail.reason = 'song-playing'`, while a song is current | joined              |
-| `POST /api/room/checks/sound/heard { heard }`                       | `ApiOk<{}>`; `true` is ready, `false` is not ready; `409 stale` while untested (no chime yet, #5034)                                                                              | joined              |
-| `PUT /api/room/checks/{id}/hidden { hidden }`                       | `ApiOk<{}>`: Skip for tonight, for the room                                                                                                                                       | see below           |
-| `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one                                                                                                        | admin               |
+| Route                                                               | Answers                                                                                                                                                                                                                                                       | Who                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `GET /api/room/checks`                                              | `ApiOk<Check[]>`                                                                                                                                                                                                                                              | joined, or an admin |
+| `POST /api/room/checks/{id}/recheck`                                | `ApiOk<Check>`; `make` sends every worker `worker:recheck`. 429 `rate_limited` (`Retry-After: 5`) within 5 s for the same check; 404 for an unknown id                                                                                                        | joined              |
+| `POST /api/room/checks/sound/test`                                  | `ApiOk<{}>`; one `tv:chime` to the seat, then the sound check needs you. 409 `stale` with no TV seated; 429 `cooldown`, `detail.reason = 'song-playing'`, while a song is current; 429 `rate_limited` (`Retry-After: 6`) from the shared write bucket (#5036) | joined              |
+| `POST /api/room/checks/sound/heard { heard }`                       | `ApiOk<{}>`; `true` is ready, `false` is not ready; `409 stale` while untested (no chime yet, #5034)                                                                                                                                                          | joined              |
+| `PUT /api/room/checks/{id}/hidden { hidden }`                       | `ApiOk<{}>`: Skip for tonight, for the room                                                                                                                                                                                                                   | see below           |
+| `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one                                                                                                                                                                                    | admin               |
 
 - **The test screen (T-08).** A test sound opens a 30 s window (`SOUND_TEST_MS`, `app.checks.testEndsAt()`): the
   room's TV shows scene `test` until "Did you hear it?" is answered or the window ends, and the room channel's hold
@@ -2195,7 +2207,7 @@ and serves nothing, so the worst case is a byte count in the admin library total
   There is no `skip` state: a hidden check stays `not-ready`, with `hiddenForRoom`. When a check reports ready, its
   row is deleted, so a problem that comes back shows again for everyone.
 - **The admin's Undo keeps the original author.** Showing a hidden box check from Admin answers `restore`: `by` and
-  `at` from the stored row, and `sig`, a token from [the shared signer](#signed-tokens) over `{ checkId, by, at }`
+  `at` from the stored row, and `sig`, a token from [the shared signer](#signed-tokens) over `{ id, by, at }` (`id` is the check's)
   (use `box-warning.restore`, 10 s, single use). Re-hiding with that `restore` puts the same `by` and `at` back. An
   expired, used or altered one is `410 undo_expired`, and a refused try does not spend it. Without `restore`, the
   admin's own skip is stored under their phone's singer, or an empty `singerId` when no phone of theirs is in the
@@ -2221,7 +2233,7 @@ and serves nothing, so the worst case is a byte count in the admin library total
 - **Where each check comes from.**
   - `tv`: the seat's screen (`app.screens.list()`). Its fix, "Pair the TV", is the recheck.
   - `sound`: in memory. It is untested until the chime plays, then needs you until someone answers. A seat whose
-    last `tv:audio` is `locked` adds the tap hint to the details. A `PUT /api/room/settings` that changes
+    last `tv:audio` said `blocked: true` (the check reads it as `locked`) adds the tap hint to the details. A `PUT /api/room/settings` that changes
     `audioOutput` to a different value sends it back to untested and refreshes the checks (D-43, D-13); the same
     value changes nothing.
   - `join`: ready when the box has an address phones can reach (the saved join address, `ENCORE_PUBLIC_ORIGIN`,
@@ -2236,8 +2248,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
     lyrics played tonight, and its recheck reads that again.
   - `screens`: shortcut: always ready with one TV, until D-41 (ENC-API-141).
 - **Schema.** `room_check_state (room_id, check_id, hidden_by, hidden_at, asked_by, asked_at)`, keyed by room and
-  check; `*_by` is a JSON PersonRef. `rooms.started_at` comes with D-13 and is written by D-39's Start the party;
-  until then `room.started` stays `true`.
+  check; `*_by` is a JSON PersonRef. `rooms.started_at` is written by D-39's Start the party, and `room.started` is
+  derived from it (`partyStarted`), so it is `false` before Start ([Party lifecycle](#party-lifecycle)).
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
   boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup`, which says why
   the box runs below its hardware and, where `dev.sh` has one, the command that fixes it. On Apple Silicon without `demucs-mlx` it is silenced by a hand-set
@@ -2253,8 +2265,9 @@ and serves nothing, so the worst case is a byte count in the admin library total
   `workerId`, and the hub files the notes under that id. Like every worker frame, it is refused unless that id is the
   one the socket's `worker:hello` bound it to (`ws/worker.ts`). No
   note names a path: the YouTube gap says what yt-dlp is missing, and the boot log lists the config files it read.
-- **The chime.** The TV plays a 1 s tone with WebAudio and answers `tv:audio` `ok`, or `locked` when its sound needs a
-  tap. Locked, it shows the tap hint at once (on the lobby too) and plays again on the next tap, answering `ok`.
+- **The chime.** The TV plays a 1 s tone with WebAudio and answers `tv:audio { blocked: false }`, or
+  `{ blocked: true }` when its sound needs a tap (the sound check reads these as `ok` and `locked`). Blocked, it shows
+  the tap hint at once (on the lobby too) and plays again on the next tap, answering `{ blocked: false }`.
 
 ### Playlists
 
@@ -2501,9 +2514,10 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
 
 ### Signed tokens
 
-`src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) and the
-admin's box-warning restore (D-13), and the line's Undo (D-04, ENC-API-021, `realtime/line-undo.ts`), which signs with
-it rather than its own.
+`src/lib/server/signed-token.ts` is the one signer for every short-lived Undo or restore token: for example the
+playlist and crate restores and item undos (D-08), the admin's box-warning restore (D-13), a skip's Undo
+(`playback-cmd.ts`), a removed singer's or screen's restore, the library delete and lyrics undos, and the account and
+worker-forget undos. The line's Undo (D-04, ENC-API-021, `realtime/line-undo.ts`) signs with it too, rather than its own.
 
 - **Shape.** A token is a base64url JSON envelope (`use`, a random `jti`, `exp`, `data`) and its HMAC-SHA256,
   checked in constant time. `use` names the purpose, so one kind can never be spent as another.
@@ -2519,7 +2533,7 @@ it rather than its own.
 `src/lib/server/http/same-origin.ts`, run by `src/hooks.server.ts` on every request whose method is not
 `GET`, `HEAD` or `OPTIONS`, whatever its path, and by `server.ts` on every `/ws` upgrade, so a page on another
 site cannot make a guest's or the host's browser act with its cookies. The hook never tests the raw path: a
-client can percent-encode it (`/%61pi/leave`) and SvelteKit still routes it.
+client can percent-encode it (`/%61pi/room/leave`) and SvelteKit still routes it.
 
 - **Origin, or failing that Referer, must be ours**: the request's own host, the join address or
   `ENCORE_PUBLIC_ORIGIN`. Another host, another port on this machine, or the literal `null` a sandboxed
@@ -2981,7 +2995,7 @@ queued), so no admin route names it. p9 sends each one, in every spelling, from 
 | `PUT /api/admin/library/{mediaId}/keep`      | `{ kept }`          | `library.keep` in `meta/<id>.json`; answers `{ kept }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `DELETE /api/admin/library/{mediaId}`        |                     | `409 stale` with `detail.reason` `queued` while the song is playing or still to come tonight, or `kept` for a kept song. Otherwise the song leaves every screen at once, is deleted when the Undo window closes, and the answer is `{ undo, undoMs }`: an `undo` token from the app's signer, for this song only, good for the window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `POST /api/admin/library/{mediaId}/restore`  | `{ undo }`          | Cancels a pending delete with its `undo`, once; `410 undo_expired` once the window has closed or for another song's token.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /api/admin/library/rescan`             |                     | PR 5. Look for new files: the boot scan of `library/` again, rebuilding the search index, so a file copied in mid-party appears with no restart. Answers `ApiOk<{ found, skipped }>` (D-46) once the index is fresh; `found` counts files new since the last press, whichever scan indexed them, and `skipped` names the files that couldn't be read. Every indexed file gets its media row then, so it is listed on A-11 at once, not only after a search finds it (#5200). Every scan probes 4 files at a time and skips a file whose size and mtime have not changed since it was last read; a probe that throws fails the scan only after all 4 have stopped, and a file gone from the folder is forgotten. No `library/` folder counts as an empty library, so the first press after one appears counts its files. Needs `media:edit`.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `POST /api/admin/library/rescan`             |                     | PR 5. Look for new files: the boot scan of `library/` again, rebuilding the search index, so a file copied in mid-party appears with no restart. Answers `ApiOk<{ found, skipped }>` (D-46) once the index is fresh; `found` counts files new since the last press, whichever scan indexed them, and `skipped` names the files that couldn't be read. Every indexed file gets its media row then, so it is listed on A-11 at once, not only after a search finds it (#5200). Every scan probes 4 files at a time and skips a file whose size and mtime have not changed since it was last read; a probe that throws fails the scan only after all 4 have stopped, and a file gone from the folder is forgotten. No `library/` folder counts as an empty library, so the first press after one appears counts its files. Admin only (D-03, `requireAdmin`).                                                                                                                                                                                                                  |
 | `GET /api/admin/library/remake-bulk/preview` |                     | D-46 (A-11): `ApiOk<RemakeGroup[]>`, the ready songs whose stems came from a model ranked below the profile's upgrade model (`stems.upgradeModel`), one group per old model, largest first. A song with no recorded model is left out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `POST /api/admin/library/remake-bulk`        | `{ stemsModel }`    | D-46: re-makes the sound of every song in that group (`null` = every group) with the upgrade model, in one request, behind every song people picked (`NO_QUEUE_PRIORITY`). Answers `ApiOk<{ batchId, queued }>`; a song whose remake is already queued joins it and is not counted. `400` for a model that is no group. shortcut: `batchId` names the request only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `POST /api/admin/library/{mediaId}/remake`   | `{ what?, using? }` | Make it again (PR 3, D-15 B9), answering `ApiOk<{ jobId, held }>`: `what: 'sound'` (the default) queues a `stems-remake`, `'lyrics'` an `align-remake`, and `'auto'` the lyrics for a song with a vocals stem and no timed words, else the sound; `409 stale` (`detail.reason: 'no-vocals'`) for lyrics on a song with no vocals stem, `400 bad_request` for any other `what`, `404 not_found` for no such song. `using` is `'default'` (the profile's, on any worker), `'best'` (the highest-ranked stems model or aligner a connected worker reported, downloaded first), `{ workerId }` (only that saved worker takes it; 404 for one never seen) or `{ engine, model }` (that stems pair, sound only; 400 for one this server does not know). The pin is kept on the job (`jobs.pin_worker_id`, `pin_engine`, `pin_model`), so routing, the job's params and its quality ranking all read it, after a restart too. `held` is true when no connected worker can take it yet. A sound remake still waits for the song's turn; one already under way is returned as it is. |
@@ -3152,7 +3166,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   `null` cannot blank what assign wrote and no path lands in those columns.
 - **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `warmSeparator`, `warmup` and `handSet`
   finish the profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
-  `threads`. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a
+  `threads`. `vadThreads` (`job_attempts.vad_threads`) is the count voice detection ran at, from an align completion
+  only. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a
   warm stems attempt can be told from a cold one; a fetch gets none, like `threads`. `handSet`
   names which of `PROFILE_SETTINGS` the worker's operator set by hand (comma-joined; `''` means none, and
   `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
@@ -3161,8 +3176,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   first song pays every model load, so a slow attempt can be told from a cold box (#4351); a fetch gets none.
   The audit, the metrics CSV and the song log API (`AttemptRow.settings.warmup`, on every step but a fetch) carry
   it, and A-24 says "no warm-up" when it did not run. A-24's song log shows each attempt's step settings and what was set by hand
-  (`AttemptRow.settings`, `handSet`); `/api/audit` carries `handSet` too. It is [host only](#the-host-key), and a
-  guest's `/api/audit` gets the catalog row alone. On an align row the mark on `device` is about
+  (`AttemptRow.settings`, `handSet`); `/api/audit/{mediaId}` carries `handSet` too. It is [host only](#the-host-key),
+  and a guest's `/api/audit/{mediaId}` gets the catalog row alone. On an align row the mark on `device` is about
   `ENCORE_DEVICE`, even where the completion replaced the device with the transcriber's (`cpu` on a Mac).
 - **`audioSec` is snapshotted onto the attempt**, not joined from `media`, because a media row's duration
   can be re-annotated later and would silently rewrite historical rates. Every reported cost is a rate.
@@ -3226,7 +3241,8 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
 - **The filter** (`admin-metrics-request.ts`): `from` and `to` as local `YYYY-MM-DD`, `to` inclusive, or `days`
   (default 7, at most 180, the ledger's retention) back from now; `worker` (a worker id), `model` (a stems model,
   speech model or aligner) and `jobType` (one of the six). It reads sealed attempts by `finishedAt` in SQL
-  (`AttemptLedger.finishedIn`). Anything else is a 400.
+  (`AttemptLedger.finishedIn`). A bad date, `from` after `to`, an over-long filter value or an unknown `jobType` is a
+  400; a `days` that isn't a positive number reads as 7, and one past 180 as 180 (`clampDays`).
 - **`GET /api/admin/metrics`** answers `Metrics`. `n` is the attempts in the filter, so a worker filter changes it
   and every breakdown. `fresh` is a job log with no sealed attempt at all, whatever the filter: A-23's "No songs
   made yet", where a quiet range on a box with history is "No jobs match" (#4862). `tooFew` is fewer than 10 songs
@@ -3252,7 +3268,7 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
   as the page names its download: `encore-attempts-{days}d[-{worker}][-{model}][-{jobType}].csv` (`csvFileName`), with
   `{from}-{to}` for a date range.
 - **`GET /api/admin/metrics/queue`** answers `{ running, waiting }`, each waiting job with why (`no-worker`, `held`,
-  `busy`): the admin channel's `admin.queue`, over HTTP.
+  `busy`, `model-missing`): the admin channel's `admin.queue`, over HTTP.
 - **`GET /api/admin/metrics/songs/{mediaId}`** (A-24) answers `SongLog`: the song, how often it was sung, every
   attempt newest first as `AttemptRow`, and, when the newest failed, `failure` with its step, worker, reason and who
   asked. `404 not_found` (S-03) for a song not in the library, or a waiting surprise, which the metrics never name.
@@ -3289,12 +3305,12 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   `lease_expires_at` is never written for them; and job age is confounded (the long rows are the dead ones).
 - **One window is judged, not measured:** core dying between `jobs.complete(fetch)` and the `stems` enqueue
   leaves a turn this reader calls dead, which it is. It stays rare only while both sit in one synchronous block
-  in `WorkerHub`'s `#onCompleted`.
+  in `WorkerHub`'s `#onComplete`.
   A server-side `addedAt` grace would also be sound, since the hub re-stamps `addedAt` from the room's own clock; the same comparison on a CLIENT is cross-clock and is not.
 
 ### Idempotency and the process cap
 
-- **The dedup key is `(mediaId, jobType)` over non-terminal statuses**, enforced by a partial unique index
+- **The dedup key is `(mediaId, jobType)` over every status but `failed` and `canceled`**, enforced by a partial unique index
   as well as by the application. Note that a `ready` job still OCCUPIES the slot — only `failed` and
   `canceled` free it — which is why unblocking a re-run means explicitly superseding the terminal occupant
   rather than enqueueing past it.
@@ -3590,7 +3606,9 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   yet; the host's switch and the TV's player are proposal 31's later PRs.
 - **Capabilities are proven by a probe and matched on the action PREFIX.** Both axes namespace their tokens
   (`stems:roformer`, `fetch:ytdlp`), so a literal comparison rejects work the worker can genuinely run — and
-  that refusal is invisible, because the core keeps the job `assigned` and the song sits at 0%. A token with
+  that refusal is invisible, because the core keeps the job `assigned` and the song sits at 0%. The prefix match is
+  the worker's accept check (`protocol/vocabulary.py`); core routes on the exact token `requiredCapability` names
+  (`dispatch.ts`, `capabilities.includes(cap)`), so a worker must advertise that full token. A token with
   no backing engine may be kept in the vocabulary but must never be ADVERTISED: a box claiming work it
   cannot do is indistinguishable from a hung worker.
 - **Everything the worker reports UP is additive and optional**, so an older worker still completes a job:
