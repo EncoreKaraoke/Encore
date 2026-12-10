@@ -79,6 +79,8 @@
 	open={true}
 	title={named ? a.title(named.name) : a.label}
 	size="auto"
+	aria-label={a.label}
+	aria-labelledby={undefined}
 	data-screen="G-16"
 	data-region="sheet"
 	onclose={onclose}

@@ -13,6 +13,7 @@
 	import EncShell from '$lib/client/shell/EncShell.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
 	import NowDrawer from '$lib/client/drawer/NowDrawer.svelte';
+	import { nowPull } from '$lib/client/nowbar/now-pull.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
@@ -158,6 +159,11 @@
 {#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
+{#snippet dockBar()}
+	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
+		<PartyNowBar tab={current} />
+	</div>
+{/snippet}
 
 <EncShell toaster="dock">
 	<!-- S-09: while the box is starting (the layout's load, or the socket's answer mid-session: AT-11), the waiting
@@ -165,11 +171,12 @@
 	{#if data.starting || party.starting}
 		<WakingRoom />
 	{:else}
+		<!-- G-19 §6 (#4963): wide, the rail comes first in DOM order, so the dock it's in goes before the page; both
+		  are fixed there, so nothing moves on screen. Phone and tablet keep the page first. -->
+		{#if wide}{@render dockBar()}{/if}
 		<!-- S-10 covers the page, so the page leaves the tab order while it shows. -->
 		<div class="page" class:sided={sided} inert={cantMakeOpen}>{@render children()}</div>
-		<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
-			<PartyNowBar tab={current} />
-		</div>
+		{#if !wide}{@render dockBar()}{/if}
 		{#if wide}
 			<SidePanel open={sided} at={layout.drawerAt} onclose={closePanel} card={card} line={line} room={room} />
 			<!-- H-05: a cold `/now?room=1` on wide is the Room sheet over the page, the panel closed, as the prototype's
@@ -180,6 +187,7 @@
 				open={!!page.state.drawer}
 				at={page.state.drawer ?? 'song'}
 				onclose={closeOverlay}
+				pull={nowPull}
 				card={card}
 				line={line}
 				room={room}
@@ -248,7 +256,7 @@
 		:global([data-region='cantmake']) {
 			--enc-rail-w: var(--enc-size-rail);
 		}
-		.page:has(~ .dock :global([data-region='nav'])) {
+		.dock:has(:global([data-region='nav'])) ~ .page {
 			padding-left: var(--enc-rail-w);
 		}
 		/* S-10 covers the page column, beside the rail as the page is. */

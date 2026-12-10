@@ -74,6 +74,10 @@ describe('line 1', () => {
 		expect(pill({ ...base, paused: true }).line1).toBe(`Theo${SEP}Mr Brightside${SEP}Paused`);
 		expect(pill({ ...base, me: singing }).line1).toBe(`You${SEP}Mr Brightside`);
 		expect(pill({ ...base, now: song('Shallow', person('Priya')) }).line1).toBe(`Theo + Priya${SEP}Shallow`);
+		// #4962: the lead reads "You + Priya"; the partner, "You + Theo".
+		const duet = { ...base, now: song('Shallow', person('Priya')), me: singing };
+		expect(pill({ ...duet, meId: 'p-Theo' }).line1).toBe(`You + Priya${SEP}Shallow`);
+		expect(pill({ ...duet, meId: 'p-Priya' }).line1).toBe(`You + Theo${SEP}Shallow`);
 	});
 	test('keeps the last known song while offline and only "Nobody\'s singing" replaces it', () => {
 		expect(pill({ ...base, connection: 'reconnecting', paused: true }).line1).toBe(

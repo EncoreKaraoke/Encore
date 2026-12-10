@@ -175,8 +175,13 @@ export class PullUp {
 		this.#onopen = onopen;
 	}
 
+	// A gesture that became a pull: the tap its pointerup turns into is not a tap.
+	#pulled = false;
+
 	down = (e: PointerEvent): void => {
-		if (this.#track.begin(e)) this.committed = false;
+		if (!this.#track.begin(e)) return;
+		this.committed = false;
+		this.#pulled = false;
 	};
 
 	move = (e: PointerEvent): void => {
@@ -185,6 +190,7 @@ export class PullUp {
 		const up = -dy - PULL_START_PX;
 		if (!this.active && up <= 0) return;
 		this.active = true;
+		this.#pulled = true;
 		this.revealed = Math.min(this.#height(), Math.max(0, up));
 	};
 
@@ -195,5 +201,13 @@ export class PullUp {
 		this.active = false;
 		this.revealed = 0;
 		if (opens) this.#onopen();
+	};
+
+	/** For the handle's click, in the capture phase: after a pull, the click it ends in opens nothing more. */
+	click = (e: MouseEvent): void => {
+		if (!this.#pulled) return;
+		this.#pulled = false;
+		e.stopPropagation();
+		e.preventDefault();
 	};
 }

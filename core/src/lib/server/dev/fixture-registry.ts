@@ -149,6 +149,12 @@ export const STATES = {
 	'playlist-empty': 'playlist-empty',
 	/** G-05 §5: Discover's shelves fail while the served room is (its error line); its other lists still load. */
 	'ideas-error': 'ideas-error',
+	/** G-12-AT-01: a first-time guest, so My playlists has none (its empty box). */
+	'first-time': 'first-time',
+	/** G-10-AT-09: Report a lyrics problem's Send fails, so the sheet shows Couldn't send. */
+	'report-fail': 'report-fail',
+	/** G-11-AT-07: too few songs for a surprise, so Discover hides Surprise me and `/surprise` says so. */
+	'surprise-empty': 'surprise-empty',
 	/** G-04: the login sheet with the plate a refused login leaves, read by the sheet; the room is unchanged. */
 	'login-error': 'login-error',
 	'login-locked': 'login-locked',

@@ -76,6 +76,12 @@ export interface FixtureRoom {
 	noNights?: true;
 	/** `?state=playlist-empty` (G-13's empty new list): "Go-tos", no songs yet, heads the playlists (fixture-lists.ts). */
 	newList?: true;
+	/** `?state=first-time` (G-12-AT-01): a first-time guest, with no playlists yet. */
+	noLists?: true;
+	/** `?state=report-fail` (G-10-AT-09): a lyrics report is refused while this room is served. */
+	reportFails?: true;
+	/** `?state=surprise-empty` (G-11-AT-07): too few songs qualify for a surprise, so D-36 answers `song: null`. */
+	surpriseEmpty?: true;
 	/** `?state=ideas-error` (G-05 §5): `/api/room/shelves` fails while this room is served. */
 	shelvesFail?: true;
 	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
@@ -532,6 +538,9 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.includes('no-nights')) room.noNights = true;
 	if (req.states.includes('playlist-empty')) room.newList = true;
 	if (req.states.includes('ideas-error')) room.shelvesFail = true;
+	if (req.states.includes('first-time')) room.noLists = true;
+	if (req.states.includes('report-fail')) room.reportFails = true;
+	if (req.states.includes('surprise-empty')) room.surpriseEmpty = true;
 	if (req.states.includes('online-pending')) room.holdOnline = true;
 	if (req.states.includes('crates-empty')) room.noCrates = true;
 	const o = req.overrides;

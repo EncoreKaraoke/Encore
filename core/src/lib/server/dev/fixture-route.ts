@@ -107,6 +107,15 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		localCaller(event)
 	)
 		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
+	// G-10-AT-09 `?state=report-fail`: a lyrics report fails, as a box that couldn't keep it would.
+	if (
+		current?.reportFails &&
+		request.method === 'POST' &&
+		/^\/api\/songs\/[^/]+\/lyrics-report$/.test(url.pathname) &&
+		fixturesOn() &&
+		localCaller(event)
+	)
+		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
 	// #3020: a served room's joined phone reads the prototype's library (See all, search, the surprise). A room that
 	// holds loads (S-04) leaves them to the routes' own hold; no join, and the route's 401 answers as usual.
 	if (current && !current.holdLoads && request.method === 'GET' && fixturesOn() && localCaller(event)) {

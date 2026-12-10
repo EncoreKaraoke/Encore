@@ -6,10 +6,12 @@
 <script lang="ts" module>
 	import type { MyStatus, NowView } from '$lib/party/types';
 	import type { PillInput } from './pill';
+	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 
 	export interface NowPillProps {
 		now: NowView | null;
 		me: MyStatus;
+		meId?: string;
 		room: PillInput['room'];
 		paused: boolean;
 		connection: 'online' | 'reconnecting' | 'back';
@@ -30,6 +32,8 @@
 		/** The wide strip's middle zone (WIDE.md R2-06): the party's name (icon rail only), who's next, time left. */
 		party?: string;
 		nextName?: string;
+		/** G-18 §6 (C-SHT-05): the drag up that reveals the drawer, on a phone or tablet (#4962). Unset, no drag. */
+		pull?: PullUp;
 	}
 </script>
 
@@ -52,6 +56,7 @@
 	let {
 		now,
 		me,
+		meId,
 		room,
 		paused,
 		connection,
@@ -66,11 +71,12 @@
 		onready,
 		beatMs = null,
 		party = '',
-		nextName = ''
+		nextName = '',
+		pull
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
-	const p = $derived(pill({ now, me, room, paused, connection, tv, reactions, getReady: !!onready }));
+	const p = $derived(pill({ now, me, meId, room, paused, connection, tv, reactions, getReady: !!onready }));
 	const frac = $derived(now && room.started ? progressFraction(elapsedSec, now.durationSec) : null);
 	// The beat ring is for the room, not the singer's own phone (C-NOW-04).
 	const beating = $derived(!!now && !paused && me.kind !== 'singing' && connection !== 'reconnecting');
@@ -98,7 +104,13 @@
 		class:next={p.tone === 'next'}
 		class:offline={p.tone === 'offline'}
 		class:beat={beating}
+		class:pulls={!!pull}
 		style:--enc-motion-beat-default={beatMs ? `${beatMs}ms` : undefined}
+		onpointerdown={pull?.down}
+		onpointermove={pull?.move}
+		onpointerup={pull?.up}
+		onpointercancel={pull?.up}
+		onclickcapture={pull?.click}
 	>
 		<button
 			type="button"
@@ -189,6 +201,10 @@
 		background: var(--enc-color-surface-bar);
 		box-shadow: var(--enc-depth-toast);
 		backdrop-filter: blur(var(--enc-glow-blur-glass));
+	}
+	/* The drag up is the pill's own; the page doesn't scroll under it. */
+	.pill.pulls {
+		touch-action: none;
 	}
 	/* "You're next": the one time the pill gets loud (02 C1). */
 	.pill.next {

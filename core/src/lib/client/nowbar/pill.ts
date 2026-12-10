@@ -8,6 +8,8 @@ export interface PillInput {
 	/** The song on stage; while offline, the last one the phone knew. */
 	now: NowView | null;
 	me: MyStatus;
+	/** This phone's singer, so a duet's partner reads "You + {lead}". */
+	meId?: string;
 	/** `onHub`: Room settings itself (C-01), whose checks say the count, so the bar's line 2 stays empty (R5-70).
 	 *  `onTurn`: Waiting or On deck (/turn's own bar), which show your place, so the bar doesn't (R5-26). */
 	room: { started: boolean; toFix: number; onHub?: boolean; onTurn?: boolean };
@@ -55,7 +57,10 @@ const upToColon = (s: string): PillLine => ({
 });
 const text = (l: PillLine) => l.strong + l.rest;
 
-function whoSings(now: NowView, me: MyStatus): string {
+function whoSings(now: NowView, me: MyStatus, meId?: string): string {
+	// §11: as the duet's partner, "You + {the lead}" (#4962).
+	if (me.kind === 'singing' && now.partner && now.partner.id === meId)
+		return t.nowbar.duet(t.singer.you, now.singer.firstName);
 	const lead = me.kind === 'singing' ? t.singer.you : now.singer.firstName;
 	return now.partner ? t.nowbar.duet(lead, now.partner.firstName) : lead;
 }
@@ -75,7 +80,7 @@ export function pill(p: PillInput): Pill {
 
 	// G-18's edge cases: a failed song on stage (D-11) is "Nobody's singing" until the swap plays.
 	const sung = now && now.state !== 'failed' ? now : null;
-	const who = sung ? whoSings(sung, me) : '';
+	const who = sung ? whoSings(sung, me, p.meId) : '';
 	const song = sung ? sung.song.title + (paused ? n.paused : '') : '';
 	// G-18 §5: You're next over a song is line 1, and line 2 whose song it follows; with nobody on, line 2 says it.
 	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre && !onWait;

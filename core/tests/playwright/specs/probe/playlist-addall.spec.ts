@@ -42,6 +42,8 @@ test.describe('previewed', () => {
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await open(page);
 		await expect(page.getByRole('heading', { level: 2, name: 'Add all of Road trip?' })).toBeFocused();
+		// G-16 §4 (#4959): the dialog's name is the screen's, not the title's.
+		await expect(page.getByRole('dialog', { name: 'Add all to the line' })).toBeVisible();
 		await expect(page.locator(SHEET)).not.toContainText('in this playlist');
 		// None ready: no "0 ready" row.
 		await expect(page.locator(SHEET)).not.toContainText('0 ready');

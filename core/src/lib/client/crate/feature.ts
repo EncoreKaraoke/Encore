@@ -29,9 +29,12 @@ export async function featureCrate(crate: { id: string; name: string } | null, m
 	// Undo is applied at once too, and a refusal puts the new crate back and says so.
 	const undo = async (): Promise<void> => {
 		if (party.room) party.room.featuredCrateId = before;
-		if ((await put(before)).ok) return;
+		const r = await put(before);
+		if (r.ok) return;
 		if (party.room) party.room.featuredCrateId = after;
-		toast.fail(t.state.couldntSave);
+		// The crate before has fewer than 3 ready songs now (#4981 review): say why, as featuring it would.
+		if (r.code === 'bad_request' && r.detail?.reason === 'needs3') toast.info(t.crate.feature.needs3);
+		else toast.fail(t.state.couldntSave);
 	};
 	const tv = t.notice.crate({ by: me, what: crate ? 'feature' : 'unfeature', name: crate?.name ?? '' });
 	toast.undo(

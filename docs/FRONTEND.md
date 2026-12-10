@@ -1384,6 +1384,9 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   moves to the new page's heading (`focusPageHeading`, `shell/focus.ts`, which S-01 shares).
 - **Hidden** while an on-screen keyboard is up (NowBar's own rule, `--dock-h` 0), while you sing (the pill alone),
   and under the drawer on phone and tablet, which covers it. The page ends at `--dock-h`.
+- **DOM order** (§6, #4963): wide, the rail comes first, then the page, then the Now strip. The layout renders the
+  dock before the page there (it and the rail are fixed, so nothing moves on screen), and `NowBar` puts the tab bar
+  before the pill, which keeps its place by `order`. Phone and tablet keep page, pill, tab bar.
 - shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); wide, the tab bar is the rail
   ([The wide shell](#the-wide-shell-c1)).
 
@@ -1409,6 +1412,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
   card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
   ops queue; Get ready goes to `/turn`.
+- **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
+  finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
+  a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing
+  more. Touch and pen only; `/turn`'s bar has no drawer under it, so no pull.
+- **A duet's names** on line 1: you sing with someone, so it reads "You + Priya" for the lead and "You + Theo" for
+  the partner (`meId`, #4962).
 - **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
   drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
   no extra entry (AT-04).
@@ -1848,7 +1857,10 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   title makes its row taller, at 320 × 130 % too.
 - **Moves and removals** are `line.move` (an index into the waiting turns), `line.move-mine` and `line.remove`,
   through the ops queue. A move or removal shows at once and rolls back on a reject; the ack's token is the toast's
-  Undo. Get back in is `line.step-in`.
+  Undo. Get back in is `line.step-in`. The Undo expires the moment the song on stage changes (§7, AT-09, #4964):
+  the toast turns to "Too late to undo: the song has changed." with no button (`EncToast`, the op's `onStage`).
+- **The grip's keyboard** (C-ROW-02): Space or Enter picks up (§6, #4963), ↑/↓ move, Space or Enter drops, Escape
+  puts it back.
 - **Who may do what** is `canFor` (H-06 §4), from `me.capabilities`:
   - Your own song can always come out.
   - A locked line leaves others' rows with no grip or swipe and shows "{host}'s line" in the heading.
@@ -2111,6 +2123,10 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **The pick** is D-36's (`GET /api/room/surprise?not=`); its `song: null` is the empty line, anything else the error line with
   Try again. Another asks again, never for the song showing, and a newer ask aborts an older one. Offline, Another
   picks from Discover's cached Ready tonight shelf under the same rules (`pickOffline`).
+- **The parity seed** (§6, #4961): the first pick passes the page's `?seed=` on. A served fixture room takes it as a
+  song id (`/surprise?at=arrive&seed=valerie`), or the first that qualifies when it doesn't; the real route still
+  takes only a number, in a fixture build from loopback (D-36). `?state=surprise-empty` answers `song: null`, so
+  Discover hides Surprise me.
 - **Add** stays in the sheet (`AddSong`, `songs/add.svelte.ts`); once the song is yours (or on stage as yours)
   the footer is "Added · see the line", which hands the sheet's entry to the drawer at The line (`sheetToDrawer`).
 - The card opens G-10's sheet in the surprise's place (one Back still returns to Discover).
@@ -2141,6 +2157,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
   note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
   kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
+  `?state=report-fail` makes the served room refuse it (G-10-AT-09, #4961).
 - shortcut: G-25's turn swap comes with its screen; the preview counts no intro card (the phone has no intro length); the wide dialog
   polish is phase 5.
 
@@ -2396,6 +2413,7 @@ and the countdown and answers are `become-host.ts`.
   and Try again.
 - **Offline**, New playlist dims (a list needs a server id, AR-23c): C8's `offline`, lean P3, so a tap says
   "Reconnecting… try again in a moment" (#4958). The footnote is "Saved on this phone", with no second sentence.
+- **Parity:** `?state=first-time` serves no lists, for the empty box (G-12-AT-01, #4961).
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
   64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
@@ -2489,7 +2507,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 ### Add all to the line (G-16)
 
 `src/lib/client/playlists/AddAllSheet.svelte` (ENC-PL-116), mounted by the `(client)` layout when `page.state.sheet` is
-`add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page.
+`add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page. The
+dialog is named "Add all to the line" (`aria-label`), not by its title, so the name holds while the preview loads
+(G-16 §4, #4959).
 
 - **Before it adds:** "Add all of {name}?", then `AddAllSummary`'s rows from `POST
 …/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your

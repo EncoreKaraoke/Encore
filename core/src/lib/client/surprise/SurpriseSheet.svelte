@@ -4,6 +4,7 @@
   the new title. The card opens G-10's sheet in this one's place. Loaded only when it opens (AR-08).
   shortcut: the wide dialog is C9's own (phase 5 polish). -->
 <script lang="ts">
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { Song } from '$lib/contract';
@@ -62,7 +63,8 @@
 			return;
 		}
 		const mine = (ctl = new AbortController());
-		const got = await fetchPick(not, mine.signal);
+		// The first pick follows the page's `?seed=` (G-11 §6); Another doesn't.
+		const got = await fetchPick(not, mine.signal, pick === null ? page.url.searchParams.get('seed') : null);
 		if (ctl === mine) pick = afterAnother(pick, got);
 	}
 	$effect(() => {

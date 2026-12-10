@@ -56,7 +56,8 @@ type FixtureList = { id: string; name: string; songs: readonly string[] };
 
 /** G-13's empty new list (`playlist-empty`): G-14 Create with "Go-tos", put first as app.js `plCreate` does. */
 const NEW_LIST: FixtureList = { id: 'pl-new', name: 'Go-tos', songs: [] };
-const listsOf = (room: FixtureRoom): readonly FixtureList[] => (room.newList ? [NEW_LIST, ...PLAYLISTS] : PLAYLISTS);
+const listsOf = (room: FixtureRoom): readonly FixtureList[] =>
+	room.noLists ? [] : room.newList ? [NEW_LIST, ...PLAYLISTS] : PLAYLISTS;
 
 /** The night before party.js's first moment: each list changed an hour before the one above it, items a minute apart. */
 const CHANGED = Date.parse('2026-12-05T18:00:00.000Z');
