@@ -172,7 +172,7 @@ class Config:
     dbos_db: str = "encore-worker.sqlite"
     backend: str | None = None
     device: str | None = None
-    #: torch demucs `-j` (`ENCORE_DEMUCS_JOBS`); unset means 1 (`hardware.DEMUCS_JOBS_UNSAFE`).
+    #: torch demucs `-j` (`ENCORE_DEMUCS_JOBS`); unset means `hardware.resolve_demucs_jobs`.
     demucs_jobs: int | None = None
     asr_model: str = "base"
     #: whisper's CTranslate2 compute type (`ENCORE_ASR_COMPUTE`); unset means float16 on CUDA, else float32.
@@ -236,7 +236,7 @@ class Config:
     def hand_set(self) -> tuple[str, ...]:
         """The performance settings set by hand, by their `Hello` wire names; the others were picked at boot
         or kept their default. Read BEFORE `__main__` replaces the unset ones with what the box picked.
-        Warm-up counts only when switched off: `ENCORE_WARMUP=1` is the default, so it reads as not set."""
+        Warm-up counts when `ENCORE_WARMUP` is set either way; unset, `hardware.resolve_warmup` picks."""
         chosen = {
             "device": self.device is not None,
             "backend": self.backend is not None,

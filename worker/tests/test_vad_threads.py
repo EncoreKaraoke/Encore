@@ -117,7 +117,7 @@ def test_transcription_runs_at_the_vad_threads_and_whisper_gets_explicit_ctransl
             seen["batch"] = batch_size
             return {"segments": [{"start": 0.0, "end": 1.0, "text": "hello"}], "language": "en"}
 
-    def load_model(ckpt: str, dev: str, compute_type: str, threads: int) -> Pipeline:
+    def load_model(ckpt: str, dev: str, device_index: int, compute_type: str, threads: int) -> Pipeline:
         seen["ct2 threads"] = threads
         return Pipeline()
 

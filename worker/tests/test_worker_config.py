@@ -4,6 +4,7 @@ settings a restart takes."""
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -169,6 +170,15 @@ def test_has_device_takes_the_cpu_and_the_probed_accelerator_only() -> None:
     gpu = hardware.Report(machine="x86_64", python="3.12", platform="Linux", accelerator="cuda")
     assert hardware.has_device("cpu", CPU_BOX) and not hardware.has_device("cuda", CPU_BOX)
     assert hardware.has_device("cuda:1", gpu) and not hardware.has_device("mps", gpu)
+
+
+def test_has_device_rejects_an_index_past_the_probed_count() -> None:
+    one = hardware.Report(
+        machine="x86_64", python="3.12", platform="Linux", accelerator="cuda", device_count=1
+    )
+    assert hardware.has_device("cuda:0", one) and hardware.has_device("cuda", one)
+    assert not hardware.has_device("cuda:5", one) and not hardware.has_device("cuda:x", one)
+    assert hardware.has_device("cuda:5", replace(one, device_count=None))  # count unknown: torch decides
 
 
 def test_a_saved_device_the_box_lacks_is_dropped_at_boot_and_its_own_pick_stands(tmp_path: Path) -> None:

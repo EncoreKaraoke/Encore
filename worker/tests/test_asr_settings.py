@@ -69,6 +69,13 @@ def test_the_batch_on_cuda_follows_the_card_memory() -> None:
     assert unknown.count == 8 and "VRAM" in unknown.why
 
 
+def test_an_indexed_cuda_device_sizes_its_batch_and_compute_as_cuda() -> None:
+    """`ENCORE_DEVICE=cuda:1` is the second GPU, not a CPU (#4547)."""
+    assert _batch("cuda:1", vram_gb=6).count == _batch("cuda", vram_gb=6).count == 8
+    assert hardware.auto_asr_compute("cuda:1") == hardware.auto_asr_compute("cuda") == "float16"
+    assert hardware.auto_asr_compute("mps") == "float32"
+
+
 def test_the_env_batch_wins_over_every_pick() -> None:
     for device in ("cpu", "cuda"):
         picked = hardware.resolve_asr_batch(3, device=device, free_ram_gb=1, vram_bytes=2**40)

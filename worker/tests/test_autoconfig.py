@@ -509,17 +509,22 @@ def test_the_hello_says_the_warm_separator_and_whether_it_was_set_by_hand() -> N
 def test_the_asr_compute_reaches_whisper(monkeypatch: pytest.MonkeyPatch) -> None:
     from encore_worker.adapters import ml
 
-    loaded: list[tuple[str, str, str]] = []
+    loaded: list[tuple[str, str, int, str]] = []
 
-    def load_model(ckpt: str, dev: str, compute_type: str, threads: int) -> None:
-        loaded.append((ckpt, dev, compute_type))
+    def load_model(ckpt: str, dev: str, device_index: int, compute_type: str, threads: int) -> None:
+        loaded.append((ckpt, dev, device_index, compute_type))
 
     monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(load_model=load_model))
     monkeypatch.setattr(ml, "_allow_pyannote_checkpoints", lambda: None)
     monkeypatch.setattr(ml, "_MODELS", {})
     ml.WhisperTranscriber(device="cpu", checkpoint="base", compute="int8")._model()
     ml.WhisperTranscriber(device="cuda", checkpoint="tiny")._model()
-    assert loaded == [("base", "cpu", "int8"), ("tiny", "cuda", "float16")]
+    ml.WhisperTranscriber(device="cuda:1", checkpoint="small")._model()
+    assert loaded == [
+        ("base", "cpu", 0, "int8"),
+        ("tiny", "cuda", 0, "float16"),
+        ("small", "cuda", 1, "float16"),
+    ]
 
 
 # ── AC-10: this install's engines ────────────────────────────────────────────────────────────────

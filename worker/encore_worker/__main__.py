@@ -324,6 +324,9 @@ def _least_free_gb(*paths: str) -> float | None:
 
 async def main() -> None:
     config = with_saved_worker_id(Config.from_env())
+    # Before the probe imports torch: an op mps lacks then runs on the CPU instead of failing the job.
+    if hardware.enable_mps_fallback(os.environ, apple_silicon=hardware.is_apple_silicon()):
+        print("[worker] PYTORCH_ENABLE_MPS_FALLBACK=1 (set it to 0 to turn off)", flush=True)
     report = hardware.probe()
     config = saved_device_checked(config, report, os.environ)
     backend = hardware.resolve_backend(config.backend, report=report, mlx_bin=config.mlx_bin)
