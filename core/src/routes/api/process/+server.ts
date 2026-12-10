@@ -11,6 +11,7 @@ import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 
 /** A refusal's code: a metadata-only source can't be made, the cap is a limit; the song playing is `stale`. */
 const REFUSED_CODE: Partial<Record<ProcessState, ErrorCode>> = {
+	unknown: 'not_found',
 	'not-processable': 'cant_make',
 	'over-limit': 'rate_limited'
 };
@@ -42,7 +43,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	// On the envelope, so the phone reads the code and `detail.reason` (XR-API-01, -04); the words stay the hub's.
 	const refused = processRefusal(app, state);
 	if (refused)
-		return apiFail(refused.status, REFUSED_CODE[state] ?? 'stale', false, undefined, {
+		// The cap clears as one of the singer's songs finishes, so it is retryable as every other 429 is.
+		return apiFail(refused.status, REFUSED_CODE[state] ?? 'stale', state === 'over-limit', undefined, {
 			reason: refused.reason ?? state
 		});
 	const job = await startProcess(app, mediaId, singer.id, present);
