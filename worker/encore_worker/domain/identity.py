@@ -60,11 +60,12 @@ def identify_from_title(title: str) -> Identified:
         "[official audio]",
         "[lyrics]",
     ):
-        low = cleaned.lower()
+        # Lowered per character, so an index into it is one into `cleaned`: "İ".lower() is two (#4621).
+        low = "".join(ch.lower()[:1] for ch in cleaned)
         while noise in low:
             at = low.index(noise)
             cleaned = (cleaned[:at] + cleaned[at + len(noise) :]).strip()
-            low = cleaned.lower()
+            low = "".join(ch.lower()[:1] for ch in cleaned)
 
     # An en dash and a hyphen are both used as the separator; a colon is not, because it appears inside
     # real titles far more often than it separates an artist from one.

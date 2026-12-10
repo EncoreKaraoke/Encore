@@ -93,6 +93,12 @@ def test_naive_tier_never_returns_empty_pieces_either() -> None:
         assert pieces and all(pieces) and "".join(pieces) == word
 
 
+@pytest.mark.parametrize("word", ["İSTANBUL", "sevgİlİm"])
+def test_naive_tier_rejoins_to_a_word_with_a_dotted_capital_i(word: str) -> None:
+    """#4621: "İ".lower() is two characters, so slicing `word` by the lowered string's indices drifted."""
+    assert "".join(_vowel_groups(word)) == word  # main: 9 characters for 8
+
+
 # ── edge punctuation, internal hyphens, and the Moby tier ────────────────────────────────────────
 
 moby_installed = bool(syllabify._moby())

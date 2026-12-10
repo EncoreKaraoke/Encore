@@ -149,6 +149,12 @@ def test_refuses_to_guess_without_a_clear_separator(title: str) -> None:
     assert found.source == "none"
 
 
+def test_the_noise_strip_survives_a_dotted_capital_i() -> None:
+    """#4621: "İ".lower() is two characters, so the cut landed one character late per "İ"."""
+    assert identify_from_title("İbrahim Tatlıses - Mutlu Ol (Official Video)").track == "Mutlu Ol"
+    assert identify_from_title("Sezen Aksu - GİDİYORUM (Official Audio)").track == "GİDİYORUM"
+
+
 def test_a_colon_is_not_treated_as_a_separator() -> None:
     """It appears inside real titles far more often than it separates an artist from one."""
     assert not identify_from_title("Symphony No. 5: Allegro").confident
