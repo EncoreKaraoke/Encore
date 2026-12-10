@@ -15,7 +15,7 @@ import {
 
 type Fake = HTMLElement & { w: number; h: number };
 const el = (w: number, h = 40): Fake => {
-	const e = { w, h, hidden: false, textContent: '' } as unknown as Fake;
+	const e = { w, h, hidden: false, textContent: '', dataset: {} } as unknown as Fake;
 	e.getBoundingClientRect = () => ({ width: e.w, height: e.h }) as DOMRect;
 	return e;
 };
@@ -66,6 +66,22 @@ test('TVS-14: the kept host chip never hides and takes its room; at least one it
 	const huge = [el(900), el(900)];
 	expect(fitRow(box(300), { items: huge, more, total: 2 })).toBe(1);
 	expect(huge[0]!.hidden).toBe(false);
+});
+
+test('#5141: a lone item too wide beside "+ n more" is squeezed, and measured whole again on the next pass', () => {
+	const more = el(0);
+	const items = [el(300), el(100)];
+	// 300 + gap + "+ 1 more" (8 + 80) is past 350: the one kept is marked to give way.
+	expect(fitRow(box(350), { items, more, total: 2 })).toBe(1);
+	expect(items[0]!.dataset.fitSqueeze).toBe('');
+	// A wider row: the mark comes off before the read, and both fit.
+	expect(fitRow(box(500), { items, more, total: 2 })).toBe(2);
+	expect('fitSqueeze' in items[0]!.dataset).toBe(false);
+	// One that fits beside the count is never marked.
+	const fit = [el(100), el(100)];
+	// 100 + gap + 88 = 196 fits 200; both (208) don't.
+	expect(fitRow(box(200), { items: fit, more, total: 2 })).toBe(1);
+	expect('fitSqueeze' in fit[0]!.dataset).toBe(false);
 });
 
 test('TVS-14: a hidden item keeps the size it had when shown, so a refit can bring it back', () => {

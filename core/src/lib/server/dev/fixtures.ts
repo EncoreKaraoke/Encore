@@ -1247,7 +1247,9 @@ const NAME_SETS: Record<NonNullable<Overrides['names']>, (i: number) => string> 
 	long63: (i) => (i === 0 ? LONG63 : [...EMOJI, ...RTL, ...COMBINING][(i - 1) % 8]!),
 	emoji: (i) => EMOJI[i % EMOJI.length]!,
 	rtl: (i) => RTL[i % RTL.length]!,
-	combining: (i) => COMBINING[i % COMBINING.length]!
+	combining: (i) => COMBINING[i % COMBINING.length]!,
+	/** #5141: an ordinary long first name for everyone, as wide as Who's here's lone chip gets beside the host's. */
+	max: () => 'Maximiliana'
 };
 
 function setNames(s: FixtureSnapshot, nameAt: (i: number) => string): void {

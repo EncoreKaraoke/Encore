@@ -462,9 +462,9 @@ for (const [state, who] of [
 					const name = el.querySelector<HTMLElement>('[data-duet-who]')!;
 					// The song's visible lines: its text's line boxes that start inside its clamped box.
 					const shown = box(song);
-					const tops = [...song.querySelector('strong')!.getClientRects()]
-						.filter((r) => r.top < shown.bottom - 1)
-						.map((r) => Math.round(r.top));
+					const text = document.createRange();
+					text.selectNodeContents(song);
+					const tops = [...text.getClientRects()].filter((r) => r.top < shown.bottom - 1).map((r) => Math.round(r.top));
 					return {
 						card: box(el).toJSON(),
 						col: box(col).toJSON(),
@@ -486,10 +486,43 @@ for (const [state, who] of [
 				expect(m.card.bottom, 'card bottom').toBeLessThanOrEqual(m.col.bottom + 0.5);
 				expect(m.card.right, 'card right').toBeLessThanOrEqual(m.col.right + 0.5);
 				expect(m.card.left).toBeGreaterThanOrEqual(m.col.left - 0.5);
+				// #5142: the clamp is the title's own box, so no clamped-away line reads as an overlap or a cut.
+				expect(await tvQuality(page)).toEqual([]);
 			} finally {
 				await ctx.close();
 			}
 		});
+
+// #5141: a notice up, the host chip listing its lock, and long names: the one chip kept gives way, "+ n more" is whole.
+for (const scale of TV_SCALES)
+	test(`T-02 notice, long names (#5141) x${scale}: "+ n more" is whole inside Who's here's row`, async ({
+		world,
+		browser
+	}) => {
+		const { ctx, page } = await open(browser, world.baseURL, `at=jo&state=T-02/notice&names=max`, scale);
+		try {
+			const row = page.locator('[data-whos-here] .row');
+			const more = row.locator('.count');
+			await expect(more).toHaveText(/^\+ \d+ more$/);
+			const m = await row.evaluate((el) => {
+				const box = (e: Element) => e.getBoundingClientRect();
+				const chips = [...el.querySelectorAll<HTMLElement>('[data-here-chip]')].filter((c) => !c.hidden);
+				const name = chips.at(-1)!.querySelector('.name')!;
+				return {
+					row: box(el).right,
+					more: box(el.querySelector('.count')!).toJSON(),
+					chip: box(chips.at(-1)!).right,
+					nameCut: name.scrollWidth > name.clientWidth
+				};
+			});
+			expect(m.more.right, '"+ n more" past the row').toBeLessThanOrEqual(m.row + 0.5);
+			expect(m.chip, 'the chip runs into "+ n more"').toBeLessThanOrEqual(m.more.left + 0.5);
+			// At 1.3 the name gives way to "…" (TV-09), never the count; at 1 "Maximiliana" fits whole.
+			expect(m.nameCut).toBe(scale > 1);
+		} finally {
+			await ctx.close();
+		}
+	});
 
 test('T-02 (#3856, #3863): the open call names its one singer; under a band the hero says Up next', async ({
 	world,

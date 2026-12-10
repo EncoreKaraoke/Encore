@@ -32,7 +32,7 @@ export const OVERRIDES = {
 	/** `7`: theo's room the moment before Sam, its newest, came in (T-01's Someone joins, #2969). */
 	people: ['0', '1', '7', '8', '50'],
 	line: ['0', '1', '10', '200'],
-	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],
+	names: ['short1', 'long63', 'emoji', 'rtl', 'combining', 'max'],
 	reactions: ['0', '30'],
 	/** T-12: the reel this many cards in, half a second into that card, so a spec can show each in turn. */
 	card: ['1', '2', '3', '4', '5', '6'],
