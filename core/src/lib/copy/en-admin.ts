@@ -601,7 +601,8 @@ export const t = keepDots({
 			back: 'Processing metrics',
 			// The h1 until the song lands, so focus never meets an empty heading.
 			loading: 'Song making log',
-			sub: (artist: string, len: string, n: number) => [artist, `${len} long`, `sung ${n} times`].filter(Boolean).join(' · '),
+			sub: (artist: string, len: string, n: number) =>
+				[artist, `${len} long`, `sung ${n} times`].filter(Boolean).join(' · '),
 			fix: 'Fix this song',
 			cant: { title: "Couldn't be made" },
 			now: (job: string, line: string) => (line ? `Now: ${job} · ${line}` : `Now: ${job}`),

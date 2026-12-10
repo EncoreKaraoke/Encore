@@ -15,8 +15,7 @@ const bigText = () => {
 	const d = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
 	localStorage.setItem('enc-device', JSON.stringify({ ...d, v: 1, textSize: 130 }));
 };
-const overflow = (page: Page) =>
-	page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
+const overflow = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
 
 test('#4598: at 360 with text at 130 %, a 16-character name stays inside the join page', async ({ world, browser }) => {
 	const context = await browser.newContext({ viewport: { width: 360, height: 800 }, baseURL: world.baseURL });
