@@ -296,7 +296,7 @@
 						<strong class="name">{t.tv.t02.openDuet.title}</strong>
 					</span>
 					<p><strong class="who" data-duet-who>{duetBody.who}</strong>{duetBody.ask}</p>
-					{#if duetBody.song}<p class="song-title" data-duet-song><strong>{duetBody.song}</strong></p>{/if}
+					{#if duetBody.song}<p class="song-title" data-duet-song>{duetBody.song}</p>{/if}
 					<p data-duet-say>{duetBody.say}</p>
 				</div>
 			{:else}
@@ -474,8 +474,11 @@
 		text-overflow: ellipsis;
 		vertical-align: bottom;
 	}
+	/* The title is the clamped box itself, no inline box inside it (#5142): a line clamped away lays out no box past
+	   the card, so the quality check reads no overlap or cut that isn't drawn. */
 	.duet .song-title {
 		display: -webkit-box;
+		font-weight: 700;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 	}

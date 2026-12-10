@@ -144,6 +144,15 @@
 		display: flex;
 		flex: none;
 	}
+	/* #5141: `fitRow` squeezes a lone chip that doesn't fit beside "+ n more": the chip, not the count, gives way, its
+	   name to "…" (TV-09). */
+	.slot:global([data-fit-squeeze]) {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	.slot:global([data-fit-squeeze]) > :global(.chip) {
+		flex-shrink: 1;
+	}
 	/* `fitRow` hides chips that don't fit. */
 	.row :global([data-here-chip][hidden]) {
 		display: none;

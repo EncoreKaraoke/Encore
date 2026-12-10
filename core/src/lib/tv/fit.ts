@@ -64,6 +64,9 @@ export function fitRow(row: HTMLElement, o: FitRowOptions): number {
 	passes++;
 	const label = o.label ?? t.tv.t02.more;
 	unhideStale(o.items);
+	// The last pass's squeeze on a lone item comes off first, so it is measured at its own width (one layout, only then).
+	const first = o.items[0];
+	if (first && 'fitSqueeze' in first.dataset) delete first.dataset.fitSqueeze;
 	// Reads.
 	const avail = row.clientWidth;
 	const gap = gapOf(row, 'column');
@@ -77,7 +80,11 @@ export function fitRow(row: HTMLElement, o: FitRowOptions): number {
 	};
 	let shown = o.items.length;
 	while (shown > 1 && !fits(shown)) shown--;
+	// #5141: the one item kept and still too wide is marked `data-fit-squeeze`. A row whose CSS lets that item shrink
+	// (a chip's name, to "…") then leaves "+ n more" whole: the browser sizes it, not this estimate.
+	const squeeze = !!first && !fits(shown);
 	afterReads(() => {
+		if (squeeze && first) first.dataset.fitSqueeze = '';
 		o.items.forEach((el, i) => setHidden(el, i >= shown));
 		const rest = o.total - shown;
 		setText(o.more, rest > 0 ? label(rest) : '');
