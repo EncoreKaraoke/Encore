@@ -60,6 +60,19 @@ test('#4914 (G-07 §7): a failed next page is marked, with the rows kept; Try ag
 	expect(p.next).toBeUndefined();
 });
 
+test('#4998 (G-07 §7): a next page that never answers fails after the timeout, with Try again, not a skeleton for good', async () => {
+	const s = server();
+	const p = new ShelfPages(s.get, 20);
+	p.show('room-loves', 'all', Promise.resolve(page(['a'], 'c1')));
+	await flush();
+	await p.loadMore();
+	expect([p.more, p.moreFailed]).toEqual([false, true]);
+	// Its answer landing late changes nothing.
+	s.calls[0]!.answer({ ok: true, data: page(['b']) });
+	await flush();
+	expect(p.rows.map((x) => x.id)).toEqual(['a']);
+});
+
 test('G-07 §5: a next page that lands after a chip changed the list changes nothing', async () => {
 	const s = server();
 	const p = new ShelfPages(s.get);

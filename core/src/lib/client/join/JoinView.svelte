@@ -71,7 +71,9 @@
 	let slot = $state<Slot>(first?.you?.slot ?? first?.suggestedSlot ?? 1);
 	const trimmed = $derived(name.trim());
 	// The clash plate stays until a choice is made; "I'm someone else" changes the name, which clears it.
-	const clash = $derived(preview ? clashOf(trimmed, preview.names) : null);
+	// A name a refused join says is taken counts at once, before the next preview lands (#4996).
+	let taken = $state<string[]>([]);
+	const clash = $derived(preview ? clashOf(trimmed, [...preview.names, ...taken]) : null);
 	let joining = $state(false);
 	let failed = $state<string | null>(null);
 	// A refusal's plate is about the name it was sent with: editing the name clears it.
@@ -207,11 +209,17 @@
 			? { code: data.code, opId, returning: true }
 			: { code: data.code, opId, name: trimmed.slice(0, NAME_MAX), slot };
 		const out = await api.post<{ me?: { name: string } }>('/api/join', body);
+		// G-04's toast is for the returning join its log in started, answered once (#4996).
+		const loggedAs = returning ? loggedInAs : null;
+		loggedInAs = null;
 		if (!out.ok) {
 			joining = false;
 			const code = out.code;
-			// No network: nothing is said, and I'm in can be tapped again.
-			if (code === 'network') return;
+			// No answer (a drop the connection state may not show): say so; a tap sends it again with the same opId.
+			if (code === 'network') {
+				failed = t.state.couldntSave;
+				return;
+			}
 			// S-11: full between the preview and the tap. The typed name stays, and Try again sends it again (same opId).
 			if (code === 'room_full') {
 				fullAt = { cap: Number(out.detail?.cap) || preview?.cap || 0, returning };
@@ -228,11 +236,21 @@
 			}
 			// "That's me" from a phone that isn't theirs (401): G-04's log in, with the name typed (G-01 §6, R1).
 			if (code === 'not_joined') return openLogin(trimmed);
-			// Taken since the last read (#4915): read the names again, so the clash plate asks "Is that you?" itself.
+			// Taken since the last read (#4915): the clash plate asks "Is that you?" itself, at once (#4996), and the names are
+			// read again. That's me refused while the plate asks: this phone isn't that person's, so G-04's log in, as for a
+			// 401; refused again straight after a log in, the error plate, so the tap is never silent.
 			if (code === 'duplicate') {
 				opId = null;
-				await invalidateAll();
-				if (clash) return;
+				const asked = !!clash;
+				const said = out.detail?.name;
+				taken = [...taken, typeof said === 'string' && said ? said : trimmed];
+				void invalidateAll();
+				if (!asked && clash) return;
+				if (asked && returning && !loggedAs) return openLogin(trimmed);
+				if (asked) {
+					failed = t.state.error.bodyNoPlace;
+					return;
+				}
 			}
 			failed =
 				code === 'rate_limited'
@@ -245,8 +263,8 @@
 		// "That's me" joins as the person this phone is kept as, which the server decides from its cookies alone: when
 		// that's not the name on the plate, say who you're in as. G-03's Start singing has no plate and says nothing.
 		// After G-04's log in, its own toast says who.
-		const as = returning && clash && !loggedInAs ? joinedAs(out.data.me?.name, clash) : null;
-		if (loggedInAs) toast.info(t.join.login.done(loggedInAs), { icon: Check });
+		const as = returning && clash && !loggedAs ? joinedAs(out.data.me?.name, clash) : null;
+		if (loggedAs) toast.info(t.join.login.done(loggedAs), { icon: Check });
 		else if (as) toast.info(t.join.name.joinedAs(as));
 		// In: the last guest's playlist copies go before anything can read them (#2645 review). The socket this page
 		// opened before the join closes, and home (Discover, `/`) dials its own as the singer just joined.

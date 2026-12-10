@@ -120,6 +120,31 @@ test('#4912 (G-06 §7): a part that never answers ends as an internal error afte
 	expect(run.library).toEqual({ status: 'error', code: 'internal' });
 });
 
+test('#4997 (G-06 §7): a rate-limited part keeps the last results it had; with none, it is the error', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true });
+	const limited = { ok: false, code: 'rate_limited', retryable: true } as const;
+	const first = run.set('dan');
+	s.answer('q=dan&part=library', {
+		ok: true,
+		data: { part: 'library', q: 'dan', ready: [song('d1')], cant: [], total: 1 }
+	});
+	s.answer('q=dan&part=online', { ok: true, data: { part: 'online', q: 'dan', online: [], clipped: false } });
+	await first;
+	const next = run.set('danc');
+	s.answer('q=danc&part=library', limited);
+	s.answer('q=danc&part=online', limited);
+	await next;
+	expect(run.library.status === 'ok' && run.library.data.q).toBe('dan');
+	expect(run.online.status).toBe('ok');
+	// Nothing to keep: a fresh runner's first query says it.
+	const fresh = new SearchRun({ get: s.get, isOnline: () => true });
+	const lone = fresh.set('zz');
+	s.calls.at(-1)!.answer(limited);
+	await lone;
+	expect(fresh.library).toEqual({ status: 'error', code: 'rate_limited' });
+});
+
 test('#2498: only a query that stayed, or one acted on, is sent with log=1, once; typing sends none', async () => {
 	const s = server();
 	const run = new SearchRun({ get: s.get, isOnline: () => true, logAfterMs: 20 });
