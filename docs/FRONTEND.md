@@ -3696,8 +3696,8 @@ when a crate becomes featured (D-09). It shows `featuredCrate` as the server sen
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
-  the maker, else none; one line, a long name cut with "…", #4567), the crate's name (96 px, orange, `NeonWord lines={2}` so it clamps at 2 lines inside its
-  halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
+  the maker, else none; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
+  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
 - **Fit:** once per change on `frame.ts`, the column drops the footer first, then songs from the end, one always kept.
