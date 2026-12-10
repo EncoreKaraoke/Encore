@@ -842,8 +842,10 @@ queue and playback state was actually lost.
   is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
   spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included; the night's close
   moves it too), or when the turn played, was removed or (for a remove) is back already. A remove's turn also stays
-  out when its song is banned since (D-49) or its singer left the room, the roster's own rule (#4602). The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
-  voids every token.
+  out when its song is banned since (D-49) or its singer left the room: no longer present and in no turn, narrower
+  than the roster on purpose (#4602). The one who made the change may always undo it; anyone else needs
+  `canRoom('line')` (`locked`). A restart voids every token. End the night's own Undo runs inside its minute, before
+  the close, so line and skip tokens still hold after it; once the close has run, every token from before it is dead.
   - **`move-mine` and `swap` (D-38)** are the actor's alone, while the turn is still theirs (`not_yours` otherwise).
     A `move-mine` token's neighbours are among your own turns, and its inverse is a `line.move-mine` back among them.
     A `swap` token is minted only for your own turn. Its inverse puts the old song back with the key and guide it

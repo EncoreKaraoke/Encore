@@ -96,7 +96,7 @@ export interface HubDeps {
 	isDeleting?: (mediaId: string) => boolean;
 	/** D-49: whose card a banned song gets, or null; a turn never gets a banned song (`assertNotBanned`). */
 	bannedShame?: (mediaId: string) => BanShame | null;
-	/** Is this singer still in the room's roster (here, away, or with a turn)? False once a Leave or a Remove forgot them. */
+	/** Is this singer still present (here or away) or in a turn? False once a Leave or a Remove forgot them. */
 	inRoom?: (singerId: string) => boolean;
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
