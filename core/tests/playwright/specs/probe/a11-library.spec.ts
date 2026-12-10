@@ -200,6 +200,21 @@ test.describe('a big library', () => {
 		await expect(rows(ana)).toHaveCount(120);
 		await expect(ana.getByRole('button', { name: c.more })).toHaveCount(0);
 	});
+
+	test('#4946: a song joining the queue reads the list again without dropping the pages Show more added', async ({
+		world
+	}) => {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		const id = (await world.awaitDemoTrack('caroline')).id;
+		await ana.goto('/admin/library');
+		await ana.getByRole('button', { name: c.more }).click();
+		await expect(rows(ana)).toHaveCount(100);
+		// The queue's change reads the list again: its count says 121 once that read is drawn.
+		expect((await ana.request.post('/api/process', { data: { mediaId: id } })).ok()).toBe(true);
+		await expect(ana.getByText(c.sub(121))).toBeVisible({ timeout: 15_000 });
+		await expect(rows(ana)).toHaveCount(100);
+	});
 });
 
 test('A-11-AT-06: a song that couldn’t be made reads so, with no made-with line', async ({ world }) => {
