@@ -106,6 +106,27 @@ test('a report for an extra the admin has off is ignored; a reloaded screen trie
 	expect(extras.effectiveFor('tv-1')['hype-meter']).toBe(true);
 });
 
+test("#4904: a reload puts an auto-off row back to On, or passes it to a screen still off; the admin's Off stays", () => {
+	const { extras } = box();
+	const row = () => extras.state().find((x) => x.key === 'hype-meter')!;
+	extras.set('hype-meter', true);
+	extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0, 'Living room');
+	extras.reportOff('tv-2', { key: 'hype-meter', ...fps }, T0);
+	expect(extras.nameOf('tv-1')).toBe('Living room');
+	const rev = extras.rev;
+	// tv-2 still has it off, so the row stays auto-off and names tv-2.
+	expect(extras.forgetScreen('tv-1')).toBe(true);
+	expect(row()).toMatchObject({ status: 'auto-off', autoOff: { screenId: 'tv-2' } });
+	expect(extras.rev).toBeGreaterThan(rev);
+	expect(extras.forgetScreen('tv-2')).toBe(true);
+	expect(row()).toEqual({ key: 'hype-meter', enabled: true, status: 'on' });
+	// A screen that named nothing changes nothing; an Off by hand is the stored switch, and a reload leaves it.
+	expect(extras.forgetScreen('tv-3')).toBe(false);
+	extras.set('hype-meter', false);
+	extras.forgetScreen('tv-1');
+	expect(row()).toEqual({ key: 'hype-meter', enabled: false, status: 'off' });
+});
+
 test('stored JSON: unknown keys are ignored on read and kept on write; music-video-bg never listed; bad JSON reads as the defaults', () => {
 	const { settings, extras } = box();
 	const atDefaults = () =>

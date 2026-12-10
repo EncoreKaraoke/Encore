@@ -761,9 +761,12 @@ mutation here, #3873). Admin only: the layout gate, then `requireHost`. It reads
 no phones) and Reset password, whose one-time code (`POST …/reset-code`) shows once in a sheet, lives in the page's
 state alone and is gone at Done. **Admin power:** the switch; on asks first and lists what it grants (R4B-01, the
 toggle's `confirmOn`, which keeps its sheet open until the server says yes, for A-20 too), off asks only for your
-own login, both Undo for 5 s; from a login session it can't turn on and
+own login, both Undo for 5 s, except off for your own login (it was confirmed, #4901 ruling) or from a login session
+(power back needs the key); from a login session it can't turn on and
 says the key is needed; tonight's host has the note that hosting gives no admin power. **Tidy up:** Merge (`?merge`
-opens the picker over the page, so Back closes it, then a confirm) and Delete; each lands on A-17 with a 5 s Undo
+opens the picker over the page, so Back closes it, then a confirm; an admin account's needs the key, as the server's
+#4529 gate does, and the confirm says whether its admin power is dropped or moves, by whether the other account has
+a login) and Delete; each lands on A-17 with a 5 s Undo
 (the server keeps it 10 s). Nothing is optimistic: each confirm waits on the server, a pending merge or delete says
 so and reads the account again, and an unknown id says it was deleted. A fixture build falls back to
 `accountsFixture` for the parity pairs. Admin only: the layout gate, then
@@ -1031,8 +1034,10 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 - **On and off:** on asks first with C13's `confirmOn` and waits for the box (ADM-SH-20); off saves at once. Each
   toast's Undo writes the other way without asking.
 - **Auto-off:** the row's switch reads off and its chip says "Turned off automatically"; a warn plate says only where
-  and when (the screen by its id once it has gone) with **Turn it back on**, whose confirm adds the same. The state is
-  live on the admin channel; the catalogue is read once from `GET /api/admin/tv-extras`.
+  and when (the screen by the name it reported with, its id only when neither is known) with **Turn it back on**,
+  whose confirm adds the same. A reload of the screen it names puts the row back to On, or passes it to a screen that
+  still has it off; an admin's own Off stays (#4904 ruling). The state is live on the admin channel; the catalogue is
+  read once from `GET /api/admin/tv-extras`.
 - **Less text:** the sub says once what an extra is and that the TV may turn one off, so §8's intro paragraph, the
   plate's title and the confirm's stutter sentence are not drawn.
 - **No TV:** an info plate, with every switch still working (the flags are the box's).

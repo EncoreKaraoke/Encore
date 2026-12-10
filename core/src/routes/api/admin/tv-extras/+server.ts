@@ -11,6 +11,6 @@ export const GET: RequestHandler = ({ cookies }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const extras = tvExtrasOf(app);
-	const data = withScreens(extras.admin(), app.screens?.list() ?? []);
+	const data = withScreens(extras.admin(), app.screens?.list() ?? [], (id) => extras.nameOf(id));
 	return json({ ok: true, rev: extras.rev, data } satisfies ApiOk<TvExtrasAdmin>);
 };

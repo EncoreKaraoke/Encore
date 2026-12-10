@@ -53,6 +53,8 @@ async function open(page: Page, id: string): Promise<void> {
 const power = (page: Page) => page.getByRole('switch', { name: p.row });
 const row = (page: Page, label: string) => page.locator('.setr', { hasText: label });
 const accountRow = (page: Page, name: string) => page.locator('[data-region="accounts"] li', { hasText: name });
+// The toast itself: the live region repeats the first toast's text (#4704).
+const toastSays = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text });
 const shot = async (page: Page, name: string) => {
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 };
@@ -76,7 +78,7 @@ test('A-18-AT-01: admin power on asks first, lists what it grants; Theo’s logi
 	await ask.getByRole('button', { name: p.yes('Theo') }).click();
 	await expect(ask).toHaveCount(0);
 	await expect(power(admin)).toHaveAttribute('aria-checked', 'true');
-	await expect(admin.getByText(p.on('Theo'))).toBeVisible();
+	await expect(toastSays(admin, p.on('Theo'))).toBeVisible();
 	// The grant signed his kept phone out (D-46), so a fresh login gets it: no key needed.
 	const asTheo = await browserAs(browser, world, withPassword(theo.username));
 	expect((await asTheo.request.get('/api/admin/accounts')).status()).toBe(200);
@@ -97,7 +99,7 @@ test('A-18-AT-02: off for someone else asks nothing, with Undo', async ({ world,
 	await power(admin).click();
 	await expect(admin.getByRole('alertdialog')).toHaveCount(0);
 	await expect(power(admin)).toHaveAttribute('aria-checked', 'false');
-	await expect(admin.getByText(p.off('Theo'))).toBeVisible();
+	await expect(toastSays(admin, p.off('Theo'))).toBeVisible();
 	await admin.getByRole('button', { name: UNDO }).click();
 	await expect(power(admin)).toHaveAttribute('aria-checked', 'true');
 });
@@ -119,7 +121,9 @@ test('A-18-AT-03: off for your own login asks first; this browser stays signed i
 	await expect(ask).toContainText(p.stopBody);
 	await ask.getByRole('button', { name: p.stopYes }).click();
 	await expect(power(ruth.phone)).toHaveAttribute('aria-checked', 'false');
-	await expect(ruth.phone.getByText(p.stopped)).toBeVisible();
+	await expect(toastSays(ruth.phone, p.stopped)).toBeVisible();
+	// Confirmed first, so no Undo (#4901 ruling).
+	await expect(ruth.phone.getByRole('button', { name: UNDO })).toHaveCount(0);
 	expect((await ruth.phone.request.get('/api/admin/accounts')).status()).toBe(200);
 });
 
@@ -145,7 +149,7 @@ test('A-18-AT-05: Sign out phones confirms, signs Theo’s phone out, and has no
 	await row(admin, a.signIn.phones('Theo')).click();
 	const ask = admin.getByRole('alertdialog', { name: a.phonesConfirm.title('Theo') });
 	await ask.getByRole('button', { name: a.phonesConfirm.yes }).click();
-	await expect(admin.getByText(a.toast.phonesOut('Theo'))).toBeVisible();
+	await expect(toastSays(admin, a.toast.phonesOut('Theo'))).toBeVisible();
 	await expect(admin.getByRole('button', { name: UNDO })).toHaveCount(0);
 	const me = (await (await theo.phone.request.get('/api/me')).json()) as { data?: { kept?: boolean } };
 	expect(me.data?.kept ?? false).toBe(false);
@@ -207,7 +211,7 @@ test('A-18-AT-07:Merge picks the other account, confirms, lands on A-17 without 
 	await expect(ask).toContainText(a.merge.body('Jo'));
 	await ask.getByRole('button', { name: a.merge.yes }).click();
 	await expect(admin).toHaveURL(/\/admin\/accounts$/);
-	await expect(admin.getByText(a.toast.merged('Jo'))).toBeVisible();
+	await expect(toastSays(admin, a.toast.merged('Jo'))).toBeVisible();
 	await expect(accountRow(admin, 'Theo')).toHaveCount(0);
 	await admin.getByRole('button', { name: UNDO }).click();
 	await expect(accountRow(admin, 'Theo')).toHaveText(before ?? '');
@@ -225,6 +229,34 @@ test('A-18-AT-08: Delete confirms and lands on A-17; Undo puts the account back'
 	await expect(accountRow(admin, 'Theo')).toHaveCount(0);
 	await admin.getByRole('button', { name: UNDO }).click();
 	await expect(accountRow(admin, 'Theo')).toHaveCount(1);
+});
+
+test('#4901: the merge confirm says an admin login is dropped; from a login session an admin’s Merge needs the key', async ({
+	world,
+	browser
+}) => {
+	const ruth = await withLogin(world, 'Ruth');
+	await withLogin(world, 'Theo');
+	const key = await browserAs(browser, world, withKey);
+	const ruthId = await idOf(key, 'Ruth');
+	expect((await key.request.put(`/api/admin/accounts/${ruthId}/admin`, { data: { on: true } })).status()).toBe(200);
+	// Theo has a login of his own, which the merge keeps: Ruth's admin login is dropped, not moved.
+	await open(key, ruthId);
+	await row(key, a.tidy.merge).click();
+	await key
+		.getByRole('dialog', { name: a.merge.pick('Ruth') })
+		.getByRole('radio', { name: 'Theo' })
+		.click();
+	const ask = key.getByRole('alertdialog', { name: a.merge.title('Ruth', 'Theo') });
+	await expect(ask).toContainText(a.merge.losesAdmin('Ruth'));
+	await expect(ask).not.toContainText(a.merge.movesAdmin('Theo'));
+	await shot(key, 'a18-merge-admin-390');
+	await ask.locator('[data-cancel]').click();
+	// Signed in with her login, not the key: the server refuses this merge (#4529), so the row says so first.
+	const asRuth = await browserAs(browser, world, withPassword(ruth.username));
+	await open(asRuth, ruthId);
+	await expect(row(asRuth, a.tidy.merge)).toContainText(p.needsKey);
+	await shot(asRuth, 'a18-merge-key-390');
 });
 
 test('A-18-AT-09: tonight’s host has the note that hosting gives no admin power', async ({ world, browser }) => {
