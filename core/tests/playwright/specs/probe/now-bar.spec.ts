@@ -199,7 +199,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 390, height: 760 });
 		// Search's field takes focus on arrival (G-06), so the bar starts hidden; away from the field it is back.
 		await page.goto('/search');
-		const field = page.getByRole('textbox', { name: 'Song or artist' });
+		const field = page.getByRole('searchbox', { name: 'Song or artist' });
 		await expect(field).toBeFocused();
 		await expect(page.locator(BAR)).toBeHidden();
 		await field.blur();

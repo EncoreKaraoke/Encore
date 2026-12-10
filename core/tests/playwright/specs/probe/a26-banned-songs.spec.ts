@@ -218,7 +218,7 @@ test('#3583: Allow Sweet Caroline lets a guest search and add it with no popup; 
 	const sam = await world.openPhone('Sam');
 	await sam.setViewportSize(PHONE);
 	await sam.goto('/search');
-	const field = sam.getByRole('textbox', { name: en.search.placeholder });
+	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
 	const row = sam
 		.locator('[data-region="search-results"] [data-song-card="row"]')

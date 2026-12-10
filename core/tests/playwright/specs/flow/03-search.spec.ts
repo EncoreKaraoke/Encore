@@ -16,7 +16,7 @@ const PHONE = { width: 390, height: 844 };
 const s = en.search;
 const READY = '[data-group="ready"]';
 const SHEET = '[data-region="song-sheet"]';
-const field = (page: Page) => page.getByRole('textbox', { name: s.placeholder });
+const field = (page: Page) => page.getByRole('searchbox', { name: s.placeholder });
 const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.discover.door });
 const placed = (title: string) => new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`);
 

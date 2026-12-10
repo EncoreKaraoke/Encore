@@ -5,7 +5,8 @@ import type { Song } from '$lib/contract';
 
 // ENC-DISC-106 (G-06 §7, D-36): the search runner's two parts, aborting older queries, and the offline cache.
 
-const { SearchRun, cleanQ, noMatch, splitLibrary, topRow, Q_MAX } = await import('$lib/client/search/query.svelte');
+const { SearchRun, cleanQ, holding, noMatch, splitLibrary, topRow, Q_MAX } =
+	await import('$lib/client/search/query.svelte');
 
 const song = (id: string) => ({
 	id,
@@ -172,6 +173,26 @@ test('#2498: only a query that stayed, or one acted on, is sent with log=1, once
 	run.keep();
 	await Bun.sleep(40);
 	expect(logs()).toHaveLength(1);
+});
+
+test('G-06 §11: a newer query on its way keeps the last answered rows drawn; the first query and an error do not', () => {
+	const ok = (q: string) =>
+		({
+			q,
+			library: { status: 'ok', data: { part: 'library', q, ready: [song(q)], cant: [], total: 1 } },
+			online: { status: 'idle' }
+		}) as never;
+	const loading = (q: string) => ({
+		q,
+		library: { status: 'loading' as const },
+		online: { status: 'loading' as const }
+	});
+	const idle = { q: '', library: { status: 'idle' as const }, online: { status: 'idle' as const } };
+	expect(holding(ok('da'), loading('dan'))).toEqual(ok('da'));
+	expect(holding(idle, loading('d'))).toEqual(loading('d'));
+	expect(holding(ok('da'), ok('dan'))).toEqual(ok('dan'));
+	const failed = { q: 'dan', library: { status: 'error' as const, code: 'internal' as const }, online: idle.online };
+	expect(holding(ok('da'), failed)).toEqual(failed);
 });
 
 test('G-06 §5: no match is every group empty with nothing still on its way; an empty query asks for the chips', async () => {

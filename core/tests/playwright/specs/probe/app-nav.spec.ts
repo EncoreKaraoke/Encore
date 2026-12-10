@@ -94,7 +94,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 390, height: 700 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/search');
-		const field = page.getByRole('textbox', { name: 'Song or artist' });
+		const field = page.getByRole('searchbox', { name: 'Song or artist' });
 		// Search's field takes focus on arrival, so the bar starts hidden; away from it, the bar is back.
 		await expect(field).toBeFocused();
 		await expect(page.locator(NAV)).toBeHidden();
@@ -207,7 +207,7 @@ test.describe('previewed', () => {
 		// The door opens Search, whose field takes focus: the bar hides; away from the field it is back.
 		await rec.locator('[data-region="discover"] a.door').click();
 		await rec.waitForTimeout(800);
-		await rec.getByRole('textbox', { name: 'Song or artist' }).blur();
+		await rec.getByRole('searchbox', { name: 'Song or artist' }).blur();
 		await rec.waitForTimeout(900);
 		const video = rec.video()!;
 		await ctx.close();

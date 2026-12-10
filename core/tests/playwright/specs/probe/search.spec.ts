@@ -11,7 +11,7 @@ import { en } from '$lib/copy/en';
 
 const READY = '[data-group="ready"]';
 const ONLINE = '[data-group="online"]';
-const field = (page: Page) => page.getByRole('textbox', { name: en.search.placeholder });
+const field = (page: Page) => page.getByRole('searchbox', { name: en.search.placeholder });
 const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.discover.door });
 
 /** Sam joined with three songs made, on Discover; `open` goes through the door to Search. */
