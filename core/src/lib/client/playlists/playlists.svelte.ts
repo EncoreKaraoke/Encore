@@ -3,7 +3,7 @@
 // push channel: the list is read again when the page shows or reconnects.
 import type { ApiError, ApiOk, PlaylistSummary } from '$lib/contract';
 import { party } from '$lib/party/store.svelte';
-import { offlineNow, phoneOwner, readCache, writeCache } from './cache';
+import { dropFromCache, offlineNow, phoneOwner, readCache, writeCache } from './cache';
 
 /** What the page draws: the lists (from the server, else the phone), and whether the last read failed. */
 class Playlists {
@@ -51,6 +51,15 @@ class Playlists {
 		this.#asking = asking;
 		this.#askingFor = owner;
 		return asking;
+	}
+
+	/** G-17 §7 (AR-22): a list deleted on this phone leaves at once, from the page's lists and the phone's copy, so
+	 *  My playlists never draws it while its next read is on the way, or after that read fails. */
+	drop(id: string): void {
+		const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
+		const owner = phoneOwner(party.me, storage, offlineNow(party.connection));
+		if (this.list && owner === this.#owner) this.list = this.list.filter((p) => p.id !== id);
+		dropFromCache(storage, owner, id);
 	}
 }
 

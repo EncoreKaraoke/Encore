@@ -1664,7 +1664,8 @@ export const en = keepDots({
 			emptyBody: 'Open any song and tap Save to playlist.',
 			kept: 'Kept with your account',
 			tonight: 'Tonight only',
-			offline: "Showing the lists saved on this phone. Changes wait until you're back.",
+			// G-12 §8, lean: no second sentence; the S-01 banner says the rest.
+			offline: 'Saved on this phone',
 			keepCta: 'Keep for next time',
 			loadFailed: "Your playlists didn't load"
 		},

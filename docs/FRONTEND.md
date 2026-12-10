@@ -1908,7 +1908,8 @@ Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move dow
 - **Swap song** (and the failed row's Swap) calls `startSwap` (`src/lib/client/songs/swap.svelte.ts`).
   The drawer's entry gives way to Discover, which is in swap mode: a client state, not a route. Discover shows the
   plate with Cancel. While it lasts, `AddSong`'s Add and the song sheet's Swap it in ("Takes the place of …") send
-  `line.swap` and open the drawer at The line. The ack's token is the toast's Undo. A refusal keeps swap mode, and
+  `line.swap` and open the drawer at The line; the sheet keeps Save to playlist and drops Sing together and Add
+  anyway (G-10 §5, #4960). The ack's token is the toast's Undo. A refusal keeps swap mode, and
   leaving Discover or opening the drawer ends it with no op.
 - **Wait a turn** (#4656) is on your next song in the line only: `line.let-others-first`, and the toast says your new
   place. With nobody else behind you (`someoneBehind`, `line.ts`) it says so and sends nothing.
@@ -2380,7 +2381,8 @@ and the countdown and answers are `become-host.ts`.
   account, tonight only, or offline) with Keep for next time when they don't last. A first-time guest gets the
   empty box with the one primary, New playlist. Loading is S-04's rows; a failed read with nothing saved is one line
   and Try again.
-- **Offline**, New playlist waits with its reason (a list needs a server id, AR-23c).
+- **Offline**, New playlist dims (a list needs a server id, AR-23c): C8's `offline`, lean P3, so a tap says
+  "Reconnecting… try again in a moment" (#4958). The footnote is "Saved on this phone", with no second sentence.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
   64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
@@ -2401,17 +2403,17 @@ and the countdown and answers are `become-host.ts`.
   order wins, a failure rolls back with Couldn't save. A grip drop and a remove toast with Undo (`op: 'undo'` with the
   reply's token); ⋯'s Move up and Move down only announce. After a remove, focus goes to the next row's open button.
 - **Offline** (AR-23c) the edits wait on the phone in order (`enc.playlist.pending.v1`), each with its own `opId`, and
-  go once after the reconnect; Add all and Delete wait with their reason.
+  go once after the reconnect; Add all and Delete playlist dim, and a tap says why (C8's `offline`, lean P3, #4958).
 - **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title
   wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
   Can't add tonight. A song gone from the library is struck through, with only Remove.
 - Rename opens G-14's sheet, and the list is read again when it closes. Add all opens G-16's.
 - **Delete playlist (G-17, ENC-PL-117)** opens S-06's `Confirm` ("Delete {name}?", "The songs stay in the library.",
   Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE
-/api/me/playlists/{id}`, then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>`
-  takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
+/api/me/playlists/{id}`; the list leaves My playlists and the phone's copy at once (`playlists.drop`, AR-22, #4959),
+  then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>` takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
   failure keeps the confirm open with Couldn't save; a list deleted on another phone goes to My playlists with no toast.
-  Offline, Delete playlist waits with its reason: a delete is never queued (AR-23c).
+  Offline, Delete playlist dims and a tap says why, opening nothing: a delete is never queued (AR-23c).
 - Songs refresh on show and reconnect, not on `song.upsert`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide. Its songs stay one column, as
   the prototype renders them (DL-00-34). From 64em it starts at the content column's left edge, the title is the
@@ -2465,7 +2467,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   `remove`. The answer settles the item id, and a failure puts the tick back with Couldn't save. `duplicate`
   (already in it from another phone) reads the lists again. Each toasts with Undo: "Saved to {name}" (Undo removes the
   new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A tap while that list's last one
-  is on its way is ignored.
+  is on its way is ignored; another list still toggles, and a failure puts back only its own list (§11, #4959).
 - shortcut: offline, the ticks and New playlist wait with their reason rather than queueing (AR-23c's queue comes with
   the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
@@ -2487,8 +2489,10 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   full, else "Every song is already in your songs or can't be made tonight."
 - **Picks filled since the preview:** the add re-plans, so it answers with none added and `dontFit`, and the toast is
   the pick-limit sentence.
+- **While the preview loads** Add {N} songs is `loading` ("Loading"); a failed preview is the body's error and Try
+  again, with only Cancel under it (#4959).
 - **Failures** toast Couldn't save and keep the sheet.
-- **Offline**, Add waits with its reason: the server decides what fits.
+- **Offline**, Add dims and a tap says why (C8's `offline`, lean P3, #4958): the server decides what fits.
 - **Copy** (lean, #3548): each row's count is its bold part ("**5 ready**", §3), with no subtitle, since the rows add up
   to it (R5-24), and no "when" line. The need-prep row ends at "to get ready".
 - **Parity** (D-32): `/playlists/<id>?state=add-all` opens it on load, and the fixture room answers the preview as

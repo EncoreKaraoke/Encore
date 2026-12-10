@@ -3,6 +3,7 @@ import type { PlaylistSummary } from '$lib/contract';
 import {
 	CACHE_KEY,
 	OWNER_KEY,
+	dropFromCache,
 	forgetPlaylists,
 	offlineNow,
 	ownerOf,
@@ -32,6 +33,13 @@ test('G-12 §7: the lists round-trip through the versioned phone cache for their
 	writeCache(s, 'p-sam', [pl('road'), pl('shower')]);
 	expect(readCache(s, 'p-sam')?.map((p) => p.id)).toEqual(['road', 'shower']);
 	expect(CACHE_KEY).toBe('enc.playlists.v1');
+});
+
+test("G-17 §7 (AR-22, #4959): a deleted list leaves its owner's phone copy at once, the rest kept", () => {
+	const s = memory();
+	writeCache(s, 'p-sam', [pl('road'), pl('shower')]);
+	dropFromCache(s, 'p-sam', 'road');
+	expect(readCache(s, 'p-sam')?.map((p) => p.id)).toEqual(['shower']);
 });
 
 test('G-12 §7: someone else on the phone never sees the lists, and their copy is removed', () => {
@@ -121,5 +129,5 @@ test('G-12 §8: the line name and the footnotes', () => {
 	expect(`Road trip, ${t.playlist.count(6)}`).toBe('Road trip, 6 songs');
 	expect(t.playlist.count(1)).toBe('1 song');
 	expect(t.playlist.list.kept).toBe('Kept with your account');
-	expect(t.playlist.list.offline).toBe("Showing the lists saved on this phone. Changes wait until you're back.");
+	expect(t.playlist.list.offline).toBe('Saved on this phone');
 });

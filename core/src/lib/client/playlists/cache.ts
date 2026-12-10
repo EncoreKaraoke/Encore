@@ -65,6 +65,17 @@ export function writeCache(storage: Store, owner: string | null, lists: Playlist
 	}
 }
 
+/** G-17 §7 (AR-22): a list deleted on this phone leaves its owner's copy at once. */
+export function dropFromCache(storage: Store, owner: string | null, id: string): void {
+	const kept = readCache(storage, owner);
+	if (kept)
+		writeCache(
+			storage,
+			owner,
+			kept.filter((p) => p.id !== id)
+		);
+}
+
 /** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists and waiting edits) that isn't
  *  `owner`'s goes, at the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal
  *  (`owner` null: all of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.

@@ -165,6 +165,11 @@ test.describe('previewed', () => {
 		await sam.locator('[data-shelf="ready-tonight"] [data-song-card="tile"] .open', { hasText: /bohemian/i }).click();
 		const sheet = sam.locator('[data-region="song-sheet"]');
 		await expect(sheet).toContainText(en.song.when.replaces(title));
+		// G-10 §5 (#4960): swap mode drops Sing together only; Save to playlist stays.
+		await expect(
+			sheet.getByRole('button', { name: new RegExp(`^(${en.song.saveTo}|${en.song.savedAria})$`) })
+		).toBeVisible();
+		await expect(sheet.getByRole('button', { name: en.song.singTogether })).toHaveCount(0);
 		await sheet.getByRole('button', { name: en.song.swapIn }).click();
 		await expect.poll(() => ops(cmds, 'line.swap').length).toBe(1);
 		await expect(sam.locator(LINE)).toBeVisible();
