@@ -851,7 +851,8 @@ if [ "$CORE_ONLY" != 1 ]; then
 	(
 		cd "$WORKER_DIR"
 		# `ENCORE_CORE_URL`, not `ENCORE_CORE_WS`: the new worker reads the full ws URL from one variable.
-		# No `token=` here: the worker appends ENCORE_WORKER_TOKEN (from .env) or reads ENCORE_WORKER_TOKEN_FILE.
+		# No token in the URL: the worker sends ENCORE_WORKER_TOKEN (from .env), or ENCORE_WORKER_TOKEN_FILE's,
+		# as `Authorization: Bearer` on the upgrade, and core refuses one in the URL (#4709).
 		# `ENCORE_DBOS_DB` is per-box durable state and must NOT sit under MEDIA_DIR, where a retention
 		# sweep would be free to evict the checkpoints a resumed job replays from.
 		exec env \
