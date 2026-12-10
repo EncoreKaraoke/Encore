@@ -71,10 +71,21 @@
 	// reading the whole body out (#4686).
 	let body = $state<HTMLElement | null>(null);
 	let scrolls = $state(false);
+	// #4841: a phone sheet whose body would scroll in under about three lines (G-10 at 320 × 568 and 130 %: 21 px, its
+	// tag cut in half) scrolls as one instead: head, body and footer in order, nothing drawn over the body. Set once per
+	// opening, as the body then takes its full height and would no longer look squeezed.
+	// shortcut: not undone by a resize while open (a rotate); upgrade if a sheet must regain its own scroll in place.
+	let cramped = $state(false);
+	$effect(() => {
+		if (!open) cramped = false;
+	});
 	$effect(() => {
 		const el = body;
 		if (!el) return;
-		const measure = () => (scrolls = el.scrollHeight > el.clientHeight + 1);
+		const measure = () => {
+			scrolls = el.scrollHeight > el.clientHeight + 1;
+			if (scrolls && !wide && el.clientHeight < 5 * parseFloat(getComputedStyle(el).fontSize)) cramped = true;
+		};
 		const ro = new ResizeObserver(measure);
 		ro.observe(el);
 		for (const child of el.children) ro.observe(child);
@@ -115,6 +126,7 @@
 	<div
 		class="body"
 		data-region="sheet-body"
+		data-cramped={cramped ? '' : undefined}
 		bind:this={body}
 		tabindex={scrolls ? 0 : undefined}
 		role={scrolls ? 'region' : undefined}
@@ -274,6 +286,14 @@
 		overflow-y: auto;
 		padding: 0 var(--enc-space-base) var(--enc-space-base);
 		color: var(--enc-color-text-secondary);
+	}
+	/* #4841: a cramped body takes its full height and the sheet scrolls as one, the footer after it. */
+	.body[data-cramped] {
+		flex: none;
+		overflow-y: visible;
+	}
+	:global(.enc-sheet:has(> [data-region='sheet-body'][data-cramped])) {
+		overflow-y: auto;
 	}
 	/* A sheet that is its title and footer has no body, nor its foot padding (C-25's Expired, #3700). */
 	.body:empty {
