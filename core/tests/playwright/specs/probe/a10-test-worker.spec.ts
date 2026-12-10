@@ -113,17 +113,43 @@ test('A-10-AT-05: closed mid-run, the test goes on; reopened, the sheet carries 
 	world,
 	browser
 }) => {
-	const up = await startFakeWorker(world, { workerId: 'a10-slow', slowMsFor: { stems: 1500 } });
+	const up = await startFakeWorker(world, { workerId: 'a10-slow', slowMsFor: { stems: 4000 } });
 	try {
 		const page = await admin(world, browser);
 		await openTest(page, 'a10-slow');
 		const s = sheet(page, 'a10-slow');
+		const chip = page.locator('header').getByText(x.testing, { exact: true });
 		await s.getByRole('button', { name: x.start }).click();
 		await expect(s.getByText(x.running)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(s).toBeHidden();
+		// #4860: A-08 says the test runs on beside the status, and reopening mid-run shows its live state.
+		await expect(chip).toBeVisible();
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-testing-p390.png') });
 		await page.getByRole('link', { name: w.test }).click();
-		await expect(s.getByText(x.passed, { exact: true })).toBeVisible({ timeout: 15_000 });
+		await expect(s.getByRole('listitem').filter({ hasText: x.step.fetch })).toContainText(/Pass/);
+		await page.keyboard.press('Escape');
+		await expect(s).toBeHidden();
+		// It ends with the sheet closed: the chip goes, and reopening shows the result, not a frozen Testing….
+		await expect(chip).toBeHidden({ timeout: 15_000 });
+		await page.getByRole('link', { name: w.test }).click();
+		await expect(s.getByText(x.passed, { exact: true })).toBeVisible();
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-10-AT-02 #4860: from 60em, Change the model focuses the Stem model select', async ({ world, browser }) => {
+	const up = await startFakeWorker(world, { workerId: 'a10-wide', fail: 'stems' });
+	try {
+		const page = await admin(world, browser, { width: 1280, height: 800 });
+		await openTest(page, 'a10-wide');
+		const s = sheet(page, 'a10-wide');
+		await s.getByRole('button', { name: x.start }).click();
+		await expect(s.getByText(x.failedAt(x.step.stems))).toBeVisible();
+		await s.getByRole('button', { name: x.changeModel }).click();
+		await expect(s).toBeHidden();
+		await expect(page.getByRole('combobox', { name: new RegExp(`^${t.admin.jobs.stemModel.label}`) })).toBeFocused();
 	} finally {
 		await up.stop();
 	}

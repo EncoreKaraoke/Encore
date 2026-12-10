@@ -286,6 +286,20 @@ test('B8: the boot cleanup skips a test-named directory, deletes the test files,
 	}
 });
 
+test('#4860: read while the sample is still being written, the test is running its first step, not over', async () => {
+	let wrote = () => {};
+	const h = boot(undefined, () => new Promise<void>((r) => (wrote = r)));
+	h.join('w1');
+	const { testId } = h.hub.tests.start('w1') as { testId: string };
+	await Bun.sleep(0);
+	// A `running: null` with no steps is what A-10 reads as Passed.
+	expect(h.hub.tests.get('w1', testId)).toEqual({ testId, running: 'fetch', result: { steps: [] } });
+	wrote();
+	for (let i = 0; i < 5; i++) await settle();
+	expect(h.hub.tests.get('w1', testId)?.running).toBeNull();
+	expect(h.hub.tests.get('w1', testId)?.result.steps).toHaveLength(3);
+});
+
 test('B8: a store that refuses the sample fails every step and sends the worker nothing', async () => {
 	const h = boot(undefined, async () => {
 		throw new Error('bucket says no');
