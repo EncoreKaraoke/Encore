@@ -235,7 +235,10 @@ test('A-26-AT-10: offline, every control is off with the reason and nothing is s
 	await page.goto('/admin/banned-songs');
 	await expect(page.getByRole('button', { name: b.add })).toBeEnabled();
 	await page.context().setOffline(true);
-	await expect(page.getByText(t.admin.conn.title, { exact: true })).toBeVisible({ timeout: 10_000 });
+	// The banner's title in its status region: lean, each control's reason is the same word.
+	await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+		timeout: 10_000
+	});
 	await expect(page.getByRole('button', { name: b.add })).toBeDisabled();
 	await expect(page.getByRole('button', { name: b.lines.add })).toBeDisabled();
 	await expect(page.getByRole('button', { name: b.lines.reset })).toBeDisabled();
