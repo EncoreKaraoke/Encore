@@ -860,10 +860,12 @@ queue and playback state was actually lost.
 
   Pause, resume, restart and skip each send a `notice.pause` / `notice.play` / `notice.restart` / `notice.skip` to the
   room and the TV, naming who and the turn touched. Their Undo is the inverse op, so the `ack` carries no token,
-  except a skip of someone else's song, which carries an `UndoToken` of kind `skip`. The server keeps one `lastSkip`
-  per room, the skipped turn's row and the turn that started after it, for 10 min. `line.undo` of that token puts the
-  skipped turn back on stage and the next turn back at the front of the line (R3-01). It is `undo_expired` once the
-  song on stage is no longer that next turn, and it is its maker's, or anyone's who may skip.
+  except a skip of someone else's song, which carries an `UndoToken` of kind `skip`. A skip that starts the skipper's
+  own turn (theirs, or a duet they joined) carries none: that start isn't taken back (#4639). The server keeps one
+  `lastSkip` per room, the skipped turn's row, where its song was, and the turn that started after it, for 10 min.
+  `line.undo` of that token puts the skipped turn back on stage, playing from where it was skipped (#4638), and the
+  next turn back at the front of the line (R3-01). It is `undo_expired` once the song on stage is no longer that next
+  turn, and it is its maker's, or anyone's who may skip.
 
   A pause also records who sent it (`playback.pausedBy`, never persisted), and `now.pausedBy` carries it while the
   song stays paused, so the TV's Paused band (T-06) and the phone's "Paused by {a}" (G-24) name them. Playing again,

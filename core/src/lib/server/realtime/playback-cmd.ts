@@ -46,6 +46,13 @@ function commandOf(op: PlaybackOp, now: string): PlayerCommand {
 	}
 }
 
+/** The song's playhead at `at`: the last position, plus the time since a TV reported it while playing. */
+function playheadNow(deps: HubDeps, at: number): number {
+	const { positionSec, isPlaying } = deps.state.playback;
+	const since = deps.state.positionAt;
+	return isPlaying && since != null ? positionSec + Math.max(0, at - since) / 1000 : positionSec;
+}
+
 const isMine = (turn: QueueEntry | undefined, actor: string) =>
 	!!turn && (turn.singerId === actor || (turn.duet?.state === 'joined' && turn.partnerId === actor));
 
@@ -56,6 +63,8 @@ export function createPlayback(signer: Signer, now: () => number) {
 		undoId: string;
 		skipped: QueueEntry;
 		successorId: string | null;
+		/** Where the skipped song was when it was skipped. */
+		positionSec: number;
 		stage: number;
 		until: number;
 	} | null = null;
@@ -84,19 +93,26 @@ export function createPlayback(signer: Signer, now: () => number) {
 				turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
 			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
 			const start = op.op === 'play.resume' && inIntro(deps, stage);
+			// Where the song is now, read before the skip moves the stage on: its Undo picks it up there (#4638).
+			const at = now();
+			const head = playheadNow(deps, at);
 			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
 			if (refused) return { ok: false, code: refused };
 			if (start) return { ok: true };
 			const key = NOTICE[op.op];
 			const notice = key && stage ? { key, turnId: stage } : undefined;
 			if (op.op !== 'play.skip' || !turn || isMine(turn, actor)) return { ok: true, ...(notice ? { notice } : {}) };
-			const at = now();
+			// Your own turn started next: that isn't undone, so no token (R3-01 `hskip`, #4639).
+			const successorId = deps.state.playback.currentEntryId;
+			const successor = deps.state.entries.find((e) => e.id === successorId);
+			if (isMine(successor, actor)) return { ok: true, ...(notice ? { notice } : {}) };
 			const data = { turnId: turn.id, by: actor };
 			const id = signer.sign(SKIP_UNDO_USE, data, SKIP_UNDO_MS);
 			lastSkip = {
 				undoId: id,
 				skipped: turn,
-				successorId: deps.state.playback.currentEntryId,
+				successorId,
+				positionSec: head,
 				stage: deps.state.stageTurns,
 				until: at + SKIP_UNDO_MS
 			};
@@ -134,7 +150,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 			if (!data || !last) return { ok: false, code: refused };
 			lastSkip = null;
 			deps.seenOp?.(opId);
-			unskip(deps, last.skipped, last.successorId);
+			unskip(deps, last.skipped, last.successorId, last.positionSec);
 			// The skip gave up the song's claim on the worker, as a remove does (hub.ts `onEntryRemoved`); it takes it back.
 			deps.onEntryAdded?.(last.skipped.mediaId, deps.state.entries as QueueEntry[]);
 			return { ok: true };
