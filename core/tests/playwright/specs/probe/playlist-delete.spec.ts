@@ -92,6 +92,27 @@ test.describe('previewed', () => {
 		await expect(page.locator(TOAST)).toHaveCount(0);
 	});
 
+	test('#5029: deleted on another phone first, My playlists drops it even when its next read fails', async ({
+		world
+	}) => {
+		const { page, maybe } = await three(world, 'Ed');
+		// My playlists first, so the phone holds all three, then the list.
+		await page.goto('/playlists');
+		await expect(page.locator(LINES)).toHaveCount(3);
+		await page.getByRole('link', { name: 'Maybe one day, 0 songs' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Maybe one day' })).toBeVisible();
+		expect((await page.request.delete(`/api/me/playlists/${maybe}`)).ok()).toBe(true);
+		// My playlists' read after the move fails: what shows is what the phone held.
+		await page.route(/\/api\/me\/playlists(\?.*)?$/, (route) =>
+			route.request().method() === 'GET' ? route.fulfill({ status: 500, body: '' }) : route.continue()
+		);
+		await openConfirm(page);
+		await page.getByRole('button', { name: 'Delete it' }).click();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.locator(LINES)).toHaveCount(2);
+		await expect(page.getByRole('link', { name: 'Maybe one day, 0 songs' })).toHaveCount(0);
+	});
+
 	test('G-17-AT-08, AT-09: nothing moves at rest; offline, Delete playlist waits with its reason', async ({
 		world
 	}) => {

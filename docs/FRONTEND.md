@@ -2556,7 +2556,8 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
   the password row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first"
   as its description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
-- **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save). On is
+- **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save; a
+  second tap on the row is the retry, with no Try again, the #4980 ruling). On is
   `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
   `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
   nothing and the switch stays on. Each answers the whole `MeView`, applied as one `me.patch` (DL-E-02).
@@ -2639,7 +2640,8 @@ summary reads as a C13 row).
   block, which says which. Tablet puts the rows two-up.
 - **One fetch:** `loadNights` (`GET /api/me/nights`, D-35), which also refreshes You's count; a failure shows "Some of
   this didn't load" and Try again. Keep my nights saves through C13 with `PUT /api/me/nights/keep`, optimistic, rolled
-  back with Couldn't save, and disabled offline with "Changes wait until you're back." (never queued).
+  back with Couldn't save (a second tap retries, no Try again: the #4980 ruling), and disabled offline with "Changes
+  wait until you're back." (never queued).
 - **Back** (AR-42): the `/you` entry it came from, else `/you` in its place. A row opens the night, G-34.
 - shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed.
 
