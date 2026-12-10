@@ -461,6 +461,13 @@ const NOWBAR_ROW = 'the Now bar, inset for its handle (#3295), covers a row';
 // At 390 the prototype's Times rows put the stepper under its label (`.setr .tx` grows from 1.3 rails), where the app
 // keeps it beside; with no captions on the phase cards (#4655) more of the Times card is above the Now bar.
 const C07_TIMES = "the prototype's Times stepper wraps under its label at 390; the app's stays beside it";
+// #4802 (#4778's batch, FRONTEND "Only ready songs are Ready tonight"): the prototype keeps Under Pressure, still being
+// made, under Ready tonight with its "2 min to get ready" tag; the app moves it to the head of Not ready yet.
+const G06_MAKING = '#4802: a song still being made heads Not ready yet; the prototype lists it under Ready tonight';
+// #4802 / #4831 at 320: a row's tags stay one line, cut with "…" ("2 min to get r…", "Sung 6×"), and ✓ Added is its
+// circle, where the prototype folds them into a taller row.
+const ROW_ONE_LINE =
+	'#4802/#4831: at 320 a row keeps its tags on one line and Added as its ✓ circle; the prototype folds';
 // The prototype's emptied `<small>` keeps its grid's 2.4 px row gap; the app draws no empty element. Both marks go
 // when EncoreUI-Assets#34 drops the `<small>`s (the no-strip rule: no protoDrop for them).
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
@@ -719,7 +726,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-05 Host locked Skip (crates open)': {
 		p320: "the prototype's You're next pill is 36 px taller at 320 (G-18's pairs)"
 	},
-	"G-10 Can't make tonight": { w1024: G10_ALT_ROW, w1280: G10_ALT_ROW, w1440: G10_ALT_ROW },
+	"G-10 Can't make tonight": {
+		// #4843 (FRONTEND G-10 "Below 22.5em"): at 320 the title takes its own row under the art, ⋯ and ×, where the
+		// prototype's sits beside the art, so the alternatives below move down.
+		p320: '#4843: below 22.5em the sheet title takes its own row under the art; the prototype keeps it beside',
+		w1024: G10_ALT_ROW,
+		w1280: G10_ALT_ROW,
+		w1440: G10_ALT_ROW
+	},
 	...Object.fromEntries(
 		[
 			'G-10 Ready, not in line ("You\'d be 3rd · about 10 min")',
@@ -745,8 +759,21 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-05 Late phase (no beat pulse)': { p320: C05_TILES },
 	'C-06 Default': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
 	'C-06 Late phase': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
-	'C-07 Auto, peak': { p390: C07_TIMES, p320: NOWBAR_ROW },
-	'C-07 Auto, late': { p390: C07_TIMES },
+	// At 320 the bar covers Late night's card at late; peak's rows now clear it and pass.
+	'C-07 Auto, peak': { p390: C07_TIMES },
+	'C-07 Auto, late': { p390: C07_TIMES, p320: NOWBAR_ROW },
+	"G-06 Can't make tonight group": {
+		p390: G06_MAKING,
+		p320: G06_MAKING,
+		t768: G06_MAKING,
+		w1024: G06_MAKING,
+		w1280: G06_MAKING
+	},
+	'G-06 A result already in your songs': { p320: ROW_ONE_LINE },
+	'G-07 The room loves': { p320: ROW_ONE_LINE },
+	'G-07 A song in your songs': { p320: ROW_ONE_LINE },
+	"G-08 Belters (peak's crate)": { p320: ROW_ONE_LINE },
+	'G-08 Duets': { p320: ROW_ONE_LINE },
 	// shortcut: marked until the bar clip covers G-23. BAR_BAND's clip alone doesn't: On deck's actions are pinned above
 	// the bar, so the taller bar moves them too (as S-10's). At 390 they match since the pill over On deck is one line
 	// (R5-26).
