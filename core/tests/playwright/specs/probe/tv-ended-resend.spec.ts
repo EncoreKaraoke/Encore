@@ -1,6 +1,8 @@
 // #2154 (the TV switch): a song's `ended` is said once, by the TV's element. When the TV's socket is down at that
 // moment, the new TV says it again on the next open, so the room moves on instead of waiting on a song that is over.
 import type { WebSocketRoute } from '@playwright/test';
+import { WebSocket } from 'ws';
+import { HELLO } from '../../world/frames';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
@@ -46,9 +48,16 @@ test("the TV's socket down as the song ends: the ended goes on the next open and
 		const entry = (await serverPlayback(world.baseURL)).state.currentEntryId;
 		expect(entry, 'a song is on').not.toBeNull();
 
-		// Near the end, cut the socket and keep it down past the song's end.
+		// Near the end, cut the socket and keep it down past the song's end. A silent socket on the TV's own cookie keeps
+		// the seat's screen connected as core sees it, as a link core has not yet seen drop: with no TV at all the room's
+		// own clock ends the song 2 s past its end (#4597), and then no resend would be needed. Quiet, it gets 20 s.
 		await expect.poll(() => position, { timeout: 30_000 }).toBeGreaterThan(5);
 		down = true;
+		const held = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=tv`, {
+			headers: { cookie: `${world.tvCookie.name}=${world.tvCookie.value}` }
+		});
+		await new Promise((res, rej) => (held.once('open', res), held.once('error', rej)));
+		held.send(HELLO);
 		for (const c of live.splice(0)) {
 			await c.server.close();
 			await c.page.close();
@@ -56,13 +65,15 @@ test("the TV's socket down as the song ends: the ended goes on the next open and
 		await tv.waitForTimeout(5_000);
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'core still waits on the song').toBe(entry);
 
+		// Back well inside that 20 s, so only the TV's resent `ended` can be what moves the room.
 		down = false;
 		await expect
 			.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId, {
-				timeout: 30_000,
+				timeout: 10_000,
 				message: 'the room moved on from the song once the TV was back'
 			})
 			.not.toBe(entry);
+		held.close();
 		console.log(`ended frames sent: ${ends.length}`);
 	} finally {
 		await ctx.close();
