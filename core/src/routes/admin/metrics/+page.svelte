@@ -365,7 +365,7 @@
 {/snippet}
 
 {#snippet failedCard()}
-	<p class="card" role="alert">
+	<p class="card said" role="alert">
 		{mt.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{mt.retry}</Button>
 	</p>
 {/snippet}
@@ -565,6 +565,10 @@
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		min-width: 0;
+	}
+	/* The error and its Try again are one line of text, as on every other admin page; a grid gave the button a row. */
+	.card.said {
+		display: block;
 	}
 	.sparks {
 		padding: 0;
