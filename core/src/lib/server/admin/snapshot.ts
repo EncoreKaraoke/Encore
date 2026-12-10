@@ -120,8 +120,13 @@ export function failedSongs(app: EncoreApp, workerName: (id: string) => string |
 		if (!job || hidden.has(id) || !app.jobs.songFailed(id, now)) return [];
 		const cause = classifyError(job.error);
 		const singer = job.singerId ? app.singers.byId(job.singerId)?.displayName : undefined;
-		// An Undo or a later swap took the pick back while the turn waits; a turn already sung keeps it.
-		const picked = app.failedSwaps?.get(id);
+		// An Undo or a later swap took the pick back while the turn waits; a turn already sung keeps it. A pick made
+		// after an earlier failure of the song is dropped: this failure is another job, and nobody picked for it.
+		let picked = app.failedSwaps?.get(id);
+		if (picked && picked.jobId !== job.id) {
+			app.failedSwaps?.delete(id);
+			picked = undefined;
+		}
 		const turn = picked && app.state.entries.find((e) => e.id === picked.turnId);
 		const swap =
 			picked && (!turn || turn.mediaId === picked.mediaId) ? app.media.byId(picked.mediaId)?.title : undefined;

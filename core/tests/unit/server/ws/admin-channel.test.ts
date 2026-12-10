@@ -265,7 +265,7 @@ test('#4867: a failed song names the song its turn picked instead, until an Undo
 	const app = {
 		now: () => T0,
 		state: { entries },
-		failedSwaps: new Map([['oom', { turnId: 'e1', mediaId: 'wonder' }]]),
+		failedSwaps: new Map([['oom', { jobId: 'j1', turnId: 'e1', mediaId: 'wonder' }]]),
 		jobs: {
 			mediaFailedSince: () => ['oom'],
 			lastChainJob: () =>
@@ -293,11 +293,41 @@ test('#4867: a failed song names the song its turn picked instead, until an Undo
 	expect(failedSongs(app, () => 'Stage GPU')[0]).not.toHaveProperty('swap');
 });
 
+test('#4907 review: a song that fails again after a swapped, sung turn names no pick, and the old record is dropped', () => {
+	// Kai's turn swapped away from the failed song and was sung; Try again, then the song failed again (job j2).
+	const app = {
+		now: () => T0,
+		state: { entries: [] },
+		failedSwaps: new Map([['oom', { jobId: 'j1', turnId: 'e1', mediaId: 'wonder' }]]),
+		jobs: {
+			mediaFailedSince: () => ['oom'],
+			lastChainJob: () =>
+				({
+					id: 'j2',
+					mediaId: 'oom',
+					jobType: 'stems',
+					status: 'failed',
+					singerId: 's-jo',
+					workerId: 'w1',
+					error: null,
+					updatedAt: T0
+				}) as Job,
+			songFailed: () => true
+		},
+		media: { byId: (id: string) => ({ title: id === 'wonder' ? 'Wonderwall' : 'Jolene' }) },
+		singers: { byId: () => ({ displayName: 'Jo' }) }
+	} as unknown as EncoreApp;
+	const [row] = failedSongs(app, () => 'Stage GPU');
+	expect(row?.singer).toBe('Jo');
+	expect(row).not.toHaveProperty('swap');
+	expect(app.failedSwaps!.has('oom')).toBe(false);
+});
+
 test('#4867: a swap away from a song that failed tonight is remembered, and nothing else is', () => {
 	const app = {
 		now: () => T0,
 		failedSwaps: new Map(),
-		jobs: { songFailed: (id: string) => id === 'oom' }
+		jobs: { songFailed: (id: string) => id === 'oom', lastChainJob: (id: string) => ({ id: `j-${id}` }) }
 	} as unknown as EncoreApp;
 	const noop = () => false;
 	const deps = buildHubDeps(app, {
@@ -310,7 +340,7 @@ test('#4867: a swap away from a song that failed tonight is remembered, and noth
 	});
 	deps.onSwapped!('e1', 'oom', 'wonder');
 	deps.onSwapped!('e2', 'fine', 'other');
-	expect([...app.failedSwaps!]).toEqual([['oom', { turnId: 'e1', mediaId: 'wonder' }]]);
+	expect([...app.failedSwaps!]).toEqual([['oom', { jobId: 'j-oom', turnId: 'e1', mediaId: 'wonder' }]]);
 });
 
 test("#4568: the admin queue and Needs you leave out a waiting surprise's song until its turn starts", () => {
