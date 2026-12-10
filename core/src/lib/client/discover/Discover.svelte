@@ -595,12 +595,15 @@
 		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
-	/* A 63-character curator name wraps here, so See all and ⋯ stay in the row (#3722). h2s, as the shelves' (#4918). */
+	/* Sized from its longest word: once that word and See all with ⋯ no longer fit side by side, they drop under the
+	   title, so an ordinary name is never broken inside ("Alexandrin / a", #5062). Only a word wider than the whole row
+	   (a 63-character curator, #3722) still breaks, so the page never scrolls sideways. h2s, as the shelves' (#4918). */
 	h2 {
+		flex: 1 1 min-content;
 		min-width: 0;
 		margin: 0 0 var(--enc-space-sm);
 		font-size: var(--enc-font-size-phone-title);
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 	/* H-10 §3 (a): a crate's ⋯, after See all; borderless, 44 px. */
 	.acts {
@@ -629,9 +632,13 @@
 	/* The group's label row: the heading, then See all to G-09, as a shelf's (C3). */
 	.lbl {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: var(--enc-space-sm);
+		gap: 0 var(--enc-space-sm);
+	}
+	.lbl > .acts {
+		margin-inline-start: auto;
 	}
 	.lbl a {
 		min-height: var(--enc-size-tap-min);
