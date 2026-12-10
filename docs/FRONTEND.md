@@ -3219,8 +3219,9 @@ the page beneath `inert` while it shows. The Now bar stays above it.
   its bold lead run in, and each held row a `.librow` (title, owner and tag on their own lines). Tablet: a column of
   1.8 phones, centred. Wide: beside the rail (the layout sets its `left`), the column at the content's left edge, the
   title at display size.
-- shortcut: The line's "Held: songs can't be made right now" link (G-20) opens it with `lazySheet('cantmake').open()`
-  once The line is built.
+- **The way in** (AT-03): your held pick's "Held" line on The line (G-20, Everyone and Mine) is a button that
+  pushes it as a shallow state (`pushState('', { sheet: 'cantmake' })`), so Back returns to The line (#5144).
+- **Offline:** S-01's banner sits under the title (`ScreenBanner over`), since the page covers the shell's own slot.
 
 ## The television surface
 

@@ -5,19 +5,19 @@ import { api } from '$lib/party/api';
 import { party } from '$lib/party/store.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 import { openLocked } from '$lib/client/host/locked.svelte';
+import { refusalOf } from './feature-refusal';
 
 /** `restore`: the toast's Undo puts the crate before back; the server skips its 3-ready check when that is the
  *  room's last one off (#5020). */
 const put = (crateId: string | null, restore = false) =>
 	api.put('/api/room/featured-crate', { crateId, ...(restore && { restore: true }) });
 
-/** A refused put, said as H-10 §7 names it. */
+/** A refused put, said as H-10 §7 names it (`refusalOf`). */
 function refused(res: { code: string; detail?: Record<string, unknown> }): void {
-	if (res.code === 'locked') openLocked('crates');
-	// A crate hidden since the sheet loaded is no longer one guests can see, so it is gone from here too.
-	else if (res.code === 'not_found' || (res.code === 'bad_request' && res.detail?.reason === 'hidden'))
-		toast.info(t.crate.feature.gone);
-	else if (res.code === 'bad_request') toast.info(t.crate.feature.needs3);
+	const why = refusalOf(res);
+	if (why === 'locked') openLocked('crates');
+	else if (why === 'gone') toast.info(t.crate.feature.gone);
+	else if (why === 'needs3') toast.info(t.crate.feature.needs3);
 	else toast.fail(t.state.couldntSave);
 }
 
