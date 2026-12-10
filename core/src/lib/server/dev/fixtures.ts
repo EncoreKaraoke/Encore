@@ -710,6 +710,11 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away). C-10's alone: the turns are untouched.
 	if (name === 'people-empty') s.people = s.people.filter((p) => p.singerId === s.me?.singerId);
 	if (name === 'mine-seed') seedMine(s, at);
+	if (name === 'out-some') {
+		seedMine(s, at);
+		const later = s.turns.filter((x) => x.mine && x.singer.singerId === s.me?.singerId).slice(2);
+		for (const x of later) Object.assign(x, { out: true, place: null, etaMin: null });
+	}
 	if (name === 'before-fail') for (const t of s.turns) if (t.status === 'picking') t.status = 'preparing';
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');

@@ -172,6 +172,37 @@ test('Flow 04 · Mine: drag the handle → the new order is sent', async ({ room
 	});
 });
 
+test('Flow 04 · #4739: two songs out, two in: "2 songs out" with Get back in; Move counts the two; out rows have none', async ({
+	room
+}, info) => {
+	const page = await samLooks(room);
+	await page.setViewportSize({ width: 360, height: 800 });
+	const menuOf = async (title: string) => {
+		await mine(page).filter({ hasText: title }).locator('button.more').click(QUICK);
+		return page.getByRole('menu');
+	};
+	await at(room, 'theo', 'out-some', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		const banner = page.locator(`${LINE} [data-region="line-out"]`);
+		await expect(banner).toContainText(en.line.outSome(2), QUICK);
+		await expect(banner.getByRole('button', { name: en.line.getBackIn })).toBeVisible(QUICK);
+		await page.screenshot({ path: info.outputPath('mine-out-some-360.png') });
+		// The last song in the line can't go further down: the server counts only those two.
+		let menu = await menuOf('Total Eclipse of the Heart');
+		await expect(menu.getByRole('menuitem', { name: en.line.menuMoveUp })).toBeEnabled(QUICK);
+		await expect(menu.getByRole('menuitem', { name: en.line.menuMoveDown })).toBeDisabled(QUICK);
+		await page.keyboard.press('Escape');
+		const out = mine(page).filter({ hasText: 'Superstition' });
+		await expect(out.locator('[data-grip]')).toHaveCount(0);
+		menu = await menuOf('Superstition');
+		await expect(menu.getByRole('menuitem', { name: en.line.menuRemove })).toBeVisible(QUICK);
+		await expect(menu.getByRole('menuitem', { name: en.line.menuMoveUp })).toHaveCount(0);
+		await expect(menu.getByRole('menuitem', { name: en.line.menuMoveDown })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+	});
+});
+
 test('Flow 04 · Mine: menu → Remove, Swap, Let others go first, each sent from your top song', async ({ room }) => {
 	const page = await samLooks(room);
 	const menu = async (item: string) => {

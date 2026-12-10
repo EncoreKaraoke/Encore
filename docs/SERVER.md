@@ -211,7 +211,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   indices and On deck count only those, so an out turn keeps its song, prefs and stored slot but is never played. The
   snapshot keeps it in `turns` with `out: true` and no place or time, after the line, and `line.order` leaves it out.
   `line.step-in` puts them back at the END of the stored list in their order; its Undo token (kind `step-out`) is a
-  step-in for the same singer while that turn is still out.
+  step-in for the same singer while that turn is still out. An add while out does not step the singer back in: the
+  new turn waits in the line, and `line.step-in` (and the phone's Get back in) still works while any turn of theirs
+  is out (#4727). `line.move-mine` counts only their turns in the line, and refuses an out one `stale`.
 - **`turn.you-up` (D-37).** When a turn's intro begins, or else when the TV confirms its start (`startedId`), the room
   channel adds `turn.you-up` to the frame of every phone of that turn's singer and of its joined partner (`partnerId`),
   once per turn on stage; never the TV. A phone of either that says `hello` or `resync` while that turn waits in its
@@ -858,7 +860,9 @@ queue and playback state was actually lost.
   10 min, single use) over ids only: the turn, its waiting neighbours before the op, the turn on stage, the stage
   count and who made it. The fields beside `id` are for the phone and are not trusted. A removed turn's row is kept in memory for the
   token's life. `line.undo` puts the turn back against the line as it is now: after its old previous neighbour if that
-  is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
+  is still waiting, else before its old next one, else at the end. A removed turn comes back as the row it was, its
+  `addedAt` included (not re-stamped as an add's is), and its place comes from that inverse move, not from the room's
+  order policy. It is `undo_expired` when the token is forged,
   spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included; the night's close
   moves it too), or when the turn played, was removed or (for a remove) is back already. A remove's turn also stays
   out when its song is banned since (D-49) or its singer left the room: no longer present and in no turn, narrower
@@ -3295,7 +3299,10 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   (queued or picking; ready, being made or held alike) is refused before the song's process is started, so no job is
   filed for it: on the old wire `op:reject` with the `pick_limit` copy, on the D-01 wire `reject` with
   `pick_limit`. `null` is no limit. A swap keeps its turn and is not counted, and neither is a re-add of a turn
-  already in the line (a resend after a restart, whose op the ledger no longer knows): it books nothing new.
+  already in the line (a resend after a restart, whose op the ledger no longer knows): it books nothing new. A
+  stepped-out turn still counts here, though the fair order does not count it when it places that singer's next add
+  (only turns in the line have a round). A swap's song is filed for the turn's singer, under their processing cap,
+  whoever sent it (#4728).
 - **Dispatch follows the line.** Every pass, a queued job whose song has a waiting turn takes that turn's current
   place as its priority (the first waiting turn on the song), so jobs run in line order even after moves. That
   includes a lyrics backfill (`BACKFILL_PRIORITY`) on a song someone has queued: it runs at the turn's place

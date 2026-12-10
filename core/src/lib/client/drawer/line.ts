@@ -27,9 +27,10 @@ export function canFor(mine: boolean, caps: Caps, online: boolean, held = false)
 	};
 }
 
-/** Mine: your own turns can always move among themselves while online (G-20 §4, D-38). */
-export function canMine(online: boolean): RowCan {
-	return { reorder: online ? 'yes' : 'offline', remove: 'yes', playNext: 'none', removePerson: 'none' };
+/** Mine: your own turns can always move among themselves while online (G-20 §4, D-38). A stepped-out one has no place
+ *  among them until you get back in: the server moves only turns in the line (#4739). */
+export function canMine(online: boolean, out = false): RowCan {
+	return { reorder: out ? 'none' : online ? 'yes' : 'offline', remove: 'yes', playNext: 'none', removePerson: 'none' };
 }
 
 type Row = Pick<Turn, 'place' | 'out' | 'mine'>;
@@ -47,9 +48,15 @@ export function mineIdsOf(order: readonly TurnId[], turns: ReadonlyMap<TurnId, R
 	return [...inLine, ...out];
 }
 
-/** Out of the line (G-20 §5): you have songs, and none of them waits in the line. */
+/** Out of the line (G-20 §5): any of your songs is stepped out, so Get back in has something to bring back, even with
+ *  a song added since that waits in the line (#4727). */
 export function isOut(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): boolean {
-	return mineIds.length > 0 && mineIds.every((id) => turns.get(id)?.place == null);
+	return outCount(mineIds, turns) > 0;
+}
+
+/** How many of your songs are stepped out; they come last in `mineIdsOf`, after the ones in the line. */
+export function outCount(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): number {
+	return mineIds.filter((id) => turns.get(id)?.out).length;
 }
 
 type Sub = Pick<Turn, 'status' | 'place' | 'etaMin' | 'round' | 'out' | 'duet' | 'overdue'>;

@@ -115,6 +115,7 @@ function room() {
 		as,
 		act,
 		back,
+		undo,
 		undoWith,
 		line,
 		clock,
@@ -302,7 +303,8 @@ describe('the turn back files its song again, as an add does (#4706)', () => {
 		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
 		expect(r.undoWith(t, { ...r.as('theo'), prepareAdd: () => OVER_CAP })).toEqual({
 			ok: false,
-			code: 'bad_request'
+			code: 'bad_request',
+			reason: OVER_CAP
 		});
 		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
 		expect(r.added).toEqual([]);
@@ -317,11 +319,39 @@ describe('the turn back files its song again, as an add does (#4706)', () => {
 		r.hooks.length = 0;
 		expect(r.undoWith(t, { ...r.as('theo'), prepareAdd: () => OVER_CAP })).toEqual({
 			ok: false,
-			code: 'bad_request'
+			code: 'bad_request',
+			reason: OVER_CAP
 		});
 		expect(r.state.entries.find((e) => e.id === 'theo')!.mediaId).toBe('m2');
 		expect(r.hooks).toEqual([]);
 	});
+});
+
+test("#4728: someone else's swap files the new song for the turn's singer, under their cap", () => {
+	const r = room();
+	r.hooks.length = 0;
+	expect(r.run('op-swap', { op: 'line.swap', turnId: 'theo', songId: 'm2' }, r.as('jo'), { now: r.now() })).toEqual({
+		ok: true
+	});
+	expect(r.hooks).toEqual(['prepare m2 theo', 'release m1']);
+});
+
+// The host has no way past this either: no host check reaches an own-kind Undo, so Bo stands for anyone else.
+test("a swap's Undo is the singer's alone: none for someone else's swap, and nobody else spends the singer's", () => {
+	const r = room();
+	// Bo swaps Theo's turn: no token is minted for it.
+	const was = { entries: [...r.state.entries], nowTurnId: r.state.playback.currentEntryId, stage: r.state.stageTurns };
+	expect(r.run('op-bo', { op: 'line.swap', turnId: 'theo', songId: 'm2' }, r.as('bo'), { now: r.now() })).toEqual({
+		ok: true
+	});
+	expect(r.undo.tokenFor('line.swap', 'theo', was, 'bo')).toBeUndefined();
+	// Theo's own swap back has a token, and only Theo may use it: nothing is filed under anyone else.
+	const t = r.act('theo', { op: 'line.swap', turnId: 'theo', songId: 'm1' });
+	r.hooks.length = 0;
+	expect(r.back('bo', t)).toEqual({ ok: false, code: 'not_yours' });
+	expect(r.hooks).toEqual([]);
+	expect(r.back('theo', t)).toEqual({ ok: true });
+	expect(r.hooks[0]).toBe('prepare m2 theo');
 });
 
 describe('a swap undone never brings back a banned song (D-49)', () => {

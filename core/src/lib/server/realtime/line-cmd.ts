@@ -51,10 +51,11 @@ export interface LineCmdFacts {
 export type Refused = { ok: false; code: ErrorCode; detail?: Record<string, string> };
 type Translated = { ok: true; op: QueueOp } | { ok: true; op: null } | Refused;
 
-/** Your waiting turns in line order: the index space of `line.move-mine`'s `toMineIndex` (later rounds included). */
+/** Your turns in the line, in line order: the index space of `line.move-mine`'s `toMineIndex` (later rounds included),
+ *  the same turns `reorderWithinSinger` permutes, so a stepped-out turn counts in neither. */
 export function mineIds(entries: readonly QueueEntry[], singerId: string | undefined): string[] {
 	return storedOrder(entries as QueueEntry[])
-		.filter((e) => isWaiting(e) && e.singerId === singerId)
+		.filter((e) => inLine(e) && e.singerId === singerId)
 		.map((e) => e.id);
 }
 
@@ -93,8 +94,9 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 		case 'line.move-mine': {
 			if (!actor) return { ok: false, code: 'not_joined' };
 			const turn = deps.state.entries.find((e) => e.id === op.turnId);
-			// The hub judges an unknown turn or one on stage (stale) and someone else's (not_yours) before any index is read.
-			if (!turn || turn.singerId !== actor || !isWaiting(turn))
+			// The hub judges an unknown turn, one on stage or stepped out (stale) and someone else's (not_yours) before any
+			// index is read.
+			if (!turn || turn.singerId !== actor || !inLine(turn))
 				return { ok: true, op: { op: 'line.move-mine', id: op.turnId, toSeq: 0 } };
 			if (turn.status === 'picking') return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
 			const mine = mineIds(deps.state.entries, actor);

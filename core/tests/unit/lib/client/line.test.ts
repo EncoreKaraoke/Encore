@@ -7,6 +7,7 @@ import {
 	mineIdsOf,
 	mineSubOf,
 	movedLine,
+	outCount,
 	someoneBehind,
 	yourRowScroll
 } from '$lib/client/drawer/line';
@@ -60,6 +61,15 @@ test('G-20 §4: Everyone lists the waiting turns; Mine lists yours, later rounds
 	expect(isOut(['b', 'c'], turns)).toBe(false);
 	expect(isOut(['c', 'e'], turns)).toBe(true);
 	expect(isOut([], turns)).toBe(false);
+	// #4727: a song added after stepping out waits in the line, and the stepped-out one still has Get back in.
+	expect(isOut(['b', 'e'], turns)).toBe(true);
+	expect(outCount(['b', 'c', 'e'], turns)).toBe(1);
+});
+
+test('#4739: a stepped-out song has no Move or grip in Mine; its Remove stays', () => {
+	expect(canMine(true, true)).toEqual({ reorder: 'none', remove: 'yes', playNext: 'none', removePerson: 'none' });
+	expect(canMine(false, true).reorder).toBe('none');
+	expect(canMine(true, false).reorder).toBe('yes');
 });
 
 type Sub = Parameters<typeof mineSubOf>[0];

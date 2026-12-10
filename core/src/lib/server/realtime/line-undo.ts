@@ -61,10 +61,10 @@ const waitingIds = (entries: readonly QueueEntry[]) =>
 		.filter(inLine)
 		.map((e) => e.id);
 
-/** Your waiting turns in line order: `line.move-mine`'s index space. */
+/** Your turns in the line, in line order: `line.move-mine`'s index space. */
 const mineOf = (entries: readonly QueueEntry[], singerId: string) =>
 	storedOrder(entries as QueueEntry[])
-		.filter((e) => isWaiting(e) && e.singerId === singerId)
+		.filter((e) => inLine(e) && e.singerId === singerId)
 		.map((e) => e.id);
 
 /** The turn's neighbours in the waiting line, or among `ids` when given (your turns, for 'move-mine'), read before
@@ -180,16 +180,22 @@ export function createLineUndo(signer: Signer, now: () => number) {
 
 		/** `line.undo`: the inverse against the line as it is now, or why not. A forged, spent or expired token, a new turn
 		 *  on stage, and a turn that played, was removed or left all read `undo_expired`. */
-		undo(token: UndoToken, opId: string, deps: HubDeps): { ok: true } | { ok: false; code: ErrorCode } {
+		undo(
+			token: UndoToken,
+			opId: string,
+			deps: HubDeps
+		): { ok: true } | { ok: false; code: ErrorCode; reason?: string } {
 			sweep();
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
 			let refused: ErrorCode = 'undo_expired';
+			let why: string | null = null;
 			// The remove or swap cancelled the song's job when no other turn named it (hub.ts `onEntryRemoved`), so the turn
-			// back files it again, last, as an add does (#4706). Past the singer's cap that is refused as an add is, rather
-			// than putting back a turn whose song nobody makes (#1341).
+			// back files it again, last, as an add does (#4706). Past the singer's cap that is refused as an add is, its
+			// reason with it, rather than putting back a turn whose song nobody makes (#1341).
 			const filed = (mediaId: string, singerId: string) => {
-				if (!deps.prepareAdd?.(mediaId, singerId)) return true;
+				why = deps.prepareAdd?.(mediaId, singerId) ?? null;
+				if (!why) return true;
 				refused = 'bad_request';
 				return false;
 			};
@@ -237,7 +243,10 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				}
 				return filed(back.mediaId, back.singerId);
 			});
-			if (!data) return { ok: false, code: refused };
+			if (!data) {
+				const reason = why as string | null;
+				return { ok: false, code: refused, ...(reason ? { reason } : {}) };
+			}
 			if (data.intro) {
 				deps.seenOp?.(opId);
 				return introBack(deps, data.turnId, data.epochNowTurnId!) ? { ok: true } : { ok: false, code: 'undo_expired' };
