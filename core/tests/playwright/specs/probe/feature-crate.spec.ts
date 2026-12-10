@@ -103,6 +103,23 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#4931: Edit crates replaces the sheet’s entry, so Back is /room without it; the server refuses Few', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		const few = await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Few } });
+		expect(few.status()).toBe(400);
+		expect(await few.json()).toMatchObject({ code: 'bad_request', detail: { reason: 'needs3' } });
+		await openSheet(sam);
+		await sheet(sam).getByRole('link', { name: f.edit }).click();
+		await expect(sam).toHaveURL(/\/room\/crates$/);
+		await sam.goBack();
+		await expect(sam).toHaveURL(/\/room$/);
+		await expect(sheet(sam)).toHaveCount(0);
+		await worker.stop();
+	});
+
 	test('H-10-AT-13 for Undo: a refused Undo puts the new crate back and says Couldn’t save', async ({ world }) => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await room(world);

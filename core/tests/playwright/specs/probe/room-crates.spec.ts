@@ -87,10 +87,16 @@ test.describe('previewed', () => {
 			await expect(tiles(sam).nth(0)).not.toContainText('·');
 			await expect(tiles(sam).nth(1)).toContainText("0 songs · Guests can't see it yet");
 
-			// H-10's feature (D-09): room.patch { featuredCrateId } moves Duets first with "· Featured" and the star.
+			// H-10's feature (D-09): room.patch { featuredCrateId } moves Duets first with "· Featured" and the star. It
+			// needs 3 ready songs first (#4931).
+			const songIds = (
+				(await sam.request.get('/api/library').then((r) => r.json())) as { library: { id: string }[] }
+			).library.map((m) => m.id);
+			const add = { op: 'add-many', songIds };
+			expect((await sam.request.put(`/api/room/crates/${ids.duets}/items`, { data: add })).ok()).toBe(true);
 			expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.duets } })).ok()).toBe(true);
 			await expect(tiles(sam).nth(0)).toContainText('Duets');
-			await expect(tiles(sam).nth(0)).toContainText('0 songs · Featured');
+			await expect(tiles(sam).nth(0)).toContainText('3 songs · Featured');
 			await expect(tiles(sam).nth(1)).toContainText('Belters');
 
 			// AT-11: Tab from the h1 visits the tiles in visual order, then New crate; Enter opens.

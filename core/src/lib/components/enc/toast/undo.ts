@@ -11,7 +11,9 @@ export type UndoOp =
 	| { kind: 'inverse'; op: PlaybackOp; guardTurnId: string }
 	/** H-08: the phase it switched from, put back by `PUT /api/room/phase`. */
 	| { kind: 'phase'; phase: Phase }
-	| { kind: 'local'; run: () => void };
+	/** `offline`: it works with the socket down (an op the queue holds, or this phone's own state); every other Undo
+	 *  waits offline (S-05 §6). */
+	| { kind: 'local'; run: () => void; offline?: true };
 
 /** What sending an Undo came to: done, too late with the reason ("the song has changed"), or refused with a line of
  *  its own (the singer's cap, #4743). */

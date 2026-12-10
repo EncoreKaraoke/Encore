@@ -18,7 +18,9 @@ export async function featureCrate(crate: { id: string; name: string } | null, m
 	if (!res.ok) {
 		room.featuredCrateId = before;
 		if (res.code === 'locked') openLocked('crates');
-		else if (res.code === 'not_found') toast.info(t.crate.feature.gone);
+		// A crate hidden since the sheet loaded is no longer one guests can see, so it is gone from here too.
+		else if (res.code === 'not_found' || (res.code === 'bad_request' && res.detail?.reason === 'hidden'))
+			toast.info(t.crate.feature.gone);
 		else if (res.code === 'bad_request') toast.info(t.crate.feature.needs3);
 		else toast.fail(t.state.couldntSave);
 		return false;
