@@ -213,12 +213,20 @@ def test_welcome_carries_the_heartbeat_interval() -> None:
     assert welcome.heartbeat_interval_sec == 15.0
 
 
-@pytest.mark.parametrize("raw", [0, -1, True, "15", None])
+@pytest.mark.parametrize("raw", [-1, True, "15", None])
 def test_an_unusable_heartbeat_interval_is_ignored(raw: object) -> None:
-    """Zero or negative would spin the heartbeat loop; a bool is an int to Python."""
+    """Negative would spin the heartbeat loop; a bool is an int to Python."""
     welcome = f.parse({"type": "worker:welcome", "heartbeatIntervalSec": raw})
     assert isinstance(welcome, f.Welcome)
     assert welcome.heartbeat_interval_sec is None
+
+
+@pytest.mark.parametrize("raw", [0, 0.2])
+def test_a_heartbeat_interval_under_a_second_beats_every_second(raw: float) -> None:
+    """Core floors half its lease to whole seconds, so a lease under 2 s names 0: a beat, not none."""
+    welcome = f.parse({"type": "worker:welcome", "heartbeatIntervalSec": raw})
+    assert isinstance(welcome, f.Welcome)
+    assert welcome.heartbeat_interval_sec == f.MIN_HEARTBEAT_SEC
 
 
 @pytest.mark.parametrize("raw", [".FLAC", "FLAC", " flac ", ".flac"])

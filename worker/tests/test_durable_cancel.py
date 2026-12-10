@@ -18,10 +18,13 @@ from typing import Any
 
 import pytest
 
+from encore_worker import __main__ as wm
 from encore_worker.adapters import cli
+from encore_worker.protocol import frames as f
 from encore_worker.steps.records import AlignOutcome, AudioRef, JobRef, PublishedStems
 from encore_worker.workflows import durable
 from encore_worker.workflows.stems import ABANDONED, StemsOutcome
+from tests.test_client import CFG, FakeSocket, assign, client
 
 
 class FakeDbos:
@@ -321,3 +324,44 @@ async def test_a_run_dbos_executes_on_its_own_loop_still_carries_the_jobs_token(
     with pytest.raises(cli.ToolFailed, match="cancelled"):
         await asyncio.wait_for(durable.stems(job) if flow == "stems" else durable.align(job), 10.0)
     assert time.monotonic() - started < 3.0, "the child was killed by the token, not left to run"
+
+
+async def test_a_run_recovered_before_core_sends_its_job_again_is_stopped_with_it(
+    fake: FakeDbos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4670: a run DBOS recovers at launch binds its token before core sends the job again, and `_run` then
+    made a new one, so `_stop` waited on a token with no children and freed the slot as the child ran on."""
+    for name in ("_align_flow", "_stems_flow", "_align_steps_for", "_stems_steps_for"):
+        monkeypatch.setattr(durable, name, getattr(durable, name))
+    durable.register(
+        fake,
+        align_steps_for=lambda _job: HangingSteps(),  # type: ignore[arg-type,return-value]
+        stems_steps_for=lambda _job: HangingSteps(),  # type: ignore[arg-type,return-value]
+    )
+    job_id = "j-recovered"
+    assert job_id not in cli.tokens
+    # Launch recovery: the run starts with no `cli.tokens` entry, its child under way before core is heard.
+    recovered = asyncio.ensure_future(durable.stems(JobRef(job_id=job_id, media_id="m1", media_dir="/tmp")))
+    try:
+        deadline = time.monotonic() + 5
+        while not (job_id in cli.tokens and cli.tokens[job_id]._live):
+            assert time.monotonic() < deadline, "the recovered run's child never started"
+            await asyncio.sleep(0.01)
+        # Core sends the job again: `_run` waits on the run already under way, then core takes it back.
+        monkeypatch.setattr(wm, "_dispatch", lambda *_a: asyncio.shield(recovered))
+        resent = f.parse(assign(job_id, "stems"))
+        assert isinstance(resent, f.Assign)
+        rerun = wm._run(resent, CFG, None, None, client(FakeSocket()), None)  # type: ignore[arg-type]
+        running = asyncio.create_task(rerun)
+        await asyncio.sleep(0.05)
+        running.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await running
+        started = time.monotonic()
+        await asyncio.wait_for(wm._stop(job_id), 10.0)
+        assert time.monotonic() - started < 3.0, "the stop waited out the child"
+        with pytest.raises(cli.ToolFailed, match="cancelled"):
+            await asyncio.wait_for(recovered, 5.0)
+    finally:
+        cli.tokens.pop(job_id, None)
+        recovered.cancel()

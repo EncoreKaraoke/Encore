@@ -600,7 +600,7 @@ there is no attempt count on the wire. It is safe on a shared volume because it 
 whose **newest** file is older than a threshold. Most of a live job writes continuously, but a separation
 writes nothing between its decoded input and its stems, which can take more than the hour. So the sweep also
 skips every job this worker is running (`cli.tokens`, #3850), and every job with a run of this build DBOS
-has not finished (`durable.live_jobs`): a run launch recovered has no token until core sends its job again,
+has not finished (`durable.live_jobs`): a run launch recovered has a token only from its own body's start,
 and its decoded input is older than the crash. A quiet separation on another worker sharing the volume is
 still judged by age alone.
 
@@ -897,7 +897,9 @@ dataclass. Three responsibilities:
    clips passed — the failure arrives only with real songs, on slower boxes. The keepalive therefore wraps
    **every** dispatch branch including the unknown-action refusal, since a job that fails to dispatch still
    holds a lease until its frame lands; and it repeats the coarse stage rather than inventing a percentage.
-3. **Reconcile ownership on every reconnect**, and refuse to publish anything unconfirmed.
+3. **Reconcile ownership on every reconnect**, and refuse to publish anything unconfirmed. A job that ends
+   while the socket is down keeps its `job:complete` or `job:failed`, and stays ours and in every heartbeat,
+   until the next session sends it after the claim; dropped, core would run the job again (#4669).
 
 **Why ownership needs a ledger at all.** The core's reaper requeues a job whose lease expired, handing it
 to another worker. If this worker is mid-alignment when that happens, both finish and both publish —
@@ -1069,6 +1071,8 @@ nobody would ever finish (`tests/test_overlap.py`, the crash test).
 **The cancel token is bound inside each workflow body**, not only where the job starts. DBOS runs a fork
 or a recovered run on its own loop, in a context that never saw the transport set the token, so without
 each body binding it first (`steps.cancel.bind_cancel_token`) a cancel stopped the DBOS row and left the child running.
+A job has one token (`cli.token_for`): a run recovered at launch makes it before core sends the job again, and the
+job's runner then takes that one, so a stop reaches the children of both (#4670).
 
 ## 9. Configuration and capability
 

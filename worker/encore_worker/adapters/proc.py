@@ -199,13 +199,19 @@ def died_of_oom(code: int | None, output: str) -> bool:
 #: under it, however deep, can be stopped.
 current_token: ContextVar[CancelToken | None] = ContextVar("encore_cancel_token", default=None)
 
-#: Every running job's token, by job id: set by the transport's job runner, read back by `bind` and `_stop`.
+#: Every running job's token, by job id (`token_for`), read back by `bind` and `_stop`.
 tokens: dict[str, CancelToken] = {}
+
+
+def token_for(job_id: str) -> CancelToken:
+    """Job `job_id`'s one token, made by whichever asks first: the transport's job runner, or a run DBOS
+    recovered at launch before core sent the job again, which the runner then joins (#4670)."""
+    return tokens.setdefault(job_id, CancelToken())
 
 
 def bind(job_id: str) -> None:
     """Make job `job_id`'s token the current one, on whichever loop and context this runs."""
-    current_token.set(tokens.get(job_id))
+    current_token.set(token_for(job_id))
 
 
 #: How often the watchdog looks at the deadline and the token. Bounds how late a kill can land.

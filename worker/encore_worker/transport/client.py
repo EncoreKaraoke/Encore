@@ -142,6 +142,8 @@ class Client:
     #: Jobs whose terminal frame is being sent. Core frees their slot on receipt and may assign the next job
     #: before the task ends, so they no longer count against `concurrency`.
     _finishing: set[str] = field(default_factory=set, init=False)
+    #: Results that could not be sent, by job id: the job stays ours until a later session sends it.
+    _outbox: dict[str, f.Complete | f.Failed] = field(default_factory=dict, init=False)
     #: The last `(stage, pct)` sent per job, so a keepalive repeats the real figure rather than a 0.
     _last_pct: dict[str, tuple[Stage, int]] = field(default_factory=dict, init=False)
     #: Jobs whose task has been created but has not taken its first step yet (#3848).
@@ -214,6 +216,7 @@ class Client:
             # and until the core answers, `may_publish` refuses — so a workflow that finishes in this
             # window waits rather than racing another worker to the same artifact.
             await self._claim_pending()
+            await self._flush_outbox()
             # Core resets this worker's free slots to `concurrency` on every hello, so a reconnect mid-job
             # would be offered work it must refuse. One heartbeat says what is really running.
             await self.heartbeat()
@@ -340,7 +343,7 @@ class Client:
         """
         try:
             frame = f.parse(json.loads(raw))
-        except (ValueError, TypeError) as bad:
+        except (ValueError, TypeError, RecursionError) as bad:  # RecursionError: a frame nested too deep
             self._note(f"ignoring unparseable frame: {bad}")
             return
 
@@ -483,10 +486,11 @@ class Client:
         self._running[assign.job_id] = asyncio.create_task(self._drive(assign))
 
     def _forget(self, job_id: str) -> None:
-        self.ownership.finished(job_id)
         self._running.pop(job_id, None)
         self._lanes.pop(job_id, None)
-        self._leases.pop(job_id, None)
+        if job_id not in self._outbox:  # still ours, and claimed and listed, until its result is sent
+            self.ownership.finished(job_id)
+            self._leases.pop(job_id, None)
         self._finishing.discard(job_id)
         self._last_pct.pop(job_id, None)
 
@@ -521,7 +525,7 @@ class Client:
         try:
             terminal = await self.run_job(assign)
             self._finishing.add(assign.job_id)
-            await self._send(terminal)
+            await self._send_terminal(terminal)
             # A terminal frame either way. `Failed` with retryable=True is the one outcome whose scratch must
             # survive: the core requeues the same job id, and DBOS resumes from a checkpoint holding paths
             # into it.
@@ -538,7 +542,7 @@ class Client:
             retryable = bool(getattr(exc, "retryable", True))
             resumable = retryable
             self._finishing.add(assign.job_id)
-            await self._send(f.Failed(self.config.worker_id, assign.job_id, str(exc), retryable))
+            await self._send_terminal(f.Failed(self.config.worker_id, assign.job_id, str(exc), retryable))
         finally:
             self._settle(assign.job_id, resumable)
 
@@ -574,7 +578,9 @@ class Client:
 
     def _cancel_running(self, job_id: str) -> None:
         task = self._running.get(job_id)
-        if task is not None and not task.done():
+        # Once only: a second take-back (a revoke after a cancel, a later claim-ack) would land inside
+        # `_drive`'s `stop_job` and free the slot while the job's children still run (#4668).
+        if task is not None and not task.done() and not task.cancelling():
             task.cancel()
         if job_id in self._unstarted:
             # Cancelled before its first step, `_drive` never runs, nor its `finally`: settle it now, before
@@ -584,15 +590,16 @@ class Client:
 
     # ── outbound ─────────────────────────────────────────────────────────────────────────────────
 
-    async def _send(self, frame: f.ToCore, *, lease: str | None = None) -> None:
-        """Serialize and send. A send failure is swallowed: the read loop will notice the drop.
+    async def _send(self, frame: f.ToCore, *, lease: str | None = None) -> bool:
+        """Serialize and send; False when it could not be. A send failure is swallowed: the read loop will
+        notice the drop.
 
         Raising here would propagate out of `_drive` and be reported as a JOB failure, which is wrong —
-        the job is fine, the socket is not, and the core will requeue it on lease expiry anyway.
+        the job is fine, the socket is not. A job's terminal frame is kept and resent (`_send_terminal`).
         """
         socket = self._socket
         if socket is None:
-            return
+            return False
         wire = frame.to_wire()
         # Stamped here, the one place every job frame passes, so no step has to carry its lease.
         job_id = wire.get("jobId")
@@ -603,8 +610,26 @@ class Client:
             held = {j: self._leases[j] for j in frame.job_ids if j in self._leases}
             if held:
                 wire["leases"] = held
-        with contextlib.suppress(Exception):
+        try:
             await socket.send(json.dumps(wire))
+        except Exception:  # noqa: BLE001 - see the docstring
+            return False
+        return True
+
+    async def _send_terminal(self, frame: f.Complete | f.Failed) -> None:
+        """Send a job's result, or keep it for the next session: dropped, core would see the job missing from
+        the next heartbeat and run it again from the start (#4669)."""
+        if not await self._send(frame):
+            self._outbox[frame.job_id] = frame
+
+    async def _flush_outbox(self) -> None:
+        """Send each kept result, after the claim that says the job is still ours, then let the job go."""
+        for job_id, frame in list(self._outbox.items()):
+            if not await self._send(frame):
+                return
+            del self._outbox[job_id]
+            self.ownership.finished(job_id)
+            self._leases.pop(job_id, None)
 
     async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
         last = self._last_pct.get(job_id)

@@ -41,6 +41,7 @@ from encore_worker.adapters.proc import (
     looks_like_oom,
     parse_pct,
     run,
+    token_for,
     tokens,
     watchdog_fault,
 )
@@ -120,6 +121,7 @@ __all__ = [
     "search_query",
     "thumbnail_rgb",
     "thumbnail_url",
+    "token_for",
     "tokens",
     "video_argv",
     "volume_argv",
