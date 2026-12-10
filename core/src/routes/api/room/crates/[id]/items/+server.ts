@@ -9,7 +9,9 @@ import { applyItemsOp, parseItemsOp } from '$lib/server/crates/service';
 
 export const PUT: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app, singerId) => {
-		const op = parseItemsOp(await readJsonBody(event.request));
+		const body = await readJsonBody(event.request);
+		if (!body) return apiFail(400, 'bad_request');
+		const op = parseItemsOp(body);
 		if (!op) return apiFail(400, 'bad_request');
 		const row = app.crates.get(app.activeRoomId, event.params.id ?? '');
 		if (!row) return apiFail(404, 'not_found');

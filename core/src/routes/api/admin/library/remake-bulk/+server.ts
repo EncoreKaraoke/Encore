@@ -14,6 +14,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const asked = body.stemsModel;
 	if (asked !== null && (typeof asked !== 'string' || !asked)) return apiFail(400, 'bad_request');
 	const app = getApp();

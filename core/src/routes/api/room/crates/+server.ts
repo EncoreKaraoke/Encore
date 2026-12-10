@@ -30,6 +30,7 @@ export const GET: RequestHandler = (event) =>
 export const POST: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app, singerId) => {
 		const body = await readJsonBody(event.request);
+		if (!body) return apiFail(400, 'bad_request');
 		// The same 1–24 UTF-16 units as a playlist name (D-08).
 		const name = playlistName(body.name);
 		if (name === null || (body.phase !== undefined && !isPhase(body.phase))) return apiFail(400, 'bad_request');

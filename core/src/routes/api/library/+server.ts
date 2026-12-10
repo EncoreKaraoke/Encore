@@ -1,4 +1,4 @@
-// GET /api/library — the durable catalog's two interesting states for a just-loaded client that has received no broadcasts yet: `library` (stems already on disk — re-queueing skips the worker, the whole point of persisting the catalog) and `processing` (songs separating RIGHT NOW with live progress, so reloading mid-process doesn't lose the progress bar until the next broadcast). Read-only and unauthenticated, like /api/search — queueing still requires a joined singer.
+// GET /api/library — the durable catalog's two interesting states for a just-loaded client that has received no broadcasts yet: `library` (stems already on disk — re-queueing skips the worker, the whole point of persisting the catalog) and `processing` (songs separating RIGHT NOW with live progress, so reloading mid-process doesn't lose the progress bar until the next broadcast). Unauthenticated, and writes nothing durable: it re-seeds the in-memory catalog only. /api/search needs a session (#3811); queueing needs a joined singer.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { gzipJson } from '$lib/server/http/gzip-json';

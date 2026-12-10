@@ -7,4 +7,8 @@ import { hostWrite } from '$lib/server/rooms/host-http';
 import { askHost } from '$lib/server/rooms/host-service';
 
 export const POST: RequestHandler = (event) =>
-	hostWrite(event, async (app, singerId) => askHost(app, singerId, (await readJsonBody(event.request)).control));
+	hostWrite(event, async (app, singerId) => {
+		const body = await readJsonBody(event.request);
+		if (!body) return { ok: false, status: 400, code: 'bad_request' } as const;
+		return askHost(app, singerId, body.control);
+	});

@@ -8,7 +8,9 @@ import { restorePlaylist, summaries } from '$lib/server/playlists/service';
 
 export const POST: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
-		const { undo } = await readJsonBody(event.request);
+		const body = await readJsonBody(event.request);
+		if (!body) return apiFail(400, 'bad_request');
+		const { undo } = body;
 		if (typeof undo !== 'string' || !undo) return apiFail(400, 'bad_request');
 		const row = restorePlaylist(app, owner, event.params.id ?? '', undo);
 		return row ? apiOk(summaries(app, owner.singerId, [row])[0]) : apiFail(410, 'undo_expired');

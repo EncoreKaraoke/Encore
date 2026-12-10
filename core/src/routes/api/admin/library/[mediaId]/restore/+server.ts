@@ -12,6 +12,7 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	if (typeof body.undo !== 'string' || !body.undo) return apiFail(400, 'bad_request');
 	const mediaId = params.mediaId ?? '';
 	// Checked before the token is spent, so a late tap does not burn it for nothing.

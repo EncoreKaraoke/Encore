@@ -39,6 +39,7 @@ export const listBans = asAdmin(() => {
 export const addBan = asAdmin(async ({ request }) => {
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	let title = body.title;
 	let artist = body.artist;
 	if (typeof body.mediaId === 'string') {
@@ -64,6 +65,7 @@ export const removeBan = asAdmin(({ params }) =>
 /** `{ allowed: boolean }`: let the built-in song through, or ban it again (#3583). */
 export const putBuiltin = asAdmin(async ({ request }) => {
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	return answer(
 		() => bansOf(getApp()).setBuiltinAllowed(body.allowed),
 		(allowed) => ({ allowed })
@@ -72,6 +74,7 @@ export const putBuiltin = asAdmin(async ({ request }) => {
 
 export const putPhrases = asAdmin(async ({ request }) => {
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	return answer(
 		() => bansOf(getApp()).setPhrases(body.phrases),
 		(phrases) => ({ phrases })

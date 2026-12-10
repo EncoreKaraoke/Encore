@@ -9,7 +9,9 @@ import { readJsonBody } from '$lib/server/http/json-body';
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
-	const { reason } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { reason } = body;
 	if (reason !== 'fixed' && reason !== 'not-a-problem') return apiFail(400, 'bad_request');
 	const app = getApp();
 	const closed = app.lyricsReports.close(params.id ?? '', reason, `admin:${adminVia(cookies)}`, app.now());

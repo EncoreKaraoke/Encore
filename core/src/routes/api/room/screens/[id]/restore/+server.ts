@@ -9,7 +9,9 @@ import { screenNamed, screenNotice, screensControl } from '$lib/server/rooms/scr
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const c = screensControl(cookies);
 	if (c instanceof Response) return c;
-	const { undo } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { undo } = body;
 	if (undo !== undefined && typeof undo !== 'string') return apiFail(400, 'bad_request');
 	const r = c.screens.restore(params.id ?? '');
 	if (r === 'unknown') return apiFail(404, 'not_found');

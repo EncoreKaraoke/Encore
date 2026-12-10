@@ -84,11 +84,11 @@ test('the route names the reason for a Spotify media (was the generic catch-all 
 	expect(body.error).toBeTruthy();
 });
 
-test('CONTROL: an unknown media still gets its own arm (the new arm did not swallow it)', async () => {
+test('CONTROL: an unknown media gets its own arm, 404 not_found as on every mediaId route (XR-API-04)', async () => {
 	installApp(new Map<string, Media>());
 	const res = await call('nope');
-	expect(res.status).toBe(409);
-	expect(((await res.json()) as { error?: string }).error).toBe('unknown media');
+	expect(res.status).toBe(404);
+	expect(await res.json()).toEqual({ ok: false, code: 'not_found', retryable: false });
 });
 
 test('CONTROL: a YouTube media still starts a process through this route', async () => {

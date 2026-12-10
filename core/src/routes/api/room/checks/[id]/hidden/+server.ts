@@ -17,7 +17,9 @@ export const PUT: RequestHandler = async ({ cookies, params, request }) => {
 	if (isHardCheck(id)) return apiFail(403, 'forbidden');
 	if (isBoxCheck(id) && app.rooms.host(app.activeRoomId)?.by.singerId !== by.singerId && !isAdmin(cookies))
 		return apiFail(403, 'forbidden');
-	const { hidden } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { hidden } = body;
 	if (typeof hidden !== 'boolean') return apiFail(400, 'bad_request');
 	if (hidden) await hideForRoom(app, id, by, app.now());
 	else await showForRoom(app, id);

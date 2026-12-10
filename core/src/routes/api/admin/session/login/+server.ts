@@ -14,6 +14,7 @@ export const PUT: RequestHandler = async ({ cookies, request, url }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiError(400, 'bad_request');
 	if (typeof body.use !== 'boolean') return apiError(400, 'bad_request');
 	if (body.use && !holdsHostKey(cookies)) return apiError(403, 'forbidden');
 	const req = { request, url };

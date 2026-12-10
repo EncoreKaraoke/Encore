@@ -11,7 +11,9 @@ import { readJsonBody } from '$lib/server/http/json-body';
 export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
-	const { on } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiError(400, 'bad_request');
+	const { on } = body;
 	if (typeof on !== 'boolean') return apiError(400, 'bad_request');
 	if (on && adminVia(cookies) !== 'key') return apiError(403, 'forbidden', { need: 'key' });
 	const app = getApp();

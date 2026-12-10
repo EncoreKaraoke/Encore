@@ -21,7 +21,9 @@ export const GET: RequestHandler = async ({ cookies }) => {
 
 export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	const app = getApp();
-	const key = requiredString(await readJsonBody(request), 'key');
+	const body = await readJsonBody(request);
+	if (!body) return fail(400, 'bad_request');
+	const key = requiredString(body, 'key');
 	if (!key) return fail(400, 'bad_request');
 	// No per-address lockout (D-30 R20): it could not slow guessing without locking out an admin behind a guest's NAT.
 	if (!app.hostKey.matches(key)) return fail(401, 'forbidden');

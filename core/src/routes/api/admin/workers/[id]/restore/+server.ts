@@ -11,7 +11,9 @@ import { routedSettings } from '$lib/server/admin/snapshot';
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
-	const { undo } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { undo } = body;
 	if (typeof undo !== 'string') return apiFail(400, 'bad_request');
 	const app = getApp();
 	const id = params.id ?? '';

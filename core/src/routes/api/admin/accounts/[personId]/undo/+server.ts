@@ -10,7 +10,9 @@ import { ACCOUNT_UNDO_USE, accountDeletes, undoMerge, type AccountUndo } from '$
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
-	const { undo } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiError(400, 'bad_request');
+	const { undo } = body;
 	if (typeof undo !== 'string') return apiError(400, 'bad_request');
 	const app = getApp();
 	const personId = params.personId ?? '';

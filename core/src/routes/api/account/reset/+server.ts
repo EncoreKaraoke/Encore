@@ -14,6 +14,7 @@ export const POST: RequestHandler = async (event) => {
 	const { cookies, request, url } = event;
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const input = { username: body.username, code: body.code, password: body.password };
 	const result = await redeemResetCode(app, input, clientAddress(event));
 	if (!result.ok && result.status === 429)

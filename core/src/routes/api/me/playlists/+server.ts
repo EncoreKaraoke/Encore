@@ -17,7 +17,9 @@ export const GET: RequestHandler = (event) =>
 
 export const POST: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
-		const name = playlistName((await readJsonBody(event.request)).name);
+		const body = await readJsonBody(event.request);
+		if (!body) return apiFail(400, 'bad_request');
+		const name = playlistName(body.name);
 		if (name === null) return apiFail(400, 'bad_request');
 		return apiOk(summaries(app, owner.singerId, [app.playlists.create(owner, name, app.now())])[0]);
 	});

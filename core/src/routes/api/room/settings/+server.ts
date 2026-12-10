@@ -36,7 +36,9 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 	const writes = writesOf(app);
 	if (!writes.take(singerId, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(writes.retryAfter(singerId, app.now())) });
-	const { patch } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiError(400, 'bad_request');
+	const { patch } = body;
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return apiError(400, 'bad_request');
 	const keys = Object.keys(patch);
 	const isPhase = (k: string) => (PHASE_KEYS as readonly string[]).includes(k);
