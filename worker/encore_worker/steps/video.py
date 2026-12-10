@@ -8,6 +8,7 @@ nothing, and the song becomes ready as it would have. docs/SERVER.md, "A music v
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 
@@ -54,9 +55,10 @@ async def keep_video(
     if not wanted(job, config) or not source:
         return ""
     ref = keys.video_key(job.media_id)
-    if await store.exists(ref):
-        return ref  # a requeued job: kept by its earlier attempt (asked of the store: hydrate skips videos)
     try:
+        # A requeued job: kept by its earlier attempt (asked of the store: hydrate skips videos).
+        if await store.exists(ref):
+            return ref
         scratch = os.path.join(job_dir(job.media_dir, job.job_id), "video")
         os.makedirs(scratch, exist_ok=True)
         found = await asyncio.to_thread(fetcher.fetch, source, scratch)
@@ -80,7 +82,9 @@ async def keep_video(
         await _failed(job, reporter, exc)
         return ""
     brightness = "unmeasured" if luma is None else f"luma {luma.mean:.2f}, brightest {luma.peak:.2f}"
-    await reporter.state(job.job_id, STATE, 0, "kept", f"{size} bytes, {brightness}", None)
+    # Kept is kept: a lost note must not drop the ref of a video already in the store.
+    with contextlib.suppress(Exception):
+        await reporter.state(job.job_id, STATE, 0, "kept", f"{size} bytes, {brightness}", None)
     return ref
 
 

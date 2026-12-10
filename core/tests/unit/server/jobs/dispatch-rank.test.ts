@@ -79,11 +79,19 @@ test('an upgrade for a song already sung, filed at its old turn number, waits be
 
 test('readiness steps still go in line order, and a song with no turn comes after the line', () => {
 	const r = rig([entry('t1', 'm2', 0), entry('t2', 'm1', 1)], [media('m1'), media('m2'), media('m3')]);
-	r.jobs.enqueue('m3', 'stems', NO_QUEUE_PRIORITY, T0); // a Sing pick with no turn yet
-	r.jobs.enqueue('m1', 'stems', 1, T0 + 1);
-	r.jobs.enqueue('m2', 'stems', 0, T0 + 2);
+	const picks = [
+		r.jobs.enqueue('m3', 'stems', NO_QUEUE_PRIORITY, T0), // a Sing pick with no turn yet
+		r.jobs.enqueue('m1', 'stems', 1, T0 + 1),
+		r.jobs.enqueue('m2', 'stems', 0, T0 + 2)
+	];
 	r.join();
-	expect(r.assigned()).toEqual(['m2:stems']);
+	// A failure frees the one slot without filing follow-ups, so each next offer is the rank alone.
+	for (const id of [picks[2].id, picks[1].id]) {
+		r.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: id });
+		r.hub.handle({ type: 'job:failed', workerId: 'w1', jobId: id, error: 'x', retryable: false });
+		r.hub.dispatch();
+	}
+	expect(r.assigned()).toEqual(['m2:stems', 'm1:stems', 'm3:stems']);
 });
 
 test('a retryable failure is offered again only after its backoff', () => {

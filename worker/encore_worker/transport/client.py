@@ -623,7 +623,8 @@ class Client:
             self._outbox[frame.job_id] = frame
 
     async def _flush_outbox(self) -> None:
-        """Send each kept result, after the claim that says the job is still ours, then let the job go."""
+        """Send each kept result once the reconnect's claim is SENT, not answered, then let the job go: core's
+        lease check drops a result for a job that is no longer ours."""
         for job_id, frame in list(self._outbox.items()):
             if not await self._send(frame):
                 return
