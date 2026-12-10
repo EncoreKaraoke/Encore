@@ -365,3 +365,36 @@ async def test_a_run_recovered_before_core_sends_its_job_again_is_stopped_with_i
     finally:
         cli.tokens.pop(job_id, None)
         recovered.cancel()
+
+
+@pytest.mark.parametrize("held", [False, True])
+async def test_a_recovered_run_core_never_resends_drops_its_token_when_it_ends(
+    fake: FakeDbos, monkeypatch: pytest.MonkeyPatch, held: bool
+) -> None:
+    """#4697 review: a recovered run made its own token and nothing popped it, so the scratch sweep, which
+    skips every `cli.tokens` job, kept that job's scratch until the worker restarted. A runner's token is
+    the runner's to pop."""
+    for name in ("_align_flow", "_stems_flow", "_align_steps_for", "_stems_steps_for"):
+        monkeypatch.setattr(durable, name, getattr(durable, name))
+    durable.register(
+        fake,
+        align_steps_for=lambda _job: HangingSteps(),  # type: ignore[arg-type,return-value]
+        stems_steps_for=lambda _job: HangingSteps(),  # type: ignore[arg-type,return-value]
+    )
+    job_id = f"j-orphan-{held}"
+    if held:  # core sent the job again: the transport's runner holds it
+        cli.runners.add(job_id)
+    recovered = asyncio.ensure_future(durable.stems(JobRef(job_id=job_id, media_id="m1", media_dir="/tmp")))
+    try:
+        deadline = time.monotonic() + 5
+        while not (job_id in cli.tokens and cli.tokens[job_id]._live):
+            assert time.monotonic() < deadline, "the recovered run's child never started"
+            await asyncio.sleep(0.01)
+        cli.tokens[job_id].cancel()  # its body ends, as when its own step fails
+        with pytest.raises(cli.ToolFailed, match="cancelled"):
+            await asyncio.wait_for(recovered, 5.0)
+        assert (job_id in cli.tokens) is held
+    finally:
+        cli.tokens.pop(job_id, None)
+        cli.runners.discard(job_id)
+        recovered.cancel()

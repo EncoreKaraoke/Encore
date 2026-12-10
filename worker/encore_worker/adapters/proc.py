@@ -209,9 +209,20 @@ def token_for(job_id: str) -> CancelToken:
     return tokens.setdefault(job_id, CancelToken())
 
 
+#: The jobs the transport's runner holds; it or `_stop` pops their tokens, never the workflow body.
+runners: set[str] = set()
+
+
 def bind(job_id: str) -> None:
     """Make job `job_id`'s token the current one, on whichever loop and context this runs."""
     current_token.set(token_for(job_id))
+
+
+def release(job_id: str) -> None:
+    """A workflow body's end: drop the token a recovered run made, unless a runner holds the job. Else a run
+    core never sends again keeps it, and the scratch sweep skips that job until the worker restarts."""
+    if job_id not in runners:
+        tokens.pop(job_id, None)
 
 
 #: How often the watchdog looks at the deadline and the token. Bounds how late a kill can land.
