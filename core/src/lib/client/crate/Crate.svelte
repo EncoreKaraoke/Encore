@@ -111,6 +111,11 @@
 			><Search aria-hidden="true" /></Button
 		>
 	</div>
+	<!-- Mounted from the start, so the failure is announced when it lands: the heading's text changes under focus,
+	  which nothing reads out. Visually hidden, as the heading already shows it. A live region, not an empty `alert`. -->
+	<p class="vh" aria-live="assertive" aria-atomic="true" data-region="crate-error-live">
+		{data === null ? t.browse.error : ''}
+	</p>
 
 	<Loading pending={data === undefined} label={t.state.loading.generic} shape="rows">
 		{#if data === null}
