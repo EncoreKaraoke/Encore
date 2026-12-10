@@ -58,11 +58,13 @@ def parse_vtt(text: str) -> tuple[Segment, ...]:
     return clean_segments(cues)
 
 
-_TIMESTAMP = re.compile(r"(\d{1,2}):(\d\d):(\d\d)[.,](\d{1,3})\s*-->\s*(\d{1,2}):(\d\d):(\d\d)[.,](\d{1,3})")
+#: WebVTT may leave the hours out (`01:02.500`); SRT never does.
+_STAMP = r"(?:(\d{1,2}):)?(\d\d):(\d\d)[.,](\d{1,3})"
+_TIMESTAMP = re.compile(_STAMP + r"\s*-->\s*" + _STAMP)
 
 #: An inline per-word onset in a roll-up track: `we're<00:00:19.039><c> no</c>`. The tag PRECEDES the word
 #: it times, and the cue's own start times the first.
-_INLINE_ONSET = re.compile(r"<(\d{1,2}):(\d\d):(\d\d)[.,](\d{1,3})>")
+_INLINE_ONSET = re.compile(f"<{_STAMP}>")
 
 #: Markup inside a cue line, removed only for the word split and the carry comparison: the published text
 #: keeps it until `clean_line` decides what is format.
@@ -229,5 +231,5 @@ def _onset_runs(line: str) -> list[tuple[float | None, str]]:
     return out
 
 
-def _secs(hours: str, minutes: str, seconds: str, millis: str) -> float:
-    return int(hours) * 3600 + int(minutes) * 60 + int(seconds) + int(millis.ljust(3, "0")) / 1000.0
+def _secs(hours: str | None, minutes: str, seconds: str, millis: str) -> float:
+    return int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds) + int(millis.ljust(3, "0")) / 1000.0

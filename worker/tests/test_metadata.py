@@ -264,6 +264,16 @@ def test_an_unparseable_body_is_an_error_rather_than_an_empty_result() -> None:
         MusicBrainzClient(fetcher(200, "{not json")).search("A", "B")
 
 
+@pytest.mark.parametrize("body", ["null", "[]", '"text"'])
+def test_json_that_is_not_an_object_declines_rather_than_failing_the_job(body: str) -> None:
+    """#4672: `null` or a list has no `.get`, and the AttributeError escaped and failed the fetch job."""
+    quick = RateLimiter(now=lambda: 0.0, sleep=lambda _s: None)
+    found, why = annotate_or_reason(
+        MusicBrainzClient(fetcher(200, body), rate_limiter=quick), "A", "B", 195.0
+    )
+    assert found is None and why is not None and "unparseable" in why
+
+
 # ── declining WITH a reason ──────────────────────────────────────────────────────────────────────
 
 

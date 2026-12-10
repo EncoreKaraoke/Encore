@@ -94,7 +94,8 @@ class MusicBrainzClient:
             raise AnnotationFetchError(f"musicbrainz returned {status} for {artist} - {track}")
         try:
             return parse_recordings(body)
-        except (ValueError, TypeError) as exc:
+        # AttributeError: a 200 whose JSON is `null` or a list has no `.get` (#4672).
+        except (ValueError, TypeError, AttributeError) as exc:
             raise AnnotationFetchError(f"musicbrainz returned unparseable body: {exc}") from exc
 
 

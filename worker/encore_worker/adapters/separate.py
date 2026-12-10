@@ -180,7 +180,13 @@ class TorchDemucs:
         )
         if not warm:  # off, or the warm child is out with another job
             run(argv, on_progress=on_progress, idle_sec=DEMUCS_IDLE_SEC, env=env)
-        return demucs_paths(out_dir, input_wav, self._model)
+        stems = demucs_paths(out_dir, input_wav, self._model)
+        missing = [p for p in (stems.instrumental_path, stems.vocals_path) if p and not os.path.isfile(p)]
+        if missing:
+            raise SeparationFailed(
+                f"demucs exited 0 but wrote no {', '.join(map(os.path.basename, missing))}"
+            )
+        return stems
 
     def prefetch(self) -> None:
         """Download the checkpoint into torch's hub cache, which the per-job demucs child reads, so the first

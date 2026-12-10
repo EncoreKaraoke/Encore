@@ -118,8 +118,8 @@ def fetch_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
 #: 480p because it plays under a 40% dim. No match is no file, never a fallback to another codec.
 VIDEO_FORMAT = "bestvideo[height<=480][vcodec^=avc1]"
 
-#: Printed by the download as one line, title last since it may hold a `|`: what `VideoSeen` reads.
-VIDEO_FIELDS = "%(width)s|%(height)s|%(duration)s|%(artist)s|%(track)s|%(channel)s|%(title)s"
+#: Printed by the download as one JSON line: what `VideoSeen` reads. JSON, as any of the names may hold a `|`.
+VIDEO_FIELDS = "%(.{width,height,duration,artist,track,channel,title})j"
 
 
 def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list[str]:
@@ -163,23 +163,31 @@ class VideoSeen:
         return self.width > 0 and self.width <= self.height
 
 
-def _known(value: str) -> str:
-    return "" if value in ("", "NA", "None") else value.strip()
+def _known(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _count(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
 def parse_video_seen(output: str) -> VideoSeen | None:
     """The `VIDEO_FIELDS` line among a download's progress lines, or None when it printed none."""
     for line in output.splitlines():
-        parts = line.split("|", 6)
-        if len(parts) == 7 and parts[0].isdigit() and parts[1].isdigit():
-            width, height, duration, artist, track, channel, title = parts
-            try:
-                seconds: float | None = float(duration)
-            except ValueError:
-                seconds = None
-            name = _known(artist) or _known(channel).removesuffix(" - Topic")
-            song = _known(track) or _known(title)
-            return VideoSeen(int(width), int(height), seconds, name, song, _known(title))
+        if not line.startswith("{"):
+            continue
+        try:
+            seen = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(seen, dict) or "width" not in seen:
+            continue
+        duration = seen.get("duration")
+        seconds = float(duration) if isinstance(duration, (int, float)) and duration > 0 else None
+        name = _known(seen.get("artist")) or _known(seen.get("channel")).removesuffix(" - Topic")
+        title = _known(seen.get("title"))
+        song = _known(seen.get("track")) or title
+        return VideoSeen(_count(seen.get("width")), _count(seen.get("height")), seconds, name, song, title)
     return None
 
 
@@ -240,7 +248,7 @@ def pick_music_video(hits: str, song: VideoSeen) -> str | None:
         try:
             longer = float(duration) - song.duration if song.duration else 0.0
         except ValueError:
-            longer = 0.0
+            continue  # `NA`: a hit of unknown length cannot pass the length window
         if -60 <= longer <= 90:
             return vid
     return None
@@ -392,7 +400,7 @@ class YtDlpCaptions:
             run(caption_argv(source_uri, template, self._bin, automatic=automatic), idle_sec=YTDLP_IDLE_SEC)
         except ToolFailed as exc:
             failed = exc
-        path = find_caption_file(out_dir)
+        path = find_caption_file(out_dir, automatic=automatic)
         if path is None:
             return ()  # a video with no track of this kind is the common case
         if failed is not None:
@@ -410,10 +418,24 @@ class YtDlpCaptions:
             return parse_vtt(handle.read())
 
 
-def find_caption_file(out_dir: str) -> str | None:
-    """The caption file yt-dlp wrote, preferring vtt. Deterministic, so a retry reads the same bytes."""
+def find_caption_file(out_dir: str, *, automatic: bool = False) -> str | None:
+    """The caption file `caption_argv` wrote, by `fetched_captions`' rule, preferring vtt (#4673).
+
+    Authored: exact `en` first, then any other `en*` track. Automatic: `en-orig` only. With no info JSON a
+    machine `en` cannot be told from a translation, and `en-orig` is what exists when it is not one.
+    """
     for ext in ("vtt", "srt"):
-        found = sorted(glob.glob(os.path.join(out_dir, f"*.{ext}")))
-        if found:
-            return found[0]
+        langs = {
+            os.path.basename(path)[: -len(ext) - 1].rpartition(".")[2]: path
+            for path in glob.glob(os.path.join(out_dir, f"*.{ext}"))
+        }
+        if automatic:
+            if "en-orig" in langs:
+                return langs["en-orig"]
+            continue
+        english = sorted(
+            (lang for lang in langs if lang.lower().startswith("en")), key=lambda x: (x != "en", x)
+        )
+        if english:
+            return langs[english[0]]
     return None

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import urllib.error
 from collections.abc import Callable
+from http.client import IncompleteRead
 
 import pytest
 
@@ -335,6 +336,12 @@ def test_a_network_failure_raises() -> None:
         client(raises=urllib.error.URLError("no route to host")).fetch(
             artist="a", track="b", duration_sec=None
         )
+
+
+def test_a_reply_cut_off_mid_body_is_unreachable() -> None:
+    """#4672: `IncompleteRead` is an `HTTPException`, not an `OSError`, so it escaped as itself."""
+    with pytest.raises(ProviderUnreachable, match="unreachable"):
+        client(raises=IncompleteRead(b"{")).fetch(artist="a", track="b", duration_sec=None)
 
 
 def test_a_lookup_without_both_fields_is_refused_before_any_request() -> None:

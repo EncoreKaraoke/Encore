@@ -25,6 +25,7 @@ from encore_worker.steps.records import AudioRef, JobRef
 from encore_worker.steps.separate_steps import SeparateStepsImpl
 from encore_worker.workflows import durable
 from tests.fakes import Reporter
+from tests.test_stems_and_separate import wrote_stems
 
 # ── AC-01: demucs -j ─────────────────────────────────────────────────────────────────────────────
 
@@ -79,14 +80,16 @@ def test_the_env_override_is_parsed_and_unset_means_auto() -> None:
         Config.from_env({"ENCORE_DEMUCS_JOBS": "0"})
 
 
-def test_the_torch_separator_runs_the_jobs_it_was_built_with(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_torch_separator_runs_the_jobs_it_was_built_with(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setattr(hardware, "module_available", lambda name: True)
     ran: list[list[str]] = []
     monkeypatch.setattr(sep, "run", lambda argv, **_: ran.append(argv))
 
     built = sep.build_separator("torch", device="cpu", mlx_bin="x", ffmpeg_bin="ffmpeg", demucs_jobs=6)
     assert isinstance(built, sep.TorchDemucs)
-    built.separate("/w/input.wav", "/w/out")
+    built.separate("/w/input.wav", wrote_stems(tmp_path, "input"))
     assert ran[0][ran[0].index("-j") + 1] == "6"
 
 

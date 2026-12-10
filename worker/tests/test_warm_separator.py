@@ -21,6 +21,7 @@ from encore_worker.adapters import separate as sep
 from encore_worker.adapters.ports import ProgressSink
 from encore_worker.host import hardware
 from encore_worker.host.config import Config
+from tests.test_stems_and_separate import wrote_stems
 
 FAKE = r"""
 import json, os, sys, time
@@ -247,7 +248,9 @@ def test_an_idle_child_is_let_go_after_its_allowance(monkeypatch: pytest.MonkeyP
     assert demucs_warm._idle is None
 
 
-def test_torch_demucs_uses_the_warm_child_and_else_a_cold_one(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_torch_demucs_uses_the_warm_child_and_else_a_cold_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     sent: list[list[str]] = []
     cold: list[list[str]] = []
     answer = [True]
@@ -263,12 +266,13 @@ def test_torch_demucs_uses_the_warm_child_and_else_a_cold_one(monkeypatch: pytes
     monkeypatch.setattr(demucs_warm, "separate", warm)
     monkeypatch.setattr(sep, "run", run)
     demucs = sep.TorchDemucs(device="cpu", jobs=4, threads=32, warm=True)
-    demucs.separate("/in/song.wav", "/out")
+    out = wrote_stems(tmp_path, "song")
+    demucs.separate("/in/song.wav", out)
     assert sent[0][:2] == ["-n", "htdemucs"] and not cold, "demucs.separate's own argv, no interpreter"
     answer[0] = False
-    demucs.separate("/in/song.wav", "/out")
+    demucs.separate("/in/song.wav", out)
     assert cold and cold[0][2] == "encore_worker.adapters.demucs_pool"
-    sep.TorchDemucs(device="cuda", warm=True).separate("/in/song.wav", "/out")
+    sep.TorchDemucs(device="cuda", warm=True).separate("/in/song.wav", out)
     assert len(sent) == 2, "never warm off the CPU"
 
 

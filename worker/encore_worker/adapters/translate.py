@@ -16,6 +16,7 @@ import contextlib
 import os
 import shutil
 import tempfile
+import threading
 from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
@@ -51,7 +52,6 @@ NO_REPEAT_NGRAM = 3
 MEMO_LINES = 4096
 
 
-@lru_cache(maxsize=1)
 def build_translator(language_code: str, *, cache_dir: str) -> ports.Translator | None:
     """The translator for `language_code`, or None: no model for the language, the `translate` extra absent,
     or the model could not be fetched, converted or loaded. NEVER RAISES: a translation is an extra on top of
@@ -59,9 +59,19 @@ def build_translator(language_code: str, *, cache_dir: str) -> ports.Translator 
 
     ONE language resident at a time (maxsize=1): a model holds ~0.8 GB, so a Japanese song after a Chinese one
     swaps rather than holds both. A failure is cached the same way, so an offline box asks once per run of
-    one language rather than once per document."""
+    one language rather than once per document. A language with no model never reaches the cache, so an
+    English song between two Chinese ones keeps the model, and the lock loads it once for two jobs (#4674)."""
     if language_code not in MODELS:
         return None
+    with _RESIDENT_LOCK:
+        return _resident(language_code, cache_dir=cache_dir)
+
+
+_RESIDENT_LOCK = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _resident(language_code: str, *, cache_dir: str) -> ports.Translator | None:
     try:
         return _load(*MODELS[language_code], cache_dir=cache_dir)
     except Exception as exc:

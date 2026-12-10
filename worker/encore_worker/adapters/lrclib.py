@@ -8,6 +8,7 @@ where the LRC parser's four fixes live.
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import urllib.error
@@ -109,7 +110,8 @@ class LrclibClient:
                 raw: bytes = response.read()
         except urllib.error.HTTPError as failed:
             return failed.code, ""
-        except (urllib.error.URLError, TimeoutError, OSError) as unreachable:
+        # `HTTPException`: a reply cut off mid-body (`IncompleteRead`), as in musicbrainz.py (#4672).
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as unreachable:
             raise ProviderUnreachable(f"lrclib unreachable: {unreachable}") from unreachable
         return 200, raw.decode("utf-8", errors="replace")
 

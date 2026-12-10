@@ -13,6 +13,7 @@ What each costs when it is got wrong: `docs/arch/05-worker.md` §6.
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -136,7 +137,8 @@ class LrcmuxClient:
                 raw: bytes = response.read()
         except urllib.error.HTTPError as failed:
             return failed.code, _detail(failed)
-        except (urllib.error.URLError, TimeoutError, OSError) as unreachable:
+        # `HTTPException`: a reply cut off mid-body (`IncompleteRead`), as in musicbrainz.py (#4672).
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as unreachable:
             raise ProviderUnreachable(f"lrcmux unreachable: {unreachable}") from unreachable
         return 200, raw.decode("utf-8", errors="replace")
 

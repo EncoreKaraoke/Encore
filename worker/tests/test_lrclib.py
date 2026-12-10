@@ -7,6 +7,7 @@ versus "this provider is down" — and the old worker conflated them for a month
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 
@@ -290,6 +291,12 @@ def test_a_network_failure_raises() -> None:
         client(raises=urllib.error.URLError("no route to host")).fetch(
             artist="a", track="b", duration_sec=None
         )
+
+
+def test_a_reply_cut_off_mid_body_is_unreachable() -> None:
+    """#4672: `IncompleteRead` is an `HTTPException`, not an `OSError`, so it escaped as itself."""
+    with pytest.raises(ProviderUnreachable, match="unreachable"):
+        client(raises=http.client.IncompleteRead(b"{")).fetch(artist="a", track="b", duration_sec=None)
 
 
 def test_unreachable_is_retryable() -> None:

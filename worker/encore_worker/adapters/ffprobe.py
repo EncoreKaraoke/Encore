@@ -12,11 +12,14 @@ import urllib.request
 from encore_worker.adapters.ports import Luma
 from encore_worker.adapters.proc import ToolFailed, run
 
-#: `ffmpeg -i` reports duration on stderr in this shape. ffprobe is cleaner but is a second binary.
-_DURATION = re.compile(r"Duration:\s*(\d+):(\d\d):(\d\d(?:\.\d+)?)")
+#: `ffmpeg -i` reports duration on stderr in this shape. ffprobe is cleaner but is a second binary. Anchored
+#: to the line start: the file's tags print first, and one may read `comment : Duration: ...` (#4671).
+_DURATION = re.compile(r"^\s*Duration:\s*(\d+):(\d\d):(\d\d(?:\.\d+)?)", re.MULTILINE)
 
 #: `-af volumedetect` summary. The number that decides whether an instrumental is digital silence.
-_MAX_VOLUME = re.compile(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB")
+_MAX_VOLUME = re.compile(
+    r"^\[Parsed_volumedetect[^\]]*\]\s*max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", re.MULTILINE
+)
 
 #: `signalstats` + `metadata=print`: one frame's mean luma, 0-255 for 8-bit video.
 _YAVG = re.compile(r"lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)")
