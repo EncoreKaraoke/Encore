@@ -521,7 +521,7 @@ export function handlePlayerCommand(
 		case 'pause':
 			dropIntro(deps);
 			// D-05: "Paused by {a}" names whoever sent it (none for a pause no person sent).
-			state.setPlayback({ isPlaying: false, pausedBy: deps.actorSingerId ?? null });
+			state.setPlayback({ isPlaying: false, pausedBy: deps.senderSingerId ?? deps.actorSingerId ?? null });
 			break;
 		case 'restart':
 			// Mirrors `play`'s idle-room guard: settle stopped rather than latch (null, true). A restart starts it now.

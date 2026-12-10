@@ -210,6 +210,16 @@ describe('who may send each op (D-05)', () => {
 		expect(r.run('jo', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: true });
 	});
 
+	test("#4530: a joined partner's pause, even with playback locked, names the partner", () => {
+		const r = room(true);
+		r.gate.locks = ['playback'];
+		expect(r.run('jo', { op: 'play.pause' })).toMatchObject({ ok: true });
+		expect(r.state.playback.pausedBy).toBe('jo');
+		r.run('maya', { op: 'play.resume' });
+		r.run('maya', { op: 'play.pause' });
+		expect(r.state.playback.pausedBy).toBe('maya');
+	});
+
 	test('a socket that never joined sends none', () => {
 		const r = room();
 		expect(r.run(undefined, { op: 'play.pause' })).toEqual({ ok: false, code: 'not_joined' });

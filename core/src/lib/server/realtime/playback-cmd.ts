@@ -79,7 +79,9 @@ export function createPlayback(signer: Signer, now: () => number) {
 				if (may && deps.state.playback.isPlaying) return { ok: false, code: 'stale' };
 			}
 			// The old engine reads a joined partner as someone else; on a duet both singers' song is theirs (D-07).
-			const asOwner = turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId } : deps;
+			// "Paused by" still names the partner who sent it (#4530).
+			const asOwner =
+				turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
 			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
 			const start = op.op === 'play.resume' && inIntro(deps, stage);
 			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
