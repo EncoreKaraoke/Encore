@@ -133,6 +133,8 @@ export const STATES = {
 	kept: 'kept',
 	/** G-31 has login: kept, with a password set under this phone's name (G-32 saved). */
 	login: 'login',
+	/** G-29: this phone is the server admin (`MeView.isAdmin`), not the host. */
+	'me-admin': 'me-admin',
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
 	'code-wrong': 'code-wrong',
 	'code-expired': 'code-expired',

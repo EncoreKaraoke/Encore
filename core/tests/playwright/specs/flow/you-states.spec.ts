@@ -18,6 +18,10 @@ test('G-29-AT-05: at duet with maker=off, Room settings says Alex is the host ·
 	await page.goto('/you?at=duet&maker=off&host=me');
 	await expect(room).toContainText(h.roomYouHost);
 	await expect(room).toContainText(h.toFix(1));
+	// The admin can fix the room too, host or not (the pair canHideForRoom uses).
+	await page.goto('/you?at=duet&maker=off&state=me-admin');
+	await expect(room).toContainText(h.roomOtherHost('Alex', 1));
+	await expect(room).toContainText(h.toFix(1));
 	await page.goto('/you?at=theo&state=login');
 	const about = page.locator(`${YOU} [data-region="group-about"]`);
 	await expect(about).toContainText(h.accountLogin);

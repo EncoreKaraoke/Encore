@@ -2622,7 +2622,7 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **The page:** "You" (focused on arrival), your large chip (your name, never "You"; Host when you are), then four C13
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
-  counts the setup checks to fix, on the host's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
+  counts the setup checks to fix, on the host's or admin's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
   Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
   phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
   G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on

@@ -709,6 +709,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if ((name === 'kept' || name === 'confirm-logout' || name === 'confirm-delhist') && s.me) s.me.kept = true;
 	// G-31's has login: kept, with the password G-32 saved under this phone's name (the prototype's `set.login`).
 	if (name === 'login' && s.me) Object.assign(s.me, { kept: true, hasLogin: true, username: s.me.name });
+	if (name === 'me-admin' && s.me) s.me.isAdmin = true;
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
