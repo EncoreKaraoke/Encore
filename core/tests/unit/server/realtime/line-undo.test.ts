@@ -58,10 +58,7 @@ function room() {
 	const added: string[] = [];
 	/** The worker hooks in call order: `prepare <song> <singer>` and `release <song>`. */
 	const hooks: string[] = [];
-	const mediaById = new Map([
-		['m1', media('m1')],
-		['m2', media('m2')]
-	]);
+	const mediaById = new Map(['m1', 'm2', 'm3', 'm4'].map((id) => [id, media(id)]));
 	const base: Omit<HubDeps, 'actorSingerId'> = {
 		state,
 		publish: (e) => void published.push(e),
@@ -131,6 +128,15 @@ test('#5131 (G-22-AT-08, G-23-AT-12): Wait a turn carries a move token, and Undo
 	expect(r.line()).toEqual(['ana', 'theo', 'jo', 'bo']);
 	expect(r.back('theo', t)).toEqual({ ok: true });
 	expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
+});
+
+test('#5331: Undo of Wait a turn clears `deferred`, so the turn is as it was', () => {
+	const r = room();
+	const deferred = () => r.state.entries.find((e) => e.id === 'theo')?.deferred;
+	const t = r.act('theo', { op: 'line.let-others-first', turnId: 'theo' });
+	expect(deferred()).toBe(true);
+	expect(r.back('theo', t)).toEqual({ ok: true });
+	expect(deferred()).toBeUndefined();
 });
 
 describe('the inverse lands against the line as it is now (QA-15)', () => {
@@ -244,14 +250,15 @@ describe('a removed turn back is a turn again (#2418 review)', () => {
 	test('remove, then add, then undo cannot leave a singer past songs per guest', () => {
 		const r = room();
 		r.gate.songsPerGuest = 3;
-		const add = (id: string) =>
-			expect(r.run(`add-${id}`, { op: 'line.add', turnId: id, songId: 'm1' }, r.as('theo'), { now: r.now() })).toEqual({
+		// Each a song of its own: one singer never holds a song twice (#5329).
+		const add = (id: string, songId: string) =>
+			expect(r.run(`add-${id}`, { op: 'line.add', turnId: id, songId }, r.as('theo'), { now: r.now() })).toEqual({
 				ok: true
 			});
-		add('theo2');
-		add('theo3');
+		add('theo2', 'm2');
+		add('theo3', 'm3');
 		const t = r.act('theo', { op: 'line.remove', turnId: 'theo2' });
-		add('theo4');
+		add('theo4', 'm4');
 		expect(r.back('theo', t)).toEqual({ ok: false, code: 'pick_limit' });
 		expect(r.line().filter((id) => id.startsWith('theo'))).toEqual(['theo', 'theo3', 'theo4']);
 		// Under the limit again, the same token still works: a refusal does not spend it.
@@ -458,7 +465,7 @@ describe('a stepped-out turn (#4848, #4849)', () => {
 	test('#4848: Not yet with a stepped-out turn ahead of the one it lets through still lets someone else go first', () => {
 		const r = room();
 		expect(
-			r.run('add-theo2', { op: 'line.add', turnId: 'theo2', songId: 'm1' }, r.as('theo'), { now: r.now() })
+			r.run('add-theo2', { op: 'line.add', turnId: 'theo2', songId: 'm3' }, r.as('theo'), { now: r.now() })
 		).toEqual({
 			ok: true
 		});
@@ -486,7 +493,7 @@ describe('a stepped-out turn (#4848, #4849)', () => {
 
 	test('#4849: a turn removed while its singer was out comes back in the line once they are in', () => {
 		const r = room();
-		expect(r.run('add-jo2', { op: 'line.add', turnId: 'jo2', songId: 'm1' }, r.as('jo'), { now: r.now() })).toEqual({
+		expect(r.run('add-jo2', { op: 'line.add', turnId: 'jo2', songId: 'm3' }, r.as('jo'), { now: r.now() })).toEqual({
 			ok: true
 		});
 		step(r, 'jo', 'line.step-out');
@@ -498,7 +505,7 @@ describe('a stepped-out turn (#4848, #4849)', () => {
 
 	test('#4849: a removed turn whose singer is still out comes back out', () => {
 		const r = room();
-		expect(r.run('add-jo2', { op: 'line.add', turnId: 'jo2', songId: 'm1' }, r.as('jo'), { now: r.now() })).toEqual({
+		expect(r.run('add-jo2', { op: 'line.add', turnId: 'jo2', songId: 'm3' }, r.as('jo'), { now: r.now() })).toEqual({
 			ok: true
 		});
 		step(r, 'jo', 'line.step-out');

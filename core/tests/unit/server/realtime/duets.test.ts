@@ -61,7 +61,8 @@ function room() {
 	const base: Omit<HubDeps, 'actorSingerId'> = {
 		state,
 		publish: () => {},
-		mediaById: new Map([['m1', media('m1')]]),
+		// Theo's own turns hold m1, so a new turn of his takes another song (#5329).
+		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
 		listOnline: () => PEOPLE,
 		listAway: () => [],
 		notice: (n) => notices.push(n),
@@ -91,7 +92,7 @@ const STALE = { ok: false, code: 'stale' } as const;
 
 test('line.add { partner: invite } creates the turn invited, expiring in 2 min; { open } creates it open', () => {
 	const { state, theo } = room();
-	expect(run({ op: 'line.add', turnId: 't-inv', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
+	expect(run({ op: 'line.add', turnId: 't-inv', songId: 'm2', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
 		OK
 	);
 	expect(byId(state, 't-inv').duet).toEqual({
@@ -100,7 +101,7 @@ test('line.add { partner: invite } creates the turn invited, expiring in 2 min; 
 		expiresAt: new Date(T0 + DUET_INVITE_MS).toISOString()
 	});
 	expect(byId(state, 't-inv').partnerId).toBeUndefined();
-	expect(run({ op: 'line.add', turnId: 't-open', songId: 'm1', partner: { kind: 'open' } }, theo)).toEqual(OK);
+	expect(run({ op: 'line.add', turnId: 't-open', songId: 'm3', partner: { kind: 'open' } }, theo)).toEqual(OK);
 	expect(byId(state, 't-open').duet).toEqual({ state: 'open' });
 });
 
@@ -118,9 +119,9 @@ test('line.add { partner } is judged as duet.invite is: not yourself, not someon
 
 test('a re-sent add keeps the server’s duet; an add cannot mint a joined partner', () => {
 	const { state, theo } = room();
-	run({ op: 'line.add', turnId: 't1', songId: 'm1', partner: { kind: 'open' } }, theo);
+	run({ op: 'line.add', turnId: 't1', songId: 'm2', partner: { kind: 'open' } }, theo);
 	run({ op: 'duet.accept', turnId: 't1' }, { ...theo, actorSingerId: 'ana' });
-	expect(run({ op: 'line.add', turnId: 't1', songId: 'm1' }, theo)).toEqual(OK);
+	expect(run({ op: 'line.add', turnId: 't1', songId: 'm2' }, theo)).toEqual(OK);
 	expect(byId(state, 't1')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
 	const forged = entry('t2', 'theo', { duet: { state: 'joined' }, partnerId: 'bo' });
 	expect(validateCommand({ clientOpId: 'forged', op: { op: 'line.add', entry: forged } }, theo)).toBe(

@@ -130,6 +130,8 @@ export const en = keepDots({
 		overLimit: 'Wait for one of your songs first.',
 		cant_make: "The box can't make that one right now. Pick a ready song.",
 		rate_limited: 'Too many tries. Wait a minute.',
+		/** Not a code: a room op's `rate_limited`, whose bucket refills in about 100 ms (#5332). */
+		tooManyTaps: 'Too many taps. Try again in a moment.',
 		stale: 'That song has moved on. Nothing changed.',
 		room_ended: 'The night is ending. Nothing changed.',
 		bad_login: 'Wrong name or password',
@@ -1522,6 +1524,8 @@ export const en = keepDots({
 		mineSwapped: (title: string) => `Swapped in ${title}`,
 		// G-25 §8 `toast.swapped`: Pick another song from a failed turn, which keeps its spot (D-11) and has no Undo.
 		swapped: (title: string) => `Swapped in ${title}. Same spot.`,
+		// G-25 §8 / G-10 `toast.swapNotReady` (#5325): only a ready song swaps in; the turn stays as it was.
+		swapNotReady: (title: string) => `${title} isn't ready yet. Pick a ready one; you keep your spot.`,
 		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
 		duetLater: 'Moved your duet back one turn',
 		mineLaterNobody: 'Nobody is behind you yet.',

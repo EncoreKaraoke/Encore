@@ -43,7 +43,11 @@ function room(actor: string | undefined, over: Partial<HubDeps> = {}, extra: Que
 	return { ...deps, actorSingerId: actor, bannedShame: (id) => (id === 'banned' ? 'builtin' : null), ...over };
 }
 
-const add = (over: Partial<QueueEntry> = {}): QueueOp => ({ op: 'line.add', entry: e('new', 'ana', 9, over) });
+// Ana's turns hold m1, so her new one takes m2 (one song once per singer, #5329).
+const add = (over: Partial<QueueEntry> = {}): QueueOp => ({
+	op: 'line.add',
+	entry: e('new', 'ana', 9, { mediaId: 'm2', ...over })
+});
 const locked = { roomGate: () => ({ ok: false, code: 'locked', host: HOST }) } as Partial<HubDeps>;
 const unjoined = { roomGate: () => ({ ok: false, code: 'not_joined' }) } as Partial<HubDeps>;
 const whoCanSkip = { getSettings: () => ({ room: { whoCanSkip: 'singer' } }) } as unknown as Partial<HubDeps>;
@@ -113,7 +117,6 @@ const ROWS: Row[] = [
 	['prefs: invalid keyShift', { op: 'turn.prefs', id: 'ana1', keyShift: 99, guideLevel: null }, 'bad_request', 'invalid keyShift: 99'],
 	['retry: not held', { op: 'turn.retry', id: 'ana1' }, 'stale', 'this turn is not held'],
 	['retry: failed twice', { op: 'turn.retry', id: 'pick' }, 'bad_request', 'this song failed twice; pick another', { extra: [pick('pick', 1)] }],
-	['not yet: spent', { op: 'line.let-others-first', id: 'def', toIdx: 9 }, 'bad_request', 'not yet was already used for this song', { extra: [e('def', 'ana', 4, { deferred: true })] }],
 	['not yet: invalid toIdx', { op: 'line.let-others-first', id: 'ana1', toIdx: 0 }, 'bad_request', 'invalid toIdx: 0'],
 	['not yet: nobody behind', { op: 'line.let-others-first', id: 'ana1', toIdx: -1 }, 'stale', 'invalid toIdx: -1'],
 	['not yet: own song', { op: 'line.let-others-first', id: 'ana1', toIdx: 2 }, 'bad_request', 'that is your own song'],

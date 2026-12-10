@@ -57,7 +57,9 @@ test('G-25-AT-06: with Jolene ready, Sing Jolene instead sends one line.swap; on
 	await whileFailed(room, page, 'failed-has-next', async () => {
 		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
 		await screen.getByRole('button', { name: 'Sing Jolene instead' }).click();
-		await expect.poll(() => ops(page)).toEqual(['line.swap']);
+		// One swap; once it lands, the later Jolene turn leaves the line (#5327).
+		await expect.poll(async () => (await ops(page)).filter((o) => o === 'line.swap')).toEqual(['line.swap']);
+		expect((await ops(page))[0]).toBe('line.swap');
 	});
 	// The fixture's stand-in for the server's echo: the same turn playing (the server half, the swap starting in the
 	// failed turn with no intro, is failed-song.test.ts's). Singing comes straight from G-25, never You're up's count.

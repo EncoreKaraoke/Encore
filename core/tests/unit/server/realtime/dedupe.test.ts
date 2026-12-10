@@ -24,7 +24,10 @@ function harness() {
 	const deps: HubDeps = {
 		state,
 		publish: (e) => published.push(e),
-		mediaById: new Map([['m1', media('m1')]]),
+		mediaById: new Map([
+			['m1', media('m1')],
+			['m2', media('m2')]
+		]),
 		seenOp: (id) => {
 			if (seen.has(id)) return true;
 			seen.add(id);
@@ -36,11 +39,19 @@ function harness() {
 	return { published, state, deps };
 }
 
+// A second turn of one singer's is a second song: one singer never holds a song twice (#5329).
 const addCmd = (clientOpId: string, entryId: string): ClientCommand => ({
 	clientOpId,
 	op: {
 		op: 'line.add',
-		entry: { id: entryId, mediaId: 'm1', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
+		entry: {
+			id: entryId,
+			mediaId: entryId === 'q2' ? 'm2' : 'm1',
+			singerId: 's1',
+			status: 'queued',
+			rotationSeq: -1,
+			addedAt: 1
+		}
 	}
 });
 

@@ -68,7 +68,8 @@ function room(
 	);
 	const mediaById = new Map([
 		['m1', media('m1')],
-		['m2', media('m2')]
+		['m2', media('m2')],
+		['m3', media('m3')]
 	]);
 	/** The night is ending (D-23) while `on`. */
 	const held = { on: false };
@@ -482,13 +483,14 @@ test('remembered per song: an add with no key or guide gets the ones you last sa
 	const r = room();
 	const facts = {
 		now: 0,
-		rememberedKey: (singer: string, song: string) => (singer === 'jo' && song === 'm1' ? -2 : 0),
-		rememberedGuide: (singer: string, song: string) => (singer === 'jo' && song === 'm1' ? 0.5 : null)
+		rememberedKey: (singer: string, song: string) => (singer === 'jo' && song !== 'm1' ? -2 : 0),
+		rememberedGuide: (singer: string, song: string) => (singer === 'jo' && song !== 'm1' ? 0.5 : null)
 	};
-	expect(runLineCmd('a1', { op: 'line.add', turnId: 'j2', songId: 'm1' }, r.as('jo'), facts)).toEqual({ ok: true });
+	// Jo's own turn holds m1, so these are other songs (#5329).
+	expect(runLineCmd('a1', { op: 'line.add', turnId: 'j2', songId: 'm2' }, r.as('jo'), facts)).toEqual({ ok: true });
 	expect(r.state.entries.find((e) => e.id === 'j2')).toMatchObject({ keyShift: -2, guideLevel: 0.5 });
 	// What the phone sends wins over the memory.
-	runLineCmd('a2', { op: 'line.add', turnId: 'j3', songId: 'm1', keyShift: 1, guideLevel: 0 }, r.as('jo'), facts);
+	runLineCmd('a2', { op: 'line.add', turnId: 'j3', songId: 'm3', keyShift: 1, guideLevel: 0 }, r.as('jo'), facts);
 	expect(r.state.entries.find((e) => e.id === 'j3')).toMatchObject({ keyShift: 1, guideLevel: 0 });
 });
 

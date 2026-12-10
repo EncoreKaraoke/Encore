@@ -9,6 +9,7 @@ import { heldWithoutMaker } from '../songs/held';
 import type { CrateItemRow, CrateRow } from './repository';
 // featured.ts reads this module's lists too; both sides only call each other's functions, never at load.
 import { setFeaturedSlot, unfeatureIf } from './featured';
+import { failedTonight } from '../songs/failed-tonight';
 
 /** D-09: a guest's Discover shows a crate only with this many songs it can play. */
 const MIN_READY = 3;
@@ -61,7 +62,7 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
 		// the song sheet say.
 		const song = heldWithoutMaker(
-			songOf(media, () => app.jobs.songFailed(media.id, app.now())),
+			songOf(media, () => failedTonight(app, media.id)),
 			app.workerHub.canMake()
 		);
 		songs.push(song);

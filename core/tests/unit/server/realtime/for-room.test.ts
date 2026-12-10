@@ -159,7 +159,7 @@ function night(order: QueueOrderId, flip: boolean) {
 	const base: Omit<HubDeps, 'actorSingerId'> = {
 		state,
 		publish: () => {},
-		mediaById: new Map([['m1', media('m1')]]),
+		mediaById: new Map(['t1', 't2', 't3', 'm1', 'm2', 'a1', 'a2'].map((id) => [`song-${id}`, media(`song-${id}`)])),
 		getSettings: () => ({ room: { queueOrder: order } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
 	};
 	const as = (singer: string): HubDeps => ({ ...base, actorSingerId: singer });
@@ -171,7 +171,8 @@ function night(order: QueueOrderId, flip: boolean) {
 		handleQueueCommand(
 			cmd({
 				op: 'line.add',
-				entry: { id, mediaId: 'm1', singerId: singer, status: 'queued', rotationSeq: 0, addedAt: ++t }
+				// Each turn its own song: one singer never holds a song twice (#5329).
+				entry: { id, mediaId: `song-${id}`, singerId: singer, status: 'queued', rotationSeq: 0, addedAt: ++t }
 			}),
 			as(singer)
 		);

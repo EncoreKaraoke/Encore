@@ -99,7 +99,8 @@ test('a first-time add of a genuinely free id still validates (guard is not over
 		clientOpId: 'c4',
 		op: {
 			op: 'line.add',
-			entry: { id: 'q3', mediaId: 'm2', singerId: 's2', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
+			// s2 already holds m2, so a new turn of theirs is another song (#5329).
+			entry: { id: 'q3', mediaId: 'm1', singerId: 's2', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		}
 	};
 	expect(validateCommand(freshAdd, deps)).toBeNull();

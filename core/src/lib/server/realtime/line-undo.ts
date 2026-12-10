@@ -53,6 +53,8 @@ interface Signed {
 	prevGuideLevel?: number | null;
 	/** kind 'move' from Move us later (D-37): `turnId` left its intro for `epochNowTurnId`'s; the inverse swaps back. */
 	intro?: true;
+	/** A Wait a turn on a turn not deferred before: its Undo clears `deferred` (#5331). */
+	undefer?: true;
 }
 
 /** The line and the turn on stage just before an op. */
@@ -156,7 +158,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 							prevKeyShift: entry.keyShift ?? 0,
 							prevGuideLevel: entry.guideLevel ?? null
 						}
-					: {})
+					: {}),
+				...(op === 'line.let-others-first' && !entry.deferred ? { undefer: true as const } : {})
 			};
 			if (op === 'line.remove') removed.set(turnId, { entry, until: now() + LINE_UNDO_MS });
 			return {
@@ -288,6 +291,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 					);
 			}
 			const { entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
+			if (data.undefer) deps.state.clearDeferred(data.turnId);
 			deps.seenOp?.(opId);
 			const songBack = back ? back.mediaId : data.kind === 'swap' ? data.prevSongId! : null;
 			if (swappedTo) deps.onEntryRemoved?.(swappedTo, entries);

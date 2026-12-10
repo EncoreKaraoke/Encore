@@ -126,18 +126,16 @@ test('an add may carry a guide (Your songs), but only a valid one', () => {
 
 // ---- Not yet --------------------------------------------------------------------------------------------------
 
-test('Not yet moves the entry one place back, and works only ONCE per entry', () => {
+test('Not yet moves the entry one place back, and has no limit (G-22 §6, #5331)', () => {
 	const { state, deps } = harness([entry('a', 'maya'), entry('b', 'theo'), entry('c', 'ana')]);
 	const order = () => state.entries.map((e) => e.id);
 	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 1 }), deps)).toBe(true);
 	expect(order()).toEqual(['b', 'a', 'c']);
 	expect(state.entries.find((e) => e.id === 'a')?.deferred).toBe(true);
-	// The second ask is refused and changes nothing.
-	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBe(
-		'not yet was already used for this song'
-	);
-	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBe(false);
-	expect(order()).toEqual(['b', 'a', 'c']);
+	// Asked again, it lets the next one go first too.
+	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBe(true);
+	expect(order()).toEqual(['b', 'c', 'a']);
 });
 
 test('Not yet is refused with nobody behind, for a forward move, and for someone else', () => {

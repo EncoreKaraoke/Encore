@@ -42,6 +42,7 @@ import { deadTurns } from './jobs/dead-turns';
 import { cancelJobsForMedia } from './jobs/cancel';
 import { reprioritizeProcessForMedia } from './jobs/reprioritize-process';
 import { prepareTurn } from './jobs/start-process';
+import { failedTonight } from './songs/failed-tonight';
 import { updateSidecar, sidecarFromMedia, canonicalsOf } from './media/sidecar';
 import { media as mediaTable } from './db/schema';
 import { eq } from 'drizzle-orm';
@@ -90,6 +91,7 @@ import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
 import { nextPlayable } from './rotation';
 import {
+	isPlayable,
 	type ServerEvent,
 	type Media,
 	type WorkerCommand,
@@ -165,6 +167,9 @@ export interface EncoreApp {
 	 *  ", picked {swap}"). A later failure of the song is another job, so it names no pick.
 	 *  shortcut: in memory, so a restart forgets the picks; persist it if admins miss them after one. */
 	failedSwaps?: Map<string, { jobId: string; turnId: string; mediaId: string }>;
+	/** A song that failed to play tonight → when (D-11, `failedTonight`); a later good play of it clears it.
+	 *  shortcut: in memory, so a restart forgets it; persist it if a failed song comes back after one. */
+	playFailures?: Map<string, number>;
 	/** Night phases (D-22, `realtime/phases.ts`); `ws/room.ts` ticks it and broadcasts what it changes. */
 	phases: Phases;
 	/** The IANA zone the latest phone reported on its socket (`?tz=`, server.ts); the phase clock's zone when `TZ` is
@@ -567,6 +572,7 @@ export function getApp(): EncoreApp {
 		mediaStore,
 		mediaStoreConfig,
 		failedSwaps: new Map(),
+		playFailures: new Map(),
 		pendingDeletes: new PendingDeletes((mediaId) =>
 			finishDelete(mediaId, {
 				remove: (id) => void deleteSongNow(app, id),
@@ -789,6 +795,11 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 			}),
 		// A turn is never booked for a song nothing will make (#1162): the add makes it, as Sing does.
 		prepareAdd: (mediaId, singerId) => prepareTurn(app, mediaId, singerId),
+		failedTonight: (mediaId) => failedTonight(app, mediaId),
+		songReady: (mediaId) => {
+			const m = app.mediaById.get(mediaId);
+			return !!m && isPlayable(m);
+		},
 		// `?.`: some tests hand in a partial app with no play log.
 		wasStaged: (turnId) => (app.playLog?.startedAt(turnId) ?? null) !== null,
 		// The add-side mirror: a process filed at NO_QUEUE_PRIORITY is pulled to the turn's rotation position and dispatch kicked. No-ops with no process in flight.
@@ -807,6 +818,8 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
 		onTurnEnded: (entry, end, endedWith) => {
 			recordTurn(app, entry, end, endedWith);
+			if (end === 'failed') app.playFailures?.set(entry.mediaId, app.now());
+			else if (end === 'finished') app.playFailures?.delete(entry.mediaId);
 			if (end === 'failed') app.songFailed?.({ singerId: entry.singerId });
 			// D-39: One more song's turn just ended, so the night ends now.
 			settleEndAfter(app);

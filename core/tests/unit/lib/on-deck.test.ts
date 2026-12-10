@@ -43,9 +43,12 @@ test('Not yet skips a song still cooking, and the singer it names is the one who
 	expect(r).toEqual({ named: 'ana', order: ['b', 'd', 'a', 'c'], next: 'ana' });
 });
 
-test('Not yet hides when nobody is behind, and once it is spent', () => {
+test('Not yet hides when nobody is behind; one already used is offered again (#5331)', () => {
 	expect(notYetTarget([e('a', 'maya')], 'a', all)).toBeNull();
-	expect(notYetTarget([e('a', 'maya', { deferred: true }), e('b', 'theo')], 'a', all)).toBeNull();
+	expect(notYetTarget([e('a', 'maya', { deferred: true }), e('b', 'theo')], 'a', all)).toEqual({
+		toIdx: 1,
+		singerId: 'theo'
+	});
 });
 
 test('minutesLeft', () => {

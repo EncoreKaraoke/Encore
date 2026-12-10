@@ -18,6 +18,7 @@ import { songOf } from '../realtime/room-snapshot';
 import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
+import { failedTonight } from './failed-tonight';
 
 export const Q_MAX = 100;
 export const LIMIT_MAX = 50;
@@ -64,7 +65,7 @@ export function libraryFor(app: EncoreApp, viewer: string | undefined): Media[] 
  *  so (D-49), in its place: only the phone decides what to draw. */
 function songIn(app: EncoreApp, m: Media): Song {
 	// A song whose making failed can't be made (D-11): Search lists it apart, and its Add says so.
-	const s = songOf(m, () => app.jobs.songFailed(m.id, app.now()));
+	const s = songOf(m, () => failedTonight(app, m.id));
 	const song = heldWithoutMaker(s, app.workerHub.canMake());
 	const shame = app.bans?.shameOf(m);
 	return shame ? { ...song, banned: true, shame } : song;
