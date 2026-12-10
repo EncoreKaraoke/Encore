@@ -75,7 +75,7 @@ TIGHTEST = {
     "comment": "encore_worker/__main__.py",
     "attribute": "encore_worker/adapters/ml.py",
     "block": "forced-alignment/e2e.py",
-    "ratio": "encore_worker/steps/records.py",
+    "ratio": "encore_worker/adapters/demucs_pool.py",
     "layer": "encore_worker/domain/audio",
 }
 
