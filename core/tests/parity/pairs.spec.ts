@@ -520,6 +520,14 @@ const C01_SPLIT = `${SPLIT_MOMENTS}; #5091 (#5128): with the heading hidden, the
 const NOWCARD_130 =
 	"#5063 (#5073): at 130 % the compact now card's byline wraps whole onto a second line, where the prototype's cuts it";
 const SHEET_HEAD_130 = "#5063 (#5073): at 130 % the sheet head's subtitle runs under the title and the ×, a line lower";
+// The #5195 lean-copy rulings (#5209) and #5234's (#5251): lines the prototype draws that the app leaves out.
+const G18_NO_HINT = `#5195 (#5209): "Nobody's singing" has no "Be first: add a song" line under it`;
+const G24_NO_SETNOW =
+	"#5195 (#5209): You're up says what's set only when the singer changed it; at the room's key and guide there's no line, so the column is a line shorter";
+const G24_NO_CAPTION = `#5195 (#5209): Singing has no "On the TV now" caption, so the lyrics box is a line shorter and the page sits lower`;
+const G24_END_CARD = `${G24_NO_CAPTION}; the End song confirm rises over the song card where the prototype's clears it`;
+const S01_NO_SETNOW = `${G24_NO_SETNOW}: the offline plate lands a pixel shorter`;
+const G02_NO_REASON = `#5195 (#5209), #5234 (#5251): Find's "Type the whole code" isn't drawn (a tap toasts it), so Find sits at the bottom, a line lower`;
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
 const C10_PACKED =
 	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
@@ -769,8 +777,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },
-	'G-24 Singing': { p320: TWIN_WHOLE },
-	'G-24 Singing 2': { p320: TWIN_WHOLE },
+	'G-24 Singing': { p320: TWIN_WHOLE, w1024: G24_NO_CAPTION, w1280: G24_NO_CAPTION },
+	'G-24 Singing 2': { p320: TWIN_WHOLE, w1024: G24_NO_CAPTION, w1280: G24_NO_CAPTION },
+	"G-24 You're up": { w1024: G24_NO_SETNOW, w1280: G24_NO_SETNOW },
+	'G-24 End song confirm': { w1024: G24_END_CARD, w1280: G24_END_CARD },
+	'G-26 Open over Singing': { t768: G24_NO_CAPTION },
+	'G-26 At the finale': { t768: G24_NO_CAPTION },
+	"S-01 You're up (count holds, R4C-05)": { w1024: S01_NO_SETNOW, w1280: S01_NO_SETNOW, w1440: S01_NO_SETNOW },
+	'G-18 Nobody singing, empty': { p390: G18_NO_HINT, p320: G18_NO_HINT, t768: G18_NO_HINT },
+	'G-02 Default (empty)': { p320: G02_NO_REASON },
 	'G-13 empty (new list)': { p320: TWIN_WHOLE },
 	'S-07 Already kept (See your night is the button)': { p320: S07_DOTS },
 	"S-07 Party's over, you sang": { p320: S07_DOTS },
@@ -1344,6 +1359,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		)
 	),
 	'H-07 Deep-link sheet t130 @t768': { why: SHEET_HEAD_130 },
+	'G-18 Nobody singing, empty t130 @t768': { why: G18_NO_HINT },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
