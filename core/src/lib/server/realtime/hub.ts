@@ -115,10 +115,10 @@ export interface HubDeps {
 	tvConnected?: () => boolean;
 	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
 	stageHeld?: () => boolean;
-	/** The TV has a between-songs card on show or waiting (T-09, T-10, T-11): the next turn waits for it (#5264). Absent
-	 *  reads as no. */
+	/** The gap's between-songs card (T-09, T-10, T-11) is on show, from core's clock with or without a TV: the next turn
+	 *  waits for it (#5264). Asked only when a turn would start. Absent reads as no. */
 	cardsDue?: () => boolean;
-	/** Ends those cards now, for a person's Play (#5264). */
+	/** Ends the card on show now, for a person's Play; any behind it waits for the next gap (#5264). */
 	endCards?: () => void;
 	/** The song on stage is ending (#5264): a phase switch held for it applies before the next turn is picked. */
 	songEnded?: () => void;

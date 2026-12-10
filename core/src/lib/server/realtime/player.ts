@@ -220,8 +220,9 @@ function beginSinging(deps: HubDeps, entry: QueueEntry): void {
 /** The turn that would start now: none while End the night's Undo is open (D-23), so nothing new starts then, nor while
  *  the TV shows a between-songs card (#5264): the hub starts it when the last card ends. */
 function nextToStart(deps: HubDeps): QueueEntry | null {
-	if (deps.stageHeld?.() || deps.cardsDue?.()) return null;
-	return nextPlayable(deps.state.entries, deps.mediaById, orderingOf(deps)).next ?? null;
+	if (deps.stageHeld?.()) return null;
+	const next = nextPlayable(deps.state.entries, deps.mediaById, orderingOf(deps)).next ?? null;
+	return next && deps.cardsDue?.() ? null : next;
 }
 
 export function reconcileOnReady(deps: HubDeps): void {

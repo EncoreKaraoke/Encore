@@ -222,8 +222,10 @@ export interface EncoreApp {
 	tvHold?: (card: { kind: 'featured' | 'so-far' }) => void;
 	/** The night closed: drop every card on show or waiting. Assigned by server.ts; OPTIONAL as above. */
 	tvHoldsClear?: () => void;
-	/** A between-songs card is on show or waiting (#5264): the next turn starts once they are done. OPTIONAL as above. */
+	/** The gap's between-songs card is on show (#5264): the next turn starts once it ends. OPTIONAL as above. */
 	tvCardsDue?: () => boolean;
+	/** End the card on show, for a person's Play; others keep waiting (#5264). OPTIONAL as above. */
+	tvCardEnd?: () => void;
 	/** The song on stage ended (#5264): a phase switch held for it applies now, and asks its cards. OPTIONAL as above. */
 	songEnded?: () => void;
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
@@ -761,7 +763,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
 		cardsDue: () => app.tvCardsDue?.() ?? false,
-		endCards: () => app.tvHoldsClear?.(),
+		endCards: () => app.tvCardEnd?.(),
 		songEnded: () => app.songEnded?.(),
 		nightEnding: () => endedView(app) !== null,
 		partyStarted: () => partyStarted(app),

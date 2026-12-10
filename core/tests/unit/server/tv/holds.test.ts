@@ -9,17 +9,39 @@ const T = 1_000_000;
 const { phaseMs, featuredMs, soFarMs } = TV_TIMINGS;
 
 describe('TvHolds', () => {
-	test('#5264: a card waiting or on show is due, so the next turn waits; due ends with the last card', () => {
+	test('#5264: one card per gap while a turn waits: T-09 holds it, T-10 waits for the next gap', () => {
 		const h = new TvHolds(TV_TIMINGS);
-		expect(h.due(T)).toBe(false);
 		h.ask(phaseAsk('warmup', 'peak'));
 		h.ask({ kind: 'featured' });
-		expect(h.due(T)).toBe(true);
-		h.at(T, true);
+		// Waiting is not due: only the card on show holds the turn.
+		expect(h.due(T)).toBe(false);
+		expect(h.at(T, true, true)?.kind).toBe('phase');
 		expect(h.due(T + phaseMs - 1)).toBe(true);
-		h.at(T + phaseMs, true);
-		expect(h.due(T + phaseMs + featuredMs - 1)).toBe(true);
-		expect(h.due(T + phaseMs + featuredMs)).toBe(false);
+		// T-09 ends: the gap has had its card, so T-10 waits and the turn starts (8 s, not 18 s).
+		expect(h.at(T + phaseMs, true, true)).toBeNull();
+		expect(h.due(T + phaseMs)).toBe(false);
+		// The song plays, ends: the next gap is T-10's.
+		h.at(T + phaseMs + 1, false, true);
+		expect(h.at(T + 2 * phaseMs, true, true)?.kind).toBe('featured');
+	});
+
+	test('#5264: with no turn waiting, the next card follows on the clear stage', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('warmup', 'peak'));
+		h.ask({ kind: 'featured' });
+		h.at(T, true);
+		expect(h.at(T + phaseMs, true)?.kind).toBe('featured');
+	});
+
+	test("#5264: a person's Play ends the card on show and keeps the one behind it", () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('warmup', 'peak'));
+		h.ask({ kind: 'featured' });
+		h.at(T, true, true);
+		h.end();
+		expect(h.due(T + 1)).toBe(false);
+		h.at(T + 2, false, true);
+		expect(h.at(T + 3, true, true)?.kind).toBe('featured');
 	});
 
 	test('a phase change shows for phaseMs, then nothing', () => {

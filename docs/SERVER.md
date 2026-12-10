@@ -843,9 +843,12 @@ queue and playback state was actually lost.
   broadcast returns the TV to the lobby or the next card.
 - **The hand-off waits for the cards (#5264, DL-BLD-104).** As a song ends, `advance` asks the phases for a switch held
   for it (`songEnded`: a pick, a due switch, a prompt whose minute ran out) before it picks the next turn, so T-09 and
-  any T-10 it brings are asked inside the hand-off. While a card is on show or waiting (`TvHolds.due`), no turn starts
-  (`nextToStart`, as End the night's Undo holds it); the last card's timer reconciles, and the next intro begins. A
-  person's Play in that gap ends the cards (`endCards`) and starts the turn now.
+  any T-10 it brings are asked inside the hand-off. A card shows, and gets its end, on core's clock as the gap starts
+  (`TvHolds.at`, run on every broadcast and as a turn would start), so a room with no TV ends it too. One card per gap
+  while a turn waits: T-09 first, and a T-10 behind it waits for the next gap. While the gap's card is on show
+  (`TvHolds.due`), no turn starts (`nextToStart`, as End the night's Undo holds it); its timer reconciles, and the next
+  intro begins. A person's Play in that gap ends the card on show (`endCards`) and starts the turn now; any card
+  behind it keeps waiting. A song that failed with a card due gets no T-06 hold of its own: the card is the wait.
 - **The intro (T-03, D-37, #2112).** The hub hands `scene()` its own countdown end (`playback.introUntil`), so a song
   in its intro is the `intro` scene, with that end as `introEndsAt`, until the countdown ends and the hub publishes
   the song playing. `now.forRoom` marks a room song ("Everyone's up").

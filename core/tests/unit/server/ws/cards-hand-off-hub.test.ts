@@ -1,0 +1,217 @@
+// #5264 (T-09 §1, T-10 §1, DL-BLD-104), on the real room and TV channels over a loopback Bun server: a phase picked
+// mid-song with turns queued switches as song 1 ends, the TV gets T-09 and the new phase before song 2's intro, and
+// song 2 starts at the card's end, with a TV or none. One card per gap: the phase's crate waits for the next gap.
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'bun';
+import { EMPTY_SONG_PROFILE, type ClientEvent, type Media, type Phase } from '$lib/contract';
+import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+
+const envBefore = process.env.DATA_DIR;
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-5264-'));
+process.env.DATA_DIR = dataDir;
+(await import('../own-app')).ownApp();
+
+const { getApp } = await import('$lib/server/app');
+const { createTvChannel } = await import('$lib/server/ws/tv');
+const { createRoomChannel } = await import('$lib/server/ws/room');
+const { handlePlayerCommand, handleTelemetry } = await import('$lib/server/realtime/player');
+const { TV_TIMINGS } = await import('$lib/server/tv/tv-snapshot');
+
+type D = { type: string; scene?: string; [k: string]: unknown };
+type Frame = { t?: string; d?: D[] };
+
+const app = getApp();
+// Past H-03's Start the party: the hold before it is always on (CLN-001).
+app.rooms.start(app.activeRoomId, app.now());
+// Short cards, so the gap is measured in ms; the hub's TvHolds reads these as each card shows.
+const timings = { phaseMs: TV_TIMINGS.phaseMs, featuredMs: TV_TIMINGS.featuredMs };
+TV_TIMINGS.phaseMs = 400;
+TV_TIMINGS.featuredMs = 600;
+let server: Server<SocketData>;
+let room: ReturnType<typeof createRoomChannel>;
+let phoneSide: Ws | undefined;
+const ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
+const sockets: WebSocket[] = [];
+
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: id,
+	durationSec: 100,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+function serve() {
+	const tv = createTvChannel(app);
+	room = createRoomChannel(app, tv);
+	const s = Bun.serve<SocketData>({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req, srv) {
+			const role = new URL(req.url).searchParams.get('role') ?? 'phone';
+			const data: SocketData = {
+				role,
+				singerId: role === 'tv' ? undefined : ana.id,
+				sessionToken: role === 'tv' ? undefined : ana.sessionToken,
+				roomId: app.activeRoomId,
+				...(role === 'tv' && { joinOrigin: 'http://127.0.0.1' })
+			};
+			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
+		},
+		websocket: {
+			open(ws: Ws) {
+				room.open(ws);
+				if (tv.refuseAtOpen(ws)) return;
+				room.join(ws);
+				tv.open(ws);
+				room.present(ws);
+				if (ws.data.role !== 'tv') phoneSide = ws;
+			},
+			message(ws: Ws, raw) {
+				const decoded: unknown = JSON.parse(String(raw));
+				const deps = room.depsFor(ws);
+				tv.heard(ws);
+				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
+				tv.message(ws, decoded as ClientEvent, deps);
+			},
+			close(ws: Ws) {
+				tv.close(ws);
+				room.close(ws);
+			}
+		}
+	});
+	room.bind(s);
+	return s;
+}
+
+async function connect(query: string): Promise<{ ws: WebSocket; frames: Frame[] }> {
+	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?${query}`);
+	const frames: Frame[] = [];
+	ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)) as Frame);
+	await new Promise<void>((resolve) => (ws.onopen = () => resolve()));
+	ws.send(JSON.stringify({ t: 'hello' }));
+	sockets.push(ws);
+	return { ws, frames };
+}
+
+const deltas = (frames: Frame[]) => frames.flatMap((f) => (f.t === 'delta' ? (f.d ?? []) : []));
+async function until(ok: () => boolean, ms = 3_000): Promise<boolean> {
+	const deadline = Date.now() + ms;
+	while (!ok() && Date.now() < deadline) await Bun.sleep(5);
+	return ok();
+}
+
+let night = 0;
+/** Song 1 on stage with two turns behind it, and a phase other than the room's picked by hand mid-song. */
+function songOneWithAPick(): { to: Phase; ids: string[] } {
+	const deps = room.depsFor(phoneSide!);
+	app.tvHoldsClear!();
+	const n = ++night;
+	const ids = [1, 2, 3].map((i) => `h${n}-m${i}`);
+	for (const id of ids) deps.mediaById.set(id, media(id));
+	deps.state.hydrate(
+		ids.map((mediaId, i) => ({
+			id: `h${n}-t${i + 1}`,
+			mediaId,
+			singerId: ana.id,
+			status: 'queued' as const,
+			rotationSeq: i,
+			addedAt: i + 1
+		})),
+		null
+	);
+	// The last night's song 2 left the stage: this one starts clear.
+	deps.state.setPlayback({ currentEntryId: null, isPlaying: false, introUntil: null });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(deps.state.playback.currentEntryId).toBe(`h${n}-t1`);
+	const to: Phase = app.phases.view().phase === 'late' ? 'peak' : 'late';
+	app.phaseChanged!(app.phases.pick(to, { singerId: ana.id }));
+	expect(app.phases.view().phase).not.toBe(to);
+	return { to, ids: ids.map((_, i) => `h${n}-t${i + 1}`) };
+}
+
+beforeAll(() => void (server = serve()));
+afterAll(() => {
+	Object.assign(TV_TIMINGS, timings);
+	for (const ws of sockets) ws.close();
+	void server?.stop(true);
+	if (envBefore === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = envBefore;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('with no TV, the card still ends on core clock and song 2 starts: the room never stalls', async () => {
+	await connect('as=ana');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { to, ids } = songOneWithAPick();
+	const endedAt = Date.now();
+	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
+	expect(app.phases.view().phase).toBe(to);
+	expect(deps.state.playback.currentEntryId).toBeNull();
+	expect(app.tvCardsDue!()).toBe(true);
+	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
+	expect(Date.now() - endedAt).toBeGreaterThanOrEqual(TV_TIMINGS.phaseMs - 20);
+	expect(app.tvCardsDue!()).toBe(false);
+});
+
+test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1 ends, before song 2', async () => {
+	const tv = await connect('role=tv');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { to, ids } = songOneWithAPick();
+	const from = tv.frames.length;
+	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
+	const after = () => deltas(tv.frames.slice(from));
+	expect(await until(() => after().some((d) => d.type === 'tv.scene' && d.scene === 'phase'))).toBe(true);
+	// The room's phase (the TV's `data-phase`) moved in the same hand-off; song 2 has not started.
+	expect(after().some((d) => d.type !== 'tv.scene' && JSON.stringify(d).includes(`"phase":"${to}"`))).toBe(true);
+	expect(deps.state.playback.currentEntryId).toBeNull();
+	// The card's end: song 2 starts.
+	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
+	tv.ws.close();
+});
+
+test('one card per gap: a phase that features its crate shows T-09 only, and song 2 starts after phaseMs', async () => {
+	const tv = await connect('role=tv');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const peek = app.phases.view().phase === 'late' ? 'peak' : 'late';
+	const crate = app.crates.create(app.activeRoomId, 'Belters', peek, ana.id, app.now());
+	// A crate the phase features needs ready songs in it (`featurable`).
+	for (const id of ['c1', 'c2', 'c3', 'c4', 'c5']) {
+		app.mediaById.set(id, media(id));
+		app.crates.addItem(crate.id, id, app.now());
+	}
+	const { to, ids } = songOneWithAPick();
+	expect(to).toBe(peek);
+	const from = tv.frames.length;
+	const endedAt = Date.now();
+	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
+	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
+	const gap = Date.now() - endedAt;
+	expect(gap).toBeGreaterThanOrEqual(TV_TIMINGS.phaseMs - 20);
+	expect(gap).toBeLessThan(TV_TIMINGS.phaseMs + TV_TIMINGS.featuredMs);
+	const shown = deltas(tv.frames.slice(from))
+		.filter((d) => d.type === 'tv.scene')
+		.map((d) => d.scene);
+	expect(shown).toContain('phase');
+	expect(shown).not.toContain('featured');
+	// Song 2 ends: the next gap is T-10's.
+	const next = tv.frames.length;
+	handleTelemetry({ entryId: ids[1], positionSec: 100, ended: true }, deps);
+	const scenes = () =>
+		deltas(tv.frames.slice(next))
+			.filter((d) => d.type === 'tv.scene')
+			.map((d) => d.scene);
+	expect(await until(() => scenes().includes('featured'))).toBe(true);
+	expect(deps.state.playback.currentEntryId).toBeNull();
+	expect(await until(() => deps.state.playback.currentEntryId === ids[2])).toBe(true);
+});

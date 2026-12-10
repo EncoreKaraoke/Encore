@@ -64,6 +64,7 @@ import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { liveJoinOrigin, typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf, TV_TIMINGS, tvIdeasOf } from '../tv/tv-snapshot';
 import { phaseAsk, TvHolds } from '../tv/holds';
+import { nextPlayable } from '../rotation';
 import { FAILED_HOLD_MS, makingOverdue, makingSteps, type MakingFacts } from '../tv/making';
 import { typicalMinutes } from '../checks/facts';
 import type { JobStatus } from '../../contract/core/types';
@@ -432,8 +433,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The card on show now: none over a song; a featured card ends with its crate (D-09, DL-BLD-96, #5265). */
 	function holdNow(room: RoomSnapshot, featured: string | undefined) {
 		if (featured !== cardCrate) holds.drop('featured');
-		return holds.at(app.now(), room.now === null);
+		return holds.at(app.now(), room.now === null, turnWaits());
 	}
+	/** A turn could start now, so a gap gets one card (#5264). */
+	const turnWaits = () => nextPlayable(state.entries, app.mediaById).next !== null;
 	/** T-10 for the crate featured now. */
 	function askFeatured(): void {
 		cardCrate = app.rooms.featured(app.activeRoomId).crateId;
@@ -452,7 +455,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 	app.tvHold = (card) => (card.kind === 'featured' ? askFeatured() : holds.ask(card));
 	app.tvHoldsClear = () => holds.clear();
-	app.tvCardsDue = () => holds.due(app.now());
+	// Asked as a turn would start, on a clear stage: the gap's card shows from now, TV or none (#5264).
+	app.tvCardsDue = () => (holds.at(app.now(), true, true), holds.due(app.now()));
+	app.tvCardEnd = () => holds.end();
 
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
@@ -657,11 +662,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const sync = quick ? null : syncNow();
 		const facts = quick ? null : roomFacts();
 		const nextTv = quick ? { ...tvView!, cheers: cheersNow() } : viewOf(undefined, sync!, facts!);
+		// #5264: a card asked for shows, and gets its end, on core's clock whether or not a TV is connected.
+		const cardWas = holds.endsAt();
+		holds.at(app.now(), nextTv.now === null, turnWaits());
+		const newCard = holds.endsAt() !== cardWas;
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
 		// When neither the room as a TV sees it nor any TV screen's own state moved, no socket's view is rebuilt for it.
 		// A beat whose minute moved is in `roomWide`, so it is never skipped. Pinned by one-broadcast.test.ts.
-		if (e?.type === 'nowplaying:changed' && tvView && roomWide.length === 0 && !tvScreenMoved(topic, nextTv)) return;
+		const still = !newCard && roomWide.length === 0;
+		if (e?.type === 'nowplaying:changed' && tvView && still && !tvScreenMoved(topic, nextTv)) return;
 		// D-26: this broadcast carries the current minute's onset window to every socket (a reaction's carries the last).
 		if (!quick) stageBeat.markSent(state.playback.positionSec);
 		tvView = nextTv;

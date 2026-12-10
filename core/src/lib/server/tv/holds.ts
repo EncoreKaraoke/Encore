@@ -13,6 +13,8 @@ const LENGTH: Record<Hold['kind'], keyof TvTimings> = { phase: 'phaseMs', featur
 export class TvHolds {
 	#shown: Hold | null = null;
 	#waiting: Ask[] = [];
+	/** A card has shown since the stage last held a song. */
+	#gapCard = false;
 
 	constructor(private readonly timings: TvTimings) {}
 
@@ -51,19 +53,31 @@ export class TvHolds {
 	}
 
 	/** The card on show at `now`: the one showing until its end, else the next waiting one, from now, when the stage
-	 *  is clear; null over a song (AR-40) and when none is asked for. */
-	at(now: number, stageClear: boolean): Hold | null {
+	 *  is clear; null over a song (AR-40) and when none is asked for. `turnWaits`: a turn is ready to start, so the gap
+	 *  gets one card (T-09 first if both wait) and the rest wait for the next gap (#5264). The hub calls this on every
+	 *  broadcast, so a card gets its end from core's clock whether or not a TV is there. */
+	at(now: number, stageClear: boolean, turnWaits = false): Hold | null {
 		if (this.#shown && now >= this.#shown.endsAt) this.#shown = null;
-		if (!this.#shown && stageClear && this.#waiting.length) {
+		if (!stageClear) {
+			this.#gapCard = false;
+			return null;
+		}
+		if (!this.#shown && this.#waiting.length && !(turnWaits && this.#gapCard)) {
 			const next = this.#waiting.shift()!;
 			this.#shown = { ...next, endsAt: now + this.timings[LENGTH[next.kind]] };
+			this.#gapCard = true;
 		}
-		return stageClear ? this.#shown : null;
+		return this.#shown;
 	}
 
-	/** A card on show at `now`, or one waiting: the next turn waits for them (#5264). */
+	/** The card on show at `now`: the next turn waits for it (#5264). One still waiting does not hold it. */
 	due(now: number): boolean {
-		return this.#waiting.length > 0 || (!!this.#shown && now < this.#shown.endsAt);
+		return !!this.#shown && now < this.#shown.endsAt;
+	}
+
+	/** A person's Play ends the card on show; any card behind it keeps waiting (#5264). */
+	end(): void {
+		this.#shown = null;
 	}
 
 	/** When the card on show ends, for the hub's one timer; null with none. */
