@@ -95,18 +95,20 @@
 		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
 		<p class="join"><JoinAt address={tv.room.address} /></p>
 		<p class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</p>
+		<!-- In the column's flow, at its foot, so a code that 1.3 brings down meets it rather than runs under it (#4691). -->
+		{#if host}
+			<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>
+		{/if}
 	</div>
-	{#if host}
-		<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>
-	{/if}
 </div>
 
 <style>
 	/* T-10 §3 at 960 × 540: the left column 616 wide, the QR column 200, 48 apart, both centred in the safe frame. */
 	.featured {
 		display: grid;
-		/* The QR column is a frame box (sized by the viewport), so font scale 1.3 grows the text, not the column. */
-		grid-template-columns: minmax(0, 1fr) calc(100vw * 200 / 960);
+		/* The QR column is a frame box (sized by the viewport), so font scale 1.3 grows the text, not the column; only
+		   a word wider than it (the join address at 1.3) widens it, into the gap's side, never past the safe frame (#4691). */
+		grid-template-columns: minmax(0, 1fr) minmax(calc(100vw * 200 / 960), min-content);
 		grid-template-rows: minmax(0, 1fr);
 		column-gap: var(--enc-space-3xl);
 		align-items: center;
@@ -156,24 +158,29 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-body);
 	}
+	/* The full row's height: the QR, the address and the code centred in what the host chip at its foot leaves. */
 	.r {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		align-self: stretch;
 		gap: var(--enc-space-base);
 		text-align: center;
+	}
+	/* Global: the first child is TvQr's root, scoped to its own component, so a scoped rule never reached it. */
+	.r > :global(:first-child) {
+		margin-block-start: auto;
 	}
 	/* §3: the plate is 160 here (02 C14: tv-mid is 120 to 160 by screen), sized by the viewport like every frame box. */
 	.r :global([data-size='tv-mid']) {
 		inline-size: min(10rem, calc(100vh * 160 / 540));
 	}
 	.code {
+		margin-block-end: auto;
 		font-size: var(--enc-font-size-tv960-heading);
 	}
 	.host {
-		position: absolute;
-		inset-block-end: 0;
-		inset-inline-end: 0;
+		align-self: flex-end;
 	}
 	/* The fit pass hides what doesn't fit. */
 	.l :global([hidden]) {

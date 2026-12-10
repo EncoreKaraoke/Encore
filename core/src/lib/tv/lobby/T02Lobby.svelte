@@ -1,7 +1,8 @@
 <!-- T-02 Lobby / between songs (TV-09 to TV-12, TV-16): who's here, who's next, a song idea and the night's facts,
   laid out at 960 x 540 in rem (section 3), every state read from the TvSnapshot by `lobby.ts`. Two columns over Who's
-  here; each column fits by height once per change on frame.ts (left drops "Nice one", right folds line rows into
-  "+ n more" and drops Up for grabs songs from the bottom). Nothing here takes focus (section 6).
+  here; each column fits by height once per change on frame.ts, a rotator's turn included (left drops "Nice one", right
+  folds line rows into "+ n more" and drops Up for grabs songs from the bottom, then groups them in as many as showed).
+  Nothing here takes focus (section 6).
   The ideas are the room's Up for grabs (`tvIdeasOf`); with none there is no Up for grabs section at all
   (owner ruling: less text, so no "Ideas empty" row). The ticker (Rotator b, #3855) takes the left column at peak and
   in an empty room, and the ideas' place at last call. -->
@@ -68,14 +69,26 @@
 	);
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
 	const notices = $derived(views.notices);
-	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes.
+	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes, or in as many as the column
+	// fits (`per`, the right column's fit): at 1.3 a group of three shows one, so the rotation would never reach the other
+	// two (#4689).
 	const ideas = $derived(look === 'last-call' ? [] : tv.ideas);
-	const groups = $derived(groupsOf(ideas, 3));
+	const ideaIds = $derived(ideas.map((s) => s.id).join(' '));
+	const UP_FOR_GRABS = 3;
+	let per = $state(UP_FOR_GRABS);
+	const groups = $derived(groupsOf(ideas, per));
 	// The prototype's `ticker()` places: the left column at peak and with nobody next, the right one at last call.
 	const tickerLeft = $derived(tv.ticker.length > 0 && (!next || look === 'peak'));
 
 	let left = $state<HTMLElement>();
 	let right = $state<HTMLElement>();
+	let leftFit: ReturnType<typeof watchFit> | undefined;
+	let rightFit: ReturnType<typeof watchFit> | undefined;
+	// What the left column shows: a change mid-night (the box line coming, a new turn up next) refits it, as its size,
+	// a frame box, doesn't change with it (#4689).
+	const leftKey = $derived(
+		[next?.id, next?.status, next?.song?.title, niceOne, tickerLeft, tv.ticker.length, card?.join(), box?.key].join('|')
+	);
 	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
 	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the bottom
 	// into "+ n more", then drops the hint under the line, and Up for grabs drops songs from the bottom, at least one kept. Both read
@@ -86,7 +99,7 @@
 	$effect(() => {
 		if (!left) return;
 		const col = left;
-		const w = watchFit(col, () => {
+		const w = (leftFit = watchFit(col, () => {
 			const drop = [...col.querySelectorAll<HTMLElement>('[data-drop]')];
 			const song = col.querySelector<HTMLElement>('[data-song-line]');
 			const card = col.querySelector<HTMLElement>('[data-phase-card]');
@@ -106,8 +119,12 @@
 				}
 				if (card && over > 0.5) card.hidden = true;
 			});
-		});
+		}));
 		return w.stop;
+	});
+	$effect(() => {
+		void leftKey;
+		leftFit?.refit();
 	});
 	$effect(() => {
 		if (!right) return;
@@ -117,7 +134,7 @@
 		// pass never folded, so the column refits on which turns it holds too (#4305).
 		void lineIds;
 		const open = !!duet;
-		const w = watchFit(col, () => {
+		const w = (rightFit = watchFit(col, () => {
 			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px, or over an open duet, which
 			// always stays: at 1.3 the card may fold to its title and "+ n more" rather than be cut (#2761, #4446).
 			const keep = open || col.closest('.scene[data-band]') ? 0 : 1;
@@ -138,8 +155,10 @@
 			const fromEnd = (els: HTMLElement[]) => els.map((el) => shortening(el, true));
 			const dropped = cutsToFit(overflowOf(col), fromEnd(ideas).reverse(), Math.max(0, ideas.length - keep));
 			const cuts = fromEnd(rows);
+			const next = groupSize(col, ideas, dropped.k);
 			afterReads(() => {
 				ideas.forEach((el, i) => setHidden(el, i >= ideas.length - dropped.k));
+				per = next;
 				const k = line ? foldRows(col, { ...line, over: dropped.over, cuts }) : 0;
 				// #4446: an open duet that still doesn't fit under the folded card (1.3) takes the card's place.
 				if (open && lineCard && k === 0 && overflowOf(col) > 0.5) setHidden(lineCard, true);
@@ -150,9 +169,26 @@
 				showRows(rows, line.more, n, rows.length);
 				foldRows(col, { ...line, over: overflowOf(col), cuts });
 			});
-		});
+		}));
 		return w.stop;
 	});
+	// New ideas, a new group size, or the empty room's Up for grabs coming or going change what the column holds.
+	$effect(() => {
+		void [ideaIds, per, empty];
+		rightFit?.refit();
+	});
+	/** The column's height when Up for grabs last took a smaller group. */
+	let shrunkIn = 0;
+	/** Up for grabs' next group size: what showed of this group once `dropped` go; back to three, to be fitted again,
+	 *  only once the column is taller than when it last shrank (1.3 back to 1), so two sizes never take turns. */
+	function groupSize(col: HTMLElement, shown: HTMLElement[], dropped: number): number {
+		if (!shown.length) return per;
+		if (dropped) {
+			shrunkIn = col.clientHeight;
+			return Math.max(1, shown.length - dropped);
+		}
+		return per < UP_FOR_GRABS && col.clientHeight > shrunkIn + 0.5 ? UP_FOR_GRABS : per;
+	}
 </script>
 
 <div class="lobby" data-t02 data-look={look} data-empty={empty ? '' : undefined}>
@@ -184,7 +220,9 @@
 				{/if}
 			</p>
 		{/if}
-		{#if tickerLeft}<div data-drop><Ticker facts={tv.ticker} people={tv.people} /></div>{/if}
+		{#if tickerLeft}<div data-drop>
+				<Ticker facts={tv.ticker} people={tv.people} onturn={() => leftFit?.refit()} />
+			</div>{/if}
 		{#if card}
 			<div class="card ring" data-phase-card data-look={look}>
 				{#if look === 'warmup'}<People class="big-icon" aria-hidden="true" />{:else}<Moon
@@ -218,7 +256,7 @@
 			<!-- Nothing to offer is no section at all, not a heading over nothing (less text). -->
 			{#if ideas.length}
 				<h2 class="heading">{t.tv.t02.upForGrabs}</h2>
-				<Rotator count={groups.length} slot="a">
+				<Rotator count={groups.length} slot="a" onturn={() => rightFit?.refit()}>
 					{#snippet child(g)}
 						<div class="group" data-up-for-grabs>
 							{#each groups[g] ?? [] as song (song.id)}
@@ -250,9 +288,9 @@
 			{:else}
 				<div class="extra" data-right-extra>
 					{#if look === 'last-call'}
-						<Ticker facts={tv.ticker} people={tv.people} />
+						<Ticker facts={tv.ticker} people={tv.people} onturn={() => rightFit?.refit()} />
 					{:else}
-						<Rotator count={ideas.length} slot="a">
+						<Rotator count={ideas.length} slot="a" onturn={() => rightFit?.refit()}>
 							{#snippet child(k)}
 								<IdeaCard song={ideas[k]!} why={ideaWhyOf(ideas[k]!, ideas)} sign={ideas[k]!.signColour} add />
 							{/snippet}

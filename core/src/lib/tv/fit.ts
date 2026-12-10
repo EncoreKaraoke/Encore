@@ -86,6 +86,26 @@ export function fitRow(row: HTMLElement, o: FitRowOptions): number {
 	return shown;
 }
 
+/** 04 §3 bubbles (#4689): `row` holds the bubbles (`[data-bubble]`, newest first, overlapped) and then `count` ("n
+ *  here"), which never goes; the last bubbles go, at least one kept, until both fit `row`'s width. Read as laid out:
+ *  each bubble shown or hidden moves the row's width by one bubble's step (its width less the overlap). */
+export function fitBubbles(row: HTMLElement, count: HTMLElement): number {
+	passes++;
+	const bs = [...row.querySelectorAll<HTMLElement>('[data-bubble]')];
+	const first = bs[0];
+	if (!first?.parentElement) return 0;
+	const avail = row.clientWidth;
+	let w =
+		first.parentElement.getBoundingClientRect().width + gapOf(row, 'column') + count.getBoundingClientRect().width;
+	const step =
+		first.getBoundingClientRect().width + (bs[1] ? parseFloat(getComputedStyle(bs[1]).marginInlineStart) : 0);
+	let k = bs.filter((b) => !b.hidden).length;
+	while (k < bs.length && w + step <= avail + 0.5) [w, k] = [w + step, k + 1];
+	while (k > 1 && w > avail + 0.5) [w, k] = [w - step, k - 1];
+	afterReads(() => bs.forEach((b, i) => setHidden(b, i >= k)));
+	return k;
+}
+
 export interface FitColOptions {
 	items: HTMLElement[];
 	more?: HTMLElement;

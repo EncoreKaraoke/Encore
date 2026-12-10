@@ -11,10 +11,11 @@
 	import { personOf } from '../person';
 	import Rotator from './Rotator.svelte';
 
-	let { facts, people }: { facts: readonly TvTicker[]; people: TvSnapshot['people'] } = $props();
+	let { facts, people, onturn }: { facts: readonly TvTicker[]; people: TvSnapshot['people']; onturn?: () => void } =
+		$props();
 </script>
 
-<Rotator count={facts.length} slot="b">
+<Rotator count={facts.length} slot="b" onturn={onturn}>
 	{#snippet child(k)}
 		{@const f = facts[k]!}
 		<div class="card" data-ticker={f.key} class:hot={f.key === 'loudest'}>

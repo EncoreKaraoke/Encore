@@ -11,9 +11,9 @@ export interface BoardNow {
 	artist: string;
 }
 
-/** The copy chip: "{screen name} - Up next board", or "Up next board" for a screen nobody named (D-47). */
-export const boardChip = (tv: TvSnapshot): string =>
-	tv.screen.name ? t.tv.copy.board(tv.screen.name) : t.tv.t13.board;
+/** The copy chip: the screen's name, or "Board" for a screen nobody named (D-47); the Up next card beside it says
+ *  what the board is, so the chip doesn't say it again. */
+export const boardChip = (tv: TvSnapshot): string => tv.screen.name || t.tv.t13.board;
 
 /** The now card, or null for the mic-free card: nobody on stage, or a stage whose singer or song isn't sent. */
 export function boardNow(tv: TvSnapshot): BoardNow | null {

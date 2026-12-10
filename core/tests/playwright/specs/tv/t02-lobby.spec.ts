@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { paintGuards, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
-import { soundOn } from '../../world/tv-room';
+import { openTvRoom, soundOn } from '../../world/tv-room';
 import { screenBudget } from '../../world/tv-budgets';
 
 // The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
@@ -87,6 +87,23 @@ const unevenDuets = (page: Page) =>
 			if (!a || !b || (!a.cut && !b.cut)) return [];
 			const even = a.cut && b.cut ? Math.abs(a.w - b.w) <= 1 : (a.cut ? a.w : b.w) >= (a.cut ? b.w : a.w);
 			return even ? [] : [`${chip.textContent?.trim()}: ${a.w} / ${b.w} px`];
+		})
+	);
+
+/** #4690: a line row's chip cuts a name only when the chip already takes the whole of its `.who` (the row has no more
+ *  room); a name's text is read through a Range, as `scrollWidth` rounds a sub-pixel cut away. */
+const cutWithRoom = (page: Page) =>
+	page.locator('[data-t02] [data-line-row] .who').evaluateAll((whos) =>
+		whos.flatMap((who) => {
+			const chip = who.querySelector('.chip');
+			if (!chip) return [];
+			const room = who.getBoundingClientRect().width - chip.getBoundingClientRect().width;
+			return [...chip.querySelectorAll('.name')].flatMap((n) => {
+				const range = document.createRange();
+				range.selectNodeContents(n);
+				const cut = range.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.01;
+				return cut && room > 1 ? [`${n.textContent} is cut with ${room.toFixed(1)} px free`] : [];
+			});
 		})
 	);
 
@@ -363,6 +380,44 @@ test('T-02 (#4302): an empty room shows a whole group of three ideas', async ({ 
 		await ctx.close();
 	}
 });
+
+for (const scale of TV_SCALES)
+	test(`T-02 at 20 here (#4689) x${scale}: what arrives mid-night refits, "n here" clears the host chip, every idea gets a turn`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, {
+			at: 'crowd20',
+			state: 'T-02',
+			overrides: { host: 'alex' },
+			scale
+		});
+		await watchQuality(tv.page);
+		const settle = () =>
+			tv.page.evaluate(async () => {
+				await document.fonts.ready;
+				for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+			});
+		try {
+			// Each state arrives live, after the one before it, as in a room: the box filling up, the host locking skip.
+			for (const state of ['T-02/notice', 'T-02/nospace', 'T-02/empty']) {
+				await tv.load('crowd20', state, { host: 'alex' });
+				await settle();
+				const where = `${state} after the one before`;
+				expect(await tvQuality(tv.page), where).toEqual([]);
+				expect(await clipped(tv.page), `${where}: a column cuts a box`).toEqual([]);
+				expect(await cutWithRoom(tv.page), `${where}: a line row cuts a name it has room for`).toEqual([]);
+				if (process.env.SHOT_DIR)
+					await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t02-${state.slice(5)}-live-${scale}.png` });
+			}
+			// Up for grabs groups its songs in as many as show, so the rotation reaches every one: none is left hidden.
+			const ideas = tv.page.locator('[data-up-for-grabs] [data-idea]');
+			expect(await ideas.count()).toBeGreaterThan(0);
+			await expect(tv.page.locator('[data-up-for-grabs] [data-idea][hidden]')).toHaveCount(0);
+		} finally {
+			await tv.close();
+		}
+	});
 
 test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room has ideas', async ({
 	world,

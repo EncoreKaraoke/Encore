@@ -19,9 +19,9 @@ function tvAt(at: 'doors' | 'theo' | 'duet', name: string | null = null): TvSnap
 	});
 }
 
-test('the copy chip names the screen, or says "Up next board" alone (D-47)', () => {
-	expect(boardChip(tvAt('theo', 'Kitchen'))).toBe('Kitchen - Up next board');
-	expect(boardChip(tvAt('theo'))).toBe('Up next board');
+test('the copy chip names the screen, or says "Board" alone, never "Up next" again (D-47, #4690)', () => {
+	expect(boardChip(tvAt('theo', 'Kitchen'))).toBe('Kitchen');
+	expect(boardChip(tvAt('theo'))).toBe('Board');
 });
 
 test('the now card: the singer and `now.song`; a duet names both; nobody on stage is the mic-free card', () => {

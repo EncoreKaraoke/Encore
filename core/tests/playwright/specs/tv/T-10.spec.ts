@@ -79,6 +79,62 @@ for (const scale of TV_SCALES)
 	});
 
 for (const scale of TV_SCALES)
+	test(`T-10 QR column at ×${scale} (#4691): the code clears the host chip, and the address stays in the safe frame`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		const tv = await openTvRoom(browser, world.baseURL, {
+			at: 'crowd20',
+			state: 'T-10',
+			overrides: { host: 'alex' },
+			scale
+		});
+		try {
+			for (const state of ['T-10', 'T-10/long']) {
+				await tv.load('crowd20', state, { host: 'alex' });
+				await expect(tv.page.locator('.featured .r > .host')).toBeVisible();
+				const r = await tv.page.locator('.featured .r').evaluate((col) => {
+					const box = (sel: string) => col.querySelector(sel)!.getBoundingClientRect();
+					const text = (sel: string) => {
+						const range = document.createRange();
+						range.selectNodeContents(col.querySelector(sel)!);
+						return range.getBoundingClientRect();
+					};
+					return {
+						code: text('.code'),
+						codeBox: box('.code'),
+						join: text('.join'),
+						host: box(':scope > .host'),
+						qr: box(':scope > :first-child'),
+						col: col.getBoundingClientRect(),
+						gap: parseFloat(getComputedStyle(col).rowGap)
+					};
+				});
+				expect(r.code.bottom, `${state}: the code runs into the host chip`).toBeLessThanOrEqual(r.host.top + 0.5);
+				// The QR, address and code sit centred in what the chip leaves: the air above them is the air below, less
+				// the column's gap before the chip (a scoped margin never reached TvQr's root and left them at the top).
+				const above = r.qr.top - r.col.top;
+				const below = r.host.top - r.gap - r.codeBox.bottom;
+				expect(
+					Math.abs(above - below),
+					`${state}: the QR group is off centre (${above} above, ${below} below)`
+				).toBeLessThanOrEqual(4);
+				for (const [k, b] of [
+					['join', r.join],
+					['code', r.code],
+					['host', r.host]
+				] as const)
+					expect(b.right, `${state}: the ${k} passes the safe frame`).toBeLessThanOrEqual(960 - 48 + 0.5);
+				if (process.env.SHOT_DIR)
+					await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t10-${state.slice(5) || 'belters'}-${scale}.png` });
+				else await tv.page.screenshot({ path: testInfo.outputPath(`t10-qr-${state.slice(5)}-x${scale}.png`) });
+			}
+		} finally {
+			await tv.close();
+		}
+	});
+
+for (const scale of TV_SCALES)
 	test(`#3067, #3084: T-10 arrives with no layout shift at ×${scale}: the song rows fill the boxes held for them`, async ({
 		world,
 		browser

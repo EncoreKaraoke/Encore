@@ -32,7 +32,7 @@ test('T-13-AT-01, AT-09: the chip, two columns 421 wide, the now card contained;
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: BOARD, motion: 'no-preference' });
 	try {
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
-		await expect(tv.page.locator('.board .copychip')).toHaveText(t.tv.copy.board('Kitchen'));
+		await expect(tv.page.locator('.board .copychip')).toHaveText('Kitchen');
 		const cols = tv.page.locator('.board .cols > *');
 		await expect(cols).toHaveCount(2);
 		for (const c of [await rect(tv.page, '.board .left'), await rect(tv.page, '.board .right')])
