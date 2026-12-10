@@ -40,7 +40,7 @@ test('a 60 ms frame with an extra on turns it off within one window: the frame c
 		expect(await sentOf(tv.page)).toEqual([]);
 		const before = await tv.page.locator('body').innerText();
 		// The paused stage's own band (T-06 "Paused by") is the only one, before and after.
-		const band = tv.page.locator('[role="status"][data-band]');
+		const band = tv.page.locator('[data-region="band"][data-band]');
 		const bands = await band.evaluateAll((els) => els.map((e) => e.getAttribute('data-band')));
 		await jank(tv.page, 60);
 		await expect.poll(async () => (await sentOf(tv.page)).length).toBe(1);

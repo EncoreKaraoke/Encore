@@ -15,7 +15,7 @@ import { t } from '$lib/copy/en-tv-screens';
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const tv = t.tv;
-const BAND = '[role="status"][data-band]';
+const BAND = '[data-region="band"][data-band]';
 const TAG = 'main.scene[data-screen="T-04"] .tag';
 // The address phones type (mDNS) is a hostname, not the app's name.
 const ADDRESS = /encore\.local/gi;

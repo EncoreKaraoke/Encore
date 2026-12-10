@@ -36,7 +36,7 @@
 	import type { TvClock } from './copy-clock';
 	import { playheadSec } from '$lib/playhead';
 	import { focusPlanOf, mountFocus } from './focus';
-	import NoticeBand from './notices/NoticeBand.svelte';
+	import NoticeBand, { bandText } from './notices/NoticeBand.svelte';
 	import { bandAt, holdFailed, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
@@ -450,6 +450,9 @@
 		data-phase={tv.room.phase}
 		data-dim-late={tv.room.settings.tvDimLate ? undefined : 'off'}
 	>
+		<!-- T-06's words, mounted all along so only the text changes (#4756): a region mounted with its words isn't
+		  reliably read. First in the frame, so it paints under everything and no running layer promotes it (T-04 §8). -->
+		<p class="vh" role="status" data-region="band-status">{band ? bandText(band) : ''}</p>
 		<!-- D-44 `tvBehind: 'beat'`: the song's colours over the night's while it is on stage (`songWash`). -->
 		<div
 			class="backdrop"
@@ -524,7 +527,7 @@
 		</main>
 		<!-- Over the scene, so nothing paints above the one fading layer and none is promoted with it (TV-71). -->
 		{#if !PhaseCrossfade}<PhaseVeil phase={tv.room.phase} />{/if}
-		<!-- T-06: the band across the top; a new one fades in again. -->
+		<!-- T-06: the band across the top; a new one fades in again. Its words are read from the status line above. -->
 		{#if band}
 			{#key `${band.kind}:${band.by?.id ?? ''}`}<NoticeBand band={band} />{/key}
 		{/if}
@@ -533,6 +536,14 @@
 {/if}
 
 <style>
+	.vh {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 	/* 04 TV-02: 1rem is 16 px at 960 × 540 and every length is rem, so the layout is real CSS px with no stage scale
 	   (TV-01). Only while the new TV is on the page. */
 	:global(html:has([data-tv-root])) {

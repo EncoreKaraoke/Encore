@@ -13,7 +13,7 @@ import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const BAND = '[role="status"][data-band]';
+const BAND = '[data-region="band"][data-band]';
 const rect = (page: Page, sel: string) =>
 	page
 		.locator(sel)
@@ -95,6 +95,32 @@ for (const scale of TV_SCALES)
 		}
 	});
 
+test('#4756: the band is read from one status line, there before any band, whose text alone changes', async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	try {
+		const status = tv.page.locator('[data-region="band-status"]');
+		await expect(status).toHaveAttribute('role', 'status');
+		await expect(status).toHaveText('');
+		// The same node all along: a region inserted with its words isn't reliably read.
+		const node = await status.elementHandle();
+		await tv.load('jo', 'T-06/skipped');
+		await expect(status).toHaveText(/^\S.* skipped the song$/);
+		await tv.load('jo', 'T-06/failed');
+		await expect(status).toHaveText(/song couldn't play$/);
+		expect(await node!.evaluate((n) => n.isConnected)).toBe(true);
+		// The plate has no role of its own, so the sentence is read once.
+		await expect(tv.page.locator(`${BAND}[role]`)).toHaveCount(0);
+		await tv.load('jo', 'T-02');
+		await expect(status).toHaveText('');
+		expect(await node!.evaluate((n) => n.isConnected)).toBe(true);
+	} finally {
+		await tv.close();
+	}
+});
+
 test('T-06-AT-03: a skipped band goes at its expiresAt (± 100 ms); Connected again shows after T-16 and goes after 2 s', async ({
 	world,
 	browser
@@ -120,7 +146,7 @@ test('T-06-AT-03: a skipped band goes at its expiresAt (± 100 ms); Connected ag
 			const w = window as unknown as { __bands: Record<string, { from?: number; to?: number }> };
 			w.__bands = {};
 			new MutationObserver(() => {
-				const kind = document.querySelector('[role="status"][data-band]')?.getAttribute('data-band');
+				const kind = document.querySelector('[data-region="band"][data-band]')?.getAttribute('data-band');
 				for (const [k, v] of Object.entries(w.__bands)) if (k !== kind && v.from && !v.to) v.to = Date.now();
 				if (kind) (w.__bands[kind] ??= {}).from ??= Date.now();
 			}).observe(document.body, { childList: true, subtree: true, attributes: true });

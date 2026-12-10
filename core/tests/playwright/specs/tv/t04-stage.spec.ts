@@ -379,6 +379,8 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 	}
 	const soon = await open(browser, world.baseURL, 'at=theo&state=T-04/soon');
 	try {
+		// The brighten is motion: read it with motion on (the project runs reduced, where it doesn't run, #4757).
+		await soon.page.emulateMedia({ reducedMotion: 'no-preference' });
 		const pill = soon.page.locator(`${STAGE} .next`);
 		await expect(pill).toHaveAttribute('data-soon', '');
 		// The looks switch by opacity and aria-hidden, not visibility (#3604).
@@ -404,6 +406,26 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 		expect(await pill.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 	} finally {
 		await soon.ctx.close();
+	}
+	// #4757: reduced motion, from the media query or the TV's own setting, swaps Get ready at once, with no flicker.
+	for (const how of ['media', 'setting'] as const) {
+		const still = await open(
+			browser,
+			world.baseURL,
+			'at=theo&state=T-04/soon',
+			1,
+			how === 'setting' ? { v: 1, reduceMotion: true } : undefined
+		);
+		try {
+			if (how === 'media') await still.page.emulateMedia({ reducedMotion: 'reduce' });
+			const pill = still.page.locator(`${STAGE} .next`);
+			await expect(pill).toHaveAttribute('data-soon', '');
+			const overlay = pill.locator('.overlay');
+			await expect(overlay, how).toHaveCSS('animation-name', 'none');
+			await expect(overlay, how).toHaveCSS('opacity', '0.999');
+		} finally {
+			await still.ctx.close();
+		}
 	}
 });
 
@@ -662,7 +684,7 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused');
 	try {
 		// T-06's band only: the stage draws no second "Paused by" line.
-		const band = page.locator('[role="status"][data-band="paused"]');
+		const band = page.locator('[data-region="band"][data-band="paused"]');
 		await expect(band).toContainText('Paused by');
 		// tv.js `actor('sam')`: Sam is here at theo (#2909).
 		await expect(band).toContainText('Sam');
@@ -699,7 +721,7 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 			const w = window as unknown as { gone: number };
 			w.gone = 0;
 			new MutationObserver(() => {
-				if (!w.gone && !document.querySelector('[data-band="paused"]')) w.gone = performance.now();
+				if (!w.gone && !document.querySelector('[data-region="band"][data-band="paused"]')) w.gone = performance.now();
 			}).observe(document.body, { subtree: true, childList: true });
 			return performance.now();
 		});
@@ -727,7 +749,7 @@ test('T-04 paused: the Paused band wins; a notice that came meanwhile waits, the
 	test.setTimeout(60_000);
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused,T-04/notice');
 	try {
-		const band = page.locator('[role="status"][data-band="paused"]');
+		const band = page.locator('[data-region="band"][data-band="paused"]');
 		await expect(band).toContainText('Paused by');
 		// Under the band the top band shows no notice.
 		await expect(page.locator(`${STAGE} header .notice`)).toHaveCount(0);
@@ -753,7 +775,7 @@ test('T-04 at ×1.3: a TV that loads paused fits again when the song resumes', a
 		await tv.load('crowd3', 'T-04/paused', { host: 'none' });
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
 		await tv.load('crowd3', undefined, { host: 'none' });
-		await expect(tv.page.locator('[role="status"][data-band="paused"]')).toHaveCount(0);
+		await expect(tv.page.locator('[data-region="band"][data-band="paused"]')).toHaveCount(0);
 		const cut = (await tvQuality(tv.page)).filter((f) => f.includes('clipped-text') || f.includes('overlap'));
 		expect(cut, cut.join('\n')).toEqual([]);
 	} finally {

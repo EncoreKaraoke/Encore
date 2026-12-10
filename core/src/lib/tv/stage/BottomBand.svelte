@@ -431,6 +431,15 @@
 		opacity: var(--shown);
 		animation: brighten var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 	}
+	/* Reduced motion: no flicker, the overlay takes its end opacity at once (#4757), as every flicker-tv swap does. */
+	:global(html[data-motion='reduce']) .next[data-soon] .overlay {
+		animation: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.next[data-soon] .overlay {
+			animation: none;
+		}
+	}
 	@keyframes brighten {
 		0% {
 			opacity: 0;
