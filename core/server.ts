@@ -22,7 +22,7 @@ import { tvRoomId } from './src/lib/server/rooms/tv-room';
 import { tvIdOf, readTvScreen } from './src/lib/server/rooms/tv-seat';
 import { parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
-import { socketSingerId, type SocketData, type Ws } from './src/lib/server/ws/socket-data';
+import { socketRole, socketSingerId, type SocketData, type Ws } from './src/lib/server/ws/socket-data';
 import { guarded } from './src/lib/server/guarded';
 import { errorLine } from './src/lib/error-report';
 import { createWorkerChannel } from './src/lib/server/ws/worker';
@@ -115,7 +115,8 @@ const server = Bun.serve<SocketData>({
 		if (foreign) return foreign;
 
 		if (url.pathname === '/ws') {
-			const role = url.searchParams.get('role') ?? 'phone';
+			const role = socketRole(url.searchParams.get('role'));
+			if (!role) return new Response('unknown socket role', { status: 400 });
 			// CORS does not cover a WebSocket, so a page on another site could otherwise open one with this phone's cookie.
 			if (!fromOurOrigin(req, url)) return new Response('websocket from another site refused', { status: 403 });
 			// role=worker carries dispatch authority: refuse with 401 rather than upgrading it.

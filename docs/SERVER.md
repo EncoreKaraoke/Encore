@@ -753,6 +753,15 @@ queue and playback state was actually lost.
 | `resync`, on a gap                            | One `snapshot`.                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `cmd`                                         | `react`, the line ops, `line.undo` and `play.*` run (`room_ended` for another night's `nightId`); any other `RoomOp` is `reject bad_request` until it lands with its D-item.                                                                                                                                                                                                                                     |
 
+- **A `cmd`'s bounds (#4664).** Its `opId` and `nightId`, and every id its op carries (`turnId`, `songId`, `to`, an
+  Undo's turn ids), are at most 64 characters, else `bad_request`. A refused `opId` that is too long is never echoed
+  back. An Undo's `id` is a signed token, bounded at the signer's 4096. A `play.seek` past the song's end lands on
+  its end; a song of no known length takes the position as sent. Each singer has a burst of 100 `cmd` frames, then
+  10 a second (`ws/room.ts`); past that, `reject rate_limited`. A `?role=` other than `phone`, `tv`, `admin` or
+  `worker` is refused at the upgrade with `400`; no `role` is still a phone (`socketRole`).
+- **A worker frame's text (#4664).** A `job:failed` `error` is cut to 2000 characters and a `job:reject` `reason`
+  to 500, not refused: a dropped `job:failed` would leave its job waiting out the lease. A `job:progress` `stage`
+  over 64 is refused (`validateWorkerMessage`).
 - **`hello`'s `start` (D-37).** A phone sends it when it shows the turn moment's Start, a TV when it shows the intro
   (T-03); a song waits in its intro for Start only when its singer's phone and the room's TV both say so
   (`contract/socket.ts`).

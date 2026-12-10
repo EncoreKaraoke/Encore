@@ -70,9 +70,14 @@ const is =
 	(v) =>
 		test(v) ? ok(v) : BAD;
 
-const id = is((v) => typeof v === 'string' && v.length > 0);
-const text = is((v) => typeof v === 'string');
-const idOrNull = is((v) => v === null || (typeof v === 'string' && v.length > 0));
+/** An id is a UUID, a ULID or a short prefixed one; anything longer is not one, and nothing should hold it (#4664). */
+const ID_MAX = 64;
+/** An Undo's `id` is a signed token, longer than an id: the signer's own bound (`signed-token.ts`). */
+const TOKEN_MAX = 4096;
+const isId = (v: unknown, max = ID_MAX) => typeof v === 'string' && v.length > 0 && v.length <= max;
+const id = is((v) => isId(v));
+const token = is((v) => isId(v, TOKEN_MAX));
+const idOrNull = is((v) => v === null || isId(v));
 const bool = is((v) => typeof v === 'boolean');
 const int = is((v) => Number.isInteger(v));
 const index = is((v) => Number.isInteger(v) && (v as number) >= 0);
@@ -108,12 +113,12 @@ const nested =
 const duetAsk: Parse = (v) => {
 	if (!isObject(v)) return BAD;
 	if (v.kind === 'open') return ok({ kind: 'open' });
-	if (v.kind === 'invite') return nested({ kind: { parse: text }, to: { parse: id } })(v);
+	if (v.kind === 'invite') return nested({ kind: { parse: oneOf(['invite']) }, to: { parse: id } })(v);
 	return BAD;
 };
 
 const undoToken = nested({
-	id: { parse: id },
+	id: { parse: token },
 	kind: { parse: oneOf(UNDO_KINDS) },
 	turnId: { parse: id },
 	before: { parse: nested({ prevId: { parse: idOrNull }, nextId: { parse: idOrNull } }) },

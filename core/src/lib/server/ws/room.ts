@@ -69,12 +69,17 @@ import { CHECKS_EVERY_MS } from '../checks/service';
 import { showsStartIn, type SocketData, type Ws } from './socket-data';
 import type { TvChannel } from './tv';
 import { servedBuild } from '../build-version';
+import { AddressBucket } from '../people/accounts';
 
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
 const MEMBERSHIP_SWEEP_MS = 20_000;
 // D-22's clock: a prompt's 1 min and a phase time land within this of their moment.
 const PHASE_TICK_MS = 10_000;
+// #4664: each singer's `cmd` frames, a burst of 100 and then 10 a second, past any hand and a reconnect's replay of
+// its offline ops; a flood hears `rate_limited`. Per singer, so one phone's flood costs no one else a tap.
+const CMD_BURST = 100;
+const CMD_REFILL_MS = 100;
 
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
@@ -84,6 +89,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token.
 	type Ack = { t: 'ack'; opId: string; rev: number; undo?: UndoToken };
 	const acks = new AckMemo<Ack>(() => app.now());
+	const cmdBucket = new AddressBucket(CMD_BURST, CMD_REFILL_MS);
 	/** Acks an applied op and remembers the answer for its replays. */
 	function ackOnce(ws: Ws, opId: string, undo?: UndoToken): void {
 		const a: Ack = { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) };
@@ -877,6 +883,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					send(ws, frame.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: frame.t0, at: app.now() });
 					break;
 				case 'cmd':
+					// A socket with no singer is refused `not_joined` by every op, so it needs no bucket of its own. A resend of an
+					// op already acked costs no token: its op answers it from the memo, so a reconnect's replay is free.
+					if (ws.data.singerId && !acks.get(frame.opId) && !cmdBucket.take(ws.data.singerId, app.now())) {
+						send(ws, { t: 'reject', opId: frame.opId, code: 'rate_limited' });
+						return true;
+					}
 					try {
 						if (frame.nightId !== undefined && frame.nightId !== app.nights.nightOf(app.activeRoomId, app.now()))
 							send(ws, { t: 'reject', opId: frame.opId, code: 'room_ended' });

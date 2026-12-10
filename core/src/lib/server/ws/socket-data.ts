@@ -13,6 +13,17 @@ import type { SnapshotPacer } from '../realtime/ring';
 export const socketSingerId = (role: string, cookieSinger: string | undefined): string | undefined =>
 	role === 'tv' ? undefined : cookieSinger;
 
+const SOCKET_ROLES = ['phone', 'tv', 'admin', 'worker'] as const;
+
+/** A `/ws` upgrade's `?role=`: none is a phone, as it always was; any other value is not a socket core serves, and is
+ *  refused at the upgrade rather than read as a phone (#4664). */
+export const socketRole = (raw: string | null): (typeof SOCKET_ROLES)[number] | null =>
+	raw === null
+		? 'phone'
+		: (SOCKET_ROLES as readonly string[]).includes(raw)
+			? (raw as (typeof SOCKET_ROLES)[number])
+			: null;
+
 /** D-37: a song waits in its intro only while one of its singers holds a phone that shows Start, and the room has a TV
  *  that shows the intro (T-03), so an old /tv room starts songs at once.
  *  shortcut: the TV half goes with the TV switch (#2154), when every TV is the new one. */

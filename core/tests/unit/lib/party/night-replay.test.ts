@@ -96,6 +96,54 @@ test('an Add queued offline on night n1 goes back tagged n1; refused room_ended,
 	expect([...kept.values()].some((v) => v.includes('t-late'))).toBe(false);
 });
 
+test('#4664: a replayed Add refused rate_limited stays queued with no toast, and the next pass sends it again', async () => {
+	const store = new PartyStore();
+	const socks: FakeSocket[] = [];
+	const kept = new Map<string, string>();
+	const storage = {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v)
+	};
+	let queue: InstanceType<typeof OpQueue> | null = null;
+	const client = new PartyClient({
+		role: 'phone',
+		store,
+		bindLifecycle: false,
+		connect: () => (socks.push(new FakeSocket()), socks.at(-1)!),
+		setTimeoutFn: () => 0,
+		clearTimeoutFn: () => {},
+		onFrame: (f) => void queue?.onFrame(f),
+		onSnapshot: () => void (store.connection === 'online' && queue?.replay()),
+		onOpen: () => void (store.connection === 'online' && queue?.resume()),
+		onDrop: () => queue?.dropped()
+	});
+	const failed: string[] = [];
+	queue = new OpQueue({ client, store, storage, sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} } });
+	client.open();
+	socks[0]!.open();
+	socks[0]!.frame({ t: 'snapshot', epoch: 'e1', rev: 5, room: snapOf('n1') } as ServerFrame);
+	await tick();
+	socks[0]!.drop();
+	expect(queue.run({ op: 'line.add', turnId: 't-flood', songId: 'm1' })).not.toBeNull();
+
+	client.reconnectNow();
+	socks[1]!.open();
+	await tick();
+	socks[1]!.frame({ t: 'snapshot', epoch: 'e1', rev: 5, room: snapOf('n1') } as ServerFrame);
+	await tick();
+	const cmds = () => socks[1]!.sent.filter((f) => f.t === 'cmd') as unknown as { opId: string }[];
+	expect(cmds()).toHaveLength(1);
+	// The flood guard turns this resend away: not the Add's own refusal, so nothing is said and nothing is lost.
+	socks[1]!.frame({ t: 'reject', opId: cmds()[0]!.opId, code: 'rate_limited' } as ServerFrame);
+	expect(failed).toEqual([]);
+	expect([...kept.values()].some((v) => v.includes('t-flood'))).toBe(true);
+	// The next pass sends it again, with the same opId.
+	socks[1]!.frame({ t: 'snapshot', epoch: 'e1', rev: 6, room: snapOf('n1') } as ServerFrame);
+	await tick();
+	expect(cmds()).toHaveLength(2);
+	expect(cmds()[1]!.opId).toBe(cmds()[0]!.opId);
+});
+
 test('an Add the last singer left queued on this phone never goes out as the next one’s (#4601)', async () => {
 	const kept = new Map<string, string>();
 	const storage = {

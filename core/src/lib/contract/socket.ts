@@ -71,6 +71,8 @@ export type ServerFrame =
 
 /** An epoch is a server-minted id; anything longer is not one. */
 const EPOCH_MAX = 64;
+/** A cmd's `opId` is a client-minted UUID and its `nightId` a server one; as `join.ts`'s, and the ops' ids (#4664). */
+const ID_MAX = 64;
 
 export type ParsedClientFrame =
 	| { ok: true; frame: ClientFrame }
@@ -102,12 +104,15 @@ export function parseClientFrame(v: unknown): ParsedClientFrame {
 		case 'resync':
 			return { ok: true, frame: { t: v.t } };
 		case 'cmd': {
-			if (typeof v.opId !== 'string' || v.opId.length === 0) return bad;
+			// #4664: an opId is a client-minted UUID, kept for 10 min by the op ledger; a longer one isn't one, and isn't
+			// echoed back.
+			if (typeof v.opId !== 'string' || v.opId.length === 0 || v.opId.length > ID_MAX) return bad;
 			const op = parseRoomOp(v.op);
-			if (!op || (v.nightId !== undefined && typeof v.nightId !== 'string')) return { ...bad, opId: v.opId };
+			const night = v.nightId === undefined || (typeof v.nightId === 'string' && v.nightId.length <= ID_MAX);
+			if (!op || !night) return { ...bad, opId: v.opId };
 			return {
 				ok: true,
-				frame: { t: 'cmd', opId: v.opId, op, ...(v.nightId !== undefined && { nightId: v.nightId }) }
+				frame: { t: 'cmd', opId: v.opId, op, ...(v.nightId !== undefined && { nightId: v.nightId as string }) }
 			};
 		}
 		default:

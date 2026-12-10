@@ -208,3 +208,23 @@ test('ENC-API-092 AC1: a signed-out socket asking for role=admin is refused at t
 	expect(planted.status).toBe(401);
 	await expect(open('admin')).rejects.toBeDefined();
 });
+
+test('#4664: an unknown role is refused at the upgrade with 400, not opened as a phone', async () => {
+	const res = await fetch(`${core.baseURL}/ws?role=probe`, {
+		headers: {
+			connection: 'Upgrade',
+			upgrade: 'websocket',
+			'sec-websocket-version': '13',
+			'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ=='
+		}
+	});
+	expect(res.status).toBe(400);
+	await expect(open('probe')).rejects.toBeDefined();
+	// No role is still a phone.
+	const none = new WebSocket(`${core.baseURL.replace(/^http/, 'ws')}/ws`);
+	await new Promise<void>((resolve, reject) => {
+		none.onopen = () => resolve();
+		none.onerror = () => reject(new Error('no-role socket refused'));
+	});
+	none.close();
+});

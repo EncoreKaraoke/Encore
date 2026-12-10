@@ -36,7 +36,8 @@ export function snapshotIn(raw: unknown): RoomSnapshot | undefined {
  *  phone's guess. `turns` are the queued ones in line order; the one on stage is `now`. */
 export function serverRoom(baseURL: string, timeoutMs = 5_000): Promise<RoomSnapshot> {
 	return new Promise((resolve, reject) => {
-		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
+		// A phone with no cookie: a spectator, which is all core ever made of the old `role=probe` (#4664 refuses it).
+		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
 		const timer = setTimeout(() => {
 			ws.close();
 			reject(new Error(`no snapshot from ${baseURL} within ${timeoutMs} ms`));

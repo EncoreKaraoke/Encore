@@ -396,6 +396,12 @@ export function attemptStagesJson(stages: unknown): string | undefined {
 /** DL-BLD-35: the longest worker id core accepts, and the largest `worker:hello` frame. */
 export const WORKER_ID_MAX = 64;
 export const HELLO_MAX_BYTES = 16 * 1024;
+/** #4664: a `job:failed` error and a `job:reject` reason (one line each from a real worker) are cut to these, not
+ *  refused: a dropped `job:failed` would leave its job waiting out the lease. A stage is a name, so a longer one is
+ *  refused. */
+export const WORKER_ERROR_MAX = 2000;
+export const WORKER_REASON_MAX = 500;
+const STAGE_MAX = 64;
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const optRef = (v: unknown) => v == null || typeof v === 'string';
@@ -414,6 +420,7 @@ function artifactsOk(a: unknown): boolean {
 	return c == null || (Array.isArray(c) && c.every((x) => isObj(x) && typeof x.ref === 'string'));
 }
 
+/** Why a worker frame is refused, or null. A frame it passes has its free-text fields cut to their bounds. */
 export function validateWorkerMessage(msg: unknown): string | null {
 	if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'malformed worker frame';
 	const m = msg as Record<string, unknown>;
@@ -463,10 +470,11 @@ export function validateWorkerMessage(msg: unknown): string | null {
 		case 'job:reject':
 			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
 			if (typeof m.reason !== 'string') return 'malformed reason';
+			m.reason = capText(m.reason, WORKER_REASON_MAX);
 			return null;
 		case 'job:progress':
 			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			if (typeof m.stage !== 'string') return 'malformed stage';
+			if (typeof m.stage !== 'string' || m.stage.length > STAGE_MAX) return 'malformed stage';
 			if (typeof m.pct !== 'number' || !Number.isFinite(m.pct)) return 'malformed pct';
 			return null;
 		case 'job:complete':
@@ -478,6 +486,7 @@ export function validateWorkerMessage(msg: unknown): string | null {
 			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
 			if (typeof m.error !== 'string') return 'malformed error';
 			if (typeof m.retryable !== 'boolean') return 'malformed retryable';
+			m.error = capText(m.error, WORKER_ERROR_MAX);
 			return null;
 		case 'job:state':
 			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';

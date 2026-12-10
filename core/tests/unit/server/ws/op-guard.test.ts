@@ -71,6 +71,34 @@ test("a phone's own line.remove of One more song's turn hands it to the next wai
 	expect(app.rooms.endAfter(app.activeRoomId)?.turnId).toBe('e-2');
 });
 
+test("#4664: a phone's flood of cmd frames hears rate_limited past its burst, and another phone's op still lands", () => {
+	const ana = phone('Ana', 1);
+	const bo = phone('Bo', 2);
+	for (let i = 0; i < 150; i++) room.envelope(ana.ws, remove(`flood-${i}`, 'gone'), room.depsFor(ana.ws));
+	const answers = ana.frames.filter((f) => f.opId?.startsWith('flood-'));
+	expect(answers).toHaveLength(150);
+	// The first 100 are each answered on their own merits; the bucket refills one per 100 ms, far slower than this loop.
+	expect(answers.slice(0, 100).some((f) => f.code === 'rate_limited')).toBe(false);
+	expect(answers.filter((f) => f.code === 'rate_limited').length).toBeGreaterThan(40);
+	room.envelope(bo.ws, remove('bo-1', 'gone'), room.depsFor(bo.ws));
+	expect(bo.frames.find((f) => f.opId === 'bo-1')?.code).not.toBe('rate_limited');
+});
+
+test('#4664: a resend of an op already acked is answered from the memo, past the burst, and takes no token', () => {
+	const { maya } = line();
+	app.rooms.setEndAfter(app.activeRoomId, null);
+	room.envelope(maya.ws, remove('kept-1', 'e-2'), room.depsFor(maya.ws));
+	const first = maya.frames.find((f) => f.opId === 'kept-1');
+	expect(first?.t).toBe('ack');
+	// Maya's burst spent on ops of her own.
+	for (let i = 0; i < 120; i++) room.envelope(maya.ws, remove(`spend-${i}`, 'gone'), room.depsFor(maya.ws));
+	expect(maya.frames.some((f) => f.opId?.startsWith('spend-') && f.code === 'rate_limited')).toBe(true);
+	// A reconnect's replay of the applied op still gets its first ack back, not rate_limited.
+	const before = maya.frames.length;
+	room.envelope(maya.ws, remove('kept-1', 'e-2'), room.depsFor(maya.ws));
+	expect(maya.frames.slice(before)).toEqual([first!]);
+});
+
 test('an op that throws part-way is rejected to its sender, and every screen is sent the room as it now is', () => {
 	const { maya, theo } = line();
 	app.rooms.setEndAfter(app.activeRoomId, null);
