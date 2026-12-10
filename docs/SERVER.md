@@ -230,7 +230,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   with such a TV, waits, paused at 0, in its intro (`playback.introUntil`,
   `now.state: 'intro'`); `play.resume` from either of them (anyone else needs `playback`) plays it, stamps `startedAt`
   and sends no notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
-  itself, so a phone asleep never stalls the room. That fallback is the conductor's default while the design rules on
+  itself, so a phone asleep never stalls the room. A duet with one singer here and the other not (G-24's "Partner not
+  ready") starts nothing by itself: the countdown's end looks again each second, and the partner's return runs it again
+  from the start (#5162). That fallback is the conductor's default while the design rules on
   it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
   change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
   guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
