@@ -71,7 +71,8 @@ test.describe('previewed', () => {
 		await expect(field(page)).toHaveValue('priya B');
 		await expect(field(page)).toBeFocused();
 		expect(await field(page).evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(7);
-		await expect(page.getByText('Added a letter')).toBeVisible();
+		// The toast itself: the live region repeats its text (#4704).
+		await expect(page.locator('[data-sonner-toast]', { hasText: 'Added a letter' })).toBeVisible();
 		await expect(page.getByText('Is that you, Priya?')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: CTA })).toBeEnabled();
 		await page.context().close();

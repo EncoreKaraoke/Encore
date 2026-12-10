@@ -4,9 +4,9 @@
   entry. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { t } from '$lib/copy';
 	import { device } from '$lib/client/device.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
@@ -27,12 +27,8 @@
 	});
 
 	// Back (AR-42): the entry before when it is the app's own, else You in its place.
-	let inApp = false;
-	afterNavigate((nav) => {
-		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== page.url.pathname) inApp = true;
-	});
 	function back(): void {
-		if (inApp) history.back();
+		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/you'), { replaceState: true });
 	}
 </script>

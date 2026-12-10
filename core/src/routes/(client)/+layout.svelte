@@ -31,6 +31,7 @@
 		useLandedUrl
 	} from '$lib/client/shell/history.svelte';
 	import { useBuildReload } from '$lib/client/shell/build-reload';
+	import { noteEntry } from '$lib/client/shell/back';
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -86,6 +87,8 @@
 		if (duetId) void duetSheet.load();
 		if (invited) void inviteSheet.load();
 	});
+	// Back's first in-app entry for this tab (#4917).
+	afterNavigate(noteEntry);
 	afterNavigate(({ type }) => {
 		if (type === 'enter' && page.route.id === '/(client)/duet/[mediaId]' && page.params.mediaId)
 			openDuetCold(page.params.mediaId, page.url.searchParams.get('invite'));

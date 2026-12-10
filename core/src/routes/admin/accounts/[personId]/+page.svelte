@@ -133,7 +133,8 @@
 		const was = acc;
 		if (was) acc = { ...was, admin: res.data.admin, phones: Math.max(0, was.phones - res.data.signedOutPhones) };
 		const said = on ? p.on(name) : was?.isMe ? p.stopped : p.off(name);
-		// Your own power off was confirmed, and putting power back needs the key: no Undo then (#4901).
+		// No Undo for your own power off (it was confirmed), nor for any power off from a login session: putting power
+		// back needs the key (#4901).
 		if (!undoable || (!on && (was?.isMe || data.via !== 'key'))) return void (undoable && toast.info(said));
 		toast.action(said, {
 			durationMs: UNDO_MS,
@@ -330,6 +331,7 @@
 					<SettingsRow
 						label={o.name}
 						helper={a.merge.nights(o.nightsKept)}
+						disabledReason={o.admin && data.via !== 'key' ? p.needsKey : undefined}
 						control={{
 							kind: 'radio',
 							checked: false,

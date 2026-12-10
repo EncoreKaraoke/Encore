@@ -64,7 +64,7 @@
 			password = '';
 			code = '';
 			resetting = false;
-			busy = false;
+			// `busy` is the request's own: a sheet reopened while one is out stays busy, so no second one goes (#4916).
 			plate = fixtureLoginPlate(page.url);
 		});
 	});
@@ -78,7 +78,16 @@
 			resetting ? '/api/account/reset' : '/api/account/login',
 			resetting ? { username: name.trim(), code: code.trim(), password } : { username: name.trim(), password }
 		);
-		if (res.ok) return onin(res.data?.person?.name ?? name.trim());
+		// Busy until the join that follows has answered; then free again, so a sheet reopened after a refused join (a
+		// 429, a full room) can send and close (#4956 review).
+		if (res.ok) {
+			try {
+				await onin(res.data?.person?.name ?? name.trim());
+			} finally {
+				busy = false;
+			}
+			return;
+		}
 		const outcome = loginOutcome(res, resetting);
 		busy = false;
 		plate = outcome === 'in' ? null : outcome;
@@ -93,7 +102,15 @@
 	}
 </script>
 
-<ResponsiveSheet open={open} title={resetting ? l.reset : l.title} size="auto" data-screen="G-04" onclose={onclose}>
+<!-- S-06: ×, Escape and the scrim do nothing while "Logging in…" (#4916). -->
+<ResponsiveSheet
+	open={open}
+	title={resetting ? l.reset : l.title}
+	size="auto"
+	data-screen="G-04"
+	busy={busy}
+	onclose={onclose}
+>
 	<form
 		id="login-form"
 		class="form"
@@ -184,6 +201,7 @@
 			loadingLabel={resetting ? l.resetCta : l.cta}
 			disabled={!!reason || busy}
 			disabledReason={reason}
+			reasonToast
 			offline={offline}><Check aria-hidden="true" />{resetting ? l.resetCta : l.cta}</Button
 		>
 	{/snippet}

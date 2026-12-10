@@ -18,6 +18,7 @@
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import JoinView from '$lib/client/join/JoinView.svelte';
 	import { withJoinNext } from '$lib/join-next';
+	import { noteEntry } from '$lib/client/shell/back';
 	import { FINDING_MS, SLOW_MS, retryDelay, type JoinLookup } from '$lib/client/join/name';
 
 	let { data } = $props();
@@ -80,14 +81,16 @@
 	let routed = $state(false);
 	let cold = $state(false);
 	afterNavigate((n) => {
+		noteEntry(n);
 		if (routed) return;
 		cold = n.type === 'enter';
 		routed = true;
 	});
 	const code = untrack(() => data.code);
+	// A push (§6, #4918 ruling): Back from G-02 returns here.
 	const toCode = () =>
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus a checked `?next=`
-		void goto(withJoinNext(resolve('/join'), page.url.searchParams.get('next')), { replaceState: true });
+		void goto(withJoinNext(resolve('/join'), page.url.searchParams.get('next')));
 </script>
 
 {#if view}
