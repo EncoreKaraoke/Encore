@@ -25,6 +25,7 @@ import { seenIds } from './needs-you-seen';
 import { secretMediaFor } from '../realtime/surprise';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
+import { retentionCapBytes } from '../media/retention';
 import { TV_EXTRA_DEFS, tvExtrasOf, withScreens } from '../tv-extras';
 
 /** Who this admin socket or request is, read at the door (D-03). */
@@ -260,6 +261,9 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 	const workers = listWorkers(app.savedWorkers, app.workers, busy, routedSettings(app));
 	const blocked = blockedTypes(app);
 	const checks = app.checks.list();
+	// Optional: test harnesses hand in a checks stub with only `list`.
+	const space = app.checks.space?.() ?? null;
+	const cap = retentionCapBytes();
 	const join = startupAddress();
 	const https = join?.startsWith('https:') ?? false;
 	const adminName = app.people.adminName();
@@ -319,20 +323,24 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 						{
 							checkId: c.id,
 							by: c.hiddenForRoom.by,
-							byName: app.singers.byId(c.hiddenForRoom.by.singerId)?.displayName ?? '',
+							// An admin with no phone in the room hides as `singerId: ''` (the hide route): the box admin's name (#4992).
+							byName:
+								app.singers.byId(c.hiddenForRoom.by.singerId)?.displayName ??
+								(c.hiddenForRoom.by.singerId === '' ? (adminName ?? "the box's admin") : ''),
 							role: host?.by.singerId === c.hiddenForRoom.by.singerId ? ('host' as const) : ('admin' as const),
 							at: c.hiddenForRoom.at
 						}
 					]
 				: []
 		),
-		// shortcut: the storage summary (A-23) is zero and empty until its source lands;
-		// `storage.low` follows the space check now, and failed-today's `newest` stays empty (no client reads it yet).
+		// The free space and songs it holds are the space check's (#4991), null until it is read; the cap is the env's.
+		// shortcut: used and disk-free need a scan of the library, so they stay 0 here: A-13 reads them from
+		// `GET /storage`, and nothing else shows them. Failed-today's `newest` stays empty (no client reads it yet).
 		storage: {
-			capGb: null,
+			capGb: cap === null ? null : Math.round(cap / 1e8) / 10,
 			usedGb: 0,
-			freeGb: 0,
-			songsRoom: 0,
+			freeGb: space ? Math.round(space.freeBytes / 1e8) / 10 : null,
+			songsRoom: space?.songs ?? 0,
 			diskFreeGb: 0,
 			stopGb: 0,
 			low: checks.some((c) => c.id === 'space' && c.state !== 'ready')

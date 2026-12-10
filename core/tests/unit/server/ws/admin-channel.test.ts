@@ -30,6 +30,7 @@ function harness() {
 	let now = T0;
 	let keyAlive = true;
 	let checks: Check[] = [];
+	let space: { freeBytes: number; songs: number } | null = null;
 	const db = migratedDb();
 	const app = {
 		db,
@@ -49,7 +50,7 @@ function harness() {
 			getGlobal: () => ({ maxPhones: 20 }),
 			getRoom: () => ({ presenceGraceMinutes: 10 })
 		},
-		checks: { list: () => checks },
+		checks: { list: () => checks, space: () => space },
 		rooms: { byId: () => ({ id: 'r1', code: 'ABCD', createdAt: T0 }), host: () => null },
 		singers: { byId: () => null, listPublic: () => [] },
 		presence: { online: () => [], stateOf: () => 'gone' },
@@ -86,6 +87,7 @@ function harness() {
 		},
 		ticking: () => tick !== null,
 		setChecks: (c: Check[]) => (checks = c),
+		setSpace: (sp: typeof space) => (space = sp),
 		revoke: () => (keyAlive = false)
 	};
 }
@@ -111,6 +113,8 @@ test('hello gets the whole AdminSnapshot; an up-to-date hello gets nothing; resy
 	expect(room.session.via).toBe('key');
 	expect(room.box.adminName).toBe('Sam');
 	expect(room.needsYou.map((i) => i.kind)).toContain('no-worker');
+	// #4991: no space read yet is no figure, not 0 GB.
+	expect(room.storage.freeGb).toBeNull();
 	hello(h, { epoch: h.channel.epoch, rev: 0 });
 	expect(h.frames).toHaveLength(1);
 	h.channel.message(h.ws, JSON.stringify({ t: 'resync' }));
@@ -458,4 +462,22 @@ test('cookieOf reads one cookie by name and nothing else', () => {
 	expect(cookieOf('a=1; encore_admin=tok=x; b=2', 'encore_admin')).toBe('tok=x');
 	expect(cookieOf('xencore_admin=1', 'encore_admin')).toBeUndefined();
 	expect(cookieOf(null, 'encore_admin')).toBeUndefined();
+});
+
+test("#4991: the snapshot's free space is the space check's", () => {
+	const h = harness();
+	h.setSpace({ freeBytes: 22.84e9, songs: 400 });
+	h.channel.open(h.ws, { key: KEY });
+	hello(h);
+	const room = (h.frames[0] as Extract<AdminFrame, { t: 'snapshot' }>).room;
+	expect(room.storage).toMatchObject({ freeGb: 22.8, songsRoom: 400 });
+});
+
+test('#4992: a hide by an admin with no phone in the room names the box admin', () => {
+	const h = harness();
+	h.setChecks([{ ...ask, id: 'space', hiddenForRoom: { by: { singerId: '' }, at: new Date(T0).toISOString() } }]);
+	h.channel.open(h.ws, { key: KEY });
+	hello(h);
+	const room = (h.frames[0] as Extract<AdminFrame, { t: 'snapshot' }>).room;
+	expect(room.hidden).toMatchObject([{ checkId: 'space', byName: 'Sam', role: 'admin' }]);
 });

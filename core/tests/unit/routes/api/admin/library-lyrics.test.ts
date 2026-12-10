@@ -230,9 +230,12 @@ describe('PUT …/lyrics and POST …/lyrics/undo (D-46)', () => {
 		expect(await none.json()).toMatchObject({ detail: { reason: 'unknown-candidate' } });
 	});
 
-	it('the nudge moves every word with no re-time, and its undo puts the old nudge back', async () => {
-		const { admin, song, synced } = await boot();
+	it('the nudge moves every word with no re-time, closes the reports, and its undo puts the old nudge back', async () => {
+		const { app, admin, song, synced } = await boot();
+		new LyricsReports(app.db).open('m1', { singerId: 's1', name: 'Ana' } as never, 'timing', null, T0);
 		const out = await data<LyricsSaveAnswer>(await put(admin, { offsetMs: -230 }));
+		// #4994: "Words come in early" is fixed by the nudge alone.
+		expect(new LyricsReports(app.db).listOpen()).toEqual([]);
 		expect(song.lyricsOffsetMs).toBe(-250);
 		expect(song.lyricsEditRev ?? 0).toBe(0);
 		expect(out).toMatchObject({ lineCount: 3, rev: 0 });

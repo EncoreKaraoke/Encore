@@ -73,7 +73,13 @@
 		const over = Object.values(hideOver).filter((x): x is Hidden => Boolean(x));
 		return [...kept, ...over];
 	});
-	const now = $derived(s.ready ? Date.now() : 0);
+	// "Last seen {ago}" and an ask's "{Ago}" move on each minute (#4992), not only when the box first arrives.
+	let tick = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => (tick = Date.now()), 60_000);
+		return () => clearInterval(id);
+	});
+	const now = $derived(s.ready ? Math.max(tick, Date.now()) : 0);
 	const rows = $derived(
 		needsRows({
 			needsYou: s.needsYou.map((i) => (i.id in seenOver ? { ...i, seen: seenOver[i.id] } : i)),
@@ -181,7 +187,7 @@
 	};
 
 	const hideable = (r: NeedsRow) => Boolean(r.checkId && s.room);
-	const freeGb = $derived(s.storage ? s.storage.freeGb.toFixed(1) : '');
+	const freeGb = $derived(s.storage?.freeGb != null ? s.storage.freeGb.toFixed(1) : '');
 	const hostLine = $derived(!s.room ? h.box.noRoom : s.room.host ? (s.room.hostName ?? h.box.noHost) : h.box.noHost);
 </script>
 

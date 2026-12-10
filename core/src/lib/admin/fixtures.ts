@@ -257,6 +257,7 @@ export function accessFixture(until: string | null): AccessFixture {
 export function storageFixture(box: AdminSnapshot['storage']): StorageInfo {
 	return {
 		...box,
+		freeGb: box.freeGb ?? 0,
 		parts: [
 			{ id: 'audio', gb: 52.2, keep: true },
 			{ id: 'derived', gb: 74.5, clearableGb: 4.1, keep: false },

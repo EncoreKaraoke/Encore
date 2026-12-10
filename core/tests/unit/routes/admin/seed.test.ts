@@ -48,14 +48,14 @@ function event(path: string, token: string | undefined, isDataRequest = false) {
 type Data = { admin: { signedIn: boolean; seed: { workers: unknown[]; session: unknown } | null } };
 const run = async (e: never) => (await load(e)) as unknown as Data;
 
-test('#4893: signed in, a page load carries the snapshot the channel would send; a client navigation none', async () => {
+test("#4893, #4992: signed in, a page load and a client navigation (sign-in's) carry the snapshot", async () => {
 	const token = app.hostKey.open(app.now());
 	const page = await run(event('/admin', token));
 	expect(page.admin.signedIn).toBe(true);
 	expect(page.admin.seed).not.toBeNull();
 	expect(page.admin.seed!.workers).toEqual([]);
 	expect(page.admin.seed!.session).toMatchObject({ via: 'key' });
-	expect((await run(event('/admin', token, true))).admin.seed).toBeNull();
+	expect((await run(event('/admin', token, true))).admin.seed).not.toBeNull();
 });
 
 test('#4893: signed out, a door carries no seed', async () => {

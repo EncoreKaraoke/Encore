@@ -8,14 +8,14 @@ import { adminSnapshot } from '$lib/server/admin/snapshot';
 import { errorLine } from '$lib/error-report';
 
 // Reading url.pathname makes SvelteKit rerun this on every admin navigation, so a session lost mid-use is caught there.
-export const load: LayoutServerLoad = ({ cookies, url, request, isDataRequest }) => {
+export const load: LayoutServerLoad = ({ cookies, url, request }) => {
 	const signedIn = isHost(cookies);
 	adminGate(signedIn, url);
-	return { admin: { signedIn, seed: signedIn && !isDataRequest ? seedOf(request) : null } };
+	return { admin: { signedIn, seed: signedIn ? seedOf(request) : null } };
 };
 
-/** 00-shell §1/§7: the AdminSnapshot the shell renders from before its socket's hello, on a page load only (a client
- *  navigation already has the store). Null when it can't be read: the page then waits for the socket, as before. */
+/** 00-shell §1/§7: the AdminSnapshot the shell renders from before its socket's hello. Sent on client navigations
+ *  too, as sign-in's is (#4992): `openAdmin` takes it only while the store is empty, so later ones go unused. Null when it can't be read: the page then waits for the socket, as before. */
 function seedOf(request: Request) {
 	try {
 		const app = getApp();

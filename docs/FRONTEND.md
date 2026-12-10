@@ -656,7 +656,9 @@ Less text (#3548): an item says only what its title doesn't (no line for No work
 Everything is ready), Hidden on phones shows only when something is hidden (R5-97), and a running job has no
 Running chip, as the section title already says so (R5-98). The making row's art takes `JobBrief.signColour`, the
 song's own colour (#3964). First run ends on its note, "TV, sound and a test song: Room settings › Ready for tonight,
-on any phone." The sub waits for the store (the server seed, see Admin store), so it never reads "0 workers" (#4893).
+on any phone." The sub waits for the store (the server seed, see Admin store), so it never reads "0 workers" (#4893); the seed comes on a client navigation too, so signing in lands on a ready
+home. The box's Room for songs is the snapshot's `freeGb`, "–" until the space check is read (#4991). The times
+in Needs you tick every 60 s, and a hide from an admin with no phone names the box's admin (#4992).
 
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
@@ -733,13 +735,13 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
   **Discard changes** puts the saved lyrics back. A refusal shows under the Save row (a `409 stale` is "Someone else
   changed these lyrics." with **Reload**, which reads theirs over the draft), which sticks to the bottom while
   a line field has focus; a re-time holds the draft while its job is in the admin queue. A save re-reads the detail,
-  so the reports it closed (D-29) leave with their banners.
+  so the reports it closed (D-29) leave with their banners; a Timing save alone closes them too (#4994).
 - **Make it again:** **Using** is a native select of the server's options (the profile, Best available, each online
   worker's own settings); Re-make the sound or the lyrics posts `…/remake`, and the toast says when it's held. With no
   worker online both rows say why they wait.
 - **This song:** Rename (the title under it; a sheet, 1–120 characters, Undo restores the old title), Keep (a switch),
   Song making log (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is
-  10 s).
+  10 s). A refused delete says why: a kept song, or one in tonight's line (#4994).
 - **Unknown song:** S-03 in the pane: "Not in the library", with no button of its own: the page's ‹ Library is the
   way back (DL-BLD-91, #3394). Also when the admin detail is a 404 (a song in its delete window, or hidden) though the catalog read still has it. Any other failed
   detail read says "This song didn't load." with Try again.
@@ -974,7 +976,8 @@ hairline between rows. An offline row is dimmed.
 
 - **The sub, the meter and the low banner:** they read the snapshot's `storage`, the same numbers the phones' "Room for
   new songs" check uses (`subText`, `meterPct`, `src/lib/admin/storage.ts`). With no cap the sub drops the cap and
-  there's no meter; a disk that fills before the cap says so. The low banner names who hid it from the phones.
+  there's no meter; a disk that fills before the cap says so. The snapshot's free space is the space check's, and
+  the list's `GET` fills in the rest; the low banner follows the live snapshot (#4991). The low banner names who hid it from the phones.
 - **What's using space:** `GET /api/admin/storage`'s parts, with four skeleton rows until it answers. A part to keep
   carries the Back up tag (data loss); the others have no tag, and Lyrics and song facts no helper (R5-110, one
   helper per row).
@@ -1095,7 +1098,8 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   blocked: `blockedTypes()` leaves out a worker the type is turned off for, as routing does.
 - **Rename** (a sheet, 1-24 characters), **Reset {n} to default** (each override's `DELETE`, Undo puts them back),
   and **Forget this worker** (offline only, a confirm, then A-07 with a 10 s Undo, D-46).
-- **Test this worker** is disabled offline, with no note of its own: the offline banner's line is its description. It links to `?test`, which
+- **Test this worker** is disabled offline, with no note of its own: the offline banner's line is its description. An
+  open sheet stays open when the worker drops, and reopening after a finished test starts fresh (#4993). It links to `?test`, which
   is **A-10's sheet** over this page (#2086, `src/lib/admin/parts/TestSheet.svelte`):
   - **The run:** Start POSTs `…/test`, then the steps are read back from `…/test/{testId}` each second until core
     runs none (shortcut: polled until the admin socket carries `admin.test`).
@@ -1118,7 +1122,8 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 - **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
   disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the
-  row back and says "{worker} couldn't load {model}".
+  row back and says "{worker} couldn't load {model}", with the worker's own error line when it sent one. A slider
+  step on a model the worker lacks isn't sent: it rolls back with "{model} isn't on this worker" (#4993).
 - **The slider:** its thumb's `aria-valuetext` reads the visible output ("Balanced · HT-Demucs FT", or "Custom · …").
 - **`ModelPicker`:** under 60em C13's select row, whose sheet has "Reset to the default" once overridden; from 60em
   a native select. Each width's control is `display: none` at the other, so only one is in the a11y tree.

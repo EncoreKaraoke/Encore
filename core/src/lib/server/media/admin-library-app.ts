@@ -78,8 +78,15 @@ function keepReplaced(mediaId: string, replaced: LyricsEditSnapshot): Promise<un
 }
 
 /** After a save or an undo changed the words: persist, keep what was replaced for the next undo, start the re-time,
- *  tell every screen, and close the song's open reports (A-12, D-29). */
-export async function settleLyrics(app: App, m: Media, words: LyricsEditResult | undefined, by: string): Promise<void> {
+ *  tell every screen, and close the song's open reports (A-12, D-29). `fixed`: a Timing nudge alone fixes it too
+ *  ("Words come in early", #4994). */
+export async function settleLyrics(
+	app: App,
+	m: Media,
+	words: LyricsEditResult | undefined,
+	by: string,
+	fixed = !!words
+): Promise<void> {
 	app.media.upsert(m);
 	if (words?.replaced) await keepReplaced(m.id, words.replaced);
 	if (words?.job) {
@@ -91,7 +98,7 @@ export async function settleLyrics(app: App, m: Media, words: LyricsEditResult |
 			pct: words.job.progressPct
 		});
 	}
-	if (words) app.lyricsReports.closeForMedia(m.id, 'fixed', by, app.now());
+	if (fixed) app.lyricsReports.closeForMedia(m.id, 'fixed', by, app.now());
 	// The TV reads lyricsRef and the nudge off its catalog, which a sync replaces.
 	app.syncRoom?.();
 }

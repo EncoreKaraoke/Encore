@@ -29,7 +29,7 @@
 		href,
 		...(badge && { tag: { variant: badge.level, label: badge.text } })
 	});
-	const free = $derived(s.storage ? s.storage.freeGb.toFixed(1) : null);
+	const free = $derived(s.storage?.freeGb != null ? s.storage.freeGb.toFixed(1) : null);
 </script>
 
 <!-- Level 2: the groups sit right under the page's "Settings" h1. -->

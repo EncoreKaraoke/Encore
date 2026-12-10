@@ -92,6 +92,20 @@
 		testing[workerId] = res.data.testId;
 	}
 
+	// A finished test, or a refusal, is spent once the sheet closes on it (#4993): the next open is Ready to start. A
+	// test still running keeps its steps, and one that ends while closed shows its result on the next open.
+	let wasOpen = false;
+	$effect(() => {
+		const now = open;
+		untrack(() => {
+			if (wasOpen && !now && !testing[workerId]) {
+				view = null;
+				cantStart = null;
+			}
+			wasOpen = now;
+		});
+	});
+
 	// One read chain per running test, started here (by Start, or a test this page finds running), and kept going while
 	// the sheet is closed: reopening shows its live state, and A-08's "Testing…" chip ends when the test does (#4860).
 	$effect(() => {

@@ -38,7 +38,9 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 					done.reason ? { reason: done.reason } : undefined
 				);
 
-	await settleLyrics(app, m, done.words, `admin:${adminVia(cookies)}`);
+	// The words, or only their timing, moved: either is the fix the song's reports asked for.
+	const fixed = !!done.words || done.inverse.offsetMs !== undefined;
+	await settleLyrics(app, m, done.words, `admin:${adminVia(cookies)}`, fixed);
 	const answer: LyricsSaveAnswer = {
 		undo: app.signer.sign(LYRICS_UNDO_USE, { mediaId: m.id, ...done.inverse }, LYRICS_UNDO_MS),
 		lineCount: await lineCountOf(m, read),
