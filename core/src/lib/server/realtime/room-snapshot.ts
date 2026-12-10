@@ -315,6 +315,8 @@ function nowOf(
 		state: playback.introUntil ? 'intro' : playback.isPlaying ? 'playing' : 'paused',
 		startedAt: playback.startedAt ? iso(playback.startedAt) : null,
 		...(playback.introUntil && { introUntil: iso(playback.introUntil) }),
+		// D-11: held for a failure's notice reads `paused` but is no pause, so the TV shows the notice (#5231).
+		...(playback.heldUntilMs && { heldUntil: iso(playback.heldUntilMs) }),
 		positionSec: playback.positionSec,
 		positionAt: iso(facts.positionAt ?? facts.now),
 		...(facts.headRev !== undefined && { headRev: facts.headRev }),

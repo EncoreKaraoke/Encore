@@ -39,7 +39,7 @@
 	import NoticeBand, { bandText } from './notices/NoticeBand.svelte';
 	import { noticeText } from './notices/NoticeSentence.svelte';
 	import { screenSays, shownNotice, statusLine } from './notices/said.svelte';
-	import { bandAt, holdFailed, type FailHold } from './notices/queue';
+	import { bandAt, holdFailed, pausedOnStage, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
 	import { flourish, sampleFrames } from './frame';
@@ -217,8 +217,9 @@
 					screen,
 					now: clock,
 					notices: views.notices,
-					paused: tv.now?.state === 'paused',
-					pausedBy: tv.now?.state === 'paused' ? views.person(tv.now.pausedBy?.singerId) : null,
+					// A failure's notice hold reads `paused` but is no pause: its Couldn't play shows (#5231).
+					paused: pausedOnStage(tv.now),
+					pausedBy: pausedOnStage(tv.now) ? views.person(tv.now?.pausedBy?.singerId) : null,
 					back,
 					failed: failHold.window
 				})

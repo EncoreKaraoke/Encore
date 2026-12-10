@@ -100,6 +100,11 @@ export interface Now {
 	startedAt: string | null;
 	/** In its intro (D-37): when the server starts the song by itself, on its clock. G-24's count reads it (#5139). */
 	introUntil?: string;
+	/** Held for a failure's notice (D-11): the song after a failed one waits, at 0, behind T-06's Couldn't play, until
+	 *  the TV's `resume` or, at the latest, this time on the server's clock. `state` reads `paused` meanwhile, but it is
+	 *  no pause: nobody sent it, and T-06 shows the notice, not Paused (#5231). A person's play, pause, skip or restart
+	 *  ends the hold. */
+	heldUntil?: string;
 	positionSec: number;
 	/** Server time anchor for `positionSec`. */
 	positionAt: string;

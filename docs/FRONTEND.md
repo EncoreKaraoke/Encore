@@ -3710,7 +3710,9 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
   no notice; each new notice clears it and says its sentence on the next frame, as the band's line does (`statusLine`).
 - **Leaving:** `RoomNotice` (a row) and `TopBand` each hold the TV's one clock to the next `expiresAt`, so a notice
   leaves on time with no frame from the server, and the hold stops while the page is hidden.
-- **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
+- **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends. The song held behind a
+  failure's notice reads `paused` too but is no pause (`now.heldUntil`, SERVER.md "A hold is not a pause on the
+  wire", #5231), so its Couldn't play shows. Otherwise the newest live
   timed band wins, and Couldn't play > Skipped > Connected again breaks a tie. None shows on T-07, T-08,
   T-13 to T-16, and Couldn't play waits while T-05 is up (R4C-12). One that lands then is held (`holdFailed`) and
   gets its whole 5 s from when T-05 goes, once per notice (#2795). Only one is held: a second couldn't-play during
@@ -3738,8 +3740,9 @@ Which band shows is `bandAt` (above).
   scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149),
   then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
   any change to or from T-07 (which flickers itself), swap at once.
-- **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (while `now.state` is `paused`, naming
-  `now.pausedBy` when known, else "Paused" whole, #4949), Couldn't play (`fail.tv`, plain first names in a `<bdi>`,
+- **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (while `now.state` is `paused` and the song
+  isn't held for a failure's notice, `pausedOnStage`; naming `now.pausedBy` when known, else "Paused" whole, #4949),
+  Couldn't play (`fail.tv`, plain first names in a `<bdi>`,
   capped as a chip's, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
   2 s). Last call has no band: T-03's last-song plate says it on the same intro (#4830).
 - **Lifetimes:** one `tvClock` deadline at the next band's end (the server's `expiresAt`, or a local window's), so a
