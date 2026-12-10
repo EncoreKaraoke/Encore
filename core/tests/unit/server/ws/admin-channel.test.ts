@@ -53,6 +53,7 @@ function harness() {
 		rooms: { byId: () => ({ id: 'r1', code: 'ABCD', createdAt: T0 }), host: () => null },
 		singers: { byId: () => null, listPublic: () => [] },
 		presence: { online: () => [], stateOf: () => 'gone' },
+		nights: { closedAt: () => null },
 		state: { entries: [] },
 		mediaById: new Map()
 	} as unknown as EncoreApp;

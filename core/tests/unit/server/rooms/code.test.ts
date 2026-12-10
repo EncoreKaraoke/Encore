@@ -41,6 +41,7 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		presence: new PresenceTracker(),
+		nights: { closedAt: () => null },
 		settings: new SettingsRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
 		state: { entries: [] as unknown[] },
