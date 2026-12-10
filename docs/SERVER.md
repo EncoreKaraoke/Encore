@@ -1073,6 +1073,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   distinguishable from a generic refusal; `409` is a
   conflict the caller can resolve (a taken name, a song that is not processable); `404` is an unknown media
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
+  `/api/process` answers every refusal on the `ApiError` envelope with `detail.reason`: `429 rate_limited`
+  (`over-limit`), `409 cant_make` (`not-processable`), `409 stale` (`playing`, or `not-started`), `404 not_found`.
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/admin/session` is how the host's is. `GET /api/search` asks the online sources and writes
   their hits to the catalog, so it needs a joined singer, an admin, or (a fixture build run with `ENCORE_FIXTURES=1` only) a caller on this
@@ -1099,7 +1101,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   [Playlists](#playlists)). No route fetches a URL the caller names: the old cover proxy, `/api/thumb`, had no
   caller left and went (#3838). Two route walks pin this from the route files themselves: `tests/unit/routes/admin/route-walk.test.ts`
   for `/api/admin/*`, and `tests/unit/routes/api/route-walk.test.ts` for the rest, where every method either answers a
-  caller with no session `401 not_joined` before it does any work or is listed as open or as a named exception.
+  caller with no session `401 not_joined` before it does any work or is listed as open or as a named exception. The
+  same walk, as a plain joined guest, holds that no gated route answers it `401`, and that the routes needing more
+  than a session refuse it `403 forbidden` before any work.
 - **`plays` carries no singer column, structurally.** That is what makes the public stats endpoints
   aggregate-only by construction rather than by a filter, so no per-singer figure can be served from them
   even by mistake.

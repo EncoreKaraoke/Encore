@@ -12,7 +12,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { SingerRepository } from '$lib/server/singers/repository';
+import { SESSION_COOKIE, SingerRepository } from '$lib/server/singers/repository';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -45,30 +45,51 @@ const OTHER: Record<string, { status: number; body?: unknown }> = {
 	'GET /api/audit/[mediaId]': { status: 401, body: { message: 'not joined' } }
 };
 
+/** Needs more than a session: a joined guest who is neither the room's host nor a kept person (no device cookie)
+ *  is refused `403 forbidden` before any work. The kept-only exits (D-34) and the room host's own controls (D-02). */
+const STANDING = new Set([
+	'DELETE /api/me/keep',
+	'DELETE /api/me/session',
+	'DELETE /api/me/sessions/others',
+	'DELETE /api/me/history',
+	'PUT /api/me/password',
+	'DELETE /api/room/host',
+	'PUT /api/room/host/locks'
+]);
+
 /** A route param that is checked before the gate gets a value it accepts, so the walk reaches the gate. */
 const PARAMS: Record<string, string> = { answer: 'switch' };
 
 const NOT_JOINED = { ok: false, code: 'not_joined', retryable: false };
 
-/** Any member the gate does not read throws, so a route that does work before its gate fails here by name. */
-function installApp() {
+/**
+ * Any member the gate does not read throws, so a route that does work before its gate fails here by name. With
+ * `joined`, a fresh guest is seated in the active room and its session token returned; a fresh app per call, so
+ * one route's real work (a rename, a keep) never leaks into the next.
+ */
+function installApp(joined = false): string | undefined {
 	const db = migratedDb();
-	const room = new RoomRepository(db).ensureActive(NOW);
-	// What a gate reads: the session, the admin session some reads also take, and the kept person.
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(NOW);
+	const singers = new SingerRepository(db);
+	// What a gate reads: the session, the admin session some reads also take, and the kept person. A joined
+	// guest's gate also reads the room (is this the host?) and whether its night has closed.
 	const base: Record<PropertyKey, unknown> = {
-		singers: new SingerRepository(db),
+		singers,
 		hostKey: new HostKey(db, 'ADMIN-KEY-EXAMPLE-PLACEHOLDER'),
 		people: new PeopleRepository(db),
 		activeRoomId: room.id,
-		now: () => NOW
+		now: () => NOW,
+		...(joined && { rooms, nights: { closedAt: () => null } })
 	};
 	const app = new Proxy(base, {
 		get(target, key) {
 			if (key in target || typeof key === 'symbol' || key === 'then') return target[key];
-			throw new Error(`the route read app.${String(key)} before refusing a caller with no session`);
+			throw new Error(`the route read app.${String(key)} before refusing`);
 		}
 	});
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return joined ? singers.create('Theo', 1, NOW, room.id).sessionToken : undefined;
 }
 
 afterEach(() => void delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY]);
@@ -96,7 +117,7 @@ function routes(): { id: string; file: string; methods: Method[] }[] {
 	});
 }
 
-function eventFor(id: string, method: Method) {
+function eventFor(id: string, method: Method, session?: string) {
 	const url = new URL(id.replace(/\[\.{0,3}(\w+)\]/g, 'x'), ORIGIN);
 	const write = method !== 'GET' && method !== 'HEAD';
 	const headers: Record<string, string> = {
@@ -108,7 +129,12 @@ function eventFor(id: string, method: Method) {
 		url,
 		route: { id },
 		params: new Proxy({}, { get: (_, name) => PARAMS[String(name)] ?? 'x' }),
-		cookies: { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} },
+		cookies: {
+			get: (name: string) => (name === SESSION_COOKIE ? session : undefined),
+			getAll: () => [],
+			set: () => {},
+			delete: () => {}
+		},
 		getClientAddress: () => '192.168.1.50',
 		setHeaders: () => {},
 		locals: {}
@@ -118,7 +144,7 @@ function eventFor(id: string, method: Method) {
 test('every route and method outside /api/admin is declared, and every declaration is a real route', () => {
 	const found = routes().flatMap(({ id, methods }) => methods.map((m) => `${m} ${id}`));
 	expect(found.length).toBeGreaterThan(70);
-	for (const key of [...OPEN, ...Object.keys(OTHER)]) expect(found, key).toContain(key);
+	for (const key of [...OPEN, ...Object.keys(OTHER), ...STANDING]) expect(found, key).toContain(key);
 	expect(found.filter((k) => OPEN.has(k))).toHaveLength(OPEN.size);
 });
 
@@ -150,4 +176,36 @@ test('XR-API-12: with no session, every gated route outside /api/admin refuses b
 	expect(wrong).toEqual([]);
 	// Non-vacuous: the walk reached the gated surface, not a handful of files.
 	expect(gated).toBeGreaterThan(70);
+});
+
+test('XR-API-03: a joined guest gets past every sign-in check, and is refused 403 only where it needs more', async () => {
+	const FORBIDDEN = { ok: false, code: 'forbidden', retryable: false };
+	let passed = 0;
+	const wrong: string[] = [];
+	for (const { id, file, methods } of routes()) {
+		const mod = (await import(file)) as Record<string, (e: never) => Promise<Response>>;
+		for (const method of methods) {
+			const where = `${method} ${id}`;
+			if (OPEN.has(where)) continue;
+			const token = installApp(true);
+			let status: number | null = null;
+			let body: unknown = null;
+			try {
+				const res = await mod[method](eventFor(id, method, token) as never);
+				status = res.status;
+				body = await res.json().catch(() => null);
+			} catch (e) {
+				// Past the gate, a route does real work against an app with no such member: that is the pass.
+				if (isHttpError(e)) [status, body] = [e.status, e.body];
+			}
+			if (STANDING.has(where)) {
+				if (status !== 403 || JSON.stringify(body) !== JSON.stringify(FORBIDDEN))
+					wrong.push(`${where}: ${status} ${JSON.stringify(body)}, not 403 forbidden`);
+			} else if (status === 401) wrong.push(`${where}: a joined guest got 401 ${JSON.stringify(body)}`);
+			else passed += 1;
+		}
+	}
+	expect(wrong).toEqual([]);
+	// Non-vacuous: the gated surface less the STANDING routes, each of which answered its 403.
+	expect(passed).toBeGreaterThan(60);
 });

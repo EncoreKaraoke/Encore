@@ -77,7 +77,7 @@ async function requestProcess(
 	mediaId: string
 ): Promise<{
 	status: number;
-	body: { job?: { id: string }; alreadyReady?: boolean; reason?: string; error?: string };
+	body: { job?: { id: string }; alreadyReady?: boolean; ok?: false; code?: string; detail?: { reason?: string } };
 }> {
 	return page.evaluate(async (id) => {
 		const r = await fetch('/api/process', {
@@ -530,13 +530,14 @@ test('the fourth concurrent process for one singer is refused with 429 and a hum
 				`src/routes/api/process/+server.ts's 429 branch and src/lib/server/jobs/process.ts ` +
 				`maxProcessesPerSinger + countInFlightProcesses.`
 		).toBe(429);
-		// The phone renders `error` VERBATIM and branches on `reason`, so a 429 without both falls through to
-		// generic handling and the singer is told nothing useful.
-		expect(fourth.body?.reason, `the 429 body must name reason:"over-limit". ${detail}`).toBe('over-limit');
-		expect(
-			typeof fourth.body?.error === 'string' && fourth.body.error.length > 0,
-			`the 429 body must carry a human error string a phone can render verbatim. ${detail}`
-		).toBe(true);
+		// The phone branches on the code (`rate_limited` is remake.ts's "wait for one" toast) and `detail.reason`,
+		// so a 429 off the envelope falls through to generic handling and the singer is told nothing useful.
+		expect(fourth.body, `the 429 must be rate_limited naming reason:"over-limit". ${detail}`).toEqual({
+			ok: false,
+			code: 'rate_limited',
+			retryable: false,
+			detail: { reason: 'over-limit' }
+		});
 	} finally {
 		await worker.stop();
 	}
