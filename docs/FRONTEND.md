@@ -64,8 +64,8 @@ A component reads `var(--enc-…)`, or a utility `theme.css` mints from one, and
 check does), and `docs/UI-DESIGN.md` holds the rules on the shared `ui/` primitives. The old layer's rules went
 with its tokens: contrast, the space and type ladders and the label register are retired as `app.css` rules
 (UI-DESIGN.md §1–3 and §5), and the design system's measured pairs and `tests/unit/design/tokens.test.ts` (DS-16,
-DS-17) hold the new scale. One gap is known: no border token reaches SC 1.4.11's 3:1 on any surface, so a field
-whose edge is its only cue falls short (#3596).
+DS-17) hold the new scale. A field whose edge is its only cue takes `--enc-color-border-control`, the border
+token that reaches SC 1.4.11's 3:1 (#3596).
 
 Three rules carry over:
 
@@ -221,16 +221,9 @@ So the rule has a second half. **Anchor an effect on SCALARS, inside the effect.
 `positionSec` and `isPlaying` as scalars beside the object and anchor on those; writing an equal primitive notifies
 nothing, so an identical rebroadcast is silent while a real change still re-arms the ticker.
 
-**An extrapolated position is capped where it is DRAWN, not where it is computed.** `drawPosition` in
-`src/lib/playhead.ts` has no duration term, so once nothing re-anchors, an elapsed readout runs on past the end
-of the song while `formatRemaining` clamps its remainder at zero — one readout, two halves, disagreeing.
-The old `/queue` clock took `Math.min(displayPos, nowDurationSec)` at its own call site rather than capping the
-shared helper, because that helper also fed the old TV's lyrics reel. An unknown length is
-0, so the cap applies only when there is a length to cap to. NOTE FOR WHOEVER OWNS THOSE TWO SURFACES: they
-carry the same unbounded term and want the same one-line clamp. What none of this fixes is the product gap
-underneath it — the app has no concept of "the display is not reporting" (there is no `tvConnected`, and no
-presence for `role=tv`), so `is_playing` stays asserted forever after a television vanishes. A clock that stops
-at the end of the song is an honest-shaped lie, not the truth.
+**An extrapolated position stops at the song's end.** `playheadSec` in `src/lib/playhead.ts` caps the position
+at `durationSec`, so once nothing re-anchors, an elapsed readout stops at the end of the song rather than running
+on while `formatRemaining` clamps its remainder at zero. An unknown length is 0, and then nothing caps it.
 
 ### Re-triggering an animation with `{#key}`
 
@@ -402,7 +395,7 @@ keyboard user does not tab through a month of columns (#1651).
 
 `src/lib/components/ui/input/input.svelte` and its sibling select share the `.encore-field` look and three hard
 floors: a `min-height` from the size tokens (`--enc-size-tap-min`), a 16px font-size on every variant, and a
-`--enc-color-border-strong` border for the boundary that identifies the control (short of 3:1, #3596).
+`--enc-color-border-control` border for the boundary that identifies the control (3:1, #3596).
 Two composed fields carry that boundary without the class:
 the deleted `FindField`'s `.findbox`, where the WRAPPER was the boundary because the inner input is
 `border: 0`, and the deleted `CodeEntry`'s `.segment`, which had to override the `.card` it also
@@ -786,7 +779,7 @@ line (less text), no phase (the admin snapshot has none), and the note names no 
   `login`) shows that instead, with a link to You to log the phone out, since there is no admin session to end. With
   a login, **Use my login** (`PUT /api/admin/session/login`) asks with the power grants before on (`confirmOn`, a
   new SettingsRow toggle option beside `confirmOff`) and before off, and offers Undo. Turning it on needs the key.
-- **Every admin phone.** The open count (`GET /api/admin/sessions/count`, a skeleton until it lands) and **Sign out
+- **Every admin phone and laptop.** The open count (`GET /api/admin/sessions/count`, a skeleton until it lands) and **Sign out
   everywhere**, which asks with that count and this device's name, then sends you to A-04 too.
 - **The key.** `AdminLinkRow` (`src/lib/admin/parts/`) shows the link masked from the page load. **Show** and
   **Copy** ask `GET /api/admin/link` (admin only, `no-store`) each time; the full link lives only in the row's own
@@ -898,7 +891,7 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **`NeedsYouRow`** is C12's row with the admin's states: the chip says "Ready", "Check", "Not ready" or "New".
 - **`WorkerRow`** (A-07) is one link per worker: `DeviceBadge` (GPU or CPU, hidden from screen readers), name and
   id, status (Working, Idle, "Offline · last seen {ago}", Model missing, or Has a problem), the Now line, a chip per
-  job (off, or "· when it's back" while offline), and the "{n} set for this worker" badge. The machine facts are the
+  job (off, or "· when it's back" while offline), and the "{n} changed from default" badge (or "Needs an update" for an outdated worker). The machine facts are the
   worker page's Machine card (R5-99). The badge and chevron sit centred at the row's end, and wrap to their own line
   when the text needs the width (the phone). `compact` (the drawer's) drops the Now line and the job chips.
 - **`ErrorLine`** is a worker's error in mono, clamped to two lines; "Show the whole error" shows only when the clamp
@@ -940,7 +933,7 @@ hairline between rows. An offline row is dimmed.
 
 - **The job cards:** A-08's rows without the worker-only ones (no On/Off, no steppers, no Device). The Stem card adds
   **Make a better copy later** (`stems.autoUpgrade`). The model rows are A-08's `ModelPicker`.
-- **Usage words:** each line's last line, in the info colour, "{k} of {n} · {c} changed", " workers use this" read
+- **Usage words:** each line's last line, in the info colour, "{k} of {n} · {c} set their own", " workers use this" read
   only by screen readers, and only when the workers differ (R5-105, `usageDiffers` and `usageParts`,
   `src/lib/admin/profile.ts`). The server counts them, and the page re-reads them when a worker's `differs` changes
   (AR-12). On a fixture box they are counted from the fixture's workers (`profileUsageFixture`), as A-15's sources are.
@@ -1083,7 +1076,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - Download: the audio source and Downloads at once.
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
   - Lyrics: Lyric timing, and the aligner and Whisper pickers.
-  - A row the worker sets for itself says "Set for this worker · Reset" as its last line, under the helper with no
+  - A row the worker sets for itself says "Changed from default · Reset" as its last line, under the helper with no
     divider (the prototype's `.setr .tx`); the normal case has no line (R5-103). A pick equal to the main settings'
     still reads so: it is the worker's own until Reset (#3703). Reset is one `DELETE`, and its Undo puts the
     override back.
@@ -1107,7 +1100,8 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
     worker. Pick one it has." and no badge (less text).
 - **Changed from default · Reset** sits under a picker's helper from 60em, and under the row on a phone
   (`ModelPicker`'s `children`).
-- **Machine:** Device, GPU memory, CPU, Memory, Worker version and Runs in. Runs in is Docker or Directly: the worker
+- **Machine:** Device, GPU memory, CPU, Memory, Worker version, Core version and Runs in. Runs in is Docker, Podman
+  or Directly: the worker
   checks for Docker's or Podman's marker file and sends `host.container` in its hello, and core keeps it with the
   saved hello. An older worker sends none, so the row says "none".
 - **The head's sub:** the platform string alone. The prototype leads with the OS hostname, which is never sent or
@@ -1145,7 +1139,7 @@ reads `GET /api/admin/banned-songs` again after each of its own writes.
   by default, one `PUT …/builtin { allowed }`. On, its line says "Anyone can queue it." and phones search
   and add it with no popup; a Ban on it in the sheet turns the switch back off. The admin's bans follow,
   newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, "Nothing
-  banned. Brave." while the admin has none.
+  else banned. Brave." while the admin has none.
 - **Add a song:** a sheet over the library search (D-36, `part=library`). An admin session that isn't a guest in the
   room may search the library this way (SERVER.md, Song search). Each result ends in **Ban**, **Banned** or the locked
   **Built in** (`banEnd`, `src/lib/admin/banned.ts`). Ban is one `POST { mediaId }`, with Undo.
@@ -1387,8 +1381,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   by a short rise above the pill, never across it.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
-  G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17; the side
-  panel is phase 5 (wide, the pill is the strip: [The wide shell](#the-wide-shell-c1)).
+  G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17. The wide side
+  panel is `drawer/SidePanel.svelte` (the pill is the strip: [The wide shell](#the-wide-shell-c1)).
 
 ### The wide shell (C1)
 
@@ -1897,9 +1891,9 @@ screen but `/join`, `/ended` and `/removed`; the socket's `event phase.prompt` b
 rebuilds it from `me.phasePrompt` (AR-04). No route and no history entry. Only in Auto: a phase picked by hand and held
 for the song's end is `pending` too, for its picker, and is not this prompt.
 
-- **Not yet** posts `/api/room/phase/pending/not-yet`: "Staying put for 20 min". A `locked` refusal opens C-24 for
+- **Not yet** posts `/api/room/phase/pending/not-yet`: "Staying put". A `locked` refusal opens C-24 for
   `phases`; offline it sends nothing and says so, and the server switches on time.
-- **The switch** (`room.patch {phase}` to the asked phase, still Auto) gives the asked phone "It's late night now." with
+- **The switch** (`room.patch {phase}` to the asked phase, still Auto) gives the asked phone "It's late night now" with
   Undo, a `phase` Undo that `PUT`s the phase it left and then Auto again, as C-07's Undo does. Everyone else only sees
   the colours change (AR-40).
 - **Settled elsewhere** (another phone of yours, a new host, a phase picked on C-07): the prompt closes once the room's
@@ -1941,7 +1935,7 @@ over it, on the load's own entry (AR-32).
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".
-- shortcut: no song sheet (G-10) or crate menu (H-10); See all and the
+- shortcut: See all and the
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the wide
   layout is phase 5.
 - **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
@@ -1949,8 +1943,7 @@ over it, on the load's own entry (AR-32).
 
 ### Search (G-06)
 
-`src/lib/client/search/Search.svelte` at `/search` (ENC-DISC-106), behind the preview gate like the rest of
-`(client)`. The queries are `query.svelte.ts` (`SearchRun`), unit-tested on their own.
+`src/lib/client/search/Search.svelte` at `/search` (ENC-DISC-106). The queries are `query.svelte.ts` (`SearchRun`), unit-tested on their own.
 
 - **One endpoint, two parts (D-36).** Each settled query (the field's 150 ms) asks for the library part and, from 3
   characters, the online part. The library rows never wait for the online part. A newer query aborts the older one.
@@ -1971,13 +1964,13 @@ over it, on the load's own entry (AR-32).
   the same states, so it asks about the row drawn on top.
 - **At 320 × 130 %** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
   "Or try a crate" dots end the link before them, so a wrapped line never starts with "·".
-- shortcut: no song sheet (G-10) or banned-song popup (D-49); the crate chips link to G-08's route; the
+- shortcut: the crate chips link to G-08's route; the
   fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
 
 ### See all (G-07)
 
-`src/lib/client/discover/SeeAll.svelte` at `/browse/[shelf]` (`room`, `tonight`, `last`, `ready`), behind the same
-preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
+`src/lib/client/discover/SeeAll.svelte` at `/browse/[shelf]` (`room`, `tonight`, `last`, `ready`)
+(ENC-DISC-107). The pure parts are `see-all.ts`.
 
 - **The load** awaits the layout's gate, maps the slug to its shelf (anything else is S-03), drops an `f` other than
   `ready` with a redirect before any request (AT-14), and streams the first page (D-10) under S-04's `Loading`.
@@ -2009,11 +2002,11 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
 - **The rest is G-07's:** the top row, the chips (counted over the crate, replacing the URL entry), the rows and their
   tags (`see-all.ts`), the live row state and Back. The page asks again when it is shown after a minute away (crate
   edits aren't pushed). Add is G-05's.
-- shortcut: a row's body opens G-10 once it exists; the tablet and wide layouts are phase 5.
+- A row's body opens G-10. shortcut: the tablet and wide layouts are phase 5.
 
 ### All crates (G-09)
 
-`src/lib/client/discover/AllCrates.svelte` at `/crates`, behind the same preview guard (ENC-DISC-109), reached from
+`src/lib/client/discover/AllCrates.svelte` at `/crates` (ENC-DISC-109), reached from
 See all on Discover's crate group. The pure parts are `all-crates.ts`.
 
 - **The load** awaits the layout's gate and streams `GET /api/room/crates` (guests: visible with 3+ ready) under
@@ -2030,7 +2023,7 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
 One crate at a time leads every phone's Discover and feeds the TV. `featureCrate` (`src/lib/client/crate/feature.ts`)
 sets `room.featuredCrateId` at once (AR-22), `PUT`s `/api/room/featured-crate`, and rolls back on a refusal: `locked`
 opens C-24 for `crates`, `not_found` says "That crate is gone.", `bad_request` "Needs 3 ready songs", the rest
-Couldn't save. Its toast ("Featured Belters. On every phone now, and on the TV." or "Stopped featuring.") has the TV's
+Couldn't save. Its toast ("Featured Belters" or "Stopped featuring.") has the TV's
 line (`notice.crate`) and an Undo that puts the crate before back.
 
 - **The sheet** (`FeatureCrateSheet`, from C-01's Tonight's moments › Feature a crate, a shallow entry on `/room`,
@@ -2090,7 +2083,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
   note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
   kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
-- shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the preview counts no intro card (the phone has no intro length); the wide dialog
+- shortcut: G-25's turn swap comes with its screen; the preview counts no intro card (the phone has no intro length); the wide dialog
   polish is phase 5.
 
 ### Sing together (G-28)
@@ -2346,7 +2339,7 @@ and the countdown and answers are `become-host.ts`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
   64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
-- shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep for next time goes to `/you` until G-31's
+- New playlist opens G-14's sheet. shortcut: Keep for next time goes to `/you` until G-31's
   `/you/account`.
 
 ### Playlist (G-13)
@@ -2833,7 +2826,7 @@ While the box is starting, both layouts (`(client)` and `(moment)`) render `src/
 in the page's place, at the requested URL. There's no Now bar or drawer, and no history entry.
 
 - **The layout loads** answer `{ starting: true }` before AR-31's guard reads the room (`roomStarting`,
-  `server/fixture-fault.ts`); the preview gate still comes first.
+  `server/fixture-fault.ts`).
 - **Page loads** run beside the layout's, so each one that reads an API stops at
   `if ((await parent()).starting) return whileStarting()` (`client/moment/starting.ts`). It fetches nothing, so a
   `503 starting` or a 404 can't become S-02 or S-03 in S-09's place (#2539).
@@ -2855,8 +2848,8 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
   copy rules (#3548).
 - **Dev fixtures:** `?state=waking`. A fixture room stays starting while the URL keeps the state.
 - **Not yet:** the server never reports starting on its own, because it boots its room synchronously before it
-  answers anything. The socket's `{ t: 'error', code: 'starting' }` on `hello` (AT-11) isn't handled yet, because
-  the server never sends it.
+  answers anything, so the phone's handling of the socket's `{ t: 'error', code: 'starting' }` on `hello` (AT-11,
+  `party/client.ts`) is never reached outside a fixture.
 
 ### End the night (H-09)
 
@@ -2866,9 +2859,9 @@ The Room sheet's and the C-01 hub's End the night rows open S-06's confirm (no h
 - **End now** posts `/api/room/night/end` and replaces this entry with `/ended`, where the ender sees Night saved, which
   says who ended it, with the minute's Undo (S-07, below). No toast: it would cover the sign. Every other phone goes to
   Party's over on `room.ended`.
-- **One more song, then end** (only with songs waiting) posts `{ when: 'after-next' }`: "Next song is the last." The
+- **End after this song** (only with songs waiting) posts `{ when: 'after-next' }`: "Next song is the last." The
   page under the confirm stays.
-- shortcut: nothing offers cancelling a pending One more song yet (`DELETE` does it, D-39).
+- shortcut: nothing offers cancelling a pending End after this song yet (`DELETE` does it, D-39).
 
 ### Party's over (S-07)
 
@@ -2884,8 +2877,7 @@ minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); ever
 - **The source:** the live room while End the night's window is open; otherwise the night record from the page's
   load (`endedViewOf`, the same view as `GET /api/room/ended`). The guard lets `/ended` render after the close for a
   night you were in, and sends it home otherwise.
-- **Undo:** the ender's Undo sends `DELETE /api/room/night/end`, then goes home with "The party's back on. The line is
-  kept." When the live end goes away on any other phone, the page asks `/api/room/ended`: a night record means the
+- **Undo:** the ender's Undo sends `DELETE /api/room/night/end`, then goes home with "The party's back on". When the live end goes away on any other phone, the page asks `/api/room/ended`: a night record means the
   window closed and the page stays; none means someone undid it, so it goes home with the same toast.
 - **Dev fixtures:** `?state=ended` (the host, else Alex, ended it a moment ago), `ended-kept` and `ended-by-me`. At
   `finale` the fixture also fills `MeView.tonight` from the same songs as its recap.
@@ -2897,7 +2889,7 @@ minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); ever
 `/turn` (`(moment)`) is one route for every turn screen. Which one shows is state, never the URL:
 `resolveTurnScreen` (`src/lib/client/turn/turnState.ts`) reads the store in G-24 §1.2's order. The first rule that
 holds wins: your song failed, your song in its intro (You're up, or partner not ready), your song playing (Singing),
-the after-song, a yielded turn, On deck, Waiting, else none.
+a yielded turn held for a new pick, the after-song, a turn the box can't make, On deck, Waiting, else none.
 
 - **The Now bar on `/turn`** (G-18 R10): On deck, Waiting and none dock `PartyNowBar` with `onTurn`, the tab bar
   under it, Discover lit; every other turn screen is full screen, Singing included. `/turn` has no drawer, so the pill
@@ -3027,7 +3019,6 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - Offline, every control is disabled with "Changes wait until you're back." (AR-23).
 - **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet` and `deck-open`.
   `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
-- shortcut: no Now bar on `/turn` (as Waiting), so the pill's "You're next" isn't here.
 
 ### The turn: Song didn't play (G-25)
 
@@ -3057,7 +3048,7 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 
 ### Removed from the room (S-08)
 
-`/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,
+`/removed` (`(moment)`) says who took you out of the room and that your playlists are still on the phone,
 and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). Both replace the entry.
 
 - `room.removed-you {by}` reaches the phone from any page, `/turn` included. `connectParty`'s `onRemovedYou` reads
@@ -3219,7 +3210,7 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   NeonWord's static 4 px text glow is only at `sign` or `heading` size and never with `stage` (T-04, T-14), so no lyric
   computes a text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
-  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything is locked").
+  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything locked").
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:
   NeonWord's `flicker` and WhosHere's `flicker` props); NeonWord's halo is its
   `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's
@@ -3320,7 +3311,7 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 - **Tests:** `tests/unit/lib/tv/lyrics-engine.test.ts` (the build, the keyframes, the driver on a fake clock and fake
   animations) and `tests/component/c11-engine.spec.ts`, on the C11 gallery's live case (`?case=live`, a clock driven
   through `window.encLyricClock`).
-- shortcut: nothing mounts it on `/tv` yet: T-04 does, with the §8 perf traces on the build. The room's lyric look
+- T-04 (`screens/T04Stage.svelte`) mounts it on `/tv`, with the §8 perf traces on the build. The room's lyric look
   (TV-49) and the nudge are T-04's too.
 
 ### The mid-song lyric stage (T-04)
@@ -3330,7 +3321,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 
 - **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
   starts the TVF-010 engine on them. The previous turn's engine and lines go with it. While the doc is on its way
-  the region is empty; "No lyrics for this one." is only for a turn with none. Its title is the top band's, and shows
+  the region is empty; "No lyrics" is only for a turn with none. Its title is the top band's, and shows
   in the middle only while a room notice takes that title's place (#4788). A lyrics fix mid-song moves
   the URL's `?v=` (the words' version, `lyricsVersionOf`), so the screen reads it again; the words on stage stay until
   the fixed ones land, then the running engine takes them (`swap`). Each unchanged line stays the same object
@@ -3476,8 +3467,7 @@ the one its deadlines are on, not the monotonic `serverAt`) adds a sample to `Cl
 - **Tiers (04 §3):** `hereTier(count)`: 1–4 full chips, 5–8 the fit, 9 and up the bubbles.
 - A fitted row's CSS needs `> :global([hidden]) { display: none }`, since an item's own `display` beats the browser's
   `[hidden]` rule.
-- shortcut: `fitLys` (the lyric stack's fold) comes with the lyric engine (ENC-TVF-010); the screens wire their rows
-  as they land.
+- `fitLys` (the lyric stack's fold) is in `stage/LyricStage.svelte`.
 
 ### TV room notices and the band (ENC-TVF-009)
 
@@ -3700,7 +3690,7 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
   `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
-- shortcut: the "Connected again" band on return is T-06's, which the new TV doesn't mount yet. TVS-42's 10-minute
+- The "Connected again" band on return is T-06's (`TvApp.svelte`). shortcut: TVS-42's 10-minute
   heap hold waits for the heap harness.
 - Testing note: `tvBudget`'s CDP session, once detached, clears Chromium's offline emulation, so a spec samples the
   budget after its other offline checks.
@@ -3712,10 +3702,11 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
 
 - **Layout:** one centred column: the screen icon (secondary; the warn colour for too many), the hero and the body
   (at most 44ch, its lines balanced so no word sits alone). No button, QR, corner, host chip or notice; nothing moves and nothing takes focus.
-- **Removed:** "{a} took this screen out of the party…", `{a}` the first name of `screen.removedBy`, never "the host"
+- **Removed:** "This screen was taken out" over "{a} took it out. Let it back in from a phone: Room > Screens.",
+  `{a}` the first name of `screen.removedBy`, never "the host"
   (R4C-15), isolated in a `<bdi>`. The TV snapshot names that person whatever else it shows (`tv-snapshot.ts`), so the
   name is always there. Let back in (`status: 'ok'`), the page shows its role's screen.
-- **Too many:** the server's `screen.limit` ("…shows on 4 screens"). The client lets that socket go once told and
+- **Too many:** the server's `screen.limit`: "Too many screens are open" over "Limit: {n}. Close one from a phone…". The client lets that socket go once told and
   asks again every 8 s (`FULL_RETRY_MS`), staying `full`, which `TvApp` does not count as offline, so the screen
   stays T-15 and never becomes T-16. Once a slot frees, the next ask is let in and the screen leaves T-15 by itself,
   as its copy says (#2755).
@@ -3754,7 +3745,7 @@ when a crate becomes featured (D-09). It shows `featuredCrate` as the server sen
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
-  the maker, else none; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
+  the maker, else "Tonight's crate"; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
   `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row"` rows (56 tall, the flame in the song's colour; no Ready tag, as every row is ready) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
