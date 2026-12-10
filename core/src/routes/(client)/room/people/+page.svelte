@@ -114,8 +114,10 @@
 		white-space: normal;
 	}
 	/* The prototype's `.empty`: a sunken card with a hairline, its heading at the title size. */
+	/* One column no wider than the card: an auto column grew to the button's longest word at 200 % (#5221). */
 	.empty {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-md);
 		padding: var(--enc-space-xl);
 		border-radius: var(--enc-radius-md);

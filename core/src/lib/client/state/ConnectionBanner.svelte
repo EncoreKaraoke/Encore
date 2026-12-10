@@ -73,6 +73,7 @@
 		padding: var(--enc-space-md);
 		border-radius: var(--enc-radius-row);
 		color: var(--enc-color-text-primary);
+		container-type: inline-size;
 	}
 	.warn {
 		background: var(--enc-color-status-warn-plate);
@@ -94,11 +95,13 @@
 	.ok > :global(svg) {
 		color: var(--enc-color-status-ok-fg);
 	}
-	/* The prototype's `.warnplate.conn`: the words in the body size, beside Try again. */
+	/* The prototype's `.warnplate.conn`: the words in the body size, beside Try again. One word ("Reconnecting…") that
+	   can't wrap, so it steps down to fit the plate rather than run past it (320 at 200 %, #5223); the body size up to
+	   130 %. */
 	p {
 		flex: 1;
 		margin: 0;
-		font-size: var(--enc-font-size-phone-body);
+		font-size: min(var(--enc-font-size-phone-body), 12cqi);
 		line-height: var(--enc-font-line-height-body);
 	}
 </style>

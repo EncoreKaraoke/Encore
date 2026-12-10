@@ -550,9 +550,11 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-late);
 	}
-	/* G-21's swap plate: the warn plate (S-01's look, app.css `.warnplate`), Cancel a link at its end. */
+	/* G-21's swap plate: the warn plate (S-01's look, app.css `.warnplate`), Cancel a link at its end. It wraps: once
+	   the text's longest word and Cancel don't fit side by side (200 %), Cancel drops under it at the end (#5219). */
 	.plate {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-md);
@@ -561,9 +563,12 @@
 		background: var(--enc-color-status-warn-plate);
 		color: var(--enc-color-text-primary);
 	}
+	/* As the h2 below: sized from its longest word, and a word wider than the plate still breaks. */
 	.plate p {
-		flex: 1;
+		flex: 1 1 min-content;
+		min-width: 0;
 		margin: 0;
+		overflow-wrap: break-word;
 	}
 	.plate > :global(svg) {
 		flex: none;
@@ -576,6 +581,7 @@
 	.lnk {
 		appearance: none;
 		flex: none;
+		margin-inline-start: auto;
 		padding: calc((var(--enc-size-tap-min) - 1lh) / 2) 0;
 		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 		border: 0;

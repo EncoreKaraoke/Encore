@@ -152,19 +152,28 @@
 		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-body);
 		font-weight: 600;
+		/* Not sonner's inherited `anywhere`, which let the message's width ignore its words (#5222). */
+		overflow-wrap: break-word;
 		animation: enc-toast-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 		/* R2-26: taller than the room above the open drawer (EncToaster's `--enc-toast-room`), it drops to start at the
 		   room's top, over the drawer, rather than off screen. No room set: it stays where sonner puts it. */
 		translate: 0 max(0px, var(--enc-toast-h, 0px) - var(--enc-toast-room, 100dvh));
 	}
+	/* At least the icon and the message's longest word wide (one line, so its min-content is their sum), up to the
+	   whole toast: when that and the action don't fit side by side (200 %), the action drops under it rather than
+	   breaking a word (#5222). A word wider than the toast still breaks, `.text` being free to shrink. */
 	.msg {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-2xs) var(--enc-space-xs);
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
-		min-width: 0;
+		max-width: 100%;
 		margin: 0;
+	}
+	/* shortcut: with a TV line the message wraps, so its min-content is the longest word alone; move the TV line out
+	   of `.msg` if a host's toast at 200 % breaks a word. */
+	.msg:has(> .tv) {
+		flex-wrap: wrap;
 	}
 	.msg :global(.icon) {
 		flex: none;
