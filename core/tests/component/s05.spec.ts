@@ -1,6 +1,6 @@
 // S-05 Toast with Undo on the C9 gallery: where the toast sits above the dock (§3), its size at 320 and 130 %,
 // Escape giving focus back (§6), the guest's TV line at 130 % (R3-15), and reduced motion (§9).
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { frameQuery } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
@@ -120,17 +120,33 @@ test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % 
 	await expect(toastOf(page).getByText(en.toast.onTv(en.toast.endNight))).toBeHidden();
 });
 
-test('#4686: the first toast lands in a live region that was in the page before it', async ({ page }) => {
+/** The live regions above the toast's text, nearest first. */
+const liveAbove = (toast: Locator) =>
+	toast.evaluate((el) => {
+		const out: string[] = [];
+		for (let e: Element | null = el; e; e = e.parentElement)
+			if (e.matches('[aria-live],[role=status],[role=alert],[role=log]'))
+				out.push(`${e.tagName.toLowerCase()}:${e.getAttribute('aria-live') ?? e.getAttribute('role')}`);
+		return out;
+	});
+
+test('#4686, #4704 review: a live region is in the page from boot; each toast has exactly one, sonner’s item', async ({
+	page
+}) => {
 	await open(page);
-	const live = page.locator('[data-region="toast-live"][aria-live="polite"]');
-	await expect(live).toHaveCount(1);
-	// Before any toast: the region is there, empty, and sonner's own isn't mounted yet.
-	expect(await live.evaluate((el) => el.children.length)).toBe(0);
-	await expect(page.locator('section[aria-live]')).toHaveCount(0);
-	const before = await live.elementHandle();
+	// Before sonner's chunk: the boot region is there, empty, for a toast drawn bare.
+	const boot = page.locator('[data-region="toast-live"]');
+	await expect(boot).toHaveAttribute('aria-live', 'polite');
+	expect(await boot.evaluate((el) => el.children.length)).toBe(0);
 	await page.locator('[data-open="toast-undo"]').click();
-	await expect(live.locator('[data-region="toast"]')).toBeVisible();
-	expect(await live.evaluate((el, was) => el === was, before)).toBe(true);
+	await expect(toastOf(page)).toBeVisible();
+	expect(await liveAbove(toastOf(page))).toEqual(['li:polite']);
+	await expect(boot).not.toHaveAttribute('aria-live');
+	// A failure is the same one region, assertive (the toast it replaces may still be leaving).
+	await page.locator('[data-open="toast-fail"]').click();
+	const fail = page.locator('[data-region="toast"][data-kind="fail"]');
+	await expect(fail).toBeVisible();
+	expect(await liveAbove(fail)).toEqual(['li:assertive']);
 });
 
 test('#4704 review: a toast is no Tab stop; its Undo is', async ({ page }) => {

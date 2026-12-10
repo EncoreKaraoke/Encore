@@ -64,6 +64,8 @@ function show(content: ToastContent, durationMs = content.opts.durationMs ?? dur
 		id,
 		duration,
 		unstyled: true,
+		// sonner's item is the toast's one live region; a failure is read at once (assertive).
+		important: content.kind === 'fail',
 		componentProps: { id, content },
 		onDismiss: ended,
 		onAutoClose: ended
@@ -78,6 +80,7 @@ export function replace(id: string, content: ToastContent, durationMs: number): 
 		id,
 		duration: durationMs,
 		unstyled: true,
+		important: content.kind === 'fail',
 		componentProps: { id, content },
 		onDismiss: ended,
 		onAutoClose: ended

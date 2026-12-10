@@ -356,7 +356,8 @@ test('S-05 §5: a stale Undo turns into Too late for 2.5 s; one toast at a time;
 	await page.locator('[data-open="toast-info"]').click();
 	await page.locator('[data-open="toast-fail"]').click();
 	await expect(toast).toHaveCount(1);
-	await expect(toast).toHaveAttribute('role', 'alert');
+	// Read at once: the toast's one live region, sonner's item, is assertive (#4704 review).
+	await expect(toast.locator('xpath=ancestor::li[@data-sonner-toast]')).toHaveAttribute('aria-live', 'assertive');
 	await expect(toast).toContainText(couldntSave);
 });
 
@@ -369,6 +370,6 @@ test("S-05 §5 (#2296 review): an Undo whose send throws keeps the toast, says C
 	const undo = toast.getByRole('button', { name: en.toast.undo });
 	await undo.click();
 	await expect(toast).toContainText(couldntSave);
-	await expect(toast).toHaveAttribute('role', 'alert');
+	await expect(toast.locator('xpath=ancestor::li[@data-sonner-toast]')).toHaveAttribute('aria-live', 'assertive');
 	await expect(undo).toBeEnabled();
 });

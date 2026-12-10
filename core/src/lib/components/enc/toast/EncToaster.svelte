@@ -69,11 +69,14 @@
 		};
 	});
 
-	/** sonner makes every toast a Tab stop (`tabindex=0` on its item); a toast is read, not focused, so it is taken
-	 *  out of the Tab order as it mounts. An Undo inside stays its own stop. */
+	/** As sonner's parts mount: each toast is read, not focused, so its item leaves the Tab order (`tabindex=0` there;
+	 *  an Undo inside stays its own stop); and the item is the toast's one live region, so sonner's list, a polite
+	 *  region around it, is quietened (#4704 review: one region per toast). */
 	function untab(node: HTMLElement) {
-		const off = () =>
+		const off = () => {
 			node.querySelectorAll('[data-sonner-toast][tabindex="0"]').forEach((li) => li.setAttribute('tabindex', '-1'));
+			node.querySelectorAll('section[aria-live]').forEach((s) => s.removeAttribute('aria-live'));
+		};
 		const mo = new MutationObserver(off);
 		mo.observe(node, { childList: true, subtree: true });
 		off();
@@ -81,10 +84,10 @@
 	}
 </script>
 
-<!-- In the page from boot, so the first toast lands in a live region already there: sonner's own one mounts with that
-  toast (#4686). The regions nest (this, sonner's list and item, the toast's status), and Chromium raises one live
-  event per change, on the nearest: the toast's own, so a toast is read once (#4704 review, read off the AX tree). -->
-<div data-region="toast-live" aria-live="polite">
+<!-- One live region per toast (#4704 review): sonner's item once its chunk is in. Before that this wrapper is it, for the
+  toast drawn bare (offline on a first visit), and it is in the page from boot so that toast lands in a region already
+  there. Read off Chromium's AX tree: the toast's text then has exactly one live root above it. -->
+<div data-region="toast-live" aria-live={Toaster ? undefined : 'polite'}>
 	{#if Toaster}
 		<div
 			class="enc-toaster"

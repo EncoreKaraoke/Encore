@@ -45,6 +45,11 @@
 	let pending = $state(false);
 	// The Undo didn't go through (no sender, or it threw): the toast stays, says so, and Undo works again.
 	let failed = $state(false);
+	// The toast's one live region is sonner's item (a failure's `important` makes it assertive): an Undo that fails in
+	// place turns it assertive before "Couldn't save" is drawn, as a failure toast is.
+	$effect.pre(() => {
+		if (failed) root?.closest('[data-sonner-toast]')?.setAttribute('aria-live', 'assertive');
+	});
 	const Icon = $derived(failed ? Alert : (content.opts.icon ?? (content.kind === 'fail' ? Alert : undefined)));
 	const button = $derived(
 		content.kind === 'undo'
@@ -74,6 +79,8 @@
 	}
 </script>
 
+<!-- No role: sonner's item is the toast's one live region (#4704 review). Escape here only closes it from its Undo. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={root}
 	bind:offsetHeight={height}
@@ -82,7 +89,6 @@
 	data-region="toast"
 	data-kind={content.kind}
 	data-host={party.me?.isHost ? '' : undefined}
-	role={content.kind === 'fail' || failed ? 'alert' : 'status'}
 	onkeydown={(e) => e.key === 'Escape' && close()}
 >
 	<p class="msg">

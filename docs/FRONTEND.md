@@ -1248,9 +1248,10 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   sits under the message, indented past the icon (`RunOptions.icon`, #4479).
 - **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
   before Tab moved in, else to the page's first heading.
-- **Read out**: the toaster sits in a polite live region (`data-region="toast-live"`) that is in the page from boot.
-  Sonner's own region mounts with the first toast, and a region inserted with its text isn't read, so without it
-  the first toast on a page went unheard (#4686). Later toasts are read once, by sonner's. A failure is `role=alert`.
+- **Read out**: each toast has exactly one live region, sonner's item (polite; assertive for a failure, through
+  sonner's `important`, and for an Undo that fails in place). Our toast has no role, and sonner's list is quietened
+  as it mounts. Before sonner's chunk is in, the boot wrapper (`data-region="toast-live"`) is the polite region, for
+  the toast drawn bare offline (#4686, #4704 review). A toast is no Tab stop; its Undo is.
 - A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. A guest's "On the TV" line drops at
   130 %; the host's stays. With reduced motion it appears and leaves at once.
 
