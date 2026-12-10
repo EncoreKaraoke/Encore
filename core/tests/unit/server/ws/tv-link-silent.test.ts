@@ -123,6 +123,19 @@ const statusSince = (from: number) =>
 		.flatMap((f) => f.d ?? [])
 		.filter((d) => d.type === 'tv.status');
 
+/** The TV seat as the phone last heard it: its snapshot's, then each `tv.status` delta. */
+function phoneTvStatus(): unknown {
+	let status: unknown;
+	for (const f of phone.frames) {
+		if (f.t === 'snapshot') status = (f.room as { tv?: { status?: unknown } } | undefined)?.tv?.status;
+		for (const d of f.d ?? []) if (d.type === 'tv.status') status = d.status;
+	}
+	return status;
+}
+
+/** A TV just connected: wait until the phone has heard its seat is `ok`, so that status isn't counted later. */
+const tvHeard = () => until(() => phoneTvStatus() === 'ok');
+
 /** Moves the clock on one ping at a time, each tick's pong given time to land. */
 async function pingFor(ms: number): Promise<void> {
 	for (let left = ms; left > 0; left -= TV_PING_MS) {
@@ -153,7 +166,7 @@ afterEach(() => {
 describe('a TV link gone without a close (#4611)', () => {
 	test('a TV that answers its pings keeps its socket and the seat, however long it says nothing else', async () => {
 		const tv = await connect('role=tv&tv=tvSeat');
-		await Bun.sleep(100);
+		await tvHeard();
 		const from = phone.frames.length;
 		await pingFor(TV_SILENT_MS * 3);
 		expect(pongs).toBeGreaterThan(0);
@@ -165,7 +178,7 @@ describe('a TV link gone without a close (#4611)', () => {
 
 	test('a TV silent for TV_SILENT_MS is dropped, and phones read reconnecting once the 5 s gone window runs', async () => {
 		const tv = await connect('role=tv&tv=tvSeat');
-		await Bun.sleep(100);
+		await tvHeard();
 		const from = phone.frames.length;
 		hearPongs = false;
 		// One ping short of the bound: still the TV's socket.
