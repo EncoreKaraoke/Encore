@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { myStatusOf } from '$lib/party/derive';
-import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from '$lib/client/nowbar/from-party';
+import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf, tvOf } from '$lib/client/nowbar/from-party';
 import { playheadSec } from '$lib/playhead';
 import { pill } from '$lib/client/nowbar/pill';
 import { t } from '$lib/copy';
@@ -197,4 +197,25 @@ test('D-26 beat ring tempo: one beat of the song, held to a range a ring can rea
 	expect(beatMsOf(null)).toBeNull();
 	expect(beatMsOf(0)).toBeNull();
 	expect(beatMsOf(Number.NaN)).toBeNull();
+});
+
+test('tvOf: a TV that dropped still reads "reconnecting" once its seat frees (none), until it is back', () => {
+	const seen = (statuses: ('ok' | 'reconnecting' | 'none')[]) => {
+		let lost = false;
+		return statuses.map((s) => {
+			const r = tvOf(s, lost);
+			lost = r.lost;
+			return r.tv;
+		});
+	};
+	// Dropped, past 5 s, past the seat's 15 s grace, then back.
+	expect(seen(['ok', 'reconnecting', 'none', 'none', 'ok'])).toEqual([
+		'ok',
+		'reconnecting',
+		'reconnecting',
+		'reconnecting',
+		'ok'
+	]);
+	// A room with no TV yet, and a TV freed with no drop first, say nothing of one.
+	expect(seen(['none', 'ok', 'none'])).toEqual(['ok', 'ok', 'ok']);
 });

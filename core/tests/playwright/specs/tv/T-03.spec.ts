@@ -100,10 +100,26 @@ for (const scale of TV_SCALES)
 				// The sign, kicker, song and count never drop (§3).
 				for (const sel of ['.kicker', '[data-region="sign"]', '.song', '.pill'])
 					if (!(await tv.page.locator(sel).first().isVisible())) failures.push(`${where}: ${sel} hidden`);
-				// fitCorner: the long duet's sign folds the corner's label at 1.3 only; at 1 the label shows (#3721).
-				const folded = await tv.page.locator('[data-corner-label]').isHidden();
-				if (state.name === 'duet' && folded !== (scale === 1.3))
-					failures.push(`${where}: corner label folded=${folded}`);
+				// fitCorner: the long duet's sign folds the corner's "Join" at 1.3 only, and the room code always stays, clear
+				// of the sign's lines; nor does any line run under the plate, which the sign steps down to clear (#3721, as #4566).
+				const folded = await tv.page.locator('[data-corner-word]').isHidden();
+				if (state.name === 'duet' && folded !== (scale === 1.3)) failures.push(`${where}: "Join" folded=${folded}`);
+				if (!(await tv.page.locator('[data-tv-code]').isVisible())) failures.push(`${where}: the room code is hidden`);
+				// Polled, as the quality check is: the sign moves or steps down over the fit's last passes, after the fonts load.
+				const underCorner = () =>
+					tv.page.evaluate(() => {
+						const c = document.querySelector('[data-corner-qr]')?.getBoundingClientRect();
+						if (!c) return 0;
+						return [...document.querySelectorAll('[data-region="sign"] .line')]
+							.map((l) => l.getBoundingClientRect())
+							.filter((r) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top).length;
+					});
+				let under = 0;
+				await expect
+					.poll(async () => (under = await underCorner()), { timeout: 2_000 })
+					.toBe(0)
+					.catch(() => undefined);
+				if (under) failures.push(`${where}: ${under} sign line(s) under the corner`);
 			}
 			expect(failures, failures.join('\n')).toEqual([]);
 		} finally {
