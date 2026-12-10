@@ -9,7 +9,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
 	import { SEP } from '$lib/copy/sep';
 	import type { NetworkInfo } from '$lib/contract/admin-http';
@@ -54,10 +54,11 @@
 		if (res.ok) info = res.data;
 		else failed = true;
 	}
-	onMount(async () => {
-		await load();
-		// Offline, the browser can't reach anything: its answer would be about itself, not the box.
-		if (!off) void checkAgain();
+	onMount(() => void load());
+	// The check on open, and on reconnect for a page opened offline (#4899): offline, the browser can't reach anything,
+	// so its answer would be about itself, not the box.
+	$effect(() => {
+		if (info && !mine && !checking && !off && !fixture()) untrack(() => void checkAgain());
 	});
 	// A fixture box (D-32, as A-16's): the prototype's two addresses, and phones that reach the one it picked, which
 	// this browser can't open (`encore.example.local`). Compiled out of other builds.
@@ -132,10 +133,11 @@
 		<!-- §4: two C12 check rows, the state word beside the words and the fix under them. Until this browser's answer
 		  there is no state: the busy button says "Checking…" once. -->
 		<ul class="checks">
+			<!-- Offline before any answer: off, not a check that seems to run (#4899); Check again's reason says why. -->
 			<NeedsYouRow
-				level={mine ? (mine.ok ? 'ok' : 'no') : 'info'}
-				chip={mine ? undefined : n.checking}
-				spinner={!mine}
+				level={mine ? (mine.ok ? 'ok' : 'no') : off ? 'off' : 'info'}
+				chip={mine || off ? undefined : n.checking}
+				spinner={!mine && !off}
 				title={mine && !mine.ok ? n.reach.no : n.reach.ok}
 				line={mine
 					? (mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(info.joinOrigin)) +

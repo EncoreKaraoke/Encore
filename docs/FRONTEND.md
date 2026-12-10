@@ -972,9 +972,11 @@ hairline between rows. An offline row is dimmed.
 - **The checks:** on open and on Check again, the page runs the box's own check (`POST /api/admin/network/check`) and
   this browser's, a `no-cors` fetch of the join address's own page with a 5 s timeout (`browserReaches`,
   `src/lib/admin/network.ts`). Only this browser's answer gets the "this browser" lines; when the box reached itself
-  and this browser couldn't, the line says so. The https check names who hid it from the phones.
+  and this browser couldn't, the line says so. The https check names who hid it from the phones. Opened offline, the
+  reach row is Off (Check again's reason says why), not "Checking…", and the check runs once the box is back (#4899).
 - **Join address:** a radio per offered address, shown only when there's more than one; a pick is a `PUT` with Undo
-  (a second `PUT`, D-46). With one address, the QR card carries it.
+  (a second `PUT`, D-46). With one address, the QR card carries it. A proxy address stays a radio once another is
+  picked (#4899).
 - **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new one on a danger row
   behind its confirm. With no room open, only that row says so.
 - **No preview gate:** it ships after the admin switch.
@@ -1131,8 +1133,8 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 - **Better copies:** the toggle is the model profile's `stems.autoUpgrade`, the same field as A-09's "Make a better
   copy later"; "Which model" opens A-09.
 - **Old songs** (titled apart from its row's "Re-make old songs", #4731): the row reads `…/remake-bulk/preview` (`bulkRow`, `src/lib/admin/rules.ts`). One old model is
-  named and sent; several read "older models" and send `null`. A confirm with the server's count, then "{n} re-makes
-  queued"; the POST is always what that confirm counted. Until the count is known (a preview that didn't answer) the
+  named and sent; several read "older models" and send `null`, and the confirm lists each model with its count (§4,
+  #4900). A confirm with the server's count ("1 song" for one), then "{n} re-makes queued"; the POST is always what that confirm counted. Until the count is known (a preview that didn't answer) the
   row is off, and with nothing to re-make it says why; when no worker can separate now (none online, or
   none of them takes stems: `blocked`) the confirm adds "No worker can take them now."
 - **A fixture box:** `remakeFixture` stands in for the prototype's 15 old songs. The rules themselves are the box's.

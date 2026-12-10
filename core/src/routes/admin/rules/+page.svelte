@@ -181,6 +181,7 @@
 						confirm: {
 							title: r.bulk.confirmTitle(bulk.count ?? 0),
 							body: r.bulk.confirmBody,
+							bullets: bulk.models,
 							footnote: canTake ? undefined : r.bulkHeld,
 							confirmLabel: r.bulk.yes(bulk.count ?? 0),
 							danger: false,
