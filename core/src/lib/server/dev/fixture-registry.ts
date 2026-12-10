@@ -227,6 +227,10 @@ export const STATES = {
 	'confirm-rmperson': 'confirm-rmperson',
 	/** C-12-AT-06: the room has no crates, so C-12 offers the starters. */
 	'crates-empty': 'crates-empty',
+	/** G-05 §11 (#5294): Duets is featured with 2 ready songs, so the phase's crate leads Discover instead. */
+	'crate-thin-featured': 'crate-thin-featured',
+	/** G-08 (#5299): the Duets crate has no songs at all. */
+	'crate-no-songs': 'crate-no-songs',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */
 	'T-01': 'T-01',
 	/** T-01 (#2587): a newcomer just in; the box still starting; a new code with the old one struck; the room at its cap. */
