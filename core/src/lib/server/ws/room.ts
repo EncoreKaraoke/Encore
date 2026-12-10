@@ -325,6 +325,17 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let tvView: RoomSnapshot | null = null;
 	/** The start `turn.you-up` was last sent for, so each start is told once. */
 	let youUpSent: string | null = null;
+	/** A phone of the turn's singer or joined partner (re)connected while that turn waits in its intro: the one frame
+	 *  that takes it to /turn went to a socket now gone, so this one is told, once per start (#4628). */
+	function youUpMissed(ws: Ws): void {
+		const id = state.playback.introUntil ? state.playback.currentEntryId : null;
+		const turn = id ? state.entries.find((x) => x.id === id) : undefined;
+		const me = ws.data.singerId;
+		if (!turn || !me || ws.data.role === 'tv' || ws.data.youUpFor === turn.id) return;
+		if (turn.singerId !== me && turn.partnerId !== me) return;
+		ws.data.youUpFor = turn.id;
+		send(ws, { t: 'event', e: { kind: 'turn.you-up', turnId: turn.id } });
+	}
 
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
 	function snapshotTo(ws: Ws, deps: HubDeps): void {
@@ -598,6 +609,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const seen = ws.data.tv ? next : asPhone(next);
 			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? phoneWide : diffSnapshots(ws.data.view, seen);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
+			if (youUp) ws.data.youUpFor = upTurn.id;
 			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.
 			const removed = ws.data.shutOut?.status === 'removed';
 			const d: Delta[] = removed
@@ -849,10 +861,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 							ws.data.view = ws.data.role === 'tv' ? room : asPhone(room);
 							if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
 						}
+						youUpMissed(ws);
 					});
 					break;
 				case 'resync':
-					pace(() => snapshotTo(ws, deps));
+					pace(() => {
+						snapshotTo(ws, deps);
+						youUpMissed(ws);
+					});
 					break;
 				case 'hb':
 					send(ws, frame.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: frame.t0, at: app.now() });

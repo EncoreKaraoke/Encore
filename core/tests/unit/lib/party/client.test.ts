@@ -535,6 +535,23 @@ test('turn.you-up and room.removed-you are routed to the screens, and a notice t
 	expect('notices' in store).toBe(false);
 });
 
+test('#4628: the you-up a redial is sent as an event reaches onYouUp, once per turn whatever socket tells it', () => {
+	const { client, last, youUp } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	last().frame(delta(2, 2, [{ type: 'turn.you-up', turnId: 't-9' }]));
+	// The socket drops mid-intro; the new one is told again, as an event: the phone that already left /turn stays.
+	client.reconnectNow();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 2, room: S });
+	last().frame({ t: 'event', e: { kind: 'turn.you-up', turnId: 't-9' } });
+	expect(youUp).toEqual(['t-9']);
+	// A phone that first hears of its turn on the redial goes.
+	last().frame({ t: 'event', e: { kind: 'turn.you-up', turnId: 't-10' } });
+	expect(youUp).toEqual(['t-9', 't-10']);
+});
+
 test('D-38: a notice reaches onNotice with your turns, still naming one a delta already took out', () => {
 	const heard: { key: string; mine: [string, string][] }[] = [];
 	const { client, last } = setup({ onNotice: (n, mine) => heard.push({ key: n.key, mine: [...mine] }) });

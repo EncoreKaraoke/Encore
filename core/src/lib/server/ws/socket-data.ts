@@ -65,6 +65,8 @@ export type SocketData = {
 	tv?: TvSnapshot;
 	/** D-37: this phone said in its `hello` that it shows the turn moment's Start; a TV, that it shows T-03. */
 	showsStart?: boolean;
+	/** D-37: the turn this socket was last told `turn.you-up` for, so each start is told to it once (#4628). */
+	youUpFor?: string;
 	/** This socket's outgoing deltas, at most one frame per window (API-06). */
 	frames?: ReturnType<typeof createFrameCoalescer>;
 };

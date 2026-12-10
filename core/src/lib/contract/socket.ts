@@ -49,6 +49,8 @@ export type RoomEvent =
 	| { kind: 'host.invite-answer'; id: string; answer: HostAnswer; by: PersonRef }
 	| { kind: 'host.asked'; by: PersonRef; control: AskTarget }
 	| { kind: 'phase.prompt'; to: Phase; switchesAt: string }
+	/** D-37 to a phone that (re)connected during its own turn's intro: the `turn.you-up` its socket missed (#4628). */
+	| { kind: 'turn.you-up'; turnId: string }
 	/** To one screen: reload the page (T-16, D-28), with who asked and when (D-47). */
 	| ({ kind: 'tv.reload' } & TvReload);
 

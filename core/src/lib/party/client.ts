@@ -264,7 +264,7 @@ export class PartyClient {
 	#applyBatch(batch: Delta[]): void {
 		const moments = () => {
 			for (const d of batch) {
-				if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
+				if (d.type === 'turn.you-up') this.#youUp(d.turnId);
 				else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
 			}
 		};
@@ -348,6 +348,7 @@ export class PartyClient {
 				return this.#delta(f);
 			case 'event':
 				if (f.e.kind === 'notice') return this.#notice(f.e.notice);
+				if (f.e.kind === 'turn.you-up') return this.#youUp(f.e.turnId);
 				return this.#o.onFrame?.(f);
 			case 'hb':
 				// #3586: each answer is one sample of core's clock; the playhead is read on it.
@@ -418,6 +419,15 @@ export class PartyClient {
 		}
 		this.#rev = f.rev;
 		this.#coalescer.push(...f.d);
+	}
+
+	/** The turn this page was last told it is up for: a redial in the same intro is told again (#4628), and must not
+	 *  move a singer who already left /turn. */
+	#youUpTold: string | null = null;
+	#youUp(turnId: string): void {
+		if (this.#youUpTold === turnId) return;
+		this.#youUpTold = turnId;
+		this.#o.onYouUp?.(turnId);
 	}
 
 	/** Adds the turns that are yours right now, the one on stage included, to `#mine`. */

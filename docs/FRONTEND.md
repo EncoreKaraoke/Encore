@@ -1261,6 +1261,8 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   with no open socket rolls back at once, and so does one still waiting when its socket drops (`onDrop`, Try again's
   `reconnectNow` included): no answer comes, so its control can be tapped again. Your own op still waiting then (an
   Add, removing your pick) is kept on the phone instead, still applied, and replays with its opId like an offline one.
+  Coming back to the front always redials (#3809), but on an online socket with an op in flight the redial waits for
+  that op's ack or reject (`redial-on-return.ts`), so a return does not fail what just landed (#4628).
 - **Offline** (AR-23, AR-23c): only your own ops are kept: your Add, removing your own pick, and your playlist edits
   (`write(method, path, body)`, sent with `Idempotency-Key: <opId>`). They go in `localStorage` (`enc-ops`) with
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
@@ -2874,7 +2876,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
   (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage. That redirect is the only
-  one, once per start: mid-song the singer may go to Search and stay there (#2966).
+  one, once per start: mid-song the singer may go to Search and stay there (#2966). A phone that redials during its
+  intro is told again as a `turn.you-up` event (#4628); the page acts on each turn's first telling only.
 - **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song, and
   what's set ("Key 0 (original) · guide low"). Start sends `play.resume` and shows as loading until the `playback`
   delta changes the screen. Focus starts on the sign.
