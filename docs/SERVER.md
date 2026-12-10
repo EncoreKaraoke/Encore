@@ -1386,7 +1386,8 @@ every 10 s and whenever the stage changes.
   20 min. shortcut: the clock alone suggests; D-22's energy signal and C-07's own times (D-43) come later.
 - **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
-  shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`.
+  shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. Turning auto off drops
+  auto's own prompt, whoever turns it off; a held pick stays (#4856).
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall? }` is `canRoom('phases')`. The pending answers are the asked
   person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
   one sends none.
@@ -1997,8 +1998,8 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   the song on stage ends as skipped, the night is closed (`nights.ended_at`, `nights.closed_at` and
   `nights.ended_by_*`; a turn that starts after the end begins a new night; a night with no turn yet gets its row
   here, under its `room.nightId`, so a cold /ended still finds it) and the code rotates
-  ([Join codes](#join-codes)), so the old code answers `410 code_expired`. The recap reads tonight's turns, so it
-  still shows.
+  ([Join codes](#join-codes)), so the old code answers `410 code_expired`. The host goes, with their locks and
+  invites, and so does every removal's Undo (#4850). The recap reads tonight's turns, so it still shows.
 - **A cold /ended.** `GET /api/room/ended` → `ApiOk<EndedView>`, from the night record rather than the live room.
   Inside the window it is the room's night with `undoUntil`. After it, it is the room's latest closed night under
   12 h old, when the caller's session singer was in the room before it closed or their singer or device person

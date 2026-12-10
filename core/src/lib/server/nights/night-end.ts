@@ -12,6 +12,7 @@ import { serverHub, type EncoreApp } from '../app';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import { endStage, reconcileOnReady } from '../realtime/player';
 import { rotateRoomCode } from '../rooms/code';
+import { forgetRemovals } from '../singers/remove';
 
 /** The Undo window (D-23: 1 min). */
 export const END_UNDO_MS = 60_000;
@@ -246,6 +247,9 @@ function closeNight(app: EncoreApp, at: number): void {
 	app.rooms.clearStarted(app.activeRoomId);
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
 	app.presence.forgetOffline();
+	// Last night's host, its locks and invites, and a removal's Undo end with it, as a leave ends them (#4850).
+	app.rooms.releaseHost(app.activeRoomId);
+	forgetRemovals(app);
 	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.
 	app.refreshMembership?.();
 	rotateRoomCode(app, app.activeRoomId);

@@ -78,6 +78,8 @@ export function minutesIn(ms: number, zone?: string): number {
 
 export function createPhases(deps: PhaseDeps) {
 	let pending: PhasePending | null = null;
+	// The pending prompt is auto's own suggestion, not a pick held for the song's end.
+	let pendingAuto = false;
 	let heldUntil: number | null = null;
 	// Whoever last turned auto on: the prompt's second choice after the host.
 	let autoBy: PersonRef | null = null;
@@ -104,6 +106,7 @@ export function createPhases(deps: PhaseDeps) {
 			const stage = deps.stage();
 			if (!stage.on) return apply(to);
 			due = null;
+			pendingAuto = false;
 			pending = { to, askedAt: iso(deps.now()), switchesAt: iso(Math.max(stage.endsAt, deps.now())), askedOf: by };
 			return { changed: true };
 		},
@@ -113,8 +116,8 @@ export function createPhases(deps: PhaseDeps) {
 			const was = deps.load().mode;
 			if (was === mode) return { changed: false };
 			deps.save({ mode });
-			// Turning auto off drops a prompt it made; a held pick stays.
-			if (mode === 'manual' && pending && pending.askedOf.singerId !== by.singerId) pending = null;
+			// Turning auto off drops a prompt it made, whoever turns it off (#4856); a held pick stays.
+			if (mode === 'manual' && pendingAuto) pending = null;
 			return { changed: true };
 		},
 
@@ -150,8 +153,10 @@ export function createPhases(deps: PhaseDeps) {
 			const stage = deps.stage();
 			if (heldUntil !== null && heldUntil <= now) heldUntil = null;
 			if (due && !stage.on) return apply(due);
-			if (pending && now >= Date.parse(pending.switchesAt) && !stage.on) return apply(pending.to);
 			const stored = deps.load();
+			// An auto prompt switches only while auto is still on (#4856).
+			const live = !pendingAuto || stored.mode === 'auto';
+			if (pending && live && now >= Date.parse(pending.switchesAt) && !stage.on) return apply(pending.to);
 			if (stored.mode !== 'auto' || pending || due || heldUntil !== null) return { changed: false };
 			const times = deps.times?.() ?? { peakAt: PEAK_AT, lateAt: LATE_AT };
 			const to = clockPhase(deps.localMinutes(now), times.peakAt, times.lateAt);
@@ -163,6 +168,7 @@ export function createPhases(deps: PhaseDeps) {
 				due = to;
 				return { changed: false };
 			}
+			pendingAuto = true;
 			pending = { to, askedAt: iso(now), switchesAt: iso(now + PROMPT_MS), askedOf };
 			return { changed: true, prompt: pending };
 		}

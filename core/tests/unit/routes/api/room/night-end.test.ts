@@ -17,6 +17,8 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { serverHub } from '$lib/server/app';
+import { createSigner } from '$lib/server/signed-token';
+import { removePerson, restorePerson } from '$lib/server/singers/remove';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { END_UNDO_MS, endNight, endedView, resumeNightEnd, settleNightEnd } from '$lib/server/nights/night-end';
@@ -70,6 +72,7 @@ function installApp(db = migratedDb()) {
 			['m1', media('m1', 200)],
 			['m2', media('m2', 200)]
 		]),
+		signer: createSigner(undefined, () => clock.now),
 		publish: () => {},
 		roomChanged: () => void changes++,
 		now: () => clock.now
@@ -260,6 +263,33 @@ test('#4602 the close moves the stage on even when it is idle, so no line Undo m
 	clock.now = T0 + END_UNDO_MS + 1;
 	timers[0]!.run();
 	expect(app.state.stageTurns).toBe(before + 1);
+});
+
+test('#4850 the close releases last night’s host and their locks: the next party has no host', () => {
+	const { app, clock } = installApp();
+	const hana = joined(app, 'Hana', 1);
+	app.rooms.takeHost(app.activeRoomId, hana.id, T0);
+	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(hana.id);
+	endNight(app as never, { singerId: hana.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(app.rooms.host(app.activeRoomId)).toBeNull();
+});
+
+test('#4850 a removal’s Undo ends with the night: after the close it is refused', () => {
+	const { app, clock } = installApp();
+	const ana = joined(app, 'Ana', 1);
+	const ben = joined(app, 'Ben', 2);
+	app.presence.connect(ana.id, T0);
+	app.presence.connect(ben.id, T0);
+	endNight(app as never, { singerId: ana.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS - 1_000;
+	const removed = removePerson(app as never, app.activeRoomId, { singerId: ana.id }, ben.id);
+	if (!('undo' in removed)) throw new Error(`refused ${removed.refused}`);
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	const gus = joined(app, 'Gus', 3);
+	expect(restorePerson(app as never, { singerId: gus.id }, removed.undo, ben.id)).toBe('expired');
 });
 
 test('DELETE after the window is 410 undo_expired even with no timer fired: the read closes the night', async () => {
