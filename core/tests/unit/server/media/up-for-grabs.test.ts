@@ -10,6 +10,10 @@ import {
 	type GrabsSourceDeps
 } from '$lib/server/media/up-for-grabs';
 import { syncEvent } from '$lib/server/realtime/hub';
+import { migratedDb } from '$lib/server/db/test-db';
+import { PlayLog } from '$lib/server/media/play-log';
+import { NightLog } from '$lib/server/nights/repository';
+import { upForGrabsFor } from '$lib/server/nights/service';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE, type Media, type ServerEvent, type UpForGrabsSong } from '$lib/contract';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -232,4 +236,25 @@ test('the payload is songs only, at most three, and never a singer id, name or c
 	expect(out).toHaveLength(3);
 	for (const s of out) expect(Object.keys(s).sort()).toEqual(['artist', 'mediaId', 'title']);
 	expect(JSON.stringify(out)).not.toMatch(/singer|color|colour|displayName/i);
+});
+
+test('#4880: a song sung before End the night is up for grabs again in the next party', () => {
+	const T0 = 1_700_000_000_000;
+	const db = migratedDb();
+	const playLog = new PlayLog(db);
+	const nights = new NightLog(db);
+	// Sung last week, so the room sings it; sung again an hour ago, before the close.
+	playLog.record('a', 'e-old', T0 - 7 * 86_400_000);
+	playLog.record('a', 'e-last-party', T0 - 3_600_000);
+	nights.close('room-1', T0 - 30 * 60_000);
+	const app = {
+		now: () => T0,
+		activeRoomId: 'room-1',
+		nights,
+		playLog,
+		state: new AuthoritativeState(),
+		mediaById: new Map(library.map((m) => [m.id, m])),
+		pendingDeletes: new Set<string>()
+	} as unknown as EncoreApp;
+	expect(ids(upForGrabsFor(app))).toContain('a');
 });

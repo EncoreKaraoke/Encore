@@ -57,6 +57,15 @@ function setup() {
 	return { nights, sing, pass: (here = 8) => recapNow(app, here) };
 }
 
+test('#4880: tonight starts at End the night: a song from before the close is the closed night’s, not the next party’s', () => {
+	const { nights, sing, pass } = setup();
+	sing('ana', 'm1', { cheers: 3 }); // starts at T0 - 50 min
+	nights.close(ROOM, T0 - 45 * 60_000);
+	expect(pass().recap.songs).toBe(0);
+	sing('ben', 'm2'); // starts at T0 - 40 min, in the next party
+	expect(pass().recap).toMatchObject({ songs: 1, singers: 1 });
+});
+
 test('DL-BLD-59: a 10 s skip counts nowhere; a 45 s skip and End song at 60 s count; a failed turn never does', () => {
 	const { sing, pass } = setup();
 	sing('ana', 'm1', { end: 'skipped', playMs: 10_000, cheers: 6 });

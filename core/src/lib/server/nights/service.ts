@@ -75,8 +75,10 @@ const TONIGHT_LOOKBACK_MS = 48 * 3_600_000;
 /** Up for grabs from the box's own log: tonight's songs and the queue's are left out, and so is a song being deleted. */
 export function upForGrabsFor(app: EncoreApp): UpForGrabsSong[] {
 	const now = app.now();
+	// Tonight starts at the room's last End the night (#4880), as the recap's does.
+	const since = Math.max(now - TONIGHT_LOOKBACK_MS, app.nights.closedAt(app.activeRoomId) ?? -Infinity);
 	const taken = new Set([
-		...tonightPlays(app.playLog.since(now - TONIGHT_LOOKBACK_MS), now).map((p) => p.mediaId),
+		...tonightPlays(app.playLog.since(since), now).map((p) => p.mediaId),
 		...app.state.entries.map((e) => e.mediaId)
 	]);
 	return upForGrabs({

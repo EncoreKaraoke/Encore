@@ -1394,6 +1394,8 @@ every 10 s and whenever the stage changes.
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall? }` is `canRoom('phases')`. The pending answers are the asked
   person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
   one sends none.
+- **Each night fresh.** End the night's close resets the phase to warm-up on auto with Last call off, and drops any
+  prompt, held pick or Not-yet hold (#4876).
 
 ### The host key
 
@@ -1927,7 +1929,9 @@ the snapshot's `recap` (and the `recap` delta), and the same pass fills each pho
 TV never compute it.
 
 - **Tonight's turns.** The room's `performances` rows over the last 48 hours, plus the turns held in memory for
-  people who opted out (below), cut to the latest run with no 6-hour gap (`tonightPlays`).
+  people who opted out (below), from the room's last End the night (`nights.closedAt`; the song it stopped started
+  before, so stays in the closed night), cut to the latest run with no 6-hour gap (`tonightPlays`). Up for grabs
+  reads "tonight" the same way (#4880).
 - **What counts as sung (DL-BLD-59).** A finished turn, or one skipped or ended with End song after
   `SUNG_MIN_PLAY_MS` (30 s) of playback (`countsAsSung`, the same rule as the shelves' SQL). A skip under 30 s
   never counts, and neither does a failed turn. The songs, singers, cheers, the loudest song, duets, firsts and
@@ -2002,7 +2006,9 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   `nights.ended_by_*`; a turn that starts after the end begins a new night; a night with no turn yet gets its row
   here, under its `room.nightId`, so a cold /ended still finds it) and the code rotates
   ([Join codes](#join-codes)), so the old code answers `410 code_expired`. The host goes, with their locks and
-  invites, and so does every removal's Undo (#4850); every screen taken out tonight is let back in (#4875). The recap reads tonight's turns, so it still shows.
+  invites, and so does every removal's Undo (#4850). Every screen taken out tonight is let back in (#4875). The
+  phase starts again at warm-up, on auto, with Last call off and no prompt or hold left over (#4876). The recap reads
+  tonight's turns, so it still shows.
 - **A cold /ended.** `GET /api/room/ended` → `ApiOk<EndedView>`, from the night record rather than the live room.
   Inside the window it is the room's night with `undoUntil`. After it, it is the room's latest closed night under
   12 h old, when the caller's session singer was in the room before it closed or their singer or device person
@@ -2314,7 +2320,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   every phone and the TV `room.patch { featuredCrateId }` with `notice.crate` (`feature` or `unfeature`).
   - **Phases.** When a phase starts, its linked crate (the first visible one with that `phase`) is featured, or the
     slot empties if it has none, unless a crate is featured by hand: a hand pick stays through every phase change.
-    `featured_by` null with a crate set marks a phase's pick.
+    `featured_by` null with a crate set marks a phase's pick. End the night's close ends a hand pick (#4880),
+    and, the phase being warm-up again, features warm-up's linked crate as any phase start does (#4892).
   - **Stopping.** Stopping a hand pick lets the current phase's linked crate take over at once; stopping the phase's
     own pick leaves the slot empty until the next phase starts. Hiding or deleting the featured crate stops featuring
     it the same way.

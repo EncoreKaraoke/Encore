@@ -18,6 +18,8 @@ import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { serverHub } from '$lib/server/app';
 import { createSigner } from '$lib/server/signed-token';
+import { createPhases, PROMPT_MS } from '$lib/server/realtime/phases';
+import { Crates } from '$lib/server/crates/repository';
 import { removePerson, restorePerson } from '$lib/server/singers/remove';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
@@ -275,6 +277,108 @@ test('#4875 the close lets every screen taken out tonight back in, and the Undo 
 	clock.now = T0 + END_UNDO_MS;
 	settleNightEnd(app as never);
 	expect(restored).toBe(1);
+});
+
+test('#4876 the close starts the next night fresh: warm-up, auto, Last call off, and last night’s prompt gone', () => {
+	const { app, clock } = installApp();
+	const room = app.activeRoomId;
+	const phases = createPhases({
+		now: () => clock.now,
+		localMinutes: () => (clock.now < T0 + END_UNDO_MS ? 60 : 20 * 60),
+		stage: () => ({ on: false, endsAt: clock.now }),
+		host: () => ({ singerId: 'h' }),
+		load: () => app.rooms.phase(room),
+		save: (patch) => app.rooms.setPhase(room, patch)
+	});
+	Object.assign(app, { phases });
+	app.rooms.setPhase(room, { phase: 'peak', lastCall: true });
+	phases.tick(); // the clock asks to go late
+	expect(phases.view().pending?.to).toBe('late');
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(phases.view()).toMatchObject({
+		phase: 'warmup',
+		mode: 'auto',
+		lastCall: false,
+		pending: null,
+		heldUntil: null
+	});
+	clock.now += PROMPT_MS;
+	phases.tick();
+	expect(app.rooms.phase(room).phase).not.toBe('late');
+});
+
+test('#4892 the close features warm-up’s linked crate, replacing the one the late phase featured', () => {
+	const { app, clock } = installApp();
+	const room = app.activeRoomId;
+	const phases = createPhases({
+		now: () => clock.now,
+		localMinutes: () => 20 * 60,
+		stage: () => ({ on: false, endsAt: clock.now }),
+		host: () => null,
+		load: () => app.rooms.phase(room),
+		save: (patch) => app.rooms.setPhase(room, patch)
+	});
+	const crates = new Crates(app.db);
+	const workerHub = { canMake: () => true, canFetch: () => true };
+	Object.assign(app, { phases, crates, workerHub, pendingDeletes: new Set<string>() });
+	app.mediaById.set('m3', media('m3', 200));
+	const doors = crates.create(room, 'Doors', 'warmup', 'h', T0);
+	const closers = crates.create(room, 'Closers', 'late', 'h', T0);
+	for (const c of [doors, closers]) for (const m of ['m1', 'm2', 'm3']) crates.addItem(c.id, m, T0);
+	app.rooms.setPhase(room, { phase: 'late' });
+	app.rooms.setFeatured(room, closers.id, null, T0);
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(app.rooms.featured(room)).toEqual({ crateId: doors.id, by: null });
+});
+
+test('#4880 a crate featured by hand ends with the night', () => {
+	const { app, clock } = installApp();
+	const room = app.activeRoomId;
+	const phases = createPhases({
+		now: () => clock.now,
+		localMinutes: () => 20 * 60,
+		stage: () => ({ on: false, endsAt: clock.now }),
+		host: () => null,
+		load: () => app.rooms.phase(room),
+		save: (patch) => app.rooms.setPhase(room, patch)
+	});
+	const crates = new Crates(app.db);
+	Object.assign(app, { phases, crates });
+	const belters = crates.create(room, 'Belters', null, 'h', T0);
+	app.rooms.setFeatured(room, belters.id, 'h', T0);
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	expect(app.rooms.featured(room)).toEqual({ crateId: belters.id, by: 'h' });
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(app.rooms.featured(room)).toEqual({ crateId: null, by: null });
+});
+
+test('#4876 a room left on manual is back on auto for the next night', () => {
+	const { app, clock } = installApp();
+	const room = app.activeRoomId;
+	const phases = createPhases({
+		now: () => clock.now,
+		localMinutes: () => 20 * 60,
+		stage: () => ({ on: false, endsAt: clock.now }),
+		host: () => null,
+		load: () => app.rooms.phase(room),
+		save: (patch) => app.rooms.setPhase(room, patch)
+	});
+	Object.assign(app, { phases });
+	phases.pick('late', { singerId: 'h' });
+	expect(app.rooms.phase(room)).toMatchObject({ phase: 'late', mode: 'manual' });
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(app.rooms.phase(room)).toMatchObject({ phase: 'warmup', mode: 'auto', since: T0 + END_UNDO_MS });
 });
 
 test('#4850 the close releases last night’s host and their locks: the next party has no host', () => {
