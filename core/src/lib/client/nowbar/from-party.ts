@@ -137,7 +137,8 @@ export const opensAt = (me: MyStatus, isHost: boolean): 'song' | 'line' =>
 
 /** What the bar says of the room's TV (`tv.status`), and whether it still counts as lost. A TV gone past the seat's
  *  15 s grace (`TV_SEAT_GRACE_MS`) reads `none`, and it is still gone, so "TV reconnecting" stays until it is back
- *  (`ok`). A seat that was never held, or freed with no drop first, reads ok. */
+ *  (`ok`). A seat that was never held, or freed with no drop first, reads ok. A dropped TV the host then removes also
+ *  stays "reconnecting" until a TV is back: rare, and the host just chose it. */
 export function tvOf(status: TvStatus, lost: boolean): { tv: 'ok' | 'reconnecting'; lost: boolean } {
 	const down = status === 'reconnecting' || (status === 'none' && lost);
 	return { tv: down ? 'reconnecting' : 'ok', lost: down };
