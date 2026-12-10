@@ -404,6 +404,8 @@
 				probe.opens++;
 				stopPing = serverClock.start((e) => client?.send(e));
 				if (unsent) send(unsent);
+				// #4629: a song an outage stopped is tried again, not reported failed.
+				screens.stage?.relinkStageAudio();
 			},
 			onFrame: (f) => {
 				// #4610: the host's Reload, sent to this screen alone and at most once, so it can't loop.

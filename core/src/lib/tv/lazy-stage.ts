@@ -2,4 +2,4 @@
 // chunk, with the player only it and T-03 make. Apart from the other lazy screens (`lazy-screens.ts`), so a boot
 // mid-song waits for the stage alone, and each chunk is a smaller task to evaluate when it lands.
 export { default as T04Stage } from './screens/T04Stage.svelte';
-export { stopStageAudio } from './stage/page-audio';
+export { relinkStageAudio, stopStageAudio } from './stage/page-audio';
