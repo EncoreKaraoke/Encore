@@ -579,6 +579,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'H-05': H05,
 	'H-05 Room sheet: no host / host / other host': roomOver(H05),
 	'H-06': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
+	// Jo's row sheet (#4819): its buttons are H-07 §4's (Play next secondary, Remove from line danger, Remove from room
+	// quiet, no icons), where the prototype's are ghost buttons with icons and red words, so the two stacks differ in
+	// height too; and a disabled Play next says why under it (C-BTN-02, "It's already next."), a line the prototype
+	// predates. Both stacks come out, with the prototype's empty note (§5 "no note", lean). The head, chips and place
+	// compare.
+	'H-07 Deep-link sheet': {
+		protoDrop: ['.sheet .hacts', '.sheet .hacts + p.small.muted:empty'],
+		appDrop: ['[data-region="row-sheet"] .acts']
+	},
 	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS], protoCopy: CHECK_NAMES },
 	// Less text beats the prototype: no hint lines in the areas, and in the split view the page title already reads
 	// Ready for tonight, so the list's own heading is for screen readers.

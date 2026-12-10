@@ -529,6 +529,7 @@ const RIPPLE_RAIL = 'G-19 §5: the prototype keeps its rail; it starts at 0 chee
 const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it";
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
+const H07_DIALOG = "the dialog's body sits 1 px above the prototype's from 1024 (#4819)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -823,7 +824,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
-	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
+	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
+	// #4819: with both button stacks out (harness PAIR_MASKS), the centred dialog's head and chips sit 1 px higher
+	// than the prototype's; the phones' bottom sheet and the tablet match.
+	'H-07 Deep-link sheet': { w1024: H07_DIALOG, w1280: H07_DIALOG }
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason. C-01 marks its own split widths (splitKnown).
@@ -1333,6 +1337,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	...Object.fromEntries(
 		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [`G-10 Can't make tonight panel @${vp}`, { why: G10_ALT_ROW }])
 	),
+	'H-07 Deep-link sheet panel': { why: H07_DIALOG },
 	'G-25 Discover turn-swap plate t130 @t768': { why: G25_PLATE },
 	'G-25 Discover turn-swap plate t130': { why: G25_WIDE },
 	'G-25 Discover turn-swap plate panel': { why: G25_WIDE }
