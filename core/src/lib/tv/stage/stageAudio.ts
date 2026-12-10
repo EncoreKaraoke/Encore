@@ -205,6 +205,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	 *  Catching up, no reload. It is asked again once the context runs, which is when the page has been unlocked (T-07's
 	 *  tap, or any other gesture). */
 	let unlockWait: (() => void) | null = null;
+	/** The room holds its song: paused, or still in its intro (#5352), so nothing may start or watch it. */
+	const held = () => !now || now.state === 'paused' || now.state === 'intro';
 	function play(): void {
 		el.play().catch((e: unknown) => {
 			if ((e as { name?: string } | null)?.name !== 'NotAllowedError') return;
@@ -218,7 +220,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			const onState = () => {
 				if (ctx.state !== 'running') return;
 				stopUnlockWait();
-				if (now && now.state !== 'paused' && el.paused) play();
+				if (!held() && el.paused) play();
 			};
 			ctx.addEventListener?.('statechange', onState);
 			unlockWait = () => ctx.removeEventListener?.('statechange', onState);
@@ -250,7 +252,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// once, where the audio lands (TV-69, #3640). A seek still waiting when Catching up shows is one, below.
 		if (!el.seeking) run(false);
 		clearTimeout(clearTimer);
-		if (slowTimer || unlockWait || !now || now.state === 'paused') return;
+		if (slowTimer || unlockWait || held()) return;
 		stuck = true;
 		slowTimer = setTimeout(() => (setSlow(true), run(false)), SLOW_AFTER_MS);
 		// Once per stall: reload the file and pick up where the room is, then give up and say so.
@@ -405,7 +407,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		relinked(): void {
 			// A seek still landing before Catching up is no stop (`onWaiting`): its own watch goes on, and a reload would
 			// restart it.
-			if (!stuck || (landing && !slow) || !now || now.state === 'paused') return;
+			if (!stuck || (landing && !slow) || !now || held()) return;
 			clearStall();
 			retried = true;
 			landing = false;

@@ -271,3 +271,20 @@ test('#5352, #5353: a song in its intro never plays on the stage, however it got
 	expect(el.plays).toBe(plays + 1);
 	audio.destroy();
 });
+
+test('#5352: in an intro, a wait arms no watch and a relink reloads nothing', async () => {
+	const { el, sent, slow, audio, set } = await stalled(0);
+	await set('intro');
+	const plays = el.plays;
+	let loads = 0;
+	el.load = () => void loads++;
+	el.dispatchEvent(new Event('waiting'));
+	advance(20_000);
+	audio.relinked();
+	advance(20_000);
+	expect(el.plays).toBe(plays);
+	expect(loads).toBe(0);
+	expect(slow.filter(Boolean)).toEqual([]);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	audio.destroy();
+});
