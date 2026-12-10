@@ -243,7 +243,8 @@ The TV never decides what plays next. Its telemetry reports the song's end, and 
 [The TV seat](SERVER.md#the-tv-seat)); core's rotation advances and the TV follows the new `now`. With the room's
 **Song intro** on, T-03's singer reveal plays between songs and builds the audio graph during it, so the stage's
 arrival doesn't; off, it is a hard cut. A stall shows Catching up after 1 s, reloads at 4 s and reports the song failed
-at 8 s. The phones say "You're up" only once the TV confirms the start
+at 8 s, but only while the TV can reach core: with the link down it holds, and once the link is back it reloads the
+song at the room's playhead and watches it again (#4629). The phones say "You're up" only once the TV confirms the start
 ([The TV confirms a start](SERVER.md#the-tv-confirms-a-start)).
 
 Implementation: `core/src/lib/tv/stage/stageAudio.ts`, `stage/page-audio.ts`, server `realtime/player.ts`;

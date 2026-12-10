@@ -82,9 +82,13 @@ const clock = {
 	hold() {}
 };
 
+/** Whether the TV can reach core (#4629). */
+let linkUp = true;
+
 /** A playing song whose audio ran dry and waits, with what the TV sent and showed. */
-async function stalled() {
+async function stalled(positionSec = 0) {
 	timers = [];
+	linkUp = true;
 	const el = new FakeAudio();
 	const sent: TelemetryFrame[] = [];
 	const slow: boolean[] = [];
@@ -92,12 +96,13 @@ async function stalled() {
 		send: (f) => void sent.push(f),
 		onSlow: (on) => void slow.push(on),
 		onRun: () => {},
-		onSeek: () => {}
+		onSeek: () => {},
+		linkUp: () => linkUp
 	});
 	const now = {
 		turnId: 't-1',
 		state: 'playing',
-		positionSec: 0,
+		positionSec,
 		positionAt: new Date(Date.now()).toISOString(),
 		keyShift: 0,
 		guideLevel: 0,
@@ -144,5 +149,85 @@ test('a pause mid-stall clears Catching up; a resume with the audio still dry is
 	advance(20_000);
 	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
 	expect(el.readyState).toBe(2);
+	audio.destroy();
+});
+
+test('#4629: a stall that outlasts the buffer while the link is down is not reported failed; back online, the song is tried again', async () => {
+	const { el, sent, slow, audio } = await stalled(90);
+	linkUp = false;
+	const loads = { n: 0 };
+	el.load = () => void loads.n++;
+	advance(40_000);
+	// The outage's doing, not the song's: nothing failed, and Catching up stays up.
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	expect(slow.at(-1)).toBe(true);
+
+	// The link is back: the song is loaded again and played where the room is (90 s on core's clock, the fake timers
+	// don't move it), not where its audio ran dry.
+	el.currentTime = 31;
+	linkUp = true;
+	const plays = el.plays;
+	const before = loads.n;
+	audio.relinked();
+	expect(loads.n).toBe(before + 1);
+	expect(el.currentTime).toBeCloseTo(90, 0);
+	expect(el.plays).toBe(plays + 1);
+	el.readyState = 4;
+	el.dispatchEvent(new Event('playing'));
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	expect(sent.at(-1)?.status).toBe('playing');
+	audio.destroy();
+});
+
+test('#4629: back online, a song that still cannot play is reported failed once, a full watch after the relink', async () => {
+	const { el, sent, audio } = await stalled();
+	linkUp = false;
+	el.dispatchEvent(new Event('error'));
+	advance(40_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	linkUp = true;
+	audio.relinked();
+	advance(7_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	advance(2_000);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
+	audio.destroy();
+});
+
+test('#4629: a link that reads as up while it is gone, back before 8 s: the watch starts again from the relink', async () => {
+	// The route to core is lost with the network up: `linkUp` stays true, and the socket only notices later.
+	const { el, sent, audio } = await stalled(90);
+	advance(5_000);
+	el.currentTime = 31;
+	audio.relinked();
+	expect(el.currentTime).toBeCloseTo(90, 0);
+	// 8 s after the stall began is only 3 s into the new watch: nothing failed.
+	advance(4_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	// The song plays on: no failure at all.
+	el.readyState = 4;
+	el.dispatchEvent(new Event('playing'));
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	audio.destroy();
+});
+
+test('#4629: a failed the TV reported on a link that read as up is tried again at the relink; a playing song is not', async () => {
+	const { el, sent, audio } = await stalled(90);
+	advance(9_000);
+	// TvApp drops this one unsent on the open, and relinks before any re-send.
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
+	const plays = el.plays;
+	audio.relinked();
+	expect(el.plays).toBe(plays + 1);
+	expect(el.currentTime).toBeCloseTo(90, 0);
+	el.readyState = 4;
+	el.dispatchEvent(new Event('playing'));
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
+	// Once it plays, a relink leaves it alone.
+	audio.relinked();
+	expect(el.plays).toBe(plays + 1);
 	audio.destroy();
 });

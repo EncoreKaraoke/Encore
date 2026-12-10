@@ -3959,7 +3959,12 @@ ONE rule, in `src/lib/tv/stall-watchdog.ts`, run by the song player (`stage/stag
 moving.** A media error fails it at once. Otherwise, while the room plays this turn, a playhead that has not moved
 for 1 s shows Catching up, at `STALL_RETRY_MS` (4 s) the source is reloaded once, and still not moving at
 `STALL_FAIL_MS` (8 s) the song has failed: the player sends `tv:telemetry` `failed` (never `ended`, which would mark
-the turn sung) and the room moves on. Timeouts only, nothing per frame. A TV whose sound the browser blocked is T-07's,
+the turn sung) and the room moves on. Both the media error and the 8 s count only while the TV can reach core
+(`navigator.onLine` and the socket `online`, the player's `linkUp`): with the link down the song holds under Catching
+up and nothing is sent (#4629). When the socket opens again, or the browser's `online` fires, a song stopped since is
+loaded again at the room's playhead and watched afresh (`relinked`). A `failed` still unsent for the song on stage is
+dropped first, since a lost route can read as online until the socket's liveness trips; a song that truly can't play
+fails again after a full watch. Timeouts only, nothing per frame. A TV whose sound the browser blocked is T-07's,
 not a failed song.
 
 **The failed singer's phone, and only theirs, says so**, on `/turn`'s G-25 Song didn't play (ENC-TURN-090; the old
