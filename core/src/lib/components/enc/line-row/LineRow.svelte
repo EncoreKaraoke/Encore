@@ -518,9 +518,17 @@
 		text-decoration: line-through;
 		color: var(--enc-color-text-secondary);
 	}
+	/* The tag is the row's reason ("Can't make tonight"), so at 200 % it wraps inside the row, not off the screen
+	   (#5188). */
 	.tag {
 		display: flex;
+		min-width: 0;
+		max-width: 100%;
 		margin-top: var(--enc-space-3xs);
+	}
+	.tag > :global(.tag) {
+		max-width: 100%;
+		white-space: normal;
 	}
 	/* 320 (R4A-09): the art drops so the title keeps its width. */
 	@media (width <= 22.5em) {

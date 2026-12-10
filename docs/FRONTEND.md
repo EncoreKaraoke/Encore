@@ -1566,7 +1566,8 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - Ask {host} sends one ask at a time, so a double tap gives one toast (`ask-host.ts`, #5127).
   - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
     keep the label and value `xs` apart, not `md` (#4293).
-  - A value is never cut by its box: it is whole, or ends in "…" past 20 characters (C-SET-04, `clip`). At 320, one
+  - A value is never cut by its box: it is whole, or ends in "…" past 20 characters (C-SET-04, `clip`); an info
+    row's value (G-36's version) is always whole and wraps, as it is read out to support (#5193). At 320, one
     that doesn't fit beside its label drops under it, at the row's end (#4450; #4081's one-line rows cut "Song
     colours" to nothing).
   - On this page's checks (C12), the "Not ready" chip and the name share a line when both fit; else the name drops
@@ -2197,7 +2198,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **Below 22.5em** (320), at any text size, the title takes its own row under the art, ⋯ and × (C9's phone head
   with a lead, #4843); from 22.5em it stays beside the art. Where the body would scroll in under about three lines
   (320 × 568 at 130 %), the whole sheet scrolls instead: head, body and footer in order, so nothing covers the body
-  (any C9 phone sheet, #4841).
+  (any C9 phone sheet, #4841). So does one whose head and footer alone outgrow it (last call at 200 %, #5189).
 - **The song** is the detail's (`GET /api/songs/{id}`, D-36: saved-in, alternatives) with the store's live state over
   it (`party.hold`): a song that fails tonight turns into its can't-make view in place. A failed read shows the error
   line and Try again.

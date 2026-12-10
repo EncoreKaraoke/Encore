@@ -77,7 +77,8 @@
 	let scrolls = $state(false);
 	// #4841: a phone sheet whose body would scroll in under about three lines (G-10 at 320 × 568 and 130 %: 21 px, its
 	// tag cut in half) scrolls as one instead: head, body and footer in order, nothing drawn over the body. Set once per
-	// opening, as the body then takes its full height and would no longer look squeezed.
+	// opening, as the body then takes its full height and would no longer look squeezed. So does one whose head and
+	// footer alone outgrow it (G-10's last call at 200 %, #5189), or its footer's buttons would sit off the screen.
 	// shortcut: not undone by a resize while open (a rotate); upgrade if a sheet must regain its own scroll in place.
 	let cramped = $state(false);
 	$effect(() => {
@@ -85,13 +86,16 @@
 	});
 	$effect(() => {
 		const el = body;
-		if (!el) return;
+		const sheet = el?.parentElement;
+		if (!el || !sheet) return;
 		const measure = () => {
 			scrolls = el.scrollHeight > el.clientHeight + 1;
-			if (scrolls && !wide && el.clientHeight < 5 * parseFloat(getComputedStyle(el).fontSize)) cramped = true;
+			if (wide) return;
+			if (scrolls && el.clientHeight < 5 * parseFloat(getComputedStyle(el).fontSize)) cramped = true;
+			if (sheet.scrollHeight > sheet.clientHeight + 1) cramped = true;
 		};
 		const ro = new ResizeObserver(measure);
-		ro.observe(el);
+		for (const part of sheet.children) ro.observe(part);
 		for (const child of el.children) ro.observe(child);
 		measure();
 		return () => ro.disconnect();

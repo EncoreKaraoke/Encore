@@ -30,3 +30,17 @@ for (const big of [false, true])
 		expect(t!.y + t!.height).toBeLessThanOrEqual(f!.y + 1);
 		await expect(foot.getByRole('button', { name: /^Add/ })).toBeInViewport({ ratio: 1 });
 	});
+
+// #5189: at last call the body is empty and the head and footer alone outgrow the sheet at 200 % text (a 32 px root):
+// it scrolls as one, so the footer's Add anyway can be brought into view.
+test('#5189: G-10 last call at 320 × 640 and 200 %: the sheet scrolls to Add anyway', async ({ room }) => {
+	const { guest } = await room.open('late', { guest: '/song/hallelujah', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
+	const addAnyway = page.locator(`${SHEET} [data-region="sheet-foot"]`).getByRole('button', { name: 'Add anyway' });
+	await expect(addAnyway).toBeVisible();
+	await expect(page.locator(`${SHEET} [data-region="sheet-body"]`)).toHaveAttribute('data-cramped', '');
+	await addAnyway.scrollIntoViewIfNeeded();
+	await expect(addAnyway).toBeInViewport({ ratio: 1 });
+});

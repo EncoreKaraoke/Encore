@@ -396,6 +396,9 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		column-gap: var(--enc-space-lg);
+		/* Wrapped (320 at 130 %), the links' 44 px targets stay apart: Leave the line is never a near miss (#5193). */
+		font-size: var(--enc-font-size-phone-small);
+		row-gap: calc(var(--enc-size-tap-min) - 1lh);
 	}
 	/* The 44 px target is padding the row doesn't make room for, as the prototype's `.lnk`: one line tall in the card. */
 	.lnk {

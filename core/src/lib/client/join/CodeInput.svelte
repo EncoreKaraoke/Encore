@@ -44,6 +44,8 @@
 </script>
 
 <div class="code" role="group" aria-label={t.join.code.label}>
+	<!-- A room code isn't a password: no room kept for a password manager's badge, which widened the input 40 px past
+	  the column when the text size changed (#5191). -->
 	<InputOTP.Root
 		bind:value={() => value, (v) => (value = v.toUpperCase())}
 		maxlength={CODE_LENGTH}
@@ -57,6 +59,7 @@
 		inputmode="text"
 		autocapitalize="characters"
 		autocomplete="off"
+		pushPasswordManagerStrategy="none"
 		onbeforeinput={guard}
 	>
 		{#snippet children({ cells })}
