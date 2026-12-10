@@ -20,6 +20,25 @@ test('#4601: Leave, a new join or a removal takes the last singer’s waiting op
 	expect([...kept.keys()]).toEqual(['enc-device']);
 });
 
+test('#4601: an op queued before ops named their singer is dropped unsent, not replayed as whoever is here', async () => {
+	const store = new PartyStore();
+	store.connection = 'online';
+	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
+	store.me = { singerId: 's-me' } as never;
+	const old = { kind: 'cmd', opId: 'op-old', nightId: 'n1', op: { op: 'line.add', turnId: 't1', songId: 'm1' } };
+	const kept = new Map([[QUEUE_KEY, JSON.stringify([old])]]);
+	const storage = {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v)
+	};
+	const sent: object[] = [];
+	const client = { send: (f: object) => (sent.push(f), true) };
+	const q = new OpQueue({ client, store, storage, sink: { undo() {}, fail() {}, saved() {} } });
+	await q.replay();
+	expect(sent).toEqual([]);
+	expect(JSON.parse(kept.get(QUEUE_KEY)!)).toEqual([]);
+});
+
 function harness(connection: 'online' | 'reconnecting' = 'online') {
 	const store = new PartyStore();
 	store.connection = connection;

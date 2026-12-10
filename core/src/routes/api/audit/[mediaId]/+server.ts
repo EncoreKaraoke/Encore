@@ -1,7 +1,8 @@
 // GET /api/audit/[mediaId] — everything this system knows about how ONE song came to be: every
 // process, every attempt (including failures), which model ran each step, how long, and every time
-// it's been sung. The history is the host's; a joined guest gets the song's catalog row only, and anyone else 401. The response SHAPE (AuditAttempt, toAudit, groupProcesses) lives in ./audit-shape so it's
-// unit-testable — a +server.ts may only export HTTP method handlers.
+// it's been sung. The history is the host's; a joined guest gets the song's catalog row only, and
+// anyone else 401. The response SHAPE (AuditAttempt, toAudit, groupProcesses) lives in ./audit-shape
+// so it's unit-testable — a +server.ts may only export HTTP method handlers.
 import type { RequestHandler } from '@sveltejs/kit';
 import { error, json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
