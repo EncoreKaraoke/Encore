@@ -4,7 +4,7 @@ import type { SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
 import { PART_TIMEOUT_MS } from '$lib/client/search/query.svelte';
 import { joinPages, type SeeAllFilter } from './see-all';
 
-type Get = <T>(path: string) => Promise<ApiResult<T>>;
+type Get = <T>(path: string, signal: AbortSignal) => Promise<ApiResult<T>>;
 
 export class ShelfPages {
 	/** Undefined while the first page of a new shelf loads; null when it failed. */
@@ -53,12 +53,17 @@ export class ShelfPages {
 		this.more = true;
 		this.moreFailed = false;
 		const q = new URLSearchParams({ cursor: this.next, ...(this.#f === 'ready' ? { f: this.#f } : {}) });
-		// A page that hasn't answered in 8 s fails like any other (G-07 §7, #4998), not a skeleton for good.
+		// A page that hasn't answered in 8 s fails like any other (G-07 §7, #4998), not a skeleton for good, and is
+		// aborted then, as search's parts are, so the phone gets the connection back.
+		const ctl = new AbortController();
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<ApiResult<ShelfPage>>((resolve) => {
-			timer = setTimeout(() => resolve({ ok: false, code: 'internal', retryable: true }), this.#timeoutMs);
+			timer = setTimeout(() => {
+				resolve({ ok: false, code: 'internal', retryable: true });
+				ctl.abort();
+			}, this.#timeoutMs);
 		});
-		const asked = this.#get<ShelfPage>(`/api/room/shelves/${this.#shelf}?${q}`);
+		const asked = this.#get<ShelfPage>(`/api/room/shelves/${this.#shelf}?${q}`, ctl.signal);
 		const body = await Promise.race([asked, late]).finally(() => clearTimeout(timer));
 		this.more = false;
 		if (first !== this.#first) return;

@@ -16,6 +16,16 @@ export function focusPageHeading(): boolean {
 export const firstChip = (): HTMLElement | null =>
 	document.querySelector<HTMLElement>('[data-region="browse-filters"] [data-slot="toggle-group-item"]');
 
+const ROW_CONTROL = 'button:not([disabled]), a[href]';
+
+/** Focus the last row's first control, else the heading: a failed next page's Try again keeps the reader's place, where
+ *  the new rows join. */
+export function focusLastRow(list: HTMLElement | null | undefined): void {
+	const control = list?.lastElementChild?.querySelector<HTMLElement>(ROW_CONTROL);
+	if (control) control.focus();
+	else focusPageHeading();
+}
+
 /** For a list (`use:keepRowFocus` on its `ul`): a row that leaves while it holds focus (a live filter dropping it, G-07
  *  §7) hands focus to the next row's first control, else the one before, else the heading (#4999). */
 export function keepRowFocus(list: HTMLElement): { destroy: () => void } {
@@ -38,7 +48,7 @@ export function keepRowFocus(list: HTMLElement): { destroy: () => void } {
 			return n;
 		};
 		const near = rowFrom(at.nextSibling, (n) => n.nextSibling) ?? rowFrom(at.previousSibling, (n) => n.previousSibling);
-		const control = near?.querySelector<HTMLElement>('button:not([disabled]), a[href]');
+		const control = near?.querySelector<HTMLElement>(ROW_CONTROL);
 		if (control) control.focus();
 		else focusPageHeading();
 	});

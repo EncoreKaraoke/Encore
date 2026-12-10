@@ -2023,10 +2023,11 @@ over it, on the load's own entry (AR-32).
   (`goto` with `replaceState`), so one Back after it still leaves the screen.
 - **Paging:** a sentinel near the end asks for the next page with the response's `next` cursor; pages are joined by
   song id, so no row shows twice (AR-13). A `song.upsert` re-renders its row: the list holds its songs in the store.
-  A next page with no answer in 8 s fails like any other, with Try again (#4998).
+  A next page with no answer in 8 s fails like any other, with Try again (#4998), and its request is aborted.
 - **Focus never falls to the page** (#4999, `keepRowFocus` in `shell/focus.ts`, also on G-08): a row that leaves Ready
   now while it holds focus hands it to the next row (else the one before, else the title); Show all leaves it on the
-  All chip; Try again on the title.
+  All chip; Try again on a failed list on the title, and on a failed next page on the last row, where the new rows
+  join.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
 - **A row's title and artist never break inside a word** (DL-BLD-79). When the longest word and Add don't fit on
   one line (320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under them. Only a word wider than

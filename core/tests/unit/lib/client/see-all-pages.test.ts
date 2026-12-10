@@ -14,9 +14,9 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 /** A scripted `get`: each call waits until the test answers it. */
 function server() {
-	const calls: { path: string; answer: (r: ApiResult<unknown>) => void }[] = [];
-	const get = <T>(path: string) =>
-		new Promise<ApiResult<T>>((resolve) => calls.push({ path, answer: resolve as never }));
+	const calls: { path: string; signal: AbortSignal; answer: (r: ApiResult<unknown>) => void }[] = [];
+	const get = <T>(path: string, signal: AbortSignal) =>
+		new Promise<ApiResult<T>>((resolve) => calls.push({ path, signal, answer: resolve as never }));
 	return { calls, get };
 }
 
@@ -67,7 +67,8 @@ test('#4998 (G-07 §7): a next page that never answers fails after the timeout, 
 	await flush();
 	await p.loadMore();
 	expect([p.more, p.moreFailed]).toEqual([false, true]);
-	// Its answer landing late changes nothing.
+	// Aborted, so the phone gets the connection back (the #5027 review); its answer landing late changes nothing.
+	expect(s.calls[0]!.signal.aborted).toBe(true);
 	s.calls[0]!.answer({ ok: true, data: page(['b']) });
 	await flush();
 	expect(p.rows.map((x) => x.id)).toEqual(['a']);
