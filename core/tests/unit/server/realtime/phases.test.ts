@@ -256,6 +256,25 @@ describe('never mid-song (OPEN-P1)', () => {
 		expect(w.stored.mode).toBe('manual');
 	});
 
+	test('#5264: as the song ends, a held pick or a due switch applies at once, a running prompt keeps its minute', () => {
+		const pick = world();
+		pick.w.song = { endsAt: T0 + 120_000 };
+		pick.phases.pick('peak', HOST);
+		// The song is still the one on stage as it ends: the hand-off asks before the next turn starts.
+		expect(pick.phases.songEnded()).toEqual({ changed: true, switched: 'peak' });
+		expect(pick.phases.songEnded()).toEqual({ changed: false });
+		const due = world({ host: null });
+		due.w.song = { endsAt: T0 + 90_000 };
+		due.phases.tick();
+		expect(due.phases.songEnded()).toEqual({ changed: true, switched: 'peak' });
+		const asked = world();
+		asked.w.song = { endsAt: T0 + 200_000 };
+		asked.phases.tick();
+		expect(asked.phases.songEnded()).toEqual({ changed: false });
+		asked.w.now += PROMPT_MS;
+		expect(asked.phases.songEnded()).toEqual({ changed: true, switched: 'peak' });
+	});
+
 	test('a pick with no song on switches now; manual mode never prompts', () => {
 		const { w, phases } = world();
 		expect(phases.pick('late', HOST)).toEqual({ changed: true, switched: 'late' });

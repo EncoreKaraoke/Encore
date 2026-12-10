@@ -130,8 +130,6 @@ export class SettingsRepository {
 			tvNextMode: row.tvNextMode,
 			tvQrMode: row.tvQrMode,
 			tvCodeShown: row.tvCodeShown,
-			songIntroEnabled: row.songIntroEnabled,
-			songIntroMs: row.songIntroMs,
 			lyricsBall: row.lyricsBall,
 			lyricsHighlight: row.lyricsHighlight,
 			lyricsLeadMs: row.lyricsLeadMs,

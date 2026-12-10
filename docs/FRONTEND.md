@@ -1645,8 +1645,7 @@ that save on change through `PUT /api/room/settings { patch }`, one field each.
   (`presenceGraceMinutes`: 2 / 5 / 10 min), the only row with a helper ("Their turn moves later"). A room still on
   another value (today's 90) shows it as a fourth option (`client/room/turns.ts`).
 - **Between songs** (#3542): **Up for grabs** (`upForGrabs`, a switch: the ready songs offered when nobody is in
-  line) and **Now singing card** (`handoffMs`: Off / 2.5 s / 5 s, how long the handoff card holds before the song;
-  a room booted with another `ENCORE_SONG_INTRO_MS` shows it as a fourth option).
+  line). The Now singing card row is gone (#5260): T-03 waits on the singer's Start (D-37), not a room hold.
 - Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a
   refusal. Another phone's change moves the pressed option in place (`room.patch { settings }`). C13 keeps a saved
   value shown until the room's own value catches up (the PUT can answer before the patch lands), so a quick next tap
@@ -3682,6 +3681,7 @@ open, TvApp sends a burst of 5 `tv:ping`s a quarter-second apart, then one every
 the one its deadlines are on, not the monotonic `serverAt`) adds a sample to `ClockOffset` (`copy-clock.ts`, the old TV's copies use the same one), and the least-queued of the last 8 sets
 `offsetMs`. `serverClock.now()` is this page's `Date.now()` plus that offset (none until the first pong), and
 `offsetMs` is reactive, so a screen re-reads once it lands. Unit-tested against a fake clock (`server-clock.test.ts`).
+T-06's bands and the room notices (`RoomNotice`, `TopBand`) expire on it too, as their `expiresAt` is core's (#5262).
 
 ### The measured fit (ENC-TVF-005)
 
@@ -3777,7 +3777,8 @@ Which band shows is `bandAt` (above).
 
 - **Layout:** the 288 px QR plate (a frame box, `min(18rem, 30vw)`) and the copy column 48 px apart, centred in the
   safe frame; the host chip in its bottom-right corner, with the column kept clear of it.
-- **States:** the box starting (`waiting`) wins, then the room full, then a code change (the old code struck for 4 s),
+- **States:** the box starting (`waiting`) wins, then the room full (`room.full`, the join's own rule: every held
+  seat, away ones too, and a cap of 0 is none, #5257, #5258), then a code change (the old code struck for 4 s),
   then a newcomer ("Joined" and their chip for 2 s, restarted by the next; only someone who wasn't among the newest
   before, so the newest leaving greets nobody, `arrival`, #5002). Both holds are timeouts started by a
   change while T-01 is up, never by the first paint. The OPEN sign is lit and the hero's halo hums only while the
@@ -4119,7 +4120,8 @@ check says so.
   sound, 480 × 56, focused on mount so OK works with no arrow first. No hover, no shadow, no transition; the ring is
   the scene's `:focus-visible` rule.
 - **The press:** the button, OK, or a click anywhere on the page runs `unlock`: it resumes the context inside the
-  gesture and plays 50 ms of silence through it (TV-35). If the context runs, T-07 leaves at once and focus falls to
+  gesture and plays 50 ms of silence through it (TV-35). If the context runs, T-07 leaves at once, before the server
+  clears its flag and even offline (`screenOf` shows the stage or the room until the next snapshot, #5263), and focus falls to
   `body` (`focus.ts`); a WebView that still refuses leaves it up with the button focused for another press.
 - **Motion:** the screen flickers on (`flicker-tv`); reduced motion swaps it in. Nothing else moves, and it schedules
   no frames.

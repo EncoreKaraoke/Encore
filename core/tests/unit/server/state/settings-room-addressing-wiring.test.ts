@@ -68,17 +68,17 @@ test('buildHubDeps().getSettings() reads the ACTIVE room, not \u0027main\u0027 (
 	const app = installApp(db, active.id);
 
 	// write distinct values to the live room and to 'main'
-	app.settings.setRoom({ songIntroMs: 9999 }, active.id);
-	app.settings.setRoom({ songIntroMs: 2222 }, 'main');
+	app.settings.setRoom({ autoStartSec: 17 }, active.id);
+	app.settings.setRoom({ autoStartSec: 22 }, 'main');
 
 	// the reader path this PR threads must return the LIVE room's value
 	const deps = buildHubDeps(app, perFrame);
 	const getSettings = deps.getSettings;
 	expect(getSettings).toBeDefined();
-	expect(getSettings!().room.songIntroMs).toBe(9999);
+	expect(getSettings!().room.autoStartSec).toBe(17);
 	// and must NOT be reading 'main' (the base behaviour) — differential, so a revert to
 	// 'main' at the getSettings site reds here.
-	expect(getSettings!().room.songIntroMs).not.toBe(2222);
+	expect(getSettings!().room.autoStartSec).not.toBe(22);
 });
 
 test('another room is unaffected — the read is scoped, not global', () => {
@@ -88,15 +88,15 @@ test('another room is unaffected — the read is scoped, not global', () => {
 	const other = app.rooms.create(2);
 	expect(other.id).not.toBe(active.id);
 
-	app.settings.setRoom({ songIntroMs: 9999 }, active.id);
-	app.settings.setRoom({ songIntroMs: 3333 }, other.id);
+	app.settings.setRoom({ autoStartSec: 17 }, active.id);
+	app.settings.setRoom({ autoStartSec: 13 }, other.id);
 
 	// the app reads its OWN active room, never the other party's
 	const getSettings = buildHubDeps(app, perFrame).getSettings;
 	expect(getSettings).toBeDefined();
-	expect(getSettings!().room.songIntroMs).toBe(9999);
+	expect(getSettings!().room.autoStartSec).toBe(17);
 	// and the other room keeps its own value (proves setRoom addressed it, not 'main')
-	expect(app.settings.getRoom(other.id).songIntroMs).toBe(3333);
+	expect(app.settings.getRoom(other.id).autoStartSec).toBe(13);
 });
 
 test('assertNameFree reads presence grace from the ACTIVE room, not \u0027main\u0027 (A1)', () => {
@@ -136,7 +136,7 @@ test('writer->reader seam: a room settings PUT lands where buildHubDeps().getSet
 	const request = new Request(url, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ patch: { handoffMs: 6789 } })
+		body: JSON.stringify({ patch: { autoStartSec: 19 } })
 	});
 	const res = await putRoomHandler({ request, cookies: { get: () => 'tok' }, url } as never);
 	expect(res.status).toBe(200);
@@ -144,7 +144,7 @@ test('writer->reader seam: a room settings PUT lands where buildHubDeps().getSet
 	// the reader path sees the written value — writer and readers agree on the live room
 	const getSettings = buildHubDeps(app, perFrame).getSettings;
 	expect(getSettings).toBeDefined();
-	expect(getSettings!().room.songIntroMs).toBe(6789);
+	expect(getSettings!().room.autoStartSec).toBe(19);
 	// and it did NOT land on 'main' (the base regression)
-	expect(app.settings.getRoom('main').songIntroMs).not.toBe(6789);
+	expect(app.settings.getRoom('main').autoStartSec).not.toBe(19);
 });

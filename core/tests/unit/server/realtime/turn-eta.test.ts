@@ -76,29 +76,6 @@ test('D-25: each turn has its place, round and minutes to start; a singer’s la
 	]);
 });
 
-test('D-25: the room’s song intro is added per turn ahead', () => {
-	const sync: Sync = {
-		type: 'queue:sync',
-		rev: 1,
-		entries: LINE(),
-		singers: SINGERS,
-		media: MEDIA,
-		online: [],
-		away: [],
-		settings: { room: { songIntroEnabled: true, songIntroMs: 30_000 } } as Sync['settings']
-	};
-	const room = buildRoomSnapshot(sync, PLAYING, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer: undefined,
-		tvStatus: 'ok',
-		now: 0,
-		cheers: EMPTY_CHEERS
-	});
-	// e2: 60 + (240 + 30) = 330 s, so 6 min; e4: 60 + 3 × 30 + 660 = 810 s, so 14 min.
-	expect(room.turns.map((t) => t.etaMin)).toEqual([1, 6, 8, 14]);
-});
-
 test('D-25: a reorder updates place and etaMin of the affected turns only', () => {
 	const before = roomOf(LINE());
 	// Cy's e4 moves up to second: e2 and e3 shift down; e1, ahead of the move, keeps its numbers.

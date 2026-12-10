@@ -165,6 +165,16 @@ export function createPhases(deps: PhaseDeps) {
 			return { changed: true };
 		},
 
+		/** The song on stage just ended (#5264): a switch held for it applies now, before the next turn starts, so the TV
+		 *  shows it between the two (T-09). The clock's own prompt keeps its minute, and switches here once that has run. */
+		songEnded(): PhaseStep {
+			if (deps.started && !deps.started()) return { changed: false };
+			if (due) return apply(due);
+			if (!pending) return { changed: false };
+			const ran = deps.now() >= Date.parse(pending.switchesAt) && deps.load().mode === 'auto';
+			return !pendingAuto || ran ? apply(pending.to) : { changed: false };
+		},
+
 		/** Who may answer the pending prompt besides `canRoom('phases')`: the person it was asked of. */
 		askedOf(): PersonRef | null {
 			return pending?.askedOf ?? null;

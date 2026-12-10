@@ -335,15 +335,14 @@ describe('etaOf', () => {
 		const l = line(fixture(moment));
 		const left = !l.now ? 0 : l.now.singer.singerId === 'sam' ? 120 : 102;
 		const now = l.now && { ...l.now, positionSec: l.now.durationSec - left };
-		const got = ETA[moment]!.map((_, ahead) => etaOf({ ...l, now }, ahead, 0));
+		const got = ETA[moment]!.map((_, ahead) => etaOf({ ...l, now }, ahead));
 		expect(got).toEqual(ETA[moment]!);
 	});
 
-	test('adds the intro once per turn ahead', () => {
+	test('adds each song ahead, and no fixed intro (#5260)', () => {
 		const l = line(fixture('theo'));
 		const now = { ...l.now!, positionSec: l.now!.durationSec };
-		expect(etaOf({ ...l, now }, 2, 0)).toBe(Math.ceil((231 + 216) / 60));
-		expect(etaOf({ ...l, now }, 2, 30_000)).toBe(Math.ceil((231 + 216 + 60) / 60));
+		expect(etaOf({ ...l, now }, 2)).toBe(Math.ceil((231 + 216) / 60));
 	});
 
 	test('etasOf gives etaOf for every place, on 500 random lines (#4244)', () => {
@@ -356,9 +355,8 @@ describe('etaOf', () => {
 			const songs = new Map(lineOrder.map((id) => [`s-${id}`, { durationSec: 60 + rand() * 300 }]));
 			const turns = new Map(lineOrder.map((id) => [id, { songId: rand() < 0.1 ? 'gone' : `s-${id}` }]));
 			const now = rand() < 0.2 ? null : { durationSec: rand() * 300, positionSec: rand() * 320 };
-			const intro = Math.floor(rand() * 20_000);
 			const line = { lineOrder, turns, songs, now };
-			expect(etasOf(line, intro)).toEqual(lineOrder.map((_, i) => etaOf(line, i, intro)));
+			expect(etasOf(line)).toEqual(lineOrder.map((_, i) => etaOf(line, i)));
 		}
 	});
 });

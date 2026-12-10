@@ -116,7 +116,7 @@
 					busy: party.myTurns.length > 0 || singing,
 					lastCall: !!party.room?.lastCall,
 					left: party.lineOrder.length + (party.now ? 1 : 0),
-					preview: previewOf({ ...lineOf(party), now: nowAt() }, party.room?.settings.handoffMs ?? 0)
+					preview: previewOf({ ...lineOf(party), now: nowAt() })
 				}
 			: null
 	);

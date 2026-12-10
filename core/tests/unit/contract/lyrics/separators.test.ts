@@ -20,9 +20,6 @@ import {
 	isTvVisualizer,
 	isTvBackgroundStyle,
 	DEFAULT_ROOM_SETTINGS,
-	MIN_SONG_INTRO_MS,
-	MAX_SONG_INTRO_MS,
-	effectiveSongIntroMs,
 	resolveProcessSeparator,
 	resolveLyricsPresentation,
 	normalizeJoinOrigin,
@@ -274,35 +271,13 @@ describe('normalizeModelProfile: the stems pairs', () => {
 });
 
 describe('room scope', () => {
-	it('defaults to a usable song intro', () => {
+	it('defaults every field', () => {
 		expect(normalizeRoomSettings(undefined)).toEqual(DEFAULT_ROOM_SETTINGS);
-		expect(DEFAULT_ROOM_SETTINGS.songIntroEnabled).toBe(true);
-	});
-
-	it('clamps a nonsensical song intro rather than rejecting the whole room', () => {
-		expect(normalizeRoomSettings({ songIntroMs: -500 }).songIntroMs).toBe(MIN_SONG_INTRO_MS);
-		expect(normalizeRoomSettings({ songIntroMs: 999_999 }).songIntroMs).toBe(MAX_SONG_INTRO_MS);
-		expect(normalizeRoomSettings({ songIntroMs: 1200 }).songIntroMs).toBe(1200);
-		expect(normalizeRoomSettings({ songIntroMs: NaN }).songIntroMs).toBe(DEFAULT_ROOM_SETTINGS.songIntroMs);
-	});
-
-	it('0 is NOT a valid duration — the toggle owns off, so there is one way to say it', () => {
-		expect(normalizeRoomSettings({ songIntroMs: 0 }).songIntroMs).toBe(MIN_SONG_INTRO_MS);
-	});
-
-	it('the toggle survives a duration change, which is why it is not a sentinel', () => {
-		// A 0-means-off encoding destroys the duration on the way off, so off and duration are separate.
-		const off = normalizeRoomSettings({ songIntroEnabled: false, songIntroMs: 1500 });
-		expect(off.songIntroMs).toBe(1500);
-		expect(effectiveSongIntroMs(off)).toBe(0); // the TV hard-cuts
-		const backOn = normalizeRoomSettings({ songIntroEnabled: true }, off);
-		expect(backOn.songIntroMs).toBe(1500); // the dialled-in timing came back
-		expect(effectiveSongIntroMs(backOn)).toBe(1500);
 	});
 
 	it('a non-boolean toggle keeps the room current choice', () => {
-		const off = normalizeRoomSettings({ songIntroEnabled: false });
-		expect(normalizeRoomSettings({ songIntroEnabled: 'yes' as never }, off).songIntroEnabled).toBe(false);
+		const off = normalizeRoomSettings({ tvDimLate: false });
+		expect(normalizeRoomSettings({ tvDimLate: 'yes' as never }, off).tvDimLate).toBe(false);
 	});
 
 	it('lyricsRomanization ships ON and keeps the room value on junk (proposal 46)', () => {
@@ -810,11 +785,11 @@ describe('tv behind', () => {
 
 	it('keeps the room current choice when a write is junk', () => {
 		expect(normalizeRoomSettings({ tvBehind: 'viz' }).tvBehind).toBe('viz');
-		const room = { ...DEFAULT_ROOM_SETTINGS, tvBehind: 'one' as const, songIntroMs: 7000 };
+		const room = { ...DEFAULT_ROOM_SETTINGS, tvBehind: 'one' as const, songsPerGuest: 5 as const };
 		const out = normalizeRoomSettings({ tvBehind: 'song' as never, tvDimLate: 'yes' as never }, room);
 		expect(out.tvBehind).toBe('one');
 		expect(out.tvDimLate).toBe(true);
-		expect(out.songIntroMs).toBe(7000);
+		expect(out.songsPerGuest).toBe(5);
 	});
 });
 

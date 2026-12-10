@@ -212,7 +212,7 @@ the old TV's two fade rows went with it (ENC-TVC-090).
 
 | Wait                                    | Length                 | Where                                                           | Status                                                   |
 | --------------------------------------- | ---------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
-| Handoff: skip → lyrics back             | 2.5 s (a host setting) | `songIntroMs` in `lib/contract/core/settings.ts`                | ruled: the card tells the room whose turn it is          |
+| Handoff: skip → lyrics back             | none (#5260)           | the next turn's intro, `beginIntro` in `server/realtime/player` | ruled: the setting went; the intro tells the room        |
 | Try again acknowledgement               | 1.5 s hold             | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
 | Link lost → S-01's "Reconnecting…"      | 3 s                    | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
 | Pending indicator grace                 | 300 ms                 | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |

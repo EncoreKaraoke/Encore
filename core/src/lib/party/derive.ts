@@ -152,7 +152,8 @@ export function nextUpOf(
 
 /**
  * Minutes until the turn with `ahead` waiting turns before it starts: what's left of the song on stage, plus
- * each turn ahead's song and intro, rounded up, at least 1. `ahead = lineOrder.length` previews a new song (R13).
+ * each turn ahead's song, rounded up, at least 1. `ahead = lineOrder.length` previews a new song (R13). An intro waits
+ * on its singer's Start (D-37), so it adds no fixed time (#5260).
  */
 export function etaOf(
 	line: {
@@ -161,25 +162,21 @@ export function etaOf(
 		songs: ReadonlyMap<SongId, Pick<Song, 'durationSec'>>;
 		now: Pick<Now, 'durationSec' | 'positionSec'> | null;
 	},
-	ahead: number,
-	songIntroMs: number
+	ahead: number
 ): number {
 	let sec = line.now ? Math.max(0, line.now.durationSec - line.now.positionSec) : 0;
-	for (const id of line.lineOrder.slice(0, ahead)) {
-		const song = line.songs.get(line.turns.get(id)?.songId ?? '');
-		if (song) sec += song.durationSec + songIntroMs / 1000;
-	}
+	for (const id of line.lineOrder.slice(0, ahead))
+		sec += line.songs.get(line.turns.get(id)?.songId ?? '')?.durationSec ?? 0;
 	return Math.max(1, Math.ceil(sec / 60));
 }
 
-/** `etaOf(line, i, songIntroMs)` for every `i` in the line, in one pass (#4244): the same sum, added in the same order,
- *  so each answer is the same number the phone's `etaOf` gets. */
-export function etasOf(line: Parameters<typeof etaOf>[0], songIntroMs: number): number[] {
+/** `etaOf(line, i)` for every `i` in the line, in one pass (#4244): the same sum, added in the same order, so each
+ *  answer is the same number the phone's `etaOf` gets. */
+export function etasOf(line: Parameters<typeof etaOf>[0]): number[] {
 	let sec = line.now ? Math.max(0, line.now.durationSec - line.now.positionSec) : 0;
 	return line.lineOrder.map((id) => {
 		const eta = Math.max(1, Math.ceil(sec / 60));
-		const song = line.songs.get(line.turns.get(id)?.songId ?? '');
-		if (song) sec += song.durationSec + songIntroMs / 1000;
+		sec += line.songs.get(line.turns.get(id)?.songId ?? '')?.durationSec ?? 0;
 		return eta;
 	});
 }

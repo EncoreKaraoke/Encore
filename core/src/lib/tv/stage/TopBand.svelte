@@ -4,6 +4,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import type { PersonView, SongView, TvNoticeView } from '$lib/party/types';
 	import { tvClock } from '../rotation-clock';
+	import { serverClock } from '../server-clock.svelte';
 	import { nextExpiryIn } from './notices';
 	import { noticeAt } from '../notices/queue';
 	import TvChip from '../chips/TvChip.svelte';
@@ -36,14 +37,15 @@
 	let clock = $state(0);
 	$effect(() => {
 		void clock;
-		const ms = nextExpiryIn(notices, Date.now());
+		// Expiries are core's times, read on core's clock (#5262).
+		const ms = nextExpiryIn(notices, serverClock.now());
 		if (ms === null) return;
 		return tvClock.hold(ms, () => (clock = Date.now()));
 	});
 	// SHARED TVS-17 top mode: the newest live notice only, no "+N more"; skip and pause are T-06's bands, not this.
 	const notice = $derived.by(() => {
 		void clock;
-		return noticeAt(notices, Date.now())?.notice ?? null;
+		return noticeAt(notices, serverClock.now())?.notice ?? null;
 	});
 	$effect.pre(() => onnotice?.(!!notice));
 	// Said by TvApp's notice status line, mounted all along (#4835); `.notice` itself isn't a live region.

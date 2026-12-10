@@ -218,10 +218,12 @@ function beginSinging(deps: HubDeps, entry: QueueEntry): void {
  * pruned the playing entry without touching playback). Idle + playable → start it. Idle + dangling +
  * nothing playable → CLEAR the dangling id, or auto-start stays gated forever.
  */
-/** The turn that would start now: none while End the night's Undo is open (D-23), so nothing new starts then. */
+/** The turn that would start now: none while End the night's Undo is open (D-23), so nothing new starts then, nor while
+ *  the TV shows a between-songs card (#5264): the hub starts it when the last card ends. */
 function nextToStart(deps: HubDeps): QueueEntry | null {
 	if (deps.stageHeld?.()) return null;
-	return nextPlayable(deps.state.entries, deps.mediaById, orderingOf(deps)).next ?? null;
+	const next = nextPlayable(deps.state.entries, deps.mediaById, orderingOf(deps)).next ?? null;
+	return next && deps.cardsDue?.() ? null : next;
 }
 
 export function reconcileOnReady(deps: HubDeps): void {
@@ -512,6 +514,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 		state.applyQueueOp(
 			outcome === 'failed' ? { op: 'play-failed', id: cur } : { op: 'status', id: cur, status: 'done' }
 		);
+	if (cur) deps.songEnded?.();
 	const next = nextToStart(deps);
 	if (next) beginSinging(deps, next);
 	const hold = outcome === 'failed' && !!next;
@@ -667,6 +670,9 @@ export function handlePlayerCommand(
 	switch (cmd.cmd) {
 		case 'play': {
 			if (!state.playback.currentEntryId) {
+				// A person's Play while a between-songs card is up ends the card and starts the turn (#5264): it is not a
+				// tap that does nothing.
+				if (deps.cardsDue?.()) deps.endCards?.();
 				const next = nextToStart(deps);
 				if (next) {
 					beginSinging(deps, next);

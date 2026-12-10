@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'bun';
-import type { ClientEvent } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type ClientEvent } from '$lib/contract';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
 const envBefore = process.env.DATA_DIR;
@@ -111,4 +111,41 @@ test('a phase step between songs sends the TV the phase scene, from the phase it
 	const endsAt = Date.parse(String(card?.payload?.endsAt));
 	expect(endsAt - before).toBeGreaterThanOrEqual(TV_TIMINGS.phaseMs - 50);
 	expect(endsAt - before).toBeLessThanOrEqual(TV_TIMINGS.phaseMs + 1_000);
+});
+
+test("#5265: a hand pick unfeatured while its T-10 shows ends the card, though the phase's crate takes the slot", async () => {
+	const { featureByHand, setFeaturedSlot } = await import('$lib/server/crates/featured');
+	const tv = await connect('role=tv');
+	await Bun.sleep(100);
+	app.tvHoldsClear!();
+	const room = app.activeRoomId;
+	const maker = app.singers.create('Mo', 2, app.now(), room).id;
+	const hand = app.crates.create(room, 'Belters', null, maker, app.now());
+	const linked = app.crates.create(room, 'Warm-ups', app.phases.view().phase, maker, app.now());
+	// T-10 shows a crate only with a ready song in it.
+	app.mediaById.set('m-5265', {
+		id: 'm-5265',
+		source: 'youtube',
+		sourceRef: 'x',
+		title: 'Belter',
+		durationSec: 200,
+		stemStatus: 'ready',
+		lyricsStatus: 'ready',
+		instrumentalRef: 'derived/stems/m-5265-instrumental.flac',
+		songProfile: EMPTY_SONG_PROFILE
+	});
+	for (const c of [hand, linked]) app.crates.addItem(c.id, 'm-5265', app.now());
+	featureByHand(app, hand.id, maker);
+	app.tvHold!({ kind: 'featured' });
+	app.roomChanged!();
+	const lastScene = async (want: string) => {
+		const deadline = Date.now() + 2_000;
+		while ((await scenes(tv, 0)).at(-1)?.scene !== want && Date.now() < deadline) await Bun.sleep(10);
+		return (await scenes(tv, 0)).at(-1)?.scene;
+	};
+	expect(await lastScene('featured')).toBe('featured');
+	// What `unfeatureHand` does when the phase has a crate guests can browse: that crate takes the slot.
+	setFeaturedSlot(app, linked.id, null);
+	app.roomChanged!();
+	expect(await lastScene('lobby')).toBe('lobby');
 });

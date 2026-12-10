@@ -1,5 +1,5 @@
 <!-- C-02 Turns (/room/turns): the room's party rules, each a C13 row that saves on change (C-SET-01): who can skip a
-  song, songs per guest, Up for grabs and the Now singing card's hold (#3542), and how long a quiet phone has before
+  song, songs per guest, Up for grabs, and how long a quiet phone has before
   its turn moves later (also when a quiet host's locks lift, D-02). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
   control off, and offline the shell's fieldset turns them off too; nothing is queued. See
   docs/FRONTEND.md#c-02-turns. -->
@@ -12,7 +12,7 @@
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { graceOptions, handoffOptions } from '$lib/client/room/turns';
+	import { graceOptions } from '$lib/client/room/turns';
 
 	const k = t.room.turns;
 	const settings = $derived(party.room?.settings ?? null);
@@ -73,18 +73,6 @@
 					<SettingsRow
 						label={k.grabs.label}
 						control={{ kind: 'toggle', checked: settings.upForGrabs, onchange: (v) => save({ upForGrabs: v }) }}
-					/>
-					<SettingsRow
-						label={k.handoff.label}
-						control={{
-							kind: 'segmented',
-							value: String(settings.handoffMs),
-							options: handoffOptions(settings.handoffMs).map((ms) => ({
-								value: String(ms),
-								label: ms ? k.handoff.sec(ms) : k.handoff.off
-							})),
-							onchange: (v) => save({ handoffMs: Number(v) })
-						}}
 					/>
 				</SettingsGroup>
 			</div>

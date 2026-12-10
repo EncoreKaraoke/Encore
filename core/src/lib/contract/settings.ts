@@ -1,7 +1,7 @@
 // D-43, D-44: the room's settings on the wire, every field with its range, and the PUT patch's hand-written guard (API-02).
 // The server stores today's wider row (`core/settings.ts`); `toRoomSettings` is the one mapping from it.
 // See docs/SERVER.md#settings-scopes.
-import { MAX_SONG_INTRO_MS, MIN_SONG_INTRO_MS, effectiveSongIntroMs, type StoredRoomSettings } from './core/settings';
+import type { StoredRoomSettings } from './core/settings';
 
 export type QueueOrder = 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
 export type AudioOutput = 'tv' | 'soundbar' | 'box';
@@ -43,8 +43,6 @@ export interface RoomSettings {
 	lyricsTranslation: boolean;
 	/** Up for grabs (proposal 42): with nobody in line, ready songs to start from; C-02's switch. */
 	upForGrabs: boolean;
-	/** The handoff hold before each song, 0 for none, else 500 … 10 000 ms; C-02's row. */
-	handoffMs: number;
 }
 
 /** `PUT /api/room/settings`'s `patch`: D-44's groups merge shallowly, so each names only the fields it changes. */
@@ -103,8 +101,7 @@ export const WRITABLE: Record<string, (v: unknown) => boolean> = {
 	tvOnScreen: isGroup,
 	lyricsRomanization: isBool,
 	lyricsTranslation: isBool,
-	upForGrabs: isBool,
-	handoffMs: (v) => v === 0 || isInt(v, MIN_SONG_INTRO_MS, MAX_SONG_INTRO_MS)
+	upForGrabs: isBool
 };
 
 /** The first field of `patch` that is not a writable key or is out of range (`tvLyrics.size` inside a group), given
@@ -137,13 +134,8 @@ const LEAD_AT_ZERO_MS = 40;
 /** A valid wire patch (`patchError` is null) as the stored columns it writes (D-44's table); a field the patch does
  *  not name is left out, so each group merges shallowly. */
 export function toStoredPatch(patch: RoomSettingsPatch): Partial<StoredRoomSettings> {
-	const { tvLyrics, tvOnScreen, handoffMs, ...flat } = patch;
+	const { tvLyrics, tvOnScreen, ...flat } = patch;
 	const out: Partial<StoredRoomSettings> = { ...flat };
-	if (handoffMs !== undefined)
-		Object.assign(
-			out,
-			handoffMs === 0 ? { songIntroEnabled: false } : { songIntroEnabled: true, songIntroMs: handoffMs }
-		);
 	const l = tvLyrics ?? {};
 	if (l.style)
 		Object.assign(out, {
@@ -205,7 +197,6 @@ export function toRoomSettings(r: StoredRoomSettings): RoomSettings {
 		},
 		lyricsRomanization: r.lyricsRomanization,
 		lyricsTranslation: r.lyricsTranslation,
-		upForGrabs: r.upForGrabs,
-		handoffMs: effectiveSongIntroMs(r)
+		upForGrabs: r.upForGrabs
 	};
 }

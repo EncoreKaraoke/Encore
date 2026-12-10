@@ -187,8 +187,9 @@
 		untrack(() => screens.stage?.stopStageAudio(turn));
 	});
 
-	// T-06: the one band (`bandAt`), read again at each timed band's end: one deadline, never frames.
-	let clock = $state(Date.now());
+	// T-06: the one band (`bandAt`), read again at each timed band's end: one deadline, never frames. On core's clock,
+	// as the notices' `expiresAt` are (#5262).
+	let clock = $state(serverClock.now());
 	// Connected again: the socket is back after T-16 was up, for 2 s (`motion.duration.done`).
 	let back = $state<{ at: number; until: number }>();
 	let wasOff = false;
@@ -197,7 +198,7 @@
 		if (screen === 'T-16') wasOff = true;
 		if (link.connection !== 'online' || !wasOff) return;
 		wasOff = false;
-		const at = Date.now();
+		const at = serverClock.now();
 		back = { at, until: at + BACK_MS };
 		clock = at;
 	});
@@ -206,10 +207,10 @@
 	$effect(() => {
 		if (!tv || !screen) return;
 		const was = untrack(() => failHold);
-		const next = holdFailed(was, screen, views.notices, Date.now(), tv.timings.bandMs);
+		const next = holdFailed(was, screen, views.notices, serverClock.now(), tv.timings.bandMs);
 		if (next === was) return;
 		failHold = next;
-		clock = Date.now();
+		clock = serverClock.now();
 	});
 	const band = $derived(
 		tv && screen
@@ -251,7 +252,7 @@
 		if (!tv) return;
 		const ends = [...tv.notices.map((n) => Date.parse(n.expiresAt)), back?.until ?? 0, failHold.window?.until ?? 0];
 		const next = Math.min(...ends.filter((e) => e > clock));
-		if (Number.isFinite(next)) return tvClock.holdUntil(next, () => (clock = Date.now()));
+		if (Number.isFinite(next)) return tvClock.hold(next - serverClock.now(), () => (clock = serverClock.now()));
 	});
 
 	// SHARED §9 (#3857): between screens the old scene powers down (240 ms), then the new one flickers on (1.2 s);

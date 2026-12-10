@@ -62,13 +62,12 @@ rate_limited` with `Retry-After`, and nothing is written.
   `queueOrder` (OD-07), `maxQualityRank` (the profile's) or a value out of range is `400 bad_request` with
   `detail.field`, and nothing is written. Inside a group (`tvLyrics`, `tvOnScreen`) a known field out of range is
   refused the same way (`tvLyrics.size`); an unknown field is ignored. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.
-  `handoffMs` (C-02's Now singing card: 0, or 500 to 10 000 ms) writes `songIntroEnabled` and `songIntroMs`, and
-  reads back as `effectiveSongIntroMs`; `upForGrabs`, `lyricsRomanization` and `lyricsTranslation` are their own
-  columns (#3542).
+  `upForGrabs`, `lyricsRomanization` and `lyricsTranslation` are their own columns (#3542). The Now singing card's
+  `handoffMs` is gone (#5260): T-03 is D-37's Start wait, so a patch naming it is `400 bad_request`.
 - **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`, plus a room
   `queue:sync` when the patch carries `upForGrabs` (its songs ride the sync). A new `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
 - **No column by name** (#3542): every write goes through a wire field, so a stored name the wire does not share
-  (`lyricsLeadMs`, `tvReactions`, `songIntroMs`, …) is `400 bad_request`.
+  (`lyricsLeadMs`, `tvReactions`, …) is `400 bad_request`.
 
 The global scope is the box settings below, admin only. The model settings are the profile's own route,
 `PUT /api/admin/profile`.
@@ -124,8 +123,6 @@ The sentinels are where an innocent edit does damage:
   boundary. Read them through `effectiveGuideLevel` / the room fallback, never raw.
 - **`local` is never a legal profile `fetch.source`** — it describes one media's bytes, so storing it means
   "download nothing, ever". It degrades on read as well as write.
-- **`songIntroMs` has no `0`**: the `songIntroEnabled` boolean owns "off", and a zero sentinel would
-  destroy the dialled-in duration on toggle.
 - **`lyricsBall` and `lyricsHighlight` must be read through `resolveLyricsPresentation`** and never off
   the room. It clamps downward against TWO independent bounds — the profile's `align.mode` and the playing
   song's own `timing` — and answering the per-song question from the global alone paints the word
@@ -847,10 +844,19 @@ queue and playback state was actually lost.
 - **The between-songs cards (D-21, #2672).** `tv/holds.ts` holds the scene for `phase` (T-09) when the night's phase
   switches, `featured` (T-10) when a crate becomes featured by hand or by its phase starting, and `so-far` (T-11) on
   `POST /api/room/night/show`, each for its `TvTimings` length. One shows at a time in the order asked, never over a
-  song (one asked mid-song starts when the stage clears); a new phase change replaces a phase card and goes ahead of
+  song (one asked mid-song shows as it ends); a new phase change replaces a phase card and goes ahead of
   every waiting card, and a featured card goes right behind a phase card waiting or on show (the crate its phase
-  featured); a featured card ends with its crate; the night's close clears them all. The hub sets one timer
-  for the card's end, whose broadcast returns the TV to the lobby or the next card.
+  featured); a featured card ends with its crate, or when another crate takes its slot (an unfeatured hand pick's
+  phase crate, DL-BLD-96, #5265); the night's close clears them all. The hub sets one timer for the card's end, whose
+  broadcast returns the TV to the lobby or the next card.
+- **The hand-off waits for the cards (#5264, DL-BLD-104).** As a song ends, `advance` asks the phases for a switch held
+  for it (`songEnded`: a pick, a due switch, a prompt whose minute ran out) before it picks the next turn, so T-09 and
+  any T-10 it brings are asked inside the hand-off. A card shows, and gets its end, on core's clock as the gap starts
+  (`TvHolds.at`, run on every broadcast and as a turn would start), so a room with no TV ends it too. One card per gap
+  while a turn waits: T-09 first, and a T-10 behind it waits for the next gap. While the gap's card is on show
+  (`TvHolds.due`), no turn starts (`nextToStart`, as End the night's Undo holds it); its timer reconciles, and the next
+  intro begins. A person's Play in that gap ends the card on show (`endCards`) and starts the turn now; any card
+  behind it keeps waiting. A song that failed with a card due gets no T-06 hold of its own: the card is the wait.
 - **The intro (T-03, D-37, #2112).** The hub hands `scene()` its own countdown end (`playback.introUntil`), so a song
   in its intro is the `intro` scene, with that end as `introEndsAt`, until the countdown ends and the hub publishes
   the song playing. `now.forRoom` marks a room song ("Everyone's up").
@@ -1443,7 +1449,8 @@ every 10 s and whenever the stage changes.
   signal comes later.
 - **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
-  shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. Turning auto off drops
+  shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. The switch lands as the
+  song ends, before the next turn starts (#5264, above). Turning auto off drops
   auto's own prompt, whoever turns it off; a held pick stays (#4856).
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` → `ApiOk<PhaseState>` is `canRoom('phases')`. `hold: true` goes only
   with `mode: 'auto'` and no phase (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929). The pending answers are the asked
