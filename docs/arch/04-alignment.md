@@ -1339,8 +1339,8 @@ every line the person saw in the source.
 
 A duet shown in one colour is a duet nobody can follow, so a line may carry which voice sang it and the TV
 colours by it. The wire field is **`part`**, an abstract label (`"A"`, `"B"`), because that is what the TV
-reads (`core/src/lib/tv/lyrics.ts` `LyricLine.part`; `lyricDocFor` maps it to the singer or the partner, and
-`LyricRow.svelte` colours the line in that person's colour); letters are assigned by
+reads (`core/src/lib/tv/lyrics.ts` `LyricLine.part`; `lyricDocFor` reads it in either case and maps it to
+the singer or the partner, and `LyricRow.svelte` colours the line in that person's colour); letters are assigned by
 **first appearance**, as the worker this replaced assigned them, so the label is the same on a re-run
 whatever strings the diarizer produced and carries no identity. `domain/lyrics/attribute.py` writing the
 diarizer's own `"SPEAKER_00"` into a field nothing in core reads is why no attribution ever reached a
@@ -1349,8 +1349,8 @@ screen.
 **It is best-effort, says so, and is all-or-nothing per song.** `None` for a line means "unknown", never
 "the first speaker": guessing colours a line confidently wrong, which is worse than leaving it neutral. And
 a song is attributed only when four song-level checks call it a **confident duet** — the TV's contract is
-that `part` is written only where the worker's diarization is confident, and the fallback is one colour for
-the whole song. Those checks are what stands between a solo and a rainbow: the worker this replaced recorded
+that `part` is written only where the worker's diarization is confident. On a duet turn, a line without one
+falls back to the fixed duet pattern (`DEFAULT_PARTS` in `core/src/lib/party/derive.ts`). Those checks are what stands between a solo and a rainbow: the worker this replaced recorded
 that pyannote on sung vocals routinely over-segments into 3–5 phantom speakers. **Not re-measured here** —
 the gated pyannote weights are not on this box, so no song in the bench corpus was diarized.
 

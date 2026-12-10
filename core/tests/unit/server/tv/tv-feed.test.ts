@@ -325,6 +325,12 @@ describe('the lyric document for a turn (D-47)', () => {
 		expect(doc.lines.map((l) => l.part)).toEqual(['a', 'b', 'both', 'both']);
 	});
 
+	test("the worker's own duet labels ('A', 'B') are the line's part, not the pattern (#4851)", () => {
+		const sung = { lines: file.lines.map((l, i) => ({ ...l, part: ['A', 'B', 'B', 'A'][i] })) };
+		const doc = lyricDocFor(sung, { singer: { singerId: 'jo' }, partner: { singerId: 'priya' } }, song)!;
+		expect(doc.lines.map((l) => l.part)).toEqual(['a', 'b', 'b', 'a']);
+	});
+
 	test("a line's reading and English ride along (proposals 46, 49); a line without them carries neither key", () => {
 		const read = {
 			lines: [{ ...file.lines[0]!, romanization: 'wan', translation: 'one' }, file.lines[1]!]
