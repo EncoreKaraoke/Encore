@@ -71,7 +71,8 @@ test.describe('previewed', () => {
 		await expect(bo.locator(LEAD)).toBeVisible({ timeout: 10_000 });
 		expect(await sam.evaluate(() => history.length), 'featuring adds no entry').toBe(depth);
 		await sam.getByRole('button', { name: 'Undo' }).click();
-		await expect.poll(() => puts.at(-1)).toEqual({ crateId: null });
+		// Undo is a restore (#5020): the server skips its 3-ready check for the room's last one off.
+		await expect.poll(() => puts.at(-1)).toEqual({ crateId: null, restore: true });
 		await expect(sam.locator(LEAD)).toHaveCount(0, { timeout: 10_000 });
 		await worker.stop();
 	});

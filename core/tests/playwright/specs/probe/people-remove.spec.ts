@@ -78,7 +78,8 @@ test('a guest removes someone here, and their phone is let go; never themselves'
 	test.setTimeout(120_000);
 	const maya = await world.openPhone('Maya');
 	const ana = await world.openPhone('Ana');
-	expect((await remove(maya, await idOf(maya, 'Maya'))).status()).toBe(409);
+	// Yourself is Leave's, not a removal: 400 bad_request (#5036, docs/SERVER.md#removing-people).
+	expect((await remove(maya, await idOf(maya, 'Maya'))).status()).toBe(400);
 	expect((await remove(maya, await idOf(maya, 'Ana'))).status()).toBe(200);
 	// Ana's session ends at once (D-24): her phone is let go.
 	await expect

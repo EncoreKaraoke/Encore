@@ -91,7 +91,8 @@ test('QA-08: every C13 state renders with no overflow, readable contrast, 44 px 
 					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
 					await expect(page.locator('[data-state-name="error"] [role="alert"]').first()).toBeVisible();
 					const m = await measure(page);
-					expect(m.rows, where).toBe(24);
+					// The real screens' rows since #5182.
+					expect(m.rows, where).toBe(25);
 					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
 					if (reduceMotion) expect(m.spinning, where).toBe(0);
 				}

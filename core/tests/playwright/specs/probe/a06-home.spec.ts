@@ -7,6 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
+import { readySong } from '../../world/actors';
 import { toast } from '../../world/toast';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
@@ -191,6 +192,8 @@ test('#4893: the server seed draws the box with no socket hello, and keeps it un
 }) => {
 	const one = await startFakeWorker(world, { workerId: 'a06-seed' });
 	try {
+		// A song made, so First run is done (#5196) and the head says the sub the seed draws.
+		await readySong(world, await world.openPhone('Ana'), 'caroline');
 		const page = await admin(world, browser, LAPTOP);
 		// Every admin socket is closed at once: only the page load's seed can know the worker.
 		await page.routeWebSocket(/\/ws\?role=admin/, (ws) => ws.close());
