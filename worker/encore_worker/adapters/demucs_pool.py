@@ -239,6 +239,7 @@ def next_song(stdin: TextIO, pools: dict[int, ModelProcessPool], idle_sec: float
     line = stdin.readline()
     # A pool whose worker died while idle (the OOM killer, for another job) is broken for good: a new one is
     # built for this song, rather than the song failing as out of memory without having run (#4553).
+    # shortcut: reads CPython's private `ProcessPoolExecutor._broken`; if it goes, this check never fires.
     for workers in [w for w, p in pools.items() if getattr(getattr(p, "_pool", None), "_broken", False)]:
         pools.pop(workers).shutdown(wait=False)
     return line

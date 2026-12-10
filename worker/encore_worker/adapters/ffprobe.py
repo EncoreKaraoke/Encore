@@ -124,7 +124,7 @@ class FfmpegProbe:
 
     def duration_sec(self, audio_path: str) -> float:
         # `-i` with no output makes ffmpeg exit non-zero after printing what we want, so the exit says nothing
-        # (#4559). A watchdog stop still raises; a `ToolFailed` (cancelled) still parses what it heard.
+        # (#4559). A watchdog stop still raises; its `.output` is only the reason, so it reads unknown.
         try:
             return parse_duration(run(duration_argv(audio_path, self._bin), timeout_sec=60.0, check=False))
         except ToolFailed as failed:
