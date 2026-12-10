@@ -234,14 +234,21 @@ export class PartyClient {
 		this.#dial();
 	}
 
-	/** TVS-34: ask for the room whole again, as a skipped rev does; its snapshot replaces what is held. Offline, the
-	 *  redial brings one. */
+	/** TVS-34: ask for the room whole again, as a skipped rev does; its snapshot replaces what is held. A socket still
+	 *  connecting is kept, and says a plain `hello` once open (#4813); with none, the redial brings one. */
 	resync(): void {
 		if (this.#closed) return;
-		if (!this.send({ t: 'resync' })) return void this.reconnectNow();
-		this.#resyncing = true;
+		if (this.send({ t: 'resync' })) {
+			this.#resyncing = true;
+			return this.#clearQueued();
+		}
+		if (this.#sock?.readyState !== 0) return this.reconnectNow();
+		this.#askWhole = true;
 		this.#clearQueued();
 	}
+
+	/** A resync was asked while the socket was connecting: its `hello` asks for the room whole (#4813). */
+	#askWhole = false;
 
 	/** Drops the deltas still in the coalescer, and the revs they counted (#3833): a redial before the resync's snapshot
 	 *  lands says hello with the rev the store holds, so the server sends them again. */
@@ -304,8 +311,10 @@ export class PartyClient {
 			const start = this.#o.role === 'admin' ? {} : { start: true };
 			// #3901: whose room this phone holds, so a join or another tab's session gets the room whole, not its deltas.
 			const viewer = this.#o.role === 'phone' ? { viewer: this.#party.me?.singerId ?? '' } : {};
+			const whole = this.#askWhole;
+			this.#askWhole = false;
 			this.send(
-				this.#epoch && !this.#full
+				this.#epoch && !this.#full && !whole
 					? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start, ...viewer }
 					: { t: 'hello', ...start }
 			);

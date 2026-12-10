@@ -443,13 +443,62 @@ test("#4743: past the singer's cap, an add and an Undo both say the cap's one li
 	expect(await undo).toEqual({ ok: false, line: en.errors.overLimit });
 });
 
-test('a send with no open socket rolls back at once', () => {
+test('a send with no open socket rolls back at once; your own op is kept for the replay instead (AR-23)', () => {
 	const h = harness();
 	h.close();
 	let applied = false;
-	h.q.run({ op: 'line.remove', turnId: 't-mine' }, { apply: () => ((applied = true), () => (applied = false)) });
+	h.q.run({ op: 'line.remove', turnId: 't-theirs' }, { apply: () => ((applied = true), () => (applied = false)) });
 	expect(applied).toBe(false);
 	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	const mine = h.q.run({ op: 'line.remove', turnId: 't-mine' }, { apply: () => ((applied = true), () => {}) })!;
+	expect(applied).toBe(true);
+	expect(h.queued().map((q) => q.opId)).toEqual([mine]);
+	expect(h.toasts.at(-1)).toBe(`saved:${en.line.offlineMine}`);
+});
+
+test('your own live Add behind a queue no pass is running for starts one, and goes out in order', async () => {
+	const h = twoQueuedAdds(); // online, both Adds still queued, no pass yet
+	const live = h.q.run({ op: 'line.add', turnId: 't-c', songId: 'third' })!;
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1']);
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	h.q.onFrame(ack('op-2'));
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-2', live]);
+	h.q.onFrame(ack(live));
+	expect(h.queued()).toEqual([]);
+});
+
+test('your own live Add waits behind a replay the flood guard holds, and still toasts as a tap', async () => {
+	const h = twoQueuedAdds();
+	const toasts: string[] = [];
+	await h.q.replay();
+	h.q.onFrame(reject('op-1', 'rate_limited'));
+	let applied = false;
+	const live = h.q.run(
+		{ op: 'line.add', turnId: 't-c', songId: 'third' },
+		{
+			apply: () => ((applied = true), () => (applied = false)),
+			message: 'Added',
+			onSettled: (ok) => toasts.push(`${ok}`)
+		}
+	)!;
+	expect(applied).toBe(true);
+	expect(h.sentIds()).toEqual(['op-1']); // not sent past the held first Add
+	h.timers.shift()!.fn();
+	await tick();
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	h.q.onFrame(ack('op-2'));
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1', 'op-2', live]);
+	h.q.onFrame(reject(live, 'not_found'));
+	expect(applied).toBe(false);
+	expect(toasts).toEqual(['false']);
+	// Not dropped quietly as a replay's would be: the tap hears it failed.
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	expect(h.queued()).toEqual([]);
 });
 
 test('AR-23c: a playlist edit offline is kept with its opId and replayed with Idempotency-Key', async () => {
@@ -764,8 +813,8 @@ test("another op's ack does not reset the flood wait: only the turned-away op's 
 	await h.q.replay();
 	h.q.onFrame(reject('op-1', 'rate_limited'));
 	expect(h.timers.map((t) => t.ms)).toEqual([200]);
-	// A live tap lands while the replay waits.
-	const live = h.q.run({ op: 'line.remove', turnId: 't-mine' })!;
+	// A live tap (not your own op, so it doesn't queue) lands while the replay waits.
+	const live = h.q.run({ op: 'line.remove', turnId: 't-theirs' })!;
 	h.q.onFrame(ack(live));
 	h.timers.shift()!.fn();
 	await tick();
