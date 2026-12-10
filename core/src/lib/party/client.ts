@@ -504,7 +504,12 @@ export class PartyClient {
 		this.#awaitingHb = false;
 	}
 
-	#onOnline = () => this.reconnectNow();
+	// A socket still online rides out a network change: a heartbeat tests it (a dead one drops within LIVENESS_MS), as a
+	// redial would cost a snapshot and a stage reload. The admin channel has no liveness, so it redials.
+	#onOnline = () => {
+		if (this.#o.store.connection === 'online' && this.#o.isVisible() && this.#o.role !== 'admin') this.#beat();
+		else this.reconnectNow();
+	};
 	#onOffline = () => {
 		if (this.#closed) return;
 		this.#dropped();

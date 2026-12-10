@@ -741,6 +741,9 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 			}
 			return;
 		}
+		// About a playhead the room has left (a Restart or seek after it, #4650): the TV, moved there, speaks again. A
+		// move to no new place (a pause, a resume) has the TV say `ended` again under it (stageAudio.ts).
+		if (t.headRev !== undefined && t.headRev < state.headRev) return;
 		advance(deps, t.failed ? 'failed' : 'finished');
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);

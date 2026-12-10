@@ -79,3 +79,41 @@ test('one trip to the front dials one socket and drops the old one once, the pag
 		client.close();
 	}
 });
+
+test("`online` on a socket still online tests it with a heartbeat, and doesn't redial it", () => {
+	const store = new PartyStore();
+	const sockets: FakeSocket[] = [];
+	const sent: string[] = [];
+	const client = new PartyClient({
+		role: 'tv',
+		store,
+		connect: () => {
+			const s = new FakeSocket();
+			s.send = ((d: string) => void sent.push(d)) as never;
+			sockets.push(s);
+			return s;
+		},
+		isVisible: () => true,
+		isOnline: () => true,
+		setTimeoutFn: () => 0,
+		clearTimeoutFn: () => {}
+	});
+	client.open();
+	try {
+		sockets.at(-1)!.open();
+		sockets.at(-1)!.onmessage?.({ data: JSON.stringify({ t: 'snapshot', epoch: 'e1', rev: 1, room: S }) });
+		const dialled = sockets.length;
+		sent.length = 0;
+
+		win.dispatchEvent(new win.Event('online'));
+		expect(sockets.length).toBe(dialled);
+		expect(sent.some((d) => JSON.parse(d).t === 'hb')).toBe(true);
+
+		// Not online (the `offline` before it dropped the socket): the event redials.
+		win.dispatchEvent(new win.Event('offline'));
+		win.dispatchEvent(new win.Event('online'));
+		expect(sockets.length).toBe(dialled + 1);
+	} finally {
+		client.close();
+	}
+});

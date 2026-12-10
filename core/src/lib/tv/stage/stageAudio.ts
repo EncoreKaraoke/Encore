@@ -182,8 +182,15 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	}
 	const keys = keySender((ratio) => graph?.shifter?.port.postMessage({ ratio }));
 
-	const report = (status: string) =>
+	/** The turn's last word to the room (`ended`, `failed`) and the move it was said under: core drops it once the
+	 *  playhead has moved since (#4650), so a move to no new place has it said again. */
+	let said: (Pick<TvNow, 'turnId' | 'headRev'> & { status: string }) | null = null;
+	/** Between a seek's start and its `seeked`: the clock is still at the old place (#4650). */
+	let landing = false;
+	function report(status: string): void {
+		if (now && (status === 'ended' || status === 'failed')) said = { turnId: now.turnId, status, headRev: now.headRev };
 		hooks.send(telemetryFrame(status, now ? { id: now.turnId, headRev: now.headRev } : null, clock.songSec()));
+	}
 
 	function setSlow(on: boolean): void {
 		if (on !== slow) hooks.onSlow((slow = on));
@@ -248,6 +255,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				return;
 			retried = true;
 			const at = roomSec(now);
+			// A load ends a seek in flight with no `seeked`.
+			landing = false;
 			el.load();
 			seek(at);
 			play();
@@ -267,6 +276,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	}
 
 	function onSeeked(): void {
+		landing = false;
 		if (!el.paused) clock.play(el.currentTime);
 		else if (clock.songSec() !== el.currentTime) {
 			clock.hold(el.currentTime);
@@ -285,6 +295,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		['stalled', () => el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && onWaiting()],
 		// Paused too: the clock stands at the new place (the lyrics and the elapsed time with it), still paused, so
 		// the screen may sleep as after any pause (TV-45).
+		['seeking', () => (landing = true)],
 		['seeked', onSeeked],
 		// The room's pause, once its audio has stopped: where it really did, which core paused a report or so before
 		// (#3586). Not a pause the room didn't ask for (a stop, the song's end).
@@ -292,8 +303,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
 		['ended', () => ((ended = now?.turnId ?? null), report('ended'), clock.stop(), run(false))],
 		['error', fail],
-		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12).
-		['timeupdate', () => !el.paused && report('playing')]
+		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12). Not the one a seek fires just
+		// before its `seeked`, which reads the clock still at the old place under the seek's `headRev` (#4650).
+		['timeupdate', () => !el.paused && !landing && report('playing')]
 	];
 	for (const [type, fn] of listen) el.addEventListener(type, fn);
 
@@ -315,9 +327,18 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			await build();
 			// A newer `update` (a stop, another song) came in while the graph was built: it wins.
 			if (now !== next) return;
+			if (said && said.turnId === next.turnId && said.headRev !== next.headRev) {
+				// A move since the turn's last word: to a new place (a Restart, a seek: #4419's rule), the song goes there;
+				// to none (a pause, a resume), the word stands and is said again under it.
+				if (next.state === under?.state) said = ended = null;
+				else report(said.status);
+			}
 			// A frame that still names the song this element played out (a redial's snapshot before core heard its end, a
 			// stale `tv.now`) never starts it again: the end is on its way, and the room moves on.
-			if (next.turnId === ended) return;
+			if (next.turnId === ended) {
+				under = { headRev: next.headRev, state: next.state };
+				return;
+			}
 			ended = null;
 			// A graph built ahead (T-03's `prepare`) may sit on a context the browser suspended (no gesture yet):
 			// asking for it again resumes it, as building it here did.
@@ -326,6 +347,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			const at = roomSec(next);
 			if (src !== loaded) {
 				loaded = src;
+				landing = false;
 				el.src = src;
 				seek(at);
 				// Until the room hears it, the clock stands still at the room's playhead, not 0: a TV loaded mid-song with
@@ -371,6 +393,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			if (!stuck || !now || now.state === 'paused') return;
 			clearStall();
 			retried = true;
+			landing = false;
 			el.load();
 			seek(roomSec(now));
 			play();

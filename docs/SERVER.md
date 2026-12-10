@@ -713,7 +713,10 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   `tv:telemetry`. A position report with an older one left the TV before the move reached it: it neither sets
   the position nor stamps `positionAt`. Kept, a report still on the wire undid a seek sent just after a pause
   (#4207). A report with no `headRev` (an older TV) applies as before. The rev is memory only, so after a
-  restart a TV's older echo reads as current until its redial.
+  restart a TV's older echo reads as current until its redial. An `ended` or `failed` under an older one is dropped
+  too, so one on the wire when the host restarts or seeks the song skips nothing (#4650). The TV says it again under
+  a move to no new place (a pause or play), and a Restart or seek plays the song there. Its report fired just before
+  a seek's `seeked`, with its clock still at the old place, isn't sent.
 
 **Boot order is load-bearing, and this is it:** open the DB and run migrations → migrate the storage layout
 (wrapped, never fatal) → load settings BEFORE constructing the authoritative state, because the state reads
