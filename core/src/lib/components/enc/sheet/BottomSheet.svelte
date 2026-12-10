@@ -158,10 +158,8 @@
 		animation: enc-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 		touch-action: pan-y;
 	}
-	/* Half fits its content, with no floor, up to 90 % of the viewport; past that its body scrolls (DL-BLD-75, #3738). */
-	:global(.enc-sheet[data-sheet='half']) {
-		max-height: 90dvh;
-	}
+	/* Half fits its content, with no floor (DL-BLD-75, #3738), up to the prototype's 94 % like every phone sheet: the
+	   ruling's 90 % cap left G-10's body 21 px at 320 × 568 and 130 % (#4841). Past that its body scrolls. */
 	:global(.enc-sheet[data-sheet='tall']) {
 		height: 92dvh;
 	}

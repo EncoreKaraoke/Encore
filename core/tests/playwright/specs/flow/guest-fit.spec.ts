@@ -82,9 +82,9 @@ for (const vp of PHONES) {
 			const pad = parseFloat(getComputedStyle(body).paddingBottom);
 			return { band: body.getBoundingClientRect().bottom - pad - end, h: el.getBoundingClientRect().height };
 		});
-		// No empty band under the chip, and no taller than the 90 % cap.
+		// No empty band under the chip, and no taller than the 94 % cap (the prototype's, #4841).
 		expect(m.band).toBeLessThanOrEqual(1);
-		expect(m.h).toBeLessThanOrEqual(vp.height * 0.9 + 1);
+		expect(m.h).toBeLessThanOrEqual(vp.height * 0.94 + 1);
 		await shot(page, 'g10-half');
 	});
 }

@@ -2075,6 +2075,9 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **At 130 % text** on a phone the title takes its own row under the art, ⋯ and × (C9's head with a lead, every
   phone width; #4833). Where the body would scroll in under about three lines (320 × 568), the whole sheet scrolls
   instead: head, body and footer in order, so nothing covers the body (any C9 phone sheet, #4841).
+- **Height:** a half sheet fits its content with no floor (DL-BLD-75, #3738), up to 94 % of the viewport, the
+  prototype's cap for every phone sheet. This departs from DL-BLD-75's 90 % cap, which left G-10's body 21 px at
+  320 × 568 and 130 % (#4841); the parity harness keeps the prototype's 94 %.
 - **The song** is the detail's (`GET /api/songs/{id}`, D-36: saved-in, alternatives) with the store's live state over
   it (`party.hold`): a song that fails tonight turns into its can't-make view in place. A failed read shows the error
   line and Try again.
