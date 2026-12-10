@@ -45,7 +45,7 @@ function room() {
 	const sam = singers.create('Sam', 5, NOW, active.id);
 	presence.connect(maya.id);
 	presence.connect(sam.id);
-	return { maya, sam, singers, people, published };
+	return { maya, sam, singers, rooms, people, published };
 }
 
 function patchMe(token: string | undefined, body: unknown) {
@@ -76,6 +76,14 @@ test('D-34: a rename answers your MeView, trimmed, and re-reads the room once (p
 	expect(published.map((e) => e.type)).toEqual(['queue:sync']);
 	const sync = published[0] as Extract<ServerEvent, { type: 'queue:sync' }>;
 	expect(sync.singers?.find((s) => s.id === sam.id)).toMatchObject({ displayName: 'Sammy', slot: 7 });
+});
+
+test("#4631: a session from another room is not joined here: 401, and that singer's row is not renamed", async () => {
+	const { singers, rooms, published } = room();
+	const old = singers.create('Theo', 2, NOW, rooms.create(NOW).id);
+	expect(await code(await patchMe(old.sessionToken, { name: 'Theodore' }))).toEqual([401, 'not_joined']);
+	expect(singers.byId(old.id)?.displayName).toBe('Theo');
+	expect(published).toEqual([]);
 });
 
 test('D-34: neither field, or the same name and slot, is a 200 no-op with nothing published', async () => {

@@ -4,6 +4,7 @@
 import type { Job } from '../../contract';
 import type { JobRepository } from './repository';
 import { sweep, inflightToRecover } from './leases';
+import { errorLine } from '../../error-report';
 
 /** Called after the reaper requeues/fails jobs so the dispatcher can react. */
 export type OnReaped = () => void;
@@ -89,7 +90,7 @@ export class JobReaper {
 			try {
 				this.tick();
 			} catch (err) {
-				console.error('[reaper] tick failed, retrying next tick:', err);
+				console.error(`[reaper] tick failed, retrying next tick: ${errorLine(err)}`);
 			}
 		}, this.#tickMs);
 		(this.#timer as { unref?: () => void }).unref?.();

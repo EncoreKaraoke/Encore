@@ -4,7 +4,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { joinedSinger } from '$lib/server/host-gate';
 import { LINE_MAX, LYRICS_REPORT_KINDS, NOTE_MAX } from '$lib/server/songs/lyrics-reports';
 import type { LyricsReportKind } from '$lib/contract';
 import { takeWrite } from '$lib/server/http/with-caller';
@@ -15,7 +15,7 @@ import { secretMediaFor } from '$lib/server/realtime/surprise';
 
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const app = getApp();
-	const singer = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const singer = joinedSinger(cookies);
 	if (!singer) return apiFail(401, 'not_joined');
 	// 03's usual write cap: 10 a minute per writer, on the one shared bucket (#3839).
 	if (!takeWrite(singer, app.now()))

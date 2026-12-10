@@ -112,3 +112,16 @@ test('a store that never answers: the pick trusts the status after the 2 s bound
 	expect(((await (await call()).json()) as Body).alreadyReady).toBe(true);
 	expect(Date.now() - started).toBeLessThan(4_000);
 });
+
+test('#4631: a session from another room is not joined here: 401, and no job is made', async () => {
+	const m = installApp({ stemStatus: 'none', instrumentalRef: undefined });
+	const app = (globalThis as Record<PropertyKey, unknown>)[APP_KEY] as Record<string, unknown>;
+	app.activeRoomId = 'room-now';
+	app.singers = { bySessionToken: () => ({ id: 's1', displayName: 'Ada', roomId: 'room-before' }) };
+	expect((await call()).status).toBe(401);
+	expect(m.stemStatus).toBe('none');
+	expect((app.jobs as JobRepository).findOutstandingForMedia('m1')).toBeNull();
+	// The same singer in this room is joined: the CONTROL that the 401 above is the room check.
+	app.singers = { bySessionToken: () => ({ id: 's1', displayName: 'Ada', roomId: 'room-now' }) };
+	expect((await call()).status).toBe(200);
+});

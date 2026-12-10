@@ -5,6 +5,7 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { storageOf } from '$lib/server/admin/storage';
+import { errorLine } from '$lib/error-report';
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const refused = requireAdmin(cookies);
@@ -12,7 +13,7 @@ export const GET: RequestHandler = async ({ cookies }) => {
 	try {
 		return apiOk(await storageOf(getApp()));
 	} catch (err) {
-		console.error('[core] admin storage read failed:', err);
+		console.error(`[core] admin storage read failed: ${errorLine(err)}`);
 		return apiFail(500, 'internal');
 	}
 };

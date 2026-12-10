@@ -2637,8 +2637,9 @@ Disclosure section shows them all.
 `MomentShell` with one C8 Back to the room. S-03 has the search disc and "That doesn't exist"; S-02 has the alert disc and
 "Something broke". Neither page echoes the URL or the thrown message. It imports no party store, sheet or Now bar, so it
 renders when those are what broke. It reads `page.status` and the path only, and the server and client `handleError`
-hooks (`src/lib/error-report.ts`) give it `{ message: 'internal', requestId }`, logging one line under that id. The stack
-and the thrown message stay in the log (AR-27, AR-28).
+hooks (`src/lib/error-report.ts`) give it `{ message: 'internal', requestId }`, logging one line under that id. That line is
+the message's first line and its cause's (`errorLine`), never the stack or the rest of the message, which for a failed
+query is its bound values: names and token hashes (AR-27, AR-28, #4631). Every server log that can carry a database error uses it too.
 
 - Back to the room is a link to `/`. With JavaScript on, it replaces the broken entry with a full load
   (`location.replace`), so the broken URL is not one Back away (QA-11). The guards then route a phone that is not joined.

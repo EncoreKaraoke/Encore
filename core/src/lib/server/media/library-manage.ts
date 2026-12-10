@@ -1,6 +1,7 @@
 // The host's library actions: rename, Keep, sizes and the delete Undo window. See docs/SERVER.md#managing-the-library.
 
 import { DELETE_UNDO_MS, readinessOf, type LibrarySizes, type Media, type QueueEntry } from '../../contract';
+import { errorLine } from '../../error-report';
 import type { MediaStore } from './store';
 import { candidateAudioRefs } from './paths';
 import { derivedRefsOf } from './retention';
@@ -168,11 +169,13 @@ export class PendingDeletes {
 	#finishing = new Map<string, Promise<void>>();
 	#run: (mediaId: string) => unknown;
 	#ms: number;
+	#what: string;
 
-	/** `run` may return a promise; `flush` waits for it. */
-	constructor(run: (mediaId: string) => unknown, ms = DELETE_UNDO_MS + UNDO_GRACE_MS) {
+	/** `run` may return a promise; `flush` waits for it. `what` names it in the log line of one that failed. */
+	constructor(run: (mediaId: string) => unknown, ms = DELETE_UNDO_MS + UNDO_GRACE_MS, what = 'library: delete') {
 		this.#run = run;
 		this.#ms = ms;
+		this.#what = what;
 	}
 
 	/** How long a delete waits for its Undo, grace included: the life of its `undo` token. */
@@ -221,7 +224,8 @@ export class PendingDeletes {
 			try {
 				await this.#run(mediaId);
 			} catch (err) {
-				console.warn(`[core] library: delete of ${mediaId} failed:`, err);
+				// One line: a failed write's drizzle error carries its params, a person's name among them (#4631).
+				console.warn(`[core] ${this.#what} of ${mediaId} failed: ${errorLine(err)}`);
 			}
 		})().finally(() => this.#finishing.delete(mediaId));
 		// Set before `finally` can run: it is always a later microtask.

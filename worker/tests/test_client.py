@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from encore_worker.host.config import Config
+from encore_worker.host.config import Config, redact_token
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.transport import client as transport
@@ -590,6 +590,13 @@ async def test_a_transport_error_that_echoes_the_url_never_prints_the_token(
     out = capsys.readouterr().out
     assert out.count("token=<redacted>") == 2, out
     assert "SECRET" not in out, out
+
+
+def test_a_url_password_is_redacted_like_the_token() -> None:
+    """A proxy login in ENCORE_CORE_URL (`wss://user:pass@host`) never reaches a log line either."""
+    line = redact_token("connection lost: wss://ops:p@ss@core.test:443/ws?role=worker&token=abc closed")
+    assert line == "connection lost: wss://<redacted>@core.test:443/ws?role=worker&token=<redacted> closed"
+    assert redact_token("ws://core.test/ws?role=worker") == "ws://core.test/ws?role=worker"
 
 
 def test_the_default_backoff_is_jittered() -> None:
