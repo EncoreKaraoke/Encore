@@ -7,6 +7,20 @@ const MAX_OPS = 4096;
 /** One sender's burst evicts only its own oldest entries, never another phone's. */
 export const MAX_OPS_PER_SENDER = 512;
 
+/** Who loses an entry when one must go: `sender` itself at its own cap, else, past the shared cap, the sender holding
+ *  the most. Either way its oldest goes, so a phone under its own cap never loses one to others' floods (#4603). */
+function evictee(count: Map<string, number>, size: number, sender: string): string | null {
+	if ((count.get(sender) ?? 0) >= MAX_OPS_PER_SENDER) return sender;
+	if (size < MAX_OPS) return null;
+	let top = sender;
+	for (const [s, n] of count) if (n > (count.get(top) ?? 0)) top = s;
+	return top;
+}
+
+function oldestOf(entries: Map<string, { sender: string }>, sender: string): string | undefined {
+	for (const [id, e] of entries) if (e.sender === sender) return id;
+}
+
 export class OpLedger {
 	// Insertion order is time order, since an entry is never re-set.
 	#at = new Map<string, { at: number; sender: string }>();
@@ -41,16 +55,11 @@ export class OpLedger {
 	/** True when this op was already applied; otherwise records it, from `sender`, as applied now. */
 	record(opId: string, sender = ''): boolean {
 		if (this.has(opId)) return true;
-		if ((this.#count.get(sender) ?? 0) >= MAX_OPS_PER_SENDER) {
-			for (const [id, e] of this.#at) {
-				if (e.sender !== sender) continue;
-				this.#drop(id);
-				break;
-			}
-		}
+		const who = evictee(this.#count, this.#at.size, sender);
+		const gone = who === null ? undefined : oldestOf(this.#at, who);
+		if (gone) this.#drop(gone);
 		this.#at.set(opId, { at: this.#now(), sender });
 		this.#count.set(sender, (this.#count.get(sender) ?? 0) + 1);
-		if (this.#at.size > MAX_OPS) this.#drop(this.#at.keys().next().value!);
 		return false;
 	}
 }
@@ -83,19 +92,13 @@ export class AckMemo<A> {
 		return this.#acks.get(opId)?.ack;
 	}
 
-	/** Keeps the first ack only. As the ledger: one sender's flood drops only its own oldest answer, never another
-	 *  phone's, and past the ledger's own size the oldest of all goes. */
+	/** Keeps the first ack only, evicting as the ledger does (`evictee`). */
 	set(opId: string, ack: A, sender = ''): void {
 		if (this.#acks.has(opId)) return;
-		if ((this.#count.get(sender) ?? 0) >= MAX_OPS_PER_SENDER) {
-			for (const [id, e] of this.#acks) {
-				if (e.sender !== sender) continue;
-				this.#drop(id);
-				break;
-			}
-		}
+		const who = evictee(this.#count, this.#acks.size, sender);
+		const gone = who === null ? undefined : oldestOf(this.#acks, who);
+		if (gone) this.#drop(gone);
 		this.#acks.set(opId, { at: this.#now(), ack, sender });
 		this.#count.set(sender, (this.#count.get(sender) ?? 0) + 1);
-		if (this.#acks.size > MAX_OPS) this.#drop(this.#acks.keys().next().value!);
 	}
 }

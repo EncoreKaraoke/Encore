@@ -535,13 +535,17 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   (`NightLog.finishedBy`), so someone who doesn't keep their nights reads 0, as on "Tonight".
 - **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
   `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
-  oldest, so one phone's burst can't push out another's. A replayed `cmd` (line, Undo or playback op) gets the
+  oldest, and past the room's 4096 the sender holding the most drops its oldest, so no burst, one phone's or
+  several, pushes out a phone under its own cap (#4603). A replayed `cmd` (line, Undo or playback op) gets the
   first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
   ruling R3); a refused op keeps no answer, so it can be sent again.
 - **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
   taken. A turn removed before it was sung leaves no such record.
+- **A late Remove of a turn already gone is re-acked** (#4603): after a restart the ledger has forgotten it, and the
+  turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`. A turn still in the
+  line keeps every check.
 - **A replay from an ended night is refused** (#4027): a phone's queued `cmd` goes back with the `nightId` it was
   made on, and one that is not `nightOf` the room now gets `reject room_ended`, applied nowhere. The phone replays on
   the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the

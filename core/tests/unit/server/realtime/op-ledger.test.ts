@@ -55,3 +55,22 @@ test("D-20: one phone's burst evicts only its own oldest ops, never another phon
 	expect(ops.has('ben-0')).toBe(false);
 	expect(ops.has(`ben-${MAX_OPS_PER_SENDER}`)).toBe(true);
 });
+
+test('#4603: past the shared cap, the sender holding the most loses its oldest, never a phone under its own cap', () => {
+	const ops = new OpLedger(() => 1_000);
+	const acks = new AckMemo<number>(() => 1_000);
+	ops.record('ana-1', 'ana');
+	acks.set('ana-1', 1, 'ana');
+	// Eight phones at their own cap fill the room's ledger; a ninth op of a flooder must not push Ana's out.
+	for (let s = 0; s < 8; s++)
+		for (let i = 0; i < MAX_OPS_PER_SENDER; i++) {
+			ops.record(`f${s}-${i}`, `flood${s}`);
+			acks.set(`f${s}-${i}`, i, `flood${s}`);
+		}
+	ops.record('ben-1', 'ben');
+	acks.set('ben-1', 1, 'ben');
+	expect(ops.record('ana-1', 'ana')).toBe(true); // her resend applies once
+	expect(acks.get('ana-1')).toBe(1);
+	expect(ops.has('ben-1')).toBe(true);
+	expect(ops.has('f0-0')).toBe(false); // a flooder's oldest went instead
+});
