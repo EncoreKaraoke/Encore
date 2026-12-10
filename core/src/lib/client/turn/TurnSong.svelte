@@ -2,6 +2,7 @@
   " · with Priya" in a duet. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { SEP } from '$lib/copy/sep';
 	import type { PersonView, SongView } from '$lib/party/types';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
@@ -23,9 +24,7 @@
 			<!-- #5195: no empty line for a song with no artist (an untagged local file) and no mate. -->
 			{#if song.artist || mate}
 				<p class="artist">
-					<span
-						>{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}</span
-					>
+					<span>{[song.artist, mate && t.turn.up.withMate(mate.firstName)].filter(Boolean).join(SEP)}</span>
 				</p>
 			{/if}
 		</div>

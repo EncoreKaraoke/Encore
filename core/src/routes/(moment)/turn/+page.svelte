@@ -456,7 +456,7 @@
 			song={song}
 			keyShift={now.keyShift}
 			guideLevel={now.guideLevel}
-			guideSet={party.turns.get(now.turnId)?.guidePreset != null}
+			guideSet={now.guideLevel != null && now.guideLevel !== party.room?.settings?.guideLevelDefault}
 			partnerMissing={screen === 'partner'}
 			left={screen === 'partner' ? null : left}
 			offline={offline}

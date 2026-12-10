@@ -29,11 +29,19 @@ test('G-24-AT-01, AT-10: at 320 × 130 % Start is in view; focus starts on the s
 	const screen = page.locator(UP);
 	await whileShowing(room, page, 'youre-up', async () => {
 		await expect(screen.getByRole('heading', { level: 1, name: "You're up, Sam!" })).toBeFocused();
-		await expect(screen.getByText('Key 0 (original) · guide low')).toBeVisible();
+		// The key and the guide are the room's defaults, so no "what's set" line (#5195).
+		await expect(screen.locator('[data-region="turn-setnow"]')).toHaveCount(0);
 		const start = screen.getByRole('button', { name: 'Start' });
 		await expect(start).toBeInViewport({ ratio: 1 });
 		await page.keyboard.press('Tab');
 		await expect(start).toBeFocused();
+	});
+});
+
+test("#5232: a guide set on deck, the key left at 0, shows You're up's line", async ({ room }) => {
+	const page = await samOnTurn(room);
+	await whileShowing(room, page, 'youre-up-guide', async () => {
+		await expect(page.locator(`${UP} [data-region="turn-setnow"]`)).toHaveText('Key 0 (original) · guide full');
 	});
 });
 

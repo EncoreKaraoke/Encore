@@ -165,6 +165,8 @@ export const STATES = {
 	/** G-24: the phone's next turn is on stage in its intro (You're up); `-duet` with Priya joined; `partner-missing`
 	 *  with her phone away. */
 	'youre-up': 'youre-up',
+	/** G-24: You're up with the key left at 0 and the guide set to Full on deck (#5232). */
+	'youre-up-guide': 'youre-up-guide',
 	'youre-up-duet': 'youre-up-duet',
 	'partner-missing': 'partner-missing',
 	/** G-24: the phone's next turn on stage, a minute in (Singing). */

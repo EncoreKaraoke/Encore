@@ -158,6 +158,24 @@ test('G-35: Bigger lyrics sets the singing line at 1.35 times its size', async (
 	});
 });
 
+test('#5234: before the first cheer the cheers row says nothing but keeps its height, so Report lyrics holds still', async ({
+	room
+}) => {
+	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	// The fixture's room has cheered already, so the row is filled; emptied in place, it must hold its box.
+	await room.load('theo', 'singing');
+	const line = page.locator(`${SINGING} [data-region="turn-cheers"]`);
+	await expect(line).toContainText('cheered');
+	const filled = (await line.boundingBox())!.height;
+	const report = page.locator(`${SINGING} [data-region="turn-report"]`);
+	const before = (await report.boundingBox())!.y;
+	await line.evaluate((el) => el.replaceChildren());
+	await expect(line).toHaveText('');
+	expect((await line.boundingBox())!.height).toBeCloseTo(filled, 0);
+	expect((await report.boundingBox())!.y).toBeCloseTo(before, 0);
+});
+
 test('G-24-AT-15: under a cheer wave the cheers line reads "{n} people cheered · X and Y just now", n only the people here who aren’t singing', async ({
 	room
 }) => {
