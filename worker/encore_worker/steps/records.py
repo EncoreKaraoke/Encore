@@ -127,8 +127,8 @@ class TimeRequest:
     language: str
     knobs: frozenset[Knob] = frozenset()
     #: Line starts from the PREVIOUS attempt on this text, when there was one. The reference a RESHIFT
-    #: re-places against; empty means the estimator abstains, which is the identity.
-    reference_starts: tuple[float, ...] = ()
+    #: re-places against; empty means the estimator abstains, which is the identity. Indexed by line.
+    reference_starts: tuple[float | None, ...] = ()
 
     @property
     def on_mix(self) -> bool:
@@ -167,8 +167,8 @@ class TimedDoc:
     language: str | None = None
     label: str = ""
     #: The start time of each line, from its first timed word: `Knob.RESHIFT`'s reference, and a better ruler
-    #: than any pre-alignment series. A handful of floats, so a checkpoint pays almost nothing for it.
-    line_starts: tuple[float, ...] = ()
+    #: than any pre-alignment series. None for an untimed line, so the index stays the line's.
+    line_starts: tuple[float | None, ...] = ()
     #: The TEXT's tier, carried from the request so core's `textConfidence` is the text's provenance.
     #: REQUIRED, and keyword-only so it can sit LAST (XA-16; docs/arch/05-worker.md §8).
     tier: Tier = field(kw_only=True)
