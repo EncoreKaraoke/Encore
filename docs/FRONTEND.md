@@ -1344,8 +1344,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 `PartyNowBar` (`src/lib/client/nowbar/`) wires the pill to the party store for the `(client)` layout; `NowBar` and
 `NowPill` read no store field themselves (ENC-NOW-118). The pure parts are in `from-party.ts` and `derive.ts`:
 
-- **`myStatusOf`** (`derive.ts`): singing (lead or partner, with time left) beats next (1st in the line) beats in
-  line beats out (every turn stepped out) beats browsing. Place and eta are the server's (D-25); a later round's turn,
+- **`myStatusOf`** (`derive.ts`): singing (lead or partner, with time left) beats next beats in line beats out (every
+  turn stepped out) beats browsing. Next is the turn every screen names next (`nextUpOf`'s rule), so a `picking` turn
+  in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Can't make your song", and
+  the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
   which has no place, uses its index. "You're next" over a song is line 1, in the sign face, over "After Priya's
   song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting and On
   deck (`/turn`'s own bar, `room.onTurn`), which say your place themselves, line 2 is empty and "You're next" isn't
