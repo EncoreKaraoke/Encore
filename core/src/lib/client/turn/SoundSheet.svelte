@@ -29,8 +29,22 @@
 		onkey: (keyShift: number) => void;
 		onguide: (level: number) => void;
 		onclose: () => void;
+		/** False on a duet partner's phone: the key is the singer's (DL-OWN-11, #5337), so the sheet is the guide alone. */
+		showKey?: boolean;
 	}
-	let { open, song, keyShift, guideLevel, canKey, hasGuide, offline, onkey, onguide, onclose }: Props = $props();
+	let {
+		open,
+		song,
+		keyShift,
+		guideLevel,
+		canKey,
+		hasGuide,
+		offline,
+		onkey,
+		onguide,
+		onclose,
+		showKey = true
+	}: Props = $props();
 
 	const s = t.turn.sound;
 	const LEVEL = { off: 0, low: 0.5, full: 1 } as const;
@@ -53,18 +67,20 @@
 		<TurnSong song={song} />
 		<!-- The prototype's `.ctlab`: key-up for Key, the guide wave for Guide voice. No hint beside Key (R5-31); Guide
 		  voice's sentence is its (i) popover (R5-36, P1). -->
-		<section class="block">
-			<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
-			<KeyStepper
-				value={keyShift}
-				min={-4}
-				max={4}
-				onchange={onkey}
-				disabled={!!keyWhy}
-				disabledReason={keyWhy}
-				offline={offline && !keyWhy}
-			/>
-		</section>
+		{#if showKey}
+			<section class="block">
+				<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
+				<KeyStepper
+					value={keyShift}
+					min={-4}
+					max={4}
+					onchange={onkey}
+					disabled={!!keyWhy}
+					disabledReason={keyWhy}
+					offline={offline && !keyWhy}
+				/>
+			</section>
+		{/if}
 		<section class="block">
 			<h3 class="lab">
 				<Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} />

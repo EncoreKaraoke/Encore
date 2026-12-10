@@ -45,9 +45,24 @@
 		onreport: (line: string | null) => void;
 		/** G-26: opens the Sound sheet (key and guide). */
 		onsound: () => void;
+		/** The duet's joined partner's phone: End song and the key are the singer's (DL-OWN-11, #5337). */
+		asPartner?: boolean;
 	}
-	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, offline, onreport, onsound }: Props =
-		$props();
+	let {
+		turnId,
+		now,
+		singer,
+		partner,
+		song,
+		pausedBy,
+		cheers,
+		onend,
+		onrestart,
+		offline,
+		onreport,
+		onsound,
+		asPartner = false
+	}: Props = $props();
 
 	/** Under reduced motion the fill steps at each read of the clock: four a second, the coalesced store's rate (AR-16). */
 	const REDUCED_READ_MS = 250;
@@ -158,10 +173,11 @@
 			</div>
 		{:else}
 			<div class="twin" data-region="turn-controls">
-				<Button variant="quiet" size="mini" onclick={onend}><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
-				>
+				{#if !asPartner}<Button variant="quiet" size="mini" onclick={onend}
+						><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
+					>{/if}
 				<Button variant="quiet" size="mini" onclick={onsound} data-opener="sound"
-					><Guide aria-hidden="true" />{t.turn.singing.keyGuide}</Button
+					><Guide aria-hidden="true" />{asPartner ? t.turn.sound.guide : t.turn.singing.keyGuide}</Button
 				>
 				<span bind:this={restartBtn}
 					><Button variant="quiet" size="mini" offline={offline} onclick={() => void ask(true)}

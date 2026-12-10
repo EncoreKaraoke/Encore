@@ -55,6 +55,27 @@ interface Signed {
 	intro?: true;
 	/** A Wait a turn on a turn not deferred before: its Undo clears `deferred` (#5331). */
 	undefer?: true;
+	/** kind 'move' from Wait a turn (#5341): every pick of the singer's it moved, `turnId` first, in line order. */
+	moved?: string[];
+}
+
+/** Wait a turn's block (`letThroughTo`): `turnId` and the singer's picks that went with it behind the turn let
+ *  through, read off the line before (`was`) and after the move; and the block's neighbours before it. */
+function waitBlock(was: readonly QueueEntry[], after: readonly QueueEntry[], turnId: string, singerId: string) {
+	const wasIds = waitingIds(was);
+	const nowIds = waitingIds(after);
+	const at = nowIds.indexOf(turnId);
+	// The turn let through is just ahead of the block now; the block is the singer's picks that were ahead of it.
+	const through = wasIds.indexOf(nowIds[at - 1] ?? '');
+	const moved: string[] = [];
+	for (const id of nowIds.slice(at)) {
+		if (after.find((e) => e.id === id)?.singerId !== singerId || wasIds.indexOf(id) > through) break;
+		moved.push(id);
+	}
+	if (!moved.length) return null;
+	const i = wasIds.indexOf(turnId);
+	const before = { prevId: wasIds[i - 1] ?? null, nextId: wasIds.slice(i).find((id) => !moved.includes(id)) ?? null };
+	return { moved, before };
 }
 
 /** The line and the turn on stage just before an op. */
@@ -96,9 +117,21 @@ export function undoIndex(others: readonly string[], before: Signed['before']): 
 	return next >= 0 ? next : others.length;
 }
 
-/** The op that takes a change back against the line as it is now. */
-function inverseOf(data: Signed, actor: string, deps: HubDeps): QueueOp {
+/** The ops that take a change back against the line as it is now, in order. */
+function inverseOf(data: Signed, actor: string, deps: HubDeps): QueueOp[] {
 	const entries = deps.state.entries;
+	if (data.moved) {
+		// #5341: Wait a turn's block goes back together, in its order: each to the end, then each into its place.
+		const moved = data.moved.filter((id) => waitingIds(entries).includes(id));
+		const others = waitingIds(entries).filter((id) => !moved.includes(id));
+		const at = undoIndex(others, data.before);
+		const toEnd = moved.map((id): QueueOp => ({ op: 'line.move', id, toIdx: Number.MAX_SAFE_INTEGER }));
+		return [...toEnd, ...moved.map((id, k): QueueOp => ({ op: 'line.move', id, toIdx: at + k }))];
+	}
+	return [inverseOne(data, actor, entries)];
+}
+
+function inverseOne(data: Signed, actor: string, entries: readonly QueueEntry[]): QueueOp {
 	if (data.kind === 'swap')
 		// The song back with the key and guide it had, so the turn is as it was (D-38, the inverse `line.swap`).
 		return {
@@ -134,15 +167,24 @@ export function createLineUndo(signer: Signer, now: () => number) {
 		/** The token for a line op that just applied, from the line and stage `was` before it. None for a turn that was
 		 *  not waiting (removing the one on stage is a skip, D-05), and none for a swap of someone else's turn: only your
 		 *  own song change is yours to take back (D-38). */
-		tokenFor(op: UndoableOp, turnId: string, was: Was, by: string): UndoToken | undefined {
+		tokenFor(
+			op: UndoableOp,
+			turnId: string,
+			was: Was,
+			by: string,
+			after?: readonly QueueEntry[]
+		): UndoToken | undefined {
 			sweep();
 			const entry = was.entries.find((e) => e.id === turnId);
 			if (!entry || !isWaiting(entry)) return undefined;
 			if (op === 'line.swap' && entry.singerId !== by) return undefined;
 			// G-25 §6 (#5139): a failed turn's swap has no Undo: its song failed tonight (D-11 `cant`), so it can't go back.
 			if (op === 'line.swap' && entry.status === 'picking') return undefined;
-			const before =
-				op === 'line.move-mine'
+			const block =
+				op === 'line.let-others-first' && after ? waitBlock(was.entries, after, turnId, entry.singerId) : null;
+			const before = block
+				? block.before
+				: op === 'line.move-mine'
 					? neighboursOf(was.entries, turnId, mineOf(was.entries, entry.singerId))
 					: neighboursOf(was.entries, turnId);
 			const data: Signed = {
@@ -152,6 +194,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				epochNowTurnId: was.nowTurnId,
 				stage: was.stage,
 				by,
+				...(block && block.moved.length > 1 ? { moved: block.moved } : {}),
 				...(op === 'line.swap'
 					? {
 							prevSongId: entry.mediaId,
@@ -290,7 +333,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 						{ heldId: null }
 					);
 			}
-			const { entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
+			let entries = deps.state.entries;
+			for (const op of inverseOf(data, actor, deps)) ({ entries } = deps.state.applyQueueOp(op, { heldId: null }));
 			if (data.undefer) deps.state.clearDeferred(data.turnId);
 			deps.seenOp?.(opId);
 			const songBack = back ? back.mediaId : data.kind === 'swap' ? data.prevSongId! : null;

@@ -3,7 +3,7 @@
   at once with Undo on the ack (AR-22, AR-24). Who may do what is H-06's canFor; offline only your own song comes out,
   queued (AR-23). Everyone's ⋯ has H-07's Play next; a change to someone else's song carries the TV's line in its toast
   (H-06 §6). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on your
-  next song, Let others go first. An invite waiting on you is the banner on top, opening G-28's answer.
+  next song, Wait a turn (on a duet you joined, neither that nor Move or Surprise: they are its singer's). An invite waiting on you is the banner on top, opening G-28's answer.
   H-07's Remove {name} from the room… and the deep link's row sheet (`/line?row=`) are here too. Mine's ⋯ has Save to
   playlist (G-15's sheet over the line), and after a removal focus moves to the next row's ⋯. The first-open peek is
   C6's. shortcut: the wide panel is phase 5. -->
@@ -51,6 +51,7 @@
 		outCount,
 		mineSubOf,
 		movedLine,
+		nobodyBehindCopy,
 		reorderLine,
 		someoneBehind
 	} from './line';
@@ -213,11 +214,12 @@
 		ops()?.run(
 			{ op: 'line.let-others-first', turnId: id },
 			{
-				// The server judged nobody behind could play yet: your place stayed, and the toast says so.
 				message: () => {
 					const place = party.turns.get(id)?.place ?? null;
 					return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
-				}
+				},
+				// The server judged nobody behind could play yet: your place stayed, and the toast says so.
+				refusalCopy: nobodyBehindCopy
 			}
 		);
 	}
@@ -246,8 +248,8 @@
 	}
 
 	/** G-21 §4: Mine's own items between Move down and Remove: Swap, Save to playlist (G-15's sheet, a shallow entry
-	 *  over the line, so Back reopens it; offline too, as your playlist edits queue), and Let others go first on your
-	 *  next song in the line. */
+	 *  over the line, so Back reopens it; offline too, as your playlist edits queue), and Wait a turn on your next song
+	 *  in the line. Surprise song and Wait a turn are the singer's: a duet you joined has neither (#5339). */
 	const mineMenu =
 		(i: number) =>
 		(turn: TurnView): RowMenuItem[] => [
@@ -258,9 +260,9 @@
 				onselect: () => void startSwap(turn.id, turn.song.title)
 			},
 			{ label: t.line.menuSave, icon: Heart, onselect: () => openSaveSheet(turn.song.id) },
-			surpriseItem(turn.id),
+			...(turn.singer.id === meId ? [surpriseItem(turn.id)] : []),
 			...forRoomItems(turn),
-			...(i === 0 && turn.place != null
+			...(i === 0 && turn.place != null && turn.singer.id === meId
 				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => letOthersFirst(turn.id) }]
 				: [])
 		];
@@ -472,7 +474,7 @@
 							turn={turn}
 							me={party.me?.singerId}
 							context="mine"
-							can={canMine(online, !!party.turns.get(turn.id)?.out)}
+							can={canMine(online, !!party.turns.get(turn.id)?.out, turn.singer.id !== meId)}
 							laterLabel={sub(turn.id)}
 							index={i}
 							count={lined}

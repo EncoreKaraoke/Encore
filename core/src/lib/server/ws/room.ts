@@ -327,7 +327,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const undo = !fresh
 			? undefined
 			: undoable
-				? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!)
+				? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!, state.entries)
 				: firstOut
 					? lineUndo.tokenFor('line.step-out', firstOut.id, was, ws.data.singerId!)
 					: result.letThrough && 'turnId' in op

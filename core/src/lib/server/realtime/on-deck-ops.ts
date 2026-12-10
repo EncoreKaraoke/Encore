@@ -43,6 +43,9 @@ export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): Refusal | null {
 	const partnerGuide = op.op === 'turn.prefs' && turnRight('guide', role) && (keyKept || turnRight('key', role));
 	// #5132: a failed duet's Try again is either singer's; the first op wins (G-25 §5).
 	const partnerRetry = op.op === 'turn.retry' && turnRight('retry', role);
+	// D-37's table: the partner's Move us later once the song has started is too late (`stale`), not someone else's.
+	const partnerLate = op.op === 'line.let-others-first' && role === 'partner' && !isWaiting(target);
+	if (partnerLate) return NOT_WAITING;
 	if (role !== 'singer' && !partnerGuide && !partnerRetry) return notYours;
 	// A playing song's key is the `key` player command's; a preset on it would never apply.
 	if (!isWaiting(target)) return NOT_WAITING;

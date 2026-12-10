@@ -1364,6 +1364,8 @@ export const en = keepDots({
 		letOthers: 'Wait a turn',
 		singSolo: 'Sing it solo',
 		leave: 'Leave the line',
+		// 03 D-07: a joined partner's way out of the duet (`duet.leave`), in Leave the line's place (#5339).
+		dropOut: 'I drop out',
 		getBackIn: 'Get back in line',
 		imReady: "I'm ready",
 		notReady: "I'm not ready after all",

@@ -196,6 +196,12 @@ export const STATES = {
 	'deck-ready': 'deck-ready',
 	'deck-duet': 'deck-duet',
 	'deck-open': 'deck-open',
+	/** #5337-#5339: a duet from its joined partner's phone, Priya leading: on deck, waiting, singing, and You're up
+	 *  with Priya's phone away. */
+	'deck-duet-mate': 'deck-duet-mate',
+	'waiting-duet-mate': 'waiting-duet-mate',
+	'singing-duet-mate': 'singing-duet-mate',
+	'partner-missing-mate': 'partner-missing-mate',
 	/** G-25: the phone's song failed on stage (`-has-next`: with Jolene, another ready song of its, in the line), or
 	 *  `-yielded`: its turn waits first in the line, picking (D-11); `-retried`: so, with its one retry spent. */
 	failed: 'failed',

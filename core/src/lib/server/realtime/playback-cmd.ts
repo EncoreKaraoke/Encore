@@ -8,7 +8,8 @@ import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
 import type { Signer } from '../signed-token';
 import { roomRefusal, type HubDeps } from './hub';
-import { handlePlayerCommand, inIntro, skippedAs, unskip, type SkippedAs } from './player';
+import { turnRight, turnRole } from './duet-op';
+import { awaitsStart, handlePlayerCommand, inIntro, skippedAs, unskip, type SkippedAs } from './player';
 
 export const SKIP_UNDO_USE = 'skip-undo';
 /** The server's cap (D-38); the phone offers Undo while its 5 s toast is up. */
@@ -53,8 +54,16 @@ function playheadNow(deps: HubDeps, at: number): number {
 	return isPlaying && since != null ? positionSec + Math.max(0, at - since) / 1000 : positionSec;
 }
 
-const isMine = (turn: QueueEntry | undefined, actor: string) =>
-	!!turn && (turn.singerId === actor || (turn.duet?.state === 'joined' && turn.partnerId === actor));
+const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRole(turn, actor) !== null;
+
+/** Does the sender send `op` as the turn's own? Its singer, always. A joined partner only for D-37's Start and their
+ *  own guide (DL-OWN-11, #5337): the key, End song and the transport stay the singer's, so the partner is the room. */
+function sendsAsOwner(op: PlaybackOp, turn: QueueEntry | undefined, actor: string, deps: HubDeps): boolean {
+	const role = turn ? turnRole(turn, actor) : null;
+	if (role !== 'partner') return role === 'singer';
+	if (op.op === 'play.guide') return turnRight('guide', role);
+	return op.op === 'play.resume' && awaitsStart(deps, turn!.id) && turnRight('start', role);
+}
 
 export function createPlayback(signer: Signer, now: () => number) {
 	// One per room (D-38): the skip the Undo can take back, and the turn that started after it.
@@ -79,25 +88,25 @@ export function createPlayback(signer: Signer, now: () => number) {
 			const stage = deps.state.playback.currentEntryId;
 			const turn = deps.state.entries.find((e) => e.id === stage);
 			if ('turnId' in op && op.turnId !== stage) return { ok: false, code: 'stale' };
-			// End song is your own song's alone; the old engine checks key and guide the same way.
-			if (op.op === 'play.end-mine' && !isMine(turn, actor)) return { ok: false, code: 'not_yours' };
+			// End song is the singer's alone, never a duet partner's (DL-OWN-11); the old engine checks key and guide the same way.
+			if (op.op === 'play.end-mine' && !turnRight('end', turn ? turnRole(turn, actor) : null))
+				return { ok: false, code: 'not_yours' };
+			const owner = sendsAsOwner(op, turn, actor, deps);
 			if (op.op === 'play.resume') {
 				// D-37: a resume of a song already playing resumes nothing, so the second of two Starts (both singers of a
 				// duet, or two phones) reads stale. Only for a caller who may send it: a locked one still hears `locked`.
-				const may = turn && (isMine(turn, actor) || !roomRefusal(deps, 'playback'));
+				const may = turn && (owner || !roomRefusal(deps, 'playback'));
 				if (may && deps.state.playback.isPlaying) return { ok: false, code: 'stale' };
 			}
 			if (op.op === 'play.pause') {
 				// Nor does a pause of a song already paused: no second notice, and "Paused by" keeps who paused it. A song in
 				// its intro or a failure hold is not playing either, and a pause there still does something.
 				const p = deps.state.playback;
-				const may = turn && (isMine(turn, actor) || !roomRefusal(deps, 'playback'));
+				const may = turn && (owner || !roomRefusal(deps, 'playback'));
 				if (may && !p.isPlaying && !p.heldUntilMs && !inIntro(deps, stage)) return { ok: false, code: 'stale' };
 			}
-			// The old engine reads a joined partner as someone else; on a duet both singers' song is theirs (D-07).
-			// "Paused by" still names the partner who sent it (#4530).
-			const asOwner =
-				turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
+			// The old engine reads a joined partner as someone else, which they are, but for Start and their guide (D-07).
+			const asOwner = turn && owner ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
 			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
 			const start = op.op === 'play.resume' && inIntro(deps, stage);
 			// How the song is now, read before the skip moves the stage on: its Undo puts it back so (#4638, #4677).

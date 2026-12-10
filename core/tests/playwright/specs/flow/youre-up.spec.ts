@@ -151,6 +151,29 @@ test('G-24-AT-08: partner not ready asks Sing it solo or Move us later, with no 
 	});
 });
 
+test("#5338: on the partner's phone, the lead away, the plate offers only Move us later", async ({ room }) => {
+	const page = await samOnTurn(room);
+	const screen = page.locator('[data-turn-screen="partner"]');
+	await whileShowing(room, page, 'partner-missing-mate', async () => {
+		await expect(screen.getByRole('button', { name: 'Move us later' })).toBeVisible();
+		await expect(screen.getByRole('button', { name: 'Sing it solo' })).toHaveCount(0);
+	});
+});
+
+test("#5337: singing as the duet's partner, no End song, and the sound sheet has the guide, not the key", async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	await whileShowing(room, page, 'singing-duet-mate', async () => {
+		const turn = page.locator('[data-region="turn"]');
+		await expect(turn.getByRole('button', { name: 'End song' })).toHaveCount(0);
+		await turn.getByRole('button', { name: 'Guide voice' }).click();
+		const sheet = page.getByRole('dialog');
+		await expect(sheet.getByRole('heading', { name: 'Guide voice' })).toBeVisible();
+		await expect(sheet.getByRole('heading', { name: 'Key', exact: true })).toHaveCount(0);
+	});
+});
+
 test('G-24 §6: Move us later is not optimistic: refused (the real room has no such turn), the plate stays and Sam stays on /turn', async ({
 	room
 }) => {

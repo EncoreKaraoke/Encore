@@ -75,6 +75,16 @@ test('G-23 §5: ready shows the tag and I’m not ready after all; a joined duet
 	});
 });
 
+test("#5339: on deck as the duet's partner, I drop out and no Wait a turn", async ({ room }) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await whileOnDeck(room, page, 'duet', 'deck-duet-mate', async () => {
+		await expect(deck.getByRole('button', { name: 'I drop out' })).toBeVisible();
+		await expect(deck.getByRole('button', { name: 'Leave the line' })).toHaveCount(0);
+		await expect(deck.getByRole('button', { name: 'Wait a turn' })).toHaveCount(0);
+	});
+});
+
 test('G-23-AT-07: an open duet nobody claimed asks Sing it solo, Wait a turn or Leave the line', async ({ room }) => {
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);

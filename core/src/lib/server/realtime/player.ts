@@ -18,7 +18,7 @@ import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
 import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
-import { partnerNotReady } from './duet-op';
+import { partnerNotReady, turnRole } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 
 /** The stage's per-room state (the start confirm, the failure hold, the intro, the TV's playhead anchor) and the
@@ -343,6 +343,13 @@ export function inIntro(deps: Pick<HubDeps, 'state'>, id: string | null): boolea
 	return !!id && introFor.get(deps.state)?.id === id && deps.state.playback.currentEntryId === id;
 }
 
+/** In its intro, or paused there and not started since (#4641): a Resume now is D-37's Start. */
+export function awaitsStart(deps: Pick<HubDeps, 'state'>, id: string): boolean {
+	const { playback } = deps.state;
+	if (inIntro(deps, id)) return true;
+	return stage.pausedIntro.get(deps.state) === id && playback.currentEntryId === id && playback.startedAt === null;
+}
+
 /** Right after a song becomes the one on stage: its intro when a phone of its singers shows Start, else it plays now.
  *  The caller publishes. */
 function beginIntro(deps: HubDeps, entry: QueueEntry): void {
@@ -456,7 +463,11 @@ function dropIntro(deps: HubDeps): void {
 export function introLater(deps: HubDeps, id: string): string | null {
 	const { state } = deps;
 	if (!inIntro(deps, id)) return null;
-	const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps));
+	// #5340: behind someone else's turn; letting the same singers' next one through lets nobody go first.
+	const moved = state.entries.find((e) => e.id === id);
+	const singers = [moved?.singerId, moved?.duet?.state === 'joined' ? moved.partnerId : undefined];
+	const own = (e: QueueEntry) => singers.some((s) => !!s && turnRole(e, s) !== null);
+	const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps), own);
 	if (!next) return null;
 	introFor.delete(state);
 	state.applyQueueOp({ op: 'status', id, status: 'queued' });

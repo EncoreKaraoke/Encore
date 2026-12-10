@@ -44,7 +44,7 @@
 	import { failedTurnOf, nextReadyOf, singInstead } from '$lib/client/turn/failed';
 	import type { Turn } from '$lib/contract/state';
 	import type { ErrorCode } from '$lib/contract/errors';
-	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
+	import { isOut, mineIdsOf, nobodyBehindCopy, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { cantTurnOf, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
@@ -303,10 +303,15 @@
 					const place = party.turns.get(id)?.place ?? null;
 					return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
 				},
+				refusalCopy: nobodyBehindCopy,
 				onSettled: () => void (waitPending = false)
 			}
 		);
 		if (!sent) waitPending = false;
+	}
+	/** #5339: a joined partner's way out of the duet, where the singer's card has Leave the line (03 D-07). */
+	function dropOut(): void {
+		if (deckId) ops()?.run({ op: 'duet.leave', turnId: deckId });
 	}
 	function stepIn(): void {
 		ops()?.run(
@@ -319,6 +324,10 @@
 	const deckId = $derived(screen === 'deck' ? party.nextUp?.turnId : undefined);
 	const deckTurn = $derived(deckId ? party.turns.get(deckId) : undefined);
 	const deckView = $derived(deckId ? party.turnView(deckId) : null);
+	/** This phone is the deck turn's joined partner, not its singer (D-07). */
+	const deckPartner = $derived(
+		deckTurn?.duet?.state === 'joined' && !!deckView && deckView.singer.id !== party.me?.singerId
+	);
 	// #5137: no room until the first snapshot; S-04's skeleton after 300 ms, never under it.
 	const coldShown = useDelayed(() => !party.room);
 	const deckMate = $derived.by(() => {
@@ -475,7 +484,7 @@
 			offline={offline}
 			starting={starting}
 			onstart={() => start()}
-			onsolo={solo}
+			onsolo={asPartner ? undefined : solo}
 			onlater={later}
 		/>
 	{/key}
@@ -496,6 +505,7 @@
 			openReportHere(now.songId);
 		}}
 		onsound={() => openSheet('', 'sound')}
+		asPartner={asPartner}
 	/>
 	{#if soundSheet.component}
 		<soundSheet.component
@@ -504,6 +514,7 @@
 			keyShift={now.keyShift}
 			guideLevel={now.guideLevel}
 			canKey={now.canKey}
+			showKey={!asPartner}
 			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
 			offline={offline}
 			onkey={(v: number) => setKey(now, v, runOp, (m, ms) => toast.info(m, { durationMs: ms }))}
@@ -571,7 +582,7 @@
 			turnId={deckId}
 			me={me}
 			mate={deckMate}
-			partner={deckTurn.duet?.state === 'joined' && deckView.singer.id !== party.me.singerId}
+			partner={deckPartner}
 			song={deckView.song}
 			when={deckWhenLine}
 			keyShift={deckPrefs.keyShift}
@@ -587,7 +598,7 @@
 			onready={setReady}
 			onlater={() => waitLater(deckId)}
 			onsolo={singSolo}
-			onleave={stepOut}
+			onleave={deckPartner ? dropOut : stepOut}
 			onswap={() => void startSwap(deckId, deckView.song.title)}
 		/>
 	{/key}
@@ -610,7 +621,7 @@
 			offline={offline}
 			pending={waitPending}
 			onfind={() => void goto(resolve('/'))}
-			onlater={() => waitLater(wait?.turnId)}
+			onlater={waitTurn && waitTurn.singer.id !== party.me?.singerId ? undefined : () => waitLater(wait?.turnId)}
 			onstepin={stepIn}
 		/>
 	{:else}
