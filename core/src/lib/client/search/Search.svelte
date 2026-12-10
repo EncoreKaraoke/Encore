@@ -7,7 +7,8 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/environment';
-	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
@@ -52,11 +53,9 @@
 		return () => run.stop();
 	});
 
-	// Back to Discover only when we came from a page of this app; a cold load goes to Discover in this entry's place.
-	let cameFromApp = false;
-	afterNavigate(({ from }) => (cameFromApp = !!from));
+	// Back to the entry before only when it is the app's own; else Discover in this entry's place.
 	function back() {
-		if (cameFromApp) history.back();
+		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
 

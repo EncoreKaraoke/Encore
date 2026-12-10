@@ -36,6 +36,7 @@
 	import { playlists } from './playlists.svelte';
 	import { ownerOf } from './cache';
 	import { focusOnArrival } from '$lib/client/shell/focus';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 
 	let { id }: { id: string } = $props();
 
@@ -75,12 +76,9 @@
 	});
 
 	// Back: the entry before when it is the app's own, else My playlists in its place (§6).
-	let inApp = false;
-	afterNavigate((nav) => {
-		if (focusOnArrival(nav)) inApp = true;
-	});
+	afterNavigate((nav) => void focusOnArrival(nav));
 	function back() {
-		if (inApp) history.back();
+		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/playlists'), { replaceState: true });
 	}
 

@@ -4,6 +4,7 @@
 // code (D-19's 4 letters and 2 digits since #2502) is typed off the TV as a guest would.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
 
 const FIND = 'Find the party';
 const form = (page: Page) => page.locator('[data-region="code-form"]');
@@ -124,6 +125,56 @@ test.describe('previewed', () => {
 		}, `http://encore.local/join/${world.code}`);
 		await expect(box(page)).toHaveValue(world.code);
 		await expect(page.getByRole('button', { name: FIND })).toBeEnabled();
+		await page.context().close();
+	});
+
+	test('G-02 §3, #4917: no Back on a cold load; from G-01’s Type the room code (a push, §6) Back returns there', async ({
+		world,
+		browser
+	}) => {
+		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		const back = page.locator('[data-screen="G-02"]').getByRole('button', { name: en.join.code.back });
+		await openJoin(page);
+		await expect(back).toHaveCount(0);
+		// G-01 held at Still looking (D-32), then its main way on.
+		const g01 = `/join/${encodeURIComponent(world.code)}?state=join-slow`;
+		await page.goto(g01);
+		await page.getByRole('button', { name: en.join.finding.typeCode }).click();
+		await expect(page).toHaveURL(/\/join$/);
+		await back.click();
+		await expect(page).toHaveURL(new RegExp(`/join/${world.code}\\?state=join-slow$`));
+		// A reload of G-02 at the app's own entry after it keeps Back; the tab's first entry never gets one.
+		await page.goForward();
+		await page.reload();
+		await expect(back).toBeVisible();
+		await page.goBack();
+		await page.goBack();
+		await expect(page).toHaveURL(/\/join$/);
+		await expect(back).toHaveCount(0);
+		await page.context().close();
+	});
+
+	test('G-04, #4918 (7): Log in says nothing at rest; tapped while empty, it says why in a toast', async ({
+		world,
+		browser
+	}) => {
+		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/join/${encodeURIComponent(world.code)}/login`);
+		const l = en.join.login;
+		const sheet = page.getByRole('dialog', { name: l.title });
+		const cta = sheet.getByRole('button', { name: l.cta });
+		await expect(cta).toBeVisible();
+		await expect(sheet.getByText(l.needBoth)).toBeHidden();
+		await expect(cta).toHaveAttribute('aria-disabled', 'true');
+		const shots = process.env.G02_SHOTS;
+		if (shots) {
+			await page.waitForTimeout(500);
+			await page.screenshot({ path: `${shots}/g04-rest-390.png` });
+		}
+		await cta.click();
+		await expect(page.locator('[data-sonner-toast]', { hasText: l.needBoth })).toBeVisible();
+		if (shots) await page.screenshot({ path: `${shots}/g04-tapped-390.png` });
 		await page.context().close();
 	});
 });

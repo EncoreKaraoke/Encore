@@ -74,6 +74,11 @@
 	const clash = $derived(preview ? clashOf(trimmed, preview.names) : null);
 	let joining = $state(false);
 	let failed = $state<string | null>(null);
+	// A refusal's plate is about the name it was sent with: editing the name clears it.
+	$effect(() => {
+		void trimmed;
+		untrack(() => (failed = null));
+	});
 	// One opId from the first tap, reused on a retry, so a lost answer never makes two singers (D-20).
 	let opId: string | null = null;
 
@@ -173,7 +178,8 @@
 	const next = untrack(() => page.url.searchParams.get('next'));
 	/** Logged in: the sheet's entry goes first, so after the join Back reaches neither it nor this moment (AR-30). */
 	async function loggedIn(as: string): Promise<void> {
-		await closeLogin();
+		// Only while it is still open: a Back during "Logging in…" already took its entry (#4916).
+		if (loginOpen) await closeLogin();
 		loggedInAs = as;
 		opId = null;
 		await join(true);
@@ -222,6 +228,12 @@
 			}
 			// "That's me" from a phone that isn't theirs (401): G-04's log in, with the name typed (G-01 §6, R1).
 			if (code === 'not_joined') return openLogin(trimmed);
+			// Taken since the last read (#4915): read the names again, so the clash plate asks "Is that you?" itself.
+			if (code === 'duplicate') {
+				opId = null;
+				await invalidateAll();
+				if (clash) return;
+			}
 			failed =
 				code === 'rate_limited'
 					? t.errors.rate_limited

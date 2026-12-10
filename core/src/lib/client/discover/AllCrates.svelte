@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { focusOnArrival } from '$lib/client/shell/focus';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -55,12 +56,9 @@
 	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
 
 	// Back: the entry before when it is the app's own, else Discover in its place (G-09 §6).
-	let inApp = false;
-	afterNavigate((nav) => {
-		if (focusOnArrival(nav)) inApp = true;
-	});
+	afterNavigate((nav) => void focusOnArrival(nav));
 	function back() {
-		if (inApp) history.back();
+		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
 </script>

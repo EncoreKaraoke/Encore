@@ -18,6 +18,7 @@
 	import CodeInput from '$lib/client/join/CodeInput.svelte';
 	import { CODE_LENGTH } from '$lib/client/join/code';
 	import { withJoinNext } from '$lib/join-next';
+	import { hasAppEntryBefore, noteEntry } from '$lib/client/shell/back';
 	import { findParty, fixturePlate, type FindOutcome } from '$lib/client/join/find';
 
 	type Plate = Exclude<FindOutcome, 'go'>;
@@ -27,9 +28,12 @@
 	// The plate a failed Find left, and the code it was for: the next edit clears it (§6).
 	let plate = $state<{ kind: Plate; for: string } | null>(null);
 	const shown = $derived(plate && plate.for === value ? plate.kind : null);
-	// §3: Back only when this phone came here from another page of the app.
+	// §3: Back only when the entry before is the app's own (#4917): a replace onto this page leaves none.
 	let canBack = $state(false);
-	afterNavigate(({ from }) => void (canBack = !!from));
+	afterNavigate((nav) => {
+		noteEntry(nav);
+		canBack = hasAppEntryBefore();
+	});
 
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 	const complete = $derived(value.length === CODE_LENGTH);

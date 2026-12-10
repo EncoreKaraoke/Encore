@@ -64,7 +64,7 @@
 			password = '';
 			code = '';
 			resetting = false;
-			busy = false;
+			// `busy` is the request's own: a sheet reopened while one is out stays busy, so no second one goes (#4916).
 			plate = fixtureLoginPlate(page.url);
 		});
 	});
@@ -93,7 +93,15 @@
 	}
 </script>
 
-<ResponsiveSheet open={open} title={resetting ? l.reset : l.title} size="auto" data-screen="G-04" onclose={onclose}>
+<!-- S-06: ×, Escape and the scrim do nothing while "Logging in…" (#4916). -->
+<ResponsiveSheet
+	open={open}
+	title={resetting ? l.reset : l.title}
+	size="auto"
+	data-screen="G-04"
+	busy={busy}
+	onclose={onclose}
+>
 	<form
 		id="login-form"
 		class="form"
@@ -184,6 +192,7 @@
 			loadingLabel={resetting ? l.resetCta : l.cta}
 			disabled={!!reason || busy}
 			disabledReason={reason}
+			reasonToast
 			offline={offline}><Check aria-hidden="true" />{resetting ? l.resetCta : l.cta}</Button
 		>
 	{/snippet}
