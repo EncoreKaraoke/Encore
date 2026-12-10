@@ -2,6 +2,7 @@
 // Release host through its confirm, and the room's phone hearing that room controls are open again.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 import { t } from '$lib/copy/en-admin';
 
 const r = t.admin.rooms;
@@ -39,7 +40,7 @@ test('A-19: the room, its host and locks; Release host asks first, then the room
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/a19-confirm-390.png` });
 	await dialog.getByRole('button', { name: r.release }).click();
 
-	await expect(page.getByText(r.released('Alex'))).toBeVisible();
+	await expect(toast(page).getByText(r.released('Alex'))).toBeVisible();
 	await expect(page.getByText(r.noHost, { exact: true })).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByRole('button', { name: r.release })).toHaveCount(0);
 	// Alex is no longer host on the server: taking it again is a fresh take, not a 409.

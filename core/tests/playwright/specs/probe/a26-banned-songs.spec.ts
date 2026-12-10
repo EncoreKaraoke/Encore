@@ -5,6 +5,7 @@ import type { Browser, Locator, Page, Request } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
+import { toast } from '../../world/toast';
 import { hitExtent, shotWithSwitchHits } from '../../world/hit';
 import { DEFAULT_SHAME_PHRASES } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
@@ -109,7 +110,7 @@ test('A-26-AT-03, AT-04, AT-05: ban by search, Built in in the sheet, Remove and
 	await sheet.getByRole('button', { name: b.banLabel('Wonderwall', 'Oasis') }).click();
 	expect(Object.keys((await posted).postDataJSON())).toEqual(['mediaId']);
 	await expect(sheet.locator('li', { hasText: 'Wonderwall' })).toContainText(b.banned);
-	await expect(page.getByText(b.toast.banned('Wonderwall'))).toBeVisible();
+	await expect(toast(page).getByText(b.toast.banned('Wonderwall'))).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.locator('[data-ban]').nth(1)).toContainText('Wonderwall');
 	await expect(page.getByText(b.empty)).toHaveCount(0);

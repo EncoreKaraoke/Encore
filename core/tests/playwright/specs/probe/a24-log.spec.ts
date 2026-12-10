@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { dots } from '$lib/copy/sep';
@@ -237,7 +238,7 @@ test.describe('on a real core, with a song a worker made', () => {
 		await expect(runs(page).first().locator('header')).toContainText(/Ready in/);
 		await remake(page).click();
 		await expect(page.getByRole('button', { name: t.admin.metrics.fails.queued })).toBeDisabled();
-		await expect(page.getByText(t.admin.metrics.fails.toast(title))).toBeVisible();
+		await expect(toast(page).getByText(t.admin.metrics.fails.toast(title))).toBeVisible();
 		await expect(runs(page).first().locator('header')).toContainText(l.run.making);
 		await expect(page.locator('[data-part="now"]')).toBeVisible();
 	});

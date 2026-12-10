@@ -7,6 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { splitDots } from '$lib/copy/sep';
@@ -81,7 +82,7 @@ test('A-06-AT-03: ?state=storagelow: Hide on phones tonight tags it as Ruth’s 
 	await expect(storage).toContainText(h.hiddenTag('Ruth', 'admin'));
 	await expect(storage.getByRole('button', { name: h.unhide })).toBeVisible();
 	await expect(hiddenSect(page)).toContainText(h.check.space);
-	await expect(page.getByText(h.toast.hidden)).toBeVisible();
+	await expect(toast(page).getByText(h.toast.hidden)).toBeVisible();
 	await undo(page).click();
 	await expect(storage).not.toContainText(h.hiddenTag('Ruth', 'admin'));
 	await expect(hiddenSect(page)).toHaveCount(0);
@@ -117,7 +118,7 @@ test('A-06-AT-04: ?state=hidden at the duet: the tag names the host; Show it aga
 	await expect(storage).toContainText(h.hiddenTag('Alex', 'host'));
 	await hiddenSect(page).getByRole('button', { name: h.hidden.again }).click();
 	await expect(storage).not.toContainText(h.hiddenTag('Alex', 'host'));
-	await expect(page.getByText(h.toast.shown)).toBeVisible();
+	await expect(toast(page).getByText(h.toast.shown)).toBeVisible();
 	await undo(page).click();
 	await expect(storage).toContainText(h.hiddenTag('Alex', 'host'));
 });
@@ -131,7 +132,7 @@ test('A-06-AT-05: ?state=asked: Sam asked about Making new songs; Mark as seen, 
 	const ask = row(page, 'Sam asked about Making new songs');
 	await ask.getByRole('button', { name: h.needs.ask.seen }).click();
 	await expect(ask).toHaveCount(0);
-	await expect(page.getByText(h.toast.seen)).toBeVisible();
+	await expect(toast(page).getByText(h.toast.seen)).toBeVisible();
 	await undo(page).click();
 	await expect(ask).toBeVisible();
 });

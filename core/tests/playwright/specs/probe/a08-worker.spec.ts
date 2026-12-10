@@ -7,6 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { splitDots } from '$lib/copy/sep';
@@ -40,7 +41,7 @@ test('A-08-AT-04: another online worker splits voices, so turning stems off asks
 		await expect(stems(page)).toHaveAttribute('aria-checked', 'true');
 		await stems(page).click();
 		await expect(page.getByRole('alertdialog')).toHaveCount(0);
-		await expect(page.getByText(w.toast.noLonger('a08-a', j.noun.stems))).toBeVisible();
+		await expect(toast(page).getByText(w.toast.noLonger('a08-a', j.noun.stems))).toBeVisible();
 		await expect(stems(page)).toHaveAttribute('aria-checked', 'false');
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-online-p390.png'), fullPage: true });
 	} finally {
@@ -101,7 +102,7 @@ test('A-08-AT-05, AT-08: an offline worker: the banner, Test disabled with its r
 	await page.getByRole('alertdialog').getByRole('button', { name: w.forgetConfirm.yes }).click();
 	await expect(page).toHaveURL(/\/admin\/workers$/);
 	await expect(page.locator('[data-worker="a08-gone"]')).toHaveCount(0);
-	await expect(page.getByText(w.toast.forgotten('a08-gone'))).toBeVisible();
+	await expect(toast(page).getByText(w.toast.forgotten('a08-gone'))).toBeVisible();
 	await page.getByRole('button', { name: t.admin.library.undo }).click();
 	await expect(page.locator('[data-worker="a08-gone"]')).toHaveCount(1);
 });
@@ -131,7 +132,7 @@ test('A-08 Rename: the sheet saves a new name, the id stays, and the toast says 
 		await field.fill('  Den PC  ');
 		await page.getByRole('button', { name: w.renameSheet.save }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Den PC' })).toBeVisible();
-		await expect(page.getByText(w.toast.renamed('Den PC'))).toBeVisible();
+		await expect(toast(page).getByText(w.toast.renamed('Den PC'))).toBeVisible();
 		await expect(idTag).toBeVisible();
 	} finally {
 		await up.stop();
@@ -251,7 +252,7 @@ test('A-08-AT-07: a model the worker can’t run is refused (422): the row rolls
 		const page = await admin(world, browser);
 		await open(page, 'a08-norof');
 		await pickStem(page, 'BS-RoFormer');
-		await expect(page.getByText(w.toast.loadFailed('a08-norof', 'BS-RoFormer'))).toBeVisible();
+		await expect(toast(page).getByText(w.toast.loadFailed('a08-norof', 'BS-RoFormer'))).toBeVisible();
 		await expect(stemRow(page)).not.toContainText('BS-RoFormer');
 		await expect(changedLine(page)).toHaveCount(0);
 	} finally {
@@ -289,7 +290,7 @@ test('A-08-AT-07, the slider: a refused Better step puts the thumb back too', as
 		const thumb = page.getByRole('slider', { name: j.quality.label });
 		await thumb.focus();
 		await page.keyboard.press('End');
-		await expect(page.getByText(w.toast.loadFailed('a08-slideno', 'BS-RoFormer'))).toBeVisible();
+		await expect(toast(page).getByText(w.toast.loadFailed('a08-slideno', 'BS-RoFormer'))).toBeVisible();
 		await expect(thumb).toHaveAttribute('aria-valuenow', '0');
 		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.faster, 'HT-Demucs'));
 	} finally {
