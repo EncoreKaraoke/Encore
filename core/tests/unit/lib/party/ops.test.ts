@@ -456,6 +456,20 @@ test('a send with no open socket rolls back at once; your own op is kept for the
 	expect(h.toasts.at(-1)).toBe(`saved:${en.line.offlineMine}`);
 });
 
+test('your own live Add behind a queue no pass is running for starts one, and goes out in order', async () => {
+	const h = twoQueuedAdds(); // online, both Adds still queued, no pass yet
+	const live = h.q.run({ op: 'line.add', turnId: 't-c', songId: 'third' })!;
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1']);
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	h.q.onFrame(ack('op-2'));
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-2', live]);
+	h.q.onFrame(ack(live));
+	expect(h.queued()).toEqual([]);
+});
+
 test('your own live Add waits behind a replay the flood guard holds, and still toasts as a tap', async () => {
 	const h = twoQueuedAdds();
 	const toasts: string[] = [];

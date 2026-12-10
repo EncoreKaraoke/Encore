@@ -215,10 +215,13 @@ export class OpQueue {
 			refusalCopy: o.refusalCopy
 		};
 		// Your own op while the queue still holds yours (a replay the flood guard is holding) goes behind them, so it
-		// never lands first; the pass already under way sends it, and its answer still toasts as a live tap's.
+		// never lands first; its answer still toasts as a live tap's. A pass is started, as none may be under way (one
+		// stopped on a network failure); one already waiting on an answer sends nothing new, and during the flood guard's
+		// wait the wait's own pass sends it.
 		if (own && this.#queued().some((q) => this.#ours(q))) {
 			this.#live.set(opId, p);
 			this.#keep(opId, p);
+			if (!this.#retrying) void this.replay();
 			return opId;
 		}
 		this.#pending.set(opId, p);
