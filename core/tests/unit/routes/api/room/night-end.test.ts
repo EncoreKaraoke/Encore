@@ -310,6 +310,35 @@ test('#4876 the close starts the next night fresh: warm-up, auto, Last call off,
 	expect(app.rooms.phase(room).phase).not.toBe('late');
 });
 
+test('#4944 a night closed at 01:00 stays in warm-up until the next Start the party, though the clock reads late', () => {
+	const { app, clock } = installApp();
+	const room = app.activeRoomId;
+	// No host, so auto would switch at once: as after the close, which releases the host.
+	const phases = createPhases({
+		now: () => clock.now,
+		localMinutes: () => 60,
+		stage: () => ({ on: false, endsAt: clock.now }),
+		started: () => app.rooms.startedAt(room) !== null,
+		host: () => null,
+		load: () => app.rooms.phase(room),
+		save: (patch) => app.rooms.setPhase(room, patch)
+	});
+	Object.assign(app, { phases });
+	app.rooms.start(room, T0);
+	app.rooms.setPhase(room, { phase: 'late' });
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	clock.now += 10_000;
+	phases.tick();
+	expect(app.rooms.phase(room).phase).toBe('warmup');
+	// The next party started at 01:00 is late, as the clock says.
+	app.rooms.start(room, clock.now);
+	phases.tick();
+	expect(app.rooms.phase(room).phase).toBe('late');
+});
+
 test('#4892 the close features warm-up’s linked crate, replacing the one the late phase featured', () => {
 	const { app, clock } = installApp();
 	const room = app.activeRoomId;

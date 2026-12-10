@@ -29,6 +29,8 @@ export interface PhaseDeps {
 	save: (patch: Partial<StoredPhase>) => void;
 	/** Times from the room's settings (D-43). */
 	times?: () => { peakAt: number; lateAt: number };
+	/** Has the party started (D-39)? Before it, and after the night's close, the clock moves nothing (#4944). */
+	started?: () => boolean;
 }
 
 export interface PhaseView extends StoredPhase {
@@ -159,6 +161,8 @@ export function createPhases(deps: PhaseDeps) {
 
 		/** The clock's turn: a due switch once no song is on, a suggestion when auto, nothing mid-song. */
 		tick(): PhaseStep {
+			// A closed night stays in warm-up until the next Start the party: at 01:00 the clock would read late (#4944).
+			if (deps.started && !deps.started()) return { changed: false };
 			const now = deps.now();
 			const stage = deps.stage();
 			if (heldUntil !== null && heldUntil <= now) heldUntil = null;
