@@ -18,7 +18,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-from encore_worker.adapters.ratelimit import MAX_ATTEMPTS, MIN_INTERVAL_SEC, RateLimiter
+from encore_worker.adapters.ratelimit import MAX_ATTEMPTS, MIN_INTERVAL_SEC, Answer, RateLimiter, retry_after
 from encore_worker.domain.metadata import (
     MB_BASE,
     Annotation,
@@ -41,7 +41,7 @@ MB_RETRY_STATUSES = frozenset({503})
 #: other rather than racing to be blocked.
 _GATE = RateLimiter(MIN_INTERVAL_SEC, retry_statuses=MB_RETRY_STATUSES)
 
-Fetcher = Callable[[str, dict[str, str]], "tuple[int, str]"]
+Fetcher = Callable[[str, dict[str, str]], Answer]
 
 
 class AnnotationFetchError(RuntimeError):
@@ -53,14 +53,14 @@ def gate() -> RateLimiter:
     return _GATE
 
 
-def _urllib_fetch(url: str, headers: dict[str, str]) -> tuple[int, str]:
+def _urllib_fetch(url: str, headers: dict[str, str]) -> Answer:
     request = urllib.request.Request(url, headers=headers)  # noqa: S310 - https, constructed here
     try:
         with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310
             return int(response.status), response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
         # A status is an ANSWER, not an exception: the caller's ladder decides what 404 and 503 mean.
-        return int(exc.code), ""
+        return int(exc.code), "", retry_after(exc.headers)
     # `HTTPException`: a reply cut off mid-body (`IncompleteRead`) or a garbled status line is not an
     # `OSError`, and must decline like one (#4556).
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:

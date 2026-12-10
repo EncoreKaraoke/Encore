@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Sequence
 
-from encore_worker.adapters.ratelimit import RateLimiter, read_by
+from encore_worker.adapters.ratelimit import Answer, RateLimiter, read_by, retry_after
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics.clean import clean_line, clean_segments
 
@@ -102,16 +102,16 @@ class LrclibClient:
             raise ProviderUnreachable(f"lrclib answered {status}")
         return body
 
-    def _fetch(self, url: str) -> tuple[int, str]:
-        """One HTTP attempt as `(status, body)`, so the gate can see a retryable status; a transport failure
-        still raises (docs/arch/05-worker.md §6.2)."""
+    def _fetch(self, url: str) -> Answer:
+        """One HTTP attempt as `(status, body)`, so the gate can see a retryable status and how long it was
+        asked to wait; a transport failure still raises (docs/arch/05-worker.md §6.2)."""
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 - https
         ends = time.monotonic() + self._timeout
         try:
             with self._opener.open(request, timeout=self._timeout) as response:
                 raw = read_by(response, ends)
         except urllib.error.HTTPError as failed:
-            return failed.code, ""
+            return failed.code, "", retry_after(failed.headers)
         # `HTTPException`: a reply cut off mid-body (`IncompleteRead`), as in musicbrainz.py (#4672).
         except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as unreachable:
             raise ProviderUnreachable(f"lrclib unreachable: {unreachable}") from unreachable

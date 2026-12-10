@@ -11,6 +11,7 @@ What each choice prevents: `docs/arch/05-worker.md` §6.
 
 from __future__ import annotations
 
+import email.utils
 import http.client
 import threading
 import time
@@ -31,6 +32,13 @@ MIN_INTERVAL_SEC = 1.0
 #: thing. Anything outside this set is the CALLER's status ladder to interpret — a 404 means "no lyrics for
 #: this song", which is a normal answer and must not be retried.
 RETRY_STATUSES = frozenset({503, 429})
+
+#: The longest `Retry-After` the gate waits out, the lock held. Past it the status is returned at once:
+#: retried early it is declined again, and every lookup in the process would queue behind the wait.
+MAX_RETRY_AFTER_SEC = 30.0
+
+#: One request's answer: `(status, body)`, or with the seconds its `Retry-After` asked for (`retry_after`).
+Answer = tuple[int, str] | tuple[int, str, float | None]
 
 #: Bytes per read of a provider's answer: one `read1` returns what one socket read gave, so the deadline is
 #: checked between reads however slowly the answer drips.
@@ -56,6 +64,21 @@ def read_by(response: Any, ends: float, *, now: Callable[[], float] = time.monot
     if missing:
         raise http.client.IncompleteRead(body, missing)
     return body
+
+
+def retry_after(headers: Any, *, now: Callable[[], float] = time.time) -> float | None:
+    """The seconds a 429 or 503's `Retry-After` header asks for, or None when it has none or it is unreadable.
+    Either form: delta-seconds, or an HTTP date (as many seconds from `now`, never below 0)."""
+    raw = str((headers.get("Retry-After") if headers is not None else None) or "").strip()
+    if not raw:
+        return None
+    if raw.isdigit():
+        return float(raw)
+    try:
+        when = email.utils.parsedate_to_datetime(raw)
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, when.timestamp() - now())
 
 
 class RateLimiter:
@@ -98,26 +121,30 @@ class RateLimiter:
                 self._sleep(wait)
         self._last_call = self._now()
 
-    def run(self, call: Callable[[], tuple[int, str]]) -> tuple[int, str]:
+    def run(self, call: Callable[[], Answer]) -> tuple[int, str]:
         """Execute one paced request under the gate, retrying a transient status with backoff.
 
         Returns the LAST (status, body) seen rather than raising: the caller's status ladder decides what a
-        retried-out failure means, and a provider miss (404) is a normal answer rather than an error.
+        retried-out failure means, and a provider miss (404) is a normal answer rather than an error. A
+        `Retry-After` the answer carries is waited out when longer than the backoff, and ends the retries when
+        past `MAX_RETRY_AFTER_SEC`.
         """
         with self._lock:
             status, body = 0, ""
             for attempt in range(1, MAX_ATTEMPTS + 1):
                 self._pace()
                 self.calls += 1
-                status, body = call()
+                answer = call()
+                status, body = answer[0], answer[1]
                 if status not in self._retry_statuses:
                     return status, body
                 # Over the limit, or the service is busy: same remedy either way.
                 self.throttled += 1
-                if attempt == MAX_ATTEMPTS:
+                wanted = answer[2] if len(answer) == 3 else None
+                if attempt == MAX_ATTEMPTS or (wanted is not None and wanted > MAX_RETRY_AFTER_SEC):
                     return status, body
                 self.retries += 1
-                backoff = BACKOFF_BASE_SEC * (2 ** (attempt - 1))
+                backoff = max(BACKOFF_BASE_SEC * (2 ** (attempt - 1)), wanted or 0.0)
                 self.waited_sec += backoff
                 self._sleep(backoff)
             return status, body  # unreachable; kept for the type checker

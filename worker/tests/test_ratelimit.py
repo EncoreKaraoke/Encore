@@ -11,16 +11,20 @@ from __future__ import annotations
 import http.client
 import io
 import threading
+from collections.abc import Iterator
 
 import pytest
 
 from encore_worker.adapters.ratelimit import (
     BACKOFF_BASE_SEC,
     MAX_ATTEMPTS,
+    MAX_RETRY_AFTER_SEC,
     MIN_INTERVAL_SEC,
     RETRY_STATUSES,
+    Answer,
     RateLimiter,
     read_by,
+    retry_after,
 )
 
 
@@ -138,6 +142,52 @@ def test_retries_are_bounded() -> None:
     status, body = gate(clock).run(always_busy)
     assert (status, body) == (503, "down"), "the LAST status is returned, not an exception"
     assert len(attempts) == MAX_ATTEMPTS
+
+
+def test_a_longer_retry_after_is_waited_out_before_the_retry() -> None:
+    """The service said when to come back. Coming back at the 1 s backoff instead is declined again, and
+    on a small free service a run of early retries reads as the abuse the gate exists to avoid."""
+    clock = Clock()
+    answers: Iterator[Answer] = iter([(429, "slow down", 7.0), (200, "ok")])
+    assert gate(clock).run(lambda: next(answers)) == (200, "ok")
+    assert 7.0 in clock.slept
+    assert BACKOFF_BASE_SEC not in clock.slept
+
+
+def test_a_shorter_retry_after_keeps_the_backoff() -> None:
+    clock = Clock()
+    answers: Iterator[Answer] = iter([(503, "busy", 0.0), (200, "ok")])
+    assert gate(clock).run(lambda: next(answers)) == (200, "ok")
+    assert BACKOFF_BASE_SEC in clock.slept
+
+
+def test_a_retry_after_past_the_cap_ends_the_retries() -> None:
+    """Waiting it out would hold the gate, and every lookup in the process, for minutes; retrying early is
+    declined anyway. So the status goes straight to the caller's ladder."""
+    clock = Clock()
+    attempts = []
+
+    def throttled() -> tuple[int, str, float]:
+        attempts.append(1)
+        return 429, "come back later", MAX_RETRY_AFTER_SEC + 1
+
+    assert gate(clock).run(throttled) == (429, "come back later")
+    assert len(attempts) == 1
+    assert clock.slept == []
+
+
+def test_retry_after_reads_seconds_and_http_dates() -> None:
+    def headers(value: str | None) -> dict[str, str]:
+        return {} if value is None else {"Retry-After": value}
+
+    assert retry_after(headers("12")) == 12.0
+    assert retry_after(headers(" 3 ")) == 3.0
+    # 2015-10-21 07:28:00 GMT is 1445412480; read 20 s before it.
+    assert retry_after(headers("Wed, 21 Oct 2015 07:28:00 GMT"), now=lambda: 1445412460.0) == 20.0
+    assert retry_after(headers("Wed, 21 Oct 2015 07:28:00 GMT"), now=lambda: 1445412490.0) == 0.0
+    assert retry_after(headers(None)) is None
+    assert retry_after(headers("soon")) is None
+    assert retry_after(None) is None
 
 
 def test_a_non_retryable_status_returns_immediately() -> None:

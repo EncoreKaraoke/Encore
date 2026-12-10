@@ -198,12 +198,45 @@ def test_a_directory_is_aged_by_its_newest_file(tmp_path: Path) -> None:
     assert path.exists()
 
 
-def test_sweep_removes_an_empty_directory(tmp_path: Path) -> None:
-    """Litter with nothing to lose. It has no files, so it has no age — and that must not read as
-    "live forever"."""
-    (tmp_path / "work" / "empty").mkdir(parents=True)
+def _backdate_dirs(path: Path, seconds: float) -> None:
+    old = time.time() - seconds
+    for root, dirs, _files in os.walk(path, topdown=False):
+        for name in dirs:
+            os.utime(os.path.join(root, name), (old, old))
+    os.utime(path, (old, old))
+
+
+def test_sweep_removes_a_quiet_empty_directory(tmp_path: Path) -> None:
+    """Litter with nothing to lose. It has no files, so it is aged by its own mtime — and that must not read
+    as "live forever". Empty folders under it go too."""
+    empty = tmp_path / "work" / "empty"
+    (empty / "video").mkdir(parents=True)
+    _backdate_dirs(empty, scratch.MIN_AGE_SEC + 60)
     got = scratch.sweep(str(tmp_path))
     assert got.removed == ("empty",)
+    assert not empty.exists()
+
+
+def test_sweep_leaves_a_job_dir_made_a_moment_ago(tmp_path: Path) -> None:
+    """A job that made its scratch after `keep` was read, or another worker's on a shared volume, has not
+    written its first file yet. Removed, the job's next write lands in a folder that is gone."""
+    fresh = tmp_path / "work" / "just-started"
+    fresh.mkdir(parents=True)
+    got = scratch.sweep(str(tmp_path))
+    assert got.removed == ()
+    assert got.kept_live == 1
+    assert fresh.is_dir()
+
+
+def test_scratch_with_no_files_is_nothing_a_resume_could_replay_into(tmp_path: Path) -> None:
+    """What `durable._run_id` is told: a fork past the recorded steps needs their files, so a folder holding
+    none (a run stopped before writing) restarts at step 1, as a missing one does."""
+    assert not scratch.holds_files(str(tmp_path), "gone")
+    (tmp_path / "work" / "bare" / "video").mkdir(parents=True)
+    assert not scratch.holds_files(str(tmp_path), "bare")
+    a_job(tmp_path, "full")
+    assert scratch.holds_files(str(tmp_path), "full")
+    assert not scratch.holds_files(str(tmp_path), "../escape")
 
 
 def test_sweep_is_a_noop_with_no_work_directory(tmp_path: Path) -> None:

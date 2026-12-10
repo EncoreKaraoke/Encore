@@ -6,6 +6,7 @@ spawn processes; each test is bounded in seconds.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import time
 from dataclasses import replace
@@ -229,4 +230,33 @@ async def test_a_stop_kills_the_children_even_when_the_workflow_cannot_be_cancel
     await asyncio.wait_for(wm._stop("j1"), 5.0)
     with pytest.raises(cli.ToolFailed, match="cancelled"):
         await asyncio.wait_for(child, 5.0)
+    assert time.monotonic() - started < 3.0
+
+
+async def test_a_stop_kills_the_children_when_the_workflow_cancel_hangs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A system database that never answers the cancel must not leave the job's children running either: the
+    cancel is waited on for a bounded time, as `_prune_durable`'s is, and the children are killed after it."""
+
+    async def hang(job_id: str) -> None:
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(durable, "cancel", hang)
+    monkeypatch.setattr(wm, "_CANCEL_WAIT_SEC", 0.3, raising=False)
+    token = cli.CancelToken()
+    monkeypatch.setitem(cli.tokens, "j1", token)
+    child = asyncio.create_task(asyncio.to_thread(cli.run, ["sh", "-c", "sleep 30"], cancel=token))
+    await asyncio.sleep(0.3)
+    started = time.monotonic()
+    stop = asyncio.create_task(wm._stop("j1"))
+    try:
+        with pytest.raises(cli.ToolFailed, match="cancelled"):
+            await asyncio.wait_for(asyncio.shield(child), 5.0)
+        await asyncio.wait_for(stop, 5.0)
+    finally:
+        token.cancel()  # on a `_stop` that never got past the cancel, the child still ends
+        stop.cancel()
+        with contextlib.suppress(BaseException):
+            await child
     assert time.monotonic() - started < 3.0
