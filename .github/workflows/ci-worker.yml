@@ -7,18 +7,21 @@
 # was skipped by the path filter, so a skipped PR never waits on "Expected".
 name: CI · worker
 
-# No `push: main`: a merge is a squash of a PR head that already passed here.
+# No `push: main`: a merge is a squash of a PR head that already passed here and, in the merge queue, its group.
 on:
   pull_request:
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
   pull-requests: read # paths-filter lists the PR's files through the API
 
-# A new push to a PR cancels the run it replaces.
+# A new push to a PR cancels the run it replaces. A queue group's ref is its own gh-readonly-queue/... branch, so
+# it is never cancelled and never replaces another entry.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_VERSION: 0.9.30
@@ -34,9 +37,16 @@ jobs:
       # fixtures under core/tests/unit (worker-align-contract.json, bench-highlight-parity.json, cjk-join-ranges.json);
       # the benchmark scripts they import; docs/arch, whose alignment design doc two tests read; and the top-level
       # docs/*.md the worker's code cites, so the PR that breaks a pointer (test_docs_pointers) is the one that fails.
+      # A queue group has no PR to list files from: the filter diffs its base and head commits with git.
+      - if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          base: ${{ github.event.merge_group.base_sha }}
+          ref: ${{ github.event.merge_group.head_sha }}
           filters: |
             worker:
               - 'worker/**'

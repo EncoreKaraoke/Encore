@@ -15,10 +15,15 @@
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
+#
+# In the merge queue (docs/CONTRIBUTING.md#merging) a group runs the `core` filter's jobs only: core, core-lint,
+# css-baseline and tv-bundle. The Playwright legs ran on the PR head, and the push to main runs them again.
 name: CI
 
 on:
   pull_request:
+  merge_group:
+    types: [checks_requested]
   push:
     # A release branch runs everything, as main does, plus core-tv-release (05 §4.9's "tv-perf on a release build").
     branches: [main, 'release/**']
@@ -31,7 +36,8 @@ permissions:
 
 # A new push to a PR cancels the run it replaces. On main the run in flight finishes and only the newest waiting run
 # is kept (GitHub drops older pending ones in the group), so each run tests the newest main, not every merge. A run by
-# hand is its own group, so it never replaces main's waiting run.
+# hand is its own group, so it never replaces main's waiting run. A queue group's ref is its own
+# gh-readonly-queue/... branch, so it is never cancelled and never replaces another entry.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
@@ -49,11 +55,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      # A push to main always runs everything.
-      core: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.core }}
+      # A push to main always runs everything; a PR or a queue group runs what its filter matches.
+      core: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'true' || steps.filter.outputs.core }}
       # core-component's PR trigger (#4039): `core` less what no component spec reads. An exclusion list, so a path
       # nobody listed still runs it. Server code stays in for shard 5, whose 7 specs open real app routes (#4045).
-      component: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.component }}
+      # This and the triggers below are off in the queue.
+      component: >-
+        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
+        steps.filter.outputs.component) || 'false' }}
       # Which core-component shards a PR runs (#4045): all five, or only shard 5 when the PR changes nothing but
       # server-only code (`component_client` is `component` less it). Shards 1-4's 21 specs load gallery frames only.
       component_shards: >-
@@ -61,21 +70,34 @@ jobs:
         || '[5]' }}
       # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare, or the harness that judges it. A
       # server-only change is caught on the main push instead, as probes and gate:measured are.
-      parity: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.parity }}
+      parity: >-
+        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
+        steps.filter.outputs.parity) || 'false' }}
       # core-fuzz's PR trigger: what the fuzzer and the behaviour suites drive (server, party, client, routes). The
       # design system, gallery and CSS are core-component's and core-parity's, and caught on the main push too.
-      flow: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.flow }}
+      flow: >-
+        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
+        steps.filter.outputs.flow) || 'false' }}
       # tv-perf's PR trigger (ENC-TVP-012): what the TV draws, what feeds it, and its budgets and harness.
-      tvperf: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.tvperf }}
+      tvperf: >-
+        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
+        steps.filter.outputs.tvperf) || 'false' }}
       # extras-graduation's trigger (ENC-TVX-004): a PR that can turn a TV extra on by default. PRs only.
       extras: ${{ github.event_name == 'pull_request' && steps.filter.outputs.extras || 'false' }}
     steps:
+      # A queue group has no PR to list files from: the filter diffs its base and head commits with git.
+      - if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
       # because core's `readme.test.ts` checks every link the README makes into them.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         id: filter
         with:
+          base: ${{ github.event.merge_group.base_sha }}
+          ref: ${{ github.event.merge_group.head_sha }}
           predicate-quantifier: some-with-excludes
           filters: |
             core:
@@ -191,7 +213,7 @@ jobs:
       # zip and unzip, on every run: tv-perf-report.test.ts zips a fake nightly artifact and the report unzips it (#4251).
       - run: >-
           apt-get update -qq && apt-get install -y -qq --no-install-recommends zip unzip
-          ${{ github.event_name != 'pull_request' && 'ffmpeg' || '' }}
+          ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'ffmpeg' || '' }}
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -208,8 +230,8 @@ jobs:
       - name: no dev fixture route in the production build
         run: "! grep -rlE '/api/dev/|handleFixture' build"
       - run: bun run deadcode
-      # Not on a PR: main only.
-      - if: github.event_name != 'pull_request'
+      # Not on a PR or in the queue: main only.
+      - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: bun run gate:measured
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
