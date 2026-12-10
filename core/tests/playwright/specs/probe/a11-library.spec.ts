@@ -300,16 +300,17 @@ test('#4895: A-11 rows follow the queue (§7): a song queued and then made flips
 	await world.becomeHost(ana);
 	const id = (await world.awaitDemoTrack('caroline')).id;
 	await ana.goto('/admin/library');
-	await expect(ana.locator(`[data-song="${id}"]`)).toHaveCount(0);
-	expect((await ana.request.post('/api/process', { data: { mediaId: id } })).ok()).toBe(true);
+	// The unmade demo track is already a row, made when picked (#5009); the queue flips its state in place.
 	const row = ana.locator(`[data-song="${id}"]`);
-	await expect(row).toHaveCount(1, { timeout: 15_000 });
+	const s = t.admin.songFix.state;
+	// On hold until a worker connects, then Waiting or Being made.
+	const queued = new RegExp(`${s.held}|${s.waiting}|${s.making}`);
+	await expect(row).toContainText(s.prep);
+	expect((await ana.request.post('/api/process', { data: { mediaId: id } })).ok()).toBe(true);
+	await expect(row).toContainText(queued, { timeout: 15_000 });
 	const worker = await startFakeWorker(world);
 	try {
-		await expect(row).not.toContainText(
-			new RegExp(`${t.admin.songFix.state.waiting}|${t.admin.songFix.state.making}`),
-			{ timeout: 60_000 }
-		);
+		await expect(row).not.toContainText(queued, { timeout: 60_000 });
 	} finally {
 		await worker.stop();
 	}
