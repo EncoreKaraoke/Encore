@@ -1074,7 +1074,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   10 s per singer, one shared by admins; `429 rate_limited`), which that fixture caller skips, and leaves out another
   singer's surprise as `/api/library` does (#4534). `GET` on `/api/library`,
   `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
-  answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
+  answers a guest joined to tonight's room with the song's catalog row, the host with its history, and anyone else
+  401 (#4569). ADMIN-ONLY (401 without a session,
   D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
   settings writes, the model profile and its quality ceiling included (D-15, D-31), `/api/admin/metrics` among them, since
   guests get no metrics (D-16). HOST-ONLY: the `/admin` pages (signed out, a 303 to `/admin/sign-in`); the song page offers the
