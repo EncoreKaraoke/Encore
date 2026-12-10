@@ -40,7 +40,8 @@
 
 	let lists = $state<PlaylistSummary[] | null>(null);
 	let failed = $state(false);
-	let busy = $state<string | null>(null);
+	/** The lists whose save is on its way: each list's own, so a tap on another list still toggles it (§11). */
+	let busy = $state<string[]>([]);
 	let fetched = $state<{ title: string; artist: string } | null>(null);
 	const online = $derived(party.connection === 'online');
 
@@ -69,20 +70,20 @@
 		return res.code === 'duplicate' ? 'duplicate' : null;
 	}
 
-	/** Set list `pl` to hold the song or not, at once; the server's answer settles it, a failure puts it back. A tap
-	 *  while any list's last one is on its way is ignored. */
+	/** Set list `pl` to hold the song or not, at once; the server's answer settles it, a failure puts that list back.
+	 *  A tap on a list whose last one is on its way is ignored; the other lists still toggle (§11). */
 	async function toggle(pl: PlaylistSummary): Promise<void> {
-		if (!lists || busy) return;
-		const before = lists;
-		const adding = !pl.containsItemId;
+		if (!lists || busy.includes(pl.id)) return;
+		const was = pl.containsItemId ?? null;
+		const adding = !was;
 		lists = ticked(lists, pl.id, adding ? 'pending' : null);
-		busy = pl.id;
-		const answer = await send(pl.id, adding ? { op: 'add', songId } : { op: 'remove', itemId: pl.containsItemId! });
-		busy = null;
+		busy = [...busy, pl.id];
+		const answer = await send(pl.id, adding ? { op: 'add', songId } : { op: 'remove', itemId: was! });
+		busy = busy.filter((id) => id !== pl.id);
 		// Already in it from another phone: it is ticked, no error (§11).
 		if (answer === 'duplicate') return void load();
 		if (!answer) {
-			lists = before;
+			if (lists) lists = ticked(lists, pl.id, was);
 			toast.fail(t.state.couldntSave);
 			return;
 		}
@@ -137,7 +138,7 @@
 						<PlaylistTickRow
 							playlist={pl}
 							on={!!pl.containsItemId}
-							busy={busy === pl.id}
+							busy={busy.includes(pl.id)}
 							disabled={!online}
 							describedby={reasonId}
 							ontoggle={() => void toggle(pl)}

@@ -241,14 +241,15 @@
 			<!-- eslint-disable-next-line encore-c8/enc-button-props -- #4180: the label is its own reason -->
 			<Button variant="primary" size="action" block disabled><Plus aria-hidden="true" />{t.song.cantAdd}</Button>
 		{/if}
-		{#if !swapFor && song}
+		{#if song}
 			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and G-28's
 			  Sing together, which takes the sheet's place, for a song you could add. At last call with a turn already
-			  yours (R4A-11), Save is the primary and Add anyway sits beside it. -->
+			  yours (R4A-11), Save is the primary and Add anyway sits beside it. In swap mode (G-21) Save stays alone:
+			  §5 drops Sing together, and Swap in is the one primary. -->
 			<div class="twin">
 				<!-- DL-BLD-80: once saved, "Saved" is a done state, so at last call nothing on the sheet is primary. -->
 				<Button
-					variant={primary === 'late' && !detail?.savedIn.length ? 'primary' : 'secondary'}
+					variant={!swapFor && primary === 'late' && !detail?.savedIn.length ? 'primary' : 'secondary'}
 					size="mini"
 					aria-label={detail?.savedIn.length ? t.song.savedAria : undefined}
 					onclick={() => openSaveSheet(id)}
@@ -256,9 +257,9 @@
 					{#if detail?.savedIn.length}<Check aria-hidden="true" />{t.song.saved}{:else}<Heart aria-hidden="true" />{t
 							.song.saveTo}{/if}
 				</Button>
-				{#if primary === 'late'}
+				{#if !swapFor && primary === 'late'}
 					<Button variant="secondary" size="mini" onclick={add}><Plus aria-hidden="true" />{t.song.addAnyway}</Button>
-				{:else if primary === 'add'}
+				{:else if !swapFor && primary === 'add'}
 					<!-- `.sfoot .btn-quiet`: a quiet footer button is a full tap high, in `mini`'s small type. -->
 					<Button
 						variant="quiet"

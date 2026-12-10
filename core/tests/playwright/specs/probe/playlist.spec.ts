@@ -245,16 +245,20 @@ test.describe('previewed', () => {
 		});
 		await page.context().setOffline(true);
 		const addAll = page.getByRole('button', { name: 'Add all' });
-		await expect(addAll).toBeDisabled({ timeout: 6_000 });
-		const reason = await addAll.getAttribute('aria-describedby');
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		// Lean P3 (#4958): Add all and Delete playlist dim, and a tap toasts the reason, opening nothing.
+		await expect(addAll).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+		// aria-disabled reads as not enabled to Playwright; a person can still tap it (flow/offline's way).
+		await addAll.click({ force: true });
+		await expect(page.locator(TOAST)).toContainText('Reconnecting… try again in a moment');
+		await page.locator('[data-delete-playlist]').click({ force: true });
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
 		await page.getByRole('button', { name: `More for ${titles[1]}` }).click();
 		await page.getByRole('menuitem', { name: 'Remove from Road trip' }).click();
 		await expect(page.locator(TOAST)).toContainText('Saved on this phone');
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		expect(puts).toEqual([]);
 		await page.context().setOffline(false);
-		await expect(addAll).toBeEnabled({ timeout: 15_000 });
+		await expect(addAll).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 		await expect.poll(() => puts.length, { timeout: 10_000 }).toBe(1);
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		await page.waitForTimeout(500);
@@ -335,7 +339,9 @@ test.describe('previewed', () => {
 		await page.reload();
 		await expect(page.locator(ROWS)).toHaveCount(4);
 		await page.context().setOffline(true);
-		await expect(page.getByRole('button', { name: 'Add all' })).toBeDisabled({ timeout: 6_000 });
+		await expect(page.getByRole('button', { name: 'Add all' })).toHaveAttribute('aria-disabled', 'true', {
+			timeout: 6_000
+		});
 		const puts: string[] = [];
 		page.on('request', (r) => {
 			if (r.method() === 'PUT' && r.url().includes('/items')) puts.push(r.url());

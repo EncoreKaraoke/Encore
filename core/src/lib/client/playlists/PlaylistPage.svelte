@@ -147,6 +147,7 @@
 		const undo = body.data.undo;
 		// Read now: once My playlists takes the page's place, `id` is whatever the prop last read (#2828).
 		const listId = id;
+		playlists.drop(listId);
 		await toMyPlaylists();
 		toast.undo(
 			t.playlist.toast.deleted(name),
@@ -192,13 +193,8 @@
 			</div>
 			{#if rows.length}
 				<div class="actions" data-region="actions">
-					<Button
-						variant="primary"
-						size="action"
-						block
-						disabled={!online}
-						disabledReason={online ? undefined : t.state.conn.wait}
-						onclick={addAll}><Queue aria-hidden="true" />{p.page.addAll}</Button
+					<Button variant="primary" size="action" block offline={!online} onclick={addAll}
+						><Queue aria-hidden="true" />{p.page.addAll}</Button
 					>
 				</div>
 				<section class="songs" data-region="songs" aria-labelledby="g13-songs">
@@ -236,14 +232,8 @@
 			{/if}
 			<div class="twin" data-region="manage">
 				<Button variant="quiet" size="mini" onclick={rename}><Settings aria-hidden="true" />{p.page.rename}</Button>
-				<Button
-					variant="danger"
-					size="mini"
-					class="bg-transparent"
-					disabled={!online}
-					disabledReason={online ? undefined : t.state.conn.wait}
-					data-delete-playlist
-					onclick={del}><Close aria-hidden="true" />{p.page.delete}</Button
+				<Button variant="danger" size="mini" class="bg-transparent" offline={!online} data-delete-playlist onclick={del}
+					><Close aria-hidden="true" />{p.page.delete}</Button
 				>
 			</div>
 		{/if}

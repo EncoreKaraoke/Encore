@@ -98,15 +98,19 @@
 	{#snippet footer()}
 		{#if report && !fits}
 			<Button variant="primary" size="action" block disabled disabledReason={nothingWhyOf(report)}>{a.nothing}</Button>
+		{:else if failed}
+			<!-- §7: a failed preview is the body's error and its Try again; no count to offer. -->
+			<Button variant="quiet" size="tap" block onclick={onclose}>{t.state.cancel}</Button>
 		{:else}
+			<!-- While the preview loads the button is `loading`, its label kept for its width; add() needs a count. Offline
+			  it dims and a tap says why (lean P3). -->
 			<Button
 				variant="primary"
 				size="action"
 				block
-				loading={adding}
-				loadingLabel={a.adding}
-				disabled={!report || !online}
-				disabledReason={!online ? t.state.conn.wait : !report ? t.state.loading.generic : undefined}
+				loading={adding || !report}
+				loadingLabel={adding ? a.adding : t.state.loading.generic}
+				offline={!online}
 				onclick={() => void add()}><Queue aria-hidden="true" />{a.go(fits)}</Button
 			>
 			<Button variant="quiet" size="tap" block onclick={onclose}>{t.state.cancel}</Button>

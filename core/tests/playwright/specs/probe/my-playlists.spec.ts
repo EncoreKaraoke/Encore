@@ -3,6 +3,7 @@
 // with the fixture-backed probes and parity; G-13 (AT-03, AT-04) and G-14 (New playlist's sheet) aren't built yet.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 
 const LIST = '[data-region="playlists"]';
 const make = async (page: Page, name: string) =>
@@ -74,18 +75,26 @@ test.describe('previewed', () => {
 					.length
 		);
 		expect(running).toBe(0);
+		// The tap's reason is a chunk loaded on the tap: offline it comes from the service worker, as on a phone that has
+		// been here before (offline-load's installed phone).
+		await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+		await page.reload();
+		await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker?.controller), { timeout: 10_000 }).toBe(true);
+		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
 		await page.context().setOffline(true);
 		const add = page.getByRole('button', { name: 'New playlist' });
-		await expect(add).toBeDisabled({ timeout: 6_000 });
-		const reason = await add.getAttribute('aria-describedby');
-		expect(reason).toBeTruthy();
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
-		await expect(page.locator('[data-region="footnote"]')).toContainText('Showing the lists saved on this phone.');
+		// Lean P3 (#4958): it dims, stays focusable, and a tap toasts the reason instead of a line beside it.
+		await expect(add).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+		// aria-disabled reads as not enabled to Playwright; a person can still tap it (flow/offline's way).
+		await add.click({ force: true });
+		await expect(toast(page)).toContainText('Reconnecting… try again in a moment');
+		await expect(page.locator('[data-region="footnote"]')).toContainText('Saved on this phone');
+		await expect(page.locator('[data-region="footnote"]')).not.toContainText("Changes wait until you're back.");
 		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
 		// The phone kept a copy (AR-04).
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain('Road trip');
 		await page.context().setOffline(false);
-		await expect(add).toBeEnabled({ timeout: 15_000 });
+		await expect(add).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 	});
 
 	test("G-12 §7 (#2579 review): another person's copy on this phone never shows, even when the read fails", async ({

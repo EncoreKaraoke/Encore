@@ -123,11 +123,14 @@ test.describe('previewed', () => {
 		expect(running).toBe(0);
 		await page.context().setOffline(true);
 		const add = page.getByRole('button', { name: 'Add 3 songs' });
-		await expect(add).toBeDisabled({ timeout: 6_000 });
-		const reason = await add.getAttribute('aria-describedby');
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		// Lean P3 (#4958): it dims, and a tap toasts the reason, sending nothing.
+		await expect(add).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+		// aria-disabled reads as not enabled to Playwright; a person can still tap it (flow/offline's way).
+		await add.click({ force: true });
+		await expect(page.locator(TOAST)).toContainText('Reconnecting… try again in a moment');
+		await expect(page.locator('[data-screen="G-16"]')).toBeVisible();
 		await page.context().setOffline(false);
-		await expect(add).toBeEnabled({ timeout: 15_000 });
+		await expect(add).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 	});
 
 	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
