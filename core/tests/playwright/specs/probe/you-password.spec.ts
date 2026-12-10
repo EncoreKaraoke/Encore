@@ -265,7 +265,8 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		const button = sheet(page).getByRole('button', { name: p.save });
 		await expect(button).toBeDisabled({ timeout: 15_000 });
-		await expect(sheet(page)).toContainText("Changes wait until you're back.");
+		// S-01 §6 (#4983): the tap's toast is its reason, with no line beside it.
+		await expect(button).toHaveAccessibleDescription(en.state.conn.tapToast);
 		await page.context().setOffline(false);
 	});
 

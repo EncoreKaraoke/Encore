@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { SvelteMap } from 'svelte/reactivity';
 import type { MeView, Person, RoomView } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
-import { endedCopy, liveSource, viewSource } from '$lib/client/moment/ended';
+import { endedCopy, liveSource, settledAs, viewSource } from '$lib/client/moment/ended';
 import { en } from '$lib/copy/en';
 import { SEP } from '$lib/copy/sep';
 
@@ -106,4 +106,14 @@ test('two songs of yours read once each, oldest first, with the most people who 
 	expect(endedCopy({ ...base, tonight }).facts?.sang).toBe(`You sang Toxic and Valerie${SEP}6 people cheered`);
 	const quiet = tonight.map((p) => ({ ...p, cheers: 0 }));
 	expect(endedCopy({ ...base, tonight: quiet }).facts?.sang).toBe('You sang Toxic and Valerie');
+});
+
+test('#4984 an Undo that leaves an earlier night behind reads as undone, not as that night closing', () => {
+	const at = '2026-12-05T23:30:00.000Z';
+	expect(settledAs({ ok: true, data: { at } }, at)).toBe('closed');
+	expect(settledAs({ ok: true, data: { at: '2026-12-05T21:00:00.000Z' } }, at)).toBe('undone');
+	expect(settledAs({ ok: false, code: 'not_found' }, at)).toBe('undone');
+	// A dropped request or a 5xx says nothing about which it was.
+	expect(settledAs({ ok: false, code: 'network' }, at)).toBe('retry');
+	expect(settledAs({ ok: false, code: 'internal' }, at)).toBe('retry');
 });

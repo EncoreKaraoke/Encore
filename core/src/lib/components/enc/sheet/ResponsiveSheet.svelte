@@ -11,6 +11,8 @@
 	import BottomSheet from './BottomSheet.svelte';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { toast } from '$lib/ui/toast';
+	import { party } from '$lib/party/store.svelte';
+	import ConnChip from '$lib/components/enc/disclosure/ConnChip.svelte';
 
 	interface Props {
 		open: boolean;
@@ -55,6 +57,8 @@
 	}: Props = $props();
 
 	const wide = $derived(layout.size === 'wide');
+	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
+	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 	const titleId = $props.id();
 	let heading = $state<HTMLElement | null>(null);
 	let content = $state<HTMLElement | null>(null);
@@ -98,9 +102,43 @@
 		open = false;
 		onclose?.();
 	}
+	// S-06 §6 (#4989): focus goes back to the opener, or, when closing took it away (a row's Remove), to the heading of
+	// the list it was in. Both are noted as the sheet opens, before its own title takes focus.
+	let opener: HTMLElement | null = null;
+	let listHeading: HTMLElement | null = null;
 	function focusTitle(e: Event): void {
 		e.preventDefault();
+		const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		// A menu's item opened it (a row's ⋯): the menu goes as it closes, so its trigger is the opener.
+		const menu = active?.closest<HTMLElement>('[role="menu"]');
+		const trigger = menu?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`) : null;
+		opener = trigger ?? active;
+		listHeading = opener && headingOf(opener);
 		heading?.focus();
+	}
+	/** The nearest heading around the opener that goes with neither it nor its row: its list's, else its page's. */
+	function headingOf(el: HTMLElement): HTMLElement | null {
+		const row = el.closest('li, [role="listitem"], [role="row"]') ?? el;
+		for (let at = row.parentElement; at && at !== document.body; at = at.parentElement) {
+			const h = [...at.querySelectorAll<HTMLElement>('h1, h2, h3, h4')].find((h) => !row.contains(h));
+			if (h) return h;
+		}
+		return null;
+	}
+	function focusBack(e: Event): void {
+		const to = opener;
+		const noted = listHeading;
+		opener = listHeading = null;
+		if (!to) return;
+		// The page already put focus somewhere of its own (G-20 §6's next row): it stays there.
+		const now = document.activeElement;
+		if (!to.isConnected && now && now !== document.body && !content?.contains(now)) return e.preventDefault();
+		// Its list went too, or it was in a sheet that has gone: the page's heading, then.
+		const back = to.isConnected ? to : noted?.isConnected ? noted : document.querySelector<HTMLElement>('main h1, h1');
+		if (!back) return;
+		e.preventDefault();
+		if (back !== to && !back.hasAttribute('tabindex')) back.setAttribute('tabindex', '-1');
+		back.focus();
 	}
 </script>
 
@@ -113,6 +151,8 @@
 			>
 			{#if subtitle}<Prim.Description class="enc-sheet-sub"><DotLine text={subtitle} /></Prim.Description>{/if}
 		</div>
+		<!-- S-01 R5-90 (#4983): the scrim covers the page's banner, so the head says Reconnecting… itself. -->
+		{#if offline}<span class="conn"><ConnChip offline /></span>{/if}
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}
 			<button type="button" class="x back" aria-label={back.label} disabled={busy} onclick={back.onclick}
@@ -149,6 +189,7 @@
 			escapeKeydownBehavior={busy ? 'ignore' : 'close'}
 			interactOutsideBehavior={busy ? 'ignore' : 'close'}
 			onOpenAutoFocus={focusTitle}
+			onCloseAutoFocus={focusBack}
 			{...rest}
 		>
 			{@render inner(wideLead)}
@@ -161,6 +202,7 @@
 		size={size}
 		busy={busy}
 		onOpenAutoFocus={focusTitle}
+		onCloseAutoFocus={focusBack}
 		onclose={close}
 		aria-labelledby={titleId}
 		{...rest}
@@ -214,6 +256,11 @@
 	.t {
 		flex: 1;
 		min-width: 0;
+	}
+	/* Centred on the 44 px × beside it. */
+	.conn {
+		flex: none;
+		align-self: center;
 	}
 	/* G-10 at 320: beside a lead's art, a ⋯ and the ×, the title had about 70 px and broke inside a word ("Dancin/g
 	   Queen"). Below 22.5em a phone sheet with a lead puts its title on its own row under them instead, at any text

@@ -73,7 +73,7 @@
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import { SEP } from '$lib/copy/sep';
@@ -216,6 +216,13 @@
 			: `${t.host.locked.plateLead(host)}${SEP}${t.host.ask(host)}`
 	);
 	let sheetOpen = $state(false);
+	// S-06 §5 Locked (#4988): a lock under the open confirm or sheet closes it and opens C-24, so the lock view's swap is
+	// never a silent loss, and the confirm doesn't come back when the lock lifts.
+	$effect(() => {
+		if (!lock || !untrack(() => sheetOpen)) return;
+		sheetOpen = false;
+		untrack(() => onlocked?.());
+	});
 	/** The value a toggle's open confirm turns it to. */
 	let asked = $state(false);
 	let acting = $state(false);

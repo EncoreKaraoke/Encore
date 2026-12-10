@@ -18,7 +18,7 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import EndFacts from '$lib/client/states/EndFacts.svelte';
-	import { endedCopy, liveSource, viewSource } from '$lib/client/moment/ended';
+	import { endedCopy, liveSource, settledAs, viewSource } from '$lib/client/moment/ended';
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 
 	let { data } = $props();
@@ -60,18 +60,29 @@
 	});
 
 	// The live end went away: the window closed (the night record answers) or someone undid it (it doesn't).
+	// #4984: the end's instant, kept while live, tells the night it closed from an earlier one an Undo leaves behind.
+	let liveAt: string | null = null;
 	let wasLive = false;
 	$effect(() => {
-		const live = !!party.room?.ended;
-		const lost = wasLive && !live && !!party.room;
-		wasLive = live;
-		if (lost && !undoing) void untrack(settle);
+		const ended = party.room?.ended;
+		const lost = wasLive && !ended && !!party.room;
+		wasLive = !!ended;
+		if (ended) liveAt = ended.at;
+		if (lost && !undoing) void untrack(() => settle(liveAt));
 	});
 
-	async function settle() {
+	let settleTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => clearTimeout(settleTimer));
+
+	async function settle(at: string | null) {
 		const res = await api.get<EndedView>('/api/room/ended');
-		if (res.ok) {
+		const as = settledAs(res, at);
+		if (as === 'closed' && res.ok) {
 			record = res.data;
+			return;
+		}
+		if (as === 'retry') {
+			settleTimer = setTimeout(() => void settle(at), 2000);
 			return;
 		}
 		toast.info(t.toast.partyBack);
@@ -113,25 +124,13 @@
 		{#if copy?.saved || kept}
 			<Button variant="primary" size="action" block href={NIGHT}><Moon />{t.state.ended.seeNight}</Button>
 			{#if canUndo}
-				<Button
-					variant="quiet"
-					size="action"
-					block
-					loading={undoing}
-					disabled={offline}
-					disabledReason={offline ? t.state.conn.wait : undefined}
-					onclick={undo}>{t.state.ended.undo}</Button
+				<Button variant="quiet" size="action" block loading={undoing} offline={offline} onclick={undo}
+					>{t.state.ended.undo}</Button
 				>
 			{/if}
 		{:else}
-			<Button
-				variant="primary"
-				size="action"
-				block
-				loading={keeping}
-				disabled={offline}
-				disabledReason={offline ? t.state.conn.wait : undefined}
-				onclick={keep}><Heart />{t.state.ended.keep}</Button
+			<Button variant="primary" size="action" block loading={keeping} offline={offline} onclick={keep}
+				><Heart />{t.state.ended.keep}</Button
 			>
 			<a class="endlnk" href={NIGHT}>{t.state.ended.seeNight}</a>
 		{/if}

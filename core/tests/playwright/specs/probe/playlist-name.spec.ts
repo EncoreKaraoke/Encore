@@ -160,7 +160,8 @@ test.describe('previewed', () => {
 		const create = page.getByRole('button', { name: 'Create playlist' });
 		await expect(create).toBeDisabled({ timeout: 6_000 });
 		const reason = await create.getAttribute('aria-describedby');
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		// S-01 §6 (#4983): the tap's toast is its reason, with no line beside it.
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText('Reconnecting… try again in a moment');
 		await page.context().setOffline(false);
 		await expect(create).toBeEnabled({ timeout: 15_000 });
 	});

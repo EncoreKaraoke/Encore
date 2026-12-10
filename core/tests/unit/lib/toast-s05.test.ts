@@ -3,6 +3,7 @@ import { test, expect } from 'bun:test';
 import { undoSender } from '$lib/client/shell/undo-sender';
 import { toasterPlace, type ToasterPlace } from '$lib/components/enc/toast/place';
 import type { UndoToken } from '$lib/contract/ops';
+import type { UndoResult } from '$lib/components/enc/toast/undo';
 import { read } from '$test';
 
 const TOKEN = 'tok' as unknown as UndoToken;
@@ -11,18 +12,71 @@ const TOKEN = 'tok' as unknown as UndoToken;
 function harness(status = 200, body: unknown = status < 300 ? { ok: true, data: {} } : null) {
 	const sent: UndoToken[] = [];
 	const calls: { url: string; method?: string; body?: unknown }[] = [];
+	const locked: string[] = [];
+	const line = new Set(['t1', 't2']);
 	let stage: string | null = 't1';
+	let reply: UndoResult = { ok: true };
 	const send = undoSender({
-		line: async (token) => (sent.push(token), { ok: true }),
+		line: async (token) => (sent.push(token), reply),
 		onStage: () => stage,
+		inLine: (id) => line.has(id),
+		locked: (control) => void locked.push(control),
 		fetch: (async (url: string, init: RequestInit) => {
 			calls.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });
 			if (body === 'offline') throw new TypeError('Failed to fetch');
 			return new Response(body === null ? '<html>' : JSON.stringify(body), { status });
 		}) as unknown as typeof fetch
 	});
-	return { send, sent, calls, setStage: (s: string | null) => void (stage = s) };
+	return {
+		send,
+		sent,
+		calls,
+		locked,
+		line,
+		setStage: (s: string | null) => void (stage = s),
+		setReply: (r: UndoResult) => void (reply = r)
+	};
 }
+
+const tok = (kind: UndoToken['kind'], turnId: string) => ({ ...TOKEN, kind, turnId }) as UndoToken;
+
+test('#4986: a line Undo for a song that left the line, or a step-out already back in it, is too late and never sent', async () => {
+	const h = harness();
+	expect(await h.send({ kind: 'line', token: tok('move', 'gone') })).toEqual({
+		ok: false,
+		why: 'that song has left the line'
+	});
+	expect(await h.send({ kind: 'line', token: tok('step-out', 't2') })).toEqual({
+		ok: false,
+		why: "you're back in the line"
+	});
+	expect(h.sent).toEqual([]);
+	// A remove's turn is meant to be gone, and a step-out's still out: both go.
+	expect(await h.send({ kind: 'line', token: tok('remove', 'gone') })).toEqual({ ok: true });
+	expect(await h.send({ kind: 'line', token: tok('step-out', 'out') })).toEqual({ ok: true });
+	expect(await h.send({ kind: 'line', token: tok('move', 't1') })).toEqual({ ok: true });
+	expect(h.sent).toHaveLength(3);
+});
+
+test('#4985: an Undo the host locked opens C-24 for that control, and the toast just closes', async () => {
+	const line = harness();
+	line.setReply({ ok: false, locked: true });
+	expect(await line.send({ kind: 'line', token: tok('remove', 'gone') })).toEqual({ ok: false, locked: true });
+	expect(line.locked).toEqual(['line']);
+	const locked = { ok: false, code: 'locked', retryable: false, detail: { host: 's1' } };
+	for (const [kind, control] of [
+		['crate', 'crates'],
+		['person', 'people'],
+		['screen', 'screens']
+	] as const) {
+		const h = harness(403, locked);
+		expect(await h.send({ kind, id: 'x', undo: 'u' })).toEqual({ ok: false, locked: true });
+		expect(h.locked).toEqual([control]);
+	}
+	const phase = harness(403, locked);
+	expect(await phase.send({ kind: 'phase', phase: 'peak' })).toEqual({ ok: false, locked: true });
+	expect(phase.locked).toEqual(['phases']);
+});
 
 test('S-05-AT-05: a line Undo goes through the socket while the same song is on stage; after a change, too late, and nothing is sent', async () => {
 	const h = harness();

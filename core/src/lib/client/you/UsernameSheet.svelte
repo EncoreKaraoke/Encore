@@ -142,8 +142,7 @@
 			block
 			loading={saving}
 			loadingLabel={t.you.password.saving}
-			disabled={!online || saving}
-			disabledReason={online ? undefined : t.state.conn.wait}><Check aria-hidden="true" />{u.save}</Button
+			offline={!online}><Check aria-hidden="true" />{u.save}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>

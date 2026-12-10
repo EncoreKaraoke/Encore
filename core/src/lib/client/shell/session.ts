@@ -154,6 +154,8 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		undoSender({
 			line: (token) => queue!.undo(token),
 			onStage: () => party.now?.turnId ?? null,
+			inLine: (turnId) => party.lineOrder.includes(turnId),
+			locked: openLocked,
 			fetch: (url, init) => fetch(url, init)
 		})
 	);

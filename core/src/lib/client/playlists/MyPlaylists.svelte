@@ -72,12 +72,8 @@
 					<span class="icon" aria-hidden="true"><Heart /></span>
 					<h2>{p.emptyTitle}</h2>
 					<p>{p.emptyBody}</p>
-					<Button
-						variant="primary"
-						size="action"
-						disabled={!online}
-						disabledReason={online ? undefined : t.state.conn.wait}
-						onclick={newPlaylist}><Plus aria-hidden="true" />{p.new}</Button
+					<Button variant="primary" size="action" offline={!online} onclick={newPlaylist}
+						><Plus aria-hidden="true" />{p.new}</Button
 					>
 				</div>
 			{:else}
@@ -86,13 +82,8 @@
 						<li><PlaylistLine playlist={pl} href={resolve('/(client)/playlists/[id]', { id: pl.id })} /></li>
 					{/each}
 				</ul>
-				<Button
-					variant="secondary"
-					size="action"
-					block
-					disabled={!online}
-					disabledReason={online ? undefined : t.state.conn.wait}
-					onclick={newPlaylist}><Plus aria-hidden="true" />{p.new}</Button
+				<Button variant="secondary" size="action" block offline={!online} onclick={newPlaylist}
+					><Plus aria-hidden="true" />{p.new}</Button
 				>
 			{/if}
 		</div>

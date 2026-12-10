@@ -421,6 +421,10 @@ test('AR-24: Undo sends line.undo with the token; undo_expired is the reason alo
 	const refused = h.q.undo(token);
 	h.q.onFrame(reject('op-3', 'internal'));
 	await expect(refused).rejects.toThrow('internal');
+	// #4985: a lock is C-24's sheet, so it resolves for the sender to open it, never the toast's Couldn't save.
+	const locked = h.q.undo(token);
+	h.q.onFrame(reject('op-4', 'locked'));
+	expect(await locked).toEqual({ ok: false, locked: true });
 	h.close();
 	await expect(h.q.undo(token)).rejects.toThrow();
 });

@@ -441,13 +441,7 @@
 						<p><b>{t.line.out}</b> {t.line.outKept}</p>
 					{/if}
 					<span
-						><Button
-							variant="secondary"
-							size="tap"
-							disabled={!online}
-							disabledReason={t.state.offlineLine}
-							onclick={stepIn}>{t.line.getBackIn}</Button
-						></span
+						><Button variant="secondary" size="tap" offline={!online} onclick={stepIn}>{t.line.getBackIn}</Button></span
 					>
 				</div>
 			{/if}

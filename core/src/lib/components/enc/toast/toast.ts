@@ -61,28 +61,37 @@ function show(content: ToastContent, durationMs = content.opts.durationMs ?? dur
 	const id = uuid();
 	const duration = Math.min(durationMs, MAX_MS);
 	setLive({ id, content, durationMs: duration });
+	held = null;
+	put(id, content, duration);
+	return id;
+}
+
+// The toast focus is inside (S-05 §5): its timer waits until focus leaves.
+let held: string | null = null;
+
+function put(id: string, content: ToastContent, durationMs: number): void {
 	sonner.custom(EncToast, {
 		id,
-		duration,
+		duration: held === id ? Number.POSITIVE_INFINITY : durationMs,
 		unstyled: true,
 		componentProps: { id, content },
 		onDismiss: ended,
 		onAutoClose: ended
 	});
-	return id;
 }
 
 /** Swaps a toast's content in place, e.g. to "Too late to undo", for `durationMs`. */
 export function replace(id: string, content: ToastContent, durationMs: number): void {
 	if (live?.id === id) setLive({ id, content, durationMs });
-	sonner.custom(EncToast, {
-		id,
-		duration: durationMs,
-		unstyled: true,
-		componentProps: { id, content },
-		onDismiss: ended,
-		onAutoClose: ended
-	});
+	put(id, content, durationMs);
+}
+
+/** S-05 §5 (#4987): focus inside the live toast holds its timer, as hover and a press do in sonner; focus leaving
+ *  gives it its whole life again (sonner restarts an updated toast's timer). */
+export function hold(id: string, on: boolean): void {
+	if (live?.id !== id || (held === id) === on) return;
+	held = on ? id : null;
+	put(id, live.content, live.durationMs);
 }
 
 /** The live toast's Undo failed in place: the toaster reads `line` out as a failure (assertive). */

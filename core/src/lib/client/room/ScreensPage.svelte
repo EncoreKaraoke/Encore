@@ -229,13 +229,8 @@
 				><Plus aria-hidden="true" />{k.add}</Button
 			>
 		{:else}
-			<Button
-				variant="primary"
-				size="action"
-				block
-				onclick={openAddScreen}
-				disabled={!online}
-				disabledReason={online ? undefined : t.state.conn.wait}><Plus aria-hidden="true" />{k.add}</Button
+			<Button variant="primary" size="action" block onclick={openAddScreen} offline={!online}
+				><Plus aria-hidden="true" />{k.add}</Button
 			>
 		{/if}
 	</div>

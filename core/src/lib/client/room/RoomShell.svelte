@@ -130,8 +130,7 @@
 								<Button
 									variant="quiet"
 									size="mini"
-									disabled={!online}
-									disabledReason={online ? undefined : t.state.offlineLine}
+									offline={!online}
 									onclick={() => void askHost({ kind: 'other', name, ask: control ?? 'host' })}
 									data-ask>{t.host.ask(name)}</Button
 								>

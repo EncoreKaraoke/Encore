@@ -280,8 +280,10 @@ export class OpQueue {
 
 	/** AR-24: Undo is an op against the current line, for C9's UndoSender. `undo_expired` resolves with the reason
 	 *  alone (the toast says "Too late to undo: {why}."); any other failure rejects, so the toast shows its failed
-	 *  state. */
-	undo(token: UndoToken): Promise<{ ok: true } | { ok: false; why: string } | { ok: false; line: string }> {
+	 *  state. `locked` resolves as such, for the sender to open C-24 (#4985). */
+	undo(
+		token: UndoToken
+	): Promise<{ ok: true } | { ok: false; why: string } | { ok: false; line: string } | { ok: false; locked: true }> {
 		return new Promise((resolve, reject) => {
 			const opId = this.#newId();
 			this.#pending.set(opId, {
@@ -291,9 +293,11 @@ export class OpQueue {
 						? resolve(r)
 						: r.code === 'undo_expired'
 							? resolve({ ok: false, why: en.toast.why.songChanged })
-							: overLimit(r.detail)
-								? resolve({ ok: false, line: en.errors.overLimit })
-								: reject(new Error(r.code))
+							: r.code === 'locked'
+								? resolve({ ok: false, locked: true })
+								: overLimit(r.detail)
+									? resolve({ ok: false, line: en.errors.overLimit })
+									: reject(new Error(r.code))
 			});
 			if (!this.#client.send({ t: 'cmd', opId, op: { op: 'line.undo', undo: token } })) this.#settle(opId, 'network');
 		});

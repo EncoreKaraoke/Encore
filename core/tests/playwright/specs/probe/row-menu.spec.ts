@@ -92,6 +92,23 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#4989 S-06 §6: Remove Xi confirmed takes Xi’s ⋯ away, so focus goes to The line’s heading, not the page', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await openLine(sam);
+		await rowOf(sam, 'Xi').locator('button.more').focus();
+		await sam.keyboard.press('Enter');
+		for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await sam.keyboard.press(key);
+		const confirm = sam.getByRole('alertdialog', { name: en.line.rmPersonTitle('Xi') });
+		await confirm.getByRole('button', { name: en.line.rmPersonYes }).click();
+		await expect(confirm).toHaveCount(0, { timeout: 10_000 });
+		await expect(rowOf(sam, 'Xi')).toHaveCount(0, { timeout: 10_000 });
+		await expect(sam.locator(LINE).getByRole('heading', { name: en.line.title })).toBeFocused();
+		await worker.stop();
+	});
+
 	// The PR's frames: H07_SHOTS=<dir> writes them; any other run skips this.
 	test("frames: Xi's ⋯ with the person item at 390 and 320, and its confirm", async ({ world }) => {
 		const dir = process.env.H07_SHOTS;

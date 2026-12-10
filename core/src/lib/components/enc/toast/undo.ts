@@ -16,8 +16,9 @@ export type UndoOp =
 	| { kind: 'local'; run: () => void; offline?: true };
 
 /** What sending an Undo came to: done, too late with the reason ("the song has changed"), or refused with a line of
- *  its own (the singer's cap, #4743). */
-export type UndoResult = { ok: true } | { ok: false; why: string } | { ok: false; line: string };
+ *  its own (the singer's cap, #4743), or locked by the host, which C-24's sheet says, so the toast just closes (#4985). */
+export type UndoResult =
+	{ ok: true } | { ok: false; why: string } | { ok: false; line: string } | { ok: false; locked: true };
 export type UndoSender = (op: Exclude<UndoOp, { kind: 'local' }>) => Promise<UndoResult>;
 
 let sender: UndoSender | null = null;

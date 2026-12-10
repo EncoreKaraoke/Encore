@@ -8,7 +8,7 @@
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { durations } from '$lib/design/tokens';
 	import { t } from '$lib/copy';
-	import { dismiss, replace, sayFailed, type ToastContent } from './toast';
+	import { dismiss, hold, replace, sayFailed, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
 	import { party } from '$lib/party/store.svelte';
 
@@ -77,7 +77,8 @@
 		pending = false;
 		failed = result === null;
 		if (result === null) return;
-		if (result.ok) return close();
+		// Locked: C-24's sheet already says why (S-05 §11).
+		if (result.ok || 'locked' in result) return close();
 		replace(
 			id,
 			{ kind: 'info', message: 'line' in result ? result.line : t.toast.tooLate(result.why), opts: { icon: Info } },
@@ -97,6 +98,8 @@
 	data-kind={content.kind}
 	data-host={party.me?.isHost ? '' : undefined}
 	onkeydown={(e) => e.key === 'Escape' && close()}
+	onfocusin={() => hold(id, true)}
+	onfocusout={(e) => !root?.contains(e.relatedTarget as Node | null) && hold(id, false)}
 >
 	<p class="msg">
 		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
