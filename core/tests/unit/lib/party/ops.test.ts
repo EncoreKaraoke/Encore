@@ -669,8 +669,9 @@ function twoQueuedAdds() {
 	let n = 0;
 	let redials = 0;
 	const q = new OpQueue({
-		client: { send: (f: object) => (h.sent.push(f as never), true), reconnectNow: () => void redials++ },
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		onStuck: () => void redials++,
 		sink: { undo() {}, fail: (m) => void h.toasts.push(`fail:${m}`), saved() {} },
 		storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) },
 		newId: () => `op-${++n}`,
@@ -721,6 +722,24 @@ test('an answer in time stops the wait: no resend, no redial', async () => {
 	h.answers.shift()!.fn();
 	expect(h.sentIds()).toEqual(['op-1', 'op-2']);
 	expect(h.redials()).toBe(0);
+});
+
+test('a late ack after the resend settles it once: the next op goes, and its second wait does nothing', async () => {
+	const h = twoQueuedAdds();
+	await h.q.replay();
+	h.answers.shift()!.fn(); // silence: op-1 goes again
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1']);
+	// The first send's ack arrives late, after the resend.
+	expect(h.q.onFrame(ack('op-1'))).toBe(true);
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1', 'op-2']);
+	expect(h.queued()).toEqual(['op-2']);
+	// The resend's own ack is a no-op, and its wait running out drops nothing.
+	expect(h.q.onFrame(ack('op-1'))).toBe(false);
+	h.answers.shift()!.fn();
+	expect(h.redials()).toBe(0);
+	expect(h.sentIds()).toEqual(['op-1', 'op-1', 'op-2']);
 });
 
 test('two offline Adds replay one at a time, so a rate-limited first one still lands first', async () => {

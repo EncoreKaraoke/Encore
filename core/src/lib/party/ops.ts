@@ -37,8 +37,6 @@ export interface ToastLine {
 export interface Sender {
 	/** False when there is no open socket. */
 	send(frame: object): boolean;
-	/** Drop the socket and dial again (PartyClient's AR-25a): its open replays the queue from the top. */
-	reconnectNow?(): void;
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -132,22 +130,28 @@ export class OpQueue {
 	#again = false;
 	#settleMs: number;
 	#setTimeout: (fn: () => void, ms: number) => unknown;
+	#onStuck: () => void;
 	/** #4732: the wait before a pass resends what the flood guard turned away; doubles until that op is answered
 	 *  otherwise. Another op's ack says nothing about the bucket's refill for this one. */
 	#retryMs = 0;
 	#retrying = false;
 	#retryOpId: OpId | null = null;
 
-	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack. */
+	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack.
+	 *  `onStuck`: a replayed command went unanswered twice (#4827); drop the socket, as PartyClient's `reconnectNow`,
+	 *  so the redial's open replays the queue from the top. Without it (a test, a tool) the command stays pending after
+	 *  the second wait, and the queue waits until the socket drops on its own. */
 	constructor(o: {
 		client: Sender;
 		store: PartyStore;
 		sink: OpSink;
+		onStuck?: () => void;
 		storage?: Store | null;
 		newId?: () => OpId;
 		settleMs?: number;
 		setTimeoutFn?: (fn: () => void, ms: number) => unknown;
 	}) {
+		this.#onStuck = o.onStuck ?? (() => {});
 		this.#client = o.client;
 		this.#store = o.store;
 		this.#sink = o.sink;
@@ -377,7 +381,7 @@ export class OpQueue {
 				// No answer (a frame lost on a live socket): once more, then a redial, so the queue never waits for good.
 				this.#awaitAnswer(q.opId, sent, () => {
 					if (!this.#client.send(frame)) return void this.#pending.delete(q.opId);
-					this.#awaitAnswer(q.opId, sent, () => this.#client.reconnectNow?.());
+					this.#awaitAnswer(q.opId, sent, () => this.#onStuck());
 				});
 				return;
 			}

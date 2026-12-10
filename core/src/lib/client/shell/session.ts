@@ -125,6 +125,8 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 	queue ??= new OpQueue({
 		client,
 		store: party,
+		// #4827: a replay unanswered twice drops the socket; the redial's open replays the queue in order.
+		onStuck: () => client.reconnectNow(),
 		storage: localStorage,
 		// A toast that names the store's new state (G-05's place) waits out the delta batches behind its ack: the
 		// server's per socket (D-02, 250 ms) and this page's (250 ms). The tick shows at once; the toast follows.
