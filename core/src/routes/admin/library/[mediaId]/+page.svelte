@@ -2,6 +2,7 @@
   lyrics, Timing, Fix the words and one Save, LyricsFix), then Make it again and This song (rename, keep, its log,
   delete with Undo), the prototype's two columns on a laptop. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -80,12 +81,16 @@
 		() => lost(expiredSignInHref(here))
 	);
 
+	// #4947: only the song re-runs this; the reads' own state (Show all's `allLines`) would undo what it asked for.
 	$effect(() => {
-		detail = null;
-		detailMiss = null;
-		allLines = false;
-		void load(mediaId);
-		void loadDetail(mediaId);
+		const id = mediaId;
+		untrack(() => {
+			detail = null;
+			detailMiss = null;
+			allLines = false;
+			void load(id);
+			void loadDetail(id);
+		});
 	});
 
 	/** `quiet` is the re-read after our own write: it keeps the page up. */

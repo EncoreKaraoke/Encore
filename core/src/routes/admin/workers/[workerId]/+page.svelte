@@ -169,9 +169,13 @@
 	const changed = $derived(settings ? overrideCount(settings.overrides) : 0);
 	const off = $derived(s.offReason);
 
+	// #4945: each write, and its Undo, is for the worker it was made on (`wid`): an answer that lands after the box
+	// drawer opened another worker isn't drawn on that one.
 	/** Turns `job` on or off; a failure throws, so the row rolls back (C-SET-01). */
-	async function setDoes(job: JobType, on: boolean, undoable = true): Promise<void> {
-		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+	async function setDoes(job: JobType, on: boolean, undoable = true, wid = id): Promise<void> {
+		const who = name;
+		const busy = worker?.status === 'working';
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(wid)}/settings`, {
 			method: 'PUT',
 			body: JSON.stringify({ does: { [job]: on } })
 		});
@@ -179,14 +183,14 @@
 			toast.fail(undoable ? w.toast.failed : t.admin.common.undoFailed, { durationMs: 4000 });
 			throw new Error(res.code);
 		}
-		settings = res.data;
+		if (wid === id) settings = res.data;
 		if (!undoable) return;
 		const noun = j.noun[job];
-		const tail = !on && worker?.status === 'working' ? w.toast.finishesFirst : '';
-		toast.action(on ? w.toast.takes(name, noun) : w.toast.noLonger(name, noun) + tail, {
+		const tail = !on && busy ? w.toast.finishesFirst : '';
+		toast.action(on ? w.toast.takes(who, noun) : w.toast.noLonger(who, noun) + tail, {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
-			onaction: () => void setDoes(job, !on, false)
+			onaction: () => void setDoes(job, !on, false, wid).catch(() => {})
 		});
 	}
 
@@ -196,25 +200,27 @@
 
 	async function resetAll() {
 		if (!settings) return;
+		const wid = id;
+		const who = name;
 		const saved = settings.overrides;
 		for (const key of keysOf(saved)) {
 			const res = await call<WorkerSettings>(
-				`/api/admin/workers/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`,
+				`/api/admin/workers/${encodeURIComponent(wid)}/settings/${encodeURIComponent(key)}`,
 				{ method: 'DELETE' }
 			);
 			if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
-			settings = res.data;
+			if (wid === id) settings = res.data;
 		}
-		toast.action(w.toast.resetAll(name), {
+		toast.action(w.toast.resetAll(who), {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: async () => {
-				const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+				const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(wid)}/settings`, {
 					method: 'PUT',
 					body: JSON.stringify(saved)
 				});
-				if (res.ok) settings = res.data;
-				else toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
+				if (!res.ok) toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
+				else if (wid === id) settings = res.data;
 			}
 		});
 	}
@@ -223,27 +229,30 @@
 	let draft = $state('');
 	const draftOk = $derived(draft.trim().length > 0 && [...draft.trim()].length <= 24);
 	const renameHelp = $derived(w.renameSheet.help(id));
-	async function rename(to: string, undoable = true) {
+	async function rename(to: string, undoable = true, wid = id) {
 		const before = name;
-		const res = await call<{ name: string }>(`/api/admin/workers/${encodeURIComponent(id)}`, {
+		const res = await call<{ name: string }>(`/api/admin/workers/${encodeURIComponent(wid)}`, {
 			method: 'PATCH',
 			body: JSON.stringify({ name: to })
 		});
 		if (!res.ok) return void toast.fail(undoable ? w.toast.failed : t.admin.common.undoFailed, { durationMs: 4000 });
-		renamedTo = res.data.name;
-		renaming = false;
+		if (wid === id) {
+			renamedTo = res.data.name;
+			renaming = false;
+		}
 		if (undoable)
 			toast.action(w.toast.renamed(res.data.name), {
 				durationMs: UNDO_MS,
 				label: t.admin.library.undo,
-				onaction: () => void rename(before, false)
+				onaction: () => void rename(before, false, wid)
 			});
 	}
 
 	let forgetting = $state(false);
 	async function forget() {
 		const gone = name;
-		const res = await call<{ undo: string; undoMs: number }>(`/api/admin/workers/${encodeURIComponent(id)}`, {
+		const wid = id;
+		const res = await call<{ undo: string; undoMs: number }>(`/api/admin/workers/${encodeURIComponent(wid)}`, {
 			method: 'DELETE'
 		});
 		forgetting = false;
@@ -254,7 +263,7 @@
 			durationMs: undoMs,
 			label: t.admin.library.undo,
 			onaction: () =>
-				void call(`/api/admin/workers/${encodeURIComponent(id)}/restore`, {
+				void call(`/api/admin/workers/${encodeURIComponent(wid)}/restore`, {
 					method: 'POST',
 					body: JSON.stringify({ undo })
 				}).then((back) => {
@@ -295,23 +304,25 @@
 		patch: Record<string, unknown>,
 		said: string,
 		model?: string,
-		undo = false
+		undo = false,
+		wid = id
 	) {
-		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+		const who = name;
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(wid)}/settings`, {
 			method: 'PUT',
 			body: JSON.stringify({ [job]: patch })
 		});
 		if (!res.ok) {
 			const why =
 				res.code === 'model_missing' && model
-					? w.toast.loadFailed(name, model)
+					? w.toast.loadFailed(who, model)
 					: undo
 						? t.admin.common.undoFailed
 						: w.toast.failed;
 			toast.fail(why, { durationMs: 6000 });
 			throw new Error(res.code);
 		}
-		settings = res.data;
+		if (wid === id) settings = res.data;
 		toast.info(said, { durationMs: 4000 });
 	}
 	/** A-08 §5 "Too big for the GPU": the confirm open now, and how it answers the pick waiting on it. */
@@ -336,17 +347,18 @@
 	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
 	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
 	async function resetField(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) {
+		const wid = id;
 		const before = { ...(settings?.overrides[job] as Record<string, unknown> | undefined) };
 		const key = encodeURIComponent(`${job}.${field}`);
-		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(wid)}/settings/${key}`, {
 			method: 'DELETE'
 		});
 		if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
-		settings = res.data;
+		if (wid === id) settings = res.data;
 		toast.action(w.toast.reset(shown(res.data)), {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
-			onaction: () => void saveField(job, before, w.toast.savedPlain, undefined, true).catch(() => {})
+			onaction: () => void saveField(job, before, w.toast.savedPlain, undefined, true, wid).catch(() => {})
 		});
 	}
 </script>

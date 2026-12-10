@@ -46,20 +46,27 @@
 	let searching = $state(false);
 	let slow = $state(false);
 
-	/** One read at a time: a newer ask makes an older answer moot. */
+	/** One read at a time: a newer ask makes an older answer moot. `keep` reads again as many rows as Load more has
+	 *  shown, a page at a time, and swaps them in at once, so a refresh doesn't drop the admin back to page one (#4946). */
 	let asked = 0;
-	async function load(more = false): Promise<void> {
+	async function load(more = false, keep = false): Promise<void> {
 		const mine = ++asked;
-		const qs = query({ q: q.trim(), show, cursor: more ? next : undefined });
+		const want = keep ? (rows?.length ?? 0) : 0;
+		const read = (cursor?: string) => call<LibraryPage>(`/api/admin/library${query({ q: q.trim(), show, cursor })}`);
 		searching = true;
 		const timer = setTimeout(() => (slow = true), 300);
-		const res = await call<LibraryPage>(`/api/admin/library${qs}`);
+		let res = await read(more ? next : undefined);
+		let items = res.ok ? res.data.items : [];
+		while (res.ok && res.data.next && items.length < want && mine === asked) {
+			res = await read(res.data.next);
+			if (res.ok) items = [...items, ...res.data.items];
+		}
 		clearTimeout(timer);
 		if (mine !== asked) return;
 		searching = slow = false;
 		failed = !res.ok;
 		if (!res.ok) return;
-		rows = more ? [...(rows ?? []), ...res.data.items] : res.data.items;
+		rows = more ? [...(rows ?? []), ...items] : items;
 		total = res.data.total;
 		next = res.data.next;
 	}
@@ -91,7 +98,7 @@
 	onMount(() => {
 		void load();
 		// §11: a song deleted on A-12 is gone on return, and one put back by its Undo is back.
-		const focus = () => void load();
+		const focus = () => void load(false, true);
 		window.addEventListener('focus', focus);
 		window.addEventListener(LIBRARY_CHANGED, focus);
 		return () => {
@@ -113,7 +120,7 @@
 		if (!s.ready) return;
 		const before = seen;
 		seen = now;
-		if (before !== undefined && before !== now) untrack(() => void load());
+		if (before !== undefined && before !== now) untrack(() => void load(false, true));
 	});
 
 	let looking = $state(false);

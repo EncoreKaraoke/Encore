@@ -200,6 +200,26 @@ test.describe('a big library', () => {
 		await expect(rows(ana)).toHaveCount(120);
 		await expect(ana.getByRole('button', { name: c.more })).toHaveCount(0);
 	});
+
+	test('#4946: a song joining the queue reads the list again without dropping the pages Show more added', async ({
+		world
+	}) => {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await ana.goto('/admin/library');
+		await ana.getByRole('button', { name: c.more }).click();
+		await expect(rows(ana)).toHaveCount(100);
+		// The first row's Re-make waits in the queue (no worker), so the list is read again from page one.
+		const id = (await ana.locator('[data-song]').first().getAttribute('data-song'))!;
+		const pageOne = ana.waitForResponse((r) => /\/api\/admin\/library(\?(?!.*cursor=)[^/]*)?$/.test(r.url()));
+		const remade = await ana.request.post(`/api/admin/library/${id}/remake`, { data: { what: 'sound' } });
+		expect(remade.ok()).toBe(true);
+		await (await pageOne).finished();
+		// A frame or two for that answer to be drawn; a retrying assertion would pass before it.
+		await ana.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+		expect(await rows(ana).count()).toBe(100);
+		await expect(ana.getByRole('button', { name: c.more })).toBeVisible();
+	});
 });
 
 test('A-11-AT-06: a song that couldn’t be made reads so, with no made-with line', async ({ world }) => {

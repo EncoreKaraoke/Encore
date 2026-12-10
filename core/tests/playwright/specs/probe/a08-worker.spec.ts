@@ -410,6 +410,44 @@ test('A-08 #4894.1: another worker opened from the box drawer shows its own sett
 	}
 });
 
+test('A-08 #4945: a write that lands after the drawer opened another worker is not drawn on that worker', async ({
+	world,
+	browser
+}) => {
+	const a = await startFakeWorker(world, { workerId: 'a08-un-a' });
+	const b = await startFakeWorker(world, { workerId: 'a08-un-b' });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-un-a');
+		// a08-un-a's Turn off is held on the wire until a08-un-b is on screen.
+		let release!: () => void;
+		const held = new Promise<void>((r) => (release = r));
+		await page.route('**/api/admin/workers/a08-un-a/settings', async (route) => {
+			if (route.request().method() === 'PUT') await held;
+			await route.continue();
+		});
+		await stems(page).click();
+		await page.locator('[data-region="admin-pill"]').click();
+		await page
+			.locator('[data-region="box-drawer"]')
+			.getByRole('link', { name: /a08-un-b/ })
+			.click();
+		await expect(page.getByRole('heading', { level: 1, name: 'a08-un-b' })).toBeVisible();
+		await expect(stems(page)).toBeChecked();
+		const landed = page.waitForResponse(
+			(r) => r.url().includes('/a08-un-a/settings') && r.request().method() === 'PUT'
+		);
+		release();
+		expect((await landed).ok()).toBe(true);
+		// A frame for the answer to be drawn; a retrying assertion would pass before it.
+		await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+		expect(await stems(page).getAttribute('aria-checked')).toBe('true');
+	} finally {
+		await a.stop();
+		await b.stop();
+	}
+});
+
 test('A-08 #4894.2: a failed settings or jobs read says so in its place, and Try again reads it', async ({
 	world,
 	browser
@@ -426,8 +464,11 @@ test('A-08 #4894.2: a failed settings or jobs read says so in its place, and Try
 		await expect(page.getByText(w.jobs.none)).toHaveCount(0);
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-load-failed-p390.png'), fullPage: true });
 		await page.unrouteAll();
-		for (const retry of await failed.getByRole('button', { name: w.retry }).all()) await retry.click();
-		await expect(failed).toHaveCount(0);
+		// Each region's Try again reads only its own, and its alert goes once that read lands.
+		for (const left of [1, 0]) {
+			await failed.first().getByRole('button', { name: w.retry }).click();
+			await expect(failed).toHaveCount(left);
+		}
 		await expect(stems(page)).toBeChecked();
 		await expect(page.getByText(w.jobs.none)).toBeVisible();
 	} finally {
