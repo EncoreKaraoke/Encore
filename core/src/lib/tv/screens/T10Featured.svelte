@@ -128,8 +128,10 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-name);
 	}
-	/* #4567: one line, a long name cut with "…" rather than clipped by the column. */
+	/* #4567: one line, a long name cut with "…" rather than clipped by the column. Its overflow lets the flex column
+	   shrink it to nothing, so it keeps its line and a tall column overflows for the fit (§3 "Height"). */
 	.kicker {
+		flex-shrink: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
