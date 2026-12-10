@@ -106,7 +106,10 @@ export function deltasFor(d: readonly Delta[], viewer: string | undefined): Delt
 	return d.map((x) => {
 		if (x.type === 'cheers') return { type: 'cheers', ...phoneCheers(x) };
 		if (x.type !== 'turn.upsert') return x;
-		const mine = x.turn.singer.singerId === viewer;
+		// As the snapshot's `turnRole`: the singer, or the partner of a joined duet (#4855).
+		const t = x.turn;
+		const mine =
+			!!viewer && (t.singer.singerId === viewer || (t.duet?.state === 'joined' && t.partner?.singerId === viewer));
 		return x.turn.mine === mine ? x : { ...x, turn: { ...x.turn, mine } };
 	});
 }

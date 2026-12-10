@@ -39,6 +39,11 @@ function removedOf(app: EncoreApp): Map<string, Removed> {
 	return m;
 }
 
+/** The night's close: a removal's Undo ends with the night it was made in (#4850). */
+export function forgetRemovals(app: EncoreApp): void {
+	removedByApp.delete(app);
+}
+
 function mayRemove(app: EncoreApp, actor: Actor, targetId: string): boolean {
 	if (actor.singerId === targetId) return false;
 	return roomGate(app, actor.singerId, 'people').ok;

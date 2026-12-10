@@ -136,6 +136,28 @@ describe('the prompt', () => {
 		expect(phases.tick().prompt?.to).toBe('peak');
 	});
 
+	test('#4856: the host turning auto off drops the prompt it was asked; the room stays put in manual', () => {
+		const { w, phases } = world();
+		phases.tick();
+		expect(phases.setMode('manual', HOST)).toEqual({ changed: true });
+		expect(phases.view().pending).toBeNull();
+		w.now += PROMPT_MS;
+		expect(phases.tick()).toEqual({ changed: false });
+		expect(w.stored.phase).toBe('warmup');
+	});
+
+	test('#4856: a pick held for the song survives auto going back on and off', () => {
+		const { w, phases } = world();
+		w.song = { endsAt: T0 + 120_000 };
+		phases.pick('late', HOST);
+		phases.setMode('auto', HOST);
+		phases.setMode('manual', HOST);
+		expect(phases.view().pending?.to).toBe('late');
+		w.now += 120_000;
+		w.song = null;
+		expect(phases.tick().switched).toBe('late');
+	});
+
 	test('`switch` switches now when no song is on', () => {
 		const { w, phases } = world();
 		phases.tick();
