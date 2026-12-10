@@ -922,8 +922,7 @@ export const t = keepDots({
 			} satisfies Record<RoomControl, string>,
 			release: 'Release host',
 			confirmTitle: (name: string) => `Release ${name} as host?`,
-			confirmBody: (code: string) =>
-				`Room controls open to everyone in ${code}. The TV says "Room controls are open again".`,
+			confirmBody: (code: string) => `Room controls open to everyone in ${code}. The TV says "Room controls are open".`,
 			released: (name: string) => `${name} is no longer host`,
 			failed: "Couldn't release the host. Try again.",
 			note: "Admin isn't the host. Take host from your own phone like anyone."
