@@ -808,6 +808,23 @@ One paradigm for all of Encore. Rules are plain data and pure functions; the edg
 | Shared `lib/contract`, `lib/*.ts` | `playhead.ts`, `contract/state.ts` | `sw-policy.ts`, `reload-cap.ts` |
 | Worker `worker/encore_worker` | `domain/`, `protocol/` | `adapters/`, `artifacts/`, `transport/`, `host/`; `steps/` and `workflows/` sequence |
 
+**Each framework in its own idiom**
+
+| Layer | What we use | Paradigm | Banned anti-patterns |
+| --- | --- | --- | --- |
+| Overall | — | Functional core, imperative shell | Rules in the shell, I/O in the core |
+| TypeScript | TS strict + `noUncheckedIndexedAccess` | Discriminated unions for states and messages, `readonly` data, parse `unknown` at the edge | `any`, `as` casts on frames, boolean flag params |
+| Server routes | SvelteKit 2 on a custom `Bun.serve` (`server.ts`: `/ws` upgrade, then SvelteKit's handler). API-first: no form actions | `load` reads; `+server.ts` JSON endpoints write; handlers parse → core → response; the caller is resolved once in `hooks.server.ts` into `event.locals` | Self-fetch of `/api` from `load`, per-route cookie-to-session lookups, rules in handlers |
+| Realtime | `ws` + `lib/contract` (`RoomOp` union, `parseRoomOp`) | One typed contract; one intent = one op (or one HTTP call) = one atomic server change; the server is the truth; an optimistic apply only through a helper that rolls back to the next snapshot | Several sends for one tap, client polling for its own result, restoring a stale local copy |
+| Data | Drizzle on `bun:sqlite`, `schema.ts` + one `0000_baseline.sql`, no migrations | Schema first; one repository module per domain area, the only importer of the schema; a transaction for every multi-row write | SQL or a db handle in routes, per-row writes in a loop |
+| Svelte | Svelte 5 runes | `$state` / `$derived`, derivations pure, `$effect` only for real side effects, props down and callbacks up, typed contexts | `$effect` that copies one state into another, module-level `$state`, `svelte/store` |
+| Primitives | shadcn-svelte copied into `lib/components/ui` over bits-ui | We own that copy; local changes are listed in its README. App components wrap it; variants via `tailwind-variants` | bits-ui imported outside `ui/`, hand-rolled dialogs, sheets, focus traps or Esc handling |
+| Styling | Tailwind 4 + `--enc-*` tokens from `design/tokens`, scoped `<style>` | Tokens only; an exception carries a one-line why | Raw colours, arbitrary sizes such as `leading-[1.1]` |
+| Icons | Lucide geometry vendored as `components/enc/icons` (no network on a LAN box); `@lucide/svelte` only inside `ui/` | One icon set, one component per icon | Inline SVG in a screen, a second icon set |
+| Copy | `lib/copy` (`en.ts`, `en-tv`, `en-admin`, `en-error`) | Every visible string a key; short; one key per meaning | Literal strings in markup, the same text under several keys |
+| Worker | Python 3, mypy strict, `.pyi` stubs in `typings/` (demucs), DBOS workflows | Pure steps over frozen dataclasses; a thin runner owns I/O, GPU and retries; config is one frozen `Config` | Global mutable state, a swallowed exception (`except Exception: return None` with no reason kept) |
+| Tests | `bun test` (`tests/unit`), Playwright projects (`gate`, `flow`, `probe`, `component`, `parity` and more), pytest (`-m "not ml"`) | Unit-test the core with plain data; Playwright for flows, parity and probes; a failing test first | Sleeps (`waitForTimeout`, `Bun.sleep`, `time.sleep`) where a wait on state works |
+
 **Rules per layer**
 
 - **Core** takes everything it reads as arguments, the clock and ids included, and returns data. It imports no
