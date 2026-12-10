@@ -73,9 +73,16 @@ export function listed(checks: readonly Check[]): Check[] {
 	return CHECK_ORDER.flatMap((id) => checks.find((c) => c.id === id) ?? []);
 }
 
-/** Still to fix on this phone: not Ready, not skipped for tonight, not hidden here (C-01 §7). */
-export const toFix = (views: readonly CheckView[]): CheckView[] =>
-	views.filter((v) => v.state !== 'ready' && !v.hiddenFor);
+/** A check still to fix, by its state alone (C-01 §7): Not ready or Needs you. A Checking one counts only for a
+ *  hard check, which blocks until Ready (#5083 ruling); a soft one doesn't yet. H-03's `toFix` and the drawer's
+ *  `toFixOf` share it. */
+export const needsFix = (c: { id: CheckId; state: Check['state'] }): boolean =>
+	c.state === 'not-ready' ||
+	c.state === 'needs-you' ||
+	(c.state === 'checking' && (HARD_CHECKS as readonly CheckId[]).includes(c.id));
+
+/** Still to fix on this phone: `needsFix`, not skipped for tonight, not hidden here. */
+export const toFix = (views: readonly CheckView[]): CheckView[] => views.filter((v) => needsFix(v) && !v.hiddenFor);
 
 /** Both hard checks Ready (`HARD_CHECKS`): guests can come in, so Start the party anyway is offered. */
 export const hardOk = (views: readonly CheckView[]): boolean =>

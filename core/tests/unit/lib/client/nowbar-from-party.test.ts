@@ -152,6 +152,15 @@ test('toFixOf counts checks not ready or needing you; the bar’s playheadSec ru
 	const checks = ['ready', 'not-ready', 'needs-you', 'checking'].map((state) => ({ state })) as never;
 	expect(toFixOf({ checks })).toBe(2);
 	expect(toFixOf(null)).toBe(0);
+	// #5083 ruling, one rule with H-03's toFix: a hard check still Checking counts, a soft one doesn't.
+	expect(
+		toFixOf({
+			checks: [
+				{ id: 'join', state: 'checking' },
+				{ id: 'space', state: 'checking' }
+			]
+		} as never)
+	).toBe(1);
 	// Skipped for the room, or hidden on this phone: not counted (C-01 §7).
 	const marked = [
 		{ id: 'make', state: 'not-ready', hiddenForRoom: { by: { singerId: 's-a' }, at: '' } },

@@ -25,6 +25,7 @@
 	import NextStep from './NextStep.svelte';
 	import { canHideForRoom, listed, nextStep, toFix, toView } from './checks';
 	import { fixRequest } from './check-actions';
+	import { playBlocked } from './sound';
 
 	let { starting, onstart }: { starting: boolean; onstart: () => void } = $props();
 
@@ -96,31 +97,64 @@
 	}
 	const nameOf = (id: CheckId) => views.find((v) => v.id === id)?.name ?? '';
 
+	/** #5081: an action's ack comes before the room's patch (the server's frame window, then the phone's), so a row
+	 *  holds its Checking or Skipped look until the check itself changes, or SETTLE_MS when nothing does (a recheck
+	 *  that reads as before). Taken before the request, so a patch that beats the ack still counts.
+	 *  shortcut: polls the store every 50 ms; a store event per check would replace it if more pages need this. */
+	const SETTLE_MS = 2_000;
+	function settled(id: CheckId): () => Promise<void> {
+		const wire = () => JSON.stringify(party.room?.checks.find((c) => c.id === id) ?? null);
+		const before = wire();
+		return () =>
+			new Promise((done) => {
+				const until = Date.now() + SETTLE_MS;
+				const look = () => (wire() !== before || Date.now() >= until ? done() : void setTimeout(look, 50));
+				look();
+			});
+	}
+
 	async function onfix(id: CheckId, action: string): Promise<void> {
 		const req = fixRequest(id, action);
 		if (busy.has(id) || !req) return;
+		// #5082: as C-03, no chime with no TV, a dropped one, or over a song; say why instead of Couldn't save.
+		const why =
+			action === 'sound.test' &&
+			playBlocked({
+				offline: false,
+				locked: false,
+				tv: party.tv,
+				tvLine: room?.checks.find((c) => c.id === 'tv')?.line,
+				now: party.now
+			});
+		if (why) return void toast.info(why);
 		busy.add(id);
+		const change = settled(id);
 		const res = await api.post<{ state?: CheckView['state'] }>(req.path, req.body ?? {});
-		busy.delete(id);
-		if (!res.ok) return failed(res);
+		if (!res.ok) return void (busy.delete(id), failed(res));
 		if (action === 'sound.heard' || res.data?.state === 'ready')
 			toast.info(t.toast.check.ready(nameOf(id)), { durationMs: 2500 });
+		await change();
+		busy.delete(id);
 		void focusRow(id);
 	}
 
 	async function onask(id: CheckId): Promise<void> {
 		if (busy.has(id)) return;
 		busy.add(id);
+		const change = settled(id);
 		const res = await api.post(`/api/room/checks/${id}/ask`, {});
-		busy.delete(id);
-		if (!res.ok) return failed(res);
+		if (!res.ok) return void (busy.delete(id), failed(res));
 		toast.info(t.toast.check.asked(t.box.adminWho(admin), admin));
+		await change();
+		busy.delete(id);
 		void focusRow(id);
 	}
 
 	async function setSkipped(id: CheckId, hidden: boolean): Promise<boolean> {
 		skip.set(id, hidden);
+		const change = settled(id);
 		const res = await api.put(`/api/room/checks/${id}/hidden`, { hidden });
+		if (res.ok) await change();
 		skip.delete(id);
 		if (!res.ok) failed(res);
 		return res.ok;
@@ -146,7 +180,7 @@
 
 	/** "N to fix": the first open problem, centred, with focus on its first button (H-03 §6, H-04 §6). */
 	function toFirstFix(): void {
-		const first = views.find((v) => (v.state === 'not-ready' || v.state === 'needs-you') && !v.hiddenFor);
+		const first = toFix(views)[0];
 		const row = first && rowOf(first.id);
 		if (!row) return;
 		const reduce = device.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;

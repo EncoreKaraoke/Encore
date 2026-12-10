@@ -4,6 +4,7 @@ import { t } from '$lib/copy';
 import type { CheckId, HostState, RoomView, TvStatus } from '$lib/contract';
 import type { MyStatus, NowView, PersonView, SongView } from '$lib/party/types';
 import type { Now } from '$lib/contract';
+import { needsFix } from '$lib/client/room/checks';
 
 /** The song on stage with its people and song resolved; null when nothing is on or a row hasn't arrived yet. */
 export function nowViewOf(
@@ -36,14 +37,12 @@ export function nowViewOf(
 	};
 }
 
-/** Setup checks still to fix ("Setup: 2 to fix"): not ready or needing you, and neither skipped for the room nor
- *  hidden on this phone (`hidden`, the device's list; C-01 §7). */
+/** Setup checks still to fix ("Setup: 2 to fix"): `needsFix` (H-03's rule, #5083), and neither skipped for the room
+ *  nor hidden on this phone (`hidden`, the device's list; C-01 §7). */
 export const toFixOf = (
 	room: Pick<RoomView, 'checks'> | null,
 	hidden: (id: CheckId) => boolean = () => false
-): number =>
-	room?.checks.filter((c) => (c.state === 'not-ready' || c.state === 'needs-you') && !c.hiddenForRoom && !hidden(c.id))
-		.length ?? 0;
+): number => room?.checks.filter((c) => needsFix(c) && !c.hiddenForRoom && !hidden(c.id)).length ?? 0;
 
 export interface Dot {
 	/** What is new, once per party: the seen list stores this. */

@@ -70,6 +70,8 @@ test('sound: untested and not heard offer Play it again; asked needs you; a lock
 	});
 	expect(one(facts({ sound: 'untested', tvAudio: 'locked' }), 'sound').details).toContain('one tap');
 	expect(one(facts({ sound: 'heard', tvName: null }), 'sound').state).toBe('not-ready');
+	// #5082: with no TV there is nothing to play the chime on, so no Play it again (the route would answer 409).
+	expect(one(facts({ sound: 'untested', tvName: null }), 'sound').fix).toBeUndefined();
 });
 
 test('join (DL-BLD-55): ready with any address phones can reach; plain http is an admin detail, never red', () => {
