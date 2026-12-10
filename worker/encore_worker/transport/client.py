@@ -678,7 +678,8 @@ class Client:
         )
 
     async def heartbeat(self) -> None:
-        free = {lane: max(0, size - self._busy(lane)) for lane, size in self._lane_sizes().items()}
+        sizes = self._lane_sizes()
+        free = {lane: max(0, size - self._busy(lane)) for lane, size in sizes.items()}
         await self._send(
             f.Heartbeat(
                 worker_id=self.config.worker_id,
@@ -687,6 +688,8 @@ class Client:
                 slots_free=free[COMPUTE_LANE],
                 running_job_ids=tuple(sorted(self.ownership.running())),
                 lanes_free=free,
+                # Core sizes the lanes from hello; these follow a live `concurrency` change (#5047).
+                lanes=sizes,
             )
         )
 

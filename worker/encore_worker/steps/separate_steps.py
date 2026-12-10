@@ -236,6 +236,8 @@ class SeparateStepsImpl:
             model=getattr(self._sep, "model", None),
             demucs_jobs=getattr(self._sep, "jobs", None),
             threads=getattr(self._sep, "threads", None) or None,
+            backend=getattr(self._sep, "backend", None),
+            device=getattr(self._sep, "device", None),
         )
 
     def _start_encodes(self, job: JobRef, audio: AudioRef) -> asyncio.Task[_Staged]:

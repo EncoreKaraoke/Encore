@@ -3486,7 +3486,8 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
 - **A save asks the workers first** (B7). Core sends `worker:config { configId, concurrency?, threads?, device?,
 aligner?, asrModel? }` to each connected worker the save changes, and the worker answers `worker:config-ack { ok,
 error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settings.ts`). A changed jobs-at-once count
-  (`stems.concurrency`, 0 = the worker's own boot pick) is applied live; a changed aligner or speech-to-text model is
+  (`stems.concurrency`, 0 = the worker's own boot pick) is applied live, and the worker's next heartbeat carries its
+  new `lanes`, which resize the compute lane core routes by (#5047); a changed aligner or speech-to-text model is
   loaded and run once, only on the workers whose catalogue lists it. Any refusal refuses the whole save: nothing is
   stored, a worker that already took a new count is put back, and the answer is `422 model_missing` for a load
   (#1947 AC 3) or `422 bad_request` for the count, with the worker's line in `detail.error` and its id in
@@ -3518,7 +3519,8 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
 - **Lyrics:** the align step carries the sample's own four lines (`TEST_LYRICS`) the way a host's pasted fix does
   (`pinnedRef` + `pinnedText`), so the worker re-times them and asks no lyrics provider: a test needs no network for
   its words and never looks a song up.
-- **Never published:** a test's frames are taken before any hub handler, so no job row, attempt row, media row,
+- **Never published:** a test's frames are taken before any hub handler (a `job:claim` naming a step is answered
+  by the test, `owned` for the running step and `revoked` for a finished one, #5046), so no job row, attempt row, media row,
   sidecar or `media:status` is written, and the line is untouched. When it ends, core deletes the sample and every
   file the worker reported whose name starts with the test's media id (no other name, so a worker cannot point
   core at another song's files). A test a restart cut short is cleaned at boot: every `enc-test-…` file in the

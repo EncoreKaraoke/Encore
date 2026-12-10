@@ -677,6 +677,12 @@ export class WorkerHub {
 		const revoked: string[] = [];
 		const unknown: string[] = [];
 		for (const jobId of msg.jobIds) {
+			// A Test this worker step has no row; its own run answers for it (#5046).
+			const test = this.tests.claim(msg.workerId, jobId);
+			if (test) {
+				(test === 'owned' ? owned : revoked).push(jobId);
+				continue;
+			}
 			const job = this.#d.jobs.byId(jobId);
 			if (!job) unknown.push(jobId);
 			else if (
@@ -1068,7 +1074,7 @@ export class WorkerHub {
 
 	#onHeartbeat(msg: Extract<WorkerMessage, { type: 'worker:heartbeat' }>): void {
 		const now = this.#d.now();
-		this.#d.registry.heartbeat(msg.workerId, msg.slotsFree, now, workerLanes(msg.lanesFree));
+		this.#d.registry.heartbeat(msg.workerId, msg.slotsFree, now, workerLanes(msg.lanesFree), workerLanes(msg.lanes, 1));
 		// A `running` job of this worker's that its heartbeat no longer lists is one it has stopped holding (its
 		// terminal frame was lost, or it restarted on the same socket). Its lease ends now, so the reaper's next tick
 		// requeues or fails it by the usual rules instead of after the whole progress lease. The worker lists a job

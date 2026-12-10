@@ -199,6 +199,14 @@ export class WorkerTests {
 		return true;
 	}
 
+	/** A `job:claim`'s answer for a test id, or null for any other (#5046). A claim names its jobs in `jobIds`, so
+	 *  `handle` never takes one, and the hub has no row for an `enc-test-` id: answered `unknown`, the worker stopped
+	 *  every step it accepted. The running step is `owned`; a finished one's is `revoked`. */
+	claim(workerId: string, jobId: string): 'owned' | 'revoked' | null {
+		if (!jobId.startsWith(PREFIX)) return null;
+		return this.#byWorker.get(workerId)?.current?.jobId === jobId ? 'owned' : 'revoked';
+	}
+
 	/** The worker went away: the running step and every one after it fail now, and the test ends. */
 	dropped(workerId: string): void {
 		const run = this.#byWorker.get(workerId);

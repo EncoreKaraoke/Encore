@@ -143,6 +143,8 @@ class TorchDemucs:
     """`Separator` over torch demucs."""
 
     name = "demucs"
+    #: What the stems completion reports it ran on (#5052), so a job is not credited to hello's device.
+    backend = "torch"
 
     def __init__(
         self,
@@ -159,6 +161,10 @@ class TorchDemucs:
         self._threads = threads
         #: Separate on the child kept loaded between songs (`demucs_warm`), CPU only.
         self._warm = warm and device == "cpu"
+
+    @property
+    def device(self) -> str:
+        return self._device
 
     @property
     def jobs(self) -> int:
@@ -273,6 +279,8 @@ class MlxDemucs:
     """`Separator` over demucs-mlx, with the instrumental derived by an ffmpeg mix-minus pass."""
 
     name = "demucs-mlx"
+    #: MLX, whatever torch device hello named (#5052). No `device`: MLX picks its own, so hello's stands.
+    backend = "mlx"
 
     def __init__(
         self, *, model: str | None = "htdemucs", mlx_bin: str = "demucs-mlx", ffmpeg_bin: str = "ffmpeg"
@@ -477,6 +485,11 @@ class Roformer:
     @property
     def model(self) -> str:
         return self._token
+
+    @property
+    def device(self) -> str | None:
+        """The `--device` it was given (#5052); None lets the CLI pick, which is not known here."""
+        return self._device
 
     def separate(self, input_wav: str, out_dir: str, *, on_progress: ProgressSink | None = None) -> Stems:
         # `--input_folder` separates EVERY wav in the directory, so the input is staged alone. Without this a

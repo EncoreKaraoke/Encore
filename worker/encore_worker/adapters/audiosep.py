@@ -132,6 +132,11 @@ class ZooSeparator:
     def model(self) -> str:
         return self._model.token
 
+    @property
+    def device(self) -> str:
+        """What its child runs on, for the stems completion (#5052)."""
+        return self._device
+
     def separate(self, input_wav: str, out_dir: str, *, on_progress: object = None) -> Stems:
         return self.separate_verbosely(input_wav, out_dir, on_progress=on_progress).stems
 

@@ -1191,7 +1191,8 @@ Queued songs were ready 9–19% sooner at 2, and a song picked alone took the sa
 wire, which had made core retry the next job at 2 (`Client._finishing`).
 
 **A download has a slot of its own (#1176).** The worker's hello names `lanes: {fetch: 1, compute: N}`, with N
-its concurrency, and each heartbeat sends `lanesFree` per lane. Core books a fetch on the fetch lane and every
+its concurrency, and each heartbeat sends `lanesFree` per lane and the `lanes` again, so a `concurrency` the
+admin changes live resizes the compute lane core routes by (#5047). Core books a fetch on the fetch lane and every
 stems and align job on compute (`planAssignments`, `registry.laneOf`), so a song picked while every compute
 slot is busy downloads at once instead of waiting for one. A worker that sends no `lanes` keeps the single
 count, and the worker's `slotsFree` is its compute lane, which is what an older core reads as `concurrency`. A

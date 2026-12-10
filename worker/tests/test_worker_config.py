@@ -68,6 +68,9 @@ async def test_a_concurrency_change_is_applied_live_and_acked() -> None:
     # A heartbeat after the ack says the new free slots at once.
     kinds = socket.types()
     assert "worker:heartbeat" in kinds[kinds.index("worker:config-ack") :]
+    # #5047: and its lanes' new SIZE, which core capped every free count at from the hello's.
+    beat = socket.sent[kinds.index("worker:heartbeat", kinds.index("worker:config-ack"))]
+    assert beat["lanes"] == {"fetch": 1, "compute": 3}
 
 
 async def test_concurrency_zero_goes_back_to_the_boot_pick() -> None:

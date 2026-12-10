@@ -291,6 +291,8 @@ class Heartbeat:
     running_job_ids: tuple[str, ...]
     #: Free slots per lane, beside `slots_free` for a core that reads only that.
     lanes_free: dict[str, int] | None = None
+    #: The lanes' sizes now, as hello's `lanes`: a jobs-at-once change applied live resizes them (#5047).
+    lanes: dict[str, int] | None = None
 
     def to_wire(self) -> dict[str, object]:
         return _wire(
@@ -299,6 +301,7 @@ class Heartbeat:
             slotsFree=self.slots_free,
             runningJobIds=list(self.running_job_ids),
             lanesFree=self.lanes_free,
+            lanes=self.lanes,
         )
 
 
