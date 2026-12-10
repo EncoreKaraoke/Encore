@@ -168,11 +168,11 @@
 
 <style>
 	/* A-04 §3: the card is centred both ways in the page under the top bar (the prototype's `.door`, inside the page's
-	   own inset). The shell's own padding comes off too, so the page doesn't scroll past an empty screen. */
+	   own inset). */
 	.door {
 		display: grid;
 		place-items: center;
-		min-height: calc(100dvh - var(--enc-size-row) - var(--main-pt, 0px) - var(--main-pb, 0px));
+		min-height: calc(100dvh - var(--enc-size-row));
 		padding: var(--enc-space-2xl) var(--enc-space-base);
 	}
 	/* A-04 §3: one card, ≈ 488 px at most. */
@@ -216,10 +216,12 @@
 		font-size: var(--enc-font-size-phone-small);
 	}
 	/* §3's 320 row and AT-08: at 320 the card fills the page's own width from its top, padded space.base, so Sign in is
-	   in view without scrolling at 130 % text. Below 22.5em, so 360 keeps the centred card. */
+	   in view without scrolling at 130 % text. Below 22.5em, so 360 keeps the centred card. A card from the top needs no
+	   screen-high door, which would scroll the shell's own padding past an empty screen. */
 	@media (width < 22.5em) {
 		.door {
 			place-items: start stretch;
+			min-height: 0;
 			padding: 0;
 		}
 		.card {
