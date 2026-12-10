@@ -21,4 +21,6 @@ test('#4648: with the TV gone, Singing reads TV reconnecting, not On the TV now'
 	const singing = phone.locator('[data-turn-screen="singing"]');
 	await expect(singing.getByText(en.nowbar.tvReconnecting, { exact: true })).toBeVisible({ timeout: 15_000 });
 	await expect(singing.getByText(en.turn.singing.onTv, { exact: true })).toHaveCount(0);
+	// Announced too: the screen's status node, mounted all along, now holds the words.
+	await expect(singing.getByRole('status').filter({ hasText: en.nowbar.tvReconnecting })).toHaveCount(1);
 });
