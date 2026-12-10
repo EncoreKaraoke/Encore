@@ -128,7 +128,8 @@ test('ended-by-me: Night saved with the night line, See your night, and Undo', a
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page, '/ended?at=finale&state=ended-by-me');
 	await expect(page.locator(`${S07} h1`)).toHaveText(e.saved);
-	await expect(page.locator(S07)).toContainText(e.savedLine('10 songs · 7 singers · 56 cheers'));
+	// The night line is a DotLine (#5387 nit 4): its items, the dots drawn between them by CSS.
+	await expect(page.locator(`${S07} .it`)).toHaveText(['10 songs', '7 singers', '56 cheers']);
 	await expect(page.locator('[data-region="ended-facts"]')).toHaveCount(0);
 	await expect(night(page)).toBeVisible();
 	await expect(page.getByRole('button', { name: e.undo })).toBeVisible();
