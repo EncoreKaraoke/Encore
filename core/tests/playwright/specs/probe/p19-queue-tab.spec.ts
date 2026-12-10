@@ -1,7 +1,9 @@
 // P19 — the clock, with a song on stage and NOBODY reporting its position. This file held four claims about the old
 // QUEUE TAB; three went with `/queue` (its join gate is route-groups.spec.ts's, a line row's grip by keyboard is
 // line.spec.ts's G-20-AT-07). The clock is read on the drawer's card at `/now` (C1c NowCard, #2007).
+import { WebSocket } from 'ws';
 import { test, expect } from '../../world/fixtures';
+import { HELLO } from '../../world/frames';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
 
@@ -28,6 +30,13 @@ test('with no player reporting, the clock never goes backwards and never passes 
 	// A real worker: only a READY song is promoted to playing by `reconcileOnReady`, and that promotion is what sets
 	// `isPlaying` with no display attached.
 	const worker = await startFakeWorker(world);
+	// A TV that holds the seat and never reports. With no TV at all the room's own clock ends an 8 s song 2 s past its
+	// end (#4597), long before the 15 s heartbeat; a connected TV gone quiet gets 20 s, which outlasts the series.
+	const tv = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=tv`, {
+		headers: { cookie: `${world.tvCookie.name}=${world.tvCookie.value}` }
+	});
+	await new Promise((res, rej) => (tv.once('open', res), tv.once('error', rej)));
+	tv.send(HELLO);
 	try {
 		const phone = await world.openPhone('P19Clock');
 		const track = await world.awaitDemoTrack(QUERY_A);
@@ -76,6 +85,7 @@ test('with no player reporting, the clock never goes backwards and never passes 
 		const cap = Math.round(track.durationSec);
 		expect(Math.max(...series), `the clock printed past the end of a ${cap}s song: ${detail}`).toBeLessThanOrEqual(cap);
 	} finally {
+		tv.close();
 		await worker.stop();
 	}
 });
