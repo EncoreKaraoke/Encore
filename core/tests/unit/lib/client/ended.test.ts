@@ -54,6 +54,14 @@ test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night s
 	});
 });
 
+test('#5089 H-09 §3: Night saved with nobody sung is still the night line, never "Sam ended the night" to Sam', () => {
+	const mine = liveSource(store('finale', 'ended-by-me'))!;
+	const copy = endedCopy({ ...mine, recap: { ...mine.recap!, songs: 0, cheers: 0 } });
+	expect(copy).toEqual({ saved: true, sign: 'Night saved', lead: `0 songs${SEP}7 singers${SEP}0 cheers`, facts: null });
+	// No recap yet: no line at all, rather than a third-person one.
+	expect(endedCopy({ ...mine, recap: null }).lead).toBe('');
+});
+
 test('nobody sang: thanks for coming, no facts; nobody known ended it: Someone; no live end: null', () => {
 	const base = liveSource(store('finale', 'ended'))!;
 	const none = endedCopy({ ...base, recap: { ...base.recap!, songs: 0 }, byName: '' });

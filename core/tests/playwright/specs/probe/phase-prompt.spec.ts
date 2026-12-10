@@ -97,6 +97,36 @@ test.describe('previewed', () => {
 		await expect(toast(ana).getByText(en.toast.phase.switched('peak'))).toHaveCount(0);
 	});
 
+	test("#5085: picking the prompt's own phase by hand closes it too", async ({ world }) => {
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		expect((await ana.request.put('/api/room/phase', { data: { phase: 'late' } })).status()).toBe(200);
+		await expect.poll(() => phaseNow(ana), { timeout: 10_000 }).toBe('late');
+		await expect(soon(ana)).toHaveCount(0, { timeout: 10_000 });
+	});
+
+	test('#5086: a new host mid-minute is asked in place of the old asker, whose prompt closes', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { ana, bo } = await asked(world);
+		expect((await bo.request.post('/api/room/host')).status()).toBe(200);
+		await expect(soon(bo)).toBeVisible({ timeout: 20_000 });
+		await expect(soon(ana)).toHaveCount(0, { timeout: 10_000 });
+		// Ana isn't asked any more, so her answer takes the room's rule like anyone's: with phases locked, 403.
+		const lock = await bo.request.put('/api/room/host/locks', { data: { locks: ['phases'], all: false } });
+		expect(lock.ok()).toBe(true);
+		expect((await ana.request.post('/api/room/phase/pending/not-yet')).status()).toBe(403);
+	});
+
+	test('#5087: End now closes the prompt, and none is asked inside its window', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		expect((await ana.request.post('/api/room/night/end', { data: { when: 'now' } })).status()).toBe(200);
+		await expect(soon(ana)).toHaveCount(0, { timeout: 10_000 });
+		// The clock's next turns (every 10 s) ask nothing while the night is ending.
+		await ana.waitForTimeout(12_000);
+		await expect(soon(ana)).toHaveCount(0);
+	});
+
 	// The PR's frames: H08_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the prompt at 390 and 320, and Not yet', async ({ world }) => {
 		const dir = process.env.H08_SHOTS;

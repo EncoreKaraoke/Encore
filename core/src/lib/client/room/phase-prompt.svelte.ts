@@ -95,9 +95,18 @@ export function usePhasePrompt(): void {
 		const phase = party.room?.phase;
 		const pending = party.room?.phasePending;
 		const mode = party.room?.phaseMode;
+		const ended = !!party.room?.ended;
+		// Asked of this person: the room's copy and `me`'s come in the same snapshot (DL-BLD-67).
+		const mineAt = party.me?.phasePrompt?.switchesAt;
 		const s = shown;
 		if (!phase || !s) return;
 		if (pending?.switchesAt === s.switchesAt) s.seen = true;
+		// End now asks nothing more (#5087); a new host is asked in this phone's place (#5086).
+		if (ended || (s.seen && pending && mineAt !== s.switchesAt)) {
+			dismiss(s.id);
+			settle();
+			return;
+		}
 		if (phase === s.to) {
 			// Picked by hand too, the prompt goes: its Not yet has nothing left to hold (#5085).
 			dismiss(s.id);

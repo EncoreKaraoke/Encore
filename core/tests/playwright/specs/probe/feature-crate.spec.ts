@@ -78,7 +78,8 @@ test.describe('previewed', () => {
 		// Undo puts back what was there: nothing.
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect(sheet(sam)).toContainText(f.none, { timeout: 10_000 });
-		expect(puts.at(-1)).toEqual({ crateId: null });
+		// The Undo is a restore, so the server skips its 3-ready check for the room's last one off (#5020).
+		expect(puts.at(-1)).toEqual({ crateId: null, restore: true });
 
 		await sam.goBack();
 		await expect(sheet(sam)).toHaveCount(0);
@@ -133,6 +134,55 @@ test.describe('previewed', () => {
 		await expect(toastSaying(sam, en.state.couldntSave)).toBeVisible({ timeout: 10_000 });
 		await expect(sheet(sam)).toContainText(f.now('Belters'));
 		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
+		await worker.stop();
+	});
+
+	test('#5088: an Undo refused because the crate is gone says so, not Couldn’t save', async ({ world }) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await openSheet(sam);
+		await tile(sam, 'Belters').click();
+		await expect(toast(sam).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({
+			timeout: 10_000
+		});
+		const gone = JSON.stringify({ ok: false, code: 'not_found', retryable: false });
+		await sam.route('**/api/room/featured-crate', (r) =>
+			r.fulfill({ status: 404, contentType: 'application/json', body: gone })
+		);
+		await sam.getByRole('button', { name: 'Undo' }).click();
+		await expect(toastSaying(sam, f.gone)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, en.state.couldntSave)).toHaveCount(0);
+		await worker.stop();
+	});
+
+	test('#5089: the subtitle and Stop featuring come from the room, even when the list fails to load', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
+		await sam.goto('/room');
+		await sam.route('**/api/room/crates?for=feature', (r) => r.fulfill({ status: 500, body: '{}' }));
+		await sam.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+		await expect(sheet(sam).getByText(f.loadFailed)).toBeVisible({ timeout: 10_000 });
+		await expect(sheet(sam)).toContainText(f.now('Belters'));
+		await expect(sheet(sam).getByRole('button', { name: f.stop })).toBeVisible();
+		await worker.stop();
+	});
+
+	test('#5089: a featured crate that drops under 3 ready songs stays pressed and says Needs 3', async ({ world }) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
+		const crate = (await (await sam.request.get(`/api/room/crates/${ids.Belters}`)).json()) as {
+			data: { items: { id: string }[] };
+		};
+		const remove = { op: 'remove', itemId: crate.data.items[0]!.id };
+		expect((await sam.request.put(`/api/room/crates/${ids.Belters}/items`, { data: remove })).ok()).toBe(true);
+		await openSheet(sam);
+		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
+		await expect(tile(sam, 'Belters')).toContainText(f.needs3);
+		await expect(sheet(sam).getByRole('button', { name: f.stop })).toBeVisible();
 		await worker.stop();
 	});
 

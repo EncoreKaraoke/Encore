@@ -1,7 +1,8 @@
 <!-- S-10 Can't make songs right now (D-12, D-13, C16): a full page over the page it was opened on, a shallow state of
   that URL (AR-33). It tells everyone the box can't make new songs, lists the held ones, and says the box's admin was
   told. Nothing here fixes it; it reads only the party store, and turns to "Made again" in place when the warning
-  clears: the title says so, with no plate and no row tag (R5-91, R5-92). shortcut: the line's "Held" link (G-20) opens it once The line is built; until then `?state=cantmake`. -->
+  clears: the title says so, with no plate and no row tag (R5-91, R5-92). Your held pick's "Held" line on The line opens
+  it (G-20, #5089). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -13,6 +14,7 @@
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { cantMakeRows, makerOff } from './cantmake';
 
 	let { onclose }: { onclose: () => void } = $props();
@@ -49,6 +51,8 @@
 		<!-- Mounted in both states, so a change either way is announced (at mount the title takes focus instead). -->
 		<p class="vh" role="status">{off ? s.title : s.onTitle}</p>
 	</div>
+	<!-- §3: S-01's connection plate under the title when offline; the shell's own is under this page (#5089). -->
+	<ScreenBanner over />
 
 	{#if rows.length}
 		<section data-region="cantmake-held">

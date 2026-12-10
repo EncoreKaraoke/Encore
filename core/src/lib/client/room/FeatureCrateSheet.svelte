@@ -18,6 +18,7 @@
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { goToPlace } from '$lib/client/shell/history.svelte';
+	import { crateName } from './crate-count';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -33,6 +34,8 @@
 	let failed = $state(false);
 	const featuredId = $derived(party.room?.featuredCrateId ?? null);
 	const featured = $derived(crates?.find((c) => c.id === featuredId) ?? null);
+	// §5: the room's own featured crate, before the list is in or when it failed to load (#5089).
+	const featuredName = $derived(featured?.name ?? (featuredId ? $crateName(featuredId) : undefined));
 	const offline = $derived(party.connection !== 'online');
 
 	async function load(): Promise<void> {
@@ -58,14 +61,15 @@
 		e.preventDefault();
 		void goToPlace(resolve('/room/crates'));
 	}
+	// §10: a featured crate under 3 ready songs stays pressed and says so (#5089).
 	const captionOf = (c: CrateSummary) =>
-		c.id === featuredId ? f.onEveryPhone : c.readyCount < MIN_READY ? f.needs3 : f.ready(c.readyCount);
+		c.readyCount < MIN_READY ? f.needs3 : c.id === featuredId ? f.onEveryPhone : f.ready(c.readyCount);
 </script>
 
 <ResponsiveSheet
 	open={open}
 	title={f.title}
-	subtitle={featured ? f.now(featured.name) : f.none}
+	subtitle={featuredName ? f.now(featuredName) : f.none}
 	onclose={onclose}
 	data-region="feature-sheet"
 >
@@ -105,7 +109,7 @@
 		<Button variant="quiet" size="action" block href={resolve('/room/crates')} onclick={toCrates}
 			><Settings aria-hidden="true" />{f.edit}</Button
 		>
-		{#if featured}
+		{#if featuredId}
 			<Button variant="quiet" size="action" block offline={offline} onclick={() => void pick(null)}>{f.stop}</Button>
 		{/if}
 	{/snippet}

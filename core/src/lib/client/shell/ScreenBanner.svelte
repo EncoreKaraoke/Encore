@@ -3,7 +3,9 @@
 <script lang="ts">
 	import { screenBanner } from './screen-banner';
 
-	const own = screenBanner();
+	/** A full page over any route (S-10): it draws the banner whoever owns it. */
+	let { over = false }: { over?: boolean } = $props();
+	const own = screenBanner(over);
 	const banner = $derived(own());
 </script>
 

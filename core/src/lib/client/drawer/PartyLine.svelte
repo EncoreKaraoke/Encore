@@ -9,7 +9,7 @@
   C6's. shortcut: the wide panel is phase 5. -->
 
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -293,7 +293,14 @@
 	const rowSheet = lazySheet('row', () => import('./RowSheet.svelte'));
 	const rowId = $derived(page.state.sheet === 'row' ? (page.state.row ?? null) : null);
 	const rowAt = $derived(rowId ? everyone.findIndex((v) => v.id === rowId) : -1);
-	const rowTurn = $derived(rowAt >= 0 ? everyone[rowAt]! : null);
+	// Remove person takes the row out of the line before the answer: until the sheet closes it stays that row, not the
+	// gone state (#5084). A refusal puts the row back, so the sheet reads it again.
+	let removing = $state<{ turn: TurnView; place: number } | null>(null);
+	$effect(() => {
+		if (removing && removing.turn.id !== rowId) removing = null;
+	});
+	const rowTurn = $derived(rowAt >= 0 ? everyone[rowAt]! : removing?.turn.id === rowId && rowId ? removing.turn : null);
+	const rowPlace = $derived(rowAt >= 0 ? rowAt + 1 : (removing?.place ?? 0));
 	$effect(() => {
 		if (rowId) void rowSheet.load();
 	});
@@ -309,12 +316,16 @@
 		closeRoomSheet();
 	};
 
+	/** S-10 §1: your held pick's "Held" line opens Can't make songs right now over the line (a shallow state, AR-33). */
+	const openCantMake = (): void => pushState('', { sheet: 'cantmake' });
+
 	/** D-24: their songs leave the line at once; the toast's Undo restores the person and their songs. A refusal puts
 	 *  the songs back and is the confirm's to answer (C-24 for `locked`, closing for one already gone). */
 	async function removePerson(): Promise<void> {
 		const who = rmPerson;
 		if (!who) return;
 		const theirs = party.lineOrder.filter((id) => party.turns.get(id)?.singer.singerId === who.id);
+		if (rowTurn) removing = { turn: rowTurn, place: rowPlace };
 		const rollback = reorderTo(
 			party.lineOrder.filter((id) => !theirs.includes(id)),
 			theirs
@@ -323,6 +334,7 @@
 		const res = await api.post<{ undo: string }>(`/api/room/people/${encodeURIComponent(who.id)}/remove`);
 		if (!res.ok) {
 			rollback();
+			removing = null;
 			// Removing the person singing skips their song first (D-24), so that skip's own refusals are the answer.
 			if (res.code === 'not_yours') return void toast.info(t.toast.skipRule);
 			rmLocked = singing && caps.people === 'yes' ? 'skip' : 'people';
@@ -398,6 +410,7 @@
 								onmenu={personMenu}
 								onswap={(id) => void startSwap(id, turn.song.title)}
 								onretry={() => void remake(turn.song.id)}
+								onheld={openCantMake}
 							/>
 						</li>
 					{/each}
@@ -466,6 +479,7 @@
 							onmenu={mineMenu(i)}
 							onswap={(id) => void startSwap(id, turn.song.title)}
 							onretry={() => void remake(turn.song.id)}
+							onheld={openCantMake}
 						/>
 					</li>
 				{/each}
@@ -485,7 +499,7 @@
 	<rowSheet.component
 		open={true}
 		turn={rowTurn}
-		place={rowAt + 1}
+		place={rowPlace}
 		can={rowTurn ? canFor(rowTurn.mine, caps, online, rowTurn.id === held) : canMine(online)}
 		meId={meId}
 		onplaynext={fromSheet(() => rowTurn && playNext(rowTurn.id))}

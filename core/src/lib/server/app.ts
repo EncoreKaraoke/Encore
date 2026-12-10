@@ -58,7 +58,7 @@ import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
 import { liveConfigFor } from './jobs/model-settings';
 import { recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
-import { onStaged, partyStarted, settleEndAfter, stageHeld } from './nights/night-end';
+import { onStaged, partyStarted, phaseClockRuns, settleEndAfter, stageHeld } from './nights/night-end';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { createPhases, minutesIn, phaseZone, roomPhoneZone, type PhaseStep, type Phases } from './realtime/phases';
 import type { PersonRef } from '../contract/roles';
@@ -577,7 +577,7 @@ export function getApp(): EncoreApp {
 				return minutesIn(ms, phaseZone(process.env.TZ, roomPhoneZone(app.phoneZones, host, app.phoneZone)));
 			},
 			stage: () => stageNow(app),
-			started: () => partyStarted(app),
+			started: () => phaseClockRuns(app),
 			host: () => app.rooms.host(app.activeRoomId)?.by ?? null,
 			load: () => app.rooms.phase(app.activeRoomId),
 			save: (patch) => app.rooms.setPhase(app.activeRoomId, patch),
