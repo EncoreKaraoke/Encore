@@ -20,7 +20,9 @@ export function lyricDocFor(
 	const ms = (sec: number | null) => (sec === null ? 0 : Math.max(0, Math.round(sec * 1000 + shift)));
 	const lines: LyricLine[] = doc.lines.map((l, i) => {
 		// The line's own part when the lyrics carry one, else party.js's duet pattern; a solo is the singer's alone.
-		const p = isPart(l.part) ? l.part : DEFAULT_PARTS[i % DEFAULT_PARTS.length]!;
+		// The worker labels its parts 'A' and 'B' (04-alignment §11.1).
+		const own = l.part?.toLowerCase();
+		const p = isPart(own) ? own : DEFAULT_PARTS[i % DEFAULT_PARTS.length]!;
 		const who = parts(turn, [p])[0];
 		const part: LyricLine['part'] = !turn.partner
 			? null
