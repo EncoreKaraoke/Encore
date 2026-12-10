@@ -24,6 +24,7 @@
 		ASR_STEPS,
 		clockOf,
 		lastOnlineFor,
+		saveStep,
 		slowOnCpu,
 		STEM_STEPS,
 		stemOptions,
@@ -343,13 +344,9 @@
 	/** The sheet's "Reset to the default", when the worker overrides the field. */
 	const resetIn = (job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) =>
 		isOverride(job, field) ? { label: j.resetDefault, onreset: () => void resetField(job, field, shown) } : undefined;
-	/** A slider step on a model the worker lacks is refused here, not saved (#4993): the thumb goes back. */
-	const asrMissing = (id: string) => !!catalogue?.asr.length && !catalogue.asr.some((m) => m.id === id && m.downloaded);
-	async function stepTo(missing: boolean, label: string, save: () => Promise<unknown>) {
-		if (!missing) return save();
-		toast.fail(w.toast.notHere(label), { durationMs: 4000 });
-		throw new Error('model_missing');
-	}
+	/** A slider step on a model the worker lacks is refused, not saved (#4993): the thumb goes back. */
+	const stepTo = (kind: 'stems' | 'asr', model: string, label: string, save: () => Promise<unknown>) =>
+		saveStep(catalogue, kind, model, save, () => toast.fail(w.toast.notHere(label), { durationMs: 4000 }));
 	const asrLabel = (id: string) => catalogue?.asr.find((m) => m.id === id)?.label ?? id;
 	const alignerLabel = (id: string) => catalogue?.aligners.find((m) => m.id === id)?.label ?? id;
 
@@ -505,7 +502,7 @@
 									disabledReason={off}
 									onchange={(step) => {
 										const m = STEM_STEPS[step]!.model;
-										return stepTo(!!stems.find((o) => o.model === m)?.missing, stemLabel(m), () => pickStem(m));
+										return stepTo('stems', m, stemLabel(m), () => pickStem(m));
 									}}
 								/>
 								<!-- Model missing (00-shell's `problem`): the warn plate and its helper say so, with no badge (less text). -->
@@ -601,7 +598,7 @@
 									disabledReason={off}
 									onchange={(step) => {
 										const m = ASR_STEPS[step]!;
-										return stepTo(asrMissing(m), asrLabel(m), () =>
+										return stepTo('asr', m, asrLabel(m), () =>
 											saveField('align', { asrModel: m }, w.toast.saved(name, asrLabel(m)), asrLabel(m))
 										);
 									}}

@@ -6,6 +6,10 @@ const ORDER: readonly JobType[] = ['fetch', 'stems', 'align'];
 /** What core records on every step it never got to when the worker drops off (worker-test.ts `dropped`). */
 export const DROPPED = 'worker disconnected';
 
+/** A-10 (#4993): the sheet closing on a finished or refused test spends it, so the next open is Ready to start; a test
+ *  still running keeps its steps, and one that ends while closed shows its result on the next open. */
+export const spentOnClose = (wasOpen: boolean, open: boolean, running: boolean) => wasOpen && !open && !running;
+
 export interface TestRow {
 	job: JobType;
 	state: 'wait' | 'run' | 'ok' | 'no';

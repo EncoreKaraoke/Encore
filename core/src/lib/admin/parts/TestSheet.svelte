@@ -14,7 +14,7 @@
 	import type { JobType } from '$lib/contract/state';
 	import type { ApiResult } from '$lib/party/api';
 	import { dur } from '$lib/admin/format';
-	import { DROPPED, testOutcome, testRows } from '$lib/admin/test';
+	import { DROPPED, spentOnClose, testOutcome, testRows } from '$lib/admin/test';
 	import ErrorLine from './ErrorLine.svelte';
 	import StatusChip from './StatusChip.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -98,7 +98,7 @@
 	$effect(() => {
 		const now = open;
 		untrack(() => {
-			if (wasOpen && !now && !testing[workerId]) {
+			if (spentOnClose(wasOpen, now, Boolean(testing[workerId]))) {
 				view = null;
 				cantStart = null;
 			}
