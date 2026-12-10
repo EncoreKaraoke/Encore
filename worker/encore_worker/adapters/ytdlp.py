@@ -267,7 +267,7 @@ def pick_music_video(hits: str, song: VideoSeen) -> str | None:
 
 
 #: What yt-dlp's `ERROR:` line says about a source it can never fetch, matched case-insensitively (#4735).
-#: A 429 or a network error says none of these, so it stays retryable.
+#: A 429, a network error or the "not a bot" check says none of these, so it stays retryable.
 UNFETCHABLE_MARKERS = (
     "video unavailable",
     "private video",
@@ -282,9 +282,12 @@ UNFETCHABLE_MARKERS = (
 
 def unfetchable_line(output: str) -> str | None:
     """yt-dlp's `ERROR:` line naming a source it can never fetch, or None. Only `ERROR:` lines: a title
-    is not one."""
+    is not one. A line that says to try again later is a rate limit, whatever else it says ("Video
+    unavailable. ... try again later"), so it never counts."""
     for line in output.splitlines():
         low = line.lower()
+        if "try again later" in low:
+            continue
         if low.startswith("error:") and any(marker in low for marker in UNFETCHABLE_MARKERS):
             return line.strip()
     return None

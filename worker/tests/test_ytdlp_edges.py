@@ -56,6 +56,11 @@ def test_a_source_that_can_never_be_fetched_is_not_retried(tmp_path: Path, says:
     [
         "ERROR: [youtube] abc: HTTP Error 429: Too Many Requests",
         "ERROR: [youtube] abc: Unable to download webpage: <urlopen error [Errno -3] Temporary failure>",
+        # YouTube's rate limit reads as an unavailable video, and says to come back: it is not the source.
+        "ERROR: [youtube] abc: Video unavailable. This content isn't available, try again later.",
+        # The bot check passes once the box is let back in, or with cookies.
+        "ERROR: [youtube] abc: Sign in to confirm you're not a bot. "
+        "Use --cookies-from-browser or --cookies for the authentication.",
         # A title is printed, not an error: it says nothing about the source.
         "[youtube] abc: Downloading webpage for Video unavailable (Official Video)",
     ],
