@@ -307,6 +307,31 @@ for (const size of SIZES)
 			);
 		});
 
+		test('G-31 §11 (#4973): a second tap on Keep while it saves is ignored, not the Forget confirm', async ({
+			world
+		}) => {
+			const page = await phone(world, 'Sam');
+			let release = () => {};
+			const held = new Promise<void>((done) => (release = done));
+			await page.route('**/api/me/keep', async (route) => {
+				await held;
+				await route.continue();
+			});
+			await page.goto('/you/account');
+			await expectScreen(page, 'G-31');
+			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
+			// Hydrated (G-31 focuses its heading on mount): a click before that sends nothing (#4092).
+			await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
+			await keep.click();
+			await expect(keep).toHaveAttribute('aria-busy', 'true');
+			await keep.click();
+			await expect(page.getByRole('alertdialog')).toHaveCount(0);
+			release();
+			await expect(keep).not.toHaveAttribute('aria-busy', 'true');
+			await expect(keep).toHaveAttribute('aria-checked', 'true');
+			await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		});
+
 		test('flow 15: a guest: a room rule, not locked → saved by itself, a quiet tick; locked by a host → Alex is the host', async ({
 			world
 		}) => {

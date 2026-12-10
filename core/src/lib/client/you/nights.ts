@@ -11,6 +11,8 @@ export const NIGHTS_COUNT_UNKNOWN = '–';
 const store = writable<{ singer: string; count: number } | null>(null);
 // The singer the latest load was for, so an answer that lands after a Leave or another load is not kept.
 let asking: string | null = null;
+/** The last list answered, kept for G-33 offline (#4975). */
+let last: { singer: string; list: MeNights } | null = null;
 
 export const nightsCount: Readable<{ singer: string; count: number } | null> = { subscribe: store.subscribe };
 
@@ -30,13 +32,36 @@ export async function loadNights(
 	asking = singer;
 	const res = await request<MeNights>(`/api/me/nights?tz=${encodeURIComponent(phoneZone())}`, { signal }, f);
 	if (!res.ok || typeof res.data?.count !== 'number') return null;
-	if (asking === singer) store.set({ singer, count: res.data.count });
+	if (asking === singer) {
+		store.set({ singer, count: res.data.count });
+		last = { singer, list: res.data };
+	}
 	return res.data;
+}
+
+/** G-33's list as last answered for this singer, so offline its rows still open (G-33 §5, #4975). */
+export function lastNights(singer: string | undefined): MeNights | null {
+	return singer && last?.singer === singer ? last.list : null;
+}
+
+/** The night page (G-34), a round trip to which leaves G-33's Back as it was. */
+export const NIGHT_ROUTE = '/(client)/you/nights/[id]';
+
+/** Whether G-33 was reached from `/you`, so its Back is `history.back()` (AR-42): set on arrival from `/you`, kept
+ *  across a round trip to a night (G-33 AT-03, #4974), else false. `was` is what it was before this arrival. */
+export function cameFromYou(
+	was: boolean,
+	nav: { type: string; from?: { url: { pathname: string }; route: { id: string | null } } | null }
+): boolean {
+	if (nav.type === 'enter') return false;
+	if (nav.from?.route.id === NIGHT_ROUTE) return was;
+	return nav.from?.url.pathname === '/you';
 }
 
 /** Delete my history landed: this singer has no nights left. */
 export function nightsDeleted(singer: string): void {
 	if (asking === singer || get(store)?.singer === singer) store.set({ singer, count: 0 });
+	if (last?.singer === singer) last = { singer, list: { ...last.list, count: 0, nights: [] } };
 }
 
 /** The latest switch; the one before it still sending, which the next waits on; whether a switch of this burst was
@@ -53,6 +78,7 @@ export function forgetNights(): void {
 	asking = null;
 	burstRefused = false;
 	store.set(null);
+	last = null;
 }
 
 /** What G-33's list follows: the newest tap while any save is on the way, else what the server answered (#4399).
@@ -113,6 +139,7 @@ export async function saveKeep(
 			// A list read already on its way (a page load, Try again) must not store its count after this.
 			asking = null;
 			if (singer) store.set({ singer, count: 0 });
+			if (singer && last?.singer === singer) last = { singer, list: { ...shown, keep: false, count: 0 } };
 			return { ...shown, keep: false };
 		}
 		const list = await loadNights(singer, f, AbortSignal.timeout(timeoutMs));

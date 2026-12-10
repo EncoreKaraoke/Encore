@@ -51,10 +51,13 @@
 		const click = (e: MouseEvent) => outside(e.target) && onclose(true);
 		document.addEventListener('pointerdown', down, true);
 		document.addEventListener('pointerup', up, true);
+		// A press the browser takes over (a scroll on touch) ends in pointercancel, not pointerup (the #5007 review).
+		document.addEventListener('pointercancel', up, true);
 		document.addEventListener('click', click, true);
 		return () => {
 			document.removeEventListener('pointerdown', down, true);
 			document.removeEventListener('pointerup', up, true);
+			document.removeEventListener('pointercancel', up, true);
 			document.removeEventListener('click', click, true);
 			if (shut === mine) shut = null;
 		};

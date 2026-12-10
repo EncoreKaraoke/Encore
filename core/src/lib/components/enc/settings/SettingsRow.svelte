@@ -346,6 +346,9 @@
 		onclick={soft
 			? softTap
 			: () => {
+					// A switch with a confirm ignores taps while its save is on the way, so a double tap on Keep never opens
+					// Forget (G-31 §11, #4973); a plain one keeps its latest-wins burst.
+					if ((c.confirmOff || c.confirmOn) && status === 'saving') return;
 					if (!(on ? c.confirmOff : c.confirmOn)) return save(!on, c.onchange);
 					asked = !on;
 					sheetOpen = true;

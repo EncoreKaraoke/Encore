@@ -17,6 +17,7 @@
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
+	import { leaveOutcome } from './leave';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -75,13 +76,18 @@
 	});
 
 	// G-37's three, through the server, never queued offline (AR-23).
-	async function post(run: () => ReturnType<typeof api.post>, gone?: string): Promise<void> {
+	async function post(run: () => ReturnType<typeof api.post>): Promise<void> {
 		const res = await run();
-		// §5: a session already over (`not_joined`) counts as left.
-		if (!res.ok && res.code !== gone) throw res;
+		if (!res.ok) throw res;
 	}
 	async function leave(): Promise<void> {
-		await post(() => api.post('/api/room/leave'), 'not_joined');
+		if (leaveOutcome(await api.post('/api/room/leave')) === 'ended') {
+			// The night ended while this phone slept: S-07, not a dead-end Couldn't save (#4976). The confirm closes as
+			// the page goes.
+			await finishMoment('/ended');
+			announceSession();
+			return;
+		}
 		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
 		forgetThisPhone();
 		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).

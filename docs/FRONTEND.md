@@ -2620,7 +2620,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   renders G-31 and opens the sheet in place once the phone is known to be kept, else it is G-31 at `/you/account`.
   Closing takes the entry back (a cold one gives it back to `/you/account`), and the fields go with the sheet.
 - **No login yet:** Username (3-24 letters, numbers or _, with its count), Password and Type it again; Save password
-  sends `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {name} on any phone."
+  sends `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {username} on any phone.",
+  the username just set (the #4980 ruling).
 - **With a login:** the Username row (C13) with the current username, then Current password and the new one twice;
   Save sends `{ password, currentPassword }`, the server signs out the other phones, and the toast says so. The row's
   Change opens the **Username sheet** on the same URL (Back returns to the password sheet): Username and Current

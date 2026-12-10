@@ -25,8 +25,9 @@ export function pastCards(r: NightRecap, nameOf: (p: PersonRef) => string): Reca
 	return [
 		{ label: c.yourNight, big: r.date, sub: r.place || t.you.nights.placeUnknown, colour: 'primary' },
 		{ label: c.youSang, big: n.songsN(r.songs.length), sub: r.songs.map((s) => s.title).join(SEP), colour: 'add' },
+		// A saved night counts cheers in people (D-06), so "{n} people", the #4980 ruling on G-34.
 		r.cheers > 0
-			? { label: c.roomCheered, big: n.cheeredTimes(r.cheers), sub: n.mostFor(best?.title ?? ''), colour: 'cheer' }
+			? { label: c.roomCheered, big: n.peopleN(r.cheers), sub: n.mostFor(best?.title ?? ''), colour: 'cheer' }
 			: { label: c.roomHeard, big: n.thanks, sub: best?.title ?? '', colour: 'cheer' },
 		...(r.with
 			? [{ label: c.sangWith, big: r.with.firstName ?? nameOf(r.with), sub: n.duetThatNight, colour: 'late' as const }]
