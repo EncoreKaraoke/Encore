@@ -545,9 +545,10 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
 - **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
   `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
   oldest, and past the room's 4096 the sender holding the most drops its oldest, so no burst, one phone's or
-  several, pushes out a phone under its own cap (#4603). A replayed `cmd` (line, Undo or playback op) gets the
-  first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
-  ruling R3); a refused op keeps no answer, so it can be sent again.
+  several, pushes out a phone under its own cap (#4603). A replayed `cmd` (line, Undo, playback or react op) gets
+  the first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes
+  (D-08, ruling R3); a refused op keeps no answer, so it can be sent again. Both are keyed by room, the socket's
+  own singer and `opId`, so an `opId` names one singer's op and another phone's of the same id is its own.
 - **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id

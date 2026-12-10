@@ -90,15 +90,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	type Ack = { t: 'ack'; opId: string; rev: number; undo?: UndoToken };
 	const acks = new AckMemo<Ack>(() => app.now());
 	const cmdBucket = new AddressBucket(CMD_BURST, CMD_REFILL_MS);
+	/** The memo's and the ledger's key: an `opId` names one singer's own op in this room, never another phone's. The
+	 *  singer is the socket's own, never a frame's. */
+	const opKey = (ws: Ws | undefined, opId: string) => JSON.stringify([app.activeRoomId, ws?.data.singerId ?? '', opId]);
 	/** Acks an applied op and remembers the answer for its replays. */
 	function ackOnce(ws: Ws, opId: string, undo?: UndoToken): void {
 		const a: Ack = { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) };
-		acks.set(opId, a, ws.data.singerId ?? '');
+		acks.set(opKey(ws, opId), a, ws.data.singerId ?? '');
 		send(ws, a);
 	}
 	/** True when `opId` was acked before: its first answer is sent again and nothing is applied. */
 	function replayed(ws: Ws, opId: string): boolean {
-		const a = acks.get(opId);
+		const a = acks.get(opKey(ws, opId));
 		if (a) send(ws, a);
 		return !!a;
 	}
@@ -229,8 +232,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return cheers.view(stage?.turnId ?? null, cap);
 	}
 
-	/** One `react` op: refused with its code, or counted, broadcast as a `cheers` delta and acked. */
+	/** One `react` op: refused with its code, or counted, broadcast as a `cheers` delta and acked. A resend gets its
+	 *  first ack back, as a line op's does, rather than a second count or a `cooldown`. */
 	function react(ws: Ws, opId: string, op: ReactOp): void {
+		if (replayed(ws, opId)) return;
 		const singer = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
 		const code =
 			reactRefusal(op.turnId, {
@@ -242,7 +247,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		app.nights.cheered(op.turnId, cheererOf(singer!).key, app.now());
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
 		broadcast(null, true);
-		send(ws, { t: 'ack', opId, rev: ring.rev });
+		ackOnce(ws, opId);
 	}
 	/** One line op (D-04, D-11): the hub's apply, then its follow-ups, then the answer. */
 	function lineCmd(ws: Ws, opId: string, op: LineOp, deps: HubDeps): void {
@@ -718,10 +723,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			actorSingerId: ws?.data.singerId,
 			listOnline: () => membership.here,
 			listAway: () => membership.away,
-			seenOp: (id) => ops.record(id, ws?.data.singerId ?? ''),
+			seenOp: (id) => ops.record(opKey(ws, id), ws?.data.singerId ?? ''),
 			// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
 			// ledger, or its own resend would falsely re-ack.
-			hasOp: (id) => ops.has(id),
+			hasOp: (id) => ops.has(opKey(ws, id)),
 			tvConnected: tv.connected
 		});
 	}
@@ -885,7 +890,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				case 'cmd':
 					// A socket with no singer is refused `not_joined` by every op, so it needs no bucket of its own. A resend of an
 					// op already acked costs no token: its op answers it from the memo, so a reconnect's replay is free.
-					if (ws.data.singerId && !acks.get(frame.opId) && !cmdBucket.take(ws.data.singerId, app.now())) {
+					if (ws.data.singerId && !acks.get(opKey(ws, frame.opId)) && !cmdBucket.take(ws.data.singerId, app.now())) {
 						send(ws, { t: 'reject', opId: frame.opId, code: 'rate_limited' });
 						return true;
 					}
