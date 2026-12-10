@@ -1252,7 +1252,7 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   screen gets one snapshot with `screen.status: 'removed'` and `removedBy` (T-15 names who) and leaves the seat as if
   it had closed. The socket stays open (D-47): it hears no room deltas from then on, only its own `tv.status`, and
   nothing it sends is read. Reconnecting, it is shut out again, until **restore** lets it back in, with or without the
-  `undo`, any time tonight (`notice.screen { what: 'restore' }`). The old page closes itself on that snapshot and
+  `undo`, any time tonight (`notice.screen { what: 'restore' }`); the night's close lets it back in too (#4875). The old page closes itself on that snapshot and
   says "This screen was removed" with **Open again**. `TV_REMOVED_CLOSE_CODE` (4002) is no longer sent.
   The [room's TV](#the-tv-seat) cannot be removed (`409 stale`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
@@ -2002,7 +2002,7 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   `nights.ended_by_*`; a turn that starts after the end begins a new night; a night with no turn yet gets its row
   here, under its `room.nightId`, so a cold /ended still finds it) and the code rotates
   ([Join codes](#join-codes)), so the old code answers `410 code_expired`. The host goes, with their locks and
-  invites, and so does every removal's Undo (#4850). The recap reads tonight's turns, so it still shows.
+  invites, and so does every removal's Undo (#4850); every screen taken out tonight is let back in (#4875). The recap reads tonight's turns, so it still shows.
 - **A cold /ended.** `GET /api/room/ended` → `ApiOk<EndedView>`, from the night record rather than the live room.
   Inside the window it is the room's night with `undoUntil`. After it, it is the room's latest closed night under
   12 h old, when the caller's session singer was in the room before it closed or their singer or device person
