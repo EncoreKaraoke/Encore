@@ -4,6 +4,11 @@
   Use a reset code (kept from the old join, ENC-JOIN-090; not in G-04's spec yet) swaps the password for the host's
   one-time code and a new password (`POST /api/account/reset`), which keeps this phone as a login does.
   shortcut: a 500 is a plate in the sheet rather than S-02, until the sheet can hand a fault to the page. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -29,6 +34,7 @@
 		onin: (name: string) => Promise<void>;
 	}
 	let { open, prefill, onclose, onin }: Props = $props();
+	const fixtures = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 
 	// shortcut: the name field takes the server's username length (24), not §4's 16, so no saved login is cut off;
 	// pending EncoreUI's answer.
@@ -65,7 +71,7 @@
 			code = '';
 			resetting = false;
 			// `busy` is the request's own: a sheet reopened while one is out stays busy, so no second one goes (#4916).
-			plate = fixtureLoginPlate(page.url);
+			plate = fixtures ? fixtureLoginPlate(page.url) : null;
 		});
 	});
 
@@ -161,9 +167,7 @@
 				readonly={busy}
 			/>
 		</div>
-		<button type="button" class="lnk" onclick={() => useReset(!resetting)} disabled={busy}
-			>{resetting ? l.backToLogin : l.reset}</button
-		>
+		<!-- §3, §5: the plate sits right under the password, above Use a reset code. -->
 		{#if plate}
 			<Alert variant="error" role="alert" id="login-err" data-plate="error"
 				><AlertIcon aria-hidden="true" />
@@ -186,6 +190,9 @@
 				{/if}
 			</Alert>
 		{/if}
+		<button type="button" class="lnk" onclick={() => useReset(!resetting)} disabled={busy}
+			>{resetting ? l.backToLogin : l.reset}</button
+		>
 		{#if busy}<p class="busy" aria-live="polite">
 				<Spinner aria-hidden="true" role="presentation" />{l.busy}
 			</p>{/if}

@@ -1986,8 +1986,10 @@ over it, on the load's own entry (AR-32).
   Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
   which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's `song: null` hides it), and opens
-  G-11's sheet.
+- **Surprise me** sits in the heading row when the page's load says enough songs qualify (`/api/room/surprise`,
+  D-36's `song: null` hides it), so it never flashes, and opens G-11's sheet.
+- **The status line's headcount** waits for the socket's snapshot rather than read "0 here" (#4918). "More crates" and
+  "Your playlists" are `h2`s, as the shelves are, and a guest who just joined lands on the page's heading (§6).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
   The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
@@ -2022,7 +2024,8 @@ over it, on the load's own entry (AR-32).
   for that query, if there is one. Back online, the query runs again.
 - The no-match card offers one chip per crate the guest can open. A failed library part shows the error line and
   Try again, which puts focus back in the field (#4999). A `rate_limited` part keeps the results it had, and the next
-  key asks again (§7, #4997); with nothing to keep it is the error line.
+  key asks again (§7, #4997); with nothing to keep it is the error line. A `not_joined` part (the session went)
+  re-runs the layout, whose guard sends the phone to Join (#4918).
 - **Only ready songs are Ready tonight.** A library song still being made heads Not ready yet, above the online
   rows, without its prep tag (the head says "about 2 min each"), and "{n} found" doesn't count it. The split reads
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
@@ -2055,15 +2058,16 @@ over it, on the load's own entry (AR-32).
 - **The room loves' head** (#2881, `RoomHistory.svelte`) streams beside the first page from `GET /api/room/history`:
   "N sung here", 12 weekly columns (enc's `Columns`, shared with A-23's TrendColumns) and the top 5 artists with a bar
   each. It shows only from 3 plays, and a failed read just leaves it out. It has no helper copy and no design frame
-  yet.
+  yet. Its "Top artists" is an `h2` under the page's `h1`.
 - Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
 
 ### Crate (G-08)
 
 `src/lib/client/crate/Crate.svelte` at `/crates/[crateId]` (ENC-DISC-108); the pure parts are `crate.ts`.
 
-- **The load awaits the crate** (D-09) after `parent()`, so a crate a guest may not see (hidden, or under 3 ready)
-  answers its API's 404 as the page's own status and renders S-03. Any other failure is the error line with Try
+- **The load awaits the crate** (D-09) after `parent()`. While crates are locked, a crate a guest may not see
+  (hidden, or under 3 ready) answers its API's 404 as the page's own status and renders S-03. Unlocked (the default
+  with no host), every guest may edit crates, so they open it (#4918 ruling). Any other failure is the error line with Try
   again. A fixture room's `?state=loading` holds it (`fixtureHolds`) for S-04's skeleton rows.
 - **The by line** is "{name}'s crate" in plain text, or nothing with no maker (ui-lean-2). Edit
   crate is the page's one room control (`crates`): a link to C-13, a button with a lock that names the host when
@@ -2072,7 +2076,7 @@ over it, on the load's own entry (AR-32).
 - **The rest is G-07's:** the top row, the chips (counted over the crate, replacing the URL entry), the rows and their
   tags (`see-all.ts`), the live row state and Back. The page asks again when it is shown after a minute away (crate
   edits aren't pushed). Add is G-05's.
-- A row's body opens G-10. shortcut: the tablet and wide layouts are phase 5.
+- A row's body opens G-10.
 
 ### All crates (G-09)
 
@@ -2088,7 +2092,7 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
   only a page with no tiles yet shows Loading or "The crates didn't load.". The page has no refetch of its own.
 - **No sub line** (ui-lean-2).
 - **A tile** pushes G-08 (`/crates/[crateId]`); Back from it returns here.
-- Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
+- Back with no in-app entry lands on Discover.
 
 ### Feature a crate (H-10)
 
@@ -2793,12 +2797,14 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
 - **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`). The box being
-  typed into wears the focus ring, since the real input lies under the boxes (#3735).
+  typed into wears the focus ring, since the real input lies under the boxes (#3735). Focused, the boxes scroll clear
+  of the keyboard; while Find checks they take no edits (`readonly`, #4918).
+- shortcut: G-01 reads the preview again rather than reuse Find's; pass it across when a cold G-01 costs too much.
 - **Less text** (owner's rule): no visible "Room code" over the boxes, which the heading already says (it stays their
   accessible name), and no intro: the boxes show "ABCD 12" (R5-04), one dim character in each empty box with the caret
   before it (#3734), and a screen reader hears "4 letters, then 2 numbers" as their description.
-- **Dev fixtures:** `?state=code-wrong` and `?state=code-expired` show the plates with no request, the expired one with
-  empty boxes.
+- **Dev fixtures:** in a fixture build only, `?state=code-wrong` and `?state=code-expired` show the plates with no
+  request, the expired one with empty boxes.
 
 ### Join: name and colour (G-01)
 
@@ -2864,7 +2870,8 @@ that URL renders the join page with the sheet open on the same entry, so closing
   Log in waits for both, saying why; offline it dims, and a tap says why (lean P3).
 - **Log in** posts `/api/account/login`. A wrong name or password is one plate ("Wrong name or password"), and the
   password is cleared and focused. A 429 is "Too many tries. Wait a minute." and Log in stays enabled. A request
-  that gets no answer at all is "Couldn't save · Try again".
+  that gets no answer at all is "Couldn't save · Try again". The plate sits right under the password, above Use a
+  reset code (§3, §5).
 - **Logged in:** the sheet's entry goes first (`closeSheetTo`), then the page makes its returning join. The join
   replaces the moment's entry with home, with the "Logged in as …" toast, so Back reaches neither. A join that
   can't happen any more (full, changed code, ended) shows that view in place.
@@ -2873,7 +2880,8 @@ that URL renders the join page with the sheet open on the same entry, so closing
   password. Set password posts `/api/account/reset`, which keeps this phone as a login does, then joins the same way.
   A wrong name or code is "Wrong name or code" (ask the host for a new one); a password the server refuses shows its
   own sentence. Log in with a password goes back.
-- **Dev fixtures:** `?state=login-error` and `?state=login-locked` show the plates with no request.
+- **Dev fixtures:** in a fixture build only, `?state=login-error` and `?state=login-locked` show the plates with no
+  request.
 - **Parity:** G-04 Default is a visual pair over Welcome back (`?at=arrive&state=returning`). The prototype's password
   help and the app's Use a reset code leave the layout, and Log in is masked, since the prototype has no off state.
   The Error pair stays behaviour-only: the prototype's plate needs a typed password and a tap.

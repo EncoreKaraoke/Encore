@@ -21,7 +21,7 @@
 		<div class="ends" aria-hidden="true"><span>{h.ago}</span><span>{h.now}</span></div>
 	</div>
 	{#if history.artists.length}
-		<h3>{h.artists}</h3>
+		<h2>{h.artists}</h2>
 		<ol class="artists">
 			{#each history.artists as a (a.name)}
 				<li>
@@ -119,7 +119,7 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-min);
 	}
-	h3 {
+	h2 {
 		margin: var(--enc-space-xs) 0 0;
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);

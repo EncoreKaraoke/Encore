@@ -1,6 +1,11 @@
 <!-- G-02 Join: room code (D-19, D-33). Type the 6-character code from the TV; Find the party looks it up and opens
   `/join/{code}`, where G-01 or S-11 says what's there. A wrong or changed code leaves a plate under the boxes, and the
   next edit clears it. Completing the code does not submit (§6). Another tab joining sends this one home (#996). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
@@ -44,7 +49,7 @@
 	onMount(() => {
 		// D-32 `?state=code-wrong` / `code-expired`: the plate as a failed Find leaves it. The boxes stay empty for a
 		// changed code, so an old code is never shown (§5).
-		const fixture = fixturePlate(page.url);
+		const fixture = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__ ? fixturePlate(page.url) : null;
 		if (fixture) plate = { kind: fixture, for: '' };
 		input()?.focus();
 		// #996: another tab of this phone joined, so AR-31's guard sends this one home as that singer; a tab a frozen
@@ -111,6 +116,7 @@
 				invalid={!!shown}
 				describedBy={shown ? 'code-err' : undefined}
 				placeholder={t.join.code.placeholder}
+				readonly={checking}
 				oncomplete={() => {}}
 			/>
 			{#if shown}

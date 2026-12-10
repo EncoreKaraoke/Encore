@@ -2,7 +2,7 @@
   the room's order. The list streams in under S-04's Loading. No room control here: featuring is H-10's. There is no
   crate-list delta (D-09), so a feature or a phase change reorders the tiles from the room, and the list is read
   again on each return to the tab (the shell's recheck), with the tiles kept until it lands. A tile pushes G-08.
-  Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
+  Back with no in-app entry goes to Discover. -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
