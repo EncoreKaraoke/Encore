@@ -14,7 +14,7 @@ import { PUT as itemsRoute } from '$routes/api/room/crates/[id]/items/+server';
 import { POST as restoreRoute } from '$routes/api/room/crates/[id]/restore/+server';
 import { GET as suggestionsRoute } from '$routes/api/room/crates/suggestions/+server';
 import { PUT as featureRoute } from '$routes/api/room/featured-crate/+server';
-import { featureForPhase } from '$lib/server/crates/featured';
+import { featureForPhase, unfeatureIf } from '$lib/server/crates/featured';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
@@ -453,6 +453,59 @@ test('#4931: a crate under 3 ready songs cannot be featured; at 3 it can', async
 	expect(app.notices).toEqual([]);
 	const full = await crateWith(me, 'Duets', ['m1', 'm2', 'm3']);
 	expect((await feature(me, full)).status).toBe(200);
+});
+
+test('#5020: an Undo of Stop featuring puts back the crate just taken off, under 3 ready songs, once', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2']);
+	const put = (body: object) => featureRoute(event('/api/room/featured-crate', 'PUT', me, {}, body));
+	// Featured while it had 3 ready (the store's own write here), then stopped by hand.
+	app.rooms.setFeatured(app.activeRoomId, id, null, app.now());
+	expect((await feature(me, null)).status).toBe(200);
+	expect((await put({ crateId: id, restore: 'yes' })).status).toBe(400);
+	app.clock += 9_000;
+	expect((await put({ crateId: id, restore: true })).status).toBe(200);
+	expect(featuredId(app)).toBe(id);
+	// Used up: off again by a bare store write (no take-off noted), the same restore is counted.
+	app.rooms.setFeatured(app.activeRoomId, null, null, app.now());
+	expect((await put({ crateId: id, restore: true })).status).toBe(400);
+});
+
+test('#5020: a hide, delete or phase swap after a hand take-off is the last one off, so the earlier crate is counted', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const put = (body: object) => featureRoute(event('/api/room/featured-crate', 'PUT', me, {}, body));
+	const a = await crateWith(me, 'Belters', ['m1', 'm2']);
+	const b = await crateWith(me, 'Duets', ['m1', 'm2', 'm3']);
+	app.rooms.setFeatured(app.activeRoomId, a, null, app.now());
+	expect((await feature(me, b)).status).toBe(200);
+	expect(unfeatureIf(app as never, b)).toBe(true);
+	app.clock += 1_000;
+	expect((await put({ crateId: a, restore: true })).status).toBe(400);
+	// A phase swap takes a crate off too: the hand pick before it is no longer the last one off.
+	const late = await crateWith(me, 'Last call', ['m1', 'm2', 'm3']);
+	await patch(me, late, { phase: 'late' });
+	app.rooms.setFeatured(app.activeRoomId, a, null, app.now());
+	expect((await feature(me, null)).status).toBe(200);
+	expect(featureForPhase(app as never, 'late')).toBe(true);
+	expect(featureForPhase(app as never, 'warmup')).toBe(true);
+	expect((await put({ crateId: a, restore: true })).status).toBe(400);
+});
+
+test('#5020: any other restore is counted: a crate never taken off, or one past its Undo window', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2']);
+	const other = await crateWith(me, 'Duets', ['m1']);
+	const put = (body: object) => featureRoute(event('/api/room/featured-crate', 'PUT', me, {}, body));
+	app.rooms.setFeatured(app.activeRoomId, id, null, app.now());
+	await feature(me, null);
+	const never = await put({ crateId: other, restore: true });
+	expect(await json(never)).toMatchObject({ code: 'bad_request', detail: { reason: 'needs3' } });
+	app.clock += 10_001;
+	expect((await put({ crateId: id, restore: true })).status).toBe(400);
+	expect(featuredId(app)).toBeNull();
 });
 
 test('D-09: a phase change features the linked crate unless a crate is featured by hand (DL-BLD-56)', async () => {

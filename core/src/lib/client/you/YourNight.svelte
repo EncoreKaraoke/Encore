@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { PersonRef } from '$lib/contract';
@@ -95,7 +96,7 @@
 		fromParent = nav.type !== 'enter' && nav.from?.url.pathname === parent;
 	});
 	function back(): void {
-		if (fromParent) history.back();
+		if (fromParent && hasAppEntryBefore()) history.back();
 		else void goto(resolve(night.kind === 'tonight' ? '/you' : '/you/nights'), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());

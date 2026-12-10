@@ -21,6 +21,7 @@
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues, hostRowOf, locksOf } from './hub';
 	import { crateCount, loadCrateCount } from './crate-count';
+	import { liveHost } from './host-now.svelte';
 
 	interface Props {
 		/** The current area's href (a child page passes its parent's, C-13 → /room/crates). */
@@ -43,7 +44,8 @@
 
 	// The Host group (C-01 §4, C-23 §3), after Tonight: the same row as the hub's. Yours opens Host controls; Take host
 	// and someone else's open C-22 over the page, as on the hub.
-	const host = $derived(party.room?.host ?? null);
+	const live = liveHost();
+	const host = $derived(live.current);
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
 	const hostRow = $derived(
 		hostRowOf(

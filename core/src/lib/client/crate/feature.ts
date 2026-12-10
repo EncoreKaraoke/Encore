@@ -6,7 +6,10 @@ import { party } from '$lib/party/store.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 import { openLocked } from '$lib/client/host/locked.svelte';
 
-const put = (crateId: string | null) => api.put('/api/room/featured-crate', { crateId });
+/** `restore`: the toast's Undo puts the crate before back; the server skips its 3-ready check when that is the
+ *  room's last one off (#5020). */
+const put = (crateId: string | null, restore = false) =>
+	api.put('/api/room/featured-crate', { crateId, ...(restore && { restore: true }) });
 
 /** Resolves `false` on a refusal, after rolling back and saying so; `not_found` means the crate is gone. */
 export async function featureCrate(crate: { id: string; name: string } | null, me: string): Promise<boolean> {
@@ -29,10 +32,11 @@ export async function featureCrate(crate: { id: string; name: string } | null, m
 	// Undo is applied at once too, and a refusal puts the new crate back and says so.
 	const undo = async (): Promise<void> => {
 		if (party.room) party.room.featuredCrateId = before;
-		const r = await put(before);
+		const r = await put(before, true);
 		if (r.ok) return;
 		if (party.room) party.room.featuredCrateId = after;
-		// The crate before has fewer than 3 ready songs now (#4981 review): say why, as featuring it would.
+		// The crate before has fewer than 3 ready songs now and isn't the room's last one off (#4981 review, #5020): say
+		// why, as featuring it would.
 		if (r.code === 'bad_request' && r.detail?.reason === 'needs3') toast.info(t.crate.feature.needs3);
 		else toast.fail(t.state.couldntSave);
 	};

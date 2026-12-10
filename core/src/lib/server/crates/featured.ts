@@ -3,7 +3,28 @@
 // See docs/SERVER.md#crates.
 import type { EncoreApp } from '../app';
 import type { Phase } from '../../contract';
-import { browsable, roomCrates } from './service';
+import { browsable, roomCrates, UNDO_MS } from './service';
+
+/** The crate the featured slot last lost, per rooms store (#5020). In memory: a restart forgets it, as it does the
+ *  toast. */
+const lastOff = new WeakMap<EncoreApp['rooms'], { room: string; crateId: string; at: number }>();
+
+/** Every write of the featured slot goes through here: a crate it takes off (by hand, a hide or delete, a phase
+ *  change, a delete's Undo) is the room's last take-off, so `restore` matches only that one. */
+export function setFeaturedSlot(app: EncoreApp, crateId: string | null, by: string | null): void {
+	const room = app.activeRoomId;
+	const was = app.rooms.featured(room).crateId;
+	app.rooms.setFeatured(room, crateId, by, app.now());
+	if (was && was !== crateId) lastOff.set(app.rooms, { room, crateId: was, at: app.now() });
+}
+
+/** `restore: true` puts back only the crate the room last took off, within its Undo window; it is then used up. */
+export function takeRestore(app: EncoreApp, crateId: string): boolean {
+	const off = lastOff.get(app.rooms);
+	if (!off || off.room !== app.activeRoomId || off.crateId !== crateId || app.now() - off.at > UNDO_MS) return false;
+	lastOff.delete(app.rooms);
+	return true;
+}
 
 /** The phase's linked crate that guests can see, first in the room's order; null when it has none. */
 export function phaseCrate(app: EncoreApp, phase: Phase): string | null {
@@ -13,15 +34,14 @@ export function phaseCrate(app: EncoreApp, phase: Phase): string | null {
 /** Feature `crateId` by hand, or stop featuring (null). Stopping a hand pick lets the current phase's linked crate
  *  take over; stopping the phase's own pick leaves the slot empty until the next phase starts. */
 export function featureByHand(app: EncoreApp, crateId: string | null, singerId: string): void {
-	const room = app.activeRoomId;
-	if (crateId) return app.rooms.setFeatured(room, crateId, singerId, app.now());
-	if (app.rooms.featured(room).by !== null) unfeatureHand(app);
-	else app.rooms.setFeatured(room, null, null, app.now());
+	if (crateId) return setFeaturedSlot(app, crateId, singerId);
+	if (app.rooms.featured(app.activeRoomId).by !== null) unfeatureHand(app);
+	else setFeaturedSlot(app, null, null);
 }
 
 /** A hand pick stops: the current phase's linked crate takes over (or none). */
 export function unfeatureHand(app: EncoreApp): void {
-	app.rooms.setFeatured(app.activeRoomId, phaseCrate(app, app.phases.view().phase), null, app.now());
+	setFeaturedSlot(app, phaseCrate(app, app.phases.view().phase), null);
 }
 
 /** A phase started: feature its linked crate (or none) unless a crate is featured by hand. True when it changed. */
@@ -30,14 +50,14 @@ export function featureForPhase(app: EncoreApp, phase: Phase): boolean {
 	if (now.by) return false;
 	const next = phaseCrate(app, phase);
 	if (next === now.crateId) return false;
-	app.rooms.setFeatured(app.activeRoomId, next, null, app.now());
+	setFeaturedSlot(app, next, null);
 	return true;
 }
 
 /** The featured crate was hidden or deleted: it stops being featured, and the phase's linked crate takes over. */
 export function unfeatureIf(app: EncoreApp, crateId: string): boolean {
 	if (app.rooms.featured(app.activeRoomId).crateId !== crateId) return false;
-	app.rooms.setFeatured(app.activeRoomId, null, null, app.now());
+	setFeaturedSlot(app, null, null);
 	featureForPhase(app, app.phases.view().phase);
 	return true;
 }

@@ -73,7 +73,8 @@
 				snapshots,
 				untrack(() => room.screens)
 			);
-		if (online && !invite) void fetchInvite();
+		// After a refusal the sheet says so and waits for Try again: a room change doesn't post again (#5021).
+		if (online && !invite && !failed) void fetchInvite();
 	});
 	$effect(() => {
 		if (open) return;

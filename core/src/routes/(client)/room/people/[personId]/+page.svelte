@@ -20,6 +20,8 @@
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { hostRowOf, locksOf } from '$lib/client/room/hub';
+	import { liveHost } from '$lib/client/room/host-now.svelte';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { tonightOf } from '$lib/client/room/people';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
@@ -47,8 +49,10 @@
 		return () => clearInterval(tick);
 	});
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
-	const who = $derived(hostStateOf(host, meId, () => hostName));
-	const hostRow = $derived(hostRowOf(who, locksOf(host).length));
+	// The row reads the host as it stands now: a quiet host's locks lift at `opensAt` (#5018).
+	const hostLive = liveHost();
+	const who = $derived(hostStateOf(hostLive.current, meId, () => hostName));
+	const hostRow = $derived(hostRowOf(who, locksOf(hostLive.current).length));
 	// Host controls open `/room/host`; Take host and "{Name} is the host" open C-22 over the page, as on the hub.
 	function onHostRow(e: MouseEvent): void {
 		if (hostRow.mine) return;
@@ -63,7 +67,7 @@
 	let cameFrom: string | null = null;
 	afterNavigate(({ from }) => (cameFrom = from?.url.pathname ?? null));
 	function leave(): void {
-		if (cameFrom === PEOPLE) history.back();
+		if (cameFrom === PEOPLE && hasAppEntryBefore()) history.back();
 		else void goto(resolve(PEOPLE), { replaceState: true });
 	}
 	function gone(): void {

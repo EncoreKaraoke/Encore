@@ -23,6 +23,7 @@
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -43,7 +44,7 @@
 		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
 	});
 	function back(): void {
-		if (fromYou) history.back();
+		if (fromYou && hasAppEntryBefore()) history.back();
 		else void goto(resolve(YOU), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());

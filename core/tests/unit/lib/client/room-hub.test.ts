@@ -1,7 +1,8 @@
 // C-01 §4: the host card's three variants and the area rows' values, as hub.ts reads them off the party.
 import { describe, expect, test } from 'bun:test';
 import type { HostState, RoomView } from '$lib/contract';
-import { areaValues, hostCardOf, hostRowOf, locksOf } from '$lib/client/room/hub';
+import { areaValues, hostCardOf, hostNow, hostRowOf, locksOf } from '$lib/client/room/hub';
+import { hostStateOf } from '$lib/client/drawer/controls';
 import { SEP } from '$lib/copy/sep';
 
 describe('hostRowOf (the Host row, hub and split view)', () => {
@@ -78,9 +79,42 @@ describe('hostCardOf', () => {
 		});
 	});
 
+	test('past opensAt, Ask asks about being the host, not a lock that has lifted (#5018)', () => {
+		const away = { since: '2026-12-04T21:30:00Z', opensAt: new Date(NOW).toISOString() };
+		expect(hostCardOf(host({ away, locks: ['skip'] }), 'me', nameOf, NOW)).toMatchObject({ ask: 'host' });
+		expect(hostCardOf(host({ away, locks: ['skip'] }), 'me', nameOf, NOW - 1)).toMatchObject({ ask: 'skip' });
+	});
+
 	test('locksOf: all nine under Lock everything', () => {
 		expect(locksOf(host({ all: true }))).toHaveLength(9);
 		expect(locksOf(null)).toEqual([]);
+	});
+});
+
+describe('hostNow (#5018: the Host row and card read the host as it stands now)', () => {
+	const away = { since: '2026-12-04T21:30:00Z', opensAt: new Date(NOW).toISOString() };
+
+	test('before opensAt the quiet host is as the room has them', () => {
+		const h = host({ away, locks: ['skip'], all: true });
+		expect(hostNow(h, NOW - 1)).toBe(h);
+		expect(hostNow(null, NOW)).toBeNull();
+		expect(hostNow(host(), NOW)).toEqual(host());
+	});
+
+	test('from opensAt they keep host with nothing locked and no quiet phone', () => {
+		const h = hostNow(host({ away, locks: ['skip', 'line'], all: true }), NOW);
+		expect(h).toMatchObject({ by: { singerId: 'alex' }, locks: [], all: false, away: undefined });
+		expect(locksOf(h)).toEqual([]);
+	});
+
+	test("someone else's Host row after the lift: nothing locked, no quiet suffix", () => {
+		const h = hostNow(host({ away, all: true }), NOW);
+		const row = hostRowOf(
+			hostStateOf(h, 'me', () => 'Alex'),
+			locksOf(h).length
+		);
+		expect(row.helper).not.toContain('quiet');
+		expect(row.helper).toBe(hostRowOf({ kind: 'other', name: 'Alex', quiet: false }, 0).helper);
 	});
 });
 

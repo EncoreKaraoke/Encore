@@ -4,6 +4,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { MeNights } from '$lib/contract/nights';
@@ -72,7 +73,7 @@
 		void tick().then(() => document.querySelector<HTMLElement>(`[data-night="${CSS.escape(id)}"]`)?.focus());
 	});
 	function back(): void {
-		if (fromYou) history.back();
+		if (fromYou && hasAppEntryBefore()) history.back();
 		else void goto(resolve(YOU), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());

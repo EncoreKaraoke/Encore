@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { page } from '$app/state';
 	import type { RoomControl } from '$lib/contract';
 	import { t } from '$lib/copy';
@@ -82,7 +83,8 @@
 		heading?.focus({ preventScroll: true });
 	});
 	function goBack(): void {
-		if (cameFrom === back) history.back();
+		// Only when that entry is the app's own: a cold load's Back never leaves Encore (AR-42, #5022).
+		if (cameFrom === back && hasAppEntryBefore()) history.back();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `back` is a Room settings route or /you, given by the page.
 		else void goto(back);
 	}

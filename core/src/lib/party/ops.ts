@@ -19,8 +19,10 @@ export interface OpSink {
 	fail(message: string): void;
 	/** It waits on this phone until the socket is back. */
 	saved(message: string, o?: ToastLine): void;
-	/** It landed and its Undo is an op of the phone's own (an Add's is removing that turn): the toast with Undo. */
-	inverse?(message: string, run: () => void, o?: ToastLine): void;
+	/** It landed and its Undo is an op of the phone's own (an Add's is removing that turn): the toast with Undo.
+	 *  `queues`: offline, the queue holds that op (AR-23), so the Undo works with the socket down; else it waits
+	 *  (S-05 §6, #5019). */
+	inverse?(message: string, run: () => void, o?: ToastLine, queues?: boolean): void;
 	/** C-24: a room control was locked under the op (a race). True when it opened the locked sheet instead of a toast. */
 	locked?(op: RoomOp): boolean;
 	/** D-49: the song is banned. The popup says so instead of any toast (G-06 §12); `songId` is the song it tried. */
@@ -326,7 +328,8 @@ export class OpQueue {
 							// A late inverse would act on another song: it does nothing (H-05 §7).
 							if (!inverseWhile || inverseWhile()) void this.run(inverse);
 						},
-						line
+						line,
+						this.#ownQueueable(inverse)
 					);
 				else this.#sink.saved(message, line);
 			};

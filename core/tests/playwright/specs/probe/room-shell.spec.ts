@@ -74,6 +74,22 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/you$/);
 	});
 
+	test('#5022: after a cold load, Back from the parent and the browser’s Back, Back again stays in the app', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Bo');
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.goto('/room/sound');
+		await expect(back(page)).toBeVisible();
+		await back(page).click();
+		await expect(page).toHaveURL(/\/room$/);
+		// Back on the cold entry again: the page before it is the parent, but the entry before it isn't the app's.
+		await page.goBack();
+		await expect(page).toHaveURL(/\/room\/sound$/);
+		await back(page).click();
+		await expect(page).toHaveURL(/\/room$/);
+	});
+
 	test('C-04 §3.1: the page title takes focus on arrival, going in and coming Back (after SvelteKit’s focus reset)', async ({
 		world
 	}) => {

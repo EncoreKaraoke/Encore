@@ -108,6 +108,31 @@ test.describe('previewed', () => {
 		await expect(locked).toBeHidden();
 	});
 
+	test('#5021: a refetch at expiry that fails shows Try again and posts nothing more until it is tapped', async ({
+		browser,
+		world
+	}) => {
+		await openScreen(browser, world, true);
+		const sam = await world.openPhone('Sam');
+		let posts = 0;
+		// The first code expires in a second; every fetch after it fails.
+		await sam.route('**/api/room/screens/invite', async (route) => {
+			if (++posts > 1) return route.fulfill({ status: 500, json: { ok: false, code: 'internal', retryable: true } });
+			const res = await route.fetch();
+			const body = (await res.json()) as { ok: true; data: { expiresAt: string } };
+			body.data.expiresAt = new Date(Date.now() + 1_000).toISOString();
+			await route.fulfill({ response: res, json: body });
+		});
+		await openScreens(sam);
+		await openAdd(sam);
+		const retry = sam.locator(SHEET).getByRole('button', { name: en.state.tryAgain });
+		await expect(retry).toBeVisible({ timeout: 10_000 });
+		await sam.waitForTimeout(1_500);
+		expect(posts).toBe(2);
+		await retry.click();
+		await expect.poll(() => posts).toBe(3);
+	});
+
 	// AT-04's frames: the prototype's `#addscreen` at p390, p320 t130 and w1280.
 	test('frames: C-09 over C-08', async ({ browser, world }) => {
 		const dir = process.env.ADD_SHOTS;
