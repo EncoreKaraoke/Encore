@@ -242,12 +242,18 @@ export function createLineUndo(signer: Signer, now: () => number) {
 
 			const back = data.kind === 'remove' ? removed.get(data.turnId)!.entry : null;
 			removed.delete(data.turnId);
+			const swappedTo = data.kind === 'swap' ? deps.state.entries.find((e) => e.id === data.turnId)!.mediaId : null;
 			if (back) deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null });
 			const { entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
 			deps.seenOp?.(opId);
-			// The remove gave up the song's claim on the worker (hub.ts `onEntryRemoved`); the turn takes it back.
-			if (back) deps.onEntryAdded?.(back.mediaId, entries);
-			if (data.kind === 'swap') deps.onEntryAdded?.(data.prevSongId!, entries);
+			// The remove or swap cancelled the song's job when no other turn named it (hub.ts `onEntryRemoved`), so the turn
+			// back files it again as an add does (#4706). A refusal (no worker) leaves the turn waiting, not the Undo undone.
+			const songBack = back ? back.mediaId : data.kind === 'swap' ? data.prevSongId! : null;
+			if (swappedTo) deps.onEntryRemoved?.(swappedTo, entries);
+			if (songBack) {
+				deps.prepareAdd?.(songBack, back?.singerId ?? actor);
+				deps.onEntryAdded?.(songBack, entries);
+			}
 			deps.publish(QUEUE_CHANGED);
 			return { ok: true };
 		}

@@ -56,6 +56,8 @@ function room() {
 	};
 	const published: unknown[] = [];
 	const added: string[] = [];
+	/** The worker hooks in call order: `prepare <song> <singer>` and `release <song>`. */
+	const hooks: string[] = [];
 	const mediaById = new Map([
 		['m1', media('m1')],
 		['m2', media('m2')]
@@ -71,6 +73,11 @@ function room() {
 					? LOCKED
 					: { ok: true },
 		onEntryAdded: (id) => void added.push(id),
+		prepareAdd: (id, singerId) => {
+			hooks.push(`prepare ${id} ${singerId}`);
+			return null;
+		},
+		onEntryRemoved: (id) => void hooks.push(`release ${id}`),
 		bannedShame: (id) => (gate.banned.has(id) ? 'custom' : null),
 		inRoom: (id) => !gate.left.has(id),
 		getSettings: () =>
@@ -91,13 +98,29 @@ function room() {
 		expect(runLineCmd(`op-${++op}`, o, as(who), { now })).toEqual({ ok: true });
 		return undo.tokenFor(o.op, o.turnId, was, who)!;
 	};
-	const back = (who: string, t: UndoToken) => undo.undo(t, `undo-${++op}`, as(who));
+	const undoWith = (t: UndoToken, deps: HubDeps) => undo.undo(t, `undo-${++op}`, deps);
+	const back = (who: string, t: UndoToken) => undoWith(t, as(who));
 	const line = () =>
 		state.entries
 			.filter(isWaiting)
 			.sort((a, b) => a.rotationSeq - b.rotationSeq)
 			.map((e) => e.id);
-	return { state, gate, mediaById, published, added, as, act, back, line, clock, run: runLineCmd, now: () => now };
+	return {
+		state,
+		gate,
+		mediaById,
+		published,
+		added,
+		hooks,
+		as,
+		act,
+		back,
+		undoWith,
+		line,
+		clock,
+		run: runLineCmd,
+		now: () => now
+	};
 }
 
 describe('the inverse lands against the line as it is now (QA-15)', () => {
@@ -250,6 +273,33 @@ describe('a removed turn back is a turn again (#2418 review)', () => {
 		r.state.closeStage();
 		expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
 		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
+	});
+});
+
+describe('the turn back files its song again, as an add does (#4706)', () => {
+	test("remove: the song is made again for the turn's singer, with nothing released", () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		r.hooks.length = 0;
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.hooks).toEqual(['prepare m2 ana']);
+	});
+
+	test('swap: the song swapped to is released, and the song back is made again', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.swap', turnId: 'theo', songId: 'm2' });
+		r.hooks.length = 0;
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.hooks).toEqual(['release m2', 'prepare m1 theo']);
+		expect(r.added).toContain('m1');
+	});
+
+	test('a refused prepare (no worker) still puts the turn back, waiting', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		const refusing = { ...r.as('theo'), prepareAdd: () => 'worker_offline' };
+		expect(r.undoWith(t, refusing)).toEqual({ ok: true });
+		expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
 	});
 });
 

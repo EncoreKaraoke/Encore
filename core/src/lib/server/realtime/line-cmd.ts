@@ -98,7 +98,8 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 				return { ok: true, op: { op: 'line.move-mine', id: op.turnId, toSeq: 0 } };
 			if (turn.status === 'picking') return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
 			const mine = mineIds(deps.state.entries, actor);
-			if (op.toMineIndex >= mine.length) return { ok: false, code: 'bad_request' };
+			if (!Number.isInteger(op.toMineIndex) || op.toMineIndex < 0 || op.toMineIndex >= mine.length)
+				return { ok: false, code: 'bad_request' };
 			// Already there: acked with nothing to apply, no token and no deltas (D-38 edge cases).
 			if (mine.indexOf(op.turnId) === op.toMineIndex) return { ok: true, op: null };
 			return { ok: true, op: { op: 'line.move-mine', id: op.turnId, toSeq: op.toMineIndex } };
