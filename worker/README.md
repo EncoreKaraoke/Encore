@@ -1,8 +1,8 @@
 # worker
 
 Encore's processing worker. It dials the core over a websocket, takes jobs (`fetch`, `stems`,
-`stems-upgrade`, `align`), and publishes what they produce into the shared media directory: the audio, the
-separated stems, and timed lyrics.
+`stems-upgrade`, `align`), and publishes what they produce into the shared media directory, or into core's
+bucket when core keeps media in one (`MEDIA_STORE=object`): the audio, the separated stems, and timed lyrics.
 
 `align` and `stems` run as [DBOS](https://docs.dbos.dev/) workflows; `fetch` does not, because one
 download is cheaper to retry than to checkpoint. DBOS is durable execution as a **library**, backed by a
@@ -268,13 +268,14 @@ modes, capabilities) are in `protocol/vocabulary.py` and mirror the core's TypeS
 | `job:complete` | worker → core | artifacts, facts (what actually ran), and the full decision trail. `selection` and `stages` are declared, never set |
 | `job:failed` | worker → core | the error and whether it is retryable: an infrastructure fault, a refused publish (retryable), or an unknown action (not) |
 | `job:claim` | worker → core | "do I still own these job ids?", after an accept, on reconnect, and before publishing an unconfirmed job |
-| `worker:welcome` | core → worker | the heartbeat interval, the ack timeout, the media store, the container for published stems. The worker reads the interval and the container |
+| `worker:welcome` | core → worker | the heartbeat interval, the ack timeout, the media store, the container for published stems. The worker reads the interval, the container, and a `mediaStore` of kind `object` as the bucket it publishes into (`MediaBucket`), so a worker with no shared volume still reaches core's media |
 | `job:assign` | core → worker | job id, processing id, media id, job type, source URI, params |
 | `job:cancel` | core → worker | the song left the queue (`core/src/lib/server/jobs/cancel.ts`) |
 | `job:revoked` | core → worker | the core reassigned this job: stop, and do not publish |
 | `job:claim-ack` | core → worker | the answer to a claim: `owned`, `revoked`, `unknown` |
 | `worker:recheck` | core → worker | the host tapped Check again on Ready for tonight: run the lyrics check now |
-| `ping` | core → worker | declared on both sides, not sent by core |
+| `worker:config` | core → worker | the admin changed this box's settings: concurrency, threads, device, aligner or ASR model, each optional (`Configure`) |
+| `worker:config-ack` | worker → core | the answer to a `worker:config`, by its `configId` (`ConfigAck`) |
 
 `job:revoked` and `job:claim` make the ownership guard implementable, and they are deliberately BOTH a push
 and a pull. `job:revoked` closes the window continuously, which a poll cannot. `job:claim` exists because a
@@ -291,7 +292,8 @@ it and keeps the connection (`transport/client.py`, `_on_frame`). Wire conventio
 
 ## Configuration
 
-`Config.from_env` (`host/config.py`) is the only reader of the environment. An unknown backend, ASR model
+`Config.from_env` (`host/config.py`) reads the environment. The one other reader is `artifacts/object.py`,
+which takes the `S3_*` keys below and nothing else. An unknown backend, ASR model
 or experiment name, a non-positive number (so `ENCORE_FLAC_LEVEL=0` too), or an uncalibrated
 `ENCORE_ALIGN_MODEL` (`__main__.align_model_for`) is refused at startup with a message naming the variable
 and the accepted values. A flag reads anything but `1`, `true`, `yes` or `on` as off.
@@ -299,14 +301,14 @@ and the accepted values. A flag reads anything but `1`, `true`, `yes` or `on` as
 **The boot profile.** On startup the worker picks its own performance settings from the device and the
 cores it may use (a cgroup's `cpu.max` included, so `docker --cpus` counts), prints one line per pick with
 the reason, and tells core in `hello` (`device`, `backend`, `threads`, `demucsJobs`, `concurrency`,
-`asrCompute`, `warmup`, `warmSeparator`, and `handSet`: the ones set by hand, so the speed page can mark each). Every pick below
+`vadThreads`, `asrCompute`, `asrThreads`, `asrBatch`, `warmup`, `warmSeparator`, `protocol`, and `handSet`: the ones set by hand, so the speed page can mark each). Every pick below
 marked "auto" is overridden by setting its variable. On a 32-core aarch64 CPU box with nothing set it
 prints:
 
 ```
-[worker] concurrency 2 (auto 2 (cpu, 32 cores, 124 GB RAM: one song separates while another aligns))
-[worker] threads 32 (auto 32 (cpu, 32 cores; the models take turns)); separators 16 (auto 16 (32 cores / 2 at once; 16 for a song alone)); demucs -j 2 (auto 2 (cpu, 16 separator cores: chunks in worker processes, a model each); 4 for a song alone)
-[worker] asr compute float32 (auto (cpu))
+[worker] concurrency 2 (auto 2 (cpu, 32 cores, 124 GiB RAM: one song separates while another aligns))
+[worker] threads 32 (auto 32 (cpu, 32 cores; the models take turns)); voice detection 16 (auto 16 (half the 32 cores, at most 16)); separators 16 (auto 16 (32 cores / 2 at once; 16 for a song alone)); demucs -j 2 (auto 2 (cpu, 16 separator cores: chunks in worker processes, a model each); 4 for a song alone)
+[worker] asr compute float32 (auto (cpu)); threads 4 (auto 4 (32 cores, at most 4)); batch 8 (auto 8 (cpu))
 [worker] warm-up on (auto on (ENCORE_WARMUP=0 turns it off))
 [worker] warm separator on (auto on (ENCORE_WARM_SEPARATOR=0 turns it off))
 ```
@@ -322,7 +324,7 @@ the model and its `-j` pool workers loaded for the songs after it (`adapters/dem
 4 GB of RAM or 5 GB of disk where the models are cached is free, since loading early would only crowd the
 first song or fill the disk (`hardware.resolve_warmup`).
 
-Concurrency is auto 2 on a CPU box with at least 16 cores and 24 GB of RAM (a cgroup's memory limit
+Concurrency is auto 2 on a CPU box with at least 16 cores and 24 GiB of RAM (a cgroup's memory limit
 counting), else 1, and always 1 on a GPU or MPS device, where the separators take turns on the card. At 2,
 one song's separation runs while another song aligns. The models in this process (whisper, the aligner,
 pyannote, the zoo) take turns behind one process-wide lock (`host/mlrt.py`) and keep every core. Each
@@ -339,10 +341,12 @@ worker peaked at 8.7 GB at 2 against 7.5 GB at 1.
 | `ENCORE_WORKER_TOKEN_FILE` | unset | the file core writes its token to when it has no `ENCORE_WORKER_TOKEN` (compose and `dev.sh` set it). Read at every dial, so a worker that starts first picks it up once core writes it |
 | `ENCORE_WORKER_ID` | the id saved in `<ENCORE_DBOS_DB>.worker-id`: `worker-` plus 6 random hex digits, e.g. `worker-3fa2c1`, made at the first start | this worker's id. Core treats a repeated id as the same worker reconnecting, so two live workers must never share one. Unset, the worker keeps its saved id for as long as its state lives, whatever its MAC or hostname do; a state file from before the id was saved keeps the id it had. Set, it wins and nothing is saved |
 | `ENCORE_WORKER_VERSION` | the build's | the version sent in `hello`. Unset, it's the build's, as core's is: `ENCORE_VERSION` (the image's build arg, which `dev.sh compose` sets), else `git describe` of the checkout, else `dev` |
-| `ENCORE_WORKER_CONCURRENCY` | auto: 2 on a CPU box with 16 cores and 24 GB, else `1` | jobs at once (above). Above 1, each separator child's threads are the cores divided by the jobs running when it starts |
+| `ENCORE_WORKER_CONCURRENCY` | auto: 2 on a CPU box with 16 cores and 24 GiB, else `1` | jobs at once (above). Above 1, each separator child's threads are the cores divided by the jobs running when it starts |
 | `ENCORE_THREADS` | auto: on CPU all cores (each separator child `cores ÷ jobs running`), else torch's own | torch's intra-op threads, and `OMP_NUM_THREADS`/`MKL_NUM_THREADS` for the demucs and roformer children; set, it is used for both, and for voice detection too |
 | `ENCORE_VAD_THREADS` | `ENCORE_THREADS` when that is set, else auto: on CPU measured at boot by the warm-up (a quarter, half or all of the cores, whichever runs the VAD fastest), or half the cores at most 16 with the warm-up off; else torch's own | torch threads for the pyannote models alone: whisperx's voice detection, which runs inside every transcription, and the diarizer. On a 32-core box their pass is 5–12× slower at 32 threads than at 16 (proposal 40, `docs/arch/05-worker.md` §9.2) |
-| `ENCORE_MEDIA_DIR` | `/media` | the shared media volume (core's `job:assign` names none) |
+| `ENCORE_MEDIA_DIR` | `/media` | the shared media volume (core's `job:assign` names none). When core's `welcome` names a bucket (`MEDIA_STORE=object`), the worker publishes into that bucket too, where core looks; this directory still holds the job's scratch |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | unset | the bucket's key pair, the same names core reads, so one `.env` serves both. Read only by `artifacts/object.py`, and only in bucket mode; with neither set, boto3's own chain (`AWS_*` env, a profile, an instance role) answers. Never printed |
+| `S3_SESSION_TOKEN` | unset | the session token for temporary keys (STS, SSO, an assumed role), sent only with the key pair above |
 | `ENCORE_DBOS_DB` | `encore-worker.sqlite` | DBOS's durable state, per box. A relative path is relative to the working directory, and the worker id is saved beside it, so starting from another directory gives a new state file and a new id |
 | `ENCORE_SEPARATOR_BACKEND` | auto | `torch` or `mlx` |
 | `PYTORCH_ENABLE_MPS_FALLBACK` | `1` on Apple Silicon | torch's own setting: an op mps lacks runs on the CPU instead of failing the job. The worker sets it at boot unless you set it; `0` turns it off |
@@ -391,7 +395,7 @@ uv sync --extra cu128 --extra ml --extra text --extra romanize --extra nonlatin 
 ```
 
 The extras (`pyproject.toml`): `cpu` / `cu128` pick the torch wheel index, `ml` is the model stack, `mlx`
-the Apple-silicon separators, `audiosep` the separator zoo, `ffmpeg` a bundled ffmpeg, `text` text
+the Apple-silicon separators, `audiosep` the separator zoo, `ffmpeg` a bundled ffmpeg, `object` the bucket client, `text` text
 extraction and language identification, and `romanize` + `nonlatin` the non-Latin lane. `dev.sh` and
 `docker/worker.Dockerfile` both install `romanize` and `nonlatin`. Without them `build_romanizer` answers
 None, so no CJK line gains its second script, and the per-language stage-2 table cannot route zh or ko to
@@ -400,7 +404,9 @@ which is the configuration the hermetic tests assert the absent behaviour on. MM
 04-alignment.md §14.2. `translate` is `sentencepiece` alone, for the English line under a CJK lyric (proposal 49,
 04-alignment.md §11.4); `dev.sh` and the image install it too. Without it `build_translator` answers None and no
 line gains a `translation`. Its opus-mt models are fetched on first use and converted into the user cache, about
-80 MB per language.
+80 MB per language. `object` is boto3, for a core that keeps media in a bucket (`MEDIA_STORE=object`);
+`artifacts/object.py` imports it only when core's welcome names one, and the image installs it. A worker
+without it facing such a core fails the publish: "installed without the `object` extra".
 
 `cpu` and `cu128` are declared mutually exclusive in `[tool.uv]`, which lets one lockfile hold both
 resolutions. The pins are identical between them; only the wheel index differs, so switching backends

@@ -39,7 +39,7 @@
 			const check = restoreCheck(res?.status ?? null, body, waiting.singerId);
 			if (check !== 'not-yet') forgetRemoved(sessionStorage);
 			if (check === 'restored') {
-				// shortcut: `/` is the old home until switch group 1 (#2000), so its toaster says it.
+				// Raised before the replace: sonner holds it until `/`'s (client) Toaster mounts and shows it there.
 				toast(t.toast.restored);
 				return void goto(resolve('/'), { replaceState: true });
 			}

@@ -733,7 +733,6 @@ ladders. One room and one core are the intended default.
 
 Keep these intact:
 
-- Thumbnail proxy: HTTPS-only + host allowlist on every redirect hop (SSRF boundary), and a 2 MB body cap.
 - `/media`: per-root path-containment checks through `safeMediaPath`.
 - Session tokens: stored as SHA-256 under a unique index; singer identity comes from the cookie, not client
   claims.
@@ -770,7 +769,7 @@ Known and accepted, not an oversight:
   to count each person once (`performance_cheers`, read by nothing else; [SERVER.md](SERVER.md#your-night)). It is served
   only to the singer it is about, through `/api/me/nights`, which reads the singer from the cookie and the
   kept person from the device cookie, never an id from the URL; another singer's night is 404. No frame
-  carries it to another phone or the TV, and `plays` and `/stats` do not read it. Recording is on by default
+  carries it to another phone or the TV, and `plays` does not read it. Recording is on by default
   for home parties; a singer can opt out or delete it all, a guest's rows go after 90 days, and Delete me
   takes a kept person's (`docs/SERVER.md#your-night`).
 - **Personal data has one owner and one way out.** The only per-person data is a kept person's name, colour

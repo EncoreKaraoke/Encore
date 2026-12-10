@@ -5,12 +5,20 @@
 > `core/src/`). Worker paths are given in full. Line numbers (`:NN`) may have drifted; the named symbol is
 > the authority.
 
+> [!IMPORTANT]
+> **A point-in-time audit (2026-09-12), not a description of today's API.** Its file counts, consumers, negative
+> findings and route rows describe the tree as it was then; many routes it names are gone (`delete-media`,
+> `lyrics-reselect`, `room-preview`, `settings/room`, `stats`, `thumb`, `PUT /api/settings`), and
+> `src/routes/api` now holds 135 files. The rows' requirements still stand where a **Status** note does not
+> say otherwise. For the live surface, read [SERVER.md](../SERVER.md); the findings that have since changed are
+> marked **Now** below.
+
 **IDs:** `XR-API-nn`
 ---
 
 ## What this section covers
 
-Sixteen source files under `src/routes/api` are the app's only non-websocket seam, and they
+Sixteen source files under `src/routes/api` (at the audit; see the banner) are the app's only non-websocket seam, and they
 had **no requirement coverage at all** before this section. The websocket is where the party happens
 and is where the design attention has gone; HTTP is where a guest joins, searches, pays for compute,
 changes deployment policy and hard-deletes a song from the library — and where anything on the LAN that
@@ -49,12 +57,15 @@ Recorded because each was expected to go the other way, and two of the three are
   every `package.json`. Every body check in the tree is a hand-written `typeof body.x === 'string'`, so
   `XR-API-05` is a requirement to adopt something, not to use something already present.
 - **No rate limiter exists.** The only HTTP 429 in the app is the per-singer process cap
-  (`process/+server.ts`). Nothing bounds request rate on any endpoint, authenticated or not.
+  (`process/+server.ts`). Nothing bounds request rate on any endpoint, authenticated or not. **Now:** writes
+  share a per-singer bucket with a host cap (`server/http/with-caller.ts`, `429 rate_limited`, #4000), and search
+  has its own cap (`server/songs/http.ts`).
 - **No request body size limit is declared in a tracked file.** `git ls-files` matches no
   `svelte.config.*` at all, and the Bun.serve entry (`server.ts`) sets no
   `maxRequestBodySize` — the string appears nowhere in tracked source. The adapter is
   `svelte-adapter-bun` (`package.json`); `build/` is generated and untracked, so
-  it is not evidence about configuration.
+  it is not evidence about configuration. **Now:** `server.ts` sets `maxRequestBodySize` to `MAX_BODY_BYTES`, 1 MiB
+  (`server/http/limits.ts`, #3925).
 - **No test asserts the error envelope across an endpoint's failure arms.** The route tests under
   `tests/unit/routes/api/` cover each endpoint's _computation_ and assert a status code only on the arm they
   exercise (`tests/unit/routes/api/process/not-processable-arm.test.ts` 409,
@@ -82,6 +93,8 @@ Recorded because each was expected to go the other way, and two of the three are
 > `hooks.server.ts` and adding one to normalise error bodies buys a layer that every future reader must
 > learn, for three call sites. Convert `audit`'s two `error()` throws to `json({ error }, { status })`,
 > give `me`'s 401 an `error` key beside its `singer: null`, and leave `/api/thumb` exempt in writing.
+>
+> **Now:** `src/hooks.server.ts` exists (request hardening, #1140), and `/api/thumb` is gone (#3838).
 
 ---
 
@@ -229,6 +242,9 @@ Recorded because each was expected to go the other way, and two of the three are
 | **Acceptance** | **Given** each endpoint reachable with no session cookie, **when** it is called and the media table is compared before and after, **then** either no row changed, or the endpoint's header and every document describing it say that it writes; **and** a file describing a writing endpoint as read-only falsifies it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Check**      | A doc-accuracy source scan: read each ungated handler's header comment and the headers that describe it as text, and fail when a file calls a writing endpoint read-only. **It does not exist.** A behavioural alternative — snapshot the media table, call the endpoint with no cookie, compare — is equally absent.                                                                                                                                                                                                                                                                                                                            |
 | **Priority**   | **Should ship.** The write is benign and deliberate; the false description is the defect, and it is load-bearing because it is the premise of leaving the endpoint open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+> **Now:** `GET /api/search` answers `401 not_joined` without a session (#3934), and so does
+> `GET /api/songs/search`, whose `part=online` writes `media` rows and says so ([SERVER.md](../SERVER.md)).
 
 ---
 
