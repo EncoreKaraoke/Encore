@@ -48,6 +48,18 @@ def shifted(spans: list[tuple[float, float]], by: float) -> list[tuple[float, fl
     return [(s + by, e + by) for s, e in spans]
 
 
+def test_an_exact_offset_scores_a_perfect_correlation_with_a_final_line() -> None:
+    """#4624: the chosen lag was scored on `np.roll`, which wrapped the sheet's last lines onto the intro."""
+    expected = np.zeros(3000)
+    for start in range(300, 3000, 400):
+        expected[start : start + 250] = 1.0
+    actual = np.zeros(3000)
+    actual[200:] = expected[:-200]
+    fit = activity.fit_shift(actual, expected)
+    assert fit.seconds == pytest.approx(200 * activity.HOP_SEC)
+    assert fit.correlation > 0.99  # main: 0.90
+
+
 # ── the envelope ─────────────────────────────────────────────────────────────────────────────────
 
 

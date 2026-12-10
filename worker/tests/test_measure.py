@@ -14,6 +14,7 @@ from encore_worker.domain.lyrics.place import (
     MIN_SHIFT_SEC,
     apply_shift,
     estimate_shift,
+    estimate_shift_from_starts,
     residual_against,
 )
 from encore_worker.domain.lyrics.report import Engine
@@ -266,6 +267,17 @@ def test_a_shift_within_noise_is_not_applied() -> None:
     assert "within noise" in shift.why
 
 
+def test_one_stray_last_line_does_not_warp_the_sheet_and_jitter_stays_noise() -> None:
+    """#4619: the span's ratio let one stray end line set the scale, and the noise gate needed scale == 1.0
+    exactly, so endpoint jitter applied a 0.1 s shift."""
+    starts = [float(10 * i) for i in range(11)]
+    stray = estimate_shift_from_starts(starts, [*starts[:-1], 108.0])
+    moved = [stray.offset_sec + stray.scale * t for t in starts[:-1]] if stray.applied else starts[:-1]
+    assert max(abs(m - t) for m, t in zip(moved, starts[:-1], strict=True)) < MIN_SHIFT_SEC  # main: 4.0
+    jitter = estimate_shift_from_starts([0.0, 10.0, 20.0], [0.1, 10.1, 20.05])
+    assert not jitter.applied, jitter.why  # main: applied
+
+
 def test_an_implausible_scale_falls_back_to_offset_only() -> None:
     """Two masters differ by a few percent at most. A larger factor means the pairing is wrong, and an
     offset alone is still usually right."""
@@ -317,6 +329,16 @@ def test_residual_is_none_when_unanswerable() -> None:
     """ "Cannot tell" must not read as "misplaced", or every ASR text would spend a retry."""
     assert residual_against({"lines": []}, seg((0.0, 1.0), (1.0, 2.0), (2.0, 3.0))) is None
     assert residual_against(doc([("a", 0.0, 1.0)]), seg((0.0, 1.0))) is None
+
+
+def test_an_untimed_line_does_not_shift_the_residuals_pairing() -> None:
+    """#4620: an untimed aligned line dropped out of one list only, so every later line was compared with
+    its neighbour and a right sheet read one line gap off."""
+    own = seg(*((4.0 * i, 4.0 * i + 3) for i in range(5)))
+    lines = [
+        {"words": [] if i == 1 else [{"word": "x", "start": 4.0 * i, "end": 4.0 * i + 1}]} for i in range(5)
+    ]
+    assert residual_against({"lines": lines}, own) == 0.0  # main: 4.0
 
 
 def test_residual_ignores_a_copied_through_line_start() -> None:

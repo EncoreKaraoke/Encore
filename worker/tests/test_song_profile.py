@@ -166,6 +166,16 @@ def test_percentiles_trim_a_single_outlier_note(tmp_path: Path) -> None:
     assert high > p95 + 6, f"the outlier must raise the extreme well above the 95th pct: {summary}"
 
 
+@pytest.mark.parametrize("hz", [82.4, 98.0, 110.0])
+def test_a_low_sung_note_is_voiced_at_44k(hz: float) -> None:
+    """#4622: at 44.1 kHz the fixed lower lag sat on the zero-lag peak's slope, so E2-A2 read unvoiced."""
+    rate = 44100
+    track = vocal_range.extract_pitch_track(0.5 * np.sin(2 * np.pi * hz * np.arange(rate) / rate), rate)
+    voiced = [f for f in track if f.voiced]
+    assert len(voiced) > 0.9 * len(track)  # main: none at 82.4 and 98 Hz
+    assert abs(float(np.median([f.midi for f in voiced])) - vocal_range.hz_to_midi(hz)) < 0.5
+
+
 def test_a_silent_stem_reports_no_range(tmp_path: Path) -> None:
     path = write_wav(tmp_path / "v.wav", np.zeros(RATE * 2, dtype=np.float64))
     summary = vocal_range.summarize_wav(path)
