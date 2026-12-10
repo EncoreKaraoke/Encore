@@ -98,8 +98,9 @@ export function createPlayback(signer: Signer, now: () => number) {
 			const head = playheadNow(deps, at);
 			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
 			if (refused) return { ok: false, code: refused };
-			// #4641: a resume that put the song back in its intro played nothing, so the room hears no "pressed play".
-			if (start || (op.op === 'play.resume' && inIntro(deps, stage))) return { ok: true };
+			// #4641, #4698: a resume or restart that left the song in its intro played nothing, so the room hears no notice.
+			const backInIntro = (op.op === 'play.resume' || op.op === 'play.restart') && inIntro(deps, stage);
+			if (start || backInIntro) return { ok: true };
 			const key = NOTICE[op.op];
 			const notice = key && stage ? { key, turnId: stage } : undefined;
 			if (op.op !== 'play.skip' || !turn || isMine(turn, actor)) return { ok: true, ...(notice ? { notice } : {}) };

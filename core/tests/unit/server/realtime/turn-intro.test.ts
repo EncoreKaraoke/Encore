@@ -247,19 +247,29 @@ test("#4641: someone else's Pause or Restart in the intro keeps the singer's Sta
 		expect(r.playback.run({ op: 'play.resume' }, r.as('jo'))).toEqual({ ok: true });
 		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_017_000, startedAt: null });
 		expect(r.snap().now?.state).toBe('intro');
-		// Jo's Restart in the intro: still the intro, its countdown again from now.
+		// Jo's Restart in the intro: still the intro, its countdown again from now. It played nothing either, so it
+		// says nothing (#4698).
 		r.tick(1_000);
-		handlePlayerCommand({ cmd: 'restart', entryId: 'theo' }, r.as('jo'));
+		expect(r.playback.run({ op: 'play.restart' }, r.as('jo'))).toEqual({ ok: true });
 		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_018_000, positionSec: 0 });
 		// A Restart after a pause in the intro, too.
 		r.playback.run({ op: 'play.pause' }, r.as('jo'));
-		handlePlayerCommand({ cmd: 'restart', entryId: 'theo' }, r.as('jo'));
+		expect(r.playback.run({ op: 'play.restart' }, r.as('jo'))).toEqual({ ok: true });
 		expect(r.snap().now).toMatchObject({ state: 'intro', startedAt: null });
 		// The earlier countdowns start nothing; the last one does.
 		r.tick(4_999);
 		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
 		r.tick(1);
 		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_018_000 });
+
+		// A seek in a paused intro holds through another guest's Resume: back in the intro, at the seek.
+		const sought = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, sought.as('bo'));
+		sought.playback.run({ op: 'play.pause' }, sought.as('jo'));
+		sought.playback.run({ op: 'play.seek', turnId: 'theo', toSec: 30 }, sought.as('jo'));
+		expect(sought.playback.run({ op: 'play.resume' }, sought.as('jo'))).toEqual({ ok: true });
+		expect(sought.state.playback).toMatchObject({ isPlaying: false, positionSec: 30, startedAt: null });
+		expect(sought.snap().now?.state).toBe('intro');
 
 		// Another guest's Resume in a running intro starts nothing either: the countdown runs on. The host's starts it now.
 		const run = room({ start: ['theo'], host: 'bo' });

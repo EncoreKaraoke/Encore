@@ -375,9 +375,10 @@ function takePausedIntro(deps: HubDeps): QueueEntry | null {
 	return state.entries.find((e) => e.id === id) ?? null;
 }
 
-/** The song on stage back at 0 in its intro, so its singer still starts it (#4641). */
-function reIntro(deps: HubDeps, entry: QueueEntry): void {
-	deps.state.setPlayback({ positionSec: 0, isPlaying: true, pausedBy: null, startedAt: null });
+/** The song on stage back in its intro, at `positionSec` (a Restart's 0, a Resume's seek kept), so its singer still
+ *  starts it (#4641). */
+function reIntro(deps: HubDeps, entry: QueueEntry, positionSec = 0): void {
+	deps.state.setPlayback({ positionSec, isPlaying: true, pausedBy: null, startedAt: null });
 	beginIntro(deps, entry);
 }
 
@@ -628,7 +629,7 @@ export function handlePlayerCommand(
 			// to it (#4419).
 			// Another guest's Resume after a pause in the intro goes back to it; the singer's, the host's and the admin
 			// channel's are a Start (#4641).
-			else if (intro && guest) reIntro(deps, intro);
+			else if (intro && guest) reIntro(deps, intro, state.playback.positionSec);
 			else if (!state.playback.isPlaying) state.setPlayback(playing(deps));
 			break;
 		}
