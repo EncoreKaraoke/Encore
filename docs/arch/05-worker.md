@@ -228,6 +228,12 @@ The one real decision is the **silence probe**. A separator that emits a digital
 "succeeded" by every other measure — the files exist, the exit code was zero — and the room hears nothing.
 Refusing is the only way that failure becomes visible.
 
+An audible instrumental is then checked for what a peak hides (`domain/audio/dropout.py`): a NaN or infinite
+sample in either stem, a silent vocals stem, or both stems silent for 1 s or more where the decoded input is
+louder than -60 dBFS. The stems sum to the mix, so that span is a dropped chunk, not a quiet passage. Any of
+them raises `SeparationRefused`, not retryable for the reason below, naming the `-j` as the silence refusal
+does.
+
 Its two refusals are **separate exceptions with opposite retry answers**, because "this is silent" and
 "nobody knows whether this is silent" are different diagnoses leading to different fixes — the first is a
 separation problem, the second a broken ffmpeg or an unreadable output file. Silence is **not** retryable: the
@@ -418,19 +424,15 @@ between them scaling every published duration wrong with no other field moving.
 
 **Reading the raw stem.** Whether stdlib `wave` can open a file is **probed, never inferred from the
 extension**: bs-roformer writes float32 WAV (`WAVE_FORMAT_IEEE_FLOAT`, tag 3), which stdlib `wave` refuses
-outright with `unknown format: 3`, and before the probe every roformer stem failed both the reader and the
-frame-length check — so a roformer job published with **no songProfile at all** (key and vocal range silently
-null) and no guide-mix length check. `soundfile` handles everything else and is asked for float64 directly,
+outright with `unknown format: 3`, and before the probe every roformer stem failed the reader — so a roformer
+job published with **no songProfile at all** (key and vocal range silently null). `soundfile` handles everything else and is asked for float64 directly,
 so per-width integer normalisation is the library's problem rather than a table here; 8-bit WAV's unsigned
 centre-128 encoding is the one PCM width the stdlib path has to special-case.
 
-The frame-length probe exists for **one** caller: the guide mix must know whether its two source stems are
-the same length before folding them together, because ffmpeg's `join` **truncates to the shorter input and
-exits 0** — measured, a 3 s instrumental against a 1 s vocals stem yields a 1 s output — and since the mix is
-what the TV plays as master it owns `duration`, so a short one cuts the song off with nothing in any log. It
-also silently resamples a rate mismatch, hence the rate. It reads the header only, so it is cheap enough to
-run unconditionally, and answers `None` rather than raising: an unreadable header is a reason to skip the mix,
-not to fail a job whose instrumental is fine.
+The guide mix checks no lengths. ffmpeg's `join` **truncates to the shorter input and exits 0** — measured, a
+3 s instrumental against a 1 s vocals stem yields a 1 s output — and silently resamples a rate mismatch, so
+it relies on every engine writing its two stems at one length and rate, which each does: demucs,
+demucs-mlx and the zoo write both from one pass, and melband and bs-roformer derive one as the mix minus the other.
 
 ### 3.2 Song colours: what the TV's backdrop moves to
 

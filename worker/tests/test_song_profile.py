@@ -257,19 +257,6 @@ def test_the_16_bit_stereo_fast_path_is_the_general_downmix_bit_for_bit(tmp_path
     assert wav.pcm16_stereo_rate(str(path)) == RATE
 
 
-def test_a_header_read_needs_no_decode(tmp_path: Path) -> None:
-    path = write_wav(tmp_path / "a.wav", tone([440.0], seconds=1.0))
-    assert wav.wav_frame_length(path) == (RATE, RATE)
-
-
-def test_an_unreadable_header_is_none_rather_than_a_raise(tmp_path: Path) -> None:
-    """An unreadable header is a reason to skip the guide mix, not to fail a job whose instrumental is
-    fine."""
-    bad = tmp_path / "bad.wav"
-    bad.write_bytes(b"not a wav at all")
-    assert wav.wav_frame_length(str(bad)) is None
-
-
 # ── the total contract: build_song_profile CANNOT fail ────────────────────────────────────────────
 
 
@@ -348,20 +335,13 @@ def write_float_wav(path: Path, samples: np.ndarray, rate: int = RATE) -> str:
 def test_a_float_wav_is_readable(tmp_path: Path) -> None:
     """MEASURED gap: bs-roformer-infer writes float32 wav, and stdlib `wave` refuses it with
     `unknown format: 3`. Routing by EXTENSION sent it there anyway, so every roformer stem was unreadable —
-    which meant no songProfile (key and vocal range silently null) and no guide-mix length check.
+    which meant no songProfile (key and vocal range silently null).
     """
     path = write_float_wav(tmp_path / "f.wav", tone([440.0], seconds=1.0))
     samples, rate = wav.read_wav_mono(path)
     assert rate == RATE
     assert samples.ndim == 1 and samples.size == RATE
     assert float(np.max(np.abs(samples))) > 0.0
-
-
-def test_a_float_wav_header_is_readable(tmp_path: Path) -> None:
-    """The guide mix refuses to build when it cannot confirm both stems are the same length, so an unreadable
-    header costs the 4-channel file rather than erroring."""
-    path = write_float_wav(tmp_path / "f.wav", tone([440.0], seconds=1.0))
-    assert wav.wav_frame_length(path) == (RATE, RATE)
 
 
 def test_the_reader_is_chosen_by_probing_not_by_extension(tmp_path: Path) -> None:
