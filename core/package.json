@@ -43,7 +43,8 @@
 		"tv:perf:record": "PLAYWRIGHT_JSON_OUTPUT_NAME=tv-perf-record.json playwright test --project=tv-perf per-screen.perf.ts memory.perf.ts latency.perf.ts extras/",
 		"ui:review": "playwright test --project=shot motion.spec.ts",
 		"ui:review:publish-media": "bun tests/playwright/ui-review-media.ts publish",
-		"ui:review:prune-media": "bun tests/playwright/ui-review-media.ts prune"
+		"ui:review:prune-media": "bun tests/playwright/ui-review-media.ts prune",
+		"ui:words": "bun scripts/ui-words.mjs"
 	},
 	"dependencies": {
 		"@lucide/svelte": "^1.43.0",
