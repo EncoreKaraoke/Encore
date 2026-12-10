@@ -66,6 +66,11 @@
 
 	// bits-ui's Content writes role="dialog" over a passed role, so a Confirm's alertdialog is set once it mounts.
 	$effect(() => content?.setAttribute('role', role));
+	// bits-ui's Content is named by its title (`aria-labelledby`) whatever is passed; a sheet given its own `aria-label`
+	// is named by that instead (G-16 section 4, #5372).
+	$effect(() => {
+		if (rest['aria-label']) content?.removeAttribute('aria-labelledby');
+	});
 	// S-05 §3: a sheet opening clears any toast (the drawer is no sheet here: its toast sits above it).
 	$effect(() => {
 		if (open) toast.dismiss();
