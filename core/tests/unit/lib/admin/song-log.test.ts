@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { AttemptRow } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
-import { idBreaks, modelCell, reached, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
+import { idBreaks, modelCell, reached, runEnded, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
 import { failLine } from '$lib/admin/fail';
 import { SEP } from '$lib/copy/sep';
 
@@ -63,6 +63,15 @@ describe('runs', () => {
 
 	test('an attempt from before runs is a run of its own', () => {
 		expect(runsOf([row({ id: 'x', processingId: '' }), row({ id: 'y', processingId: '' })])).toHaveLength(2);
+	});
+
+	test('#4903: a run is over once made or given up on; one still retrying or between steps goes on', () => {
+		const oom = row({ id: 'o', outcome: 'retried', error: 'CUDA out of memory' });
+		const hung = row({ id: 'h', attempt: 2, outcome: 'failed', error: 'hung', enqueuedAt: at(2), finishedAt: at(12) });
+		expect(runEnded(runsOf([oom, hung])[0]!)).toBe(true);
+		expect(runEnded(runsOf([row()])[0]!)).toBe(true);
+		expect(runEnded(runsOf([oom])[0]!)).toBe(false);
+		expect(runEnded(runsOf([row({ jobType: 'fetch', kind: 'fetch' })])[0]!)).toBe(false);
 	});
 });
 

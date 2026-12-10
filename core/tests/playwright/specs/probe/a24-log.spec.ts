@@ -242,6 +242,50 @@ test.describe('on a real core, with a song a worker made', () => {
 		await expect(runs(page).first().locator('header')).toContainText(l.run.making);
 		await expect(page.locator('[data-part="now"]')).toBeVisible();
 	});
+
+	test('A-24 #4903: Re-make after a run that gave up adds a Being made run; the failed one is not it', async ({
+		world,
+		browser
+	}) => {
+		const maker = await startFakeWorker(world);
+		const phone = await world.openPhone('Theo');
+		await readySong(world, phone, 'caroline');
+		await maker.stop();
+		const id = (await world.awaitDemoTrack('caroline')).id;
+		const page = await admin(world, browser);
+		// The log as it reads after a later run gave up (out of memory, then hung): the real run, then that one.
+		await page.route(new RegExp(`/api/admin/metrics/songs/${id}$`), async (route) => {
+			const res = await route.fetch();
+			const body = (await res.json()) as {
+				data: { attempts: { id: string; processingId: string; enqueuedAt: string; finishedAt: string }[] };
+			};
+			const base = body.data.attempts.at(-1)!;
+			const later = (min: number) => new Date(Date.parse(base.finishedAt) + min * 60_000).toISOString();
+			const tried = (n: number, outcome: string, error: string) => ({
+				...base,
+				id: `gave-up-${n}`,
+				jobId: `gave-up-${n}`,
+				processingId: 'gave-up',
+				jobType: 'stems',
+				kind: 'stems',
+				attempt: n,
+				enqueuedAt: later(n * 2),
+				finishedAt: later(n * 2 + 1),
+				outcome,
+				error
+			});
+			body.data.attempts.push(tried(1, 'retried', 'CUDA out of memory'), tried(2, 'failed', 'hung'));
+			await route.fulfill({ response: res, json: body });
+		});
+		await page.goto(`/admin/metrics/${id}`);
+		await expect(runs(page)).toHaveCount(2);
+		await remake(page).click();
+		await expect(page.getByRole('button', { name: t.admin.metrics.fails.queued })).toBeDisabled();
+		// A new run, numbered after the two, says Being made; the run that gave up doesn't.
+		await expect(runs(page)).toHaveCount(3);
+		await expect(runs(page).first().locator('header')).toContainText(l.run.making);
+		await expect(runs(page).nth(1).locator('header')).not.toContainText(l.run.making);
+	});
 });
 
 test.describe('on a box without the preview (ENC-ADMA-090)', () => {

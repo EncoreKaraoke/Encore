@@ -150,6 +150,29 @@ test('A-23 #4862: on a phone, the Failed or retried sheet pages on with Show mor
 	await expect(sheet.getByRole('button', { name: mt.fails.more })).toHaveCount(0);
 });
 
+test('A-23 #4902: a filter whose read fails keeps the last numbers dimmed under the section error', async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser, LAPTOP);
+	await page.goto('/admin/metrics?days=7');
+	await expect(attempts(page)).toHaveText(mt.filter.attempts(138));
+	// The numbers' own read fails; the failures and CSV routes are left alone.
+	await page.route(/\/api\/admin\/metrics\?/, (r) => r.fulfill({ status: 500, json: { error: 'boom' } }));
+	await select(page, 'worker').focus();
+	await select(page, 'worker').selectOption('stage-gpu');
+	const failed = page.getByRole('alert').filter({ hasText: mt.loadFailed });
+	await expect(failed).toBeVisible();
+	await expect(page.locator('.body')).toHaveClass(/\bdim\b/);
+	await expect(select(page, 'worker')).toBeFocused();
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a23-read-failed-l1280.png') });
+	await page.unrouteAll();
+	await failed.getByRole('button', { name: mt.retry }).click();
+	await expect(failed).toHaveCount(0);
+	await expect(page.locator('.body')).not.toHaveClass(/\bdim\b/);
+	await expect(attempts(page)).toHaveText(mt.filter.attempts(76));
+});
+
 test('A-23-AT-07: the filters are in the address, so a reload keeps them', async ({ world, browser }) => {
 	const page = await admin(world, browser, LAPTOP);
 	await page.goto('/admin/metrics');

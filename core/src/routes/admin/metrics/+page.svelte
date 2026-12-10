@@ -365,8 +365,8 @@
 {/snippet}
 
 {#snippet failedCard()}
-	<p class="card" role="alert">
-		{mt.loadFailed}{SEP}<Button variant="quiet" onclick={() => void load()}>{mt.retry}</Button>
+	<p class="card said" role="alert">
+		{mt.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{mt.retry}</Button>
 	</p>
 {/snippet}
 
@@ -430,11 +430,15 @@
 			<Skeleton class="h-tile-rail w-full" />
 		</div>
 	{:else}
-		<div class="body" class:dim={busy} aria-busy={busy || undefined}>
+		<!-- A read after the first that failed (a filter change offline, the poll, the tab coming back) leaves the last
+		  numbers, which are not this filter's: they stay dimmed, with the section error under the Filter card, where the
+		  change was made, until a read lands (#4902). -->
+		<div class="body" class:dim={busy || failedLoad} aria-busy={busy || undefined}>
 			<!-- A phone puts the numbers above the Filter card. The card itself sits outside every state's branch, so a
 			  change that empties the results keeps it, and focus stays on the control just changed (A-23 §6). -->
 			{#if !laptop.current && !noData && !noMatch}{@render overview(m)}{/if}
 			{@render filterCard()}
+			{#if failedLoad}{@render failedCard()}{/if}
 			{#if noData}
 				<p class="card">{mt.noData}</p>
 			{:else if noMatch}
@@ -526,9 +530,12 @@
 		display: grid;
 		gap: var(--enc-space-xl);
 		min-width: 0;
+	}
+	/* Dimmed, all but the section error: it is the one line that is current (#4902). */
+	.body > :global(*) {
 		transition: opacity var(--enc-motion-quick, 0s);
 	}
-	.body.dim {
+	.body.dim > :global(:not([role='alert'])) {
 		opacity: 0.6;
 	}
 	/* The prototype's `.sect` and its header's 3xs inset (admin.css). */
@@ -558,6 +565,10 @@
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		min-width: 0;
+	}
+	/* The error and its Try again are one line of text, as on every other admin page; a grid gave the button a row. */
+	.card.said {
+		display: block;
 	}
 	.sparks {
 		padding: 0;

@@ -14,7 +14,7 @@
 	import { queueLine } from '$lib/admin/pulse';
 	import { dur, whenText } from '$lib/admin/format';
 	import { failLine } from '$lib/admin/fail';
-	import { fixtureNoLog, idBreaks, modelCell, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
+	import { fixtureNoLog, idBreaks, modelCell, runEnded, runsOf, settingsLine, workerCell } from '$lib/admin/song-log';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import DetailsRow from '$lib/components/enc/disclosure/DetailsRow.svelte';
 	import ErrorLine from '$lib/admin/parts/ErrorLine.svelte';
@@ -81,8 +81,8 @@
 	const attempts = $derived(noLog ? [] : (log?.attempts ?? []));
 	const allRuns = $derived(runsOf(attempts));
 	const live = $derived(jobs.length > 0);
-	/** A job in the queue for a song whose newest run is done is a new run, not yet in the log. */
-	const fresh = $derived(live && (!allRuns[0] || allRuns[0].readySec !== null));
+	/** A job in the queue for a song whose newest run is over (made, or given up on) is a new run, not yet in the log. */
+	const fresh = $derived(live && (!allRuns[0] || runEnded(allRuns[0])));
 	const runs = $derived(older ? allRuns : allRuns.slice(0, FIRST_RUNS));
 	const failure = $derived(!noLog && !live ? log?.failure : undefined);
 

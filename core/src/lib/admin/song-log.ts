@@ -25,6 +25,12 @@ export function reached(list: readonly AttemptRow[]): boolean {
 	return (last.has('stems') || last.has('align')) && [...last.values()].every((a) => a.outcome === 'ready');
 }
 
+/** The run is over: it reached ready, or its newest try gave up (`failed`, not `retried`). A job in the queue for the
+ *  song is then a new run, as a Re-make always is (a fresh `processingId`), not this one going on (#4903). */
+export function runEnded(run: Run): boolean {
+	return run.readySec !== null || run.attempts.at(-1)?.outcome === 'failed';
+}
+
 /** The attempts grouped by `processingId`, newest run first; an attempt from before runs is its own. */
 export function runsOf(attempts: readonly AttemptRow[]): Run[] {
 	const groups: { key: string; list: AttemptRow[] }[] = [];
