@@ -144,8 +144,18 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 	}
 	const p = new Date(PROTO_NOW);
 	const midnight = new Date(p.getFullYear(), p.getMonth(), p.getDate()).getTime() + shift;
-	const madeSince = (fromMs: number) => madeIn(finishedIn(rows, { fromMs, toMs: now + 1 }));
-	return apiOk(adminMetrics(list, filter, { today: madeSince(midnight), week: madeSince(now - 7 * DAY_MS) }, ctx));
+	// Every sealed row up to the window's end: adminMetrics and madeIn keep the runs of the processes they count.
+	const upTo = (toMs: number) => finishedIn(rows, { fromMs: 0, toMs });
+	const madeSince = (fromMs: number) => madeIn(finishedIn(rows, { fromMs, toMs: now + 1 }), upTo(now + 1), fromMs);
+	return apiOk(
+		adminMetrics(
+			list,
+			upTo(filter.toMs),
+			filter,
+			{ today: madeSince(midnight), week: madeSince(now - 7 * DAY_MS) },
+			ctx
+		)
+	);
 }
 
 /** A song's facts as the admin prototype has them at `at`: what made it, from the job log, and its Keep, from

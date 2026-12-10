@@ -197,6 +197,30 @@ test('the trend has one row per local day in the range, with that day’s made, 
 	expect(m.overview.madeWeek).toBe(2);
 });
 
+test('#4782: a song whose stems sealed before the window, and made inside it, counts as made, not failed', async () => {
+	// Stems sealed 2 minutes before the 1-day window, so before local midnight too; its align sealed at now.
+	const cookies = boot([
+		row({ processingId: 's', jobType: 'stems', workerId: 'cpu1', model: 'htdemucs' }, 1442),
+		row({ processingId: 's', jobType: 'align', workerId: 'cpu1', asrModel: 'small' }, 0)
+	]);
+	const m = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1'));
+	expect(m.n).toBe(1);
+	expect(m.overview).toMatchObject({ made: 1, songs: 1, okPct: 100, failedPct: 0, madeToday: 1, madeWeek: 1 });
+	// It began before the window, so it gives no pick-to-ready time (SERVER.md, Processing metrics).
+	expect(m.overview.p50ReadySec).toBe(0);
+	expect(m.daily.reduce((s, d) => s + d.made, 0)).toBe(1);
+});
+
+test('#4782: a job-type filter narrows the rows, not the songs’ outcomes', async () => {
+	const cookies = boot(LEDGER());
+	const stems = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1&jobType=stems'));
+	expect(stems.n).toBe(3);
+	expect(stems.overview).toMatchObject({ made: 2, songs: 3, okPct: 67 });
+	expect(stems.timeSplit.last8.map((s) => s.mediaId)).toEqual(['m-p2', 'm-p1']);
+	const align = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1&jobType=align'));
+	expect(align.overview).toMatchObject({ made: 2, songs: 2, okPct: 100 });
+});
+
 test('the failure list pages 50 at a time behind an opaque cursor', async () => {
 	const rows = Array.from({ length: 53 }, (_, i) =>
 		row(

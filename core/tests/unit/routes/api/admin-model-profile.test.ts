@@ -59,7 +59,9 @@ function boot(db: DB = migratedDb()) {
 		toWorker: (workerId, cmd) => {
 			if (cmd.type !== 'worker:config') return;
 			configs.push({ workerId, cmd });
-			const answer = answers.get(workerId)?.(cmd) ?? true;
+			// Not `?? true`, which would turn "never answers" (null) into an ok.
+			const reply = answers.get(workerId);
+			const answer = reply ? reply(cmd) : true;
 			if (answer === null) return;
 			queueMicrotask(() =>
 				hub.handle({
@@ -329,6 +331,69 @@ test('does turns a job type off for one worker (B3) and back on', async () => {
 	expect(on.does.align).toBe(true);
 	await refused(await putSettings(event(admin, { id: 'w1' }, { does: { sing: false } }, 'PUT')), 400);
 	await refused(await putSettings(event(admin, { id: 'w1' }, { does: { align: 'no' } }, 'PUT')), 400);
+});
+
+/** w1 holds every speech-model load until `release()` acks it, after giving a save behind it time to land (it does
+ *  on main, unserialized); anything else it takes at once. */
+function holdLoads(b: ReturnType<typeof boot>) {
+	b.hub.handle(hello('w1', ['fetch:ytdlp', 'stems', 'align']));
+	b.hub.handle(catalogue('w1', ['fetch:ytdlp', 'stems', 'align'], { asr: ['base', 'small'] }));
+	const held: string[] = [];
+	b.answers.set('w1', (cmd) => (cmd.asrModel ? (held.push(cmd.configId), null) : true));
+	return {
+		held,
+		release: async () => {
+			await Bun.sleep(30);
+			held
+				.splice(0)
+				.forEach((configId) => b.hub.handle({ type: 'worker:config-ack', workerId: 'w1', configId, ok: true }));
+		}
+	};
+}
+
+test('#4783: a worker save that waits on a model load does not undo a quicker save made meanwhile', async () => {
+	const b = boot();
+	const { held, release } = holdLoads(b);
+	const slow = putSettings(event(b.admin, { id: 'w1' }, { align: { asrModel: 'small' } }, 'PUT'));
+	await Bun.sleep(10);
+	expect(held).toHaveLength(1);
+	const quick = putSettings(event(b.admin, { id: 'w1' }, { does: { fetch: false } }, 'PUT'));
+	await release();
+	await ok<WorkerSettings>(await slow);
+	await ok<WorkerSettings>(await quick);
+	const now = await ok<WorkerSettings>(await getSettings(event(b.admin, { id: 'w1' })));
+	expect(now.overrides).toEqual({ align: { asrModel: 'small' } });
+	expect(now.does.fetch).toBe(false);
+});
+
+test('#4783: a Reset that waits on a model load does not undo a quicker save made meanwhile', async () => {
+	const b = boot();
+	const { held, release } = holdLoads(b);
+	b.app.savedWorkers.setSettings('w1', { overrides: { align: { asrModel: 'small' } }, off: [] });
+	const slow = reset(event(b.admin, { id: 'w1', key: 'align.asrModel' }, undefined, 'DELETE'));
+	await Bun.sleep(10);
+	expect(held).toHaveLength(1);
+	const quick = putSettings(event(b.admin, { id: 'w1' }, { does: { fetch: false } }, 'PUT'));
+	await release();
+	await ok<WorkerSettings>(await slow);
+	await ok<WorkerSettings>(await quick);
+	const now = await ok<WorkerSettings>(await getSettings(event(b.admin, { id: 'w1' })));
+	expect(now.overrides).toEqual({});
+	expect(now.does.fetch).toBe(false);
+});
+
+test('#4783: a profile save that waits on a model load does not undo a quicker profile save made meanwhile', async () => {
+	const b = boot();
+	const { held, release } = holdLoads(b);
+	const slow = putProfile(event(b.admin, {}, { align: { asrModel: 'small' } }, 'PUT'));
+	await Bun.sleep(10);
+	expect(held).toHaveLength(1);
+	const upgrade = !DEFAULT_MODEL_PROFILE.stems.autoUpgrade;
+	const quick = putProfile(event(b.admin, {}, { stems: { autoUpgrade: upgrade } }, 'PUT'));
+	await release();
+	await ok<ProfileView>(await slow);
+	await ok<ProfileView>(await quick);
+	expect(b.app.settings.getProfile()).toMatchObject({ align: { asrModel: 'small' }, stems: { autoUpgrade: upgrade } });
 });
 
 test('worker settings refuse an unknown worker, an unknown field, a quality field and a bad Reset key', async () => {

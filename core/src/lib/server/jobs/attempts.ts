@@ -3,7 +3,7 @@
 // only supported way to touch a row — calling `transition` directly leaves no trace here.
 // See docs/SERVER.md#the-attempt-ledger.
 
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { jobAttempts } from '../db/schema';
 import { ulid, type AttemptOutcome, type Job, type JobAttempt } from '../../contract';
@@ -188,6 +188,28 @@ export class AttemptLedger {
 			.orderBy(desc(jobAttempts.finishedAt))
 			.limit(limit)
 			.all();
+	}
+
+	/** Every sealed attempt of these processes finished before `toMs`, whatever the window or filter: a pick's whole
+	 *  run, so its outcome is not read from the rows a window clipped (#4782). */
+	ofProcesses(ids: readonly string[], toMs: number): JobAttempt[] {
+		const out: JobAttempt[] = [];
+		// 500 ids a statement keeps well under SQLite's bound-parameter cap.
+		for (let i = 0; i < ids.length; i += 500)
+			out.push(
+				...this.#db
+					.select()
+					.from(jobAttempts)
+					.where(
+						and(
+							inArray(jobAttempts.processingId, ids.slice(i, i + 500)),
+							isNotNull(jobAttempts.outcome),
+							lt(jobAttempts.finishedAt, toMs)
+						)
+					)
+					.all()
+			);
+		return out;
 	}
 
 	/** The latest SUCCESSFUL runs of one step, newest first, for the ETA (`eta.ts`): a fast failure is not
