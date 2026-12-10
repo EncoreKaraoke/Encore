@@ -2080,7 +2080,9 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
   S-04's `Loading` (4 skeleton tiles).
 - **Order:** the featured crate first, then the room's phase crate, then the server's order. The room's
   `featuredCrateId` and `phase` reorder the tiles in place; there is no crate-list delta (D-09), so the list is
-  fetched again when the page comes back into view a minute or more after its last fetch.
+  read again on each return to the tab, by the shell's session recheck (#996), which reruns the page's load. The
+  tiles stay up through that reread, with their focus and scroll, and a reread that fails leaves them (§5, #5000);
+  only a page with no tiles yet shows Loading or "The crates didn't load.". The page has no refetch of its own.
 - **No sub line** (ui-lean-2).
 - **A tile** pushes G-08 (`/crates/[crateId]`); Back from it returns here.
 - Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
