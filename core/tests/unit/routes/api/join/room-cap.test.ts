@@ -30,6 +30,7 @@ function installApp(maxPhones: number) {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		presence: new PresenceTracker(),
+		nights: { closedAt: () => null },
 		state: new AuthoritativeState(),
 		settings,
 		now: () => T0,

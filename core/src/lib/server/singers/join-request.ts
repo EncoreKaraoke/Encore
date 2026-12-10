@@ -58,7 +58,7 @@ const refused = (r: Room | JoinRefusal): r is JoinRefusal => 'status' in r;
 function cookieSinger(app: EncoreApp, cookies: Jar, roomId: string): StoredSinger | null {
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me || me.roomId !== roomId) return null;
-	const { here, away } = roomMembership(app, roomId);
+	const { here, away } = roomMembership(app, roomId, { lastNight: true });
 	return [...here, ...away].some((s) => s.id === me.id) ? me : null;
 }
 
@@ -137,7 +137,7 @@ export function joinPreview(
 		taken: takenSlots(members),
 		suggestedSlot: suggestSlot(members.map((s) => s.slot)),
 		...(you && { you }),
-		full: full && !mine,
+		full: full && !(mine && !nightEndedFor(app, mine)),
 		cap
 	};
 }

@@ -108,15 +108,23 @@ type Member = Omit<Singer, 'sessionToken'>;
  * Split by whether the phone is reachable. `assertNameFree` refuses a name held by anyone not `gone` — the
  * grace window's point is that a locked phone does not hand your name to the next guest. Read ONCE here so
  * `assertNameFree` and the join preview (`GET /api/join/{code}`) cannot disagree about who is in the room; `here` comes first, so a
- * caller naming only a few people names reachable ones first.
+ * caller naming only a few people names reachable ones first. A singer from before End the night's close (a phone
+ * online through it) is not tonight's: it holds no name and no spot (#4811). `lastNight` keeps them, for the one
+ * caller that must find such a seat to replace it (Join again, #4740).
  */
-export function roomMembership(app: EncoreApp, roomId: string): { here: Member[]; away: Member[] } {
+export function roomMembership(
+	app: EncoreApp,
+	roomId: string,
+	o: { lastNight?: boolean } = {}
+): { here: Member[]; away: Member[] } {
 	const graceMs = graceMsOf(app.settings.getRoom(roomId).presenceGraceMinutes);
 	const now = app.now();
 	const online = new Set(app.presence.online());
+	const closed = o.lastNight ? null : app.nights.closedAt(roomId);
 	const here: Member[] = [];
 	const away: Member[] = [];
 	for (const s of app.singers.listPublic(roomId)) {
+		if (closed !== null && s.joinedAt < closed) continue;
 		if (online.has(s.id)) {
 			here.push(s);
 			continue;

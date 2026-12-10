@@ -71,6 +71,7 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 		rooms,
 		activeRoomId,
 		presence: new PresenceTracker(),
+		nights: { closedAt: () => null },
 		plays: new PlayTracker(() => {}),
 		jobs,
 		settings: new SettingsRepository(db),

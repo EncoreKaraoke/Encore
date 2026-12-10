@@ -26,6 +26,7 @@ import {
 } from '$lib/server/nights/night-end';
 import { ENDED_FOR_MS } from '$lib/server/nights/ended-view';
 import { guardRoute, routeFacts } from '$lib/server/route-guard';
+import { doJoin, roomFull, roomMembership } from '$lib/server/singers/join';
 import { POST as start } from '$routes/api/room/start/+server';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { GET as ended } from '$routes/api/room/ended/+server';
@@ -458,4 +459,36 @@ test('#4740: after the close, last night’s seat is not joined, so the guard op
 	expect(go('/ended'), 'his night still shows').toBeNull();
 	const jo = app.singers.create('Jo', 4, clock.now, room.id);
 	expect(guardRoute('/search', routeFacts(jar(jo.sessionToken), '/search')), 'a singer of tonight').toBeNull();
+});
+
+test('#4811: after the close, last night’s phones still online hold no name and no spot tonight', async () => {
+	const { app, clock } = installApp();
+	const maya = joined(app, 'Maya', 1);
+	const theo = joined(app, 'Theo', 2);
+	app.presence.connect(maya.id, T0);
+	app.presence.connect(theo.id, T0);
+	const capBefore = process.env.ENCORE_MAX_PHONES;
+	process.env.ENCORE_MAX_PHONES = '2';
+	try {
+		expect(roomFull(app as never, app.activeRoomId).full, 'both of tonight’s phones fill the room').toBe(true);
+		clock.now = T0 + 60_000;
+		await ok(await end(event(maya.cookies, 'POST', ending)));
+		clock.now += END_UNDO_MS + 1;
+		settleNightEnd(app as never);
+		expect(roomMembership(app as never, app.activeRoomId), 'nobody is in tonight’s room').toEqual({
+			here: [],
+			away: []
+		});
+		expect(roomFull(app as never, app.activeRoomId).full).toBe(false);
+		// A new guest takes a name last night's phone still holds; Join again still finds that phone's old seat.
+		const { singer } = doJoin(app as never, { displayName: 'Theo', slot: 3 });
+		expect(singer.displayName).toBe('Theo');
+		expect(roomMembership(app as never, app.activeRoomId, { lastNight: true }).here.map((s) => s.id)).toEqual([
+			maya.id,
+			theo.id
+		]);
+	} finally {
+		if (capBefore === undefined) delete process.env.ENCORE_MAX_PHONES;
+		else process.env.ENCORE_MAX_PHONES = capBefore;
+	}
 });
