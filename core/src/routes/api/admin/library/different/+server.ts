@@ -1,9 +1,9 @@
-// POST /api/admin/library/different (D-03, was /api/library/manage/different) — { mediaIds: [a, b] } -> "They're
-// different": the pair is never offered as one song again. Admin only. See docs/SERVER.md#same-song.
+// POST /api/admin/library/different (D-03, was /api/library/manage/different) — { mediaIds: [a, b] } -> ApiOk<{}>,
+// "They're different": the pair is never offered as one song again. Admin only. See docs/SERVER.md#same-song.
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
+import { apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { librarySong } from '$lib/server/media/library-manage';
 import { markDifferent } from '$lib/server/media/same-song';
@@ -20,5 +20,5 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	const app = getApp();
 	if (!librarySong(app, a) || !librarySong(app, b) || !(await markDifferent(a, b)))
 		return adminError(404, 'unknown media');
-	return json({ ok: true });
+	return apiOk({});
 };

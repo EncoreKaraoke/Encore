@@ -34,6 +34,15 @@ export function adminLibraryDeps(app: App): AdminLibraryDeps {
 	};
 }
 
+/** A waiting surprise: no admin page names it (D-16), and no admin route acts on it, so none can tell it is there. */
+export const waitingSurprise = (app: App, mediaId: string): boolean => metricsContext(app).hidden.has(mediaId);
+
+/** The song an admin per-song route acts on: known, not waiting out a delete, not a waiting surprise (#5036). */
+export function adminSong(app: App, mediaId: string): Media | undefined {
+	const m = app.mediaById.get(mediaId);
+	return m && !app.pendingDeletes.has(mediaId) && !waitingSurprise(app, mediaId) ? m : undefined;
+}
+
 const MB = 1024 * 1024;
 
 /** `GET /api/admin/library/{mediaId}` (A-12). `allLines` lifts the 200-line cut. */

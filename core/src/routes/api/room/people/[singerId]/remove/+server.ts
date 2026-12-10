@@ -16,8 +16,8 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 	const result = removePerson(app, asker.roomId, asker.actor, params.singerId ?? '');
 	if ('undo' in result) return apiOk({ undo: result.undo });
 	if (result.refused === 'unknown') return apiFail(404, 'not_found');
-	// Yourself is Leave's, not a removal.
-	if (result.refused === 'self') return apiFail(409, 'forbidden');
+	// Yourself is Leave's, not a removal: a request that can never succeed, `400 bad_request` as handover's own (#5036).
+	if (result.refused === 'self') return apiFail(400, 'bad_request');
 	if (result.refused === 'not_yours') return apiFail(403, 'not_yours');
 	const gate = roomGate(app, asker.actor.singerId, 'people');
 	if (!gate.ok) return roomGateRefusal(gate);

@@ -159,3 +159,14 @@ test('POST answers: someone else needs canRoom(phases); nothing pending is 409 s
 	app.phases.tick();
 	expect((await post(ana.cookies, 'not-yet')).status).toBe(403);
 });
+
+test('#5036: with nothing pending, a locked guest is 409 stale too, as documented, not the lock', async () => {
+	const { app } = installApp();
+	const host = joined(app, 'Host');
+	const ana = joined(app, 'Ana');
+	app.rooms.takeHost(app.activeRoomId, host.id, T0);
+	app.rooms.setHostLocks(app.activeRoomId, ['phases']);
+	const res = await post(ana.cookies, 'switch');
+	expect(res.status).toBe(409);
+	expect((await res.json()).code).toBe('stale');
+});

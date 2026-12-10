@@ -1,13 +1,8 @@
-// D-02: POST /api/room/host/handover/{id}/decline (C-25). See docs/SERVER.md#the-room-host.
+// D-02: POST /api/room/host/handover/{id}/decline (C-25), under the host write cap (#5036). See
+// docs/SERVER.md#the-room-host.
 import type { RequestHandler } from '@sveltejs/kit';
-import { getApp } from '$lib/server/app';
-import { joinedSingerId } from '$lib/server/host-gate';
-import { apiFail, apiOk } from '$lib/server/http/api';
+import { hostWrite } from '$lib/server/rooms/host-http';
 import { answerInvite } from '$lib/server/rooms/handover';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
-	const singerId = joinedSingerId(cookies);
-	if (!singerId) return apiFail(401, 'not_joined');
-	const r = answerInvite(getApp(), singerId, params.id ?? '', 'decline');
-	return r.ok ? apiOk(r.data) : apiFail(r.status, r.code);
-};
+export const POST: RequestHandler = (event) =>
+	hostWrite(event, (app, singerId) => answerInvite(app, singerId, event.params.id ?? '', 'decline'));

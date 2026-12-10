@@ -971,7 +971,7 @@ control, API-07).
 - **Failed today** (`failedToday.attempts`, `failedAttempts`) counts the attempts D-46's ledger closed `failed` in the
   same 12 h window; `newest` stays empty until a client reads it.
 - **`GET /api/admin/snapshot`** answers the same snapshot over HTTP, the admin shell's server-side seed: `401
-not_joined` without a session, `500 internal` on a failure.
+not_joined` without a session, `403 admin_only` for a joined guest, `500 internal` on a failure.
 - shortcut: `model-missing` and `reports` join Needs you as their sources land (D-15 catalogue checks,
   D-29); the snapshot's storage has the cap (env), and the free space and songs it holds from the space check (`null`
   and 0 until read, #4991), with used and disk-free 0 (A-13 reads them from `GET /storage`); `admin.test` and
@@ -1089,18 +1089,22 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   10 s per singer, one shared by admins; `429 rate_limited`), which that fixture caller skips, and leaves out another
   singer's surprise as `/api/library` does (#4534). `GET` on `/api/library`,
   `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
-  answers a guest joined to tonight's room with the song's catalog row, the host with its history, and anyone else
-  401 (#4569). ADMIN-ONLY (401 without a session,
+  answers a guest joined to tonight's room with the song's catalog row alone, `{ media }` (`null` for a song with
+  history and no row), the host with its history, and anyone else 401 (#4569); both are off the `ApiOk` envelope. ADMIN-ONLY (401 without a session,
   D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
   settings writes, the model profile and its quality ceiling included (D-15, D-31), `/api/admin/metrics` among them, since
   guests get no metrics (D-16). HOST-ONLY: the `/admin` pages (signed out, a 303 to `/admin/sign-in`); the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
-  `PUT /api/room/settings` (`settings`), `/api/room/screens/{id}…` (`screens`), `POST /api/room/night/show` and
-  `POST|DELETE /api/room/night/end` (`night`) and
-  `POST /api/room/people/{id}/remove` and `…/restore` (`people`) are any joined singer's, `401 not_joined` without a session in
-  the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
+  `PUT /api/room/settings` but the phase times (`settings`; those are `phases`), `/api/room/screens/{id}…`
+  (`screens`), the `/api/room/crates…` writes and `PUT /api/room/featured-crate` (`crates`), `PUT /api/room/phase` and its
+  pending answers (`phases`), `POST /api/room/night/show` and `POST /api/room/night/end` (`night`) and
+  `POST /api/room/people/{id}/remove` and `…/restore` (`people`) are any joined singer's, `401 not_joined` without a
+  session in the active room and `403 locked` when the room's host locked that control; an admin session alone is not
+  joined. `DELETE /api/room/night/end` (Undo) is its maker's, or `night`'s, and refuses anyone else `403 forbidden`
+  (see [Party lifecycle](#party-lifecycle)).
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
-  session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
+  session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party; it answers
+  `{ job }`, or `{ alreadyReady: true, job: null }`, off the `ApiOk` envelope.
   KEPT-ONLY: `DELETE /api/me/keep`, `DELETE /api/me/sessions/others`, `DELETE /api/me/session` and
   `DELETE /api/me/history` need the singer cookie AND this phone's device cookie, naming the same person
   ([Kept people](#kept-people)). `/api/me/nights*`, `POST /api/room/leave`, `/api/me/playlists`
@@ -1229,8 +1233,9 @@ nothing). D-28 and D-41's routes, each answering `ApiOk` / `ApiError`:
 Every change is the `screens` room control ([The room host](#the-room-host)), checked first in each handler
 (`rooms/screens-http.ts`), so a room's host who locks `screens` locks all of them together (`403 locked`, naming
 the host). Errors: `400 bad_request` (a name over 24 or empty, an unknown `shows`), `401 not_joined`, `404
-not_found`, `409 stale` (removing the main TV, restoring a screen that is not removed, a resync of one whose socket
-is down). `src/lib/server/rooms/tv-screens.ts` keeps the list.
+not_found`, `409 stale` (removing the main TV, a `shows` other than `all` for the main TV, restoring a screen that is not
+removed, a resync of one whose socket is down), and `503 internal`, retryable, while the core has no screens
+service. `src/lib/server/rooms/tv-screens.ts` keeps the list.
 `server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`).
 A reload for a screen away tonight is queued: one per screen, the newest, delivered first thing at its next connect
 and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen never seen is `404`.
@@ -1317,33 +1322,38 @@ room (API-07).
 - **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
-  a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings`. `night`: Show the night, End the night and its Undo. A singer's
+  a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings` but the phase
+  times, which are `phases`'s with `PUT /api/room/phase` and its pending answers. `crates`: the room's crates and the
+  featured crate. `night`: Show the night, End the night and its Undo. A singer's
   own song and turn ask nothing: key and guide stay the singer's alone, and "Who can skip: The singer" keeps a
   skip with the singer and the room's host (#4930).
 - **Another phone of the host's own kept person is not the host** (DL-OWN-05): hosting is a singer, not a person, so
   that phone gets `locked` like any guest.
-- **`POST /api/room/host`** (Take host): `401 not_joined`, or `409 host_taken` with `detail.host` when someone else
+- **`POST /api/room/host`** (Take host) answers `ApiOk<{ host }>`: `401 not_joined`, or `409 host_taken` with `detail.host` when someone else
   holds it. Two at once: the UPDATE is conditional on no host, so the first wins and the second gets the 409.
   Taking it again is a no-op. **`DELETE /api/room/host`** (Stop being host): the host only, else `403 forbidden`; it
   clears the locks and Lock everything too, and keeps them 5 s (`RESTORE_MS`, in this process only) for that singer:
   `POST /api/room/host { restore }` inside the window makes them host again with that exact state and the same
   `since`; after it, from anyone else, or after a restart, `410 undo_expired`; `409 host_taken` if someone took it.
-  **`PUT /api/room/host/locks { locks, all }`**: the host only; `locks` must be an array of room controls and `all` a
+  **`PUT /api/room/host/locks { locks, all }`** → `ApiOk<{ host }>`: the host only; `locks` must be an array of room controls and `all` a
   boolean, both required (`400 bad_request` otherwise, so nobody turns Lock everything on or off by omission). `all`
   keeps `locks` as they are under it, so turning it off brings the single locks back.
 - **Ask the host** (C-24, C-22). **`POST /api/room/host/ask { control }`**, a room control or `'host'`: joined and not
   the host, with a host (`403 forbidden` otherwise, `400` for no or an unknown `control`); it sends
   `event { kind: 'host.asked', by, control }` to the host's phones and keeps only a `host_asks` cooldown row. A second
   ask about the same target within 2 minutes is `429 cooldown`.
-- **The host write cap.** Take, Stop, the locks, Ask and Cancel share 20 a minute per singer (`429 rate_limited`).
-- **Hand-over** (C-11 Make host, C-25). **`POST /api/room/host/handover { to }`**: the host, or anyone joined while the
+- **The host write cap.** Take, Stop, the locks, Ask, and a hand-over's invite, accept, decline and Cancel share 20 a
+  minute per singer (`429 rate_limited`, `Retry-After: 60`), so a hostless room's guests can't flood a phone with
+  invites.
+- **Hand-over** (C-11 Make host, C-25). **`POST /api/room/host/handover { to }`** → `ApiOk<{ invite }>`: the host, or anyone joined while the
   room has none (a plain invite to take host); `to` must be someone else in the room now, here or away
   (`400 bad_request` for yourself or a missing `to`, `404 not_found` for no such member, one who left or was removed, `403 forbidden` from a guest while there is a host). It
   writes a `host_invites` row (`from_singer_id`, the host who handed over or null in a hostless room, and `asked_by`,
   whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12; a fixtures build may shorten it with
   `ENCORE_HOST_INVITE_MS` for C-25's AT-07 probe), replaces a pending one (now
   `cancelled`), and sends `event { kind: 'host.invite', id, from, expiresAt }` to the invitee's phones only
-  (`app.toSinger`). **`POST …/handover/{id}/accept`** and **`/decline`**: the invitee only (`403 forbidden`);
+  (`app.toSinger`). **`POST …/handover/{id}/accept`** (→ `ApiOk<{ host }>`) and **`/decline`** (→ `ApiOk<{}>`):
+  the invitee only (`403 forbidden`);
   past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent (or someone
   took a hostless room), `409 stale`. Accepting makes the invitee host with `since` restarted and the room's locks
   unchanged, and the room hears `notice.hostNow`. The server's clock decides expiry; no client timer moves host
@@ -1390,16 +1400,17 @@ every 10 s and whenever the stage changes.
   last turned auto on, with `event phase.prompt` to that person only and `phasePending` (`to`, `askedAt`,
   `switchesAt`, never whom it asks) for everyone; the asked person's `MeView.phasePrompt` adds `askedOf`, so a reload
   rebuilds their prompt (DL-BLD-67); with nobody to
-  ask it just switches. No answer in 1 min switches. "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it
-  20 min. The clock suggests at the room's own times (D-43, `times` in `realtime/phases.ts`). shortcut: D-22's energy
+  ask it just switches. No answer in 1 min switches. "Switch now" (`POST /api/room/phase/pending/switch`) switches
+  once no song is on, and "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it 20 min; each answers
+  `ApiOk<PhaseState>`. The clock suggests at the room's own times (D-43, `times` in `realtime/phases.ts`). shortcut: D-22's energy
   signal comes later.
 - **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
   shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. Turning auto off drops
   auto's own prompt, whoever turns it off; a held pick stays (#4856).
-- **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` is `canRoom('phases')`. `hold: true` goes only
+- **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` → `ApiOk<PhaseState>` is `canRoom('phases')`. `hold: true` goes only
   with `mode: 'auto'` and no phase (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929). The pending answers are the asked
-  person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
+  person's, or `canRoom('phases')`; nothing pending is `409 stale`, checked before the lock. A switch by hand sends `notice.phase`; an auto
   one sends none.
 - **Each night fresh.** End the night's close resets the phase to warm-up on auto with Last call off, and drops any
   prompt, held pick or Not-yet hold (#4876). The clock moves nothing while the party hasn't started (`started`), so
@@ -1796,7 +1807,7 @@ room on Settings → People, so their name is free and their turns stop waiting.
   asker's room only. `songs` counts the turns a removal would take off the queue. 401 for anyone not joined and
   not the host.
 - **`POST /api/room/people/{singerId}/remove`** (D-24) removes them at once and answers `ApiOk<{ undo }>`. Refused:
-  `404 not_found` when the id is not a member of the asker's room, `409` for yourself, `403 locked` (or
+  `404 not_found` when the id is not a member of the asker's room, `400 bad_request` for yourself, `403 locked` (or
   `401 not_joined`) from the room gate. The singer on stage is skipped first, under the skip rules (D-05): a skip
   the room refuses refuses the removal (`403 not_yours` under "Who can skip: the singer", `403 locked`). The confirm
   answers those as the skip would: the rule toast, or C-24 for `skip`.
@@ -2167,7 +2178,9 @@ and serves nothing, so the worst case is a byte count in the admin library total
   "Did you hear it?" need only a joined singer. Nothing here asks `canRoom()`.
 - **Who may hide one for the room.** A box check (`join`, `make`, `space`, `BOX_CHECKS`) needs the room's host or an
   admin, whatever the locks. This holds with no host too: then only an admin may (DL-BLD-55). A room check (`sound`,
-  `test`) is anyone joined's. A check in `HARD_CHECKS` (`tv`, `join`) is `403 forbidden` for everyone. Hiding a box
+  `test`) is anyone joined's. A check in `HARD_CHECKS` (`tv`, `join`) is `403 forbidden` for everyone on the room's
+  route. Admin may still hide `join` from its own list (`PUT /api/admin/box-warnings/join/hidden`, A-home's Hide on
+  the plain-http row), but it keeps blocking: the gate reads the check's `state`, never `hiddenForRoom` (#5036). Hiding a box
   check sends `notice.box-hidden { by, what: checkId }`. Hide on my phone sends nothing; it is the phone's own.
 - **A skip lasts until the problem clears.** `room_check_state` keeps who hid each check and when, plus D-14's ask.
   There is no `skip` state: a hidden check stays `not-ready`, with `hiddenForRoom`. When a check reports ready, its
@@ -2303,7 +2316,7 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   and C-13's plate. `readyNow` is its songs that are `ready`, for a guest tile's "N ready" (#3926).
 - **Who sees which.** `GET /api/room/crates` is Discover's list: crates that are not hidden and have at least 3
   songs that are not `cant`. `?for=feature` is H-10's sheet: every non-hidden crate, for a caller whose
-  `canRoom('crates')` is yes; anyone else gets Discover's list. `GET …/{id}` answers `404` to a caller who may not
+  `canRoom('crates')` is yes; anyone else gets Discover's list. Any other `?for=` is `400 bad_request`. `GET …/{id}` answers `404` to a caller who may not
   edit crates when the crate is hidden or under 3 ready, so G-08 shows S-03. `?all=1` is C-12's list: every crate,
   hidden and under 3 ready too, featured first then the room's order, for any joined person (read-only when `crates`
   is locked).
@@ -2947,7 +2960,9 @@ unchanged and none of these routes answer a guest. Every write is JSON only. The
 `/api/admin/library/*` (D-03), so each needs an admin session: `401 not_joined` without one, and `403 admin_only`
 for a joined guest (D-46), from the hook and the handler. D-46's routes (the list, rename, delete, restore, Keep)
 refuse with their own codes and any reason in `detail.reason`; the rest still carry the old sentence in
-`detail.message`. p9 sends each one, in every spelling, from a guest, a cookieless caller and another site.
+`detail.message`. Every answer is on the `ApiOk` envelope, `sizes`'s `ApiOk<LibrarySizes>` included. A waiting
+surprise is `404 not_found` on every per-song route, word for word an unknown song (never `409 stale` for being
+queued), so no admin route names it. p9 sends each one, in every spelling, from a guest, a cookieless caller and another site.
 
 | Route                                        | Body                | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3069,7 +3084,8 @@ stems pair or aligner pin stays.
 #### Same song
 
 PR 4 (`src/lib/server/media/same-song.ts`). All three routes need an admin session (D-03), and p9 sends the two
-writes from a guest and from another site.
+writes from a guest and from another site. Each answers on the `ApiOk` envelope: `ApiOk<{ pairs }>`,
+`ApiOk<{ moved }>` and `ApiOk<{}>`.
 
 | Route                               | Body                   | Does                                                                                                                                                                                                             |
 | ----------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3388,7 +3404,8 @@ still sees it offline after a restart. Routing still reads only the live registr
   the platform string (DL-OWN-09).
 - `GET /api/admin/workers` lists every saved worker as `working`, `idle` or `offline`.
   `PATCH /api/admin/workers/<id> {name}` renames it (1–24 characters, trimmed).
-  `DELETE /api/admin/workers/<id>` forgets it, and answers `409 stale` while the worker is online. All three are
+  `DELETE /api/admin/workers/<id>` forgets it, and answers `409 stale` while the worker is online. Both answer
+  `404 not_found` for an unknown or forgotten worker. All three are
   admin only.
 - **Forget and its Undo (D-46).** Forget stamps `workers.forgotten_at`: the worker is gone from every read at once,
   and the answer carries a signed `undo` (`undoMs: 10000`). `POST /api/admin/workers/<id>/restore {undo}` inside the

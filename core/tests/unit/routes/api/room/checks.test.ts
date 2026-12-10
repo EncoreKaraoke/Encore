@@ -273,6 +273,19 @@ test('the sound check: test plays the chime and asks, heard answers; no TV is st
 	expect(await body(none)).toEqual({ ok: false, code: 'stale', retryable: false });
 });
 
+test('#5036: the chime is a write on the shared bucket: the 11th in a minute is 429 with Retry-After, and rings nothing', async () => {
+	const { app, chimes } = installApp();
+	const ana = joined(app, 'Ana');
+	for (let i = 0; i < 10; i++) expect((await soundTest(ev(ana.cookies, 'POST'))).status).toBe(200);
+	const limited = await soundTest(ev(ana.cookies, 'POST'));
+	expect(limited.status).toBe(429);
+	expect(limited.headers.get('retry-after')).toBe('6');
+	expect(await body(limited)).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+	expect(chimes).toHaveLength(10);
+	// Another phone is unaffected.
+	expect((await soundTest(ev(joined(app, 'Maya').cookies, 'POST'))).status).toBe(200);
+});
+
 test('recheck: any joined person, once per check every 5 s (429 with Retry-After), and make asks the makers', async () => {
 	const { app, rechecks } = installApp();
 	const ana = joined(app, 'Ana');

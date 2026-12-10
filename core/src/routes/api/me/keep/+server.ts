@@ -3,6 +3,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
+import { takeWrite } from '$lib/server/http/with-caller';
+import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import {
 	clearDeviceCookie,
 	forgetPerson,
@@ -16,12 +18,17 @@ import { meFor } from '$lib/server/singers/me';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 
+// Keep and Forget are writes on the shared bucket, as every other /api/me write (#5036).
+const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
+const limited = () => apiFail(429, 'rate_limited', true, retry);
+
 /** The phone's own session, whatever room it was in: Keep still works on /ended after the room closed (D-39). */
 export const POST: RequestHandler = async ({ cookies, request, url }) => {
 	const app = getApp();
 	const req = { request, url };
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me) return apiFail(403, 'forbidden');
+	if (!takeWrite(me, app.now())) return limited();
 	const device = readDevice(app, cookies, req);
 	// Already kept on this phone: a no-op, not an error.
 	if (keepState(me, device, app).kept) return apiOk(meFor(app, me, cookies, req));
@@ -41,6 +48,7 @@ export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
 	const req = { request, url };
 	const caller = keptCaller(app, cookies, req);
 	if (!caller) return apiFail(403, 'forbidden');
+	if (!takeWrite(caller.me, app.now())) return limited();
 	forgetPerson(app, caller.device.person.id, caller.me.id);
 	clearDeviceCookie(cookies, req);
 	const singer = app.singers.byId(caller.me.id) ?? caller.me;

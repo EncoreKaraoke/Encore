@@ -4,14 +4,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { normalizeRoomCodeInput, CODE_LENGTH, type ApiError } from '$lib/contract';
+import { normalizeRoomCodeInput, type ApiError } from '$lib/contract';
 import { joinPreview } from '$lib/server/singers/join-request';
 
 export const GET: RequestHandler = async ({ params, cookies, request, url, getClientAddress }) => {
 	// Normalised as the code entry does, so a QR's raw value and a typed code resolve alike.
+	// A malformed code is joinPreview's 400, after the per-address bucket (#5036).
 	const code = normalizeRoomCodeInput(params.code ?? '');
-	if (code.length !== CODE_LENGTH)
-		return json({ ok: false, code: 'bad_request', retryable: false } satisfies ApiError, { status: 400 });
 	const r = joinPreview(getApp(), code, getClientAddress(), cookies, { request, url });
 	if ('status' in r) {
 		const headers: HeadersInit = r.retryAfter ? { 'retry-after': String(r.retryAfter) } : {};

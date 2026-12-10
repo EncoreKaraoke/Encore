@@ -13,12 +13,13 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 	const app = getApp();
 	const singerId = joinedSingerId(cookies);
 	if (!singerId) return apiError(401, 'not_joined');
-	if (app.phases.askedOf()?.singerId !== singerId) {
+	// Nothing to answer: it switched, or someone else answered first. Before the lock, as documented (#5036).
+	const asked = app.phases.askedOf();
+	if (!asked) return apiError(409, 'stale');
+	if (asked.singerId !== singerId) {
 		const gate = roomGate(app, singerId, 'phases');
 		if (!gate.ok) return roomGateRefusal(gate);
 	}
-	// Nothing to answer: it switched, or someone else answered first.
-	if (!app.phases.askedOf()) return apiError(409, 'stale');
 	app.phaseChanged?.(app.phases.answer(answer), { singerId });
 	return json({ ok: true, data: phaseState(app.phases.view()) });
 };

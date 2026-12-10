@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
-import type { ErrorCode, Slot } from '../../contract';
+import { CODE_LENGTH, type ErrorCode, type Slot } from '../../contract';
 import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
@@ -110,6 +110,8 @@ export function joinPreview(
 	const bucket = previewBucket(app);
 	if (!bucket.take(address, app.now()))
 		return { status: 429, code: 'rate_limited', retryAfter: bucket.retryAfter(address, app.now()) };
+	// After the bucket, so a malformed code spends a preview like any other (#5036).
+	if (code.length !== CODE_LENGTH) return { status: 400, code: 'bad_request' };
 	const room = roomOf(app, code);
 	if (refused(room)) return room;
 	const { here, away } = roomMembership(app, room.id);

@@ -23,6 +23,9 @@ import { GET as list } from '$routes/api/admin/library/+server';
 import { DELETE as remove, PATCH as rename } from '$routes/api/admin/library/[mediaId]/+server';
 import { POST as restore } from '$routes/api/admin/library/[mediaId]/restore/+server';
 import { PUT as keep } from '$routes/api/admin/library/[mediaId]/keep/+server';
+import { GET as sameSong } from '$routes/api/admin/library/same-song/+server';
+import { POST as different } from '$routes/api/admin/library/different/+server';
+import { GET as getSizes } from '$routes/api/admin/library/sizes/+server';
 import type { Job, JobAttempt, LibraryDeleteAnswer, LibraryPage, Media } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -331,6 +334,47 @@ describe('the A-11 and A-12 library writes (D-46)', () => {
 		expect(
 			(await call(keep, 'PUT', '/api/admin/library/m9/keep', admin, { mediaId: 'm9' }, { kept: true })).status
 		).toBe(404);
+	});
+
+	it('#5036: a waiting surprise is 404 on every write, word for word an unknown song, never 409 queued', async () => {
+		const { app, admin, upserts } = boot();
+		const turn = { id: 't-s', mediaId: 'm1', singerId: 's-theo', status: 'queued', addedAt: T0, rotationSeq: 0 };
+		app.state = { entries: [{ ...turn, surprise: true }] } as never;
+		const at = '/api/admin/library/m1';
+		const unknown = await (
+			await call(rename, 'PATCH', '/api/admin/library/m9', admin, { mediaId: 'm9' }, { title: 'x' })
+		).text();
+		for (const res of [
+			await call(rename, 'PATCH', at, admin, { mediaId: 'm1' }, { title: 'x' }),
+			await call(remove, 'DELETE', at, admin, { mediaId: 'm1' }),
+			await call(keep, 'PUT', `${at}/keep`, admin, { mediaId: 'm1' }, { kept: true })
+		]) {
+			expect(res.status).toBe(404);
+			expect(await res.text()).toBe(unknown);
+		}
+		expect(upserts).toEqual([]);
+		expect(app.pendingDeletes.has('m1')).toBe(false);
+		expect((await readSidecar('m1'))?.library.keep).toBeUndefined();
+	});
+
+	it('#5036: same-song, different and sizes answer on the ApiOk envelope like every other admin route', async () => {
+		const { app, admin } = boot();
+		Object.assign(app, { jobs: { latestOfType: () => new Map() } });
+		Object.assign(app.media, { listReady: () => [] });
+		expect(await (await call(sameSong, 'GET', '/api/admin/library/same-song', admin)).json()).toEqual({
+			ok: true,
+			data: { pairs: [] }
+		});
+		// Each needs a sidecar to mark, as a rename writes.
+		for (const id of ['m1', 'm2'])
+			await data(await call(rename, 'PATCH', `/api/admin/library/${id}`, admin, { mediaId: id }, { title: id }));
+		const body = { mediaIds: ['m1', 'm2'] };
+		expect(await (await call(different, 'POST', '/api/admin/library/different', admin, {}, body)).json()).toEqual({
+			ok: true,
+			data: {}
+		});
+		const sizes = await (await call(getSizes, 'GET', '/api/admin/library/sizes', admin)).json();
+		expect(sizes).toMatchObject({ ok: true, data: { songs: {}, totalBytes: 0, keptBytes: 0 } });
 	});
 
 	it('a bad filter or cursor on the list is 400 bad_request', async () => {

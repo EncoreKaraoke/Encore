@@ -1,10 +1,10 @@
-// POST /api/admin/library/merge (D-03, was /api/library/manage/merge) — { keepId, dropId } -> one song from two:
+// POST /api/admin/library/merge (D-03, was /api/library/manage/merge) — { keepId, dropId } -> ApiOk<{ moved }>, one song from two:
 // dropId's queued turns, plays, recaps and saves become keepId's, and dropId is deleted. 409 while dropId is
 // playing. Admin only. See docs/SERVER.md#same-song.
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
 import { getApp, mergeSongsNow } from '$lib/server/app';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
+import { apiOk } from '$lib/server/http/api';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -21,5 +21,5 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			? adminError(409, "it's playing now; merge it after its turn", { reason: 'playing' })
 			: adminError(404, 'unknown media');
 	}
-	return json({ ok: true, moved: result.moved });
+	return apiOk({ moved: result.moved });
 };
