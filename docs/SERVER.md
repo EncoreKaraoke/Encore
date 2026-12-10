@@ -833,13 +833,14 @@ queue and playback state was actually lost.
   count and who made it. The fields beside `id` are for the phone and are not trusted. A removed turn's row is kept in memory for the
   token's life. `line.undo` puts the turn back against the line as it is now: after its old previous neighbour if that
   is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
-  spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included), or when the turn
-  played, was removed or (for a remove) is back already. The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
+  spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included; the night's close
+  moves it too), or when the turn played, was removed or (for a remove) is back already. A remove's turn also stays
+  out when its song is banned since (D-49) or its singer left the room, the roster's own rule (#4602). The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
   voids every token.
   - **`move-mine` and `swap` (D-38)** are the actor's alone, while the turn is still theirs (`not_yours` otherwise).
     A `move-mine` token's neighbours are among your own turns, and its inverse is a `line.move-mine` back among them.
     A `swap` token is minted only for your own turn. Its inverse puts the old song back with the key and guide it
-    had. It is `undo_expired` when the old song left the library, or when the turn was a failed one (`picking`),
+    had. It is `undo_expired` when the old song left the library or is banned, or when the turn was a failed one (`picking`),
     since that song failed tonight.
 - <a id="playback-ops"></a>**Playback ops (D-05, `realtime/playback-cmd.ts`).** The `play.*` cmds replace the old
   `player:command` frame, which is gone. Each runs through the old engine, `handlePlayerCommand`, and its refusals

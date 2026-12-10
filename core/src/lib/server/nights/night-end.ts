@@ -240,6 +240,7 @@ function closeNight(app: EncoreApp, at: number): void {
 		/* retried by the store */
 	}
 	endStage(serverHub(app));
+	app.state.closeStage();
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
 	app.rooms.clearStarted(app.activeRoomId);
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
