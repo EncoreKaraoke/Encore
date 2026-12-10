@@ -44,6 +44,8 @@ export function noticeAt(notices: readonly TvNoticeView[], now: number): { notic
 export type BandKind = 'paused' | 'failed' | 'skipped' | 'lastCall' | 'back';
 export interface Band {
 	kind: BandKind;
+	/** When a timed band's event happened (none on the sticky pause): two bands with one sentence are two events. */
+	at?: number;
 	by?: PersonView;
 }
 
@@ -112,5 +114,5 @@ export function bandAt(i: BandInput): Band | null {
 	if (!timed.length) return null;
 	timed.sort((a, b) => b.at - a.at || RANK[a.kind] - RANK[b.kind]);
 	const top = timed[0]!;
-	return top.by ? { kind: top.kind, by: top.by } : { kind: top.kind };
+	return top.by ? { kind: top.kind, at: top.at, by: top.by } : { kind: top.kind, at: top.at };
 }

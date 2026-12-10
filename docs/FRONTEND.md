@@ -3499,8 +3499,10 @@ Which band shows is `bandAt` (above).
   shadow; the row (icon, then the sentence with the actor's `sm` chip inside it) sits in the safe frame, one line, the
   sentence ending in "…" only as a last resort. It never takes focus. Its words are read from one `role="status"`
   line (`data-region="band-status"`), mounted for the TV's whole life, first in the frame, whose text alone changes
-  (`bandText`, #4756): a region mounted with its words isn't reliably read. The plate itself has no role. A band
-  with no actor says its sentence whole: "Song skipped", "Paused", "The song couldn't play".
+  (`bandText`, #4756): a region mounted with its words isn't reliably read. Each new band event (its kind, `at` and
+  actor) clears the line and says its sentence on the next frame, so a second band with the same words is read
+  again. The plate itself has no role. A band with no actor says its sentence whole: "Song skipped", "Paused", "The
+  song couldn't play".
 - **The scene under it:** while a band is up the scene starts at y 87 (`.scene[data-band-space]`, one write per band,
   no transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
   While a scene powers down (below) it keeps the space it had, and the new one lands with its own.
