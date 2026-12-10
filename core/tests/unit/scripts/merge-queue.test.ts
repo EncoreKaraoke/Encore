@@ -40,6 +40,14 @@ for (const { file, gate, fast } of QUEUE) {
 	});
 }
 
+// C-1211-11: drafts leave the runner-heavy Playwright jobs to main's and the queue's runs, and run them once ready.
+test('ci.yml: a draft PR skips core-parity, core-component and core-tv; ready_for_review runs them', () => {
+	const wf = load('ci.yml');
+	expect((wf.on ?? wf.true)!.pull_request?.types).toContain('ready_for_review');
+	for (const name of ['core-parity', 'core-component', 'core-tv'])
+		expect(flat(wf.jobs[name]!.if!), name).toContain('github.event.pull_request.draft != true');
+});
+
 test("ci.yml: a queue group's core job skips gate:measured", () => {
 	const step = load('ci.yml').jobs.core!.steps!.find((s) => s.run === 'bun run gate:measured')!;
 	expect(step.if).toContain("github.event_name != 'merge_group'");

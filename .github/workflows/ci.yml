@@ -21,7 +21,9 @@
 name: CI
 
 on:
+  # ready_for_review too: a draft skips core-parity, core-component and core-tv (C-1211-11), so marking it ready runs them.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
     types: [checks_requested]
   push:
@@ -250,7 +252,7 @@ jobs:
   core-parity:
     name: core-parity (${{ matrix.shard }}/3)
     needs: changes
-    if: needs.changes.outputs.parity == 'true'
+    if: needs.changes.outputs.parity == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -320,7 +322,7 @@ jobs:
   core-component:
     name: core-component (${{ matrix.shard }}/5)
     needs: changes
-    if: needs.changes.outputs.component == 'true'
+    if: needs.changes.outputs.component == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -438,7 +440,9 @@ jobs:
   core-tv:
     name: core-tv (${{ matrix.shard }}/3)
     needs: changes
-    if: needs.changes.outputs.flow == 'true' || needs.changes.outputs.tvperf == 'true'
+    if: >-
+      (needs.changes.outputs.flow == 'true' || needs.changes.outputs.tvperf == 'true') &&
+      github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
