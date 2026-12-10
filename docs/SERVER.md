@@ -873,7 +873,9 @@ queue and playback state was actually lost.
   - **`not_joined`:** no singer on the socket.
 
   Pause, resume, restart and skip each send a `notice.pause` / `notice.play` / `notice.restart` / `notice.skip` to the
-  room and the TV, naming who and the turn touched. Their Undo is the inverse op, so the `ack` carries no token,
+  room and the TV, naming who and the turn touched. A resume or a restart that leaves the song in its intro played
+  nothing and sends none (#4641, #4698). `end-mine` (the singer's own End song) sends no notice, and its turn ends as
+  `skipped`, like any skip: the night log and the turn's record read it as cut short, not finished. Their Undo is the inverse op, so the `ack` carries no token,
   except a skip of someone else's song, which carries an `UndoToken` of kind `skip`. A skip that starts the skipper's
   own turn (theirs, or a duet they joined) carries none: that start isn't taken back (#4639). The server keeps one
   `lastSkip` per room, the skipped turn's row, where its song was, and the turn that started after it, for 10 min.
