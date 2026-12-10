@@ -100,12 +100,22 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// restart keeps the 10 min: a phone resends an op it heard no answer to after core restarts (#5228).
 	// Beside the room's own database, so an ephemeral or in-memory core keeps it in memory too.
 	const dbFile = (app.db as { $client?: { filename?: string } } | undefined)?.$client?.filename;
-	const opStores = openOpStores(!dbFile || dbFile === ':memory:' ? ':memory:' : join(dirname(dbFile), OP_LEDGER_FILE));
+	// An op's row is written after the line's pending write, so a restart re-acks only a change it kept (#5278).
+	const opStores = openOpStores(
+		!dbFile || dbFile === ':memory:' ? ':memory:' : join(dirname(dbFile), OP_LEDGER_FILE),
+		undefined,
+		() => state.flushPending()
+	);
 	const ops = new OpLedger(() => app.now(), opStores.op);
 	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token. Its `rev` may
-	// be the old core's; a phone settles the op on its `opId` alone.
+	// be the old core's; a phone settles the op on its `opId` alone. An ack read back after a restart has no Undo: the
+	// token was signed by the old process's key, so it could only answer "Too late to undo" (#5278).
 	type Ack = { t: 'ack'; opId: string; rev: number; undo?: UndoToken };
-	const acks = new AckMemo<Ack>(() => app.now(), opStores.ack);
+	const acks = new AckMemo<Ack>(
+		() => app.now(),
+		opStores.ack,
+		({ undo: _, ...ack }) => ack
+	);
 	const cmdBucket = new AddressBucket(CMD_BURST, CMD_REFILL_MS);
 	/** The memo's and the ledger's key: an `opId` names one singer's own op in this room, never another phone's. The
 	 *  singer is the socket's own, never a frame's. */

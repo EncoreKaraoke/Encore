@@ -80,6 +80,10 @@ function apply(app: EncoreApp, owner: HistoryOwner, row: PlaylistRow, op: Playli
 		return { ok: true, items: itemsOf(app, row, owner.singerId), undo: undoFor(app, row, inverse) };
 	}
 	const inverse = forward(app, row, op);
+	// A remove of an item already gone leaves the list as asked: `ok` with no Undo, not `not_found`. Its replay after a
+	// restart, whose first reply the memo lost, would otherwise read "Couldn't save" (#5277), as the line's does (#4603).
+	if (!inverse.ok && op.op === 'remove' && inverse.code === 'not_found')
+		return { ok: true, items: itemsOf(app, row, owner.singerId) };
 	if (!inverse.ok) return inverse;
 	return { ok: true, items: itemsOf(app, row, owner.singerId), undo: undoFor(app, row, inverse.inverse) };
 }

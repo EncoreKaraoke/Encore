@@ -103,13 +103,14 @@ export class AckMemo<A> {
 	#count = new Map<string, number>();
 	#now: () => number;
 	#store: OpStore | undefined;
-	/** `store` keeps each ack as JSON, so `A` is a plain frame. */
-	constructor(now: () => number, store?: OpStore) {
+	/** `store` keeps each ack as JSON, so `A` is a plain frame. `revive` reworks an ack read back from it at boot: what
+	 *  a restart voids (an Undo token, whose key was this process's) comes off there (#5278). */
+	constructor(now: () => number, store?: OpStore, revive: (ack: A) => A = (ack) => ack) {
 		this.#now = now;
 		this.#store = store;
 		seed(store, now() - OP_TTL_MS, this.#acks, this.#count, ({ at, sender, ack }) => {
 			try {
-				return { at, sender, ack: JSON.parse(ack ?? '') as A };
+				return { at, sender, ack: revive(JSON.parse(ack ?? '') as A) };
 			} catch {
 				return null; // a damaged row is no answer: the op is still in the ledger, so it is re-acked plainly
 			}

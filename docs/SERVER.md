@@ -569,11 +569,15 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   own singer and `opId`, so an `opId` names one singer's op and another phone's of the same id is its own.
   Both are on disk too, so a restart keeps their 10 minutes: a phone resends an op it heard no answer to after core
   restarts (#5204), and it gets the first ack back rather than the op applied again (#5228). That ack's `rev` may be
-  the old core's; the phone settles on `opId`. They live in a sidecar, `op-ledger.sqlite` beside `encore.sqlite`
+  the old core's; the phone settles on `opId`. It has no Undo token: the token was signed by the old process's key,
+  so it could only answer "Too late to undo", and the memo drops it from every ack it reads back at boot (#5278).
+  They live in a sidecar, `op-ledger.sqlite` beside `encore.sqlite`
   (`realtime/op-store.ts`), not in the schema baseline, so an existing install boots without a reset. A missing
   sidecar is made, a damaged one is moved aside (`.corrupt-<ms>`), and one that cannot be opened leaves the ledger in
-  memory only. Rows are written behind in one transaction on the line's own 250 ms window, armed after the op's
-  change so the change lands first, and a graceful stop writes them right after the line's flush.
+  memory only. Rows are written behind in one transaction on the line's own 250 ms window. Each write first writes
+  the line's pending change (`flushPending`), since an op is recorded before it is applied, so the change lands
+  first; while that write fails, the rows wait with backoff, so a restart never re-acks a change it lost (#5278). A
+  graceful stop writes them right after the line's flush.
 - **A late Add of a turn already sung is re-acked** (#4172): the ledger keeps an op for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
@@ -2308,7 +2312,10 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   `{ items, undo }`; `undo` is a signed token that applies the inverse against the list as it is now (a removed item
   back at its old index, clamped; a moved one back where it was) and answers no new token. It lasts 10 min and works
   once; else `410 undo_expired`. Every call carries `Idempotency-Key: <opId>`, without it `400`: the reply is kept per
-  playlist and key for 10 min and replayed, so a queued edit sent again applies once. Kept in this process only.
+  playlist and key for 10 min and replayed, so a queued edit sent again applies once. Kept in this process only, so
+  a replay after a restart is judged afresh (#5277): a `remove` of an item already gone answers `{ items }` with no
+  `undo`, as asked, not `404`; an `add` of a song the list has is still `409 duplicate`, which the phone's replay
+  reads as landed and drops with no word, as the save sheet reads another phone's add (`party/ops.ts`).
 - **Add all (`add-all.ts`, G-16).** `POST …/{id}/add-all/preview` sorts every item into the five counts: `ready`,
   `needPrep`, `cantMake` (a song gone from the library, or one no source can fetch), `already` (a waiting turn of yours)
   and `dontFit`. Every song that fits takes one of the room's `songsPerGuest` (D-43), counted from your waiting turns

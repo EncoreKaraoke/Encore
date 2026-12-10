@@ -233,6 +233,12 @@ export class AuthoritativeState {
 		this.#scheduleFlush(retryMs);
 	}
 
+	/** `flushNow` when a write is waiting, else nothing: what must reach disk after the line does (the op ledger,
+	 *  #5278) calls this first. Throws as `flushNow` does. */
+	flushPending(): void {
+		if (this.#flushTimer) this.flushNow();
+	}
+
 	/** Force a synchronous flush (e.g. on graceful shutdown / in tests). A failed write is retried as the timer's is
 	 *  (#4088), and still thrown, so the caller knows it is not on disk yet. */
 	flushNow(): void {

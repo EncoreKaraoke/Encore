@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { PlaylistItem, PlaylistSummary } from '$lib/contract';
-import { itemFor, ticked } from '$lib/client/playlists/save';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { itemFor, removeUndo, ticked } from '$lib/client/playlists/save';
 import { t } from '$lib/copy';
 
 // ENC-PL-115 (G-15 §5, §7, §8): a tick's change as the phone shows it, the song's item in an answer, and the copy.
@@ -37,6 +39,14 @@ test('G-15 §7: the song’s item in the list the server answered with', () => {
 	] as PlaylistItem[];
 	expect(itemFor(items, 'valerie')).toBe('i2');
 	expect(itemFor(items, 'nope')).toBeNull();
+});
+
+test('#5288: a remove offers Undo only with the server’s token; one already gone elsewhere offers none', () => {
+	expect(removeUndo('tok')).toEqual({ op: 'undo', undo: 'tok' });
+	expect(removeUndo(undefined)).toBeNull();
+	// The sheet shows the Removed from toast only when there is an Undo to give it.
+	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
+	expect(sheet).toMatch(/else if \(back\)\s*toast\.undo\(\s*t\.playlist\.toast\.removedFrom/);
 });
 
 test('G-15 §8: the copy', () => {

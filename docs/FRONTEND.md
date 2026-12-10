@@ -2587,7 +2587,8 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - **Ticks:** each one shows at once (`ticked` in `save.ts`, unit-tested), then goes as `PUT …/items` `add` or
   `remove`. The answer settles the item id, and a failure puts the tick back with Couldn't save. `duplicate`
   (already in it from another phone) reads the lists again. Each toasts with Undo: "Saved to {name}" (Undo removes the
-  new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A tap while that list's last one
+  new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A remove whose answer has no token
+  (another phone took it out first) shows no toast, as the playlist page does. A tap while that list's last one
   is on its way is ignored; another list still toggles, and a failure puts back only its own list (§11, #4959).
 - **Offline**: the ticks and New playlist are lean P3, as C8's `offline`: dimmed but focusable, and a tap toasts
   "Reconnecting… try again in a moment"; the rows point at New playlist's reason, so it is said once.
