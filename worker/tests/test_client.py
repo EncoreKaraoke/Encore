@@ -20,7 +20,6 @@ import random
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from unittest import mock
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -172,8 +171,9 @@ async def test_announces_itself_on_connect() -> None:
 
 
 async def test_dials_with_the_worker_token_core_requires() -> None:
-    """WK-01: core 401s a `role=worker` upgrade without a matching `token` once ENCORE_WORKER_TOKEN is set,
-    so a worker that never sends it reconnect-loops forever and every job sits unserved."""
+    """WK-01: core 401s a `role=worker` upgrade without a matching token once ENCORE_WORKER_TOKEN is set, so a
+    worker that never sends it reconnect-loops forever. It goes in the header (`auth_headers`), so the URL the
+    client dials is exactly as configured, token or not (#4640)."""
     dialled: list[str] = []
 
     for env in ({"ENCORE_WORKER_TOKEN": "s3 cr&t=/"}, {}):
@@ -188,10 +188,9 @@ async def test_dials_with_the_worker_token_core_requires() -> None:
         async with Session(c, sock):
             pass
         assert "s3 cr&t" not in repr(cfg), "the secret must never reach a log line"
+        assert transport.auth_headers(cfg) == ({"Authorization": "Bearer s3 cr&t=/"} if env else {})
 
-    with_token, without = (parse_qs(urlsplit(u).query) for u in dialled)
-    assert with_token == {"role": ["worker"], "token": ["s3 cr&t=/"]}, "URL-encoded, role kept"
-    assert without == {"role": ["worker"]}, "unset leaves the URL exactly as configured"
+    assert dialled == ["ws://core.test/ws?role=worker"] * 2, "the URL never carries the token"
 
 
 def test_reads_the_token_core_wrote_at_every_dial_and_the_env_wins(tmp_path: Path) -> None:
@@ -199,12 +198,30 @@ def test_reads_the_token_core_wrote_at_every_dial_and_the_env_wins(tmp_path: Pat
     file = tmp_path / "worker-token"
     base = {"ENCORE_CORE_URL": "ws://core.test/ws?role=worker", "ENCORE_WORKER_TOKEN_FILE": str(file)}
     cfg = Config.from_env(base)
-    assert "token" not in parse_qs(urlsplit(transport.dial_url(cfg)).query), "no file yet: dial without one"
+    assert transport.auth_headers(cfg) == {}, "no file yet: dial without one"
     # A BOM and a zero-width space, as a hand edit can leave: read through clean_token, as core reads it.
     file.write_text(f"{chr(0xFEFF)}from-the-file{chr(0x200B)}\n")
-    assert parse_qs(urlsplit(transport.dial_url(cfg)).query)["token"] == ["from-the-file"]
+    assert transport.auth_headers(cfg) == {"Authorization": "Bearer from-the-file"}
     explicit = Config.from_env({**base, "ENCORE_WORKER_TOKEN": "from-env"})
-    assert parse_qs(urlsplit(transport.dial_url(explicit)).query)["token"] == ["from-env"]
+    assert transport.auth_headers(explicit) == {"Authorization": "Bearer from-env"}
+
+
+async def test_the_token_rides_in_the_upgrade_header_never_the_url() -> None:
+    """#4640: a proxy's access log keeps the request line, so the dialled URL carries no `token=`."""
+    from encore_worker import __main__ as main  # noqa: PLC0415
+
+    cfg = Config.from_env(
+        {"ENCORE_CORE_URL": "ws://core.test/ws?role=worker", "ENCORE_WORKER_TOKEN": "t" * 32}
+    )
+    dialled: list[tuple[str, dict[str, str]]] = []
+
+    async def fake_connect(url: str, **kw: object) -> str:
+        dialled.append((url, kw["additional_headers"]))  # type: ignore[arg-type]
+        return "socket"
+
+    with mock.patch("websockets.connect", fake_connect):
+        assert await main._connect(cfg.core_url, config=cfg) == "socket"
+    assert dialled == [("ws://core.test/ws?role=worker", {"Authorization": f"Bearer {'t' * 32}"})]
 
 
 async def test_closes_the_socket_when_the_session_ends() -> None:
@@ -576,7 +593,8 @@ async def test_a_refused_token_is_named_not_reported_as_a_lost_connection(
 async def test_a_transport_error_that_echoes_the_url_never_prints_the_token(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """websockets' InvalidURI repeats the whole dialled URL; the reconnect loop prints it every attempt."""
+    """websockets' InvalidURI repeats the whole dialled URL; the reconnect loop prints it every attempt. The
+    worker puts no token there now (#4640), but an old ENCORE_CORE_URL may still carry one by hand."""
 
     class InvalidURI(Exception):
         pass
@@ -584,7 +602,7 @@ async def test_a_transport_error_that_echoes_the_url_never_prints_the_token(
     async def echoes(url: str) -> FakeSocket:
         raise InvalidURI(f"{url} isn't a valid URI: scheme isn't ws or wss")
 
-    cfg = Config(core_url="ws://core.test/ws?role=worker", worker_token="s3 cr&t=/SECRET")
+    cfg = Config(core_url="ws://core.test/ws?role=worker&token=s3cr3tSECRET", worker_token="s3 cr&t=/SECRET")
     c = Client(config=cfg, connect=echoes, run_job=_never, capabilities=CAPS, backoff=no_backoff)
     await asyncio.wait_for(c.serve_forever(max_attempts=2), 5.0)
     out = capsys.readouterr().out

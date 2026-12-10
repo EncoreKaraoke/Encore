@@ -762,8 +762,8 @@ Known and accepted, not an oversight:
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is
-  unset ([SERVER.md](SERVER.md#the-worker-token)). It rides in the `ws://` query, so it stops a device that
-  reaches the port, not one that sniffs the Wi-Fi.
+  unset ([SERVER.md](SERVER.md#the-worker-token)). It rides in the upgrade's `Authorization` header, cleartext on
+  `ws://`, so it stops a device that reaches the port, not one that sniffs the Wi-Fi.
 - **The `plays` table has no singer column**, so no per-singer figure can be served from it even by mistake.
 - **Your night is the one per-singer history, and it lives apart.** `performances` (with `nights`) holds
   each turn's song, times, key and a cheer count in people, and nothing about the phone. Who cheered is kept only

@@ -15,7 +15,6 @@ import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Protocol, assert_never
-from urllib.parse import urlencode
 
 from encore_worker.host.config import Config, clean_token, redact_token
 from encore_worker.protocol import frames as f
@@ -204,7 +203,7 @@ class Client:
 
     async def _session(self) -> None:
         """One connection: handshake, then read frames until the socket ends."""
-        socket = await self.connect(dial_url(self.config))
+        socket = await self.connect(self.config.core_url)
         self._socket = socket
         # Bound BEFORE the try, because `finally` cancels it: an exception from the hello send would
         # otherwise leave the name unset and turn a connection error into a NameError that hides it.
@@ -678,17 +677,16 @@ class Client:
 
     def _note(self, line: str) -> None:
         # Redacted HERE so every note is covered: a transport error (websockets' InvalidURI, for one) can
-        # echo the dialled URL, and that URL carries the worker token.
+        # echo the dialled URL, and a hand-set ENCORE_CORE_URL may still carry a token or a proxy login.
         print(f"[transport] {redact_token(line)}", flush=True)
 
 
-def dial_url(config: Config) -> str:
-    """`core_url` with the worker token appended as the `token` query param core's upgrade gate reads."""
+def auth_headers(config: Config) -> dict[str, str]:
+    """The upgrade's `Authorization: Bearer <token>`, read at every dial (core may write the file after this
+    worker starts). A header, not a query param: a proxy's access log keeps the URL (#4640). None yet: dial
+    without one."""
     token = config.worker_token or read_token_file(config.worker_token_file)
-    if not token:
-        return config.core_url
-    sep = "&" if "?" in config.core_url else "?"
-    return f"{config.core_url}{sep}{urlencode({'token': token})}"
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
 
 def read_token_file(path: str | None) -> str | None:
