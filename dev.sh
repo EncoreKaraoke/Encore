@@ -44,9 +44,11 @@ ROOT="$PWD"
 
 # The last `KEY=` value in a .env file, read as the native loader below reads it: one pair of matching
 # double or single quotes is stripped, and an unquoted value loses a trailing ` # comment` and blanks.
+# Leading blanks go first, so `KEY= cpu` reads `cpu`.
 env_value() {
 	local val
 	val="$(sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n 1 || true)"
+	val="${val#"${val%%[![:space:]]*}"}"
 	case "$val" in
 		\"*\") val="${val#\"}"; val="${val%\"}" ;;
 		\'*\') val="${val#\'}"; val="${val%\'}" ;;

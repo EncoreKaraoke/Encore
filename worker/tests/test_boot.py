@@ -227,6 +227,8 @@ def env_value(tmp_path: Path, line: str) -> str:
         ("K='cpu'", "cpu"),
         ("K=cpu   # the CPU wheels", "cpu"),
         ("K=~/encore  ", "~/encore"),
+        ("K= cpu", "cpu"),
+        ('K=  "cpu"', "cpu"),
         # Quoted values keep a '#' and inner blanks, as the native loader keeps them.
         ('K="a # b"', "a # b"),
         ("K='it''s'", "it''s"),
