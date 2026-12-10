@@ -357,9 +357,8 @@
 							<ul>
 								{#each loaded.playlists.slice(0, 3) as pl (pl.id)}
 									<li>
-										<!-- shortcut: /playlists/[id] isn't a route until G-13, so resolve() can't type it yet. -->
-										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-										<a href={`/playlists/${pl.id}`}><b>{pl.name}</b><span>{d.playlistCount(pl.count)}</span></a>
+										<a href={resolve(`/playlists/${pl.id}`)}><b>{pl.name}</b><span>{d.playlistCount(pl.count)}</span></a
+										>
 									</li>
 								{/each}
 							</ul>

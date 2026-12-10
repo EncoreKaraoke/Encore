@@ -84,6 +84,8 @@ test('G-05-AT-09: a first-time guest has no playlists and no last night', () => 
 	expect(
 		isFirstTimer({ shelves: [], crates: [], playlists: [{ id: 'p', name: 'Road', count: 2, readyCount: 2 } as never] })
 	).toBe(false);
+	// Playlists that didn't load don't make a first-timer (#5001).
+	expect(isFirstTimer({ shelves: [shelf('room-loves', 8)], crates: [], playlists: null })).toBe(false);
 });
 
 test('G-05 §3.7: The room loves shows its first 8 on Discover; every other shelf shows all it is sent', () => {

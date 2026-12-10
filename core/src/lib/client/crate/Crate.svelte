@@ -105,16 +105,21 @@
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button
 		>
-		<h1 class="big" tabindex="-1">{data?.name ?? ''}</h1>
+		<!-- A crate that didn't load names that, so arrival's focus never lands on a nameless heading (#5001). -->
+		<h1 class="big" tabindex="-1">{data === null ? t.browse.error : (data?.name ?? '')}</h1>
 		<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
 			><Search aria-hidden="true" /></Button
 		>
 	</div>
+	<!-- Mounted from the start, so the failure is announced when it lands: the heading's text changes under focus,
+	  which nothing reads out. Visually hidden, as the heading already shows it. A live region, not an empty `alert`. -->
+	<p class="vh" aria-live="assertive" aria-atomic="true" data-region="crate-error-live">
+		{data === null ? t.browse.error : ''}
+	</p>
 
 	<Loading pending={data === undefined} label={t.state.loading.generic} shape="rows">
 		{#if data === null}
-			<div class="error" role="alert">
-				<p>{t.browse.error}</p>
+			<div class="error">
 				<span
 					><Button
 						variant="secondary"
@@ -130,9 +135,7 @@
 			<div class="by" data-region="crate-by">
 				{#if maker}<span class="sub">{t.crate.byline(maker.firstName)}</span>{/if}
 				{#if edit === 'link'}
-					<!-- shortcut: C-13's page isn't a route yet, so resolve() can't type it. -->
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a class="lnk" href={`/room/crates/${data.id}`}>{t.crate.edit}</a>
+					<a class="lnk" href={resolve(`/room/crates/${data.id}`)}>{t.crate.edit}</a>
 				{:else if edit === 'locked'}
 					<button
 						type="button"
@@ -308,8 +311,5 @@
 		.rows > li {
 			display: grid;
 		}
-	}
-	.error p {
-		margin: 0 0 var(--enc-space-2xs);
 	}
 </style>
