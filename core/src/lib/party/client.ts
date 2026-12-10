@@ -195,8 +195,13 @@ export class PartyClient {
 				this.#applyBatch(batch as Delta[]);
 			}
 			this.#o.store.rev = this.#rev;
+			this.#caughtUp();
 			onApplied();
 		});
+	}
+
+	#caughtUp(): void {
+		if (this.#o.role === 'phone' && this.#party.catchingUp) this.#party.catchingUp = false;
 	}
 
 	/** Phone and TV write the party store; only `role: 'admin'` has the other one. */
@@ -323,11 +328,12 @@ export class PartyClient {
 			const viewer = this.#o.role === 'phone' ? { viewer: this.#party.me?.singerId ?? '' } : {};
 			const whole = this.#askWhole;
 			this.#askWhole = false;
+			const catchUp = !!this.#epoch && !this.#full && !whole;
 			this.send(
-				this.#epoch && !this.#full && !whole
-					? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start, ...viewer }
-					: { t: 'hello', ...start }
+				catchUp ? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start, ...viewer } : { t: 'hello', ...start }
 			);
+			// #5205: a phone back from a drop is caught up by the hello's answer, not by the socket opening.
+			if (this.#o.role === 'phone' && catchUp) this.#party.catchingUp = true;
 			// A refused screen asking again stays `full` until its snapshot says it is in.
 			this.#setConnection(this.#full ? 'full' : 'online');
 			this.#beat();
@@ -429,11 +435,14 @@ export class PartyClient {
 		// A TvSnapshot is the TV screen's own store's, extras included (tv-apply.ts).
 		else this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
 		this.#o.store.rev = f.rev;
+		this.#caughtUp();
 		if (f.build && this.#o.role !== 'admin') this.#o.onBuild?.(f.build);
 		this.#o.onSnapshot?.();
 	}
 
 	#delta(f: Extract<ServerFrame, { t: 'delta' }>): void {
+		// The hello's "nothing missed" (#5205): an empty delta at the rev this phone holds.
+		if (!this.#resyncing && f.epoch === this.#epoch && f.d.length === 0 && f.rev === this.#rev) return this.#caughtUp();
 		if (this.#resyncing || f.rev <= this.#rev) return;
 		// AR-20: a new epoch or a skipped rev means this state can't be patched forward.
 		if (f.epoch !== this.#epoch || f.from > this.#rev + 1) {

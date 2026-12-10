@@ -32,7 +32,11 @@ afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
 
 /** A phone socket joined to the room, with every frame it is sent. */
 function phone(name: string, slot: 1 | 2) {
-	const singer = app.singers.create(name, slot, app.now(), app.activeRoomId);
+	return socketOf(app.singers.create(name, slot, app.now(), app.activeRoomId));
+}
+
+/** A socket of `singer`'s own: a second one is the same phone back after a drop. */
+function socketOf(singer: ReturnType<typeof app.singers.create>) {
 	const frames: Frame[] = [];
 	const ws = {
 		data: { role: 'phone', singerId: singer.id, sessionToken: singer.sessionToken, roomId: app.activeRoomId },
@@ -97,6 +101,21 @@ test('#4664: a resend of an op already acked is answered from the memo, past the
 	const before = maya.frames.length;
 	room.envelope(maya.ws, remove('kept-1', 'e-2'), room.depsFor(maya.ws));
 	expect(maya.frames.slice(before)).toEqual([first!]);
+});
+
+test("#5204: an op resent on the singer's next socket is applied once, and answered with its first ack, Undo and all", () => {
+	const { maya } = line();
+	app.rooms.setEndAfter(app.activeRoomId, null);
+	room.envelope(maya.ws, remove('lost-1', 'e-1'), room.depsFor(maya.ws));
+	const first = maya.frames.find((f) => f.opId === 'lost-1');
+	expect(first?.t).toBe('ack');
+	expect(first).toHaveProperty('undo');
+	// That socket dropped before the ack reached the phone; the next one resends the op with its opId.
+	const back = socketOf(maya.singer);
+	const order = app.state.entries.map((e) => e.id);
+	room.envelope(back.ws, remove('lost-1', 'e-1'), room.depsFor(back.ws));
+	expect(app.state.entries.map((e) => e.id)).toEqual(order);
+	expect(back.frames.filter((f) => f.opId === 'lost-1')).toEqual([first!]);
 });
 
 test("an opId names one singer's own op: another phone's op of the same id is applied and acked on its own", () => {

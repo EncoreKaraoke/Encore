@@ -171,6 +171,42 @@ async function hostPatchesInReplay(as: string, meanwhile: () => Promise<void>): 
 	return last.slice(last.findIndex((d) => d.type === 'me.patch') + 1).filter((d) => d.type === 'room.patch');
 }
 
+test('#5205: the revs a phone missed come back in one frame, and a phone that missed none is told so', async () => {
+	const app = getApp();
+	app.rooms.releaseHost(app.activeRoomId);
+	app.rooms.takeHost(app.activeRoomId, ana.id, app.now());
+	const first: Frame[] = [];
+	const phone = await connect(first);
+	phone.send(JSON.stringify({ t: 'hello' }));
+	await until('the snapshot', () => first.some((f) => f.t === 'snapshot'));
+	const { epoch, rev } = first.find((f) => f.t === 'snapshot')!;
+	phone.close();
+	await until('the server to see the close', () => app.presence.sockets(ana.id) === 0);
+	// Several revs while away: Ben in, Ana's invite to him, his decline.
+	app.presence.connect(ben.id, app.now());
+	app.presence.disconnect(ben.id, app.now());
+	const sent = sendInvite(app, ana.id, ben.id) as { ok: true; data: { invite: { id: string } } };
+	expect(answerInvite(app, ben.id, sent.data.invite.id, 'decline').ok).toBe(true);
+	app.presence.forget(ben.id);
+	const back: Frame[] = [];
+	const again = await connect(back);
+	again.send(JSON.stringify({ t: 'hello', epoch, rev, viewer: ana.id }));
+	await until('the replay', () => back.some(hasMe));
+	const deltas = back.filter((f) => f.t === 'delta') as (Frame & { from: number })[];
+	expect(deltas).toHaveLength(1);
+	expect(deltas[0]!.from).toBe(rev! + 1);
+	expect(deltas[0]!.rev!).toBeGreaterThan(rev! + 1);
+	// Caught up: a hello at the rev it now holds gets one empty delta there, not silence.
+	const held = deltas[0]!.rev!;
+	again.close();
+	const third: Frame[] = [];
+	const caught = await connect(third);
+	caught.send(JSON.stringify({ t: 'hello', epoch, rev: held, viewer: ana.id }));
+	await until('the empty delta', () => third.some((f) => f.t === 'delta' && f.rev === held && f.d?.length === 0));
+	caught.close();
+	app.rooms.releaseHost(app.activeRoomId);
+});
+
 test('#3961: in a room with no host, an anonymous socket gets no host patch; the host socket still gets its own', async () => {
 	const app = getApp();
 	app.rooms.releaseHost(app.activeRoomId);

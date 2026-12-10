@@ -113,6 +113,11 @@ interface Pending {
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode; detail?: Record<string, string> }) => void;
 	onSettled?: (ok: boolean) => void;
 	refusalCopy?: (code: ErrorCode) => string | null | undefined;
+	/** #5204: the frame as sent. A drop before its answer holds it (`held`) for one resend on the next socket, same
+	 *  opId: core answers an op it already applied with its first ack (D-20), so a lost ack is no false failure. */
+	frame?: object;
+	held?: boolean;
+	resent?: boolean;
 }
 
 /** The server's reason for the singer's processing cap (`processRefusal`'s `over-limit`), on a refused add or Undo. */
@@ -214,7 +219,8 @@ export class OpQueue {
 			op,
 			title: o.title,
 			onSettled: o.onSettled,
-			refusalCopy: o.refusalCopy
+			refusalCopy: o.refusalCopy,
+			frame: { t: 'cmd', opId, op }
 		};
 		// Your own op while the queue still holds yours (a replay the flood guard is holding) goes behind them, so it
 		// never lands first; its answer still toasts as a live tap's. A pass is started, as none may be under way (one
@@ -227,7 +233,7 @@ export class OpQueue {
 			return opId;
 		}
 		this.#pending.set(opId, p);
-		if (this.#client.send({ t: 'cmd', opId, op })) return opId;
+		if (this.#client.send(p.frame!)) return opId;
 		// The store still reads online, but the socket is gone: your own op waits for it, as on a drop (AR-23).
 		if (this.#keep(opId, p)) this.#sink.saved(en.line.offlineMine);
 		else this.#settle(opId, 'network');
@@ -290,8 +296,10 @@ export class OpQueue {
 		this.lineOpAt = Date.now();
 		return new Promise((resolve, reject) => {
 			const opId = this.#newId();
+			const frame = { t: 'cmd', opId, op: { op: 'line.undo', undo: token } };
 			this.#pending.set(opId, {
 				rollback: () => {},
+				frame,
 				settle: (r) =>
 					r.ok
 						? resolve(r)
@@ -303,7 +311,7 @@ export class OpQueue {
 									? resolve({ ok: false, line: en.errors.overLimit })
 									: reject(new Error(r.code))
 			});
-			if (!this.#client.send({ t: 'cmd', opId, op: { op: 'line.undo', undo: token } })) this.#settle(opId, 'network');
+			if (!this.#client.send(frame)) this.#settle(opId, 'network');
 		});
 	}
 
@@ -363,23 +371,42 @@ export class OpQueue {
 	}
 
 	/** A socket opened (PartyClient `onOpen`). A short drop is answered with the missed deltas, not a snapshot, so the
-	 *  queue replays now; replays sent on the dropped socket may never have landed, so they go again. */
+	 *  queue replays now; replays sent on the dropped socket may never have landed, so they go again. An op held over
+	 *  the drop goes again once, with its opId (#5204). */
 	resume(): Promise<void> {
-		for (const [opId, p] of this.#pending) if (p.replayed) this.#pending.delete(opId);
+		for (const [opId, p] of this.#pending) {
+			if (p.replayed) this.#pending.delete(opId);
+			else if (p.held) this.#resend(opId, p);
+		}
 		return this.replay();
 	}
 
 	/** The socket dropped (PartyClient `onDrop`): an op sent on it gets no answer. Your own (AR-23) is kept on this
-	 *  phone, still applied, and goes again on the next open with its opId (D-20); any other fails as a network error, so
-	 *  its control can be tapped again. A queued replay stays queued. */
+	 *  phone, still applied, and goes again on the next open with its opId (D-20). Any other is held, still applied and
+	 *  with no toast, for one resend on the next open (#5204); one already resent, or with no open in ANSWER_MS, fails as
+	 *  a network error, so its control can be tapped again. A queued replay stays queued. */
 	dropped(): void {
 		let kept = false;
 		for (const [opId, p] of this.#pending) {
-			if (p.replayed) continue;
+			if (p.replayed || p.held) continue;
 			if (this.#keep(opId, p)) kept = true;
+			else if (p.frame && !p.resent) this.#hold(opId, { ...p, held: true });
 			else this.#settle(opId, 'network');
 		}
 		if (kept) this.#sink.saved(en.line.offlineMine);
+	}
+
+	#hold(opId: OpId, held: Pending): void {
+		this.#pending.set(opId, held);
+		this.#awaitAnswer(opId, held, () => this.#settle(opId, 'network'));
+	}
+
+	/** A new entry, so the held one's wait is a no-op; this send's own wait fails it if it goes unanswered too. */
+	#resend(opId: OpId, p: Pending): void {
+		const sent: Pending = { ...p, held: false, resent: true };
+		this.#pending.set(opId, sent);
+		if (!this.#client.send(p.frame!)) return this.#settle(opId, 'network');
+		this.#awaitAnswer(opId, sent, () => this.#settle(opId, 'network'));
 	}
 
 	/** After the socket opens, after each snapshot, and on each replayed command's answer: the queue in order, one op at

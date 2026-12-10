@@ -74,11 +74,16 @@ test('a first hello gets one RoomSnapshot, and nothing rides beside it', async (
 	expect(Object.keys(rest).sort()).toEqual(['epoch', 'rev', 'room', 't']);
 });
 
-test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get nothing', async () => {
+/** #5205: "nothing missed", said as one empty delta at the rev held, so a phone knows it has caught up. */
+const nothing = (f: { epoch: string; rev: number }) => [
+	{ t: 'delta' as const, epoch: f.epoch, from: f.rev, rev: f.rev, d: [] }
+];
+
+test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get nothing new', async () => {
 	const [first] = await hello({ t: 'hello' });
 	if (first?.t !== 'snapshot') throw new Error('no snapshot');
 	expect((await hello({ t: 'hello', epoch: 'from-a-previous-run', rev: first.rev }))[0]?.t).toBe('snapshot');
-	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev })).toEqual([]);
+	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev })).toEqual(nothing(first));
 });
 
 test("#3901: a current epoch and rev held for another singer get this socket's room whole, not nothing", async () => {
@@ -87,7 +92,7 @@ test("#3901: a current epoch and rev held for another singer get this socket's r
 	// This socket has no singer; the phone says it holds Sam's room (it joined, or another tab's session changed it).
 	const frames = await hello({ t: 'hello', epoch: first.epoch, rev: first.rev, viewer: 'sam' });
 	expect(frames.map((f) => f.t)).toEqual(['snapshot']);
-	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev, viewer: '' })).toEqual([]);
+	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev, viewer: '' })).toEqual(nothing(first));
 });
 
 test('AC4: a heartbeat is answered with hb, never a resync', async () => {

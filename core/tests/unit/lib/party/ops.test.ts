@@ -344,7 +344,7 @@ test('AR-23: a short drop (deltas, no snapshot) replays on the open; its snapsho
 	expect(h.sent).toHaveLength(2);
 });
 
-test('a drop before the ack: Start fails so it can be tapped again, your own Add and Remove are kept, a replay stays queued', async () => {
+test('a drop before the ack: Start goes again once with its opId, your own Add and Remove are kept, a replay stays queued', async () => {
 	const h = harness();
 	const settled: boolean[] = [];
 	let applied = false;
@@ -362,24 +362,27 @@ test('a drop before the ack: Start fails so it can be tapped again, your own Add
 	expect(settled).toEqual([]);
 	h.store.connection = 'reconnecting';
 	h.q.dropped();
-	// No answer will come on the dropped socket: Start is rolled back, told, and the screen gives its button back.
-	expect(settled).toEqual([false]);
-	expect(applied).toBe(false);
+	// #5204: its ack may have been lost with the socket, so Start is held, still applied and with no "Couldn't save".
+	expect(settled).toEqual([]);
+	expect(applied).toBe(true);
 	// Your own Add and Remove are kept on the phone with their opIds (AR-23), still applied, never "Couldn't save".
 	expect(kept).toBe(2);
-	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`, `saved:${en.line.offlineMine}`]);
+	expect(h.toasts).toEqual([`saved:${en.line.offlineMine}`]);
 	expect(h.queued().map((x) => x.opId)).toEqual(['op-2', 'op-3']);
-	// A late ack on the new socket finds nothing to settle twice.
-	expect(h.q.onFrame(ack('op-1'))).toBe(false);
-	expect(settled).toEqual([false]);
-	// The next open sends them again with the same opIds, which the server dedupes (D-20).
+	// The next open sends them again with the same opIds, which the server dedupes (D-20): Start first, once.
 	h.store.connection = 'online';
 	await h.q.resume();
 	// One at a time: the Remove goes once the Add is answered.
-	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-3', 'op-2']);
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-3', 'op-1', 'op-2']);
+	expect(h.sent[3]).toEqual(h.sent[0]!);
+	// Core's first ack, sent again from its memo: Start settles as saved.
+	expect(h.q.onFrame(ack('op-1'))).toBe(true);
+	expect(settled).toEqual([true]);
+	expect(applied).toBe(true);
 	h.q.onFrame(ack('op-2'));
 	await tick();
-	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-3', 'op-2', 'op-3']);
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-3', 'op-1', 'op-2', 'op-3']);
+	expect(h.toasts).toEqual([`saved:${en.line.offlineMine}`]);
 
 	// A queued replay sent before the drop is still kept on the phone: the next open sends it again.
 	const r = harness('reconnecting');
@@ -393,6 +396,41 @@ test('a drop before the ack: Start fails so it can be tapped again, your own Add
 	r.store.connection = 'online';
 	await r.q.resume();
 	expect(r.sent.map((f) => f.opId)).toEqual(['op-1', 'op-1']);
+});
+
+test('#5204: a held op fails only once it is really lost: no open in time, or a second drop after its one resend', async () => {
+	const h = harness();
+	const timers: { fn: () => void; ms: number }[] = [];
+	const settled: boolean[] = [];
+	let n = 0;
+	const q = new OpQueue({
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		store: h.store,
+		sink: { undo() {}, fail: (m) => void h.toasts.push(`fail:${m}`), saved() {} },
+		newId: () => `op-${++n}`,
+		setTimeoutFn: (fn, ms) => void timers.push({ fn, ms })
+	});
+	const start = () => q.run({ op: 'play.resume' }, { onSettled: (ok) => void settled.push(ok) });
+	// No socket comes back within ANSWER_MS: "Couldn't save" then, so no spinner waits for good.
+	start();
+	q.dropped();
+	expect(h.toasts).toEqual([]);
+	expect(timers.map((t) => t.ms)).toEqual([10_000]);
+	timers.shift()!.fn();
+	expect(settled).toEqual([false]);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	// Resent once on the next open; a drop before that answer too fails it, with no third send.
+	start();
+	q.dropped();
+	await q.resume();
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-2']);
+	// The held wait is spent: only the resend's own counts.
+	timers.shift()!.fn();
+	expect(settled).toEqual([false]);
+	q.dropped();
+	expect(settled).toEqual([false, false]);
+	await q.resume();
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-2']);
 });
 
 test('AR-23: an offline own-song removal is kept on this phone and sent once on reconnect with its original opId', async () => {

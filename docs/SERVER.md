@@ -934,8 +934,9 @@ queue and playback state was actually lost.
   `cheers` is a `PhoneCheers` (`contract/state.ts`), its bursts `kind` and `at` only (#4308). A person is their kept person id, else their singer id, so a
   second phone adds nothing.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
-  event that caused it. A replay sends one frame per missed rev, with `Turn.mine` set for the viewer, and this socket's
-  `me` at the end. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
+  event that caused it. A replay sends the missed revs in one frame (`from` the first, `rev` the last; #5205), with
+  `Turn.mine` set for the viewer, and this socket's `me` at the end. A hello with nothing missed gets one empty delta
+  at its rev, so the phone knows it has caught up. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
   one is answered with a snapshot instead: redacting it against today's queue could name a song whose hidden turn
   has since gone.
 - **Pacing.** A `hello` (up to 500 deltas, or a snapshot) and a `resync` each cost a whole room, so each socket gets

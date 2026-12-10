@@ -39,6 +39,9 @@ export class PartyStore {
 	/** S-09-AT-11: the socket answered `hello` with `starting`, so the box is still starting, until a snapshot comes.
 	 *  The layouts show S-09 meanwhile, and the redials it takes are no dropped connection (no S-01 banner). */
 	starting = $state(false);
+	/** #5205: a socket back after a drop, its catch-up (the missed deltas, or the room whole) not yet applied. S-01
+	 *  says "Connected again" only once it has been, not while the screen still shows the room from before. */
+	catchingUp = $state(false);
 	/** Core's clock minus this page's, ms, from the socket's `hb` answers (#3586); 0 until the first. */
 	clockOffsetMs = $state(0);
 	/** Core's time now, ms: the clock `Now.positionAt` is stamped on, so the playhead is read on it, not on this
