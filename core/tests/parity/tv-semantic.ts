@@ -178,7 +178,9 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
  *    as both show them (at least the first, which a fit always keeps, TVS-14), and the totals must agree;
  *  - T-02's left column drops "Nice one" first when it can't fit (TVS-14), so an app with no lead matches one;
  *  - at the doors (the warm-up's Open sign) the warm card says to pick one, so the app's mic-free hero has no "Pick a
- *    song on your phone" under it (#4657). */
+ *    song on your phone" under it (#4657);
+ *  - after a failed song, Next up says the turn is picking another, so the app's line row for that turn has no title
+ *    (#4657): the prototype's "Names: Picking another song" row reads as "Names: ". */
 export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemantic] {
 	const both = (p: readonly string[], a: readonly string[]) => Math.max(1, Math.min(p.length, a.length));
 	const nLine = both(proto.line, app.line);
@@ -186,8 +188,14 @@ export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemant
 	const dropped =
 		proto.lead?.startsWith('Nice one') || (proto.sign === 'open' && proto.lead === 'Pick a song on your phone');
 	const lead = app.lead === null && dropped ? null : proto.lead;
+	const PICKING = 'Picking another song';
+	const line = proto.line.map((row) =>
+		proto.song === PICKING && row === `${proto.hero}: ${PICKING}` && app.line.includes(`${proto.hero}: `)
+			? `${proto.hero}: `
+			: row
+	);
 	return [
-		{ ...proto, lead, line: proto.line.slice(0, nLine), hereChips: proto.hereChips.slice(0, nChips) },
+		{ ...proto, lead, line: line.slice(0, nLine), hereChips: proto.hereChips.slice(0, nChips) },
 		{ ...app, line: app.line.slice(0, nLine), hereChips: app.hereChips.slice(0, nChips) }
 	];
 }

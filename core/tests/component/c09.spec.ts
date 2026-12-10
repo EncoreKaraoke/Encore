@@ -105,8 +105,9 @@ test('C-09-AT-01: at 320 and 130 % text, the QR plate and Done are both in view'
 test('C-09 §3, §8: waiting says what C-09 says', async ({ page }) => {
 	await openC09(page, { state: 'waiting' });
 	await expect(sheet(page).getByRole('heading', { name: a.title })).toBeVisible();
-	await expect(sheet(page)).toContainText(a.intro);
 	await expect(sheet(page)).toContainText(a.caption);
+	// #4655: no line over the QR; it and its caption are the instruction.
+	await expect(sheet(page).locator('[data-region="sheet-body"] > p')).toHaveCount(0);
 	await expect(sheet(page)).toContainText('TV-2');
 	await expect(sheet(page)).toContainText('encore.local/PINE42/tv');
 	await expect(sheet(page)).toContainText(a.waiting);
