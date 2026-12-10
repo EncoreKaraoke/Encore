@@ -312,6 +312,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "proxy_origin": {
+          "name": "proxy_origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
         }
       },
       "indexes": {},

@@ -67,6 +67,16 @@ export function parseRulesPatch(body: unknown): RulesPatch | null {
 /** The box's last check of its own join address, per app. */
 const lastChecks = new WeakMap<EncoreApp, NonNullable<NetworkInfo['lastCheck']>>();
 
+/** A saved address that is neither the box's own nor ENCORE_PUBLIC_ORIGIN is one typed for an https proxy. */
+const isProxy = (origin: string) =>
+	Boolean(origin) && origin !== configuredOrigin() && !joinCandidates().includes(origin);
+
+/** Saves the join address; a proxy one is also kept as the proxy, so it stays a choice once another is picked. */
+export function setJoinOrigin(app: EncoreApp, joinOrigin: string): void {
+	app.settings.setGlobal({ joinOrigin });
+	if (isProxy(joinOrigin)) app.settings.setProxyOrigin(joinOrigin);
+}
+
 export function networkOf(app: EncoreApp): NetworkInfo {
 	const env = configuredOrigin();
 	const stored = app.settings.getGlobal().joinOrigin;
@@ -75,8 +85,9 @@ export function networkOf(app: EncoreApp): NetworkInfo {
 	const add = (origin: string, kind: NetworkInfo['options'][number]['kind']) => {
 		if (origin && !options.some((o) => o.origin === origin)) options.push({ origin, kind });
 	};
-	// A saved address that is neither the box's own nor ENCORE_PUBLIC_ORIGIN is one typed for an https proxy.
-	if (stored && stored !== env && !lan.includes(stored)) add(stored, 'proxy');
+	// The saved proxy address, else the last one (#4899): picking the Wi-Fi address doesn't lose it.
+	const proxy = isProxy(stored) ? stored : app.settings.getProxyOrigin();
+	if (isProxy(proxy)) add(proxy, 'proxy');
 	if (env) add(env, 'env');
 	for (const o of lan) add(o, 'lan');
 	const joinOrigin = startupAddress() ?? '';

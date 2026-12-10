@@ -366,7 +366,9 @@ export const globalSettings = sqliteTable('global_settings', {
 	// D-49 (#3583): the admin let the built-in ban (Sweet Caroline) through; off, it stays banned.
 	builtinBanAllowed: integer('builtin_ban_allowed', { mode: 'boolean' }).notNull().default(false),
 	// D-48: JSON `TvExtraState[]`, the box's TV extras; null, or a key missing from it, = that extra off.
-	tvExtras: text('tv_extras')
+	tvExtras: text('tv_extras'),
+	// A-14 (#4899): the last https proxy address saved, kept once another is picked so it stays a choice; '' = none.
+	proxyOrigin: text('proxy_origin').notNull().default('')
 });
 
 // Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).

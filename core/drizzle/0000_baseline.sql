@@ -46,7 +46,8 @@ CREATE TABLE `global_settings` (
 	`banned_songs` text,
 	`shame_phrases` text,
 	`builtin_ban_allowed` integer DEFAULT false NOT NULL,
-	`tv_extras` text
+	`tv_extras` text,
+	`proxy_origin` text DEFAULT '' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `held_completions` (

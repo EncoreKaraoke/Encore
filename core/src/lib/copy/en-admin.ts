@@ -2,7 +2,7 @@
 // Admin screen PRs add their keys under admin.<screen>. Shared fail.* / box.* / notice.* stay in en.ts.
 import type { RoomControl } from '$lib/contract';
 import { keepDots } from './sep';
-import { byArtist } from './format';
+import { byArtist, plural } from './format';
 
 // #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
 export const t = keepDots({
@@ -1179,13 +1179,15 @@ export const t = keepDots({
 			},
 			bulk: {
 				title: 'Old songs',
-				row: (n: number, m: string) => `Re-make ${n} songs made with ${m}`,
-				rowMany: (n: number) => `Re-make ${n} songs made with older models`,
+				row: (n: number, m: string) => `Re-make ${plural(n, 'song', 'songs')} made with ${m}`,
+				rowMany: (n: number) => `Re-make ${plural(n, 'song', 'songs')} made with older models`,
 				rowNone: 'Re-make old songs',
-				confirmTitle: (n: number) => `Re-make ${n} songs?`,
+				confirmTitle: (n: number) => `Re-make ${plural(n, 'song', 'songs')}?`,
 				confirmBody: "They're split again with today's profile, after the songs people pick.",
-				yes: (n: number) => `Re-make ${n} songs`,
-				done: (n: number) => `${n} re-makes queued`
+				// A-16 §4: with several old models, the confirm lists each with its count.
+				model: (m: string, n: number) => `${m}: ${plural(n, 'song', 'songs')}`,
+				yes: (n: number) => `Re-make ${plural(n, 'song', 'songs')}`,
+				done: (n: number) => `${plural(n, 're-make', 're-makes')} queued`
 			},
 			bulkNone: "Every song uses today's profile",
 			bulkHeld: 'No worker can take them now.',

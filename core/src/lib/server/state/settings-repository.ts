@@ -97,6 +97,19 @@ export class SettingsRepository {
 		return this.#globalRow()?.tvExtras ?? null;
 	}
 
+	/** A-14 (#4899): the last https proxy address saved; '' with none. */
+	getProxyOrigin(): string {
+		return this.#globalRow()?.proxyOrigin ?? '';
+	}
+
+	setProxyOrigin(origin: string): void {
+		this.db
+			.insert(globalSettings)
+			.values({ id: SINGLETON, ...this.getGlobal(), proxyOrigin: origin })
+			.onConflictDoUpdate({ target: globalSettings.id, set: { proxyOrigin: origin } })
+			.run();
+	}
+
 	/** Writes one of the box's JSON columns (D-48, D-49) on the singleton row, edited in place (DL-OWN-02). */
 	setBanColumn(column: 'bannedSongs' | 'shamePhrases' | 'tvExtras', json: string | null): void {
 		this.db

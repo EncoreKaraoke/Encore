@@ -83,10 +83,11 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   `detail.env: 'ENCORE_MAX_PHONES'`, and nothing is written.
 - **Network** (A-14). `GET /api/admin/network` -> `NetworkInfo`: the join address, the addresses on offer (a saved
   one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
-  `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`.
+  `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`. A saved
+  proxy address is also kept in `global_settings.proxy_origin`, so it stays on offer once another is picked (#4899).
   `POST /network/check` fetches `<joinOrigin>/health` (5 s, no redirects) and keeps the result as `lastCheck`.
-  Any well-formed origin is taken, not only the offered ones D-46 names: Undo puts back a proxy address that left
-  the offered list once another was picked.
+  Any well-formed origin is taken, not only the offered ones D-46 names: a proxy address is typed in, so it is in no
+  list before it is saved.
 - **Sources** (A-15). `GET /api/admin/sources` -> `SourcesInfo`: YouTube is ok while a connected worker can fetch
   (named in `by`, with a worker's yt-dlp warning and the newest rate-limited fetch of the last day), lyrics while
   one can align. Each `env` row's `perWorker` is `null` until workers report those settings.

@@ -188,6 +188,11 @@ test('network: the saved address is offered as the proxy one; PUT answers Networ
 	// Undo is a second PUT with the old address: '' goes back to the default.
 	expect((await network.PUT(event('/api/admin/network', admin, 'PUT', { joinOrigin: '' }))).status).toBe(200);
 	expect(app.settings.getGlobal().joinOrigin).toBe('');
+	// #4899: the proxy address stays a choice once another is picked, so it can be picked again.
+	const after = await data<{ options: { origin: string; kind: string }[] }>(
+		await network.GET(event('/api/admin/network', admin))
+	);
+	expect(after.options[0]).toEqual({ origin: 'https://karaoke.example', kind: 'proxy' });
 
 	app.settings.setGlobal({ joinOrigin: 'https://karaoke.example' });
 	const seen: string[] = [];
