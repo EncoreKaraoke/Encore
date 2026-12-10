@@ -11,6 +11,7 @@
 	import type { EndedView } from '$lib/contract/night';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -36,8 +37,9 @@
 	const copy = $derived(source && endedCopy(source));
 	const kept = $derived(keptHere || !!source?.kept);
 	const canUndo = $derived(!!copy?.saved && source?.undoUntil != null && now < source.undoUntil);
-	// S-01: while the banner says changes wait, Keep and Undo wait too.
-	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	// S-01: while the banner says changes wait, Keep and Undo wait too: from its own 3 s, not the socket's first blip
+	// (#4990).
+	const offline = $derived(connectionBanner.showFor === 'offline');
 
 	onMount(() => {
 		document.querySelector<HTMLElement>('[data-screen="S-07"] h1')?.focus();
@@ -156,11 +158,5 @@
 	   `lg`. */
 	.facts {
 		margin-top: calc(var(--enc-space-md) - var(--enc-space-lg));
-	}
-	.reason {
-		margin: 0;
-		text-align: center;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 </style>
