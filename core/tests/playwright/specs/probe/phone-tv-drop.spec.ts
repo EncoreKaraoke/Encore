@@ -1,5 +1,5 @@
 // #4648: the room's TV drops as a turn starts. The song still plays (#4597), and the singer's screen says what the Now
-// bar says, "TV reconnecting", never "On the TV now".
+// bar says, "TV reconnecting".
 import { en } from '$lib/copy/en';
 import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
@@ -7,7 +7,7 @@ import { startFakeWorker } from '../../world/workers';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-test('#4648: with the TV gone, Singing reads TV reconnecting, not On the TV now', async ({ world }) => {
+test('#4648: with the TV gone, Singing reads TV reconnecting', async ({ world }) => {
 	test.setTimeout(120_000);
 	await startFakeWorker(world);
 	const tv = await world.openTv();
@@ -21,7 +21,6 @@ test('#4648: with the TV gone, Singing reads TV reconnecting, not On the TV now'
 	const singing = phone.locator('[data-turn-screen="singing"]');
 	const card = singing.locator('[data-region="turn-lyrics"]');
 	await expect(card.getByText(en.nowbar.tvReconnecting, { exact: true })).toBeVisible({ timeout: 15_000 });
-	await expect(singing.getByText(en.turn.singing.onTv, { exact: true })).toHaveCount(0);
 	// Announced too: the screen's status node, mounted all along, now holds the words.
 	await expect(singing.getByRole('status').filter({ hasText: en.nowbar.tvReconnecting })).toHaveCount(1);
 });

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import type { CrateSummary, Shelf } from '$lib/contract';
 import {
 	discoverBlocks,
-	isFirstTimer,
 	leadCrateOf,
 	leadOf,
 	moreCratesOf,
@@ -76,16 +75,6 @@ test('G-05 §4: "More crates" leaves out the lead crate, and with only the lead 
 	// No lead shelf showing (no songs, or none sent): every crate is a tile.
 	expect(leadOf(lists([{ ...leadShelf, songs: [] }], [bangers]), 'peak')).toBeUndefined();
 	expect(moreCratesOf([bangers, duets], undefined)).toHaveLength(2);
-});
-
-test('G-05-AT-09: a first-time guest has no playlists and no last night', () => {
-	expect(isFirstTimer({ shelves: [shelf('room-loves', 8)], crates: [], playlists: [] })).toBe(true);
-	expect(isFirstTimer({ shelves: [shelf('you-sang-last-time', 3)], crates: [], playlists: [] })).toBe(false);
-	expect(
-		isFirstTimer({ shelves: [], crates: [], playlists: [{ id: 'p', name: 'Road', count: 2, readyCount: 2 } as never] })
-	).toBe(false);
-	// Playlists that didn't load don't make a first-timer (#5001).
-	expect(isFirstTimer({ shelves: [shelf('room-loves', 8)], crates: [], playlists: null })).toBe(false);
 });
 
 test('G-05 §3.7: The room loves shows its first 8 on Discover; every other shelf shows all it is sent', () => {

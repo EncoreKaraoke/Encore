@@ -6,6 +6,8 @@
 <script lang="ts">
 	import { onMount, untrack, type Component } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
@@ -44,7 +46,8 @@
 		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
 		return h.roomOtherHost(name, host.locks.length);
 	});
-	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
+	// #5195: the host's to fix; a guest isn't who sets the room up. Room settings itself still lists the checks.
+	const toFix = $derived(party.me?.isHost ? toFixOf(party.room, device.hiddenOn(party.room?.nightId)) : 0);
 	const accountValue = $derived(
 		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : h.accountTonight
 	);
@@ -90,8 +93,9 @@
 		}
 		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
 		forgetThisPhone();
-		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).
-		await finishMoment('/join');
+		// AR-30: the room is behind them; Back never reaches /you with it again. G-02's Back goes to the room's G-01.
+		const code = party.room?.code;
+		await goto(resolve('/join'), { replaceState: true, ...(code ? { state: { left: code } } : {}) });
 		// #996: this phone's other tabs hear it at once (`session.ts` asks the guard again). After the move, so this
 		// tab's own ask can't race it.
 		announceSession();

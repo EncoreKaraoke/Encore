@@ -64,8 +64,8 @@ test('flow 02, Discover is home: songs before anyone types, the featured crate f
 	await expect(sam.locator(SHELF).getByRole('heading', { name: en.shelf['ready-tonight'].title })).toBeVisible();
 	await expect(sam.locator(`${SHELF} [data-song-card="tile"]`)).toHaveCount(3);
 	await expect(sam.getByRole('button', { name: d.surpriseLabel })).toBeVisible();
-	// First time here: no playlists, no last time; the hint in their place.
-	await expect(sam.locator('[data-region="discover-hint"]')).toHaveText(`${d.hintLead}${en.song.saveTo}${d.hintEnd}`);
+	// First time here: no playlists, no last time, and no hint in their place (#5195).
+	await expect(sam.locator('[data-region="discover-hint"]')).toHaveCount(0);
 	await expect(sam.locator('[data-shelf="you-sang-last-time"], [data-shelf="your-playlists"]')).toHaveCount(0);
 	// The host features a crate: it leads, saying who picked it.
 	const id = await makeCrate(world, sam, 'Bangers', READY);

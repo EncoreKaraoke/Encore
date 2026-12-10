@@ -38,7 +38,7 @@ async function whileSinging(room: FlowRoom, page: Page, check: () => Promise<voi
 	await check();
 }
 
-test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the tag, the time and no lyrics show', async ({
+test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the heading, the time and no lyrics show', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
@@ -49,7 +49,9 @@ test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the tag, the
 		room,
 		page,
 		async () => {
-			await expect(screen.getByText("You're singing")).toBeVisible();
+			// #5195: "You're singing" is the heading, read but not drawn.
+			await expect(screen.getByRole('heading', { level: 1, name: "You're singing" })).toHaveCount(1);
+			await expect(screen.locator('[data-region="turn-top"] .tag')).toHaveCount(0);
 			// Singing is full screen: no Now bar, no tabs (the dock is On deck's and Waiting's, G-18 R10).
 			await expect(page.locator('[data-region="nowbar"], [data-region="nav"]')).toHaveCount(0);
 			await expect(screen.getByRole('button', { name: 'End song', exact: true })).toBeInViewport({ ratio: 1 });

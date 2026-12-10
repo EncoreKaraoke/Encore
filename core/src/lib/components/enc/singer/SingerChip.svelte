@@ -26,7 +26,7 @@
 		children
 	}: SingerChipProps = $props();
 
-	const name = $derived(blank ? t.singer.blank : you ? t.singer.you : person.name);
+	const name = $derived(you ? t.singer.you : person.name);
 </script>
 
 <span
@@ -38,8 +38,8 @@
 	data-slot={person.slot}
 >
 	<i aria-hidden="true">{blank ? '' : personInitial(person)}</i>
-	<!-- Less text (lean G-01): a blank chip is the swatch alone; "Your name" is still read out. -->
-	<span class="name" class:sr-only={blank}>{name}</span>
+	<!-- Less text (lean G-01): a blank chip is the swatch alone, with no name to read: the field's label says it (#5195). -->
+	{#if !blank}<span class="name">{name}</span>{/if}
 	{#if person.away && !blank}<span class="away-word">{t.singer.away}</span>{/if}
 	{#if showHost && person.isHost && !blank}<span class="host">{t.singer.host}</span>{/if}
 	{@render children?.()}

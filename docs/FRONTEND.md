@@ -1269,7 +1269,8 @@ its timer, its action or a newer one.
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open (one too tall for that gap starts `space.3xs` under the screen's top and covers the
-  drawer's top: `place.ts` gives the room, `EncToast` drops by what it lacks, R2-26); in `(moment)` at the top (`size.tap`), clear of Start and I'm in. On phone and tablet, a
+  drawer's top: `place.ts` gives the room, `EncToast` drops by what it lacks, R2-26); in `(moment)` at the top (`size.tap`), clear of Start and I'm in, and lower by a moment's own
+  `--enc-toast-drop` (G-02's code boxes, so "You left the room" never covers them, #5194). On phone and tablet, a
   toast that shows while a sheet is still up (G-15's Saved to, G-32's Username changed) goes to the top too, so it
   never covers the sheet's footer button. A sheet is up when it's on a history entry (`page.state.sheet`) or is a
   confirm or event sheet with none (`heldSheets`, `sheet/back-hold.ts`). A toast keeps the place it was shown in until
@@ -1405,7 +1406,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   which has no place, uses its index. "You're next" over a song is line 1, in the sign face, over "After Priya's
   song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting and On
   deck (`/turn`'s own bar, `room.onTurn`), which say your place themselves, line 2 is empty and "You're next" isn't
-  loud (R5-26); offline it's "Reconnecting" without the place.
+  loud (R5-26); offline it's "Reconnecting" without the place. "Nobody's singing" has no line 2: the page's Add
+  buttons say what to do (#5195).
 - **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `playheadSec`
   (`src/lib/playhead.ts`) runs the progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
   the pill and the banner change together.
@@ -2031,8 +2033,8 @@ over it, on the load's own entry (AR-32).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
   The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
-- **The first-timer hint** (no playlists, no last night) is the heart and "Open a song and tap **Save to playlist**."
-  (ui-lean-2, #3548).
+- **No first-timer hint** (#5195): the shelves' **+** is the thing to do, and Playlists' own empty state says how to
+  save one.
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".
@@ -2620,7 +2622,7 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **The page:** "You" (focused on arrival), your large chip (your name, never "You"; Host when you are), then four C13
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
-  counts the setup checks to fix. **About you:** Name and colour, Account (Tonight,
+  counts the setup checks to fix, on the host's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
   Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
   phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
   G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
@@ -2782,8 +2784,9 @@ are `night.ts` (unit-tested).
 Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with no history entry; Back closes one.
 
 - **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room" at the
-  top. A session already over (`not_joined`) counts as left. Back from `/join` meets AR-31's
-  guard, so it never shows a room page again (`/` is a room route).
+  top, under the code boxes (#5194). A session already over (`not_joined`) counts as left. The browser's Back from
+  `/join` meets AR-31's guard, so it never shows a room page again (`/` is a room route); G-02's own Back goes to the
+  room just left, its G-01 (`page.state.left`, #5195).
 - **Log out on this phone** (`user` icon): `DELETE /api/me/session`, which also unlinks tonight's session from the
   person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist
   copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
@@ -2863,10 +2866,12 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
     ended view and S-11 live there (G-01 is #1989).
   - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
     **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
-- **Find waits** until all 6 characters are in, saying "Type the whole code". Offline it dims, and a tap shows
+- **Find waits** until all 6 characters are in. "Type the whole code" is its screen-reader reason only, since the six
+  "ABCD 12" boxes show it (`setSaidElsewhere`, #5195). Offline it dims, and a tap shows
   "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
-- **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`). The box being
+- **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`), or after
+  G-37's Leave, when it goes to the room just left (`/join/{code}`, `page.state.left`, #5195). The box being
   typed into wears the focus ring, since the real input lies under the boxes (#3735). While Find checks, the boxes take
   no edits: the input is `readonly` (an Android keyboard can write past a refused `beforeinput`), and keeps focus. The
   browser scrolls the focused input clear of the keyboard itself, so the page adds no scroll.
@@ -2887,7 +2892,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   with Try again, which reads it again in place, over Type a room code. The preview is read again every 15 s while the
   page shows.
 - **The name view:** "You're joining", the party's name as the sign, the live line, the field (16 at most, focused on
-  arrival), the preview chip (blank until a name is typed) and Change colour. With no name, I'm in dims and a tap
+  arrival), the preview chip (blank until a name is typed, with no name read either: the field's label says it, #5195) and
+  Change colour. With no name, I'm in dims and a tap
   says "Type a name first" (lean P3, R5-02); offline, a tap says "Reconnecting… try again in a moment".
 - **A clash** (the name matches one here tonight, ignoring case and spaces) shows "Is that you, …?" and holds I'm in;
   the plate is the reason. That's me joins as returning (offline, a tap says "Reconnecting…"); I'm someone else adds
@@ -3084,8 +3090,9 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   intro is told again as a `turn.you-up` event (#4628); the tab acts on each turn's first telling only, kept in
   `sessionStorage` (`you-up-told.ts`), so a reload or a typed address in the same intro stays where it is, and a tab
   that slept through the start still opens `/turn` (#4761).
-- **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song, and
-  what's set ("Key 0 (original) · guide low"). Start sends `play.resume` and shows as loading until the `playback`
+- **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song (no artist line
+  for a song with none), and what's set ("Key +2 (D) · guide full"), only when the singer changed the key or set a
+  guide of the turn's own (#5195). Start sends `play.resume` and shows as loading until the `playback`
   delta changes the screen. Focus starts on the sign.
 - **The count** (`countdown.ts`): the room's `autoStartSec` (5 unless set, 0 for none), kept per turn so Back and
   Forward find it. Under Start it reads "Starts by itself in **5**", the number counting down; screen readers hear
@@ -3102,12 +3109,14 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
   with reduced motion. At 64em and up Start never rises.
-- **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip and "You're singing" (or "Paused by
-  …") at the top row's end, the song, then End song, Key and guide and Restart (44 px, the prototype's mini height)
-  above the lyric card, so they're in view at 320 × 130 %. A search icon after the tag (named "Search songs") goes
-  to Search, to queue your next song mid-song (#2966; the prototype has none). The tag stays in the heading's
-  condensed face: in the prototype's body face, the row wraps at 320 beside the search icon.
-  - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
+- **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip, then "Paused by …" at the top
+  row's end while paused, the song, then End song, Key and guide and Restart (44 px, the prototype's mini height)
+  above the lyric card, so they're in view at 320 × 130 %. "You're singing" is the `h1`, read but not drawn (#5195:
+  the screen says it). A search icon at the row's end (named "Search songs") goes to Search, to queue your next song
+  mid-song (#2966; the prototype has none). The paused tag stays in the heading's condensed face: in the prototype's
+  body face, the row wraps at 320 beside the search icon.
+  - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`. Its
+    body, "The next singer starts.", shows only when someone is next (`party.nextUp`, #5195).
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
   - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read at the next line's start or
     the time's next second, and four times a second under reduced motion). It
@@ -3125,8 +3134,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       the change's frame only lays out the words. Under reduced motion (`motion.reduced`: the OS setting or
       `html[data-motion=reduce]`) the wipe counts as motion too: no pairs run, and each word's fill is set at each read
       of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
-  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold, "No cheers yet" before the
-    first), and Report lyrics (DL-BLD-97). The report
+  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold; no row before the first
+    cheer, #5195), and Report lyrics (DL-BLD-97). The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,

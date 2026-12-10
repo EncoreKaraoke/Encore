@@ -1,6 +1,6 @@
-<!-- G-24 §3.3 Singing: the phone is a simple remote while your song plays. Your chip and "You're singing" (or who
-  paused it), the song, End song, Key and guide (G-26's sheet) and Restart (Restart asks in place first), the lyric card following the TV, the
-  progress and time, who's cheering, and Report lyrics (DL-BLD-97). Nothing here is optimistic: the screen moves on the
+<!-- G-24 §3.3 Singing: the phone is a simple remote while your song plays. Your chip (and who paused it), the song,
+  End song, Key and guide (G-26's sheet) and Restart (Restart asks in place first), the lyric card following the TV, the
+  progress and time, who's cheering once someone does, and Report lyrics (DL-BLD-97). Nothing here is optimistic: the screen moves on the
   server's `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
@@ -16,7 +16,6 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
-	import Music from '$lib/components/enc/icons/Music.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
@@ -97,9 +96,9 @@
 	});
 	const lyric = $derived(lyricAt(lines ?? [], sec));
 
-	// §7.5: the count in people, and the two most recent names; "No cheers yet" until someone cheers.
+	// §7.5: the count in people, and the two most recent names, once someone cheers.
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
-	const cheered = $derived(cheers.people ? t.cheer.ripple(cheers.people, names) : t.cheer.none);
+	const cheered = $derived(t.cheer.ripple(cheers.people, names));
 	// G-27 §3 (#5139): the line's first item, "4 people cheered", with its count bold.
 	const lead = $derived(t.cheer.rippleParts(cheers.people, ''));
 
@@ -123,12 +122,13 @@
 		<div class="top" data-region="turn-top">
 			<SingerChip person={singer} size="md" />
 			{#if partner}<SingerChip person={partner} size="md" />{/if}
-			<h1 class="tag-h" tabindex="-1" bind:this={heading}>
-				<Tag
-					variant={pausedBy ? 'warn' : 'ok'}
-					icon={Mic}
-					label={pausedBy ? t.turn.singing.paused(pausedBy.firstName) : t.turn.singing.tag}
-				/>
+			<!-- #5195: "You're singing" is the heading, read but not drawn: the screen says it. Paused shows, as the news. -->
+			<h1 class="tag-h" class:vh={!pausedBy} tabindex="-1" bind:this={heading}>
+				{#if pausedBy}
+					<Tag variant="warn" icon={Mic} label={t.turn.singing.paused(pausedBy.firstName)} />
+				{:else}
+					{t.turn.singing.tag}
+				{/if}
 			</h1>
 			<!-- #2966: the next song is found mid-song, as on the old Sing tab; /turn opens again only when a moment starts. -->
 			<a class="find" href={resolve('/search')} aria-label={t.turn.singing.search} data-region="turn-search"
@@ -175,11 +175,9 @@
 		  words isn't reliably read, #4704); the caption below is the visible half. -->
 		<p class="vh" role="status">{party.tv === 'reconnecting' ? t.nowbar.tvReconnecting : ''}</p>
 		<div class="lyrics" class:big={device.bigLyrics} data-region="turn-lyrics" aria-live="off">
-			<!-- The caption claims the TV only while it is connected (#4597), and says the Now bar's words while it is
-			  gone (#4648). No TV at all, no caption. -->
-			{#if party.tv === 'ok'}
-				<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>
-			{:else if party.tv === 'reconnecting'}
+			<!-- No caption while the TV is fine (#5195: the card is the lyrics); the Now bar's words while it is gone
+			  (#4648). -->
+			{#if party.tv === 'reconnecting'}
 				<p class="cap"><AlertIcon aria-hidden="true" />{t.nowbar.tvReconnecting}</p>
 			{/if}
 			{#if now.state === 'instrumental'}
@@ -206,9 +204,12 @@
 		</div>
 
 		{#snippet countFirst()}<b class="count">{lead[0]}</b>{lead[1]}{/snippet}
-		<p class="cheers" data-region="turn-cheers">
-			<Clap aria-hidden="true" /><span><DotLine text={cheered} first={cheers.people ? countFirst : undefined} /></span>
-		</p>
+		<!-- #5195: the row comes with the first cheer; no "No cheers yet". -->
+		{#if cheers.people}
+			<p class="cheers" data-region="turn-cheers">
+				<Clap aria-hidden="true" /><span><DotLine text={cheered} first={countFirst} /></span>
+			</p>
+		{/if}
 
 		<div data-region="turn-report">
 			<Button
@@ -276,6 +277,10 @@
 		margin: 0 0 0 auto;
 		font-size: inherit;
 		outline: none;
+	}
+	/* With no tag drawn, the search icon takes the row's end itself. */
+	.tag-h.vh + .find {
+		margin-inline-start: auto;
 	}
 	.twin {
 		display: flex;

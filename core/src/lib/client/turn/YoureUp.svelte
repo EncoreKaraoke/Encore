@@ -24,6 +24,8 @@
 		song: SongView;
 		keyShift: number;
 		guideLevel: number | null;
+		/** The turn has a guide preset of its own, not the room's default. */
+		guideSet: boolean;
 		/** The duet's other phone hasn't answered (§3.2). */
 		partnerMissing: boolean;
 		/** What the count shows, or null when the room starts nothing by itself. */
@@ -41,6 +43,7 @@
 		song,
 		keyShift,
 		guideLevel,
+		guideSet,
 		partnerMissing,
 		left,
 		offline,
@@ -124,7 +127,8 @@
 					<Clock aria-hidden="true" />
 					<p><b>{t.turn.up.partnerTitle(mate.firstName)}</b></p>
 				</div>
-			{:else}
+			{:else if keyShift !== 0 || guideSet}
+				<!-- #5195: only what the singer changed; the room's own key and guide go without saying. -->
 				<p class="setnow" data-region="turn-setnow"><KeyUp aria-hidden="true" />{setNow}</p>
 			{/if}
 

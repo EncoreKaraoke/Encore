@@ -106,7 +106,8 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		// G-18 §5 (#3121): over a song, You're next is line 1 and line 2 says whose song it follows.
 		['next', n.afterSong('Theo')],
 		['singing', n.singingLeft('2:14')],
-		['nobody', n.beFirst],
+		// #5195: Nobody's singing is the whole bar.
+		['nobody', ''],
 		['pre-setup', n.setupToFix(2)],
 		['pre-ready', n.readyToStart],
 		['out', n.outKept],
@@ -193,7 +194,7 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 			exact
 		})
 	).toBeVisible();
-	await expect(state(page, 'nobody').getByRole('button', { name: n.pillAriaNobody(n.beFirst), exact })).toBeVisible();
+	await expect(state(page, 'nobody').getByRole('button', { name: n.pillAriaNobody(''), exact })).toBeVisible();
 	await expect(
 		state(page, 'new-dot').getByRole('button', { name: n.handleAria + n.newReason(n.dot.lock('Alex', 1, false)) })
 	).toBeVisible();

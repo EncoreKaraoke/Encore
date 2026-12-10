@@ -11,8 +11,10 @@ const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
 /** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open.
  *  `100%` is the fixed toaster's viewport less any scrollbar, as the page's own column is (`100vw` counts it). */
 const column = (panelOpen: boolean) => `(100% - var(--enc-rail-w, 0px)${panelOpen ? ' - var(--enc-size-panel)' : ''})`;
-/** Under a moment's top row (its `space.xs` padding, a 56 px row with Back and the title), so both stay clear (#2792). */
-const UNDER_TOP_ROW = 'calc(env(safe-area-inset-top, 0px) + var(--enc-space-xs) * 2 + var(--enc-size-action))';
+/** Under a moment's top row (its `space.xs` padding, a 56 px row with Back and the title), so both stay clear (#2792).
+ *  `--enc-toast-drop`: a moment whose one field sits right under that row (G-02) moves the toast below it (#5194). */
+const UNDER_TOP_ROW =
+	'calc(env(safe-area-inset-top, 0px) + var(--enc-space-xs) * 2 + var(--enc-size-action) + var(--enc-toast-drop, 0px))';
 
 export interface ToasterPlace {
 	position: 'bottom-center' | 'top-center' | 'bottom-left';

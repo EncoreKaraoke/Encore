@@ -68,7 +68,7 @@
 			yes: t.playlist.delete.yes,
 			icon: Close
 		},
-		endsong: { ...c.endSong, icon: Skip },
+		endsong: { title: c.endSong.title, body: c.endSong.body(true), yes: c.endSong.yes, icon: Skip },
 		endnight: { title: c.endNight.title, body: c.endNight.body(2), yes: c.endNight.yes, icon: Moon, alt: true },
 		// Nobody waiting: no body, and no "End after this song" (S-06 §116).
 		'endnight-empty': { title: c.endNight.title, body: c.endNight.body(0), yes: c.endNight.yes, icon: Moon },
