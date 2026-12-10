@@ -25,7 +25,9 @@
 
 	const input = $derived(inputOf(adminStore));
 	const p = $derived(pulse(input));
-	const tab = $derived(tabOf(page.url.pathname));
+	// #4731: an error page belongs to no tab or row, so the dock and nav mark none current.
+	const tab = $derived(page.error ? null : tabOf(page.url.pathname));
+	const row = $derived(page.error ? null : rowOf(page.url.pathname));
 	const until = $derived(
 		adminStore.session
 			? new Date(adminStore.session.until).toLocaleDateString(undefined, { dateStyle: 'medium' })
@@ -133,7 +135,7 @@
 		<main class="main" data-region="admin-main">{@render children()}</main>
 	{:else}
 		<div class="layout">
-			<div class="side"><AdminNav current={rowOf(page.url.pathname)} badges={badgesOf(input, p)} /></div>
+			<div class="side"><AdminNav current={row} badges={badgesOf(input, p)} /></div>
 			<main class="main" data-region="admin-main">{@render children()}</main>
 		</div>
 

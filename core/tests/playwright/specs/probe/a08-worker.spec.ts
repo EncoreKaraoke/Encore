@@ -123,12 +123,16 @@ test('A-08 Rename: the sheet saves a new name, the id stays, and the toast says 
 	try {
 		const page = await admin(world, browser);
 		await open(page, 'a08-name');
+		// #4731: unnamed, the title is the id, so the id tag isn't drawn beside it; named, it is.
+		const idTag = page.locator('.mono .tag', { hasText: 'a08-name' });
+		await expect(idTag).toHaveCount(0);
 		await page.getByRole('button', { name: w.rename }).click();
 		const field = page.getByRole('textbox', { name: w.renameSheet.label });
 		await field.fill('  Den PC  ');
 		await page.getByRole('button', { name: w.renameSheet.save }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Den PC' })).toBeVisible();
 		await expect(page.getByText(w.toast.renamed('Den PC'))).toBeVisible();
+		await expect(idTag).toBeVisible();
 	} finally {
 		await up.stop();
 	}

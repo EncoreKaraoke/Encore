@@ -130,6 +130,15 @@ test('ADM-SH-05 laptop: ≥ 60em the left nav marks the current row, shows its b
 	await page.goto('/admin/no-such-screen');
 	await expect(page.locator('[data-region="admin-error"]')).toBeVisible();
 	await expect(nav).toBeVisible();
+	// #4731: no row is current there, and the page has its own way home.
+	await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+	await expect(
+		page.locator('[data-region="admin-error"]').getByRole('link', { name: t.admin.shell.rows.home })
+	).toHaveAttribute('href', '/admin');
+	await page.setViewportSize(PHONE);
+	await expect(dock(page)).toBeVisible();
+	await expect(dock(page).locator('[aria-current="page"]')).toHaveCount(0);
+	await page.setViewportSize(LAPTOP);
 	// Signed out there is no shell at all.
 	const out = await browser.newContext({ baseURL: world.baseURL, viewport: PHONE });
 	const door = await out.newPage();
