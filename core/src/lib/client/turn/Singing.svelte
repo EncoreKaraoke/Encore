@@ -340,8 +340,8 @@
 	.lyrics :global(.next) {
 		color: var(--enc-color-text-dim);
 	}
-	/* 320 wide or 130 % text: one line shows (R4A-05). */
-	@media (max-width: 22.5em) {
+	/* 320 wide or 130 % text: one line shows (R4A-05). Below 360, so a 360 phone keeps both (#4733). */
+	@media (width < 22.5em) {
 		.lyrics :global(.next) {
 			display: none;
 		}
