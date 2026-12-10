@@ -149,7 +149,7 @@ def test_a_cpu_image_on_an_nvidia_box_names_the_rebuild_not_dev_sh() -> None:
     for engine in ("docker", "podman"):
         assert faster(replace(LINUX, container_engine=engine), gpu=True) == (
             "an NVIDIA GPU, but this image's torch is CPU-only. "
-            "Fix: ./dev.sh compose --cuda --stems build worker"
+            "Fix: ENCORE_TORCH_EXTRA=cu128 ./dev.sh compose --cuda --stems up -d --build worker"
         )
 
 

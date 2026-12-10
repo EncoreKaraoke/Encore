@@ -53,7 +53,8 @@ test('#4551 the worker image is named by its torch build, so a CPU/CUDA switch b
 	const read = (file: string) => Bun.YAML.parse(readFileSync(join(CORE, `../docker/${file}`), 'utf8')) as Compose;
 	for (const [file, extra] of [
 		['compose.yaml', '${ENCORE_TORCH_EXTRA:-cpu}'],
-		['compose.cuda.yaml', '${ENCORE_TORCH_EXTRA:-cu128}']
+		['compose.cuda.yaml', '${ENCORE_TORCH_EXTRA:-cu128}'],
+		['compose.intel.yaml', 'cpu']
 	] as const) {
 		const worker = read(file).services.worker!;
 		expect([worker.image, worker.build?.args?.TORCH_EXTRA]).toEqual([`encore-worker:${extra}`, extra]);

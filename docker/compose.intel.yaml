@@ -23,6 +23,8 @@ services:
     # PID-1 zombie reaping — see the note in the base compose.yaml. Restated
     # here because a reader of this override should not have to know Compose merge rules to see it.
     init: true
+    # Pinned, not the base file's `${ENCORE_TORCH_EXTRA}` name: this build is CPU wheels whatever that says (#4551).
+    image: encore-worker:cpu
     build:
       args:
         # BLOCKED, and stated rather than left to fail at build time: the new worker selects its torch index

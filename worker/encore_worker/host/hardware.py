@@ -336,7 +336,7 @@ def faster_setup(
         if report.container_engine:
             return (
                 "an NVIDIA GPU, but this image's torch is CPU-only. "
-                "Fix: ./dev.sh compose --cuda --stems build worker"
+                "Fix: ENCORE_TORCH_EXTRA=cu128 ./dev.sh compose --cuda --stems up -d --build worker"
             )
         return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
     return None

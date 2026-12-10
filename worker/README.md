@@ -429,7 +429,7 @@ the docs it cites. `.github/workflows/ml.yml` runs the whole suite, `ml` include
 ## Running it
 
 Run it natively with the main README's command, [The process worker](../README.md#the-process-worker): it picks
-the torch wheels, installs every extra `dev.sh` and the image install, and sets the three variables a run needs
+the torch wheels, installs the extras `dev.sh` does, and sets the three variables a run needs
 (core's address, the media folder core serves, and the token file core made). With fewer, core refuses the socket
 or serves files the worker never wrote.
 
