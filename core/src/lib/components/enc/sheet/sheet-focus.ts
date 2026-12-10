@@ -1,6 +1,7 @@
 // S-06 §6 (#4989, #5157): as a sheet closes, focus goes back to its opener; when closing took that away (a row's
 // Remove), to the heading of the list it was in; when there never was one (a deep link, a sheet the room opened), to
 // the page's heading. Never to the page's top.
+import { focusPageHeading } from '$lib/client/shell/focus';
 
 export interface Opener {
 	el: HTMLElement | null;
@@ -34,9 +35,13 @@ export function returnFocus({ el, list }: Opener, content: Element | null): bool
 	// The page already put focus somewhere of its own (G-20 §6's next row): it stays there.
 	const now = document.activeElement;
 	if (!el?.isConnected && now && now !== document.body && !content?.contains(now)) return true;
-	const back = el?.isConnected ? el : list?.isConnected ? list : document.querySelector<HTMLElement>('main h1, h1');
-	if (!back) return false;
-	if (back !== el && !back.hasAttribute('tabindex')) back.setAttribute('tabindex', '-1');
-	back.focus();
-	return true;
+	if (el?.isConnected) return (el.focus(), true);
+	if (list?.isConnected) {
+		if (!list.hasAttribute('tabindex')) list.setAttribute('tabindex', '-1');
+		list.focus();
+		return true;
+	}
+	// No opener (a deep link, or a tap that focused nothing: WebKit, the drawer's pull-up): the page's heading without
+	// scrolling, so the reader stays where they were (#5174 review).
+	return focusPageHeading();
 }

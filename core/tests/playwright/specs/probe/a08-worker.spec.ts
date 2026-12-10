@@ -62,12 +62,29 @@ test('A-08 #5155: a job turned off dims its card, and its rows still read at 4.5
 		await open(page, 'a08-dim');
 		await stems(page).click();
 		await expect(stems(page)).toHaveAttribute('aria-checked', 'false');
+		// Off without opacity: the card's edge goes dashed instead (#5174 review).
+		const off = await page
+			.locator('.setcard.dimmed')
+			.evaluate((e) => [getComputedStyle(e).borderTopStyle, getComputedStyle(e.children[1]!).opacity]);
+		expect.soft(off).toEqual(['dashed', '1']);
+		// The Off switch's Undo toast, out of the frames, so they show the card.
+		if (SHOTS) await page.addStyleTag({ content: '[data-region="toast-shown"] { display: none !important; }' });
 		for (const size of [PHONE, { width: 1280, height: 800 }]) {
 			await page.setViewportSize(size);
 			const card = page.locator('.setcard.dimmed');
 			await expect(card).toHaveCount(1);
+			// The dimmed card beside the lit ones, for judging the look (#5174 review).
+			if (SHOTS) {
+				await card.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+				await page.screenshot({ path: join(SHOTS, `a08-dimmed-${size.width}.png`) });
+			}
 			const axe = await new AxeBuilder({ page }).include('.setcard.dimmed').withRules(['color-contrast']).analyze();
-			expect(axe.violations.flatMap((v) => v.nodes.map((n) => n.failureSummary))).toEqual([]);
+			expect
+				.soft(
+					axe.violations.flatMap((v) => v.nodes.map((n) => n.failureSummary)),
+					`${size.width}`
+				)
+				.toEqual([]);
 		}
 	} finally {
 		await a.stop();

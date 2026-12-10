@@ -51,9 +51,15 @@ test('#5157: opened with nothing focused (a deep link): the page heading, not th
 	const o = noteOpener();
 	expect(o.el).toBeNull();
 	$('#sheet h2').focus();
+	// Without scrolling: a tap that focused nothing (WebKit, the drawer's pull-up) leaves the reader where they were.
+	const h1 = $('h1');
+	const calls: unknown[] = [];
+	const focus = h1.focus.bind(h1);
+	h1.focus = (opts?: FocusOptions) => (calls.push(opts), focus(opts));
 	expect(returnFocus(o, sheet)).toBe(true);
 	expect(doc.activeElement?.textContent).toBe("What'll you sing?");
-	expect($('h1').getAttribute('tabindex')).toBe('-1');
+	expect(h1.getAttribute('tabindex')).toBe('-1');
+	expect(calls).toEqual([{ preventScroll: true }]);
 });
 
 test('the page already moved focus somewhere of its own: it stays there', () => {
