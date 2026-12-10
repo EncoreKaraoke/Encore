@@ -152,6 +152,8 @@
 			if (lineCard) setHidden(lineCard, false);
 			const duetSong = col.querySelector<HTMLElement>('[data-duet-song]');
 			if (duetSong) delete duetSong.dataset.folded;
+			const duetCard = col.querySelector<HTMLElement>('[data-open-duet]');
+			if (duetCard) delete duetCard.dataset.tight;
 			for (const el of ideas) setHidden(el, false);
 			if (extra) setHidden(extra, false);
 			if (line) showRows(rows, line.more, n, rows.length);
@@ -167,6 +169,9 @@
 				if (open && lineCard && k === 0 && overflowOf(col) > 0.5) setHidden(lineCard, true);
 				// #5040: still short, the song title folds to 1 line; "Say yes on your phone." never does.
 				if (duetSong && overflowOf(col) > 0.5) duetSong.dataset.folded = '';
+				// #4887: under a band it may still not fit: it drops its head (icon and "Open: anyone?", which the sentence
+				// already says), so the card is never cut.
+				if (duetCard && overflowOf(col) > 0.5) duetCard.dataset.tight = '';
 				// Only past the fold: one more read, never in a column that fits.
 				if (!extra?.childElementCount || k > keep || overflowOf(col) <= 0.5) return;
 				setHidden(extra, true);
@@ -477,6 +482,10 @@
 	.duet .song-title:global([data-folded]) {
 		-webkit-line-clamp: 1;
 		line-clamp: 1;
+	}
+	/* The fit pass's last step under a band (#4887); `:global`, as only the fit pass sets the attribute. */
+	.duet:global([data-tight]) .duet-head {
+		display: none;
 	}
 	.card :global(.big-icon) {
 		flex: none;

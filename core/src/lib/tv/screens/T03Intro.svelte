@@ -368,12 +368,14 @@
 	.sign .line :global([data-size='sign']) {
 		font-size: calc(var(--enc-font-size-tv960-sign) * var(--sign-k, 1));
 	}
-	/* Each line its own box, one line-height tall, so the two never overlap; "…" past the frame. */
+	/* Each line its own box, one line-height tall, so the two never overlap; "…" past the frame. The clip reaches 0.2em
+	   past the box (`overflow-clip-margin`, the box itself unchanged), so a descender ("Priya") isn't cut flat (#4888). */
 	.line :global(.word) {
 		display: inline-block;
 		max-inline-size: 100%;
 		white-space: nowrap;
-		overflow: hidden;
+		overflow: clip;
+		overflow-clip-margin: 0.2em;
 		text-overflow: ellipsis;
 		vertical-align: top;
 	}

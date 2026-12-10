@@ -474,6 +474,22 @@ describe('TVS-40 stress overrides', () => {
 		expect(on('crowd8', 'T-05').slice(0, 1)).toEqual(['bart']);
 	});
 
+	test('T-05/duet: the duet on stage is the one being made; a solo moment is the duet night, a crowd is Bart & Anne-Marie', () => {
+		const on = (at: 'duet' | 'theo' | 'crowd20') => {
+			const fx = buildFixture(req({ at, states: ['T-05/duet'] }), T);
+			const n = fx.snapshot.now!;
+			return [
+				n.singer.singerId,
+				n.partner?.singerId,
+				fx.snapshot.songs.find((x) => x.id === n.songId)?.state,
+				!!fx.tv.making
+			];
+		};
+		expect(on('duet')).toEqual(['priya', 'mina', 'prep', true]);
+		expect(on('theo')).toEqual(['priya', 'mina', 'prep', true]);
+		expect(on('crowd20')).toEqual(['bart', 'anne', 'prep', true]);
+	});
+
 	test('C-10 Packed (#2839): the same join times and songs; Ruth, who has a turn in the line, stays here', () => {
 		const s = buildFixture(req({ at: 'packed' }), T).snapshot;
 		const of = (id: string) => s.people.find((p) => p.singerId === id)!;
