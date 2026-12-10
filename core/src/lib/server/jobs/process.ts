@@ -18,7 +18,7 @@ import {
 } from '../../contract';
 import type { JobPin, JobRepository } from './repository';
 import type { AuthoritativeState } from '../state/store';
-import { instrumentalKey as layoutInstrumentalKey, toRelativeKey, keptOriginalRef } from '../media/paths';
+import { instrumentalKey as layoutInstrumentalKey, songRef, keptOriginalRef } from '../media/paths';
 import { mediaStatusFor, shouldBroadcastProcess } from './media-status';
 import { cleanJobWork } from '../media/migrate-layout';
 import type { ServerEvent } from '../../contract';
@@ -286,7 +286,7 @@ export function markMediaReady(
 	}
 
 	// What the worker ACTUALLY wrote beats re-deriving: a container change would desync ref from file.
-	media.instrumentalRef = toRelativeKey(reportedUri) ?? instrumentalKey(mediaId);
+	media.instrumentalRef = songRef(mediaId, 'derived/stems', reportedUri) ?? instrumentalKey(mediaId);
 	media.stemStatus = 'ready';
 	if (separator) media.separator = separator;
 	return true;
@@ -460,7 +460,7 @@ export function setMediaLyrics(
 	if (reported.length) {
 		let merged = media.lyricsCandidates ?? [];
 		for (const c of reported) {
-			const ref = toRelativeKey(c.ref);
+			const ref = songRef(mediaId, 'derived/lyrics', c.ref);
 			if (!ref) continue;
 			merged = mergeLyricsCandidate(merged, { ...c, ref });
 		}
@@ -481,7 +481,7 @@ export function setMediaLyrics(
 	}
 
 	// No candidates (an older worker, or a `uri`-only report) → the legacy single-ref path.
-	const ref = toRelativeKey(uri);
+	const ref = songRef(mediaId, 'derived/lyrics', uri);
 	if (!ref) return false;
 	media.lyricsRef = ref;
 	return true;
@@ -496,7 +496,7 @@ export function remakeMediaLyrics(mediaId: string, candidates: unknown, mediaByI
 	const media = mediaById.get(mediaId);
 	if (!media) return [];
 	const reported = parseLyricsCandidates(candidates).flatMap((c) => {
-		const ref = toRelativeKey(c.ref);
+		const ref = songRef(mediaId, 'derived/lyrics', c.ref);
 		return ref ? [{ ...c, ref }] : [];
 	});
 	const old = media.lyricsCandidates ?? [];
@@ -518,7 +518,7 @@ export function remakeMediaLyrics(mediaId: string, candidates: unknown, mediaByI
  *  one — a worker that measures its own vocals as silence omits the artifact entirely. */
 export function setMediaVocals(mediaId: string, uri: string | undefined, mediaById: Map<string, Media>): boolean {
 	const media = mediaById.get(mediaId);
-	const ref = toRelativeKey(uri);
+	const ref = songRef(mediaId, 'derived/stems', uri);
 	if (!media || !ref) return false;
 	media.vocalsRef = ref;
 	return true;
@@ -548,7 +548,7 @@ export function setMediaOriginal(
 export function setMediaGuideMix(mediaId: string, uri: string | undefined, mediaById: Map<string, Media>): boolean {
 	const media = mediaById.get(mediaId);
 	if (!media) return false;
-	const ref = toRelativeKey(uri);
+	const ref = songRef(mediaId, 'derived/stems', uri);
 	if (!ref) {
 		const had = media.guideMixRef !== undefined;
 		media.guideMixRef = undefined;

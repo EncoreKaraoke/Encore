@@ -231,7 +231,9 @@ export const LEGACY = {
 	thumbs: '.thumbs'
 } as const;
 
-/** A relative key that stays where it says: no NUL, no backslash, and no `.` or `..` segment, plain or %-encoded. */
+/** A relative key that stays where it says: no NUL, no backslash, and no `.` or `..` segment, plain or %-encoded.
+ *  Decoded once only: a double-encoded `%252e%252e` passes as a literal file name, which is harmless, because every
+ *  read, serve and delete goes through `safeRefSyntax` and the containment in `local-files.ts`. */
 function keyStaysPut(key: string): boolean {
 	let decoded: string;
 	try {
@@ -285,4 +287,17 @@ export function toRelativeKey(uri: string | undefined | null): string | null {
 		}
 	}
 	return null;
+}
+
+/** A worker-reported stem or lyrics ref, only when it names one of `mediaId`'s own files directly in `dir`
+ *  (`<id>.<ext>` or `<id>-<rest>`, as every key above and the worker's `keys.py` name them), else null. */
+export function songRef(
+	mediaId: string,
+	dir: 'derived/stems' | 'derived/lyrics',
+	uri: string | undefined | null
+): string | null {
+	const ref = toRelativeKey(uri);
+	const name = ref?.startsWith(`${dir}/`) ? ref.slice(dir.length + 1) : '';
+	const own = !!mediaId && (name.startsWith(`${mediaId}-`) || name.startsWith(`${mediaId}.`));
+	return own && !name.includes('/') ? ref : null;
 }
