@@ -185,6 +185,14 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
 			let refused: ErrorCode = 'undo_expired';
+			// The remove or swap cancelled the song's job when no other turn named it (hub.ts `onEntryRemoved`), so the turn
+			// back files it again, last, as an add does (#4706). Past the singer's cap that is refused as an add is, rather
+			// than putting back a turn whose song nobody makes (#1341).
+			const filed = (mediaId: string, singerId: string) => {
+				if (!deps.prepareAdd?.(mediaId, singerId)) return true;
+				refused = 'bad_request';
+				return false;
+			};
 			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
 				if (d.stage !== deps.state.stageTurns) return false;
 				const here = deps.state.entries.find((e) => e.id === d.turnId);
@@ -206,7 +214,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 							!d.prevFailed &&
 							deps.mediaById.has(d.prevSongId!) &&
 							!deps.isDeleting?.(d.prevSongId!) &&
-							!deps.bannedShame?.(d.prevSongId!)
+							!deps.bannedShame?.(d.prevSongId!) &&
+							filed(d.prevSongId!, actor)
 						);
 					return true;
 				}
@@ -226,7 +235,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 					refused = 'pick_limit';
 					return false;
 				}
-				return true;
+				return filed(back.mediaId, back.singerId);
 			});
 			if (!data) return { ok: false, code: refused };
 			if (data.intro) {
@@ -246,14 +255,9 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			if (back) deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null });
 			const { entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
 			deps.seenOp?.(opId);
-			// The remove or swap cancelled the song's job when no other turn named it (hub.ts `onEntryRemoved`), so the turn
-			// back files it again as an add does (#4706). A refusal (no worker) leaves the turn waiting, not the Undo undone.
 			const songBack = back ? back.mediaId : data.kind === 'swap' ? data.prevSongId! : null;
 			if (swappedTo) deps.onEntryRemoved?.(swappedTo, entries);
-			if (songBack) {
-				deps.prepareAdd?.(songBack, back?.singerId ?? actor);
-				deps.onEntryAdded?.(songBack, entries);
-			}
+			if (songBack) deps.onEntryAdded?.(songBack, entries);
 			deps.publish(QUEUE_CHANGED);
 			return { ok: true };
 		}
