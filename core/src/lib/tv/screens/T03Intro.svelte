@@ -18,6 +18,7 @@
 	import SignPlate from '../signs/SignPlate.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
+	import { besideHostChip } from '../notices/queue';
 	import { tvViews } from '../views';
 	import { afterReads, fitCol, fitCorner, fitRow, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
@@ -74,7 +75,8 @@
 	const singer = $derived(views.person(tv.now?.singer.singerId));
 	const partner = $derived(views.person(tv.now?.partner?.singerId));
 	const host = $derived(views.host);
-	const notices = $derived(views.notices);
+	// DL-BLD-89: the host chip is beside the notice, so the host's own notice of what it says is left out.
+	const notices = $derived(besideHostChip(views.notices, host, tv.here.host?.locks ?? []));
 	const glow = $derived(view.kind === 'room' ? 'phase' : (singer?.slot ?? 'phase'));
 	const spill = $derived(view.kind === 'room' ? undefined : singer?.slot);
 

@@ -2,12 +2,65 @@
 // server holds the notices (D-21), so a reload inside a notice's 5 s shows it again; the TV only hides each at its own
 // `expiresAt`. Skip and pause are bands, never notices (R23). Screens read these; none of them keeps its own queue.
 import type { Now, TvNotice, TvSnapshot } from '$lib/contract';
+import { ROOM_CONTROLS } from '$lib/contract/roles';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import { personOf } from '../person';
 import type { TvScreenId } from '../screen-of';
 
+const HOST_NOTICES = new Set(['notice.host', 'notice.hostNow']);
+/** DL-BLD-89 (#4447): the notices a screen with the host chip shows. The host's own notice of what the chip already says
+ *  (that they are host, a lock it lists) would say it twice beside it, so it is left out. T-01, T-02 and T-03, the
+ *  screens whose host chip stays beside a notice (#5271 nit 4). */
+export function besideHostChip(
+	notices: readonly TvNoticeView[],
+	host: PersonView | null,
+	locks: readonly string[]
+): TvNoticeView[] {
+	const chipSays = (n: TvNoticeView) => {
+		if (!host || n.by?.id !== host.id) return false;
+		if (HOST_NOTICES.has(n.key)) return true;
+		if (n.key !== 'notice.lock') return false;
+		// "Locked everything" repeats the chip only when every control is locked: only then does HostChip say so.
+		return !n.what || n.what === 'all' ? locks.length >= ROOM_CONTROLS.length : locks.includes(n.what);
+	};
+	return notices.filter((n) => !chipSays(n));
+}
+
 /** The notice keys that are T-06 bands (`notice.skip`) or its sticky Paused (`notice.pause`), and `fail.tv` (D-11). */
 const BAND_KEYS = new Set(['notice.skip', 'notice.pause', 'fail.tv']);
+
+/** A run of the `phase-crossfade` extra on core's clock: `to` is null while it fades; `held`, the room notices that
+ *  arrived during it, as the server sent them (it drops each at its own `expiresAt`, so the TV keeps its copy). */
+export interface Fade {
+	from: number;
+	to: number | null;
+	held: readonly TvNotice[];
+}
+
+/** The fade with any room notice that arrived during it added to `held`; the same fade when none is new. */
+export function catchInFade(fade: Fade, notices: readonly TvNotice[]): Fade {
+	if (fade.to !== null) return fade;
+	const ids = new Set(fade.held.map((n) => n.id));
+	const add = notices.filter((n) => !BAND_KEYS.has(n.key) && Date.parse(n.at) >= fade.from && !ids.has(n.id));
+	return add.length ? { ...fade, held: [...fade.held, ...add] } : fade;
+}
+
+/** T-09 §8 (TVS-28b, #5266): a room notice that arrives while the crossfade runs is held until it ends, then lives its
+ *  whole time from then. A snapshot with nothing held comes back as it was. */
+export function heldThroughFade(tv: TvSnapshot, fade: Fade | null): TvSnapshot {
+	if (!fade?.held.length) return tv;
+	const ids = new Set(fade.held.map((n) => n.id));
+	const rest = tv.notices.filter((n) => !ids.has(n.id));
+	const { to } = fade;
+	if (to === null) return { ...tv, notices: rest };
+	const shifted = fade.held.map((n) => {
+		const life = Date.parse(n.expiresAt) - Date.parse(n.at);
+		return { ...n, at: new Date(to).toISOString(), expiresAt: new Date(to + life).toISOString() };
+	});
+	// Newest first, as the server sends them.
+	const notices = [...rest, ...shifted].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+	return { ...tv, notices };
+}
 
 /** TVS-17: where a screen shows a notice: T-04's top band, the screen's own bottom row, or nowhere. */
 export function noticeSlot(screen: TvScreenId): 'top' | 'row' | null {

@@ -16,7 +16,7 @@
 	import T07TapForSound from './screens/T07TapForSound.svelte';
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
-	import { isReloadOrder } from './reload-order';
+	import { isReloadOrder, reloadFor } from './reload-order';
 	import { reopen, type Unsent } from './reopen';
 	import { tvEnv, type TvShell } from './env';
 	import { markReady, probe, tvDebug, tvHints, watchSocket } from './debug';
@@ -39,7 +39,15 @@
 	import NoticeBand, { bandText } from './notices/NoticeBand.svelte';
 	import { noticeText } from './notices/NoticeSentence.svelte';
 	import { screenSays, shownNotice, statusLine } from './notices/said.svelte';
-	import { bandAt, holdFailed, pausedOnStage, type FailHold } from './notices/queue';
+	import {
+		bandAt,
+		catchInFade,
+		heldThroughFade,
+		holdFailed,
+		pausedOnStage,
+		type Fade,
+		type FailHold
+	} from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
 	import { flourish, sampleFrames } from './frame';
@@ -65,7 +73,8 @@
 	// #3840: notices, host, next up and people, derived once here. The bands read the room's now; the screens read
 	// the snapshot they draw, so one powering down keeps its own next up and people (#4149).
 	const views = store.views;
-	provideTvViews(new TvViews(() => view));
+	// #5266: what the screens draw holds a notice that arrives during the phase crossfade until it ends.
+	provideTvViews(new TvViews(() => (view ? heldThroughFade(view, fade) : view)));
 	let shell = $state<TvShell | undefined>(undefined);
 
 	// D-48 `phase-crossfade` (TV-52): the 8 s two-layer form in place of the 320 ms veil, imported only while it is on
@@ -86,6 +95,19 @@
 			if (!gone) PhaseCrossfade = c;
 		});
 		return () => (gone = true);
+	});
+	// The crossfade's run on core's clock, kept after it ends so the notices it held start their time then (#5266).
+	let fade = $state.raw<Fade | null>(null);
+	$effect(() => {
+		const fading = !!heldPhase;
+		const was = untrack(() => fade);
+		if (fading && (!was || was.to !== null)) fade = { from: serverClock.now(), to: null, held: [] };
+		else if (!fading && was && was.to === null) fade = { ...was, to: serverClock.now() };
+	});
+	$effect(() => {
+		const notices = tv?.notices;
+		const was = untrack(() => fade);
+		if (notices && was) fade = catchInFade(was, notices);
 	});
 
 	// TVS-06: how long the socket has been off, set once past T-16's threshold (a timeout, never a fast interval).
@@ -226,15 +248,6 @@
 				})
 			: null
 	);
-	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
-	// band with the same sentence (a second skip by Sam) is read again. A rename while one is up changes its words
-	// in place, as the plate's chip does.
-	const bandSays = $derived(band ? bandText(band) : '');
-	const bandEvent = $derived(band ? `${band.kind}:${band.at ?? ''}:${band.by?.id ?? ''}` : '');
-	const bandLine = statusLine(
-		() => bandEvent,
-		() => bandSays
-	);
 	// The room notice on screen, row or top mode (#4835), said the same way: a new notice is read even when its
 	// sentence matches the last one.
 	const noticeSays = $derived(shownNotice.current ? noticeText(shownNotice.current) : '');
@@ -275,12 +288,24 @@
 	const leaving = $derived(display !== screen);
 	// What the screen on show last had, so the one going keeps its own snapshot (T-04 never sees the next turn) and
 	// band. Raw, read only while one goes; kept only while motion is allowed.
-	let settled = $state.raw<{ tv: TvSnapshot | null; band: string | undefined }>({ tv: null, band: undefined });
+	let settled = $state.raw<{ tv: TvSnapshot | null; band: typeof band }>({ tv: null, band: null });
 	$effect.pre(() => {
 		// The store's copy of the last write (`held`), not one made here: a deep copy per update was ~5 ms at 6x (#4222).
 		const held = store.held;
-		if (held && !reduced.current && !leaving) settled = { tv: held, band: band?.kind };
+		if (held && !reduced.current && !leaving) settled = { tv: held, band };
 	});
+	// The band drawn: the one going keeps its own while it powers down, so a new band never sits over T-05's error or a
+	// T-04 going (R4C-12, #5261); the new one lands with the new scene.
+	const plate = $derived(leaving ? settled.band : band);
+	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
+	// band with the same sentence (a second skip by Sam) is read again. A rename while one is up changes its words
+	// in place, as the plate's chip does.
+	const bandSays = $derived(plate ? bandText(plate) : '');
+	const bandEvent = $derived(plate ? `${plate.kind}:${plate.at ?? ''}:${plate.by?.id ?? ''}` : '');
+	const bandLine = statusLine(
+		() => bandEvent,
+		() => bandSays
+	);
 	$effect(() => {
 		const to = screen;
 		const from = untrack(() => shown);
@@ -424,7 +449,8 @@
 			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
 		if (held) audio = 'blocked';
 		if (typeof AudioWorkletNode === 'undefined') canKey = false;
-		if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__) {
+		const fixtures = typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__;
+		if (fixtures) {
 			const d = Number(new URLSearchParams(location.search).get('drift'));
 			fixtureDrift = Number.isFinite(d) && d !== 0 ? d : null;
 		}
@@ -432,6 +458,9 @@
 		client = openParty({
 			role: 'tv',
 			store: link,
+			// GAPS G-11: a fixture build's `?offline=1` holds the link offline, as the phone's does, so T-16 (and T-04's
+			// Reconnecting...) load by URL (#5270).
+			holdOffline: fixtures && new URLSearchParams(location.search).get('offline') === '1',
 			tv: store,
 			// TV-46: this page's own origin, never a configured one.
 			connect: (path) =>
@@ -447,8 +476,8 @@
 				unsent = reopen(unsent, tv?.now?.turnId, { relink: () => screens.stage?.relinkStageAudio(), send });
 			},
 			onFrame: (f) => {
-				// #4610: the host's Reload, sent to this screen alone and at most once, so it can't loop.
-				if (isReloadOrder(f)) return location.reload();
+				// #4610: the host's Reload, sent to this screen alone and done at most once, so it can't loop (#5268).
+				if (isReloadOrder(f)) return void (reloadFor(f, () => sessionStorage) && location.reload());
 				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
 				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
 				if (e.type === 'tv:chime' && screen === 'T-08') void ring();
@@ -513,7 +542,7 @@
 		<main
 			bind:this={scene}
 			class="scene"
-			data-band={leaving ? settled.band : band?.kind}
+			data-band={plate?.kind}
 			data-band-space={bandSpace ? '' : undefined}
 			data-screen={display}
 			data-scene={view?.scene}
@@ -548,7 +577,7 @@
 			{:else if display === 'T-13'}
 				{#if screens.in}<screens.in.T13Board tv={view!} relayed={relayed} />{/if}
 			{:else if display === 'T-14'}
-				{#if screens.in}<screens.in.T14Words tv={view!} relayed={relayed} />{/if}
+				{#if screens.in}<screens.in.T14Words tv={view!} relayed={relayed} send={send} />{/if}
 			{:else if display === 'T-04'}
 				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
 				{#if screens.stage}
@@ -571,9 +600,9 @@
 		<!-- Over the scene, so nothing paints above the one fading layer and none is promoted with it (TV-71). -->
 		{#if !PhaseCrossfade}<PhaseVeil phase={tv.room.phase} />{/if}
 		<!-- T-06: the band across the top; a new one fades in again. Its words are read from the status line above. -->
-		{#if band}
+		{#if plate}
 			<!-- Keyed on the event, so a second skip by the same person inside the 5 s fades in again too. -->
-			{#key bandEvent}<NoticeBand band={band} />{/key}
+			{#key bandEvent}<NoticeBand band={plate} />{/key}
 		{/if}
 		<!-- shortcut: the cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
 	</div>

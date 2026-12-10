@@ -1,6 +1,7 @@
 // T-01 Attract (§5, §9): which state the screen is in and what its lines say, from the TV snapshot and the screen's
 // own two holds. Pure, so every state and headcount is tested without a page.
 import type { TvSnapshot } from '$lib/contract';
+import type { PersonRef } from '$lib/contract/roles';
 import { t } from '$lib/copy/en-tv';
 
 export type AttractState = 'default' | 'joined' | 'waiting' | 'expired' | 'full';
@@ -41,15 +42,14 @@ export function liveLine(tv: TvSnapshot): string {
 	const n = tv.here.count;
 	if (n === 0) return t.tv.t01.live.none;
 	if (n === 1) return t.tv.t01.live.one(nameOf(tv, tv.here.newest[0]?.singerId));
-	if (tv.now) {
-		const partner = tv.now.partner?.singerId;
-		const who = partner
-			? `${nameOf(tv, tv.now.singer.singerId)} ${t.tv.chip.and} ${nameOf(tv, partner)}`
-			: nameOf(tv, tv.now.singer.singerId);
-		return t.tv.t01.live.singing(n, who, !!partner);
-	}
+	// A duet names both singers: "{a} & {b} are singing", and "{a} & {b} sing first" (#5271 nit 3).
+	const both = (turn: { singer: PersonRef; partner: PersonRef | null }) => {
+		const a = nameOf(tv, turn.singer.singerId);
+		return turn.partner ? `${a} ${t.tv.chip.and} ${nameOf(tv, turn.partner.singerId)}` : a;
+	};
+	if (tv.now) return t.tv.t01.live.singing(n, both(tv.now), !!tv.now.partner);
 	const first = tv.line.turns[0];
-	if (first) return t.tv.t01.live.first(n, nameOf(tv, first.singer.singerId));
+	if (first) return t.tv.t01.live.first(n, both(first), !!first.partner);
 	return t.tv.t01.live.pick(n);
 }
 

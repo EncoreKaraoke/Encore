@@ -3425,9 +3425,10 @@ open duet.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
   chip and song share what it leaves, #4533; on T-02 the picking turn already under Next up has no title, #4657),
-  `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion)
-  and `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer
-  lit for the join flourish; a live notice takes the row, TVS-17).
+  `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion;
+  while it rotates, new items show at the next tick, never swapping the card on show, #5271 nit 6) and `WhosHere`
+  (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; the newest arrival, as T-01
+  reads it, lit for the join flourish, #5259; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
   `boxWarnings` is always a list. A turn whose song can't be made is `picking` (T-05 §1, #5005).
 - **The open duet card:** "Open: anyone?" and "{a} needs a partner for {song}. Say yes on your phone.", the owner's
@@ -3786,7 +3787,8 @@ Which band shows is `bandAt` (above).
   no transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
   While a scene powers down (below) it keeps the space it had, and the new one lands with its own.
 - **Scene changes (SHARED §9, #3857):** the screen going powers down (`power-down`, 240 ms, opacity and a slight
-  scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149),
+  scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149;
+  the band stays the old screen's until the new one lands, #5261),
   then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
   any change to or from T-07 (which flickers itself), swap at once.
 - **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (while `now.state` is `paused` and the song
@@ -3935,7 +3937,10 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   `extras/phase-crossfade/PhaseCrossfade.svelte` (loaded only then) in place of `PhaseVeil`, between the backdrop and
   the scene. At a change the accents switch at once, the backdrop holds the old phase's colour (the old layer), and the
   new phase's layer fades in over it by `opacity` over `motion.duration.phase` (8 s); then the backdrop takes the new
-  colour as the layer goes. Two `[data-phase-layer]` during the fade, one (the backdrop) after; off, none. Tests:
+  colour as the layer goes. Two `[data-phase-layer]` during the fade, one (the backdrop) after; off, none. A room
+  notice that arrives during the fade is held (the TV keeps its own copy), then shown when the fade ends with its
+  life left (`heldThroughFade`, #5266); one already up as the fade starts keeps showing, and one in the same
+  broadcast as the change may not be held. Tests:
   `tests/playwright/specs/tv/phase-crossfade.spec.ts` (TV-66 on T-09 included), `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
 - shortcut: the room-glow atlas cell waits for ENC-TVF-012.
 
@@ -3971,8 +3976,8 @@ report counts, and the turn playing again clears it, #5025), as the stale snapsh
 says `playing`; a copy (T-13, T-14, or a second main) has no sound of its own and shows T-16 after the 3 s mid-song
 too (#4954 ruling 1).
 
-- **Layout:** the state on the left (616 at 960 × 540): the wifi icon, "Can't reach the box", the body, the retry line
-  and "Still stuck?…"; the last known join QR on the right (a 160 plate as a frame box, "Join at …" and the code),
+- **Layout:** the state on the left (616 at 960 × 540): the wifi icon, "Can't reach the box", the retry line and
+  "Still stuck?…" (no body, R5-93); the last known join QR on the right (a 160 plate as a frame box, "Join at …" and the code),
   still valid for phones that can reach the box. No button (R4C-18), no host chip; nothing takes focus.
 - **The retry line:** "Trying again in {n} s" to the next attempt, else "Trying again now...". `PartyClient` writes
   `link.retryAt` (`tv/link.svelte.ts`) when it arms a retry on the AR-25 backoff and clears it as it dials; the line reads it on
@@ -3981,6 +3986,13 @@ too (#4954 ruling 1).
   was on entry, then "Trying again now..." once per attempt, so the seconds are never read. The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
+- **A dial that hangs** (a box gone from the LAN) is dropped after `DIAL_TIMEOUT_MS`, 5 s, every time, so a cycle stays
+  the 8 s backoff plus 5 s at most (#5269 ruling a).
+- **Reload while offline (DL-TV-22):** a Reload sent while the screen's socket has been silent past one ping and a
+  half (the server drops it only at 6 s) goes to that socket and is queued for its next connect too; the page skips a
+  reload it already did (`reloadFor`, by the order's id), so it reloads once (#5268).
+- **Fixtures:** a fixture build's `?offline=1` holds the link offline from the start, so T-16, and T-04's
+  "Reconnecting...", load by URL after the 3 s (#5270).
 - The "Connected again" band on return is T-06's (`TvApp.svelte`), shown only when T-16 was up (#4954 ruling 2): a
   mid-song outage the stage rode out gets none. shortcut: TVS-42's 10-minute
   heap hold waits for the heap harness.
@@ -4074,8 +4086,9 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   progress fill. Nobody on stage, or a song the snapshot doesn't carry, is the mic-free card instead.
 - **Progress fill:** one WAAPI `scaleX` from the copy clock's place to the end: T-14's `followClock`, so the main
   TV's relayed `tv:clock` over the room's playhead (#2863). It is made again only when `now` changes (pause, resume,
-  seek, a new song) or the clock jumps past 100 ms, which one `onFrame({ fps: 1 })` check reads (§12.1a's one rAF
-  user); paused while not playing or once the clock holds. No per-frame writes (TVS-25b).
+  seek, a new song) or the clock jumps past 100 ms or starts or ends its hold, which one `onFrame({ fps: 1 })` check
+  reads (§12.1a's one rAF user, #5271 nit 40); paused unless the playhead runs (`playheadRuns`: playing or an
+  instrumental, nit 41) and the clock isn't holding. No per-frame writes (TVS-25b).
 - **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
   and the code stay. The right column folds rows from the bottom into "+ n more", one row kept; "+ n more" shows only when rows fold,
   never for turns past the 5 (#4954 ruling 3). It refits when the rows' turns, songs, partners or tags change, not on
@@ -4105,7 +4118,8 @@ variant="words"`, LyricStage's own variant): three centred lines, prev, current 
   read-only fps-10 check drives both, and writes only the chip's state.
 - **Fixtures:** `role=words` at any moment (`fixture-tv.ts`); `drift=<ms>` (client-only) stands in for a main TV that
   far behind the room, since a fixture turn is never the room's current entry and so is never relayed.
-- shortcut: no `tv:drift` report to the server (the old TV's copies send one); up when a screen's sync row reads it.
+- **Drift report (#5267):** while it follows the clock, the copy sends `tv:drift { ms }` at most every 2 s, the same
+  drift its chip reads, so Room › Screens can show "Out of sync".
 
 ### T-12 Finale (ENC-TVR-612)
 

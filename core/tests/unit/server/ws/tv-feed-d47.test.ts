@@ -10,7 +10,7 @@ import type { ClientEvent } from '$lib/contract';
 import type { TvSnapshot } from '$lib/contract/state';
 import type { ServerFrame } from '$lib/contract/socket';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
-import { isReloadOrder } from '$lib/tv/reload-order';
+import { isReloadOrder, reloadFor } from '$lib/tv/reload-order';
 import { isSeat, tvScreenIn } from '../../../playwright/world/frames';
 
 const envBefore = process.env.DATA_DIR;
@@ -207,6 +207,48 @@ describe('the TV feed (D-47)', () => {
 		await until(() => tv.frames.some((f) => f.t === 'event'));
 		expect(tv.frames.find((f) => f.t === 'event')!.e).toMatchObject({ kind: 'tv.reload', by: alex });
 		tv.ws.close();
+		await Bun.sleep(100);
+	});
+
+	test('#5268: a screen silent past a ping, its socket not yet dropped, gets the reload now AND at its next connect', async () => {
+		const tv = await connect('tv5268');
+		const now = app.now;
+		const later = now() + 4_000;
+		app.now = () => later;
+		try {
+			expect(app.screens?.reload('tv5268', alex)).toBe('queued');
+		} finally {
+			app.now = now;
+		}
+		await until(() => tv.frames.some((f) => f.t === 'event'));
+		const sent = tv.frames.find((f) => f.t === 'event')!.e as { id: string };
+		tv.ws.close();
+		await until(() => !app.screens!.list().some((s) => s.id === 'tv5268'));
+		const back = await connect('tv5268');
+		const again = back.frames.find((f) => f.t === 'event');
+		// The same order: a page that did it once skips it (`reloadFor`).
+		expect((again?.e as { id?: string } | undefined)?.id).toBe(sent.id);
+		const done = new Map<string, string>();
+		const store = {
+			getItem: (k: string) => done.get(k) ?? null,
+			setItem: (k: string, v: string) => void done.set(k, v)
+		};
+		expect(reloadFor(again as ServerFrame, () => store)).toBe(true);
+		expect(reloadFor(again as ServerFrame, () => store)).toBe(false);
+		// Site data blocked: reading the store, or using it, throws. The page reloads anyway, every time (1706's review).
+		const blocked = (): Storage => {
+			throw new DOMException('The operation is insecure.', 'SecurityError');
+		};
+		const broken = {
+			getItem: (): string | null => {
+				throw new DOMException('denied', 'SecurityError');
+			},
+			setItem: () => {}
+		};
+		expect(reloadFor(again as ServerFrame, blocked)).toBe(true);
+		expect(reloadFor(again as ServerFrame, blocked)).toBe(true);
+		expect(reloadFor(again as ServerFrame, () => broken)).toBe(true);
+		back.ws.close();
 		await Bun.sleep(100);
 	});
 

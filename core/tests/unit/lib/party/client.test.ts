@@ -11,16 +11,8 @@ import { at } from '$test';
 // ENC-ST-004 (AR-18, AR-20, AR-25, AR-26): PartyClient against a scripted socket and a manual clock.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const {
-	PartyClient,
-	BACKOFF_MS,
-	DIAL_TIMEOUT_MS,
-	DIAL_TIMEOUT_MAX_MS,
-	FULL_RETRY_MS,
-	HEARTBEAT_MS,
-	LIVENESS_MS,
-	openParty
-} = await import('$lib/party/client');
+const { PartyClient, BACKOFF_MS, DIAL_TIMEOUT_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, openParty } =
+	await import('$lib/party/client');
 
 const snap = (m: string): RoomSnapshot =>
 	JSON.parse(readFileSync(at(`tests/fixtures/party/${m}.json`), 'utf8')).snapshot;
@@ -332,7 +324,8 @@ test('onDrop runs once per dropped socket, a silent one included, so ops sent on
 	last().open();
 	last().drop();
 	expect(drops).toBe(1);
-	c.advance(10_000);
+	// The redial, opened inside its dial watchdog (#3970).
+	c.advance(c.nextIn());
 	last().open();
 	// An hb with no answer is a drop too (AR-26).
 	c.advance(LIVENESS_MS);
@@ -478,7 +471,8 @@ test('#5049: with core down, the door is asked on a run’s first failed dial an
 	for (let dial = 1; dial <= 8; dial++) {
 		sockets.at(-1)!.drop(1006);
 		await Promise.resolve();
-		c.advance(BACKOFF_MS.at(-1)!);
+		// To the redial, not past it: a dial left hanging is dropped by its own 5 s watchdog (#5269).
+		c.advance(c.nextIn());
 	}
 	expect(sockets).toHaveLength(9);
 	expect(asked).toEqual([1, 4, 8]);
@@ -512,29 +506,21 @@ test('#3970: a dial that closes first is one drop, not a second one from its wat
 	expect([drops, sockets.length]).toEqual([1, 2]);
 });
 
-test('#3970 (#3985 review): each stuck dial waits longer, 10 s, 20 s, then 30 s at most, and an answered open resets it', () => {
+test('#5269 (ruling a): every stuck dial waits 5 s, so a hanging dial keeps the 8 s cycle instead of growing to 30 s', () => {
 	let drops = 0;
-	const { client, last, c, sockets } = setup({ onDrop: () => drops++ });
+	const { client, c, sockets } = setup({ onDrop: () => drops++ });
 	client.open();
-	for (const [i, wait] of [DIAL_TIMEOUT_MS, 2 * DIAL_TIMEOUT_MS, DIAL_TIMEOUT_MAX_MS, DIAL_TIMEOUT_MAX_MS].entries()) {
+	expect(DIAL_TIMEOUT_MS).toBeLessThan(BACKOFF_MS.at(-1)!);
+	for (let i = 0; i < 8; i++) {
 		expect(sockets).toHaveLength(i + 1);
-		c.advance(wait - 1);
+		c.advance(DIAL_TIMEOUT_MS - 1);
 		expect(drops, `dial ${i + 1} still waiting`).toBe(i);
 		c.advance(1);
-		expect(drops, `dial ${i + 1} dropped at ${wait} ms`).toBe(i + 1);
+		expect(drops, `dial ${i + 1} dropped at ${DIAL_TIMEOUT_MS} ms`).toBe(i + 1);
+		// At the slowest step, a cycle is the backoff (8 s ±20 %) plus the dial's 5 s at most.
+		if (i >= BACKOFF_MS.length - 1) expect(c.nextIn()).toBeLessThanOrEqual(BACKOFF_MS.at(-1)! * 1.2);
 		c.advance(c.nextIn()); // the backoff, then the next dial
 	}
-	// A dial that opens and is answered starts the count again (#4840: the answer, not the open): its drop is the one
-	// failure, so the next stuck dial waits 20 s, not 30.
-	last().open();
-	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
-	last().drop();
-	c.advance(c.nextIn());
-	const before = drops;
-	c.advance(2 * DIAL_TIMEOUT_MS - 1);
-	expect(drops).toBe(before);
-	c.advance(1);
-	expect(drops).toBe(before + 1);
 });
 
 test("#3970: reconnectNow during a pending dial: the old dial's watchdog can't drop the new socket", () => {

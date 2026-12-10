@@ -7,8 +7,8 @@
 <script lang="ts">
 	import type { TvNoticeView } from '$lib/party/types';
 	import type { TvSnapshot } from '$lib/contract';
-	import { ROOM_CONTROLS } from '$lib/contract/roles';
 	import { t } from '$lib/copy/en-tv';
+	import { besideHostChip } from '../notices/queue';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvBubbles from '../chips/TvBubbles.svelte';
 	import HostChip from '../notices/HostChip.svelte';
@@ -16,6 +16,7 @@
 	import { personOf } from '../person';
 	import { fitBubbles, fitRow, hereTier, watchFit } from '../fit';
 	import { tvClock, TV_HOLD_MS } from '../rotation-clock';
+	import { arrival } from '../screens/attract';
 	import { glowFlicker, warmFlicker } from '../glow-flicker';
 
 	let {
@@ -32,33 +33,27 @@
 	} = $props();
 	$effect(() => warmFlicker(flicker));
 
-	const HOST_NOTICES = new Set(['notice.host', 'notice.hostNow']);
-
 	const shown = $derived(here.newest.map((p) => personOf(people, p.singerId)).filter((p) => !!p));
 	const tier = $derived(hereTier(here.count));
 	const host = $derived(here.host ? personOf(people, here.host.by.singerId) : null);
-	// The host chip stays beside a notice, so the host's own notice of what it already says (that they are host, a
-	// lock it lists) would say it twice (#4447).
-	const chipSays = (n: TvNoticeView) => {
-		if (!host || !here.host || n.by?.id !== host.id) return false;
-		if (HOST_NOTICES.has(n.key)) return true;
-		if (n.key !== 'notice.lock') return false;
-		const locks: readonly string[] = here.host.locks;
-		// "Locked everything" repeats the chip only when every control is locked: only then does HostChip say so.
-		return !n.what || n.what === 'all' ? locks.length >= ROOM_CONTROLS.length : locks.includes(n.what);
-	};
-	const told = $derived(notices.filter((n) => !chipSays(n)));
+	// The host chip stays beside a notice: DL-BLD-89's filter (#4447).
+	const told = $derived(besideHostChip(notices, host, here.host?.locks ?? []));
 
-	// The join flourish: the newest arrival, for 2 s on the TV's clock; the first paint lights nobody.
-	let seen: string | undefined;
+	// The join flourish: the newest arrival, for 2 s on the TV's clock. The first paint lights nobody, nor does the newest
+	// leaving, which makes the one before newest again (`arrival`, as on T-01, #5259).
+	let seen: string[] | undefined;
 	let arriving = $state<string | null>(null);
+	let unlight: (() => void) | undefined;
 	$effect(() => {
-		const id = here.newest[0]?.singerId;
-		if (seen === undefined || id === seen || !id) return void (seen = id ?? seen ?? '');
-		seen = id;
+		const newest = here.newest;
+		const id = arrival(seen, newest);
+		seen = newest.map((p) => p.singerId);
+		if (!id) return;
+		unlight?.();
 		arriving = id;
-		return tvClock.hold(TV_HOLD_MS.joinFlourish, () => (arriving = null));
+		unlight = tvClock.hold(TV_HOLD_MS.joinFlourish, () => (arriving = null));
 	});
+	$effect(() => () => unlight?.());
 
 	let row = $state<HTMLElement>();
 	let more = $state<HTMLElement>();

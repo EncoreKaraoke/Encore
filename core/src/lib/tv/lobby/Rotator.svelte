@@ -1,34 +1,43 @@
-<!-- SHARED Rotator (TV-16, TVS-26): one of `count` children at a time, advanced only by the shared rotation clock's
-  slot (`a` the ideas, `b` the ticker), so two never change in the same tick. The incoming child fades in by opacity
-  over `sheet` (420 ms), a compositor animation, never a Svelte transition (TVS-25a); reduced motion swaps. New content
-  shows at the next tick: the index is clamped, never reset, when `count` changes. `onturn` is told of each advance, so
-  a column fitted by height refits to the new child (#4689). -->
-<script lang="ts">
-	import type { Snippet } from 'svelte';
+<!-- SHARED Rotator (TV-16, TVS-26): one of `items` at a time, advanced only by the shared rotation clock's slot (`a`
+  the ideas, `b` the ticker), so two never change in the same tick. The incoming child fades in by opacity over
+  `sheet` (420 ms), a compositor animation, never a Svelte transition (TVS-25a); reduced motion swaps. New content
+  shows at the next tick (T-02 §7, #5271 nit 6): while it rotates, the items it shows are the ones it had at the last
+  tick, so a newcomer's fact or new ideas never swap the card on show; the index is clamped, never reset. With fewer
+  than two there is no tick, so a change shows at once. `onturn` is told of each advance, so a column fitted by height
+  refits to the new child (#4689). -->
+<script lang="ts" generics="T">
+	import { untrack, type Snippet } from 'svelte';
 	import { tvClock, type RotatorSlot } from '../rotation-clock';
 
 	let {
-		count,
+		items,
 		slot,
 		child,
 		onturn
-	}: { count: number; slot: RotatorSlot; child: Snippet<[number]>; onturn?: () => void } = $props();
+	}: { items: readonly T[]; slot: RotatorSlot; child: Snippet<[T]>; onturn?: () => void } = $props();
 
-	let i = $state(0);
-	const shown = $derived(count ? i % count : 0);
+	// svelte-ignore state_referenced_locally
+	let held = $state.raw(items);
 	$effect(() => {
-		if (count < 2) return;
+		const now = items;
+		if (untrack(() => held).length < 2 || !now.length) held = now;
+	});
+	let i = $state(0);
+	const shown = $derived(held.length ? i % held.length : 0);
+	$effect(() => {
+		if (held.length < 2) return;
 		return tvClock.onRotate(slot, () => {
-			i = (i + 1) % count;
+			held = untrack(() => items);
+			i = held.length ? (i + 1) % held.length : 0;
 			onturn?.();
 		});
 	});
 </script>
 
-{#if count}
+{#if held.length}
 	<div class="rotator" data-rotator={slot}>
 		{#key shown}
-			<div class="child">{@render child(shown)}</div>
+			<div class="child">{@render child(held[shown]!)}</div>
 		{/key}
 	</div>
 {/if}

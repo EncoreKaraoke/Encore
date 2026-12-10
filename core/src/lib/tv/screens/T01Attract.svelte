@@ -11,6 +11,7 @@
 	import TvChip from '../chips/TvChip.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
+	import { besideHostChip } from '../notices/queue';
 	import { tvViews } from '../views';
 	import { fitCol, watchFit } from '../fit';
 	import { extraOn } from '../extras-guard.svelte';
@@ -67,7 +68,8 @@
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	$effect(() => warmFlicker(flicker));
 	const host = $derived(views.host);
-	const notices = $derived(views.notices);
+	// DL-BLD-89: the host chip is beside the notice, so the host's own notice of what it says is left out.
+	const notices = $derived(besideHostChip(views.notices, host, tv.here.host?.locks ?? []));
 
 	// -- TVS-14 at font scale 1.3: the hero, the code and the QR always stay. --
 	let col = $state<HTMLElement>();

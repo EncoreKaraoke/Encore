@@ -3,6 +3,7 @@ import type { TvSnapshot } from '$lib/contract';
 import type { PersonView } from '$lib/party/types';
 import { t } from '$lib/copy/en-tv-screens';
 import { personIn } from '../person';
+import { playheadRuns } from '$lib/playhead';
 
 export interface BoardNow {
 	singer: PersonView;
@@ -35,7 +36,7 @@ export function fillKeyOf(tv: Pick<TvSnapshot, 'now'>, was: string | null = null
 	if (!n) return null;
 	const head = `${n.turnId}|${n.state}|${n.durationSec}`;
 	const at = Date.parse(n.positionAt);
-	if (n.state !== 'playing' || !Number.isFinite(at)) return `${head}|${n.positionSec}|${n.positionAt}`;
+	if (!playheadRuns(n.state) || !Number.isFinite(at)) return `${head}|${n.positionSec}|${n.positionAt}`;
 	const origin = at - n.positionSec * 1000;
 	const cut = was?.lastIndexOf('|') ?? -1;
 	const same = was?.slice(0, cut) === head && Math.abs(Number(was.slice(cut + 1)) - origin) <= FILL_SAME_MS;

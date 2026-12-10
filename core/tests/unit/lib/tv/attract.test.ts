@@ -72,6 +72,16 @@ test('§5, §12: the live line by headcount, singer, duet and the line', () => {
 	expect(liveLine(queued)).toBe(
 		`${theo.here.count} here - ${personIn(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`
 	);
+	// #5271 nit 3: a duet first in line names both singers.
+	const lead = theo.line.turns[0]!;
+	const duetFirst = {
+		...queued,
+		people: { ...theo.people, jo: { firstName: 'Jo', slot: 4 as const } },
+		line: { ...queued.line, turns: [{ ...lead, partner: { singerId: 'jo' } }, ...queued.line.turns.slice(1)] }
+	};
+	expect(liveLine(duetFirst)).toBe(
+		`${theo.here.count} here - ${personIn(theo, lead.singer.singerId)!.firstName} & Jo sing first`
+	);
 	expect(liveLine({ ...queued, line: { turns: [], more: 0 } })).toBe(
 		`${theo.here.count} here - pick a song on your phone`
 	);

@@ -267,10 +267,10 @@
 			<!-- Nothing to offer is no section at all, not a heading over nothing (less text). -->
 			{#if ideas.length}
 				<h2 class="heading">{t.tv.t02.upForGrabs}</h2>
-				<Rotator count={groups.length} slot="a" onturn={() => rightFit?.refit()}>
-					{#snippet child(g)}
+				<Rotator items={groups} slot="a" onturn={() => rightFit?.refit()}>
+					{#snippet child(group)}
 						<div class="group" data-up-for-grabs>
-							{#each groups[g] ?? [] as song (song.id)}
+							{#each group as song (song.id)}
 								<IdeaCard song={song} why={ideaWhyOf(song, ideas)} sign={song.signColour} />
 							{/each}
 						</div>
@@ -304,9 +304,9 @@
 					{#if look === 'last-call'}
 						<Ticker facts={tv.ticker} people={tv.people} onturn={() => rightFit?.refit()} />
 					{:else}
-						<Rotator count={ideas.length} slot="a" onturn={() => rightFit?.refit()}>
-							{#snippet child(k)}
-								<IdeaCard song={ideas[k]!} why={ideaWhyOf(ideas[k]!, ideas)} sign={ideas[k]!.signColour} add />
+						<Rotator items={ideas} slot="a" onturn={() => rightFit?.refit()}>
+							{#snippet child(idea)}
+								<IdeaCard song={idea} why={ideaWhyOf(idea, ideas)} sign={idea.signColour} add />
 							{/snippet}
 						</Rotator>
 					{/if}

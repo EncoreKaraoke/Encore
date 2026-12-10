@@ -17,6 +17,7 @@ import type {
 } from '../../contract/state';
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
+import { stageHeld } from '../nights/night-end';
 import { errorLine } from '../../error-report';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { accountsOf } from '../singers/me';
@@ -446,8 +447,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (featured !== cardCrate) holds.drop('featured');
 		return holds.at(app.now(), room.now === null, turnWaits());
 	}
-	/** A turn could start now, so a gap gets one card (#5264). */
-	const turnWaits = () => nextPlayable(state.entries, app.mediaById).next !== null;
+	/** A turn would start now, as `nextToStart` reads it, so a gap gets one card (#5264). While the stage is held
+	 *  (before Start the party, inside End the night's Undo) none would, so the cards run back to back. */
+	const turnWaits = () => !stageHeld(app) && nextPlayable(state.entries, app.mediaById).next !== null;
 	/** T-10 for the crate featured now. */
 	function askFeatured(): void {
 		cardCrate = app.rooms.featured(app.activeRoomId).crateId;

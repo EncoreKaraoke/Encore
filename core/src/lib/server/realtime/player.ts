@@ -274,10 +274,11 @@ export function resumeWait(deps: HubDeps): void {
 }
 
 /**
- * The song that starts after a FAILED one waits for the TV's Skipped notice to clear: the room is told whose song did
- * not play, then the next singer's card and song start together. A real pause, so every phone shows the truth and the
- * TV's watchdog does not count it, and keyed on the ROOM's state so two rooms never share one. Lifted by the TV's
- * `resume` telemetry, or by anyone's play/pause/skip, which outranks it.
+ * The song that starts after a FAILED one waits for the TV's Couldn't play band (`fail.tv`, T-06) to clear: the room is
+ * told whose song did not play, then the next singer's card and song start together. A hold, not a pause: the song
+ * reads `paused` with `heldUntilMs` set, so the TV's watchdog does not count it and T-06 shows Couldn't play, not
+ * Paused (#5231). Keyed on the ROOM's state so two rooms never share one. Lifted by the TV's `resume` telemetry, or by
+ * anyone's play/pause/skip, which outranks it.
  */
 const { heldForNotice } = stage;
 /* `stage.holdCount` numbers every hold, so a fallback timer only ever starts the hold that armed it. Keyed by entry it
