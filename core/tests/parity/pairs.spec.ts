@@ -435,6 +435,7 @@ const A24_BOTH = `${A24_REMAKE}; ${ADMIN_STATUS}`;
 const A24_KNOWN = { p390: A24_BOTH, t768: A24_BOTH, w1024: A24_BOTH, w1280: A24_BOTH };
 const A06_LAST_TRY =
 	"#4107: the failed song's line names its last try (Kitchen laptop, stopped), where the prototype's names its first (Stage GPU, out of memory); at 1024 the longer line wraps";
+const A14_FORGET = `#4938: with a proxy address set, a "Forget the proxy address" row sits under the address list, which the prototype doesn't have, so How guests join is lower; ${CHIP_COLUMN}`;
 const A09_CONTROLS =
 	"at 1024 the stacked columns run the slider and the Stem model select the pane's width: the shared slider's track is thinner than the prototype's range and the shared select's chevron is an icon, where the prototype's `.sel` draws a gradient caret";
 const G23_BAR =
@@ -547,11 +548,17 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// differ in more and stay red.
 	// A portrait tablet (t768) has the phone shell and 1024 the laptop's (00-shell), so each mark there is its shell's.
 	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 A song failed tonight': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: A06_LAST_TRY },
+	'A-06 A song failed tonight': {
+		p390: ADMIN_STATUS,
+		t768: ADMIN_STATUS,
+		w1024: A06_LAST_TRY,
+		w1280: `${CHIP_COLUMN}; ${A06_LAST_TRY}, at 1280 too past the chip column; ${ADMIN_STATUS}`
+	},
 	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x. That
 	// column is there once a chip sits beside its title, at 768 and up; at 390 and 320 the chip sits above it.
 	'A-06 First run': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
 	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
+	'A-14 plain http:': { t768: A14_FORGET, w1024: A14_FORGET, w1280: A14_FORGET },
 	'A-06 Worker offline': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-06 Model missing': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-06 Storage low': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },

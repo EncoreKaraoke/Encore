@@ -280,7 +280,8 @@
 							<section data-group="online">
 								<h2 class="grp">
 									{view.online.status === 'offline' && !libPrep.length ? s.group.offline : s.group.online}
-									{#if view.online.status === 'loading'}
+									<!-- Open for songs still being made, the head waits out the grace too (CLAIM 12). -->
+									{#if view.online.status === 'loading' && looking}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
 									{:else if libPrep.length || (view.online.status === 'ok' && shown(view.online.data.online).length)}
 										<small>{s.group.onlineEach}</small>
