@@ -82,6 +82,21 @@ test('TVS-16: each notice leaves at its own expiresAt; the older then shows alon
 	await expect(page.locator('[data-case="queue"] .own')).toHaveText(t.tv.here.label(3));
 });
 
+test("T-06 (#5110): the band's four kinds, each by a person's chip or name and by no one", async ({ page }) => {
+	await open(page);
+	const band = (id: string) => page.locator(`[data-case="${id}"] [data-region="band"]`);
+	await expect(band('band-paused')).toHaveAttribute('data-band', 'paused');
+	await expect(band('band-paused')).toContainText('Paused by');
+	await expect(band('band-paused').locator('.chip .name')).toHaveText('Theo');
+	await expect(band('band-paused-anon').locator('.say')).toHaveText(t.tv.band.paused().join(''));
+	await expect(band('band-failed').locator('.say')).toHaveText(t.tv.band.failed('Theo'));
+	await expect(band('band-failed').locator('bdi.nm')).toHaveText('Theo');
+	await expect(band('band-failed-anon').locator('.say')).toHaveText(t.tv.band.failed());
+	await expect(band('band-skipped').locator('.chip .name')).toHaveText('Alex');
+	await expect(band('band-skipped')).toContainText(' skipped the song');
+	await expect(band('band-back').locator('.say')).toHaveText(t.tv.band.back);
+});
+
 test('the base tier: paint guards and budget (DOM < 800, ≤ 4 promoted layers)', async ({ page }) => {
 	await open(page);
 	expect(await paintGuards(page)).toEqual([]);

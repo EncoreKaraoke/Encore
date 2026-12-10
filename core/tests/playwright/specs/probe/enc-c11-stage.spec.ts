@@ -30,7 +30,13 @@ const STATES = [
 	'then-again-soon',
 	'last-song',
 	'words-only',
-	'words-duet'
+	'words-duet',
+	'cheers-empty',
+	'cheers-one',
+	'cheers-merged',
+	'cheers-dense',
+	'cheers-hype',
+	'host-locks'
 ];
 
 test.describe.configure({ mode: 'serial' });
@@ -359,4 +365,29 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 		await expect(s(words).locator('header, footer')).toHaveCount(0);
 		await expect(s(words).locator('.ly[data-role="far"]')).toHaveCount(0);
 	}
+	await expect(s('host-locks').locator('[data-host]')).toContainText('Alex is host');
+	await expect(s('host-locks').locator('[data-host] svg.icon')).toHaveCount(2);
+});
+
+test('C11 cheer lane (#5110): empty is the foot alone; one chip, a merged "+3", the fountain and the meter', async ({
+	page
+}) => {
+	await open(page, 100, 'peak', false);
+	const lane = (name: string) => page.locator(`[data-case="${name}"] .lane`);
+	for (const name of ['cheers-empty', 'cheers-one', 'cheers-merged', 'cheers-dense', 'cheers-hype'])
+		await expect(lane(name).locator('.foot')).toHaveCount(1);
+	await expect(lane('cheers-empty').locator('.chip')).toHaveCount(0);
+	const send = (name: string) =>
+		page.evaluate((c) => (window as unknown as { encCheers: (c: string) => void }).encCheers(c), name);
+	// One flourish slot on the page: each lane flies once the one before it has landed.
+	await send('cheers-one');
+	await expect(lane('cheers-one').locator('.chip.flight .name')).toHaveText('Jo');
+	await expect(lane('cheers-one').locator('.chip')).toHaveCount(0, { timeout: 5_000 });
+	await send('cheers-merged');
+	await expect(lane('cheers-merged').locator('.chip.flight .more')).toHaveText(t.tv.cheer.more(3));
+	await expect(lane('cheers-merged').locator('.chip')).toHaveCount(0, { timeout: 5_000 });
+	await send('cheers-dense');
+	await expect(lane('cheers-dense').locator('[data-fountain="group"]').first()).toBeAttached();
+	await send('cheers-hype');
+	await expect(lane('cheers-hype').locator('[data-hype="meter"]')).toBeAttached();
 });

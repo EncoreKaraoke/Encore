@@ -5,6 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { paintGuards, tvBudget } from '../playwright/world/tv';
+import { t } from '$lib/copy/en-tv';
 
 test.describe.configure({ mode: 'default' });
 
@@ -61,9 +62,25 @@ test('TV-18, TV-70: no glow on the QR squares; neon text only off the stage and 
 		page
 			.locator(`[data-neon="${k}"] .word`)
 			.evaluate((e) => [getComputedStyle(e).textShadow, getComputedStyle(e).filter]);
-	expect((await shadow('heading'))[0]).not.toBe('none');
+	expect((await shadow('sign'))[0]).not.toBe('none');
 	expect(await shadow('lyric')).toEqual(['none', 'none']);
-	expect(await shadow('stage')).toEqual(['none', 'none']);
+	// #5116: the sign on its plate's halo hums; dim is the off colour with neither.
+	const word = (k: string) => page.locator(`[data-neon="${k}"] > *`).first();
+	await expect(word('sign')).toHaveAttribute('data-halo', 'plate');
+	await expect(word('sign')).toHaveAttribute('data-hum', '');
+	await expect(word('dim')).not.toHaveAttribute('data-halo');
+	await expect(word('dim')).not.toHaveAttribute('data-hum');
+	await expect(word('pill')).toHaveAttribute('data-halo', 'pill');
+});
+
+test('#5116: the T-01 plate with each overlay, and the Last song sign', async ({ page }) => {
+	await open(page);
+	const qr = (s: string) => page.locator(`[data-qr-case="${s}"] [data-size="tv-attract"]`);
+	for (const s of ['default', 'success', 'waiting', 'full']) await expect(qr(s)).toHaveAttribute('data-state', s);
+	await expect(qr('success').locator('.ovl')).toContainText(t.tv.qr.joined);
+	await expect(qr('waiting').locator('.ovl')).toContainText(t.tv.qr.waiting);
+	await expect(qr('full').locator('.ovl svg')).toHaveCount(1);
+	await expect(page.locator('[data-part="signs"] [data-word="last-song"]')).toHaveAttribute('data-lit', '');
 });
 
 test('TVS-19: no host is nothing; a host with locks says them in words when asked, else only the padlock', async ({

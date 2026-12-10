@@ -11,6 +11,8 @@
 	import type { Slot } from '$lib/contract';
 	import type { PersonView, TvNoticeView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
+	import NoticeBand from './NoticeBand.svelte';
+	import type { Band } from './queue';
 	import RoomNotice from './RoomNotice.svelte';
 
 	const person = (id: string, firstName: string, slot: Slot): PersonView => ({
@@ -54,6 +56,14 @@
 			]
 		}
 	];
+	const bands: { id: string; band: Band }[] = [
+		{ id: 'band-paused', band: { kind: 'paused', by: theo } },
+		{ id: 'band-paused-anon', band: { kind: 'paused' } },
+		{ id: 'band-failed', band: { kind: 'failed', by: theo } },
+		{ id: 'band-failed-anon', band: { kind: 'failed' } },
+		{ id: 'band-skipped', band: { kind: 'skipped', by: alex } },
+		{ id: 'band-back', band: { kind: 'back' } }
+	];
 </script>
 
 <div class="rows">
@@ -63,6 +73,10 @@
 				<p class="own">{t.tv.here.label(3)}</p>
 			</RoomNotice>
 		</div>
+	{/each}
+	<!-- T-06's band (#5110), as TvApp lays it across the top of a screen: each kind, by a named person and by no one. -->
+	{#each bands as b (b.id)}
+		<div class="top" data-case={b.id}><NoticeBand band={b.band} /></div>
 	{/each}
 </div>
 
@@ -78,6 +92,14 @@
 		align-items: center;
 		padding: 0 var(--enc-space-md);
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	/* The band is absolute over the screen's top: a full-bleed box as tall as it, with the screen's background. */
+	.top {
+		position: relative;
+		inline-size: 100vw;
+		margin-inline-start: calc(50% - 50vw);
+		block-size: calc(var(--enc-size-tv-safe-y) + 3rem);
+		background: var(--enc-color-bg);
 	}
 	.own {
 		margin: 0;
