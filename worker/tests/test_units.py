@@ -402,3 +402,20 @@ def test_every_arm_name_this_module_spells_is_a_declared_experiment() -> None:
     read = Config.from_env({"ENCORE_ALIGN_EXPERIMENTS": units.UNROUTED})
     assert read.align_experiments == frozenset({units.UNROUTED})
     assert units.route("zh", read.align_experiments) is None, "and it reaches the table it stands down"
+
+
+@pytest.mark.parametrize("language_code", ["zh", "ko"])
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("I don't care", ["I", "don't", "care"]),
+        ('"사랑" (oh)', ['"사랑"', "(oh)"]),
+        ("e-mail 2pac", ["e-mail", "2pac"]),
+    ],
+)
+def test_punctuation_and_digits_are_no_script_change(
+    language_code: str, text: str, expected: list[str]
+) -> None:
+    """#4720: a letter after an apostrophe, hyphen, quote, bracket or digit compared its script with that
+    character's, None, so `don't` published as `don'` + `t` and an opening quote as a word of its own."""
+    assert units.words(text, language_code) == expected

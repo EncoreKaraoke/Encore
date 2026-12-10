@@ -6,9 +6,11 @@ including which earlier candidates it withdraws. Design: docs/arch/05-worker.md 
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import json
 import os
+import shutil
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
@@ -415,6 +417,11 @@ def _place(media_dir: str, source_ref: str, target_ref: str) -> None:
     target = os.path.join(media_dir, target_ref)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     staging = f"{target}.{os.getpid()}.part"
-    with open(source, "rb") as src, open(staging, "wb") as dst:
-        dst.write(src.read())
-    os.replace(staging, target)
+    try:
+        shutil.copyfile(source, staging)
+        os.replace(staging, target)
+    except BaseException:
+        # A full disk or an I/O error must not leave the partial copy in the store: nothing else removes it.
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(staging)
+        raise

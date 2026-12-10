@@ -259,3 +259,13 @@ def test_an_empty_input_yields_an_empty_result_rather_than_raising() -> None:
     assert clean_segments([]) == ()
     assert clean_segments([{"text": ""}, {"text": "♪"}, {}]) == ()
     assert clean_line("") == ""
+
+
+@pytest.mark.parametrize("raw", ["love&regret", "you&not me", "rock&roll", "fish &chips"])
+def test_an_ampersand_glued_to_a_word_is_lyric_not_an_entity(raw: str) -> None:
+    """#4721: HTML5's semicolon-less legacy names (`&reg`, `&not`) turned `love&regret` into `love®ret`."""
+    assert clean_line(raw) == raw
+
+
+def test_complete_references_still_decode() -> None:
+    assert clean_line("rock &amp; roll, it&#39;s caf&eacute; &#x2019;") == "rock & roll, it's café ’"

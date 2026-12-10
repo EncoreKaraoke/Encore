@@ -569,7 +569,7 @@ def test_a_dense_script_line_is_split_and_restored_on_the_units_own_words() -> N
     texts = [f"{han} {aside}"]
 
     threaded = parts.split(texts, emissions=matrix, units=rules)
-    assert threaded.hosts[0].words == (*han, "(", "啊", "啊)"), "the words are the unit rule's"
+    assert threaded.hosts[0].words == (*han, "(啊", "啊)"), "the words are the unit rule's"
     assert threaded.lead_texts[0] == " ".join(han), "the parenthetical is held out, hanzi by hanzi"
 
     decoded = generate(
@@ -581,7 +581,7 @@ def test_a_dense_script_line_is_split_and_restored_on_the_units_own_words() -> N
     )
     restored = parts.restored(decoded, threaded, until=6.0)
     published = [word.word for line in restored.lines for word in line.words]
-    assert published == [*han, "(", "啊", "啊)"], "every served word comes back, in order"
+    assert published == [*han, "(啊", "啊)"], "every served word comes back, in order"
     assert restored.lines[0].text == texts[0], "and the published text is the served one (XA-20)"
 
     # The unthreaded call is the defect: its word list is the whitespace rule's, and pairing it with THIS
