@@ -464,6 +464,9 @@ ToCore = (
 
 # ══ core -> worker ═══════════════════════════════════════════════════════════════════════════════
 
+#: The shortest heartbeat interval taken: core floors half its lease to whole seconds, so under 2 s it says 0.
+MIN_HEARTBEAT_SEC = 1.0
+
 
 @dataclass(frozen=True, slots=True)
 class Welcome:
@@ -488,12 +491,14 @@ class Welcome:
         store = raw.get("mediaStore")
         # Normalised the same way core normalises it, so `.FLAC` and `flac` cannot become two formats.
         cleaned = fmt.strip().lstrip(".").lower() if isinstance(fmt, str) and fmt.strip() else None
-        # `bool` is an `int`, and a zero or negative interval would spin the heartbeat loop.
-        interval = beat if isinstance(beat, int | float) and not isinstance(beat, bool) and beat > 0 else None
+        # `bool` is an `int`, and a negative interval is nonsense; under a second would spin the loop.
+        interval = (
+            beat if isinstance(beat, int | float) and not isinstance(beat, bool) and beat >= 0 else None
+        )
         return Welcome(
             worker_id=got if isinstance(got, str) else None,
             publish_stem_format=cleaned,
-            heartbeat_interval_sec=float(interval) if interval is not None else None,
+            heartbeat_interval_sec=max(float(interval), MIN_HEARTBEAT_SEC) if interval is not None else None,
             media_bucket=MediaBucket.parse(store) if isinstance(store, dict) else None,
         )
 

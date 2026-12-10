@@ -1364,6 +1364,70 @@ async def test_a_job_still_ours_is_not_stopped_when_its_task_is_cancelled() -> N
     assert stopper.calls == []
 
 
+@pytest.mark.parametrize(
+    "again",
+    [{"type": "job:claim-ack", "revoked": ["j1"]}, {"type": "job:revoked", "jobId": "j1"}],
+)
+async def test_a_second_take_back_does_not_cut_a_stop_short(again: dict[str, object]) -> None:
+    """#4668: a second take-back cancelled the task again inside `stop_job`, which freed the slot while
+    the job's work still ran."""
+    gate, stopper = Gate(), Stopper()
+    sock = LiveSocket([assign("j1")])
+    c = client(sock, run_job=gate)
+    c.stop_job = stopper
+    async with Session(c, sock):
+        await asyncio.wait_for(gate.entered.wait(), 5.0)
+        await sock.feed({"type": "job:cancel", "jobId": "j1"})
+        await asyncio.wait_for(stopper.entered.wait(), 5.0)
+        await sock.feed(again)
+        assert "j1" in c._running and c._busy("compute") == 1, "the stop was cut short"
+        stopper.release.set()
+        await c.drain(timeout_sec=5.0)
+        await sock.later.put(None)
+    assert stopper.calls == ["j1"]
+    assert c.running_jobs() == frozenset()
+
+
+async def test_a_result_reached_with_no_socket_is_sent_on_the_next_session() -> None:
+    """#4669: a job that ended between sessions lost its `job:complete`, and the next heartbeat left it
+    out, so core ran it again from the start."""
+    gate, redial = Gate(), asyncio.Event()
+    first, second = FakeSocket([assign("j1")]), FakeSocket()
+    second.release.set()  # the second session ends once its handshake is sent
+    sockets = [first, second]
+
+    async def connect(_url: str) -> FakeSocket:
+        if len(sockets) == 1:
+            await redial.wait()
+        return sockets.pop(0)
+
+    c = client(first, run_job=gate)
+    c.connect = connect
+    serving = asyncio.create_task(c.serve_forever(max_attempts=2))
+    await asyncio.wait_for(gate.entered.wait(), 5.0)
+    first.release.set()  # the connection drops mid-job
+    await _until(lambda: c._socket is None)
+    gate.release.set()
+    await _until(lambda: "j1" not in c._running)
+    assert "job:complete" not in first.types()
+    redial.set()
+    await asyncio.wait_for(serving, 5.0)
+
+    assert second.first("job:complete")["jobId"] == "j1"
+    beats = [s for s in second.sent if s.get("type") == "worker:heartbeat"]
+    assert beats and beats[-1]["runningJobIds"] == [], "the job is let go once its result is sent"
+    assert c._outbox == {}
+
+
+async def test_a_frame_nested_too_deep_to_parse_is_skipped_not_fatal() -> None:
+    """json's parser raises RecursionError, not ValueError, past its depth: it ended the session."""
+    sock = FakeSocket([assign()])
+    c = client(sock)
+    async with Session(c, sock):
+        await c._on_frame("[" * 100_000 + "]" * 100_000)
+    assert "job:accept" in sock.types()
+
+
 async def test_keepalive_goes_quiet_past_its_ceiling() -> None:
     """A timer cannot tell slow from hung, so a job stuck where nothing can kill it refreshed core's lease
     forever. Past the ceiling the keepalive returns, and core's reaper takes the job."""

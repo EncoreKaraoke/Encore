@@ -665,13 +665,17 @@ def _launch_dbos(config: Config) -> Any:
     return dbos
 
 
+#: The largest frame the worker reads. Nothing core sends comes near it; a larger one ends the connection.
+MAX_FRAME_BYTES = 16 * 1024 * 1024
+
+
 async def _connect(url: str, *, config: Config) -> Any:
     """Open the websocket, the worker token in its upgrade's header. Isolated so `Client` never imports a
     transport library."""
     import websockets  # noqa: PLC0415
 
     return await websockets.connect(
-        url, max_size=None, additional_headers=transport_client.auth_headers(config)
+        url, max_size=MAX_FRAME_BYTES, additional_headers=transport_client.auth_headers(config)
     )
 
 
@@ -770,7 +774,7 @@ async def _run(
         params=assign.params or {},
     )
     # Set BEFORE the keepalive task exists, so every task and thread this job starts carries it.
-    token = cli.tokens[job.job_id] = cli.CancelToken()
+    token = cli.token_for(job.job_id)
     bound = cli.current_token.set(token)
     # One task per job, cancelled in `finally` below.
     keeper = asyncio.create_task(
