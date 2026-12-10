@@ -32,7 +32,8 @@ export async function serverPlayback(
 	timeoutMs = 5_000
 ): Promise<{ state: ServerPlayback; rev: number }> {
 	return new Promise((resolve, reject) => {
-		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
+		// A phone with no cookie: a spectator, as `frames.ts`'s `serverRoom`.
+		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
 		let done = false;
 		const finish = (fn: () => void) => {
 			if (done) return;

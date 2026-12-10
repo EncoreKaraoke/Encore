@@ -94,6 +94,15 @@ describe('client frames (API-02)', () => {
 		expect(parseClientFrame(frame)).toEqual(bad);
 	});
 
+	test("#4664: an opId or nightId past 64 is bad_request; a long opId isn't echoed, a UUID passes", () => {
+		const op = SAMPLES['line.remove'];
+		const uuid = '0b5e8a52-3f0e-4c58-9a57-1f4f3a8d6c21';
+		expect(parseClientFrame({ t: 'cmd', opId: uuid, op })).toEqual({ ok: true, frame: { t: 'cmd', opId: uuid, op } });
+		expect(parseClientFrame({ t: 'cmd', opId: 'o'.repeat(64), op }).ok).toBe(true);
+		expect(parseClientFrame({ t: 'cmd', opId: 'o'.repeat(65), op })).toEqual(bad);
+		expect(parseClientFrame({ t: 'cmd', opId: 'o1', op, nightId: 'n'.repeat(65) })).toEqual({ ...bad, opId: 'o1' });
+	});
+
 	test('a cmd with a bad op is bad_request and keeps its opId for the reject', () => {
 		expect(parseClientFrame({ t: 'cmd', opId: 'o9', op: { op: 'line.remove', turnId: 5 } })).toEqual({
 			...bad,
@@ -132,6 +141,26 @@ describe('room ops (API-02)', () => {
 		expect(parseRoomOp({ ...SAMPLES['line.add'], partner: { kind: 'invite' } })).toBeNull();
 		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, kind: 'nope' } })).toBeNull();
 		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, before: { prevId: 3, nextId: null } } })).toBeNull();
+	});
+
+	test("#4664: every id an op carries is at most 64; an Undo token is the signer's length", () => {
+		const long = 'x'.repeat(65);
+		for (const sample of Object.values(SAMPLES)) {
+			if ('turnId' in sample) expect(parseRoomOp({ ...sample, turnId: long })).toBeNull();
+			if ('songId' in sample) expect(parseRoomOp({ ...sample, songId: long })).toBeNull();
+			if ('to' in sample) expect(parseRoomOp({ ...sample, to: long })).toBeNull();
+		}
+		expect(parseRoomOp({ ...SAMPLES['line.add'], partner: { kind: 'invite', to: long } })).toBeNull();
+		for (const k of ['turnId', 'epochNowTurnId', 'prevSongId', 'expiresAt'] as const)
+			expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, [k]: long } })).toBeNull();
+		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, before: { prevId: long, nextId: null } } })).toBeNull();
+		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, before: { prevId: null, nextId: long } } })).toBeNull();
+		// A signed token runs to a few hundred characters; past the signer's 4096 it is not one.
+		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, id: 'u'.repeat(400) } })).toEqual({
+			op: 'line.undo',
+			undo: { ...undo, id: 'u'.repeat(400) }
+		});
+		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, id: 'u'.repeat(4097) } })).toBeNull();
 	});
 
 	test('nested objects drop unknown fields too', () => {

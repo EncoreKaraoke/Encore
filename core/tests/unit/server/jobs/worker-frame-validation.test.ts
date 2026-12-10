@@ -13,7 +13,7 @@
 // gate() mirror throws exactly as production did.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { WORKER_ERROR_MAX, WORKER_REASON_MAX, WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import type { WorkerMessage } from '$lib/contract';
@@ -105,6 +105,22 @@ test('job:progress with a non-number pct is rejected', () => {
 	expect(
 		validateWorkerMessage({ type: 'job:progress', workerId: 'w', jobId: 'j', stage: 'separating', pct: 'lots' })
 	).not.toBeNull();
+});
+
+test('#4664: a job:failed error and a job:reject reason are cut to their bounds and pass; a long stage is refused', () => {
+	const failed = { type: 'job:failed', workerId: 'w', jobId: 'j', error: 'e'.repeat(1_000_000), retryable: true };
+	expect(validateWorkerMessage(failed)).toBeNull();
+	expect(failed.error).toHaveLength(WORKER_ERROR_MAX);
+	const rejected = { type: 'job:reject', workerId: 'w', jobId: 'j', reason: 'r'.repeat(10_000) };
+	expect(validateWorkerMessage(rejected)).toBeNull();
+	expect(rejected.reason).toHaveLength(WORKER_REASON_MAX);
+	const short = { type: 'job:failed', workerId: 'w', jobId: 'j', error: 'no GPU', retryable: false };
+	expect(validateWorkerMessage(short)).toBeNull();
+	expect(short.error).toBe('no GPU');
+	const stage = (s: string) =>
+		validateWorkerMessage({ type: 'job:progress', workerId: 'w', jobId: 'j', stage: s, pct: 1 });
+	expect(stage('separating')).toBeNull();
+	expect(stage('s'.repeat(65))).toBe('malformed stage');
 });
 
 // ── A well-formed frame still passes and is handled (the guard is not over-broad) ──────────────

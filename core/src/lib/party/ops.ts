@@ -369,6 +369,8 @@ export class OpQueue {
 		p.onSettled?.(false);
 		if (p.settle) return p.settle({ ok: false, code: code === 'network' ? 'internal' : code });
 		if (p.replayed) {
+			// #4664: a flood guard's refusal isn't the op's: it stays queued, unannounced, and the next pass sends it again.
+			if (code === 'rate_limited') return;
 			this.#unqueue(opId);
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;

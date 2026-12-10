@@ -114,6 +114,25 @@ describe('acceptance (#1916)', () => {
 		expect(r.state.playback).toMatchObject({ positionSec: 65, isPlaying: true });
 	});
 
+	test('#4664: a seek past the end lands on the end; a song of no known length takes the position as sent', () => {
+		const r = room();
+		expect(r.run('ana', { op: 'play.seek', turnId: 'maya', toSec: 1e12 })).toMatchObject({ ok: true });
+		expect(r.state.playback.positionSec).toBe(100);
+		expect(r.run('ana', { op: 'play.seek', turnId: 'maya', toSec: 40 })).toMatchObject({ ok: true });
+		expect(r.state.playback.positionSec).toBe(40);
+		const unknown = room();
+		const deps = { ...unknown.as('ana'), mediaById: new Map([['m1', { ...media('m1'), durationSec: 0 }]]) };
+		expect(handlePlayerCommand({ cmd: 'seek', entryId: 'maya', positionSec: 250 }, deps)).toBeNull();
+		expect(unknown.state.playback.positionSec).toBe(250);
+	});
+
+	test('#4664: a real skip Undo token passes the op guard', () => {
+		const skipped = room().run('ana', { op: 'play.skip', turnId: 'maya' });
+		if (!skipped.ok || !skipped.undo) throw new Error('no undo');
+		expect(skipped.undo.id.length).toBeGreaterThan(64);
+		expect(parseRoomOp({ op: 'line.undo', undo: skipped.undo })).toEqual({ op: 'line.undo', undo: skipped.undo });
+	});
+
 	test('#4639: a skip that starts the skipper’s own turn gets no Undo', () => {
 		const r = room();
 		// Theo is next, so his skip of Maya's song starts his own.

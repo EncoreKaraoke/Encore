@@ -644,8 +644,11 @@ export function handlePlayerCommand(
 		case 'seek':
 			// Math.max(0, NaN) is NaN, and a NaN reaching the NOT NULL position_sec column throws out of the
 			// debounced write-behind timer.
+			// #4664: no further than the song's end, so a huge position isn't kept; a song of no known length isn't capped.
 			if (Number.isFinite(cmd.positionSec)) {
-				state.setPlayback({ positionSec: Math.max(0, cmd.positionSec) });
+				const sec = deps.mediaById.get(cur?.mediaId ?? '')?.durationSec ?? 0;
+				const to = Math.max(0, cmd.positionSec);
+				state.setPlayback({ positionSec: sec > 0 ? Math.min(to, sec) : to });
 				movedPlayhead(deps);
 			}
 			break;
