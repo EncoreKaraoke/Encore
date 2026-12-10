@@ -26,7 +26,7 @@
 	import type { PersonView } from '$lib/party/types';
 	import { connectParty } from '$lib/client/shell/session';
 	import { joinNext, withJoinNext } from '$lib/join-next';
-	import { toast } from '$lib/components/enc/toast/toast';
+	import { dismiss, liveToast, toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
@@ -201,6 +201,11 @@
 	// The colour view draws no plate, so there the tap says the clash itself (C-BTN-02, #5001).
 	const needName = $derived(trimmed ? undefined : t.join.name.needName);
 	const holdReason = $derived(needName ?? (colourView && clash ? t.join.name.clashBody(clash) : undefined));
+	// #5158: a name typed settles "Type a name first", so its toast goes rather than being read out again on landing.
+	$effect(() => {
+		const live = liveToast.current;
+		if (trimmed && live?.content.message === t.join.name.needName) untrack(() => dismiss(live.id));
+	});
 
 	async function join(returning = false): Promise<void> {
 		if (joining || offline || (!returning && (!trimmed || clash))) return;

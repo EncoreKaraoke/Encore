@@ -46,10 +46,11 @@
 		max-inline-size: 100%;
 		padding-inline-start: var(--dot);
 	}
-	/* Empty alt text: a reader never says the dot, so the clipped one can't open a description or toast with "·". */
+	/* A space for alt text: a reader never says the dot, so the clipped one can't open a description or toast with "·",
+	   and a name made from the line keeps its items apart ("made 1 worker", not "made1 worker": SC 2.5.3, #5154). */
 	.it::before {
 		content: '\00b7';
-		content: '\00b7' / '';
+		content: '\00b7' / ' ';
 		position: absolute;
 		inset-inline-start: 0;
 		inline-size: var(--dot);

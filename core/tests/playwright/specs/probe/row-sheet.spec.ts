@@ -53,6 +53,8 @@ test.describe('previewed', () => {
 			en.line.sheetRemovePerson
 		]);
 		await expect(sheet.getByRole('button', { name: en.line.sheetRemovePersonAria('Xi') })).toBeVisible();
+		// #5156 (SC 2.5.3): the name starts with the words on the button.
+		await expect(sheet.getByRole('button', { name: /^Remove from room: Xi$/ })).toHaveText(en.line.sheetRemovePerson);
 		await expect(sheet).not.toContainText(en.line.sheetOwn);
 		await sam.goBack();
 		await expect(sheet).toHaveCount(0);

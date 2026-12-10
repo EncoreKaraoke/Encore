@@ -27,10 +27,34 @@
 
 	// G-20 §3: `#ds-line`, the heading the drawer focuses when it opens at The line (one per page).
 	const headingId = 'ds-line';
+	// #5158 (SC 2.4.11): a row that takes focus scrolls clear of the sticky head above it, which wraps at 320 and 130 %.
+	// Focus alone doesn't scroll a control that is in the scroller, even under the head, so it is brought out here.
+	// Listened on the section itself: the drawer is portalled out of the root Svelte delegates `focusin` to.
+	let headHeight = $state(0);
+	let head = $state<HTMLElement | null>(null);
+	let section = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const el = section;
+		if (!el) return;
+		const clear = (e: FocusEvent) => {
+			const to = e.target as HTMLElement;
+			if (!head || head.contains(to)) return;
+			// `start`, with the head's height as its scroll margin: `nearest` leaves a control the head half covers.
+			if (to.getBoundingClientRect().top < head.getBoundingClientRect().bottom) to.scrollIntoView({ block: 'start' });
+		};
+		el.addEventListener('focusin', clear);
+		return () => el.removeEventListener('focusin', clear);
+	});
 </script>
 
-<section class="line" aria-labelledby={headingId} data-region="line">
-	<div class="head">
+<section
+	class="line"
+	aria-labelledby={headingId}
+	data-region="line"
+	style:--line-head="{headHeight}px"
+	bind:this={section}
+>
+	<div class="head" bind:this={head} bind:offsetHeight={headHeight}>
 		<h3 id={headingId} tabindex="-1">{t.line.title}</h3>
 		{#if lockedBy}
 			<button type="button" class="lk" aria-label={t.line.lockedAria(lockedBy)} onclick={() => onlocked?.()}
@@ -59,6 +83,10 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 		min-width: 0;
+	}
+	/* On the controls: focus scrolls the one it lands on. */
+	.line :global(li :is(button, a[href], [tabindex])) {
+		scroll-margin-top: var(--line-head);
 	}
 	/* Sticks to the drawer's top while the line scrolls (C-DRW-04, R3-11). */
 	.head {

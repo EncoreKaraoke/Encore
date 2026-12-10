@@ -446,9 +446,10 @@ export const en = keepDots({
 		sheetPlace: (n: number) => `${ord(n)} in line`,
 		sheetPlayNext: 'Play next',
 		sheetRemove: 'Remove from line',
-		// R5-54: the sheet's subtitle names them; screen readers hear the name (`sheetRemovePersonAria`).
+		// R5-54: the sheet's subtitle names them; screen readers hear the name (`sheetRemovePersonAria`), after the words
+		// on the button, so saying them works (SC 2.5.3, #5156).
 		sheetRemovePerson: 'Remove from room',
-		sheetRemovePersonAria: (name: string) => `Remove ${name} from the room`,
+		sheetRemovePersonAria: (name: string) => `Remove from room: ${name}`,
 		sheetLockedTag: 'Locked',
 		sheetFirst: "It's already next.",
 		sheetOwn: 'This is your own song.',

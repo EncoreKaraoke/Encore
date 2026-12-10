@@ -6,6 +6,7 @@ import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$a
 import { page } from '$app/state';
 import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-hold';
 import { layout } from '$lib/client/layout.svelte';
+import { focusPageHeading } from '$lib/client/shell/focus';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
 // `/now` and `/line` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
@@ -156,7 +157,11 @@ export function closePanel(): void {
 /** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. A drawer opened by a
  *  cold load has nothing under it, so it is replaced by the home page instead (G-18 AT-04: no extra Back entry). */
 export function closeOverlay(): void {
-	if (page.state.cold) void goto('/', { replaceState: true });
+	// #5157: home is a new page under the closed overlay, so focus lands on its heading, not the page's top.
+	if (page.state.cold)
+		void goto('/', { replaceState: true }).then(() => {
+			if (!document.activeElement || document.activeElement === document.body) focusPageHeading();
+		});
 	else if (page.state.drawer || page.state.sheet) history.back();
 }
 

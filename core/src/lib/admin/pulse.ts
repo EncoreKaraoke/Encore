@@ -81,8 +81,9 @@ export function pulse(b: PulseInput): Pulse {
 		line1,
 		line2,
 		short,
-		// With no worker the pill's count is in `short` only, so its name reads that.
-		label: p.label(all ? line1 : short, line2),
+		// The name holds whichever line the pill shows, each as one run (SC 2.5.3, #5154): `short` on the Status tab and
+		// at 130 %, line 1 then line 2 elsewhere. With no worker and more to check, `short` is line 1 and the count.
+		label: p.label(short !== line1 ? `${short}. ${line1}` : short, line2),
 		up: up.length,
 		all,
 		offline,

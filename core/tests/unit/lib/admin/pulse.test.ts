@@ -14,8 +14,18 @@ test('the default box: one song being made, one worker offline, so warn', () => 
 	expect(p.line2).toBe(`0 waiting${SEP}4 failed today${SEP}2 of 3 workers up`);
 	expect(p.short).toBe('1 to check');
 	expect(p.label).toBe(
-		`The box right now: 1 song being made${SEP}1 worker offline. 0 waiting${SEP}4 failed today${SEP}2 of 3 workers up. Open details`
+		`The box right now: 1 to check. 1 song being made${SEP}1 worker offline. 0 waiting${SEP}4 failed today${SEP}2 of 3 workers up. Open details`
 	);
+});
+
+test('#5154: the name holds, unbroken, the short line the Status tab and 130 % show, and the 390 pill’s two lines', () => {
+	for (const states of [[], ['offline'], ['storagelow'], ['first'], ['first', 'storagelow']] as AdminState[][]) {
+		const p = pulse(box(...states));
+		expect(p.label).toContain(p.short);
+		// axe's label-content-name-mismatch wants the shown words as one run: line 1 straight before line 2.
+		expect(p.label).toContain(`${p.line1}. ${p.line2}`);
+		expect(p.label.split(`${p.short}.`).length).toBe(2);
+	}
 });
 
 test('?state=first: no worker connected, red; nothing is "blocked" with no worker (admin.js:145)', () => {
