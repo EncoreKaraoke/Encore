@@ -7,11 +7,17 @@ import type { CrateSummary } from '$lib/contract';
 import { request } from '$lib/party/api';
 
 type Named = Pick<CrateSummary, 'id' | 'name'>;
+/** A night's crate revision (`revOf`); a bare number in tests. */
+type Rev = string | number | undefined;
+
+/** The count's key: `cratesRev` starts again in another room, so the night is part of it (#5026). */
+export const revOf = (room: { nightId: string; cratesRev: number } | null | undefined): Rev =>
+	room ? `${room.nightId}:${room.cratesRev}` : undefined;
 
 const store = writable<readonly Named[] | null>(null);
 /** The newest revision asked about or seen, so an older answer never replaces a newer count. */
-let latest: number | undefined;
-let have: number | undefined;
+let latest: Rev;
+let have: Rev;
 let pending: Promise<void> | null = null;
 
 export const crateCount: Readable<number | null> = derived(store, (l) => l?.length ?? null);
@@ -25,14 +31,14 @@ export const crateName: Readable<NameOf> = derived(
 );
 
 /** C-12 read the whole list at this revision: that is the count. */
-export function crateCountSeen(rev: number | undefined, list: readonly Named[]): void {
+export function crateCountSeen(rev: Rev, list: readonly Named[]): void {
 	latest = have = rev;
 	pending = null;
 	store.set(list);
 }
 
 /** Reads the count unless it is known at `rev`. A failed read keeps the last count shown, and the next call tries again. */
-export function loadCrateCount(rev: number | undefined, f: typeof fetch = fetch): Promise<void> {
+export function loadCrateCount(rev: Rev, f: typeof fetch = fetch): Promise<void> {
 	if (have === rev && have !== undefined) return Promise.resolve();
 	if (pending && latest === rev) return pending;
 	latest = rev;

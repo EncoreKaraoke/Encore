@@ -20,7 +20,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { roomCrateCaption, roomCrateOrder, starterNames, TILE_COLOURS } from '$lib/client/room/crates';
-	import { crateCountSeen } from '$lib/client/room/crate-count';
+	import { crateCountSeen, revOf } from '$lib/client/room/crate-count';
 
 	const k = t.room.crates;
 
@@ -34,7 +34,7 @@
 	let latest = 0;
 	async function load(): Promise<void> {
 		const mine = ++latest;
-		const rev = party.room?.cratesRev;
+		const rev = revOf(party.room);
 		const res = await api.get<CrateSummary[]>('/api/room/crates?all=1');
 		if (mine !== latest) return;
 		list = res.ok ? res.data : null;

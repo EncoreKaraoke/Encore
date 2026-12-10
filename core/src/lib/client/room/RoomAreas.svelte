@@ -20,7 +20,7 @@
 	import { areaGroups, HOST_HREF } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues, hostRowOf, locksOf } from './hub';
-	import { crateCount, loadCrateCount } from './crate-count';
+	import { crateCount, loadCrateCount, revOf } from './crate-count';
 	import { liveHost } from './host-now.svelte';
 
 	interface Props {
@@ -37,7 +37,7 @@
 	const values = $derived(party.room ? areaValues(party.room, [...party.people.values()], toFix, $crateCount) : {});
 	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
 	$effect(() => {
-		if (party.room) void loadCrateCount(party.room.cratesRev);
+		if (party.room) void loadCrateCount(revOf(party.room));
 	});
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';

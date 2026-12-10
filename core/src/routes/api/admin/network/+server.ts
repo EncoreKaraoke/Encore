@@ -1,5 +1,6 @@
 // D-46 (A-14): GET /api/admin/network -> ApiOk<NetworkInfo>; PUT { joinOrigin } -> ApiOk<NetworkInfo> (Undo = a second
-// PUT with the old origin); DELETE -> ApiOk<NetworkInfo>, the kept proxy address forgotten. Admin only. A body that is not one origin is 400; `''` clears the saved address.
+// PUT with the old origin); DELETE -> ApiOk<NetworkInfo>, the kept proxy address forgotten. Admin only. A body that is
+// not one origin is 400; `''` clears the saved address.
 // shortcut: D-46 refuses an origin not in `options`, but any well-formed origin is taken: a proxy address is typed in,
 // so it is in no list before it is saved. Upgrade when the proxy address has its own field. A saved proxy address stays
 // in `options` once another is picked (#4899), until DELETE forgets it. See docs/SERVER.md#box-settings.

@@ -2,7 +2,14 @@
 // `cratesRev` so the hub and the split view share one read, and C-12's own list feeds it.
 import { afterEach, expect, test } from 'bun:test';
 import { get } from 'svelte/store';
-import { crateCount, crateCountSeen, crateName, forgetCrateCount, loadCrateCount } from '$lib/client/room/crate-count';
+import {
+	crateCount,
+	crateCountSeen,
+	crateName,
+	forgetCrateCount,
+	loadCrateCount,
+	revOf
+} from '$lib/client/room/crate-count';
 
 afterEach(() => forgetCrateCount());
 
@@ -56,6 +63,16 @@ test("C-12's own list is the count for its revision: no second read", async () =
 	await loadCrateCount(7, server([], seen));
 	expect(get(crateCount)).toBe(2);
 	expect(seen).toEqual([]);
+});
+
+test('#5026: another room at the same cratesRev reads its own count', async () => {
+	const seen: string[] = [];
+	const f = server([crates(4), crates(1)], seen);
+	await loadCrateCount(revOf({ nightId: 'n1', cratesRev: 3 }), f);
+	await loadCrateCount(revOf({ nightId: 'n2', cratesRev: 3 }), f);
+	expect(seen).toHaveLength(2);
+	expect(get(crateCount)).toBe(1);
+	expect(revOf(null)).toBeUndefined();
 });
 
 test('the same read names the featured crate (#4935)', async () => {

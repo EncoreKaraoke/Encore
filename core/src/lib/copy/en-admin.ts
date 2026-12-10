@@ -977,7 +977,9 @@ export const t = keepDots({
 					row: 'Forget the proxy address',
 					title: (a: string) => `Forget ${a}?`,
 					body: 'It leaves the Join address list.',
-					yes: 'Forget'
+					yes: 'Forget',
+					// #5026: the address block it was in can go under the confirm, so a toast says it worked.
+					done: 'Proxy address forgotten'
 				}
 			},
 			join: {

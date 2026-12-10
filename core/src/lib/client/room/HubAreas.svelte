@@ -32,7 +32,7 @@
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues } from './hub';
-	import { crateCount, crateName, loadCrateCount } from './crate-count';
+	import { crateCount, crateName, loadCrateCount, revOf } from './crate-count';
 	import { endNight, lastSong, showNight } from './end-night';
 
 	const a = t.room.areas;
@@ -54,7 +54,7 @@
 	const featuredName = $derived($crateName(party.room?.featuredCrateId));
 	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
 	$effect(() => {
-		if (party.room) void loadCrateCount(party.room.cratesRev);
+		if (party.room) void loadCrateCount(revOf(party.room));
 	});
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';

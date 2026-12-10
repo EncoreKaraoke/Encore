@@ -53,6 +53,8 @@
 	}
 	/** §6: the sheet's shallow entry is replaced, so Back from C-13 returns to `/room` without the sheet (AT-09). */
 	function toCrates(e: MouseEvent): void {
+		// A new-tab click (Ctrl, Cmd, Shift, middle) is the browser's own (#5026).
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
 		void goToPlace(resolve('/room/crates'));
 	}

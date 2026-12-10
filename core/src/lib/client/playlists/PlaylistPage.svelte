@@ -90,7 +90,13 @@
 		else if (r.ok) done(r.undo);
 		else if (r.code !== 'stale') toast.fail(t.state.couldntSave);
 	}
-	const undoOf = (undo: string) => ({ kind: 'local' as const, run: () => void send({ op: 'undo', undo }, () => {}) });
+	// The Undo is never queued (#5026): its toast holds it while offline, then it is sent, or says it is too late.
+	async function sendUndo(undo: string): Promise<void> {
+		const r = await one.undo(undo);
+		if (r === 'tooLate') toast.info(t.toast.tooLate(t.toast.why.ranOut));
+		else if (r === 'failed') toast.fail(t.state.couldntSave);
+	}
+	const undoOf = (undo: string) => ({ kind: 'local' as const, run: () => void sendUndo(undo) });
 
 	function move(itemId: string, toIndex: number, via: 'menu' | 'grip') {
 		const title = titleOf(itemId);
