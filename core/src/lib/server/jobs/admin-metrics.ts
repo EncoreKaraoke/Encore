@@ -127,14 +127,15 @@ function inside(ready: JobAttempt[]): Metrics['timeSplit']['inside'] {
 	return [...by.values()].map(({ ms, ...g }) => ({ ...g, runs: ms.length, avgSec: mean(ms)! / 1000 }));
 }
 
-/** The filtered rows' `Metrics`. `week`/`today` are the unfiltered rows since 7 days ago and since local midnight.
+/** The filtered rows' `Metrics`. `week`/`today` are the unfiltered rows since 7 days ago and since local midnight;
+ *  `fresh`, that the log holds no sealed attempt at all.
  *  `history` holds every sealed attempt, to the window's end, of the processes in `attempts`: the per-song made,
  *  failed share, pick-to-ready times and split read those whole runs (`runsOf`). */
 export function adminMetrics(
 	attempts: JobAttempt[],
 	history: JobAttempt[],
 	range: { fromMs: number; toMs: number },
-	made: { today: number; week: number },
+	made: { today: number; week: number; fresh: boolean },
 	ctx: MetricsContext
 ): Metrics {
 	const ready = attempts.filter((a) => a.outcome === 'ready' && a.startedAt !== null && a.finishedAt !== null);
@@ -205,6 +206,7 @@ export function adminMetrics(
 	return {
 		range: { from: ctx.dayOf(range.fromMs), to: ctx.dayOf(range.toMs - 1) },
 		n: attempts.length,
+		fresh: made.fresh,
 		tooFew: isAnecdote(done.length),
 		overview: {
 			madeToday: made.today,

@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
 	import type { WorkerTest } from '$lib/contract/admin-http';
 	import type { JobType } from '$lib/contract/state';
@@ -45,13 +45,15 @@
 	const base = $derived(`/api/admin/workers/${encodeURIComponent(workerId)}/test`);
 	const rows = $derived(testRows(does, view));
 	const outcome = $derived(testOutcome(view));
-	const running = $derived(starting || (view !== null && !outcome));
+	const running = $derived(starting || Boolean(testing[workerId]) || (view !== null && !outcome));
 	const nothingOn = $derived(rows.length === 0);
 
 	async function poll(testId: string) {
 		clearTimeout(timer);
 		const res = await call<WorkerTest>(`${base}/${encodeURIComponent(testId)}`);
-		if (!open) return;
+		// Read on whether the sheet is open or not (A-10 §6), but only for the test still running: a Run again started
+		// while this was on its way has its own chain.
+		if (testing[workerId] !== testId) return;
 		if (!res.ok) {
 			// Gone (core restarted, or another worker's id): the sheet starts over.
 			delete testing[workerId];
@@ -80,14 +82,13 @@
 			return;
 		}
 		testing[workerId] = res.data.testId;
-		await poll(res.data.testId);
 	}
 
-	// Reopened on a test that is still running: carry on reading it.
+	// One read chain per running test, started here (by Start, or a test this page finds running), and kept going while
+	// the sheet is closed: reopening shows its live state, and A-08's "Testing…" chip ends when the test does (#4860).
 	$effect(() => {
-		const id = open ? testing[workerId] : undefined;
-		if (id && !view) void poll(id);
-		if (!open) clearTimeout(timer);
+		const id = testing[workerId];
+		if (id) untrack(() => void poll(id));
 	});
 	onDestroy(() => clearTimeout(timer));
 

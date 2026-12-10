@@ -211,6 +211,17 @@ test('#4782: a song whose stems sealed before the window, and made inside it, co
 	expect(m.daily.reduce((s, d) => s + d.made, 0)).toBe(1);
 });
 
+test('#4862: fresh is a box with no job log at all, not a quiet range on one with history', async () => {
+	const empty = await data<Metrics>(await call(metricsGET, boot([]), '/api/admin/metrics?days=1'));
+	expect(empty).toMatchObject({ n: 0, fresh: true });
+	// Made a song two days ago: Today holds nothing, and is "No jobs match", not "No songs made yet".
+	const cookies = boot([row({ processingId: 'y', jobType: 'stems', workerId: 'cpu1' }, 2 * 1440)]);
+	const quiet = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1'));
+	expect(quiet).toMatchObject({ n: 0, fresh: false });
+	const week = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=7'));
+	expect(week).toMatchObject({ n: 1, fresh: false });
+});
+
 test('#4782: a job-type filter narrows the rows, not the songs’ outcomes', async () => {
 	const cookies = boot(LEDGER());
 	const stems = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1&jobType=stems'));

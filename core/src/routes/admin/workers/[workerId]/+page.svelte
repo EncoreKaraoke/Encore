@@ -35,7 +35,7 @@
 	import ModelPicker from '$lib/admin/parts/ModelPicker.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
 	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
-	import TestSheet from '$lib/admin/parts/TestSheet.svelte';
+	import TestSheet, { testing } from '$lib/admin/parts/TestSheet.svelte';
 	import HeadSwitch from '$lib/admin/parts/HeadSwitch.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -83,11 +83,14 @@
 		});
 		(then ?? (() => testButton?.focus()))();
 	}
-	/** A-10 Change the model: the Stem model row, found by its own label. */
-	const focusStemModel = () =>
-		[...document.querySelectorAll<HTMLElement>('.setr')]
-			.find((r) => r.textContent?.includes(j.stemModel.label))
-			?.focus();
+	/** A-10 Change the model: the Stem model row, found by its own label. ModelPicker draws a phone `.setr` and, from
+	 *  60em, a laptop `label.row` around its select, each hidden at the other's width: the one on screen takes focus. */
+	function focusStemModel() {
+		const row = [...document.querySelectorAll<HTMLElement>('.setr, label.row')].find(
+			(r) => r.getClientRects().length > 0 && r.textContent?.includes(j.stemModel.label)
+		);
+		(row?.matches('label') ? row.querySelector<HTMLElement>('select') : row)?.focus();
+	}
 
 	let settings = $state<WorkerSettings | null>(null);
 	let jobs = $state<AttemptRow[] | null>(null);
@@ -315,6 +318,8 @@
 			{#if name !== worker.id}<span class="mono"><Tag label={worker.id} /></span>{/if}
 			<!-- Offline, the banner under the head says so, so the head has no status chip. -->
 			{#if status && !offline}<StatusChip {...status} />{/if}
+			<!-- A-10 §6: a test running with its sheet closed says so beside the status until it ends. -->
+			{#if testing[worker.id] && !testOpen}<StatusChip kind="info" text={t.admin.test.testing} />{/if}
 		{/snippet}
 
 		{#if offline}

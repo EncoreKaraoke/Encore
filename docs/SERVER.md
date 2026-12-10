@@ -3178,7 +3178,9 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
   speech model or aligner) and `jobType` (one of the six). It reads sealed attempts by `finishedAt` in SQL
   (`AttemptLedger.finishedIn`). Anything else is a 400.
 - **`GET /api/admin/metrics`** answers `Metrics`. `n` is the attempts in the filter, so a worker filter changes it
-  and every breakdown. `tooFew` is fewer than 10 songs made, the averages' sample. The overview's p50 and p90 are
+  and every breakdown. `fresh` is a job log with no sealed attempt at all, whatever the filter: A-23's "No songs
+  made yet", where a quiet range on a box with history is "No jobs match" (#4862). `tooFew` is fewer than 10 songs
+  made, the averages' sample. The overview's p50 and p90 are
   pick to ready over the songs that reached ready (`pickReachedReady`), leaving out one that began before the
   window. `okPct` is those songs over every process with an attempt in the filter. Whether a song was made is read
   from its whole process up to the window's end (`AttemptLedger.ofProcesses`), not from the rows the window and

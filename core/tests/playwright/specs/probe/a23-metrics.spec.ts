@@ -108,6 +108,46 @@ test('A-23-AT-05: No match and Too few say so', async ({ world, browser }) => {
 	await expect(page.getByText(mt.ov.tooFew)).toBeVisible();
 });
 
+test('A-23 #4862: on a phone, a filter that matches nothing keeps focus on the control just changed', async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser);
+	await page.goto('/admin/metrics?days=7');
+	await page
+		.locator('summary')
+		.filter({ hasText: mt.filter.more(0) })
+		.click();
+	// The fixture log never ran BS-RoFormer.
+	await select(page, 'model').selectOption('bs-roformer-1297');
+	await expect(page.getByText(mt.noMatch)).toBeVisible();
+	await expect(select(page, 'model')).toBeFocused();
+	// A box with history matching nothing is No match, so the other filters stay usable.
+	await expect(select(page, 'worker')).toBeEnabled();
+});
+
+test('A-23 #4862: on a phone, the Failed or retried sheet pages on with Show more', async ({ world, browser }) => {
+	const page = await admin(world, browser);
+	// The fixture's week holds 7 failures: the first page is said to have a next, read as the same rows renamed.
+	await page.route('**/api/admin/metrics/failures?*', async (route) => {
+		const url = new URL(route.request().url());
+		const more = url.searchParams.has('cursor');
+		url.searchParams.delete('cursor');
+		const res = await route.fetch({ url: url.toString() });
+		const body = (await res.json()) as { data: { items: { id: string }[] } };
+		const items = body.data.items.map((r) => (more ? { ...r, id: `${r.id}-more` } : r));
+		await route.fulfill({ response: res, json: { ...body, data: { items, ...(more ? {} : { next: 'more' }) } } });
+	});
+	await page.goto('/admin/metrics?days=7');
+	await page.locator('button[data-chart="fails"]').click();
+	const sheet = page.getByRole('dialog');
+	const rows = sheet.locator('[data-part="failures"] > li');
+	await expect(rows).toHaveCount(7);
+	await sheet.getByRole('button', { name: mt.fails.more }).click();
+	await expect(rows).toHaveCount(14);
+	await expect(sheet.getByRole('button', { name: mt.fails.more })).toHaveCount(0);
+});
+
 test('A-23-AT-07: the filters are in the address, so a reload keeps them', async ({ world, browser }) => {
 	const page = await admin(world, browser, LAPTOP);
 	await page.goto('/admin/metrics');

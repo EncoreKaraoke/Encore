@@ -152,7 +152,7 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 			list,
 			upTo(filter.toMs),
 			filter,
-			{ today: madeSince(midnight), week: madeSince(now - 7 * DAY_MS) },
+			{ today: madeSince(midnight), week: madeSince(now - 7 * DAY_MS), fresh: upTo(now + 1).length === 0 },
 			ctx
 		)
 	);

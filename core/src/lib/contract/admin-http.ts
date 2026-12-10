@@ -262,10 +262,12 @@ export interface ModelStat {
 	on: string[];
 }
 
-/** `GET /api/admin/metrics` (D-16, A-23). `n` counts the attempts in the filter; `tooFew` = under 10 songs made. */
+/** `GET /api/admin/metrics` (D-16, A-23). `n` counts the attempts in the filter; `tooFew` = under 10 songs made;
+ *  `fresh` = the job log holds no attempt at all, whatever the filter (A-23's "No songs made yet"). */
 export interface Metrics {
 	range: { from: string; to: string };
 	n: number;
+	fresh: boolean;
 	tooFew: boolean;
 	overview: {
 		madeToday: number;

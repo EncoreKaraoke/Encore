@@ -126,8 +126,9 @@
 		};
 	});
 
-	const noData = $derived(m !== null && m.n === 0 && filtersOn(q) === 0);
-	const noMatch = $derived(m !== null && m.n === 0 && filtersOn(q) > 0);
+	// A-23 §5: "No songs made yet" is a box with no job log at all; a quiet range on one with history matches nothing.
+	const noData = $derived(m !== null && m.fresh);
+	const noMatch = $derived(m !== null && m.n === 0 && !m.fresh);
 	const days = $derived(Math.max(7, q.days));
 	const daily = $derived((week ?? m)?.daily.slice(-days) ?? []);
 	const last = $derived(daily.at(-1));
@@ -380,6 +381,16 @@
 	/>
 {/snippet}
 
+<!-- Failures (all): the phone's "Failed or retried" row and Show all both page on by `cursor`, 50 at a time (A-23 §7). -->
+{#snippet allFailures(got: FailurePage, onnavigate: () => void)}
+	{@render failureList(got.items, onnavigate)}
+	{#if got.next}
+		<Button variant="quiet" size="tap" loading={gettingMore} onclick={() => void moreFailures()}>
+			{mt.fails.more}
+		</Button>
+	{/if}
+{/snippet}
+
 {#snippet failuresSection(cap: number)}
 	<section class="sect" aria-labelledby="fails">
 		<h2 id="fails" tabindex="-1">{mt.fails.title}</h2>
@@ -420,12 +431,13 @@
 		</div>
 	{:else}
 		<div class="body" class:dim={busy} aria-busy={busy || undefined}>
-			{#if laptop.current}{@render filterCard()}{/if}
+			<!-- A phone puts the numbers above the Filter card. The card itself sits outside every state's branch, so a
+			  change that empties the results keeps it, and focus stays on the control just changed (A-23 §6). -->
+			{#if !laptop.current && !noData && !noMatch}{@render overview(m)}{/if}
+			{@render filterCard()}
 			{#if noData}
-				{#if !laptop.current}{@render filterCard()}{/if}
 				<p class="card">{mt.noData}</p>
 			{:else if noMatch}
-				{#if !laptop.current}{@render filterCard()}{/if}
 				<p class="card">{mt.noMatch}</p>
 			{:else if laptop.current}
 				{@render overview(m)}
@@ -441,8 +453,6 @@
 				{@render failuresSection(12)}
 				{@render trends(m.daily)}
 			{:else}
-				{@render overview(m)}
-				{@render filterCard()}
 				<section class="sect" aria-labelledby="sk">
 					<h2 id="sk">{mt.spark.title(days)}</h2>
 					<div class="card sparks">
@@ -502,18 +512,11 @@
 		{:else if chart === 'who'}
 			<WhoTables m={m} />
 		{:else if chart === 'fails' && fails}
-			{@render failureList(fails.items, closeChart)}
+			{@render allFailures(fails, closeChart)}
 		{/if}
 	</ResponsiveSheet>
 	<ResponsiveSheet bind:open={allOpen} title={mt.fails.title} size="tall">
-		{#if fails}
-			{@render failureList(fails.items, () => (allOpen = false))}
-			{#if fails.next}
-				<Button variant="quiet" size="tap" loading={gettingMore} onclick={() => void moreFailures()}>
-					{mt.fails.more}
-				</Button>
-			{/if}
-		{/if}
+		{#if fails}{@render allFailures(fails, () => (allOpen = false))}{/if}
 	</ResponsiveSheet>
 {/if}
 
