@@ -25,6 +25,7 @@
 		type="button"
 		aria-label={label}
 		aria-describedby={tipId}
+		aria-expanded={open}
 		onclick={() => set(!open)}
 		onpointerenter={(e) => e.pointerType === 'mouse' && later(true)}
 		onpointerleave={(e) => e.pointerType === 'mouse' && later(false)}

@@ -10,12 +10,12 @@ export const t = keepDots({
 		// screens/admin/00-shell.md ADM-SH-21, ADM-SH-22
 		conn: {
 			title: 'Reconnecting…',
-			line: "Can't reach the box. Changes are off until it's back. Ready songs keep playing in the room.",
+			line: "Can't reach the box",
 			back: 'Connected',
-			disabled: 'Reconnecting… Changes are off until the box is back.'
+			disabled: 'Reconnecting…'
 		},
-		// `selected`: no clipboard (plain http), so the text is selected for a copy by hand.
-		copy: { label: 'Copy', done: 'Copied', selected: 'Selected' },
+		// With no clipboard (plain http) the text is selected for a copy by hand, and the label still says `done`.
+		copy: { label: 'Copy', done: 'Copied' },
 		// screens/admin/00-shell.md §2 and §5: the two shells, the pill, the box drawer and the More hub (ENC-ADMA-003).
 		shell: {
 			brand: 'Encore',
@@ -110,23 +110,13 @@ export const t = keepDots({
 		// §5.5
 		more: {
 			title: 'Settings',
-			sub: "Everything about the box that isn't a worker or a song.",
 			groups: { making: 'Making songs', box: 'The box', people: 'People', access: 'Access', later: 'Later' },
-			profile: 'Default models every worker uses',
-			rules: 'Limits, better copies, bulk re-make',
-			sources: 'YouTube and lyrics providers',
-			storage: (gb: string) => `${gb} GB left for songs`,
-			network: 'The join address and https',
-			tvExtras: 'Heavier TV effects, off by default',
+			// The only helper lines (lean: a row carries one only when it is data).
+			storage: (gb: string) => `${gb} GB left`,
 			about: 'About this box',
-			aboutLine: 'Version and env-only settings',
-			accounts: 'Saved accounts',
-			rooms: (host: string) => `${host} is host · release a stuck host`,
-			noHost: 'No host tonight yet',
-			access: 'The admin link, sign out, a new key',
-			key: "Where's my admin key?",
-			keyLine: 'The log line, a fixed key',
-			tagsLine: 'Moods and genres, for browsing'
+			rooms: (host: string) => `${host} is host`,
+			noHost: 'No host',
+			key: "Where's my admin key?"
 		},
 		// A-22 Tag songs (a P2 stub): the songs' tags, read only; tagging by hand is the Later part.
 		tags: {
@@ -776,7 +766,7 @@ export const t = keepDots({
 			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
-			empty: 'Nothing else banned. Brave.',
+			empty: 'Nothing banned. Brave.',
 			add: 'Add a song',
 			ban: 'Ban',
 			banLabel: (title: string, artist: string) => `Ban ${byArtist(title, artist)}`,
@@ -1099,14 +1089,13 @@ export const t = keepDots({
 				okLine: (workers: string) => `Checked at start by ${workers}`,
 				refusal: (ago: string) => ` · last "Too Many Requests" ${ago}, retried`,
 				fail: 'YouTube check failed',
-				failLine: (w: string) => `${w} reported:`,
-				failTail: "Downloads may fail until it's fixed. Ready songs still play."
+				failLine: (w: string) => `${w} reported:`
 			},
 			lyrics: {
 				ok: 'Lyrics providers reachable',
 				okLine: 'Captions, LRCmux, LRCLIB · Whisper if none answer',
 				down: "Lyrics providers didn't answer",
-				downLine: 'Whisper listens to the voice instead, which is slower.'
+				downLine: 'Whisper fills in (slower)'
 			},
 			env: {
 				title: 'Set on each worker',
@@ -1188,7 +1177,7 @@ export const t = keepDots({
 				done: (n: number) => `${n} re-makes queued`
 			},
 			bulkNone: "Every song uses today's profile",
-			bulkHeld: 'No worker can take them right now; they wait until one can.',
+			bulkHeld: 'No worker can take them now.',
 			overCap: 'Full: new phones wait for a spot',
 			toast: {
 				cap: (n: number) => `Saved · rooms take up to ${n} people`,

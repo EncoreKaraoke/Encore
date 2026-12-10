@@ -120,7 +120,10 @@ test('A-25-AT-08: offline, every switch is off with the reason, nothing is sent;
 	await page.goto('/admin/tv-extras');
 	await expect(page.getByRole('switch')).toHaveCount(5);
 	await page.context().setOffline(true);
-	await expect(page.getByText(t.admin.conn.title, { exact: true })).toBeVisible({ timeout: 10_000 });
+	// The banner's title in its status region: lean, each control's reason is the same word.
+	await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+		timeout: 10_000
+	});
 	for (const label of LABELS) {
 		const s = sw(page, label);
 		await expect(s).toBeDisabled();

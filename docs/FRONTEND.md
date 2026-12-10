@@ -676,7 +676,7 @@ nav, no dock, no "Signed in until", no socket), centred on a laptop and full wid
     key in that refused POST body instead.
   - A refusal is the one wrong-key line, the field `aria-invalid`, focused with its text selected. A 429 is
     `errors.rate_limited`, and anything else is "Couldn't reach the box · Try again", the key kept.
-- **Success:** the toast "Signed in until {date}" (the shell hosts the admin's toaster), and `next`
+- **Success:** the toast "Signed in until {date}" at every width (the shell hosts the admin's toaster), and `next`
   replaces sign-in in history.
 - **The log link** shows "Signing you in…" while its key is tried.
 - **The guest panel (`?guest`)** shows first, signed in or not; the server lets it through signed in. It names the
@@ -692,7 +692,7 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
 
 - **CommandBlock** (`src/lib/admin/parts/CommandBlock.svelte`, 00-shell §6): a mono command that wraps anywhere, with
   Copy at the end of its row (ADM-SH-22). On a secure page it writes the clipboard and reads "Copied"; with no
-  clipboard (plain http, or a refused write) it selects the text and reads "Selected". Either lasts 2 s. The sample
+  clipboard (plain http, or a refused write) it selects the text and still reads "Copied". Either lasts 2 s. The sample
   log line has no Copy.
 - shortcut: the sample shows the placeholder host, not the box's own join URL (§7's MAY), and there is no parity run
   against the prototype (AT-06); `probe/a05-key-help.spec.ts` runs `quality(page)` at the 7 sizes, signed in and out.
@@ -853,11 +853,12 @@ the scroll and an open sheet.
   since `$state` fields don't spread. Spec: `tests/unit/lib/admin/pulse.test.ts`.
 - **The box drawer** (`BoxDrawer`) is a tall ResponsiveSheet on a shallow `{ sheet: 'box' }` entry, so Back closes
   it; a link inside replaces that entry. Sections: workers, the blocked banner, being made, failed today, Admin key.
-- **More** (`/admin/more`, `MoreHub`) is headed "Settings": C13 navigate rows with the nav's badges.
+- **More** (`/admin/more`, `MoreHub`) is headed "Settings" with no sub: C13 navigate rows with the nav's badges. A row
+  carries a helper line only when it is data (lean): Storage "{free} GB left", Rooms "{host} is host" or "No host".
 - **Errors** render in the shell (`routes/admin/+error.svelte`), so a tab whose screen isn't built still shows the
   dock. Spec: `tests/playwright/specs/probe/admin-dock.spec.ts`.
 - shortcut: the drawer has no Guests asked section (an `ask` item carries no name yet), no failed-today rows
-  (`failedToday.newest` is untyped until D-46 fills it), and the More hub's Accounts line has no count. Each lands
+  (`failedToday.newest` is untyped until D-46 fills it), and the More hub's Accounts row has no count line. Each lands
   with its source. The drawer's Admin key section links to A-20 instead of holding an AdminLinkRow, which needs the
   page load's masked link and `fetchLink`, not the store. Page heads and back links (ADM-SH-07, -09) are AdminPage's.
 
@@ -1126,7 +1127,8 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 - **Old songs** (titled apart from its row's "Re-make old songs", #4731): the row reads `…/remake-bulk/preview` (`bulkRow`, `src/lib/admin/rules.ts`). One old model is
   named and sent; several read "older models" and send `null`. A confirm with the server's count, then "{n} re-makes
   queued"; the POST is always what that confirm counted. Until the count is known (a preview that didn't answer) the
-  row is off, and with nothing to re-make it says why; with no worker online the confirm adds that they wait.
+  row is off, and with nothing to re-make it says why; when no worker can separate now (none online, or
+  none of them takes stems: `blocked`) the confirm adds "No worker can take them now."
 - **A fixture box:** `remakeFixture` stands in for the prototype's 15 old songs. The rules themselves are the box's.
 
 #### A-26 Banned songs

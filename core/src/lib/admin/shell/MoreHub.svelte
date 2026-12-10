@@ -1,5 +1,6 @@
 <!-- 00-shell §5.5: the More tab's root, headed "Settings": every admin area that isn't Status, Box or Songs, as C13
-  navigate rows with the nav's badges. At ≥ 60em the same page renders (it isn't in the nav). -->
+  navigate rows with the nav's badges. A row carries a helper line only when it is data (lean): Storage's space left
+  and Rooms' host. At ≥ 60em the same page renders (it isn't in the nav). -->
 <script lang="ts">
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow, { type SettingsControl } from '$lib/components/enc/settings/SettingsRow.svelte';
@@ -33,9 +34,9 @@
 
 <!-- Level 2: the groups sit right under the page's "Settings" h1. -->
 <SettingsGroup title={m.groups.making} level={2}>
-	<SettingsRow icon={Settings} label={rows.profile} helper={m.profile} control={nav('/admin/profile')} />
-	<SettingsRow icon={Queue} label={rows.rules} helper={m.rules} control={nav('/admin/rules')} />
-	<SettingsRow icon={Cloud} label={rows.sources} helper={m.sources} control={nav('/admin/sources')} />
+	<SettingsRow icon={Settings} label={rows.profile} control={nav('/admin/profile')} />
+	<SettingsRow icon={Queue} label={rows.rules} control={nav('/admin/rules')} />
+	<SettingsRow icon={Cloud} label={rows.sources} control={nav('/admin/sources')} />
 </SettingsGroup>
 <SettingsGroup title={m.groups.box} level={2}>
 	<SettingsRow
@@ -44,17 +45,12 @@
 		helper={free ? m.storage(free) : undefined}
 		control={nav('/admin/storage', badges.storage)}
 	/>
-	<SettingsRow icon={Wifi} label={rows.network} helper={m.network} control={nav('/admin/network', badges.network)} />
-	<SettingsRow
-		icon={Screen}
-		label={rows.tvExtras}
-		helper={m.tvExtras}
-		control={nav('/admin/tv-extras', badges.tvExtras)}
-	/>
-	<SettingsRow icon={Info} label={m.about} helper={m.aboutLine} control={nav('/admin/about')} />
+	<SettingsRow icon={Wifi} label={rows.network} control={nav('/admin/network', badges.network)} />
+	<SettingsRow icon={Screen} label={rows.tvExtras} control={nav('/admin/tv-extras', badges.tvExtras)} />
+	<SettingsRow icon={Info} label={m.about} control={nav('/admin/about')} />
 </SettingsGroup>
 <SettingsGroup title={m.groups.people} level={2}>
-	<SettingsRow icon={People} label={rows.accounts} helper={m.accounts} control={nav('/admin/accounts')} />
+	<SettingsRow icon={People} label={rows.accounts} control={nav('/admin/accounts')} />
 	<SettingsRow
 		icon={Mic}
 		label={rows.rooms}
@@ -63,9 +59,9 @@
 	/>
 </SettingsGroup>
 <SettingsGroup title={m.groups.access} level={2}>
-	<SettingsRow icon={Lock} label={rows.access} helper={m.access} control={nav('/admin/access')} />
-	<SettingsRow icon={Key} label={m.key} helper={m.keyLine} control={nav('/admin/key')} />
+	<SettingsRow icon={Lock} label={rows.access} control={nav('/admin/access')} />
+	<SettingsRow icon={Key} label={m.key} control={nav('/admin/key')} />
 </SettingsGroup>
 <SettingsGroup title={m.groups.later} level={2}>
-	<SettingsRow icon={Star} label={rows.tags} helper={m.tagsLine} control={nav('/admin/tags')} />
+	<SettingsRow icon={Star} label={rows.tags} control={nav('/admin/tags')} />
 </SettingsGroup>

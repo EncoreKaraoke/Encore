@@ -16,7 +16,7 @@
 	import type { RemakeGroup, Rules } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
-	import { bulkRow } from '$lib/admin/rules';
+	import { bulkRow, canTakeRemakes } from '$lib/admin/rules';
 	import { showCode } from '$lib/components/enc/qr/qr';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -77,7 +77,7 @@
 	const nowLine = $derived(room && cap > 0 ? r.rooms.now(room.here, room.cap, showCode(room.code)) : '');
 	const over = $derived(!!room && room.cap > 0 && room.here > room.cap);
 	const bulk = $derived(groups === 'failed' ? bulkRow(null) : groups === null ? null : bulkRow(groups));
-	const anyWorker = $derived(s.workerList.some((w) => w.status !== 'offline' && w.status !== 'problem'));
+	const canTake = $derived(canTakeRemakes(s.workerList, s.blocked));
 
 	// Exactly what the confirm counted: the row is off until the count is known, so there is no second preview here.
 	async function remake() {
@@ -181,7 +181,7 @@
 						confirm: {
 							title: r.bulk.confirmTitle(bulk.count ?? 0),
 							body: r.bulk.confirmBody,
-							footnote: anyWorker ? undefined : r.bulkHeld,
+							footnote: canTake ? undefined : r.bulkHeld,
 							confirmLabel: r.bulk.yes(bulk.count ?? 0),
 							danger: false,
 							onconfirm: remake
