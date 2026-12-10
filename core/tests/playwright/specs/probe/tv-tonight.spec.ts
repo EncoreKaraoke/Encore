@@ -7,6 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
 import { rawReact } from '../../world/reactions';
+import { toastSaying } from '../../world/toast';
 import { serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -91,7 +92,8 @@ async function showNight(host: Page, tv: Page, shots?: TestInfo): Promise<void> 
 		if (shots) await host.screenshot({ path: shots.outputPath(`hub-show-night-${width}.png`) });
 	}
 	await button.click();
-	await expect(host.getByText('On the TV now')).toBeVisible();
+	// The toast itself: its words are in the toaster's live region too, once that region fills (#4704).
+	await expect(toastSaying(host, 'On the TV now')).toBeVisible();
 	await expect(tv.locator(SO_FAR)).toBeVisible();
 }
 
