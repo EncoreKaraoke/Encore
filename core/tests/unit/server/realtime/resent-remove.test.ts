@@ -32,9 +32,10 @@ function room() {
 	const state = new AuthoritativeState();
 	state.hydrate([turn('maya1', 'maya', 0), turn('theo1', 'theo', 1)], null);
 	let ledger = new OpLedger(() => 0);
+	const published: string[] = [];
 	const as = (actorSingerId: string): HubDeps => ({
 		state,
-		publish: () => {},
+		publish: (e) => published.push(e.type),
 		mediaById: new Map([['m1', media('m1')]]),
 		actorSingerId,
 		seenOp: (id) => ledger.record(id, actorSingerId),
@@ -42,7 +43,7 @@ function room() {
 	});
 	handlePlayerCommand({ cmd: 'play' }, as('maya'));
 	const remove = (turnId: string) => runLineCmd('op-1', { op: 'line.remove', turnId }, as('theo'), { now: 0 });
-	return { state, remove, as, restart: () => (ledger = new OpLedger(() => 0)) };
+	return { state, remove, as, published, restart: () => (ledger = new OpLedger(() => 0)) };
 }
 
 test('a Remove resent after a restart, whose turn it already removed, is acked and changes nothing', () => {
@@ -50,8 +51,11 @@ test('a Remove resent after a restart, whose turn it already removed, is acked a
 	expect(r.remove('theo1')).toEqual({ ok: true });
 	r.restart();
 	const rev = r.state.rev;
+	r.published.length = 0;
 	expect(r.remove('theo1')).toEqual({ ok: true });
 	expect(r.state.rev).toBe(rev);
+	// The ack is the sender's alone: nothing moved, so the room isn't re-synced.
+	expect(r.published).toEqual([]);
 	expect(r.state.entries.map((e) => e.id)).toEqual(['maya1']);
 });
 
