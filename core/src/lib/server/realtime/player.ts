@@ -30,9 +30,11 @@ interface Stage {
 	fallbackDue: WeakSet<object>;
 	introFor: WeakMap<object, { id: string; n: number }>;
 	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
+	endWatch: WeakMap<object, EndWatch>;
 	awaitCount: number;
 	holdCount: number;
 	introCount: number;
+	endCount: number;
 }
 const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	awaiting: new WeakMap(),
@@ -40,9 +42,11 @@ const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	fallbackDue: new WeakSet(),
 	introFor: new WeakMap(),
 	anchors: new WeakMap(),
+	endWatch: new WeakMap(),
 	awaitCount: 0,
 	holdCount: 0,
-	introCount: 0
+	introCount: 0,
+	endCount: 0
 } satisfies Stage) as Stage;
 
 /**
@@ -94,6 +98,72 @@ export function emitNowPlaying(deps: HubDeps): void {
 	deps.onNowPlaying?.(evt.current ? { id: evt.current.id, mediaId: evt.current.mediaId } : null);
 	deps.publish(evt);
 	awaitStart(deps);
+	watchEnd(deps);
+}
+
+/** #4597: a song ends on the TV's `ended`, and with no TV to send it (none paired yet, or one that dropped mid-song)
+ *  on the room's own clock: once its playhead has run past the song's length plus this grace, with no TV frame for
+ *  as long, the turn ends as if the TV said so. With no TV connected nobody can play it late, so the grace is short. */
+export const END_GRACE_NO_TV_MS = 2_000;
+/** A connected TV gone quiet gets as long as the start confirm gives one (`START_CONFIRM_MS`): past its own stall
+ *  verdict (`STALL_FAIL_MS`, 8 s, after a reload at 4 s), which ends a stuck song first. A TV still reporting is never
+ *  cut, however far behind the listed length it plays. */
+export const END_GRACE_MS = 20_000;
+/** How often the watch looks. */
+export const END_CHECK_MS = 1_000;
+/** The song `id`'s playhead as the room knows it: `pos` (a TV's report, a seek, the start) plus `runMs` played since,
+ *  and `quietMs` since the TV's last frame for it. */
+interface EndWatch {
+	id: string;
+	n: number;
+	pos: number;
+	runMs: number;
+	quietMs: number;
+}
+const { endWatch } = stage;
+
+/** Keeps one watch per room running while a song is on stage; a watch already running is left alone. */
+function watchEnd(deps: HubDeps): void {
+	const { state } = deps;
+	const id = state.playback.currentEntryId;
+	if (!id || endWatch.has(state)) return;
+	const n = ++stage.endCount;
+	endWatch.set(state, { id, n, pos: state.playback.positionSec, runMs: 0, quietMs: 0 });
+	const tick = (): void => {
+		const w = endWatch.get(state);
+		if (w?.n !== n) return;
+		const p = state.playback;
+		if (!p.currentEntryId) return void endWatch.delete(state);
+		// A new song, or the playhead moved by a seek or restart: the room's clock runs from there.
+		if (p.currentEntryId !== w.id) Object.assign(w, { id: p.currentEntryId, pos: p.positionSec, runMs: 0, quietMs: 0 });
+		else if (p.positionSec !== w.pos) Object.assign(w, { pos: p.positionSec, runMs: 0 });
+		if (p.isPlaying) w.runMs += END_CHECK_MS;
+		w.quietMs += END_CHECK_MS;
+		setTimeout(tick, END_CHECK_MS);
+		// shortcut: a song with no known length never ends on this clock; one needs its length from the file then.
+		const sec = deps.mediaById.get(state.entries.find((e) => e.id === w.id)?.mediaId ?? '')?.durationSec ?? 0;
+		const grace = deps.tvConnected?.() === false ? END_GRACE_NO_TV_MS : END_GRACE_MS;
+		if (!p.isPlaying || !(sec > 0) || w.quietMs < grace || w.pos + w.runMs / 1000 < sec + grace / 1000) return;
+		advance(deps, 'finished');
+		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+		emitNowPlaying(deps);
+	};
+	setTimeout(tick, END_CHECK_MS);
+}
+
+/** A TV frame for the song on stage: the TV is playing it, and its report is the room's playhead. */
+function heardTv(deps: HubDeps, entryId: string): void {
+	const w = endWatch.get(deps.state);
+	if (w?.id === entryId) Object.assign(w, { pos: deps.state.playback.positionSec, runMs: 0, quietMs: 0 });
+}
+
+/** A Restart or a seek moved the playhead: the room's clock runs from there, even to the place it already held (a
+ *  Restart at 0 with no TV report). Not a TV signal, so the quiet time stands. Not on `headRev`, which a pause and a
+ *  play move too, and the time played before a pause would go. */
+function movedPlayhead(deps: HubDeps): void {
+	const w = endWatch.get(deps.state);
+	if (w?.id === deps.state.playback.currentEntryId)
+		Object.assign(w, { pos: deps.state.playback.positionSec, runMs: 0 });
 }
 
 /** How long a playing song waits for the TV's first frame before phones are told anyway: past the intro card and the
@@ -182,6 +252,7 @@ export function resumeWait(deps: HubDeps): void {
 	const { state } = deps;
 	const { currentEntryId: id, isPlaying, introUntil, heldUntilMs } = state.playback;
 	if (!id) return;
+	watchEnd(deps);
 	if (isPlaying) return awaitStart(deps);
 	const left = (until: number) => Math.max(0, until - nowMs(deps));
 	if (introUntil && !introFor.has(state)) armIntro(deps, id, left(introUntil));
@@ -528,11 +599,15 @@ export function handlePlayerCommand(
 			dropIntro(deps);
 			if (state.playback.currentEntryId) state.setPlayback({ positionSec: 0, ...playing(deps) });
 			else state.setPlayback({ positionSec: 0, isPlaying: false });
+			movedPlayhead(deps);
 			break;
 		case 'seek':
 			// Math.max(0, NaN) is NaN, and a NaN reaching the NOT NULL position_sec column throws out of the
 			// debounced write-behind timer.
-			if (Number.isFinite(cmd.positionSec)) state.setPlayback({ positionSec: Math.max(0, cmd.positionSec) });
+			if (Number.isFinite(cmd.positionSec)) {
+				state.setPlayback({ positionSec: Math.max(0, cmd.positionSec) });
+				movedPlayhead(deps);
+			}
 			break;
 		case 'skip':
 			advance(deps, 'skipped');
@@ -611,7 +686,10 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 		return;
 	}
 	if (t.started) {
-		if (t.entryId !== undefined) confirmStart(deps, t.entryId);
+		if (t.entryId !== undefined) {
+			confirmStart(deps, t.entryId);
+			heardTv(deps, t.entryId);
+		}
 		return;
 	}
 	if (t.ended || t.failed) {
@@ -636,6 +714,7 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	// setPosition does NOT bump rev, so the ~4Hz ontimeupdate stream cannot desync localRev into a resync storm.
 	// A report of the song playing on is true when it came, and the playhead runs on from then (#4191).
 	state.setPosition(t.positionSec, t.playing && t.entryId && state.playback.isPlaying ? nowMs(deps) : undefined);
+	if (t.entryId) heardTv(deps, t.entryId);
 	// The room paused on the TV's last report, but its audio ran on until the pause reached it: the phones hold where
 	// it really stopped, and a resume starts there (#3586). Once per pause, so it is no stream.
 	if (t.paused && t.entryId && !state.playback.isPlaying && Math.abs(state.playback.positionSec - held) > HELD_SEC)

@@ -1129,6 +1129,16 @@ at boot, on a TV's hello and on every `reconcileOnReady`), so it is confirmed at
 TV's next frame or after `START_CONFIRM_MS` (#4147). Who paused the song (`pausedBy`, D-05) is kept in
 `playback_state.paused_by`, so "Paused by Jo" outlives a restart.
 
+### A song ends with no TV
+
+The end is the TV's `ended` frame, but a room with no TV (none paired yet, or one that dropped mid-song) still ends
+its turns (#4597; `watchEnd` in `player.ts`). One watch per room ticks each second while a song is on stage and keeps
+the room's playhead: the TV's last report, a seek or the start, plus the time it has played since (a pause stops it).
+Once that playhead is past the song's `durationSec` plus a grace, with no TV frame for the song in that grace, the
+turn ends as if the TV had sent `ended`. The grace is `END_GRACE_NO_TV_MS` (2 s) with no TV connected, and
+`END_GRACE_MS` (20 s, as the start confirm) with a TV connected but quiet, past its own stall verdict. A TV that still
+reports is never cut, however far behind the listed length it plays. A song with no known length never ends this way.
+
 ### Screens
 
 The room's screens are room state (D-41): `RoomView.screens` is one `Screen` (`contract/screens.ts`) per screen
