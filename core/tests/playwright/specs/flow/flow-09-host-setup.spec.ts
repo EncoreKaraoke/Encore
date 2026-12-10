@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
 import { TEST_HOST_KEY } from '../../world/core';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { t as a } from '$lib/copy/en-admin';
 import { en } from '$lib/copy/en';
 
@@ -226,6 +227,6 @@ test.describe('a real box', () => {
 		await expectScreen(tv, 'T-08');
 		await sound.getByRole('button', { name: en.room.check.heard }).click();
 		await expect(sound).toHaveAttribute('data-look', 'ready');
-		await expect(sam.getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
 	});
 });

@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { stagePaused } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
@@ -68,7 +69,7 @@ test.describe('previewed', () => {
 		const sheet = sam.getByRole('dialog', { name: xi.title });
 		await sheet.getByRole('button', { name: en.line.sheetPlayNext }).click();
 		await expect(sheet).toHaveCount(0);
-		await expect(sam.getByText(en.toast.playsAfter(xi.title, 'Yan'))).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.playsAfter(xi.title, 'Yan'))).toBeVisible({ timeout: 10_000 });
 		await expect(rows(sam).nth(1)).toContainText('Xi');
 		await worker.stop();
 	});

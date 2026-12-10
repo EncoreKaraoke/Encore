@@ -8,6 +8,7 @@
 // probe/line.spec.ts (G-20-AT-07) and probe/row-menu.spec.ts have them; swipe-to-remove is G-20-AT-14's.
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
+import { toast } from '../../world/toast';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { en } from '$lib/copy/en';
 
@@ -227,7 +228,7 @@ test('Flow 04 · Mine: menu → Remove, Swap, Let others go first, each sent fro
 		await openLine(page);
 		await view(page, en.line.mine(4)).click(QUICK);
 		await menu(en.line.menuSwap);
-		await expect(page.getByText(en.toast.mineSwapPick)).toBeVisible(QUICK);
+		await expect(toast(page).getByText(en.toast.mineSwapPick)).toBeVisible(QUICK);
 	});
 });
 

@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const LINE = '[data-region="line"]';
@@ -76,7 +77,7 @@ test.describe('previewed', () => {
 		await expect.poll(() => ops(cmds, 'line.move').length).toBe(1);
 		expect(ops(cmds, 'line.move')[0]!.op).toMatchObject({ toIndex: 2 });
 		await expect(rows(sam).nth(2)).toContainText(song);
-		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
 		// The toast's Undo takes the tap over the open drawer, which stays open.
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);
@@ -195,7 +196,7 @@ test.describe('previewed', () => {
 		await expect(rows(sam).nth(0).locator('button.more')).toHaveCount(0);
 		await rows(sam).nth(1).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
-		await expect(sam.getByText(en.line.offlineMine)).toBeVisible();
+		await expect(toast(sam).getByText(en.line.offlineMine)).toBeVisible();
 		await expect(rows(sam)).toHaveCount(2);
 		expect(ops(cmds, 'line.remove')).toHaveLength(0);
 		await sam.context().setOffline(false);
@@ -255,7 +256,7 @@ test.describe('previewed', () => {
 			await rec.keyboard.press(key);
 			await rec.waitForTimeout(500);
 		}
-		await expect(rec.getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(rec).getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
 		await rec.waitForTimeout(900);
 		await rec.getByRole('button', { name: 'Undo' }).click();
 		await rec.waitForTimeout(1_600);

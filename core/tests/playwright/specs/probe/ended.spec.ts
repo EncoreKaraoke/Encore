@@ -2,6 +2,7 @@
 // is, replacing that entry, so Back can't reopen the party; the ender's Undo brings every phone home. Through the
 // (client) and (moment) groups, previewed (DL-BLD-58).
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const S07 = '[data-screen="S-07"]';
@@ -56,7 +57,7 @@ test('S-07-AT-09: the ender sees Night saved; Undo sends one DELETE, and both ph
 	});
 	await alex.getByRole('button', { name: en.state.ended.undo }).click();
 	await expect(alex).toHaveURL(/\/$/);
-	await expect(alex.getByText(en.toast.partyBack)).toBeVisible();
+	await expect(toast(alex).getByText(en.toast.partyBack)).toBeVisible();
 	await expect(sam).toHaveURL(/\/$/);
 	expect(deletes).toBe(1);
 });

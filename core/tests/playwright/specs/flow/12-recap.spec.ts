@@ -13,6 +13,7 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { putRoom } from '../../world/reactions';
+import { toast } from '../../world/toast';
 import { startFakeWorker } from '../../world/workers';
 import { openTvRoom } from '../../world/tv-room';
 import { en } from '$lib/copy/en';
@@ -86,7 +87,7 @@ test('flow 12: End the night with songs waiting → End the night for everyone? 
 		const sent = alex.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/room/night/end'));
 		await confirm.getByRole('button', { name: c.alt }).click();
 		expect((await sent).postDataJSON()).toEqual({ when: 'after-next' });
-		await expect(alex.getByText(en.toast.lastSong)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(alex).getByText(en.toast.lastSong)).toBeVisible({ timeout: 10_000 });
 		await expect(confirm).toHaveCount(0);
 		await expect(alex).not.toHaveURL(/\/ended$/);
 		// The room marks Alex's waiting turn, behind Zed's on stage, as the one the night ends after.
@@ -138,7 +139,7 @@ test('flow 12: End now → Night saved for the host, Party’s over for a guest 
 
 	await test.step('Keep → Kept for next time; See your night', async () => {
 		await bo.getByRole('button', { name: e.keep }).click();
-		await expect(bo.getByText(en.toast.kept)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(bo).getByText(en.toast.kept)).toBeVisible({ timeout: 10_000 });
 		await bo.getByRole('link', { name: e.seeNight }).click();
 		await expect(bo).toHaveURL(/\/you\/nights\/tonight$/);
 		await expectScreen(bo, 'G-34');
@@ -160,7 +161,7 @@ test('flow 12: the ender’s Undo within the minute → the party resumes', asyn
 	await confirm.getByRole('button', { name: c.yes }).click();
 	await expect(bo).toHaveURL(/\/ended$/);
 	await alex.getByRole('button', { name: e.undo }).click();
-	await expect(alex.getByText(en.toast.partyBack)).toBeVisible({ timeout: 10_000 });
+	await expect(toast(alex).getByText(en.toast.partyBack)).toBeVisible({ timeout: 10_000 });
 	await expect(alex).toHaveURL(/\/$/);
 	await expect(bo).toHaveURL(/\/$/);
 });

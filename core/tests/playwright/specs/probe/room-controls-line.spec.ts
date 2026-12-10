@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { stagePaused } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
@@ -62,9 +63,9 @@ test.describe('previewed', () => {
 		await sam.getByRole('menuitem', { name: en.line.menuPlayNext }).click();
 		await expect.poll(() => ops(cmds, 'line.play-next').length).toBe(1);
 		// Behind Yan's On deck turn, so the toast says where it really lands.
-		await expect(sam.getByText(en.toast.playsAfter(title, 'Yan'))).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.playsAfter(title, 'Yan'))).toBeVisible({ timeout: 10_000 });
 		const tv = en.notice.line({ by: 'Sam', what: 'play-next', name: 'Xi' });
-		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.onTv(tv))).toBeVisible();
 		// Yan is On deck and keeps that spot (proposal 14): Xi's song plays right after, 2nd.
 		await expect(rows(sam).nth(0)).toContainText('Yan');
 		await expect(rows(sam).nth(1)).toContainText('Xi');
@@ -81,12 +82,12 @@ test.describe('previewed', () => {
 		await xiRow.locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
 		await expect.poll(() => ops(cmds, 'line.remove').length).toBe(1);
-		await expect(sam.getByText(en.line.removed('Xi', title))).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.line.removed('Xi', title))).toBeVisible({ timeout: 10_000 });
 		const tv = en.notice.line({ by: 'Sam', what: 'remove', name: 'Xi' });
-		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.onTv(tv))).toBeVisible();
 		await expect(rows(sam)).toHaveCount(2);
 		// D-38: the owner of the touched turn hears it on their own phone (no Undo: only Sam holds the token).
-		await expect(xi.getByText(en.notice.phone.removedYours('Sam', title))).toBeVisible({ timeout: 10_000 });
+		await expect(toast(xi).getByText(en.notice.phone.removedYours('Sam', title))).toBeVisible({ timeout: 10_000 });
 		await worker.stop();
 	});
 
@@ -102,7 +103,7 @@ test.describe('previewed', () => {
 		await own.locator('button.grip').focus();
 		for (const key of ['Space', 'ArrowDown', 'Space']) await sam.keyboard.press(key);
 		await expect.poll(() => ops(cmds, 'line.move').length).toBe(1);
-		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
 		await expect(sam.getByText(/^On the TV:/)).toHaveCount(0);
 		await worker.stop();
 	});

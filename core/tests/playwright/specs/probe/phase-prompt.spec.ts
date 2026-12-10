@@ -5,7 +5,7 @@
 // server's, phases.test.ts) land with the fixture-backed probes.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { toastSaying } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const SOON = en.toast.phase.soon('Late night');
@@ -41,7 +41,7 @@ test.describe('previewed', () => {
 		ana.on('request', (r) => r.url().endsWith('/api/room/phase/pending/not-yet') && sent.push(r.method()));
 		const depth = await ana.evaluate(() => history.length);
 		await ana.getByRole('button', { name: en.toast.phase.notYet }).click();
-		await expect(ana.getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(ana).getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
 		expect(sent).toEqual(['POST']);
 		expect(await ana.evaluate(() => history.length)).toBe(depth);
 		await expect(soon(ana)).toHaveCount(0);
@@ -61,9 +61,9 @@ test.describe('previewed', () => {
 		test.setTimeout(180_000);
 		const { ana, bo } = await asked(world);
 		const switched = en.toast.phase.switched('late night');
-		await expect(ana.getByText(switched)).toBeVisible({ timeout: 90_000 });
+		await expect(toast(ana).getByText(switched)).toBeVisible({ timeout: 90_000 });
 		await expect.poll(() => phaseNow(bo)).toBe('late');
-		await expect(bo.getByText(switched)).toHaveCount(0);
+		await expect(toast(bo).getByText(switched)).toHaveCount(0);
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => phaseNow(ana), { timeout: 10_000 }).toBe('warmup');
 		// Still Auto, so the clock asks again at its next tick.
@@ -75,7 +75,7 @@ test.describe('previewed', () => {
 		const { ana } = await asked(world);
 		expect((await ana.request.put('/api/room/phase', { data: { phase: 'peak' } })).status()).toBe(200);
 		await expect(soon(ana)).toHaveCount(0, { timeout: 10_000 });
-		await expect(ana.getByText(en.toast.phase.switched('peak'))).toHaveCount(0);
+		await expect(toast(ana).getByText(en.toast.phase.switched('peak'))).toHaveCount(0);
 	});
 
 	// The PR's frames: H08_SHOTS=<dir> writes them; any other run skips this.
@@ -90,7 +90,7 @@ test.describe('previewed', () => {
 		await ana.waitForTimeout(500);
 		await ana.screenshot({ path: `${dir}/prompt-320.png` });
 		await ana.getByRole('button', { name: en.toast.phase.notYet }).click();
-		await expect(ana.getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(ana).getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
 		await ana.waitForTimeout(400);
 		await ana.screenshot({ path: `${dir}/held-320.png` });
 	});

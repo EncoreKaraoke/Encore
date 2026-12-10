@@ -8,6 +8,7 @@ import { en } from '$lib/copy/en';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 
 const PAGE = '[data-screen="C-13"]';
 const k = en.room.crateEdit;
@@ -129,8 +130,7 @@ test.describe('previewed', () => {
 		await alex.getByRole('menuitem', { name: en.line.menuRemoveFromList('Belters') }).click();
 		await expect(rows(alex)).toHaveCount(2);
 		await expect.poll(async () => (await crateOf(alex, id)).items.length).toBe(2);
-		const toast = alex.getByText(/^Removed .* from Belters$/);
-		await expect(toast).toBeVisible();
+		await expect(toast(alex).getByText(/^Removed .* from Belters$/)).toBeVisible();
 		// The newest toast's Undo (the Moved one may still be leaving).
 		await alex.getByRole('button', { name: 'Undo' }).last().click();
 		await expect(rows(alex)).toHaveCount(3);
@@ -146,7 +146,7 @@ test.describe('previewed', () => {
 		const put = alex.waitForRequest((r) => r.url().endsWith('/api/room/featured-crate') && r.method() === 'PUT');
 		await toggle(alex, k.feature).click();
 		expect((await put).postDataJSON()).toEqual({ crateId: id });
-		await expect(alex.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
+		await expect(toast(alex).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
 		await expect(toggle(alex, k.feature)).toHaveAttribute('aria-checked', 'true');
 		await toggle(alex, k.hide).click();
 		await expect.poll(async () => (await crateOf(alex, id)).hidden).toBe(true);

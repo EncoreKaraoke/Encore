@@ -4,6 +4,7 @@
 // locks). The sound "Needs you" path (AT-08) needs a TV with sound; ready-for-tonight.spec drives that route.
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const p = en.room.check;
@@ -118,7 +119,7 @@ test.describe('previewed', () => {
 		const post = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/room/checks/make/ask'));
 		await ask.click();
 		await post;
-		await expect(page.getByText(en.toast.check.asked(en.box.adminWho()))).toBeVisible();
+		await expect(toast(page).getByText(en.toast.check.asked(en.box.adminWho()))).toBeVisible();
 		await expect(make).toContainText(p.pill.notReady);
 		await expect(make.locator('p.line')).toHaveText(/\s· Asked the box's admin \d\d:\d\d$/);
 		await expect(ask).toHaveCount(0);

@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { toastSaying } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const f = en.crate.feature;
@@ -65,9 +65,11 @@ test.describe('previewed', () => {
 			(r) => r.method() === 'PUT' && r.url().endsWith('/featured-crate') && puts.push(r.postDataJSON())
 		);
 		await tile(sam, 'Belters').click();
-		await expect(sam.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({
+			timeout: 10_000
+		});
 		const tv = en.notice.crate({ by: 'Sam', what: 'feature', name: 'Belters' });
-		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.onTv(tv))).toBeVisible();
 		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
 		await expect(sheet(sam)).toContainText(f.now('Belters'));
 		expect(puts).toEqual([{ crateId: ids.Belters }]);
@@ -93,9 +95,9 @@ test.describe('previewed', () => {
 		await openSheet(sam);
 		await expect(sheet(sam)).toContainText(f.now('Belters'));
 		await sheet(sam).getByRole('button', { name: f.stop }).click();
-		await expect(sam.getByText(en.toast.crateStopped)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.crateStopped)).toBeVisible({ timeout: 10_000 });
 		const tv = en.notice.crate({ by: 'Sam', what: 'unfeature', name: 'Belters' });
-		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.onTv(tv))).toBeVisible();
 		await expect(sheet(sam)).toContainText(f.none);
 		await expect(sheet(sam).getByRole('button', { name: f.stop })).toHaveCount(0);
 		await worker.stop();
@@ -106,7 +108,9 @@ test.describe('previewed', () => {
 		const { worker, sam } = await room(world);
 		await openSheet(sam);
 		await tile(sam, 'Belters').click();
-		await expect(sam.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible({
+			timeout: 10_000
+		});
 		await sam.route('**/api/room/featured-crate', (r) => r.fulfill({ status: 500, body: '{}' }));
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect(toastSaying(sam, en.state.couldntSave)).toBeVisible({ timeout: 10_000 });

@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const LINE = '[data-region="line"]';
@@ -103,7 +104,7 @@ test.describe('previewed', () => {
 		await sam.getByRole('menuitem', { name: en.line.menuLater }).click();
 		await expect.poll(() => ops(cmds, 'line.let-others-first').length).toBe(1);
 		// Behind Xi now: 3rd.
-		await expect(sam.getByText(en.toast.mineLater(3))).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.mineLater(3))).toBeVisible({ timeout: 10_000 });
 		await expect(rows(sam).nth(0).locator('.pl')).toHaveText('3');
 		await worker.stop();
 	});
@@ -124,7 +125,7 @@ test.describe('previewed', () => {
 		await openMine(sam);
 		await rows(sam).nth(0).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuLater }).click();
-		await expect(sam.getByText(en.toast.mineLaterNobody)).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.mineLaterNobody)).toBeVisible();
 		expect(sent.filter((s) => s.includes('line.let-others-first'))).toHaveLength(0);
 		await worker.stop();
 	});
@@ -157,7 +158,7 @@ test.describe('previewed', () => {
 		await rows(sam).nth(0).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuSwap }).click();
 		await expect(sam).toHaveURL(/:\d+\/$/);
-		await expect(sam.getByText(en.toast.mineSwapPick)).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.mineSwapPick)).toBeVisible();
 		const plate = sam.locator('[data-region="swap-plate"]');
 		await expect(plate).toContainText(title);
 		// A ready song that isn't one of Sam's: its sheet takes the pick's place.

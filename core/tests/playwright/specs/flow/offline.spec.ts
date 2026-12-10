@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot } from '../../world/flow-room';
 import { goOffline, openBrowseFromHome, openLine, queueReady } from '../../world/actors';
 import { SEL } from '../../world/selectors';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import type { RoomSnapshot } from '$lib/contract/state';
 
@@ -147,7 +148,7 @@ test('QA-13, D-20: a song added offline lands once, though every send goes twice
 	await goOffline(page);
 	await expect(page.locator(BANNER)).toBeVisible({ timeout: 6_000 });
 	await add.click();
-	await expect(page.getByText(en.line.offlineMine)).toBeVisible();
+	await expect(toast(page).getByText(en.line.offlineMine)).toBeVisible();
 	expect(sentFrames).toHaveLength(0);
 
 	await page.context().setOffline(false);
@@ -203,7 +204,7 @@ test('QA-13, D-20: a Remove of your own song queued offline, sent twice, gets th
 	await expect(page.locator(BANNER)).toBeVisible({ timeout: 6_000 });
 	await row.locator('button.more').click();
 	await page.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
-	await expect(page.getByText(en.line.offlineMine)).toBeVisible();
+	await expect(toast(page).getByText(en.line.offlineMine)).toBeVisible();
 	expect(removes).toHaveLength(0);
 
 	await page.context().setOffline(false);

@@ -10,6 +10,7 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { t as tvEn } from '$lib/copy/en-tv-screens';
 
@@ -253,7 +254,7 @@ for (const size of SIZES)
 			await expectScreen(alex, 'C-13');
 			const feature = editor(alex).getByRole('switch', { name: new RegExp(`^${k.feature}`) });
 			expect(await sent(alex, 'PUT', '/api/room/featured-crate', () => feature.click())).toEqual({ crateId: id });
-			await expect(alex.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
+			await expect(toast(alex).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
 			await expect(feature).toHaveAttribute('aria-checked', 'true');
 			await sam.goto('/');
 			await expectScreen(sam, 'G-05');
@@ -289,7 +290,7 @@ for (const size of SIZES)
 			expect(await sent(alex, 'PUT', '/api/room/featured-crate', () => tile('Belters').click())).toEqual({
 				crateId: id
 			});
-			await expect(alex.getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
+			await expect(toast(alex).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
 			await expect(alex.getByRole('button', { name: 'Undo' }).last()).toBeVisible();
 			await sam.goto('/');
 			await expect(sam.locator('[data-shelf]').first()).toHaveAttribute('data-shelf', 'featured-crate');
