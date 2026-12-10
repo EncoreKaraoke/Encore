@@ -1617,6 +1617,80 @@ for (const vp of PANEL_VIEWPORTS)
 		expect([got!.x, got!.y, got!.width, got!.height]).toEqual([want!.x, want!.y, want!.width, want!.height]);
 	});
 
+/** The OS's largest text (a 32 px root, twice the default) on the smallest phone: the screens whose wraps #5289 and
+ *  its follow-up fixed, held there. None scrolls the page sideways or puts a control past the edge, and the words
+ *  named stay whole: a label wraps between its words, never inside one (#5219-#5223). */
+const TEXT_200: { screen: string; name: string; whole?: string; step?: (page: Page) => Promise<void> }[] = [
+	{ screen: 'G-21', name: 'Swap flow', whole: '[data-region="swap-plate"]', step: startSwap },
+	{ screen: 'G-13', name: 'empty (new list)', whole: '[data-region="songs"]' },
+	{ screen: 'G-13', name: 'gone', whole: 'h1' },
+	{ screen: 'G-23', name: 'On deck, after Priya & Mina', whole: '[data-slot="button"]' },
+	{
+		screen: 'S-01',
+		name: "You're up (count holds, R4C-05)",
+		whole: '[data-slot="button"], [data-region="conn-banner"]',
+		step: async (page) => {
+			await page.context().setOffline(true);
+			await page.locator('[data-region="conn-banner"][data-connection]').waitFor({ timeout: 10_000 });
+		}
+	},
+	{ screen: 'C-11', name: 'You', whole: '.setr' },
+	{ screen: 'C-04', name: 'Default', whole: '[data-slot="toggle-group-item"]' }
+];
+for (const c of TEXT_200)
+	test(`app ${c.screen} ${c.name} at 200 % @p320`, async ({ page, core, phone }) => {
+		const pair = PAIRS.find((p) => p.screen === c.screen && p.name === c.name)!;
+		await page.setViewportSize(VIEWPORTS.p320);
+		await asPhone(page, core.baseURL, phone);
+		const clock = momentClock(new URL(pair.app!, core.baseURL).searchParams.get('at')!);
+		if (clock !== null) await holdClock(page, clock);
+		const app = clock === null ? pair.app! : `${pair.app!}&clock=${clock}`;
+		const heard = snapshotsOf(page);
+		expect(await appSkipReason(page, core.baseURL + app, c.screen)).toBeNull();
+		await holdMoment(page, core.baseURL, app, heard, true);
+		await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
+		await page.evaluate(() => document.fonts.ready);
+		await c.step?.(page);
+		await still(page);
+		const found = await page.evaluate((whole) => {
+			const vw = document.documentElement.clientWidth;
+			const shown = (el: Element) => {
+				const r = el.getBoundingClientRect();
+				return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+			};
+			// A shelf that scrolls sideways on its own holds controls past the edge on purpose.
+			const inShelf = (el: Element) => {
+				for (let a = el.parentElement; a && a !== document.body; a = a.parentElement)
+					if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.scrollWidth > a.clientWidth + 1) return true;
+				return false;
+			};
+			const out: string[] = [];
+			const over = document.documentElement.scrollWidth - vw;
+			if (over > 1) out.push(`the page scrolls ${over} px sideways`);
+			for (const el of document.querySelectorAll('button, a[href], [role="radio"], [role="switch"]')) {
+				const r = el.getBoundingClientRect();
+				if (shown(el) && !inShelf(el) && (r.right > vw + 1 || r.left < -1))
+					out.push(
+						`"${(el as HTMLElement).innerText.trim()}" is off screen (${Math.round(r.left)}..${Math.round(r.right)})`
+					);
+			}
+			for (const root of whole ? document.querySelectorAll(whole) : []) {
+				if (!shown(root)) continue;
+				const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+				for (let n = walk.nextNode(); n; n = walk.nextNode())
+					for (const m of n.textContent!.matchAll(/\S{2,}/g)) {
+						const word = document.createRange();
+						word.setStart(n, m.index!);
+						word.setEnd(n, m.index! + m[0].length);
+						const lines = new Set([...word.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+						if (lines.size > 1) out.push(`"${m[0]}" breaks over ${lines.size} lines`);
+					}
+			}
+			return out;
+		}, c.whole);
+		expect(found).toEqual([]);
+	});
+
 /** The contexts opened for prototypes held at their first moment, closed after each test. */
 const ownContexts: BrowserContext[] = [];
 test.afterEach(async () => {

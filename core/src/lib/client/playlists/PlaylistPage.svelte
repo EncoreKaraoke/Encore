@@ -280,6 +280,10 @@
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
 	}
+	/* Only the gone heading reads the row's width (`25cqi` below). */
+	.top:has(> h1.gone) {
+		container-type: inline-size;
+	}
 	h1 {
 		margin: 0;
 		min-width: 0;
@@ -367,8 +371,10 @@
 		color: var(--enc-color-text-secondary);
 	}
 	/* A gone list's heading is the plain "Playlist", a page heading's size down (the prototype's h2). */
+	/* One word beside Back: it steps down to fit the row rather than break ("Playlis / t" at 320 × 200 %). */
+	/* `25cqi` is sized for the English "Playlist": a longer word would need a smaller share. */
 	h1.gone {
-		font-size: var(--enc-font-size-phone-heading);
+		font-size: min(var(--enc-font-size-phone-heading), 25cqi);
 	}
 	.plate h3,
 	.plate p,
