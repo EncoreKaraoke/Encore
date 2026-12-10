@@ -392,7 +392,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		 *  the room's playhead and watched afresh: a stall that outlasts `STALL_FAIL_MS` with the link up is the song's,
 		 *  and is reported then (#4629). A song playing is left alone. */
 		relinked(): void {
-			if (!stuck || !now || now.state === 'paused') return;
+			// A seek still landing before Catching up is no stop (`onWaiting`): its own watch goes on, and a reload would
+			// restart it.
+			if (!stuck || (landing && !slow) || !now || now.state === 'paused') return;
 			clearStall();
 			retried = true;
 			landing = false;

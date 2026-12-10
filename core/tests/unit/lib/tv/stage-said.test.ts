@@ -140,6 +140,18 @@ test('a snapshot under the move it ended on (a redial before core heard the end)
 	audio.destroy();
 });
 
+test('a relink (an `online`, a reopen) during a seek still landing reloads nothing', async () => {
+	const { el, audio, set } = await onStage();
+	let loads = 0;
+	el.load = () => void loads++;
+	await set('playing', 90, 6);
+	el.fire('seeking');
+	el.fire('waiting');
+	audio.relinked();
+	expect(loads).toBe(0);
+	audio.destroy();
+});
+
 test("the report a seek fires before its `seeked` isn't sent; the next, at the new place, is", async () => {
 	const { el, audio, set, sent, at } = await onStage();
 	el.paused = false;
