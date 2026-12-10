@@ -18,6 +18,24 @@ const ready = (page: Page) => page.getByRole('button', { name: s.seeReady });
 const plate = (page: Page) => page.locator('[data-region="cantmake-plate"] [role="status"]');
 const heldRow = (page: Page) => page.locator('[data-region="cantmake-held"] li', { hasText: 'sweet-caroline' });
 
+/** With SHOTS: `name` at 390 and 320, text at 100 % and 130 %, then back to 390 at 100 %. */
+async function frames(page: Page, name: string): Promise<void> {
+	if (!SHOTS) return;
+	for (const [w, h] of [
+		[390, 844],
+		[320, 640]
+	]) {
+		await page.setViewportSize({ width: w, height: h });
+		for (const text of ['100', '130']) {
+			await page.evaluate((v) => document.documentElement.setAttribute('data-text', v), text);
+			await page.waitForTimeout(200);
+			await page.screenshot({ path: join(SHOTS, `${name}-${w}-t${text}.png`) });
+		}
+	}
+	await page.evaluate(() => document.documentElement.removeAttribute('data-text'));
+	await page.setViewportSize({ width: 390, height: 844 });
+}
+
 /** Sam joined with no worker, adds sweet-caroline from Search (held: nothing can make it), then opens S-10. */
 async function heldRoom(world: World): Promise<Page> {
 	const page = await world.openPhone('Sam');
@@ -97,7 +115,9 @@ test.describe('previewed', () => {
 		await page.goto('/line');
 		// The row is held once the server sees no worker can make it; the line's words may split at the dot.
 		const held = page.getByRole('button', { name: /^Held/ }).first();
-		await held.click({ timeout: 30_000 });
+		await expect(held).toBeVisible({ timeout: 30_000 });
+		await frames(page, 'line-held');
+		await held.click();
 		await expect(page.locator(`${S10} h2`)).toBeFocused({ timeout: 15_000 });
 		await expect(heldRow(page)).toContainText(s.heldTag);
 		await page.goBack();
@@ -107,6 +127,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(S10)).toBeVisible();
 		await page.context().setOffline(true);
 		await expect(page.locator(S10).getByText(en.nowbar.reconnecting).first()).toBeVisible({ timeout: 15_000 });
+		await frames(page, 'cantmake-offline');
 		await page.context().setOffline(false);
 	});
 
