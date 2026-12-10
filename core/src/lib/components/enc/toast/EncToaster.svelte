@@ -37,9 +37,9 @@
 	let failed = $state(false);
 	const bare = $derived(Toaster ? null : failed ? liveToast.current : null);
 	$effect(() => {
-		const t = bare;
-		if (!t) return;
-		const timer = setTimeout(() => dismiss(t.id), t.durationMs);
+		const shown = bare;
+		if (!shown) return;
+		const timer = setTimeout(() => dismiss(shown.id), shown.durationMs);
 		return () => clearTimeout(timer);
 	});
 	onMount(() => {
