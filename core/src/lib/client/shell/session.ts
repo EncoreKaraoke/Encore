@@ -22,6 +22,7 @@ import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
 import { openSheet } from './history.svelte';
 import { noteBuild, opsSettled } from './build-reload';
+import { returnRedial } from './redial-on-return';
 import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
 import { askedToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
@@ -45,9 +46,18 @@ let removedNow = false;
 /** The session changed under this tab: ask the guard again, and redial, since the open socket is the old session's. */
 function sessionChanged(): void {
 	recheck();
+	redial();
+}
+function redial(): void {
 	socket?.open();
 	socket?.reconnectNow();
 }
+const onReturn = returnRedial({
+	online: () => party.connection === 'online',
+	sending: () => queue?.sending ?? false,
+	recheck,
+	redial
+});
 let listening = false;
 /** This page's last snapshot had a singer (`onSnapshot`). */
 let hadSinger = false;
@@ -58,7 +68,7 @@ function listenForSession(): void {
 	listening = true;
 	onSessionChange(sessionChanged);
 	// Always a redial: the session cookie is httpOnly, so the page can't tell whether it changed while hidden.
-	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sessionChanged());
+	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && onReturn.cameBack());
 	// #4188: another tab wrote the offline queue from its own view; what this tab queued goes back if it was lost.
 	window.addEventListener('storage', (e) => e.key === QUEUE_KEY && queue?.storageChanged());
 }
@@ -79,6 +89,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			if (inviteAnswerToast(f, nameOf, askSomeoneElse) || askedToast(f, nameOf) || phasePromptEvent(f)) return;
 			void queue?.onFrame(f);
 			opsSettled();
+			onReturn.afterFrame();
 		},
 		onSnapshot: () => {
 			// #996: a snapshot that LOST this tab's singer is a session another tab (or the server) ended: AR-31's guard,
@@ -104,7 +115,10 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
-		onDrop: () => queue?.dropped(),
+		onDrop: () => {
+			onReturn.dropped();
+			queue?.dropped();
+		},
 		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
 	});
 	queue ??= new OpQueue({
