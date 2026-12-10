@@ -3,6 +3,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { joinedSinger } from '$lib/server/host-gate';
+import { apiFail } from '$lib/server/http/api';
 import { processState } from '$lib/server/jobs/process';
 import { processRefusal, startProcess, stemsPresent } from '$lib/server/jobs/start-process';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
@@ -10,11 +11,12 @@ import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 export const POST: RequestHandler = async ({ request, cookies }) => {
 	const app = getApp();
 	const singer = joinedSinger(cookies);
-	if (!singer) return json({ error: 'not joined' }, { status: 401 });
+	if (!singer) return apiFail(401, 'not_joined');
 
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const mediaId = requiredString(body, 'mediaId');
-	if (!mediaId) return json({ error: 'mediaId required' }, { status: 400 });
+	if (!mediaId) return apiFail(400, 'bad_request');
 	// With a durable catalog, "already processed" is the common happy path (a song separated on a previous night), not an error — answer 200 so the phone shows "ready" instead of a red toast. getSettings is passed to BOTH processState (the over-limit check, against the configured cap) and requestProcess (to choose the fetcher via needsFetch) — one dependency, so neither path can drift from the deployment's actual settings. getJobSettings() carries both: the cap is the box's, the fetcher the model profile's.
 	const getSettings = () => app.settings.getJobSettings();
 	// Checked once here because the store is async: a `ready` song whose stems were evicted must be made again.
@@ -28,6 +30,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		app.publish({ type: 'media:status', mediaId, status: 'ready', pct: 100 });
 		return json({ alreadyReady: true, job: null });
 	}
+	// A song this box doesn't know is 404, as on every other route that takes a mediaId (XR-API-04).
+	if (state === 'unknown') return apiFail(404, 'not_found');
 	const refused = processRefusal(app, state);
 	if (refused) {
 		const { status, ...body } = refused;

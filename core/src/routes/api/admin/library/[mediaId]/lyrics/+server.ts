@@ -16,7 +16,9 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const app = getApp();
-	const save = parseSave(await readJsonBody(request));
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const save = parseSave(body);
 	if (!save) return apiFail(400, 'bad_request');
 	const m = app.mediaById.get(params.mediaId ?? '');
 	if (!m || app.pendingDeletes.has(m.id)) return apiFail(404, 'not_found');

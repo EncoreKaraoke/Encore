@@ -14,6 +14,7 @@ export const POST: RequestHandler = async (event) => {
 	const { cookies, request, url } = event;
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	// Unvalidated here: `logIn` checks both, and the client sends no length rule (ruling R2).
 	const input: Record<keyof LoginRequest, unknown> = { username: body.username, password: body.password };
 	const result = await logIn(app, input, clientAddress(event));

@@ -1095,7 +1095,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   ([Kept people](#kept-people)). `/api/me/nights*`, `POST /api/room/leave`, `/api/me/playlists`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night),
   [Playlists](#playlists)). No route fetches a URL the caller names: the old cover proxy, `/api/thumb`, had no
-  caller left and went (#3838).
+  caller left and went (#3838). Two route walks pin this from the route files themselves: `tests/unit/routes/admin/route-walk.test.ts`
+  for `/api/admin/*`, and `tests/unit/routes/api/route-walk.test.ts` for the rest, where every method either answers a
+  caller with no session `401 not_joined` before it does any work or is listed as open or as a named exception.
 - **`plays` carries no singer column, structurally.** That is what makes the public stats endpoints
   aggregate-only by construction rather than by a filter, so no per-singer figure can be served from them
   even by mistake.

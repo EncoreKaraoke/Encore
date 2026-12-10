@@ -43,6 +43,7 @@ export function processRefusal(
 	app: EncoreApp,
 	state: ProcessState
 ): { error: string; reason?: string; status: number } | null {
+	// A guard only: POST /api/process answers an unknown song 404 before it asks, and prepareTurn never gets one.
 	if (state === 'unknown') return { error: 'unknown media', status: 409 };
 	// A metadata-only source (Spotify): no fetcher can pull its bytes, so this is a permanent refusal.
 	if (state === 'not-processable')

@@ -21,6 +21,7 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	if (!takeWrite(singer, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const kind = body.kind as LyricsReportKind;
 	if (!LYRICS_REPORT_KINDS.includes(kind)) return apiFail(400, 'bad_request');
 	if (body.note !== undefined && typeof body.note !== 'string') return apiFail(400, 'bad_request');

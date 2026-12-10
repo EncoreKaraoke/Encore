@@ -16,6 +16,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	const c = screensControl(cookies);
 	if (c instanceof Response) return c;
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	if (body.name !== undefined && (typeof body.name !== 'string' || screenNameTooLong(body.name)))
 		return apiFail(400, 'bad_request');
 	const name = body.name === undefined ? undefined : cleanScreenName(body.name);

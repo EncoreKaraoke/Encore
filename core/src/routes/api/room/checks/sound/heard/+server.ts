@@ -9,7 +9,9 @@ import { callerOf } from '$lib/server/checks/http';
 export const POST: RequestHandler = async ({ cookies, request }) => {
 	const app = getApp();
 	if (!callerOf(app, cookies)) return apiFail(401, 'not_joined');
-	const { heard } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { heard } = body;
 	if (typeof heard !== 'boolean') return apiFail(400, 'bad_request');
 	app.checks.soundHeard(heard);
 	await app.checks.refresh(app);

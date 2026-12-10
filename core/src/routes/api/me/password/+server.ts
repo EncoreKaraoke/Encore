@@ -24,6 +24,7 @@ export const PUT: RequestHandler = async (event) => {
 	const caller = keptCaller(app, cookies, req);
 	if (!caller) return apiFail(403, 'forbidden');
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const input = { username: body.username, password: body.password, currentPassword: body.currentPassword };
 	const changed = await changeLogin(app, caller.device.person.id, input, clientAddress(event));
 	if (!changed.ok) {

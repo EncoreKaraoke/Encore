@@ -11,6 +11,6 @@ export const POST: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
 		const row = app.playlists.get(owner, event.params.id ?? '');
 		if (!row) return apiFail(404, 'not_found');
-		if ((await readJsonBody(event.request)).confirm !== true) return apiFail(400, 'bad_request');
+		if ((await readJsonBody(event.request))?.confirm !== true) return apiFail(400, 'bad_request');
 		return apiOk(addAll(app, row, owner.singerId));
 	});

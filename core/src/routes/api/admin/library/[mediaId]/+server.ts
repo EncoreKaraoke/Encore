@@ -3,7 +3,8 @@
 // PATCH { title } -> ApiOk<{ title, was }>: the admin's name for the song, which no later parse overwrites; Undo is a
 //   second PATCH with `was`.
 // DELETE -> ApiOk<{ undo, undoMs }>: the song leaves Library now and its files go when the window closes; `restore`
-//   takes the undo back. A kept or queued song is `409 stale` with `detail.reason`.
+//   takes the undo back. A repeat inside the window answers an undo again. A kept or queued song is `409 stale` with
+//   `detail.reason`.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
@@ -33,6 +34,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	// Folded as a screen name is: no control characters, one space between words (the #2549 review).
 	const title = typeof body.title === 'string' ? foldText(body.title) : '';
 	if (!title || title.length > LIBRARY_TITLE_MAX) return apiFail(400, 'bad_request');
@@ -54,6 +56,14 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const mediaId = params.mediaId ?? '';
+	const answer = (): LibraryDeleteAnswer => ({
+		undo: app.signer.sign(LIBRARY_RESTORE_USE, { mediaId }, app.pendingDeletes.windowMs),
+		undoMs: DELETE_UNDO_MS
+	});
+	// A repeat inside the window (a retry after a lost reply) is the same delete: it answers an undo again rather
+	// than 404, so the retry neither reads as a failure nor loses the only way back (XR-API-08). shortcut: the
+	// repeat's undo is a full window's, not what is left of the first; restore still answers 410 once the files go.
+	if (app.mediaById.has(mediaId) && app.pendingDeletes.has(mediaId)) return apiOk(answer());
 	const result = await requestDelete(app, mediaId);
 	if ('refused' in result)
 		return result.refused === 'unknown'
@@ -62,9 +72,5 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 
 	// Phones re-read Library on `canceled`, so the song leaves every screen now; a restore sends `ready` back.
 	app.publish({ type: 'media:status', mediaId, status: 'canceled', pct: 0 });
-	const answer: LibraryDeleteAnswer = {
-		undo: app.signer.sign(LIBRARY_RESTORE_USE, { mediaId }, app.pendingDeletes.windowMs),
-		undoMs: DELETE_UNDO_MS
-	};
-	return apiOk(answer);
+	return apiOk(answer());
 };

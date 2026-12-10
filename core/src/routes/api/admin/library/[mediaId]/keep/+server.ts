@@ -11,6 +11,7 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	if (typeof body.kept !== 'boolean') return apiFail(400, 'bad_request');
 	const mediaId = params.mediaId ?? '';
 	if (!librarySong(getApp(), mediaId) || !(await setKeep(mediaId, body.kept))) return apiFail(404, 'not_found');

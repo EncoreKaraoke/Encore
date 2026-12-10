@@ -25,7 +25,9 @@ const REFUSED = {
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
-	const into = requiredString(await readJsonBody(request), 'into');
+	const body = await readJsonBody(request);
+	if (!body) return apiError(400, 'bad_request');
+	const into = requiredString(body, 'into');
 	if (!into) return apiError(400, 'bad_request');
 	const app = getApp();
 	const personId = params.personId ?? '';

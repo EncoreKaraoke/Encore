@@ -17,6 +17,7 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	const gate = roomGate(app, singerId, 'phases');
 	if (!gate.ok) return roomGateRefusal(gate);
 	const body = await readJsonBody(request);
+	if (!body) return apiError(400, 'bad_request');
 	const { phase, mode, lastCall } = body;
 	if (phase !== undefined && !PHASES.includes(phase as Phase)) return apiError(400, 'bad_request');
 	if (mode !== undefined && mode !== 'auto' && mode !== 'manual') return apiError(400, 'bad_request');

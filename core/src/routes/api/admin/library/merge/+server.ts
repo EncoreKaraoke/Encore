@@ -11,6 +11,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const body = await readJsonBody(request);
+	if (!body) return adminError(400, 'send a JSON object');
 	const keepId = requiredString(body, 'keepId');
 	const dropId = requiredString(body, 'dropId');
 	if (!keepId || !dropId) return adminError(400, 'keepId and dropId required');

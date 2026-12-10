@@ -6,4 +6,8 @@ import { hostWrite } from '$lib/server/rooms/host-http';
 import { setLocks } from '$lib/server/rooms/host-service';
 
 export const PUT: RequestHandler = (event) =>
-	hostWrite(event, async (app, singerId) => setLocks(app, singerId, await readJsonBody(event.request)));
+	hostWrite(event, async (app, singerId) => {
+		const body = await readJsonBody(event.request);
+		if (!body) return { ok: false, status: 400, code: 'bad_request' } as const;
+		return setLocks(app, singerId, body);
+	});

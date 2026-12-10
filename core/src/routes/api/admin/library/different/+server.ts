@@ -11,7 +11,9 @@ import { markDifferent } from '$lib/server/media/same-song';
 export const POST: RequestHandler = async ({ request, cookies }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
-	const ids = (await readJsonBody(request)).mediaIds;
+	const body = await readJsonBody(request);
+	if (!body) return adminError(400, 'send a JSON object');
+	const ids = body.mediaIds;
 	if (!Array.isArray(ids) || ids.length !== 2 || ids.some((id) => typeof id !== 'string') || ids[0] === ids[1])
 		return adminError(400, 'mediaIds must be two different ids');
 	const [a, b] = ids as [string, string];

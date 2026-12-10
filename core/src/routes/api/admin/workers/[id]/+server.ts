@@ -11,7 +11,9 @@ import { codePoints } from '$lib/server/secret-text';
 export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
-	const { name } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { name } = body;
 	const trimmed = typeof name === 'string' ? name.trim() : '';
 	if (!trimmed || codePoints(trimmed) > WORKER_NAME_MAX) return apiFail(400, 'bad_request');
 	return getApp().savedWorkers.rename(params.id ?? '', trimmed) ? apiOk({ name: trimmed }) : apiFail(404, 'not_found');

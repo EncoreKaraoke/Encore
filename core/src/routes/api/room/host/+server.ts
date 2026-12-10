@@ -11,6 +11,7 @@ export const POST: RequestHandler = (event) =>
 		// An empty body is a plain Take host.
 		const { request } = event;
 		const body = request?.headers.get('content-type') ? await readJsonBody(request) : {};
+		if (!body) return { ok: false, status: 400, code: 'bad_request' } as const;
 		return takeHost(app, singerId, body.restore);
 	});
 

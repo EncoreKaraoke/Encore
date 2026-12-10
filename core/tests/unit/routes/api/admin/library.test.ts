@@ -273,6 +273,21 @@ describe('the A-11 and A-12 library writes (D-46)', () => {
 		app.pendingDeletes.undo('m2');
 	});
 
+	it('XR-API-08: a repeated DELETE inside the window answers an undo again, and that undo brings the song back', async () => {
+		const { app, admin, published } = boot();
+		const at = '/api/admin/library/m1';
+		await data<LibraryDeleteAnswer>(await call(remove, 'DELETE', at, admin, { mediaId: 'm1' }));
+		const told = published.length;
+		// The first reply was lost: the retry is the same delete, not a 404.
+		const retry = await data<LibraryDeleteAnswer>(await call(remove, 'DELETE', at, admin, { mediaId: 'm1' }));
+		expect(retry.undoMs).toBe(10_000);
+		expect(published).toHaveLength(told);
+		expect(
+			await data(await call(restore, 'POST', `${at}/restore`, admin, { mediaId: 'm1' }, { undo: retry.undo }))
+		).toEqual({});
+		expect(app.pendingDeletes.has('m1')).toBe(false);
+	});
+
 	it('restore past the window is 410 undo_expired, and the files are gone', async () => {
 		const { admin, removed } = boot(20);
 		const at = '/api/admin/library/m1';

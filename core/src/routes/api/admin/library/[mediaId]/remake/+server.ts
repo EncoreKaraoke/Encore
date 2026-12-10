@@ -17,6 +17,7 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const asked = body.what ?? 'sound';
 	if (asked !== 'sound' && asked !== 'lyrics' && asked !== 'auto') return apiFail(400, 'bad_request');
 	const m = librarySong(app, params.mediaId ?? '');

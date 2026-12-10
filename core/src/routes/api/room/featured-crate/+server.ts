@@ -11,7 +11,9 @@ import { byOf } from '$lib/server/crates/service';
 
 export const PUT: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app, singerId) => {
-		const { crateId } = await readJsonBody(event.request);
+		const body = await readJsonBody(event.request);
+		if (!body) return apiFail(400, 'bad_request');
+		const { crateId } = body;
 		if (crateId !== null && (typeof crateId !== 'string' || !crateId)) return apiFail(400, 'bad_request');
 		const room = app.activeRoomId;
 		const crate = crateId === null ? null : app.crates.get(room, crateId);

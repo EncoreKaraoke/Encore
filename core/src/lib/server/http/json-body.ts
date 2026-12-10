@@ -1,6 +1,5 @@
-// The body-parse step the POST/PATCH routes share. Four handlers each re-spelled "parse the JSON, degrade a
-// malformed body to nothing, coerce a field to a string or treat it as absent" — three of them refusing an
-// absent `mediaId` with the same 400. One definition, so the degrade rule cannot drift between them.
+// The body-parse step the POST/PATCH routes share: parse the JSON, refuse a malformed body, coerce a field to a
+// string or treat it as absent. One definition, so the rule cannot drift between the routes.
 
 import { error } from '@sveltejs/kit';
 import { isJsonBody } from './same-origin';
@@ -12,14 +11,20 @@ export function requireJsonType(request: Request): void {
 }
 
 /**
- * A JSON request body as a bag of fields. An UNPARSEABLE body, or valid JSON that is not an object (`null`,
- * `[]`, `4`), degrades to `{}`, so a malformed request takes the caller's own required-field 400 rather than
- * escaping the handler as a 500.
+ * A JSON request body as a bag of fields; an empty one reads as `{}`. Null for an UNPARSEABLE body, or valid JSON
+ * that is not an object (`null`, `[]`, `4`), which the route refuses `400 bad_request` (XR-API-05). It used to
+ * degrade to `{}`, so a route that accepts `{}` (POST /api/room/host) answered a malformed request with a success.
  */
-export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+export async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
 	requireJsonType(request);
-	const body: unknown = await request.json().catch(() => ({}));
-	return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+	const text = await request.text();
+	if (!text.trim()) return {};
+	try {
+		const body: unknown = JSON.parse(text);
+		return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
 }
 
 /** A PATCH-style body, where `{}` is a valid no-op: null for an unparseable or non-object body, so the route can

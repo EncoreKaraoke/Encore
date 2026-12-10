@@ -11,6 +11,7 @@ export const POST: RequestHandler = async ({ cookies, request }) => {
 	const singerId = joinedSingerId(cookies);
 	if (!singerId) return apiFail(401, 'not_joined');
 	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
 	const r = sendInvite(getApp(), singerId, body.to);
 	return r.ok ? apiOk(r.data) : apiFail(r.status, r.code);
 };

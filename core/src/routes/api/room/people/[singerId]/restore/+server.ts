@@ -13,7 +13,9 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const app = getApp();
 	const asker = peopleActor(app, cookies);
 	if (!asker) return apiFail(401, 'not_joined');
-	const { undo } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { undo } = body;
 	if (typeof undo !== 'string') return apiFail(400, 'bad_request');
 	const result = restorePerson(app, asker.actor, undo, params.singerId ?? '');
 	if (result === 'restored') return apiOk({});

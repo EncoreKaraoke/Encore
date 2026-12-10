@@ -28,7 +28,9 @@ export const PUT: RequestHandler = async ({ cookies, params, request }) => {
 	const app = getApp();
 	const id = params.id;
 	if (!isCheckId(id) || !isBoxCheck(id)) return apiFail(404, 'not_found');
-	const { hidden, restore } = await readJsonBody(request);
+	const body = await readJsonBody(request);
+	if (!body) return apiFail(400, 'bad_request');
+	const { hidden, restore } = body;
 	if (typeof hidden !== 'boolean') return apiFail(400, 'bad_request');
 
 	if (!hidden) {
