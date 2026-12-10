@@ -446,7 +446,7 @@ export class JobRepository {
 
 	/** `cause` names WHY — REJECT, LEASE_EXPIRED or boot RECOVER — three distinct events all landing on
 	 *  `queued`, validated against the machine so a caller cannot smuggle in one the status forbids. The
-	 *  CALLER decides whether `attempts` increments: an ack-timeout does not, a progress expiry does. */
+	 *  CALLER decides whether `attempts` increments: a lost lease does (`lostLease`), a reject or a boot recover does not. */
 	requeue(id: string, attempts: number, now: number, cause: JobEvent = 'LEASE_EXPIRED', by: TakenBy = 'core'): Job {
 		// Both ledger writes ride the machine off `cause` (see REQUEUE_EVENTS).
 		// `etaSec` cleared: a queued job has no estimate until an attempt runs, and its last overrun is not it.

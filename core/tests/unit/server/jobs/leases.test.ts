@@ -50,11 +50,18 @@ test('a live (or null) lease is never reaped', () => {
 	expect(sweep([job({ leaseExpiresAt: T0 })], T0)).toEqual([]);
 });
 
-test('assigned + expired → ack-timeout requeue, NO attempt burned', () => {
-	const j = job({ id: 'a', status: 'assigned', attempts: 1, leaseExpiresAt: T0 - 1 });
+test('assigned + expired → ack-timeout requeue with attempts++ (#4573)', () => {
+	const j = job({ id: 'a', status: 'assigned', attempts: 1, maxAttempts: 3, leaseExpiresAt: T0 - 1 });
 	expect(sweep([j], T0)).toEqual([
-		{ id: 'a', kind: 'requeue', attempts: 1, reason: 'ack-timeout' } satisfies ReapAction
+		{ id: 'a', kind: 'requeue', attempts: 2, reason: 'ack-timeout' } satisfies ReapAction
 	]);
+});
+
+test('assigned + expired (attempts would exhaust) → fail, naming the missed accept', () => {
+	const j = job({ id: 'a', status: 'assigned', attempts: 2, maxAttempts: 3, leaseExpiresAt: T0 - 1 });
+	const [action] = sweep([j], T0);
+	expect(action).toMatchObject({ kind: 'fail', attempts: 3 });
+	expect(action!.kind === 'fail' && action!.error).toContain('never accepted');
 });
 
 test('running + expired (attempts left) → progress-lease requeue with attempts++', () => {
@@ -84,7 +91,7 @@ test('sweep handles a mixed batch independently', () => {
 		T0
 	);
 	expect(actions.map((a) => a.id)).toEqual(['ack', 'dead', 'gone']); // 'live' untouched
-	expect(actions.find((a) => a.id === 'ack')).toMatchObject({ kind: 'requeue', attempts: 0 });
+	expect(actions.find((a) => a.id === 'ack')).toMatchObject({ kind: 'requeue', attempts: 1 });
 	expect(actions.find((a) => a.id === 'dead')).toMatchObject({ kind: 'requeue', attempts: 2 });
 	expect(actions.find((a) => a.id === 'gone')!.kind).toBe('fail');
 });

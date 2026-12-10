@@ -21,7 +21,7 @@ function setup(now: () => number, onReaped?: () => void) {
 
 const T0 = 1_700_000_000_000;
 
-test('ack-timeout: an assigned job that never accepts requeues (no attempt burned)', () => {
+test('ack-timeout: an assigned job that never accepts requeues and burns an attempt (#4573)', () => {
 	let clock = T0;
 	const { jobs, reaper } = setup(() => clock);
 	const job = jobs.enqueue('m1', 'stems', 0, T0);
@@ -37,7 +37,28 @@ test('ack-timeout: an assigned job that never accepts requeues (no attempt burne
 	expect(after.status).toBe('queued');
 	expect(after.workerId).toBeNull();
 	expect(after.leaseExpiresAt).toBeNull();
-	expect(after.attempts).toBe(0); // worker never started → no attempt burned
+	expect(after.attempts).toBe(1);
+});
+
+test('an offer never acked fails at the attempt cap instead of looping forever (#4573)', () => {
+	let clock = T0;
+	const db = migratedDb();
+	const ledger = new AttemptLedger(db);
+	const jobs = new JobRepository(db, ledger);
+	const failed: string[] = [];
+	const reaper = new JobReaper(jobs, { now: () => clock, onFailed: (j) => failed.push(j.id), tickMs: 1_000_000 });
+	const { id, maxAttempts } = jobs.enqueue('m1', 'stems', 0, T0);
+	for (let i = 0; i < 50 && jobs.byId(id)!.status !== 'failed'; i++) {
+		jobs.assign(id, 'w', ackDeadline(clock), clock);
+		clock += DEFAULT_LEASE_CONFIG.ackTimeoutMs + 1;
+		reaper.tick();
+	}
+	const after = jobs.byId(id)!;
+	expect(after.status).toBe('failed');
+	expect(after.attempts).toBe(maxAttempts);
+	expect(after.error).toContain('never accepted');
+	expect(failed).toEqual([id]);
+	expect(ledger.byMedia('m1')).toHaveLength(maxAttempts);
 });
 
 test('progress-lease: a running job that stops heartbeating requeues with attempts++', () => {
