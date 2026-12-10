@@ -284,7 +284,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (replayed(ws, opId)) return;
 		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
 		const result = undo.kind === 'skip' ? playback.undo(undo, opId, deps) : lineUndo.undo(undo, opId, deps);
-		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
+		if (!result.ok) {
+			const { detail } = result as { detail?: Record<string, string> };
+			return void send(ws, { t: 'reject', opId, code: result.code, ...(detail ? { detail } : {}) });
+		}
 		reconcileOnReady(deps);
 		refreshMembership();
 		ws.data.frames?.flush();

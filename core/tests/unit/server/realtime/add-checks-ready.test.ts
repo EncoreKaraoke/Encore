@@ -236,7 +236,7 @@ test('a resend of an applied add is re-acked, never refused or made twice', () =
 		publish: r.app.publish,
 		mediaById: r.app.mediaById,
 		actorSingerId: 'theo',
-		prepareAdd: () => (asked++, 'refused'),
+		prepareAdd: () => (asked++, { error: 'refused' }),
 		seenOp: () => true,
 		hasOp: () => true
 	};

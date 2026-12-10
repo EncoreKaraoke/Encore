@@ -296,16 +296,13 @@ describe('the turn back files its song again, as an add does (#4706)', () => {
 	});
 
 	// The singer's cap (`prepareTurn`'s over-limit with a maker in the room) refuses the turn back as it refuses an add.
-	const OVER_CAP = 'you already have 2 songs processing — wait for one to finish';
+	const OVER_CAP = { error: 'you already have 2 songs processing — wait for one to finish', reason: 'over-limit' };
+	const REFUSED = { ok: false, code: 'bad_request', reason: OVER_CAP.error, detail: { reason: 'over-limit' } } as const;
 
 	test("remove past the singer's cap: refused as an add is, nothing restored, the token kept", () => {
 		const r = room();
 		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
-		expect(r.undoWith(t, { ...r.as('theo'), prepareAdd: () => OVER_CAP })).toEqual({
-			ok: false,
-			code: 'bad_request',
-			reason: OVER_CAP
-		});
+		expect(r.undoWith(t, { ...r.as('theo'), prepareAdd: () => OVER_CAP })).toEqual(REFUSED);
 		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
 		expect(r.added).toEqual([]);
 		// Under the cap again, the same token still works.
@@ -317,11 +314,7 @@ describe('the turn back files its song again, as an add does (#4706)', () => {
 		const r = room();
 		const t = r.act('theo', { op: 'line.swap', turnId: 'theo', songId: 'm2' });
 		r.hooks.length = 0;
-		expect(r.undoWith(t, { ...r.as('theo'), prepareAdd: () => OVER_CAP })).toEqual({
-			ok: false,
-			code: 'bad_request',
-			reason: OVER_CAP
-		});
+		expect(r.undoWith(t, { ...r.as('theo'), prepareAdd: () => OVER_CAP })).toEqual(REFUSED);
 		expect(r.state.entries.find((e) => e.id === 'theo')!.mediaId).toBe('m2');
 		expect(r.hooks).toEqual([]);
 	});

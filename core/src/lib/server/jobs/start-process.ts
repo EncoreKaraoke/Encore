@@ -110,6 +110,12 @@ export async function startProcess(
 	return job;
 }
 
+/** Why a turn can't be booked: the words, and `processRefusal`'s reason (`over-limit`, the singer's cap) for the phone. */
+export interface TurnRefusal {
+	error: string;
+	reason?: string;
+}
+
 /**
  * The hub's `prepareAdd`: a turn for `mediaId` is about to be booked. Returns a refusal, or null to book it.
  *  - Ready by the Sing tab's rule (`readyToSing`): book. Its stems are then checked in the store, and a song whose
@@ -118,7 +124,7 @@ export async function startProcess(
  *  - Otherwise start the process, as Sing does, and refuse the add with the same reason when it can't start; with no
  *    maker in the room (D-12), the singer's cap does not refuse it.
  */
-export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): string | null {
+export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): TurnRefusal | null {
 	const media = app.mediaById.get(mediaId);
 	if (!media) return null; // validateCommand already refused it
 	if (readyToSing(media)) {
@@ -153,7 +159,7 @@ export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): 
 		return null;
 	}
 	const refused = processRefusal(app, state);
-	if (refused) return refused.error;
+	if (refused) return { error: refused.error, ...(refused.reason ? { reason: refused.reason } : {}) };
 	// The job is filed before this returns (only clearing old files waits), so the turn is booked onto a song being made.
 	void startProcess(app, mediaId, singerId, true).catch(() => {});
 	return null;

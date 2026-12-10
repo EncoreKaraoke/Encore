@@ -7,7 +7,8 @@ import type { ErrorCode } from '../../contract/errors';
 import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
-import { QUEUE_CHANGED, pickLimitRefusal, roomRefusal, type HubDeps } from './hub';
+import { QUEUE_CHANGED, pickLimitRefusal, roomRefusal, turnRefusal, type HubDeps } from './hub';
+import type { Refusal } from './refusal';
 import { inIntro, introBack } from './player';
 
 export const LINE_UNDO_USE = 'line-undo';
@@ -184,19 +185,19 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			token: UndoToken,
 			opId: string,
 			deps: HubDeps
-		): { ok: true } | { ok: false; code: ErrorCode; reason?: string } {
+		): { ok: true } | { ok: false; code: ErrorCode; reason?: string; detail?: Record<string, string> } {
 			sweep();
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
 			let refused: ErrorCode = 'undo_expired';
-			let why: string | null = null;
+			let unbooked: Refusal | null = null;
 			// The remove or swap cancelled the song's job when no other turn named it (hub.ts `onEntryRemoved`), so the turn
 			// back files it again, last, as an add does (#4706). Past the singer's cap that is refused as an add is, its
-			// reason with it, rather than putting back a turn whose song nobody makes (#1341).
+			// reason with it (#4743), rather than putting back a turn whose song nobody makes (#1341).
 			const filed = (mediaId: string, singerId: string) => {
-				why = deps.prepareAdd?.(mediaId, singerId) ?? null;
-				if (!why) return true;
-				refused = 'bad_request';
+				const r = deps.prepareAdd?.(mediaId, singerId);
+				if (!r) return true;
+				unbooked = turnRefusal(r);
 				return false;
 			};
 			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
@@ -244,8 +245,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return filed(back.mediaId, back.singerId);
 			});
 			if (!data) {
-				const reason = why as string | null;
-				return { ok: false, code: refused, ...(reason ? { reason } : {}) };
+				const r = unbooked as Refusal | null;
+				return r ? { ok: false, ...r } : { ok: false, code: refused };
 			}
 			if (data.intro) {
 				deps.seenOp?.(opId);

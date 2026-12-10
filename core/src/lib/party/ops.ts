@@ -104,10 +104,13 @@ interface Pending {
 	title?: string;
 	/** Your own op (AR-23), read when it was sent: its tick may have taken the turn off this phone since. */
 	own?: boolean;
-	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
+	settle?: (r: { ok: true } | { ok: false; code: ErrorCode; detail?: Record<string, string> }) => void;
 	onSettled?: (ok: boolean) => void;
 	refusalCopy?: (code: ErrorCode) => string | null | undefined;
 }
+
+/** The server's reason for the singer's processing cap (`processRefusal`'s `over-limit`), on a refused add or Undo. */
+const overLimit = (detail?: Record<string, string>) => detail?.reason === 'over-limit';
 
 export class OpQueue {
 	#client: Sender;
@@ -222,7 +225,7 @@ export class OpQueue {
 	/** AR-24: Undo is an op against the current line, for C9's UndoSender. `undo_expired` resolves with the reason
 	 *  alone (the toast says "Too late to undo: {why}."); any other failure rejects, so the toast shows its failed
 	 *  state. */
-	undo(token: UndoToken): Promise<{ ok: true } | { ok: false; why: string }> {
+	undo(token: UndoToken): Promise<{ ok: true } | { ok: false; why: string } | { ok: false; line: string }> {
 		return new Promise((resolve, reject) => {
 			const opId = this.#newId();
 			this.#pending.set(opId, {
@@ -232,7 +235,9 @@ export class OpQueue {
 						? resolve(r)
 						: r.code === 'undo_expired'
 							? resolve({ ok: false, why: en.toast.why.songChanged })
-							: reject(new Error(r.code))
+							: overLimit(r.detail)
+								? resolve({ ok: false, line: en.errors.overLimit })
+								: reject(new Error(r.code))
 			});
 			if (!this.#client.send({ t: 'cmd', opId, op: { op: 'line.undo', undo: token } })) this.#settle(opId, 'network');
 		});
@@ -283,7 +288,7 @@ export class OpQueue {
 				this.#sink.banned(shame, songId, p.title);
 				return true;
 			}
-			this.#settle(f.opId, f.code);
+			this.#settle(f.opId, f.code, f.detail);
 			return true;
 		}
 		return false;
@@ -361,13 +366,14 @@ export class OpQueue {
 		}
 	}
 
-	#settle(opId: OpId, code: ErrorCode | 'network'): void {
+	#settle(opId: OpId, code: ErrorCode | 'network', detail?: Record<string, string>): void {
 		const p = this.#pending.get(opId);
 		if (!p) return;
 		this.#pending.delete(opId);
 		p.rollback();
 		p.onSettled?.(false);
-		if (p.settle) return p.settle({ ok: false, code: code === 'network' ? 'internal' : code });
+		if (p.settle)
+			return p.settle({ ok: false, code: code === 'network' ? 'internal' : code, ...(detail && { detail }) });
 		if (p.replayed) {
 			// #4664: a flood guard's refusal isn't the op's: it stays queued, unannounced, and the next pass sends it again.
 			if (code === 'rate_limited') return;
@@ -375,7 +381,8 @@ export class OpQueue {
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
 		}
-		const own = code === 'network' ? undefined : p.refusalCopy?.(code);
+		// #4743: past the singer's cap, the cap's own line, whatever the op's own words would be.
+		const own = overLimit(detail) ? en.errors.overLimit : code === 'network' ? undefined : p.refusalCopy?.(code);
 		if (own === null) return;
 		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
 		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;

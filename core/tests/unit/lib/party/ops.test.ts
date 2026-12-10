@@ -421,6 +421,24 @@ test('AR-24: Undo sends line.undo with the token; undo_expired is the reason alo
 	await expect(h.q.undo(token)).rejects.toThrow();
 });
 
+test("#4743: past the singer's cap, an add and an Undo both say the cap's one line", async () => {
+	const h = harness();
+	const capped = (opId: string) =>
+		({ t: 'reject', opId, code: 'bad_request', detail: { reason: 'over-limit' } }) as ServerFrame;
+	const add = h.q.run({ op: 'line.add', turnId: 't-new', songId: 's1' })!;
+	h.toasts.length = 0;
+	h.q.onFrame(capped(add));
+	expect(h.toasts).toEqual([`fail:${en.errors.overLimit}`]);
+	// A plain bad_request keeps its usual words.
+	const other = h.q.run({ op: 'line.add', turnId: 't-other', songId: 's1' })!;
+	h.toasts.length = 0;
+	h.q.onFrame(reject(other, 'bad_request'));
+	expect(h.toasts).not.toEqual([`fail:${en.errors.overLimit}`]);
+	const undo = h.q.undo(token);
+	h.q.onFrame(capped(h.sent.at(-1)!.opId));
+	expect(await undo).toEqual({ ok: false, line: en.errors.overLimit });
+});
+
 test('a send with no open socket rolls back at once', () => {
 	const h = harness();
 	h.close();

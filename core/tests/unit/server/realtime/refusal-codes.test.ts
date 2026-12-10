@@ -157,8 +157,17 @@ test('a refusal past validation carries its code too: the songs-per-guest limit,
 	const limit = { getSettings: () => ({ room: { songsPerGuest: 2 } }) } as unknown as Partial<HubDeps>;
 	const over = runQueueCommand({ clientOpId: 'c', op: add() }, room('ana', limit));
 	expect(over).toEqual({ refused: { code: 'pick_limit', reason: expect.any(String) } });
-	const playing = runQueueCommand({ clientOpId: 'c', op: add() }, room('ana', { prepareAdd: () => 'it is playing' }));
+	const playing = runQueueCommand(
+		{ clientOpId: 'c', op: add() },
+		room('ana', { prepareAdd: () => ({ error: 'it is playing' }) })
+	);
 	expect(playing).toEqual({ refused: { code: 'bad_request', reason: 'it is playing' } });
+	// #4743: the singer's cap says so to the phone, in `detail.reason`.
+	const cap = { error: 'you already have 2 songs processing', reason: 'over-limit' };
+	const capped = runQueueCommand({ clientOpId: 'c', op: add() }, room('ana', { prepareAdd: () => cap }));
+	expect(capped).toEqual({
+		refused: { code: 'bad_request', reason: cap.error, detail: { reason: 'over-limit' } }
+	});
 });
 
 test('a refused player command returns its code: stale, the singer`s own, locked', () => {
