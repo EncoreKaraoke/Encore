@@ -26,12 +26,11 @@ import {
 	KNOWN_STEM_EXTS,
 	KNOWN_CAPTION_EXTS,
 	CAPTION_KINDS,
-	resolveBase,
 	isTaggedStemOf,
 	lyricsTagOf
 } from './paths';
+import { containedMediaPath } from './local-files';
 import { rmSync } from 'node:fs';
-import { resolve, join } from 'node:path';
 
 /** `cancel` is the cancelJobsForMedia bag MINUS the fields this module supplies itself. `store` holds the song's
  *  audio and derived files (a bucket when MEDIA_STORE=object, #3976); the sidecar and the thumb cache are core's own
@@ -59,11 +58,12 @@ export interface DeleteMediaResult {
 	files: Promise<void>;
 }
 
-/** Never throws on a missing file. */
-function deleteLocal(ref: string): void {
-	const { base, rest } = resolveBase(ref);
-	const abs = resolve(join(base, rest));
-	rmSync(abs, { force: true, recursive: true });
+/** Never throws on a missing file. Only a path inside the ref's class root, and never the root itself: a ref that
+ *  leaves it, or names the whole class (`meta`), deletes nothing. */
+export function deleteLocal(ref: string): void {
+	const contained = containedMediaPath(ref);
+	if (!contained || contained.path === contained.base) return;
+	rmSync(contained.path, { force: true, recursive: true });
 }
 
 /** The sidecar and the thumb cache off core's disk, synchronously, so the sidecar is gone before anything else;
