@@ -106,6 +106,19 @@ test('C-SHELF-02: on a phone only the rail scrolls sideways, snapping, with the 
 	await expect(page.locator('[data-state="all-repeats"] section[data-shelf]')).toHaveCount(1);
 });
 
+test('#4565: Tab onto the card the rail half shows, and the rail brings the whole card in', async ({ page }) => {
+	await open(page, at({}));
+	const width = await page.evaluate(() => document.documentElement.clientWidth);
+	const peek = (await cards(page, 'lead-crate')).findIndex((c) => c.left < width && c.right > width);
+	expect(peek).toBeGreaterThan(0);
+	const li = page.locator('[data-state="lead-crate"] .rail > li').nth(peek);
+	// Tab from the card before it, so the focus is the keyboard's.
+	await li.locator('xpath=preceding-sibling::li[1]').locator('button, a').last().focus();
+	await page.keyboard.press('Tab');
+	await expect(li.locator(':focus')).toHaveCount(1);
+	await expect.poll(() => li.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
+});
+
 test('C-SHELF-03, R2-11: on wide a shelf shows one row, and a song shown higher on the page is hidden', async ({
 	page
 }) => {

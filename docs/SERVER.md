@@ -736,13 +736,16 @@ queue and playback state was actually lost.
 `/ws?role=phone|tv` speaks the D-01 envelope (`src/lib/contract/socket.ts`, 03 §1.2). Every frame with a `t` passes
 `parseClientFrame` before any field is read.
 
-| Client sends                                         | Server answers                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hello {epoch?, rev?, viewer?}`, once per connection | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. A phone also says whose room it holds (`viewer`, the singer id or `''`); when that isn't this socket's singer (a join, or another tab's session changed the cookie), it gets one `snapshot` whatever its rev (#3901). |
-| `hb {t0?}`, every 15 s                               | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.                                                                                                                                                                                                                               |
-| `resync`, on a gap                                   | One `snapshot`.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `cmd`                                                | `reject bad_request` until each `RoomOp` lands with its D-item.                                                                                                                                                                                                                                                                                                                                                  |
+| Client sends                                  | Server answers                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello {epoch?, rev?, start?, viewer?}`, once | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. A phone also says whose room it holds (`viewer`, the singer id or `''`); when that isn't this socket's singer (a join, or another tab's session changed the cookie), it gets one `snapshot` whatever its rev (#3901). |
+| `hb {t0?}`, every 15 s                        | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.                                                                                                                                                                                                                               |
+| `resync`, on a gap                            | One `snapshot`.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `cmd`                                         | `react`, the line ops, `line.undo` and `play.*` run (`room_ended` for another night's `nightId`); any other `RoomOp` is `reject bad_request` until it lands with its D-item.                                                                                                                                                                                                                                     |
 
+- **`hello`'s `start` (D-37).** A phone sends it when it shows the turn moment's Start, a TV when it shows the intro
+  (T-03); a song waits in its intro for Start only when its singer's phone and the room's TV both say so
+  (`contract/socket.ts`).
 - **The payload.** A snapshot's `room` is the D-01 `RoomSnapshot` and a delta's `d` is `Delta[]`.
   `realtime/room-snapshot.ts` builds a socket's room from today's state, filling the fields later D-items own with
   their "not built yet" value, each named with a `shortcut:` comment. `realtime/room-diff.ts` turns one room into the
@@ -837,13 +840,14 @@ queue and playback state was actually lost.
   count and who made it. The fields beside `id` are for the phone and are not trusted. A removed turn's row is kept in memory for the
   token's life. `line.undo` puts the turn back against the line as it is now: after its old previous neighbour if that
   is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
-  spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included), or when the turn
-  played, was removed or (for a remove) is back already. The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
+  spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included; the night's close
+  moves it too), or when the turn played, was removed or (for a remove) is back already. A remove's turn also stays
+  out when its song is banned since (D-49) or its singer left the room, the roster's own rule (#4602). The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
   voids every token.
   - **`move-mine` and `swap` (D-38)** are the actor's alone, while the turn is still theirs (`not_yours` otherwise).
     A `move-mine` token's neighbours are among your own turns, and its inverse is a `line.move-mine` back among them.
     A `swap` token is minted only for your own turn. Its inverse puts the old song back with the key and guide it
-    had. It is `undo_expired` when the old song left the library, or when the turn was a failed one (`picking`),
+    had. It is `undo_expired` when the old song left the library or is banned, or when the turn was a failed one (`picking`),
     since that song failed tonight.
 - <a id="playback-ops"></a>**Playback ops (D-05, `realtime/playback-cmd.ts`).** The `play.*` cmds replace the old
   `player:command` frame, which is gone. Each runs through the old engine, `handlePlayerCommand`, and its refusals
@@ -876,7 +880,8 @@ queue and playback state was actually lost.
   room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage. After 5 accepted taps inside 3 s one person rests for 2 s
   (`cooldown`). An accepted tap is acked and broadcast: every socket's `cheers` delta (coalesced) carries the turn's
   count in **people**, capped at the people here who are not singing, the 2 newest cheerers' first names, and the
-  newest 8 bursts, which the TV's cheer lane flies. A person is their kept person id, else their singer id, so a
+  newest 8 bursts, which the TV's cheer lane flies. Only the TV's copy says who sent each burst: a phone's
+  `cheers` is a `PhoneCheers` (`contract/state.ts`), its bursts `kind` and `at` only (#4308). A person is their kept person id, else their singer id, so a
   second phone adds nothing.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
   event that caused it. A replay sends one frame per missed rev, with `Turn.mine` set for the viewer, and this socket's
@@ -917,10 +922,10 @@ control, API-07).
   same 12 h window; `newest` stays empty until a client reads it.
 - **`GET /api/admin/snapshot`** answers the same snapshot over HTTP, the admin shell's server-side seed: `401
 not_joined` without a session, `500 internal` on a failure.
-- shortcut: `model-missing`, `tv-extra-off` and `reports` join Needs you as their sources land (D-15
-  catalogue checks, D-46, D-48, D-29), as do the storage figures, open reports and TV extras in the
-  snapshot (zero and empty until then); `admin.test` and `lastTest` come with D-15 B8; the box reports version
-  `dev` until a release names one; rooms have no name yet.
+- shortcut: `model-missing` and `reports` join Needs you as their sources land (D-15 catalogue checks,
+  D-29), as do the storage figures and open reports in the snapshot (zero and empty until then); `admin.test` and
+  `lastTest` come with D-15 B8; rooms have no name yet. (`tv-extra-off` is live, one row per auto-off extra, and the
+  version is `releaseVersion()`: see Versions and protocol, #4134.)
 - **No `legacy` on the wire (ENC-CLN-001).** A snapshot or delta frame carries the D-01 room and its deltas only.
   The hub still publishes its `ServerEvent`s inside the server, and the room channel turns them into per-viewer
   snapshots and deltas; the old screens' `legacy` copy of those events went with their stores (#2177).
@@ -1127,6 +1132,16 @@ skipped first is never confirmed, and its fallback cannot confirm the next one. 
 at boot, on a TV's hello and on every `reconcileOnReady`), so it is confirmed at once with no TV back, else on the
 TV's next frame or after `START_CONFIRM_MS` (#4147). Who paused the song (`pausedBy`, D-05) is kept in
 `playback_state.paused_by`, so "Paused by Jo" outlives a restart.
+
+### A song ends with no TV
+
+The end is the TV's `ended` frame, but a room with no TV (none paired yet, or one that dropped mid-song) still ends
+its turns (#4597; `watchEnd` in `player.ts`). One watch per room ticks each second while a song is on stage and keeps
+the room's playhead: the TV's last report, a seek or the start, plus the time it has played since (a pause stops it).
+Once that playhead is past the song's `durationSec` plus a grace, with no TV frame for the song in that grace, the
+turn ends as if the TV had sent `ended`. The grace is `END_GRACE_NO_TV_MS` (2 s) with no TV connected, and
+`END_GRACE_MS` (20 s, as the start confirm) with a TV connected but quiet, past its own stall verdict. A TV that still
+reports is never cut, however far behind the listed length it plays. A song with no known length never ends this way.
 
 ### Screens
 
@@ -1748,7 +1763,7 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   held id is kept in `rooms.next_night_id` until the night's row takes it (#4051), so a restart before the first
   turn keeps it and a phone's replay from before the restart still matches. There is no device data, no
   IP and no user agent.
-  `plays` and `/stats` are unchanged and stay singer-free.
+  `plays` is unchanged and stays singer-free (the old `/api/stats` that read it is gone, #3983).
 - **Recording.** `advance()` in `realtime/player.ts` calls `onTurnEnded`. `recordTurn` takes the turn's counts,
   end time and kept person at once, and writes the row on `setImmediate`, after the handoff's frames are
   flushed; a failure is logged and never reaches playback. The start time is the turn's `plays` row. Key
@@ -2172,7 +2187,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, and `added` lists the
   new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). shortcut: "failed
   tonight" counts as `cantMake` once ENC-API-035 marks it.
-- **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s; past it, `429 rate_limited`
+- **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s (a kept phone also charges its
+  person's bucket, as `/api/me`'s writes do, #4000); past it, `429 rate_limited`
   with `Retry-After`. A failure inside is `500 internal` with no detail; the log names only the error's kind.
 - **An add counts as use.** The derived-eviction pass takes a song's recency as the later of its last play (else
   when it was added) and its latest add to anyone's playlist. It is a soft signal: the cap still wins, and only Keep
@@ -2240,7 +2256,7 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 
 ### Song search
 
-03 D-36 (ENC-API-136). Three joined, read-only endpoints in `src/lib/server/songs/catalog.ts`, each answering `Song`
+03 D-36 (ENC-API-136). Three joined endpoints (read-only to the caller; `part=online` does write `media` rows) in `src/lib/server/songs/catalog.ts`, each answering `Song`
 (D-01) so a result renders with the song card and is added with `line.add`. Every answer is `private, no-store`, and
 nobody joined to the room on now gets `401 not_joined`. The one exception is an admin session (ADM-SH-11, A-26's Add a
 song): one that isn't a guest in the room may call `part=library` with a `q`, never logged, under one rate limit
@@ -2267,14 +2283,16 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   - More than 20 searches in 10 s from one singer is `429 rate_limited` with `Retry-After: 1`.
 - **`GET /api/songs/{mediaId}`** (G-10): the song whatever its state, `savedIn` (the caller's own playlists that hold
   it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the
-  room-loves shelf (fewer than 3 and the field is left out). `404 not_found` for no such song.
+  room-loves shelf (fewer than 3 and the field is left out). A miss while boot's sidecar restore runs is
+  `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
+  `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
   sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `404 not_found`. `seed` makes the pick repeatable for the
-  parity suite, and is `400` unless `ENCORE_FIXTURES=1` and the caller is on loopback (as the fixture route).
+  parity suite, and is `400` unless the build is a fixture build, `ENCORE_FIXTURES=1` is set and the caller is on loopback
+  (`localFixtureCaller`, as the fixture route).
 - **The surprise op is `turn.surprise`** (DL-BLD-33): the old queue op `surprise` is renamed in place in the one
   reducer, the hub's gate and the old store.
-- **Not yet:** the query `duets` matches no song until lyrics carry duet parts, and there is no `503 starting`
-  (nothing marks the box as still starting).
+- **Not yet:** the query `duets` matches no song until lyrics carry duet parts.
 
 ### Banned songs
 
@@ -2644,8 +2662,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 - **`job_attempts` is deliberately unique on nothing but `id`.** A second attempt is a second row.
 - **Column defaults are part of the contract.** Every `room_settings` and `global_settings` column carries
   a `NOT NULL DEFAULT` matching the TypeScript default, so an inserted row is valid without the
-  application. `DEFAULT_STAGE_COLOR`'s exact bytes are one of those defaults, which is why it is a literal
-  rather than a computed value. The contract is the source of truth, so change `DEFAULT_*` first, then the
+  application, so a default is a literal in `DEFAULT_ROOM_SETTINGS` and `DEFAULT_GLOBAL_SETTINGS`
+  (`contract/core/settings.ts`) rather than a computed value. The contract is the source of truth, so change `DEFAULT_*` first, then the
   column, then `bun run db:generate`, never the reverse (`tests/unit/server/db/room-settings-defaults.test.ts`
   fails on any drift, and nothing reads the column default at runtime). A changed default reaches no existing
   row, and needs not to: dev databases are remade with `bun run db:reset`, not upgraded.
@@ -2699,6 +2717,12 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 ### Media storage and paths
 
 The four storage classes, the ref layout and the audio policy are in `docs/ARCHITECTURE.md` §6.
+
+**Where media lives.** `MEDIA_STORE=local` (the default) keeps it on the media volume. `MEDIA_STORE=object` keeps
+audio and derived files in `S3_BUCKET` (#3976), and workers publish into it with no shared volume; the S3 client is
+built lazily, only then (`server/app.ts`, `media/object-store.ts`). Boot refuses an object store it can't use, rather
+than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`
+(`media/store-problem.ts`, run by `server.ts` and `vite.config.ts`). The refusal names the variable, never a value.
 
 **Identity and authority.**
 

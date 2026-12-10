@@ -200,8 +200,14 @@ export function createLineUndo(signer: Signer, now: () => number) {
 						return false;
 					}
 					// A song that failed tonight, or left the library, can't go back in (D-11 `cant`).
+					// Nor a banned one (D-49), as a swap to it is refused (#4602).
 					if (d.kind === 'swap')
-						return !d.prevFailed && deps.mediaById.has(d.prevSongId!) && !deps.isDeleting?.(d.prevSongId!);
+						return (
+							!d.prevFailed &&
+							deps.mediaById.has(d.prevSongId!) &&
+							!deps.isDeleting?.(d.prevSongId!) &&
+							!deps.bannedShame?.(d.prevSongId!)
+						);
 					return true;
 				}
 				// The one who made the change, or anyone who may change the room's line.
@@ -211,9 +217,11 @@ export function createLineUndo(signer: Signer, now: () => number) {
 					return false;
 				}
 				if (d.kind !== 'remove') return true;
-				// A turn back is a turn again: its song must still be in the library, and it counts for songs per guest.
+				// A turn back is a turn again: its song must still be in the library and not banned, its singer still in the
+				// room, and it counts for songs per guest (#4602).
 				const back = removed.get(d.turnId)!.entry;
 				if (!deps.mediaById.has(back.mediaId) || deps.isDeleting?.(back.mediaId)) return false;
+				if (deps.bannedShame?.(back.mediaId) || deps.inRoom?.(back.singerId) === false) return false;
 				if (pickLimitRefusal(deps, back)) {
 					refused = 'pick_limit';
 					return false;

@@ -2,6 +2,7 @@
 // Admin screen PRs add their keys under admin.<screen>. Shared fail.* / box.* / notice.* stay in en.ts.
 import type { RoomControl } from '$lib/contract';
 import { keepDots } from './sep';
+import { byArtist } from './format';
 
 // #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
 export const t = keepDots({
@@ -777,10 +778,10 @@ export const t = keepDots({
 			empty: 'Nothing else banned. Brave.',
 			add: 'Add a song',
 			ban: 'Ban',
-			banLabel: (title: string, artist: string) => `Ban ${title}, ${artist}`,
+			banLabel: (title: string, artist: string) => `Ban ${byArtist(title, artist)}`,
 			banned: 'Banned',
 			removeWord: 'Remove',
-			remove: (title: string, artist: string) => `Remove ${title}, ${artist} from banned songs`,
+			remove: (title: string, artist: string) => `Remove ${byArtist(title, artist)} from banned songs`,
 			search: {
 				placeholder: 'Song or artist',
 				noMatch: (q: string) => `No song in the library matches “${q}”.`

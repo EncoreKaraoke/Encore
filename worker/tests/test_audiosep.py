@@ -58,6 +58,15 @@ def test_a_rerun_that_writes_the_same_names_over_the_last_attempt_counts_them(tm
     assert audiosep._outputs(out, before) == sorted(names)
 
 
+def test_the_input_wav_beside_the_outputs_is_not_counted(tmp_path: object) -> None:
+    """The step's work directory can hold the input; the child only reads it, so it is not this run's."""
+    out = str(tmp_path)
+    write(os.path.join(out, "input.wav"), (220.0,))
+    before = audiosep._snapshot(out)
+    stem = write(os.path.join(out, "input_(Vocals)_x.wav"), (440.0,))
+    assert audiosep._outputs(out, before) == [stem]
+
+
 def test_non_audio_files_in_the_output_directory_are_ignored(tmp_path: object) -> None:
     out = str(tmp_path)
     with open(os.path.join(out, "notes.txt"), "w") as handle:

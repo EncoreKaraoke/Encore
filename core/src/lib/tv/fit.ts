@@ -186,19 +186,33 @@ export function foldRows(
 	return k;
 }
 
-/** The corner plate's "Join" / code column (TvCorner) folds when any of `boxes` runs under it, so a sign that fills
- *  the frame at 1.3 never overlaps it; the QR plate itself stays. Returns whether the label shows. */
-export function fitCorner(scene: HTMLElement, boxes: Iterable<Element>): boolean {
+/** The corner plate's "Join" / code column (TvCorner) folds when any of `boxes` (elements, or line boxes already
+ *  measured) runs under it, so a sign that fills the frame at 1.3 never overlaps it; the QR plate itself stays. With
+ *  `keepCode` only the word "Join" folds: guests without a camera join by the code, so where it still overlaps the
+ *  corner closes its gap (`data-corner-tight`) and the code stays (#4566). Returns whether the whole label shows. */
+export function fitCorner(
+	scene: HTMLElement,
+	boxes: Iterable<Element | DOMRect>,
+	o: { keepCode?: boolean } = {}
+): boolean {
 	const label = scene.querySelector<HTMLElement>('[data-corner-label]');
 	if (!label) return false;
+	const word = o.keepCode ? label.querySelector<HTMLElement>('[data-corner-word]') : null;
+	const corner = label.closest<HTMLElement>('[data-corner-qr]');
+	const rects = [...boxes].map((b) => (b instanceof Element ? b.getBoundingClientRect() : b));
+	const hits = () => {
+		const l = label.getBoundingClientRect();
+		return rects.some((r) => r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top);
+	};
 	label.hidden = false;
-	const l = label.getBoundingClientRect();
-	const hit = [...boxes].some((el) => {
-		const r = el.getBoundingClientRect();
-		return r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top;
-	});
-	label.hidden = hit;
-	return !hit;
+	if (word) word.hidden = false;
+	if (corner) delete corner.dataset.cornerTight;
+	if (!hits()) return true;
+	if (word) {
+		word.hidden = true;
+		if (corner && hits()) corner.dataset.cornerTight = '';
+	} else label.hidden = true;
+	return false;
 }
 
 // -- TVS-15a: text measured once and cached ---------------------------------------------------------------------

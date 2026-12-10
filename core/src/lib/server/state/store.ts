@@ -176,6 +176,11 @@ export class AuthoritativeState {
 		return this.#lastAddedAt;
 	}
 
+	/** The night's close ends the stage too, idle or not, so no Undo minted before it outlives it (#4602). */
+	closeStage(): void {
+		this.#stageTurns++;
+	}
+
 	setPlayback(patch: Partial<PlaybackState>): { rev: number; playback: PlaybackState } {
 		// Drop undefined keys instead of spreading them in — a patch carrying `positionSec: undefined` would overwrite a good value with undefined, which the write-behind flush then persists as NULL against a NOT NULL column, throwing a SQLiteError out of the flush timer and KILLING THE PROCESS asynchronously. A NON-FINITE number (NaN/Infinity, e.g. from an unvalidated wire seek) is the same crash by a different door — SQLite stores NaN as NULL too — so drop those here too, as the last-line guard behind player.ts.
 		const defined = Object.fromEntries(

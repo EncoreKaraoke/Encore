@@ -156,10 +156,13 @@ installed. A box that proves none says so in a warning, because that line is wha
 The worker **dials home** to core, never the reverse. It runs `yt-dlp` and the separator CLIs **by name
 via PATH** (torch demucs as `python -m demucs.separate`), hence `uv run` above, and capabilities are probed
 against PATH too. ffmpeg prefers the static build the `ffmpeg` extra bundles. `ENCORE_MEDIA_DIR` must point
-at the _same_ directory core is using, or core will mark a job complete for a file it cannot serve.
+at the _same_ directory core is using, or core will mark a job complete for a file it cannot serve. The
+exception is a core that keeps media in a bucket (`MEDIA_STORE=object`): the worker publishes into that
+bucket too, so it needs `--extra object` on the `uv sync` line above and core's `S3_*` keys (or boto3's own credential chain), and
+`ENCORE_MEDIA_DIR` can be its own directory.
 The worker picks its threads and its other performance settings at boot and prints why; each has an
 override (`worker/README.md`, Configuration). `ENCORE_WORKER_CONCURRENCY` sets how many jobs run at once
-(auto: 2 on a CPU box with 16 cores and 24 GB of RAM, so one song separates while another aligns; else 1).
+(auto: 2 on a CPU box with 16 cores and 24 GiB of RAM, so one song separates while another aligns; else 1).
 
 A native worker also needs a **JavaScript runtime on PATH — install `deno`.** YouTube's player
 challenge (the signature and `n` parameters) cannot be solved without one, and yt-dlp needs its solver

@@ -14,7 +14,7 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { tvViews } from '../views';
-	import { fitCol, watchFit } from '../fit';
+	import { afterReads, fitCol, fitCorner, watchFit } from '../fit';
 	import { makingView } from './making';
 
 	let { tv }: { tv: TvSnapshot } = $props();
@@ -43,7 +43,19 @@
 		if (!col || !chip || !hero || !steps) return;
 		const [c, k, h, s] = [col, chip, hero, steps];
 		const drop = [foot, song].filter((e): e is HTMLElement => !!e);
-		fit = watchFit(c, () => fitCol(c, { items: [k, h, s], dropOrder: drop }));
+		// Then, where the hero's text still runs under the corner at 1.3, the corner's "Join" folds and the code stays
+		// (#4566). Only the lines the clamp shows count: a hidden third line is not under anything.
+		fit = watchFit(c, () => {
+			fitCol(c, { items: [k, h, s], dropOrder: drop });
+			afterReads(() => {
+				if (!c.parentElement) return;
+				const shown = h.getBoundingClientRect().bottom;
+				const lines = [...(h.querySelector('bdi')?.getClientRects() ?? [])].filter((r) => r.top < shown);
+				fitCorner(c.parentElement, [...lines, ...(k.firstElementChild ? [k.firstElementChild] : [])], {
+					keepCode: true
+				});
+			});
+		});
 		return () => fit?.stop();
 	});
 	$effect(() => {

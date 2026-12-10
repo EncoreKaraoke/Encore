@@ -10,8 +10,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 from encore_worker.adapters.ffprobe import FfmpegProbe
-from encore_worker.adapters.proc import looks_like_oom
+from encore_worker.adapters.proc import Stalled, looks_like_oom, run
 
 _DESCRIBE = """\
 Input #0, mp3, from '/media/audio/m1.mp3':
@@ -60,6 +62,13 @@ def test_ffmpeg_echo_of_the_file_is_not_read_as_oom_but_a_real_oom_still_is() ->
     """#4559: any ffmpeg run echoes the input's path and tags; the OOM markers skip that echo only."""
     echo = "Input #0, mp3, from '/media/Failed to Allocate.mp3':\n" + _DESCRIBE.format(title="Out of Memory")
     echo += "    lyrics          : first line\n                    : cannot allocate memory, she sang\n"
+    echo += "    ©nam            : Out of Memory\n"
     assert not looks_like_oom(echo)
     assert looks_like_oom(echo + "[aac @ 0x1] Cannot allocate memory\n")
     assert looks_like_oom("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB\n")
+
+
+def test_check_false_still_raises_when_the_watchdog_stops_the_run() -> None:
+    """`check=False` skips only the plain non-zero exit; a stall is still a `Stalled`."""
+    with pytest.raises(Stalled, match="stalled"):
+        run(["sh", "-c", "echo starting; sleep 30"], idle_sec=1.0, check=False)

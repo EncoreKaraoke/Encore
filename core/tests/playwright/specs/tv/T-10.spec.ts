@@ -208,6 +208,35 @@ test('T-10 long name: 2 lines, and the column drops the footer for it (§3 "Heig
 	}
 });
 
+for (const scale of TV_SCALES)
+	test(`T-10 (#4567) at ×${scale}: the kicker is one line, a long name cut with "…", never clipped`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-10', scale });
+		try {
+			for (const state of ['T-10', 'T-10/long'])
+				for (const names of [undefined, 'long63']) {
+					await tv.load('theo', state, names ? { names } : {});
+					await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
+					await tv.page.waitForTimeout(300);
+					const SHOT_DIR = process.env.SHOT_DIR;
+					const file = `t10-${state.replace('/', '-')}-${names ?? 'fixture'}-x${scale}.png`;
+					if (SHOT_DIR) await tv.page.screenshot({ path: `${SHOT_DIR}/${file}` });
+					const k = await tv.page.locator('.featured .kicker').evaluate((el) => {
+						const cs = getComputedStyle(el);
+						const oneLine = el.clientHeight < 2 * parseFloat(cs.fontSize);
+						return { cut: el.scrollWidth > el.clientWidth + 1, dots: cs.textOverflow, oneLine };
+					});
+					const where = `${state} ${names ?? 'fixture names'}`;
+					if (k.cut) expect.soft(k.dots, where).toBe('ellipsis');
+					expect.soft(k.oneLine, where).toBe(true);
+				}
+		} finally {
+			await tv.close();
+		}
+	});
+
 test('T-10 is registered with its §12.1a row', () => {
 	expect(T10.budget).toEqual(screenBudget('T-10'));
 });

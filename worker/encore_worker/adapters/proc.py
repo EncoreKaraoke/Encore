@@ -96,7 +96,7 @@ def looks_like_broken_install(output: str) -> bool:
 
 #: What ffmpeg echoes about the FILE: its `Input #0, …, from '<path>':` header and each indented `tag : value`
 #: line (a continuation is `   : value`). A song titled "Out of Memory" is not one (#4559).
-_FFMPEG_ECHO = re.compile(r"^(?:(?:Input|Output) #\d+,.*|\s+(?:[\w.-]+(?: [\w.-]+)*\s+)?: .*)$", re.MULTILINE)
+_FFMPEG_ECHO = re.compile(r"^(?:(?:Input|Output) #\d+,.*|\s+(?:[^\s:]+(?: [^\s:]+)*\s+)?: .*)$", re.MULTILINE)
 
 
 def looks_like_oom(output: str) -> bool:
