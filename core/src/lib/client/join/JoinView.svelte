@@ -43,7 +43,15 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
-	import { clashOf, joinedAs, returnFallsToName, someoneElse, type JoinLookup } from '$lib/client/join/name';
+	import {
+		clashOf,
+		cutName,
+		fullGivesWay,
+		joinedAs,
+		returnFallsToName,
+		someoneElse,
+		type JoinLookup
+	} from '$lib/client/join/name';
 	import { motion } from '$lib/design/motion';
 	import LoginSheet from '$lib/client/join/LoginSheet.svelte';
 	import { forgetThisPhone } from '$lib/client/playlists/cache';
@@ -214,7 +222,7 @@
 		opId ??= uuid();
 		const body = returning
 			? { code: data.code, opId, returning: true }
-			: { code: data.code, opId, name: trimmed.slice(0, NAME_MAX), slot };
+			: { code: data.code, opId, name: cutName(trimmed), slot };
 		const out = await api.post<{ me?: { name: string } }>('/api/join', body);
 		// G-04's toast is for the returning join its log in started, answered once (#4996).
 		const loggedAs = returning ? loggedInAs : null;
@@ -313,6 +321,11 @@
 	let fullAt = $state<{ cap: number; returning: boolean } | null>(null);
 	const full = $derived(data.view === 'full' || !!fullAt);
 	const cap = $derived(fullAt?.cap || preview?.cap || 0);
+	// #5303: a name taken while S-11 shows leaves its Try again nothing to send; the name view's plate asks instead. A
+	// refresh that finds the code changed or wrong shows that, not S-11 (#5304).
+	$effect(() => {
+		if (fullGivesWay(fullAt, clash, data.view)) untrack(() => (fullAt = null));
+	});
 	let retrying = $state(false);
 	/** Try again (§6): a sent form is sent again with its opId; otherwise the preview is read again. No toast. */
 	async function retry(): Promise<void> {

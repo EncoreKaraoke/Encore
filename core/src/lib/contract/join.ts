@@ -6,8 +6,10 @@ import { normalizeRoomCodeInput, CODE_LENGTH } from './core/room-code';
 import { foldText } from './core/text';
 
 /** A guest's name as stored (#3820): `foldText` (NFC, no C0 controls) with C1 controls and invisible format
- *  characters dropped. U+200D stays, since emoji sequences need it; `guestNameKey` drops it too. */
-export const guestName = (raw: string): string => foldText(raw.replace(/(?!\u200d)[\p{Cf}\u0080-\u009f]/gu, ''));
+ *  characters dropped. U+200D and the tag characters (U+E0020\u2013E007F) stay, since emoji sequences need them (a
+ *  Scotland flag is tags, #5304); `guestNameKey` drops them too. */
+export const guestName = (raw: string): string =>
+	foldText(raw.replace(/(?![\u200d\u{e0020}-\u{e007f}])[\p{Cf}\u0080-\u009f]/gu, ''));
 
 /** A name as D-34's one-name-per-room check compares it: every default-ignorable and the braille blank dropped,
  *  NFKC, then case folded, so a hidden mark, a filler or a fullwidth letter never makes a second "Alex". Empty

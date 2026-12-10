@@ -1,6 +1,6 @@
-// The short join code a phone types or a QR encodes. It is SHARED because both ends read it: the server
-// mints and validates it, and the phone's segment entry must reject exactly the characters the server would,
-// rather than accepting one and failing the join later. Two copies of one alphabet drift.
+// The short join code a phone types or a QR encodes. It is SHARED because both ends read it: the server mints from
+// this alphabet, and one copy cannot drift. The phone's boxes check the shape only (4 letters, then 2 digits, G-02
+// §11), so O, I, L, 0 and 1 type in and a code with one fails cleanly as "No party with that code" (#5304).
 
 /**
  * Uppercase letters and digits with the visually confusable characters REMOVED (no 0/O, no 1/I/L), so a code

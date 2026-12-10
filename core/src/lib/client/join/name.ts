@@ -1,6 +1,6 @@
 // G-01 Join, name and colour: the pure parts (which view a preview answer means, the clash check, "I'm someone
 // else"), unit-tested once. The page and its load hand these their inputs.
-import { NAME_MAX, type JoinPreview } from '$lib/contract/join';
+import { guestNameKey, NAME_MAX, type JoinPreview } from '$lib/contract/join';
 
 /** What `/join/[code]` shows, from the preview's answer (D-33, G-01 §1). */
 export type JoinView = 'name' | 'expired' | 'ended' | 'full' | 'wrong' | 'rate';
@@ -28,8 +28,25 @@ export function viewOf(status: number, code: string | undefined, full = false): 
 	return 'error';
 }
 
-/** Names compare without case or spaces ("priya", " Priya "). */
-const key = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+/** Names compare as the server's name check does (`guestNameKey`, D-34): case and runs of spaces folded ("priya",
+ *  " Priya "), so "Al Ex" is not "Alex" here either (#5304). */
+const key = (s: string) => guestNameKey(s.trim());
+
+/** The typed name cut to `NAME_MAX` UTF-16 units, never through a surrogate pair (#5304). */
+export function cutName(s: string): string {
+	const cut = s.slice(0, NAME_MAX);
+	return /[\ud800-\udbff]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
+/** #5303: S-11 from a refused join gives way when Try again could not send that join again (the name now clashes, and
+ *  the name view's plate asks), or when the refreshed view is no party to join (S-11 §11: changed or wrong wins). */
+export function fullGivesWay(
+	fullAt: { returning: boolean } | null,
+	clash: string | null,
+	view: JoinView
+): boolean {
+	return !!fullAt && ((!fullAt.returning && !!clash) || view === 'expired' || view === 'wrong');
+}
 
 /** The name already here tonight that the typed one matches, if any (G-01 §6, live against `preview.names`). */
 export function clashOf(typed: string, names: readonly string[]): string | null {
