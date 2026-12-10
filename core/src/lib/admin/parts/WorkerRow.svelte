@@ -46,7 +46,11 @@
 	<a class="link" href={href} data-worker={worker.id}>
 		<DeviceBadge kind={worker.device.kind} />
 		<span class="body">
-			<span class="who"><b class="name">{worker.name}</b> <small class="id">{worker.id}</small></span>
+			<!-- The id only when it says something the name doesn't (#5202). -->
+			<span class="who"
+				><b class="name">{worker.name}</b>{#if worker.id !== worker.name}
+					<small class="id">{worker.id}</small>{/if}</span
+			>
 			<span class="state"><StatusChip {...status} /></span>
 			<!-- w.now's words, the song's title in italics as the prototype's `<i>`. -->
 			{#if doing && worker.now && !compact}<span class="now"

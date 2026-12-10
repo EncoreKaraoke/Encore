@@ -66,7 +66,7 @@ function boot() {
 		workerHub: { dispatch: () => void dispatched++, held: () => true },
 		singers: { bySessionToken: (t?: string) => (t === 'guest' ? { id: 'g1' } : undefined) },
 		rescanLibrary: async () => {},
-		localLibrary: { addedSinceLastLook: () => 2 },
+		localLibrary: { addedSinceLastLook: () => 2, skipped: () => ['Broken Band - Not A Song.mp3'] },
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
@@ -172,9 +172,12 @@ describe('a single remake and Look for new files (D-46)', () => {
 		expect((app as unknown as { jobs: JobRepository }).jobs.byId(auto.jobId)?.jobType).toBe('align-remake');
 	});
 
-	it('rescan answers how many files are new since the last look', async () => {
+	it('rescan answers how many files are new since the last look, and names the ones it could not read', async () => {
 		const { admin } = boot();
-		expect(await data(await call(rescan, 'POST', '/api/admin/library/rescan', admin, {}, {}))).toEqual({ found: 2 });
+		expect(await data(await call(rescan, 'POST', '/api/admin/library/rescan', admin, {}, {}))).toEqual({
+			found: 2,
+			skipped: ['Broken Band - Not A Song.mp3']
+		});
 	});
 });
 

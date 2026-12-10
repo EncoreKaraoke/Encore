@@ -9,6 +9,17 @@ import {
 } from '$lib/contract';
 import type { JobType, Worker } from '$lib/contract/state';
 
+const ARCH: Record<string, string> = { aarch64: 'arm64', arm64: 'arm64', x86_64: 'x86-64', amd64: 'x86-64' };
+
+/** A-08's sub from the worker's platform string, as OS and arch: "Linux-5.10…-aarch64-with-glibc2.41 aarch64" reads
+ *  "Linux · arm64" (#5202). A short string (no `-` release part) or one it can't split reads as itself. */
+export function machineLine(platform: string): string {
+	if (!platform.includes('-')) return platform;
+	const os = platform.split('-')[0] ?? '';
+	const arch = platform.trim().split(/\s+/).at(-1)?.toLowerCase() ?? '';
+	return os && ARCH[arch] ? `${os} · ${ARCH[arch]}` : platform;
+}
+
 /** True when `id` is online and does `job`, and no other worker takes it: turning it off blocks new songs. A worker
  *  with a problem (its model missing) is online but takes nothing, as the prototype's `takes()` reads it. */
 export function lastOnlineFor(workers: readonly Worker[], id: string, job: JobType): boolean {

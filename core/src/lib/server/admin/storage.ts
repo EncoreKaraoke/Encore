@@ -105,15 +105,15 @@ export async function storageOf(app: EncoreApp): Promise<StorageInfo> {
 		stopGb: 0,
 		low: app.checks.list().some((c) => c.id === 'space' && c.state !== 'ready'),
 		parts: [
-			{ id: 'audio', gb: gb(total(audioFiles)), keep: true },
+			{ id: 'audio', bytes: total(audioFiles), keep: true },
 			{
 				id: 'derived',
-				gb: gb(total(derivedFiles)),
+				bytes: total(derivedFiles),
 				clearableGb: gb(plan.preview.bytes - total(plan.thumbs)),
 				keep: false
 			},
-			{ id: 'meta', gb: gb(total(metaFiles)), keep: true },
-			{ id: 'thumbs', gb: gb(thumbsAll), clearableGb: gb(thumbsAll), keep: false }
+			{ id: 'meta', bytes: total(metaFiles), keep: true },
+			{ id: 'thumbs', bytes: thumbsAll, clearableGb: gb(thumbsAll), keep: false }
 		],
 		clearPreview: plan.preview
 	};

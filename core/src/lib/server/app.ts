@@ -26,6 +26,7 @@ import { innerTubeMusicSearch } from './media/ytmusic';
 import { SpotifyResolver } from './media/spotify-resolver';
 import { spotifySearch } from './media/spotify';
 import { ytDlpSearch } from './media/ytdlp';
+import { materialiseLocal } from './media/online-search';
 import { MediaRepository, hydrateMediaCatalog } from './media/repository';
 import { migrateStorageLayout } from './media/migrate-layout';
 import { staleStemsOnDisk } from './media/retention';
@@ -406,7 +407,9 @@ export function getApp(): EncoreApp {
 		const files = readdirSync(dir);
 		const { tracks, skipped } = await scanLibrary(files, probeLibraryFile);
 		probeLibraryFile.keepOnly(files.map((f) => `library/${f}`));
-		localLibrary.index(tracks);
+		localLibrary.index(tracks, skipped);
+		// Not before boot has restored the catalog: its rows are what dedupes a file already made.
+		if (!restoringMedia) materialiseLocal(localLibrary.tracks(), mediaById, (m) => mediaRepo.upsert(m));
 		if (tracks.length > 0) console.log(`[core] library: indexed ${tracks.length} track(s) from ${dir}`);
 		if (skipped.length > 0) {
 			// Named, because "my song is not in search" is otherwise indistinguishable from a broken scan.
@@ -419,7 +422,11 @@ export function getApp(): EncoreApp {
 	// The passes read the app only through these lambdas, and only once they run, after the literal below is built.
 	let restoringMedia = true;
 	const bootTasks: BootTask[] = bootPasses({
-		restored: () => void (restoringMedia = false),
+		restored: () => {
+			restoringMedia = false;
+			// A scan that ran before the restore finished left its files for now (#5200).
+			materialiseLocal(localLibrary.tracks(), mediaById, (m) => mediaRepo.upsert(m));
+		},
 		mediaById,
 		mediaRepo,
 		jobs,

@@ -23,6 +23,19 @@ test('A-14 §6: any answer, opaque included, is reachable; a network error or th
 	expect(await browserReaches('http://10.0.0.9:3000', hangs, 10)).toBe(false);
 });
 
+test('#5197: with no join address the browser check fails without a request; it asks HEAD /health', async () => {
+	const urls: string[] = [];
+	const answers = (async (url: string, init: RequestInit) => {
+		urls.push(`${init.method} ${url}`);
+		return new Response(null);
+	}) as unknown as typeof fetch;
+	// On main '' fetched the relative `/`, the admin's own page, so A-14 said Ready with no address.
+	expect(await browserReaches('', answers)).toBe(false);
+	expect(urls).toEqual([]);
+	expect(await browserReaches('http://192.168.1.20:3000', answers)).toBe(true);
+	expect(urls).toEqual(['HEAD http://192.168.1.20:3000/health']);
+});
+
 test("the QR carries the TV's join link", () => {
 	expect(joinLink('https://encore.example.local', 'PINE42')).toBe('https://encore.example.local/join/PINE42');
 });

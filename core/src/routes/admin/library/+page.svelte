@@ -131,10 +131,12 @@
 	let looking = $state(false);
 	async function rescan(): Promise<void> {
 		looking = true;
-		const res = await call<{ found: number }>('/api/admin/library/rescan', { method: 'POST' });
+		const res = await call<{ found: number; skipped: string[] }>('/api/admin/library/rescan', { method: 'POST' });
 		looking = false;
 		if (!res.ok) return void toast.fail(c.failed, { durationMs: 4000 });
 		toast.info(res.data.found ? c.rescanFound(res.data.found) : c.rescanNone, { durationMs: 4000 });
+		// A file the scan couldn't read is named, not left to the core log (#5200).
+		if (res.data.skipped.length) toast.fail(c.rescanSkipped(res.data.skipped), { durationMs: 8000 });
 		if (res.data.found) void load();
 	}
 
@@ -199,6 +201,7 @@
 						<small>{c.meta(r.song.artist, mmss(r.song.durationSec), r.sizeMb)}</small>
 						<span class="chips">
 							{#if r.state !== 'ready'}<Tag {...tagOf(r.state)} />{/if}
+							{#if r.noLyrics}<Tag variant="warn" label={c.noLyrics} />{/if}
 							{#if r.kept}<Tag variant="info" label={c.kept} />{/if}
 							{#if r.openReports}<Tag variant="warn" label={c.reports(r.openReports)} />{/if}
 						</span>

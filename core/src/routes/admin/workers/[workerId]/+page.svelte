@@ -24,6 +24,7 @@
 		ASR_STEPS,
 		clockOf,
 		lastOnlineFor,
+		machineLine,
 		saveStep,
 		slowOnCpu,
 		STEM_STEPS,
@@ -168,7 +169,7 @@
 		return { kind: 'ok', text: ws.idle };
 	});
 	// §3 sub = the machine string; cores, memory and the GPU are the Device row's and Machine's.
-	const machine = $derived(worker?.machine.host ?? '');
+	const machine = $derived(worker ? machineLine(worker.machine.host) : '');
 	const changed = $derived(settings ? overrideCount(settings.overrides) : 0);
 	const off = $derived(s.offReason);
 
@@ -295,7 +296,8 @@
 			: [{ id: current, label: t.admin.log.aligners[current] ?? current, downloaded: true, rank: 0 }]
 		).map((m) => ({
 			value: m.id,
-			label: m.label,
+			// The worker labels an aligner by its id; the copy's name is the one A-24 shows too (#5202).
+			label: t.admin.log.aligners[m.id] ?? m.label,
 			hint: m.downloaded ? undefined : j.notOnWorker,
 			disabled: !m.downloaded
 		}));
@@ -348,7 +350,8 @@
 	const stepTo = (kind: 'stems' | 'asr', model: string, label: string, save: () => Promise<unknown>) =>
 		saveStep(catalogue, kind, model, save, () => toast.fail(w.toast.notHere(label), { durationMs: 4000 }));
 	const asrLabel = (id: string) => catalogue?.asr.find((m) => m.id === id)?.label ?? id;
-	const alignerLabel = (id: string) => catalogue?.aligners.find((m) => m.id === id)?.label ?? id;
+	const alignerLabel = (id: string) =>
+		t.admin.log.aligners[id] ?? catalogue?.aligners.find((m) => m.id === id)?.label ?? id;
 
 	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
 	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
@@ -556,7 +559,9 @@
 												: j.device.cpu(worker.machine.cpus ?? 1)
 									}}
 								>
-									{#snippet helperLine()}{j.device.help} <code class="env">ENCORE_DEVICE</code>{/snippet}
+									<!-- Only a device set by hand names the variable; else the worker picked it (#5202). -->
+									{#snippet helperLine()}{#if worker.profile?.handSet?.includes('device')}{j.device.help}
+											<code class="env">ENCORE_DEVICE</code>{:else}{j.device.picked}{/if}{/snippet}
 								</SettingsRow>
 							{:else if eff && job === 'align'}
 								<SettingsRow

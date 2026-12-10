@@ -9,7 +9,8 @@
 <svelte:head><title>{t.admin.shell.docTitle(m.title)}</title></svelte:head>
 
 <div class="page" data-region="admin-more">
-	<h1 tabindex="-1">{m.title}</h1>
+	<!-- The h1 takes focus on arrival, as AdminPage's does (#5202). -->
+	<h1 tabindex="-1" {@attach (el) => el.focus({ preventScroll: true })}>{m.title}</h1>
 	<MoreHub />
 </div>
 
@@ -19,6 +20,9 @@
 		gap: var(--enc-space-xl);
 		max-width: calc(var(--enc-size-phone) * 2.3);
 		min-width: 0;
+	}
+	h1:focus {
+		outline: none;
 	}
 	h1 {
 		margin: 0;

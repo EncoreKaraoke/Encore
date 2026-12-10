@@ -14,7 +14,6 @@
 	const w = t.admin.workers;
 	const list = $derived(sortWorkers(s.workerList));
 	const sub = $derived(list.length ? workersSummary(list, s.queue) : undefined);
-	const blocked = $derived(s.blocked.map((j) => t.admin.queue.jobs[j]).join(w.blocked.or));
 	const url = $derived(workerCoreUrl(s.box?.joinUrl ?? ''));
 	const tail = $derived(s.box?.workerTokenTail ?? null);
 	const note = $derived(tail ? w.empty.note(url, tail) : w.empty.noteNoToken(url));
@@ -27,7 +26,7 @@
 			<div class="banner" role="status">
 				<Alert aria-hidden="true" />
 				<div>
-					<b>{w.blocked.title(blocked)}</b>
+					<b>{t.admin.queue.noneCan(s.blocked)}</b>
 				</div>
 			</div>
 		{/if}

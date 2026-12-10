@@ -14,7 +14,7 @@
 	import type { StorageInfo } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
-	import { gbOf, meterPct, sizeText, subText } from '$lib/admin/storage';
+	import { bytesText, gbOf, meterPct, subText } from '$lib/admin/storage';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
@@ -123,7 +123,7 @@
 							><b>{p.label}</b>{#if 'note' in p}<small>{p.note}</small>{/if}</span
 						>
 						<span class="end">
-							<b>{sizeText(part.gb)}</b>
+							<b>{bytesText(part.bytes)}</b>
 							{#if part.keep}<Tag variant="info" label={st.tag.backup} />{/if}
 						</span>
 					</li>

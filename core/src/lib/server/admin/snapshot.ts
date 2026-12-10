@@ -57,6 +57,11 @@ export function blockedTypes(app: EncoreApp): JobType[] {
 	);
 }
 
+function startOf(app: EncoreApp, job: Job): number {
+	const open = app.attempts.openFor(job.id);
+	return open?.startedAt ?? open?.assignedAt ?? job.updatedAt;
+}
+
 function briefOf(app: EncoreApp, job: Job): JobBrief {
 	const singer = job.singerId ? app.singers.byId(job.singerId) : null;
 	return {
@@ -69,7 +74,8 @@ function briefOf(app: EncoreApp, job: Job): JobBrief {
 		workerId: job.workerId,
 		stage: job.stage,
 		pct: job.status === 'queued' ? null : job.progressPct,
-		since: iso(job.status === 'queued' ? job.createdAt : job.updatedAt),
+		// A running job's start, not `updatedAt`, which each progress report moves: it read "started 0 s ago" (#5202).
+		since: iso(job.status === 'queued' ? job.createdAt : startOf(app, job)),
 		for: singer ? { singerId: singer.id } : null,
 		...(singer ? { forName: singer.displayName } : {})
 	};
@@ -296,7 +302,9 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 			joinUrl: join ?? '',
 			https,
 			adminName: adminName ?? "the box's admin",
-			workerTokenTail: workerTokenTail()
+			workerTokenTail: workerTokenTail(),
+			// shortcut: reads every Ready row per snapshot; an `exists` query if a big library makes it slow.
+			songsMade: app.media.listReady().length > 0
 		},
 		workers,
 		blocked,

@@ -188,7 +188,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 			joinUrl: https ? 'https://encore.example.local' : 'http://192.168.1.20:3000',
 			https,
 			adminName: 'Ruth',
-			workerTokenTail: '7f3a'
+			workerTokenTail: '7f3a',
+			songsMade: !first
 		},
 		workers: ws,
 		blocked: first ? ['fetch', 'stems', 'align'] : [],
@@ -259,10 +260,10 @@ export function storageFixture(box: AdminSnapshot['storage']): StorageInfo {
 		...box,
 		freeGb: box.freeGb ?? 0,
 		parts: [
-			{ id: 'audio', gb: 52.2, keep: true },
-			{ id: 'derived', gb: 74.5, clearableGb: 4.1, keep: false },
-			{ id: 'meta', gb: 0.32, keep: true },
-			{ id: 'thumbs', gb: 0.18, clearableGb: 0.18, keep: false }
+			{ id: 'audio', bytes: 52_200_000_000, keep: true },
+			{ id: 'derived', bytes: 74_500_000_000, clearableGb: 4.1, keep: false },
+			{ id: 'meta', bytes: 320_000_000, keep: true },
+			{ id: 'thumbs', bytes: 180_000_000, clearableGb: 0.18, keep: false }
 		],
 		clearPreview: { gb: 4.3, songs: 12, bytes: 4_300_000_000 }
 	};

@@ -11,6 +11,7 @@
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { showCode } from '$lib/components/enc/qr/qr';
 
 	const r = t.admin.rooms;
 	// The href is expiredSignInHref's, built from this same-origin page.
@@ -40,7 +41,8 @@
 <AdminPage title={r.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if s.ready}
 		{#if room}
-			<SettingsGroup title={room.code}>
+			<!-- Spaced as the TV, A-14 and A-16 show it (#5202). -->
+			<SettingsGroup title={showCode(room.code)}>
 				<SettingsRow label={r.people} control={{ kind: 'info', value: String(room.here) }} />
 				<SettingsRow
 					label={r.host}
@@ -55,7 +57,7 @@
 							kind: 'destructive',
 							confirm: {
 								title: r.confirmTitle(hostName),
-								body: r.confirmBody(room.code),
+								body: r.confirmBody(showCode(room.code)),
 								confirmLabel: r.release,
 								onconfirm: release
 							}

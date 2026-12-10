@@ -60,6 +60,8 @@ export interface NeedsInput {
 	firstRun?: boolean;
 }
 
+const offline = (i: NeedsYouItem) => i.kind === 'worker-offline' || i.kind === 'worker-offline-many';
+
 /** Each Needs you row, in §5's order. A seen ask leaves (D-14); a blocked item is one row per job type. */
 export function needsRows(b: NeedsInput): NeedsRow[] {
 	const n = t.admin.home.needs;
@@ -67,7 +69,8 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 	// A worker's row sits where the worker does in the list; one not in it (or "several offline") comes first.
 	const at = (i: NeedsYouItem) => b.workers.findIndex((w) => w.name === i.params.name);
 	const items = [...b.needsYou]
-		.filter((i) => !i.seen && !(b.firstRun && i.kind === 'no-worker'))
+		// An offline worker's own row already says no worker is up (#5202).
+		.filter((i) => !i.seen && !(i.kind === 'no-worker' && (b.firstRun || b.needsYou.some(offline))))
 		.sort((x, y) => ORDER[x.kind] - ORDER[y.kind] || (ORDER[x.kind] === 1 ? at(x) - at(y) : 0));
 	const rows = items.flatMap((i): NeedsRow[] => {
 		const p = i.params;
@@ -258,5 +261,11 @@ export const hiddenTag = (h: AdminSnapshot['hidden'][number]) =>
 export function firstRun(workers: readonly Worker[]) {
 	const connected = workers.some((w) => w.status !== 'offline');
 	const tested = workers.some((w) => w.lastTest?.ok);
-	return { connected, tested, done: [connected, tested].filter(Boolean).length };
+	// Step 3 tests the first worker that is up.
+	const testable = workers.find((w) => w.status !== 'offline')?.id ?? null;
+	return { connected, tested, testable, done: [connected, tested].filter(Boolean).length };
 }
+
+/** First run stays until a worker is up and has passed a test, on a box that has made no song yet (#5196). */
+export const showsFirstRun = (workers: readonly Worker[], songsMade: boolean): boolean =>
+	!songsMade && firstRun(workers).done < 2;

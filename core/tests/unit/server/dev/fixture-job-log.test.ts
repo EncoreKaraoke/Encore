@@ -134,11 +134,27 @@ describe('the answer', () => {
 	test("A-23-AT-05's states: Old mini's week is too few songs to trust; a worker with no rows matches nothing", async () => {
 		const admin = boot();
 		const at = async (q: string) => data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics?${q}`), admin, NOW));
-		// A song counts by its whole run (#4782), so Stage GPU's day, its songs' other steps on the laptop, is 11 made.
-		expect(await at('days=1&worker=stage-gpu')).toMatchObject({ n: 25, tooFew: false, overview: { made: 11 } });
+		// A song counts by its whole run (#4782), so Stage GPU's day, its songs' other steps on the laptop, is 10 songs
+		// made of 11: once each however many runs it took (#5201).
+		expect(await at('days=1&worker=stage-gpu')).toMatchObject({
+			n: 25,
+			tooFew: false,
+			overview: { made: 10, songs: 11 }
+		});
 		expect(await at('days=7&worker=old-mini')).toMatchObject({ n: 4, tooFew: true });
 		expect(await at('days=7&worker=stage-gpu')).toMatchObject({ n: 76, tooFew: false });
 		expect((await at('days=7&worker=gone')).n).toBe(0);
+	});
+
+	test("A-23's card counts songs in all three: Made today, This week and In this range agree, as does the spark", async () => {
+		const admin = boot();
+		const at = async (q: string) => data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics?${q}`), admin, NOW));
+		const day = await at('days=1');
+		const week = await at('days=7');
+		expect(day.overview.madeToday).toBe(day.overview.made);
+		expect(week.overview.madeWeek).toBe(week.overview.made);
+		// The song two runs made, both today, is one on its day as in the range.
+		expect(day.daily.reduce((n, d) => n + d.made, 0)).toBe(day.overview.made);
 	});
 
 	test("A-24: Bohemian's log ends on the out-of-memory try, then two hung ones; Kai's at late names Kai", async () => {

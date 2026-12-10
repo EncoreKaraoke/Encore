@@ -2,7 +2,7 @@
 // moments and states the page and its parity pairs use.
 import { expect, test } from 'bun:test';
 import { ADMIN_STATES, adminFixture, type AdminState } from '$lib/admin/fixtures';
-import { firstRun, glance, hiddenFor, hiddenTag, needsRows } from '$lib/admin/home';
+import { firstRun, glance, hiddenFor, hiddenTag, needsRows, showsFirstRun } from '$lib/admin/home';
 import { pulse } from '$lib/admin/pulse';
 import type { NeedsYouItem } from '$lib/contract/state';
 import { t } from '$lib/copy/en-admin';
@@ -174,12 +174,34 @@ test('At a glance: Workers, Being made and Failed today chips', () => {
 });
 
 test('A-06-AT-07: First run: nothing done until a worker connects; a passed test is step 3', () => {
-	expect(firstRun([])).toEqual({ connected: false, tested: false, done: 0 });
+	expect(firstRun([])).toEqual({ connected: false, tested: false, testable: null, done: 0 });
 	expect(h.first.tag(firstRun([]).done)).toBe(`0 of 3 done${SEP}1 optional`);
 	const ws = box().workers.map((w) =>
 		w.id === 'stage-gpu' ? { ...w, lastTest: { at: '', ok: true, testId: 't' } } : w
 	);
-	expect(firstRun(ws)).toEqual({ connected: true, tested: true, done: 2 });
+	expect(firstRun(ws)).toMatchObject({ connected: true, tested: true, done: 2 });
+});
+
+test('#5196: First run stays once a worker connects, until a test passes, on a box with no song made', () => {
+	const up = box().workers.filter((w) => w.status !== 'offline');
+	expect(showsFirstRun([], false)).toBe(true);
+	// The worker's hello used to drop the card: step 1 never read Done and step 3 was never offered.
+	expect(showsFirstRun(up, false)).toBe(true);
+	expect(firstRun(up)).toMatchObject({ connected: true, tested: false, testable: up[0]!.id, done: 1 });
+	const tested = up.map((w) => ({ ...w, lastTest: { at: '', ok: true, testId: 't' } }));
+	expect(showsFirstRun(tested, false)).toBe(false);
+	// A box that has made songs is past its first run, tested or not.
+	expect(showsFirstRun([], true)).toBe(false);
+	expect(box(['first']).box.songsMade).toBe(false);
+	expect(h.first.s4.line(null)).toBe('No join address yet');
+});
+
+test('#5202: an offline worker is the one row that says no worker is up', () => {
+	const b = box();
+	const noWorker: NeedsYouItem = { id: 'nw', level: 'no', kind: 'no-worker', checkId: 'make', params: {}, at: '' };
+	const titles = needsRows({ ...b, needsYou: [noWorker, ...b.needsYou], now: NOW }).map((r) => r.title);
+	expect(titles).toContain('Old mini is offline');
+	expect(titles).not.toContain('No worker connected');
 });
 
 test('the pill counts to check what Needs you draws as Check or Not ready, in every fixture state', () => {

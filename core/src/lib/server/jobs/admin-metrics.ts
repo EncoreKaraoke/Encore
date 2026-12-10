@@ -23,6 +23,7 @@ import {
 	classifyError,
 	failures,
 	isAnecdote,
+	lastAttempts,
 	mean,
 	percentile,
 	pickReachedReady,
@@ -55,6 +56,8 @@ const modelLabel = (id: string) => SEPARATOR_ENGINES.flatMap((e) => e.models).fi
 interface SongPick {
 	mediaId: string;
 	reached: boolean;
+	/** Not ready, and a job's last try ended in a failure: a run still going ended nothing yet. */
+	failed: boolean;
 	finishedAt: number;
 	/** Pick to ready, or null when it did not reach ready or began before the window (its span would be short). */
 	readyMs: number | null;
@@ -81,16 +84,29 @@ function picks(attempts: JobAttempt[], fromMs: number | null): SongPick[] {
 		return {
 			mediaId: list[0]!.mediaId,
 			reached,
+			failed: !reached && lastAttempts(list).some((a) => a.outcome === 'failed' || a.outcome === 'abandoned'),
 			finishedAt,
 			readyMs: reached && whole && finishedAt > start ? finishedAt - start : null
 		};
 	});
 }
 
+/** A-23's songs, not runs (#5201): a song is made once if any run made it, failed if none did and one failed. A run
+ *  still going, or a lyrics-only re-make of a Ready song, ended nothing, so it is neither. */
+function songsOf(all: SongPick[]): { made: number; ended: number } {
+	const made = madeSet(all);
+	const failed = new Set(all.filter((p) => p.failed && !made.has(p.mediaId)).map((p) => p.mediaId));
+	return { made: made.size, ended: made.size + failed.size };
+}
+
+/** The distinct songs among the picks that reached ready: two runs that made one song count it once (#5201). */
+const madeSet = (all: SongPick[]) => new Set(all.filter((p) => p.reached).map((p) => p.mediaId));
+const songsMade = (all: SongPick[]): number => madeSet(all).size;
+
 /** Songs whose process has a row in `rows` (so it last finished in their span) and reached ready over its whole run in
- *  `history`. */
+ *  `history`, each counted once as A-23's "In this range" counts them. */
 export const madeIn = (rows: JobAttempt[], history: JobAttempt[]): number =>
-	picks(runsOf(rows, history), null).filter((p) => p.reached).length;
+	songsMade(picks(runsOf(rows, history), null));
 
 function modelStats(list: JobAttempt[], keyOf: (a: JobAttempt) => string | null, ctx: MetricsContext): ModelStat[] {
 	const groups = new Map<string, JobAttempt[]>();
@@ -143,7 +159,8 @@ export function adminMetrics(
 	const all = picks(runs, range.fromMs);
 	const done = all.filter((p) => p.reached);
 	const times = done.flatMap((p) => (p.readyMs === null ? [] : [p.readyMs]));
-	const okPct = all.length ? Math.round((done.length / all.length) * 100) : 0;
+	const ended = songsOf(all);
+	const okPct = ended.ended ? Math.round((ended.made / ended.ended) * 100) : 0;
 
 	const finishOf = new Map<string, number>();
 	for (const a of runs)
@@ -201,7 +218,7 @@ export function adminMetrics(
 		const spans = that.flatMap((p) => (p.readyMs === null ? [] : [p.readyMs]));
 		return {
 			date,
-			made: that.length,
+			made: songsMade(that),
 			failed: failedRows.filter((a) => ctx.dayOf(a.finishedAt!) === date).length,
 			p50ReadySec: sec(percentile(spans, 50))
 		};
@@ -218,9 +235,9 @@ export function adminMetrics(
 			p50ReadySec: sec(percentile(times, 50)) ?? 0,
 			p90ReadySec: sec(percentile(times, 90)) ?? 0,
 			okPct,
-			failedPct: all.length ? 100 - okPct : 0,
-			made: done.length,
-			songs: all.length,
+			failedPct: ended.ended ? 100 - okPct : 0,
+			made: ended.made,
+			songs: ended.ended,
 			failedAttempts: failedRows.length
 		},
 		timeSplit: {

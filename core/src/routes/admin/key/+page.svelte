@@ -23,7 +23,8 @@
 		{:else}
 			<a class="back" href={resolve('/admin/sign-in')}><Back aria-hidden="true" />{k.backSignedOut}</a>
 		{/if}
-		<h1 tabindex="-1">{k.title}</h1>
+		<!-- The h1 takes focus on arrival, as AdminPage's does (#5202). -->
+		<h1 tabindex="-1" {@attach (el) => el.focus({ preventScroll: true })}>{k.title}</h1>
 		<p class="intro">{k.sub}</p>
 	</header>
 
@@ -83,6 +84,9 @@
 	.back :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	h1:focus {
+		outline: none;
 	}
 	h1 {
 		margin: 0;

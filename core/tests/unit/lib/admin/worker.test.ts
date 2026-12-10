@@ -2,9 +2,16 @@
 import { expect, test } from 'bun:test';
 import type { Worker } from '$lib/contract/state';
 import { adminFixture } from '$lib/admin/fixtures';
-import { lastOnlineFor, saveStep } from '$lib/admin/worker';
+import { lastOnlineFor, machineLine, saveStep } from '$lib/admin/worker';
 
 const NOW = Date.parse('2026-12-02T22:05:00.000Z');
+
+test("#5202: A-08's machine line is OS and arch, not Python's platform string", () => {
+	expect(machineLine('Linux-5.10.274-292.1158.x.aarch64-aarch64-with-glibc2.41 aarch64')).toBe('Linux · arm64');
+	expect(machineLine('macOS-15.1-arm64-arm-64bit arm64')).toBe('macOS · arm64');
+	expect(machineLine('Linux x86_64')).toBe('Linux x86_64');
+	expect(machineLine('Plan9-4-sparc odd')).toBe('Plan9-4-sparc odd');
+});
 
 test('A-08-AT-04: with Stage GPU online, Kitchen laptop is not the last for stems', () => {
 	const { workers } = adminFixture([], NOW);

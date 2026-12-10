@@ -41,10 +41,17 @@ const song = (id: string, over: Partial<Media> = {}): Media => ({
 	stemStatus: 'ready',
 	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
 	lyricsStatus: 'ready',
+	lyricsRef: `derived/lyrics/${id}.json`,
 	...over
 });
 const unmade = (id: string, over: Partial<Media> = {}) =>
-	song(id, { stemStatus: undefined, instrumentalRef: undefined, lyricsStatus: undefined, ...over });
+	song(id, {
+		stemStatus: undefined,
+		instrumentalRef: undefined,
+		lyricsStatus: undefined,
+		lyricsRef: undefined,
+		...over
+	});
 const job = (mediaId: string, status: Job['status']) => ({ id: `j-${mediaId}`, mediaId, status }) as Job;
 
 function deps(media: Media[], over: Partial<AdminLibraryDeps> = {}): AdminLibraryDeps {
@@ -69,6 +76,16 @@ const page = (d: AdminLibraryDeps, q: Partial<{ q: string; show: 'all' | 'proble
 	libraryPage(d, { q: '', show: 'all', offset: 0, ...q });
 
 describe('GET /api/admin/library (A-11)', () => {
+	it('#5202: a ready song with no lyrics stays Ready, is tagged No lyrics, and is listed under Needs a fix', async () => {
+		const d = deps([song('a-sung'), song('b-wordless', { lyricsRef: undefined })]);
+		const all = await page(d);
+		expect(all.items.map((r) => [r.song.id, r.state, r.noLyrics])).toEqual([
+			['a-sung', 'ready', false],
+			['b-wordless', 'ready', true]
+		]);
+		expect((await page(d, { show: 'problem' })).items.map((r) => r.song.id)).toEqual(['b-wordless']);
+	});
+
 	it("lists every song on the box with A-11's state, and leaves out search hits nobody asked for", async () => {
 		const media = [
 			song('a-ready'),

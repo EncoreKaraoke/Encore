@@ -154,8 +154,12 @@ export class LocalLibrary implements MediaResolver {
 	/** The files held at the last "Look for new files", or at the first scan before any (#1657). */
 	#lastLook: Set<string> | null = null;
 
+	/** The last scan's files it could not read, for A-11's toast (#5200). */
+	#skipped: string[] = [];
+
 	/** Replace the index with a fresh set (called after a disk scan). */
-	index(tracks: LocalTrack[]): void {
+	index(tracks: LocalTrack[], skipped: string[] = []): void {
+		this.#skipped = skipped;
 		this.#lastLook ??= new Set(tracks.map((t) => t.sourceRef));
 		this.#fts.exec('DELETE FROM tracks;');
 		const ins = this.#fts.prepare('INSERT INTO tracks (source_ref, title, artist, duration_sec) VALUES (?, ?, ?, ?)');
@@ -163,6 +167,17 @@ export class LocalLibrary implements MediaResolver {
 			for (const t of rows) ins.run(t.sourceRef, t.title, t.artist ?? '', t.durationSec);
 		});
 		tx(tracks);
+	}
+
+	skipped(): string[] {
+		return this.#skipped;
+	}
+
+	/** Every indexed file, as a search hit. */
+	tracks(): SearchResult[] {
+		return (this.#fts.query('SELECT source_ref, title, artist, duration_sec FROM tracks').all() as TrackRow[]).map(
+			hitOf
+		);
 	}
 
 	/** How many files the index holds. */
@@ -187,13 +202,16 @@ export class LocalLibrary implements MediaResolver {
 				`SELECT source_ref, title, artist, duration_sec FROM tracks
 				 WHERE tracks MATCH ? ORDER BY bm25(tracks) LIMIT ?`
 			)
-			.all(match, limit) as Array<{ source_ref: string; title: string; artist: string; duration_sec: number }>;
-		return rows.map((r) => ({
-			source: 'local' as const,
-			sourceRef: r.source_ref,
-			title: r.title,
-			artist: r.artist || undefined,
-			durationSec: r.duration_sec
-		}));
+			.all(match, limit) as TrackRow[];
+		return rows.map(hitOf);
 	}
 }
+
+type TrackRow = { source_ref: string; title: string; artist: string; duration_sec: number };
+const hitOf = (r: TrackRow): SearchResult => ({
+	source: 'local',
+	sourceRef: r.source_ref,
+	title: r.title,
+	artist: r.artist || undefined,
+	durationSec: r.duration_sec
+});

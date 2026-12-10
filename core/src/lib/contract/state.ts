@@ -627,6 +627,8 @@ export interface AdminSnapshot {
 		adminName: string;
 		/** A-07: the worker token's last 4 characters, never the token; null with none set up. */
 		workerTokenTail: string | null;
+		/** A-06: any song is Ready, so the box is past its First run (#5196). */
+		songsMade: boolean;
 	};
 	workers: Worker[];
 	blocked: JobType[];
