@@ -451,6 +451,8 @@ export class OpQueue {
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly; a
 			// live tap that waited behind the queue still hears why.
 			if (!live && (code === 'not_found' || code === 'room_ended' || code === 'not_joined')) return;
+			// The socket answers a removal of a turn it no longer has `stale` (`unknownEntry`), not `not_found`.
+			if (!live && code === 'stale' && p.op?.op === 'line.remove') return;
 		}
 		// #4743: past the singer's cap, the cap's own line, whatever the op's own words would be.
 		const own = overLimit(detail) ? en.errors.overLimit : code === 'network' ? undefined : p.refusalCopy?.(code);

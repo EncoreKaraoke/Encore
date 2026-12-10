@@ -170,16 +170,21 @@ const LINE_NOTICE = {
 	'line.play-next': 'play-next'
 } as const satisfies Partial<Record<EntryMutatingOp, string>>;
 
-/** What a refused room control says on the old wire (its toast); the D-01 `reject` carries `locked` and the host. */
+/** What a refused room control says on the old wire (its toast); the D-01 `reject` carries `locked`, with no host. */
 export const LOCKED_REFUSAL = 'The host locked this.';
 /** A new turn past the room's songs per guest (D-43). */
 export const PICK_LIMIT_REFUSAL = en.errors.pick_limit;
 const NOT_JOINED: Refusal = refuse('not_joined', 'join the room first');
 const badRequest = (reason: string): Refusal => refuse('bad_request', reason);
 /** A turn `prepareAdd` won't book, for an add, a swap or a line Undo: `detail.reason` says why to the phone
- *  (`over-limit`, the singer's cap, #4743). */
+ *  (`over-limit`, the singer's cap, #4743). A metadata-only song (`not-processable`) is `cant_make`, as HTTP's
+ *  `/api/process` says it (#5051). */
 export const turnRefusal = (r: { error: string; reason?: string }): Refusal =>
-	refuse('bad_request', r.error, r.reason ? { reason: r.reason } : undefined);
+	refuse(
+		r.reason === 'not-processable' ? 'cant_make' : 'bad_request',
+		r.error,
+		r.reason ? { reason: r.reason } : undefined
+	);
 
 /** Null when the add of `entry` may have one more waiting turn under the room's `songsPerGuest` (D-43), else the
  *  refusal. Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than

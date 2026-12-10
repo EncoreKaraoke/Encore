@@ -243,7 +243,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   turn back on stage in its intro, and the one let through back at the front, while that turn is still in its intro;
   after that, or from anyone but its sender, `undo_expired`. `play.resume` of a song already playing is `stale` for a
   caller who may send it (the second of two Starts), and before the party has started it is `starting`
-  (`partyStarted`; nothing sets it until D-39). While the night is ending (`stageHeld`, D-23) the countdown starts
+  (`partyStarted`, D-39: `detail.reason: 'not-started'`). While the night is ending (`stageHeld`, D-23) the countdown starts
   nothing; it looks again each second, so an Undo of End the night still lets the song start. The wait's end is kept
   in `playback_state` (`intro_until`, and `held_until_ms` for a failure's hold), so after a restart inside either wait
   `resumeWait` arms it again for what is left, at boot (`bind`), on a TV's hello and on every `reconcileOnReady`, and
@@ -251,7 +251,8 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **Remembered per song (D-37).** A D-01 `line.add` with no `keyShift`/`guideLevel` gets the ones from this person's
   newest finished performance of the song (`performances`, `performances_song_person_idx`); none leaves 0 and the room's
   guide default. A swap by the singer brings back their guide the same way.
-- **`now.canKey` (D-37).** The seated TV sends `tv:caps { canKey }` (false with no `AudioWorklet`); phones read it on
+- **`now.canKey` (D-37).** The TV sends `tv:caps { canKey }` once its stage's sound is built (false with no `AudioWorklet` or no pitch
+  shifter), again on each reconnect and seat move; only the seat's counts (#5048). Phones read it on
   `now.canKey`, true until the TV says. A `line.step-out` refused on stage carries `detail.reason: 'on-stage'`.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
@@ -662,8 +663,9 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   `line.let-others-first`, `line.swap`, `line.step-out`, `line.step-in`, `turn.prefs`, `turn.retry`, `turn.ready`,
   `turn.for-room`, `turn.surprise`, and the five `duet.*` ops) are
   translated in `realtime/line-cmd.ts` onto the hub's `runQueueCommand` and answered `ack` or `reject`
-  (`locked`, `not_yours`, `stale`, else `bad_request`; each refusal carries its code). Every other RoomOp still
-  answers `bad_request`.
+  (`not_joined`, `locked`, `not_yours`, `forbidden` (a step-out on stage), `stale`, `pick_limit`, `song_banned`,
+  `cant_make` (a metadata-only song, #5051), else `bad_request`; each refusal carries its code). Every RoomOp is
+  routed: `ws/room.ts` fails to compile on one that isn't (#5053).
 - **On deck is held (proposal 14).** While its On deck card shows — someone else sings and it plays next — the
   room's next playable entry keeps its turn. Which entry that is has ONE rule, `heldEntryId`
   (contract/queue/on-deck-hold.ts), read by the server, the phone's pinned row and both sides' add placement:
@@ -762,7 +764,7 @@ queue and playback state was actually lost.
 | `hello {epoch?, rev?, start?, viewer?}`, once | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. A phone also says whose room it holds (`viewer`, the singer id or `''`); when that isn't this socket's singer (a join, or another tab's session changed the cookie), it gets one `snapshot` whatever its rev (#3901). |
 | `hb {t0?}`, every 15 s                        | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.                                                                                                                                                                                                                               |
 | `resync`, on a gap                            | One `snapshot`.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `cmd`                                         | `react`, the line ops, `line.undo` and `play.*` run (`room_ended` for another night's `nightId`); any other `RoomOp` is `reject bad_request` until it lands with its D-item.                                                                                                                                                                                                                                     |
+| `cmd`                                         | `react`, the line ops, `line.undo` and `play.*` run (`room_ended` for another night's `nightId`); those are every `RoomOp`.                                                                                                                                                                                                                                     |
 
 - **A `cmd`'s bounds (#4664).** Its `opId` and `nightId`, and every id its op carries (`turnId`, `songId`, `to`, an
   Undo's turn ids), are at most 64 characters, else `bad_request`. A refused `opId` that is too long is never echoed
@@ -775,9 +777,9 @@ queue and playback state was actually lost.
 - **A worker frame's text (#4664).** A `job:failed` `error` is cut to 2000 characters and a `job:reject` `reason`
   to 500, not refused: a dropped `job:failed` would leave its job waiting out the lease. A `job:progress` `stage`
   over 64 is refused (`validateWorkerMessage`).
-- **`hello`'s `start` (D-37).** A phone sends it when it shows the turn moment's Start, a TV when it shows the intro
-  (T-03); a song waits in its intro for Start only when its singer's phone and the room's TV both say so
-  (`contract/socket.ts`).
+- **`hello`'s `start` (D-37).** Every phone and TV hello sends `start: true` (`party/client.ts`): this phone shows the
+  turn moment's Start and this TV the intro (T-03). A song waits in its intro for Start only when its singer's phone
+  and a TV screen both say so (`contract/socket.ts`; any TV socket counts, a copy too).
 - **The payload.** A snapshot's `room` is the D-01 `RoomSnapshot` and a delta's `d` is `Delta[]`.
   `realtime/room-snapshot.ts` builds a socket's room from today's state, filling the fields later D-items own with
   their "not built yet" value, each named with a `shortcut:` comment. `realtime/room-diff.ts` turns one room into the
@@ -863,8 +865,7 @@ queue and playback state was actually lost.
   the same row, so a socket gets at most 4 frames a second. `playback`, `turn.you-up`, `room.removed-you` and
   `room.ended` flush at once, with whatever was waiting. A frame covers every rev it gathered (`from..rev`).
 - **Epoch and rev.** `server.ts` mints one epoch per start (`DeltaRing`, `realtime/ring.ts`). Every room broadcast
-  (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`player:stale`,
-  `op:reject`, `tv:pong`, `tv:chime`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`)
+  (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`tv:pong`, `tv:chime`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`)
   bump nothing and are not in the ring.
 - **Line Undo (D-04, `realtime/line-undo.ts`).** The `ack` of a `line.move`, `line.remove` or `line.play-next` of a
   waiting turn carries an `UndoToken`. Its `id` is signed by the app's one signer (`signed-token.ts`, HMAC-SHA256,
@@ -918,9 +919,8 @@ queue and playback state was actually lost.
   A pause also records who sent it (`playback.pausedBy`, never persisted), and `now.pausedBy` carries it while the
   song stays paused, so the TV's Paused band (T-06) and the phone's "Paused by {a}" (G-24) name them. Playing again,
   a restart and every song change clear it; a pause no person sent names nobody.
-  - **Shortcuts:** the night log keeps the skip after an Undo; the `starting` refusal before the party starts
-    (D-13) waits for a party-started flag on the server; and the old phone's TV `background` command has no op and
-    is dropped.
+  - **Shortcuts:** the night log keeps the skip after an Undo; and the old phone's TV `background` command has no
+    op and is dropped. Before the party starts (D-39) every playback op is refused `starting` (`playback-cmd.ts`).
 
 - **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
@@ -950,12 +950,14 @@ control, API-07).
 
 - **The door.** `/ws?role=admin` checks the admin session at the upgrade (the `encore_admin` key session, or a kept
   phone whose login has the admin flag, D-03): none is `401` and no upgrade. The same-origin rule applies first.
-- **Frames.** `hello` is answered with `{ t: 'snapshot', epoch, rev, room: AdminSnapshot }`, or nothing when its
-  `epoch` and `rev` say it is up to date; `resync` always gets the snapshot; `hb` is not answered. The channel's
+  A browser sees that 401 only as a 1006 close, so the page asks `GET /api/admin/session` when a dial closes before
+  it opens; `signedIn: false` ends the channel `expired` and the page goes to sign-in, as a 4401 does (#5049).
+- **Frames.** `hello` is answered with `{ t: 'snapshot', epoch, rev, room: AdminSnapshot }`, or nothing when a
+  repeated hello on the same socket says it is up to date (a new socket always gets the snapshot); `resync` always gets the snapshot; `hb` is not answered. The channel's
   `epoch` is the boot's and its `rev` counts its own frames, not the room's.
 - **Deltas.** While an admin socket is open, each 250 ms window re-derives the snapshot and sends the parts that
   changed as one `{ t: 'delta', epoch, from, rev, d: AdminDelta[] }`: `admin.worker` / `admin.worker-remove` per
-  worker, `admin.queue`, `admin.needs-you` (always the whole list) and one `admin.patch` for the rest. Nothing changed,
+  worker, `admin.queue`, `admin.needs-you` (always the whole list), `admin.tv-extras` and one `admin.patch` for the rest. Nothing changed,
   nothing sent, so at most 4 frames a second. shortcut: the snapshot is derived state, so the channel re-reads it each
   window rather than hooking every mutation point; the window stops when the last admin socket closes.
 - **Session end.** Each window re-checks each socket's session: one that ended or was revoked (signing out included)
@@ -1129,7 +1131,7 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | The core restarts                                                                                       | `rooms.tv_seat` kept the holder, so it gets the seat back when it reconnects, and a copy that reconnects first is not promoted for 60 s (`TV_SEAT_SLOW_BOOT_MS`): a TV boots slower than a phone tab                                                                                                                                                                                                                                                                                                                                                                                     |
 | The holder is gone for 15 s (`TV_SEAT_GRACE_MS`), e.g. its cookie was cleared                           | The newest copy with a cookie stands in; with none, the seat goes free and the next screen stands in. Never while the holder's cookie connected within the last 60 s, so a TV that flaps while it boots keeps its seat                                                                                                                                                                                                                                                                                                                                                                   |
 | The room's TV comes back while a screen stands in for it                                                | Between songs, it takes the seat back at once, and the stand-in becomes a copy (told first, so two screens never play). Mid-song it waits: a screen becomes the TV mid-song only when tapped (owner ruling), so the stand-in keeps the sound and the TV hears `next: true` ("TV again after this song"). It takes the seat at the next song boundary (`boundary`, run on every broadcast that moves the current song), at a tap, or at once if the stand-in closes                                                                                                                       |
-| A copy sends `tv:claim` ("Make this the TV")                                                            | With `screens` and `skip` open and `whoCanSkip` `everyone` (D-02, DL-BLD-65, `tapNamesTv`), it takes the seat at once as the room's TV, and the old holder becomes a copy. Otherwise the tap moves nothing: the tab stays a copy, with no sound, that can end nothing. A `/tv` carries no singer, so it is never the host                                                                                                                                                                                                                                                                |
+| A copy sends `tv:claim` ("Make this the TV"; shortcut: no `/tv` screen sends it yet, #5050, only tests) | With `screens` and `skip` open and `whoCanSkip` `everyone` (D-02, DL-BLD-65, `tapNamesTv`), it takes the seat at once as the room's TV, and the old holder becomes a copy. Otherwise the tap moves nothing: the tab stays a copy, with no sound, that can end nothing. A `/tv` carries no singer, so it is never the host                                                                                                                                                                                                                                                                |
 | **Make this the TV** on the Screens page                                                                | The same move, and the screen becomes the room's TV. The `screens` room control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | A socket with no cookie                                                                                 | Never holds the seat and cannot claim it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -1240,7 +1242,8 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   cannot grow the maps or the numbers.
   shortcut: names live in core's memory, so they survive a screen's reload but not a core restart. Persist them per
   room if hosts mind.
-- **Drift.** A copy sends `tv:drift { ms }` (copy minus TV) every 2 s at most, from the error it measures while
+- **Drift.** shortcut: no copy sends `tv:drift` yet (`T14Words.svelte`), so a copy's sync never reads behind. A copy
+  would send `tv:drift { ms }` (copy minus TV) every 2 s at most, from the error it measures while
   following. Core keeps the latest one per socket, only from a TV socket that does not hold the seat, only when finite,
   and clamped to ±60 s. A report older than 10 s is not shown.
 - **Make this the TV** moves the seat at once, as a `tv:claim` would, and makes that screen the room's TV. A screen becomes the TV mid-song only when it
@@ -3570,8 +3573,8 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   applies its own default for an absent model, resolves a token to a checkpoint, and falls back to CPU when
   a requested backend will not load. Metrics built from dispatched values report requests as facts.
 - **`StageTiming` is the split the core cannot see.** The core derives total time from its own
-  accept→complete stamps; only the worker observes a stage transition, and it measures from the progress
-  stream it already emits, so no processor contains timing code.
+  accept→complete stamps; only the worker observes a stage transition, and it times the named steps it runs
+  (`stage_clock.timed(...)`), so no processor contains timing code.
 - **Every artifact key the worker writes must be DECLARED in `JobArtifacts`**, and the nesting is part of
   the declaration. With the core reading one level and the worker publishing another, the key arrives
   `undefined` on every process, each side's tests pass against its own mock, and because the `stems` gate

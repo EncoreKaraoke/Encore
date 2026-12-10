@@ -26,6 +26,14 @@ export interface OpenAdminOptions {
 
 let current: PartyClient | null = null;
 
+/** `GET /api/admin/session` answers `signedIn: false` with no session; anything else (a network error, a 5xx) is no. */
+export async function signedOut(): Promise<boolean> {
+	const res = await fetch('/api/admin/session', { cache: 'no-store' });
+	if (!res.ok) return false;
+	const body = (await res.json().catch(() => null)) as { data?: { signedIn?: boolean } } | null;
+	return body?.data?.signedIn === false;
+}
+
 /** Opens the channel once per page (AR-18); a second call returns the first. Null when a fixture is shown. */
 export async function openAdmin(o: OpenAdminOptions = {}): Promise<PartyClient | null> {
 	const store = o.store ?? adminStore;
@@ -45,6 +53,8 @@ export async function openAdmin(o: OpenAdminOptions = {}): Promise<PartyClient |
 	// The page load's server seed (00-shell §7): the shell draws the box at once, and keeps it if the socket never comes.
 	if (o.seed && !store.ready) store.applySnapshot(o.seed);
 	current = new PartyClient({
+		// #5049: a dial closed before it opened asks the door whether the session is gone (the upgrade's 401).
+		doorRefused: signedOut,
 		...o.client,
 		role: 'admin',
 		store,

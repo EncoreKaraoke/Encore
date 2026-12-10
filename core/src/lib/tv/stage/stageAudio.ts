@@ -52,6 +52,8 @@ export interface StageAudioHooks {
 	onSeek: () => void;
 	/** #4629: whether the TV can reach core now. A stall or a load error while it can't is the link's, not the song's. */
 	linkUp: () => boolean;
+	/** D-37 (#5048): the graph is built, and the key can move (a pitch shifter loaded) or can't. */
+	onCaps?: (canKey: boolean) => void;
 }
 
 /** #2546: what reaches the worklet as the key changes. The first change goes at once (a new song's preset key is not
@@ -154,6 +156,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			splitter.connect(voice, 2, 0);
 			splitter.connect(voice, 3, 1);
 			const guide = ctx.createGain();
+			hooks.onCaps?.(shifter !== null);
 			const bus = shifter ?? ctx.createGain();
 			inst.connect(bus);
 			voice.connect(guide).connect(bus);

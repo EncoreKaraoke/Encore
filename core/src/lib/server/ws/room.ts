@@ -3,7 +3,7 @@
 
 import type { Server } from 'bun';
 import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
-import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
+import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type {
 	Cheers,
@@ -27,6 +27,11 @@ import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
 import { createLineUndo, type UndoableOp } from '../realtime/line-undo';
+
+const isPlaybackOp = (op: RoomOp): op is PlaybackOp => op.op.startsWith('play.');
+function unrouted(op: never): never {
+	throw new Error(`unrouted RoomOp: ${(op as RoomOp).op}`);
+}
 
 /** The line ops whose ack carries an Undo (D-04, D-38). */
 const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
@@ -915,9 +920,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						else if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
 						else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
 						else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
-						else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
-						// shortcut: the other RoomOps land with their D-items (ENC-API-037, 038).
-						else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+						else if (isPlaybackOp(frame.op)) playbackCmd(ws, frame.opId, frame.op, deps);
+						// Every RoomOp is one of the above (#5053): a new one fails to compile here until it is routed.
+						else unrouted(frame.op);
 					} catch (err) {
 						// #3808: an op that threw part-way may have changed the room in memory. Its sender is told, and every
 						// screen is sent the room as it now is, rather than staying behind until the next change.

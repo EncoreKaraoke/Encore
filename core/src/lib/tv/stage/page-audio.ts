@@ -15,6 +15,16 @@ type Sink = {
 const quiet: Sink = { send: () => {}, onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
 let sink: Sink = quiet;
 let page: { clock: typeof audioClock; player: ReturnType<typeof createStageAudio> } | null = null;
+/** D-37 (#5048): whether the built graph moves the key; null until it is built. */
+let canKey: boolean | null = null;
+const capsWatchers = new Set<(canKey: boolean) => void>();
+
+/** Calls `fn` with whether the stage can move the key, now if the graph is built and again if that changes. */
+export function watchStageCaps(fn: (canKey: boolean) => void): () => void {
+	capsWatchers.add(fn);
+	if (canKey !== null) fn(canKey);
+	return () => void capsWatchers.delete(fn);
+}
 
 /** Made on first use and kept for the page; `s` (the screen that is up) gets its reports from now on. */
 export function pageAudio(s: Sink = sink) {
@@ -30,7 +40,11 @@ export function pageAudio(s: Sink = sink) {
 				onSlow: (on) => sink.onSlow(on),
 				onRun: (on) => sink.onRun(on),
 				onSeek: () => sink.onSeek(),
-				linkUp: () => navigator.onLine && link.connection === 'online'
+				linkUp: () => navigator.onLine && link.connection === 'online',
+				onCaps: (k) => {
+					canKey = k;
+					for (const fn of capsWatchers) fn(k);
+				}
 			})
 		};
 		// #4629: the network back with the socket still open brings no `onOpen`, so it is a relink too.

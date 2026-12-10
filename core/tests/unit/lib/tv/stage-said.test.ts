@@ -55,7 +55,7 @@ const ctx = {
 	createMediaElementSource: node
 };
 
-async function onStage() {
+async function onStage(caps?: (canKey: boolean) => void) {
 	const el = new FakeAudio();
 	let sec = 0;
 	const clock = {
@@ -72,7 +72,8 @@ async function onStage() {
 		onSlow: () => {},
 		onRun: () => {},
 		onSeek: () => {},
-		linkUp: () => true
+		linkUp: () => true,
+		onCaps: caps
 	});
 	const base = {
 		turnId: 't-1',
@@ -166,4 +167,10 @@ test("the report a seek fires before its `seeked` isn't sent; the next, at the n
 		[90, 6]
 	]);
 	audio.destroy();
+});
+
+test('#5048: the built graph says whether the key can move; no pitch shifter, it can’t', async () => {
+	const said: boolean[] = [];
+	await onStage((k) => void said.push(k));
+	expect(said).toEqual([false]);
 });
