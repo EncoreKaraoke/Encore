@@ -5,6 +5,9 @@ import { SEPARATOR_ENGINES } from '$lib/contract/lyrics/separators';
 import { t } from '$lib/copy/en-admin';
 import { request } from '$lib/party/api';
 
+/** Fired on `window` when an A-12 delete's Undo puts the song back, so A-11 reads its list again (A-11 §11). */
+export const LIBRARY_CHANGED = 'enc:library-changed';
+
 /** A-12's catalog row from `GET /api/audit/:id`, through the typed client (#4011): null for an unknown song (its
  *  404, or a song known only by its history), 'failed' for anything else that isn't an answer. Never throws. */
 export async function auditMedia(mediaId: string, fetchFn: typeof fetch = fetch): Promise<Media | null | 'failed'> {

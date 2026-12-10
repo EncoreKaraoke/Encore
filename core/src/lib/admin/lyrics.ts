@@ -3,15 +3,16 @@
  * over the admin lyrics routes (docs/SERVER.md#lyrics-fixes).
  * Every save RESOLVES TRUE ONLY WHEN IT LANDED: the page re-reads itself after a landed write and releases its own
  * pending flag after anything else, so a refusal must be told apart from a success. A refusal's sentence goes to
- * `onRefusal`.
+ * `onRefusal`, with D-46's reason, so a stale one can offer Reload (A-12 §7).
  */
 import { DELETE_UNDO_MS, clampLyricsOffsetMs, type LibraryDetail, type LyricsSource } from '$lib/contract';
+import { t } from '$lib/copy/en-admin';
 import { SEP } from '$lib/copy/sep';
 import { api } from '$lib/party/api';
 
 // D-46's refusals carry `detail.reason`; these are the sentences the song page says for them.
 const REFUSAL: Record<string, string> = {
-	stale: 'these lyrics changed since you opened them — reload to see the newer version',
+	stale: t.admin.songFix.stale,
 	'not-processed': 'that song is not processed yet — there is nothing to re-time',
 	'no-lyrics': 'that song has no timed lyrics to move yet',
 	'unknown-candidate': 'that lyrics option is no longer available',
@@ -21,9 +22,11 @@ const REFUSAL: Record<string, string> = {
 
 /** The sentence for a refusal's reason, else `fallback`: never the server's `message` (ADM-SH-20). */
 function refusalOf(reply: { detail?: { reason?: unknown } }, fallback: string): string {
-	const reason = reply.detail?.reason;
-	return (typeof reason === 'string' ? REFUSAL[reason] : undefined) ?? fallback;
+	const reason = reasonOf(reply);
+	return (reason ? REFUSAL[reason] : undefined) ?? fallback;
 }
+const reasonOf = (reply: { detail?: { reason?: unknown } }) =>
+	typeof reply.detail?.reason === 'string' ? reply.detail.reason : undefined;
 
 const lyricsUrl = (mediaId: string) => `/api/admin/library/${encodeURIComponent(mediaId)}/lyrics`;
 
@@ -32,7 +35,7 @@ export class LyricsSaves {
 	#undo = new Map<string, { token: string; at: number }>();
 
 	constructor(
-		private readonly onRefusal: (message: string) => void = () => {},
+		private readonly onRefusal: (message: string, reason?: string) => void = () => {},
 		/** ADM-SH-13: the admin session is gone (as `adminRequest` tells it); the page leaves for A-04. */
 		private readonly onExpired: () => void = () => {}
 	) {}
@@ -58,7 +61,8 @@ export class LyricsSaves {
 				? 'Could not change the lyrics — check your connection'
 				: res.code === 'undo_expired'
 					? 'The time to undo has passed'
-					: refusalOf(res, 'Could not change the lyrics')
+					: refusalOf(res, 'Could not change the lyrics'),
+			res.code === 'network' ? undefined : reasonOf(res)
 		);
 		return false;
 	}
@@ -73,7 +77,8 @@ export class LyricsSaves {
 		const res = await api.put<{ undo?: unknown }>(lyricsUrl(mediaId), body);
 		if (!res.ok) {
 			if (res.code === 'not_joined' || res.code === 'admin_only') this.onExpired();
-			else this.onRefusal(res.code === 'network' ? `${fallback} — check your connection` : refusalOf(res, fallback));
+			else if (res.code === 'network') this.onRefusal(`${fallback} — check your connection`);
+			else this.onRefusal(refusalOf(res, fallback), reasonOf(res));
 			return false;
 		}
 		const token = res.data?.undo;
