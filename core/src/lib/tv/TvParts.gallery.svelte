@@ -8,6 +8,7 @@
 
 <script lang="ts">
 	import type { Slot } from '$lib/contract';
+	import { t } from '$lib/copy/en-tv';
 	import type { PersonView } from '$lib/party/types';
 	import { QUIET_ZONE, qrShape } from '$lib/components/enc/qr/qr';
 	import TvChip from './chips/TvChip.svelte';
@@ -63,15 +64,25 @@
 		<TvQr svg={qr} code="PINE42" size="tv-corner" />
 		<TvQr svg={qr} code="PINE42" size="tv-mid" state="expired" />
 	</div>
+	<!-- T-01's plate at its own size (#5116): open, then each overlay T01Attract sets (Joined, waiting, full). -->
+	<div class="row" data-part="qr-attract">
+		{#each ['default', 'success', 'waiting', 'full'] as const as state (state)}
+			<span data-qr-case={state}><TvQr svg={qr} code="PINE42" size="tv-attract" state={state} /></span>
+		{/each}
+	</div>
 	<div class="row" data-part="signs">
 		<SignPlate word="open" lit />
 		<SignPlate word="up-next" lit={false} />
 		<SignPlate word="last-call" lit />
+		<!-- T-03's Last song, flickering on as it mounts (reduced motion shows it lit). -->
+		<SignPlate word="last-song" lit catching />
 	</div>
 	<div class="row" data-part="neon">
-		<span data-neon="heading"><NeonWord text="Peak" size="heading" glow="phase" /></span>
+		<!-- T-01's hero: the sign size on its plate's halo, humming while open; dim (no halo, no hum) while not. -->
+		<span data-neon="sign"><NeonWord text={t.tv.t01.hero} size="sign" glow="cyan" halo="plate" hum /></span>
+		<span data-neon="dim"><NeonWord text={t.tv.t01.waiting.hero} size="sign" glow="cyan" halo="plate" dim /></span>
+		<span data-neon="pill"><NeonWord text={t.tv.t01.hero} size="sign" glow="pink" halo="pill" /></span>
 		<span data-neon="lyric"><NeonWord text="Sing" size="lyric" glow="pink" /></span>
-		<span data-neon="stage"><NeonWord text="Theo" size="heading" glow={2} stage /></span>
 	</div>
 	<div class="row" data-part="host">
 		<span data-host-case="none"><HostChip host={null} locks={[]} /></span>

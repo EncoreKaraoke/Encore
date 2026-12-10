@@ -6,10 +6,8 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
-	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import ConnChip from './ConnChip.svelte';
 	import CountdownChip from './CountdownChip.svelte';
-	import DetailsRow from './DetailsRow.svelte';
 	import InfoPop from './InfoPop.svelte';
 
 	// A fixed two minutes from first draw, so each frame starts at 2:00.
@@ -19,17 +17,7 @@
 <div class="disc">
 	<!-- Catalogue copy standing in for the lean screens' own (AR-36); the parts carry no copy of their own. -->
 	<p class="row"><InfoPop label={t.turn.sound.guide} text={t.turn.sound.guideHint} /></p>
-	<p class="row"><InfoPop label={t.host.ctl.groupLocks} text={t.host.ctl.locksNote('Sam')} hover /></p>
-	<div>
-		<DetailsRow label={t.room.check.join.name}>
-			{#snippet lead()}<Tag variant="warn" label={t.room.check.pill.notReady} />{/snippet}
-			<p>{t.room.check.join.not}</p>
-			<Button variant="quiet" size="mini">{t.state.tryAgain}</Button>
-		</DetailsRow>
-		<DetailsRow label={t.room.check.details} open>
-			<p>{t.room.check.join.detail}</p>
-		</DetailsRow>
-	</div>
+	<!-- InfoPop's `hover` and DetailsRow are admin-only (A-16, A-23): they are in AdminParts, in admin copy (#5119). -->
 	<div class="row">
 		<Button disabled disabledReason={t.song.report.pickFirst} reasonToast>{t.song.report.done}</Button>
 		<Button variant="secondary" offline>{t.playlist.row.add}</Button>

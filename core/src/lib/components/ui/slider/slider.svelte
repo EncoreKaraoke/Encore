@@ -58,7 +58,7 @@
 			<SliderPrimitive.Thumb
 				data-slot="slider-thumb"
 				index={thumb.index}
-				class="rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50 size-[var(--enc-size-avatar)] border-[length:var(--enc-border-tube-pressed)] border-text-primary bg-accent-primary"
+				class="rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50 size-[var(--enc-size-tap-min)]"
 			/>
 		{/each}
 	{/snippet}
@@ -72,8 +72,18 @@
 		min-height: var(--enc-size-tap-min);
 		width: 100%;
 		cursor: pointer;
-		/* Half the thumb's width (its `size-[var(--enc-size-avatar)]`). */
+		/* Half the visible dot's width: the 44 px thumb box is centred on it. */
 		--thumb-r: calc(var(--enc-size-avatar) / 2);
+	}
+	/* The thumb is a 44 px target (A-08, A-09); its visible dot stays the avatar size. */
+	:global([data-slot='slider-thumb']::before) {
+		content: '';
+		position: absolute;
+		inset: calc(50% - var(--thumb-r));
+		box-sizing: border-box;
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-tube-pressed) solid var(--enc-color-text-primary);
+		background: var(--enc-color-accent-primary);
 	}
 	/* `contain`'s geometry, drawn from `--p`: contain puts the thumb's centre, and the range's end, at r + p(W - 2r), r the
 	   thumb's half-width. The thumb's `left` is that one length, as contain's was, so it lands on the same sub-pixel;

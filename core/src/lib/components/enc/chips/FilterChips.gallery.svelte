@@ -15,6 +15,7 @@
 	let shown = $state('all');
 </script>
 
+<!-- A-11's icon view chips (LibraryViews) and its four Show chips with no count are admin forms: AdminParts (#5112). -->
 <div class="states">
 	<div data-state-name="all">
 		<FilterChips value={shown} options={options} label={f.label} onchange={(v) => (shown = v)} />

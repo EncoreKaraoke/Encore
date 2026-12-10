@@ -95,9 +95,8 @@
 		margin-block: calc(var(--enc-border-hairline) * 2);
 		margin-inline: calc(var(--enc-border-hairline) * 2) calc(var(--enc-border-hairline) * -2);
 	}
-	.qs :global([data-slot='slider-thumb']) {
-		inline-size: var(--enc-size-icon-xs);
-		block-size: var(--enc-size-icon-xs);
+	/* The dot inside the 44 px thumb (`ui/slider`), sized by --thumb-r above. */
+	.qs :global([data-slot='slider-thumb']::before) {
 		border: 0;
 		background: var(--enc-color-accent-add);
 	}
