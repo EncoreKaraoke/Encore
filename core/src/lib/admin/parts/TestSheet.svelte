@@ -10,6 +10,7 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { t as shared } from '$lib/copy';
 	import type { WorkerTest } from '$lib/contract/admin-http';
 	import type { JobType } from '$lib/contract/state';
 	import type { ApiResult } from '$lib/party/api';
@@ -38,7 +39,8 @@
 	const x = t.admin.test;
 	const POLL_MS = 1000;
 	let view = $state<WorkerTest | null>(null);
-	let cantStart = $state<string | null>(null);
+	/** Why Start didn't start one; `final` refusals end with Done, the rest keep Start. */
+	let cantStart = $state<{ text: string; final: boolean } | null>(null);
 	let starting = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -80,17 +82,22 @@
 		const res = await call<{ testId: string }>(base, { method: 'POST' });
 		starting = false;
 		if (!res.ok) {
-			const making = 'detail' in res && res.detail?.reason === 'busy';
+			const detail = 'detail' in res ? res.detail : undefined;
+			// A test already running is followed: its id comes with the 409 (A-10 §11, #5284).
+			if (res.code === 'stale' && detail?.testId) testing[workerId] = detail.testId;
 			cantStart =
-				'code' in res && res.code === 'stale'
-					? making
-						? x.cantStart.making(name)
-						: x.cantStart.busy(name)
-					: x.cantStart.offline(name);
+				res.code === 'stale'
+					? { text: detail?.reason === 'busy' ? x.cantStart.making(name) : x.cantStart.busy(name), final: true }
+					: res.code === 'not_found'
+						? { text: x.cantStart.offline(name), final: true }
+						: // Only a worker that isn't connected is offline; anything else keeps Start (#5285).
+							{ text: res.code === 'rate_limited' ? shared.errors.rate_limited : x.cantStart.failed, final: false };
 			return;
 		}
 		testing[workerId] = res.data.testId;
 	}
+	// The refusal line stands until the followed test ends; then its result does.
+	const refusal = $derived(outcome ? null : cantStart);
 
 	// A finished test, or a refusal, is spent once the sheet closes on it (#4993): the next open is Ready to start. A
 	// test still running keeps its steps, and one that ends while closed shows its result on the next open.
@@ -145,8 +152,8 @@
 		</ol>
 	{/if}
 	<p class="result" role="status" aria-live="polite">
-		{#if cantStart}
-			<StatusChip kind="no" text={cantStart} />
+		{#if refusal}
+			<StatusChip kind="no" text={refusal.text} />
 		{:else if outcome?.ok}
 			<StatusChip kind="ok" text={x.passed} />
 		{:else if outcome?.failed}
@@ -155,7 +162,7 @@
 	</p>
 
 	{#snippet footer()}
-		{#if nothingOn || cantStart || outcome?.ok}
+		{#if nothingOn || refusal?.final || outcome?.ok}
 			<Button size="action" block onclick={onclose}>{x.done}</Button>
 		{:else if outcome}
 			<Button

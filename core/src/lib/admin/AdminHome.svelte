@@ -92,7 +92,8 @@
 	);
 	const jobs = $derived([...s.queue.running, ...s.queue.waiting]);
 
-	const failed = () => toast.fail(h.toast.failed, { durationMs: 4000 });
+	// ADM-SH-23: an Undo that failed says so (#5287).
+	const failed = (undo = false) => toast.fail(undo ? t.admin.common.undoFailed : h.toast.failed, { durationMs: 4000 });
 
 	async function put(checkId: CheckId, body: object) {
 		if (s.fixture) return { ok: true as const, data: {} as { restore?: object } };
@@ -129,7 +130,7 @@
 		const res = await put(checkId, { hidden: false });
 		if (!res.ok) {
 			hideOver = { ...hideOver, [checkId]: was };
-			return failed();
+			return failed(!undoable);
 		}
 		if (!undoable || !was) return;
 		// D-46: the server's signed `restore` puts back who hid it and when, so the host's name stays the host's.
@@ -142,7 +143,7 @@
 				const back = await put(checkId, restore ? { hidden: true, restore } : { hidden: true });
 				if (!back.ok) {
 					hideOver = { ...hideOver, [checkId]: null };
-					failed();
+					failed(true);
 				}
 			}
 		});
@@ -155,7 +156,7 @@
 			: await call(`/api/admin/needs-you/${encodeURIComponent(id)}/seen`, { method: on ? 'POST' : 'DELETE' });
 		if (!res.ok) {
 			seenOver = { ...seenOver, [id]: !on };
-			return failed();
+			return failed(!on);
 		}
 		if (on)
 			toast.action(h.toast.seen, {

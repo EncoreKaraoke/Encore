@@ -97,6 +97,8 @@
 	}
 	const missing = (list: 'stems' | 'aligners' | 'asr', model: string) =>
 		noneHave(s.workerList, list, model) ? p.noneHave : undefined;
+	// A-09 §5 No workers (#5287): said once, as the sub, not under every line.
+	const noWorkers = $derived(Object.values(view.usage).every((u) => u.of === 0));
 </script>
 
 {#snippet usage(path: string, warn?: string, inRow = false)}
@@ -108,7 +110,11 @@
 	{/if}
 {/snippet}
 
-<AdminPage title={p.title} sub={p.sub} back={{ href: resolve('/admin/workers'), label: t.admin.worker.back }}>
+<AdminPage
+	title={p.title}
+	sub={noWorkers ? p.noWorkers : p.sub}
+	back={{ href: resolve('/admin/workers'), label: t.admin.worker.back }}
+>
 	<div class="cols">
 		<div class="cards">
 			<SettingsGroup title={j.card.fetch}>

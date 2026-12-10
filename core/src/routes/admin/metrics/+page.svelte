@@ -429,7 +429,13 @@
 	{/if}
 
 	{#if failedLoad && !m}
-		{@render failedCard()}
+		<!-- A-23 §5: errors are per section; Queue reads the live store and Failures has its own fetch (#5282). -->
+		<div class="body" aria-busy={busy || undefined}>
+			{@render filterCard()}
+			{@render failedCard()}
+			{@render queueSection()}
+			{@render failuresSection(laptop.current ? 12 : 5)}
+		</div>
 	{:else if !m}
 		<div class="sect" aria-busy="true">
 			<Skeleton class="h-tile w-full" />

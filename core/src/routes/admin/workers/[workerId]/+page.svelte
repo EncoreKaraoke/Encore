@@ -59,7 +59,8 @@
 	const w = t.admin.worker;
 	const j = t.admin.jobs;
 	const JOBS: readonly JobType[] = ['fetch', 'stems', 'align'];
-	const UNDO_MS = 10_000;
+	// ADM-SH-23's 5 s, as A-06's; Forget keeps the server's own window (#5287).
+	const UNDO_MS = 5_000;
 
 	const id = $derived(page.params.workerId ?? '');
 	const here = $derived(`/admin/workers/${id}`);

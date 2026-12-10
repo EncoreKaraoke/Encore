@@ -14,6 +14,8 @@
 	import { t } from '$lib/copy/en-admin';
 	import AdminShell from '$lib/admin/shell/AdminShell.svelte';
 	import { isAdminDoor } from '$lib/admin/next';
+	import { SEP } from '$lib/copy/sep';
+	import { Button } from '$lib/components/ui/button';
 
 	let { data, children } = $props();
 
@@ -47,11 +49,28 @@
 		);
 		return closeAdmin;
 	});
+
+	// A-07 §5 (#5287): no seed and no first snapshot by now, on a live socket, so the pages that wait on it say so.
+	const STALL_MS = 10_000;
+	let stalled = $state(false);
+	$effect(() => {
+		stalled = false;
+		if (!live || adminStore.ready) return;
+		const timer = setTimeout(() => (stalled = true), STALL_MS);
+		return () => clearTimeout(timer);
+	});
 </script>
 
 <!-- 00-shell §2: the two shells around every signed-in admin page, full width; the doors get the top bar only. -->
 <AdminShell door={door}>
 	{#if live}<ConnectionBanner />{/if}
+	{#if live && stalled && !adminStore.ready && !adminStore.offReason}
+		<p role="alert">
+			{t.admin.common.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => location.reload()}
+				>{t.admin.common.retry}</Button
+			>
+		</p>
+	{/if}
 	{@render children()}
 </AdminShell>
 <!-- ADM-SH-21's words, read from a region in the page from boot (#5253); the plate above shows them. -->

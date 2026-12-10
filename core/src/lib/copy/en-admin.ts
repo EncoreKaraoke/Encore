@@ -460,6 +460,9 @@ export const t = keepDots({
 			undoFailed: "Couldn't undo · Try again",
 			notFound: "That doesn't exist",
 			error: 'Something broke',
+			// S-02, for the pages that wait on the channel when its first snapshot never comes.
+			loadFailed: "Couldn't load this",
+			retry: 'Try again',
 			// A-23 §8 `admin.common.dur.*` (admin.js:37-44): a duration as the admin reads it.
 			dur: {
 				s: (s: number) => `${s} s`,
@@ -939,7 +942,7 @@ export const t = keepDots({
 			} satisfies Record<RoomControl, string>,
 			release: 'Release host',
 			confirmTitle: (name: string) => `Release ${name} as host?`,
-			confirmBody: (code: string) => `Room controls open to everyone in ${code}. The TV says "Room controls are open".`,
+			confirmBody: (code: string) => `Room controls open to everyone in ${code}.`,
 			released: (name: string) => `${name} is no longer host`,
 			failed: "Couldn't release the host. Try again.",
 			note: "Admin isn't the host. Take host from your own phone like anyone."
@@ -1186,7 +1189,8 @@ export const t = keepDots({
 			cantStart: {
 				offline: (w: string) => `Couldn't start the test: ${w} is offline.`,
 				busy: (w: string) => `A test is already running on ${w}.`,
-				making: (w: string) => `${w} is making a song for the room. Try again when it's done.`
+				making: (w: string) => `${w} is making a song for the room. Try again when it's done.`,
+				failed: "Couldn't start the test."
 			},
 			droppedOff: (w: string) => `${w} went offline during the test.`
 		},
@@ -1240,6 +1244,7 @@ export const t = keepDots({
 		profile: {
 			title: 'Model profile',
 			sub: 'Defaults for every worker',
+			noWorkers: 'No workers yet',
 			// R5-105: shown only when the workers differ, "2 of 3 · 1 set their own"; the tail is for screen readers. A
 			// worker's own value can equal this one (#3703), so not "changed".
 			uses: (k: number, n: number) => `${k} of ${n}`,

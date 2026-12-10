@@ -245,7 +245,8 @@
 
 	<!-- The prototype's `.card` How guests join; the new code is its own group under it (§3, R21). -->
 	<!-- No address: a QR of the relative /join link would open nothing on a phone (#5197). -->
-	{#if !noAddress && (!info || s.room)}
+	<!-- A failed read has no join link to draw: the card waits for Try again, not a QR that never loads (#5287). -->
+	{#if !noAddress && !failed && (!info || s.room)}
 		<section class="card" aria-labelledby="hj">
 			<h2 id="hj">{n.join.title}</h2>
 			<div class="qr">

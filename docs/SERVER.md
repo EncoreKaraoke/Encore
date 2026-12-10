@@ -3548,7 +3548,7 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
 03 D-15 B8 (ENC-API-084), `jobs/worker-test.ts`, owned by the hub as `workerHub.tests`. Admin only.
 
 - **`POST /api/admin/workers/{id}/test`** answers `{ testId }`, `404 not_found` for a worker not connected, and
-  `409 stale` while a test of it runs, or (retryable, `detail.reason: 'busy'`) while it has a job for the room
+  `409 stale` while a test of it runs (`detail.testId`, so a second admin follows that one, #5284), or (retryable, `detail.reason: 'busy'`) while it has a job for the room
   assigned or running. **`GET /api/admin/workers/{id}/test/{testId}`** answers `WorkerTest`
   (`running`: the step under way, the first one while the sample is still being written, null once it is over; `result`: a `TestResult`, one `{ job, ms, ok, error? }` per
   finished step). The last finished test per worker can be read back until core restarts.
