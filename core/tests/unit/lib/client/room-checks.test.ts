@@ -95,6 +95,7 @@ test('H-03 §3: a hard blocker shows only the reason; soft problems offer Start 
 	// blocks, as it isn't Ready yet.
 	expect(nextStep(view({ space: { state: 'checking' } }))).toEqual({ kind: 'ready' });
 	expect(nextStep(view({ join: { state: 'checking' } }))).toEqual({ kind: 'blocked', n: 1 });
+	expect(nextStep(view({ tv: { state: 'checking' } }))).toEqual({ kind: 'blocked', n: 1 });
 	// Skipped tonight, or hidden on this phone, isn't "to fix" here.
 	const hidden = listed(all({ make: { state: 'not-ready' }, test: { state: 'not-ready' } })).map((c) =>
 		toView(c, ctx({ hiddenMine: (id) => id === 'make' }))

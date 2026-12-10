@@ -557,8 +557,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// DL-BLD-84 (#3871): state chips sit in one column as wide as the widest word, so the titles start at one x. That
 	// column is there once a chip sits beside its title, at 768 and up; at 390 and 320 the chip sits above it.
 	'A-06 First run': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
-	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN, w1280: CHIP_COLUMN },
-	'A-14 plain http:': { t768: A14_FORGET, w1024: A14_FORGET, w1280: A14_FORGET },
+	// w1280 matches since the lock took .iconb's fill and edge (#5167).
+	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN },
+	'A-14 plain http:': { t768: A14_FORGET, w1024: A14_FORGET },
 	'A-06 Worker offline': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-06 Model missing': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-06 Storage low': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
