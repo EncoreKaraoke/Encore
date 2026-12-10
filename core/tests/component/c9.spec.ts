@@ -373,4 +373,19 @@ test("S-05 §5 (#2296 review): an Undo whose send throws keeps the toast, says C
 	await expect(page.locator('[data-region="toast-alert"]')).toHaveText(en.state.couldntSave);
 	await expect(page.locator('[data-region="toast-live"]')).toHaveText('');
 	await expect(undo).toBeEnabled();
+
+	// #4760 review: Undo again, failing again, is read out again: the alert region is filled once more.
+	const fills = await page.locator('[data-region="toast-alert"]').evaluateHandle((el) => {
+		const seen = { n: 0 };
+		new MutationObserver(() => void (el.textContent === '' || seen.n++)).observe(el, {
+			childList: true,
+			characterData: true,
+			subtree: true
+		});
+		return seen;
+	});
+	await undo.click();
+	await expect.poll(() => fills.evaluate((s) => s.n)).toBe(1);
+	await expect(page.locator('[data-region="toast-alert"]')).toHaveText(en.state.couldntSave);
+	await expect(undo).toBeEnabled();
 });

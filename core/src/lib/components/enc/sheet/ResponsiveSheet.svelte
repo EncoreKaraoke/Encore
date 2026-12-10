@@ -215,17 +215,32 @@
 		flex: 1;
 		min-width: 0;
 	}
-	/* G-10 at 320 × 130 %: beside a lead's art, a ⋯ and the ×, the title had about 70 px and broke inside a word
-	   ("Dancin/g Queen"). At 130 % a phone sheet with a lead puts its title on its own row under them instead. */
-	:global(html[data-text='130']) .head.phone:has(> .lead) {
+	/* G-10 at 320: beside a lead's art, a ⋯ and the ×, the title had about 70 px and broke inside a word ("Dancin/g
+	   Queen"). Below 22.5em a phone sheet with a lead puts its title on its own row under them instead, at any text
+	   size (the ruling on #4833). */
+	@media (width < 22.5em) {
+		.head.phone:has(> .lead) {
+			flex-wrap: wrap;
+		}
+		.head.phone:has(> .lead) .t {
+			order: 1;
+			flex-basis: 100%;
+		}
+		/* The ⋯ and the × keep the row's end. */
+		.head.phone > .lead {
+			margin-inline-end: auto;
+		}
+	}
+	/* A ‹ sheet (H-05's Room sheet) at 130 % text: the title, with its HOST tag, takes its own row under the ‹ and the ×,
+	   so it never breaks inside a word beside them. */
+	:global(html[data-text='130']) .head.phone:has(> .back) {
 		flex-wrap: wrap;
 	}
-	:global(html[data-text='130']) .head.phone:has(> .lead) .t {
+	:global(html[data-text='130']) .head.phone:has(> .back) .t {
 		order: 1;
 		flex-basis: 100%;
 	}
-	/* The ⋯ and the × keep the row's end. */
-	:global(html[data-text='130']) .head.phone > .lead {
+	:global(html[data-text='130']) .head.phone > .back {
 		margin-inline-end: auto;
 	}
 	/* The prototype's `h2` in `.sh`: the sign face, condensed and bold, at title size with display tracking. */

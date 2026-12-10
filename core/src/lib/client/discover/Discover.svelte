@@ -280,7 +280,9 @@
 		{#if swapping.at || (banner && connectionBanner.showFor !== 'none') || party.room?.lastCall}
 			<div data-region="discover-plates">
 				{#if swapping.at}
-					<div class="plate" role="status" data-region="swap-plate">
+					<!-- No status role (G-05, as G-22's hint): it is drawn with its text, so it was never announced, and as a
+					  region it wrapped its Cancel button. -->
+					<div class="plate" data-region="swap-plate">
 						<Restart aria-hidden="true" />
 						{#if swapping.at.fromTurn}
 							<p><b>{d.turnSwapPlate}</b></p>
