@@ -386,6 +386,106 @@ test('A-08 §5 model missing, on the fixture box: Kitchen laptop says what it me
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-missing-p390.png'), fullPage: true });
 });
 
+test('A-08 #4894.1: another worker opened from the box drawer shows its own settings, not the last one’s', async ({
+	world,
+	browser
+}) => {
+	const a = await startFakeWorker(world, { workerId: 'a08-dr-a' });
+	const b = await startFakeWorker(world, { workerId: 'a08-dr-b' });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-dr-a');
+		await stems(page).click();
+		await expect(stems(page)).not.toBeChecked();
+		await page.locator('[data-region="admin-pill"]').click();
+		await page
+			.locator('[data-region="box-drawer"]')
+			.getByRole('link', { name: /a08-dr-b/ })
+			.click();
+		await expect(page.getByRole('heading', { level: 1, name: 'a08-dr-b' })).toBeVisible();
+		await expect(stems(page)).toBeChecked();
+	} finally {
+		await a.stop();
+		await b.stop();
+	}
+});
+
+test('A-08 #4894.2: a failed settings or jobs read says so in its place, and Try again reads it', async ({
+	world,
+	browser
+}) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-fail' });
+	try {
+		const page = await admin(world, browser);
+		await page.route(/\/api\/admin\/workers\/a08-fail\/(settings|jobs)/, (r) =>
+			r.fulfill({ status: 500, json: { error: 'boom' } })
+		);
+		await open(page, 'a08-fail');
+		const failed = page.getByRole('alert').filter({ hasText: w.loadFailed });
+		await expect(failed).toHaveCount(2);
+		await expect(page.getByText(w.jobs.none)).toHaveCount(0);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-load-failed-p390.png'), fullPage: true });
+		await page.unrouteAll();
+		for (const retry of await failed.getByRole('button', { name: w.retry }).all()) await retry.click();
+		await expect(failed).toHaveCount(0);
+		await expect(stems(page)).toBeChecked();
+		await expect(page.getByText(w.jobs.none)).toBeVisible();
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08 #4894.3: another admin’s change to the worker reaches an open page', async ({ world, browser }) => {
+	const a = await startFakeWorker(world, { workerId: 'a08-two' });
+	const b = await startFakeWorker(world, { workerId: 'a08-two-b' });
+	try {
+		const one = await admin(world, browser);
+		const two = await admin(world, browser);
+		await open(one, 'a08-two');
+		await open(two, 'a08-two');
+		await expect(stems(two)).toBeChecked();
+		await stems(one).click();
+		await expect(stems(one)).not.toBeChecked();
+		await expect(stems(two)).not.toBeChecked({ timeout: 10_000 });
+	} finally {
+		await a.stop();
+		await b.stop();
+	}
+});
+
+test('A-08 #4894.4: offline, Rename’s Save and the Forget confirm wait, and nothing is sent', async ({
+	world,
+	browser
+}) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-off' });
+	const page = await admin(world, browser);
+	await open(page, 'a08-off');
+	await up.stop();
+	await expect(page.getByRole('button', { name: w.forget })).toBeVisible({ timeout: 15_000 });
+	const sent: string[] = [];
+	page.on('request', (r) => r.method() !== 'GET' && sent.push(`${r.method()} ${r.url()}`));
+
+	await page.getByRole('button', { name: w.rename }).click();
+	await page.getByRole('textbox', { name: w.renameSheet.label }).fill('Den PC');
+	await page.context().setOffline(true);
+	await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+		timeout: 10_000
+	});
+	await expect(page.getByRole('button', { name: w.renameSheet.save })).toBeDisabled();
+	await page.getByRole('textbox', { name: w.renameSheet.label }).press('Enter');
+	await page.keyboard.press('Escape');
+
+	await page.context().setOffline(false);
+	await expect(page.getByRole('button', { name: w.forget })).toBeEnabled({ timeout: 10_000 });
+	await page.getByRole('button', { name: w.forget }).click();
+	const confirm = page.getByRole('alertdialog');
+	await expect(confirm).toBeVisible();
+	await page.context().setOffline(true);
+	await expect(confirm.getByRole('button', { name: w.forgetConfirm.yes })).toBeDisabled({ timeout: 10_000 });
+	await page.context().setOffline(false);
+	expect(sent).toEqual([]);
+});
+
 test.describe('on a box without the preview (ENC-ADMA-090)', () => {
 	test.use({ coreEnv: {} });
 	test('A-08 is live: the admin gets the page, an unknown worker included', async ({ world, browser }) => {

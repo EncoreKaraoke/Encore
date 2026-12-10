@@ -139,6 +139,29 @@ test('A-10-AT-05: closed mid-run, the test goes on; reopened, the sheet carries 
 	}
 });
 
+test('A-10 #4894.5: reads that fail mid-run keep the test, and it carries on to the result', async ({
+	world,
+	browser
+}) => {
+	const up = await startFakeWorker(world, { workerId: 'a10-drop', slowMsFor: { stems: 3000 } });
+	try {
+		const page = await admin(world, browser);
+		await openTest(page, 'a10-drop');
+		const s = sheet(page, 'a10-drop');
+		await s.getByRole('button', { name: x.start }).click();
+		await expect(s.getByText(x.running)).toBeVisible();
+		// About a second of dropped reads, as a network blip.
+		let dropped = 0;
+		await page.route(/\/api\/admin\/workers\/a10-drop\/test\/./, (r) => (dropped++ < 2 ? r.abort() : r.continue()));
+		await expect.poll(() => dropped, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+		// On main the first failed read sent the sheet back to Start the test.
+		await expect(s.getByRole('button', { name: x.start })).toHaveCount(0);
+		await expect(s.getByText(x.passed, { exact: true })).toBeVisible({ timeout: 15_000 });
+	} finally {
+		await up.stop();
+	}
+});
+
 test('A-10-AT-02 #4860: from 60em, Change the model focuses the Stem model select', async ({ world, browser }) => {
 	const up = await startFakeWorker(world, { workerId: 'a10-wide', fail: 'stems' });
 	try {

@@ -7,11 +7,12 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import { overrideCount, PROFILE_JOBS, type ModelInfo, type ModelOverrides, type ProfileJob } from '$lib/contract';
 	import type { AttemptRow, WorkerSettings } from '$lib/contract/admin-http';
 	import type { JobType } from '$lib/contract/state';
@@ -95,17 +96,56 @@
 	let settings = $state<WorkerSettings | null>(null);
 	let jobs = $state<AttemptRow[] | null>(null);
 	let missing = $state(false);
+	// 00-shell §7: a failed fetch says so in its region; a later refetch that fails keeps what was read.
+	let settingsFailed = $state(false);
+	let jobsFailed = $state(false);
 
-	async function load() {
-		const [st, jb] = await Promise.all([
-			call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`),
-			call<{ items: AttemptRow[] }>(`/api/admin/workers/${encodeURIComponent(id)}/jobs?limit=10`)
-		]);
-		if (!st.ok && st.code === 'not_found') missing = true;
+	/** Each read is for the worker it was asked for: an answer that lands after the page moved on is dropped. */
+	async function loadSettings(wid = id) {
+		const st = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(wid)}/settings`);
+		if (wid !== id) return;
+		missing = !st.ok && st.code === 'not_found';
+		settingsFailed = !st.ok && !missing;
 		if (st.ok) settings = st.data;
-		jobs = jb.ok ? jb.data.items : [];
 	}
-	onMount(() => void load());
+	async function loadJobs(wid = id) {
+		const jb = await call<{ items: AttemptRow[] }>(`/api/admin/workers/${encodeURIComponent(wid)}/jobs?limit=10`);
+		if (wid !== id) return;
+		jobsFailed = !jb.ok;
+		if (jb.ok) jobs = jb.data.items;
+	}
+	const load = () => Promise.all([loadSettings(), loadJobs()]);
+
+	// #4894: SvelteKit keeps this page when only `[workerId]` changes (the box drawer's worker rows), so each worker
+	// starts clean and reads its own settings and jobs (ADM-SH-19), and nothing open writes to the next one.
+	$effect(() => {
+		void id;
+		untrack(() => {
+			settings = null;
+			jobs = null;
+			missing = settingsFailed = jobsFailed = false;
+			renamedTo = null;
+			renaming = forgetting = false;
+			memAsk?.answer(false);
+			void load();
+		});
+	});
+
+	// A-08 §11, ADM-SH-19: another admin's change reaches an open page. An `admin.worker` delta comes on every status
+	// or progress tick, so only one that moves what the settings show (on/off, the override count, its profile) rereads.
+	// shortcut: a swap between two overridden models keeps the count; it shows on the next visibilitychange or reload.
+	const settingsKey = $derived(worker ? JSON.stringify([worker.id, worker.does, worker.differs, worker.profile]) : '');
+	let seenKey = '';
+	$effect(() => {
+		const k = settingsKey;
+		if (seenKey && k !== seenKey && untrack(() => settings)) void loadSettings();
+		seenKey = k;
+	});
+	onMount(() => {
+		const seen = () => document.visibilityState === 'visible' && void load();
+		document.addEventListener('visibilitychange', seen);
+		return () => document.removeEventListener('visibilitychange', seen);
+	});
 
 	// A fixture build's `?at=` / `?state=` box: the real core never saw these workers, so their settings are the fixture's
 	// (the parity pairs, AT-11). Compiled out of every other build, as channel.ts's fixture import is.
@@ -371,6 +411,12 @@
 
 		<div class="cols">
 			<div class="cards">
+				{#if !settings && settingsFailed}
+					<p class="failed" role="alert">
+						{w.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void loadSettings()}>{w.retry}</Button
+						>
+					</p>
+				{/if}
 				{#each JOBS as job (job)}
 					<SettingsGroup title={j.card[job]} dimmed={settings ? !settings.does[job] : false} level={2}>
 						<!-- R5-100: the job's switch is the card header's; its name keeps the full phrase. -->
@@ -539,7 +585,7 @@
 										)}{/snippet}
 								</ModelPicker>
 							{/if}
-						{:else if !missing}
+						{:else if !missing && !settingsFailed}
 							<Skeleton class="h-tap w-full" />
 						{/if}
 					</SettingsGroup>
@@ -592,7 +638,12 @@
 				<section class="sect" aria-labelledby="w-jobs">
 					<h2 id="w-jobs">{w.jobs.title}</h2>
 					<div class="list">
-						{#if jobs === null}
+						{#if jobs === null && jobsFailed}
+							<p class="item" role="alert">
+								{w.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void loadJobs()}>{w.retry}</Button
+								>
+							</p>
+						{:else if jobs === null}
 							{#each [0, 1, 2] as i (i)}<div class="item"><Skeleton class="h-tap-min w-full" /></div>{/each}
 						{:else if jobs.length === 0}
 							<p class="item dim">{w.jobs.none}</p>
@@ -629,29 +680,33 @@
 		</div>
 	</AdminPage>
 
-	<TestSheet
-		open={testOpen}
-		workerId={id}
-		name={name}
-		does={worker.does}
-		call={call}
-		disabledReason={off}
-		onclose={() => void closeTest()}
-		onchangemodel={() => void closeTest(focusStemModel)}
-	/>
+	<!-- Keyed: another worker's page gets its own sheet, not the last worker's steps (#4894). -->
+	{#key id}
+		<TestSheet
+			open={testOpen}
+			workerId={id}
+			name={name}
+			does={worker.does}
+			call={call}
+			disabledReason={off}
+			onclose={() => void closeTest()}
+			onchangemodel={() => void closeTest(focusStemModel)}
+		/>
+	{/key}
 
 	<ResponsiveSheet open={renaming} title={w.renameSheet.title(name)} onclose={() => (renaming = false)}>
 		<form
 			class="rename"
 			onsubmit={(e) => {
 				e.preventDefault();
-				if (draftOk) void rename(draft.trim());
+				if (draftOk && !off) void rename(draft.trim());
 			}}
 		>
 			<label for="w-name">{w.renameSheet.label}</label>
 			<Input id="w-name" bind:value={draft} maxlength={24} required aria-describedby="w-name-help" />
 			<p id="w-name-help" class="dim">{renameHelp[0]}<code>{renameHelp[1]}</code>{renameHelp[2]}</p>
-			<Button type="submit" disabled={!draftOk}>{w.renameSheet.save}</Button>
+			<!-- ADM-SH-21: offline, Save waits with the reason, as every other write on the page. -->
+			<Button type="submit" disabled={!draftOk || Boolean(off)} disabledReason={off}>{w.renameSheet.save}</Button>
 		</form>
 	</ResponsiveSheet>
 
@@ -660,6 +715,8 @@
 		title={memAsk ? j.memWarn(memAsk.need, memAsk.have) : ''}
 		body={j.memWarnBody}
 		confirmLabel={j.useAnyway}
+		offline={Boolean(off)}
+		offlineReason={off}
 		onconfirm={async () => memAsk?.answer(true)}
 		oncancel={() => memAsk?.answer(false)}
 	/>
@@ -670,6 +727,8 @@
 		body={w.forgetConfirm.body}
 		confirmLabel={w.forgetConfirm.yes}
 		danger
+		offline={Boolean(off)}
+		offlineReason={off}
 		onconfirm={forget}
 		oncancel={() => (forgetting = false)}
 	/>

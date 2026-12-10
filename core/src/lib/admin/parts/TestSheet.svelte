@@ -56,10 +56,16 @@
 		// Read on whether the sheet is open or not (A-10 §6), but only for the test still running: a Run again started
 		// while this was on its way has its own chain.
 		if (testing[workerId] !== testId) return;
-		if (!res.ok) {
+		if (!res.ok && res.code === 'not_found') {
 			// Gone (core restarted, or another worker's id): the sheet starts over.
 			delete testing[workerId];
 			view = null;
+			return;
+		}
+		if (!res.ok) {
+			// A dropped network or a core hiccup is not the test ending (A-10 §5 Offline, #4894): the steps it hasn't
+			// reported stay Waiting, and the next read catches up.
+			timer = setTimeout(() => void poll(testId), POLL_MS);
 			return;
 		}
 		view = res.data;
