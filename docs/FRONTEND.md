@@ -2507,7 +2507,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 ### Add all to the line (G-16)
 
 `src/lib/client/playlists/AddAllSheet.svelte` (ENC-PL-116), mounted by the `(client)` layout when `page.state.sheet` is
-`add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page.
+`add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page. The
+dialog is named "Add all to the line" (`aria-label`), not by its title, so the name holds while the preview loads
+(G-16 §4, #4959).
 
 - **Before it adds:** "Add all of {name}?", then `AddAllSummary`'s rows from `POST
 …/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your
