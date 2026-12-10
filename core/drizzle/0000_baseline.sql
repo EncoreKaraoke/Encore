@@ -244,6 +244,15 @@ CREATE TABLE `nights` (
 --> statement-breakpoint
 CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint
 CREATE INDEX `nights_ended_idx` ON `nights` (`ended_at`);--> statement-breakpoint
+CREATE TABLE `op_ledger` (
+	`kind` text NOT NULL,
+	`key` text NOT NULL,
+	`sender` text NOT NULL,
+	`at` integer NOT NULL,
+	`ack` text,
+	PRIMARY KEY(`kind`, `key`)
+);
+--> statement-breakpoint
 CREATE TABLE `people` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,

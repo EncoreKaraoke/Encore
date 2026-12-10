@@ -523,6 +523,21 @@ export const needsYouSeen = sqliteTable('needs_you_seen', {
 	seenBy: text('seen_by')
 });
 
+// D-20 and D-08's 10 min across a restart (#5228): each applied op (`kind` 'op') and the first ack it got (`kind`
+// 'ack', its JSON), keyed as the room channel keys them (room, singer, opId). A phone resends an op whose ack it never
+// heard after core restarts, and this is how it is answered rather than applied again. Rows past 10 min are deleted.
+export const opLedger = sqliteTable(
+	'op_ledger',
+	{
+		kind: text('kind').notNull(),
+		key: text('key').notNull(),
+		sender: text('sender').notNull(),
+		at: integer('at').notNull(),
+		ack: text('ack')
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.kind, t.key] }) })
+);
+
 // The model profile (D-15 B2): one row, `id = 'default'`, the `ModelProfile` JSON every worker uses unless its own
 // overrides change it. Seeded from DEFAULT_MODEL_PROFILE on a fresh database (DL-BLD-37).
 export const modelProfile = sqliteTable('model_profile', {

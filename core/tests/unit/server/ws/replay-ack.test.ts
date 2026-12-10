@@ -144,6 +144,57 @@ test('D-08 (R3): a replayed line op gets its first ack back, the same rev and Un
 	expect(state.entries.map((e) => e.id)).toEqual(ids);
 });
 
+test('#5228: after a restart a resent op gets its first ack back and applies nothing; an op never received applies', async () => {
+	const app = getApp();
+	const state = app.state;
+	state.hydrate(
+		[
+			{ id: 'k0', singerId: ben.id, mediaId: 'm1', status: 'queued', rotationSeq: 0, addedAt: 0 },
+			{ id: 'k1', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 },
+			{ id: 'k2', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 2, addedAt: 2 }
+		],
+		null
+	);
+	const depsOn = (channel: typeof room): HubDeps => ({
+		...channel.depsFor(serverWs!),
+		state,
+		mediaById: new Map([['m1', { ...media('m1'), stemStatus: 'queued' as const }]]),
+		prepareAdd: undefined,
+		onEntryAdded: undefined,
+		recordAdd: undefined
+	});
+	const send = (channel: typeof room, opId: string, op: unknown) =>
+		channel.envelope(serverWs!, { t: 'cmd', opId, op }, depsOn(channel));
+
+	// Ana moves her later turn up, and adds one she then takes out again.
+	send(room, 'op-k1', { op: 'line.move', turnId: 'k2', toIndex: 1 });
+	const [moved] = await ackOf('op-k1');
+	expect(moved).toMatchObject({ t: 'ack', opId: 'op-k1' });
+	send(room, 'op-k2', { op: 'line.add', turnId: 'k3', songId: 'm1' });
+	await ackOf('op-k2');
+	send(room, 'op-k3', { op: 'line.remove', turnId: 'k3' });
+	await ackOf('op-k3');
+	// Ben's turn goes to the end, so a second apply of Ana's move would show.
+	state.applyQueueOp({ op: 'line.move', id: 'k0', toIdx: 2 });
+	const line = state.entries.map((e) => e.id);
+
+	// Past the write-behind window, core restarts: a new channel on the same database, nothing in memory. Her phone
+	// resends both, its acks lost.
+	await Bun.sleep(300);
+	const restarted = createRoomChannel(app, createTvChannel(app));
+	send(restarted, 'op-k1', { op: 'line.move', turnId: 'k2', toIndex: 1 });
+	send(restarted, 'op-k2', { op: 'line.add', turnId: 'k3', songId: 'm1' });
+	const [again] = (await ackOf('op-k1', 2)).slice(1);
+	expect(again).toEqual(moved!);
+	expect((await ackOf('op-k2', 2)).map((f) => f.t)).toEqual(['ack', 'ack']);
+	expect(state.entries.map((e) => e.id)).toEqual(line);
+
+	// An op the old core never got is judged as new.
+	send(restarted, 'op-k4', { op: 'line.move', turnId: 'k1', toIndex: 0 });
+	expect((await ackOf('op-k4'))[0]).toMatchObject({ t: 'ack', opId: 'op-k4' });
+	expect(state.entries.map((e) => e.id)[0]).toBe('k1');
+});
+
 test('a refused op keeps no answer, so it can be sent again and refused afresh', async () => {
 	const deps = room.depsFor(serverWs!);
 	room.envelope(serverWs!, { t: 'cmd', opId: 'op-x1', op: { op: 'line.move', turnId: 'nope', toIndex: 0 } }, deps);

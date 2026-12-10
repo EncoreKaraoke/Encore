@@ -21,17 +21,44 @@ function oldestOf(entries: Map<string, { sender: string }>, sender: string): str
 	for (const [id, e] of entries) if (e.sender === sender) return id;
 }
 
+/** Where the entries outlive the process (`op_ledger`, #5228): a phone resends an op it heard no answer to after core
+ *  restarts, and the restarted core must know it was applied. Absent, the window is this process's only. */
+export interface OpStore {
+	/** The entries newer than `since`, oldest first; older ones are deleted. */
+	load(since: number): { id: string; at: number; sender: string; ack: string | null }[];
+	put(id: string, at: number, sender: string, ack: string | null): void;
+	drop(id: string): void;
+}
+
+/** Seeds a map from the store: its rows are in time order, as the map's insertion order must be. */
+function seed<E extends { sender: string }>(
+	store: OpStore | undefined,
+	since: number,
+	into: Map<string, E>,
+	count: Map<string, number>,
+	entry: (row: ReturnType<OpStore['load']>[number]) => E
+): void {
+	for (const row of store?.load(since) ?? []) {
+		into.set(row.id, entry(row));
+		count.set(row.sender, (count.get(row.sender) ?? 0) + 1);
+	}
+}
+
 export class OpLedger {
 	// Insertion order is time order, since an entry is never re-set.
 	#at = new Map<string, { at: number; sender: string }>();
 	#count = new Map<string, number>();
 	#now: () => number;
-	constructor(now: () => number) {
+	#store: OpStore | undefined;
+	constructor(now: () => number, store?: OpStore) {
 		this.#now = now;
+		this.#store = store;
+		seed(store, now() - OP_TTL_MS, this.#at, this.#count, ({ at, sender }) => ({ at, sender }));
 	}
 
 	#drop(id: string): void {
 		const sender = this.#at.get(id)!.sender;
+		this.#store?.drop(id);
 		this.#at.delete(id);
 		const n = this.#count.get(sender)! - 1;
 		if (n) this.#count.set(sender, n);
@@ -58,7 +85,9 @@ export class OpLedger {
 		const who = evictee(this.#count, this.#at.size, sender);
 		const gone = who === null ? undefined : oldestOf(this.#at, who);
 		if (gone) this.#drop(gone);
-		this.#at.set(opId, { at: this.#now(), sender });
+		const at = this.#now();
+		this.#at.set(opId, { at, sender });
+		this.#store?.put(opId, at, sender, null);
 		this.#count.set(sender, (this.#count.get(sender) ?? 0) + 1);
 		return false;
 	}
@@ -71,12 +100,21 @@ export class AckMemo<A> {
 	#acks = new Map<string, { at: number; ack: A; sender: string }>();
 	#count = new Map<string, number>();
 	#now: () => number;
-	constructor(now: () => number) {
+	#store: OpStore | undefined;
+	/** `store` keeps each ack as JSON, so `A` is a plain frame. */
+	constructor(now: () => number, store?: OpStore) {
 		this.#now = now;
+		this.#store = store;
+		seed(store, now() - OP_TTL_MS, this.#acks, this.#count, ({ at, sender, ack }) => ({
+			at,
+			sender,
+			ack: JSON.parse(ack ?? 'null') as A
+		}));
 	}
 
 	#drop(id: string): void {
 		const sender = this.#acks.get(id)!.sender;
+		this.#store?.drop(id);
 		this.#acks.delete(id);
 		const n = this.#count.get(sender)! - 1;
 		if (n) this.#count.set(sender, n);
@@ -98,7 +136,9 @@ export class AckMemo<A> {
 		const who = evictee(this.#count, this.#acks.size, sender);
 		const gone = who === null ? undefined : oldestOf(this.#acks, who);
 		if (gone) this.#drop(gone);
-		this.#acks.set(opId, { at: this.#now(), ack, sender });
+		const at = this.#now();
+		this.#acks.set(opId, { at, ack, sender });
+		this.#store?.put(opId, at, sender, JSON.stringify(ack));
 		this.#count.set(sender, (this.#count.get(sender) ?? 0) + 1);
 	}
 }

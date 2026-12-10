@@ -557,7 +557,10 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   the first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes
   (D-08, ruling R3); a refused op keeps no answer, so it can be sent again. Both are keyed by room, the socket's
   own singer and `opId`, so an `opId` names one singer's op and another phone's of the same id is its own.
-- **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
+  Both are on disk too (`op_ledger`, `realtime/op-store.ts`), written behind in one transaction on the line's own
+  250 ms window and armed after the op's change, so the change lands first and a restart keeps their 10 minutes: a phone resends an op it heard no answer to after core restarts (#5204), and it gets the first ack
+  back rather than the op applied again (#5228). That ack's `rev` may be the old core's; the phone settles on `opId`.
+- **A late Add of a turn already sung is re-acked** (#4172): the ledger keeps an op for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
   taken. A turn removed before it was sung leaves no such record. An Add whose turn is still waiting in the line

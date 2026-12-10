@@ -23,6 +23,7 @@ import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
 import type { PersonRef } from '../../contract/roles';
 import { AckMemo, OpLedger } from '../realtime/op-ledger';
+import { sqliteOpStore } from '../realtime/op-store';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
@@ -93,11 +94,13 @@ const CMD_REFILL_MS = 100;
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
 
-	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20).
-	const ops = new OpLedger(() => app.now());
-	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token.
+	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20). On disk, so a
+	// restart keeps the 10 min: a phone resends an op it heard no answer to after core restarts (#5228).
+	const ops = new OpLedger(() => app.now(), sqliteOpStore(app.db, 'op'));
+	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token. Its `rev` may
+	// be the old core's; a phone settles the op on its `opId` alone.
 	type Ack = { t: 'ack'; opId: string; rev: number; undo?: UndoToken };
-	const acks = new AckMemo<Ack>(() => app.now());
+	const acks = new AckMemo<Ack>(() => app.now(), sqliteOpStore(app.db, 'ack'));
 	const cmdBucket = new AddressBucket(CMD_BURST, CMD_REFILL_MS);
 	/** The memo's and the ledger's key: an `opId` names one singer's own op in this room, never another phone's. The
 	 *  singer is the socket's own, never a frame's. */
