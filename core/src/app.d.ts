@@ -30,6 +30,8 @@ declare global {
 			cold?: boolean;
 			/** S-08: who took you out of the room, its code, and who you were, read as `room.removed-you` arrived (D-24). */
 			removed?: { name?: string; code?: string; singerId?: string };
+			/** G-02 after G-37's Leave: the room just left, so Back goes to its G-01 (#5195). */
+			left?: string;
 			/** G-01's colour view: a shallow state of `/join/[code]`, so Back returns to the name view. */
 			join?: 'colour';
 		}

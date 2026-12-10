@@ -25,6 +25,8 @@
 	import { withJoinNext } from '$lib/join-next';
 	import { hasAppEntryBefore, noteEntry } from '$lib/client/shell/back';
 	import { findParty, fixturePlate, type FindOutcome } from '$lib/client/join/find';
+	import { setSaidElsewhere } from '$lib/components/enc/said-elsewhere';
+	import { dismissInfo } from '$lib/components/enc/toast/toast';
 
 	type Plate = Exclude<FindOutcome, 'go'>;
 
@@ -39,6 +41,18 @@
 		noteEntry(nav);
 		canBack = hasAppEntryBefore();
 	});
+
+	// #5195: after Leave, Back goes to the room just left (its G-01), not to a room page the guard bounces to /join.
+	const left = $derived(page.state.left);
+	function back(): void {
+		if (!left) return history.back();
+		// "You left the room" is done with: on G-01 it would sit over the name field.
+		dismissInfo();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus the encoded code
+		void goto(`${resolve('/join')}/${encodeURIComponent(left)}`, { replaceState: true });
+	}
+	// The six "ABCD 12" boxes show what a whole code is, so "Type the whole code" is the button's described-by only.
+	setSaidElsewhere(() => t.join.code.needCode);
 
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 	const complete = $derived(value.length === CODE_LENGTH);
@@ -99,8 +113,8 @@
 	<form class="col" onsubmit={find} novalidate>
 		<div class="top" data-region="moment-head">
 			<div class="row">
-				{#if canBack}
-					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={() => history.back()}
+				{#if left || canBack}
+					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={back}
 						><Back aria-hidden="true" /></Button
 					>
 				{/if}
@@ -197,6 +211,10 @@
 	.field {
 		display: grid;
 		gap: var(--enc-space-sm);
+	}
+	/* #5194: the moment's toast ("You left the room") goes below the boxes, which sit right under the top row. */
+	:global(html:has(.g02)) {
+		--enc-toast-drop: calc(var(--enc-space-lg) + var(--enc-size-tap));
 	}
 	/* Its full height (the button, and the reason line under it) from the first paint: a slow phone can paint before
 	   the reason is parsed, and the bottom-pinned block would grow upwards when it lands, a layout shift. */

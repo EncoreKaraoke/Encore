@@ -261,7 +261,7 @@
 	<endSheet.component
 		bind:open={endOpen}
 		title={t.confirm.endSong.title}
-		body={t.confirm.endSong.body}
+		body={t.confirm.endSong.body(!!party.nextUp)}
 		confirmLabel={t.confirm.endSong.yes}
 		icon={Skip}
 		offline={!online}

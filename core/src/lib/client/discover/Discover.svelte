@@ -1,6 +1,6 @@
 <!-- G-05 Discover (home): songs before anyone types. The pin (search door, your chip), the heading and the night's
-  status line, the last-call line, then the server's shelves in its order, the host's crates and your playlists, or a
-  first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
+  status line, the last-call line, then the server's shelves in its order, the host's crates and your playlists (no
+  first-time hint, #5195). The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
   G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. The lead crate
@@ -33,7 +33,6 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
-	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
@@ -45,7 +44,6 @@
 	import {
 		DISCOVER_LISTS,
 		discoverBlocks,
-		isFirstTimer,
 		leadOf,
 		moreCratesOf,
 		moreCratesTitle,
@@ -364,14 +362,6 @@
 							</ul>
 						</section>
 					{/if}
-
-					<!-- #4083: with no shelf and no crate to show, the Save tip names a song nobody can see; the search field
-					  leads on. -->
-					{#if blocks.length > 0 && isFirstTimer(loaded)}
-						<p class="hint" data-region="discover-hint">
-							<Heart aria-hidden="true" /><span>{d.hintLead}<b>{t.song.saveTo}</b>{d.hintEnd}</span>
-						</p>
-					{/if}
 				{/if}
 			{/if}
 		</Loading>
@@ -681,26 +671,6 @@
 	.playlists span {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-	}
-	.hint {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-xs);
-		margin: 0;
-		padding: var(--enc-space-md);
-		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
-		border-radius: var(--enc-radius-row);
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	.hint b {
-		white-space: nowrap;
-	}
-	.hint :global(svg) {
-		flex: none;
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		color: var(--enc-color-accent-cheer);
 	}
 	/* 320 and 130 % fold the same (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags
 	   go, your chip keeps only its initial (the link's aria-label still names you) and, as the prototype's, its padding,

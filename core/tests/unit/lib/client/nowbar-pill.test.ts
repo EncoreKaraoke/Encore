@@ -112,7 +112,8 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		['In line over Browsing', { me: third }, en.nowbar.you3rd(3, 10)],
 		['Browsing while a song plays', {}, en.nowbar.notInLine],
 		['Out of the line', { me: { kind: 'out' } }, en.nowbar.outKept],
-		['Nobody singing', { now: null }, en.nowbar.beFirst],
+		// #5195: Nobody's singing has no second line.
+		['Nobody singing', { now: null }, ''],
 		[
 			'Pre-party setup over In line (G-18 §5, the prototype)',
 			{ now: null, room: { started: false, toFix: 2 }, me: third },
@@ -147,8 +148,8 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 	test('the 2 s after a reconnect reads as online', () => {
 		expect(l2({ connection: 'back', me: third })).toBe(en.nowbar.you3rd(3, 10));
 	});
-	test('nobody singing bolds "Be first:", as app.js does', () => {
-		expect(pill({ ...base, now: null }).line2).toEqual({ strong: 'Be first:', rest: ' add a song' });
+	test('nobody singing has no second line (#5195: the Add buttons say it)', () => {
+		expect(pill({ ...base, now: null }).line2).toEqual({ strong: '', rest: '' });
 	});
 });
 
@@ -226,7 +227,7 @@ describe('the right side and the edge', () => {
 			opens: 'line'
 		});
 		expect(pill({ ...base, now: null })).toMatchObject({
-			aria: en.nowbar.pillAriaNobody(en.nowbar.beFirst),
+			aria: en.nowbar.pillAriaNobody(''),
 			opens: 'song'
 		});
 	});

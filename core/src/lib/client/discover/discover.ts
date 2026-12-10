@@ -29,11 +29,6 @@ export const songsLeft = (lineLength: number, nowPlaying: boolean): number => li
 const SHOWN: Partial<Record<Shelf['id'], number>> = { 'room-loves': 8 };
 export const shownSongs = (shelf: Shelf): Song[] => shelf.songs.slice(0, SHOWN[shelf.id] ?? shelf.songs.length);
 
-/** G-05 §5 First-time guest: no playlists and no previous night, so neither rail shows and the hint does. Playlists
- *  that didn't load (`null`) prove nothing, so a returning guest isn't given the first-timer's tip (#5001). */
-export const isFirstTimer = (lists: DiscoverLists): boolean =>
-	lists.playlists?.length === 0 && !lists.shelves?.some((s) => s.id === 'you-sang-last-time');
-
 /** What the page draws, in the server's order (G-05 §7): each song shelf, and the crate tiles where the `crates`
  *  marker is. With no marker the tiles go after the song shelves. shortcut: the `your-playlists` marker draws nothing;
  *  the playlists rail stays after the shelves until G-12's cards. */

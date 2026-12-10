@@ -76,8 +76,8 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’ll you sing, Sam?');
 		await expect(page.locator('[data-region="discover-head"] .live')).toHaveText(/^\d+ here$/);
 		await expect(page.locator(SHELF).getByRole('heading', { name: 'Ready tonight' })).toBeVisible();
-		// AT-09: no playlists and no last night: the hint, no rails.
-		await expect(page.locator('[data-region="discover-hint"]')).toHaveText(/^Open a song and tap .+\.$/);
+		// AT-09: no playlists and no last night: no rails, and no hint either (#5195).
+		await expect(page.locator('[data-region="discover-hint"]')).toHaveCount(0);
 		await expect(page.getByRole('heading', { name: 'Your playlists' })).toHaveCount(0);
 
 		// AT-12: one tap, one line.add; the tick; after the ack the toast with Undo, which removes that turn.

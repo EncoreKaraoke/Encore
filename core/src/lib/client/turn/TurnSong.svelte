@@ -20,11 +20,14 @@
 		<div class="words">
 			{#if over}<p class="artist"><span>{over}</span></p>{/if}
 			<p class="title">{song.title}</p>
-			<p class="artist">
-				<span
-					>{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}</span
-				>
-			</p>
+			<!-- #5195: no empty line for a song with no artist (an untagged local file) and no mate. -->
+			{#if song.artist || mate}
+				<p class="artist">
+					<span
+						>{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}</span
+					>
+				</p>
+			{/if}
 		</div>
 	</div>
 </div>

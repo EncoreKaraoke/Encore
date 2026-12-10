@@ -314,7 +314,6 @@ export const en = keepDots({
 		singingLeft: (time: string) => `You're singing · ${time} left`,
 		outKept: 'Out of the line · songs kept',
 		nobody: "Nobody's singing",
-		beFirst: 'Be first: add a song',
 		preParty: 'Party not started',
 		setupToFix: (n: number) => `Setup: ${n} to fix`,
 		readyToStart: 'Ready to start',
@@ -492,8 +491,6 @@ export const en = keepDots({
 		nice: 'Nice!',
 		niceSr: 'Nice!',
 		niceAria: 'Nice!',
-		/** G-24, G-27: the singer's cheers line before anyone cheers. */
-		none: 'No cheers yet',
 		ripple: (count: number, names: string) => `${people(count)}${rippleRest(names)}`,
 		/** G-27 §3: the ripple in its two parts, the count bold ("**4 people** cheered · Jo just now"). */
 		rippleParts: (count: number, names: string) => [people(count), rippleRest(names)] as const,
@@ -1200,9 +1197,6 @@ export const en = keepDots({
 		playlists: 'Your playlists',
 		crateReady: (n: number) => `${n} ready`,
 		playlistCount: (n: number) => plural(n, 'song', 'songs'),
-		// "Open a song and tap **Save to playlist**." (the bold part is `song.saveTo`).
-		hintLead: 'Open a song and tap ',
-		hintEnd: '.',
 		surprise: 'Surprise me',
 		surpriseLabel: 'No idea? Surprise me'
 	},
@@ -1332,7 +1326,6 @@ export const en = keepDots({
 		you: 'You',
 		host: 'Host',
 		away: 'Away',
-		blank: 'Your name',
 		more: (n: number) => `+ ${n} more`
 	},
 
@@ -1388,7 +1381,6 @@ export const en = keepDots({
 			paused: (name: string) => `Paused by ${name}`,
 			restartAsk: (title: string) => `Start ${title} again from the top?`,
 			keepGoing: 'Keep going',
-			onTv: 'On the TV now',
 			both: 'Both',
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
@@ -1630,7 +1622,8 @@ export const en = keepDots({
 		},
 		endSong: {
 			title: 'End your song early?',
-			body: 'The next singer starts.',
+			// #5195: only when someone is next, as endNight's; no body otherwise.
+			body: (someoneNext: boolean) => (someoneNext ? 'The next singer starts.' : ''),
 			yes: 'End my song'
 		},
 		endNight: {

@@ -1,11 +1,10 @@
-// Four phone screens that said something untrue or ran off the screen (#4597, #4598, #4599, #4600): the join page at
-// 360 with text at 130 %, a Search card for a song that failed to make, Room settings' TV check with no TV, and
-// Singing's "On the TV now" with no TV.
+// Phone screens that said something untrue or ran off the screen (#4598, #4599, #4600): the join page at 360 with text
+// at 130 %, a Search card for a song that failed to make, and Room settings' TV check with no TV. (#4597's "On the TV
+// now" is gone, #5195.)
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { enSongTags } from '$lib/copy/en-song-tags';
 import { test, expect } from '../../world/fixtures';
-import { queueReady, readySong } from '../../world/actors';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 
@@ -62,20 +61,4 @@ test('#4600: with no TV, the TV check reads Not ready beside the subject, never 
 	await expect(row).toContainText(en.room.check.pill.notReady);
 	await expect(row.locator('.name')).toHaveText(en.room.check.tv.name);
 	await expect(row).not.toContainText('connected');
-});
-
-test('#4597: Singing says "On the TV now" only while a TV is connected', async ({ world }) => {
-	test.setTimeout(120_000);
-	await startFakeWorker(world);
-	const phone = await world.openPhone('Bart');
-	await readySong(world, phone, 'caroline');
-	await phone.goto('/search?q=caroline');
-	await queueReady(phone, 'caroline');
-	const singing = phone.locator('[data-turn-screen="singing"]');
-	await expect(singing).toBeVisible({ timeout: 30_000 });
-	const cap = singing.getByText(en.turn.singing.onTv, { exact: true });
-	await expect(cap).toHaveCount(0);
-	// The room's TV connects mid-song: the caption comes with it, live.
-	await world.openTv();
-	await expect(cap).toBeVisible({ timeout: 15_000 });
 });

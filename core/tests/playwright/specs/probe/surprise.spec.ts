@@ -118,8 +118,8 @@ test.describe('previewed', () => {
 		const { worker, page } = await room(world, 'Di', ['caroline', 'prayer']);
 		await page.goto('/');
 		await expect(page.locator('[data-region="discover-head"] h1')).toBeVisible({ timeout: 15_000 });
-		// The lists are in once the first-timer hint shows; Surprise me waits for them, so it never flashes.
-		await expect(page.locator('[data-region="discover-hint"]')).toBeVisible({ timeout: 15_000 });
+		// The lists are in once Ready tonight shows; Surprise me waits for them, so it never flashes.
+		await expect(page.locator('[data-shelf="ready-tonight"]')).toBeVisible({ timeout: 15_000 });
 		await expect(surpriseMe(page)).toHaveCount(0);
 		await page.goto('/surprise');
 		await expect(page.locator(SHEET)).toContainText('Not enough songs for a surprise yet.', { timeout: 15_000 });

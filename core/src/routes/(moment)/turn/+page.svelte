@@ -456,6 +456,7 @@
 			song={song}
 			keyShift={now.keyShift}
 			guideLevel={now.guideLevel}
+			guideSet={party.turns.get(now.turnId)?.guidePreset != null}
 			partnerMissing={screen === 'partner'}
 			left={screen === 'partner' ? null : left}
 			offline={offline}
@@ -500,7 +501,7 @@
 	<Confirm
 		bind:open={endOpen}
 		title={t.confirm.endSong.title}
-		body={t.confirm.endSong.body}
+		body={t.confirm.endSong.body(!!party.nextUp)}
 		confirmLabel={t.confirm.endSong.yes}
 		icon={Skip}
 		offline={offline}

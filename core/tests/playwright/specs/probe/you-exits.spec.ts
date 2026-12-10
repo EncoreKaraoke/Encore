@@ -114,6 +114,15 @@ test.describe('previewed', () => {
 		// At the top, clear of the thumb zone (C-TST-01).
 		const box = await left.boundingBox();
 		expect(box!.y).toBeLessThan((page.viewportSize()?.height ?? 844) / 2);
+		// #5194: it settles under the code boxes (once its slide in is over), so a tap on them reaches them while it shows.
+		const boxes = await page.getByRole('textbox', { name: 'Room code' }).boundingBox();
+		const hit = () =>
+			page.evaluate(
+				([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[data-region="code-form"]'),
+				[boxes!.x + boxes!.width / 2, boxes!.y + boxes!.height / 2]
+			);
+		await expect.poll(hit, { message: 'the code boxes are under the toast' }).toBe(true);
+		await expect(left).toBeVisible();
 		await shot(page, 'left-join');
 		// Back reaches Discover's entry, and AR-31's guard sends it on: never a joined room page.
 		// shortcut: the guard's not-joined target is the old join at `/` until G-02's switch PR (route-guard.ts).
@@ -121,6 +130,21 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('group', { name: 'Room code' })).toBeVisible();
 		await expect(page.locator(`${YOU}, [data-region="nowbar"]`)).toHaveCount(0);
 		await expect(other.locator('[data-region="line"]')).not.toContainText('Sam');
+	});
+
+	test('#5195: after Leave, G-02 Back goes to the room just left, its G-01, and takes the toast with it', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Lou');
+		await page.goto('/you');
+		await row(page, 'leave').click();
+		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.leave.yes }).click();
+		await expect(page).toHaveURL(/\/join$/);
+		await expect(toast(page).getByText(en.toast.you.left)).toBeVisible();
+		await page.getByRole('button', { name: en.join.code.back }).click();
+		await expect(page).toHaveURL(new RegExp(`/join/${world.code}$`));
+		await expect(page.locator('#join-name')).toBeVisible();
+		await expect(toast(page).getByText(en.toast.you.left)).toHaveCount(0);
 	});
 
 	test('G-37-AT-06: Log out shows only kept; after it the toast says so, the row goes and Account reads Tonight', async ({
