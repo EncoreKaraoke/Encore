@@ -42,7 +42,15 @@ const LOCKED = {
 
 /** Theo (Ana joined as his partner), then Jo, then Bo. `start` is who holds a phone that shows Start. */
 function room(
-	opts: { start?: string[]; autoStartSec?: number; locked?: boolean; partyStarted?: boolean; host?: string } = {}
+	opts: {
+		start?: string[];
+		autoStartSec?: number;
+		locked?: boolean;
+		partyStarted?: boolean;
+		host?: string;
+		/** Who holds a live phone (`listOnline`), read live, so a test can bring someone back. */
+		online?: string[];
+	} = {}
 ) {
 	const state = new AuthoritativeState();
 	const e = (id: string, singerId: string, i: number, over: Partial<QueueEntry> = {}): QueueEntry => ({
@@ -72,6 +80,7 @@ function room(
 		actorSingerId,
 		now: () => now,
 		showsStart: (ids) => ids.some((id) => (opts.start ?? []).includes(id)),
+		...(opts.online && { listOnline: () => [...opts.online!] }),
 		partyStarted: () => opts.partyStarted ?? true,
 		stageHeld: () => held.on,
 		roomGate: (control) => (opts.locked && control === 'playback' ? LOCKED : { ok: true }),
@@ -154,6 +163,77 @@ test('at the end of the countdown the server starts the song itself; "tap only" 
 		expect(tap.state.playback.isPlaying).toBe(false);
 		tap.tick(1);
 		expect(tap.state.playback.isPlaying).toBe(true);
+	}));
+
+test('a duet whose partner is not ready starts nothing by itself; back, the countdown runs again (G-24, #5162)', () =>
+	withFakeTimers(() => {
+		const online = ['theo', 'jo', 'bo'];
+		const r = room({ start: ['theo'], online });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
+		// Theo's phone shows "Ana isn't ready." with no count, so the room's countdown starts nothing either.
+		r.tick(5_000);
+		r.tick(20_000);
+		expect(r.state.playback.isPlaying).toBe(false);
+		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
+		// Ana is back: the countdown runs from the start, and the song then starts itself as any intro does.
+		online.push('ana');
+		r.tick(1_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_026_000 + 5_000 });
+		r.tick(5_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
+	}));
+
+test('the partner-not-ready wait is bounded: one more "tap only" countdown, then the song starts (#5162)', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'], online: ['theo', 'jo', 'bo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(5_000);
+		r.tick(TAP_ONLY_START_SEC * 1000 - 1);
+		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
+		r.tick(1);
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, introUntil: null });
+	}));
+
+test("from the wait, the lead's Sing it solo is allowed and runs the countdown again (G-24, #5162)", () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'], online: ['theo', 'jo', 'bo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(5_000);
+		expect(runLineCmd('s1', { op: 'duet.leave', turnId: 'theo' }, r.as('theo'), { now: 0 })).toEqual({ ok: true });
+		expect(r.state.entries.find((e) => e.id === 'theo')).toMatchObject({ partnerId: null, duet: null });
+		r.tick(1_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_006_000 + 5_000 });
+		r.tick(5_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
+	}));
+
+test("with Ana here, the lead's Sing it solo over her stays refused while on stage (DL-BLD-62)", () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'], online: ['theo', 'ana', 'jo', 'bo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(runLineCmd('s1', { op: 'duet.leave', turnId: 'theo' }, r.as('theo'), { now: 0 }).ok).toBe(false);
+	}));
+
+test('from the wait on the last turn, Move us later is refused (stale) and the song stays in its intro', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'], online: ['theo', 'jo', 'bo'] });
+		r.state.hydrate([r.state.entries.find((e) => e.id === 'theo')!], null);
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(5_000);
+		expect(runLineCmd('m1', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 })).toEqual({
+			ok: false,
+			code: 'stale'
+		});
+		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
+	}));
+
+test('a duet with neither phone here starts at the end of the countdown: a phone asleep never stalls the room', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'], online: ['jo', 'bo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(5_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
 	}));
 
 test('Start on someone else’s song asks for the playback control', () =>
