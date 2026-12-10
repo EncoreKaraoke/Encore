@@ -25,6 +25,7 @@ function installApp() {
 	const db = migratedDb();
 	const room = new RoomRepository(db).ensureActive(T0);
 	const app = {
+		db,
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
@@ -66,4 +67,11 @@ test('a joined guest gets the row, anyone unjoined 401; a waiting Surprise is un
 	expect(await status(admin, 'm1')).toBe(404);
 	expect(await status(guest(theo), 'm1')).toBe(200);
 	expect(await status(guest(ana), 'm2')).toBe(200);
+});
+
+test('#4569, #4663: a session from another room is not joined here, so it gets 401', async () => {
+	const app = installApp();
+	const before = new RoomRepository(app.db).create(T0);
+	const old = app.singers.create('Theo', 2, T0, before.id);
+	expect(await status(jar({ [SESSION_COOKIE]: old.sessionToken }), 'm1')).toBe(401);
 });

@@ -3,14 +3,13 @@
 // lyrics changed again since. Admin only (D-03). See docs/SERVER.md#lyrics-fixes.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminVia, requireAdmin } from '$lib/server/host-gate';
+import { adminVia, joinedSingerId, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { clampLyricsOffsetMs } from '$lib/contract';
 import { dropRestored, newestKept, requestLyricsUndo } from '$lib/server/jobs/lyrics-edit';
 import { settleLyrics } from '$lib/server/media/admin-library-app';
 import { LYRICS_UNDO_USE } from '$lib/server/media/admin-lyrics';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
 interface Inverse {
 	mediaId: string;
@@ -36,8 +35,7 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	let dropped: Promise<unknown> | undefined;
 	if (inverse.words) {
 		const previous = await newestKept(mediaId);
-		const singerId = app.singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id;
-		const r = requestLyricsUndo(mediaId, inverse.rev, previous, app, singerId);
+		const r = requestLyricsUndo(mediaId, inverse.rev, previous, app, joinedSingerId(cookies));
 		if (typeof r === 'string') return apiFail(409, 'stale', false, undefined, { reason: r });
 		words = r;
 		// Same tick as the change, so no other change's history write can land between them.

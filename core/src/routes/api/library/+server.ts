@@ -6,7 +6,7 @@ import { hydrateMediaCatalog } from '$lib/server/media/repository';
 import { readinessOf } from '$lib/server/media/readiness';
 import { mediaStatusFor } from '$lib/server/jobs/media-status';
 import type { MediaStatus } from '$lib/contract';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { joinedSingerId } from '$lib/server/host-gate';
 import { hiddenFrom, maskLibrary } from '$lib/server/realtime/surprise';
 
 export const GET: RequestHandler = async ({ url, request, cookies }) => {
@@ -59,7 +59,7 @@ export const GET: RequestHandler = async ({ url, request, cookies }) => {
 	// singer: a song turning ready under its own id would name it. shortcut: the facets still count it, so a brand-new
 	// artist shows in the filter; drop it there too if a host reports guessing from it.
 	const anyHidden = hiddenFrom(app.state.entries, undefined).length > 0;
-	const viewer = anyHidden ? app.singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id : undefined;
+	const viewer = anyHidden ? joinedSingerId(cookies) : undefined;
 	const live = maskLibrary(library, processing, noMakerFailed, app.state.entries, viewer, app.mediaById);
 
 	// Gzipped: every phone refetches this on connect and on each song turning ready (~800 KB at 500 songs, ~100 KB gzipped).

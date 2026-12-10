@@ -90,7 +90,12 @@ async function boot(clock = { now: T0 }) {
 		savedWorkers: { get: () => undefined },
 		workers: { list: () => [] },
 		workerHub: { dispatch() {}, held: () => false },
-		singers: { bySessionToken: (t?: string) => (t === 'guest' ? { id: 'g1' } : undefined) },
+		// `old` is a session from an earlier room (#4663).
+		singers: {
+			bySessionToken: (t?: string) =>
+				t === 'guest' ? { id: 'g1', roomId: 'room-now' } : t === 'old' ? { id: 'g0', roomId: 'room-before' } : undefined
+		},
+		activeRoomId: 'room-now',
 		state: new AuthoritativeState(),
 		rooms: { host: () => null },
 		publish: () => {},
@@ -246,6 +251,31 @@ describe('PUT …/lyrics and POST …/lyrics/undo (D-46)', () => {
 		const mine = await data<LyricsSaveAnswer>(await put(admin, { source: 'asr' }));
 		await data(await put(admin, { source: 'lrclib' }));
 		expect((await call(undo, 'POST', `${AT}/lyrics/undo`, admin, { undo: mine.undo })).status).toBe(409);
+	});
+
+	it("#4663: a save's re-time and its undo's are credited to the admin's singer only when joined in this room", async () => {
+		// `guest` is the CONTROL: the same admin joined here is credited.
+		for (const [session, credited] of [
+			['old', null],
+			['guest', 'g1']
+		] as const) {
+			const { app, admin } = await boot();
+			const as = jar({ [ADMIN_COOKIE]: admin.get(ADMIN_COOKIE)!, [SESSION_COOKIE]: session });
+			const retimed = () => {
+				const job = app.jobs.findLive('m1', 'align')!;
+				app.jobs.cancel(job.id, T0);
+				return job.singerId;
+			};
+			const edit = async (rev: number, text: string) =>
+				data<LyricsSaveAnswer>(await put(as, { rev, lines: [{ index: 0, text }] }));
+			await edit(0, 'first');
+			expect(retimed(), session).toBe(credited);
+			// Undo of a second edit puts the first edit's words back, no longer stored, so they are re-timed too.
+			const second = await edit(1, 'second');
+			retimed();
+			await data(await call(undo, 'POST', `${AT}/lyrics/undo`, as, { undo: second.undo }));
+			expect(retimed(), `${session}: the undo`).toBe(credited);
+		}
 	});
 
 	it('every wrong shape is 400 bad_request, and nothing changes', async () => {

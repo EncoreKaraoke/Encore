@@ -7,12 +7,11 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { error, json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
-import { isHost } from '$lib/server/host-gate';
+import { isHost, joinedSinger } from '$lib/server/host-gate';
 import { latestLyricsNote } from '$lib/server/media/admin-library';
 import { groupProcesses } from './audit-shape';
 import { keptCount } from '$lib/server/jobs/lyrics-edit';
 import { secretMediaFor } from '$lib/server/realtime/surprise';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
 export const GET: RequestHandler = async ({ params, cookies }) => {
 	const app = getApp();
@@ -20,8 +19,8 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 	if (!mediaId) error(400, 'mediaId required');
 	const operator = can({ host: isHost(cookies) }, 'operator:read');
 	// Anyone else must be joined to the room on now (#4569).
-	const singer = operator ? null : app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	if (!operator && singer?.roomId !== app.activeRoomId) error(401, 'not joined');
+	const singer = operator ? null : joinedSinger(cookies);
+	if (!operator && !singer) error(401, 'not joined');
 	// A waiting Surprise is no song to anyone but its singer, as song detail and the admin lists say (#4569).
 	if (secretMediaFor(app.state.entries, singer?.id).has(mediaId)) error(404, 'unknown song');
 
