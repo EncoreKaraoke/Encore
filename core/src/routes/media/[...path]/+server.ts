@@ -25,9 +25,12 @@ const CONTENT_TYPES: Record<string, string> = {
 // falls to application/octet-stream below, which the browser refuses to play.
 const CACHE = 'public, max-age=86400';
 
+// On every reply: the browser takes the type above and never guesses another from the bytes.
+const NOSNIFF = { 'x-content-type-options': 'nosniff' };
+
 /* One 404 for every way a ref can fail to resolve: a rejected path and a missing object are deliberately
    indistinguishable, so probing this route cannot enumerate what the store holds. */
-const notFound = () => new Response('not found', { status: 404 });
+const notFound = () => new Response('not found', { status: 404, headers: NOSNIFF });
 
 export const GET: RequestHandler = async ({ params, request }) => {
 	const ref = params.path ?? '';
@@ -45,7 +48,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
 	if (typeof store.size !== 'function' || typeof store.getRange !== 'function') {
 		const stream = await store.get(ref);
 		if (!stream) return notFound();
-		return new Response(stream, { headers: { 'content-type': type, 'cache-control': CACHE } });
+		return new Response(stream, { headers: { ...NOSNIFF, 'content-type': type, 'cache-control': CACHE } });
 	}
 
 	const size = await store.size(ref);
@@ -58,6 +61,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		return new Response(null, {
 			status: 416,
 			headers: {
+				...NOSNIFF,
 				'content-range': unsatisfiedContentRange(size),
 				'accept-ranges': 'bytes',
 				'content-type': type
@@ -72,6 +76,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		return new Response(body, {
 			status: 206,
 			headers: {
+				...NOSNIFF,
 				'content-type': type,
 				'content-range': contentRange(start, end, size),
 				'accept-ranges': 'bytes',
@@ -86,6 +91,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
 	if (!body) return notFound();
 	return new Response(body, {
 		headers: {
+			...NOSNIFF,
 			'content-type': type,
 			'accept-ranges': 'bytes',
 			'cache-control': CACHE

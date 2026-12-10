@@ -5,7 +5,7 @@
 // containment check is PER-ROOT, since a class dir may be pointed outside the media root.
 
 import { dirname, resolve, join, sep } from 'node:path';
-import { mediaRoot, resolveBase, metaDir, derivedDir } from './paths';
+import { mediaRoot, resolveBase, metaDir, derivedDir, workDir } from './paths';
 import { isTokenDir, workerTokenFile } from '../jobs/worker-token';
 import { realPath } from '../real-path';
 import { DB_FILE, dataDir } from '../db';
@@ -62,7 +62,8 @@ export function safeMediaPath(ref: string): string | null {
 	const { path: candidate, base, real } = contained;
 
 	// Never serve caches or the authoritative sidecar records through the public media route. `meta/`
-	// is the library's source of truth, not media to stream — and carries retained raw uploader metadata.
+	// is the library's source of truth, not media to stream — and carries retained raw uploader metadata. Nor
+	// `work/`, a job's scratch: no published ref names it, so nothing that plays needs it.
 	// Nor core's own state (#1213): the database and token by name always; DATA_DIR and auth/ whole only when strictly
 	// inside the root, or every song hides. Plain and real paths, case-folded for a case-insensitive volume (macOS).
 	// Upper then lower: lowercasing alone leaves ſ and ı, which a case-insensitive volume matches to s and i.
@@ -73,7 +74,7 @@ export function safeMediaPath(ref: string): string | null {
 	const data = resolve(dataDir());
 	const tokenFile = workerTokenFile();
 	const tokenDir = dirname(tokenFile);
-	const dirs = [metaDir(), join(mediaRoot(), '.thumbs'), join(derivedDir(), 'thumbs')];
+	const dirs = [metaDir(), workDir(), join(mediaRoot(), '.thumbs'), join(derivedDir(), 'thumbs')];
 	if (inside(data)) dirs.push(data);
 	if (isTokenDir(tokenDir) && inside(tokenDir)) dirs.push(tokenDir);
 	if (dirs.some((dir) => forms(dir).some((d) => paths.some((p) => under(p, d))))) return null;
