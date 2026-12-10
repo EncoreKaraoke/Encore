@@ -35,7 +35,8 @@ test('T-10 layout: the left column 616 wide, the QR plate 160, three ready rows 
 		await expect(rows).toHaveCount(3);
 		for (const r of await rows.all()) {
 			expect(Math.abs((await r.boundingBox())!.height - 56)).toBeLessThanOrEqual(1);
-			await expect(r.locator('[data-tag="ready"]')).toHaveText('Ready');
+			// Every row is ready (the server sends only ready songs), so none says so.
+			await expect(r.getByText('Ready')).toHaveCount(0);
 		}
 		const px = await tv.page.locator('.name [data-size]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 		expect(px).toBeCloseTo(96, 1);

@@ -3717,7 +3717,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
   the maker, else none; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
-  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
+  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row"` rows (56 tall, the flame in the song's colour; no Ready tag, as every row is ready) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
 - **Fit:** once per change on `frame.ts`, a name its 2 lines can't hold (the 24-character cap at 1.3) steps down 5% at

@@ -89,7 +89,7 @@
 				{#each crate.songs as song, k (song.id)}
 					{#if later.done}
 						<div data-song-row hidden={k >= songsShown}>
-							<IdeaCard song={song} sign={song.signColour} variant="row" ready />
+							<IdeaCard song={song} sign={song.signColour} variant="row" />
 						</div>
 					{:else}
 						<!-- The row's own box (art and padding), empty, so nothing moves when it fills (CLS 0). -->
