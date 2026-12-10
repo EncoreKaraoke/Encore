@@ -179,7 +179,7 @@ test('A-12-AT-9 (#4864): a stale save says someone else changed the lyrics, and 
 		const alert = ana.getByRole('alert').filter({ hasText: f.stale });
 		await expect(alert).toBeVisible();
 		await shoot(ana, 'song-fix-stale');
-		await alert.getByRole('button', { name: f.reload }).click();
+		await ana.getByRole('button', { name: f.reload }).click();
 		await expect(alert).toHaveCount(0);
 		await expect(first).toHaveValue('Theirs');
 	} finally {

@@ -177,7 +177,7 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 		await phone.getByRole('button', { name: f.save }).click();
 		const stale = phone.getByRole('alert').filter({ hasText: f.stale });
 		await expect(stale).toBeVisible();
-		await expect(stale.getByRole('button', { name: f.reload })).toBeVisible();
+		await expect(phone.getByRole('button', { name: f.reload })).toBeVisible();
 		await expect(phone.locator('[data-region="admin-dock"]')).toBeVisible();
 	} finally {
 		await worker.stop();

@@ -239,10 +239,8 @@
 	{/if}
 </div>
 {#if refusal}
-	<p class="refusal" role="alert">
-		{refusal}
-		{#if onreload}<Button variant="quiet" size="mini" onclick={onreload}>{f.reload}</Button>{/if}
-	</p>
+	<p class="refusal" role="alert">{refusal}</p>
+	{#if onreload}<Button variant="quiet" size="mini" onclick={onreload}>{f.reload}</Button>{/if}
 {/if}
 
 <Confirm
