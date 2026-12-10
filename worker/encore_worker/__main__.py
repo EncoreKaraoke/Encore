@@ -445,7 +445,7 @@ async def main() -> None:
 
     client = Client(
         config=config,
-        connect=_connect,
+        connect=functools.partial(_connect, config=config),
         run_job=lambda assign: _run(assign, config, adapters, separator, client, dbos),
         capabilities=caps,
         backend=backend.name,
@@ -664,11 +664,14 @@ def _launch_dbos(config: Config) -> Any:
     return dbos
 
 
-async def _connect(url: str) -> Any:
-    """Open the websocket. Isolated so `Client` never imports a transport library."""
+async def _connect(url: str, *, config: Config) -> Any:
+    """Open the websocket, the worker token in its upgrade's header. Isolated so `Client` never imports a
+    transport library."""
     import websockets  # noqa: PLC0415
 
-    return await websockets.connect(url, max_size=None)
+    return await websockets.connect(
+        url, max_size=None, additional_headers=transport_client.auth_headers(config)
+    )
 
 
 def _video_alongside(

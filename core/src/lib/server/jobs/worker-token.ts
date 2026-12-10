@@ -164,6 +164,16 @@ const unusable = (file: string, err: unknown): WorkerToken => ({
 	note: `could not read or make the worker token at ${file} (${errno(err) ?? String(err)})`
 });
 
+/** The token a role=worker upgrade presents: `Authorization: Bearer <token>`, else the `token` query param a worker
+ *  from before #4640 sends, flagged so the caller can warn. A query string lands in a proxy's access log; a header
+ *  does not. Kept one release so a newer core takes an older worker. Never logged. */
+export function presentedWorkerToken(headers: Headers, url: URL): { token: string | null; viaQuery: boolean } {
+	const bearer = headers.get('authorization')?.match(/^Bearer +(.+)$/i)?.[1];
+	if (bearer) return { token: bearer, viaQuery: false };
+	const query = url.searchParams.get('token');
+	return { token: query, viaQuery: query !== null };
+}
+
 /** The role=worker gate. Fails closed: with no expected token, nothing matches. */
 export function workerTokenMatches(presented: string | null, expected: string | null): boolean {
 	if (!expected) return false;

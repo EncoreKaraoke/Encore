@@ -255,7 +255,7 @@ of failed processes on specific videos is not a broken install.
 >   machine** needs that value: copy it (`docker compose exec core cat /app/auth/worker-token`, or
 >   `cat .encore/auth/worker-token` natively) into the worker's `ENCORE_WORKER_TOKEN`. Or set your own
 >   `ENCORE_WORKER_TOKEN` on both sides, at least 24 random characters (`openssl rand -base64 24`), which
->   wins over the file. The token travels in **cleartext**, as the `token=` query of a plain `ws://` URL: it
+>   wins over the file. The token travels in **cleartext**, in a header on a plain `ws://` connection: it
 >   keeps devices that merely reach the port out, not anyone who can watch the LAN's traffic.
 > - Core answers only to an IP address, `localhost`, the join address and the names in
 >   `ENCORE_ALLOWED_HOSTS` (anything else gets `421`), so a web page cannot reach it by DNS rebinding.

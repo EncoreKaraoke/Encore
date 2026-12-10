@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+	presentedWorkerToken,
 	resolveWorkerToken,
 	workerTokenFile,
 	workerTokenMatches,
@@ -63,6 +64,20 @@ test('only the exact token matches, whatever the lengths', () => {
 	expect(workerTokenMatches('s3 cr&t=/x', 's3 cr&t=/')).toBe(false);
 	expect(workerTokenMatches('', 's3 cr&t=/')).toBe(false);
 	expect(workerTokenMatches(null, 's3 cr&t=/')).toBe(false);
+});
+
+test('#4640: the token is read from `Authorization: Bearer`, else the old query param, flagged', () => {
+	const url = (q = '') => new URL(`http://core/ws?role=worker${q}`);
+	const auth = (v: string) => new Headers({ authorization: v });
+	expect(presentedWorkerToken(auth('Bearer s3 cr&t=/'), url())).toEqual({ token: 's3 cr&t=/', viaQuery: false });
+	expect(presentedWorkerToken(auth('bearer abc'), url())).toEqual({ token: 'abc', viaQuery: false });
+	// The header wins: an old token left in ENCORE_CORE_URL cannot override it.
+	expect(presentedWorkerToken(auth('Bearer new'), url('&token=old'))).toEqual({ token: 'new', viaQuery: false });
+	expect(presentedWorkerToken(new Headers(), url('&token=old'))).toEqual({ token: 'old', viaQuery: true });
+	// Not a bearer header, and no query: nothing presented, so the gate refuses.
+	expect(presentedWorkerToken(auth('Basic abc'), url())).toEqual({ token: null, viaQuery: false });
+	expect(presentedWorkerToken(auth('Bearer '), url())).toEqual({ token: null, viaQuery: false });
+	expect(presentedWorkerToken(new Headers(), url())).toEqual({ token: null, viaQuery: false });
 });
 
 // DL-BLD-35: with no token core still boots, and the gate refuses every worker instead of opening.
