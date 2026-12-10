@@ -56,8 +56,8 @@ function playheadNow(deps: HubDeps, at: number): number {
 
 const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRole(turn, actor) !== null;
 
-/** Does the sender send `op` as the turn's own? Its singer, always. A joined partner only for D-37's Start and their
- *  own guide (DL-OWN-11, #5337): the key, End song and the transport stay the singer's, so the partner is the room. */
+/** Does the sender send `op` as the turn's own? Its singer, always. A joined partner only for D-37's Start and the
+ *  turn's one guide level, which either singer sets (DL-OWN-11, #5337): the key, End song and the transport stay the singer's, so the partner is the room. */
 function sendsAsOwner(op: PlaybackOp, turn: QueueEntry | undefined, actor: string, deps: HubDeps): boolean {
 	const role = turn ? turnRole(turn, actor) : null;
 	if (role !== 'partner') return role === 'singer';

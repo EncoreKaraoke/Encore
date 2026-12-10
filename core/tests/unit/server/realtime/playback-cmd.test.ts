@@ -261,7 +261,7 @@ describe('who may send each op (D-05)', () => {
 		expect(r.stage()).toBe('theo');
 	});
 
-	test('#5337 (DL-OWN-11): a joined duet partner has neither the key nor End song; their own guide is theirs', () => {
+	test('#5337 (DL-OWN-11): a joined duet partner has neither the key nor End song; they set the turn guide', () => {
 		const r = room(true);
 		expect(r.run('jo', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: false, code: 'not_yours' });
 		expect(r.run('jo', { op: 'play.key', turnId: 'maya', keyShift: 3 })).toEqual({ ok: false, code: 'not_yours' });
