@@ -26,8 +26,8 @@ migrated when it is not**, so vendor a component in the change that USES it, nev
 (ENC-DS-008). They carry the design spec's five deviations in place (`tests/unit/lib/enc-primitives.test.ts`).
 
 Unused _parts_ of components we DO use are kept on purpose: a part is the registry's unit, and deleting
-one makes the next `--overwrite` look like a regression. `AlertDialog.Trigger`, `AlertDialog.Media`,
-`InputOTP.Separator` and `NativeSelect.OptGroup` are unrendered and staying. **The one exception is a part
+one makes the next `--overwrite` look like a regression. `InputOTP.Separator` and
+`NativeSelect.OptGroup` are unrendered and staying (`alert-dialog` itself went whole, #4129). **The one exception is a part
 whose own dependency goes**: when `Separator` was deleted, the `Field.Separator` and `Item.Separator` parts went
 with it, because a part that imports a component we no longer vendor cannot compile.
 
@@ -69,7 +69,7 @@ measures RENDERED geometry (`tests/playwright/specs/gate/measured-hit-extents.sp
 Two correct forms:
 
 - `:global([data-slot='…'])` — shadcn's own attribute for the element, stable across a re-vendor in a
-  way one of our class names is not. This is what `slider`, `item` and `sonner` use.
+  way one of our class names is not. This is what `alert`, `slider` and `switch` use.
 - put the class on a plain element **this** file renders. `input`, `native-select`, `skeleton` and
   `spinner` can do this because their root is a real tag.
 
@@ -77,7 +77,8 @@ Nothing checks this automatically any more: the broken form ships silently, so c
 
 ## 3. Tailwind scans only the folders `app.css` names
 
-`app.css` uses `source(none)` plus one `@source` per folder (this one, `components/enc` and `client`), because
+`app.css` uses `source(none)` plus one `@source` per folder's `.svelte` files (this one, `components/enc`,
+`admin`, `client` and `routes`), because
 whole-repo auto-detection
 minted 50 utilities out of string literals in tests and markdown — two of which (`.underline`,
 `.block`) collided with `ball` marker class names the app really applies, and the first painted a real
@@ -85,8 +86,9 @@ underline on the lyrics ball.
 
 Two consequences, and the migration hit both:
 
-- A utility written in a **page** is emitted nowhere. `class="w-full"` on a call site does nothing, so
-  every call-site difference has to be a **variant** on the component.
+- A utility written outside those folders, or in a `.ts` file, is emitted nowhere. Pages are scanned now
+  (`routes`, #4120), but a call-site difference to one of these components is still a **variant** on it,
+  for the next reason.
 - A class handed to a component is scoped to the **caller**, where Svelte strips it as unused. So
   appearance moves into the component, and only page **layout** stays behind — on a wrapper element
   when it must apply to a grid or flex item.
@@ -119,9 +121,9 @@ does not recognise can land in the text-colour group, where a later colour class
 
 ## Adding the next component
 
-1. `cd. &&./node_modules/.bin/shadcn-svelte add <name> --yes` (`bunx` can fail against
-   a private global registry). Run `bun test` from the **repo root** afterwards; `bunfig.toml` and its preload live there,
-   and running from `.` reports phantom failures.
+1. From `core/`, where `components.json` lives: `./node_modules/.bin/shadcn-svelte add <name> --yes` (`bunx`
+   can fail against a private global registry). Run `bun test` from `core/` afterwards too; `bunfig.toml` and its
+   preload live there, and running from this folder reports phantom failures.
 2. Strip every motion utility (§4), and swap the registry's theme classes (`bg-popover`, `text-muted-foreground`)
    and any `var()` that isn't an `--enc-` token for the design system's: `cln-001.test.ts` fails on either.
 3. Give it Encore's appearance where the registry's differs, and record **why** in a comment at the top

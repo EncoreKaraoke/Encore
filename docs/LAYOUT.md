@@ -40,19 +40,16 @@ which is why the rule has to be written here rather than inferred.
 ## 2. Surface folders
 
 A surface that owns both components and logic gets one folder holding both. `src/lib/tv/` is the reference
-implementation: its components sit beside the modules only they use.
+implementation: its components sit beside the modules only they use. The phone's is `src/lib/client/` (one folder
+per area: `search/`, `nowbar/`, `drawer/`, …), and admin's is `src/lib/admin/`. Their pages are route groups:
+`(client)` and `(moment)` for the phone (the old `(phone)` group is gone, #2177), `admin/` for admin.
 
-The phone surface does not have one. Its components are split between `src/lib/components/` and `src/lib/ui/`,
-its pages are the `(client)` and `(moment)` route groups (the old `(phone)` group is gone, #2177), and its logic sits
-in the `src/lib/` root. That asymmetry is deliberate:
-
-1. `src/lib/components/` is among the most path-pinned trees in `core/`, so mirroring `tv/` would be an
-   expensive move. Re-derive the cost rather than trusting a tally: count every `$lib/components/` import
-   specifier plus every `src/lib/components/` literal across the `.ts`, `.js` and `.svelte` files of `src` and
-   `tests`, and compare the same count for a rival tree.
-2. There is no logic half to colocate. The strip and the tab bar are chrome: they render props and raise
-   events, and what logic they reach for (`clock.ts`, `icons.ts`) is shared with surfaces that are not the
-   phone. A `phone/` folder would be a rename rather than a colocation.
+What no single surface owns stays out of them: the design system's components in `src/lib/components/enc/`, the
+vendored ones in `src/lib/components/ui/`, the icons and toasts in `src/lib/ui/`, and the shared pure modules in the
+`src/lib/` root (`clock.ts`, `playhead.ts`, …). `src/lib/components/` is among the most path-pinned trees in
+`core/`, so moving it is an expensive change. Re-derive the cost rather than trusting a tally: count every
+`$lib/components/` import specifier plus every `src/lib/components/` literal across the `.ts`, `.js` and `.svelte`
+files of `src` and `tests`, and compare the same count for a rival tree.
 
 `src/lib/ui/` vs `src/lib/components/` is a vendored-vs-authored distinction (§1), which is a stronger boundary
 than surface membership, so it wins where the two disagree.
@@ -82,11 +79,10 @@ green suite.
 
 Each is a net loss.
 
-- **Grouping the `src/lib/` root modules by filename prefix.** `process-progress.ts` and
-  `process-and-queue.ts` are two concerns, not one: the first is presentation, the second is action
-  composition that orders two mutations so a job inherits queue priority. A `process/` folder would misfile
-  one of them.
-- **Surface subfolders for the root components.** See §2 for the cost and how to measure it.
+- **Grouping the `src/lib/` root modules by filename prefix.** A shared prefix is not a shared concern: a
+  root module is there because several surfaces use it, and a folder named for the prefix files it by
+  spelling, not by what it does.
+- **Moving `src/lib/components/` into a surface folder.** See §2 for the cost and how to measure it.
 - **Splitting `src/lib/server/media/`.** It is the one directory whose name does not predict all its
   contents, and splitting it is still a bad trade: a high file count, many doc citations naming its paths,
   and a purely navigational payoff. No boundary is violated and no duplication is removed.

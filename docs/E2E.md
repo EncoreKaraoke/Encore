@@ -13,19 +13,19 @@ Its styles come from the tokens pipeline (`core/design/tokens/tokens.json`, buil
 
 ## Gates
 
-Four kinds of artifact; the gate's timing half runs as its own project:
+Seven projects; the gate's timing half runs as its own project (`tv` and `tv-perf` are under [The TV harness](#the-tv-harness)):
 
-| Project      | Must it fail a build?                                   | What it holds                                                                                                                  |
-| ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `gate`       | **Yes** — leg 10 of `bun run gates`, and a step in CI   | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
-| `gate-speed` | **Yes** — the rest of `gate:measured`                   | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
-| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites     | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
-| `probe`      | no — advisory `probes` check on every PR; nightly in CI | one subject per spec                                                                                                           |
-| `shot`       | **cannot** — a screenshot cannot fail a build           | frames, each driven INTO its state                                                                                             |
-| `parity`     | **Yes** — `--project=parity`, the `core-parity` job     | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
-| `component`  | **Yes** — `core-component`, in 5 shards (#4045)         | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
+| Project      | Must it fail a build?                                 | What it holds                                                                                                                  |
+| ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `gate`       | **Yes** — leg 11 of `bun run gates`, and CI on `main` | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
+| `gate-speed` | **Yes** — the rest of `gate:measured`                 | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
+| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites   | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
+| `probe`      | no — advisory `probes` check on `main`; nightly in CI | one subject per spec                                                                                                           |
+| `shot`       | **cannot** — a screenshot cannot fail a build         | frames, each driven INTO its state                                                                                             |
+| `parity`     | **Yes** — `--project=parity`, the `core-parity` job   | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
+| `component`  | **Yes** — `core-component`, in 5 shards (#4045)       | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
 
-CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
+CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job, on a push to `main` only; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
 that touches more than `worker/**` and the worker/nightly/ml workflow files (its `changes` path filter), and
 `.github/workflows/nightly.yml` (side by side, one job each: `--project=gate --project=flow --project=probe` in 4
@@ -303,7 +303,7 @@ the query, which looks exactly like broken search rather than an early read.
 
 Pass a **bare single token**. `awaitDemoTrack('sweet-caroline')` walks into a real product defect: the
 hyphen makes `LocalLibrary.search` build `sweet-caroline*`, FTS5 throws at tokenise time, `safeSearch`
-folds the throw to `[]`, and the helper times out blaming the scan. `p12-search` documents that defect.
+folds the throw to `[]`, and the helper times out blaming the scan.
 
 ## e2e runs in a secure context; a guest's phone does not
 
@@ -461,12 +461,13 @@ for an id whose screen has not switched yet. `specs/flow/harness.spec.ts` is the
 finished moment (join, You're up → singing → after-song, End your song, leave, removed, ended).
 
 Each flow diagram (EncoreUI-Assets `flows/NN-*.md`) is one spec, `specs/flow/NN-<flow>.spec.ts`, with one named test
-per branch of the diagram, on a 390 phone; core-fuzz runs each by name. `01-join.spec.ts` is flow 01.
+per branch of the diagram, on a 390 phone. `01-join.spec.ts` is flow 01. core-fuzz runs `01-join`, `02-discover`
+and `03-search` by name; `07-cheer` to `15-settings` run with the rest of the `flow` project in `nightly.yml`.
 
 It needs a build with the fixture door, `ENCORE_FIXTURES=1 bun run build`; on a default build the load answers 404
 and the spec says so. A socket that connects after a load is sent the real room, so open the surfaces first.
 
-`specs/flow/flow-NN-*.spec.ts` walk one flow diagram (EncoreUI-Assets `flows/NN-*.md`), one named test per step. An action's op goes
+The older `specs/flow/flow-NN-*.spec.ts` (flows 04-06 and 09-11) each walk one flow diagram (EncoreUI-Assets `flows/NN-*.md`), one named test per step. An action's op goes
 to the real room, which has no such turn, so its test checks the op was sent, then loads the state it leads to.
 
 Flows 09 to 11 (QA-14: setup, running the night, night phases) run their fixture tests on a 390 phone and a 1280
@@ -611,7 +612,7 @@ none.
 
 Every TV budget is one row of `core/tv-budgets.json` (ENC-TVP-012): each 04 §8 row, grouped by the leg that proves it,
 and the §8.1 table under `screens`. The legs read it: `world/tv-budgets.ts` for the Playwright helpers and screen rows
-(`TV_BUDGET` and `screenBudget('T-04')`), and `scripts/tv-bundle.mjs` for the bundle sizes and the glow atlas. A row
+(`TV_BUDGETS` and `screenBudget('T-04')`; `world/tv.ts`'s `TV_BUDGET` is its `perf` group), and `scripts/tv-bundle.mjs` for the bundle sizes and the glow atlas. A row
 whose leg isn't built yet carries `pending` with its issue. `tests/unit/scripts/tv-budgets.test.ts` fails if a leg
 carries its own copy of a number. A TV extra's allowance is its catalogue entry (`TV_EXTRA_DEFS`), not this file.
 `.github/CODEOWNERS` names the owner for the file.
@@ -620,7 +621,7 @@ Which legs block a PR:
 
 - **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist, and the atlas as the one
   decorative image the `/tv` CSS names, an extra's included, in `url()` or `image-set()`; the sizes count the root error page, which the client loads on every route,
-  and the chunks `/tv` imports lazily, all but a TV extra's; leg 9 of `bun run gates`). Its run summary carries the
+  and the chunks `/tv` imports lazily, all but a TV extra's; leg 10 of `bun run gates`). Its run summary carries the
   size table and each verdict line; the sizes are recorded, not failed, until `ENCORE_BUDGETS=1` (#3143), while the
   denylist and the one-image rule always fail. Beside it is the TV denylist's result, and
   `css-baseline --css111`
@@ -802,7 +803,7 @@ count, and never zero while something waits.
 
 ## Load sensitivity
 
-The audio specs are the load-sensitive ones: `p3-key-shift` can fail when run after `p1`/`p2` in the same
+The audio specs are the load-sensitive ones: `p3-key-shift` can fail when run after `p2-guiding-track` in the same
 browser or at `--workers=3`, with `analyser tap: {"ok":false, "why":"no-gain"}` — the pitch graph not finishing
 its build. Run the audio partition at `--workers=1`, and treat a `no-gain` failure as unattributed rather than as
 a product claim until that is understood.
@@ -825,9 +826,7 @@ track indexed at `durationSec: 0` is one the wait estimate reports as instant.
 
 **FOUR is a ceiling on what this suite can observe, not just a count.** Artist and tag facets sit outside it
 and are proved in the unit suite instead: `trackNameFromFile` reads an artist only off the `Artist - Title.ext`
-form, and every fixture filename is kebab-case, so there is no artist and no tag to find — `p12-search`
-documents the same gap for its own artist-facet sections, and `p17-library-page` asserts the chip rows ABSENT
-because that is the honest observable.
+form, and every fixture filename is kebab-case, so there is no artist and no tag to find.
 
 The filename is the only metadata a library track has — `trackNameFromFile` splits `Artist - Title.ext`
 on a spaced hyphen and treats anything else as all-title. The fixture keeps kebab-case names so specs can
