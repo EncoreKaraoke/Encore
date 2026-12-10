@@ -18,6 +18,7 @@ import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
 import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
+import { partnerNotReady } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 
 /** The stage's per-room state (the start confirm, the failure hold, the intro, the TV's playhead anchor) and the
@@ -350,25 +351,36 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 	const { state } = deps;
 	const n = ++stage.introCount;
 	introFor.set(state, { id, n });
-	const countdownEnds = (): void => {
-		if (introFor.get(state)?.n !== n || !inIntro(deps, id)) return;
+	const live = () => introFor.get(state)?.n === n && inIntro(deps, id);
+	const start = (): void => {
+		if (!live()) return;
 		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
 		// second, so an Undo of End the night still lets it start, and a closed night (no intro left) ends the wait.
-		if (deps.stageHeld?.()) return void setTimeout(countdownEnds, INTRO_RECHECK_MS);
-		// G-24 "Partner not ready": that phone shows no count and nothing starts by itself (#5162). The duet waits, and
-		// when the partner is back the countdown runs again, so both phones get You're up and its count.
-		if (partnerNotReady(deps, id)) return void setTimeout(partnerBack, INTRO_RECHECK_MS);
+		if (deps.stageHeld?.()) return void setTimeout(start, INTRO_RECHECK_MS);
 		leaveIntro(deps);
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
 	};
-	const partnerBack = (): void => {
-		if (introFor.get(state)?.n !== n || !inIntro(deps, id)) return;
-		if (partnerNotReady(deps, id)) return void setTimeout(partnerBack, INTRO_RECHECK_MS);
+	// G-24 "Partner not ready": that phone shows no count, so nothing starts by itself (#5162). The duet waits; the
+	// partner's return, or the lead's Sing it solo (`duet-op.ts`), runs the countdown again. After one more "tap only"
+	// countdown the song starts anyway, so a phone left awake in a pocket never stalls the room. `introUntil` keeps its
+	// passed time meanwhile: no screen shows a count on that plate.
+	const partnerWait = (until: number): void => {
+		if (!live()) return;
+		if (partnerNotReady(deps, id) && nowMs(deps) < until)
+			return void setTimeout(() => partnerWait(until), INTRO_RECHECK_MS);
+		if (partnerNotReady(deps, id)) return start();
 		const again = introMs(deps);
 		state.setPlayback({ introUntil: nowMs(deps) + again });
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		armIntro(deps, id, again);
+	};
+	const countdownEnds = (): void => {
+		if (!live()) return;
+		if (deps.stageHeld?.()) return void setTimeout(countdownEnds, INTRO_RECHECK_MS);
+		if (!partnerNotReady(deps, id)) return start();
+		const until = nowMs(deps) + TAP_ONLY_START_SEC * 1000;
+		setTimeout(() => partnerWait(until), INTRO_RECHECK_MS);
 	};
 	setTimeout(countdownEnds, ms);
 }
@@ -379,14 +391,6 @@ function introMs(deps: HubDeps): number {
 	return (sec > 0 ? sec : TAP_ONLY_START_SEC) * 1000;
 }
 
-/** A duet on stage with one singer here and the other not, as the phones read it (`listOnline`). With neither here,
- *  the countdown still starts it, so a phone asleep never stalls the room. */
-function partnerNotReady(deps: HubDeps, id: string): boolean {
-	const e = deps.state.entries.find((x) => x.id === id);
-	if (!e?.partnerId || !deps.listOnline) return false;
-	const here = new Set(deps.listOnline());
-	return here.has(e.singerId) !== here.has(e.partnerId);
-}
 /** How often an intro held by an ending night looks again. */
 const INTRO_RECHECK_MS = 1000;
 

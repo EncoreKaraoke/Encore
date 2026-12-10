@@ -60,6 +60,19 @@ export function inviteLive(duet: EntryDuet | null | undefined, nowMs: number): b
 	return !Number.isFinite(at) || at > nowMs;
 }
 
+/** A duet with one singer here and the other not, as the phones read it (`listOnline`). With neither here the intro's
+ *  countdown still starts it (`player.ts`), so a phone asleep never stalls the room. */
+export function partnerNotReady(deps: HubDeps, id: string): boolean {
+	const e = deps.state.entries.find((x) => x.id === id);
+	if (!e?.partnerId || !deps.listOnline) return false;
+	const here = new Set(deps.listOnline());
+	return here.has(e.singerId) !== here.has(e.partnerId);
+}
+
+/** The duet on stage in its intro, its partner not ready: G-24's plate, whose Sing it solo the singer may send. */
+const heldForPartner = (deps: HubDeps, id: string): boolean =>
+	deps.state.playback.currentEntryId === id && deps.state.playback.introUntil != null && partnerNotReady(deps, id);
+
 /** The one gate for every client duet op. Null when the sender may, else the refusal. */
 export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
@@ -93,7 +106,9 @@ export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 			if (role === 'partner') return null;
 			if (target.singerId !== actor) return notYours;
 			// DL-BLD-62: once a partner said yes, only they end it ("I drop out"); the singer's "Sing it solo" is gone.
-			return duet && duet.state !== 'joined' ? null : duetGone;
+			// G-24's "Partner not ready" is the exception: the turn is on stage and that partner isn't here (#5162).
+			if (duet?.state === 'joined') return heldForPartner(deps, target.id) ? null : duetGone;
+			return duet ? null : duetGone;
 		}
 	}
 }
