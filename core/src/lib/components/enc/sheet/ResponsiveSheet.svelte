@@ -219,6 +219,18 @@
 			margin-inline-end: auto;
 		}
 	}
+	/* A ‹ sheet (H-05's Room sheet) at 130 % text: the title, with its HOST tag, takes its own row under the ‹ and the ×,
+	   so it never breaks inside a word beside them. */
+	:global(html[data-text='130']) .head.phone:has(> .back) {
+		flex-wrap: wrap;
+	}
+	:global(html[data-text='130']) .head.phone:has(> .back) .t {
+		order: 1;
+		flex-basis: 100%;
+	}
+	:global(html[data-text='130']) .head.phone > .back {
+		margin-inline-end: auto;
+	}
 	/* The prototype's `h2` in `.sh`: the sign face, condensed and bold, at title size with display tracking. */
 	.head :global(.title) {
 		margin: 0;

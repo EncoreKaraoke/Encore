@@ -140,6 +140,17 @@ test('H-05 §6, R3-18: the ‹ back to the drawer shows on phone only, and the f
 	await expect(sheet(page).getByRole('button', { name: s.back })).toHaveCount(0);
 });
 
+for (const text of [100, 130] as const)
+	test(`H-05 at phone × ${text} %: the title and its HOST tag sit ${text === 130 ? 'on their own row under' : 'beside'} the ‹ and the ×`, async ({
+		page
+	}) => {
+		await openC1f(page, { text, state: 'sheet-host' });
+		const d = sheet(page);
+		const title = await d.getByRole('heading', { level: 2 }).boundingBox();
+		const back = await d.getByRole('button', { name: s.back }).boundingBox();
+		expect(title!.y >= back!.y + back!.height - 1).toBe(text === 130);
+	});
+
 test('H-09: End the night asks first, with One more song only while songs wait; locked says who', async ({ page }) => {
 	await openC1f(page, { state: 'sheet-host' });
 	await sheet(page)
