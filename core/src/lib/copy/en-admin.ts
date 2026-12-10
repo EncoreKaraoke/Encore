@@ -781,7 +781,7 @@ export const t = keepDots({
 			rule: 'Matches title and artist, so live and remastered versions count',
 			builtin: 'Built in',
 			builtinSub: 'Has its own line',
-			builtinAllowedSub: 'Anyone can queue it.',
+			builtinAllowedSub: 'Anyone can queue it',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
 			// "else": the card sits under the built-in row (DL-BLD-83, #4896).
@@ -1028,7 +1028,8 @@ export const t = keepDots({
 			},
 			cap: {
 				label: 'Cap for songs',
-				help: 'Set by ENCORE_MEDIA_MAX_GB',
+				// §8 "Set by {code:ENCORE_MEDIA_MAX_GB}": the page draws the env name in mono after this.
+				help: 'Set by',
 				value: (gb: number) => `${gb} GB`,
 				none: 'No cap'
 			},
@@ -1055,6 +1056,7 @@ export const t = keepDots({
 			// C-SET-01's words, for a failed Undo toast (#4928): a toast, not a row, so it has no row to roll back.
 			saveFailed: "Couldn't save · Try again",
 			noScreen: 'No screen connected',
+			onSince: (time: string) => `On since ${time}.`,
 			confirm: {
 				title: (extra: string) => `Turn on ${extra}?`,
 				body: 'If the TV stutters, it switches this off by itself.',
@@ -1361,7 +1363,8 @@ export const t = keepDots({
 			stemModel: { label: 'Stem model' },
 			device: {
 				label: 'Device',
-				help: 'Set by ENCORE_DEVICE',
+				// §4 "Set by `ENCORE_DEVICE`": the page draws the env name in mono after this.
+				help: 'Set by',
 				gpu: (name: string) => `GPU (${name})`,
 				cpu: (n: number) => `CPU, ${n} cores`
 			},

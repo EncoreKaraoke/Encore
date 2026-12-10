@@ -152,14 +152,18 @@
 			/>
 			<SettingsRow
 				label={st.cap.label}
-				helper={st.cap.help}
 				control={{ kind: 'info', value: box?.capGb != null ? st.cap.value(box.capGb) : st.cap.none }}
-			/>
+			>
+				{#snippet helperLine()}{st.cap.help} <code class="env">ENCORE_MEDIA_MAX_GB</code>{/snippet}
+			</SettingsRow>
 		</SettingsGroup>
 	</div>
 </AdminPage>
 
 <style>
+	.env {
+		font-family: var(--enc-font-family-mono);
+	}
 	/* The prototype's `.card`: its small sign-face heading, the meter, then the parts as a `.list` card of `.item`s. */
 	.card {
 		display: grid;

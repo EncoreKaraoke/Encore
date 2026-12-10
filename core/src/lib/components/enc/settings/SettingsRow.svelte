@@ -660,6 +660,11 @@
 		overflow-wrap: break-word;
 		text-align: end;
 	}
+	/* An end that is only a chevron never drops to a line of its own: the label wraps beside it, as the prototype's
+	   (A-16's bulk row, A-12's Delete at 320). */
+	.setr:has(> .end > :global(.chev:only-child)) {
+		flex-wrap: nowrap;
+	}
 	.end :global(.chev) {
 		flex: none;
 		width: var(--enc-size-icon-sm);

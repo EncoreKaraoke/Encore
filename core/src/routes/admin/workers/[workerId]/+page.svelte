@@ -539,7 +539,6 @@
 								{/if}
 								<SettingsRow
 									label={j.device.label}
-									helper={j.device.help}
 									control={{
 										kind: 'info',
 										value:
@@ -547,7 +546,9 @@
 												? j.device.gpu(worker.device.gpu ?? 'GPU')
 												: j.device.cpu(worker.machine.cpus ?? 1)
 									}}
-								/>
+								>
+									{#snippet helperLine()}{j.device.help} <code class="env">ENCORE_DEVICE</code>{/snippet}
+								</SettingsRow>
 							{:else if eff && job === 'align'}
 								<SettingsRow
 									label={j.sync.label}
@@ -763,6 +764,9 @@
 {/if}
 
 <style>
+	.env {
+		font-family: var(--enc-font-family-mono);
+	}
 	/* §3: the id is a mono tag. Flex, so the mono face's line box doesn't make the title's row taller. */
 	span.mono {
 		display: flex;

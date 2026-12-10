@@ -57,10 +57,35 @@ test("TV-67: a graduated extra (default on) is on until the admin switches it of
 test('the switch: on is `on`, off is `off`, each stored on the row and bumping rev', () => {
 	const { settings, extras } = box();
 	const rev = extras.rev;
-	expect(extras.set('glow-flicker', true)).toEqual({ key: 'glow-flicker', enabled: true, status: 'on' });
-	expect(new TvExtras(settings).state().find((s) => s.key === 'glow-flicker')?.status).toBe('on');
+	const since = new Date(T0).toISOString();
+	expect(extras.set('glow-flicker', true, T0)).toEqual({
+		key: 'glow-flicker',
+		enabled: true,
+		status: 'on',
+		onSince: since
+	});
+	expect(new TvExtras(settings).state().find((s) => s.key === 'glow-flicker')).toMatchObject({
+		status: 'on',
+		onSince: since
+	});
 	expect(extras.set('glow-flicker', false)).toEqual({ key: 'glow-flicker', enabled: false, status: 'off' });
 	expect(extras.rev).toBe(rev + 2);
+});
+
+test('A-25 §5 "On since": each switch on keeps its own time; a stored on with none reads without one', () => {
+	const { settings, extras } = box();
+	extras.set('glow-flicker', true, T0);
+	// Turn it back on after an auto-off is a new on.
+	extras.reportOff('tv-1', { key: 'glow-flicker', ...fps }, T0 + 1);
+	expect(extras.state().find((s) => s.key === 'glow-flicker')?.onSince).toBe(new Date(T0).toISOString());
+	expect(extras.set('glow-flicker', true, T0 + 60_000).onSince).toBe(new Date(T0 + 60_000).toISOString());
+	// An on written before the box kept the time.
+	settings.setBanColumn('tvExtras', JSON.stringify([{ key: 'hype-meter', enabled: true, status: 'on' }]));
+	expect(extras.state().find((s) => s.key === 'hype-meter')).toEqual({
+		key: 'hype-meter',
+		enabled: true,
+		status: 'on'
+	});
 });
 
 test('auto-off: per screen, the first reporter named, idempotent; re-enabling or switching off clears it', () => {
@@ -68,7 +93,7 @@ test('auto-off: per screen, the first reporter named, idempotent; re-enabling or
 	extras.set('dense-cheers', true);
 	expect(extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0)).toBe(true);
 	const s = extras.state().find((x) => x.key === 'dense-cheers')!;
-	expect(s).toEqual({
+	expect(s).toMatchObject({
 		key: 'dense-cheers',
 		enabled: true,
 		status: 'auto-off',
@@ -86,7 +111,12 @@ test('auto-off: per screen, the first reporter named, idempotent; re-enabling or
 	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(false);
 	expect(extras.state().find((x) => x.key === 'dense-cheers')?.autoOff?.screenId).toBe('tv-1');
 	// "Turn it back on to try again": on everywhere, nothing left to explain.
-	expect(extras.set('dense-cheers', true)).toEqual({ key: 'dense-cheers', enabled: true, status: 'on' });
+	expect(extras.set('dense-cheers', true, T0 + 10)).toEqual({
+		key: 'dense-cheers',
+		enabled: true,
+		status: 'on',
+		onSince: new Date(T0 + 10).toISOString()
+	});
 	expect(extras.effectiveFor('tv-1')['dense-cheers']).toBe(true);
 	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(true);
 	extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0);
@@ -120,7 +150,7 @@ test("#4904: a reload puts an auto-off row back to On, or passes it to a screen 
 	expect(extras.rev).toBeGreaterThan(rev);
 	expect([extras.nameOf('tv-1'), extras.nameOf('tv-2')]).toEqual([undefined, 'Kitchen']);
 	expect(extras.forgetScreen('tv-2')).toBe(true);
-	expect(row()).toEqual({ key: 'hype-meter', enabled: true, status: 'on' });
+	expect(row()).toEqual({ key: 'hype-meter', enabled: true, status: 'on', onSince: expect.any(String) });
 	expect(extras.nameOf('tv-2')).toBeUndefined();
 	// A screen that named nothing changes nothing; an Off by hand is the stored switch, and a reload leaves it.
 	expect(extras.forgetScreen('tv-3')).toBe(false);

@@ -94,7 +94,13 @@ test('PUT on sets `on` and clears an auto-off; off sets `off` and clears it too'
 	app.tvExtras.reportOff('tv-1', { key: 'glow-flicker', reason: 'fps', medianFps: 40, longFrames: 0 }, T0);
 	expect(app.tvExtras.state().find((s) => s.key === 'glow-flicker')?.status).toBe('auto-off');
 	const back = await json(await putKey(a, 'glow-flicker', { enabled: true }));
-	expect(back.data.state).toEqual({ key: 'glow-flicker', enabled: true, status: 'on' });
+	// A-25 §5: the reply carries when it went on, for the row's "On since {time}.".
+	expect(back.data.state).toEqual({
+		key: 'glow-flicker',
+		enabled: true,
+		status: 'on',
+		onSince: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)
+	});
 	expect(back.rev).toBe(app.tvExtras.rev);
 	app.tvExtras.reportOff('tv-1', { key: 'glow-flicker', reason: 'fps', medianFps: 40, longFrames: 0 }, T0);
 	expect((await json(await putKey(a, 'glow-flicker', { enabled: false }))).data.state).toEqual({

@@ -76,14 +76,22 @@ export class TvExtras {
 	/** Every listed extra's state, in catalogue order: a key missing from the stored JSON takes its `default`. */
 	state(): TvExtraState[] {
 		const stored = new Map(
-			this.#stored().flatMap((s) => (isKey(s.key) && typeof s.enabled === 'boolean' ? [[s.key, s.enabled]] : []))
+			this.#stored().flatMap((s) =>
+				isKey(s.key) && typeof s.enabled === 'boolean'
+					? [[s.key, { enabled: s.enabled, onSince: typeof s.onSince === 'string' ? s.onSince : undefined }]]
+					: []
+			)
 		);
 		return this.defs
 			.filter((d) => d.listed)
 			.map(({ key, default: on }) => {
 				const autoOff = this.#autoOff.get(key);
-				if (!(stored.get(key) ?? on)) return { key, enabled: false, status: 'off' };
-				return autoOff ? { key, enabled: true, status: 'auto-off', autoOff } : { key, enabled: true, status: 'on' };
+				const s = stored.get(key);
+				if (!(s?.enabled ?? on)) return { key, enabled: false, status: 'off' };
+				const since = s?.onSince ? { onSince: s.onSince } : {};
+				return autoOff
+					? { key, enabled: true, status: 'auto-off', autoOff, ...since }
+					: { key, enabled: true, status: 'on', ...since };
 			});
 	}
 
@@ -97,11 +105,16 @@ export class TvExtras {
 	}
 
 	/** The admin's switch (D-48). Either way it clears the auto-off, on every screen: switching on is "try again". */
-	set(key: TvExtraKey, enabled: boolean): TvExtraState {
+	set(key: TvExtraKey, enabled: boolean, now = Date.now()): TvExtraState {
 		const stored = this.#stored();
 		// Entries this build doesn't know (a downgrade) are kept as they were.
 		const others = stored.filter((s) => s.key !== key);
-		const next = { key, enabled, status: enabled ? 'on' : 'off' } satisfies TvExtraState;
+		const next = {
+			key,
+			enabled,
+			status: enabled ? 'on' : 'off',
+			...(enabled && { onSince: new Date(now).toISOString() })
+		} satisfies TvExtraState;
 		this.settings.setBanColumn('tvExtras', JSON.stringify([...others, next]));
 		this.#autoOff.delete(key);
 		for (const keys of this.#offFor.values()) keys.delete(key);
@@ -168,7 +181,7 @@ export class TvExtras {
 	}
 
 	/** The stored entries, as written. Bad JSON reads as nothing stored: every extra off. */
-	#stored(): { key: unknown; enabled?: unknown }[] {
+	#stored(): { key: unknown; enabled?: unknown; onSince?: unknown }[] {
 		try {
 			const parsed: unknown = JSON.parse(this.settings.getTvExtrasColumn() ?? '[]');
 			return Array.isArray(parsed) ? parsed.filter((s) => s && typeof s === 'object') : [];

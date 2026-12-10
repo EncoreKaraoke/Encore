@@ -42,6 +42,9 @@ export interface TvExtraState {
 	/** `auto-off`: a TV turned it off for its session; `enabled` stays the admin's choice. */
 	status: 'on' | 'off' | 'auto-off';
 	autoOff?: TvExtraAutoOff;
+	/** While it is on: when the admin last switched it on (A-25 §5 "On since {time}."). None for one switched on before
+	 *  the box kept the time. */
+	onSince?: string;
 }
 
 /** A-25's read (`GET /api/admin/tv-extras`, the admin snapshot and its `admin.tv-extras` delta). A-25 §7 amends D-48

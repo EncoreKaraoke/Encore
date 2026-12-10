@@ -47,6 +47,20 @@ describe('pairs.ts', () => {
 		expect(states.filter((s) => !hashes.has(s))).toEqual([]);
 		expect(moments.filter((m) => !ats.has(m))).toEqual([]);
 	});
+
+	// #4819: a row's deep link (`row=`) names a turn in its moment, so the pair draws that row's sheet; only `nope`,
+	// the gone sheet's own pair, names none.
+	test("each deep-linked row is a turn in the pair's moment", () => {
+		const linked = PAIRS.flatMap((p) => {
+			const q = new URL(p.app ?? '/', 'http://x').searchParams;
+			return q.has('row') && q.get('row') !== 'nope' ? [{ at: q.get('at') ?? 'arrive', row: q.get('row')! }] : [];
+		});
+		expect(linked.length).toBeGreaterThan(0);
+		for (const { at, row } of linked) {
+			const file = readFileSync(join('tests', 'fixtures', 'party', `${at}.json`), 'utf8');
+			expect(file.includes(`"id": "${row}"`) || file.includes(`"id":"${row}"`), `${row} at ${at}`).toBe(true);
+		}
+	});
 });
 
 describe('generate', () => {
