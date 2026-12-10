@@ -8,7 +8,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { JobReaper } from '$lib/server/jobs/reaper';
-import type { Media, WorkerCommand } from '$lib/contract';
+import type { Media, ServerEvent, WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const media = (id: string): Media => ({
@@ -26,6 +26,7 @@ function harness() {
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();
 	const sent: Array<{ to: string; cmd: WorkerCommand }> = [];
+	const broadcasts: ServerEvent[] = [];
 	const hub = new WorkerHub({
 		queueEntries: () => [],
 		jobs,
@@ -33,7 +34,7 @@ function harness() {
 		registry,
 		mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
 		toWorker: (to, cmd) => sent.push({ to, cmd }),
-		broadcast: () => {},
+		broadcast: (e) => void broadcasts.push(e),
 		now: () => T0
 	});
 	const hello = (workerId: string, version = '1') =>
@@ -48,7 +49,7 @@ function harness() {
 		expect(jobs.byId(job.id)!.status).toBe('running');
 		return job.id;
 	};
-	return { hub, jobs, registry, hello, assigned, running };
+	return { hub, jobs, registry, hello, assigned, running, broadcasts };
 }
 
 test('a worker back mid-job is not offered a job for the slot its running one holds', () => {
@@ -103,6 +104,9 @@ test('a job whose offer crashes its worker every time fails at the attempt cap (
 	}
 	expect(h.jobs.byId(job.id)!.status).toBe('failed');
 	expect(h.jobs.byId(job.id)!.attempts).toBe(job.maxAttempts);
+	// The room hears it, as a reaper-killed job's does, so the phone shows Try again.
+	const statuses = h.broadcasts.filter((e) => e.type === 'media:status');
+	expect(statuses.at(-1)).toMatchObject({ type: 'media:status', mediaId: 'm1', status: 'failed' });
 });
 
 test('a refusal as an unknown action outlives a hello from the same version', () => {

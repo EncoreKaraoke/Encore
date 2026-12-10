@@ -3016,7 +3016,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **The attempt number is derived from the ROW COUNT, not from `job.attempts`.** `job.attempts` is
   not incremented on a worker's reject or a boot recover, so using it undercounts physical attempts. A lost
   lease does count, an ack timeout included (#4573): a job that crashes its worker before `job:accept`
-  fails at `maxAttempts` instead of being offered forever.
+  fails at `maxAttempts` instead of being offered forever. The cost: a network blip during an offer (the worker
+  reconnects, or the 10 s ack lease runs out) costs that job one attempt too.
 - **An inapplicable fact is recorded as NULL, never as a placeholder.** A fabricated engine on a `fetch` row
   corrupts every per-model rollup. A worker's report overwrites only the fields it actually reports, so a
   partial report can never blank out what dispatch recorded as the request.
