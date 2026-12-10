@@ -26,6 +26,17 @@ export class CheerCooldown {
 		return true;
 	}
 
+	/** The server's own cooldown answered (another phone of yours, or taps from before a reload): rest as if mashed. */
+	rest() {
+		if (this.resting) return;
+		this.#taps = [];
+		this.resting = true;
+		this.#timer = setTimeout(() => {
+			this.resting = false;
+			this.#timer = null;
+		}, REST_MS);
+	}
+
 	stop() {
 		if (this.#timer) clearTimeout(this.#timer);
 		this.#timer = null;
@@ -38,4 +49,12 @@ const page = new CheerCooldown();
 
 export function useCheerCooldown(): CheerCooldown {
 	return page;
+}
+
+/** G-27 §5, §7, §11 (#4972): a refused `react` says nothing (`stale` after the song moved on, `forbidden` once
+ *  reactions are off, `rate_limited`); the server's `cooldown` starts this phone's rest too. The ops queue's
+ *  `refusalCopy`: null is silent. */
+export function cheerRefusal(code: string, cooldown: CheerCooldown = page): null {
+	if (code === 'cooldown') cooldown.rest();
+	return null;
 }

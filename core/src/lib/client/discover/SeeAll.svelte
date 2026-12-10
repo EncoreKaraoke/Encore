@@ -167,8 +167,9 @@
 					{/each}
 				</ul>
 				{#if pages.next && pages.moreFailed}
-					<div class="error" role="alert" data-region="browse-more-error">
-						<p>{t.browse.moreError}</p>
+					<!-- The alert is the line alone; Try again sits beside it, not inside (the #4948 review). -->
+					<div class="error" data-region="browse-more-error">
+						<p role="alert">{t.browse.moreError}</p>
 						<span
 							><Button variant="secondary" size="tap" onclick={() => void pages.loadMore()}>{t.state.tryAgain}</Button
 							></span

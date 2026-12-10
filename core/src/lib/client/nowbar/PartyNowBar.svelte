@@ -29,6 +29,7 @@
 	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf, tvOf } from './from-party';
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
+	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
@@ -168,7 +169,8 @@
 					},
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
-						if (party.now) ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' });
+						if (party.now)
+							ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' }, { refusalCopy: cheerRefusal });
 					},
 					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
 					party: partyName,

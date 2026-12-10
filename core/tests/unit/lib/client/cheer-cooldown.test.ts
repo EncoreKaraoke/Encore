@@ -5,7 +5,21 @@ import { cheer } from '$lib/design/tokens';
 // ENC-DS-114 (02 C10): after motion.cheer.cooldown-taps taps within 3 s the cheer rests on "Nice!" for 2 s and sends
 // nothing; taps spread wider than 3 s never rest it.
 
-const { CheerCooldown } = await import('$lib/client/cheer/useCheerCooldown.svelte');
+const { CheerCooldown, cheerRefusal } = await import('$lib/client/cheer/useCheerCooldown.svelte');
+
+test("#4972 (G-27 §5, §7): a refused cheer says nothing; the server's cooldown rests this phone's button", () => {
+	const c = new CheerCooldown();
+	for (const code of ['stale', 'forbidden', 'rate_limited']) {
+		expect(cheerRefusal(code, c)).toBeNull();
+		expect(c.resting).toBe(false);
+	}
+	expect(cheerRefusal('cooldown', c)).toBeNull();
+	expect(c.resting).toBe(true);
+	expect(c.tap(0)).toBe(false);
+	jest.advanceTimersByTime(2_000);
+	expect(c.resting).toBe(false);
+	c.stop();
+});
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());

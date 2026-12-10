@@ -43,7 +43,7 @@
 	import type { Turn } from '$lib/contract/state';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
-	import { cantTurnOf, resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { cantTurnOf, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { remake } from '$lib/client/song/remake';
 	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
 
@@ -80,6 +80,8 @@
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
 	// You're up names this phone first (G-24 `turn.up.titleDuet`): on the partner's phone the two swap.
 	const asPartner = $derived(!!partner && now?.partner?.singerId === party.me?.singerId);
+	// Singing and Song didn't play name the other singer as the mate, on either phone (#4971).
+	const mate = $derived(otherSinger(singer, partner, party.me?.singerId));
 	const song = $derived(now ? party.songView(now.songId) : null);
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 
@@ -435,8 +437,8 @@
 	<Singing
 		turnId={now.turnId}
 		now={now}
-		singer={singer}
-		partner={partner}
+		singer={asPartner && partner ? partner : singer}
+		partner={mate}
 		song={song}
 		pausedBy={pausedBy}
 		cheers={party.cheers}
@@ -490,7 +492,9 @@
 {:else if (screen === 'failed' || screen === 'failed-off') && failId && failSong && me}
 	<Failed
 		me={me}
-		partner={screen === 'failed' ? partner : (failTurn?.partner ?? null)}
+		partner={screen === 'failed'
+			? mate
+			: otherSinger(failTurn?.singer ?? null, failTurn?.partner ?? null, party.me?.singerId)}
 		song={failSong}
 		next={failNext}
 		canRetry={(party.turns.get(failId)?.retries ?? 0) < 1}
@@ -504,7 +508,7 @@
 	<Failed
 		cause={cantWhy}
 		me={me}
-		partner={failTurn?.partner ?? null}
+		partner={otherSinger(failTurn?.singer ?? null, failTurn?.partner ?? null, party.me?.singerId)}
 		song={failSong}
 		next={failNext}
 		canRetry={cantWhy === 'cant'}

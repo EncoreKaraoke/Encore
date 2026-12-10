@@ -38,6 +38,13 @@ function partnerMissing(i: TurnInput): boolean {
 	return !p || p.away || !p.here;
 }
 
+/** A duet's other singer as this phone sees it (G-23, G-24 §3.1 row 4, G-25 §4): the partner on the lead's phone, the
+ *  lead on the partner's (#4971). Null for a solo turn. */
+export function otherSinger<P extends { id: string }>(singer: P | null, partner: P | null, me?: string): P | null {
+	if (!singer || !partner) return null;
+	return singer.id === me ? partner : singer;
+}
+
 /** G-24 §3.1 row 5's guide word for `Now.guideLevel` (0 to 1, null when the song has none): off, low or full. */
 export const guideName = (level: number | null): 'off' | 'low' | 'full' =>
 	!level ? 'off' : level < 1 ? 'low' : 'full';

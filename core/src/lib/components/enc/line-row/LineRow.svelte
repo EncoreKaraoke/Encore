@@ -370,8 +370,11 @@
 			label={label}
 			items={items}
 			note={lockNote}
-			onclose={() => {
+			opener={moreBtn}
+			onclose={(away) => {
 				menuOpen = false;
+				// Closed by a tap elsewhere, Tab, or another row's ⋯: focus stays where it went (G-21 §6).
+				if (away) return void (backToGrip = false);
 				if (!backToGrip) return moreBtn?.focus();
 				backToGrip = false;
 				// After the list has redrawn, so the row's move doesn't take the focus with it.

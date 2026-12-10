@@ -2,8 +2,25 @@
 // own duet's change says; and the copy the acceptance tests quote.
 import { expect, test } from 'bun:test';
 import type { Person, Turn } from '$lib/contract';
-import { EXPIRY_SLACK_MS, askOf, duetChangeOf, firstInvite, inviteFor, ranOutOf, whoOf } from '$lib/client/duet/duet';
+import {
+	EXPIRY_SLACK_MS,
+	acceptRefusal,
+	askOf,
+	duetChangeOf,
+	firstInvite,
+	inviteFor,
+	ranOutOf,
+	whoOf
+} from '$lib/client/duet/duet';
 import { t } from '$lib/copy';
+
+test('#4980 ruling 4 (G-28 §5): a stale accept is the run-out line alone; another refusal keeps its toast', () => {
+	let ran = 0;
+	expect(acceptRefusal('stale', () => ran++)).toBeNull();
+	expect(ran).toBe(1);
+	expect(acceptRefusal('rate_limited', () => ran++)).toBeUndefined();
+	expect(ran).toBe(1);
+});
 
 const T = Date.parse('2026-12-05T22:40:00Z');
 const person = (singerId: string, over: Partial<Person> = {}): Person => ({

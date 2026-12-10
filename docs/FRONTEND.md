@@ -2139,7 +2139,8 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and
   toasts on the ack. A song already yours says so and sends nothing.
 - **The answer:** who asks, the song, "{name} is {ord} in line, about {min} min" (R5-38); Sing with {name} is
-  `duet.accept` (loading until the server answers; a refusal is "That invite ran out."), Not this time is
+  `duet.accept` (loading until the server answers; its `stale` refusal is "That invite ran out." and no toast, the
+  #4980 ruling; another refusal is its own toast), Not this time is
   `duet.decline`. An invite that is gone or answered elsewhere is No invites.
 - **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip, on core's clock
   (`party.serverNow()`, the end moved onto the phone's by `clockOffsetMs`), so a phone set ahead or behind still ends
