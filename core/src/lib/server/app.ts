@@ -792,9 +792,9 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 			const m = app.mediaById.get(mediaId);
 			return m ? (app.bans?.shameOf(m) ?? null) : null;
 		},
-		// The roster's own rule (`listTonight` above): known to presence, or holding a turn.
-		inRoom: (singerId) =>
-			app.presence.known().includes(singerId) || app.state.entries.some((e) => e.singerId === singerId),
+		// Still present (here or away) or in a turn, a duet partner's included: narrower than `listTonight` on purpose,
+		// whose since-Start arm keeps a singer who left (#4602).
+		inRoom: (singerId) => app.presence.known().includes(singerId) || singerIdsOf(app.state.entries).includes(singerId),
 		actorSingerId: perFrame.actorSingerId,
 		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
 		roomGate: (control) => roomGate(app, perFrame.actorSingerId, control),

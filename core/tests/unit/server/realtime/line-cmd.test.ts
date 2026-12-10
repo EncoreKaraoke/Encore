@@ -100,12 +100,14 @@ test('line.move: reorders the whole line; a turn that is not waiting is stale', 
 	expect(run({ op: 'line.move', turnId: 'ghost', toIndex: 1 }, deps)).toEqual({ ok: false, code: 'stale' });
 });
 
-test('line.remove: your own always, someone else’s with an open line; unknown is stale', () => {
+test('line.remove: your own always, someone else’s with an open line; a gone turn is acked (#4603)', () => {
 	const { state, deps } = room();
 	expect(run({ op: 'line.remove', turnId: 'theo2' }, deps)).toEqual({ ok: true });
 	expect(run({ op: 'line.remove', turnId: 'ana' }, deps)).toEqual({ ok: true });
 	expect(waiting(state)).toEqual(['theo', 'bo']);
-	expect(run({ op: 'line.remove', turnId: 'ghost' }, deps)).toEqual({ ok: false, code: 'stale' });
+	const rev = state.rev;
+	expect(run({ op: 'line.remove', turnId: 'ghost' }, deps)).toEqual({ ok: true });
+	expect(state.rev).toBe(rev);
 });
 
 test('line.play-next puts the turn first after the turn on stage; the turn on stage is stale', () => {

@@ -62,9 +62,10 @@ test('add of a song waiting out its delete Undo window -> rejected as gone, noth
 	expect((toOrigin[0] as Extract<ServerEvent, { type: 'op:reject' }>).reason).toContain('unknown media');
 });
 
-test('remove of unknown entry -> reject, no state change, no broadcast', () => {
+// A remove of an unknown turn is re-acked instead (#4603, resent-remove.test.ts): the line is already as asked.
+test('move of unknown entry -> reject, no state change, no broadcast', () => {
 	const { published, toOrigin, state, deps } = harness();
-	const c = cmd({ op: 'line.remove', id: 'ghost' });
+	const c = cmd({ op: 'line.move', id: 'ghost', toIdx: 0 });
 	handleQueueCommand(c, deps, (e) => toOrigin.push(e));
 	expect(toOrigin[0]!.type).toBe('op:reject');
 	expect(published).toHaveLength(0);
@@ -95,7 +96,7 @@ test('validateCommand returns precise reasons', () => {
 
 test('reject is targeted: with no sendToOrigin sink, nothing is broadcast either', () => {
 	const { published, deps } = harness();
-	const result = handleQueueCommand(cmd({ op: 'line.remove', id: 'ghost' }), deps); // no origin sink
+	const result = handleQueueCommand(cmd({ op: 'line.move', id: 'ghost', toIdx: 0 }), deps); // no origin sink
 	expect(result).toBe(false);
 	expect(published).toHaveLength(0);
 });

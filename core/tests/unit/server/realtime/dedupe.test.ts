@@ -85,6 +85,11 @@ test('distinct clientOpIds both apply', () => {
 // never reached because validateCommand rejects first.
 
 const removeCmd = (clientOpId: string, id: string): ClientCommand => ({ clientOpId, op: { op: 'line.remove', id } });
+// The stock never-valid op. A remove of an unknown turn no longer is: it is re-acked (#4603).
+const moveCmd = (clientOpId: string, id: string): ClientCommand => ({
+	clientOpId,
+	op: { op: 'line.move', id, toIdx: 0 }
+});
 
 test('Finding 1: a resent already-applied REMOVE is re-acked, not rejected (its entry is now pruned)', () => {
 	const { published, state, deps } = harness();
@@ -132,10 +137,10 @@ test('Finding 2: a resent already-applied ADD is re-acked once its entry has STA
 
 test('CONTROL: a genuinely-new INVALID op (never applied, not in the ledger) is still rejected', () => {
 	const { published, deps } = harness();
-	// A remove of an entry that never existed: unseen clientOpId, so the ledger cannot re-ack it — it
+	// A move of an entry that never existed: unseen clientOpId, so the ledger cannot re-ack it — it
 	// must reject, proving the ledger only short-circuits ALREADY-APPLIED ops, not all failures.
 	const sent: ServerEvent[] = [];
-	const patch = handleQueueCommand(removeCmd('k-new', 'ghost'), deps, (e) => sent.push(e));
+	const patch = handleQueueCommand(moveCmd('k-new', 'ghost'), deps, (e) => sent.push(e));
 	expect(patch).toBe(false);
 	expect(sent).toHaveLength(1);
 	const rej = sent[0] as Extract<ServerEvent, { type: 'op:reject' }>;
@@ -154,7 +159,7 @@ test('REGRESSION: a resent genuinely-INVALID op is rejected AGAIN, never falsely
 	// the optimistic row. Fixed by consulting the NON-RECORDING `hasOp` on the failure path. This pins
 	// it: the SAME invalid op sent twice must reject BOTH times (the property base guaranteed).
 	const { published, deps } = harness();
-	const bad = removeCmd('k-bad', 'ghost'); // entry never existed -> validation always fails
+	const bad = moveCmd('k-bad', 'ghost'); // entry never existed -> validation always fails
 
 	const sent1: ServerEvent[] = [];
 	const p1 = handleQueueCommand(bad, deps, (e) => sent1.push(e));

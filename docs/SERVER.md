@@ -537,13 +537,17 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   (`NightLog.finishedBy`), so someone who doesn't keep their nights reads 0, as on "Tonight".
 - **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
   `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
-  oldest, so one phone's burst can't push out another's. A replayed `cmd` (line, Undo or playback op) gets the
+  oldest, and past the room's 4096 the sender holding the most drops its oldest, so no burst, one phone's or
+  several, pushes out a phone under its own cap (#4603). A replayed `cmd` (line, Undo or playback op) gets the
   first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
   ruling R3); a refused op keeps no answer, so it can be sent again.
 - **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
   taken. A turn removed before it was sung leaves no such record.
+- **A late Remove of a turn already gone is re-acked** (#4603): after a restart the ledger has forgotten it, and the
+  turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`. A turn still in the
+  line keeps every check.
 - **A replay from an ended night is refused** (#4027): a phone's queued `cmd` goes back with the `nightId` it was
   made on, and one that is not `nightOf` the room now gets `reject room_ended`, applied nowhere. The phone replays on
   the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the
@@ -840,8 +844,10 @@ queue and playback state was actually lost.
   is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
   spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included; the night's close
   moves it too), or when the turn played, was removed or (for a remove) is back already. A remove's turn also stays
-  out when its song is banned since (D-49) or its singer left the room, the roster's own rule (#4602). The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
-  voids every token.
+  out when its song is banned since (D-49) or its singer left the room: no longer present and in no turn, narrower
+  than the roster on purpose (#4602). The one who made the change may always undo it; anyone else needs
+  `canRoom('line')` (`locked`). A restart voids every token. End the night's own Undo runs inside its minute, before
+  the close, so line and skip tokens still hold after it; once the close has run, every token from before it is dead.
   - **`move-mine` and `swap` (D-38)** are the actor's alone, while the turn is still theirs (`not_yours` otherwise).
     A `move-mine` token's neighbours are among your own turns, and its inverse is a `line.move-mine` back among them.
     A `swap` token is minted only for your own turn. Its inverse puts the old song back with the key and guide it
@@ -3043,7 +3049,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **The attempt number is derived from the ROW COUNT, not from `job.attempts`.** `job.attempts` is
   not incremented on a worker's reject or a boot recover, so using it undercounts physical attempts. A lost
   lease does count, an ack timeout included (#4573): a job that crashes its worker before `job:accept`
-  fails at `maxAttempts` instead of being offered forever.
+  fails at `maxAttempts` instead of being offered forever. The cost: a network blip during an offer (the worker
+  reconnects, or the 10 s ack lease runs out) costs that job one attempt too.
 - **An inapplicable fact is recorded as NULL, never as a placeholder.** A fabricated engine on a `fetch` row
   corrupts every per-model rollup. A worker's report overwrites only the fields it actually reports, so a
   partial report can never blank out what dispatch recorded as the request.
