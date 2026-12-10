@@ -187,6 +187,15 @@ test('G-05 §7: a message function is read on the ack; with no undo token the to
 	expect(h.undos).toEqual([]);
 });
 
+test('#4641: a message function that reads empty on the ack shows no toast (a Resume back into the intro)', () => {
+	const h = harness();
+	let state = 'paused';
+	const opId = h.q.run({ op: 'play.resume' }, { message: () => (state === 'intro' ? '' : 'Playing') })!;
+	state = 'intro';
+	h.q.onFrame(ack(opId));
+	expect(h.toasts).toEqual([]);
+});
+
 test('G-05 §6: an op with an inverse and no token gets Undo that sends the inverse', () => {
 	const h = harness();
 	const inverses: { message: string; run: () => void }[] = [];

@@ -72,14 +72,23 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
     turn a missing capability into a failed job.
     """
     cache = config.cache_dir
+    default = _transcriber(config, device, config.asr_model)
+
+    def transcriber_for(checkpoint: str) -> ml.WhisperTranscriber | None:
+        """A job's own `asrModel`: built on demand, the weights cached per checkpoint in `ml`. Its voice
+        detection runs at the default's count, which `_measure_vad` may have set since boot (#4617)."""
+        built = _transcriber(config, device, checkpoint)
+        if built is not None and default is not None:
+            built.use_vad_threads(default.vad_threads)
+        return built
+
     return Adapters(
         fetcher=cli.YtDlpAudio(config.ytdlp_bin) if hardware.binary_available(config.ytdlp_bin) else None,
         probe=cli.FfmpegProbe(config.ffmpeg_bin) if hardware.binary_available(config.ffmpeg_bin) else None,
         captions=cli.YtDlpCaptions(config.ytdlp_bin) if hardware.binary_available(config.ytdlp_bin) else None,
         providers=build_providers(config),
-        transcriber=_transcriber(config, device, config.asr_model),
-        # A job's own `asrModel`: built on demand, the weights cached per checkpoint in `ml`.
-        transcriber_for=lambda checkpoint: _transcriber(config, device, checkpoint),
+        transcriber=default,
+        transcriber_for=transcriber_for,
         # `jobs` sizes the emission cache, which holds a matrix per LIVE job (`ml._emission_cache_size`).
         aligner=ml.build_aligner(
             device=device,

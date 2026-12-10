@@ -1141,9 +1141,11 @@ between its chunks, and its progress is the share of chunks done.
 ### 9.2 Concurrency and the warm-up pick themselves
 
 **Concurrency is auto 2 on a CPU box with 16 cores and 24 GB of RAM, else 1** (`hardware.resolve_concurrency`),
-and 1 on a GPU or MPS device. The RAM is the smaller of the machine's and a cgroup's limit, so
-`docker --memory` counts. #1177 kept 2 as an opt-in because a song picked alone was slower at 2. Part of that
-was each separator held to `cores ÷ 2` with nothing else running, so a separator now takes the cores divided
+and 1 on a GPU or MPS device. The RAM is the smaller of the machine's and the tightest cgroup limit, the
+process's own cgroup and each parent included, so `docker --memory` and a systemd unit's `MemoryMax=` count.
+A cgroup's free RAM leaves out its inactive page cache, which the kernel drops under pressure (#4612). The
+cut-off is 23 GiB, because Linux reports a 24 GB box as about 23.4 GiB (#4614). #1177 kept 2 as an opt-in
+because a song picked alone was slower at 2. Part of that was each separator held to `cores ÷ 2` with nothing else running, so a separator now takes the cores divided
 by the jobs running as it starts (`Profile.separator_share`), and its demucs `-j` follows those cores
 (`Profile.demucs_share`): a song alone gets all 32 and `-j 4`, as at 1 job; two at once get 16 and `-j 2`
 each. A job that is only sending its result does not count. The split is fixed as each separator starts, so

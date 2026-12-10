@@ -71,8 +71,10 @@ def estimate_shift_from_starts(text_starts: Sequence[float], ref_starts: Sequenc
         scale = 1.0
     offset = median(ref - scale * own for own, ref in zip(text_starts, ref_starts, strict=True))
 
-    if abs(offset) < MIN_SHIFT_SEC and scale == 1.0:
-        return Shift(pairs=pairs, why=f"offset {offset:+.2f}s is within noise")
+    # Noise when no line would move by MIN_SHIFT_SEC: the move is affine, so its ends bound it (#4619).
+    moves = (offset + (scale - 1.0) * own for own in (text_starts[0], text_starts[-1]))
+    if max(abs(move) for move in moves) < MIN_SHIFT_SEC:
+        return Shift(pairs=pairs, why=f"offset {offset:+.2f}s, scale {scale:.3f} is within noise")
     return Shift(
         offset_sec=offset,
         scale=scale,
@@ -83,13 +85,16 @@ def estimate_shift_from_starts(text_starts: Sequence[float], ref_starts: Sequenc
 
 
 def _scale_of(text_starts: Sequence[float], ref_starts: Sequence[float]) -> float:
-    """Tempo ratio between the two series, from their spans — not a least-squares fit, whose slope a handful
-    of noisy points lets one end dominate. A degenerate span yields 1.0."""
-    own_span = text_starts[-1] - text_starts[0]
-    ref_span = ref_starts[-1] - ref_starts[0]
-    if own_span <= 0 or ref_span <= 0:
-        return 1.0
-    return ref_span / own_span
+    """Tempo ratio between the two series: the MEDIAN of every pair of lines' slope (Theil-Sen), so one
+    stray line, often an LRC's last credit stamp, cannot set it as it did the span's ratio (#4619). Neither
+    a least-squares fit, which one wild point drags. No usable pair yields 1.0."""
+    slopes = [
+        (ref_starts[j] - ref_starts[i]) / (text_starts[j] - text_starts[i])
+        for i in range(len(text_starts))
+        for j in range(i + 1, len(text_starts))
+        if text_starts[j] > text_starts[i]
+    ]
+    return median(slopes) if slopes else 1.0
 
 
 def apply_shift(segments: Sequence[Segment], shift: Shift) -> tuple[Segment, ...]:
@@ -115,36 +120,34 @@ def residual_against(doc: Mapping[str, object], segments: Sequence[Segment]) -> 
     as "misplaced" would spend a retry on every ASR text. The MEDIAN again, and SIGNED, so the sign says
     whether the sheet runs early or late.
     """
-    aligned = timed_words(doc)
-    own_starts = [start for start, _end in line_spans(segments)]
-    if not aligned or len(own_starts) < MIN_PAIRS:
+    if not timed_words(doc):
         return None
-
-    # First word of the aligned document per line is the comparable anchor; `timed_words` flattens
-    # lines, so walk the document's own line starts instead of re-deriving them from word spans.
-    aligned_line_starts = _aligned_line_starts(doc)
-    pairs = min(len(own_starts), len(aligned_line_starts))
-    if pairs < MIN_PAIRS:
-        return None
-    return median(
-        aligned - own for own, aligned in zip(own_starts[:pairs], aligned_line_starts[:pairs], strict=True)
-    )
+    # Paired by LINE INDEX, either side's untimed line skipped on both: dropping it from one list only
+    # compared every later line with its neighbour (#4620). The aligned document has one line per segment.
+    diffs = [
+        aligned - own
+        for own, aligned in zip(_own_line_starts(segments), _aligned_line_starts(doc), strict=False)
+        if own is not None and aligned is not None
+    ]
+    return median(diffs) if len(diffs) >= MIN_PAIRS else None
 
 
-def _aligned_line_starts(doc: Mapping[str, object]) -> list[float]:
+def _own_line_starts(segments: Sequence[Segment]) -> list[float | None]:
+    """Each segment's own start, or None where it has none, keeping its index."""
+    return [spans[0][0] if (spans := line_spans([segment])) else None for segment in segments]
+
+
+def _aligned_line_starts(doc: Mapping[str, object]) -> list[float | None]:
     """The start of each line in the aligned document, from its FIRST TIMED WORD: some aligners copy the
     input's start through unchanged, which would make the residual read zero for the very misplacement
-    this detects."""
-    starts: list[float] = []
+    this detects. None for a line with no timed word, keeping its index."""
     lines = doc.get("lines")
     if not isinstance(lines, Sequence) or isinstance(lines, (str, bytes)):
-        return starts
+        return []
+    starts: list[float | None] = []
     for line in lines:
-        if not isinstance(line, Mapping):
-            continue
-        words = timed_words({"lines": [line]})
-        if words:
-            starts.append(min(start for _w, start, _e in words))
+        words = timed_words({"lines": [line]}) if isinstance(line, Mapping) else []
+        starts.append(min(start for _w, start, _e in words) if words else None)
     return starts
 
 

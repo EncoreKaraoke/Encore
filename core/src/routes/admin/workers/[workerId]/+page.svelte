@@ -365,7 +365,7 @@
 		<div class="cols">
 			<div class="cards">
 				{#each JOBS as job (job)}
-					<SettingsGroup title={j.card[job]} dimmed={settings ? !settings.does[job] : false}>
+					<SettingsGroup title={j.card[job]} dimmed={settings ? !settings.does[job] : false} level={2}>
 						<!-- R5-100: the job's switch is the card header's; its name keeps the full phrase. -->
 						{#snippet head()}
 							{#if settings}

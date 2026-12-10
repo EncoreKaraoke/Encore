@@ -144,7 +144,7 @@
 	}
 
 	/** §6: a playback op whose toast lands on the ack, with the TV's line and its Undo while the song is unchanged. */
-	function play(op: RoomOp, message: string, tv: string, inverse?: RoomOp) {
+	function play(op: RoomOp, message: string | (() => string), tv: string, inverse?: RoomOp) {
 		const turnId = party.now?.turnId;
 		ops()?.run(op, {
 			message,
@@ -164,8 +164,10 @@
 		});
 	}
 	function togglePause() {
+		// #4641: a Resume that put the song back in its intro played nothing: no toast (read once its deltas are in).
+		const playing = () => (party.now?.state === 'intro' ? '' : t.toast.playing);
 		if (party.now?.state === 'paused')
-			play({ op: 'play.resume' }, t.toast.playing, t.notice.play({ by: myName }), { op: 'play.pause' });
+			play({ op: 'play.resume' }, playing, t.notice.play({ by: myName }), { op: 'play.pause' });
 		else play({ op: 'play.pause' }, t.toast.paused, t.notice.pause({ by: myName }), { op: 'play.resume' });
 	}
 

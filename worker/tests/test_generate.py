@@ -104,6 +104,15 @@ def test_syllable_texts_concatenate_to_the_word() -> None:
     assert "".join(s.text for s in word.syllables) == "away"
 
 
+def test_a_dotted_capital_i_keeps_every_letter_in_its_syllable() -> None:
+    """#4621: "İ".lower() is two characters, so the char indices drifted and the last `l` fell in no
+    syllable: the last one ended early and the TV's wipe ran ahead of the singer."""
+    doc = gen(["İstanbul"], syllabifier=lambda _w, _l: ["İs", "tan", "bul"])
+    word = doc.lines[0].words[0]
+    assert [s.text for s in word.syllables] == ["İs", "tan", "bul"]
+    assert word.syllables[-1].end == word.end  # main: ends at the `u`
+
+
 def test_a_single_syllable_word_carries_no_syllable_list() -> None:
     """One syllable adds no information over the word span, and the doc convention is to OMIT rather than
     repeat — the same reason an optional wire field is omitted, not null."""

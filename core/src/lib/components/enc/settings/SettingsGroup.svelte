@@ -65,6 +65,10 @@
 	h2.gh {
 		letter-spacing: normal;
 	}
+	/* The admin tracks its h3 tight as well (screens.css), so there the h2 keeps that tracking. */
+	:global([data-region='admin-shell']) h2.gh {
+		letter-spacing: var(--enc-font-tracking-display);
+	}
 	.gh.tgh {
 		display: flex;
 		align-items: center;

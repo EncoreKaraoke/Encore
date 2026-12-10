@@ -224,7 +224,10 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   and sends no notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
   itself, so a phone asleep never stalls the room. That fallback is the conductor's default while the design rules on
   it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
-  change. A failure's notice hold is its own wait and gets no intro. "Move us later" is `line.let-others-first` on the
+  change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; anyone
+  else's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
+  countdown, so its singer still starts it (#4641); that resume plays nothing, so it sends no notice. Their own
+  resume is their Start. "Move us later" is `line.let-others-first` on the
   turn in its intro, from its singer or partner: the turn goes back behind the next playable turn, whose intro begins;
   `stale` with nobody to let through, and once the song plays. Its ack carries an Undo (kind `move`) that puts the
   turn back on stage in its intro, and the one let through back at the front, while that turn is still in its intro;
@@ -537,13 +540,17 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   (`NightLog.finishedBy`), so someone who doesn't keep their nights reads 0, as on "Tonight".
 - **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
   `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
-  oldest, so one phone's burst can't push out another's. A replayed `cmd` (line, Undo or playback op) gets the
+  oldest, and past the room's 4096 the sender holding the most drops its oldest, so no burst, one phone's or
+  several, pushes out a phone under its own cap (#4603). A replayed `cmd` (line, Undo or playback op) gets the
   first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
   ruling R3); a refused op keeps no answer, so it can be sent again.
 - **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
   taken. A turn removed before it was sung leaves no such record.
+- **A late Remove of a turn already gone is re-acked** (#4603): after a restart the ledger has forgotten it, and the
+  turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`. A turn still in the
+  line keeps every check.
 - **A replay from an ended night is refused** (#4027): a phone's queued `cmd` goes back with the `nightId` it was
   made on, and one that is not `nightOf` the room now gets `reject room_ended`, applied nowhere. The phone replays on
   the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the
@@ -840,8 +847,10 @@ queue and playback state was actually lost.
   is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
   spent or past 10 min, when the stage changed hands since (the store's `stageTurns`, idle included; the night's close
   moves it too), or when the turn played, was removed or (for a remove) is back already. A remove's turn also stays
-  out when its song is banned since (D-49) or its singer left the room, the roster's own rule (#4602). The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
-  voids every token.
+  out when its song is banned since (D-49) or its singer left the room: no longer present and in no turn, narrower
+  than the roster on purpose (#4602). The one who made the change may always undo it; anyone else needs
+  `canRoom('line')` (`locked`). A restart voids every token. End the night's own Undo runs inside its minute, before
+  the close, so line and skip tokens still hold after it; once the close has run, every token from before it is dead.
   - **`move-mine` and `swap` (D-38)** are the actor's alone, while the turn is still theirs (`not_yours` otherwise).
     A `move-mine` token's neighbours are among your own turns, and its inverse is a `line.move-mine` back among them.
     A `swap` token is minted only for your own turn. Its inverse puts the old song back with the key and guide it
@@ -1062,6 +1071,7 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A screen with an `encore_tv` cookie connects to a free seat                                             | It takes it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | The holder reloads, or its wifi blips                                                                   | Same cookie, so it is the holder again; the newest socket of that screen is the live one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The holder's link drops without a close (wifi gone, a cable pulled; #4611)                              | Core pings every TV socket every 2 s (`TV_PING_MS`, `ws/tv.ts`) and drops one that has sent nothing, not even a pong, for 6 s (`TV_SILENT_MS`). The gone windows then run as for a close: phones read `reconnecting` 5 s later, and the 15 s grace follows                                                                                                                                                                                                                                                                                                                               |
 | The holder reloads under a new cookie but kept its storage (a TV shell that lost its cookie jar, #1773) | The page's storage id (`screen=` on the socket) names the screen the old cookie did, so it is the holder again at once, even while core still holds the old page's socket. That old socket is then left off the Screens list. Another screen's id never matches, so two live TVs never both hold it                                                                                                                                                                                                                                                                                      |
 | Two devices share a storage id (two boxes restored from one Android backup, #1786)                      | The second to connect reads as the first's reload and takes the seat, until the first sends any frame: a reload's old page never talks again. Then the id and the seat go back to the first, and the second is closed with `TV_RESCREEN_CLOSE_CODE` (4004), mints a new id and redials as a copy, so the seat never trades between them. This relies on the Android shell unloading `/tv` before it closes its loopback forwarder (EncoreTV-Android): if a shell change keeps the old page running and talking after a reload, that reload is read as a second device and loses the seat |
 | The core restarts                                                                                       | `rooms.tv_seat` kept the holder, so it gets the seat back when it reconnects, and a copy that reconnects first is not promoted for 60 s (`TV_SEAT_SLOW_BOOT_MS`): a TV boots slower than a phone tab                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -2326,8 +2336,8 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
 - **Admin endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or the room's
   host gets `403 admin_only`, nobody joined `401 not_joined` (other admin routes keep the 401 until D-46).
   - `GET /api/admin/banned-songs`: `BannedSongsAdmin`, the built-in row first, the admin's bans newest first, the pool.
-  - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty side, `not_found` for an
-    unknown song, `duplicate` for a ban already there (`detail.builtin` for Sweet Caroline), `bad_request`
+  - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty title (an empty artist is
+    a song with none, matched as that), `not_found` for an unknown song, `duplicate` for a ban already there (`detail.builtin` for Sweet Caroline), `bad_request`
     (`detail.max`) past 200. Sweet Caroline while allowed is banned again: the switch goes off and the built-in row
     comes back.
   - `PUT …/builtin` `{ allowed: boolean }` (#3583): `{ allowed }`; anything but a boolean is `bad_request`.
@@ -2487,13 +2497,13 @@ contract, versioned by the reply's `v`.
 
   ```json
   {
-    "service": "encore",
-    "v": 1,
-    "id": "<instance id>",
-    "name": "<server name>",
-    "port": 3000,
-    "version": "v0.4.0-12-g1a2b3c4",
-    "tv": "/tv"
+  	"service": "encore",
+  	"v": 1,
+  	"id": "<instance id>",
+  	"name": "<server name>",
+  	"port": 3000,
+  	"version": "v0.4.0-12-g1a2b3c4",
+  	"tv": "/tv"
   }
   ```
 
@@ -3045,7 +3055,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **The attempt number is derived from the ROW COUNT, not from `job.attempts`.** `job.attempts` is
   not incremented on a worker's reject or a boot recover, so using it undercounts physical attempts. A lost
   lease does count, an ack timeout included (#4573): a job that crashes its worker before `job:accept`
-  fails at `maxAttempts` instead of being offered forever.
+  fails at `maxAttempts` instead of being offered forever. The cost: a network blip during an offer (the worker
+  reconnects, or the 10 s ack lease runs out) costs that job one attempt too.
 - **An inapplicable fact is recorded as NULL, never as a placeholder.** A fabricated engine on a `fetch` row
   corrupts every per-model rollup. A worker's report overwrites only the fields it actually reports, so a
   partial report can never blank out what dispatch recorded as the request.

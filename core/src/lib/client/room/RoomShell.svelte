@@ -107,7 +107,8 @@
 					></span
 				>
 				<h1 tabindex="-1" bind:this={heading} class:two={!!titleSplit}>
-					<span class="t-one">{title}</span>{#if titleSplit}<span class="t-split">{titleSplit}</span>{/if}
+					<!-- The space keeps the h1's text "Room settings Ready for tonight", not one run-on word. -->
+					<span class="t-one">{title}</span>{#if titleSplit}{' '}<span class="t-split">{titleSplit}</span>{/if}
 				</h1>
 				{#if tag}<span class="tag">{@render tag()}</span>{/if}
 			</div>

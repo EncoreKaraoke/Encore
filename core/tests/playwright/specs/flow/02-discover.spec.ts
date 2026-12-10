@@ -58,7 +58,8 @@ test('flow 02, Discover is home: songs before anyone types, the featured crate f
 }) => {
 	test.setTimeout(180_000);
 	const { worker, sam } = await discover(world);
-	await expect(sam.getByRole('heading', { level: 2 })).toHaveText(`${d.titleLead}, Sam?`);
+	// Discover's title is its h1 since #4558.
+	await expect(sam.getByRole('heading', { level: 1 })).toHaveText(`${d.titleLead}, Sam?`);
 	await expect(sam.locator(SHELF).getByRole('heading', { name: en.shelf['ready-tonight'].title })).toBeVisible();
 	await expect(sam.locator(`${SHELF} [data-song-card="tile"]`)).toHaveCount(3);
 	await expect(sam.getByRole('button', { name: d.surpriseLabel })).toBeVisible();

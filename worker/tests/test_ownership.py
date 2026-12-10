@@ -196,6 +196,21 @@ def test_an_unknown_backend_is_refused_at_the_boundary() -> None:
         Config.from_env({"ENCORE_SEPARATOR_BACKEND": "cuda-maybe"})
 
 
+@pytest.mark.parametrize("bad", ["gpu", "cuda:x", "nvidia", "cuda1", "cpu:1", "mps:1"])
+def test_an_unknown_device_is_refused_at_the_boundary(bad: str) -> None:
+    """#4613: any other string reads as a card in every `device != "cpu"` pick, and torch refuses it later."""
+    with pytest.raises(ConfigError, match="ENCORE_DEVICE"):
+        Config.from_env({"ENCORE_DEVICE": bad})
+
+
+@pytest.mark.parametrize(
+    ("raw", "device"),
+    [("CUDA ", "cuda"), ("cuda:1", "cuda:1"), ("mps", "mps"), ("cpu:0", "cpu"), ("MPS:0", "mps"), ("", None)],
+)
+def test_a_known_device_is_kept_lowered(raw: str, device: str | None) -> None:
+    assert Config.from_env({"ENCORE_DEVICE": raw}).device == device
+
+
 @pytest.mark.parametrize(
     "url",
     [

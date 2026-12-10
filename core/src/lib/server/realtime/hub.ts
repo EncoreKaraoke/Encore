@@ -96,7 +96,7 @@ export interface HubDeps {
 	isDeleting?: (mediaId: string) => boolean;
 	/** D-49: whose card a banned song gets, or null; a turn never gets a banned song (`assertNotBanned`). */
 	bannedShame?: (mediaId: string) => BanShame | null;
-	/** Is this singer still in the room's roster (here, away, or with a turn)? False once a Leave or a Remove forgot them. */
+	/** Is this singer still present (here or away) or in a turn? False once a Leave or a Remove forgot them. */
 	inRoom?: (singerId: string) => boolean;
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
@@ -395,10 +395,23 @@ function resentSungAdd(cmd: ClientCommand, deps: HubDeps): boolean {
 	return (!turn || (turn.singerId === deps.actorSingerId && !isWaiting(turn))) && deps.wasStaged(id);
 }
 
+/** A remove whose turn is gone from the line: a resend past the ledger (a restart forgets it) of one that applied, or
+ *  another phone's that got there first, or a turn sung and pruned since. The line is as the sender asked, so it is
+ *  re-acked, not refused stale (#4603). A turn still in the line, on stage included, keeps every check. */
+function goneRemove(cmd: ClientCommand, deps: HubDeps): boolean {
+	const op = cmd?.op;
+	return (
+		op?.op === 'line.remove' &&
+		!!deps.actorSingerId &&
+		typeof op.id === 'string' &&
+		!deps.state.entries.some((e) => e.id === op.id)
+	);
+}
+
 /** `handleQueueCommand` without the old wire: whether it applied (false for a re-ack), or the refusal for the caller
  *  to send. */
 export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: boolean } | { refused: Refusal } {
-	if (resentSungAdd(cmd, deps)) {
+	if (resentSungAdd(cmd, deps) || goneRemove(cmd, deps)) {
 		deps.publish(QUEUE_CHANGED);
 		return { applied: false };
 	}

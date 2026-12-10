@@ -62,20 +62,23 @@ def _write(path: Path, mono: np.ndarray) -> str:
 
 
 _HISTOGRAM = [
-    0.011609977324263039, 3.9125623582766123, 0.09287981859410431, 0.0, 0.034829931972789115,
+    0.011609977324263039, 4.30730158730156, 0.10448979591836735, 0.0, 0.034829931972789115,
     0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
     2.3800453514739184, 0.011609977324263039, 0.011609977324263039, 4.771700680272091,
     0.046439909297052155, 2.3800453514739184, 0.034829931972789115, 4.806530612244881,
     2.403265306122444, 0.011609977324263039, 1.358367346938777, 1.0448979591836745,
     0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-    0.011609977324263039, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-    0.011609977324263039, 0.046439909297052155, 0.08126984126984127,
+    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    0.0, 0.058049886621315196, 0.06965986394557823,
 ]  # fmt: skip
+#: Re-read after #4622 started the lag search at the first trough: the 110 Hz hum's frames in the breaths
+#: now read as voiced (bucket 1, +0.39 s), which is the low-note fix. The sung buckets (13-24) did not move;
+#: a few frames at the top end did, by a frame or two.
 _RANGE = {
     "lowMidi": 44.48281366814319,
     "highMidi": 84.66783408239449,
-    "p05Midi": 44.9973196116978,
-    "p95Midi": 67.507407677574,
+    "p05Midi": 44.98198606672256,
+    "p95Midi": 67.48089632722058,
     "histogram": _HISTOGRAM,
 }
 
@@ -135,7 +138,8 @@ def test_the_whole_profile_is_mains(tmp_path: Path) -> None:
 
 
 def _mains_pitch_track(samples: np.ndarray, rate: int) -> list[tuple[float, float]]:
-    """main's (`d3c54c15`) tracker math, one frame at a time, kept here as the same-machine reference."""
+    """main's (`d3c54c15`) tracker math, one frame at a time, kept here as the same-machine reference, with
+    #4622's search start."""
     n, hop = 2048, 512
     min_lag = max(1, int(rate / 1100.0))
     max_lag = min(n - 1, int(rate / 65.0))
@@ -150,9 +154,13 @@ def _mains_pitch_track(samples: np.ndarray, rate: int) -> list[tuple[float, floa
         size = 1 << (2 * n - 1).bit_length()
         spec = np.fft.rfft(frame, size)
         corr = np.fft.irfft(spec * np.conj(spec), size)[:n] / energy
-        window = corr[min_lag : max_lag + 1]
+        # From the zero-lag peak's first trough (#4622), one lag at a time.
+        first = min_lag
+        while first < max_lag and corr[first + 1] < corr[first]:
+            first += 1
+        window = corr[first : max_lag + 1]
         peak_idx = int(np.argmax(window))
-        lag: float = min_lag + peak_idx
+        lag: float = first + peak_idx
         clarity = float(window[peak_idx])
         if 0 < lag < corr.size - 1:
             i = int(lag)

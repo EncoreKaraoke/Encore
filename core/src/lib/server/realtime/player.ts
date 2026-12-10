@@ -29,6 +29,8 @@ interface Stage {
 	heldForNotice: WeakMap<object, { id: string; hold: number; failedId: string }>;
 	fallbackDue: WeakSet<object>;
 	introFor: WeakMap<object, { id: string; n: number }>;
+	/** The turn a pause took out of its intro (#4641). */
+	pausedIntro: WeakMap<object, string>;
 	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
 	endWatch: WeakMap<object, EndWatch>;
 	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
@@ -43,6 +45,7 @@ const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	heldForNotice: new WeakMap(),
 	fallbackDue: new WeakSet(),
 	introFor: new WeakMap(),
+	pausedIntro: new WeakMap(),
 	anchors: new WeakMap(),
 	endWatch: new WeakMap(),
 	resumed: new WeakMap(),
@@ -362,6 +365,22 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 /** How often an intro held by an ending night looks again. */
 const INTRO_RECHECK_MS = 1000;
 
+/** #4641: a pause took the song on stage out of its intro, and it has not started since. Read once: any transport
+ *  command forgets it. shortcut: memory only, so after a core restart that Resume plays the song, as before #4641. */
+function takePausedIntro(deps: HubDeps): QueueEntry | null {
+	const { state } = deps;
+	const id = stage.pausedIntro.get(state);
+	stage.pausedIntro.delete(state);
+	if (!id || id !== state.playback.currentEntryId || state.playback.startedAt !== null) return null;
+	return state.entries.find((e) => e.id === id) ?? null;
+}
+
+/** The song on stage back at 0 in its intro, so its singer still starts it (#4641). */
+function reIntro(deps: HubDeps, entry: QueueEntry): void {
+	deps.state.setPlayback({ positionSec: 0, isPlaying: true, pausedBy: null, startedAt: null });
+	beginIntro(deps, entry);
+}
+
 /** The intro ends: the song plays from now. */
 function leaveIntro(deps: HubDeps): void {
 	introFor.delete(deps.state);
@@ -575,9 +594,12 @@ export function handlePlayerCommand(
 	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return null;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
+	let intro: QueueEntry | null = null;
 	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart') {
 		heldForNotice.delete(state);
 		if (state.playback.heldUntilMs) state.setPlayback({ heldUntilMs: null });
+		// #4641: the song waits for its singer's Start still, whatever else the transport did to its intro.
+		intro = takePausedIntro(deps) ?? (inIntro(deps, state.playback.currentEntryId) ? (cur ?? null) : null);
 	}
 	switch (cmd.cmd) {
 		case 'play': {
@@ -600,18 +622,22 @@ export function handlePlayerCommand(
 			// On a song already playing (a second phone's Play on a resume) there is nothing to start: writing `isPlaying`
 			// would move the playhead to the TV's last report, up to a report behind the audio, and the TV would seek back
 			// to it (#4419).
+			// Someone else's Resume after a pause in the intro goes back to it; the singer's own is their Start (#4641).
+			else if (intro && othersSong) reIntro(deps, intro);
 			else if (!state.playback.isPlaying) state.setPlayback(playing(deps));
 			break;
 		}
 		case 'pause':
 			dropIntro(deps);
+			if (intro) stage.pausedIntro.set(state, intro.id);
 			// D-05: "Paused by {a}" names whoever sent it (none for a pause no person sent).
 			state.setPlayback({ isPlaying: false, pausedBy: deps.senderSingerId ?? deps.actorSingerId ?? null });
 			break;
 		case 'restart':
 			// Mirrors `play`'s idle-room guard: settle stopped rather than latch (null, true). A restart starts it now.
 			dropIntro(deps);
-			if (state.playback.currentEntryId) state.setPlayback({ positionSec: 0, ...playing(deps) });
+			if (intro) reIntro(deps, intro);
+			else if (state.playback.currentEntryId) state.setPlayback({ positionSec: 0, ...playing(deps) });
 			else state.setPlayback({ positionSec: 0, isPlaying: false });
 			movedPlayhead(deps);
 			break;

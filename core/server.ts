@@ -213,6 +213,8 @@ const server = Bun.serve<SocketData>({
 			// #3957: a phone's frames are all D-01 envelopes above; the TV's own frames are the only others.
 			tv.message(ws, evt, deps);
 		}),
+		// #4611: a TV's answer to the channel's ping keeps its socket, so a link gone without a close is noticed.
+		pong: guarded('ws:pong', (ws: Ws) => tv.ponged(ws)),
 		close: guarded('ws:close', (ws: Ws) => {
 			if (ws.data.role === 'worker') return workers.close(ws);
 			if (ws.data.role === 'admin') return admin.close(ws);

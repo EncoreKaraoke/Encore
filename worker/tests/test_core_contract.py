@@ -646,6 +646,24 @@ async def test_the_completion_facts_say_what_the_diarizer_heard(tmp_path: Path) 
     assert "voices" not in _align_facts(job, CONFIG, AlignOutcome(published=record, why="ok"))
 
 
+async def test_a_diarizer_that_raises_is_said_and_the_document_kept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#4618: the job still publishes, and the log says diarization never ran, not that it heard one voice."""
+
+    class Broken:
+        def diarize(self, _path: str) -> list[dict[str, object]]:
+            raise RuntimeError("not a wav")
+
+    broken: Any = Broken()
+    impl = AlignStepsImpl(config=CONFIG, adapters=Adapters(diarizer=broken), reporter=Reporter())
+    record = TimedDoc(ref="x.json", timing=TIMING_WORD, confidence="high", report=CLEAN, tier=Tier.CANDIDATE)
+    job = JobRef(job_id="j-diarize", media_id=MEDIA, media_dir=str(tmp_path))
+    song = AudioRef(path=str(tmp_path / "song.m4a"), duration_sec=60.0)
+    assert await impl.diarize(job, song, record) is record
+    assert "diarization skipped for j-diarize: RuntimeError('not a wav')" in capsys.readouterr().out
+
+
 if __name__ == "__main__":
     path = _fixture_path()
     path.write_text(dump(asyncio.run(build())), encoding="utf-8")

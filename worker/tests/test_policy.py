@@ -607,6 +607,13 @@ def test_normalised_words_keeps_words_apart_that_are_spelled_differently() -> No
     assert normalised_words([]) == ""
 
 
+def test_normalised_words_keeps_combining_marks() -> None:
+    """#4623: `\\w` has no combining marks, so Hindi words fell to bare consonants and NFD text split."""
+    assert normalised_words(["किसी की"]).split() == ["किसी", "की"]  # main: क स क
+    nfc, nfd = "aim\u00e9 d\u00e9j\u00e0", "aime\u0301 de\u0301ja\u0300"
+    assert normalised_words([nfd]) == normalised_words([nfc]) == nfc  # main: "aime de ja"
+
+
 def test_the_section_this_module_cites_still_holds_the_ladder_it_cites_it_for() -> None:
     """docs/arch/04-alignment.md §3 is cited eight times from `policy.py`, so what that section's OWN body
     carries is load-bearing.

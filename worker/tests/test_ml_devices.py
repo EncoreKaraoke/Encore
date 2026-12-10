@@ -554,3 +554,46 @@ def test_a_voice_checkpoint_pyannote_answers_none_for_is_model_unavailable(
     clear_cache()
     with pytest.raises(ModelUnavailable, match="pyannote could not load"):
         ml.LineVoiceEmbedder().embed("vocals.wav", [(0.0, 1.0)])
+
+
+def test_the_diarization_pipeline_is_moved_to_its_device(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4616: pyannote loads a pipeline on CPU and moves it only when its config names a device."""
+    pytest.importorskip("torch")
+    from encore_worker.adapters import ml
+
+    moved: list[str] = []
+
+    class Loaded:
+        def to(self, device: object) -> Loaded:
+            moved.append(str(device))
+            return self
+
+        def __call__(self, _audio: object) -> object:
+            return types.SimpleNamespace(itertracks=lambda **_k: iter(()))
+
+    audio = types.ModuleType("pyannote.audio")
+    audio.Pipeline = types.SimpleNamespace(from_pretrained=lambda _checkpoint: Loaded())  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "pyannote", types.ModuleType("pyannote"))
+    monkeypatch.setitem(sys.modules, "pyannote.audio", audio)
+    monkeypatch.setattr(ml.PyannoteDiarizer, "_preloaded", staticmethod(lambda _path: {}))
+    clear_cache()
+    try:
+        assert ml.PyannoteDiarizer(device="cuda:1").diarize("vocals.wav") == ()
+    finally:
+        clear_cache()
+    assert moved == ["cuda:1"]
+
+
+def test_the_diarizer_reads_a_download_the_wav_reader_cannot(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#4618: with no vocals stem the target is the raw m4a/webm; ffmpeg decodes it at 16 kHz."""
+    pytest.importorskip("torch")
+    from encore_worker.adapters import ml
+
+    song = tmp_path / "song.m4a"
+    song.write_bytes(b"\x00\x00\x00\x18ftypM4A ")
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _path: np.zeros(16000, dtype=np.float32))
+    preloaded = ml.PyannoteDiarizer._preloaded(str(song))
+    assert preloaded["sample_rate"] == 16000
+    assert tuple(preloaded["waveform"].shape) == (1, 16000)

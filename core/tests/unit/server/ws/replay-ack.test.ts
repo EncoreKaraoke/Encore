@@ -146,8 +146,8 @@ test('D-08 (R3): a replayed line op gets its first ack back, the same rev and Un
 
 test('a refused op keeps no answer, so it can be sent again and refused afresh', async () => {
 	const deps = room.depsFor(serverWs!);
-	room.envelope(serverWs!, { t: 'cmd', opId: 'op-x1', op: { op: 'line.remove', turnId: 'nope' } }, deps);
-	room.envelope(serverWs!, { t: 'cmd', opId: 'op-x1', op: { op: 'line.remove', turnId: 'nope' } }, deps);
+	room.envelope(serverWs!, { t: 'cmd', opId: 'op-x1', op: { op: 'line.move', turnId: 'nope', toIndex: 0 } }, deps);
+	room.envelope(serverWs!, { t: 'cmd', opId: 'op-x1', op: { op: 'line.move', turnId: 'nope', toIndex: 0 } }, deps);
 	const got = await ackOf('op-x1', 2);
 	expect(got.map((f) => f.t)).toEqual(['reject', 'reject']);
 });

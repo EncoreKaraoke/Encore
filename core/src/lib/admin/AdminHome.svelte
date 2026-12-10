@@ -214,7 +214,7 @@
 		{:else}
 			<div class="glance">
 				<!-- The prototype's glance rows say their status as the helper line (`.setr .tx > .status`), not at the end. -->
-				<SettingsGroup title={h.glance.title}>
+				<SettingsGroup title={h.glance.title} level={2}>
 					<SettingsRow
 						icon={Server}
 						label={h.glance.workers}

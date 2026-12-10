@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import type { ClientEvent } from '$lib/contract';
 import type { TvSnapshot } from '$lib/contract/state';
+import type { ServerFrame } from '$lib/contract/socket';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+import { isReloadOrder } from '$lib/tv/reload-order';
 import { isSeat, tvScreenIn } from '../../../playwright/world/frames';
 
 const envBefore = process.env.DATA_DIR;
@@ -208,6 +210,23 @@ describe('the TV feed (D-47)', () => {
 		await Bun.sleep(100);
 	});
 
+	test('#4610: the TV page reads the frame core sends as an order to reload, and no other frame it hears as one', async () => {
+		const tv = await connect('tv147r');
+		tv.ws.send(JSON.stringify({ type: 'tv:ping', t0: 1 }));
+		await until(() => tv.frames.some((f) => f.type === 'tv:pong'));
+		expect(tv.frames.some((f) => isReloadOrder(f as ServerFrame))).toBe(false);
+		expect(app.screens?.reload('tv147r', alex)).toBe('sent');
+		await until(() => tv.frames.some((f) => f.t === 'event'));
+		expect(tv.frames.filter((f) => isReloadOrder(f as ServerFrame))).toEqual([
+			expect.objectContaining({ t: 'event', e: expect.objectContaining({ kind: 'tv.reload', by: alex }) })
+		]);
+		// A notice is an event too, and the party client keeps it (`#notice`); it is not a reload.
+		const notice = { t: 'event', e: { kind: 'notice', notice: {} } } as unknown as ServerFrame;
+		expect(isReloadOrder(notice)).toBe(false);
+		tv.ws.close();
+		await Bun.sleep(100);
+	});
+
 	test('a screen away tonight gets ONE queued reload, the newest, first thing when it next connects; never one unknown', async () => {
 		const tv = await connect('tv147d');
 		tv.ws.close();
@@ -220,6 +239,7 @@ describe('the TV feed (D-47)', () => {
 		const events = back.frames.filter((f) => f.t === 'event');
 		expect(events).toHaveLength(1);
 		expect(events[0]!.e).toMatchObject({ kind: 'tv.reload', by: { singerId: 'mina' } });
+		expect(isReloadOrder(events[0] as ServerFrame)).toBe(true);
 		// Before the snapshot: the screen reloads before it applies anything.
 		expect(back.frames.findIndex((f) => f.t === 'event')).toBeLessThan(
 			back.frames.findIndex((f) => f.t === 'snapshot')

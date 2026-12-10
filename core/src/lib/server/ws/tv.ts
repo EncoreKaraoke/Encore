@@ -47,6 +47,11 @@ export function extraOffReport(evt: Record<string, unknown>): ExtraOffReport | n
 const RESYNC_MS = 2_000;
 /** A removed screen's own sockets are shut out after the toast's Undo window and its grace (#1468). */
 const SHUT_OUT_AFTER_MS = DELETE_UNDO_MS + 2_000;
+/** #4611: each TV socket is pinged this often. The browser answers a ping itself, even from a hidden or busy page. */
+export const TV_PING_MS = 2_000;
+/** #4611: a TV socket that has sent nothing, not even a pong, for this long is gone without a close (a Wi-Fi drop, a
+ *  pulled cable). It is dropped, so the seat's gone windows run as they do for a clean close (tv-seat.ts). */
+export const TV_SILENT_MS = 6_000;
 import type { Ws } from './socket-data';
 
 type TvEvent = Extract<ClientEvent, { type: `tv:${string}` }>;
@@ -76,7 +81,19 @@ export function createTvChannel(
 		}
 	});
 	const tvSockets = new Map<number, Ws>();
+	/** When each TV socket was last heard from, a pong included (#4611). */
+	const heardAt = new Map<number, number>();
 	let nextTvKey = 0;
+	/** #4611: ping the socket until it closes, and drop it once it has been silent for `TV_SILENT_MS`. */
+	function watchLink(ws: Ws, key: number): void {
+		const tick = () => {
+			if (tvSockets.get(key) !== ws) return;
+			if (app.now() - (heardAt.get(key) ?? 0) >= TV_SILENT_MS) return ws.terminate();
+			ws.ping();
+			schedule(TV_PING_MS, tick);
+		};
+		schedule(TV_PING_MS, tick);
+	}
 	/** Each removed screen's pending shut-out, by room and id: an Undo or a second removal drops it (#4535). */
 	const shutOutTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	const dropShutOut = (key: string) => {
@@ -336,6 +353,8 @@ export function createTvChannel(
 			if (ws.data.role !== 'tv' || !ws.data.roomId) return;
 			ws.data.tvKey = ++nextTvKey;
 			tvSockets.set(ws.data.tvKey, ws);
+			heardAt.set(ws.data.tvKey, app.now());
+			watchLink(ws, ws.data.tvKey);
 			announceSeat(tvSeats.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.tvScreen));
 			tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);
 			// The screen's layout, told on every connect. A screen opening into the seat shows the whole stage.
@@ -353,7 +372,14 @@ export function createTvChannel(
 
 		/** A reload's old page never talks again; another device that shares its storage id does. */
 		heard(ws: Ws): void {
-			if (ws.data.tvKey !== undefined) announceSeat(tvSeats.heard(ws.data.roomId!, ws.data.tvKey));
+			if (ws.data.tvKey === undefined) return;
+			heardAt.set(ws.data.tvKey, app.now());
+			announceSeat(tvSeats.heard(ws.data.roomId!, ws.data.tvKey));
+		},
+
+		/** The browser's answer to `watchLink`'s ping: the link is up, and nothing else follows from it. */
+		ponged(ws: Ws): void {
+			if (ws.data.tvKey !== undefined && tvSockets.get(ws.data.tvKey) === ws) heardAt.set(ws.data.tvKey, app.now());
 		},
 
 		/** A hold whose fallback came with no TV to play it starts with this TV, from 0 (see player.ts). The seat
@@ -460,6 +486,7 @@ export function createTvChannel(
 		close(ws: Ws): void {
 			if (ws.data.tvKey === undefined) return;
 			tvSockets.delete(ws.data.tvKey);
+			heardAt.delete(ws.data.tvKey);
 			announceSeat(tvSeats.disconnect(ws.data.roomId!, ws.data.tvKey));
 			tvScreens.disconnect(ws.data.roomId!, ws.data.tvKey);
 			statusMayHaveMoved();
