@@ -600,7 +600,7 @@ Settings live in two layers, split by **who a setting belongs to**, beside the b
 | Scope             | Belongs to                          | Examples                                                                                                                  |
 | ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | **global**        | the deployment                      | the join address, songs in flight per singer, the phone cap (`GlobalSettings`)                                            |
-| **room**          | one party                           | interstitial pacing, TV progress + stage background, lyrics presentation                                                  |
+| **room**          | one party                           | TV progress + stage background, lyrics presentation                                                                       |
 | **model profile** | the deployment and its worker fleet | separator engine + model, upgrade policy, the source **fetcher**, the process-quality ceiling (`ModelProfile`, D-15/D-31) |
 
 Separator policy is box-wide (the model profile) rather than per-room because an engine is only usable if some connected

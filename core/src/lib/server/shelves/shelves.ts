@@ -71,7 +71,7 @@ const shelf = (id: SeeAllShelfId, songs: Song[]): Shelf => ({
 	seeAll: true
 });
 
-/** The lead crate's shelf: titled with the crate's name, and exempt from the floor, so a host crate of 1 still shows. */
+/** The lead crate's shelf, titled with the crate's name. A lead crate is browsable, so it has 3 or more ready (#5294). */
 function leadShelf(src: ShelfSource): Shelf | null {
 	const crate = src.leadCrate();
 	if (!crate) return null;

@@ -1952,8 +1952,9 @@ export const en = keepDots({
 			title: 'Your nights',
 			groupHistory: 'History',
 			keepLabel: 'Keep my nights',
+			// No "· 0 cheers", as the night line (#5279).
 			rowMeta: (place: string, n: number, cheers: number) =>
-				`${place} · ${plural(n, 'song', 'songs')} · ${cheers} cheers`,
+				`${place} · ${plural(n, 'song', 'songs')}${cheers ? ` · ${cheers} cheers` : ''}`,
 			emptyTitle: 'Your nights show here after a party',
 			emptyOff: 'Turn on Keep my nights to save a recap after each party.'
 		},

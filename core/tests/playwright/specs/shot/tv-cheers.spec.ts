@@ -5,7 +5,7 @@
 // cheers that came meanwhile ride on it as "+N" (TVS-24), so that is what the stills wait for. The room is built here
 // rather than by world/reactions.ts's `stage`, which reads the old TV's markup and the old phone's cheer tray.
 import { test, expect } from '../../world/fixtures';
-import { putRoom, rawReact } from '../../world/reactions';
+import { rawReact } from '../../world/reactions';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { soundOn } from '../../world/sound-on';
@@ -51,7 +51,6 @@ test('the TV cheers: stills and recordings', async ({ world, browser }, testInfo
 	try {
 		const star = await world.openPhone('Star');
 		const fans = [await world.openPhone('Fan 1', { stop: 10 }), await world.openPhone('Fan 2', { stop: 1 })];
-		await putRoom(star, { handoffMs: 0 });
 		await readySong(world, star, 'caroline');
 		await queueReady(star, 'caroline');
 		for (const [w, h] of [

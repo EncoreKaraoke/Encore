@@ -64,8 +64,11 @@
 		return () => clearTimeout(timer);
 	});
 	const retry = async () => {
-		await invalidateAll();
-		dial++;
+		try {
+			await invalidateAll();
+		} finally {
+			dial++;
+		}
 	};
 </script>
 

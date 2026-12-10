@@ -2053,6 +2053,8 @@ over it, on the load's own entry (AR-32).
   "Your playlists" are `h2`s, as the shelves are, and a guest who just joined lands on the page's heading (§6).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
+  A featured crate crossing 3 ready songs also moves the lead (#5294), but sends no `room.patch`: open phones see it
+  at their next refetch or visit, shelves and crates still read from the same load.
   The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
 - **No first-timer hint** (#5195): the shelves' **+** is the thing to do, and Playlists' own empty state says how to
   save one.

@@ -824,8 +824,7 @@ queue and playback state was actually lost.
   refuses a build reload, that page stops trying (`onceCap`).
 - **Place and time (D-25).** Every waiting `Turn` carries `round` (its singer's 1st to 5th turn in the line), `place`
   (1-based, null after the first round or when `out`) and `etaMin`, from the same pure `party/derive.ts` `etaOf` a
-  phone uses for a "You'd be" preview: what is left of the song on stage, plus each turn ahead's song and the room's
-  song intro, rounded up. A turn's numbers depend only on the turns ahead of it, so a reorder upserts the moved range.
+  phone uses for a "You'd be" preview: what is left of the song on stage, plus each turn ahead's song, rounded up. A turn's numbers depend only on the turns ahead of it, so a reorder upserts the moved range.
 - **A TV's snapshot.** A `/ws?role=tv` snapshot's `room` is the D-21 `TvSnapshot` instead, so a reload rebuilds
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
@@ -1880,7 +1879,8 @@ room on Settings → People, so their name is free and their turns stop waiting.
   refusal otherwise). Their name was free at once, so while someone who joined in the window holds it, the restore
   is `409 duplicate`, as a join under that name is: never two people of one name. So is a phone that joined again
   in the window, under any name: a kept person's, or a guest's still sending the `encore_singer` cookie the removal
-  ended (`noteRejoin`, #5301). A refused restore does not spend
+  ended (`noteRejoin`, #5301). Only that same cookie is caught: from another browser, or with cookies cleared, the
+  restore goes ahead. A refused restore does not spend
   the token, so it lands once the name is free again inside the window. A turn whose song was deleted since is not
   booked again.
   shortcut: a host the removal cleared stays cleared, and a skipped song stays skipped.
@@ -2117,7 +2117,9 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
     to `phase` (`warmup`, `peak` or `late`; absent is the room's phase). It is titled with the crate's name, its
     songs in the crate's order. Only a crate guests can browse leads (D-09, 3 ready): a featured one that falls under
     3 ready, or is hidden, gives way to the phase's, so the phone always finds it and draws its See all, the
-    crate's page (G-05 §11, #5294).
+    crate's page (G-05 §11, #5294). The 3 are counted per caller, without another singer's Surprise songs, so a
+    featured crate at exactly 3 can give way for the one guest who picked one of them. The TV's T-10 still shows the
+    featured crate under 3, while one of its ready songs is unsung (`tv/featured.ts`).
   - **The room loves:** songs sung here in the last 90 days, most sung, then most cheered, then latest.
   - **Sung tonight:** the room's night still going, newest first.
   - **`crates` and `your-playlists`** are order markers with no songs, filled by the client from

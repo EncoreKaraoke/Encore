@@ -12,7 +12,6 @@ import type { RoomSnapshot } from '$lib/contract/state';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
-import { putRoom } from '../../world/reactions';
 import { toast } from '../../world/toast';
 import { startFakeWorker } from '../../world/workers';
 import { openTvRoom } from '../../world/tv-room';
@@ -55,7 +54,6 @@ async function room(world: World, waiting: boolean) {
 	const bo = await world.openPhone('Bo');
 	if (worker) {
 		const zed = await world.openPhone('Zed');
-		await putRoom(zed, { handoffMs: 0 });
 		await readySong(world, zed, 'caroline');
 		await readySong(world, zed, 'prayer');
 		await queueReady(zed, 'caroline');
