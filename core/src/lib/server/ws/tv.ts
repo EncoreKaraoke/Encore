@@ -228,6 +228,9 @@ export function createTvChannel(
 			statusMayHaveMoved();
 			return 'ok';
 		},
+		restoreAll: () => {
+			for (const id of tvScreens.removedIds(app.activeRoomId)) app.screens?.restore(id);
+		},
 		resync: (id) => {
 			const room = app.activeRoomId;
 			if (!tvScreens.known(room, id)) return 'unknown';

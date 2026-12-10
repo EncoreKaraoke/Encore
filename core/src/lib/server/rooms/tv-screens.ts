@@ -257,6 +257,10 @@ export class TvScreens {
 		return this.#rooms.get(roomId)?.removed.has(screenId) ?? false;
 	}
 
+	removedIds(roomId: string): string[] {
+		return [...(this.#rooms.get(roomId)?.removed.keys() ?? [])];
+	}
+
 	removedBy(roomId: string, screenId: string): PersonRef | undefined {
 		return this.#rooms.get(roomId)?.removed.get(screenId);
 	}
@@ -363,6 +367,8 @@ export interface ScreensControl {
 	remove(screenId: string, by?: PersonRef): 'ok' | 'unknown' | 'is-tv';
 	/** D-41 "Let it back in", all night. */
 	restore(screenId: string): 'ok' | 'unknown' | 'not-removed';
+	/** The night's close: every screen taken out tonight is let back in (#4875). */
+	restoreAll?(): void;
 	/** D-41 Fix: `syncing` now, its scene and clock re-sent. 'down': its socket is not up. */
 	resync(screenId: string): 'ok' | 'unknown' | 'down';
 	/** D-41's rows: what `RoomView.screens` and the HTTP list carry. */

@@ -265,6 +265,18 @@ test('#4602 the close moves the stage on even when it is idle, so no line Undo m
 	expect(app.state.stageTurns).toBe(before + 1);
 });
 
+test('#4875 the close lets every screen taken out tonight back in, and the Undo window alone does not', () => {
+	const { app, clock } = installApp();
+	let restored = 0;
+	Object.assign(app, { screens: { restoreAll: () => void restored++ } });
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	expect(restored).toBe(0);
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(restored).toBe(1);
+});
+
 test('#4850 the close releases last night’s host and their locks: the next party has no host', () => {
 	const { app, clock } = installApp();
 	const hana = joined(app, 'Hana', 1);
