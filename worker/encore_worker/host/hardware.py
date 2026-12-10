@@ -42,7 +42,8 @@ class Report:
     #: `cpuCount` and `memoryBytes`, which the admin worker view shows (#4256). None where the OS won't say.
     cpu_count: int | None = None
     memory_bytes: int | None = None
-    #: The first GPU's own memory and how many GPUs torch sees (`gpu_of`): core's `vramBytes` (the admin
+    #: The used GPU's own memory (card 0, or the `cuda:N` card: `card_report`) and how many GPUs torch sees
+    #: (`gpu_of`): core's `vramBytes` (the admin
     #: view's GPU memory) and `deviceCount` (#4278). None on CPU and on Apple's MPS, which shares system RAM.
     vram_bytes: int | None = None
     device_count: int | None = None
@@ -99,6 +100,8 @@ def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
             [sys.executable, "-c", f"import {', '.join(modules)}"],
             capture_output=True,
             text=True,
+            # A traceback in another locale's bytes is still a reason, not a crash of the boot.
+            errors="replace",
             timeout=timeout,
             check=False,
         )
@@ -231,9 +234,25 @@ def gpu_of(torch: Any) -> tuple[str, str | None, int | None, int | None]:
     return "cpu", None, None, None
 
 
-def _gpu_memory(api: Any) -> int | None:
+def card_report(device: str, report: Report, torch: Any = None) -> Report:
+    """`report` with the name and memory of the card `device` names (`cuda:1`) instead of card 0's, so the
+    ASR batch and core's record describe the card the models run on (#4747). Unchanged for card 0, for
+    another kind than the probe found, or where the driver won't say."""
+    kind, _, index = device.partition(":")
+    if kind not in ("cuda", "xpu") or kind != report.accelerator or not index.isdigit() or int(index) == 0:
+        return report
     try:
-        total = int(api.get_device_properties(0).total_memory)
+        # Already imported by the probe that found the card; a test passes its own.
+        api = getattr(torch if torch is not None else importlib.import_module("torch"), kind)
+        name = str(api.get_device_name(int(index)))
+    except Exception:  # noqa: BLE001 - a diagnostic, as in `gpu_of`
+        return report
+    return replace(report, device_name=name, vram_bytes=_gpu_memory(api, int(index)))
+
+
+def _gpu_memory(api: Any, index: int = 0) -> int | None:
+    try:
+        total = int(api.get_device_properties(index).total_memory)
     except Exception:  # noqa: BLE001 - a diagnostic: an older build without the call just leaves it out
         return None
     return total if total > 0 else None
@@ -289,10 +308,11 @@ def device_kind(device: str) -> str:
 
 def has_device(device: str, report: Report) -> bool:
     """Whether this box can run on the torch device `device`: the CPU always, else only the accelerator the
-    probe found, and an index (`cuda:1`) only below the device count when the probe knows it (#4547)."""
+    probe found, and an index (`cuda:1`) only below the device count when the probe knows it (#4547). torch
+    has one CPU, so `cpu:7` is refused: saved from core, it would fail every boot after it."""
     kind, _, index = device.strip().partition(":")
     if kind == "cpu":
-        return True
+        return index in ("", "0")
     if kind != report.accelerator:
         return False
     if not index:
@@ -324,7 +344,9 @@ def nvidia_gpu_seen() -> bool:
     if not binary_available("nvidia-smi"):
         return False
     try:
-        out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=10, check=False)
+        out = subprocess.run(
+            ["nvidia-smi", "-L"], capture_output=True, text=True, errors="replace", timeout=10, check=False
+        )
     except (OSError, subprocess.SubprocessError):
         return False
     return out.returncode == 0 and "GPU" in out.stdout
@@ -631,15 +653,26 @@ def resolve_warmup(configured: bool | None, *, free_ram_gb: float | None, disk_g
 
 
 def resolve_warm_separator(
-    configured: bool | None, *, device: str, free_ram_gb: float | None, workers: int
+    configured: bool | None, *, device: str, free_ram_gb: float | None, workers: int, backend: str = "torch"
 ) -> Jobs:
     """Whether torch demucs stays loaded between songs (`count` 1 or 0; `adapters/demucs_warm`, #1357).
-    `ENCORE_WARM_SEPARATOR` wins; auto is on for a CPU box with room for the warm-up's floor plus the kept
-    separator's `workers` pool workers, about 1 GB each. Off on an accelerator, where it is unmeasured."""
-    if configured is not None:
-        state = "on" if configured else "off"
-        return Jobs(int(configured), f"explicitly {state} (ENCORE_WARM_SEPARATOR)")
-    if device != "cpu":
+    `ENCORE_WARM_SEPARATOR` wins where it can be kept: only CPU torch keeps a separator (`TorchDemucs`), and
+    one gives its RAM back under the warm-up's floor (`demucs_warm._tight`), so `1` reads off there (#4746).
+    Auto is on for a CPU box with room for that floor plus the kept separator's `workers` pool workers, about
+    1 GB each. Off on an accelerator, where it is unmeasured."""
+    if configured is False:
+        return Jobs(0, "explicitly off (ENCORE_WARM_SEPARATOR)")
+    cpu = device_kind(device) == "cpu"  # `cpu:0` is the CPU too
+    if configured:
+        if not cpu or backend != "torch":
+            where = device if not cpu else backend
+            return Jobs(0, f"explicitly on, but {where}: only CPU torch keeps a separator loaded")
+        if free_ram_gb is not None and free_ram_gb < WARMUP_MIN_FREE_RAM_GB:
+            tight = f"{free_ram_gb:.1f} GiB RAM free, under {WARMUP_MIN_FREE_RAM_GB:.0f}"
+            return Jobs(0, f"explicitly on, but {tight}: it gives its RAM back there")
+        floor = f"{WARMUP_MIN_FREE_RAM_GB:.0f}"
+        return Jobs(1, f"explicitly on (ENCORE_WARM_SEPARATOR; let go while under {floor} GiB RAM free)")
+    if not cpu:
         return Jobs(0, f"auto off ({device}: measured on CPU only)")
     need = WARMUP_MIN_FREE_RAM_GB + max(1, workers) * _DEMUCS_WORKER_GB
     if free_ram_gb is not None and free_ram_gb < need:
@@ -847,10 +880,11 @@ def resolve_profile(
     asr_threads: int | None = None,
     asr_batch: int | None = None,
     vram_bytes: int | None = None,
+    backend: str = "torch",
 ) -> Profile:
     """The boot profile: each setting's explicit value when one was set, else the auto pick for this box. The
     RAM and disk figures come from `memory_gb` and `free_disk_gb`, the card's from `Report.vram_bytes`; None
-    means the OS would not say."""
+    means the OS would not say. `backend` is the separator's (`resolve_backend`)."""
     n = cores if cores is not None else cpu_count()
     jobs = resolve_concurrency(concurrency, device=device, cores=n, ram_gb=ram_gb)
     split = 0
@@ -890,7 +924,11 @@ def resolve_profile(
     )
     # Sized for the separator it would keep: a song alone's `-j`, the largest one this box runs.
     kept = resolve_warm_separator(
-        warm_separator, device=device, free_ram_gb=free_ram_gb, workers=profile.demucs_share(1)
+        warm_separator,
+        device=device,
+        free_ram_gb=free_ram_gb,
+        workers=profile.demucs_share(1),
+        backend=backend,
     )
     vad = resolve_vad_threads(vad_threads, threads=threads, device=device, cores=n)
     # One candidate left (64+ cores, or 1) is the fallback pick already: nothing to time.

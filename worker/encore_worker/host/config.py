@@ -276,7 +276,7 @@ class Config:
         def optional(key: str) -> str | None:
             return src.get(key, "").strip() or None
 
-        backend = optional("ENCORE_SEPARATOR_BACKEND")
+        backend = (optional("ENCORE_SEPARATOR_BACKEND") or "").lower() or None
         if backend is not None and backend not in BACKENDS:
             raise ConfigError(
                 f"ENCORE_SEPARATOR_BACKEND={backend!r} is not a backend this worker can build. "
@@ -454,9 +454,9 @@ def _derived_worker_id(dbos_db: str) -> str:
 
 
 def _warmup(raw: str) -> bool | None:
-    """`ENCORE_WARMUP`: unset is auto (None); `0`/`false`/`no`/`off` is off; anything else is on."""
+    """`ENCORE_WARMUP`: unset or `auto` is auto (None); `0`/`false`/`no`/`off` is off; anything else is on."""
     value = raw.strip().lower()
-    return None if not value else value not in ("0", "false", "no", "off")
+    return None if value in ("", "auto") else value not in ("0", "false", "no", "off")
 
 
 def _default_zoo_dir(cache_dir: str) -> str:

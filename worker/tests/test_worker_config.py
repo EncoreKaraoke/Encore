@@ -12,7 +12,7 @@ import pytest
 
 from encore_worker import __main__ as main
 from encore_worker.host import hardware, overrides
-from encore_worker.host.config import Config
+from encore_worker.host.config import Config, ConfigError
 from encore_worker.protocol import frames as f
 from encore_worker.steps.align_steps import Adapters
 from tests.test_client import FakeSocket, LiveSocket, Session, _until, assign, client
@@ -280,10 +280,30 @@ def test_a_saved_device_the_box_lacks_is_dropped_at_boot_and_its_own_pick_stands
     assert overrides.read(env) == {"ENCORE_THREADS": "6"}, "only the bad device is forgotten"
     # A device set by hand is the operator's, never dropped, and wins over a saved one, which is kept.
     overrides.write(env, {"ENCORE_DEVICE": "mps"})
-    by_hand = {**env, "ENCORE_DEVICE": "cuda"}
+    by_hand = {**env, "ENCORE_DEVICE": "cpu"}
     checked = main.saved_device_checked(Config.from_env(overrides.environment(by_hand)), CPU_BOX, by_hand)
-    assert checked.device == "cuda"
+    assert checked.device == "cpu"
     assert overrides.read(env)["ENCORE_DEVICE"] == "mps"
+
+
+@pytest.mark.parametrize("device", ["cuda", "xpu", "mps", "cuda:1"])
+def test_a_device_set_by_hand_that_the_box_lacks_stops_the_boot(tmp_path: Path, device: str) -> None:
+    """docs/deploy: "a named device that cannot be reached is a hard error" (#4745), not a boot whose every
+    job then fails at its model load."""
+    env = {"XDG_CACHE_HOME": str(tmp_path), "ENCORE_DEVICE": device}
+    with pytest.raises(
+        ConfigError, match=rf"ENCORE_DEVICE='{device}' is not on this box: the probe found cpu"
+    ):
+        main.saved_device_checked(Config.from_env(env), CPU_BOX, env)
+    one_card = replace(CPU_BOX, accelerator="cuda", device_count=1)
+    with pytest.raises(ConfigError, match="the probe found cuda, 1 of them"):
+        main.saved_device_checked(Config.from_env({**env, "ENCORE_DEVICE": "cuda:1"}), one_card, env)
+    assert main.saved_device_checked(Config.from_env({**env, "ENCORE_DEVICE": "cuda"}), one_card, env).device
+
+
+def test_has_device_refuses_a_cpu_index_torch_does_not_have() -> None:
+    """torch has one CPU: a saved `cpu:7` would fail every boot after it (1706's nit 5)."""
+    assert hardware.has_device("cpu:0", CPU_BOX) and not hardware.has_device("cpu:7", CPU_BOX)
 
 
 def test_saved_boot_settings_fill_only_what_the_environment_leaves_unset(tmp_path: Path) -> None:
