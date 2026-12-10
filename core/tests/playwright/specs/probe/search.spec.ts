@@ -134,13 +134,17 @@ test.describe('previewed', () => {
 		const { worker, page } = await room(world, 'Cy');
 		await page.goto('/search?q=car');
 		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible({ timeout: 10_000 });
-		await expect(page.locator(`${ONLINE} [role="status"]`)).toHaveCount(0);
+		const paused = page.locator(`${ONLINE} [data-region="online-paused"]`);
+		await expect(paused).toHaveCount(0);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		await expect(page.locator(ONLINE).getByRole('status')).toHaveText(en.search.offlineOnline, { timeout: 8_000 });
+		await expect(paused).toHaveText(en.search.offlineOnline, { timeout: 8_000 });
+		// #5253: not a live region; the shell's connection line says why, so a lone "Paused" is never read.
+		await expect(page.locator(`${ONLINE} :is([role="status"], [aria-live])`)).toHaveCount(0);
+		await expect(page.locator('[data-region="conn-status"]')).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
 		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible();
 		await page.context().setOffline(false);
-		await expect(page.locator(`${ONLINE} [role="status"]`)).toHaveCount(0, { timeout: 15_000 });
+		await expect(paused).toHaveCount(0, { timeout: 15_000 });
 		await worker.stop();
 	});
 
@@ -191,7 +195,7 @@ test.describe('previewed', () => {
 			await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
 			await page.waitForLoadState('networkidle');
 			await page.context().setOffline(true);
-			await expect(page.locator(ONLINE).getByRole('status')).toBeVisible({ timeout: 8_000 });
+			await expect(page.locator(`${ONLINE} [data-region="online-paused"]`)).toBeVisible({ timeout: 8_000 });
 			await field(page).blur();
 			await page.waitForTimeout(300);
 			await page.screenshot({ path: `${dir}/offline-${width}.png` });

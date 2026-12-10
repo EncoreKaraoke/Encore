@@ -509,7 +509,9 @@ test('A-08 #4894.4: offline, Rename’s Save and the Forget confirm wait, and no
 	await page.getByRole('button', { name: w.rename }).click();
 	await page.getByRole('textbox', { name: w.renameSheet.label }).fill('Den PC');
 	await page.context().setOffline(true);
-	await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+	await expect(
+		page.locator('[data-region="admin-conn-banner"]').getByText(t.admin.conn.title, { exact: true })
+	).toBeVisible({
 		timeout: 10_000
 	});
 	await expect(page.getByRole('button', { name: w.renameSheet.save })).toBeDisabled();

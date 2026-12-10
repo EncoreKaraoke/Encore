@@ -289,7 +289,10 @@
 								</h2>
 								{#if libPrep.length}{@render rows(views(libPrep).map(unprepped))}{/if}
 								{#if view.online.status === 'offline'}
-									<p class="plate" role="status"><Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span></p>
+									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. -->
+									<p class="plate" data-region="online-paused">
+										<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
+									</p>
 								{:else if view.online.status === 'error'}
 									<p class="note">{s.onlineError}</p>
 								{:else if view.online.status === 'ok'}

@@ -3,6 +3,8 @@
 // (ENC-ADMA-090). "Lands on A-06" is /admin, Admin home (#2081).
 import { test, expect } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
+import { readsOf } from '../../world/live';
+import { t } from '$lib/copy/en-admin';
 import type { Browser, Page } from '@playwright/test';
 
 // The admin URLs of 01 §2.2 a signed-out browser may not see; unbuilt ones are gated by the catch-all route.
@@ -137,6 +139,27 @@ test('ADM-SH-18: signed in, the admin page opens /ws?role=admin and shows no ban
 	await expect(page.getByRole('heading', { level: 1, name: 'Admin home' })).toBeVisible();
 	await opened;
 	await expect(page.locator('[data-region="admin-conn-banner"]')).toHaveCount(0);
+});
+
+test('ADM-SH-21 (#5253): offline and back are read once each from a status region in the page from boot; the plate is none', async ({
+	world,
+	browser
+}) => {
+	const page = await freshPage(browser, world.baseURL);
+	await world.becomeHost(page);
+	await page.goto('/admin');
+	await expect(page.getByRole('heading', { level: 1, name: 'Admin home' })).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	const said = await readsOf(page, '[data-region="admin-conn-status"]');
+	const plate = page.locator('[data-region="admin-conn-banner"]');
+
+	await page.context().setOffline(true);
+	await expect(plate).toContainText(t.admin.conn.title, { timeout: 10_000 });
+	await expect(page.locator('[data-region="admin-conn-banner"]:is([role], [aria-live])')).toHaveCount(0);
+	await page.context().setOffline(false);
+	await expect(plate).toHaveText(t.admin.conn.back, { timeout: 10_000 });
+	await expect(plate).toHaveCount(0, { timeout: 4_000 });
+	expect(await said()).toEqual([`${t.admin.conn.title} ${t.admin.conn.line}`, t.admin.conn.back]);
 });
 
 test('ADM-SH-03 expiry: a revoked session goes back through sign-in, with the banner, and returns to `next`', async ({

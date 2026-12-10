@@ -44,10 +44,10 @@
 	});
 </script>
 
+<!-- No live region here: the plate mounts with its words, so EncShell's StatusLine reads them (#5253). -->
 {#if showFor === 'offline'}
 	<div
 		class="plate warn"
-		role="status"
 		data-region="conn-banner"
 		data-connection={connection}
 		onfocusin={focusIn}
@@ -58,7 +58,7 @@
 		<Button variant="quiet" size="mini" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
 	</div>
 {:else if showFor === 'back'}
-	<div class="plate ok" role="status" data-region="conn-banner">
+	<div class="plate ok" data-region="conn-banner">
 		<Check aria-hidden="true" />
 		<p><b>{t.state.conn.connected}</b></p>
 	</div>

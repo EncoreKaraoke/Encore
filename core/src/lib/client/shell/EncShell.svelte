@@ -14,6 +14,7 @@
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import ConnectionBanner from '$lib/client/state/ConnectionBanner.svelte';
+	import StatusLine from '$lib/components/enc/StatusLine.svelte';
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
 	import { shamePopup } from '$lib/client/shame/shame.svelte';
 	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
@@ -103,6 +104,15 @@
 		<div data-region="banner">{@render bannerPlate()}</div>
 	{/if}
 	{@render children()}
+	<!-- S-01's words, read from a region in the page from boot (#5253): the plate comes and goes, in either slot. -->
+	<StatusLine
+		region="conn-status"
+		text={banner.showFor === 'offline'
+			? t.nowbar.reconnecting
+			: banner.showFor === 'back'
+				? t.state.conn.connected
+				: ''}
+	/>
 	<EncToaster at={toaster} />
 	<!-- G-06 §12: a refused Add opens it from any screen, so it lives with the shell, mounted only while open. -->
 	{#if shamePopup.open}<ShamePopup />{/if}

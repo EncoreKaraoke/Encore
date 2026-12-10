@@ -6,6 +6,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
+import { readsOf } from '../../world/live';
 
 const BANNER = '[data-region="conn-banner"]';
 
@@ -27,7 +28,6 @@ async function watch(page: Page) {
 const stamps = (page: Page) =>
 	page.evaluate(() => (window as unknown as { __s01: { t: number; what: string }[] }).__s01);
 const at = (log: { t: number; what: string }[], what: (s: string) => boolean) => log.find((e) => what(e.what))?.t;
-
 test.describe('previewed', () => {
 	test('S-01-AT-05, AT-03 (QA-13): 3 s to show, no second sentence in the line, Connected 2 s, no history', async ({
 		world
@@ -58,6 +58,24 @@ test.describe('previewed', () => {
 		expect(held).toBeLessThan(2_100);
 		expect(await page.evaluate(() => history.length)).toBe(entries);
 		await worker.stop();
+	});
+
+	test('#5253: offline and back are read once each from a status region in the page from boot; the plate is none', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Bo');
+		await page.goto('/you');
+		await expect(page.locator('[data-screen="G-29"]')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		const said = await readsOf(page, '[data-region="conn-status"]');
+
+		await page.context().setOffline(true);
+		await expect(page.locator(BANNER)).toContainText('Reconnecting…', { timeout: 6_000 });
+		await expect(page.locator(`${BANNER}[role], ${BANNER}[aria-live]`)).toHaveCount(0);
+		await page.context().setOffline(false);
+		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 4_000 });
+		expect(await said()).toEqual(['Reconnecting…', 'Connected again']);
 	});
 
 	test('S-01-AT-05: on Join the banner is the same word and Try again', async ({ world, browser }) => {
@@ -107,7 +125,7 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		const retry = page.locator(BANNER).getByRole('button', { name: 'Try again' });
 		await expect(retry).toBeVisible({ timeout: 6_000 });
-		await expect(page.locator(`${BANNER}[role="status"]`)).toHaveCount(1);
+		await expect(page.locator('[data-region="conn-status"]')).toHaveText('Reconnecting…');
 		// AT-07: the banner runs no animation.
 		expect(
 			await page.evaluate(
