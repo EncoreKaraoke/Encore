@@ -118,6 +118,18 @@
 		if (audio !== 'unknown' && link.connection === 'online')
 			client?.send({ type: 'tv:audio', blocked: audio === 'blocked' });
 	});
+	// D-37 `tv:caps` (#5048): whether this TV can move the key, so phones offer Key only when it can. With no
+	// AudioWorklet (not a secure context, plain http by IP) it can't; the stage's graph says for sure once built. Sent on
+	// each change, each connect and a seat move (only the seat's counts), as `tv:audio`.
+	let canKey = $state<boolean | null>(null);
+	$effect(() => {
+		const stage = screens.stage;
+		if (stage) return stage.watchStageCaps((k) => (canKey = k));
+	});
+	$effect(() => {
+		void tv?.screen.copy;
+		if (canKey !== null && link.connection === 'online') client?.send({ type: 'tv:caps', canKey });
+	});
 	async function onunlock() {
 		if (await unlock(ctx())) {
 			held = false;
@@ -411,6 +423,7 @@
 			__ENCORE_TV_FIXTURES__ &&
 			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
 		if (held) audio = 'blocked';
+		if (typeof AudioWorkletNode === 'undefined') canKey = false;
 		if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__) {
 			const d = Number(new URLSearchParams(location.search).get('drift'));
 			fixtureDrift = Number.isFinite(d) && d !== 0 ? d : null;

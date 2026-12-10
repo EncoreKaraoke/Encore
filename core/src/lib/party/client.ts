@@ -71,6 +71,10 @@ export interface PartyClientOptions {
 	onOpen?: () => void;
 	/** The socket dropped (closed, or silent past an hb): what was sent on it gets no answer. */
 	onDrop?: () => void;
+	/** Admin (#5049): asked when a dial closes before it opens. The server refuses an upgrade with no session as a
+	 *  plain HTTP 401, which a browser reports only as a 1006 close, so this says whether that was the door: true
+	 *  ends the channel `expired`, as a 4401 does. The backoff runs meanwhile. */
+	doorRefused?: () => Promise<boolean>;
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
@@ -132,6 +136,7 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 };
 
 type OptionalHook =
+	| 'doorRefused'
 	| 'onYouUp'
 	| 'onRemovedYou'
 	| 'onFrame'
@@ -299,7 +304,9 @@ export class PartyClient {
 		this.#sock = sock;
 		const deadline = Math.min(DIAL_TIMEOUT_MS * (this.#attempt + 1), DIAL_TIMEOUT_MAX_MS);
 		this.#arm('dial', deadline, () => this.#dropped());
+		let opened = false;
 		sock.onopen = () => {
+			opened = true;
 			this.#disarm('dial');
 			this.#fresh = false;
 			// The backoff is not reset here: a socket that opens and is dropped before it says anything (a box still
@@ -340,6 +347,7 @@ export class PartyClient {
 				return this.#o.onTerminal?.(terminal);
 			}
 			this.#dropped();
+			if (!opened && this.#o.doorRefused) void this.#askDoor(this.#o.doorRefused);
 		};
 	}
 
@@ -468,6 +476,15 @@ export class PartyClient {
 			});
 		}
 		this.#arm('hb', HEARTBEAT_MS, () => this.#beat());
+	}
+
+	/** #5049: a dial refused before it opened. A yes while still closed ends the channel `expired`. */
+	async #askDoor(ask: () => Promise<boolean>): Promise<void> {
+		const refused = await ask().catch(() => false);
+		if (!refused || this.#closed || this.#sock?.readyState === 1) return;
+		this.close();
+		this.#setConnection('expired');
+		this.#o.onTerminal?.('expired');
 	}
 
 	#dropped(): void {

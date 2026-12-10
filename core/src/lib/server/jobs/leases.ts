@@ -8,7 +8,8 @@ import type { Job } from '../../contract';
 export interface LeaseConfig {
 	/** Grace for a worker to `job:accept` after dispatch before requeue (§3, default 10s). */
 	ackTimeoutMs: number;
-	/** Grace for the next `job:progress`/heartbeat while running before assumed-dead (§3, default 30s). */
+	/** Grace for the next `job:progress` while running before assumed-dead (§3, default 30s). A heartbeat does not
+	 *  refresh it; the worker is told half of it as its heartbeat interval. */
 	progressLeaseMs: number;
 }
 

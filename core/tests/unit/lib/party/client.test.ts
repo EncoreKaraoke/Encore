@@ -397,6 +397,54 @@ for (const role of ['phone', 'tv', 'admin'] as const)
 		client.close();
 	});
 
+function adminDoor(doorRefused: () => Promise<boolean>) {
+	const c = clock();
+	const sockets: FakeSocket[] = [];
+	const store = new PartyStore();
+	const ended: string[] = [];
+	const client = new PartyClient({
+		role: 'admin',
+		store: store as never,
+		connect: (url) => (sockets.push(new FakeSocket(url)), sockets.at(-1)!),
+		doorRefused,
+		onTerminal: (why) => void ended.push(why),
+		bindLifecycle: false,
+		isVisible: () => true,
+		isOnline: () => true,
+		random: () => 0.5,
+		setTimeoutFn: c.set,
+		clearTimeoutFn: c.clear
+	});
+	client.open();
+	return { c, sockets, store, ended, client };
+}
+
+for (const refused of [true, false])
+	test(`#5049: an admin dial closed before it opens asks the door; ${refused ? 'refused ends it expired' : 'not, the backoff goes on'}`, async () => {
+		let asked = 0;
+		const { c, sockets, store, ended, client } = adminDoor(async () => (asked++, refused));
+		// The upgrade's plain 401: the browser sees only a 1006 close.
+		sockets[0]!.drop(1006);
+		expect(store.connection).toBe('reconnecting');
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(asked).toBe(1);
+		expect(store.connection).toBe(refused ? 'expired' : 'reconnecting');
+		expect(ended).toEqual(refused ? ['expired'] : []);
+		c.advance(BACKOFF_MS[0]! * 2);
+		expect(sockets).toHaveLength(refused ? 1 : 2);
+		client.close();
+	});
+
+test('#5049: an admin socket that opened and then dropped does not ask the door', () => {
+	let asked = 0;
+	const { sockets, client } = adminDoor(async () => (asked++, true));
+	sockets[0]!.open();
+	sockets[0]!.drop(1006);
+	expect(asked).toBe(0);
+	client.close();
+});
+
 test('#3970: a dial that opens in time is never dropped by its watchdog', () => {
 	let drops = 0;
 	const { client, last, c } = setup({ onDrop: () => drops++ });

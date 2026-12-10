@@ -235,8 +235,8 @@ another worker may already be running it or be finished with it. So publication 
 
 1. **The transport claims jobs** (`job:claim`): on `job:assign`, and on reconnect, before it serves
    anything, for every job in its ownership ledger (`transport/ownership.py`). It stops the ones the core
-   answers `revoked`. An `unknown` answer is logged as `DESYNC` and forbids the publish, but does not stop
-   the work. The core holds the job's `workerId`, and that is the authority. The ledger is in memory and
+   answers `revoked`. An `unknown` answer is logged as `DESYNC`, forbids the publish, and stops the work
+   too (#4561). The core holds the job's `workerId`, and that is the authority. The ledger is in memory and
    holds only jobs this process accepted, so a workflow DBOS recovers after a restart is never claimed and
    its publish is refused.
 2. **`publish` re-asserts ownership as its first act**, immediately before it writes
@@ -265,12 +265,12 @@ modes, capabilities) are in `protocol/vocabulary.py` and mirror the core's TypeS
 | `job:reject` | worker → core | the job was refused, with a required reason |
 | `job:progress` | worker → core | stage + pct, for the phone's bar; also the lease keepalive. `etaSec` is declared, never set |
 | `job:state` | worker → core | state name, attempt, active knob, and the verdict that caused the last transition |
-| `job:complete` | worker → core | artifacts, facts (what actually ran), and the full decision trail. `selection` and `stages` are declared, never set |
-| `job:failed` | worker → core | the error and whether it is retryable: an infrastructure fault, a refused publish (retryable), or an unknown action (not) |
+| `job:complete` | worker → core | artifacts, facts (what actually ran), and the full decision trail. `stages` is set (`stage_clock`); `selection` is declared, never set |
+| `job:failed` | worker → core | the error and whether it is retryable: an infrastructure fault or a refused publish (retryable). An unknown action is a `job:reject` ("unknown action: …") |
 | `job:claim` | worker → core | "do I still own these job ids?", after an accept, on reconnect, and before publishing an unconfirmed job |
 | `worker:welcome` | core → worker | the heartbeat interval, the ack timeout, the media store, the container for published stems. The worker reads the interval, the container, and a `mediaStore` of kind `object` as the bucket it publishes into (`MediaBucket`), so a worker with no shared volume still reaches core's media |
 | `job:assign` | core → worker | job id, processing id, media id, job type, source URI, params |
-| `job:cancel` | core → worker | the song left the queue (`core/src/lib/server/jobs/cancel.ts`) |
+| `job:cancel` | core → worker | the song left the queue (`core/src/lib/server/jobs/cancel.ts`), a test step ended, or a revoke |
 | `job:revoked` | core → worker | the core reassigned this job: stop, and do not publish |
 | `job:claim-ack` | core → worker | the answer to a claim: `owned`, `revoked`, `unknown` |
 | `worker:recheck` | core → worker | the host tapped Check again on Ready for tonight: run the lyrics check now |
