@@ -115,8 +115,13 @@
 		height: var(--enc-size-icon-sm);
 	}
 	/* `input.encore-field` outranks Input's own variant rule, which sets the padding these replace. */
+	/* #4778: "Song or artist" fits at 320 × 130 %. An empty field has no Clear, so its end padding is the small one
+	   (`.clears` below gives Clear its room back). Past that it ends in "…" while the field hasn't focus; Chromium
+	   clips a focused input's text, and G-06 focuses the field on arrival, hence the room. */
 	.field :global(input.encore-field) {
 		padding-left: calc(var(--enc-space-base) + var(--enc-size-icon-sm) + var(--enc-space-sm));
+		padding-right: var(--enc-space-xs);
+		text-overflow: ellipsis;
 	}
 	.key :global(input.encore-field) {
 		padding-left: var(--enc-space-base);

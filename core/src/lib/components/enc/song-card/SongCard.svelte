@@ -208,10 +208,34 @@
 		font-weight: var(--enc-font-weight-bold);
 		line-height: var(--enc-font-line-height-snug);
 	}
-	/* A row's tag wraps inside the text column rather than run under Add (the prototype's `.srow .tag`). */
+	/* A row's tag stays one line inside the text column, cut with "…" where the column is narrower (320 × 130 %: "Sung
+	   6× here", "2 min to get ready"), rather than fold into a tall blob or run under Add. */
+	/* `width: 0; min-width: 100%`: the tags fill the text column but add nothing to its size, so a one-line tag never
+	   widens the text past its longest word and pushes Add under it. */
+	.srow .tags {
+		width: 0;
+		min-width: 100%;
+	}
 	.srow .tags :global(.tag) {
-		white-space: normal;
 		max-width: 100%;
+		min-width: 0;
+	}
+	.srow .tags :global(.tag .t) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* "✓ Added" keeps Add's side slot: where the row is too narrow for its word beside the text (320 × 130 %), it is the
+	   ✓ circle, as a song that becomes yours on screen is (its label still says Added). */
+	@container (width < 17em) {
+		.srow > :global(.add[data-pill]) {
+			width: var(--enc-size-tap);
+			padding: 0;
+			justify-content: center;
+		}
+		.srow > :global(.add[data-pill] .word) {
+			display: none;
+		}
 	}
 	/* Artists wrap rather than cut off (R4A-19, app.css `.srow .tx .ar`). */
 	.srow .tx .ar {

@@ -1,10 +1,11 @@
 import '../party/svelte-module';
 import { expect, test } from 'bun:test';
 import type { ApiResult } from '$lib/party/api';
+import type { Song } from '$lib/contract';
 
 // ENC-DISC-106 (G-06 §7, D-36): the search runner's two parts, aborting older queries, and the offline cache.
 
-const { SearchRun, cleanQ, noMatch, topRow, Q_MAX } = await import('$lib/client/search/query.svelte');
+const { SearchRun, cleanQ, noMatch, splitLibrary, topRow, Q_MAX } = await import('$lib/client/search/query.svelte');
 
 const song = (id: string) => ({
 	id,
@@ -151,4 +152,20 @@ test("G-06 §12: the top row is the first drawn, ready then online then can't, a
 	expect(topRow({ library: lib([], ['c']), online: onl(['o']) })?.id).toBe('o');
 	expect(topRow({ library: lib([], ['c']), online: { status: 'idle' } })?.id).toBe('c');
 	expect(topRow({ library: lib([], []), online: onl([]) })).toBeNull();
+	// A library song still being made is drawn under Not ready yet, after the ready ones.
+	const prepFirst = { status: 'ok', data: { ready: [{ ...song('p'), state: 'prep' }, song('a')], cant: [], total: 2 } };
+	expect(topRow({ library: prepFirst as never, online: loading })?.id).toBe('a');
+});
+
+test('G-06: a library song still being made leaves Ready tonight for Not ready yet, by its state now', () => {
+	const list: { id: string; state: Song['state'] }[] = [song('a'), { ...song('p'), state: 'prep' }, song('b')].map(
+		(s) => ({ id: s.id, state: s.state as Song['state'] })
+	);
+	const by = splitLibrary(list);
+	expect(by.ready.map((s) => s.id)).toEqual(['a', 'b']);
+	expect(by.prep.map((s) => s.id)).toEqual(['p']);
+	// The store's live state wins: "p" finished making, "b" is being made again.
+	const now = splitLibrary(list, (s) => (s.id === 'p' ? 'ready' : s.id === 'b' ? 'prep' : s.state));
+	expect(now.ready.map((s) => s.id)).toEqual(['a', 'p']);
+	expect(now.prep.map((s) => s.id)).toEqual(['b']);
 });
