@@ -98,6 +98,9 @@ export function offsetOf(cursor: string | null): number | null {
 
 const MB = 1024 * 1024;
 
+/** A ready song with no words to show: it plays, but it can't be sung as karaoke, so it needs a fix (#5202). */
+const noLyrics = (m: Media) => readinessOf(m) === 'ready' && !m.lyricsRef;
+
 async function rowOf(m: Media, d: AdminLibraryDeps): Promise<LibraryRow> {
 	const [bytes, kept] = await Promise.all([d.bytes(m), d.kept(m.id)]);
 	return {
@@ -106,7 +109,8 @@ async function rowOf(m: Media, d: AdminLibraryDeps): Promise<LibraryRow> {
 		kept,
 		state: stateOf(m, d),
 		madeWith: madeWithOf(d.attempts(m.id), d.workerName),
-		openReports: d.openReports.get(m.id) ?? 0
+		openReports: d.openReports.get(m.id) ?? 0,
+		noLyrics: noLyrics(m)
 	};
 }
 
@@ -123,7 +127,8 @@ export async function libraryPage(
 			(readinessOf(m) !== 'unacquired' || m.source === 'local' || d.asked.has(m.id)) &&
 			(!query || matchesQuery(m, query))
 	);
-	if (q.show === 'problem') songs = songs.filter((m) => (d.openReports.get(m.id) ?? 0) > 0 || classOf(m, d) === 'cant');
+	if (q.show === 'problem')
+		songs = songs.filter((m) => (d.openReports.get(m.id) ?? 0) > 0 || classOf(m, d) === 'cant' || noLyrics(m));
 	else if (q.show === 'making') songs = songs.filter((m) => classOf(m, d) === 'queued');
 	else if (q.show === 'kept') {
 		// shortcut: Keep lives in each song's sidecar, so this filter reads every one; a `kept` column if it is slow.

@@ -101,7 +101,8 @@
 <div class="door">
 	<section class="card" data-region="admin-sign-in" aria-labelledby="door-title" aria-busy={fromLink}>
 		{#if guest}
-			<h1 id="door-title">{s.guest.title}</h1>
+			<!-- The guest panel has no field, so its h1 takes focus on arrival (#5202). -->
+			<h1 id="door-title" tabindex="-1" {@attach (el) => el.focus({ preventScroll: true })}>{s.guest.title}</h1>
 			<p>{s.guest.p1}</p>
 			<p class="note">{s.guest.note(data.adminName ?? s.guest.someone)}</p>
 			<div class="btns">
@@ -192,6 +193,9 @@
 	form {
 		display: grid;
 		gap: var(--enc-space-2xs);
+	}
+	h1:focus {
+		outline: none;
 	}
 	h1 {
 		margin: 0;

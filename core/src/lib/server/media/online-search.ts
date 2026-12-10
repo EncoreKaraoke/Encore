@@ -27,6 +27,23 @@ export const DEFAULT_SOURCES = new Set(['ytmusic', 'local', 'spotify']);
 /** A song's ORIGIN identity — the pair `Media.sourceRef` is immutable for. NUL-joined, since neither half can contain one. */
 export const originKey = (source: string, sourceRef: string): string => `${source}\u0000${sourceRef}`;
 
+/** Each library file the catalog has no row for yet, as one: A-11 lists it as made when picked (#5200), where before
+ *  only a guest's search made its row. Returns the rows it made. */
+export function materialiseLocal(
+	tracks: SearchResult[],
+	mediaById: Map<string, Media>,
+	upsert: (m: Media) => void
+): Media[] {
+	const known = new Set([...mediaById.values()].map((m) => originKey(m.source, m.sourceRef)));
+	return tracks.flatMap((r) => {
+		if (known.has(originKey(r.source, r.sourceRef))) return [];
+		const m = resultToMedia(ulid(), r);
+		mediaById.set(m.id, m);
+		upsert(m);
+		return [m];
+	});
+}
+
 /** One resolver's results; `failed` when it threw. A dead source (yt-dlp missing, no network) must not fail the whole
  *  search, because the others are still useful. */
 async function safeSearch(

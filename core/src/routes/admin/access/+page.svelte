@@ -49,10 +49,13 @@
 	const keyOnly = $derived(v.via === 'login' ? a.key.keyOnly : undefined);
 
 	let open = $state<number | null>(null);
+	// The confirm names this device (#5202): a touch screen is a phone, anything else a laptop.
+	let device = $state<'phone' | 'laptop'>('laptop');
 	let useLogin = $state(untrack(() => data.me?.admin ?? false));
 	// A new key resets the link row to masked.
 	let keyMade = $state(0);
 	onMount(async () => {
+		device = matchMedia('(pointer: coarse)').matches ? 'phone' : 'laptop';
 		if (fixturesBuilt && data.fixed && !data.me && page.url.searchParams.has('at')) {
 			const { accessFixture } = await import('$lib/admin/fixtures');
 			fx = accessFixture(s.session?.until ?? data.until);
@@ -185,7 +188,7 @@
 					kind: 'destructive',
 					confirm: {
 						title: a.everywhere.title,
-						body: v.via === 'login' ? a.everywhere.bodyLogin : a.everywhere.body(open),
+						body: v.via === 'login' ? a.everywhere.bodyLogin : a.everywhere.body(open, device),
 						confirmLabel: a.everywhere.yes,
 						danger: true,
 						onconfirm: signOutEverywhere

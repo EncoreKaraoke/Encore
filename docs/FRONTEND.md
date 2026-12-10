@@ -655,7 +655,9 @@ the row's helper line (SettingsRow `helperLine`), a StatusChip under the name, a
 Less text (#3548): an item says only what its title doesn't (no line for No worker connected, the reports or
 Everything is ready), Hidden on phones shows only when something is hidden (R5-97), and a running job has no
 Running chip, as the section title already says so (R5-98). The making row's art takes `JobBrief.signColour`, the
-song's own colour (#3964). First run ends on its note, "TV, sound and a test song: Room settings › Ready for tonight,
+song's own colour (#3964). First run shows until two steps are done and no song has been made (`showsFirstRun`, the
+snapshot's `box.songsMade`); step 1's command goes once a worker is connected, step 3 is To do with a link to that
+worker's Test this worker, and step 4 names the join address or says there is none yet (#5196). First run ends on its note, "TV, sound and a test song: Room settings › Ready for tonight,
 on any phone." The sub waits for the store (the server seed, see Admin store), so it never reads "0 workers" (#4893); the seed comes on a client navigation too, so signing in lands on a ready
 home. The box's Room for songs is the snapshot's `freeGb`, "–" until the space check is read (#4991). The times
 in Needs you tick every 60 s, and a hide from an admin with no phone names the box's admin (#4992).
@@ -991,8 +993,9 @@ hairline between rows. An offline row is dimmed.
 `/admin/network` (#2092) is the address on the TV's QR and whether phones can reach it.
 
 - **The checks:** on open and on Check again, the page runs the box's own check (`POST /api/admin/network/check`) and
-  this browser's, a `no-cors` fetch of the join address's own page with a 5 s timeout (`browserReaches`,
-  `src/lib/admin/network.ts`). Only this browser's answer gets the "this browser" lines; when the box reached itself
+  this browser's, a `no-cors` `HEAD /health` on the join address with a 5 s timeout (`browserReaches`,
+  `src/lib/admin/network.ts`). With no join address there is no check and no QR: the row says "Phones can't join
+  yet" and names `ENCORE_PUBLIC_ORIGIN` (#5197). Only this browser's answer gets the "this browser" lines; when the box reached itself
   and this browser couldn't, the line says so. The https check names who hid it from the phones. Opened offline, the
   reach row is Off (Check again's reason says why), not "Checking…", and the check runs once the box is back (#4899).
 - **Join address:** a radio per offered address, shown only when there's more than one; a pick is a `PUT` with Undo
@@ -1155,7 +1158,7 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1–3, so Fewer from 4 is
-  no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
+  no limit and More from no limit is 4. The helper says "{here} of {cap} phones connected to {code} now" (phones connected now, not everyone who joined) from the admin
   snapshot's room, and nothing when no room is open. When `ENCORE_MAX_PHONES` sets the cap the row is `info`, with the env line as its
   helper (C-SET-04 cuts a value past 20 characters); the core refuses a write with 403.
 - **Better copies:** the toggle is the model profile's `stems.autoUpgrade`, the same field as A-09's "Make a better

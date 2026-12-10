@@ -5,10 +5,13 @@ export async function browserReaches(
 	fetchFn: typeof fetch = fetch,
 	timeoutMs = 5000
 ): Promise<boolean> {
+	// No address: '' would fetch this page's own origin and always pass (#5197).
+	if (!origin) return false;
 	const ctrl = new AbortController();
 	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 	try {
-		await fetchFn(`${origin}/`, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+		// HEAD /health: `/` is a redirect to /join whose body was never read, so it stayed open (#5202).
+		await fetchFn(`${origin}/health`, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
 		return true;
 	} catch {
 		return false;

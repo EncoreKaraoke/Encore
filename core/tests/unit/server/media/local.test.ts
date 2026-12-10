@@ -2,6 +2,7 @@
 import { test, expect } from 'bun:test';
 import { ftsPrefixQuery, LocalLibrary } from '$lib/server/media/local';
 import { resultToMedia } from '$lib/server/media/resolver';
+import { materialiseLocal } from '$lib/server/media/online-search';
 import { isPlayable } from '$lib/contract';
 
 function lib() {
@@ -14,6 +15,29 @@ function lib() {
 	]);
 	return l;
 }
+
+test('#5200: a scanned file gets its catalog row, so A-11 lists it, once; a file it could not read is named', () => {
+	const l = new LocalLibrary();
+	l.index(
+		[
+			{ sourceRef: 'library/sun.webm', title: 'The Sun Always Shines on TV', artist: 'a-ha', durationSec: 304 },
+			{ sourceRef: 'library/take.webm', title: 'Take On Me', artist: 'a-ha', durationSec: 225 }
+		],
+		['Broken Band - Not A Song.mp3']
+	);
+	expect(l.skipped()).toEqual(['Broken Band - Not A Song.mp3']);
+	// Take On Me was picked and made already: its row stays the one.
+	const made = { ...resultToMedia('made', l.tracks()[1]!), stemStatus: 'ready' as const };
+	const byId = new Map([[made.id, made]]);
+	const saved: string[] = [];
+	const rows = materialiseLocal(l.tracks(), byId, (m) => saved.push(m.title));
+	expect(rows.map((m) => [m.source, m.sourceRef, m.title])).toEqual([
+		['local', 'library/sun.webm', 'The Sun Always Shines on TV']
+	]);
+	expect(saved).toEqual(['The Sun Always Shines on TV']);
+	expect(byId.size).toBe(2);
+	expect(materialiseLocal(l.tracks(), byId, () => {})).toEqual([]);
+});
 
 test('FTS matches by title term', async () => {
 	const r = await lib().search('bohemian', 10);

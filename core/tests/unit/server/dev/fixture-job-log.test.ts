@@ -134,8 +134,13 @@ describe('the answer', () => {
 	test("A-23-AT-05's states: Old mini's week is too few songs to trust; a worker with no rows matches nothing", async () => {
 		const admin = boot();
 		const at = async (q: string) => data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics?${q}`), admin, NOW));
-		// A song counts by its whole run (#4782), so Stage GPU's day, its songs' other steps on the laptop, is 11 made.
-		expect(await at('days=1&worker=stage-gpu')).toMatchObject({ n: 25, tooFew: false, overview: { made: 11 } });
+		// A song counts by its whole run (#4782), so Stage GPU's day, its songs' other steps on the laptop, is 10 songs
+		// made of 11: once each however many runs it took (#5201).
+		expect(await at('days=1&worker=stage-gpu')).toMatchObject({
+			n: 25,
+			tooFew: false,
+			overview: { made: 10, songs: 11 }
+		});
 		expect(await at('days=7&worker=old-mini')).toMatchObject({ n: 4, tooFew: true });
 		expect(await at('days=7&worker=stage-gpu')).toMatchObject({ n: 76, tooFew: false });
 		expect((await at('days=7&worker=gone')).n).toBe(0);

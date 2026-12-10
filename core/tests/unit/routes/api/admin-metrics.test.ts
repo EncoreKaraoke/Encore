@@ -230,6 +230,26 @@ test('#4782: a song whose stems sealed before the window, and made inside it, co
 	expect(m.daily.reduce((s, d) => s + d.made, 0)).toBe(1);
 });
 
+test('#5201: the overview counts songs, not runs: one still being made, or Ready after a re-make, is not failed', async () => {
+	const cookies = boot([
+		// a: made, then its lyrics re-made alone (a second process with only an align).
+		row({ processingId: 'a1', mediaId: 'm-a', jobType: 'stems', workerId: 'cpu1' }, 40),
+		row({ processingId: 'a1', mediaId: 'm-a', jobType: 'align', workerId: 'cpu1' }, 38),
+		row({ processingId: 'a2', mediaId: 'm-a', jobType: 'align', workerId: 'cpu1' }, 5),
+		// b: its worker went mid-split; a new run made it.
+		row({ processingId: 'b1', mediaId: 'm-b', jobType: 'stems', workerId: 'cpu1', outcome: 'abandoned' }, 30),
+		row({ processingId: 'b2', mediaId: 'm-b', jobType: 'stems', workerId: 'cpu1' }, 20),
+		row({ processingId: 'b2', mediaId: 'm-b', jobType: 'align', workerId: 'cpu1' }, 18),
+		// c: still being made, its download done and its split running.
+		row({ processingId: 'c1', mediaId: 'm-c', jobType: 'fetch', workerId: 'cpu1' }, 1),
+		// d: failed out.
+		row({ processingId: 'd1', mediaId: 'm-d', jobType: 'stems', workerId: 'cpu1', outcome: 'failed', error: 'x' }, 2)
+	]);
+	const m = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1'));
+	// On main: 5 runs ended, 2 reached, so 40% with a song being made and a Ready one counted as not ready.
+	expect(m.overview).toMatchObject({ made: 2, songs: 3, okPct: 67, failedPct: 33 });
+});
+
 test('#4862: fresh is a box with no job log at all, not a quiet range on one with history', async () => {
 	const empty = await data<Metrics>(await call(metricsGET, boot([]), '/api/admin/metrics?days=1'));
 	expect(empty).toMatchObject({ n: 0, fresh: true });

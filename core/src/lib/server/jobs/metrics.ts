@@ -46,7 +46,7 @@ export function mean(values: number[]): number | null {
 }
 
 /** The last attempt of each job, so a retry stands in for the attempt it replaced. */
-function lastAttempts(list: JobAttempt[]): JobAttempt[] {
+export function lastAttempts(list: JobAttempt[]): JobAttempt[] {
 	return [...groupBy(list, (a) => a.jobId).values()].map((tries) =>
 		tries.reduce((x, y) => (y.attempt > x.attempt ? y : x))
 	);

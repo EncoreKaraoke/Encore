@@ -12,7 +12,7 @@
 	import type { Metrics } from '$lib/contract/admin-http';
 	import { adminRequest } from './api';
 	import { adminStore as s } from './store.svelte';
-	import { firstRun, glance, hiddenFor, hiddenTag, needsRows, type NeedsRow } from './home';
+	import { firstRun, glance, hiddenFor, hiddenTag, needsRows, showsFirstRun, type NeedsRow } from './home';
 	import { inputOf, pulse, queueLine } from './pulse';
 	import { workersSummary } from './workers';
 	import { clockOf } from './worker';
@@ -52,7 +52,7 @@
 
 	const p = $derived(pulse(inputOf(s)));
 	const g = $derived(glance(p, s.blocked));
-	const first = $derived(s.ready && s.workerList.length === 0);
+	const first = $derived(s.ready && showsFirstRun(s.workerList, s.box?.songsMade ?? true));
 	const steps = $derived(firstRun(s.workerList));
 	// Nothing until the box is known: an empty store would read "0 workers" (#4893).
 	const summary = $derived(s.ready ? workersSummary(s.workerList, s.queue) : undefined);
@@ -206,17 +206,17 @@
 						h.first.s1.title,
 						'',
 						s1,
-						true
+						!steps.connected
 					)}
 					{@render step('off', h.first.state.optional, h.first.s2.title, h.first.s2.line, s2)}
 					{@render step(
-						steps.tested ? 'ok' : 'off',
-						steps.tested ? h.first.state.done : h.first.state.after,
+						steps.tested ? 'ok' : steps.connected ? 'no' : 'off',
+						steps.tested ? h.first.state.done : steps.connected ? h.first.state.todo : h.first.state.after,
 						h.first.s3.title,
 						h.first.s3.line,
 						s3
 					)}
-					{@render step('no', h.first.state.todo, h.first.s4.title, h.first.s4.line(s.box?.joinUrl ?? ''), s4)}
+					{@render step('no', h.first.state.todo, h.first.s4.title, h.first.s4.line(s.box?.joinUrl || null), s4)}
 				</ol>
 				<p class="note">{h.first.note}</p>
 			</section>
@@ -405,9 +405,12 @@
 {/snippet}
 {#snippet s1()}<Button variant="secondary" size="mini" href={at('/admin/workers')}>{h.first.s1.fix}</Button>{/snippet}
 {#snippet s2()}<Button variant="secondary" size="mini" href={at('/admin/profile')}>{h.first.s2.fix}</Button>{/snippet}
-{#snippet s3()}<Button variant="secondary" size="mini" disabled disabledReason={h.first.testOff}
-		>{h.first.s3.fix}</Button
-	>{/snippet}
+{#snippet s3()}{#if steps.testable}<Button
+			variant="secondary"
+			size="mini"
+			href={`${at(`/admin/workers/${encodeURIComponent(steps.testable)}`)}?test`}>{h.first.s3.fix}</Button
+		>{:else}<Button variant="secondary" size="mini" disabled disabledReason={h.first.testOff}>{h.first.s3.fix}</Button
+		>{/if}{/snippet}
 {#snippet s4()}<Button variant="secondary" size="mini" href={at('/admin/network')}>{h.first.s4.fix}</Button>{/snippet}
 
 <style>

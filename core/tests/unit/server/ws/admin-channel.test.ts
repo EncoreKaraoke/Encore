@@ -40,7 +40,8 @@ function harness() {
 		hostKey: { isHost: (t?: string | null) => keyAlive && t === KEY, until: () => T0 + 3_600_000 },
 		people: { adminName: () => 'Sam', byDevice: () => null, loginOf: () => null },
 		jobs: { listByStatus: () => [], mediaFailedSince: () => [] },
-		attempts: { failedSince: () => 0 },
+		attempts: { failedSince: () => 0, openFor: () => null },
+		media: { listReady: () => [] },
 		savedWorkers: { all: () => [] },
 		workers: { get: () => null },
 		workerHub: { workers: () => [], held: () => false },
@@ -374,6 +375,7 @@ test("#4568: the admin queue and Needs you leave out a waiting surprise's song u
 			songFailed: () => true
 		},
 		workerHub: { workers: () => [{}], held: () => false },
+		attempts: { openFor: () => null },
 		mediaById: new Map([
 			['secret', { title: 'Bohemian Rhapsody' }],
 			['open', { title: 'Jolene' }]
@@ -389,6 +391,20 @@ test("#4568: the admin queue and Needs you leave out a waiting surprise's song u
 	entries[0]!.status = 'playing';
 	expect(adminQueue(app).running.map((j) => j.mediaId)).toEqual(['secret', 'open']);
 	expect(failedSongs(app, () => undefined).map((s) => s.mediaId)).toEqual(['secret', 'open']);
+});
+
+test("#5202: a running job's since is its attempt's start, not the last progress report", () => {
+	const running = { id: 'j1', mediaId: 'm', jobType: 'stems', status: 'running', createdAt: T0 - 9000, updatedAt: T0 };
+	const app = {
+		now: () => T0,
+		state: { entries: [] },
+		jobs: { listByStatus: (...s: string[]) => [running].filter((j) => s.includes(j.status)) },
+		attempts: { openFor: (id: string) => (id === 'j1' ? { startedAt: T0 - 60_000, assignedAt: T0 - 61_000 } : null) },
+		workerHub: { workers: () => [{}], held: () => false },
+		mediaById: new Map([['m', { title: 'Jolene' }]]),
+		singers: { byId: () => null }
+	} as unknown as EncoreApp;
+	expect(adminQueue(app).running[0]!.since).toBe(new Date(T0 - 60_000).toISOString());
 });
 
 test('the deltas name only what moved: a worker added or gone, the queue, and the rest as one patch', () => {

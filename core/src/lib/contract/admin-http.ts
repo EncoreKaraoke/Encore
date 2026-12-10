@@ -30,6 +30,8 @@ export interface LibraryRow {
 	state: SongAdminState;
 	madeWith: MadeWith | null;
 	openReports: number;
+	/** Ready with no lyrics: it plays, but is listed under Needs a fix with a "No lyrics" tag (#5202). */
+	noLyrics: boolean;
 }
 
 /** `GET /api/admin/library?q=&show=&cursor=`: 50 rows a page, `total` over the whole filter. */
@@ -121,7 +123,8 @@ export interface StorageInfo {
 	diskFreeGb: number;
 	stopGb: number;
 	low: boolean;
-	parts: { id: 'audio' | 'derived' | 'meta' | 'thumbs'; gb: number; clearableGb?: number; keep: boolean }[];
+	/** Each part's size in bytes, so a small one reads "30 MB" rather than a GB figure rounded to 0.0 (#5202). */
+	parts: { id: 'audio' | 'derived' | 'meta' | 'thumbs'; bytes: number; clearableGb?: number; keep: boolean }[];
 	clearPreview: { gb: number; songs: number; bytes: number };
 }
 

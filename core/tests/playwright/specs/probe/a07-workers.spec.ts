@@ -24,7 +24,7 @@ const rows = (page: Page) => page.locator('[data-worker]');
 const row = (page: Page, id: string) => page.locator(`li:has([data-worker="${id}"])`);
 const heading = (page: Page) => page.getByRole('heading', { level: 1, name: w.title });
 // The text, not /^…/: a regex tests the raw textContent, which starts with the space after the banner's icon.
-const blockedBanner = (page: Page) => page.getByRole('status').filter({ hasText: w.blocked.title('').trim() });
+const blockedBanner = (page: Page) => page.getByRole('status').filter({ hasText: 'No worker online can' });
 
 test('A-07-AT-01: the default box lists Stage GPU, Kitchen laptop, Old mini, with the exact summary', async ({
 	world,
@@ -75,8 +75,8 @@ test('A-07-AT-04: the one online worker doesn’t split voices: the red banner, 
 		const page = await admin(world, browser);
 		await page.goto('/admin/workers');
 		await expect(rows(page)).toHaveCount(1);
-		const banner = page.getByRole('status').filter({ hasText: w.blocked.title(t.admin.queue.jobs.stems) });
-		await expect(banner).toHaveText(w.blocked.title(t.admin.queue.jobs.stems));
+		const banner = page.getByRole('status').filter({ hasText: t.admin.queue.noneCan(['stems']) });
+		await expect(banner).toHaveText(t.admin.queue.noneCan(['stems']));
 		// The no-worker test's toHaveCount(0) uses this matcher, so it must find the banner when there is one.
 		await expect(blockedBanner(page)).toHaveCount(1);
 		const box = page.getByRole('navigation', { name: t.admin.shell.tabsLabel }).getByRole('link', { name: /^Box/ });

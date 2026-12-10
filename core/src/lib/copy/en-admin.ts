@@ -4,6 +4,15 @@ import type { RoomControl } from '$lib/contract';
 import { keepDots } from './sep';
 import { byArtist, plural } from './format';
 
+type BlockedJob = 'fetch' | 'stems' | 'align';
+/** A-07's banner and the drawer: "No worker online can download, split or time songs." (#5202). */
+function noneCan(jobs: readonly BlockedJob[]): string {
+	const verb = { fetch: 'download', stems: 'split', align: 'time' };
+	const words = jobs.map((j) => verb[j]);
+	const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words.at(-1)}` : (words[0] ?? '');
+	return `No worker online can ${list} songs`;
+}
+
 // #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
 export const t = keepDots({
 	admin: {
@@ -70,10 +79,10 @@ export const t = keepDots({
 			making: (n: number) => (n === 1 ? '1 song being made' : `${n} songs being made`),
 			nothing: 'Nothing being made',
 			offline: (n: number) => (n === 1 ? ' · 1 worker offline' : ` · ${n} workers offline`),
-			missing: (n: number) => ` · ${n} model missing`,
+			missing: (n: number) => ` · ${plural(n, 'model', 'models')} missing`,
 			storageLow: ' · storage low',
 			line2: (waiting: number, failed: number) => `${waiting} waiting · ${failed} failed today`,
-			workersUp: (up: number, all: number) => ` · ${up} of ${all} workers up`,
+			workersUp: (up: number, all: number) => ` · ${up} of ${plural(all, 'worker', 'workers')} up`,
 			cantMake: "Can't make songs · ",
 			toCheck: (n: number) => `${n} to check`,
 			allGood: 'All good',
@@ -81,11 +90,13 @@ export const t = keepDots({
 		},
 		// §5.4: one job's line in A-06, the drawer, A-23 and A-24.
 		queue: {
-			finishing: (worker: string, pct: number) => `${worker} · ${pct}% · finishes, then stops`,
-			running: (worker: string, pct: number) => `${worker} · ${pct}%`,
+			// No percent before the worker sends one: a stage with no progress read "0%" as if stuck (#5202).
+			finishing: (worker: string, pct: number) => `${worker}${pct ? ` · ${pct}%` : ''} · finishes, then stops`,
+			running: (worker: string, pct: number) => (pct ? `${worker} · ${pct}%` : worker),
 			// Beside the "On hold" chip, so the line doesn't say it again (00-shell §5.4).
 			onHold: (job: string) => `No worker ${job}`,
 			jobs: { fetch: 'downloads songs', stems: 'splits the voice', align: 'times the lyrics' },
+			noneCan,
 			chip: { finishing: 'Finishing', running: 'Running', onHold: 'On hold', waiting: 'Waiting' },
 			forName: (name: string) => `For ${name}`,
 			nobody: 'Picked by nobody yet'
@@ -94,8 +105,7 @@ export const t = keepDots({
 		drawer: {
 			title: 'The box right now',
 			workers: (up: number, all: number) => `Workers · ${up} of ${all} up`,
-			blockedLine: (jobs: string) => `No online worker ${jobs}.`,
-			or: ' or ',
+			blockedLine: (jobs: readonly BlockedJob[]) => `${noneCan(jobs)}.`,
 			making: (r: number, w: number) => `Being made · ${r} running, ${w} waiting`,
 			nothingMade: 'Nothing is being made',
 			failed: (n: number) => `Failed today · ${n}`,
@@ -267,7 +277,7 @@ export const t = keepDots({
 				s3: { title: '3. Test the worker', line: 'A 20-second sample, not saved', fix: 'Test a worker' },
 				s4: {
 					title: '4. Check phones can reach the box',
-					line: (origin: string) => `Guests open ${origin}`,
+					line: (origin: string | null) => (origin ? `Guests open ${origin}` : 'No join address yet'),
 					fix: 'Check the join address'
 				},
 				testOff: 'Connect a worker first',
@@ -418,13 +428,15 @@ export const t = keepDots({
 			help: { title: 'Help', row: "Where's my admin key?" },
 			everywhere: {
 				title: 'Sign out everywhere?',
-				// The count is null until it arrives; 1 is this session alone.
-				body: (n: number | null) =>
-					n === null
-						? 'Every admin session ends, including this one.'
-						: n === 1
-							? 'This admin session ends.'
-							: `All ${n} admin sessions end, including this one.`,
+				// The count is null until it arrives; 1 is this session alone. The device is named at any count (#5202).
+				body: (n: number | null, device: 'phone' | 'laptop') =>
+					`${
+						n === null
+							? 'Every admin session ends.'
+							: n === 1
+								? '1 admin session is open, this one.'
+								: `All ${n} admin sessions end.`
+					} Signs out this ${device} too.`,
 				bodyLogin: 'Your login is signed out on every phone and laptop, including this one. Admin key sessions stay.',
 				yes: 'Sign out everywhere',
 				done: 'Signed out everywhere'
@@ -503,7 +515,8 @@ export const t = keepDots({
 				ok: 'Succeeded',
 				okOf: (a: number, b: number) => `${a} of ${b} songs`,
 				failed: 'Failed',
-				failedLine: (g: number, f: number) => `${g} songs not ready, ${f} attempts failed or retried`,
+				failedLine: (g: number, f: number) =>
+					`${plural(g, 'song', 'songs')} not ready, ${plural(f, 'attempt', 'attempts')} failed or retried`,
 				tooFew: 'Under 10 songs: averages are rough',
 				pct: (p: number) => `${p}%`
 			},
@@ -835,12 +848,15 @@ export const t = keepDots({
 			placeholder: 'Song or artist',
 			rescan: 'Look for new files',
 			rescanning: 'Looking…',
-			rescanFound: (n: number) => `Found ${n} new ${n === 1 ? 'file' : 'files'} · being made`,
+			rescanFound: (n: number) => `Found ${n} new ${n === 1 ? 'file' : 'files'}`,
+			rescanSkipped: (names: readonly string[]) =>
+				`${names.length === 1 ? "1 file couldn't" : `${names.length} files couldn't`} be read: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}`,
 			rescanNone: 'No new files',
 			filterLabel: 'Filter',
 			filter: { all: 'All', problem: 'Needs a fix', making: 'Being made', kept: 'Kept' },
 			meta: (artist: string, len: string, mb: number) => [artist, len, `${mb} MB`].filter(Boolean).join(' · '),
 			kept: 'Kept',
+			noLyrics: 'No lyrics',
 			reports: (n: number) => `${n} lyrics ${n === 1 ? 'report' : 'reports'}`,
 			log: 'Log',
 			noMatch: (q: string) => `No songs match "${q}"`,
@@ -866,10 +882,6 @@ export const t = keepDots({
 			title: 'Workers',
 			summary: (n: number, gpu: number, offline: number, made: number, waiting: number) =>
 				`${n === 1 ? '1 worker' : `${n} workers`} · ${gpu} GPU · ${offline} offline · ${made} being made${waiting ? `, ${waiting} waiting` : ''}`,
-			blocked: {
-				title: (jobs: string) => `No online worker ${jobs}`,
-				or: ' or '
-			},
 			empty: {
 				title: 'No workers connected',
 				line: 'Start one:',
@@ -893,11 +905,10 @@ export const t = keepDots({
 				missing: 'Model missing',
 				problem: (p: string) => `Has a problem: ${p}`
 			},
-			now: (what: string, title: string, pct: number | null) =>
-				`Now: ${what} ${title}${pct === null ? '' : ` · ${pct}%`}`,
+			now: (what: string, title: string, pct: number | null) => `Now: ${what} ${title}${pct ? ` · ${pct}%` : ''}`,
 			// `now` in the parts WorkerRow draws, so the title can be set in italics.
 			nowLead: (what: string) => `Now: ${what} `,
-			nowPct: (pct: number | null) => (pct === null ? '' : ` · ${pct}%`),
+			nowPct: (pct: number | null) => (pct ? ` · ${pct}%` : ''),
 			job: { fetch: 'Download', stems: 'Stems', align: 'Lyrics' },
 			/** What a working worker's "Now:" line says it's doing (`admin.js` `w.now.what`). */
 			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
@@ -909,7 +920,8 @@ export const t = keepDots({
 		rooms: {
 			title: 'Rooms',
 			none: 'No room is open',
-			people: 'People',
+			// `here` counts phones connected now, not everyone who joined tonight (#5202).
+			people: 'Phones connected now',
 			host: 'Host',
 			noHost: 'No host',
 			locks: (list: string[]) => `${list.join(', ')} locked`,
@@ -956,7 +968,9 @@ export const t = keepDots({
 				okLine: (t: string) => `Checked at ${t}`,
 				no: "Phones can't reach the box",
 				noLine: (a: string) => `This browser couldn't open ${a}.`,
-				split: "The box reached itself; this browser couldn't."
+				split: "The box reached itself; this browser couldn't.",
+				none: "Phones can't join yet",
+				noneLine: 'No join address. Set ENCORE_PUBLIC_ORIGIN, e.g. http://192.168.1.20:3000, and restart.'
 			},
 			check: 'Check again',
 			checking: 'Checking…',
@@ -1004,8 +1018,9 @@ export const t = keepDots({
 			title: 'Storage',
 			sub: (free: string, songs: number, used: string, cap: number, disk: string) =>
 				`${free} GB left (about ${songs} songs) · ${used} of ${cap} GB cap used · disk ${disk} GB free`,
-			subNoCap: (free: string, songs: number, used: string, disk: string) =>
-				`${free} GB left (about ${songs} songs) · ${used} GB used · disk ${disk} GB free`,
+			// With no cap, what's left is the disk's free space, so the line doesn't say it twice (#5202).
+			subNoCap: (free: string, songs: number, used: string) =>
+				`${free} GB left (about ${songs} songs) · ${used} GB used`,
 			diskFirst: 'the disk fills before the cap',
 			low: { title: (stop: number) => `Storage is nearly full: new songs stop at ${stop} GB left` },
 			hiddenBy: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
@@ -1025,7 +1040,7 @@ export const t = keepDots({
 				help: 'Thumbnails, and stems unsung for 90 days',
 				confirmTitle: (gb: string) => `Clear ${gb} GB?`,
 				confirmBody: (n: number) =>
-					`Removes thumbnails and the made files of ${n} songs unsung for 90 days; audio and lyrics stay.`,
+					`Removes thumbnails and the made files of ${plural(n, 'song', 'songs')} unsung for 90 days; audio and lyrics stay.`,
 				yes: 'Clear space',
 				done: (gb: string) => `Cleared ${gb} GB`
 			},
@@ -1187,7 +1202,7 @@ export const t = keepDots({
 			rooms: {
 				title: 'Rooms',
 				label: 'Most phones in one party',
-				now: (here: number, cap: number, code: string) => `${here} of ${cap} phones in ${code} now`,
+				now: (here: number, cap: number, code: string) => `${here} of ${cap} phones connected to ${code} now`,
 				env: 'Set by ENCORE_MAX_PHONES',
 				envNoLimit: "Set by the box's settings: no limit"
 			},
@@ -1370,6 +1385,7 @@ export const t = keepDots({
 				label: 'Device',
 				// §4 "Set by `ENCORE_DEVICE`": the page draws the env name in mono after this.
 				help: 'Set by',
+				picked: 'Picked by the worker',
 				gpu: (name: string) => `GPU (${name})`,
 				cpu: (n: number) => `CPU, ${n} cores`
 			},

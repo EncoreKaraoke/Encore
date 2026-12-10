@@ -145,13 +145,19 @@
 
 	/** After a merge or delete: back to A-17, whose Undo puts the account back and has A-17 read its list again. */
 	async function leave(said: string, undo: string): Promise<void> {
-		const from = api;
-		await goto(resolve('/admin/accounts'), { replaceState: true });
+		// Read before leaving: the Undo runs after this page is gone, and a derived read then warns derived_inert (#5202).
+		const [from, list] = [api, resolve('/admin/accounts')];
+		await goto(list, { replaceState: true });
 		toast.action(said, {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: async () => {
-				const res = await call(`${from}/undo`, { method: 'POST', body: JSON.stringify({ undo }) });
+				const res = await adminRequest(
+					`${from}/undo`,
+					{ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ undo }) },
+					lost,
+					list
+				);
 				if (res.ok) window.dispatchEvent(new Event(ACCOUNTS_CHANGED));
 				else toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
 			}

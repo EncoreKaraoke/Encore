@@ -45,6 +45,8 @@
 	const off = $derived(s.offReason);
 	const hidden = $derived(s.hidden.find((h) => h.checkId === 'join'));
 	const split = $derived(mine && !mine.ok && info?.lastCheck?.ok === true);
+	// No saved, configured or LAN address: phones have nothing to open, so nothing is checked (#5197).
+	const noAddress = $derived(info !== null && !info.joinOrigin);
 	// One address is no choice: the QR card carries it, and the radios show only when there's more than one.
 	const choosing = $derived((info?.options.length ?? 0) > 1);
 	// The kept proxy address, once another is picked: it can be forgotten (#4926's nit).
@@ -65,7 +67,7 @@
 	// The check on open, and on reconnect for a page opened offline (#4899): offline, the browser can't reach anything,
 	// so its answer would be about itself, not the box.
 	$effect(() => {
-		if (info && !mine && !checking && !off && !fixture()) untrack(() => void checkAgain());
+		if (info && !noAddress && !mine && !checking && !off && !fixture()) untrack(() => void checkAgain());
 	});
 	// A fixture box (D-32, as A-16's): the prototype's two addresses, and phones that reach the one it picked, which
 	// this browser can't open (`encore.example.local`). Compiled out of other builds.
@@ -158,29 +160,33 @@
 		<!-- §4: two C12 check rows, the state word beside the words and the fix under them. Until this browser's answer
 		  there is no state: the busy button says "Checking…" once. -->
 		<ul class="checks">
-			<!-- Offline before any answer: off, not a check that seems to run (#4899); Check again's reason says why. -->
-			<NeedsYouRow
-				level={mine ? (mine.ok ? 'ok' : 'no') : off ? 'off' : 'info'}
-				chip={mine || off ? undefined : n.checking}
-				spinner={!mine && !off}
-				title={mine && !mine.ok ? n.reach.no : n.reach.ok}
-				line={mine
-					? (mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(mine.origin)) +
-						(split ? ` ${n.reach.split}` : '')
-					: ''}
-			>
-				{#snippet actions()}
-					<Button
-						variant="secondary"
-						size="mini"
-						loading={checking}
-						loadingLabel={n.checking}
-						disabled={checking || Boolean(off)}
-						disabledReason={off}
-						onclick={() => void checkAgain(true)}>{n.check}</Button
-					>
-				{/snippet}
-			</NeedsYouRow>
+			{#if noAddress}
+				<NeedsYouRow level="no" title={n.reach.none} line={n.reach.noneLine} />
+			{:else}
+				<!-- Offline before any answer: off, not a check that seems to run (#4899); Check again's reason says why. -->
+				<NeedsYouRow
+					level={mine ? (mine.ok ? 'ok' : 'no') : off ? 'off' : 'info'}
+					chip={mine || off ? undefined : n.checking}
+					spinner={!mine && !off}
+					title={mine && !mine.ok ? n.reach.no : n.reach.ok}
+					line={mine
+						? (mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(mine.origin)) +
+							(split ? ` ${n.reach.split}` : '')
+						: ''}
+				>
+					{#snippet actions()}
+						<Button
+							variant="secondary"
+							size="mini"
+							loading={checking}
+							loadingLabel={n.checking}
+							disabled={checking || Boolean(off)}
+							disabledReason={off}
+							onclick={() => void checkAgain(true)}>{n.check}</Button
+						>
+					{/snippet}
+				</NeedsYouRow>
+			{/if}
 			{#if info.https}
 				<NeedsYouRow level="ok" title={n.https.ok} line="" />
 			{:else}
@@ -238,7 +244,8 @@
 	{/if}
 
 	<!-- The prototype's `.card` How guests join; the new code is its own group under it (§3, R21). -->
-	{#if !info || s.room}
+	<!-- No address: a QR of the relative /join link would open nothing on a phone (#5197). -->
+	{#if !noAddress && (!info || s.room)}
 		<section class="card" aria-labelledby="hj">
 			<h2 id="hj">{n.join.title}</h2>
 			<div class="qr">

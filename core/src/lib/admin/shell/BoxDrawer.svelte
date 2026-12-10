@@ -66,7 +66,7 @@
 			<Alert aria-hidden="true" />
 			<div>
 				<b>{t.admin.pulse.blocked}</b>
-				<p>{d.blockedLine(s.blocked.map((j) => t.admin.queue.jobs[j]).join(d.or))}</p>
+				<p>{d.blockedLine(s.blocked)}</p>
 			</div>
 		</div>
 	{/if}
