@@ -86,6 +86,16 @@
 		const fill = setTimeout(() => void (loud ? (assertive = text) : (polite = text)), 50);
 		return () => clearTimeout(fill);
 	});
+	// An Undo that worked says so once its toast has gone ("Order put back", G-21-AT-06), in the same polite region.
+	// Each one once: the toast's other changes wake this effect too.
+	let heard: { text: string } | null = null;
+	$effect(() => {
+		const s = liveToast.said;
+		if (!s || s === heard) return;
+		heard = s;
+		const fill = setTimeout(() => void (polite = s.text), 60);
+		return () => clearTimeout(fill);
+	});
 
 	/** As sonner's parts mount: each toast is read, not focused, so its item leaves the Tab order (`tabindex=0` there;
 	 *  an Undo inside stays its own stop); and the regions above read it out, so sonner's list and item, each a live

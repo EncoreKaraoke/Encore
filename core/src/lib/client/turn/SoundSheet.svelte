@@ -58,12 +58,7 @@
 		</section>
 		<section class="block">
 			<h3 class="lab">
-				<Guide aria-hidden="true" /><InfoPop
-					label={s.guide}
-					text={s.guideHint}
-					labelId={guideId}
-					about={s.guideAbout}
-				/>
+				<Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} />
 			</h3>
 			<GuideSwitch
 				value={guideName(guideLevel)}

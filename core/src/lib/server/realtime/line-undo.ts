@@ -39,12 +39,10 @@ interface Signed {
 	/** The store's `stageTurns` at mint: a token holds only while the stage hasn't changed hands since, idle included. */
 	stage: number;
 	by: string;
-	/** kind 'swap': the song the turn had with its key and guide, and whether it had just failed (D-11), which makes
-	 *  it `cant` tonight. */
+	/** kind 'swap': the song the turn had with its key and guide. */
 	prevSongId?: string;
 	prevKeyShift?: number;
 	prevGuideLevel?: number | null;
-	prevFailed?: boolean;
 	/** kind 'move' from Move us later (D-37): `turnId` left its intro for `epochNowTurnId`'s; the inverse swaps back. */
 	intro?: true;
 }
@@ -131,6 +129,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			const entry = was.entries.find((e) => e.id === turnId);
 			if (!entry || !isWaiting(entry)) return undefined;
 			if (op === 'line.swap' && entry.singerId !== by) return undefined;
+			// G-25 §6 (#5139): a failed turn's swap has no Undo: its song failed tonight (D-11 `cant`), so it can't go back.
+			if (op === 'line.swap' && entry.status === 'picking') return undefined;
 			const before =
 				op === 'line.move-mine'
 					? neighboursOf(was.entries, turnId, mineOf(was.entries, entry.singerId))
@@ -146,8 +146,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 					? {
 							prevSongId: entry.mediaId,
 							prevKeyShift: entry.keyShift ?? 0,
-							prevGuideLevel: entry.guideLevel ?? null,
-							prevFailed: entry.status === 'picking'
+							prevGuideLevel: entry.guideLevel ?? null
 						}
 					: {})
 			};
@@ -221,11 +220,10 @@ export function createLineUndo(signer: Signer, now: () => number) {
 						refused = 'not_yours';
 						return false;
 					}
-					// A song that failed tonight, or left the library, can't go back in (D-11 `cant`).
-					// Nor a banned one (D-49), as a swap to it is refused (#4602).
+					// A song that left the library can't go back in, nor a banned one (D-49), as a swap to it is refused
+					// (#4602). A failed turn's swap signs no token (`tokenFor`).
 					if (d.kind === 'swap')
 						return (
-							!d.prevFailed &&
 							deps.mediaById.has(d.prevSongId!) &&
 							!deps.isDeleting?.(d.prevSongId!) &&
 							!deps.bannedShame?.(d.prevSongId!) &&

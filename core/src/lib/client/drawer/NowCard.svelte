@@ -158,10 +158,12 @@
 				<!-- Nothing until the first cheer (less text); the live region is always there, so that one is announced. -->
 				<div class="live" aria-live="polite">
 					{#if cheers?.count}
+						{@const [count, rest] = t.cheer.rippleParts(cheers.count, cheers.names)}
 						<p class="rip">
 							{#key cheers.count}<span class="ring" aria-hidden="true"></span>{/key}
 							<Clap aria-hidden="true" />
-							<span>{t.cheer.ripple(cheers.count, cheers.names)}</span>
+							<!-- G-27 §3 (#5139): the count bold in text.primary, as the prototype's. -->
+							<span><b class="count">{count}</b>{rest}</span>
 						</p>
 					{/if}
 				</div>
@@ -349,6 +351,10 @@
 		background: var(--enc-color-surface-sunken);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.count {
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-primary);
 	}
 	.rip :global(svg) {
 		width: var(--enc-size-icon-sm);

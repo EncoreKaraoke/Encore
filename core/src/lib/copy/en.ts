@@ -8,6 +8,8 @@ import { enSongTags } from './en-song-tags';
 import { keepDots } from './sep';
 
 const people = (n: number) => plural(n, 'person', 'people');
+// With no names to give (they lag the count), just the count: never "cheered ·  just now".
+const rippleRest = (names: string) => (names ? ` cheered · ${names} just now` : ' cheered');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
 const controls = (n: number) => (n === 1 ? 'control' : 'controls');
 const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
@@ -489,9 +491,9 @@ export const en = keepDots({
 		niceAria: 'Nice!',
 		/** G-24, G-27: the singer's cheers line before anyone cheers. */
 		none: 'No cheers yet',
-		// With no names to give (they lag the count), just the count: never "cheered ·  just now".
-		ripple: (count: number, names: string) =>
-			names ? `${people(count)} cheered · ${names} just now` : `${people(count)} cheered`,
+		ripple: (count: number, names: string) => `${people(count)}${rippleRest(names)}`,
+		/** G-27 §3: the ripple in its two parts, the count bold ("**4 people** cheered · Jo just now"). */
+		rippleParts: (count: number, names: string) => [people(count), rippleRest(names)] as const,
 		names: (a: string, b?: string, more?: number) => (more ? `${a}, ${b} and ${more} more` : b ? `${a} and ${b}` : a)
 	},
 
@@ -1388,7 +1390,6 @@ export const en = keepDots({
 			guide: 'Guide voice',
 			// R5-36: the (i) popover's sentence on Guide voice.
 			guideHint: 'The singer, quietly underneath you.',
-			guideAbout: 'About the guide voice',
 			remember: (title: string) => `We'll use these next time you sing ${title}.`,
 			done: 'Done',
 			keyOff: 'Key change is off on this TV.',
@@ -1503,6 +1504,8 @@ export const en = keepDots({
 		mineRemoved: (title: string) => `Removed ${title}`,
 		mineSwapPick: 'Pick a song to swap in',
 		mineSwapped: (title: string) => `Swapped in ${title}`,
+		// G-25 §8 `toast.swapped`: Pick another song from a failed turn, which keeps its spot (D-11) and has no Undo.
+		swapped: (title: string) => `Swapped in ${title}. Same spot.`,
 		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
 		duetLater: 'Moved your duet back one turn',
 		mineLaterNobody: 'Nobody is behind you yet.',
@@ -1849,11 +1852,8 @@ export const en = keepDots({
 			label: 'Your name',
 			takenTitle: (name: string) => `${name}'s taken`,
 			takenBody: (name: string) => `Someone called ${name} is here tonight. Try another, like ${name} B.`,
-			takenLoginTitle: 'That name has a login',
-			takenLoginBody: (name: string) => `Someone else logs in with ${name}. Try another name.`,
 			colourLabel: 'Your colour',
 			slotTaken: (name: string) => `${name} too`,
-			slotAria: (colour: string, name: string) => `${colour}, ${name} has it too`,
 			previewYou: 'You',
 			save: 'Save',
 			saving: 'Saving…',

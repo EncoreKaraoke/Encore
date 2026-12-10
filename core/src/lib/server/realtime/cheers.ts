@@ -30,6 +30,8 @@ export interface ReactContext {
 	/** The turn on stage and its singers, or null when nothing is on. A paused song is still on stage, so a cheer
 	 *  tapped during a pause still lands; refusing it would drop the taps unseen. */
 	onStage: { turnId: string; singerIds: string[] } | null;
+	/** The song on stage waits for its singer's Start (G-27 §4, #5133): nothing to cheer yet. */
+	intro?: boolean;
 	/** `room.settings.tvOnScreen.cheers` (today's `tvReactions`). */
 	enabled: boolean;
 }
@@ -37,7 +39,7 @@ export interface ReactContext {
 /** Why a `react` op is refused before it is counted, or null (D-06 Auth). */
 export function reactRefusal(turnId: string, ctx: ReactContext): ErrorCode | null {
 	if (!ctx.actorSingerId) return 'not_joined';
-	if (!ctx.enabled || !ctx.onStage) return 'forbidden';
+	if (!ctx.enabled || !ctx.onStage || ctx.intro) return 'forbidden';
 	if (ctx.onStage.turnId !== turnId) return 'stale';
 	// The phone shows no reactions to the singer; this keeps a stale phone from cheering itself.
 	if (ctx.onStage.singerIds.includes(ctx.actorSingerId)) return 'forbidden';

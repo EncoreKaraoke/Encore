@@ -27,6 +27,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
 	import { acceptRefusal, inviteFor, ranOutOf } from './duet';
+	import { lineSpotOf } from '$lib/client/turn/waiting';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
@@ -45,6 +46,8 @@
 	const name = $derived(inviter?.firstName ?? '');
 
 	const online = $derived(party.connection === 'online');
+	// #5134: round 2 on has no server place (D-25); the line's index stands in, never "1st".
+	const spotOf = (turnId: string) => lineSpotOf(party.lineOrder, party.turns, turnId) ?? 1;
 	let answering = $state(false);
 
 	function yes(): void {
@@ -59,7 +62,7 @@
 			{ op: 'duet.accept', turnId },
 			{
 				// Read on the ack: the place the duet now has in the line.
-				message: () => t.toast.duet.yes(title, who, party.turns.get(turnId)?.place ?? 1),
+				message: () => t.toast.duet.yes(title, who, spotOf(turnId)),
 				// Read before `onSettled`'s close: `stale` is the run-out line alone; another refusal toasts and stays.
 				refusalCopy: (code) => acceptRefusal(code, () => (expired = true)),
 				onSettled: (ok) => {
@@ -143,7 +146,7 @@
 						<span><b>{song.title}</b><small>{song.artist}</small></span>
 					</p>
 				{/if}
-				<p class="when">{when[0]}<b>{ord(live.place ?? 1)}</b>{when[1]}</p>
+				<p class="when">{when[0]}<b>{ord(spotOf(live.id))}</b>{when[1]}</p>
 			</div>
 		{:else if expired}
 			<!-- DL-BLD-82: no invites is the title alone. -->

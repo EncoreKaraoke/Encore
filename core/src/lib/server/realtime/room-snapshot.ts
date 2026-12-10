@@ -314,6 +314,7 @@ function nowOf(
 		// D-37: a song waiting for its singer's Start is in its intro.
 		state: playback.introUntil ? 'intro' : playback.isPlaying ? 'playing' : 'paused',
 		startedAt: playback.startedAt ? iso(playback.startedAt) : null,
+		...(playback.introUntil && { introUntil: iso(playback.introUntil) }),
 		positionSec: playback.positionSec,
 		positionAt: iso(facts.positionAt ?? facts.now),
 		...(facts.headRev !== undefined && { headRev: facts.headRev }),

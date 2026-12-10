@@ -1484,7 +1484,8 @@ Clap is G-18's (ENC-NOW-127).
   focus stays on it; offline ones are plain `disabled`.
 - **The room's reaction** (`roomReactionOf`, `derive.ts`): the most frequent kind in the last 10 s of bursts, a tie
   to the newest; the accordion pulses it only when it changes, and never while the drawer was opened at The line.
-- **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), no reaction control renders,
+- **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), or while the song waits in
+  its intro for its singer's Start (§4, #5133; the server refuses a `react` then too), no reaction control renders,
   not even the pill's Clap; the ripple stays. Offline the card's buttons stay, disabled, under the card's offline
   note, and the pill has no Clap.
 - **+4** stays open or closed for the session (`sessionStorage` `enc-drawer-rx`).
@@ -1929,7 +1930,12 @@ item (the line locked, people open) has none above it.
 ### My pick: more (G-21)
 
 Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move down and Remove (`onmenu`, plain
-`RowMenuItem`s, so they close the menu and give focus back like the rest). Escape closes only the menu.
+`RowMenuItem`s, so they close the menu and give focus back like the rest). Escape closes only the menu. It rises in
+(none under reduced motion), and Remove's icon is error.fg. A row that goes with its menu open (its turn went on
+stage) leaves focus on the line's heading (§11, #5139).
+
+- **Move's Undo** (AT-06, #5138): once it works, the toaster's polite region says "Order put back" (`line.sr.orderBack`,
+  the line Undo's `said` from `undo-sender.ts`).
 
 - **Swap song** (and the failed row's Swap) calls `startSwap` (`src/lib/client/songs/swap.svelte.ts`).
   The drawer's entry gives way to Discover, which is in swap mode: a client state, not a route. Discover shows the
@@ -2202,7 +2208,8 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   chip without the Away word, as the prototype's list), as one radio group: one tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
   Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and
   toasts on the ack. A song already yours says so and sends nothing.
-- **The answer:** who asks, the song, "{name} is {ord} in line, about {min} min" (R5-38); Sing with {name} is
+- **The answer:** who asks, the song, "{name} is {ord} in line, about {min} min" (R5-38; a round-2 turn has no
+  server place, D-25, so `lineSpotOf` counts it in the line, and the yes toast does too, #5134); Sing with {name} is
   `duet.accept` (loading until the server answers; its `stale` refusal is "That invite ran out." and no toast, the
   #4980 ruling; another refusal is its own toast), Not this time is
   `duet.decline`. An invite that is gone or answered elsewhere is No invites.
@@ -2581,8 +2588,9 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
   G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
   this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
-- **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35), "–" until it answers or
-  when it fails, and the playlists count from the playlists module.
+- **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
+  from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
+  (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
 - **Offline:** the links and Bigger text still work; the three Leave rows dim with their helpers kept
   (SettingsRow's `offline`, lean P3, #3706), a tap saying "Reconnecting… try again in a moment" and opening nothing;
   a confirm already open waits (S-06).
@@ -3044,7 +3052,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **The count** (`countdown.ts`): the room's `autoStartSec` (5 unless set, 0 for none), kept per turn so Back and
   Forward find it. Under Start it reads "Starts by itself in **5**", the number counting down; screen readers hear
   "Starts by itself in 5 seconds" once, when it starts (R5-32). It holds while offline, hidden or asking, comes back
-  at 3 after a reconnect (AR-25), and at 0 sends Start once.
+  at 3 after a reconnect (AR-25), and at 0 sends Start once. It never shows more than the server has left: `now`
+  carries the intro's `introUntil`, and the server starts the song then whatever the phone saw (§1.3, #5139).
 - **Partner not ready:** a duet whose other phone is away or gone. A warn plate, "Priya isn't ready." alone (the song
   card drops " · with Priya" there, R5-34), and Sing it solo (`duet.leave`) or Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom.
 - **Offline:** Start reads "Waiting for the connection…" and dims, as Sing it solo and Move us later do (C8's
@@ -3075,8 +3084,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       the change's frame only lays out the words. Under reduced motion (`motion.reduced`: the OS setting or
       `html[data-motion=reduce]`) the wipe counts as motion too: no pairs run, and each word's fill is set at each read
       of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
-  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, "No cheers yet" before the first), and
-    Report a lyrics problem. The report
+  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold, "No cheers yet" before the
+    first), and Report lyrics (DL-BLD-97). The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,
@@ -3165,7 +3174,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
   `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
   Discover in swap mode (`startTurnSwap`) under its own plate, "**Pick a ready song instead**", and no toast (the plate says it once); the pick sends `line.swap`
-  and, once it lands, replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
+  and, once it lands, toasts "Swapped in {title}. Same spot." with no Undo (the failed song is `cant` tonight, so the
+  server signs no token, #5139) and replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
   here. While the failed song is on stage the Now bar says "Nobody's singing" (G-18).
 - **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`).
 - Offline, the swap and the retry wait, the reason said once; Pick another song still works (navigation only).

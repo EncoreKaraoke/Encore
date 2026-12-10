@@ -75,8 +75,9 @@
 	});
 	const online = $derived(party.connection === 'online');
 	const started = $derived(party.room?.started !== false);
+	// G-27 §4 (#5133): nothing to cheer while the song waits for its singer's Start; the server refuses it too.
 	const reactions = $derived<'on' | 'off' | 'offline'>(
-		party.room?.settings.tvOnScreen.cheers === false ? 'off' : online ? 'on' : 'offline'
+		party.room?.settings.tvOnScreen.cheers === false || party.now?.state === 'intro' ? 'off' : online ? 'on' : 'offline'
 	);
 	// R3-05: no pulse while the drawer was opened at The line.
 	const roomReaction = $derived(page.state.drawer === 'line' ? null : roomReactionOf(party.cheers.recent, nowMs));

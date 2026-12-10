@@ -40,6 +40,17 @@ function harness(status = 200, body: unknown = status < 300 ? { ok: true, data: 
 
 const tok = (kind: UndoToken['kind'], turnId: string) => ({ ...TOKEN, kind, turnId }) as UndoToken;
 
+test('#5138 (G-21-AT-06): a Mine move undone says "Order put back"; other line Undos say nothing more', async () => {
+	const h = harness();
+	expect(await h.send({ kind: 'line', token: tok('move-mine', 't2') })).toEqual({ ok: true, said: 'Order put back' });
+	expect(await h.send({ kind: 'line', token: tok('move', 't2') })).toEqual({ ok: true });
+	h.setReply({ ok: false, why: 'that song has changed' });
+	expect(await h.send({ kind: 'line', token: tok('move-mine', 't2') })).toEqual({
+		ok: false,
+		why: 'that song has changed'
+	});
+});
+
 test('#4986: a line Undo for a song that left the line, or a step-out already back in it, is too late and never sent', async () => {
 	const h = harness();
 	expect(await h.send({ kind: 'line', token: tok('move', 'gone') })).toEqual({

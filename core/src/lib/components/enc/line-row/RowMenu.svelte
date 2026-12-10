@@ -134,6 +134,22 @@
 		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		background: var(--enc-color-surface-bezel);
 		box-shadow: var(--enc-depth-toast);
+		/* The prototype's `.menu` rises in (#5139); never under reduced motion. */
+		animation: rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(var(--enc-space-base));
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.menu {
+			animation: none;
+		}
+	}
+	:global(html[data-motion='reduce']) .menu {
+		animation: none;
 	}
 	.menu :global(button[role='menuitem']) {
 		appearance: none;
@@ -165,9 +181,12 @@
 		color: var(--enc-color-text-dim);
 		cursor: not-allowed;
 	}
-	.menu :global(button[role='menuitem'].danger),
-	.menu :global(button[role='menuitem'].danger svg) {
+	.menu :global(button[role='menuitem'].danger) {
 		color: var(--enc-color-status-error-text);
+	}
+	/* The prototype's `.menu .danger svg`: the icon in error.fg, the words in error.text (#5139). */
+	.menu :global(button[role='menuitem'].danger svg) {
+		color: var(--enc-color-status-error-fg);
 	}
 	/* Inset to the items' text, as the prototype's `.msep`. */
 	hr {

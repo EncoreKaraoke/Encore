@@ -43,7 +43,7 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 	'line.swap'
 ]);
 import { createPlayback } from '../realtime/playback-cmd';
-import { isResumed, reconcileOnReady, resumeWait } from '../realtime/player';
+import { inIntro, isResumed, reconcileOnReady, resumeWait } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
@@ -248,6 +248,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			reactRefusal(op.turnId, {
 				actorSingerId: singer?.id,
 				onStage: onStage(),
+				intro: inIntro({ state }, state.playback.currentEntryId),
 				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
 			}) ?? (cheers.react(op.turnId, cheererOf(singer!), op.kind) === 'cooldown' ? 'cooldown' : null);
 		if (code) return void send(ws, { t: 'reject', opId, code });

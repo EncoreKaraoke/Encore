@@ -54,7 +54,9 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 			const stale = staleLine(op.token, d.inLine);
 			if (stale) return stale;
 			const res = await d.line(op.token);
-			return 'locked' in res ? lockedOut('line') : res;
+			if ('locked' in res) return lockedOut('line');
+			// G-21-AT-06 (#5138): your songs back in their order is read out, as the toast goes.
+			return res.ok && op.token.kind === 'move-mine' ? { ok: true, said: t.line.sr.orderBack } : res;
 		}
 		if (op.kind === 'phase') {
 			// The phase it left, then Auto again (a pick turns it off and the prompt was Auto's), held as Not yet holds,
