@@ -719,6 +719,15 @@ describe('client and admin overrides and states', () => {
 		expect(await shelves()).toBeNull();
 	});
 
+	test('G-10-AT-09 report-fail (#4961): while that room is served, a lyrics report is a retryable 500', async () => {
+		on();
+		const report = () => handleFixture(event('/api/songs/valerie/lyrics-report', { method: 'POST', body: {} }));
+		expect(await handleFixture(event('/?at=arrive&state=joined,report-fail'))).toBeNull();
+		expect((await report())?.status).toBe(500);
+		await handleFixture(event('/?at=arrive&state=joined'));
+		expect(await report()).toBeNull();
+	});
+
 	test('S-04: a list the phone reads itself (GET /api/me/playlists) never answers while a loading room is served', async () => {
 		on();
 		await handleFixture(event('/playlists?at=theo&state=loading'));

@@ -1,5 +1,5 @@
 // C6 reorder (C-ROW-01, C-ROW-02): the grip's keyboard pick-up and its pointer drag. The keyboard part is a pure
-// reducer, so its rules are unit-tested: Space picks up (arrows do nothing before), ↑/↓ move, Space or Enter drops,
+// reducer, so its rules are unit-tested: Space or Enter picks up (G-20 §6, #4963; arrows do nothing before), ↑/↓ move, Space or Enter drops,
 // Escape puts it back, and each step is announced in the polite live region.
 import { t } from '$lib/copy';
 
@@ -28,7 +28,7 @@ export function reorderKey(
 	min = 0
 ): ReorderOutcome {
 	if (!held) {
-		if (key === ' ')
+		if (key === ' ' || key === 'Enter')
 			return { kind: 'pick', held: { from: index, at: index }, say: sr.pickedUp(title, index + 1, count) };
 		if (key === 'ArrowUp' || key === 'ArrowDown') return { kind: 'hint', say: sr.pressSpace(title) };
 		return { kind: 'none' };

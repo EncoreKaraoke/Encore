@@ -5,15 +5,17 @@ import { request } from '$lib/party/api';
 /** A pick, or why there is none: `empty` is D-36's `song: null` (fewer than 3 qualify), `error` anything else. */
 export type SurprisePick = { song: Song } | { empty: true } | { error: true };
 
-/** D-36: one ready song that isn't on stage, in the line, yours, sung tonight, or `not`. */
-export async function fetchPick(not: string | null, signal?: AbortSignal): Promise<SurprisePick> {
-	const res = await request<{ song: Song | null }>(
-		`/api/room/surprise${not ? `?not=${encodeURIComponent(not)}` : ''}`,
-		{
-			method: 'GET',
-			signal
-		}
-	);
+/** D-36: one ready song that isn't on stage, in the line, yours, sung tonight, or `not`. `seed`, the page's own
+ *  `?seed=` (the parity suite's, honoured only by a fixture build), makes it repeatable (G-11 §6, #4961). */
+export async function fetchPick(not: string | null, signal?: AbortSignal, seed?: string | null): Promise<SurprisePick> {
+	const q = Object.entries({ not, seed })
+		.filter(([, v]) => v)
+		.map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
+		.join('&');
+	const res = await request<{ song: Song | null }>(`/api/room/surprise${q ? `?${q}` : ''}`, {
+		method: 'GET',
+		signal
+	});
 	if (!res.ok) return { error: true };
 	return res.data.song ? { song: res.data.song } : { empty: true };
 }

@@ -66,6 +66,19 @@
 	);
 	const waitId = $props.id();
 
+	// G-20 §7, AT-09 (#4964): a line Undo expires the moment the song on stage changes, not only when it's tapped.
+	const stageMoved = $derived(
+		content.kind === 'undo' &&
+			content.op?.kind === 'line' &&
+			content.op.onStage !== undefined &&
+			content.op.onStage !== (party.now?.turnId ?? null)
+	);
+	$effect(() => {
+		if (stageMoved && !pending) expire(t.toast.why.songChanged);
+	});
+	const expire = (why: string) =>
+		replace(id, { kind: 'info', message: t.toast.tooLate(why), opts: { icon: Info } }, durations['toast-expired']);
+
 	async function press(): Promise<void> {
 		if (pending || waits) return;
 		if (content.kind === 'action') return void (content.onaction?.() !== false && close());
@@ -79,11 +92,8 @@
 		if (result === null) return;
 		// Locked: C-24's sheet already says why (S-05 §11).
 		if (result.ok || 'locked' in result) return close();
-		replace(
-			id,
-			{ kind: 'info', message: 'line' in result ? result.line : t.toast.tooLate(result.why), opts: { icon: Info } },
-			durations['toast-expired']
-		);
+		if (!('line' in result)) return expire(result.why);
+		replace(id, { kind: 'info', message: result.line, opts: { icon: Info } }, durations['toast-expired']);
 	}
 </script>
 

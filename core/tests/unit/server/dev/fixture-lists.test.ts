@@ -111,6 +111,14 @@ describe('fixture playlists and crates (#3021)', () => {
 		expect((await handleFixture(event('/api/me/playlists/pl-new', { token })))?.status).toBe(404);
 	});
 
+	test('`first-time` (G-12-AT-01, #4961): a first-time guest has no playlists', async () => {
+		on();
+		await serve({ at: 'theo', state: 'first-time' });
+		const token = joinedToken();
+		expect(await dataOf<unknown[]>(await handleFixture(event('/api/me/playlists', { token })))).toEqual([]);
+		expect((await handleFixture(event('/api/me/playlists/pl-road', { token })))?.status).toBe(404);
+	});
+
 	test("a served room's crates are the host's four, none featured", async () => {
 		on();
 		await serve({ at: 'theo' });

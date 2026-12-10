@@ -36,6 +36,9 @@ test('G-11 §7: the pick asks D-36 with `not`; `song: null` is empty, a failure 
 	const asked = answer(200, { ok: true, data: { song: song('v') } });
 	expect(await fetchPick('a b')).toEqual({ song: song('v') });
 	expect(asked()).toBe('/api/room/surprise?not=a%20b');
+	// #4961: the page's seed goes along.
+	await fetchPick(null, undefined, 'valerie');
+	expect(asked()).toBe('/api/room/surprise?seed=valerie');
 	answer(200, { ok: true, data: { song: null } });
 	expect(await fetchPick(null)).toEqual({ empty: true });
 	answer(404, { ok: false, code: 'not_found', retryable: false });

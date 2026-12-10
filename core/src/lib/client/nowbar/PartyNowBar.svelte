@@ -30,6 +30,7 @@
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import { nowPull, onPullOpen } from './now-pull.svelte';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
@@ -146,11 +147,22 @@
 	// shortcut: rooms have no name yet (RoomView.name is ''), so the rail shows "Encore" alone until one does.
 	const partyName = $derived(party.room?.name ?? '');
 
+	function openFromPill(): void {
+		const at = opensAt(me, !!party.me?.isHost);
+		if (!onTurn || layout.size === 'wide') openDrawer(at);
+		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
+	}
+	// G-18 §6: dragging the pill up shows the drawer under the finger, on a phone where the drawer is (#4962).
+	// /turn's bar has no drawer under it, so it pulls nothing.
+	if (!untrack(() => onTurn)) onPullOpen(openFromPill);
+	const pull = $derived(layout.size !== 'wide' && !onTurn ? nowPull : undefined);
+
 	const pill = $derived<NowPillProps | undefined>(
 		party.me
 			? {
 					now,
 					me,
+					meId: party.me.singerId,
 					room,
 					paused,
 					connection,
@@ -162,11 +174,7 @@
 					// G-27 §11: the room turned reactions off, so there's no Clap to show.
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: playheadSec(party.now, nowMs),
-					onopen: () => {
-						const at = opensAt(me, !!party.me?.isHost);
-						if (!onTurn || layout.size === 'wide') openDrawer(at);
-						else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
-					},
+					onopen: openFromPill,
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
 						if (party.now)
@@ -174,7 +182,8 @@
 					},
 					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
 					party: partyName,
-					nextName
+					nextName,
+					...(pull ? { pull } : {})
 				}
 			: undefined
 	);

@@ -33,7 +33,7 @@ test('C-ROW-03: a release opens past 44 px, removes past 60 % of the row, else s
 	expect(swipeRelease(50, 0)).toBe('open');
 });
 
-test('C-ROW-02: Space picks up, arrows move and say where, Space or Enter drops, Escape puts it back', () => {
+test('C-ROW-02: Space or Enter picks up, arrows move and say where, Space or Enter drops, Escape puts it back', () => {
 	const title = 'Dancing Queen';
 	expect(reorderKey('ArrowDown', null, 1, 13, title)).toEqual({
 		kind: 'hint',
@@ -45,6 +45,8 @@ test('C-ROW-02: Space picks up, arrows move and say where, Space or Enter drops,
 		held: { from: 1, at: 1 },
 		say: 'Picked up Dancing Queen, 2nd of 13. Use the arrow keys to move it, Space to drop it, Escape to put it back.'
 	});
+	// G-20 §6 (#4963): Enter picks up too.
+	expect(reorderKey('Enter', null, 1, 13, title)).toEqual(pick);
 	const down = reorderKey('ArrowDown', { from: 1, at: 1 }, 1, 13, title);
 	expect(down).toEqual({ kind: 'move', held: { from: 1, at: 2 }, say: 'Dancing Queen, 3rd of 13' });
 	expect(reorderKey('ArrowUp', { from: 1, at: 0 }, 1, 13, title)).toMatchObject({

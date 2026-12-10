@@ -103,10 +103,18 @@ test('the fixture door answers only its library reads, with the routes own check
 	expect(at('/api/songs/search?q=x&limit=0')!.status).toBe(400);
 	expect(at('/api/room/shelves/nope')!.status).toBe(404);
 	expect(at('/api/room/shelves/room-loves')!.status).toBe(200);
-	expect(at('/api/room/surprise?seed=abc')!.status).toBe(400);
+	expect(at('/api/room/surprise?seed=no%20such')!.status).toBe(400);
 	expect(at('/api/room/surprise?seed=42')!.status).toBe(200);
+	// G-11 §6 (#4961): a seed may name the song.
+	expect(at('/api/room/surprise?seed=valerie')!.status).toBe(200);
 	expect(at('/api/room/crates')).toBeNull();
 	expect(at('/api/library')).toBeNull();
+});
+
+test('G-11-AT-07 surprise-empty (#4961): the surprise has no pick', async () => {
+	const r = buildFixture({ at: 'arrive', states: ['surprise-empty'], overrides: {} }, NOW);
+	const pick = answerLibrary(r, new URL('http://127.0.0.1/api/room/surprise'));
+	expect(await read<{ song: unknown }>(pick)).toEqual({ song: null });
 });
 
 test("G-15: the door answers a library song's detail with the lists that hold it; any other id goes to the route", async () => {
@@ -142,6 +150,10 @@ test('G-11: a ready song not on stage, in the line or sung tonight, and not the 
 	expect(pick.state).toBe('ready');
 	expect(busy.has(pick.id)).toBe(false);
 	expect(fixtureSurprise('theo', r.snapshot, r.sungTonight, pick.id)!.id).not.toBe(pick.id);
+	// #4961: a seed naming a song that qualifies is the pick; one that doesn't (on stage, say) leaves the first.
+	const a = room('arrive');
+	expect(fixtureSurprise('arrive', a.snapshot, a.sungTonight, null, 'valerie')!.id).toBe('valerie');
+	expect(fixtureSurprise('theo', r.snapshot, r.sungTonight, null, r.snapshot.now?.songId ?? null)!.id).toBe(pick.id);
 });
 
 test("#2881: the room's history never charts more weeks' plays than it says were sung", () => {

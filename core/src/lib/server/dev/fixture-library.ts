@@ -267,25 +267,29 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	}
 	if (url.pathname === '/api/room/surprise') {
 		const seed = q.get('seed');
-		if (seed !== null && !/^\d{1,10}$/.test(seed)) return no(400, 'bad_request');
-		const song = fixtureSurprise(room.at, room.snapshot, room.sungTonight, q.get('not'));
+		if (seed !== null && !/^(\d{1,10}|[a-z0-9-]{1,64})$/.test(seed)) return no(400, 'bad_request');
+		// `surprise-empty` (G-11-AT-07): too few qualify.
+		if (room.surpriseEmpty) return ok({ song: null });
+		const song = fixtureSurprise(room.at, room.snapshot, room.sungTonight, q.get('not'), seed);
 		return ok({ song });
 	}
 	return null;
 }
 
 /** G-11 (app.js `pickSurprise`): a ready song not on stage, in the line or sung tonight, and not `not`; the first of
- *  them, so the pick holds still (the prototype's is random). Null when fewer than 3 qualify (D-36's `song: null`). */
+ *  them, so the pick holds still (the prototype's is random), or the one `seed` names when it qualifies (G-11 §6
+ *  `?seed=<songId>`, #4961). Null when fewer than 3 qualify (D-36's `song: null`). */
 export function fixtureSurprise(
 	at: Moment,
 	snapshot: Pick<FixtureSnapshot, 'now' | 'turns'>,
 	sungTonight: string[],
-	not: string | null
+	not: string | null,
+	seed: string | null = null
 ): Song | null {
 	const busy = new Set([snapshot.now?.songId, ...snapshot.turns.map((t) => t.songId), ...sungTonight, not]);
 	const pool = [...byId(at).values()].filter((s) => s.state === 'ready' && s.id !== SECOND_COPY && !busy.has(s.id));
 	if (pool.length < 3) return null;
 	// With its `sung`, as search results carry it (G-11's "Sung 6× here").
-	const { sung, ...song } = pool[0]!;
+	const { sung, ...song } = pool.find((s) => s.id === seed) ?? pool[0]!;
 	return sung ? { ...song, sung } : song;
 }

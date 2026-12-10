@@ -42,6 +42,9 @@
 		was = kind;
 	});
 	const tabs = $derived(pill?.me.kind !== 'singing' || started);
+	// G-19 §6 (#4963): wide, the rail is first in DOM order, so the keyboard reaches it before the strip; it's fixed
+	// there, and the strip keeps its place by `order`.
+	const railFirst = $derived(dock && layout.size === 'wide');
 
 	const FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 	const isField = (el: EventTarget | null) =>
@@ -102,12 +105,14 @@
 <div
 	class="nb"
 	class:kb={keyboardUp}
+	class:railfirst={railFirst}
 	bind:this={bar}
 	data-dock={dock || undefined}
 	data-keyboard={keyboardUp || undefined}
 >
+	{#if tabs && railFirst}<TabBar current={tab} party={party} />{/if}
 	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true"></div>{/if}
-	{#if tabs}<TabBar current={tab} party={party} />{/if}
+	{#if tabs && !railFirst}<TabBar current={tab} party={party} />{/if}
 </div>
 
 <style>
@@ -125,6 +130,10 @@
 		flex: none;
 		height: env(safe-area-inset-bottom, 0px);
 		background: var(--enc-color-surface-bar);
+	}
+	.nb.railfirst > :global(.nbpill),
+	.nb.railfirst > .nbwait {
+		order: -1;
 	}
 	/* The pill's box at rest (NowPill's `.nbpill` and `.pill` paddings, borders and its one-row content), empty. */
 	.nbwait {
