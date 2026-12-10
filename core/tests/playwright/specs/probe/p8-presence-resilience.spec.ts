@@ -40,6 +40,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { goOffline, openBrowseFromHome, openLine, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toastSaying } from '../../world/toast';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
@@ -495,7 +496,7 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 		// the phone in the ops queue, says so, and replays on reconnect (FRONTEND.md "The ops queue", AR-23).
 		await action.click();
 		await expect(
-			origin!.page.getByText('Saved on this phone'),
+			toastSaying(origin!.page, 'Saved on this phone'),
 			'the offline tap did not say it was kept on this phone'
 		).toBeVisible();
 		// `enc-ops` is QUEUE_KEY in src/lib/party/ops.ts.

@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast, toastSaying } from '../../world/toast';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const SHELF = '[data-shelf="ready-tonight"]';
@@ -109,7 +110,7 @@ test.describe('previewed', () => {
 		await shot(sam, 'who-priya');
 		await sam.getByRole('button', { name: 'Send invite to Priya' }).click();
 		await expect(sam.locator(WHO)).toHaveCount(0);
-		await expect(sam.getByText(`Invite sent to Priya. ${mine} is in your songs.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, `Invite sent to Priya. ${mine} is in your songs.`)).toBeVisible({ timeout: 10_000 });
 		await shot(sam, 'sent-toast');
 		const adds = samOps.filter((o) => o.op === 'line.add');
 		expect(adds).toHaveLength(1);
@@ -125,12 +126,12 @@ test.describe('previewed', () => {
 		await expect(priya.locator(INVITE)).toHaveCount(0, { timeout: 10_000 });
 		expect(priyaOps.filter((o) => o.op === 'duet.accept')).toHaveLength(1);
 		await expect(
-			priya.getByText(new RegExp(`You're singing ${mine} with Sam\\. \\d+(st|nd|rd|th) in line\\.`))
+			toast(priya).getByText(new RegExp(`You're singing ${mine} with Sam\\. \\d+(st|nd|rd|th) in line\\.`))
 		).toBeVisible({
 			timeout: 10_000
 		});
 		// The asker hears it.
-		await expect(sam.getByText(`Priya is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, `Priya is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
 		await shot(sam, 'in-toast');
 		await worker.stop();
 	});
@@ -143,11 +144,11 @@ test.describe('previewed', () => {
 		await singTogether(sam, other);
 		await sam.locator(`${WHO} [role="radio"]`).nth(1).click();
 		await sam.getByRole('button', { name: 'Send invite to Priya' }).click();
-		await expect(sam.getByText(`Invite sent to Priya. ${other} is in your songs.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, `Invite sent to Priya. ${other} is in your songs.`)).toBeVisible({ timeout: 10_000 });
 		await openInvite(priya, 'Sam');
 		await priya.locator(INVITE).getByRole('button', { name: 'Not this time' }).click();
 		await expect(priya.locator(INVITE)).toHaveCount(0);
-		await expect(priya.getByText('Told Sam: not this time.')).toBeVisible();
+		await expect(toastSaying(priya, 'Told Sam: not this time.')).toBeVisible();
 		await priya.getByRole('button', { name: 'Undo' }).click();
 		// Past the toast's 5 s nothing was sent, and the invite still waits on the banner.
 		await priya.waitForTimeout(6_000);
@@ -155,7 +156,7 @@ test.describe('previewed', () => {
 		await openInvite(priya, 'Sam');
 		await priya.locator(INVITE).getByRole('button', { name: 'Not this time' }).click();
 		await expect.poll(() => priyaOps.filter((o) => o.op === 'duet.decline').length, { timeout: 10_000 }).toBe(1);
-		const declined = sam.getByText('Priya said not this time.');
+		const declined = toastSaying(sam, 'Priya said not this time.');
 		await expect(declined).toBeVisible({ timeout: 10_000 });
 		await sam.getByRole('button', { name: 'Ask someone else' }).click();
 		await expect(sam.locator(WHO)).toBeVisible({ timeout: 10_000 });
@@ -171,14 +172,14 @@ test.describe('previewed', () => {
 		await singTogether(sam, mine);
 		await sam.locator(`${WHO} [role="radio"]`).nth(1).click();
 		await sam.getByRole('button', { name: 'Send invite to Priya' }).click();
-		await expect(sam.getByText(`Invite sent to Priya. ${mine} is in your songs.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, `Invite sent to Priya. ${mine} is in your songs.`)).toBeVisible({ timeout: 10_000 });
 		await openInvite(priya, 'Sam');
 		await priya.locator(INVITE).getByRole('button', { name: 'Not this time' }).click();
 		await expect(priya.locator(INVITE)).toHaveCount(0);
 		// Inside the 5 s, the banner still offers it: this time, yes.
 		await openInvite(priya, 'Sam');
 		await priya.locator(INVITE).getByRole('button', { name: 'Sing with Sam' }).click();
-		await expect(sam.getByText(`Priya is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, `Priya is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
 		await priya.waitForTimeout(6_000);
 		expect(priyaOps.filter((o) => o.op === 'duet.accept')).toHaveLength(1);
 		expect(priyaOps.filter((o) => o.op === 'duet.decline')).toHaveLength(0);

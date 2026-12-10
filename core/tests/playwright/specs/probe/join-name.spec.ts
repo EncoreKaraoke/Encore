@@ -6,6 +6,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
+import { toastSaying } from '../../world/toast';
 
 const CTA = "I'm in";
 
@@ -33,7 +34,7 @@ test.describe('previewed', () => {
 		const cta = page.getByRole('button', { name: CTA });
 		// R5-02 (P3): dimmed but focusable; the reason shows only as a toast on a tap.
 		await expect(cta).toHaveAttribute('aria-disabled', 'true');
-		await expect(page.getByText('Type a name first')).toBeHidden();
+		await expect(toastSaying(page, 'Type a name first')).toBeHidden();
 		// Playwright counts aria-disabled as disabled, so the tap is forced: a finger isn't stopped.
 		await cta.click({ force: true });
 		await expect(page.locator('[data-region="toast"]')).toContainText('Type a name first');

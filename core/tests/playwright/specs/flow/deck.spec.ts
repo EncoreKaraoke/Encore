@@ -3,6 +3,7 @@
 // nobody behind), 320 × 130 %, keyboard, and reduced motion.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
+import { toastSaying } from '../../world/toast';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
 const DECK = '[data-turn-screen="deck"]';
@@ -208,7 +209,7 @@ test('G-23-AT-12: at late (nobody behind) Let someone go first says so and sends
 		await expect(deck.getByText('As soon as the TV is ready')).toBeVisible();
 		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
 		await deck.getByRole('button', { name: 'Wait a turn' }).click();
-		await expect(page.getByText('Nobody is behind you yet.')).toBeVisible();
+		await expect(toastSaying(page, 'Nobody is behind you yet.')).toBeVisible();
 		expect(await ops(page)).not.toContain('line.let-others-first');
 	});
 });
