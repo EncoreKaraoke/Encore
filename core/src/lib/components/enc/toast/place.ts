@@ -8,6 +8,9 @@ const OVER_DRAWER = 'calc(88dvh + var(--enc-space-xs))';
  *  top instead of going off screen (R2-26, the prototype's `align-content: safe end`; EncToast drops it). */
 const ROOM_OVER_DRAWER = 'calc(12dvh - var(--enc-space-xs) - var(--enc-space-3xs))';
 const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
+/** The room above the dock, the same way: at 320 × 200 % a two-line phase prompt is taller, and went off the top (#5381). */
+const ROOM_OVER_DOCK =
+	'calc(100dvh - var(--dock-h, 0px) - var(--enc-space-xs) - var(--enc-space-3xs) - env(safe-area-inset-top, 0px))';
 /** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open.
  *  `100%` is the fixed toaster's viewport less any scrollbar, as the page's own column is (`100vw` counts it). */
 const column = (panelOpen: boolean) => `(100% - var(--enc-rail-w, 0px)${panelOpen ? ' - var(--enc-size-panel)' : ''})`;
@@ -46,7 +49,5 @@ export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = fal
 		};
 	}
 	const offset = { bottom: drawerOpen ? OVER_DRAWER : OVER_DOCK, left: EDGE, right: EDGE };
-	return drawerOpen
-		? { position: 'bottom-center', offset, room: ROOM_OVER_DRAWER }
-		: { position: 'bottom-center', offset };
+	return { position: 'bottom-center', offset, room: drawerOpen ? ROOM_OVER_DRAWER : ROOM_OVER_DOCK };
 }

@@ -121,15 +121,18 @@ test('G-21 §6: Let others go first has someone to let by only when someone else
 	expect(someoneBehind(['o1'], turns, 'm1')).toBe(false);
 });
 
-test('the drawer opened at the line scrolls only when your row is out of view, and then to mid-sheet', () => {
+test('the drawer opened at the line scrolls only when your row is out of view: a row short only of its spare, that far; else to mid-sheet', () => {
 	// G-20 at theo: Sam 3rd shows with a row to spare, so nothing moves.
 	expect(yourRowScroll(400, 40, 0, 650)).toBeNull();
 	// Packed: Sam 8th is below the sheet, so it goes to the middle (app.js `scrollPart`).
 	expect(yourRowScroll(809, 40, 0, 650)).toBe(484);
-	// Just inside the bottom, without a row to spare, still moves; near the top, never above the start.
-	expect(yourRowScroll(580, 40, 0, 650)).toBe(255);
+	// Whole on screen but without a row to spare (G-20 at theo, 320 × 130 %): only that row's height, so the card and
+	// the line's top stay in view (#5385); never past the row's own top.
+	expect(yourRowScroll(580, 40, 0, 650)).toBe(10);
+	expect(yourRowScroll(10, 40, 0, 60)).toBe(10);
+	// Partly below the sheet: to the middle; near the top, never above the start.
 	expect(yourRowScroll(120, 40, 0, 100)).toBe(70);
-	expect(yourRowScroll(10, 40, 0, 60)).toBe(0);
+	expect(yourRowScroll(30, 40, 0, 60)).toBe(0);
 	// Already scrolled there: in view, so it stays.
 	expect(yourRowScroll(809, 40, 484, 650)).toBeNull();
 });

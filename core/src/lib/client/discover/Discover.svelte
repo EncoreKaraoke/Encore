@@ -617,11 +617,16 @@
 		overflow-wrap: break-word;
 	}
 	/* H-10 §3 (a): a crate's ⋯, after See all; borderless, 44 px. */
+	/* Each action stays whole, but when See all and New playlist outgrow the row (320 × 200 %) they wrap onto two
+	   lines instead of pushing the page sideways (#5386). */
 	.acts {
-		flex: none;
+		flex: 0 1 auto;
+		min-width: 0;
 		display: inline-flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		align-items: center;
-		gap: var(--enc-space-md);
+		gap: 0 var(--enc-space-md);
 		white-space: nowrap;
 	}
 	.more {
