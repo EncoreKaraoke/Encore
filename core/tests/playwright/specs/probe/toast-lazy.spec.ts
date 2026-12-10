@@ -6,6 +6,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { readySong, queueReady, goOffline } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData } from '../../world/join';
+import { toast } from '../../world/toast';
 import type { Browser, Page } from '@playwright/test';
 
 const SHELF = '[data-shelf="ready-tonight"]';
@@ -133,7 +134,7 @@ test('a toast fired just before a page change still shows on the next page', asy
 		// A client-side page change before the toast: the Now bar's pill opens the drawer (G-18), at /now or /line.
 		await host.locator('[data-region="nowbar"] .open').click();
 		await expect(host).toHaveURL(/\/(now|line)$/);
-		await expect(host.getByText(ADDED).first()).toBeVisible({ timeout: 5000 });
+		await expect(toast(host).getByText(ADDED)).toBeVisible({ timeout: 5000 });
 	} finally {
 		await worker.stop();
 	}
@@ -147,7 +148,7 @@ test('offline, with the service worker in control, a toast still shows', async (
 		await host.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 		await goOffline(host);
 		await add(host);
-		await expect(host.getByText(KEPT)).toBeVisible({ timeout: 5000 });
+		await expect(toast(host).getByText(KEPT)).toBeVisible({ timeout: 5000 });
 	} finally {
 		await worker.stop();
 	}
@@ -165,7 +166,7 @@ test('offline on a first visit, before any service worker, a failure toast shows
 		expect(await host.locator('[data-sonner-toaster]').count(), 'the prefetch mounted the toaster').toBe(0);
 		await goOffline(host);
 		await add(host);
-		await expect(host.getByText(KEPT)).toBeVisible({ timeout: 3000 });
+		await expect(toast(host).getByText(KEPT)).toBeVisible({ timeout: 3000 });
 		expect(await host.evaluate(() => navigator.onLine)).toBe(false);
 	} finally {
 		await worker.stop();
@@ -183,7 +184,7 @@ test('offline on a first visit before the prefetch, the toast still shows, and g
 		await openDiscover(host);
 		await goOffline(host);
 		await add(host);
-		const kept = host.getByText(KEPT);
+		const kept = toast(host).getByText(KEPT);
 		await expect(kept).toBeVisible({ timeout: 5000 });
 		expect(await host.locator('[data-sonner-toaster]').count(), 'sonner came after all').toBe(0);
 		await expect(kept).toBeHidden({ timeout: 8000 });
