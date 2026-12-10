@@ -28,10 +28,14 @@ const mergeHolds = new WeakMap<EncoreApp, PendingDeletes>();
 export function accountDeletes(app: EncoreApp): PendingDeletes {
 	let held = holds.get(app);
 	if (!held) {
-		held = new PendingDeletes((personId) => {
-			// Merged away or reset meanwhile: nothing left to delete.
-			if (app.people.exists(personId)) forgetPerson(app, personId);
-		});
+		held = new PendingDeletes(
+			(personId) => {
+				// Merged away or reset meanwhile: nothing left to delete.
+				if (app.people.exists(personId)) forgetPerson(app, personId);
+			},
+			undefined,
+			'accounts: delete'
+		);
 		holds.set(app, held);
 	}
 	return held;
@@ -41,7 +45,7 @@ export function accountDeletes(app: EncoreApp): PendingDeletes {
 export function accountMerges(app: EncoreApp): PendingDeletes {
 	let held = mergeHolds.get(app);
 	if (!held) {
-		held = new PendingDeletes((fromId) => applyMerge(app, fromId));
+		held = new PendingDeletes((fromId) => applyMerge(app, fromId), undefined, 'accounts: merge');
 		mergeHolds.set(app, held);
 	}
 	return held;
