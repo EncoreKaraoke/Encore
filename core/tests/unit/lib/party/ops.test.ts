@@ -8,12 +8,23 @@ import { en } from '$lib/copy/en';
 // ENC-ST-005 (01 §5.3; AR-21 to AR-24, AR-23c): the ops queue against a scripted sender, a store and a fake storage.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { OpQueue, QUEUE_KEY } = await import('$lib/party/ops');
+const { OpQueue, QUEUE_KEY, DONE_KEY, forgetQueue } = await import('$lib/party/ops');
+
+test('#4601: Leave, a new join or a removal takes the last singer’s waiting ops off the phone', () => {
+	const kept = new Map([
+		[QUEUE_KEY, '[{"opId":"op-1"}]'],
+		[DONE_KEY, '["op-0"]'],
+		['enc-device', '{}']
+	]);
+	forgetQueue({ removeItem: (k) => void kept.delete(k) });
+	expect([...kept.keys()]).toEqual(['enc-device']);
+});
 
 function harness(connection: 'online' | 'reconnecting' = 'online') {
 	const store = new PartyStore();
 	store.connection = connection;
 	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
+	store.me = { singerId: 's-me' } as never;
 	store.turns.set('t-mine', { id: 't-mine', mine: true } as never);
 	store.turns.set('t-theirs', { id: 't-theirs', mine: false } as never);
 	const sent: { t: string; opId: string; op: unknown; nightId?: string }[] = [];
@@ -399,6 +410,7 @@ test('AR-23c: a playlist edit offline is kept with its opId and replayed with Id
 			kind: 'http',
 			opId: 'op-1',
 			nightId: 'n1',
+			singerId: 's-me',
 			method: 'PUT',
 			path: '/api/me/playlists/p1/items',
 			body: { op: 'add', songId: 'm1' }

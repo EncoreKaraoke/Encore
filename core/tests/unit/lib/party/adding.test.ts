@@ -12,6 +12,7 @@ function harness(connection: 'online' | 'reconnecting') {
 	const store = new PartyStore();
 	store.connection = connection;
 	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
+	store.me = { singerId: 's-me' } as never;
 	const kept = new Map<string, string>();
 	const storage = {
 		getItem: (k: string) => kept.get(k) ?? null,

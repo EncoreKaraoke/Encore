@@ -8,6 +8,33 @@
 // The rules are small enough to read in one pass, and each one is here because leaving it out cost
 // something measurable. See the comments on each.
 
+/** Every cache the worker writes is named this, then its build's version. */
+export const CACHE_PREFIX = 'encore-cache-';
+
+/** A page or its `__data.json`, which the server built for one singer: not a build asset, a static file or a lyrics
+ *  document, all of which have an extension. */
+export function isSessionPage(pathname: string): boolean {
+	if (pathname.endsWith('/__data.json')) return true;
+	if (pathname.startsWith('/_app/')) return false;
+	return !(pathname.split('/').at(-1) ?? '').includes('.');
+}
+
+type Caches = Pick<CacheStorage, 'keys' | 'open'>;
+
+/** This phone's person changed: the pages the worker kept for the last one go, so offline it never serves them to
+ *  the next (#4596). The new singer's own pages are cached again as they browse. */
+export async function forgetSessionPages(store: Caches | undefined = globalThis.caches): Promise<void> {
+	try {
+		for (const name of await (store?.keys() ?? [])) {
+			if (!name.startsWith(CACHE_PREFIX)) continue;
+			const cache = await store!.open(name);
+			for (const req of await cache.keys()) if (isSessionPage(new URL(req.url).pathname)) await cache.delete(req);
+		}
+	} catch {
+		// no Cache Storage here (an insecure origin, private mode): nothing was kept
+	}
+}
+
 /** The parts of a `Request` these decisions actually read. A plain shape, so a test needs no `Request`. */
 export interface RequestFacts {
 	method: string;

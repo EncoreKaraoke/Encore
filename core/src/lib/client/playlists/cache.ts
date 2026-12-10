@@ -2,6 +2,8 @@
 // rebuilds them. The copy names whose lists they are, so on a shared or handed-over phone the next person never sees
 // the last one's, and a copy that isn't theirs is removed. Pure, so it is unit-tested apart from the store.
 import type { MeView, PlaylistSummary } from '$lib/contract';
+import { forgetQueue } from '$lib/party/ops';
+import { forgetSessionPages } from '$lib/sw-policy';
 
 /** Versioned, so a later shape never reads an old one. */
 export const CACHE_KEY = 'enc.playlists.v1';
@@ -93,6 +95,11 @@ export function forgetPlaylists(storage: Storage | undefined, owner: string | nu
 }
 
 /** This phone's person changed without a snapshot (Leave the room, a new join, #2645 review): the last guest's copies
- *  and the remembered owner go, so nothing reads them before the new guest's first snapshot writes them in. */
-export const forgetThisPhone = (): void =>
-	forgetPlaylists(typeof localStorage === 'undefined' ? undefined : localStorage, null);
+ *  and the remembered owner go, so nothing reads them before the new guest's first snapshot writes them in. So do
+ *  their waiting ops (#4601) and the pages the service worker kept for them (#4596). */
+export function forgetThisPhone(): void {
+	const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
+	forgetPlaylists(storage, null);
+	forgetQueue(storage);
+	void forgetSessionPages();
+}

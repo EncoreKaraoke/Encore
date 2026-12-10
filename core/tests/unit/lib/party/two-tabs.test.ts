@@ -44,6 +44,7 @@ function offlineTab(o: ReturnType<typeof origin>, name: string) {
 	const store = new PartyStore();
 	store.connection = 'reconnecting';
 	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
+	store.me = { singerId: 's-me' } as never;
 	const { storage, listen } = o.tab();
 	const sink = { undo: () => {}, fail: () => {}, saved: () => {} };
 	let n = 0;
