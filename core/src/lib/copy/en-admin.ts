@@ -779,8 +779,8 @@ export const t = keepDots({
 			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
-			// "else" while the built-in row above it is banned (DL-BLD-83, #4896).
-			empty: (builtinBanned: boolean) => (builtinBanned ? 'Nothing else banned. Brave.' : 'Nothing banned. Brave.'),
+			// "else": the card sits under the built-in row (DL-BLD-83, #4896).
+			empty: 'Nothing else banned. Brave.',
 			add: 'Add a song',
 			ban: 'Ban',
 			banLabel: (title: string, artist: string) => `Ban ${byArtist(title, artist)}`,
