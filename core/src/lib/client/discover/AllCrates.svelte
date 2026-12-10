@@ -1,10 +1,10 @@
 <!-- G-09 All crates: every crate guests can see as Browse tiles (C4), the featured one first, then the phase's, then
   the room's order. The list streams in under S-04's Loading. No room control here: featuring is H-10's. There is no
-  crate-list delta (D-09), so a feature or a phase change reorders the tiles from the room, and the list is fetched
-  again on coming back to the page once it is a minute old. A tile pushes G-08.
+  crate-list delta (D-09), so a feature or a phase change reorders the tiles from the room, and the list is read
+  again on each return to the tab (the shell's recheck), with the tiles kept until it lands. A tile pushes G-08.
   Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { focusOnArrival } from '$lib/client/shell/focus';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
@@ -12,7 +12,6 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary } from '$lib/contract';
-	import { api } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
@@ -21,34 +20,21 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
-	import { CRATES_STALE_MS, crateCaption, crateOrder, withFeatured } from './all-crates';
+	import { crateCaption, crateOrder, withFeatured } from './all-crates';
 
 	let { crates }: { crates: Promise<CrateSummary[] | null> } = $props();
 
-	// The streamed list: undefined while on the way, null when it failed.
+	// The streamed list: undefined while on the way, null when it failed. A reread (the shell's recheck on each return to
+	// the tab, #996, which is the list's refresh, D-09) keeps the tiles showing, with their focus and scroll, until a
+	// list comes; a failed one leaves them (§5, #5000). Only a page with no tiles shows Loading or the error.
 	let list = $state<CrateSummary[] | null | undefined>(undefined);
-	let fetchedAt = 0;
 	$effect(() => {
 		const p = crates;
-		list = undefined;
+		if (!untrack(() => list)) list = undefined;
 		void p.then((l) => {
-			if (p !== crates) return;
+			if (p !== crates || (!l && list)) return;
 			list = l;
-			fetchedAt = Date.now();
 		});
-	});
-
-	// D-09: no delta for the list, so coming back to a page left open a while asks again.
-	$effect(() => {
-		const again = async () => {
-			if (document.visibilityState !== 'visible' || !list || Date.now() - fetchedAt < CRATES_STALE_MS) return;
-			fetchedAt = Date.now();
-			// On a failure the tiles on screen stay; the next return asks again.
-			const body = await api.get<CrateSummary[]>('/api/room/crates');
-			if (body.ok) list = body.data;
-		};
-		document.addEventListener('visibilitychange', again);
-		return () => document.removeEventListener('visibilitychange', again);
 	});
 
 	const shown = $derived(

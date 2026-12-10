@@ -23,6 +23,3 @@ export function crateCaption(c: CrateSummary): string {
 	const ready = t.discover.crateReady(c.readyNow);
 	return c.featured ? `${ready}${SEP}${t.crates.featuredSuffix}` : ready;
 }
-
-/** No crate-list delta (D-09): the list is fetched again on coming back to the page once it is older than this. */
-export const CRATES_STALE_MS = 60_000;

@@ -90,6 +90,36 @@ test.describe('previewed', () => {
 		}
 	});
 
+	test('#5000: coming back to the tab rereads the list with the tiles kept: focus stays on its tile, no skeleton', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world);
+		try {
+			await page.goto('/crates');
+			await expect(tiles(page)).toHaveCount(2);
+			const second = tiles(page).nth(1).getByRole('link');
+			await second.focus();
+			// Every grid the page draws from now on, and whether one ever went away (the old effect's `list = undefined`).
+			await page.evaluate(() => {
+				const w = window as unknown as { gridGone: boolean };
+				w.gridGone = false;
+				new MutationObserver(() => {
+					if (!document.querySelector('[data-region="crates-grid"]')) w.gridGone = true;
+				}).observe(document.body, { childList: true, subtree: true });
+			});
+			// The shell's return to the front (#996): its recheck reruns this page's load.
+			const reread = page.waitForResponse((r) => r.url().includes('/crates/__data.json'));
+			await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+			await reread;
+			await expect(tiles(page)).toHaveCount(2);
+			await expect(second).toBeFocused();
+			expect(await page.evaluate(() => (window as unknown as { gridGone: boolean }).gridGone)).toBe(false);
+		} finally {
+			await worker.stop();
+		}
+	});
+
 	test('G-09-AT-01, AT-02: at 320 with 130 % text the first tile is in view; every tile is 48 px or more at each size', async ({
 		world
 	}, testInfo) => {
