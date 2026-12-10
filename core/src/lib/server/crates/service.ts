@@ -182,16 +182,18 @@ const playable = (app: EncoreApp, id: string) => app.mediaById.has(id) && !app.p
 
 export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp, viewer: string | undefined): ItemsResult {
 	const now = app.now();
+	// Another singer's Surprise is a song this phone has not got, as song detail says (#4569).
+	const sees = shownTo(app, viewer);
 	let inverse: Inverse;
 	if (op.op === 'add') {
-		if (!playable(app, op.songId)) return { ok: false, status: 404, code: 'not_found' };
+		if (!sees(op.songId)) return { ok: false, status: 404, code: 'not_found' };
 		const item = app.crates.addItem(row.id, op.songId, now);
 		if (!item) return { ok: false, status: 409, code: 'duplicate' };
 		inverse = { op: 'remove', itemIds: [item.id] };
 	} else if (op.op === 'add-many') {
 		// In the given order at the end; a song already in the crate or not in the library is skipped, not an error:
 		// the response's `items` is the truth.
-		const added = op.songIds.flatMap((id) => (playable(app, id) ? [app.crates.addItem(row.id, id, now)] : []));
+		const added = op.songIds.flatMap((id) => (sees(id) ? [app.crates.addItem(row.id, id, now)] : []));
 		inverse = { op: 'remove', itemIds: added.flatMap((it) => (it ? [it.id] : [])) };
 	} else if (op.op === 'remove') {
 		const gone = app.crates.removeItem(row.id, op.itemId, now);
@@ -201,7 +203,6 @@ export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp, vi
 		// `toIndex` is a place in the crate as this phone sees it (`build`): the item goes where the shown one at that
 		// place is in the stored list (#3892).
 		const stored = app.crates.itemsOf([row.id]);
-		const sees = shownTo(app, viewer);
 		const shown = stored.filter((it) => sees(it.mediaId));
 		const at = Number.isInteger(op.toIndex) ? shown[op.toIndex] : undefined;
 		if (!at) return { ok: false, status: 400, code: 'bad_request' };

@@ -31,7 +31,7 @@ export function library(app: EncoreApp): Map<string, Media> {
 
 /** The library as `viewer`'s playlists show it: another singer's Surprise song reads as gone, so its row names no id
  *  that would open S-03 (#4084, #4544). */
-function libraryFor(app: EncoreApp, viewer: string): Map<string, Media> {
+export function libraryFor(app: EncoreApp, viewer: string): Map<string, Media> {
 	const lib = library(app);
 	const secret = secretMediaFor(app.state.entries, viewer);
 	for (const [key, m] of lib) if (secret.has(m.id)) lib.delete(key);

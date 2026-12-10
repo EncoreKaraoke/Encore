@@ -22,6 +22,7 @@ import { FAILED_TONIGHT_MS } from '../jobs/repository';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
+import { secretMediaFor } from '../realtime/surprise';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
 import { TV_EXTRA_DEFS, tvExtrasOf, withScreens } from '../tv-extras';
@@ -73,14 +74,25 @@ function briefOf(app: EncoreApp, job: Job): JobBrief {
 	};
 }
 
+/** A waiting surprise's songs, which no admin list names (#4568). */
+const waitingSurprises = (app: EncoreApp) => secretMediaFor(app.state?.entries ?? [], undefined);
+
 /** What is running and what waits, and why it waits. shortcut: `model-missing` comes with D-15's catalogue checks. */
 export function adminQueue(app: EncoreApp): AdminSnapshot['queue'] {
-	const running = app.jobs.listByStatus('assigned', 'running').map((j) => briefOf(app, j));
+	const hidden = waitingSurprises(app);
+	const shown = (j: Job) => !hidden.has(j.mediaId);
+	const running = app.jobs
+		.listByStatus('assigned', 'running')
+		.filter(shown)
+		.map((j) => briefOf(app, j));
 	const online = app.workerHub.workers().length > 0;
-	const waiting = app.jobs.listByStatus('queued').map((j): WaitingJob => ({
-		...briefOf(app, j),
-		why: !online ? 'no-worker' : app.workerHub.held(j) ? 'held' : 'busy'
-	}));
+	const waiting = app.jobs
+		.listByStatus('queued')
+		.filter(shown)
+		.map((j): WaitingJob => ({
+			...briefOf(app, j),
+			why: !online ? 'no-worker' : app.workerHub.held(j) ? 'held' : 'busy'
+		}));
 	return { running, waiting };
 }
 
@@ -100,9 +112,10 @@ export interface FailedSong {
  *  rule as the phones' Can't make tonight (`songFailed`), with its step, worker, cause and who it was made for. */
 export function failedSongs(app: EncoreApp, workerName: (id: string) => string | undefined): FailedSong[] {
 	const now = app.now();
+	const hidden = waitingSurprises(app);
 	return app.jobs.mediaFailedSince(now - FAILED_TONIGHT_MS).flatMap((id) => {
 		const job = app.jobs.lastChainJob(id);
-		if (!job || !app.jobs.songFailed(id, now)) return [];
+		if (!job || hidden.has(id) || !app.jobs.songFailed(id, now)) return [];
 		const cause = classifyError(job.error);
 		const singer = job.singerId ? app.singers.byId(job.singerId)?.displayName : undefined;
 		return [

@@ -248,9 +248,15 @@ function csvCell(v: unknown): string {
 	return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** The attempts as CSV, one row each, times in epoch ms. */
-export function attemptsCsv(attempts: JobAttempt[]): string {
-	const rows = attempts.map((a) => CSV_COLUMNS.map((c) => csvCell(a[c])).join(','));
+/** What a waiting surprise's row leaves blank: anything that could lead back to its song (#4568). */
+const SECRET_COLUMNS: ReadonlySet<string> = new Set(['mediaId', 'processingId', 'error']);
+
+/** The attempts as CSV, one row each, times in epoch ms. A `hidden` song's row stays, so the count is still the
+ *  metrics' `n`, without its song. */
+export function attemptsCsv(attempts: JobAttempt[], hidden: ReadonlySet<string> = new Set()): string {
+	const cell = (a: JobAttempt, c: (typeof CSV_COLUMNS)[number]) =>
+		hidden.has(a.mediaId) && SECRET_COLUMNS.has(c) ? '' : csvCell(a[c]);
+	const rows = attempts.map((a) => CSV_COLUMNS.map((c) => cell(a, c)).join(','));
 	return [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';
 }
 

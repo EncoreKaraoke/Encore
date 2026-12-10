@@ -156,6 +156,29 @@ test('AC3: a duplicate add returns 409 duplicate', async () => {
 	expect([dup.status, (await json(dup)).code]).toEqual([409, 'duplicate']);
 });
 
+test("#4569: adding another singer's waiting Surprise is 404 not_found, even when it is already in the list", async () => {
+	const app = installApp();
+	const ana = guest(app, 'Ana');
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, ana.sessionToken);
+	await put(ana.sessionToken, id, { op: 'add', songId: 'ready1' });
+	const turns = ['ready1', 'ready2'].map((mediaId) => ({
+		id: `e-${mediaId}`,
+		singerId: theo.id,
+		mediaId,
+		status: 'queued',
+		surprise: true,
+		addedAt: T0
+	}));
+	app.state.hydrate(turns as never, null);
+	for (const songId of ['ready1', 'ready2']) {
+		const r = await put(ana.sessionToken, id, { op: 'add', songId });
+		expect([r.status, (await json(r)).code]).toEqual([404, 'not_found']);
+	}
+	const his = await playlist(app, theo.sessionToken);
+	expect((await put(theo.sessionToken, his, { op: 'add', songId: 'ready2' })).status).toBe(200);
+});
+
 test('D-08: the same Idempotency-Key gets the first reply back and applies once; an Undo past 10 min is 410', async () => {
 	const app = installApp();
 	const theo = guest(app, 'Theo');
@@ -202,6 +225,22 @@ async function fixture(app: App) {
 }
 const preview = (token: string, id: string) =>
 	previewRoute(event(`/api/me/playlists/${id}/add-all/preview`, 'POST', token, { id }));
+
+test("#4569: Add all counts another singer's waiting Surprise as gone, and never adds it", async () => {
+	const app = installApp();
+	const ana = guest(app, 'Ana');
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, ana.sessionToken);
+	for (const songId of ['ready1', 'ready2']) await put(ana.sessionToken, id, { op: 'add', songId });
+	const turn = { id: 'e-t', singerId: theo.id, mediaId: 'ready1', status: 'queued', surprise: true, addedAt: T0 };
+	app.state.hydrate([turn] as never, null);
+	const r = await json(await preview(ana.sessionToken, id));
+	expect(r.data).toMatchObject({ ready: 1, cantMake: 1 });
+	const row = app.playlists.get({ singerId: ana.id, personId: null }, id)!;
+	const asked: string[] = [];
+	addAll(app as unknown as EncoreApp, row, ana.id, (m) => (asked.push(m), `turn-${m}`));
+	expect(asked).toEqual(['ready2']);
+});
 
 test('AC1: the preview counts match the fixture: ready, unmade, cant (and gone), already', async () => {
 	const app = installApp();
