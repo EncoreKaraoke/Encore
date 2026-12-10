@@ -79,6 +79,8 @@ export const QUEUE_KEY = 'enc-ops';
 /** The opIds last taken off the queue, so another tab doesn't put them back (#4188). */
 export const DONE_KEY = 'enc-ops-done';
 const DONE_KEPT = 100;
+const RETRY_MS = 200;
+const RETRY_MAX_MS = 3_200;
 
 /** This phone's person changed (Leave, a new join, a removal): the last one's waiting ops go with them (#4601). */
 export function forgetQueue(storage: Pick<Storage, 'removeItem'> | undefined): void {
@@ -122,6 +124,10 @@ export class OpQueue {
 	/** A replay was asked for while a pass ran. */
 	#again = false;
 	#settleMs: number;
+	#setTimeout: (fn: () => void, ms: number) => unknown;
+	/** #4732: the wait before a pass resends what the flood guard turned away; doubles until an ack. */
+	#retryMs = 0;
+	#retrying = false;
 
 	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack. */
 	constructor(o: {
@@ -131,6 +137,7 @@ export class OpQueue {
 		storage?: Store | null;
 		newId?: () => OpId;
 		settleMs?: number;
+		setTimeoutFn?: (fn: () => void, ms: number) => unknown;
 	}) {
 		this.#client = o.client;
 		this.#store = o.store;
@@ -138,6 +145,7 @@ export class OpQueue {
 		this.#storage = o.storage ?? null;
 		this.#newId = o.newId ?? uuid;
 		this.#settleMs = o.settleMs ?? 0;
+		this.#setTimeout = o.setTimeoutFn ?? ((fn, ms) => setTimeout(fn, ms));
 	}
 
 	get online(): boolean {
@@ -245,6 +253,7 @@ export class OpQueue {
 			if (!p) return false;
 			this.#pending.delete(f.opId);
 			this.#unqueue(f.opId);
+			this.#retryMs = 0;
 			p.settle?.({ ok: true });
 			p.onSettled?.(true);
 			const show = () => {
@@ -369,8 +378,9 @@ export class OpQueue {
 		p.onSettled?.(false);
 		if (p.settle) return p.settle({ ok: false, code: code === 'network' ? 'internal' : code });
 		if (p.replayed) {
-			// #4664: a flood guard's refusal isn't the op's: it stays queued, unannounced, and the next pass sends it again.
-			if (code === 'rate_limited') return;
+			// #4664: a flood guard's refusal isn't the op's: it stays queued, unannounced, and a pass sends it again once
+			// the bucket has refilled (#4732), not only on the next snapshot.
+			if (code === 'rate_limited') return this.#retrySoon();
 			this.#unqueue(opId);
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
@@ -380,6 +390,17 @@ export class OpQueue {
 		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
 		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;
 		this.#sink.fail(own ?? this.#copy(code));
+	}
+
+	/** One pass after the wait, 200 ms then doubling to 3.2 s: core's bucket gives a token per 100 ms (SERVER.md). */
+	#retrySoon(): void {
+		if (this.#retrying) return;
+		this.#retrying = true;
+		this.#retryMs = Math.min(Math.max(RETRY_MS, this.#retryMs * 2), RETRY_MAX_MS);
+		this.#setTimeout(() => {
+			this.#retrying = false;
+			if (this.online) void this.replay();
+		}, this.#retryMs);
 	}
 
 	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */

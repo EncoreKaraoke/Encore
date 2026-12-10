@@ -118,7 +118,14 @@ test('#4664: a replayed Add refused rate_limited stays queued with no toast, and
 		onDrop: () => queue?.dropped()
 	});
 	const failed: string[] = [];
-	queue = new OpQueue({ client, store, storage, sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} } });
+	const timers: { fn: () => void; ms: number }[] = [];
+	queue = new OpQueue({
+		client,
+		store,
+		storage,
+		sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} },
+		setTimeoutFn: (fn, ms) => timers.push({ fn, ms })
+	});
 	client.open();
 	socks[0]!.open();
 	socks[0]!.frame({ t: 'snapshot', epoch: 'e1', rev: 5, room: snapOf('n1') } as ServerFrame);
@@ -137,11 +144,30 @@ test('#4664: a replayed Add refused rate_limited stays queued with no toast, and
 	socks[1]!.frame({ t: 'reject', opId: cmds()[0]!.opId, code: 'rate_limited' } as ServerFrame);
 	expect(failed).toEqual([]);
 	expect([...kept.values()].some((v) => v.includes('t-flood'))).toBe(true);
-	// The next pass sends it again, with the same opId.
-	socks[1]!.frame({ t: 'snapshot', epoch: 'e1', rev: 6, room: snapOf('n1') } as ServerFrame);
+	// #4732: on the same socket, no snapshot needed: a pass after the bucket refills sends it again, same opId.
+	expect(timers.map((t) => t.ms)).toEqual([200]);
+	timers.shift()!.fn();
 	await tick();
 	expect(cmds()).toHaveLength(2);
 	expect(cmds()[1]!.opId).toBe(cmds()[0]!.opId);
+	// Turned away again: the wait doubles, and one wait at a time.
+	socks[1]!.frame({ t: 'reject', opId: cmds()[0]!.opId, code: 'rate_limited' } as ServerFrame);
+	expect(timers.map((t) => t.ms)).toEqual([400]);
+	timers.shift()!.fn();
+	await tick();
+	expect(cmds()).toHaveLength(3);
+	// It lands: off the queue, and the next flood starts from 200 again.
+	socks[1]!.frame({ t: 'ack', opId: cmds()[0]!.opId, rev: 6 } as ServerFrame);
+	expect([...kept.values()].some((v) => v.includes('t-flood'))).toBe(false);
+	expect(failed).toEqual([]);
+	socks[1]!.drop();
+	expect(queue.run({ op: 'line.add', turnId: 't-flood-2', songId: 'm1' })).not.toBeNull();
+	client.reconnectNow();
+	socks[2]!.open();
+	await tick();
+	const again = socks[2]!.sent.find((f) => f.t === 'cmd') as unknown as { opId: string };
+	socks[2]!.frame({ t: 'reject', opId: again.opId, code: 'rate_limited' } as ServerFrame);
+	expect(timers.map((t) => t.ms)).toEqual([200]);
 });
 
 test('an Add the last singer left queued on this phone never goes out as the next one’s (#4601)', async () => {
