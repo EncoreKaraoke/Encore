@@ -83,6 +83,22 @@ test('this machine passes only in a fixture build with fixtures on, and only by 
 	expect((await search(get('caroline', local))).status).toBe(200);
 });
 
+test('#4534 the bucket spares this machine only in a fixture build: a release build with the env still gets 429', async () => {
+	const local = { host: '127.0.0.1:3000', from: '127.0.0.1', session: 'maya' };
+	const twentyOne = async () => {
+		const statuses: number[] = [];
+		for (let i = 0; i < 21; i++) statuses.push((await search(get(`song ${i}`, local))).status);
+		return statuses;
+	};
+	process.env.ENCORE_FIXTURES = '1';
+	installApp();
+	delete (globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__;
+	expect(await twentyOne()).toEqual([...Array<number>(20).fill(200), 429]);
+	installApp();
+	(globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__ = true;
+	expect(await twentyOne()).toEqual(Array<number>(21).fill(200));
+});
+
 test('a joined singer searches; a query over 100 characters is 400', async () => {
 	const { asked } = installApp();
 	expect((await search(get('caroline', { session: 'maya' }))).status).toBe(200);
