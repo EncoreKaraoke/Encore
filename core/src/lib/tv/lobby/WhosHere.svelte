@@ -1,5 +1,6 @@
 <!-- T-02 Who's here (04 section 3): 1-4 people every chip, 5-8 as many chips as fit before "+ n more" (`fitRow`, once
-  per change on frame.ts), 9 and up the 8 newest bubbles and "n here"; newest first, the host chip last and never
+  per change on frame.ts), 9 and up the 8 newest bubbles, fewer when the host chip leaves less room (`fitBubbles`), and
+  "n here"; newest first, the host chip last and never
   shrunk. The newest arrival is lit for the join flourish's 2 s; with the `glow-flicker` extra on, its chip also
   flickers once, in the flourish slot (`tv/glow-flicker.ts`, TVS-28c). A live
   room notice takes over the row and its label (TVS-17); the host chip stays. -->
@@ -13,7 +14,7 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { personOf } from '../person';
-	import { fitRow, hereTier, watchFit } from '../fit';
+	import { fitBubbles, fitRow, hereTier, watchFit } from '../fit';
 	import { tvClock, TV_HOLD_MS } from '../rotation-clock';
 	import { glowFlicker, warmFlicker } from '../glow-flicker';
 
@@ -61,15 +62,21 @@
 
 	let row = $state<HTMLElement>();
 	let more = $state<HTMLElement>();
+	let count = $state<HTMLElement>();
 	let fit: ReturnType<typeof watchFit> | null = null;
 	$effect(() => {
-		if (!row || !more || tier !== 'fit') return;
+		if (!row || tier === 'full') return;
 		const r = row;
 		const m = more;
+		const c = count;
 		// The host chip is beside the row, not in it, so the row's own width is what the chips may use.
-		fit = watchFit(r, () =>
-			fitRow(r, { items: [...r.querySelectorAll<HTMLElement>('[data-here-chip]')], more: m, total: here.count })
-		);
+		if (tier === 'fit' && m)
+			fit = watchFit(r, () =>
+				fitRow(r, { items: [...r.querySelectorAll<HTMLElement>('[data-here-chip]')], more: m, total: here.count })
+			);
+		// #4689: a host chip that lists its locks leaves the bubbles less than their 8, so the last ones go and "n here"
+		// stays whole beside them.
+		else if (tier === 'bubbles' && c) fit = watchFit(r, () => fitBubbles(r, c));
 		return () => {
 			fit?.stop();
 			fit = null;
@@ -90,7 +97,7 @@
 			<div class="row" bind:this={row}>
 				{#if tier === 'bubbles'}
 					<TvBubbles people={shown} count={here.count} newcomer={shown.find((p) => p.id === arriving)} />
-					<span class="count">{t.tv.whosHere.count(here.count)}</span>
+					<span class="count" bind:this={count}>{t.tv.whosHere.count(here.count)}</span>
 				{:else}
 					{#each shown as p (p.id)}
 						<span class="slot" data-here-chip {@attach glowFlicker(flicker && p.id === arriving, { slot: true })}

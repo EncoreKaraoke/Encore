@@ -19,7 +19,7 @@
 <span class="bubbles" role="img" aria-label={t.tv.here.label(count)}>
 	{#each shown as p (p.id)}
 		<!-- Each colour carries its name, as the phone's bubble does (DS-06); the image reads the count. -->
-		<span class="b" data-new={newcomer?.id === p.id ? '' : undefined} style:--c={slotColour(p.slot)}
+		<span class="b" data-bubble data-new={newcomer?.id === p.id ? '' : undefined} style:--c={slotColour(p.slot)}
 			><span aria-hidden="true">{personInitial(p)}</span><span class="vh">{p.firstName}</span></span
 		>
 	{/each}
@@ -44,6 +44,10 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-weight: var(--enc-font-weight-black);
+	}
+	/* Who's here's fit hides the last ones (`fitBubbles`), which this box's own display would otherwise override. */
+	.b:global([hidden]) {
+		display: none;
 	}
 	/* 12 % of 40 px. */
 	.b + .b {
