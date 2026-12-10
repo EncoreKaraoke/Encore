@@ -199,7 +199,9 @@ The same frame carries the admin's per-kind lists (D-15 B4, `adapters/catalogue.
 or without the zoo: `stems` (the built-in models of each engine this box proved, then the zoo's), `aligners`
 (the calibrated English bundles, or only `ENCORE_ALIGN_MODEL` when set) and `asr` (every whisper checkpoint
 it accepts), each with whether its weights are on the box. A built-in stems engine fetches its own weights on
-first use and is not probed, so it reads as downloaded.
+first use and is not probed, so it reads as downloaded. The worker reads the lists again after the warm-up,
+after each job and after a `worker:config` model load, and sends the frame again when they changed, so a
+model downloaded after the hello is offered without a reconnect (#5198).
 
 **The suite's own probe of that listing is cached for the same reason the catalogue is.**
 `tests/zoo_fixture.upstream_listing_is_readable` constructs a `Separator` to tell "upstream's listing cannot

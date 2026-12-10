@@ -261,7 +261,9 @@ export function ensureLayout(): void {
 		join(derivedDir(), 'pitch'),
 		join(derivedDir(), 'lyrics'),
 		join(derivedDir(), 'thumbs'),
-		workDir()
+		workDir(),
+		// A-10's sample (`worker-test.ts`): the worker's fetch moves it out to audio/, which needs write here (#5199).
+		join(mediaRoot(), 'test')
 	];
 	for (const dir of shared) {
 		mkdirSync(dir, { recursive: true });

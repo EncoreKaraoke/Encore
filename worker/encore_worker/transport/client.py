@@ -132,6 +132,8 @@ class Client:
     #: The compute slots core set live (`worker:config`), None for the boot pick (`Config.concurrency`).
     live_concurrency: int | None = None
     _socket: Socket | None = field(default=None, init=False)
+    #: The catalogue this session last sent, so `refresh_catalogue` sends only a change (#5198).
+    _catalogue_sent: f.Catalogue | None = field(default=None, init=False)
     #: `worker:config` answers in flight, held so they are not collected before they send.
     _configuring: set[asyncio.Task[None]] = field(default_factory=set, init=False)
     _running: dict[str, asyncio.Task[None]] = field(default_factory=dict, init=False)
@@ -207,6 +209,7 @@ class Client:
         """One connection: handshake, then read frames until the socket ends."""
         socket = await self.connect(self.config.core_url)
         self._socket = socket
+        self._catalogue_sent = None  # a new core session has none yet
         # Bound BEFORE the try, because `finally` cancels it: an exception from the hello send would
         # otherwise leave the name unset and turn a connection error into a NameError that hides it.
         catalogue_task: asyncio.Task[None] | None = None
@@ -268,21 +271,30 @@ class Client:
         if not (extra or offers or stems or aligners or asr):
             return
         # The FULL set, base tokens included, never a delta — see `frames.Catalogue`.
-        await self._send(
-            f.Catalogue(
-                worker_id=self.config.worker_id,
-                capabilities=tuple(sorted(self.capabilities | extra)),
-                separators=offers,
-                stems=stems,
-                aligners=aligners,
-                asr=asr,
-            )
+        frame = f.Catalogue(
+            worker_id=self.config.worker_id,
+            capabilities=tuple(sorted(self.capabilities | extra)),
+            separators=offers,
+            stems=stems,
+            aligners=aligners,
+            asr=asr,
         )
+        if frame == self._catalogue_sent:
+            return
+        if not await self._send(frame):
+            return
+        self._catalogue_sent = frame
         print(
             f"[worker] offered {len(stems)} stems, {len(aligners)} aligner and {len(asr)} speech-to-text "
             f"models ({len(offers)} from the zoo)",
             flush=True,
         )
+
+    async def refresh_catalogue(self) -> None:
+        """Send the catalogue again if it changed: a model downloaded after the hello (the warm-up, a job, a
+        `worker:config` load) is otherwise "Not on this worker" until the next reconnect (#5198)."""
+        if self._socket is not None:
+            await self._announce_catalogue()
 
     def _notes(self) -> tuple[f.Note, ...]:
         return self.warnings + ((self._lyrics_note,) if self._lyrics_note else ())
@@ -450,6 +462,8 @@ class Client:
                 )
             )
             await self.heartbeat()  # the slots core may offer changed
+            if cfg.aligner is not None or cfg.asr_model is not None:
+                await self.refresh_catalogue()  # the load may have downloaded it
         except asyncio.CancelledError:
             # The session ended first (`_session`): no restart is coming, so jobs may start again.
             if held:
@@ -559,6 +573,9 @@ class Client:
             await self._send_terminal(f.Failed(self.config.worker_id, assign.job_id, str(exc), retryable))
         finally:
             self._settle(assign.job_id, resumable)
+        # A job loads the models it needs, downloading any not cached yet.
+        with contextlib.suppress(Exception):
+            await self.refresh_catalogue()
 
     def _settle(self, job_id: str, resumable: bool) -> None:
         """A job's run is over: its slot is freed and the post-job hook runs, once."""
