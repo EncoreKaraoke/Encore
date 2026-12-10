@@ -101,7 +101,7 @@ export const t = {
 		},
 		react: { clap: 'Clap', love: 'Love', fire: 'On fire', star: 'Star', again: 'Again!' },
 		tag: { ready: 'Ready' },
-		copy: { board: (name: string) => `${name} - Up next board`, words: 'Words only' },
+		copy: { words: 'Words only' },
 		// The lazy screens' own words (T-05, T-08 to T-16) are en-tv-screens.ts's; T-03's stay here, T-02 shares them.
 		// R8 allowlist: the one TV string that names the app (T-09).
 		phase: { peak: { word: 'Encore!' } },

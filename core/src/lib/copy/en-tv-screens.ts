@@ -81,9 +81,10 @@ export const t = {
 			footer: 'Grab one on your phone'
 		},
 
-		// -- T-13 Up next board (section 9); an unnamed screen's chip is `board` alone --
+		// -- T-13 Up next board (section 9); the chip is the screen's name, or `board` for an unnamed one: the card under
+		// it already says "Up next" (#4690) --
 		t13: {
-			board: 'Up next board',
+			board: 'Board',
 			nowSinging: 'Now singing',
 			upNext: 'Up next',
 			nobodyYet: 'Nobody yet.',

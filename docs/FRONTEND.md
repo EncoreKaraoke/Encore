@@ -3731,7 +3731,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 `screens/T13Board.svelte` mounts for any screen whose `screen.role` is `board`, whatever the room's scene
 (`screenOf`). `screens/board.ts` holds the rules, unit-tested.
 
-- **Layout:** the copy chip ("Kitchen - Up next board", or "Up next board" for an unnamed screen), then two 421 px
+- **Layout:** the copy chip ("Kitchen", or "Board" for an unnamed screen: the Up next card says what it is), then two 421 px
   columns: the now card over the join row (the `tv-mid` QR, "Join at", the code), and the Up next card: T-02's
   `LineCard` at 5 rows (each turn's `song`, On hold, "Picking another song"), "Nobody yet." for an empty line,
   and T-02's box line under it.

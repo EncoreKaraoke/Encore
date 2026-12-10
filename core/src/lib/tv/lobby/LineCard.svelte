@@ -51,7 +51,8 @@
 					</span>
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
-				{#if turn.status === 'held'}<span class="held" data-held><Clock aria-hidden="true" />{t.tv.line.onHold}</span
+				{#if turn.status === 'held'}<span class="held" data-held
+						><Clock aria-hidden="true" /><span class="word">{t.tv.line.onHold}</span></span
 					>{/if}
 			</li>
 		{/each}
@@ -87,6 +88,7 @@
 	/* DL-BLD-74 (#3736): every row is one line, "{n} {name} · {song}", so every row is one height and nothing sits
 	   under the number. The song is cut first, with "…". */
 	.row {
+		container: row / inline-size;
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-md);
@@ -94,19 +96,18 @@
 		overflow: hidden;
 	}
 	/* The chip and the song share what the number and the On hold tag leave (#4533: a guessed tag width clipped it at
-	   1.3). */
+	   1.3). The md between them is the song's own (`.st`), so it goes with the song. */
 	.who {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-md);
 		flex: 1 1 0;
 		min-width: 0;
 	}
 	/* #3853: the chip never shrinks (`flex: none`, TvChip's own), as even a sub-pixel share of the squeeze cuts a short
-	   name ("J.."); the song gives way instead. Only a chip too long for the row is capped, its names cut inside it. */
+	   name ("J.."); the song gives way instead. Only a chip too long for the row is capped, its names cut inside it,
+	   and it may take the whole of `.who`: a gap kept for a song cut to nothing cut "Priya" to "Pri…" (#4690). */
 	.who > :global(.chip) {
-		/* Less the gap to the song, which stays when the song is cut to nothing. */
-		max-width: calc(100% - var(--enc-space-md));
+		max-width: 100%;
 	}
 	.n {
 		flex: none;
@@ -130,9 +131,11 @@
 		align-items: center;
 		gap: var(--enc-space-xs);
 		min-width: 0;
+		margin-inline-start: var(--enc-space-md);
 	}
-	/* #4218: a song left room for a letter or two ("· I...") says nothing, so it goes (#4113's rule on the phone). */
-	@container song (width < 3em) {
+	/* #4218: a song left room for a letter or two ("· I...") says nothing, so it goes (#4113's rule on the phone); the
+	   0.8rem is `.st`'s md margin. */
+	@container song (width < calc(3em + 0.8rem)) {
 		.st {
 			display: none;
 		}
@@ -171,6 +174,18 @@
 		flex: none;
 		width: 1em;
 		height: 1em;
+	}
+	/* #4690: a row in a frame box narrower than 21rem (the 1.3 text, 351 wide) keeps the clock alone, so the word
+	   doesn't cut the name beside it to a letter ("B… On hold"); the word stays for a screen reader. */
+	@container row (width < 21rem) {
+		.held .word {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 	.empty {
 		margin: 0;

@@ -90,6 +90,23 @@ const unevenDuets = (page: Page) =>
 		})
 	);
 
+/** #4690: a line row's chip cuts a name only when the chip already takes the whole of its `.who` (the row has no more
+ *  room); a name's text is read through a Range, as `scrollWidth` rounds a sub-pixel cut away. */
+const cutWithRoom = (page: Page) =>
+	page.locator('[data-t02] [data-line-row] .who').evaluateAll((whos) =>
+		whos.flatMap((who) => {
+			const chip = who.querySelector('.chip');
+			if (!chip) return [];
+			const room = who.getBoundingClientRect().width - chip.getBoundingClientRect().width;
+			return [...chip.querySelectorAll('.name')].flatMap((n) => {
+				const range = document.createRange();
+				range.selectNodeContents(n);
+				const cut = range.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.01;
+				return cut && room > 1 ? [`${n.textContent} is cut with ${room.toFixed(1)} px free`] : [];
+			});
+		})
+	);
+
 const CASES = [
 	'at=jo',
 	'at=theo&state=T-02/open',
@@ -389,6 +406,7 @@ for (const scale of TV_SCALES)
 				const where = `${state} after the one before`;
 				expect(await tvQuality(tv.page), where).toEqual([]);
 				expect(await clipped(tv.page), `${where}: a column cuts a box`).toEqual([]);
+				expect(await cutWithRoom(tv.page), `${where}: a line row cuts a name it has room for`).toEqual([]);
 				if (process.env.SHOT_DIR)
 					await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t02-${state.slice(5)}-live-${scale}.png` });
 			}
