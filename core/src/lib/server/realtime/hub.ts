@@ -106,6 +106,8 @@ export interface HubDeps {
 	/** May the sender use this room control (D-02 `canRoom()`, against the room's opt-in host and its locks)? Asked only
 	 *  for someone else's song or turn: your own are always yours. Absent reads as a room with no host. */
 	roomGate?: (control: RoomControl) => RoomGate;
+	/** Is the sender the room's host (D-02)? Absent reads as no. */
+	isHost?: () => boolean;
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;

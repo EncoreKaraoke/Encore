@@ -617,8 +617,11 @@ export function handlePlayerCommand(
 				state.setPlayback({ isPlaying: false });
 				break;
 			}
-			// Start (D-37): play on a song in its intro ends the intro and stamps when the song began.
-			if (inIntro(deps, state.playback.currentEntryId)) leaveIntro(deps);
+			// Start (D-37): play on a song in its intro ends the intro and stamps when the song began. Another guest's
+			// leaves it to the singer and the countdown; the host's and the admin channel's (no singer) start it now.
+			if (inIntro(deps, state.playback.currentEntryId)) {
+				if (!othersSong || !deps.actorSingerId || deps.isHost?.()) leaveIntro(deps);
+			}
 			// On a song already playing (a second phone's Play on a resume) there is nothing to start: writing `isPlaying`
 			// would move the playhead to the TV's last report, up to a report behind the audio, and the TV would seek back
 			// to it (#4419).

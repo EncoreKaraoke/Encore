@@ -41,7 +41,9 @@ const LOCKED = {
 } as RoomGate;
 
 /** Theo (Ana joined as his partner), then Jo, then Bo. `start` is who holds a phone that shows Start. */
-function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean; partyStarted?: boolean } = {}) {
+function room(
+	opts: { start?: string[]; autoStartSec?: number; locked?: boolean; partyStarted?: boolean; host?: string } = {}
+) {
 	const state = new AuthoritativeState();
 	const e = (id: string, singerId: string, i: number, over: Partial<QueueEntry> = {}): QueueEntry => ({
 		id,
@@ -73,6 +75,7 @@ function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean;
 		partyStarted: () => opts.partyStarted ?? true,
 		stageHeld: () => held.on,
 		roomGate: (control) => (opts.locked && control === 'playback' ? LOCKED : { ok: true }),
+		isHost: () => opts.host === actorSingerId,
 		getSettings: () =>
 			({ room: { autoStartSec: opts.autoStartSec ?? 5 } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
 	});
@@ -257,6 +260,16 @@ test("#4641: someone else's Pause or Restart in the intro keeps the singer's Sta
 		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
 		r.tick(1);
 		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_018_000 });
+
+		// Another guest's Resume in a running intro starts nothing either: the countdown runs on. The host's starts it now.
+		const run = room({ start: ['theo'], host: 'bo' });
+		handlePlayerCommand({ cmd: 'play' }, run.as('jo'));
+		run.tick(1_000);
+		expect(run.playback.run({ op: 'play.resume' }, run.as('jo'))).toEqual({ ok: true });
+		expect(run.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_005_000, startedAt: null });
+		run.tick(1_000);
+		expect(run.playback.run({ op: 'play.resume' }, run.as('bo'))).toEqual({ ok: true });
+		expect(run.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_002_000 });
 
 		// The singer's own Resume after a pause in the intro is their Start, a joined partner's too.
 		const own = room({ start: ['theo'] });
