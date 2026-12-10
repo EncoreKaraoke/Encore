@@ -108,16 +108,6 @@ def encode_guide_mix_argv(
     )
 
 
-def copy_argv(source: str, out_path: str, ffmpeg_bin: str = "ffmpeg") -> list[str]:
-    """Remux without re-encoding — for a scratch stem that is ALREADY in the published format.
-
-    `-c:a copy` so a separator that already wrote FLAC scratch stems does not pay a second lossless encode,
-    and more importantly does not resample: re-encoding FLAC to FLAC is lossless but pointless, and every
-    extra pass is another chance to change a sample rate.
-    """
-    return ffmpeg_argv(ffmpeg_bin, source, ["-c:a", "copy", "-f", "flac"], out_path)
-
-
 class FfmpegEncoder:
     """Runs the recipes above. The only part of this module that touches a process."""
 
@@ -126,13 +116,9 @@ class FfmpegEncoder:
         self._level = level
 
     def stem(self, source: str, out_path: str) -> str:
-        """Encode one stem, returning `out_path`. Re-encodes even from FLAC unless the ext already matches."""
-        already_flac = os.path.splitext(source)[1].lower() == ".flac"
-        argv = (
-            copy_argv(source, out_path, self._bin)
-            if already_flac
-            else encode_stem_argv(source, out_path, self._bin, self._level)
-        )
+        """Encode one stem, returning `out_path`. A FLAC source is re-encoded too, not copied: a copy kept a
+        mono or 24-bit FLAC as it was, and the guide mix's join needs two 16-bit channels per input."""
+        argv = encode_stem_argv(source, out_path, self._bin, self._level)
         self._must_produce(argv, out_path, f"encode stem from {source}")
         return out_path
 

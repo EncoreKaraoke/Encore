@@ -126,6 +126,14 @@ def demucs_paths(out_dir: str, input_wav: str, model: str = "htdemucs") -> Stems
     )
 
 
+def _written(stems: Stems, tool: str) -> Stems:
+    """`stems`, or `SeparationFailed` naming each file the engine exited 0 without writing."""
+    missing = [p for p in (stems.instrumental_path, stems.vocals_path) if p and not os.path.isfile(p)]
+    if missing:
+        raise SeparationFailed(f"{tool} exited 0 but wrote no {', '.join(map(os.path.basename, missing))}")
+    return stems
+
+
 def thread_env(threads: int) -> dict[str, str]:
     """A separator child's thread count, or nothing (it inherits this process's) when 0."""
     return {"OMP_NUM_THREADS": str(threads), "MKL_NUM_THREADS": str(threads)} if threads else {}
@@ -180,13 +188,7 @@ class TorchDemucs:
         )
         if not warm:  # off, or the warm child is out with another job
             run(argv, on_progress=on_progress, idle_sec=DEMUCS_IDLE_SEC, env=env)
-        stems = demucs_paths(out_dir, input_wav, self._model)
-        missing = [p for p in (stems.instrumental_path, stems.vocals_path) if p and not os.path.isfile(p)]
-        if missing:
-            raise SeparationFailed(
-                f"demucs exited 0 but wrote no {', '.join(map(os.path.basename, missing))}"
-            )
-        return stems
+        return _written(demucs_paths(out_dir, input_wav, self._model), "demucs")
 
     def prefetch(self) -> None:
         """Download the checkpoint into torch's hub cache, which the per-job demucs child reads, so the first
@@ -287,11 +289,12 @@ class MlxDemucs:
         run(mlx_argv(input_wav, out_dir, self._model, self._bin), on_progress=on_progress)
         # The instrumental does not exist as a file until this runs — see `mix_minus_argv`.
         run(mix_minus_argv(out_dir, input_wav, self._model, self._ffmpeg))
-        return Stems(
+        stems = Stems(
             instrumental_path=mlx_stem_path(out_dir, input_wav, "no_vocals"),
             vocals_path=mlx_stem_path(out_dir, input_wav, "vocals"),
             engine="demucs-mlx",
         )
+        return _written(stems, "demucs-mlx")
 
 
 def decode_argv(source: str, out_wav: str, ffmpeg_bin: str = "ffmpeg") -> list[str]:

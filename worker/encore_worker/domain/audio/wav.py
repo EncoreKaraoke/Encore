@@ -2,7 +2,7 @@
 
 WAV stays on stdlib `wave` and `soundfile` is imported LAZILY, so this module is importable on a box carrying
 nothing but numpy — which is what the unit suite runs on. Why the container is PROBED rather than read off the
-extension, and what the frame-length probe is for: `docs/arch/05-worker.md` §3.1.
+extension: `docs/arch/05-worker.md` §3.1.
 """
 
 from __future__ import annotations
@@ -95,21 +95,3 @@ def pcm16_stereo_rate(path: str) -> int | None:
     except Exception:  # noqa: BLE001 - an unreadable header means "not this shape", never a failure
         return None
     return None
-
-
-def wav_frame_length(path: str) -> tuple[int, int] | None:
-    """`(frames, sample_rate)` for a raw stem, or `None` when it cannot be read.
-
-    Exists for ONE caller, the guide mix's length check, and reads the header only (`docs/arch/05-worker.md`
-    §3.1). `None` rather than a raise: a reason to skip the mix, not to fail a job.
-    """
-    try:
-        if _is_stdlib_readable(path):
-            with wave.open(path, "rb") as w:
-                return w.getnframes(), w.getframerate()
-        import soundfile as sf
-
-        info = sf.info(path)
-        return int(info.frames), int(info.samplerate)
-    except Exception:  # noqa: BLE001 — an unreadable header must not fail the load-bearing instrumental
-        return None

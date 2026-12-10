@@ -22,8 +22,8 @@ from encore_worker.adapters.ports import AudioProbe, SeparationResult, Separator
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.ports import ArtifactStore
 from encore_worker.artifacts.scratch import job_dir
+from encore_worker.domain.audio import dropout, visual, wav
 from encore_worker.domain.audio import profile as audio_profile
-from encore_worker.domain.audio import visual, wav
 from encore_worker.domain.identity import Identified, identify_from_title
 from encore_worker.host.config import Config
 from encore_worker.host.mlrt import accelerator_lock
@@ -129,11 +129,32 @@ class SeparateStepsImpl:
         """Peak dBFS of the instrumental, or None when it could not be measured.
 
         None reaches the workflow, which REFUSES: "unmeasured" and "definitely fine" must not be one value
-        (docs/arch/05-worker.md §2.4).
+        (docs/arch/05-worker.md §2.4). An audible one is then checked for what its peak hides — NaN, a dropped
+        span, silent vocals (`dropout`) — and RAISES `SeparationRefused` on any of them.
         """
         if self._probe is None:
             return None
-        return await asyncio.to_thread(self._probe.peak_dbfs, audio.path)
+        peak = await asyncio.to_thread(self._probe.peak_dbfs, audio.path)
+        # A silent or unmeasured instrumental is the workflow's refusal, with its own message.
+        if peak is not None and peak > dropout.FLOOR_DBFS:
+            why = await asyncio.to_thread(self._dropout, job, audio)
+            if why is not None:
+                jobs = audio.demucs_jobs
+                hint = f" (demucs -j {jobs}; try ENCORE_DEMUCS_JOBS=1)" if jobs and jobs > 1 else ""
+                raise sep.SeparationRefused(f"refusing to publish this separation: {why}{hint}")
+        return peak
+
+    def _dropout(self, job: JobRef, audio: AudioRef) -> str | None:
+        """`dropout.fault` over the scratch stems and the decoded input. Runs in a thread."""
+        try:
+            instrumental, rate = wav.read_wav_mono(audio.path)
+            vocals = wav.read_wav_mono(audio.vocals_path)[0] if audio.vocals_path else None
+            mix_path = os.path.join(self._work(job), "input.wav")
+            mix = wav.read_wav_mono(mix_path) if os.path.isfile(mix_path) else None
+        except Exception:  # noqa: BLE001 - an unreadable stem is the encode's to fail on, loudly
+            return None
+        # A mix at another rate can't be laid against the stems window by window.
+        return dropout.fault(instrumental, vocals, mix[0] if mix and mix[1] == rate else None, rate)
 
     async def measure_profile(self, job: JobRef, audio: AudioRef) -> Mapping[str, object]:
         """The `songProfile` artifact: key from the instrumental, vocal range from the vocals.

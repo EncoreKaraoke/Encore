@@ -23,7 +23,6 @@ from encore_worker.adapters.encode import (
     DEFAULT_COMPRESSION_LEVEL,
     EncodeFailed,
     FfmpegEncoder,
-    copy_argv,
     encode_guide_mix_argv,
     encode_stem_argv,
     ffmpeg_argv,
@@ -136,15 +135,27 @@ def test_the_guide_mix_does_not_force_channel_count() -> None:
     assert "-ac" not in encode_guide_mix_argv("i.wav", "v.wav", "out.flac")
 
 
-# ── remux ────────────────────────────────────────────────────────────────────────────────────────
+# ── a FLAC source ────────────────────────────────────────────────────────────────────────────────
 
 
-def test_an_already_flac_stem_is_copied_not_re_encoded() -> None:
-    """Re-encoding FLAC to FLAC is lossless but pointless, and every extra pass is another chance to change
-    a sample rate."""
-    argv = copy_argv("in.flac", "out.flac")
-    assert argv[argv.index("-c:a") + 1] == "copy"
-    assert argv[argv.index("-f") + 1] == "flac"
+def test_a_flac_stem_is_forced_to_16_bit_stereo_too(tmp_path: Path) -> None:
+    """A copy kept a mono or 24-bit FLAC as it was, and the guide mix's join maps two channels per input."""
+    out = tmp_path / "out.flac"
+    seen: list[list[str]] = []
+
+    def ran(argv: list[str], **kwargs: object) -> str:
+        seen.append(argv)
+        out.write_bytes(b"fLaC")
+        return ""
+
+    import unittest.mock
+
+    with unittest.mock.patch("encore_worker.adapters.encode.run", ran):
+        FfmpegEncoder().stem("scratch.flac", str(out))
+    argv = seen[0]
+    assert argv[argv.index("-ac") + 1] == "2"
+    assert argv[argv.index("-sample_fmt") + 1] == "s16"
+    assert argv[argv.index("-c:a") + 1] == "flac"
 
 
 # ── real ffmpeg ──────────────────────────────────────────────────────────────────────────────────
@@ -204,6 +215,27 @@ def test_a_real_stem_encodes_to_stereo_flac(tmp_path: Path) -> None:
     FfmpegEncoder().stem(tone(tmp_path / "in.wav", 440), out)
     assert os.path.getsize(out) > 0
     assert channels_of(out) == 2
+
+
+@pytestmark_ffmpeg
+def test_a_real_mono_24_bit_flac_stem_comes_out_16_bit_stereo(tmp_path: Path) -> None:
+    source = tmp_path / "mono.flac"
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=0.5"]
+        + ["-ac", "1", "-sample_fmt", "s32", "-c:a", "flac", str(source)],
+        check=True,
+        capture_output=True,
+    )
+    out = str(tmp_path / "stem.flac")
+    FfmpegEncoder().stem(str(source), out)
+    assert channels_of(out) == 2
+    fmt = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=sample_fmt", "-of", "csv=p=0", out],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert fmt.stdout.strip() == "s16"
 
 
 @pytestmark_ffmpeg

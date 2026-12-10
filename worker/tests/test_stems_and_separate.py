@@ -559,6 +559,24 @@ def test_each_separator_names_the_model_it_runs() -> None:
     assert sep.Roformer().model == sep.DEFAULT_ROFORMER_MODEL
 
 
+def test_demucs_mlx_exiting_0_without_its_vocals_is_a_separation_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The mix-minus reads drums, bass and other, never the vocals, so a missing vocals file got this far."""
+    out, wav = str(tmp_path / "out"), str(tmp_path / "input.wav")
+
+    def ran(argv: list[str], **kwargs: object) -> str:
+        if argv[0] == "ffmpeg":  # the mix-minus writes the instrumental; the model wrote nothing else
+            target = Path(mlx_stem_path(out, wav, "no_vocals"))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"RIFF")
+        return ""
+
+    monkeypatch.setattr(sep, "run", ran)
+    with pytest.raises(sep.SeparationFailed, match="demucs-mlx exited 0 but wrote no vocals.wav"):
+        MlxDemucs().separate(wav, out)
+
+
 def test_a_record_checkpointed_before_engine_and_model_existed_still_completes() -> None:
     """DBOS unpickles an old `PublishedStems` without the new slots; reading them must not raise."""
     stale = object.__new__(PublishedStems)
