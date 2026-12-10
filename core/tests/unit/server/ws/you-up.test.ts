@@ -45,6 +45,9 @@ const media = (id: string): Media => ({
 beforeAll(async () => {
 	const app = getApp();
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
+	// The phase clock off: after the late time an auto switch holds a song's end for T-09, so t4's intro would wait
+	// on the wall clock.
+	app.rooms.setPhase(app.activeRoomId, { mode: 'manual' });
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
 	singers.ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
