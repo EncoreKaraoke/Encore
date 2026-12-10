@@ -54,6 +54,15 @@ test('TVS-06: offline past 3 s is T-16 unless a song plays; then shut out, block
 	const singing = tv('theo');
 	expect(singing.now?.state).toBe('playing');
 	expect(screenOf(singing, off)).toBe(SCENES[singing.scene]);
+	// #4952: once this page's player has ended the song, the stale `playing` no longer holds T-16 off.
+	expect(screenOf(singing, { ...off, ended: true })).toBe('T-16');
+	// #4954 ruling 1: a copy has no sound of its own, so mid-song it shows T-16 after the 3 s too.
+	const copies: TvSnapshot['screen'][] = [
+		{ ...singing.screen, role: 'board' },
+		{ ...singing.screen, role: 'words' },
+		{ ...singing.screen, copy: true }
+	];
+	for (const screen of copies) expect(screenOf({ ...singing, screen }, off)).toBe('T-16');
 	// Order: offline beats shut out, which beats blocked sound, which beats a copy's role.
 	const removed = { ...lobby, screen: { ...lobby.screen, status: 'removed' as const } };
 	expect(screenOf(removed, off)).toBe('T-16');

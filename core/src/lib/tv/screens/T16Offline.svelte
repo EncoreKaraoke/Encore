@@ -138,8 +138,11 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-name);
 	}
+	/* §3: `text-tv-heading` 32 tabular caps, as T-13's code. */
 	.code {
 		font-size: var(--enc-font-size-tv960-heading);
+		font-weight: var(--enc-font-weight-black);
 		font-variant-numeric: tabular-nums;
+		letter-spacing: var(--enc-font-tracking-caps);
 	}
 </style>

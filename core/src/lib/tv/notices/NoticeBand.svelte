@@ -23,9 +23,19 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
+	import { onMount } from 'svelte';
+	import { durations } from '$lib/design/tokens';
+	import { motion } from '$lib/design/motion';
 	import TvChip from '../chips/TvChip.svelte';
+	import { flourish } from '../frame';
 
 	let { band }: { band: Band } = $props();
+
+	// T-06 §8, TVS-28b (#4953): the fade is the screen's one flourish, so it takes the slot and a cheer in flight
+	// gives way; T-04 stays at its 4 layers.
+	onMount(() => {
+		if (!motion.reduced) flourish.take(durations.ui);
+	});
 
 	const ICON = { skipped: Skip, paused: Pause, failed: Alert, back: Check };
 	const Icon = $derived(ICON[band.kind]);
@@ -44,8 +54,11 @@
 				{#each t.tv.band.skipped(chipAt) as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
 			{:else if band.kind === 'paused'}
 				{#each t.tv.band.paused(chipAt) as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
+			{:else if band.kind === 'failed' && band.by}
+				<!-- §3: a plain first name, isolated and capped as a chip's is. -->
+				{@const name = band.by.firstName}<bdi class="nm">{name}</bdi>{t.tv.band.failed(name).slice(name.length)}
 			{:else if band.kind === 'failed'}
-				{t.tv.band.failed(band.by?.firstName)}
+				{t.tv.band.failed()}
 			{:else}
 				{t.tv.band.back}
 			{/if}
@@ -119,5 +132,13 @@
 	}
 	.say :global(.chip) {
 		vertical-align: middle;
+	}
+	/* TV-09's cap, as TvChip's name: 7.5 em, then "…". */
+	.nm {
+		display: inline-block;
+		max-inline-size: 7.5em;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		vertical-align: bottom;
 	}
 </style>

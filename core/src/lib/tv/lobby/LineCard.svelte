@@ -17,7 +17,8 @@
 		maxRows,
 		people,
 		empty,
-		nextId
+		nextId,
+		chip = 'sm'
 	}: {
 		turns: readonly TvTurn[];
 		more: number;
@@ -27,6 +28,8 @@
 		empty?: string;
 		/** The turn the column beside already names as Next up: picking, its row says nothing more (#4657). */
 		nextId?: string;
+		/** The rows' chip: T-02's `sm` (G-26), T-13's `md` (T-13 §3). */
+		chip?: 'sm' | 'md';
 	} = $props();
 
 	const rows = $derived(turns.slice(0, maxRows));
@@ -42,7 +45,7 @@
 			<li class="row" data-line-row data-status={turn.status}>
 				<span class="n" aria-hidden="true">{i + 1}</span>
 				<span class="who">
-					{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}
+					{#if singer}<TvChip person={singer} partner={partner} size={chip} />{/if}
 					<!-- The picking turn already under Next up is its name alone: no dot, no second "Picking another song". -->
 					{#if !(turn.status === 'picking' && turn.id === nextId)}
 						<span class="song">

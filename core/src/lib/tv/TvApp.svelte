@@ -90,12 +90,21 @@
 
 	// TVS-06: how long the socket has been off, set once past T-16's threshold (a timeout, never a fast interval).
 	let offlineMs = $state(0);
+	// When the socket went off: a `reconnecting` → `offline` flip (the window's `offline`) is the same outage, so it
+	// keeps T-16's 3 s from the drop (AT-1).
+	let downSince: number | null = null;
 	$effect(() => {
 		// `full`: one screen too many, told so and closed on purpose (T-15), so not a lost connection (T-16).
 		const c = link.connection;
-		if (c === 'online' || c === 'connecting' || c === 'full') return void (offlineMs = 0);
-		const since = Date.now();
-		const t = setTimeout(() => (offlineMs = Date.now() - since), OFFLINE_SCREEN_MS + 1);
+		if (c === 'online' || c === 'connecting' || c === 'full') {
+			downSince = null;
+			return void (offlineMs = 0);
+		}
+		const since = (downSince ??= Date.now());
+		const t = setTimeout(
+			() => (offlineMs = Date.now() - since),
+			Math.max(0, since + OFFLINE_SCREEN_MS + 1 - Date.now())
+		);
 		return () => clearTimeout(t);
 	});
 	// T-07: the page's own sound, from its one AudioContext (`audioClock`, which T-08's tone plays through too); on a
@@ -115,7 +124,11 @@
 			audio = 'ok';
 		}
 	}
-	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
+	// #4952: the turn this page's player ended (or failed): offline, the snapshot still says `playing` after it.
+	let endedTurn = $state<string | null>(null);
+	const screen = $derived(
+		tv ? screenOf(tv, { offlineMs, audio, ended: !!endedTurn && endedTurn === tv.now?.turnId }) : null
+	);
 	// #2204: the first real screen's frame, on every load.
 	$effect(() => {
 		if (screen) markReady();
@@ -167,7 +180,8 @@
 	let back = $state<{ at: number; until: number }>();
 	let wasOff = false;
 	$effect(() => {
-		if (offlineMs > OFFLINE_SCREEN_MS) wasOff = true;
+		// Only after T-16 itself (#4954 ruling 2): a drop T-04 rode out under its "Reconnecting..." tag has no band.
+		if (screen === 'T-16') wasOff = true;
 		if (link.connection !== 'online' || !wasOff) return;
 		wasOff = false;
 		const at = Date.now();
@@ -190,6 +204,7 @@
 					screen,
 					now: clock,
 					notices: views.notices,
+					paused: tv.now?.state === 'paused',
 					pausedBy: tv.now?.state === 'paused' ? views.person(tv.now.pausedBy?.singerId) : null,
 					back,
 					failed: failHold.window
@@ -299,7 +314,8 @@
 		if (!(await loadScreens()) || !screens.in) return;
 		const sec = await screens.in.playTestTone(audioClock.context());
 		client?.send({ type: 'tv:audio', blocked: sec === null });
-		if (sec === null) return;
+		// #4950: the page's own sound is blocked too, so T-07's press (`onunlock`) changes it and says so.
+		if (sec === null) return void (audio = 'blocked');
 		tone = true;
 		clearTimeout(toneEnd);
 		toneEnd = setTimeout(() => (tone = false), sec * 1000);
@@ -316,7 +332,10 @@
 	const send = (frame: object) => {
 		client?.send(frame);
 		const f = frame as { status?: string; entryId?: string };
-		if (f.status === 'ended' || f.status === 'failed') unsent = f;
+		if (f.status === 'ended' || f.status === 'failed') {
+			unsent = f;
+			endedTurn = f.entryId ?? null;
+		}
 	};
 	$effect(() => {
 		const on = tv?.now?.turnId;
@@ -539,7 +558,8 @@
 		{#if !PhaseCrossfade}<PhaseVeil phase={tv.room.phase} />{/if}
 		<!-- T-06: the band across the top; a new one fades in again. Its words are read from the status line above. -->
 		{#if band}
-			{#key `${band.kind}:${band.by?.id ?? ''}`}<NoticeBand band={band} />{/key}
+			<!-- Keyed on the event, so a second skip by the same person inside the 5 s fades in again too. -->
+			{#key bandEvent}<NoticeBand band={band} />{/key}
 		{/if}
 		<!-- shortcut: the cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
 	</div>

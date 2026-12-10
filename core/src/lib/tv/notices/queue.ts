@@ -54,6 +54,8 @@ export interface BandInput {
 	screen: TvScreenId;
 	now: number;
 	notices: readonly TvNoticeView[];
+	/** The song is paused (`now.state`), whether or not anyone is named for it (#4949). */
+	paused?: boolean;
 	pausedBy?: PersonView | null;
 	back?: { at: number; until: number };
 	/** A couldn't-play band held back while T-05 was up, with its own window from when T-05 went (`holdFailed`). */
@@ -99,6 +101,8 @@ const NO_BAND = new Set<TvScreenId>(['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-
 export function bandAt(i: BandInput): Band | null {
 	if (NO_BAND.has(i.screen)) return null;
 	if (i.pausedBy) return { kind: 'paused', by: i.pausedBy };
+	// A pause no person sent, or by someone who has left: "Paused", whole.
+	if (i.paused) return { kind: 'paused' };
 	const timed: { kind: Exclude<BandKind, 'paused'>; at: number; by?: PersonView }[] = [];
 	for (const n of i.notices) {
 		if (Date.parse(n.expiresAt) <= i.now) continue;

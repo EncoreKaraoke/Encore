@@ -17,7 +17,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import LineCard from '../lobby/LineCard.svelte';
-	import { boxLineOf, lineTotal } from '../lobby/lobby';
+	import { boxLineOf } from '../lobby/lobby';
 	import { afterReads, foldRows, overflowOf, shortening, showRows, watchFit } from '../fit';
 	import { untrack } from 'svelte';
 	import { boardChip, boardNow, fillKeyOf, progressAt } from './board';
@@ -25,6 +25,8 @@
 	let { tv, relayed = () => null }: { tv: TvSnapshot; relayed?: () => Relayed | null } = $props();
 
 	const now = $derived(boardNow(tv));
+	/** Up next's rows: at most 5 in the DOM, whatever the line's length (§7). */
+	const ROWS = 5;
 
 	// TVS-14 at font scale 1.3: the left column drops the artist, then the "Join at" line, until it fits; the title,
 	// the QR and the code always stay. Once per change (`watchFit`), never in a frame.
@@ -47,18 +49,20 @@
 		fit?.refit();
 	});
 
-	// The right column folds line rows from the bottom into "+ n more", one row kept (T-02's rule).
+	// The right column folds line rows from the bottom into "+ n more", one row kept (T-02's rule). The board draws
+	// the first 5 turns and says "+ n more" only for rows it folds (§3, #4954 ruling 3), never for the line past them.
 	const box = $derived(boxLineOf(tv.boxWarnings));
-	const total = $derived(lineTotal(tv.line));
+	const turns = $derived(tv.line.turns.slice(0, ROWS));
 	let right = $state<HTMLElement>();
 	$effect(() => {
 		if (!right) return;
 		const col = right;
-		const n = total;
+		void turns;
 		const w = watchFit(col, () => {
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
 			if (!rows.length || !more) return;
+			const n = rows.length;
 			// Shown, read once, then folded (#3798).
 			showRows(rows, more, n, rows.length);
 			const over = overflowOf(col);
@@ -140,10 +144,11 @@
 		</div>
 		<div class="right" data-card="up-next" bind:this={right}>
 			<LineCard
-				turns={tv.line.turns}
-				more={tv.line.more}
+				turns={turns}
+				more={0}
 				title={t.tv.t13.upNext}
-				maxRows={5}
+				maxRows={ROWS}
+				chip="md"
 				people={tv.people}
 				empty={t.tv.t13.nobodyYet}
 			/>
@@ -211,6 +216,10 @@
 	}
 	.right > :global([data-line-card]) {
 		flex: none;
+	}
+	/* T-13 §8 (TVS-25c): a row's change repaints that row. The row already clips (`overflow: hidden`). */
+	.right :global([data-line-row]) {
+		contain: layout paint;
 	}
 	.box {
 		display: flex;

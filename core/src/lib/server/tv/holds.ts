@@ -22,6 +22,12 @@ export class TvHolds {
 	 *  once. */
 	ask(card: Ask): void {
 		const rest = this.#waiting.filter((a) => a.kind !== card.kind);
+		// A second crate featured while T-10 shows the first: the card on show already draws the new one, so it starts
+		// its own time now rather than running out the old card's and then showing again.
+		if (card.kind === 'featured' && this.#shown?.kind === 'featured') {
+			this.#shown = null;
+			return void (this.#waiting = [card, ...rest]);
+		}
 		if (card.kind === 'featured' && (rest[0]?.kind === 'phase' || this.#shown?.kind === 'phase')) {
 			const lead = rest[0]?.kind === 'phase' ? 1 : 0;
 			return void (this.#waiting = [...rest.slice(0, lead), card, ...rest.slice(lead)]);

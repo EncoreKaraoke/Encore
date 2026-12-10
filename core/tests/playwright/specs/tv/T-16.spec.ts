@@ -1,5 +1,5 @@
 // T-16 The TV can't reach the box (#2127, screens/tv/T-16 §11): `context.setOffline(true)` between songs shows T-16
-// after 3 s and not before; mid-song the stage stays; the layout and text fit at 1.0 and 1.3; the retry line follows
+// after 3 s and not before; mid-song the room's TV keeps its stage, and a copy shows T-16; the layout and text fit at 1.0 and 1.3; the retry line follows
 // the backoff; nothing is focusable and the copy names neither the app nor the worker; a copy (T-13) offline shows it
 // too; the §12.1a row; and back online the server's screen returns. The retry schedule itself is
 // tests/unit/lib/tv/offline.test.ts.
@@ -35,7 +35,8 @@ test('AT-01: between songs, offline shows T-16 at 3 s and not before; mid-song t
 	} finally {
 		await tv.close();
 	}
-	// Mid-song (`jo` has a song playing): the stage stays up through the outage.
+	// Mid-song (`jo` has a song playing): the stage stays up through the outage, and back online no Connected again
+	// band shows, as T-16 never did (#4954 ruling 2).
 	const song = await openTvRoom(browser, world.baseURL, { at: 'jo' });
 	try {
 		const stage = await song.root.getAttribute('data-screen');
@@ -43,8 +44,22 @@ test('AT-01: between songs, offline shows T-16 at 3 s and not before; mid-song t
 		await song.ctx.setOffline(true);
 		await song.page.waitForTimeout(5_000);
 		await expect(song.root).toHaveAttribute('data-screen', stage!);
+		await song.ctx.setOffline(false);
+		await expect(song.root).toHaveAttribute('data-connection', 'online', { timeout: 10_000 });
+		await song.page.waitForTimeout(500);
+		await expect(song.page.locator('[data-band="back"]')).toHaveCount(0);
 	} finally {
 		await song.close();
+	}
+	// A copy plays no sound of its own, so mid-song it shows T-16 after the 3 s too (#4954 ruling 1).
+	const board = await openTvRoom(browser, world.baseURL, { at: 'jo', overrides: { role: 'board' } });
+	try {
+		await expect(board.root).toHaveAttribute('data-screen', 'T-13');
+		await board.ctx.setOffline(true);
+		await expect(board.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
+		await board.ctx.setOffline(false);
+	} finally {
+		await board.close();
 	}
 });
 
@@ -164,7 +179,7 @@ test("AT-04, AT-06: back online the server's screen returns; a copy (T-13) offli
 	} finally {
 		await tv.close();
 	}
-	// Between songs: mid-song every screen keeps its stage (TVS-06 order 1), a copy too.
+	// Between songs, a copy too (mid-song is AT-01's).
 	const board = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02', overrides: { role: 'board' } });
 	try {
 		await expect(board.root).toHaveAttribute('data-screen', 'T-13');
