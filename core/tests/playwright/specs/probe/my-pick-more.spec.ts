@@ -2,12 +2,13 @@
 // real build, previewed (DL-BLD-58), in a real room: Zed sings, Yan is On deck, Sam and Xi wait, and Sam has a second
 // song for the next round.
 // shortcut: no fixtures run in this build, so the `?at=` cases (AT-01, AT-02, AT-04) land with the fixture-backed probes;
-// "nobody behind you" (AT-08's second half) is line.test.ts's; Save to playlist waits for G-15 (#2016).
+// "nobody behind you" (AT-08's second half) is line.test.ts's; Save to playlist and Back (AT-03) are line.spec.ts's,
+// and the failed row (AT-12) is flow-04-queue.spec.ts's.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const LINE = '[data-region="line"]';
@@ -16,7 +17,8 @@ type Cmd = { op: { op: string; turnId?: string; songId?: string } };
 async function room(world: World) {
 	const worker = await startFakeWorker(world);
 	const sam = await world.openPhone('Sam');
-	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
+	const titles: Record<string, string> = {};
+	for (const q of ['caroline', 'prayer', 'bohemian']) titles[q] = await readySong(world, sam, q);
 	await queueReady(await world.openPhone('Zed'), 'caroline');
 	await queueReady(await world.openPhone('Yan'), 'bohemian');
 	await queueReady(sam, 'prayer');
@@ -35,7 +37,7 @@ async function room(world: World) {
 		});
 	});
 	await sam.setViewportSize({ width: 390, height: 844 });
-	return { worker, sam, cmds };
+	return { worker, sam, cmds, titles };
 }
 
 const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
@@ -92,6 +94,65 @@ test.describe('previewed', () => {
 			en.line.menuRemove
 		]);
 		await expect(items(sam).nth(1)).toBeDisabled();
+		await worker.stop();
+	});
+
+	test('G-21-AT-06: Move down says the new next with Undo; Undo says "Order put back" and your song is first again', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, cmds, titles } = await room(world);
+		await openMine(sam);
+		await expect(rows(sam).nth(0)).toContainText(titles.prayer!);
+		await rows(sam).nth(0).locator('button.more').click();
+		await sam.getByRole('menuitem', { name: en.line.menuMoveDown }).click();
+		await expect.poll(() => ops(cmds, 'line.move-mine').length).toBe(1);
+		const moved = toastSaying(sam, en.toast.mineMoved(titles.prayer!, titles.caroline!));
+		await expect(moved).toBeVisible({ timeout: 10_000 });
+		await expect(rows(sam).nth(0)).toContainText(titles.caroline!);
+		await moved.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);
+		await expect(sam.locator('[data-region="toast-live"]')).toHaveText(en.line.sr.orderBack, { timeout: 10_000 });
+		await expect(rows(sam).nth(0)).toContainText(titles.prayer!);
+		await worker.stop();
+	});
+
+	test('G-21-AT-07: Remove says "Removed {title}" with Undo; Undo puts the song back in the same place', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, cmds, titles } = await room(world);
+		await openMine(sam);
+		await expect(rows(sam).nth(0).locator('.pl')).toHaveText('2');
+		await rows(sam).nth(0).locator('button.more').click();
+		await sam.getByRole('menuitem', { name: en.line.menuRemove }).click();
+		await expect.poll(() => ops(cmds, 'line.remove').length).toBe(1);
+		const removed = toastSaying(sam, en.toast.mineRemoved(titles.prayer!));
+		await expect(removed).toBeVisible({ timeout: 10_000 });
+		await expect(rows(sam)).toHaveCount(1);
+		await removed.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);
+		await expect(rows(sam)).toHaveCount(2, { timeout: 10_000 });
+		await expect(rows(sam).nth(0)).toContainText(titles.prayer!);
+		await expect(rows(sam).nth(0).locator('.pl')).toHaveText('2');
+		await worker.stop();
+	});
+
+	test('G-21-AT-11: under reduced motion, opening the menu runs no animation over 1 ms', async ({ world }) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await sam.emulateMedia({ reducedMotion: 'reduce' });
+		await openMine(sam);
+		await rows(sam).nth(0).locator('button.more').click();
+		await expect(items(sam).first()).toBeVisible();
+		const ms = await sam.evaluate(() =>
+			document
+				.getAnimations()
+				.map((a) => a.effect?.getTiming())
+				.filter((x) => x && x.iterations !== Infinity)
+				.map((x) => Number(x!.duration) + Number(x!.delay ?? 0))
+		);
+		expect(ms.filter((m) => m > 1)).toEqual([]);
 		await worker.stop();
 	});
 

@@ -64,6 +64,27 @@ test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Key an
 	});
 });
 
+test('G-26-AT-06: Tab and Shift+Tab cycle inside the sheet, never out to the page under it', async ({ room }) => {
+	const page = await samOnTurn(room);
+	await withSheet(room, page, async () => {
+		const inSheet = () => page.evaluate((sel) => !!document.activeElement?.closest(sel), 'dialog, [role="dialog"]');
+		const focusables = await page
+			.getByRole('dialog', { name: 'Key and guide' })
+			.locator('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+			.count();
+		expect(focusables).toBeGreaterThan(1);
+		// Round the sheet once and a little more: each stop stays inside it.
+		for (let i = 0; i < focusables + 2; i++) {
+			await page.keyboard.press('Tab');
+			expect(await inSheet(), `Tab ${i + 1} left the sheet`).toBe(true);
+		}
+		for (let i = 0; i < focusables + 2; i++) {
+			await page.keyboard.press('Shift+Tab');
+			expect(await inSheet(), `Shift+Tab ${i + 1} left the sheet`).toBe(true);
+		}
+	});
+});
+
 test('G-26-AT-03, AT-05: Key + sends play.key {keyShift: 1}; Back closes the sheet on /turn', async ({ room }) => {
 	const page = await samOnTurn(room);
 	const ops = await watchOps(page);
