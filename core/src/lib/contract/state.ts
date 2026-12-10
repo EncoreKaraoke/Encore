@@ -137,7 +137,7 @@ export interface Check {
 	details?: string;
 	fix?: {
 		label: string;
-		action: 'tv.pair' | 'sound.test' | 'sound.heard' | 'test.play' | 'join.show-qr' | 'admin.ask' | 'screens.fix';
+		action: 'tv.pair' | 'sound.test' | 'sound.heard' | 'join.show-qr' | 'admin.ask' | 'screens.fix';
 	};
 	box: boolean;
 	hiddenForRoom?: { by: PersonRef; at: string };

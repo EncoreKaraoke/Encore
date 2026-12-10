@@ -1,5 +1,12 @@
 import { expect, it } from 'bun:test';
-import { isUnreachableJoinOrigin } from '$lib/server/loopback';
+import { fromAnotherMachine, isUnreachableJoinOrigin } from '$lib/server/loopback';
+
+it('fromAnotherMachine (#5273): a LAN client at a LAN origin; not the box itself, nor Docker’s bridge at localhost', () => {
+	expect(fromAnotherMachine('192.168.1.31', 'http://192.168.1.20:3000')).toBe(true);
+	expect(fromAnotherMachine('127.0.0.1', 'http://192.168.1.20:3000')).toBe(false);
+	expect(fromAnotherMachine('::1', 'http://192.168.1.20:3000')).toBe(false);
+	expect(fromAnotherMachine('172.17.0.1', 'http://localhost:3000')).toBe(false);
+});
 
 it('isUnreachableJoinOrigin: flags the IPv4 loopback block 127.0.0.0/8', () => {
 	expect(isUnreachableJoinOrigin('http://127.0.0.1:3000')).toBe(true);

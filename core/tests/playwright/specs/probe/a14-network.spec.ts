@@ -7,6 +7,11 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { NO_LAN } from '../../world/core';
+
+// The address here is the one this browser opened, or the one a test sets; the world's stand-in LAN would add one
+// nothing answers at.
+test.use({ coreEnv: NO_LAN });
 
 const n = t.admin.network;
 const SHOTS = process.env.ADMIN_SHOTS;

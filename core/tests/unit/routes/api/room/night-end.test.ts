@@ -67,6 +67,7 @@ function installApp(db = migratedDb()) {
 	let changes = 0;
 	const app = {
 		db,
+		checks: { phoneJoined: async () => {} },
 		rooms,
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),

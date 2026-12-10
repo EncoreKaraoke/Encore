@@ -76,10 +76,26 @@ test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipp
 });
 
 test('H-04 §4: a box check’s one fix is Ask its admin, by name when known', () => {
-	const make = check('make', { state: 'not-ready', fix: { label: 'Fix', action: 'test.play' } });
+	const make = check('make', { state: 'not-ready', fix: { label: 'Fix', action: 'tv.pair' } });
 	expect(toView(make, ctx({ boxAdmin: 'Ruth' })).fix).toEqual({ label: 'Ask Ruth', action: 'admin.ask' });
 	expect(toView(make, ctx()).fix).toEqual({ label: "Ask the box's admin", action: 'admin.ask' });
 	expect(toView(check('make'), ctx()).details).toBeUndefined();
+});
+
+test('#5274: on the admin’s own phone a box check opens its Admin page, never Ask', () => {
+	const admin = ctx({ admin: true, boxAdmin: 'Ruth' });
+	for (const [id, href] of [
+		['join', '/admin/network'],
+		['make', '/admin/workers'],
+		['space', '/admin/storage']
+	] as const)
+		expect(toView(check(id, { state: 'not-ready' }), admin).fix).toEqual({
+			label: 'Open in Admin',
+			action: 'admin.open',
+			href
+		});
+	expect(toView(check('join', { state: 'not-ready' }), admin).details).toContain('ENCORE_PUBLIC_ORIGIN');
+	expect(toView(check('join', { state: 'not-ready' }), ctx()).details).not.toContain('ENCORE_PUBLIC_ORIGIN');
 });
 
 test('H-03 §3: a hard blocker shows only the reason; soft problems offer Start anyway; none is Start the party', () => {
@@ -128,7 +144,8 @@ const ok = { ok: true as const, data: {} };
 
 test('H-04 §6: each fix is its request; Open Screens is a link, not a request', () => {
 	expect(fixRequest('tv', 'tv.pair')).toEqual({ path: '/api/room/checks/tv/recheck' });
-	expect(fixRequest('test', 'test.play')).toEqual({ path: '/api/room/checks/test/recheck' });
+	// #5275: the test song has no fix, so no request.
+	expect(fixRequest('test', 'test.play')).toBeNull();
 	expect(fixRequest('sound', 'sound.test')).toEqual({ path: '/api/room/checks/sound/test' });
 	expect(fixRequest('sound', 'sound.heard')).toEqual({ path: '/api/room/checks/sound/heard', body: { heard: true } });
 	expect(fixRequest('tv', 'screens.fix')).toBeNull();

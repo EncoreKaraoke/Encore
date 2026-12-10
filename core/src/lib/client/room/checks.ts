@@ -23,7 +23,16 @@ export interface CheckContext {
 	nameOf: (singerId: string) => string;
 	/** `party.room.boxAdmin?.firstName`: who a box check's Ask goes to. */
 	boxAdmin?: string;
+	/** This phone is signed in as the box's admin (`party.me.isAdmin`): a box check opens its Admin page, no Ask. */
+	admin?: boolean;
 }
+
+/** #5274: the Admin page that fixes each box check, for the admin's own phone. */
+const ADMIN_FIX: Partial<Record<CheckId, string>> = {
+	join: '/admin/network',
+	make: '/admin/workers',
+	space: '/admin/storage'
+};
 
 /** H-04 §4 `toView`: the server's base line, then what this phone adds, in the spec's order. Lean: the pill is the
  *  status, so a line only says what's wrong (Not ready, Needs you), and offline adds nothing (the banner says it). */
@@ -43,16 +52,20 @@ export function toView(c: Check, x: CheckContext): CheckView {
 	if (mine) line = dot(p.hiddenMine, line);
 	const DETAILS: Partial<Record<CheckId, string>> = {
 		tv: down ? undefined : c.line,
-		join: p.join.ask,
+		join: x.admin ? p.join.adminDetail : p.join.ask,
 		make: p.make.detail,
 		space: p.space.detail
 	};
 	const details = notReady ? DETAILS[c.id] || undefined : undefined;
-	// A box check's one fix is asking its admin (R4B-08); a dropped TV's is the Open Screens link (H-04 §5).
+	// A box check's one fix is asking its admin (R4B-08), or for the admin opening its page (#5274); a dropped TV's is the
+	// Open Screens link (H-04 §5).
+	const adminHref = x.admin ? ADMIN_FIX[c.id] : undefined;
 	const fix = down
 		? undefined
 		: c.box && notReady
-			? { label: p.ask(x.boxAdmin ?? t.box.adminWho()), action: 'admin.ask' }
+			? adminHref
+				? { label: p.openAdmin, action: 'admin.open', href: adminHref }
+				: { label: p.ask(x.boxAdmin ?? t.box.adminWho()), action: 'admin.ask' }
 			: c.fix;
 	return {
 		id: c.id,

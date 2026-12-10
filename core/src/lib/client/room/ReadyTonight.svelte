@@ -50,6 +50,7 @@
 					: { ...ch, hiddenForRoom: s ? (ch.hiddenForRoom ?? { by: { singerId: '' }, at: '' }) : undefined };
 			const v = toView(wire, {
 				boxAdmin: admin,
+				admin: party.me?.isAdmin ?? false,
 				tvDown: party.tv === 'reconnecting',
 				hiddenMine,
 				nameOf: (id) => party.people.get(id)?.firstName ?? t.state.someone

@@ -276,6 +276,11 @@ Both scratch directories are removed in teardown, unconditionally, including whe
 `test.use({ coreEnv: { … } })` reaches `startCore`'s environment, for a spec whose CONFIGURATION is the
 experiment. It is an option fixture rather than something a test body sets, because core boots first.
 
+**A test core advertises a stand-in LAN address.** Core binds `127.0.0.1`, and a box whose only address is loopback
+shows no QR on its TV (#5273), so `startCore` sets `ENCORE_TEST_INTERFACES` to one home-network interface
+(`TEST_LAN`, `10.0.0.20`). Phones still open core at `127.0.0.1`; only the advertised text changes, and Phones can join
+reads ready. A spec about a box with no address uses `test.use({ coreEnv: NO_LAN })`.
+
 **A test core has no internet, BY PROXY ONLY.** `startCore` boots core with `OFFLINE_ENV` (`world/core.ts`): every
 `HTTP(S)_PROXY` variable points at a dead loopback port, and `NO_PROXY` keeps loopback direct. So the catalog searches,
 lyrics lookups and the `yt-dlp` child, which inherits the env, fail at once, as on the hermetic Docker network, and core

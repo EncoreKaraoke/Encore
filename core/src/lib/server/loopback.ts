@@ -48,6 +48,12 @@ export function isUnreachableJoinOrigin(origin: string | null | undefined): bool
 	return !h.includes('.') && !h.includes(':');
 }
 
+/** #5273: a request from another machine, at an address phones can open. Both halves: under Docker the box's own
+ *  browser arrives from the bridge's gateway, but at a loopback Host. */
+export function fromAnotherMachine(clientAddress: string, origin: string): boolean {
+	return !isLoopbackAddress(clientAddress) && !isUnreachableJoinOrigin(origin);
+}
+
 /** A Host naming this machine: localhost, 127.0.0.0/8 or [::1]. */
 export function isLoopbackHost(hostname: string): boolean {
 	const h = hostname.toLowerCase();

@@ -165,7 +165,8 @@ export interface CheckView {
 	state: Check['state'];
 	line: string;
 	details?: string;
-	fix?: { label: string; action: string };
+	/** `href`: a navigation, not a server action (a dropped TV's Open Screens, an admin's Open in Admin). */
+	fix?: { label: string; action: string; href?: string };
 	askedAdmin?: { by: string; at: string };
 	hiddenFor?: 'me' | 'room';
 	lastChecked?: string;

@@ -23,6 +23,8 @@ export class RoomChecks {
 	#space: CheckFacts['space'] = null;
 	#sound: SoundState = 'untested';
 	#recheckAt: number | null = null;
+	// shortcut: in memory, so a core restart forgets it until the next join; persist it if restarts mid-night matter.
+	#remotePhone = false;
 	#testEndsAt: number | null = null;
 	#lastAsk = new Map<CheckId, number>();
 	#lastAdminAsk = new Map<CheckId, number>();
@@ -48,6 +50,7 @@ export class RoomChecks {
 	async refresh(app: EncoreApp): Promise<Check[]> {
 		const facts = await this.#gather(app, this.#sound, this.#recheckAt);
 		facts.space = this.#heldSpace(facts.space);
+		facts.remotePhone = this.#remotePhone;
 		const roomId = app.activeRoomId;
 		const marks = this.marks.marks(roomId);
 		const next = buildChecks(facts, marks);
@@ -85,6 +88,13 @@ export class RoomChecks {
 		if (last !== undefined && now - last < RECHECK_EVERY_MS) return false;
 		this.#lastAdminAsk.set(id, now);
 		return true;
+	}
+
+	/** #5273: a phone joined from another machine, which proves phones can reach the box. Rebuilds once, the first time. */
+	async phoneJoined(app: EncoreApp): Promise<void> {
+		if (this.#remotePhone) return;
+		this.#remotePhone = true;
+		await this.refresh(app);
 	}
 
 	/** Every connected karaoke maker runs its lyrics check now. */

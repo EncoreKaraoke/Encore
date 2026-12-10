@@ -23,7 +23,7 @@ export const t = {
 		// -- Cross-screen keys (01 section 8.1) --
 		sign: { open: 'Open', upNext: 'Up next', lastCall: 'Last call' },
 		code: (c: string) => `${c.slice(0, 4)} ${c.slice(4)}`,
-		join: { label: 'Join' },
+		join: { label: 'Join', none: "Can't show a join code" },
 		line: { onHold: 'On hold', picking: 'Picking another song' },
 		box: {
 			maker: 'New songs on hold',

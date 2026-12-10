@@ -59,6 +59,13 @@ test("§9: each state its hero, address and live line; the cap is the server's",
 	});
 });
 
+test('#5273: with no address phones can open, no "go to" line, and the default hero asks for no scan', () => {
+	const doors = tvAt('doors');
+	const lone = { ...doors, room: { ...doors.room, address: '', qrSvg: '' } };
+	expect(attractCopy(lone, 'default')).toMatchObject({ hero: 'Almost ready', address: ['', '', ''] });
+	expect(attractCopy(lone, 'full').hero).toBe('The party is full');
+});
+
 test('§5, §12: the live line by headcount, singer, duet and the line', () => {
 	expect(liveLine(tvAt('doors', undefined, '0'))).toBe('Be the first in.');
 	expect(liveLine(tvAt('doors'))).toBe('Alex is setting up');
