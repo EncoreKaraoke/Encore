@@ -15,6 +15,8 @@ async function openJoin(page: Page, q = '', size = { width: 390, height: 844 }) 
 	await page.setViewportSize(size);
 	await page.goto(`/join${q}`);
 	await expect(page.locator('[data-screen="G-02"]')).toBeVisible();
+	// Hydrated: the page focuses the boxes on mount, so keys typed from here reach them (under load they were lost).
+	await expect(box(page)).toBeFocused();
 }
 
 test.describe('previewed', () => {
@@ -218,7 +220,8 @@ test.describe('previewed', () => {
 		await sheet.getByRole('button', { name: l.cta }).click();
 		expect((await logged).status()).toBe(200);
 		// Open again, and no longer "Logging in…".
-		await expect(sheet.getByRole('button', { name: l.cta })).toBeEnabled();
+		await expect(sheet.getByRole('button', { name: l.cta })).not.toHaveAttribute('aria-busy', 'true');
+		await expect(sheet.getByLabel(l.password, { exact: true })).toBeEditable();
 		await sheet.getByRole('button', { name: en.state.close }).click();
 		await expect(sheet).toHaveCount(0);
 		await page.context().close();
