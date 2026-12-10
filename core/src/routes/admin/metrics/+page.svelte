@@ -430,7 +430,10 @@
 			<Skeleton class="h-tile-rail w-full" />
 		</div>
 	{:else}
-		<div class="body" class:dim={busy} aria-busy={busy || undefined}>
+		<!-- A read after the first that failed (a filter change offline, the poll, the tab coming back) leaves the last
+		  numbers, which are not this filter's: they stay dimmed under the section error until a read lands (#4902). -->
+		{#if failedLoad}{@render failedCard()}{/if}
+		<div class="body" class:dim={busy || failedLoad} aria-busy={busy || undefined}>
 			<!-- A phone puts the numbers above the Filter card. The card itself sits outside every state's branch, so a
 			  change that empties the results keeps it, and focus stays on the control just changed (A-23 §6). -->
 			{#if !laptop.current && !noData && !noMatch}{@render overview(m)}{/if}
