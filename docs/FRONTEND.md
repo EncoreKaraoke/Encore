@@ -2804,7 +2804,9 @@ Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with
 `disabledReason` sits beside it, linked by `aria-describedby` (C-BTN-02). A disabled C4 browse tile is the
 opposite on purpose: it keeps `aria-disabled` and stays focusable, so its caption, the reason, can still be
 reached (02 C4). The Encore set's weight is written `font-(--enc-font-weight-bold)`: `cn()` is plain tailwind-merge,
-which reads a named `font-enc-bold` as a family and drops `font-sign` for it.
+which reads a named `font-enc-bold` as a family and drops `font-sign` for it. A label wraps between words
+(`overflow-wrap: break-word`), so a button is never narrower than its longest word and a row wraps or the button
+grows first; `max-w-full` keeps a word wider than the whole column breaking rather than scrolling the page (#5221).
 
 ### Disclosure kit (lean §3.6b, #3548)
 

@@ -234,7 +234,7 @@
 				{@const [lead, end] = p.page.emptyBody.split(p.page.emptyBodyBold)}
 				<div class="plate" data-region="songs">
 					<h3>{p.page.emptyTitle}</h3>
-					<p>{lead}<b>{p.page.emptyBodyBold}</b>{end}</p>
+					<p>{lead}<span class="unit"><b>{p.page.emptyBodyBold}</b>{end}</span></p>
 					<Button variant="primary" size="action" block href={resolve('/search')}
 						><Search aria-hidden="true" />{p.page.emptyCta}</Button
 					>
@@ -334,17 +334,21 @@
 		white-space: nowrap;
 	}
 	/* The gone and empty states, the prototype's `.empty` plate: sunken, left-aligned, its button the plate's width. */
+	/* One column no wider than the plate: an auto column grew to its content's min-content at 200 % (#5220). */
 	.plate {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-md);
 		padding: var(--enc-space-xl);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-sunken);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
-	/* The control's name is one unit: "Save / to playlist" split at 390. */
-	.plate p b {
-		white-space: nowrap;
+	/* The control's name and its full stop are one unit: "Save / to playlist" split at 390. A box rather than nowrap,
+	   so a name wider than the line (320 at 200 %) wraps between its words instead of running out of the plate (#5220). */
+	.plate p .unit {
+		display: inline-block;
+		max-width: 100%;
 	}
 	.plate h3 {
 		font-family: var(--enc-font-family-sign);
