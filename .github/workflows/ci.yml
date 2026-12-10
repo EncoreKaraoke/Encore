@@ -34,15 +34,14 @@ permissions:
   contents: read
   pull-requests: read # paths-filter lists the PR's files through the API
 
-# A new push to a PR cancels the run it replaces. On main the run in flight finishes and only the newest waiting run
-# is kept (GitHub drops older pending ones in the group), so each run tests the newest main, not every merge. A run by
-# hand is its own group, so it never replaces main's waiting run. A queue group's ref is its own
-# gh-readonly-queue/... branch, so no other run cancels it; only GitHub does, when it rebuilds the groups behind an
-# entry that failed.
+# A new push to a PR cancels the run it replaces. Each push to main or a release branch is its own group, so every
+# head's CI finishes and a red main names the merge that broke it (C-1211-1). A run by hand is its own group too.
+# A queue group's ref is its own gh-readonly-queue/... branch, so no other run cancels it; only GitHub does, when it
+# rebuilds the groups behind an entry that failed.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
-    github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id) || '' }}
+    (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
