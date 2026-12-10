@@ -16,7 +16,7 @@ export function notYetTarget(
 ): { toIdx: number; singerId: string } | null {
 	const from = queued.findIndex((e) => e.id === id);
 	const me = queued[from];
-	if (!me || me.deferred) return null;
+	if (!me) return null;
 	const toIdx = queued.findIndex((e, i) => i > from && e.singerId !== me.singerId && playable(e));
 	return toIdx < 0 ? null : { toIdx, singerId: queued[toIdx]!.singerId };
 }

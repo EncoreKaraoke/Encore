@@ -40,7 +40,8 @@ function room() {
 		[
 			song('caroline', 'Sweet Caroline (Live)', 'Neil Diamond'),
 			song('wonderwall', 'Wonderwall', 'Oasis'),
-			song('halo', 'Halo', 'Beyonce')
+			song('halo', 'Halo', 'Beyonce'),
+			song('jolene', 'Jolene', 'Dolly Parton')
 		].map((m) => [m.id, m])
 	);
 	const state = new AuthoritativeState();
@@ -77,7 +78,7 @@ test('line.add of the built-in or a custom ban is song_banned with detail.shame;
 		detail: { shame: 'custom' }
 	});
 	expect(state.entries.some((e) => e.id === 't1' || e.id === 't2')).toBe(false);
-	expect(run({ op: 'line.add', turnId: 't3', songId: 'halo' }, deps)).toEqual({ ok: true });
+	expect(run({ op: 'line.add', turnId: 't3', songId: 'jolene' }, deps)).toEqual({ ok: true });
 });
 
 test('line.swap TO a banned song is refused; AWAY from one is accepted; a turn already in the line stays', () => {

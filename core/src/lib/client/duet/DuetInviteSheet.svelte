@@ -91,28 +91,27 @@
 		onclose();
 	}
 
-	/** 0:00 with no answer is Not this time (lean review 5): the same toast, with no Undo, since nothing is left to take
-	 *  back; core's own expiry sends nothing to wait for. An answer already on its way keeps the sheet. */
+	/** 0:00 with no answer: core's own expiry ends the invite (duet-expiry.ts), so the sheet just closes. You never
+	 *  answered, so there is no "Told {name}" toast (#5332). An answer already on its way keeps the sheet. */
 	let ended = false;
-	function ranOut(who: string): void {
+	function ranOut(): void {
 		if (ended || answering || expired) return;
 		ended = true;
-		toast.info(t.toast.duet.toldNo(who));
 		onclose();
 	}
 
 	// Core expires the invite at its end (duet-expiry.ts), and that delta usually lands before the chip's next tick
 	// takes the sheet down: an invite whose turn goes solo at its end ran out the same way (`ranOutOf`). One joined or
 	// removed, or gone earlier, is not, and shows No invites.
-	let last: { turnId: string; who: string; endsAt: number } | null = null;
+	let last: { turnId: string; endsAt: number } | null = null;
 	$effect(() => {
 		if (live) {
-			last = { turnId: live.id, who: name, endsAt };
+			last = { turnId: live.id, endsAt };
 			return;
 		}
 		const was = last;
 		last = null;
-		if (was && ranOutOf(party.turns.get(was.turnId), was.endsAt, party.serverNow())) ranOut(was.who);
+		if (was && ranOutOf(party.turns.get(was.turnId), was.endsAt, party.serverNow())) ranOut();
 	});
 </script>
 
@@ -127,13 +126,13 @@
 >
 	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={3} sub={false}>
 		{#if live && inviter}
-			{@const when = t.duet.invite.when(name, live.etaMin ?? 0)}
+			{@const when = live.etaMin == null ? null : t.duet.invite.when(name, live.etaMin)}
 			<div class="inv">
 				<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, as C-25's. -->
 				<div class="chiprow">
 					<SingerChip person={inviter} size="lg" showHost />{#if Number.isFinite(chipAt)}<CountdownChip
 							expiresAt={chipAt}
-							onexpire={() => ranOut(name)}
+							onexpire={ranOut}
 						/>{/if}
 				</div>
 				{#if song}
@@ -146,7 +145,8 @@
 						<span><b>{song.title}</b><small>{song.artist}</small></span>
 					</p>
 				{/if}
-				<p class="when">{when[0]}<b>{ord(spotOf(live.id))}</b>{when[1]}</p>
+				<!-- #5332: stepped out, the inviter has no place or wait, so there is no "when" line. -->
+				{#if when}<p class="when">{when[0]}<b>{ord(spotOf(live.id))}</b>{when[1]}</p>{/if}
 			</div>
 		{:else if expired}
 			<!-- DL-BLD-82: no invites is the title alone. -->

@@ -93,12 +93,13 @@
 	const PEEK_DELAY_MS = 400;
 	const songOnly = $derived(context === 'playlist' || context === 'crate');
 	const tv = $derived('singer' in turn ? turn : null);
-	const failed = $derived(tv?.status === 'failed');
+	const mine = $derived(tv?.mine ?? songOnly);
+	// G-20 §5 (#5328): your own `picking` turn is the one whose song failed on stage, so it is the Failed row too.
+	const failed = $derived(tv?.status === 'failed' || (tv?.status === 'picking' && mine));
 	// D-12: nothing can make songs now; your own held row gets Pick another (ready songs still play).
 	const held = $derived(tv?.status === 'held');
 	// H-06 §5: someone else's turn that is picking another song yields its place: no grip and no Play next (D-11).
-	const picking = $derived(tv?.status === 'picking');
-	const mine = $derived(tv?.mine ?? songOnly);
+	const picking = $derived(tv?.status === 'picking' && !mine);
 	const heldLink = $derived(held && mine && !!onheld);
 	const names = $derived(tv ? [tv.singer, tv.partner].filter((p) => p !== null).map((p) => p.firstName) : []);
 	const label = $derived(songOnly ? turn.song.title : t.line.rowLabel(turn.song.title, names.join(' + ')));

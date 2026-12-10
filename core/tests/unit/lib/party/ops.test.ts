@@ -324,7 +324,15 @@ test('AR-27: any other reject rolls back in the code’s own words, and an unkno
 	const b = h.q.run({ op: 'line.play-next', turnId: 't-theirs' })!;
 	h.q.onFrame(reject(a, 'stale'));
 	h.q.onFrame(reject(b, 'internal'));
-	expect(h.toasts).toEqual([`fail:${en.errors.stale}`, `fail:${en.state.couldntSave}`]);
+	expect(h.toasts).toEqual([`fail:${en.errors.stale}`, `fail:${en.state.couldntSaveShort}`]);
+});
+
+test('#5332: a room op that hits the flood limit says to try again in a moment; the toast promises no button', () => {
+	const h = harness();
+	const a = h.q.run({ op: 'line.play-next', turnId: 't-theirs' })!;
+	h.q.onFrame(reject(a, 'rate_limited'));
+	expect(h.toasts).toEqual([`fail:${en.errors.tooManyTaps}`]);
+	expect(en.state.couldntSaveShort).not.toContain('Try again');
 });
 
 test('AR-23: a short drop (deltas, no snapshot) replays on the open; its snapshot then sends nothing twice', async () => {
@@ -418,7 +426,7 @@ test('#5204: a held op fails only once it is really lost: no open in time, or a 
 	expect(timers.map((t) => t.ms)).toEqual([10_000]);
 	timers.shift()!.fn();
 	expect(settled).toEqual([false]);
-	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSaveShort}`]);
 	// Resent once on the next open; a drop before that answer too fails it, with no third send.
 	start();
 	q.dropped();
@@ -537,7 +545,7 @@ test('a send with no open socket rolls back at once; your own op is kept for the
 	let applied = false;
 	h.q.run({ op: 'line.remove', turnId: 't-theirs' }, { apply: () => ((applied = true), () => (applied = false)) });
 	expect(applied).toBe(false);
-	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSaveShort}`]);
 	const mine = h.q.run({ op: 'line.remove', turnId: 't-mine' }, { apply: () => ((applied = true), () => {}) })!;
 	expect(applied).toBe(true);
 	expect(h.queued().map((q) => q.opId)).toEqual([mine]);
@@ -585,7 +593,7 @@ test('your own live Add waits behind a replay the flood guard holds, and still t
 	expect(applied).toBe(false);
 	expect(toasts).toEqual(['false']);
 	// Not dropped quietly as a replay's would be: the tap hears it failed.
-	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSaveShort}`]);
 	expect(h.queued()).toEqual([]);
 });
 
@@ -744,7 +752,7 @@ test('AR-23c: a network failure on replay keeps the edit for the next snapshot; 
 	}
 	expect(gone.seen.map((s) => s.key)).toEqual(['op-1']);
 	expect(h.queued()).toEqual([]);
-	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSaveShort}`]);
 });
 
 test('#5277: a replayed Add answered duplicate has landed: dropped with no word; a duplicate Undo still reads', async () => {
@@ -762,7 +770,7 @@ test('#5277: a replayed Add answered duplicate has landed: dropped with no word;
 	expect(dup.seen.map((s) => s.key)).toEqual(['op-1', 'op-2']);
 	expect(h.queued()).toEqual([]);
 	// Only the Undo's refusal is a word: its item could not go back.
-	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`]);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSaveShort}`]);
 });
 
 test('AR-23c: two queued edits and two snapshots go out once each, one at a time, in order', async () => {

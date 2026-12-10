@@ -286,10 +286,10 @@ test('remove of ONE of two entries for the same song does NOT cancel the shared 
 	const jobs = makeRepo();
 	const job = jobs.enqueue('m1', 'stems', 0, T0);
 	const { deps, sent } = hubHarness(jobs, 's1');
-	// Two singers queue the same song; one job (dedup). Both entries authored by the same session for
-	// the test's actor gate, but they are two distinct queue entries pointing at m1.
+	// Two singers queue the same song; one job (dedup): two distinct queue entries pointing at m1. (One singer can't
+	// have it twice, #5329.)
 	handleQueueCommand(addCmd('q1', 'm1', 's1'), deps);
-	handleQueueCommand(addCmd('q2', 'm1', 's1'), deps);
+	handleQueueCommand(addCmd('q2', 'm1', 's2'), { ...deps, actorSingerId: 's2' });
 
 	handleQueueCommand(removeCmd('q1', 's1'), deps); // q2 still needs m1
 

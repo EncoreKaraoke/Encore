@@ -65,7 +65,8 @@ type Sub = Pick<Turn, 'status' | 'place' | 'etaMin' | 'round' | 'out' | 'duet' |
 /** A Mine row's sub-line (G-20 §5): only the next song is numbered; later ones say which round and when. `firstRound`
  *  is the round of your next song. A failed row's line is C6's own; a song past its making estimate says so. */
 export function mineSubOf(turn: Sub, firstRound: number, partnerName: string | null): string | undefined {
-	if (turn.status === 'failed') return undefined;
+	// Your `picking` turn's song failed on stage: it is the Failed row, with C6's own line (#5328).
+	if (turn.status === 'failed' || turn.status === 'picking') return undefined;
 	if (turn.status === 'preparing') return turn.overdue ? t.line.mineSlow : t.line.minePrep;
 	if (turn.status === 'held') return t.line.mineHeld;
 	if (turn.out) return t.line.mineOut;

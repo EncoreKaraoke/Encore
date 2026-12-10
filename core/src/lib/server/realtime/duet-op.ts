@@ -46,11 +46,15 @@ function present(deps: HubDeps, singerId: string): boolean {
 	return deps.listSingers?.().some((s) => s.id === singerId) ?? false;
 }
 
-/** The invitee an invite (or a `line.add` partner ask) may name: another singer who is here. */
+/** The invitee an invite (or a `line.add` partner ask) may name: another singer who is here, as the phone's Who with?
+ *  lists them (`whoOf`): online, not away, and not singing now (#5332). */
 export function inviteeRefusal(to: unknown, singerId: string, deps: HubDeps): Refusal | null {
 	if (typeof to !== 'string' || !to) return refuse('bad_request', 'missing duet partner');
 	if (to === singerId) return refuse('bad_request', 'you cannot invite yourself');
 	if (!present(deps, to)) return refuse('bad_request', `unknown singer: ${to}`);
+	if (deps.listOnline && !deps.listOnline().includes(to)) return refuse('stale', `${to} is away`);
+	const live = deps.state.entries.find((e) => e.id === deps.state.playback.currentEntryId);
+	if (live && (live.singerId === to || live.partnerId === to)) return refuse('stale', `${to} is singing now`);
 	return null;
 }
 

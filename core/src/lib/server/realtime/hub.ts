@@ -34,6 +34,8 @@ import type { TurnEnd } from '../nights/repository';
 /** The refusal a reorder that would steal On deck gets (`stale`); it names the held entry's id for the logs. */
 const ON_DECK_HELD = 'on deck is held';
 const onDeckHeld = (held: QueueEntry): Refusal => refuse('stale', `${ON_DECK_HELD}: ${held.id}`);
+/** D-11: a song that failed tonight takes no new turn and no swap (#5324). */
+const CANT_TONIGHT = refuse('cant_make', 'this song failed tonight');
 
 // queue_entries.status is the single source of truth for the entry-status VALUE LIST; its enumValues are read below ONLY to CLASSIFY
 // a rejected status for the operator log, never to gate the add arm — that allowed set is the single literal 'queued'. The column is
@@ -84,6 +86,10 @@ export interface HubDeps {
 	/** A turn for `mediaId` is about to be booked by `singerId` (an add, or Pick another). Starts the song's process
 	 *  when it isn't ready, and returns a refusal when that can't start (jobs/start-process.ts `prepareTurn`). */
 	prepareAdd?: (mediaId: string, singerId: string) => { error: string; reason?: string } | null;
+	/** D-11: making or playing this song failed tonight, so no new turn and no swap takes it (`cant_make`, #5324). */
+	failedTonight?: (mediaId: string) => boolean;
+	/** The song can be sung now (`isPlayable`): what a turn swap takes (#5325). Absent is no check. */
+	songReady?: (mediaId: string) => boolean;
 	/** Whether this turn id has been on stage (the play log): an add naming one off the line was sung already. */
 	wasStaged?: (turnId: string) => boolean;
 	/** Mirror of onEntryRemoved: re-prioritizes any in-flight process for that media. */
@@ -267,6 +273,12 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 		// Swapping TO a banned song is refused; away from one, or a Try again of the same song, is not (D-49).
 		const banned = op.mediaId === target.mediaId ? null : assertNotBanned(deps, op.mediaId);
 		if (banned) return banned;
+		// A turn swap takes a ready song only (G-10 §7, G-25 §11, the #5325 ruling), G-21's from the line too: one still
+		// to be made would leave the turn waiting while it is. The same song again is a Try again, under its own limit.
+		if (op.mediaId !== target.mediaId) {
+			if (deps.failedTonight?.(op.mediaId)) return CANT_TONIGHT;
+			if (deps.songReady && !deps.songReady(op.mediaId)) return refuse('cant_make', 'only a ready song can swap in');
+		}
 		// `applyOp` would no-op anyway; refused so the phone's optimistic copy is rolled back rather than kept.
 		if (!isWaiting(target)) return refuse('stale', 'only a waiting turn can change song');
 		// REQUIRED and range-checked like a preset: absent would read as "keep the dead song's key" on apply.
@@ -358,7 +370,14 @@ export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | nul
 					if (refused) return refused;
 				} else if (ask.state !== 'open') return badRequest(`invalid duet: ${String(ask.state)}`);
 			}
-			return entryPrefsRefusal(op.entry);
+			const prefs = entryPrefsRefusal(op.entry);
+			if (prefs || existing) return prefs;
+			if (deps.failedTonight?.(op.entry.mediaId)) return CANT_TONIGHT;
+			// G-05 §11: one singer never holds the same song twice in the line, from two phones or a late replay (#5329).
+			// A duet partner's turn is someone else's.
+			const { mediaId } = op.entry;
+			const mine = (e: QueueEntry) => e.singerId === deps.actorSingerId && e.mediaId === mediaId && isWaiting(e);
+			return deps.state.entries.some(mine) ? refuse('duplicate', 'this song is already in your songs') : null;
 		}
 		case 'duet.invite':
 		case 'duet.open':

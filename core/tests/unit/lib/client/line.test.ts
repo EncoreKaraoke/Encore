@@ -91,6 +91,8 @@ test('G-20 §5: only the next song is numbered; later ones say the round and whe
 	expect(mineSubOf(sub({ status: 'preparing', overdue: true }), 1, null)).toBe(en.line.mineSlow);
 	expect(mineSubOf(sub({ status: 'held' }), 1, null)).toBe(en.line.mineHeld);
 	expect(mineSubOf(sub({ status: 'failed' }), 1, null)).toBeUndefined();
+	// #5328: your turn whose song failed on stage is `picking`: the Failed row, not "You're next".
+	expect(mineSubOf(sub({ status: 'picking', place: 1 }), 1, null)).toBeUndefined();
 	expect(mineSubOf(sub({ out: true, place: null }), 1, null)).toBe(en.line.mineOut);
 	expect(mineSubOf(sub({ duet: { state: 'invited' } }), 1, 'Mina')).toBe(en.line.mineWaitingFor('Mina'));
 	expect(mineSubOf(sub({ duet: { state: 'open' } }), 1, null)).toBe(en.line.mineAbout(10) + en.line.mineOpen);

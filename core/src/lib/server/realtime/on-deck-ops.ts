@@ -2,7 +2,8 @@
 // OWNER ONLY, unlike `line.remove`/`line.move`, which someone else may send with `canRoom('line')`: a preset is the
 // singer's own voice, "Not yet" spends the singer's own turn, and Try again spends the singer's own retry.
 // Values are REJECTED, never clamped: a server-side rewrite would desync the sender's optimistic copy.
-// "Once per entry" fences THIS op only; `deferred` itself is server-owned, and the hub strips it from a client add.
+// Wait a turn has no limit (G-22 §6, the #5331 ruling): `deferred` only records that it was used; it is server-owned,
+// and the hub strips it from a client add.
 
 import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, inLine, isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
@@ -57,7 +58,6 @@ export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): Refusal | null {
 		// is On deck, who is told so (`deckBumpStep`'s notice).
 		return canRetry(target) ? null : FAILED_TWICE;
 	}
-	if (target.deferred) return refuse('bad_request', 'not yet was already used for this song');
 	// The line as the reducer reads `toIdx` in: a stepped-out turn has no place in it, nor a Not yet to spend (#4848).
 	const queued = deps.state.entries.filter(inLine).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const from = queued.findIndex((e) => e.id === op.id);

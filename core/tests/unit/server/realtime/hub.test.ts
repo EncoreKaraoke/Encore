@@ -23,7 +23,10 @@ function harness() {
 	const deps: HubDeps = {
 		state,
 		publish: (e) => published.push(e),
-		mediaById: new Map([['m1', media('m1')]]),
+		mediaById: new Map([
+			['m1', media('m1')],
+			['m2', media('m2')]
+		]),
 		actorSingerId: 's1'
 	};
 	return { published, state, deps };
@@ -57,7 +60,7 @@ test('rev advances across successive commands', () => {
 	const { state, deps } = harness();
 	handleQueueCommand(addCmd('q1'), deps);
 	expect(state.rev).toBe(1);
-	handleQueueCommand(addCmd('q2'), deps);
+	handleQueueCommand(addCmd('q2', 'm2'), deps);
 	expect(state.rev).toBe(2);
 });
 
@@ -168,7 +171,7 @@ test('a legitimate later add still lands AFTER an earlier one (fix is not clamp-
 test('server stamps are strictly increasing across two adds in the same singerId', () => {
 	const { state, deps } = harness();
 	handleQueueCommand(addCmd('q1'), deps);
-	handleQueueCommand(addCmd('q2'), deps);
+	handleQueueCommand(addCmd('q2', 'm2'), deps);
 	const stamp = (id: string) => state.entries.find((e) => e.id === id)!.addedAt;
 	const a1 = stamp('q1');
 	const a2 = stamp('q2');

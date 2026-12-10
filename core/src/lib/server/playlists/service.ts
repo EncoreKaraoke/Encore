@@ -6,6 +6,7 @@ import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
 import type { HistoryOwner } from '../nights/repository';
 import type { Deleted, PlaylistItemRow, PlaylistRow } from './repository';
+import { failedTonight } from '../songs/failed-tonight';
 
 export const NAME_MAX = 24;
 /** D-08: delete, then Undo while the toast is up. */
@@ -53,7 +54,7 @@ function build(app: EncoreApp, row: PlaylistRow, items: PlaylistItemRow[], lib: 
 		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
 		// the song sheet say.
 		const song = heldWithoutMaker(
-			songOf(media, () => app.jobs.songFailed(media.id, app.now())),
+			songOf(media, () => failedTonight(app, media.id)),
 			app.workerHub.canMake()
 		);
 		songs.push(song);

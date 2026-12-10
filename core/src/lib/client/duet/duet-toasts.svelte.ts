@@ -47,9 +47,17 @@ export function declinedToast(n: RoomNotice, mine: ReadonlyMap<string, string>):
 	const songId = mine.get(n.turnId);
 	if (!songId) return false;
 	const turnId = n.turnId;
-	toast.action(t.toast.duet.declined(nameOf(n.by.singerId)), {
+	// Only a pick still waiting is taken out (#5330): the turn on stage is the song being sung, never removed.
+	const waiting = () => party.turns.has(turnId) && party.now?.turnId !== turnId;
+	const line = t.toast.duet.declined(nameOf(n.by.singerId));
+	if (!waiting()) {
+		toast.info(line);
+		return true;
+	}
+	toast.action(line, {
 		label: t.duet.askElse,
 		onaction: () => {
+			if (!waiting()) return;
 			ops()?.run({ op: 'line.remove', turnId });
 			openDuetSheet(songId, true);
 		}

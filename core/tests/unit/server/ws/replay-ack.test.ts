@@ -150,8 +150,9 @@ test('#5228: after a restart a resent op gets its first ack back and applies not
 	state.hydrate(
 		[
 			{ id: 'k0', singerId: ben.id, mediaId: 'm1', status: 'queued', rotationSeq: 0, addedAt: 0 },
-			{ id: 'k1', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 },
-			{ id: 'k2', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 2, addedAt: 2 }
+			// Ana's other songs, so her add of m1 is no duplicate (#5329).
+			{ id: 'k1', singerId: ana.id, mediaId: 'm2', status: 'queued', rotationSeq: 1, addedAt: 1 },
+			{ id: 'k2', singerId: ana.id, mediaId: 'm3', status: 'queued', rotationSeq: 2, addedAt: 2 }
 		],
 		null
 	);

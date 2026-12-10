@@ -47,7 +47,7 @@ function room() {
 		],
 		null
 	);
-	const mediaById = new Map([['m1', media('m1')]]);
+	const mediaById = new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)]));
 	const as = (actorSingerId: string): HubDeps => ({ state, publish: () => {}, mediaById, actorSingerId });
 	handlePlayerCommand({ cmd: 'play' }, as('maya'));
 	let op = 0;
@@ -157,7 +157,7 @@ test('step in: back at the END of the line, in the order they had; while in it, 
 test('#4727: a song added while out waits in the line, and step in still brings the others back behind it', () => {
 	const r = room();
 	r.run('theo', { op: 'line.step-out' });
-	expect(r.run('theo', { op: 'line.add', turnId: 'new', songId: 'm1' })).toEqual({ ok: true });
+	expect(r.run('theo', { op: 'line.add', turnId: 'new', songId: 'm2' })).toEqual({ ok: true });
 	expect(r.turn('new').out).toBe(false);
 	expect(r.turn('theo').out).toBe(true);
 	expect(r.run('theo', { op: 'line.step-in' })).toEqual({ ok: true });
@@ -169,8 +169,8 @@ test('#4727: a song added while out waits in the line, and step in still brings 
 test('your own reorder counts only your turns in the line; a stepped-out one has no place to move to', () => {
 	const r = room();
 	r.run('theo', { op: 'line.step-out' });
-	r.run('theo', { op: 'line.add', turnId: 'n1', songId: 'm1' });
-	r.run('theo', { op: 'line.add', turnId: 'n2', songId: 'm1' });
+	r.run('theo', { op: 'line.add', turnId: 'n1', songId: 'm2' });
+	r.run('theo', { op: 'line.add', turnId: 'n2', songId: 'm3' });
 	// Two of Theo's turns are in the line, so index 2 is past them, however many are out.
 	expect(r.run('theo', { op: 'line.move-mine', turnId: 'n2', toMineIndex: 2 })).toEqual({
 		ok: false,

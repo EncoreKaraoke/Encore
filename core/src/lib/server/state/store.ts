@@ -171,6 +171,14 @@ export class AuthoritativeState {
 		return moved;
 	}
 
+	/** #5331: Undo of a Wait a turn takes back its record too, so the turn reads as it did before it. */
+	clearDeferred(id: string): void {
+		if (!this.#entries.some((e) => e.id === id && e.deferred)) return;
+		this.#entries = this.#entries.map((e) => (e.id === id ? { ...e, deferred: undefined } : e));
+		this.#rev++;
+		this.#scheduleFlush();
+	}
+
 	/** Mint the next server-owned `addedAt` for an add op. MONOTONIC: `Math.max(Date.now(), last + 1)` so two adds in the same millisecond still get distinct, strictly increasing stamps — the ordering ranks singers by this value, and the client store's move-as-addedAt-permute needs it total. Per-room state (not a module global), seeded from persisted state on hydrate. */
 	nextAddedAt(): number {
 		this.#lastAddedAt = Math.max(Date.now(), this.#lastAddedAt + 1);

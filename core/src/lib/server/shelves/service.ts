@@ -6,6 +6,7 @@ import { roomCaller } from '../nights/service';
 import { browsable, roomCrates } from '../crates/service';
 import { libraryFor } from '../songs/catalog';
 import { ROOM_LOVES_WINDOW_MS, type ShelfSource } from './shelves';
+import { failedTonight } from '../songs/failed-tonight';
 
 /** The caller's shelves, or null when they are not joined to the room on now: a live session from an earlier room
  *  sees nothing, nor does a seat from before its last End the night (#5033). The last-time shelf is theirs only when the device proves their kept person (historyOwner). `phase`
@@ -42,6 +43,6 @@ export function shelfSourceFor(
 		hasCrates: () => roomCrates(app, caller.me.id).some(browsable),
 		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0,
 		canMake: () => app.workerHub.canMake(),
-		songFailed: (id) => app.jobs.songFailed(id, app.now())
+		songFailed: (id) => failedTonight(app, id)
 	};
 }

@@ -5,6 +5,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { t } from '$lib/copy';
+import type { SongState } from '$lib/contract/state';
 import { ops } from '$lib/client/shell/session';
 import { openDrawer, sheetToDrawer } from '$lib/client/shell/history.svelte';
 import { layout } from '$lib/client/layout.svelte';
@@ -47,10 +48,15 @@ export function cancelPlate(): void {
 	if (fromTurn) void goto(resolve('/turn'));
 }
 
-/** The picked song takes the turn's place; a refusal (it can't be made, the pick limit) keeps swap mode. */
-export function swapIn(song: { id: string; title: string }): void {
+/** The picked song takes the turn's place; a refusal (it can't be made, the pick limit) keeps swap mode. Only a ready
+ *  song swaps in (#5325): any other says so and keeps swap mode, with no op (the server refuses it too). */
+export function swapIn(song: { id: string; title: string; state: SongState }): void {
 	const at = current;
 	if (!at) return;
+	if (song.state !== 'ready') {
+		toast.info(t.toast.swapNotReady(song.title));
+		return;
+	}
 	ops()?.run(
 		{ op: 'line.swap', turnId: at.turnId, songId: song.id },
 		{

@@ -481,7 +481,11 @@
 							onremove={(id) => remove(id, 'mine')}
 							onmenu={mineMenu(i)}
 							onswap={(id) => void startSwap(id, turn.song.title)}
-							onretry={() => void remake(turn.song.id)}
+							onretry={() =>
+								// #5328: a turn whose song failed on stage tries it again as G-25 does; one that can't be made remakes it.
+								turn.status === 'picking'
+									? void ops()?.run({ op: 'turn.retry', turnId: turn.id })
+									: void remake(turn.song.id)}
 							onheld={openCantMake}
 						/>
 					</li>

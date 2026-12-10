@@ -488,7 +488,7 @@ export class OpQueue {
 			// An Add the list already has landed: its own first send after a restart, or another phone's, as the save
 			// sheet reads it (§11). No word (#5277).
 			if (res.code === 'duplicate' && (q.body as { op?: string } | null)?.op === 'add') continue;
-			this.#sink.fail(en.state.couldntSave);
+			this.#sink.fail(en.state.couldntSaveShort);
 		}
 	}
 
@@ -555,8 +555,11 @@ export class OpQueue {
 	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */
 	#copy(code: ErrorCode | 'network'): string {
 		if (code === 'locked') return en.host.locked.body(this.#hostName());
+		// #5332: the socket's per-singer bucket refills in about 100 ms, so "wait a minute" overstates it.
+		if (code === 'rate_limited') return en.errors.tooManyTaps;
 		const words = (en.errors as Record<string, unknown>)[code];
-		return typeof words === 'string' ? words : en.state.couldntSave;
+		// The toast has no Try again button, so its words promise none (#5332).
+		return typeof words === 'string' ? words : en.state.couldntSaveShort;
 	}
 
 	#hostName(): string {

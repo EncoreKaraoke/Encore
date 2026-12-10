@@ -84,6 +84,7 @@ import { showsStartIn, type SocketData, type Ws } from './socket-data';
 import type { TvChannel } from './tv';
 import { servedBuild } from '../build-version';
 import { AddressBucket } from '../people/accounts';
+import { failedTonight } from '../songs/failed-tonight';
 
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
@@ -196,7 +197,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const recap = recapNow(app, membership.here.length + membership.away.length);
 		// Read once per song per broadcast: every socket's view asks the same question.
 		const failed = new Map<string, boolean>();
-		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, app.jobs.songFailed(id, app.now())).get(id)!;
+		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, failedTonight(app, id)).get(id)!;
 		const late = new Map<string, boolean>();
 		const songOverdue = (id: string) => late.get(id) ?? late.set(id, makingOverdue(liveSteps(id))).get(id)!;
 		return {

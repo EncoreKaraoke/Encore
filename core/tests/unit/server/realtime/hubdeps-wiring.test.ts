@@ -123,6 +123,8 @@ test('popularity: repeated adds of the same media count toward its popularity', 
 	const h = harness();
 	handleQueueCommand(add('q1', 'm1', '1'), h.deps);
 	handleQueueCommand(add('q2', 'm2', '2'), h.deps);
+	// One singer holds a song once (#5329): it is added again after its first turn left the line.
+	handleQueueCommand({ clientOpId: 'rm', op: { op: 'line.remove', id: 'q1' } }, h.deps);
 	handleQueueCommand(add('q3', 'm1', '3'), h.deps);
 	// m1 added twice, m2 once — the feed must reach the tracker for this ranking to exist at all.
 	expect(h.popularity.popular(6)).toEqual(['m1', 'm2']);

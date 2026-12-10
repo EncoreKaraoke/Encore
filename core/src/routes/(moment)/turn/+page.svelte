@@ -41,7 +41,7 @@
 	import { deckPrefsOf, deckWhen } from '$lib/client/turn/deck';
 	import { startSwap, startTurnSwap } from '$lib/client/songs/swap.svelte';
 	import Failed from '$lib/client/turn/Failed.svelte';
-	import { failedTurnOf, nextReadyOf } from '$lib/client/turn/failed';
+	import { failedTurnOf, nextReadyOf, singInstead } from '$lib/client/turn/failed';
 	import type { Turn } from '$lib/contract/state';
 	import type { ErrorCode } from '$lib/contract/errors';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
@@ -406,14 +406,14 @@
 	const failTurn = $derived(failId ? party.turnView(failId) : null);
 	const failNext = $derived.by(() => {
 		if (!failId || !failSongId) return null;
-		const id = nextReadyOf(
+		const later = nextReadyOf(
 			{ turnId: failId, songId: failSongId },
 			party.lineOrder,
 			party.turns,
 			(s) => party.songView(s)?.state === 'ready'
 		);
-		const s = id ? party.songView(id) : null;
-		return s ? { songId: s.id, title: s.title } : null;
+		const s = later ? party.songView(later.songId) : null;
+		return later && s ? { songId: s.id, title: s.title, laterTurnId: later.turnId } : null;
 	});
 	// The one op in flight, so its own button shows it (G-25 §4: `loading: retryPending`, #5170).
 	let failPending = $state<'swap' | 'retry' | null>(null);
@@ -422,17 +422,25 @@
 		const next = failNext;
 		if (!id || !next || failPending) return;
 		failPending = 'swap';
-		const sent = ops()?.run(
-			{ op: 'line.swap', turnId: id, songId: next.songId },
-			{ onSettled: () => void (failPending = null) }
-		);
+		const q = ops();
+		const sent =
+			!!q &&
+			singInstead(
+				(op, o) => q.run(op, o),
+				id,
+				{ turnId: next.laterTurnId, songId: next.songId },
+				() => void (failPending = null)
+			);
 		if (!sent) failPending = null;
 	}
 	// G-25 §4 (#5139): one retry in flight, as the swap; a double tap would send a second `turn.retry` that goes stale.
 	function failRetry(): void {
 		if (!failId || failPending) return;
 		failPending = 'retry';
-		const sent = ops()?.run({ op: 'turn.retry', turnId: failId }, { onSettled: () => void (failPending = null) });
+		const sent = ops()?.run(
+			{ op: 'turn.retry', turnId: failId },
+			{ refusalCopy: quietStale, onSettled: () => void (failPending = null) }
+		);
 		if (!sent) failPending = null;
 	}
 
