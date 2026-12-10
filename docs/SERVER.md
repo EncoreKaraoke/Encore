@@ -1052,6 +1052,7 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A screen with an `encore_tv` cookie connects to a free seat                                             | It takes it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | The holder reloads, or its wifi blips                                                                   | Same cookie, so it is the holder again; the newest socket of that screen is the live one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The holder's link drops without a close (wifi gone, a cable pulled; #4611)                              | Core pings every TV socket every 2 s (`TV_PING_MS`, `ws/tv.ts`) and drops one that has sent nothing, not even a pong, for 6 s (`TV_SILENT_MS`). The gone windows then run as for a close: phones read `reconnecting` 5 s later, and the 15 s grace follows                                                                                                                                                                                                                                                                                                                               |
 | The holder reloads under a new cookie but kept its storage (a TV shell that lost its cookie jar, #1773) | The page's storage id (`screen=` on the socket) names the screen the old cookie did, so it is the holder again at once, even while core still holds the old page's socket. That old socket is then left off the Screens list. Another screen's id never matches, so two live TVs never both hold it                                                                                                                                                                                                                                                                                      |
 | Two devices share a storage id (two boxes restored from one Android backup, #1786)                      | The second to connect reads as the first's reload and takes the seat, until the first sends any frame: a reload's old page never talks again. Then the id and the seat go back to the first, and the second is closed with `TV_RESCREEN_CLOSE_CODE` (4004), mints a new id and redials as a copy, so the seat never trades between them. This relies on the Android shell unloading `/tv` before it closes its loopback forwarder (EncoreTV-Android): if a shell change keeps the old page running and talking after a reload, that reload is read as a second device and loses the seat |
 | The core restarts                                                                                       | `rooms.tv_seat` kept the holder, so it gets the seat back when it reconnects, and a copy that reconnects first is not promoted for 60 s (`TV_SEAT_SLOW_BOOT_MS`): a TV boots slower than a phone tab                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -2464,13 +2465,13 @@ contract, versioned by the reply's `v`.
 
   ```json
   {
-    "service": "encore",
-    "v": 1,
-    "id": "<instance id>",
-    "name": "<server name>",
-    "port": 3000,
-    "version": "v0.4.0-12-g1a2b3c4",
-    "tv": "/tv"
+  	"service": "encore",
+  	"v": 1,
+  	"id": "<instance id>",
+  	"name": "<server name>",
+  	"port": 3000,
+  	"version": "v0.4.0-12-g1a2b3c4",
+  	"tv": "/tv"
   }
   ```
 
