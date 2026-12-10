@@ -139,9 +139,12 @@ test('S-07-AT-10: offline, Keep waits with the reason; See your night still work
 	await open(page);
 	socket.drop = true;
 	for (const ws of socket.open) await ws.close();
-	await expect(keep(page)).toBeDisabled();
+	// Lean P3 (#5008): Keep dims, and its reason is the tap's toast. Within the banner's 3 s (#4990).
+	await expect(keep(page)).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
 	const reason = (await keep(page).getAttribute('aria-describedby'))!.split(' ').pop()!;
-	await expect(page.locator(`[id="${reason}"]`)).toHaveText(en.state.conn.wait);
+	await expect(page.locator(`[id="${reason}"]`)).toHaveText(en.state.conn.tapToast);
+	await keep(page).click({ force: true });
+	await expect(toastSaying(page, en.state.conn.tapToast)).toBeVisible();
 	await expect(night(page)).toHaveAttribute('href', '/you/nights/tonight');
 	await expect(night(page)).toBeEnabled();
 });

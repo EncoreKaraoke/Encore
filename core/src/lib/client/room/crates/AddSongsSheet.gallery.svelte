@@ -13,6 +13,7 @@
 	import { signColourOf, type Shelf, type Song } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import { party } from '$lib/party/store.svelte';
 	import AddSongsSheet from './AddSongsSheet.svelte';
 	import type { AddSongsApi } from './add-songs';
 
@@ -78,8 +79,12 @@
 	let open = $state<string | null>(null);
 	let calls = $state<{ add: string[][]; undo: string[]; fail: string[] }>({ add: [], undo: [], fail: [] });
 	onMount(() => {
+		// The gallery has no socket; its toast's Undo is shown as it is online (S-05 §6 disables it otherwise).
+		const was = party.connection;
+		party.connection = 'online';
 		const want = page.url.searchParams.get('c14');
 		if (want && STATES[want]) open = want;
+		return () => (party.connection = was);
 	});
 
 	function apiFor(v: View): AddSongsApi {
