@@ -1,5 +1,5 @@
 <!-- PhasePicker (C-07 §4, 02 §7.0, the PicturePicker pattern): the night's three phases as `aria-pressed` buttons in a
-  wrapping grid, each its icon, its name in the sign face and a one-line caption; the pressed one has the add-colour
+  wrapping grid, each its icon and its name in the sign face (no caption, #4655: the two say it); the pressed one has the add-colour
   border, the pressed surface and a ✓. Like PicturePicker it relies on RoomShell's fieldset for disabling. -->
 <script lang="ts">
 	import type { Phase } from '$lib/contract';
@@ -33,7 +33,6 @@
 				>{#if on}<Check />{:else}<p.icon />{/if}</span
 			>
 			<b>{t.room.areas.phase(p.id)}</b>
-			<span class="cap">{t.room.phases.help[p.id]}</span>
 		</button>
 	{/each}
 </div>
@@ -96,9 +95,5 @@
 		font-size: var(--enc-font-size-phone-label);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
-	}
-	.cap {
-		font-size: var(--enc-font-size-phone-min);
-		color: var(--enc-color-text-secondary);
 	}
 </style>

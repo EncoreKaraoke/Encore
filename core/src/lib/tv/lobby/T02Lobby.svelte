@@ -275,6 +275,7 @@
 					title={lineTitle(look, total)}
 					maxRows={3}
 					people={tv.people}
+					nextId={next?.id}
 				/>
 			{/if}
 			{#if duet}

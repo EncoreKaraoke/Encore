@@ -1,6 +1,6 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
   moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
-  (DL-BLD-74) and left out when only a letter or two would show; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
+  (DL-BLD-74) and left out when only a letter or two would show; "Picking another song" for a picking turn (none for the one T-02 already names under Next up) and the quiet On hold tag for a held one. The column
   fit (T-02's right column) folds rows from the bottom into "+ n more". `empty` is the card's own line with no turns
   (T-13's "Nobody yet.", #3861), inside the card, never under it. -->
 <script lang="ts">
@@ -16,7 +16,8 @@
 		title,
 		maxRows,
 		people,
-		empty
+		empty,
+		nextId
 	}: {
 		turns: readonly TvTurn[];
 		more: number;
@@ -24,6 +25,8 @@
 		maxRows: number;
 		people: TvSnapshot['people'];
 		empty?: string;
+		/** The turn the column beside already names as Next up: picking, its row says nothing more (#4657). */
+		nextId?: string;
 	} = $props();
 
 	const rows = $derived(turns.slice(0, maxRows));
@@ -40,15 +43,18 @@
 				<span class="n" aria-hidden="true">{i + 1}</span>
 				<span class="who">
 					{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}
-					<span class="song">
-						<span class="st">
-							{#if turn.status === 'picking'}
-								<em>{t.tv.line.picking}</em>
-							{:else}
-								<bdi>{turn.song?.title ?? ''}</bdi>
-							{/if}
+					<!-- The picking turn already under Next up is its name alone: no dot, no second "Picking another song". -->
+					{#if !(turn.status === 'picking' && turn.id === nextId)}
+						<span class="song">
+							<span class="st">
+								{#if turn.status === 'picking'}
+									<em>{t.tv.line.picking}</em>
+								{:else}
+									<bdi>{turn.song?.title ?? ''}</bdi>
+								{/if}
+							</span>
 						</span>
-					</span>
+					{/if}
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
 				{#if turn.status === 'held'}<span class="held" data-held

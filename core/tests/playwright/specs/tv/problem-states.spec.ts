@@ -156,8 +156,11 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 	}) => {
 		const room = await open(browser, world.baseURL, 'jo', 'T-06/failed');
 		try {
-			// The band says it once; the row says who is picking another.
+			// The band says it once; Next up says who is picking another, and The line's row for that turn doesn't again
+			// (#4657).
 			await shows(room, 'T-02', ["'s song couldn't play", tv.line.picking]);
+			await expect(room.page.locator('[data-song-line]')).toContainText(tv.line.picking);
+			await expect(room.page.locator('[data-line-row]').filter({ hasText: tv.line.picking })).toHaveCount(0);
 			await expect(room.page.locator(BAND)).toContainText("'s song couldn't play");
 			await expect(room.page.locator(BAND)).toHaveCount(0, { timeout: 8_000 });
 		} finally {

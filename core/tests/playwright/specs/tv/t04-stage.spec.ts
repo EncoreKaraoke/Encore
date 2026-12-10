@@ -1043,9 +1043,13 @@ test('T-04-AT-18: progress is one linear scaleX, no transition, never written wh
 	}
 });
 
-test('T-04 no lyrics: the title, Sing your heart out, and the no-lyrics line', async ({ browser, world }) => {
+test('T-04 no lyrics: Sing your heart out and the no-lyrics line, the title once, in the top band', async ({
+	browser,
+	world
+}) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/nolyrics');
 	try {
+		await expect(page.locator(`${STAGE} .none-title`)).toHaveCount(0);
 		await expect(page.locator(`${STAGE} .none-sing`)).toHaveText('Sing your heart out');
 		await expect(page.locator(`${STAGE} .none-line`)).toHaveText('No lyrics');
 		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);

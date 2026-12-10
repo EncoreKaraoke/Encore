@@ -456,6 +456,9 @@ const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-ed
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
 // The lean pages are shorter, so at a phone the Now bar's 44 px handle inset (#3295) covers a row the prototype's clears.
 const NOWBAR_ROW = 'the Now bar, inset for its handle (#3295), covers a row';
+// At 390 the prototype's Times rows put the stepper under its label (`.setr .tx` grows from 1.3 rails), where the app
+// keeps it beside; with no captions on the phase cards (#4655) more of the Times card is above the Now bar.
+const C07_TIMES = "the prototype's Times stepper wraps under its label at 390; the app's stays beside it";
 // The prototype's emptied `<small>` keeps its grid's 2.4 px row gap; the app draws no empty element. Both marks go
 // when EncoreUI-Assets#34 drops the `<small>`s (the no-strip rule: no protoDrop for them).
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
@@ -739,7 +742,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-05 Late phase (no beat pulse)': { p320: C05_TILES },
 	'C-06 Default': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
 	'C-06 Late phase': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
-	'C-07 Auto, peak': { p320: NOWBAR_ROW },
+	'C-07 Auto, peak': { p390: C07_TIMES, p320: NOWBAR_ROW },
+	'C-07 Auto, late': { p390: C07_TIMES },
 	// shortcut: marked until the bar clip covers G-23. BAR_BAND's clip alone doesn't: On deck's actions are pinned above
 	// the bar, so the taller bar moves them too (as S-10's). At 390 they match since the pill over On deck is one line
 	// (R5-26).

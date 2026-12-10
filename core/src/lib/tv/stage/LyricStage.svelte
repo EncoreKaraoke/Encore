@@ -276,7 +276,8 @@
 		<div class="lyrics" bind:this={region}>
 			{#if !lines}
 				<div class="none">
-					<p class="none-title">{now.song.title}</p>
+					<!-- The top band names the song, so the title shows here only where there is none (Words only, T-14). -->
+					{#if words}<p class="none-title">{now.song.title}</p>{/if}
 					{#if !words}<p class="none-sing">{t.tv.t04.singOut}</p>{/if}
 					<p class="none-line">{t.tv.t04.noLyrics}</p>
 				</div>

@@ -1635,7 +1635,7 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
   phases on" back to auto). With auto
   off, the Auto paused plate shows with Turn auto back on.
 - **Pick a phase now:** `PhasePicker` (`client/room/PhasePicker.svelte`, the PicturePicker pattern): Warm-up, Peak and
-  Late night as `aria-pressed` buttons. A pick is `PUT { phase, mode: 'manual' }` (D-22), pressed at once and held
+  Late night as `aria-pressed` buttons, each its icon and name with no caption (#4655). A pick is `PUT { phase, mode: 'manual' }` (D-22), pressed at once and held
   until the room has it, live or waiting for the song's end (`phasePending.to`); a pick of the phase already on with
   auto off sends nothing. Its toast is the phase's voice ("The lights change: Come on in" / "Encore!" / "One more?")
   with the TV line and Undo, which puts the phase back and then auto when it was on (two PUTs: a pick is always
@@ -1711,7 +1711,8 @@ the name rule, unit-tested.
 ### C-09 Add a screen
 
 `AddScreenSheet` (`src/lib/client/room/`) is a C9 sheet with a C14 tile. It shows the code another TV or tablet
-scans to join the room's screens, then waits for one to do so. `PartyAddScreen`, in the (client) layout, opens it while
+scans to join the room's screens, then waits for one to do so. No line over the QR: it and its "Screen code"
+caption are the instruction (#4655). `PartyAddScreen`, in the (client) layout, opens it while
 the shallow entry says `sheet: 'add-screen'`. C-08's Add a screen opens it at the shallow `/room/screens/add`
 (`openAddScreen`); a cold load of that URL (`screens/add/+page.svelte`, which wins over `[screenId]`) renders Screens
 with it open on the load's own entry. Over Screens, closing it returns to Screens (`closeSheetTo`), so Back never
@@ -3150,7 +3151,7 @@ open duet.
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
-  chip and song share what it leaves, #4533), `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
+  chip and song share what it leaves, #4533; on T-02 the picking turn already under Next up has no title, #4657), `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
   `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
   the join flourish; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and

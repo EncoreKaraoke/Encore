@@ -647,7 +647,6 @@ export const en = keepDots({
 			pausedBody: (phase: string) => ` The night stays in ${phase} until you pick another.`,
 			autoBack: 'Turn auto back on',
 			pickHead: 'Pick a phase now',
-			help: { warmup: 'Gentle, big join QR', peak: 'Bold, anthems first', late: 'Softer, dimmer TV' },
 			timesHead: 'Times',
 			timesManual: 'Used when auto is on',
 			peakFrom: 'Peak from',
@@ -662,7 +661,6 @@ export const en = keepDots({
 		// C-09 Add a screen (§8); the plate's own words (Copy link, Link copied, Added) are `qr.*`.
 		addScreen: {
 			title: 'Add a screen',
-			intro: 'Scan this on the other TV or tablet.',
 			caption: 'Screen code',
 			waiting: 'Waiting for the screen…',
 			on: (name: string) => `${name} is on`,
