@@ -189,8 +189,19 @@ export async function startCore({ mediaDir, env = {}, dataDir: ownDir, internet 
 const adminCookies = new Map<string, string>();
 
 /** A GET as the admin, for a caller with no phone of its own: `/api/search` needs a session (#3811). Signs in with
- *  the test key once per core; a 401 (a restarted core, or a new one on the same port) signs in again, once. */
+ *  the test key once per core; a 401 (a restarted core, or a new one on the same port) signs in again, once. A 429
+ *  (D-36's search bucket, which a probe core without ENCORE_FIXTURES applies, #4660) waits its Retry-After and asks
+ *  again, so a helper polling every 200 ms reads slower answers, never a refusal it takes for "not there yet". */
 export async function adminGet(baseURL: string, path: string): Promise<Response> {
+	for (let tries = 0; ; tries++) {
+		const res = await adminGetOnce(baseURL, path);
+		if (res.status !== 429 || tries >= 20) return res;
+		const wait = Number(res.headers.get('retry-after')) || 1;
+		await new Promise((r) => setTimeout(r, wait * 1000));
+	}
+}
+
+async function adminGetOnce(baseURL: string, path: string): Promise<Response> {
 	for (let fresh = !adminCookies.has(baseURL); ; fresh = true) {
 		if (fresh) {
 			const res = await fetch(`${baseURL}/api/admin/session`, {
