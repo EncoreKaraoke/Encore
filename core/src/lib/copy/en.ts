@@ -372,7 +372,8 @@ export const en = keepDots({
 		everyone: 'Everyone',
 		mine: (n: number) => `Mine (${n})`,
 		locked: (host: string) => `${host}'s line`,
-		lockedAria: (host: string) => `${host} locked the line. Ask ${host}`,
+		// The name starts with the visible note (axe label-content-name-mismatch, WCAG 2.5.3).
+		lockedAria: (host: string) => `${host}'s line, locked. Ask ${host}`,
 		// S-05, lean (#3548): the banner says the rest.
 		offlineMine: 'Saved on this phone',
 		offlineNote: "Reconnecting… Changes wait until you're back.",
