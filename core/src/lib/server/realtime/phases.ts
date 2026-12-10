@@ -100,6 +100,16 @@ export function createPhases(deps: PhaseDeps) {
 			return { ...deps.load(), pending, heldUntil: heldUntil !== null && heldUntil > deps.now() ? heldUntil : null };
 		},
 
+		/** The night's close (#4876): the next night starts at warm-up, on auto, Last call off, nothing pending or held. */
+		reset(): void {
+			pending = null;
+			pendingAuto = false;
+			heldUntil = null;
+			due = null;
+			autoBy = null;
+			deps.save({ phase: 'warmup', mode: 'auto', lastCall: false, since: deps.now() });
+		},
+
 		/** A pick by hand (C-07): auto turns off now; the phase changes now, or when the song on stage ends. */
 		pick(to: Phase, by: PersonRef): PhaseStep {
 			deps.save({ mode: 'manual' });

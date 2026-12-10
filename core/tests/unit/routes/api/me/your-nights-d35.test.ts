@@ -310,10 +310,12 @@ test('Keep turned off mid-night: Tonight still answers, and the night is not wri
 	const live = await data<TonightRecap>(await tonight(event('/api/me/nights/tonight', 'GET', theo.p)));
 	expect(live.mine.map((m) => m.songId)).toEqual(['m1']);
 	expect(live.room.songs).toBe(1);
-	app.nights.close(app.activeRoomId, app.clock);
-	expect(app.db.select().from(performances).all()).toEqual([]);
 	// Counted, never named, as for anyone who does not keep their nights (OD-12).
 	expect(recapNow(app as never).recap).toMatchObject({ songs: 1, cheers: 4, privateCount: 1, loud: null });
+	app.nights.close(app.activeRoomId, app.clock);
+	expect(app.db.select().from(performances).all()).toEqual([]);
+	// The close ends tonight: the next party's recap starts empty (#4880).
+	expect(recapNow(app as never).recap.songs).toBe(0);
 });
 
 // GET /api/me/nights/{id}

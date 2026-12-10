@@ -84,8 +84,10 @@ export function recapNow(app: EncoreApp, here = memo.get(app.nights)?.here ?? 0)
 	const key = `${app.nights.version}|${app.activeRoomId}|${here}|${Math.floor(now / 60_000)}`;
 	const hit = memo.get(app.nights);
 	if (hit?.key === key) return hit.pass;
+	// Tonight starts at the room's last End the night (#4880); the turn it stopped started before, so stays in that night.
+	const closed = app.nights.closedAt(app.activeRoomId) ?? -Infinity;
 	const pass = recapPass({
-		turns: app.nights.recapTurns(app.activeRoomId, now - UNKEPT_HOLD_MS),
+		turns: app.nights.recapTurns(app.activeRoomId, now - UNKEPT_HOLD_MS).filter((t) => t.startedAt >= closed),
 		here,
 		now,
 		keeps: (o) => app.nights.isRecording([o.singerId, o.personId]),

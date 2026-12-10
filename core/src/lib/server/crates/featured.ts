@@ -15,8 +15,13 @@ export function phaseCrate(app: EncoreApp, phase: Phase): string | null {
 export function featureByHand(app: EncoreApp, crateId: string | null, singerId: string): void {
 	const room = app.activeRoomId;
 	if (crateId) return app.rooms.setFeatured(room, crateId, singerId, app.now());
-	const wasHand = app.rooms.featured(room).by !== null;
-	app.rooms.setFeatured(room, wasHand ? phaseCrate(app, app.phases.view().phase) : null, null, app.now());
+	if (app.rooms.featured(room).by !== null) unfeatureHand(app);
+	else app.rooms.setFeatured(room, null, null, app.now());
+}
+
+/** A hand pick stops: the current phase's linked crate takes over (or none). */
+export function unfeatureHand(app: EncoreApp): void {
+	app.rooms.setFeatured(app.activeRoomId, phaseCrate(app, app.phases.view().phase), null, app.now());
 }
 
 /** A phase started: feature its linked crate (or none) unless a crate is featured by hand. True when it changed. */

@@ -13,6 +13,7 @@ import { QUEUE_CHANGED } from '../realtime/hub';
 import { endStage, reconcileOnReady } from '../realtime/player';
 import { rotateRoomCode } from '../rooms/code';
 import { forgetRemovals } from '../singers/remove';
+import { featureForPhase, unfeatureHand } from '../crates/featured';
 
 /** The Undo window (D-23: 1 min). */
 export const END_UNDO_MS = 60_000;
@@ -252,6 +253,14 @@ function closeNight(app: EncoreApp, at: number): void {
 	forgetRemovals(app);
 	// A screen taken out tonight (D-41) is let back in for the next party (#4875).
 	app.screens?.restoreAll?.();
+	// Tonight's phase, its mode and Last call: the next night starts fresh (#4876). Optional only for unit harnesses.
+	app.phases?.reset();
+	// A crate featured by hand was tonight's pick: it ends with the night (#4880). The phase is warm-up again, so its
+	// linked crate is featured as at any phase start, replacing a later phase's. `crates` is absent only in unit harnesses.
+	if (app.crates) {
+		if (app.rooms.featured(app.activeRoomId).by) unfeatureHand(app);
+		featureForPhase(app, 'warmup');
+	}
 	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.
 	app.refreshMembership?.();
 	rotateRoomCode(app, app.activeRoomId);
