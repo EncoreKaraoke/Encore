@@ -47,9 +47,10 @@ export function mineIdsOf(order: readonly TurnId[], turns: ReadonlyMap<TurnId, R
 	return [...inLine, ...out];
 }
 
-/** Out of the line (G-20 §5): you have songs, and none of them waits in the line. */
+/** Out of the line (G-20 §5): any of your songs is stepped out, so Get back in has something to bring back, even with
+ *  a song added since that waits in the line (#4727). */
 export function isOut(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): boolean {
-	return mineIds.length > 0 && mineIds.every((id) => turns.get(id)?.place == null);
+	return mineIds.some((id) => turns.get(id)?.out);
 }
 
 type Sub = Pick<Turn, 'status' | 'place' | 'etaMin' | 'round' | 'out' | 'duet' | 'overdue'>;

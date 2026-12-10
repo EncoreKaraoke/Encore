@@ -324,6 +324,15 @@ describe('the turn back files its song again, as an add does (#4706)', () => {
 	});
 });
 
+test("#4728: someone else's swap files the new song for the turn's singer, under their cap", () => {
+	const r = room();
+	r.hooks.length = 0;
+	expect(r.run('op-swap', { op: 'line.swap', turnId: 'theo', songId: 'm2' }, r.as('jo'), { now: r.now() })).toEqual({
+		ok: true
+	});
+	expect(r.hooks).toEqual(['prepare m2 theo', 'release m1']);
+});
+
 describe('a swap undone never brings back a banned song (D-49)', () => {
 	test('the song swapped away from banned since: refused, the turn keeps its new song', () => {
 		const r = room();

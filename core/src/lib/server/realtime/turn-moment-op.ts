@@ -9,7 +9,7 @@ import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** `line.step-out` while the sender's song is on stage: End song is the way out of a song (D-37), and the reject says why. */
 const STEP_OUT_ON_STAGE = refuse('forbidden', 'your song is on stage', { reason: 'on-stage' });
-/** Step out with nothing in the line, or step in with nothing out (or a turn still in): the client's button is stale. */
+/** Step out with nothing in the line, or step in with nothing out: the client's button is stale. */
 const NOTHING_TO_STEP = refuse('stale', 'nothing to step out or in');
 
 export function turnMomentRefusal(op: TurnMomentQueueOp, deps: HubDeps): Refusal | null {
@@ -32,8 +32,8 @@ export function turnMomentRefusal(op: TurnMomentQueueOp, deps: HubDeps): Refusal
 			return mine.some(inLine) ? null : NOTHING_TO_STEP;
 		}
 		case 'line.step-in': {
-			const mine = entries.filter((e) => e.singerId === actor && isWaiting(e));
-			return mine.some((e) => e.outAt) && !mine.some(inLine) ? null : NOTHING_TO_STEP;
+			// Any turn out comes back, even beside a song added since, which an add leaves in the line (#4727).
+			return entries.some((e) => e.singerId === actor && isWaiting(e) && e.outAt) ? null : NOTHING_TO_STEP;
 		}
 	}
 }

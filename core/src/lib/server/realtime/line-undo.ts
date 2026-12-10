@@ -61,10 +61,10 @@ const waitingIds = (entries: readonly QueueEntry[]) =>
 		.filter(inLine)
 		.map((e) => e.id);
 
-/** Your waiting turns in line order: `line.move-mine`'s index space. */
+/** Your turns in the line, in line order: `line.move-mine`'s index space. */
 const mineOf = (entries: readonly QueueEntry[], singerId: string) =>
 	storedOrder(entries as QueueEntry[])
-		.filter((e) => isWaiting(e) && e.singerId === singerId)
+		.filter((e) => inLine(e) && e.singerId === singerId)
 		.map((e) => e.id);
 
 /** The turn's neighbours in the waiting line, or among `ids` when given (your turns, for 'move-mine'), read before

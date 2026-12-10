@@ -14,7 +14,7 @@ import type {
 	TurnMomentQueueOp,
 	UpForGrabsSong
 } from '../../contract';
-import { canRetry, isWaiting, singHistoryFrom } from '../../contract';
+import { canRetry, inLine, isWaiting, singHistoryFrom } from '../../contract';
 import { en } from '../../copy/en';
 import type { AuthoritativeState } from '../state/store';
 import type { PersonRef, RoomControl } from '../../contract/roles';
@@ -211,7 +211,8 @@ function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: H
 	if (!target) return unknownEntry(op.id);
 	if (!Number.isInteger(op.toSeq)) return badRequest(`invalid toSeq: ${String(op.toSeq)}`);
 	if (target.singerId !== deps.actorSingerId) return notYours;
-	if (!isWaiting(target)) return NOT_WAITING;
+	// A stepped-out turn has no place among yours to move to (D-37), as `reorderWithinSinger` permutes the line only.
+	if (!inLine(target)) return NOT_WAITING;
 	if (target.status === 'picking') return FAILED_TURN;
 	const ordering = orderingOf(deps);
 	const entries = deps.state.entries as QueueEntry[];
@@ -443,7 +444,10 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 		cmd.op.op === 'line.add' && !deps.hasOp?.(cmd.clientOpId) ? pickLimitRefusal(deps, cmd.op.entry) : null;
 	if (overLimit) return { refused: overLimit };
 	if (addedMediaId && deps.prepareAdd && !deps.hasOp?.(cmd.clientOpId)) {
-		const refused = deps.prepareAdd(addedMediaId, deps.actorSingerId!);
+		// The job is the turn's singer's, under their cap, though someone else may swap their song (#4728).
+		const swapped = cmd.op.op === 'line.swap' ? cmd.op.id : null;
+		const singerId = swapped ? deps.state.entries.find((e) => e.id === swapped)!.singerId : deps.actorSingerId!;
+		const refused = deps.prepareAdd(addedMediaId, singerId);
 		if (refused) return { refused: badRequest(refused) };
 	}
 

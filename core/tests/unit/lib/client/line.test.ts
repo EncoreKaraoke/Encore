@@ -60,6 +60,8 @@ test('G-20 §4: Everyone lists the waiting turns; Mine lists yours, later rounds
 	expect(isOut(['b', 'c'], turns)).toBe(false);
 	expect(isOut(['c', 'e'], turns)).toBe(true);
 	expect(isOut([], turns)).toBe(false);
+	// #4727: a song added after stepping out waits in the line, and the stepped-out one still has Get back in.
+	expect(isOut(['b', 'e'], turns)).toBe(true);
 });
 
 type Sub = Parameters<typeof mineSubOf>[0];
