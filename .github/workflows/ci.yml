@@ -37,7 +37,8 @@ permissions:
 # A new push to a PR cancels the run it replaces. On main the run in flight finishes and only the newest waiting run
 # is kept (GitHub drops older pending ones in the group), so each run tests the newest main, not every merge. A run by
 # hand is its own group, so it never replaces main's waiting run. A queue group's ref is its own
-# gh-readonly-queue/... branch, so it is never cancelled and never replaces another entry.
+# gh-readonly-queue/... branch, so no other run cancels it; only GitHub does, when it rebuilds the groups behind an
+# entry that failed.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
