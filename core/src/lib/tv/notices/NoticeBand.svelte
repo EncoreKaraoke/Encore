@@ -1,5 +1,5 @@
 <!-- T-06 Notice band (screens/tv/T-06): one short sentence across the top of whatever is showing, naming who did it:
-  a skip, a pause, a song that couldn't play, the TV back online, last call. A flat plate in its kind's colours with a
+  a skip, a pause, a song that couldn't play, the TV back online. A flat plate in its kind's colours with a
   3 px edge: no blur, no shadow. It fades in once over 320 ms (`ui`) and unmounts with no exit; never focusable. It has
   no role: TvApp's status line, mounted all along, says `bandText` (#4756). Which band and for how long is `bandAt`'s
   (queue.ts) and TvApp's. -->
@@ -14,21 +14,20 @@
 		if (band.kind === 'skipped') return say.skipped(name).join('');
 		if (band.kind === 'paused') return say.paused(name).join('');
 		if (band.kind === 'failed') return say.failed(name);
-		return band.kind === 'back' ? say.back : say.lastCall;
+		return say.back;
 	}
 </script>
 
 <script lang="ts">
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 
 	let { band }: { band: Band } = $props();
 
-	const ICON = { skipped: Skip, paused: Pause, failed: Alert, back: Check, lastCall: Moon };
+	const ICON = { skipped: Skip, paused: Pause, failed: Alert, back: Check };
 	const Icon = $derived(ICON[band.kind]);
 	const chipAt = $derived(band.by ? 'chip' : undefined);
 </script>
@@ -47,10 +46,8 @@
 				{#each t.tv.band.paused(chipAt) as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
 			{:else if band.kind === 'failed'}
 				{t.tv.band.failed(band.by?.firstName)}
-			{:else if band.kind === 'back'}
-				{t.tv.band.back}
 			{:else}
-				{t.tv.band.lastCall}
+				{t.tv.band.back}
 			{/if}
 		</p>
 	</div>
@@ -91,10 +88,6 @@
 		--fill: var(--enc-color-status-error-plate);
 		--text: var(--enc-color-status-error-text);
 		--edge: var(--enc-color-status-error-fg);
-	}
-	[data-band='lastCall'] {
-		--fill: var(--enc-color-sign-lilac-dim);
-		--edge: var(--enc-color-accent-late);
 	}
 	.row {
 		display: flex;

@@ -21,7 +21,7 @@ const songsLeft = (n: number) => (n === 0 ? '' : n === 1 ? ' Last song.' : ` ${n
 export const t = {
 	tv: {
 		// -- Cross-screen keys (01 section 8.1) --
-		sign: { open: 'Open', upNext: 'Up next', lastCall: 'Last call', full: 'Full' },
+		sign: { open: 'Open', upNext: 'Up next', lastCall: 'Last call' },
 		code: (c: string) => `${c.slice(0, 4)} ${c.slice(4)}`,
 		join: { label: 'Join' },
 		line: { onHold: 'On hold', picking: 'Picking another song' },
@@ -97,8 +97,7 @@ export const t = {
 			skipped: <C>(chip?: C) => (chip === undefined ? ['Song skipped'] : [chip, ' skipped the song']),
 			paused: <C>(chip?: C) => (chip === undefined ? ['Paused'] : ['Paused by ', chip]),
 			failed: (a?: string) => (a ? `${a}'s song couldn't play` : "The song couldn't play"),
-			back: 'Connected again',
-			lastCall: 'Last call: one more song'
+			back: 'Connected again'
 		},
 		react: { clap: 'Clap', love: 'Love', fire: 'On fire', star: 'Star', again: 'Again!' },
 		copy: { words: 'Words only' },
@@ -171,12 +170,9 @@ export const t = {
 			},
 			openDuet: {
 				title: 'Open: anyone?',
-				// The name and the song are bold; a song the room doesn't hold drops its clause. "by phone", not "on your
-				// phone": at 1.3 the card's three lines end on "phone." (#4455 review).
-				body: (a: string, song: string) =>
-					song
-						? ([a, ' needs a partner for ', song, '. Say yes by phone.'] as const)
-						: ([a, ' needs a partner. Say yes by phone.', '', ''] as const)
+				// The name is bold. No song: the line's row beside it names it (#4830). "by phone", not "on your phone": at 1.3
+				// the card's lines end on "phone." (#4455 review).
+				body: (a: string) => [a, ' needs a partner. Say yes by phone.'] as const
 			}
 		},
 		idea: {
@@ -240,7 +236,6 @@ export const t = {
 			headline: 'Scan to sing',
 			waiting: 'Not yet',
 			expired: 'Code expired',
-			full: 'Full',
 			joined: 'Joined',
 			stayIn: 'Phones already in stay in'
 		}

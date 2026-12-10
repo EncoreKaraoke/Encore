@@ -3174,6 +3174,8 @@ open duet.
   lit for the join flourish; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
   `boxWarnings` is always a list.
+- **The open duet card** ("Open: anyone?") names who asks, never the song: their line row beside it shows it
+  (#4830).
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
   `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song; `T-02/surprise` makes
   the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
@@ -3487,7 +3489,7 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 - **Leaving:** `RoomNotice` (a row) and `TopBand` each hold the TV's one clock to the next `expiresAt`, so a notice
   leaves on time with no frame from the server, and the hold stops while the page is hidden.
 - **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
-  timed band wins, and Couldn't play > Skipped > Last call > Connected again breaks a tie. None shows on T-07, T-08,
+  timed band wins, and Couldn't play > Skipped > Connected again breaks a tie. None shows on T-07, T-08,
   T-13 to T-16, and Couldn't play waits while T-05 is up (R4C-12). One that lands then is held (`holdFailed`) and
   gets its whole 5 s from when T-05 goes, once per notice (#2795). Only one is held: a second couldn't-play during
   the same T-05 is dropped (it shows by its own `expiresAt` if any of it is left). T-06 below draws it.
@@ -3516,11 +3518,11 @@ Which band shows is `bandAt` (above).
   any change to or from T-07 (which flickers itself), swap at once.
 - **Kinds:** Skipped (`notice.skip`, one chip, no "Next up"), Paused (`now.pausedBy`, until the pause ends), Couldn't
   play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
-  2 s), Last call (the last song's intro, 5 s).
+  2 s). Last call has no band: T-03's last-song plate says it on the same intro (#4830).
 - **Lifetimes:** one `tvClock` deadline at the next band's end (the server's `expiresAt`, or a local window's), so a
   band leaves on time with no frame; nothing schedules frames.
 - **Motion:** one 320 ms opacity fade in (`ui`), none under reduced motion; it unmounts with no exit.
-- **Fixtures:** `T-06/skipped` and `T-06/failed` (E2E.md); Paused is `paused`, Last call `T-03/last`.
+- **Fixtures:** `T-06/skipped` and `T-06/failed` (E2E.md); Paused is `paused`.
 - shortcut: at ×1.3 T-02's line card can't keep its one row under a band (#2761).
 
 ### T-01 Attract (ENC-TVL-601)
@@ -3533,7 +3535,8 @@ Which band shows is `bandAt` (above).
 - **States:** the box starting (`waiting`) wins, then the room full, then a code change (the old code struck for 4 s),
   then a newcomer ("Joined" and their chip for 2 s, restarted by the next). Both holds are timeouts started by a
   change while T-01 is up, never by the first paint. The OPEN sign is lit and the hero's halo hums only while the
-  door is open (default, joined); otherwise the hero takes the dim cyan and the live row a spinner. AT-03,
+  door is open (default, joined); otherwise the hero takes the dim cyan and the live row a spinner. Full says so once,
+  in the hero (#4830): no sign, and the plate shows its icon with no word. AT-03,
   self-ruled: the hum follows §4/§5, so it runs only while the door is open, not in every state as AT-03's text says.
 - **Fit (TVS-14):** `fitCol` on the column drops the live row, then the address, then the sign; the hero, the code,
   the newcomer chip and the QR stay.
@@ -3718,12 +3721,13 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
 line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `making`). Its words are
 `screens/making.ts`, pure, read off the scene's `TvMaking`.
 
-- **Layout:** one centred column: the singer's lit chip (both singers for a duet), "Getting Kai's song ready", the
+- **Layout:** one centred column: the singer's lit chip (both singers for a duet), "Getting the song ready", the
   song line in one line with "…", the steps 480 px wide, and the footer. The corner QR is top-right, and the host
   chip has a row of its own below the column, so the two never meet.
 - **Steps:** each row is an icon and a word (Done, Working, Next, Didn't work), in job order, keyed by job. A step
   changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
-  After a failed step nothing is listed, and the hero and footer say the singer keeps their spot.
+  After a failed step nothing is listed, and the hero and footer say the singer keeps their spot. The chip names
+  the singer, so the hero and footer don't (#4830).
 - **Footer:** "About 2 minutes" from `usuallyMin`, then ". If longer, {who} goes first" for the
   next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
@@ -3821,7 +3825,8 @@ grid's, and the reel's card is centred, wider and has three more kinds).
   people cheered"), Best duet (the most cheered; both chips), First time on the mic (the chips that fit, then "+ n
   more"), Cheers tonight, Thanks for singing. Pink ring on the songs and thanks cards, the cheer colour on the loudest,
   the late colour on the duet. Someone who opted out is counted and never named: the server leaves them out of the
-  recap, and a card draws only the people the snapshot names.
+  recap, and a card draws only the people the snapshot names. Thanks for singing says "Private guests aren't named."
+  only on a night that had one (`privateCount`, #4830).
 - **Timing (TV-44):** card k shows from `reelStartedAt + k × reelCardMs` (5 s), held on the last; `reelStartedAt` is
   the night's `ended.at`, read on core's clock (`serverClock`), so a reload or a second TV shows the same card. One
   timeout per card, no rAF.

@@ -16,9 +16,7 @@ export interface MakingView {
 
 export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const first = (id: string | undefined) => (id && tv.people[id]?.firstName) || '';
-	const a = first(m.for.singerId);
-	const b = m.partner ? first(m.partner.singerId) : '';
-	const who = b ? t.tv.t05.duo(a, b) : a;
+	// The singer's chip names them, so the lines under it don't (#4830).
 	// In job order whatever order they came in; nothing after a failed step (R4C-12).
 	const sorted = [...m.steps].sort((x, y) => ORDER.indexOf(x.job) - ORDER.indexOf(y.job));
 	const cut = sorted.findIndex((s) => s.state === 'failed');
@@ -32,13 +30,13 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const singsFirst = nextName ? t.tv.t05.singsFirst(nextName, !!nextB) : '';
 	return {
 		failed,
-		hero: failed ? t.tv.t05.errorHero(who) : t.tv.t05.hero(who),
+		hero: failed ? t.tv.t05.errorHero : t.tv.t05.hero,
 		song: m.title ? t.tv.t04.titleArtist(m.title, m.artist) : '',
 		steps,
 		// Overdue, the history's estimate would contradict the singer's phone ("Taking longer than usual"): say who sings
 		// first if someone can, else the phone's line, never both ("longer" twice).
 		footer: failed
-			? t.tv.t05.errorFooter(who, !!b)
+			? t.tv.t05.errorFooter
 			: m.overdue
 				? singsFirst || `${OVERDUE_LABEL}.`
 				: [usually, singsFirst].filter(Boolean).join('. ')

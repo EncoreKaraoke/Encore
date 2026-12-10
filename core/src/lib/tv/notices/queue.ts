@@ -41,7 +41,7 @@ export function noticeAt(notices: readonly TvNoticeView[], now: number): { notic
 	return live.length ? { notice: live[0]!, more: live.length - 1 } : null;
 }
 
-export type BandKind = 'paused' | 'failed' | 'skipped' | 'lastCall' | 'back';
+export type BandKind = 'paused' | 'failed' | 'skipped' | 'back';
 export interface Band {
 	kind: BandKind;
 	/** When a timed band's event happened (none on the sticky pause): two bands with one sentence are two events. */
@@ -49,13 +49,12 @@ export interface Band {
 	by?: PersonView;
 }
 
-/** T-06's inputs that aren't notices: the sticky pause (`now.pausedBy`), and the two local bands with their window. */
+/** T-06's inputs that aren't notices: the sticky pause (`now.pausedBy`), and the local Connected again band with its window. */
 export interface BandInput {
 	screen: TvScreenId;
 	now: number;
 	notices: readonly TvNoticeView[];
 	pausedBy?: PersonView | null;
-	lastCall?: { at: number; until: number };
 	back?: { at: number; until: number };
 	/** A couldn't-play band held back while T-05 was up, with its own window from when T-05 went (`holdFailed`). */
 	failed?: { at: number; until: number; by?: PersonView };
@@ -90,8 +89,9 @@ export function holdFailed(
 	return { window: { at: now, until: now + bandMs, ...(by && { by }) }, done: [...h.done, id].slice(-8) };
 }
 
-/** The precedence for bands that start together (T-06 §1): Paused > Couldn't play > Skipped > Last call > Connected. */
-const RANK: Record<Exclude<BandKind, 'paused'>, number> = { failed: 0, skipped: 1, lastCall: 2, back: 3 };
+/** The precedence for bands that start together (T-06 §1): Paused > Couldn't play > Skipped > Connected. T-03's
+ *  last-song plate says last call itself (#4830), so it has no band. */
+const RANK: Record<Exclude<BandKind, 'paused'>, number> = { failed: 0, skipped: 1, back: 2 };
 const NO_BAND = new Set<TvScreenId>(['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16']);
 
 /** T-06: the one band at `now`, or null. Paused holds until the pause ends and nothing replaces it; otherwise the
@@ -107,7 +107,6 @@ export function bandAt(i: BandInput): Band | null {
 		const kind = n.key === 'notice.skip' ? 'skipped' : failed ? 'failed' : null;
 		if (kind) timed.push({ kind, at: Date.parse(n.at), by: n.by });
 	}
-	if (i.lastCall && i.lastCall.until > i.now) timed.push({ kind: 'lastCall', at: i.lastCall.at });
 	if (i.back && i.back.until > i.now) timed.push({ kind: 'back', at: i.back.at });
 	if (i.failed && i.failed.until > i.now && i.screen !== 'T-05')
 		timed.push({ kind: 'failed', at: i.failed.at, ...(i.failed.by && { by: i.failed.by }) });

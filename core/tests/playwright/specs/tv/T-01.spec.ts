@@ -152,9 +152,10 @@ test('T-01-AT-03, AT-04, AT-07, AT-09: each state its loops, the QR plain, the f
 			expect(await tvBudget(tv.page, { ...T01.budget, sampleMs: 300 }), mode).toEqual([]);
 			await tv.page.screenshot({ path: testInfo.outputPath(`t01-${s.name}-960.png`) });
 		}
-		// AT-07: FULL unlit, and the server's cap.
+		// AT-07: the hero alone says full (#4830): no sign, the plate's icon with no word; and the server's cap.
 		await at(tv, 'T-01,T-01/full');
-		await expect(tv.page.locator('.sign[data-word="full"]')).not.toHaveAttribute('data-lit', '');
+		await expect(tv.page.locator('.sign')).toHaveCount(0);
+		await expect(tv.page.locator('.ovl')).toHaveText('');
 		await expect(tv.page.locator('.live .line')).toHaveText('20 phones in');
 	} finally {
 		await tv.close();
