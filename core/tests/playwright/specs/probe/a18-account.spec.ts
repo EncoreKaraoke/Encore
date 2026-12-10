@@ -189,7 +189,7 @@ test('A-18 §5: with no password, Reset password and admin power are off and say
 	const admin = await browserAs(browser, world, withKey);
 	await open(admin, await idOf(admin, 'Jo'));
 	await expect(row(admin, a.signIn.reset)).toBeDisabled();
-	await expect(admin.getByText(a.noPassword('Jo'))).toBeVisible();
+	await expect(admin.getByText(a.noPassword)).toBeVisible();
 	await expect(power(admin)).toBeDisabled();
 	await expect(power(admin)).toHaveAccessibleDescription(a.noLogin('Jo'));
 });

@@ -158,7 +158,10 @@ export class BanList {
 		const long = trimmed.findIndex((p) => [...p].length > SHAME_PHRASE_MAX);
 		if (long >= 0) return { ok: false, code: 'bad_request', detail: { index: String(long) } };
 		const lines = [...new Set(trimmed.filter(Boolean))];
-		if (lines.length === 0 || lines.length > SHAME_PHRASES_MAX) return { ok: false, code: 'bad_request' };
+		if (lines.length === 0) return { ok: false, code: 'bad_request' };
+		// The cap, as the ban list's 200th says it, so A-26 names it instead of the length rule (#4906).
+		if (lines.length > SHAME_PHRASES_MAX)
+			return { ok: false, code: 'bad_request', detail: { max: String(SHAME_PHRASES_MAX) } };
 		this.settings.setBanColumn('shamePhrases', JSON.stringify(lines));
 		this.#rev++;
 		return { ok: true, value: lines };

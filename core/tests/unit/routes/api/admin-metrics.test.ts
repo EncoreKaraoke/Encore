@@ -197,6 +197,25 @@ test('the trend has one row per local day in the range, with that day’s made, 
 	expect(m.overview.madeWeek).toBe(2);
 });
 
+test('#4906: "Show all {n}", the Failed count and the trend count the Failures list rows: no cancel, no surprise', async () => {
+	const cookies = boot([
+		row({ processingId: 'f1', jobType: 'stems', workerId: 'cpu1', outcome: 'failed', error: 'boom' }, 9),
+		row({ processingId: 'f2', jobType: 'stems', workerId: 'cpu1', outcome: 'abandoned', error: 'hung' }, 8),
+		// A cancel is not a failure, and a waiting surprise's rows are never shown.
+		row({ processingId: 'c', jobType: 'stems', workerId: 'cpu1', outcome: 'canceled' }, 7),
+		row({ processingId: 's', jobType: 'stems', workerId: 'cpu1', outcome: 'failed', error: 'boom' }, 6)
+	]);
+	const app = (globalThis as unknown as Record<PropertyKey, { state: { entries: unknown[] } }>)[APP_KEY]!;
+	app.state.entries = [
+		{ id: 't-s', mediaId: 'm-s', singerId: 's-theo', status: 'queued', addedAt: T0, rotationSeq: 0, surprise: true }
+	];
+	const m = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1'));
+	const page = await data<FailurePage>(await call(failuresGET, cookies, '/api/admin/metrics/failures?days=1'));
+	expect(page.items.map((r) => r.mediaId)).toEqual(['m-f2', 'm-f1']);
+	expect(m.overview.failedAttempts).toBe(page.items.length);
+	expect(m.daily.reduce((s, d) => s + d.failed, 0)).toBe(page.items.length);
+});
+
 test('#4782: a song whose stems sealed before the window, and made inside it, counts as made, not failed', async () => {
 	// Stems sealed 2 minutes before the 1-day window, so before local midnight too; its align sealed at now.
 	const cookies = boot([

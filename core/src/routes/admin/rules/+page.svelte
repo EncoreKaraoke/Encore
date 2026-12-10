@@ -129,6 +129,8 @@
 				<SettingsRow
 					label={r.rooms.label}
 					helper={rl.maxPhones > 0 ? [r.rooms.env, nowLine].filter(Boolean).join(SEP) : r.rooms.envNoLimit}
+					badge={over ? r.overCap : undefined}
+					badgeVariant="warn"
 					control={{ kind: 'info', value: rl.maxPhones > 0 ? String(rl.maxPhones) : r.picking.noLimit }}
 				/>
 			{:else}

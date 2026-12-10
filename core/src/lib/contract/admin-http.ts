@@ -279,7 +279,8 @@ export interface Metrics {
 		/** The songs in the filter that reached ready, of all the songs it holds (A-23 "{a} of {b} songs"). */
 		made: number;
 		songs: number;
-		/** The attempts in the filter that failed or were retried. */
+		/** The attempts in the filter that failed or were retried, as the Failures list has them: no cancel, and no
+		 *  waiting surprise's. */
 		failedAttempts: number;
 	};
 	/** `inside`: each step's parts as workers report them (A-23 "Inside each step"), over the ready attempts. */

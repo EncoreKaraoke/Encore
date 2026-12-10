@@ -15,7 +15,7 @@ import {
 	madeIn,
 	type MetricsContext
 } from '$lib/server/jobs/admin-metrics';
-import { metricsContext, metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
+import { csvFileName, metricsContext, metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { lastFailure, songLog, type AskedBy } from '$lib/server/jobs/song-log';
 import { getApp } from '$lib/server/app';
@@ -129,7 +129,7 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 		return new Response(attemptsCsv(list), {
 			headers: {
 				'content-type': 'text/csv; charset=utf-8',
-				'content-disposition': `attachment; filename="encore-attempts-${localDay(filter.fromMs)}-${localDay(filter.toMs)}.csv"`
+				'content-disposition': `attachment; filename="${csvFileName(url, filter)}"`
 			}
 		});
 	if (url.pathname === '/api/admin/metrics/failures') {

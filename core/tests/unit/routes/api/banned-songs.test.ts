@@ -309,7 +309,7 @@ test('PUT phrases cleans the list and refuses 0 or 51+ lines or a line over 60 (
 		data: { phrases: ['Really?', 'No.'] }
 	});
 	expect(await put([])).toMatchObject({ status: 400, code: 'bad_request' });
-	expect(await put(Array.from({ length: 51 }, (_, i) => `${i}`))).toMatchObject({ status: 400 });
+	expect(await put(Array.from({ length: 51 }, (_, i) => `${i}`))).toMatchObject({ status: 400, detail: { max: '50' } });
 	expect(await put(['ok', 'x'.repeat(61)])).toMatchObject({ status: 400, detail: { index: '1' } });
 	const reset = await json(await resetPhrases(event(a, '/api/admin/shame-phrases/reset', 'POST')));
 	expect(reset).toMatchObject({ ok: true, data: { phrases: [...DEFAULT_SHAME_PHRASES] } });

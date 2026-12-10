@@ -249,7 +249,7 @@
 			<SettingsRow
 				icon={Key}
 				label={a.signIn.reset}
-				disabledReason={off ?? (acc.hasPassword ? undefined : a.noPassword(name))}
+				disabledReason={off ?? (acc.hasPassword ? undefined : a.noPassword)}
 				control={{
 					kind: 'destructive',
 					plain: true,

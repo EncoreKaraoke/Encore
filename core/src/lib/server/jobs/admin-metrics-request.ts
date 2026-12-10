@@ -27,6 +27,17 @@ export interface MetricsFilter {
 
 const midnight = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime();
 
+/** `metrics.csv`'s file name, A-23 §6's as the page names it (`csvName`): `encore-attempts-{days}d[-{worker}][-{model}]
+ *  [-{jobType}].csv`; a `from`/`to` range reads `{from}-{to}` in its place. Only `[\w.-]` reaches the header. */
+export function csvFileName(url: URL, filter: MetricsFilter): string {
+	const span =
+		url.searchParams.get('from') !== null
+			? `${localDay(filter.fromMs)}-${localDay(filter.toMs - 1)}`
+			: `${Math.round((filter.toMs - 1 - filter.fromMs) / DAY_MS)}d`;
+	const name = [span, filter.workerId, filter.model, filter.jobType].filter(Boolean).join('-');
+	return `encore-attempts-${name.replace(/[^\w.-]/g, '_')}.csv`;
+}
+
 /** The filter, or the reason it is a 400. `to` is inclusive; without `from` and `to`, the last `days` (7). */
 export function metricsFilter(url: URL, now: number): MetricsFilter | string {
 	const q = url.searchParams;
