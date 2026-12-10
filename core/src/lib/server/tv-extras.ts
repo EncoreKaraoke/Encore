@@ -105,6 +105,7 @@ export class TvExtras {
 		this.settings.setBanColumn('tvExtras', JSON.stringify([...others, next]));
 		this.#autoOff.delete(key);
 		for (const keys of this.#offFor.values()) keys.delete(key);
+		this.#pruneNames();
 		this.#rev++;
 		return this.state().find((s) => s.key === key)!;
 	}
@@ -146,8 +147,17 @@ export class TvExtras {
 			else this.#autoOff.delete(key);
 			changed = true;
 		}
+		this.#pruneNames();
 		if (changed) this.#rev++;
 		return changed;
+	}
+
+	/** A name is kept only while a screen can still name a row: it holds an auto-off, or may inherit one. */
+	#pruneNames(): void {
+		for (const id of this.#names.keys()) {
+			const named = [...this.#autoOff.values()].some((o) => o.screenId === id);
+			if (!named && !this.#offFor.get(id)?.size) this.#names.delete(id);
+		}
 	}
 
 	/** What one screen renders: `enabled && !autoOffForThisScreen`, or the dev override (`?extras=`) when given. */

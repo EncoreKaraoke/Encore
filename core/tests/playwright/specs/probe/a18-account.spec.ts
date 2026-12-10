@@ -257,6 +257,12 @@ test('#4901: the merge confirm says an admin login is dropped; from a login sess
 	await open(asRuth, ruthId);
 	await expect(row(asRuth, a.tidy.merge)).toContainText(p.needsKey);
 	await shot(asRuth, 'a18-merge-key-390');
+	// The same from the other side: merging Theo into Ruth carries her admin login, so her row in the picker says so.
+	await open(asRuth, await idOf(asRuth, 'Theo'));
+	await row(asRuth, a.tidy.merge).click();
+	const picker = asRuth.getByRole('dialog', { name: a.merge.pick('Theo') });
+	await expect(picker.getByRole('radio', { name: 'Ruth' })).toBeDisabled();
+	await expect(picker).toContainText(p.needsKey);
 });
 
 test('A-18-AT-09: tonight’s host has the note that hosting gives no admin power', async ({ world, browser }) => {
