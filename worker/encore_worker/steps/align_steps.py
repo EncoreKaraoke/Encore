@@ -395,7 +395,7 @@ class AlignStepsImpl:
         seen: set[str] = set()
         for provider in self._a.providers:
             try:
-                cues = await self._provider_cues(job, provider, artist, track, audio.duration_sec)
+                cues, upstream = await self._provider_cues(job, provider, artist, track, audio.duration_sec)
             except Exception as failed:  # noqa: BLE001 - try the next provider, but say what happened
                 failures.append(f"{provider.name}: {failed}")
                 continue
@@ -408,7 +408,7 @@ class AlignStepsImpl:
             found.append(
                 TextRef(
                     tier=Tier.CANDIDATE,
-                    label=_provider_label(provider),
+                    label=_provider_label(provider, upstream),
                     segments=as_segments(cues),
                     timing=_timing_of(provider, cues),
                     # PER SHEET, not per job: two providers can answer one song with sheets in different
@@ -440,18 +440,28 @@ class AlignStepsImpl:
 
     async def _provider_cues(
         self, job: JobRef, provider: ports.LyricsProvider, artist: str, track: str, duration_sec: float
-    ) -> Sequence[Segment]:
+    ) -> lyrics_prefetch.Sourced:
         """The lookup a stems job started for these exact keys, else, or when it failed, the lookup itself."""
         started = lyrics_prefetch.take(
             provider, media_id=job.media_id, artist=artist, track=track, duration_sec=duration_sec
         )
         if started is not None:
+            waiting = asyncio.wrap_future(started)
             try:
-                return await asyncio.wait_for(asyncio.wrap_future(started), lyrics_prefetch.WAIT_SEC)
-            except Exception as failed:  # noqa: BLE001 - failed or too slow (#4525): look it up as before
-                why = str(failed) or f"no answer in {lyrics_prefetch.WAIT_SEC:.0f} s"
+                try:
+                    return await asyncio.wait_for(asyncio.shield(waiting), lyrics_prefetch.WAIT_SEC)
+                except TimeoutError:
+                    # Still running: a second lookup would only queue behind it on the same gate (#4719).
+                    # One more wait, then its own lookup, so a stuck one still can't hold the job (#4525).
+                    slow = f"{provider.name}: no answer in {lyrics_prefetch.WAIT_SEC:.0f} s; waiting on"
+                    await self.note(job, "texts", 0, "prefetch-slow", slow, None)
+                    return await asyncio.wait_for(waiting, lyrics_prefetch.WAIT_SEC)
+            except Exception as failed:  # noqa: BLE001 - failed or stuck (#4525): look it up as before
+                why = str(failed) or f"no answer in {2 * lyrics_prefetch.WAIT_SEC:.0f} s"
                 await self.note(job, "texts", 0, "prefetch-failed", f"{provider.name}: {why}", None)
-        return await asyncio.to_thread(provider.fetch, artist=artist, track=track, duration_sec=duration_sec)
+        return await asyncio.to_thread(
+            lyrics_prefetch.look_up, provider, artist=artist, track=track, duration_sec=duration_sec
+        )
 
     async def fetch_pinned_text(self, job: JobRef) -> TextRef | None:
         """The ONE text a pinned job re-times: the paste, verbatim, or the stored candidate's own words.

@@ -21,15 +21,27 @@ from encore_worker.domain.document import Segment
 TTL_SEC = 1800.0
 #: A bound on what songs nobody aligned (a re-separation, a deleted song) can leave behind.
 MAX_ENTRIES = 64
-#: How long align waits on a started lookup before it asks the provider itself (#4525). One lookup's own
-#: retries end within about 42 s (lrcmux: 3 paced 12 s attempts plus backoff; LRCLIB about 39 s over its two
-#: GETs), so this covers them; a queue behind other songs' lookups on the shared gate can still pass it.
+#: Seconds align waits on a started lookup, twice, before it asks the provider itself (#4525, #4719). One
+#: lookup's own retries end within about 42 s (lrcmux 3 paced 12 s attempts, LRCLIB about 39 s), so one wait
+#: covers them; a queue behind other songs' lookups on the shared gate can pass it.
 WAIT_SEC = 60.0
 
 Key = tuple[str, str, str, str, float]
+#: A provider's sheet and the upstream that supplied it (a multiplexer's), or None.
+Sourced = tuple[Sequence[Segment], str | None]
 
 _LOCK = threading.Lock()
-_PENDING: OrderedDict[Key, tuple[float, Future[Sequence[Segment]]]] = OrderedDict()
+_PENDING: OrderedDict[Key, tuple[float, Future[Sourced]]] = OrderedDict()
+
+
+def look_up(provider: LyricsProvider, *, artist: str, track: str, duration_sec: float | None) -> Sourced:
+    """One lookup and its upstream, from this call's own answer: a provider with `lookup` (lrcmux) names it
+    on the result, never on state shared by every job's lookups (#4718). Any other provider has none."""
+    lookup = getattr(provider, "lookup", None)
+    if lookup is None:
+        return provider.fetch(artist=artist, track=track, duration_sec=duration_sec), None
+    result = lookup(artist=artist, track=track, duration_sec=duration_sec)
+    return result.segments, result.source
 
 
 def _key(provider: LyricsProvider, media_id: str, artist: str, track: str, duration_sec: float) -> Key:
@@ -54,7 +66,7 @@ def start(
             key = _key(provider, media_id, artist, track, duration_sec)
             if key in _PENDING:
                 continue
-            future: Future[Sequence[Segment]] = Future()
+            future: Future[Sourced] = Future()
             _PENDING[key] = (now, future)
             try:
                 threading.Thread(
@@ -77,7 +89,7 @@ def take(
     track: str,
     duration_sec: float,
     clock: Callable[[], float] = time.monotonic,
-) -> Future[Sequence[Segment]] | None:
+) -> Future[Sourced] | None:
     """The lookup started for exactly these keys, removed from the cache; None when there is none in date."""
     with _LOCK:
         _expire(clock())
@@ -96,11 +108,11 @@ def _expire(now: float) -> None:
 
 
 def _run(
-    future: Future[Sequence[Segment]], provider: LyricsProvider, artist: str, track: str, duration_sec: float
+    future: Future[Sourced], provider: LyricsProvider, artist: str, track: str, duration_sec: float
 ) -> None:
     if not future.set_running_or_notify_cancel():
         return
     try:
-        future.set_result(provider.fetch(artist=artist, track=track, duration_sec=duration_sec))
+        future.set_result(look_up(provider, artist=artist, track=track, duration_sec=duration_sec))
     except BaseException as failed:  # noqa: BLE001 - handed to the align job, which looks it up itself
         future.set_exception(failed)

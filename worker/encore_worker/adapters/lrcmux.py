@@ -90,14 +90,10 @@ class LrcmuxClient:
         # Injectable, and a genuine seam rather than a test hook: a custom SSL context, a client
         # certificate or an auth handler would go here too.
         self._opener = opener if opener is not None else build_opener(proxy)
-        #: The last answer's upstream source, for the caller to record; not part of the port.
-        self.last_source: str | None = None
 
     def fetch(self, *, artist: str, track: str, duration_sec: float | None) -> Sequence[Segment]:
-        """Lyrics for this song, or empty when no provider has it."""
-        result = self.lookup(artist=artist, track=track, duration_sec=duration_sec)
-        self.last_source = result.source
-        return result.segments
+        """Lyrics for this song, or empty when no provider has it. Its upstream is on `lookup`'s result."""
+        return self.lookup(artist=artist, track=track, duration_sec=duration_sec).segments
 
     def lookup(self, *, artist: str, track: str, duration_sec: float | None) -> Result:
         """The full answer, including the sync level and the upstream source — separate from `fetch` because

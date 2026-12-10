@@ -11,7 +11,7 @@ import pytest
 from encore_worker.domain.document import Segment
 from encore_worker.steps import lyrics_prefetch
 from tests.fakes import Reporter
-from tests.test_align_steps import FakeProvider, audio, job, steps
+from tests.test_align_steps import FakeMux, FakeProvider, audio, job, steps
 
 SHEET: list[Segment] = [{"start": 1.0, "text": "take on me"}, {"start": 4.0, "text": "take me on"}]
 
@@ -143,6 +143,38 @@ async def test_align_stops_waiting_on_a_stuck_lookup_and_asks_the_provider_itsel
     assert len(provider.calls) == 2, "the stuck prefetch, then align's own lookup"
     assert len(got) == 1
     assert ("texts", "prefetch-failed", None) in reporter.states, "the wait that ran out is on the trail"
+
+
+async def test_a_slow_lookup_is_waited_for_not_asked_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4719: past `WAIT_SEC` align asked the provider again while the first lookup still ran, queueing a
+    second one behind it on the same gate. A lookup that answers within the second wait is the only one."""
+    monkeypatch.setattr(lyrics_prefetch, "WAIT_SEC", 0.2)
+    provider = GatedProvider(SHEET)
+    reporter = Reporter()
+    impl = steps(tmp_path, reporter=reporter, providers=(provider,))
+    song = job(tmp_path, artist="a-ha", track="Take On Me")
+    impl.prefetch_provider_lyrics(song, audio(tmp_path))
+    threading.Timer(0.3, provider.gate.set).start()  # past the first wait, inside the second
+    got = await impl.fetch_provider_lyrics(song, audio(tmp_path))
+    assert provider.calls == [("a-ha", "Take On Me")], "one lookup, the stems job's"
+    assert len(got) == 1
+    assert ("texts", "prefetch-slow", None) in reporter.states
+    assert ("texts", "prefetch-failed", None) not in reporter.states
+
+
+async def test_each_prefetched_sheet_is_labelled_with_its_own_upstream(tmp_path: Path) -> None:
+    """#4718: the label read the shared provider's last answer, so song A's sheet, taken after song B's
+    prefetch had finished, was labelled with B's upstream."""
+    mux = FakeMux("mux", cues=SHEET)
+    impl = steps(tmp_path, providers=(mux,))
+    first, second = job(tmp_path, artist="a", track="A"), job(tmp_path, artist="a", track="B")
+    impl.prefetch_provider_lyrics(first, audio(tmp_path))
+    impl.prefetch_provider_lyrics(second, audio(tmp_path))
+    for _at, started in list(lyrics_prefetch._PENDING.values()):  # both done before either align job reads
+        started.result(5.0)
+    assert [t.label for t in await impl.fetch_provider_lyrics(first, audio(tmp_path))] == ["mux:up-A"]
 
 
 async def test_no_lookup_starts_without_both_keys(tmp_path: Path) -> None:

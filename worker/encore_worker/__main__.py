@@ -775,6 +775,7 @@ async def _run(
     )
     # Set BEFORE the keepalive task exists, so every task and thread this job starts carries it.
     token = cli.token_for(job.job_id)
+    cli.runners.add(job.job_id)
     bound = cli.current_token.set(token)
     # One task per job, cancelled in `finally` below.
     keeper = asyncio.create_task(
@@ -800,6 +801,7 @@ async def _run(
         task = asyncio.current_task()
         if task is None or not task.cancelling():
             cli.tokens.pop(job.job_id, None)
+            cli.runners.discard(job.job_id)
     if not isinstance(frame, f.Complete) or frame.stages is not None:
         return frame
     # A fetch runs no durable steps: its one stage is the whole job.
@@ -819,6 +821,7 @@ async def _stop(job_id: str) -> None:
     `cli.in_job`), which is what keeps the slot counted until then (WK-02).
     """
     token = cli.tokens.pop(job_id, None)
+    cli.runners.discard(job_id)
     try:
         await durable.cancel(job_id)
     except Exception as exc:  # noqa: BLE001 - the children must still be killed

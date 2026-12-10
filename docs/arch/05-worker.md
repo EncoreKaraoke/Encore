@@ -1072,7 +1072,8 @@ nobody would ever finish (`tests/test_overlap.py`, the crash test).
 or a recovered run on its own loop, in a context that never saw the transport set the token, so without
 each body binding it first (`steps.cancel.bind_cancel_token`) a cancel stopped the DBOS row and left the child running.
 A job has one token (`cli.token_for`): a run recovered at launch makes it before core sends the job again, and the
-job's runner then takes that one, so a stop reaches the children of both (#4670).
+job's runner then takes that one, so a stop reaches the children of both (#4670). A body that ends with no
+runner holding its job (core never sent it again) drops the token, so the scratch sweep can reach that job.
 
 ## 9. Configuration and capability
 

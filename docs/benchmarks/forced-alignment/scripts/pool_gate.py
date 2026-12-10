@@ -353,7 +353,7 @@ class PoolCaptions:
 class PoolProvider:
     """`LyricsProvider` serving one prepared sheet under a chosen name and upstream.
 
-    `last_source` is read by `align_text._provider_label`, so a multiplexer's text reaches the trail as
+    `lookup` names the upstream on its result, as lrcmux's does, so a multiplexer's text reaches the trail as
     `lrcmux:KuGou` — the label `policy.witness_of` folds into the single `providers` witness, and the one a
     row names when a wrong sheet publishes.
     """
@@ -362,11 +362,16 @@ class PoolProvider:
         from encore_worker.domain.lyrics.clean import clean_segments  # noqa: PLC0415
 
         self.name = name
-        self.last_source = upstream
+        self._upstream = upstream
         self._cues = clean_segments(cues)
 
     def fetch(self, *, artist: str, track: str, duration_sec: float | None) -> Sequence[Segment]:
         return self._cues
+
+    def lookup(self, *, artist: str, track: str, duration_sec: float | None) -> Any:
+        from encore_worker.adapters.lrcmux import Result  # noqa: PLC0415
+
+        return Result(segments=tuple(self._cues), timing=None, source=self._upstream)
 
 
 class OneSheetOpener:

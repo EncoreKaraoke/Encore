@@ -64,10 +64,9 @@ def _timing_of(provider: ports.LyricsProvider, cues: Sequence[Segment]) -> str |
     return None
 
 
-def _provider_label(provider: ports.LyricsProvider) -> str:
+def _provider_label(provider: ports.LyricsProvider, upstream: str | None) -> str:
     """The label reaching the decision trail: a multiplexer names its UPSTREAM when it has one, which is what
     makes a systematically bad source identifiable instead of anonymous."""
-    upstream = getattr(provider, "last_source", None)
     return f"{provider.name}:{upstream}" if isinstance(upstream, str) and upstream else provider.name
 
 

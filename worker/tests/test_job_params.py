@@ -314,7 +314,6 @@ class Counting:
     """A provider / caption source / transcriber that must not be consulted by a pinned job."""
 
     name = "counting"
-    last_source: str | None = None
 
     def __init__(self, cues: Sequence[dict[str, object]] = ()) -> None:
         self.cues = list(cues)
