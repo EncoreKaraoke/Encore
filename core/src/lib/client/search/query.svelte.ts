@@ -11,6 +11,8 @@ export const ONLINE_MIN = 3;
 export const LOG_AFTER_MS = 2_000;
 /** G-06 §7: a part that hasn't answered in 8 s is an `internal` error, with Try again, not a skeleton for good. */
 export const PART_TIMEOUT_MS = 8_000;
+/** A rate-limited query asks again after the server's `Retry-After: 1`. */
+export const RATE_RETRY_MS = 1_000;
 
 /** The query as matched and as written to `?q=`: trimmed, at most 100 characters. */
 export const cleanQ = (raw: string): string => raw.trim().slice(0, Q_MAX);
@@ -41,12 +43,20 @@ export class SearchRun {
 	#timeoutMs: number;
 	#logTimer: ReturnType<typeof setTimeout> | undefined;
 	#logged = '';
+	#rateRetryMs: number;
+	#retryTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Each part's last answer, whichever query it was for: what a rate-limited part shows instead. */
+	#last: { library: Part<SearchLibraryResult> | null; online: Part<SearchOnlineResult> | null } = {
+		library: null,
+		online: null
+	};
 
-	constructor(o: { get: Get; isOnline: () => boolean; logAfterMs?: number; timeoutMs?: number }) {
+	constructor(o: { get: Get; isOnline: () => boolean; logAfterMs?: number; timeoutMs?: number; rateRetryMs?: number }) {
 		this.#get = o.get;
 		this.#isOnline = o.isOnline;
 		this.#logAfterMs = o.logAfterMs ?? LOG_AFTER_MS;
 		this.#timeoutMs = o.timeoutMs ?? PART_TIMEOUT_MS;
+		this.#rateRetryMs = o.rateRetryMs ?? RATE_RETRY_MS;
 	}
 
 	/** One part's request, ended as `internal` once it has waited `timeoutMs`, and aborted then too so a phone with few
@@ -73,43 +83,52 @@ export class SearchRun {
 		const q = cleanQ(raw);
 		this.q = q;
 		clearTimeout(this.#logTimer);
+		clearTimeout(this.#retryTimer);
 		this.#ctl?.abort();
 		const ctl = new AbortController();
 		this.#ctl = ctl;
 		const live = () => this.#ctl === ctl;
 		if (!q) {
+			// After the field is emptied, the next query's first answer is its own (§11's skeleton, nothing kept).
+			this.#last = { library: null, online: null };
 			this.library = { status: 'idle' };
 			this.online = { status: 'idle' };
 			return this.#suggestions(ctl.signal, live);
 		}
 		const enc = encodeURIComponent(q);
+		const asksOnline = q.length >= ONLINE_MIN;
 		if (!this.#isOnline()) {
 			const kept = this.#cache.get(q);
 			this.library = kept ? { status: 'ok', data: kept } : { status: 'offline' };
-			this.online = { status: 'offline' };
+			// A query too short to ask online has no online group, offline or not.
+			this.online = asksOnline ? { status: 'offline' } : { status: 'idle' };
 			return;
 		}
-		// G-06 §7: a `rate_limited` part keeps the last results it had, and the next key asks again (#4997).
-		const before = { library: this.library, online: this.online };
-		const keeps = <T>(r: ApiResult<T>, was: Part<T>) => !r.ok && r.code === 'rate_limited' && was.status === 'ok';
+		// G-06 §7 (#4997, #5318): a `rate_limited` part keeps the last results that part had, even when the key before
+		// was aborted unanswered, and the query asks again once the limit allows, while it is still the one shown.
+		let limited = false;
+		const isLimited = (r: ApiResult<unknown>) => !r.ok && r.code === 'rate_limited' && (limited = true);
 		this.library = { status: 'loading' };
-		this.online = q.length >= ONLINE_MIN ? { status: 'loading' } : { status: 'idle' };
+		this.online = asksOnline ? { status: 'loading' } : { status: 'idle' };
 		const lib = this.#part<SearchLibraryResult>(`/api/songs/search?q=${enc}&part=library`, ctl.signal).then((r) => {
 			if (!live()) return;
-			if (keeps(r, before.library)) return void (this.library = before.library);
+			if (isLimited(r) && this.#last.library) return void (this.library = this.#last.library);
 			if (r.ok) this.#cache.set(q, r.data);
 			this.library = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
+			if (r.ok) this.#last.library = this.library;
 			if (r.ok && r.data.total > 0) this.#logTimer = setTimeout(() => this.keep(), this.#logAfterMs);
 		});
-		const onl =
-			q.length >= ONLINE_MIN
-				? this.#part<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
-						if (!live()) return;
-						if (keeps(r, before.online)) return void (this.online = before.online);
-						this.online = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
-					})
-				: Promise.resolve();
+		const onl = asksOnline
+			? this.#part<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
+					if (!live()) return;
+					if (isLimited(r) && this.#last.online) return void (this.online = this.#last.online);
+					this.online = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
+					if (r.ok) this.#last.online = this.online;
+				})
+			: Promise.resolve();
 		await Promise.all([lib, onl]);
+		// The server's Retry-After is 1 s; a newer key (or stop) ends the wait, and the next ask may be limited again.
+		if (limited && live()) this.#retryTimer = setTimeout(() => live() && void this.set(q), this.#rateRetryMs);
 	}
 
 	/** The connection came back: run the same query again for its online part (and a fresh library one). */
@@ -127,7 +146,7 @@ export class SearchRun {
 			const kept = this.#cache.get(this.q);
 			this.library = kept ? { status: 'ok', data: kept } : { status: 'offline' };
 		}
-		this.online = { status: 'offline' };
+		this.online = this.q.length >= ONLINE_MIN ? { status: 'offline' } : { status: 'idle' };
 	}
 
 	/** The person settled on this query (it stayed, or they added a result): tell the server once, so it may feed their
@@ -143,6 +162,7 @@ export class SearchRun {
 
 	stop(): void {
 		clearTimeout(this.#logTimer);
+		clearTimeout(this.#retryTimer);
 		this.#ctl?.abort();
 		this.#ctl = null;
 	}
@@ -156,30 +176,46 @@ export class SearchRun {
 	}
 }
 
-/** The library part's playable rows split by group: `ready` heads Ready tonight, and `prep` (a song still being made)
- *  heads Not ready yet, above the online rows. `state` is the song's state now (Search passes the store's). */
-export function splitLibrary<T extends Pick<Song, 'state'>>(
-	list: T[],
-	state: (s: T) => Song['state'] = (s) => s.state
-) {
-	return { ready: list.filter((s) => state(s) !== 'prep'), prep: list.filter((s) => state(s) === 'prep') };
+type Parts = Pick<SearchRun, 'library' | 'online'>;
+type StateOf = (s: Song) => Song['state'];
+
+/** Search's groups, by each song's state now (`state`, the store's; Search passes it): Ready tonight, then Not ready
+ *  yet's library songs still being made (`prep`) and its online rows, then Can't make tonight. An online hit that is
+ *  already a library song goes by its state too, so a ready one is never an online row (#5321). `keep` drops rows
+ *  Search hides (the banned row, once its popup opened). `found` is Ready tonight's "{n} found": every library match
+ *  the limit may cut (`total`) less the can't-make and still-being-made ones and the hidden one, plus the online
+ *  hits that are ready.
+ *  shortcut: a still-being-made match the limit cut still counts; the server ranks ready ones first, so that needs
+ *  more matches than the limit. */
+export function groupsOf(s: Parts, state: StateOf = (x) => x.state, keep: (x: Song) => boolean = () => true) {
+	const lib = s.library.status === 'ok' ? s.library.data : { ready: [], cant: [], total: 0 };
+	const ready: Song[] = [];
+	const prep: Song[] = [];
+	const online: Song[] = [];
+	const cant = lib.cant.filter(keep);
+	let hidden = 0;
+	for (const x of lib.ready) {
+		if (!keep(x)) hidden++;
+		else (state(x) === 'prep' ? prep : ready).push(x);
+	}
+	const libReady = ready.length;
+	for (const x of s.online.status === 'ok' ? s.online.data.online.filter(keep) : []) {
+		const now = state(x);
+		(now === 'ready' ? ready : now === 'cant' ? cant : online).push(x);
+	}
+	const found = lib.total - lib.cant.length - prep.length - hidden + (ready.length - libReady);
+	return { ready, prep, online, cant, found };
 }
 
-/** The first row Search draws, in group order (ready, then Not ready yet's library and online rows, can't): what a
- *  settled query's banned-song popup asks about (G-06 §12). Undefined while that row isn't known yet; null when there
- *  are no rows. */
-export function topRow(
-	s: Pick<SearchRun, 'library' | 'online'>,
-	state?: (s: Song) => Song['state']
-): Song | null | undefined {
+/** The first row Search draws, in group order: what a settled query's banned-song popup asks about (G-06 §12).
+ *  Undefined while that row isn't known yet (an online answer still on its way may put a ready song above Not ready
+ *  yet); null when there are no rows. */
+export function topRow(s: Parts, state?: StateOf): Song | null | undefined {
 	if (s.library.status !== 'ok') return undefined;
-	// The states Search draws by (the store's, `state`), so the popup asks about the row that is on top.
-	const lib = splitLibrary(s.library.data.ready, state);
-	if (lib.ready[0]) return lib.ready[0];
-	if (lib.prep[0]) return lib.prep[0];
+	const g = groupsOf(s, state);
+	if (g.ready[0]) return g.ready[0];
 	if (s.online.status === 'loading') return undefined;
-	if (s.online.status === 'ok' && s.online.data.online[0]) return s.online.data.online[0];
-	return s.library.data.cant[0] ?? null;
+	return g.prep[0] ?? g.online[0] ?? g.cant[0] ?? null;
 }
 
 /** What Search draws: a query and its two parts. */
@@ -191,9 +227,11 @@ export function holding(was: Shown, now: Shown): Shown {
 	return now.library.status === 'loading' && was.library.status === 'ok' ? was : now;
 }
 
-/** "No match": every group empty and nothing still on its way (an offline phone says so in the online group instead). */
-export function noMatch(s: Pick<SearchRun, 'library' | 'online'>): boolean {
-	const lib = s.library.status === 'ok' && s.library.data.ready.length + s.library.data.cant.length === 0;
-	const onl = s.online.status === 'idle' || (s.online.status === 'ok' && s.online.data.online.length === 0);
-	return lib && onl;
+/** "No match": every group as drawn is empty (after `keep`) and nothing is still on its way. An online part that failed
+ *  found nothing either, so the card shows, with its note under it (#5319); an offline phone says so in the online
+ *  group instead. */
+export function noMatch(s: Parts, state?: StateOf, keep?: (x: Song) => boolean): boolean {
+	if (s.library.status !== 'ok' || s.online.status === 'loading' || s.online.status === 'offline') return false;
+	const g = groupsOf(s, state, keep);
+	return g.ready.length + g.prep.length + g.online.length + g.cant.length === 0;
 }

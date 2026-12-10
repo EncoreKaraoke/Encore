@@ -26,14 +26,17 @@ const RESTORING_RETRY_S = 2;
 export const missingSong = (app: EncoreApp) =>
 	app.restoringMedia() ? fail(503, 'starting', { 'Retry-After': String(RESTORING_RETRY_S) }) : fail(404, 'not_found');
 
-/** Counts one search for this singer; false past 20 in 10 s. */
-export function takeSearch(app: EncoreApp, singerId: string): boolean {
+/** Counts one search for this singer; false past 20 in 10 s. Each part has its own count: one query asks both, so a
+ *  shared one let a normal typist's 11th key be refused (#5318). A part that only touches the room's own songs and one
+ *  that asks the sources are limited apart. */
+export function takeSearch(app: EncoreApp, singerId: string, part: 'library' | 'online'): boolean {
 	let all = searches.get(app);
 	if (!all) searches.set(app, (all = new Map()));
 	const now = app.now();
-	const recent = (all.get(singerId) ?? []).filter((t) => now - t < WINDOW_MS);
+	const key = `${part}:${singerId}`;
+	const recent = (all.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
 	if (recent.length >= SEARCHES_PER_WINDOW) return false;
-	all.set(singerId, [...recent, now]);
+	all.set(key, [...recent, now]);
 	return true;
 }
 

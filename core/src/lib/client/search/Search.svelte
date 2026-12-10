@@ -31,7 +31,7 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
-	import { Q_MAX, SearchRun, cleanQ, holding, noMatch, splitLibrary, topRow, type Shown } from './query.svelte';
+	import { Q_MAX, SearchRun, cleanQ, groupsOf, holding, noMatch, topRow, type Shown } from './query.svelte';
 
 	const s = t.search;
 	// G-06 §5: offline is the socket down for 3 s, S-01's own count (#4911). A cold load's `connecting` is not: the
@@ -90,7 +90,6 @@
 		void shamePopup.show({ shame: top.shame, title: top.title, returnTo: field(), onPick: () => void pick('') });
 	});
 	const gone = (x: { id: string }) => hidden?.q === run.q && hidden.id === x.id;
-	const shown = <T extends { id: string }>(list: T[]) => list.filter((x) => !gone(x));
 
 	/** A settled query: run it, and write it to this entry's URL (no new entry, G-06 §6). */
 	function settle(raw: string) {
@@ -165,9 +164,12 @@
 		views(list).map((v): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.cant) }));
 	const unprepped = (v: SongView): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) });
 	const onlineViews = (list: Song[]) => views(list).map((v): SongView => ({ ...unprepped(v), online: true }));
-	// A library song still being made isn't ready tonight: it heads Not ready yet, above the online part's rows, and the
-	// group's head says its wait (live, so a song that finishes moves up).
-	const split = (list: Song[]) => splitLibrary(shown(list), (s) => live(s).state);
+	// The groups by each song's state now (live, so a song that finishes moves up), without the hidden banned row.
+	const stateNow = (s: Song) => live(s).state;
+	const keepRow = (x: Song) => !gone(x);
+	const groups = $derived(groupsOf(view, stateNow, keepRow));
+	// The wait ("about 2 min each") is for songs the box will make: none while nothing can (On hold, D-12, #5320).
+	const waits = $derived([...groups.prep, ...groups.online].some((x) => stateNow(x) !== 'held'));
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -240,7 +242,7 @@
 							></span
 						>
 					</div>
-				{:else if noMatch(view)}
+				{:else if noMatch(view, stateNow, keepRow)}
 					<div data-region="search-empty">
 						<EmptyCard title={s.empty.title(view.q)} body={s.empty.body}>
 							{#snippet actions()}
@@ -252,42 +254,34 @@
 								</ul>
 							{/snippet}
 						</EmptyCard>
+						<!-- Online search failed too (#5319): the card stays, and its note says only the box was searched. -->
+						{#if view.online.status === 'error'}<p class="note">{s.onlineError}</p>{/if}
 					</div>
 				{:else}
-					{@const { ready: libReady, prep: libPrep } = split(
-						view.library.status === 'ok' ? view.library.data.ready : []
-					)}
+					{@const g = groups}
 					<div class="results" data-region="search-results">
-						{#if view.library.status === 'ok' && libReady.length}
-							{@const lib = view.library.data}
-							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`): every match the limit may cut
-							  (`total`), less the can't-make ones in their own group below, less the ones still being made (Not ready
-							  yet), less the banned row once hidden. shortcut: a still-being-made match the limit cut still counts here;
-							  the server ranks ready ones first, so that needs more matches than the limit. -->
-							{@const gonePart = lib.ready.some(gone) ? 1 : 0}
+						{#if g.ready.length}
+							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
-								<h2 class="grp">
-									{s.group.ready}
-									<small>{s.group.found(lib.total - lib.cant.length - libPrep.length - gonePart)}</small>
-								</h2>
-								{@render rows(views(libReady))}
+								<h2 class="grp">{s.group.ready} <small>{s.group.found(g.found)}</small></h2>
+								{@render rows(views(g.ready))}
 							</section>
 						{/if}
 						<!-- The group is there with library songs still being made, or once the online part has looked past the
 						  grace, offline, on error, or with songs; a quick or empty answer leaves no head, so nothing below it moves
 						  (tenet 3). -->
-						{#if libPrep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !shown(view.online.data.online).length))}
+						{#if g.prep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !g.online.length))}
 							<section data-group="online">
 								<h2 class="grp">
-									{view.online.status === 'offline' && !libPrep.length ? s.group.offline : s.group.online}
+									{view.online.status === 'offline' && !g.prep.length ? s.group.offline : s.group.online}
 									<!-- Open for songs still being made, the head waits out the grace too (CLAIM 12). -->
 									{#if view.online.status === 'loading' && looking}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
-									{:else if libPrep.length || (view.online.status === 'ok' && shown(view.online.data.online).length)}
+									{:else if waits}
 										<small>{s.group.onlineEach}</small>
 									{/if}
 								</h2>
-								{#if libPrep.length}{@render rows(views(libPrep).map(unprepped))}{/if}
+								{#if g.prep.length}{@render rows(views(g.prep).map(unprepped))}{/if}
 								{#if view.online.status === 'offline'}
 									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. -->
 									<p class="plate" data-region="online-paused">
@@ -295,15 +289,15 @@
 									</p>
 								{:else if view.online.status === 'error'}
 									<p class="note">{s.onlineError}</p>
-								{:else if view.online.status === 'ok'}
-									{@render rows(onlineViews(shown(view.online.data.online)))}
+								{:else if g.online.length}
+									{@render rows(onlineViews(g.online))}
 								{/if}
 							</section>
 						{/if}
-						{#if view.library.status === 'ok' && shown(view.library.data.cant).length}
+						{#if g.cant.length}
 							<section data-group="cant">
 								<h2 class="grp">{s.group.cant}</h2>
-								{@render rows(cantViews(shown(view.library.data.cant)))}
+								{@render rows(cantViews(g.cant))}
 							</section>
 						{/if}
 					</div>

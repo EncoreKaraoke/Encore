@@ -39,7 +39,7 @@ export const GET: RequestHandler = async (event) => {
 
 	// #4534: D-36's bucket, per singer, an admin's shared. A fixture build's own machine is the specs' polls, not a guest.
 	const me = joinedSingerId(event.cookies);
-	if (!localFixtureCaller(event) && !takeSearch(app, me ?? 'admin'))
+	if (!localFixtureCaller(event) && !takeSearch(app, me ?? 'admin', 'online'))
 		return fail(429, 'rate_limited', { 'Retry-After': '1' });
 	const { media: materialized } = await searchOnline(app, q, url.searchParams.get('source'));
 

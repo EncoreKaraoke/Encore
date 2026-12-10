@@ -314,6 +314,24 @@ test('D-36: more than 20 searches in 10 s from one singer is 429 with Retry-Afte
 	expect((await find(me, 'halo')).status).toBe(200);
 });
 
+test('#5318: each part has its own count, so a query asking both parts spends one search of each', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	app.ytmusic = source('youtube', []);
+	const me = joined(app);
+	for (let i = 0; i < 20; i++) {
+		expect((await find(me, 'halo')).status).toBe(200);
+		expect((await find(me, 'halo', '&part=online')).status).toBe(200);
+	}
+	expect((await find(me, 'halo')).status).toBe(429);
+	expect((await find(me, 'halo', '&part=online')).status).toBe(429);
+});
+
+test('#5332: part=library matches every word of the query, in any order, across title and artist', async () => {
+	const app = installApp([media('m1', 'Bohemian Rhapsody')]);
+	const r = (await json(await find(joined(app), 'rhapsody bohemian'))).data as SearchLibraryResult;
+	expect(r.ready.map((s) => s.id)).toEqual(['m1']);
+});
+
 test('D-36: song detail answers any library song with the caller’s own playlists that hold it; 404 otherwise', async () => {
 	const app = installApp([media('m1', 'Halo', 'Band', false)]);
 	const theo = joined(app, 'Theo');
