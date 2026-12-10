@@ -132,7 +132,7 @@ test.describe('previewed', () => {
 		await sam.context().setOffline(true);
 		const play = sam.getByRole('button', { name: s.test.play });
 		await expect(play).toBeDisabled({ timeout: 15_000 });
-		await expect(play).toHaveAccessibleDescription(en.state.conn.wait);
+		await expect(play).toHaveAccessibleDescription(en.state.conn.chip);
 		await expect(option(sam, s.out.label, s.out.box)).toBeDisabled();
 		await sam.context().setOffline(false);
 		await expect(play).toBeEnabled({ timeout: 20_000 });

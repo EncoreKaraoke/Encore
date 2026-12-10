@@ -15,7 +15,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { closeSheetTo, openAddScreen, openScreenSheet } from '$lib/client/shell/history.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -73,9 +73,6 @@
 	const tvCheck = $derived(room?.checks.find((c) => c.id === 'tv')?.state);
 	const card = (s: Screen) => cardOf(s, { tv: party.tv, tvCheck, addr: page.url.host, fixing: fixing.includes(s.id) });
 
-	// C-24 for a card or Add a screen while locked: an event sheet with no entry (AR-34).
-	let lockedOpen = $state(false);
-
 	function failed(res: ApiResult<unknown>): void {
 		if (res.ok) return;
 		if (res.code === 'locked' || res.code === 'forbidden')
@@ -125,6 +122,13 @@
 	const sheetId = $derived(page.state.sheet === 'screen' ? page.state.screen : undefined);
 	const sheetScreen = $derived(sheetId ? (live.find((s) => s.id === sheetId) ?? null) : null);
 	const closeSheet = () => closeSheetTo('/room/screens');
+	// Locked, a screen's entry (a cold `/room/screens/{id}`, or a lock arriving with the sheet up) gives way to C-24's
+	// shared sheet, so a locked guest never has a live rename or remove (#5120).
+	$effect(() => {
+		if (!sheetId || !locked) return;
+		void closeSheet();
+		openLocked('screens');
+	});
 
 	async function rename(s: Screen, name: string): Promise<void> {
 		// Empty keeps the old name and sends nothing.
@@ -158,7 +162,7 @@
 
 	function onCard(e: MouseEvent, s: Screen): void {
 		e.preventDefault();
-		if (locked) lockedOpen = true;
+		if (locked) openLocked('screens');
 		else openScreenSheet(s.id);
 	}
 </script>
@@ -174,7 +178,7 @@
 					helper={showsLabel(s.shows)}
 					icon={s.main ? Browse : Qr}
 					lock={lock}
-					onlocked={() => (lockedOpen = true)}
+					onlocked={() => openLocked('screens')}
 					control={{
 						kind: 'navigate',
 						href: `/room/screens/${encodeURIComponent(s.id)}`,
@@ -225,7 +229,7 @@
 	{/if}
 	<div class="go" data-region="room-actions">
 		{#if locked}
-			<Button variant="primary" size="action" block onclick={() => (lockedOpen = true)}
+			<Button variant="primary" size="action" block onclick={() => openLocked('screens')}
 				><Plus aria-hidden="true" />{k.add}</Button
 			>
 		{:else}
@@ -236,8 +240,6 @@
 	</div>
 </RoomShell>
 
-<!-- Locked, a screen's entry (a cold `/room/screens/{id}`, or a lock arriving with the sheet up) shows C-24 in its
-  place, so a locked guest never has a live rename or remove. -->
 {#if sheetId && room && !locked}
 	{@const s = sheetScreen}
 	<ScreenSheet
@@ -250,16 +252,6 @@
 		onclose={() => void closeSheet()}
 	/>
 {/if}
-
-<ResponsiveSheet
-	open={lockedOpen || (!!sheetId && locked)}
-	title={t.host.locked.title(t.host.control.screens.label)}
-	size="auto"
-	onclose={() => (sheetId ? void closeSheet() : (lockedOpen = false))}
-	data-region="locked"
->
-	<p>{t.host.locked.body(host?.firstName ?? t.singer.host)}</p>
-</ResponsiveSheet>
 
 <style>
 	.list {

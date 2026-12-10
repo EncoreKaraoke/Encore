@@ -21,8 +21,10 @@
 	interface Props {
 		open: boolean;
 		invite: { id: string; expiresAt: string };
-		/** The inviter, who is the host. */
+		/** The inviter: the host, or, in a room with none, whoever sent it (C-11 Make host). */
 		from: PersonView;
+		/** The room has no host, so No thanks doesn't say the inviter still is one. */
+		hostless?: boolean;
 		/** The host's locks, Lock everything counted as every room control. */
 		locks: number;
 		offline: boolean;
@@ -41,6 +43,7 @@
 		open = $bindable(),
 		invite,
 		from,
+		hostless = false,
 		locks,
 		offline,
 		onclose,
@@ -92,7 +95,7 @@
 		if (out.kind === 'failed') return void toast.fail(t.state.couldntSave);
 		if (out.kind === 'accepted')
 			toast.action(t.toast.host.youAreNow(name), { label: t.toast.host.controls, onaction: onhostcontrols });
-		else if (out.kind === 'declined') toast.info(t.toast.host.toldNo(name));
+		else if (out.kind === 'declined') toast.info(hostless ? t.toast.host.toldNoOpen(name) : t.toast.host.toldNo(name));
 		else toast.info(t.toast.host.inviteExpired(name));
 		finish();
 	}
@@ -140,7 +143,7 @@
 					loading={pending === 'accept'}
 					loadingLabel={k.accept}
 					disabled={offline}
-					disabledReason={offline ? t.state.offlineLine : undefined}
+					disabledReason={offline ? t.state.conn.chip : undefined}
 					onclick={() => run('accept')}
 					data-accept
 				>
@@ -150,7 +153,10 @@
 					variant="quiet"
 					size="action"
 					block
-					aria-disabled={offline || pending !== null}
+					disabled={offline}
+					disabledReason={offline ? t.state.conn.chip : undefined}
+					reasonToast
+					aria-disabled={offline || pending !== null || undefined}
 					onclick={() => run('decline')}
 					data-no-thanks
 				>

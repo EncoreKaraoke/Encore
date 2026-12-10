@@ -11,6 +11,7 @@
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { graceOptions, handoffOptions } from '$lib/client/room/turns';
 
 	const k = t.room.turns;
@@ -88,6 +89,11 @@
 				</SettingsGroup>
 			</div>
 		</section>
+	{:else}
+		<!-- C-02 §5: three row skeletons until the snapshot lands, as C-03's. -->
+		<div class="skel" aria-hidden="true">
+			{#each { length: 3 }, i (i)}<Skeleton variant="cover" />{/each}
+		</div>
 	{/if}
 </RoomShell>
 
@@ -95,5 +101,12 @@
 	.rows {
 		display: grid;
 		gap: var(--enc-space-lg);
+	}
+	.skel {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	.skel :global(*) {
+		block-size: var(--enc-size-row);
 	}
 </style>

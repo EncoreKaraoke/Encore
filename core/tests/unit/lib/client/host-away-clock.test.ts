@@ -26,13 +26,15 @@ test('read at core’s now, the Locked sheet and the Room hub give the same minu
 });
 
 test('every screen that counts the quiet host’s minutes ticks on party.serverNow(), never the page’s clock', () => {
-	for (const file of [
-		'src/lib/client/drawer/PartyNowCard.svelte',
-		'src/lib/client/host/PartyLocked.svelte',
-		'src/routes/(client)/room/+page.svelte'
-	]) {
+	for (const file of ['src/lib/client/drawer/PartyNowCard.svelte', 'src/routes/(client)/room/+page.svelte']) {
 		const src = readFileSync(join(repoRoot, file), 'utf8');
 		expect(src, file).toContain('nowMs = party.serverNow()');
 		expect(src, file).not.toMatch(/nowMs = Date\.now\(\)|nowMs = \$state\(Date\.now\(\)\)/);
+	}
+	// C-24 §7: the Locked sheet and the page plate share one 15 s clock (`lockClock`), ticked on core's.
+	for (const file of ['src/lib/client/host/PartyLocked.svelte', 'src/lib/client/room/RoomShell.svelte']) {
+		const src = readFileSync(join(repoRoot, file), 'utf8');
+		expect(src, file).toContain('holdLockClock(() => party.serverNow())');
+		expect(src, file).toContain('lockClock.now || party.serverNow()');
 	}
 });

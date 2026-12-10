@@ -73,6 +73,7 @@
 		bind:open={open}
 		invite={shown}
 		from={from}
+		hostless={!host}
 		locks={host ? lockCount(host) : 0}
 		offline={party.connection !== 'online'}
 		onclose={() => {

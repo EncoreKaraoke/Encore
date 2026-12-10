@@ -38,10 +38,12 @@ export async function putLocks(locks: RoomControl[], all: boolean, put: Send = a
 	return res.data.host;
 }
 
-/** Hand over to one person here; the server replaces an older invite (D-02). */
-export async function handOver(to: string, post: Send = api.post): Promise<HostInvite | null> {
+/** Hand over to one person here; the server replaces an older invite (D-02). `gone`: they left meanwhile
+ *  (`not_found` / `stale`, C-23 §7); null for any other refusal. */
+export async function handOver(to: string, post: Send = api.post): Promise<HostInvite | 'gone' | null> {
 	const res = await post<{ invite: HostInvite }>('/api/room/host/handover', { to });
-	return res.ok ? res.data.invite : null;
+	if (res.ok) return res.data.invite;
+	return res.code === 'not_found' || res.code === 'stale' ? 'gone' : null;
 }
 
 export async function cancelInvite(id: string, del: Send = api.delete): Promise<boolean> {

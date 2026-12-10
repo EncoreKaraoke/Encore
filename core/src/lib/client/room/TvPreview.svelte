@@ -46,7 +46,8 @@
 	data-style={lyr.style}
 >
 	<figcaption class="vh">{t.room.tvPreview.caption}</figcaption>
-	{#if singer}<span class="who"><SingerChip person={singer} size="sm" truncate /></span>{/if}
+	<!-- Decorative, as the lines are: the caption names the figure (#5127). -->
+	{#if singer}<span class="who" aria-hidden="true"><SingerChip person={singer} size="sm" truncate /></span>{/if}
 	<div class="lines" aria-hidden="true">
 		{#if before}<p class="dim">{cap(before)}</p>{/if}
 		<p class="now">

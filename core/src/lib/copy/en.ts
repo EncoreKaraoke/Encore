@@ -618,7 +618,10 @@ export const en = keepDots({
 			laterBy: (s: string) => `Words ${s} s later`,
 			earlierBy: (s: string) => `Words ${s} s earlier`,
 			earlier: 'Words earlier',
-			later: 'Words later'
+			later: 'Words later',
+			// The stepper's ends (C-BTN-02): why − or + is off.
+			earliest: 'Earliest',
+			latest: 'Latest'
 		},
 		tvPreview: {
 			caption: 'Preview of the TV',
@@ -1014,6 +1017,8 @@ export const en = keepDots({
 			handLabel: 'Hand over host',
 			// C-11's Make host reason; Host controls' own row says it with the pending plate (R5-62).
 			handWaiting: 'An invite is waiting for an answer',
+			// Hand over host's reason with nobody else here (C-23 §11).
+			handNobody: 'Nobody else is here',
 			stopLabel: 'Stop being host',
 			groupLocks: 'Lock room controls',
 			allLabel: 'Lock everything',
@@ -1296,7 +1301,9 @@ export const en = keepDots({
 		tonight: 'People searched tonight',
 		tryCrate: 'Or try a crate:',
 		error: "Search didn't load.",
-		onlineError: "Can't search online right now. Showing songs here only."
+		onlineError: "Can't search online right now. Showing songs here only.",
+		// C-14 §5 offline: the online part's place.
+		onlineOffline: 'Online search needs a connection'
 	},
 
 	// ── G-06 §12 · The banned-song popup (D-49); a custom ban's headline is the server's pool, not copy ──
@@ -1563,6 +1570,8 @@ export const en = keepDots({
 			youAreNow: (name: string) => `You're the host now. ${name}'s locks stayed.`,
 			controls: 'Host controls',
 			toldNo: (name: string) => `Told ${name}: no thanks. ${name} is still the host.`,
+			// C-25 in a room with no host (an invite from C-11's Make host): nobody "is still the host".
+			toldNoOpen: (name: string) => `Told ${name}: no thanks.`,
 			inviteExpired: (name: string) => `${name}'s host invite expired.`,
 			// C-23
 			allOn: 'Everything is locked',

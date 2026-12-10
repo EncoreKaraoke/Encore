@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import LockPlate from '$lib/client/host/LockPlate.svelte';
+	import { holdLockClock, lockClock } from '$lib/client/host/locked.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
 	import { screenBanner } from '$lib/client/shell/screen-banner';
@@ -61,15 +62,11 @@
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
 	const host = $derived(hostId ? party.personView(hostId) : null);
 	const locked = $derived(control !== null && party.me?.capabilities[control] === 'locked');
-	// C-24 shape F's quiet-host countdown, each minute on core's clock, as the hub's host card (#3903).
-	let nowMs = $state(party.serverNow());
+	// C-24 shape F's quiet-host countdown on core's clock (#3903), the C-24 sheet's own 15 s clock (`lockClock`).
 	$effect(() => {
-		if (!locked) return;
-		nowMs = party.serverNow();
-		const id = setInterval(() => (nowMs = party.serverNow()), 60_000);
-		return () => clearInterval(id);
+		if (locked) return holdLockClock(() => party.serverNow());
 	});
-	const quietMin = $derived(opensInMin(party.room?.host?.away, nowMs));
+	const quietMin = $derived(opensInMin(party.room?.host?.away, lockClock.now || party.serverNow()));
 	// S-01 §3: the shell's connection banner sits first in the body, under the title (every /room/* route owns it).
 	const ownBanner = screenBanner();
 	const banner = $derived(ownBanner());

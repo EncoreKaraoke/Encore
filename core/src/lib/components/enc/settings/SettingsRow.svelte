@@ -2,6 +2,7 @@
   Locked (C-24) replaces the control with the lock and who to ask; disabled says why in the helper. -->
 <script lang="ts" module>
 	import type { Component, ComponentProps } from 'svelte';
+	import type { ApiError } from '$lib/contract';
 	import type { TagVariant } from '../tag/Tag.svelte';
 	import type Confirm from '../sheet/Confirm.svelte';
 
@@ -37,6 +38,10 @@
 				sub?: string;
 				decLabel?: string;
 				incLabel?: string;
+				/** Why − or + is off at its end (C-BTN-02, C-04's "Earliest" / "Latest"): the button stays focusable and
+				 *  reads it as its description. Without one, the end button is plainly disabled. */
+				minReason?: string;
+				maxReason?: string;
 				onchange: Save<number>;
 		  }
 		| { kind: 'segmented'; value: string; options: { value: string; label: string }[]; onchange: Save<string> }
@@ -68,6 +73,10 @@
 		| { kind: 'action'; onselect: () => Promise<void> }
 		| { kind: 'info'; value: string };
 
+	/** A save's refusal was the host's lock (`403 locked`). */
+	const isLocked = (e: unknown): e is ApiError =>
+		typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'locked';
+
 	/** C-SET-04: a value past 20 characters ends in "…"; the full value is on the next page. */
 	const clip = (v: string) => ([...v].length > 20 ? `${[...v].slice(0, 20).join('')}…` : v);
 </script>
@@ -76,7 +85,9 @@
 	import { untrack, type Snippet } from 'svelte';
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
+	import { errorCopy } from '$lib/copy/errors';
 	import { SEP } from '$lib/copy/sep';
+	import { party } from '$lib/party/store.svelte';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
 	import Tag from '../tag/Tag.svelte';
@@ -194,15 +205,22 @@
 		hold.begin(v);
 		status = 'saving';
 		retry = () => save(v, run);
-		const settle = (ok: boolean) => {
+		const settle = (ok: boolean, err?: unknown) => {
 			if (mine !== latest) return;
 			hold.settle(ok);
+			// A lock that landed mid-save: the row rolls back and the toast names the host, not Couldn't save (#5127).
+			if (!ok && isLocked(err)) {
+				status = 'idle';
+				const nameOf = (pid: string) => party.people.get(pid)?.firstName;
+				void import('$lib/components/enc/toast/toast').then((m) => m.toast.fail(errorCopy(err, nameOf)));
+				return;
+			}
 			status = ok ? 'saved' : 'error';
 			if (ok) timer = setTimeout(() => (status = 'idle'), 2000);
 		};
 		run(v).then(
 			() => settle(true),
-			() => settle(false)
+			(e: unknown) => settle(false, e)
 		);
 	}
 	$effect(() => () => clearTimeout(timer));
@@ -379,15 +397,22 @@
 	{@const inGap = (n: number) => !!c.gap && n > c.gap[0] && n < c.gap[1]}
 	{@const down = inGap(v - step) ? c.gap![0] : v - step}
 	{@const up = inGap(v + step) ? c.gap![1] : v + step}
+	{@const atMin = down < c.min}
+	{@const atMax = up > c.max}
+	{@const minWhy = atMin && !disabled ? c.minReason : undefined}
+	{@const maxWhy = atMax && !disabled ? c.maxReason : undefined}
 	<div class="setr" class:err={status === 'error'} aria-busy={status === 'saving' || undefined}>
 		{@render lead()}{@render text()}
 		<span class="end mstep" role="group" aria-labelledby="{id}-l" aria-describedby={described}>
 			<button
 				type="button"
 				aria-label={c.decLabel ?? t.settings.less(label)}
-				disabled={disabled || down < c.min}
-				onclick={() => save(down, c.onchange)}><Minus aria-hidden="true" /></button
+				disabled={disabled || (atMin && !minWhy)}
+				aria-disabled={minWhy ? 'true' : undefined}
+				aria-describedby={minWhy ? `${id}-min` : undefined}
+				onclick={() => !atMin && save(down, c.onchange)}><Minus aria-hidden="true" /></button
 			>
+			{#if minWhy}<span id="{id}-min" class="vh">{minWhy}</span>{/if}
 			<span class="out">
 				<output aria-live="polite">{c.format ? c.format(v) : v}</output>
 				{#if c.sub}<small>{c.sub}</small>{/if}
@@ -395,9 +420,12 @@
 			<button
 				type="button"
 				aria-label={c.incLabel ?? t.settings.more(label)}
-				disabled={disabled || up > c.max}
-				onclick={() => save(up, c.onchange)}><Plus aria-hidden="true" /></button
+				disabled={disabled || (atMax && !maxWhy)}
+				aria-disabled={maxWhy ? 'true' : undefined}
+				aria-describedby={maxWhy ? `${id}-max` : undefined}
+				onclick={() => !atMax && save(up, c.onchange)}><Plus aria-hidden="true" /></button
 			>
+			{#if maxWhy}<span id="{id}-max" class="vh">{maxWhy}</span>{/if}
 		</span>
 	</div>
 {:else if control.kind === 'segmented'}
@@ -744,7 +772,9 @@
 	}
 
 	/* Stepper: − value +, spaced as any end (the prototype's `.setr .end` gap outranks its `.mstep` one). */
+	/* `flex: none`: a narrow row (320 at 130 %) squeezes the value's line, never the 44 px tap (#5127). */
 	.mstep button {
+		flex: none;
 		display: grid;
 		place-items: center;
 		width: var(--enc-size-tap-min);
@@ -760,7 +790,8 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
-	.mstep button:disabled {
+	.mstep button:disabled,
+	.mstep button[aria-disabled='true'] {
 		border-style: dashed;
 		background: transparent;
 		color: var(--enc-color-text-dim);
@@ -770,6 +801,7 @@
 		display: grid;
 		justify-items: center;
 		min-width: var(--enc-size-tap);
+		text-align: center;
 	}
 	.out small {
 		font-size: var(--enc-font-size-phone-min);

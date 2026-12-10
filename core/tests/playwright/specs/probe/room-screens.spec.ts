@@ -155,6 +155,8 @@ test.describe('previewed', () => {
 		const locked = sam.locator('[data-region="locked"]');
 		await list(sam).getByRole('button').first().click();
 		await expect(locked).toContainText('Screens is locked');
+		// C-24's shared sheet (#5120), with its Ask.
+		await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible();
 		await locked.getByRole('button', { name: 'Close' }).click();
 		await sam.getByRole('button', { name: 'Add a screen' }).click();
 		await expect(locked).toBeVisible();

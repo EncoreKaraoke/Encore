@@ -10,9 +10,13 @@ import type { HostCardView } from './hub';
 /** C-24's page plate asks about the page's own control. */
 type PlateAsk = { kind: 'other'; name: string; ask: RoomControl | 'host' };
 
+/** One ask at a time: a double tap sends one POST and shows one toast (#5127). */
+let asking = false;
+
 export async function askHost(view: HostCardView | PlateAsk): Promise<void> {
-	if (view.kind !== 'other') return;
-	const res = await api.post('/api/room/host/ask', { control: view.ask });
+	if (view.kind !== 'other' || asking) return;
+	asking = true;
+	const res = await api.post('/api/room/host/ask', { control: view.ask }).finally(() => (asking = false));
 	if (!res.ok && res.code !== 'cooldown') return void toast.fail(t.state.couldntSave);
 	const what = view.ask === 'host' ? t.host.take.beingHost : t.room.hostCard.what(view.ask);
 	const meId = party.me?.singerId;

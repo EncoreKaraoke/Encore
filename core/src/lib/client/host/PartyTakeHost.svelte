@@ -13,7 +13,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { closeOverlay, closeRoomSheet, leaveDrawer, openSheet } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, closeRoomSheet, goToPlace, leaveDrawer, openSheet } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 
 	// D-32 `?state=take-host` (#2840): a fixture build opens the sheet over the page on load, for C-22's parity pairs.
@@ -45,6 +45,6 @@
 		onclose={() => (page.state.drawer ? closeRoomSheet() : closeOverlay())}
 		ontook={() => void leaveDrawer(HOST_CONTROLS)}
 		onopencontrols={() => void leaveDrawer(HOST_CONTROLS)}
-		onundone={() => void leaveDrawer('/room')}
+		onundone={() => void goToPlace('/room')}
 	/>
 {/if}

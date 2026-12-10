@@ -1558,7 +1558,9 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     once per `cratesRev` for both lists, C-12's own list fills it too, and it shows once known (#3528). A cold
     `/room/crates` sends both reads. The same read names the featured crate on Feature a crate ("Now: {name}",
     #4935).
-  - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
+  - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync: "{n} out of
+    sync", not the spec's "{n} screen(s) out of sync", since the row already says Screens (#5127).
+  - Ask {host} sends one ask at a time, so a double tap gives one toast (`ask-host.ts`, #5127).
   - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
     keep the label and value `xs` apart, not `md` (#4293).
   - A value is never cut by its box: it is whole, or ends in "…" past 20 characters (C-SET-04, `clip`). At 320, one
@@ -1590,8 +1592,10 @@ under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-
   party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits. A `410
 room_ended` goes to S-07's `/ended`.
 - **Next step once it's on** (H-04): the amber "N to fix" scrolls to the first fix and focuses it; at 0 there is
-  none, and the heading carries the green "6 of 6". The Now bar drops its "Setup" line on `/room`. `toFixOf` leaves out checks skipped for the room and hidden on this phone, so
-  the Now bar, the drawer, You and the hub agree.
+  none, and the heading carries the "6 of 6", green only when every check is Ready (one skipped or hidden reads
+  neutral, #5127). The Now bar drops its "Setup" line on `/room`. `toFixOf` and `toFix` share `needsFix` (Not ready,
+  Needs you, or a hard check still checking, #5083), leaving out checks skipped for the room or hidden on this phone,
+  so the Now bar, the drawer, You and the hub agree.
 - **The checks** (C12 rows): the six in the phone's order, never `screens`. Before the party the problems come first
   and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04 §4), lean: the pill
   is the status, so the line only says what's wrong (the server's Not ready or Needs you line, Lost connection,
@@ -1633,7 +1637,10 @@ that save on change through `PUT /api/room/settings { patch }`, one field each.
   (`SaveHold`, `probe/settings-row-hold.spec.ts`).
 - **Locked** (`capabilities.settings`, which Lock everything includes): the shell's C-24 plate on top and every option
   disabled but readable; the server refuses a forced write `403 locked`. The plate lifts in place when the host
-  unlocks. **Offline:** the shell's fieldset disables every option and nothing is sent.
+  unlocks. A lock that lands mid-save rolls the row back with "{host} locked this", not Couldn't save (C13 reads
+  the refusal's code, #5127; C-04..C-07 too). **Offline:** the shell's fieldset disables every option and nothing
+  is sent.
+- **Loading:** three row skeletons until the snapshot lands, as C-03's (#5127).
 - **Tests:** `probe/room-turns.spec.ts` (with AT-02's quality sweep and AT-09's refused fourth Add) and
   `flow/room-turns-fixture.spec.ts` (AT-06 through the `savefail=1` fixture override). AT-04's parity pairs skip until
   the parity harness opens (client) pages as a joined phone (#2810).
@@ -1647,10 +1654,11 @@ in `client/room/sound.ts`, unit-tested.
   Play a test sound), Playing (the chime on the {where}), Did you hear it? (Yes, I heard it / No sound, with focus on
   Yes), No sound (error plate, "Check the TV isn't muted.", Play the test sound again) or Sound works (no plate: the
   tag says Ready, and a secondary Play stays). Playing and Ask only
-  follow a test from this page; another phone's answer moves the block live. This page's answer is spent once the check is Ready, the output
+  follow a test from this page. The server goes from asked straight to Needs you, so the page holds Playing itself
+  for the tone's 2 s (`PLAYING_MS`, #5126), then asks; another phone's answer moves the block live. This page's answer is spent once the check is Ready, the output
   changes or another phone tests (`answerSpent`, #4936). `{where}` is the output in a sentence
   (TV speakers, soundbar, box's speaker).
-- **Play waits** (`playBlocked`, first reason wins): offline, locked ("The test is open on Ready for tonight.", where
+- **Play waits** (`playBlocked`, first reason wins): offline ("Reconnecting…": nothing is queued, #5127), locked ("The test is open on Ready for tonight.", where
   the same test stays open under any lock), the TV dropped or not paired (the TV check's line), and while a song is on
   ("The test plays between songs."; the server refuses it `429 cooldown` too).
 - **Rows** (C13 segmented, saving on change through `PUT /api/room/settings { patch }`): Where sound plays
@@ -1683,8 +1691,11 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 - **Help reading** (#3542): two switches, Reading under the words (`lyricsRomanization`, proposal 46) and English
   under the words (`lyricsTranslation`, proposal 49), each its own field of the patch; T-04 draws them.
 - **Timing:** C13's stepper in tenths (so ±0.1 never drifts), −1.0 to +1.0 s, its value "+0.3 s" and "Words 0.3 s
-  later" under it; each end disables its button.
-- **Locked / offline:** as C-02.
+  later" under it, both from the held value. Each end's button stays focusable, off, with "Earliest" / "Latest" as
+  its description (`minReason` / `maxReason`), and keeps 44 px at 320 × 130 % (#5127).
+- **Held preview** (#5127): every field changed here shows in the preview at once and holds until the room's value
+  catches up, as C-06's does. "Saved · on the TV now" is a status region mounted empty, as C-05's.
+- **Locked / offline:** as C-02. The plate names the page ("TV look: lyrics locked"), as C-03 names its own.
 - C13's segmented options keep equal widths while they fit and never shrink below their label, so a long option wraps
   the bar at 130 % text instead of overlapping.
 
@@ -1739,6 +1750,7 @@ the name rule, unit-tested.
 
 - **Name:** a `maxlength 24` field that saves on change (blur or Enter) through `PATCH /api/room/crates/{id}`, trimmed;
   empty, too long or unchanged goes back to the name and sends nothing. "Saved" under it for 2 s; the title follows.
+  A name the server refuses as `bad_request` goes back to the saved one with no toast (§5).
 - **Fewer than 3 ready** (`readyCount`, items whose song isn't `cant`): the warn plate ("Hidden from guests · 1 of
   3 ready"), and Feature it waits with "Needs 3 ready songs".
 - **Lean** (#3548): no "Drag to reorder" beside Songs, an empty list is "No songs yet.", and Delete's confirm says
@@ -1749,13 +1761,16 @@ the name rule, unit-tested.
   two-up, a grip drag follows the pointer both ways and drops at the row nearest it. Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
   order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
   dropped have no row, and the page says how many on arrival. Wide with a mouse the grips stay shown, as the
-  prototype's crate handles, where C-ROW-05 waits for hover.
+  prototype's crate handles, where C-ROW-05 waits for hover. After a remove, focus goes to the next row's ⋯, else the
+  one before, else the Songs heading, as G-12's (§6, #5124).
 - **Show it:** Feature it (H-10's `featureCrate`: its toast, Undo and TV line; waits on a hidden crate or one under 3
   ready), Hide from guests and Feature automatically at (C13 rows with no helpers, `PATCH { hidden }` / `{ phase }`).
-- **Delete crate:** a confirm (no history entry), then `DELETE`, and C-12 takes the page's place, so Back never
+- **Delete crate:** a confirm (no history entry; `crates` turning locked under it, or a `locked` refusal, closes it
+  for C-24), then `DELETE`, and C-12 takes the page's place, so Back never
   returns to it: `history.back()` when C-12 is the entry under it, else a replace (#4939). Its toast's Undo restores
   the crate (`POST …/restore`) and the TV line names who did it; a late Undo says "Too late to undo".
-- **Live:** another phone's edit refetches on `cratesRev`, unless an op of ours is on its way; Feature it follows
+- **Live:** another phone's edit refetches on `cratesRev`; an answer that lands while an op of ours is on its way is
+  dropped and read again once the last op is back, so the edit isn't missed; Feature it follows
   `featuredCrateId`, and a `song.upsert` re-renders its row and the ready count (the store's copy, as on G-08).
 - **Locked / offline:** the C-24 plate and the shell's fieldset, and C6 drops its grips, ⋯ and swipe.
 
@@ -1765,7 +1780,8 @@ the name rule, unit-tested.
 `settings` control, from the hub's "On screen" row.
 
 - **The preview:** C-04's `TvPreview` (`src/lib/client/room/TvPreview.svelte`, 02 §7.0), sticky over the rows, at size
-  Big with the one line (C-06 §3) and the singer's chip (you when nothing plays). The page draws what the rows choose
+  Big with the one line (C-06 §3) and the singer's chip (you when nothing plays; `aria-hidden` with the lines, so the
+  figure is read by its caption, #5127). The page draws what the rows choose
   in its `overlay` (new, `aria-hidden` like the picture): the Next pill (the next singer, else you), the cheers pill
   ("0 cheers"), the QR pill with the code, the code alone when Join QR is Off and Room code on, and the progress bar
   in the singer's colour. Pills are `rem`, so at 320 × 130 % they stay inside the figure (tested).
@@ -1789,7 +1805,8 @@ reopens it. The pure rules are `add-screen.ts`, unit-tested.
 
 - **The invite** comes from D-41's `POST /api/room/screens/invite` once online. It's fetched again as it expires, and the
   old code stays up until the new one lands; a failed fetch drops it for the error and Try again (#4938). The address under the code is the invite's URL without its scheme
-  (#1791). Copy link copies the URL and reads "Link copied" for 2 s.
+  (#1791). Copy link copies the URL and reads "Link copied" for 2 s. The URL is `{origin}/tv?room={code}`, not the
+  spec's `{address}/{code}/tv`, until that route exists.
 - **A screen joins:** any screen in `room.screens` that wasn't there when the sheet opened, whoever's code it scanned,
   turns the plate green: "Added" and "{name} is on" (or "The new screen is on"), with no what-next line under it (the
   lean pass, #3548). A removed screen never counts.
@@ -1819,14 +1836,14 @@ from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patc
   screen was removed". Name (24 characters; Enter or Save name saves, trims and closes; empty sends nothing), What it
   shows (saves on change; the TV's row only says Everything, as D-41 refuses another layout for the seat), then the
   TV's note ("The main TV can't be removed.") or **Remove this screen**. The name has no helper, and a gone screen is
-  its title alone. "Only the TV" is a heading with no line under it.
+  its title alone. "Only the TV" is a heading with no line under it. The sheet has no subtitle (#4655).
 - **Remove and Let it back in:** Remove closes the sheet, moves the screen to "Taken out tonight" at once and toasts
   with Undo (the screen restore, D-41) and the TV line; Let it back in waits for `…/restore`.
 - **Optimistic edits:** a name, a layout or a remove shows at once; after the answer it holds until the room's
   screens next change, at most SaveHold's `HOLD_MS`. A failure rolls back with "Couldn't save · Try again"; `403` is the locked toast.
 - **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a card or Add a screen
-  opens the C-24 sheet and Fix, Reload and Let it back in are off. A cold load of `/room/screens/{id}` while locked
-  opens the C-24 sheet instead of the screen's. Offline, the fieldset and the sheet's controls are off, nothing is
+  opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A cold load
+  of `/room/screens/{id}`, or a lock arriving with the sheet up, closes the screen's sheet for C-24's. Offline, the fieldset and the sheet's controls are off, nothing is
   queued.
 - **Add a screen** opens C-09's sheet (`openAddScreen`).
 
@@ -1841,8 +1858,9 @@ unit-tested.
   "· Hidden" or "· Guests can't see it yet" (under 3 ready). The colour rotates cheer, primary, add, late. The room's
   `featuredCrateId` re-sorts in place; a new `cratesRev` fetches the list again, never under our own create.
 - **Empty:** "Start from a starter", "Guests see it at 3 ready songs.", and a chip per `GET /api/room/crates/suggestions` name (else Duets, Warm-up,
-  Belters, Last call).
-- **New crate / a chip:** `POST /api/room/crates { name }` (the chip's name, or "New crate"), then the toast and a push
+  Belters, Last call). The fallback chips show until the suggestions answer, so the card never shows with none.
+- **New crate / a chip:** New crate is a quiet button, as the prototype's.
+  `POST /api/room/crates { name }` (the chip's name, or "New crate"), then the toast and a push
   to C-13. Every create button is off while one is in flight, so a double tap sends one POST.
 - **Loading:** S-04's tile skeletons after 300 ms; a failed list is one line with Try again.
 - **Locked / offline:** the shell's C-24 plate and disabled fieldset: New crate and the chips are off, the tiles stay
@@ -2241,8 +2259,9 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
 - **No intro.**
 - **Only you:** the empty card's heading with **Show the join code**, no line under it (the lean pass, #3548).
 - **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
-  read-only then).
-- **Back from C-11** focuses the row of the person opened, after the shell's h1.
+  read-only then) and Show the join code (quiet, as the prototype's) still opens C-09: the shell's `ownOffline` and
+  `ownLocked` leave its fieldset on.
+- **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal, the Here heading.
 - **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
 - **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
 
@@ -2258,14 +2277,16 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 - **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
   `client/room/people.ts`, unit-tested) and Songs tonight.
 - **Actions** (anyone else): the host's **Make host** (no helper) sends the D-02 invite, toasts as C-23's Hand over
-  does and goes to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline.
+  does and goes to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline
+  with "Reconnecting…" (nothing is queued).
   **Remove from the room** is a danger row with its label only (#3773: no helper, the confirm says it, so at 320 × 130 % the row
   ends above the Now bar), and no footnote; S-06's
   confirm says "{Name}'s songs come out of the line." and the toast "Removed {Name} from the room" (the lean pass,
   #3548). Then D-24's remove, optimistic (the person and their turns leave the store at
   once, back on a refusal), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
   C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
-  `stale` (already gone) toasts "That person has left the room." and goes to C-10; `locked` is the confirm's C-24.
+  `stale` (already gone) toasts "That person has left the room." and goes to C-10 with nothing put back (#5121);
+  `locked` is the confirm's C-24.
 - **You:** the chip reads "Sam (you)". Your own page has no Actions; the You group holds C-01 §4's Host row, one row
   as on the hub (`hostRowOf`): Take host with its one-line hint, Host controls, or "{Name} is the host". Host controls
   opens `/room/host`; the other two open C-22 over the page.
@@ -2295,7 +2316,9 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   off with P3's tap reason "Tick songs first" (`reasonToast`; offline, P3's own), or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
   and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
   save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain
-  (`onfail`). Offline: the S-01 line, ticks still work, Add waits. Esc clears a typed query before it closes.
+  (`onfail`). Closed (×, Esc or Back) while the add is on its way, its answer doesn't close it a second time, so the
+  phone stays on C-13 (#5125). Offline: the S-01 line, ticks still work, Add waits, and from 3 characters "Online
+  search needs a connection" stands in for the online part. Esc clears a typed query before it closes.
 - **Gallery:** section `C-14`, on a held API (`?c14=default|save-fails|locked|offline|first-night|search-fails`);
   `tests/component/c14.spec.ts`; the route is `tests/playwright/specs/probe/room-add-songs.spec.ts`.
 - shortcut: the parity project skips every `(client)` pair until its harness joins a phone, so C-14-AT-04 is compared
@@ -2310,7 +2333,9 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   Host controls). A host away past grace is still the other view.
 - **Not optimistic:** Take host shows loading until the server answers. A 409 `host_taken` re-renders the sheet as
   the winner's view with no toast, until the room's next change of host names who hosts (#4940). A win closes the sheet, toasts with Undo (the `DELETE`), and the screen routes to
-  `/room/host` after the close, at once under reduced motion. Offline, Take host is disabled with the reconnecting line.
+  `/room/host` after the close, at once under reduced motion. Undo pushes `/room` (`goToPlace`), or stays when already
+  there, so Back after it returns to `/room/host` rather than a second `/room`. Offline, Take host is disabled with
+  "Reconnecting…" alone: nothing is queued.
 - **The Room sheet's host row** opens it through `ontakehost` when you're not the host; as the host it goes to
   `/room/host`.
 - **A sheet body that scrolls** (320 at 130 %) takes focus so the keyboard can scroll it; one that fits stays out of
@@ -2334,15 +2359,20 @@ the split view on wide, no HOST badge: the status plate says it, R5-59); the swi
   and Take host, which opens C-22 over the page and closes back to it).
 - **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
   sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
-  region says "Locked {label}" or "Unlocked {label}". Lock everything is the `all` flag: it keeps the single locks
+  region says "Locked {label}" or "Unlocked {label}", with the row's own label ("Editing the line"). Lock everything is the `all` flag: it keeps the single locks
   underneath, disables the nine rows (on, with no helper), and its toast's Undo puts back what was there.
 - **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
-  {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate.
+  {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
+  line's row is its count, "{n} waiting", with no value: a second "The line" under its heading would repeat it
+  (#4654).
 - **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
 - **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
   page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
   page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
 host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else reopens the sheet here.
+  An invitee who left meanwhile (`not_found` / `stale`) toasts "{name} didn't answer. You're still the host." With
+  nobody else here, Hand over host is disabled: "Nobody else is here". Cancel sends one DELETE however often it's
+  tapped.
 - **Stop being host** confirms first; yes toasts with Undo, which posts the kept state back inside 5 s (D-40), and
   `/room` takes the page's entry, so Back never reopens Host controls as the host.
 - **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
@@ -2371,7 +2401,8 @@ shows as `LockedSheet`.
   sheet's End the night, and a crate's Edit crate. C-01 and the Room settings pages show the page plate instead
   (`RoomShell`).
 - **The sheet:** "{Control} is locked", who locked it and, for a quiet host, the minutes until the locks lift (a 15 s
-  clock; `lockViewOf` in `client/host/lock.ts`). Ask {host} sends D-40's ask for that control, and OK closes it. If
+  clock, `lockClock`, shared with RoomShell's page plate so the two never differ; `lockViewOf` in
+  `client/host/lock.ts`). Ask {host} sends D-40's ask for that control, and OK closes it. If
   the lock lifts while it shows, it reads "{Control} is open" with OK only.
 - **History:** an event sheet with no entry (AR-34). Back or Esc closes it, and focus goes back to the control.
 - **A refused op** (`reject locked`, a race) rolls back, then opens the sheet for its control (`controlOfOp`, the
@@ -2404,7 +2435,8 @@ and the countdown and answers are `become-host.ts`.
   released toasts the same line, open or closed (`host.invite-cancelled { reason: 'stale' }`, #4941).
 - **Not optimistic:** Accept loads until the server answers. Accept toasts with a Host controls action, No thanks tells
   the host. A 410 shows the Expired view; a 409 `stale` or 403 (the inviter stopped being host) closes with the expired
-  toast. Offline, both answers are disabled.
+  toast. In a room with no host (an invite from C-11's Make host), No thanks toasts "Told {name}: no thanks." alone.
+  Offline, both answers are disabled with "Reconnecting…"; No thanks stays focusable and toasts it on a tap.
 - **The countdown** is `mm:ss` in tabular figures, ticking each second, announced once at 30 s left.
 - **Lean copy (#3548):** one row ("{name} locked {n} controls" or "Nothing is locked"); the question is the dialog's
   description; Expired has no body.

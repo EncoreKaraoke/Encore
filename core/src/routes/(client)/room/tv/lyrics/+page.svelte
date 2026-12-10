@@ -7,7 +7,8 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { RoomSettingsPatch, TvLyricsSettings } from '$lib/contract';
+	import type { ApiError, RoomSettingsPatch, TvLyricsSettings } from '$lib/contract';
+	import { errorCopy } from '$lib/copy/errors';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import TvPreview from '$lib/client/room/TvPreview.svelte';
 	import PicturePicker from '$lib/client/room/PicturePicker.svelte';
@@ -32,9 +33,44 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => () => clearTimeout(timer));
 
-	/** One field of `tvLyrics` per change; a refusal throws, so the control rolls back with Couldn't save. */
-	async function save(patch: Partial<TvLyricsSettings>): Promise<void> {
-		await put({ tvLyrics: patch });
+	// The preview and Timing's line: each field changed here shows at once and holds until the room's value catches up,
+	// as its row does, so the picture and the rows end together (C-06's, #5127).
+	type Field = Exclude<keyof TvLyricsSettings, 'style'>;
+	const held = <F extends Field>(f: F) => new SaveHold<TvLyricsSettings[F] | undefined>(() => lyr?.[f]);
+	const holds = {
+		size: held('size'),
+		font: held('font'),
+		caps: held('caps'),
+		lines: held('lines'),
+		nudge: held('nudge')
+	};
+	const seen = $derived(
+		lyr
+			? {
+					...lyr,
+					size: holds.size.value ?? lyr.size,
+					font: holds.font.value ?? lyr.font,
+					caps: holds.caps.value ?? lyr.caps,
+					lines: holds.lines.value ?? lyr.lines,
+					nudge: holds.nudge.value ?? lyr.nudge
+				}
+			: null
+	);
+	const latestOf: Partial<Record<Field, number>> = {};
+
+	/** One field of `tvLyrics` per change; a refusal throws, so the control rolls back with Couldn't save. Only the
+	 *  field's latest save settles its hold. */
+	async function save<F extends Field>(field: F, value: TvLyricsSettings[F]): Promise<void> {
+		const hold = holds[field] as SaveHold<TvLyricsSettings[F] | undefined>;
+		const mine = (latestOf[field] = (latestOf[field] ?? 0) + 1);
+		hold.begin(value);
+		try {
+			await put({ tvLyrics: { [field]: value } });
+			if (mine === latestOf[field]) hold.settle(true);
+		} catch (e) {
+			if (mine === latestOf[field]) hold.settle(false);
+			throw e;
+		}
 	}
 	async function put(patch: RoomSettingsPatch): Promise<void> {
 		const res = await api.put('/api/room/settings', { patch });
@@ -54,11 +90,12 @@
 		const mine = ++latest;
 		hold.begin(v);
 		try {
-			await save({ style: v });
+			await put({ tvLyrics: { style: v } });
 			if (mine === latest) hold.settle(true);
-		} catch {
+		} catch (e) {
 			if (mine === latest) hold.settle(false);
-			toast.fail(t.room.shell.saveFailed);
+			const locked = (e as { code?: string }).code === 'locked';
+			toast.fail(locked ? errorCopy(e as ApiError, (id) => party.people.get(id)?.firstName) : t.room.shell.saveFailed);
 		}
 	}
 </script>
@@ -67,12 +104,13 @@
 	<span class="lpic {s}"><b></b><b></b><b></b></span>
 {/snippet}
 
-<RoomShell title={t.room.areas.lyrics} back="/room" control="settings" screen="C-04">
+<RoomShell title={t.room.areas.lyrics} back="/room" control="settings" lockWhat={t.room.areas.lyrics} screen="C-04">
 	{#if lyr}
-		<div class="stick" data-region="tv-preview"><TvPreview lyr={{ ...lyr, style }} singer={singer} /></div>
-		{#if savedAt}
-			<p class="saved" role="status"><Check aria-hidden="true" />{t.room.behind.savedOnTv}</p>
-		{/if}
+		<div class="stick" data-region="tv-preview"><TvPreview lyr={{ ...(seen ?? lyr), style }} singer={singer} /></div>
+		<!-- Mounted empty, so a screen reader hears it when it fills (C-05's, #5127). -->
+		<p class="saved" role="status">
+			{#if savedAt}<Check aria-hidden="true" />{t.room.behind.savedOnTv}{/if}
+		</p>
 		<section class="grp" aria-labelledby="lyst">
 			<h3 id="lyst">{k.styleHead}</h3>
 			<PicturePicker
@@ -99,7 +137,7 @@
 						{ value: 'bigger', label: k.size.bigger },
 						{ value: 'huge', label: k.size.huge }
 					],
-					onchange: (v) => save({ size: v as TvLyricsSettings['size'] })
+					onchange: (v) => save('size', v as TvLyricsSettings['size'])
 				}}
 			/>
 			<SettingsRow
@@ -111,7 +149,7 @@
 						{ value: 'sign', label: k.font.sign },
 						{ value: 'plain', label: k.font.plain }
 					],
-					onchange: (v) => save({ font: v as TvLyricsSettings['font'] })
+					onchange: (v) => save('font', v as TvLyricsSettings['font'])
 				}}
 			/>
 			<SettingsRow
@@ -123,7 +161,7 @@
 						{ value: 'as', label: k.caps.as },
 						{ value: 'caps', label: k.caps.caps }
 					],
-					onchange: (v) => save({ caps: v as TvLyricsSettings['caps'] })
+					onchange: (v) => save('caps', v as TvLyricsSettings['caps'])
 				}}
 			/>
 			<SettingsRow
@@ -136,7 +174,7 @@
 						{ value: '1', label: k.lines.one },
 						{ value: '2', label: k.lines.two }
 					],
-					onchange: (v) => save({ lines: v as TvLyricsSettings['lines'] })
+					onchange: (v) => save('lines', v as TvLyricsSettings['lines'])
 				}}
 			/>
 		</SettingsGroup>
@@ -173,10 +211,12 @@
 						min: -10,
 						max: 10,
 						format: (n) => signedSeconds(n / 10),
-						sub: nudgeText(lyr.nudge),
+						sub: nudgeText(seen?.nudge ?? lyr.nudge),
 						decLabel: k.earlier,
 						incLabel: k.later,
-						onchange: (n) => save({ nudge: n / 10 })
+						minReason: k.earliest,
+						maxReason: k.latest,
+						onchange: (n) => save('nudge', n / 10)
 					}}
 				/>
 			</SettingsGroup>
@@ -201,6 +241,10 @@
 		align-items: center;
 		gap: var(--enc-space-2xs);
 		color: var(--enc-color-status-ok-fg);
+	}
+	/* Empty, it takes no row of the page's grid. */
+	.saved:empty {
+		position: absolute;
 	}
 	.saved :global(svg) {
 		inline-size: var(--enc-size-icon-sm);

@@ -5,6 +5,7 @@
   on a refusal (AR-22); nothing is queued offline (AR-23). Another phone's edit refetches on `cratesRev`.
   See docs/FRONTEND.md#c-13-crate-editor. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -52,11 +53,14 @@
 		});
 	});
 
-	/** Another phone's edit (D-42 `cratesRev`): read the crate again, unless an op of ours is on its way. */
+	/** Another phone's edit (D-42 `cratesRev`): read the crate again. An answer that lands while an op of ours is on its
+	 *  way is dropped, and read again once the last op is back, so that edit isn't missed. */
+	let missed = false;
 	async function refetch(): Promise<void> {
 		const res = await api.get<Crate>(`/api/room/crates/${encodeURIComponent(id)}?all=1`);
 		if (res.ok && sending.size === 0) crate = res.data;
-		else if (!res.ok && res.code === 'not_found') await gone();
+		else if (res.ok) missed = true;
+		else if (res.code === 'not_found') await gone();
 	}
 	let seenRev: number | undefined;
 	$effect(() => {
@@ -110,6 +114,10 @@
 		);
 		sending.delete(op);
 		if (!crate) return;
+		if (missed && sending.size === 0) {
+			missed = false;
+			void refetch();
+		}
 		if (!res.ok) {
 			crate.items = [...sending].reduce(applyOp, server);
 			return failedOp(res.code);
@@ -124,17 +132,25 @@
 		const title = titleOf(itemId);
 		void send({ op: 'move', itemId, toIndex }, () => k.moved(title));
 	};
-	const remove = (itemId: string) => {
+	async function remove(itemId: string): Promise<void> {
+		const at = rows.findIndex((r) => r.item.id === itemId);
+		const next = rows[at + 1] ?? rows[at - 1];
 		const title = titleOf(itemId);
 		const name = crate?.name ?? '';
 		void send({ op: 'remove', itemId }, () => k.removed(title, name));
-	};
+		// Focus goes to the next row's ⋯, else the one before, else the Songs heading (§6), as G-12's.
+		await tick();
+		const to =
+			next && document.querySelector<HTMLElement>(`[data-item="${CSS.escape(next.item.id)}"] [aria-haspopup="menu"]`);
+		(to ?? document.getElementById('crsongs'))?.focus();
+	}
 
-	// ── The crate's own fields (D-09 PATCH): a refusal throws, so the row rolls back and says Couldn't save. ──
+	// ── The crate's own fields (D-09 PATCH): a refusal throws, so the row rolls back and says Couldn't save. A name
+	// the server won't take (`bad_request`) only goes back to the saved one (§5). ──
 	async function patch(p: { name?: string; hidden?: boolean; phase?: Phase | null }): Promise<void> {
 		const res = await api.patch<CrateSummary>(`/api/room/crates/${encodeURIComponent(id)}`, p);
 		if (!res.ok) {
-			failedOp(res.code);
+			if (!(p.name !== undefined && res.code === 'bad_request')) failedOp(res.code);
 			throw res;
 		}
 		if (crate) Object.assign(crate, res.data);
@@ -281,7 +297,7 @@
 									count={rows.length}
 									listName={crate.name}
 									onmove={(itemId, toIndex) => move(itemId, toIndex)}
-									onremove={(itemId) => remove(itemId)}
+									onremove={(itemId) => void remove(itemId)}
 								/>
 							</li>
 						{/each}
@@ -323,6 +339,8 @@
 				danger
 				icon={Close}
 				offline={!online}
+				locked={cap === 'locked'}
+				onlocked={() => openLocked('crates')}
 				onconfirm={del}
 				oncancel={() => (deleting = false)}
 			/>

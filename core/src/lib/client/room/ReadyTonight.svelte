@@ -228,7 +228,11 @@
 			/>
 		</div>
 		<!-- R5-69: the count once nothing is left to fix; until then the "N to fix" button says it. -->
-		{#if room && fixCount === 0}<Tag variant="ok" label={t.room.checks.count(ready.length, views.length)} />{/if}
+		<!-- Green only when every check is Ready; one skipped or hidden reads neutral (#5127). -->
+		{#if room && fixCount === 0}<Tag
+				variant={ready.length === views.length ? 'ok' : 'neutral'}
+				label={t.room.checks.count(ready.length, views.length)}
+			/>{/if}
 	</div>
 	{#if !room}
 		<ul class="skel" role="list" aria-hidden="true">

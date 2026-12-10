@@ -99,11 +99,12 @@
 		party.people.delete(who.id);
 		const res = await api.post<{ undo: string }>(`/api/room/people/${encodeURIComponent(who.id)}/remove`);
 		if (!res.ok) {
-			party.lineOrder = line;
-			if (was && !party.people.has(who.id)) party.people.set(who.id, was);
 			held = null;
 			removing = false;
+			// Already gone (another phone removed them first): nothing to put back (#5121).
 			if (res.code === 'not_found' || res.code === 'stale') return gone();
+			party.lineOrder = line;
+			if (was && !party.people.has(who.id)) party.people.set(who.id, was);
 			throw { code: res.code };
 		}
 		toast.undo(
@@ -123,7 +124,7 @@
 		inviting = true;
 		const sent = await handOver(who.id);
 		inviting = false;
-		if (!sent) return void toast.fail(t.state.couldntSave);
+		if (!sent || sent === 'gone') return void toast.fail(t.state.couldntSave);
 		toast.info(t.toast.host.inviteSent(who.firstName));
 		await goto(resolve('/room/host'));
 	}
@@ -163,7 +164,7 @@
 								label={k.makeHost}
 								icon={Host}
 								control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: (e) => void makeHost(e) }}
-								disabledReason={host?.invite ? t.host.ctl.handWaiting : online ? undefined : t.state.offlineLine}
+								disabledReason={host?.invite ? t.host.ctl.handWaiting : online ? undefined : t.state.conn.chip}
 							/>
 						{/if}
 						<SettingsRow

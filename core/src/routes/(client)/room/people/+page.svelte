@@ -35,14 +35,17 @@
 	});
 
 	// §6: back from C-11, focus the row of the person opened, after the shell's own h1 focus in the same navigation.
-	// Someone removed meanwhile has no row, so the h1 keeps it.
+	// Someone removed meanwhile has no row, so the Here heading takes it.
 	let page: HTMLElement | null = $state(null);
 	afterNavigate(({ from }) => {
 		const id = from?.url.pathname.match(/^\/room\/people\/([^/]+)$/)?.[1];
 		if (!id) return;
-		void tick().then(() =>
-			page?.querySelector<HTMLElement>(`[data-person="${CSS.escape(decodeURIComponent(id))}"] a`)?.focus()
-		);
+		void tick().then(() => {
+			const row = page?.querySelector<HTMLElement>(`[data-person="${CSS.escape(decodeURIComponent(id))}"] a`);
+			const here = page?.querySelector<HTMLElement>('[data-region="people-here"] .gh');
+			if (!row) here?.setAttribute('tabindex', '-1');
+			(row ?? here)?.focus();
+		});
 	});
 
 	// C-11 §6 (QA-11): the page of someone removed is a finished moment, so Forward to it stays here.
@@ -67,12 +70,13 @@
 	</div>
 {/snippet}
 
-<RoomShell title={k.title} back="/room" control="people" screen="C-10">
+<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (C-09 opens offline and locked). -->
+<RoomShell title={k.title} back="/room" control="people" screen="C-10" ownOffline ownLocked>
 	<div class="people" bind:this={page}>
 		{#if alone}
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
-				<Button variant="secondary" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
+				<Button variant="quiet" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-here">
