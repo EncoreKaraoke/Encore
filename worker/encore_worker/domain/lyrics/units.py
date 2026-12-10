@@ -63,30 +63,33 @@ class Rules:
     fold: Callable[[str], str] | None = None
 
 
-def opens_unit(ch: str, previous: str, *, dense: frozenset[str]) -> bool:
-    """Does `ch` start a new unit after `previous`?
+def opens_unit(ch: str, previous: str | None, *, dense: frozenset[str]) -> bool:
+    """Does `ch` start a new unit, `previous` being the script of the last character before it that has one?
 
     A character of a `dense` script always does. A letter of any other script does only where the script
-    CHANGES, so a Latin run inside a Chinese line stays one word. Punctuation and digits never do.
+    CHANGES, so a Latin run inside a Chinese line stays one word. Punctuation and digits never do, and do not
+    count as a change: `don't` and `e-mail` stay whole, and an opening quote joins the letters after it.
     """
     if ch in _TAILS:
         return False
     here = language.script_of(ch)
-    if here is None:
+    if here is None or previous is None:
         return False
     if here in dense:
         return True
-    return here != language.script_of(previous)
+    return here != previous
 
 
 def grouped(token: str, dense: frozenset[str]) -> list[str]:
     """`token` split into units by `opens_unit`; the pieces concatenate to exactly `token`."""
     out: list[str] = []
+    last: str | None = None
     for ch in token:
-        if out and not opens_unit(ch, out[-1][-1], dense=dense):
+        if out and not opens_unit(ch, last, dense=dense):
             out[-1] += ch
         else:
             out.append(ch)
+        last = language.script_of(ch) or last
     return out
 
 

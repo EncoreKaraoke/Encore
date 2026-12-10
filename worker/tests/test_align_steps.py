@@ -2531,3 +2531,21 @@ async def test_a_paste_of_nothing_but_headers_is_an_unreadable_pin_not_an_empty_
 
     assert got is None
     assert "pin-unreadable" in [verdict for _state, verdict, _knob in reporter.states]
+
+
+def test_a_failed_publish_copy_leaves_no_part_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4722: a copy that failed after staging left `{target}.{pid}.part` in derived/lyrics/ for good."""
+    import os  # noqa: PLC0415
+
+    from encore_worker.steps import align_text  # noqa: PLC0415
+
+    (tmp_path / "scratch").mkdir()
+    (tmp_path / "scratch" / "doc.json").write_text("{}")
+
+    def full_disk(_src: str, _dst: str) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", full_disk)
+    with pytest.raises(OSError, match="No space"):
+        align_text._place(str(tmp_path), "scratch/doc.json", "derived/lyrics/m1.json")
+    assert list((tmp_path / "derived" / "lyrics").iterdir()) == []

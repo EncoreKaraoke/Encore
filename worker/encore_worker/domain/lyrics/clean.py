@@ -58,6 +58,10 @@ _INVISIBLE = re.compile("[​﻿⁠]")
 
 _WHITESPACE = re.compile(r"\s+")
 
+#: A COMPLETE character reference, semicolon included. `html.unescape` alone also decodes HTML5's legacy
+#: semicolon-less names, so a lyric's `love&regret` became `love®ret`.
+_ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);")
+
 
 def clean_line(text: str) -> str:
     """One caption/LRC line with its FORMAT removed, pure and idempotent. Empty when nothing but format was
@@ -65,7 +69,7 @@ def clean_line(text: str) -> str:
     if not text:
         return ""
     # Entities first: one real track writes its markup escaped, and a tag strip before this sees none.
-    out = html.unescape(text)
+    out = _ENTITY.sub(lambda ref: html.unescape(ref.group()), text)
     # MARKUP BECOMES NOTHING, not a space: a space would break CJK, where `<ruby>君<rt>きみ</rt></ruby>の`
     # must close up to `君の` rather than `君 の`. Measured safe on the caption corpus — cue lines are
     # already space-joined by `_cue_of`, so no real word pair depends on a tag to separate it.
