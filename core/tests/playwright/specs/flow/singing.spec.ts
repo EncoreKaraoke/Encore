@@ -155,3 +155,23 @@ test('G-35: Bigger lyrics sets the singing line at 1.35 times its size', async (
 		expect((await size()) / normal).toBeCloseTo(1.35, 2);
 	});
 });
+
+test('G-24-AT-15: under a cheer wave the cheers line reads "{n} people cheered · X and Y just now", n only the people here who aren’t singing', async ({
+	room
+}) => {
+	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	// TVS-40 `reactions=30`: a second's 30 bursts from the people here who aren't singing, sent each second.
+	await room.load('theo', 'singing', { reactions: '30' });
+	const line = page.locator(`${SINGING} [data-region="turn-cheers"]`);
+	// shortcut: the fixture sends the wave as one delta a second, so the ≤ 4 updates a second (the coalescer's 250 ms
+	// batches) can't be counted here; a probe that replays 30 deltas in a second would.
+	await expect(line).toContainText('people cheered');
+	const text = (await line.textContent()) ?? '';
+	const m = /(\d+) people cheered\s*·?\s*(\S+) and (\S+) just now/.exec(text);
+	expect(m, text).not.toBeNull();
+	// Sam is the one singing; everyone else here may cheer.
+	const here = guest.room()!.people.filter((p) => p.here && p.firstName !== 'Sam').length;
+	expect(Number(m![1])).toBeGreaterThan(0);
+	expect(Number(m![1])).toBeLessThanOrEqual(here);
+});

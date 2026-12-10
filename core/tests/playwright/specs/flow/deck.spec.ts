@@ -106,6 +106,18 @@ test('G-18 R10: On deck has the Now bar and the tabs under it, with Clap for Get
 	await expect(page).toHaveURL(/\/line$/);
 });
 
+test('G-23-AT-04: when Sam is up, On deck turns into You’re up in place, with no new entry', async ({ room }) => {
+	const page = await samOnTurn(room);
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		const length = await page.evaluate(() => history.length);
+		// The fixture's stand-in for `turn.you-up`: Sam's turn on stage in its intro.
+		await room.load('theo', 'youre-up');
+		await expect(page.locator('[data-screen="G-24"]')).toBeVisible();
+		expect(new URL(page.url()).pathname).toBe('/turn');
+		expect(await page.evaluate(() => history.length)).toBe(length);
+	});
+});
+
 test('G-23-AT-01: at 320 × 130 % I’m ready is in view', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
