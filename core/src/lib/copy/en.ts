@@ -277,15 +277,16 @@ export const en = keepDots({
 			errorBody: 'Passwords are case-sensitive.',
 			needBoth: 'Type your name and password.',
 			done: (n: string) => `Logged in as ${n}. Your playlists are here.`,
-			// The host's one-time code (POST /api/account/reset), kept from the old join (ENC-JOIN-090); not in G-04's
-			// spec yet. The link opens the step and is its title.
+			// The admin's one-time code (POST /api/account/reset), G-04 §3, §5–§8 (EncoreUI-Assets#6). The link opens the
+			// step and is its title.
 			reset: 'Use a reset code',
 			code: 'Reset code',
 			newPassword: 'New password',
 			resetCta: 'Set password',
 			needAll: 'Type your name, the code and a new password.',
 			wrongCode: 'Wrong name or code',
-			wrongCodeBody: 'Ask the host for a new code.',
+			// §8: only the box's admin makes codes (A-18).
+			wrongCodeBody: "Ask the box's admin for a new code.",
 			// The server's refusal of the new password (a 400): too short, or too easy (`passwordProblem`).
 			pwShort: (min: number) => `Use ${min} letters or more.`,
 			pwWeak: 'That password is too easy to guess',

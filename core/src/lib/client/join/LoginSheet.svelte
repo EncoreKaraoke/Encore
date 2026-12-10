@@ -1,7 +1,7 @@
 <!-- G-04 Join: log in on this phone. A saved account's name and password make this phone that person's (D-34); the
   page then joins as returning (`onin`). Wrong name and wrong password read the same (R1); there is no lockout screen,
   only the server's 429 (R20). No length rule here: a password that is too short is simply wrong (§7).
-  Use a reset code (kept from the old join, ENC-JOIN-090; not in G-04's spec yet) swaps the password for the host's
+  Use a reset code (G-04 §3, §5–§8, EncoreUI-Assets#6) swaps the password for the box's admin's
   one-time code and a new password (`POST /api/account/reset`), which keeps this phone as a login does.
   shortcut: a 500 is a plate in the sheet rather than S-02, until the sheet can hand a fault to the page. -->
 <script module lang="ts">
@@ -45,7 +45,7 @@
 	/** The server's own sentence for a new password it refuses (400), e.g. too short. */
 	let rule = $state('');
 	let pw = $state<HTMLInputElement | null>(null);
-	// The reset step: the host's code and a new password in place of the password.
+	// The reset step: the admin's code and a new password in place of the password.
 	let resetting = $state(false);
 	let code = $state('');
 

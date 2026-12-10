@@ -19,7 +19,23 @@ test('C-10 Only you: people-empty shows the empty card with Show the join code, 
 		await expect(empty).toContainText(en.room.people.emptyTitle);
 		await expect(page.getByRole('button', { name: en.room.people.showCode })).toBeVisible();
 		await expect(page.locator('[data-screen="C-10"]')).toContainText(en.room.people.here(1));
+		// DL-BLD-156: the empty room's bar, as nobody is on stage.
+		await expect(page.locator('[data-region="nowbar"]')).toContainText(en.nowbar.nobody);
 	});
+});
+
+test('C-10-AT-10: packed is 14 rows; "Anne-Marie Kowalczyk" wraps with no sideways scroll at 320 × 130 %', async ({
+	room
+}) => {
+	const { guest } = await room.open('packed', { guest: '/room/people', host: '/room', tv: '/tv' });
+	const page = guest.page;
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
+	await expect(page.locator('[data-screen="C-10"] [data-person]')).toHaveCount(14);
+	const long = page.locator('[data-screen="C-10"] [data-person]').filter({ hasText: 'Anne-Marie Kowalczyk' });
+	await expect(long).toBeVisible();
+	expect(await long.locator('.chip .name').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("G-05-AT-08: ideas-error is Discover's error line with Try again and what still works, and no shelves", async ({
