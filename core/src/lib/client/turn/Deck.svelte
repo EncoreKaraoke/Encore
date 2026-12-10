@@ -311,7 +311,8 @@
 	:global(html[data-motion='reduce']) .sign.lit {
 		animation: none;
 	}
-	@media (max-width: 22.5em) {
+	/* G-23 §3: phone 320 (below 360, so a 360 phone keeps the full sizes). */
+	@media (width < 22.5em) {
 		.sign {
 			font-size: var(--enc-font-size-phone-heading);
 		}

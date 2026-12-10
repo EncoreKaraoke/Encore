@@ -219,8 +219,8 @@
 	.sign::before {
 		content: attr(data-t) / '';
 	}
-	/* §3.1: 320 wide or 130 % text, the sign steps down one size. */
-	@media (max-width: 22.5em) {
+	/* §3.1: 320 wide or 130 % text, the sign steps down one size. Below 360, so a 360 phone keeps it. */
+	@media (width < 22.5em) {
 		.sign {
 			font-size: var(--enc-font-size-phone-heading);
 		}

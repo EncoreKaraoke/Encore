@@ -173,7 +173,8 @@
 	.sign::before {
 		content: attr(data-t) / '';
 	}
-	@media (max-width: 22.5em) {
+	/* G-25 §3: phone 320 (below 360, so a 360 phone keeps the full size). */
+	@media (width < 22.5em) {
 		.sign {
 			font-size: var(--enc-font-size-phone-heading);
 		}
