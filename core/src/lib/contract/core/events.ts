@@ -46,8 +46,6 @@ export type PublicSinger = Omit<Singer, 'sessionToken'>;
 /** The WebSocket close code for "this socket's singer left the room" (server.ts, on a Leave from any tab). The phone
  *  reads it as a session ending, not a dropped link, so it asks /api/me without showing "Reconnecting…". */
 export const LEFT_CLOSE_CODE = 4001;
-/** A `/tv` the host removed on the Screens page: it stops reconnecting and says so. Opened again, it is a new screen. */
-export const TV_REMOVED_CLOSE_CODE = 4002;
 /** A `/tv` whose storage id another live device also sent (a restored backup): it mints a new id and reconnects. */
 export const TV_RESCREEN_CLOSE_CODE = 4004;
 /** What a `/tv` shows: the whole stage, only the words (a singer's monitor), or the Up next board (who is singing,
@@ -225,7 +223,6 @@ export type WorkerMessage =
 	| {
 			type: 'worker:hello';
 			workerId: string;
-			authToken?: string;
 			capabilities: string[];
 			concurrency: number;
 			version: string;
@@ -364,7 +361,9 @@ export type WorkerMessage =
 	  };
 
 /** What ACTUALLY ran, which differs routinely from what was asked. Every field optional, so a step
- *  reports only the axes that apply. See docs/SERVER.md#what-the-worker-is-told. */
+ *  reports only the axes that apply. See docs/SERVER.md#what-the-worker-is-told.
+ *  shortcut: the worker also sends facts core neither types nor reads (align `noLyrics`, `voices`, `voiceParts`;
+ *  fetch `artist`, `track`, `identifiedFrom`, `unidentified`; stems `refused`); type one here when core needs it. */
 export interface ResolvedFacts {
 	engine?: string;
 	model?: string;

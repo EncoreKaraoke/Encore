@@ -333,3 +333,6 @@ doing any work. Ten are open: the admin door (`GET`/`POST /api/admin/session`) a
    repository, and there is no third-party consumer; `tests/unit/server/ws/two-phones-tv.test.ts` ("no path under
    /api/ is versioned") pins the absence of versioning. Worth revisiting the day anything but this app's own pages
    calls these endpoints.
+8. **The worker socket (`/ws?role=worker`).** Not an HTTP surface, so out of this section's scope: its frames and
+   their meaning are in `docs/SERVER.md` and `worker/README.md` ("Protocol"), typed by `WorkerMessage` and
+   checked by `validateWorkerMessage`, and the upgrade's bearer token is in `docs/SERVER.md`.

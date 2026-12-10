@@ -29,6 +29,7 @@ import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
 import { createLineUndo, type UndoableOp } from '../realtime/line-undo';
 
 const isPlaybackOp = (op: RoomOp): op is PlaybackOp => op.op.startsWith('play.');
+/** Unreachable at run time too: `parseRoomOp` refuses an unknown op before a `cmd` gets here. */
 function unrouted(op: never): never {
 	throw new Error(`unrouted RoomOp: ${(op as RoomOp).op}`);
 }

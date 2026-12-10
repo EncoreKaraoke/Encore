@@ -2,7 +2,7 @@
 // resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
 // visible. It is the only writer of the store's connection and rev; a notice goes to `onNotice`.
 // The contract's own files, not its barrel: the TV loads this client, and the barrel brings every schema (tv-bundle).
-import { LEFT_CLOSE_CODE, TV_REMOVED_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract/core/events';
+import { LEFT_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract/core/events';
 import { ADMIN_REFUSED_CLOSE_CODE } from '$lib/contract/socket';
 import type { AdminDelta, AdminSnapshot, PhoneRoom, TvSnapshot } from '$lib/contract/state';
 import type { Connection, PartyStore } from './store.svelte';
@@ -102,6 +102,8 @@ export interface PartyClientOptions {
 export const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
 /** T-15: a screen one too many asks again this often, the backoff's slowest step. */
 export const FULL_RETRY_MS = 8000;
+/** #5049: past a run's first failed dial, the admin asks the door every this many (about 32 s at the slowest step). */
+const DOOR_EVERY = 4;
 export const HEARTBEAT_MS = 15_000;
 /** The server answers every `hb`; silence this long after one means the socket is gone without a close. */
 export const LIVENESS_MS = 10_000;
@@ -131,7 +133,8 @@ const onApplied = () =>
  *  reconnects. */
 const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connection>>> = {
 	phone: { [LEFT_CLOSE_CODE]: 'left' },
-	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed' },
+	// A removed screen is told by its snapshot (T-15) and kept open (D-47), so no close code ends a TV.
+	tv: {},
 	admin: { [ADMIN_REFUSED_CLOSE_CODE]: 'expired' }
 };
 
@@ -347,7 +350,9 @@ export class PartyClient {
 				return this.#o.onTerminal?.(terminal);
 			}
 			this.#dropped();
-			if (!opened && this.#o.doorRefused) void this.#askDoor(this.#o.doorRefused);
+			// The first failed dial of a run, then every 4th: with core down each ask is a failed fetch in the console.
+			const ask = this.#attempt === 1 || this.#attempt % DOOR_EVERY === 0;
+			if (!opened && ask && this.#o.doorRefused) void this.#askDoor(this.#o.doorRefused);
 		};
 	}
 

@@ -566,7 +566,6 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 		send({
 			type: 'worker:hello',
 			workerId,
-			authToken: token ?? undefined,
 			capabilities,
 			concurrency,
 			version: 'pw-fake',

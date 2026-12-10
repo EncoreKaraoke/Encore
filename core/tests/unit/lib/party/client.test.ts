@@ -3,7 +3,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { Delta, RoomSnapshot, ServerFrame } from '$lib/party/types';
 import type { PartySocket } from '$lib/party/client';
-import { LEFT_CLOSE_CODE, TV_REMOVED_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
+import { LEFT_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
+import { ADMIN_REFUSED_CLOSE_CODE } from '$lib/contract/socket';
 import { tvScreenId } from '$lib/tv/screen-id';
 import { at } from '$test';
 
@@ -442,6 +443,19 @@ test('#5049: an admin socket that opened and then dropped does not ask the door'
 	sockets[0]!.open();
 	sockets[0]!.drop(1006);
 	expect(asked).toBe(0);
+	client.close();
+});
+
+test('#5049: with core down, the door is asked on a run’s first failed dial and then every 4th, not on each', async () => {
+	const asked: number[] = [];
+	const { c, sockets, client } = adminDoor(async () => (asked.push(sockets.length), false));
+	for (let dial = 1; dial <= 8; dial++) {
+		sockets.at(-1)!.drop(1006);
+		await Promise.resolve();
+		c.advance(BACKOFF_MS.at(-1)!);
+	}
+	expect(sockets).toHaveLength(9);
+	expect(asked).toEqual([1, 4, 8]);
 	client.close();
 });
 
@@ -885,10 +899,7 @@ test('AR-18: one PartyClient per page: a second openParty returns the first and 
 });
 
 // #2265: the server ends these sockets on purpose; redialling would show "Reconnecting..." over the real state.
-for (const [code, state, role] of [
-	[LEFT_CLOSE_CODE, 'left', 'phone'],
-	[TV_REMOVED_CLOSE_CODE, 'removed', 'tv']
-] as const) {
+for (const [code, state, role] of [[LEFT_CLOSE_CODE, 'left', 'phone']] as const) {
 	test(`close ${code} stops redialling and leaves connection "${state}"`, () => {
 		const store = new PartyStore();
 		const c = clock();
@@ -972,7 +983,7 @@ test('T-15: a TV one screen too many is "full", asks again every 8 s, and is in 
 
 // Each channel's terminal codes are its own: a code meant for the other channel is an ordinary drop.
 for (const [code, role] of [
-	[TV_REMOVED_CLOSE_CODE, 'phone'],
+	[ADMIN_REFUSED_CLOSE_CODE, 'phone'],
 	[LEFT_CLOSE_CODE, 'tv']
 ] as const) {
 	test(`a ${role} that receives close ${code} reconnects`, () => {
