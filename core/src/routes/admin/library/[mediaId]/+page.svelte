@@ -50,11 +50,14 @@
 	/** Why the detail isn't there (#4895): `gone` is its 404 (deleted, in its Undo window, hidden), S-03 like an unknown
 	 *  song; `failed` is anything else, said with Try again. A failed re-read keeps the detail already shown. */
 	let detailMiss = $state<'gone' | 'failed' | null>(null);
+	// Only the latest read lands: a re-read after a save that answers after Show all's must not cut the lines back (#5030).
+	let detailSeq = 0;
 	async function loadDetail(id: string): Promise<void> {
+		const mine = ++detailSeq;
 		const res = await call<LibraryDetail>(
 			`/api/admin/library/${encodeURIComponent(id)}${allLines ? '?lines=all' : ''}`
 		);
-		if (id !== mediaId) return;
+		if (id !== mediaId || mine !== detailSeq) return;
 		if (res.ok) return void ((detail = res.data), (detailMiss = null));
 		if (res.code === 'not_found') detail = null;
 		detailMiss = res.code === 'not_found' ? 'gone' : 'failed';

@@ -1,7 +1,8 @@
 <!-- G-12 My playlists (D-08): all your saved lists, and New playlist. The heading, the lines (each opens G-13), New
   playlist, then a line saying whether they last (kept with your account, or tonight only) with Keep for next
   time when they don't. Loading shows S-04's rows; a failed read is one line and Try again, or the lists saved on
-  this phone. Offline, New playlist waits (a list needs a server id, AR-23c). The lists are yours, never locked.
+  this phone. Offline, New playlist dims and a tap says why (a list
+  needs a server id, AR-23c). The lists are yours, never locked.
   New playlist opens G-14's sheet. shortcut: Keep for next time goes to `/you` until G-31's
   `/you/account`; the tablet and wide layouts are phase 5. -->
 <script lang="ts">

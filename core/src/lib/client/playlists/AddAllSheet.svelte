@@ -1,6 +1,7 @@
 <!-- G-16 Add all to the line (D-08): a sheet on G-13's own URL. It says what Add all will do before it does it (how many
   are ready, need prep, can't be made, are already yours, or don't fit), then Add N songs puts what fits into your
-  songs and toasts with Undo. Your own picks, so never locked. Offline it waits: the server decides what fits.
+  songs and toasts with Undo. Your own picks, so never locked. Offline, Add dims and a tap says why (C8's
+  `offline`): the server decides what fits.
   shortcut: G-05's Your playlists card's Add all opens it once that card has one; tablet and wide are phase 5. -->
 <script lang="ts">
 	import { t } from '$lib/copy';

@@ -2440,10 +2440,11 @@ and the countdown and answers are `become-host.ts`.
   Can't add tonight. A song gone from the library is struck through, with only Remove.
 - Rename opens G-14's sheet, and the list is read again when it closes. Add all opens G-16's.
 - **Delete playlist (G-17, ENC-PL-117)** opens S-06's `Confirm` ("Delete {name}?", "The songs stay in the library.",
-  Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE
-/api/me/playlists/{id}`; the list leaves My playlists and the phone's copy at once (`playlists.drop`, AR-22, #4959),
-  then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>` takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
-  failure keeps the confirm open with Couldn't save; a list deleted on another phone goes to My playlists with no toast.
+  Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE /api/me/playlists/{id}`; the list
+  leaves My playlists and the phone's copy at once (`playlists.drop`, AR-22, #4959), then My playlists takes this
+  entry's place (so Back never reopens the list) and its `<h1>` takes focus. The toast "Deleted {name}" has Undo, which
+  posts `…/restore { undo }` and reads the lists again. A failure keeps the confirm open with Couldn't save; a list
+  deleted on another phone goes to My playlists with no toast.
   Offline, Delete playlist dims and a tap says why, opening nothing: a delete is never queued (AR-23c).
 - Songs refresh on show and reconnect, not on `song.upsert`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide. Its songs stay one column, as

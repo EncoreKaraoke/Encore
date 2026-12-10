@@ -577,7 +577,7 @@ export function getApp(): EncoreApp {
 				return minutesIn(ms, phaseZone(process.env.TZ, roomPhoneZone(app.phoneZones, host, app.phoneZone)));
 			},
 			stage: () => stageNow(app),
-			started: () => app.rooms.startedAt(app.activeRoomId) !== null,
+			started: () => partyStarted(app),
 			host: () => app.rooms.host(app.activeRoomId)?.by ?? null,
 			load: () => app.rooms.phase(app.activeRoomId),
 			save: (patch) => app.rooms.setPhase(app.activeRoomId, patch),
