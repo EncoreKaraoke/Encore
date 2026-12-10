@@ -1,4 +1,4 @@
-// S-01's banner on the phone. The timing itself (3 s, then "Connected" for 2 s) is $lib/party/connection-banner,
+// S-01's banner on the phone. The timing itself (3 s, then "Connected again" for 2 s) is $lib/party/connection-banner,
 // which admin's banner shares (ADM-SH-21).
 import { ConnectionBannerTimer, type BannerShow } from '$lib/party/connection-banner.svelte';
 

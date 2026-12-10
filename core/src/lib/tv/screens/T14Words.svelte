@@ -1,7 +1,7 @@
 <!-- T-14 Copy: Words only (screens/tv/T-14): a second screen with just the lyrics, e.g. a tablet facing the singer,
   whatever the room's scene. The copy chip at the safe frame's top, then T-04's turn and engine with LyricStage's
   `words` variant: three centred lines (prev, current at 48, next), no bands, cheers, notices, host chip or QR.
-  Between songs: "Next up" and the next singer's names, else "The mic is free". Muted: it never makes an
+  Between songs: "Up next" and the next singer's names, else "The mic is free". Muted: it never makes an
   AudioContext. Nothing takes focus. The words follow the main TV's relayed clock (`followClock.ts`); one fps-10 check
   re-reads it and says "Catching up..." while the room and the TV are 300 ms apart (D-21).
   shortcut: no `tv:drift` report to the server (the old TV's copies sent one); up when a screen's sync row needs it. -->

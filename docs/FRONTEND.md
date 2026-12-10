@@ -1316,7 +1316,7 @@ The `(client)` and `(moment)` shell shows one `ConnectionBanner` (`data-region="
 flow above the page, the same words everywhere (ENC-PROB-201).
 
 - **When:** after 3 s of `connecting`, `reconnecting` or `offline`; a shorter blip shows nothing. Back online it says
-  "Connected" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
+  "Connected again" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
   `full` never show it: their screen says why. The timer is one per page (`connectionBanner`), like the socket, so
   moving between the groups keeps its count; the Now bar reads the same state through `pillConnection()`.
 - **What:** "Reconnecting…" and Try again, the same on Join and in the line (the lean copy, #3548: the banner says
@@ -3160,7 +3160,7 @@ the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone 
 open duet.
 
 - **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
-  its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Next up" label (drawn only with no lit UP NEXT sign, R5-94),
+  its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Up next" label (drawn only with no lit UP NEXT sign, R5-94),
   then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
   the right folds line rows from the bottom into "+ n more", one row kept (under a T-06 band, which takes
   60 px, none: at 1.3 the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
@@ -3520,7 +3520,7 @@ Which band shows is `bandAt` (above).
   scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149),
   then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
   any change to or from T-07 (which flickers itself), swap at once.
-- **Kinds:** Skipped (`notice.skip`, one chip, no "Next up"), Paused (`now.pausedBy`, until the pause ends), Couldn't
+- **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (`now.pausedBy`, until the pause ends), Couldn't
   play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
   2 s). Last call has no band: T-03's last-song plate says it on the same intro (#4830).
 - **Lifetimes:** one `tvClock` deadline at the next band's end (the server's `expiresAt`, or a local window's), so a
@@ -3804,7 +3804,7 @@ second screen with just the lyrics, e.g. a tablet facing the singer.
 - **Layout:** the "Words only" copy chip at the safe frame's top, then T-04's turn and engine (`T04Stage
 variant="words"`, LyricStage's own variant): three centred lines, prev, current at 48, next, with T-04's duet labels
   and no far-ahead line. No bands, cheers, notices, host chip or QR; nothing takes focus.
-- **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Next up"
+- **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Up next"
   and the next singer's names, else "The mic is free".
 - **Muted:** it never makes an AudioContext (`TvApp` makes one only on the main screen).
 - **The copy clock** (`src/lib/tv/stage/followClock.ts`, D-21): the seated TV's `tv:telemetry` comes back to this

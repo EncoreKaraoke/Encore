@@ -202,7 +202,7 @@ async function whileShowing(
 	}, where).toPass({ timeout: 60_000 });
 }
 
-test('flow 08: Open: anyone → posted on the TV: Open: anyone?, who needs a partner, for which song', async ({
+test('flow 08: Open: anyone → posted on the TV: Open: anyone can join, who needs a partner, for which song', async ({
 	room
 }) => {
 	const { tv } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv?ui=next' });
@@ -214,7 +214,7 @@ test('flow 08: Open: anyone → posted on the TV: Open: anyone?, who needs a par
 		() => expect(card).toBeVisible(QUICK),
 		async () => {
 			await expectScreen(tv.page, 'T-02');
-			await expect(card).toContainText('Open: anyone?', QUICK);
+			await expect(card).toContainText('Open: anyone can join', QUICK);
 			// party.js `theo` T-02/open: Priya's Shallow is the open call, with nobody yet (#3856).
 			await expect(card).toContainText('Priya needs a partner for Shallow. Say yes by phone.', QUICK);
 		}

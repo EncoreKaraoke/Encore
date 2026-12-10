@@ -124,7 +124,7 @@ test('C-MOM-02: the banner is in flow with role=status; Try again is a 44 px but
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
 	const inLine = page.locator('[data-state="offline"] [role="status"]');
 	await expect(inLine).toHaveText(/^\s*Reconnecting…\s*Try again\s*$/);
-	await expect(page.locator('[data-state="back"] [role="status"]')).toHaveText('Connected');
+	await expect(page.locator('[data-state="back"] [role="status"]')).toHaveText('Connected again');
 	await expect(page.locator('[data-state="none"] [role="status"]')).toHaveCount(0);
 	expect(await inLine.evaluate((el) => getComputedStyle(el).position)).toBe('static');
 	const retry = page.locator('[data-state="offline"]').getByRole('button', { name: 'Try again' });

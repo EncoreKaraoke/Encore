@@ -274,7 +274,7 @@ test('C11 motion recording for review', async ({ browser }, info) => {
 
 // #2411 (03 D-21, R23): the TV drops a notice at its own `expiresAt`, with no frame from the server, and the song's
 // title comes back in its place. `C11_SHOTS=1` films it for review.
-/** "Priya joined the party" in the title's place, Priya as her chip inside the sentence (SHARED TVS-18). */
+/** "Priya joined" in the title's place, Priya as her chip inside the sentence (SHARED TVS-18). */
 async function expectJoined(stage: Locator): Promise<void> {
 	await expect(stage.locator('.notice [data-notice] .name')).toHaveText('Priya');
 	await expect(stage.locator('.notice')).toContainText(t.tv.notice.join({ by: '' }));
@@ -346,11 +346,11 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('next-picking').locator('.next .song-copy[data-look="next"]')).toHaveText('Picking another song');
 	await expect(s('next-picking').locator('.next .song-copy[data-look="next"]')).toHaveCSS('font-style', 'italic');
 	await expect(s('next-picking-soon').locator('.next')).not.toHaveAttribute('data-soon');
-	await expect(s('next-picking-soon').locator('.next .label[data-look="next"]')).toHaveText('Next up');
+	await expect(s('next-picking-soon').locator('.next .label[data-look="next"]')).toHaveText('Up next');
 	// In the last 20 s the singer's own next turn is cued like anyone's.
 	await expect(s('then-again-soon').locator('.next')).toHaveAttribute('data-soon', '');
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
-	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Next up');
+	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Up next');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
 	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');
