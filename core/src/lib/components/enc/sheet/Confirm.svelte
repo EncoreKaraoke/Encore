@@ -23,6 +23,8 @@
 		alt?: { label: string; icon?: Component; onselect: () => Promise<void> };
 		/** S-06 §5: the phone is offline; confirm and alt wait, saying why. */
 		offline?: boolean;
+		/** The words for `offline`, when the screen has its own (the admin's `offReason`, ADM-SH-21). */
+		offlineReason?: string;
 		/** S-06 §5: the action is locked by the room's host now. Opening, or turning locked while open, closes the confirm
 		 *  and calls `onlocked` (C-24), as a `locked` reject does: never a silent failure. */
 		locked?: boolean;
@@ -41,13 +43,14 @@
 		icon: Icon,
 		alt,
 		offline = false,
+		offlineReason,
 		locked = false,
 		onlocked
 	}: Props = $props();
 
 	// The screen underneath already shows these outcomes, so the sheet just closes (S-06 §5).
 	const CLOSE_ON = new Set(['locked', 'stale', 'not_found']);
-	const waitReason = $derived(offline ? t.state.conn.wait : undefined);
+	const waitReason = $derived(offline ? (offlineReason ?? t.state.conn.wait) : undefined);
 
 	/** Closed by the room's host: the confirm goes, and C-24 says who locked it. */
 	function lockedOut(): void {

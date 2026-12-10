@@ -1238,6 +1238,9 @@ export const t = keepDots({
 			rename: 'Rename',
 			resetAll: (n: number) => `Reset ${n} to default`,
 			forget: 'Forget this worker',
+			// 00-shell §7: a region whose fetch failed says so in its own place.
+			loadFailed: "Couldn't load this",
+			retry: 'Try again',
 			offline: (time: string, ago: string) => `Offline since ${time} (${ago})`,
 			// #4134: it still runs jobs; core never turns an older worker away.
 			outdated: 'Older than core. Update it.',
