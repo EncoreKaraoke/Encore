@@ -191,7 +191,8 @@ def confidence_for(expected_sec: float | None, candidate_sec: float | None) -> s
     An unknown duration on either side yields `medium`, never `high`: the identification may well be right,
     but nothing has corroborated it, and `high` is the tier that gets treated as fact.
     """
-    if expected_sec is None or candidate_sec is None:
+    # A non-positive length is UNKNOWN too: `parse_duration` and a box with no probe both report 0.0 (#4759).
+    if expected_sec is None or candidate_sec is None or expected_sec <= 0 or candidate_sec <= 0:
         return CONFIDENCE_MEDIUM
     delta = abs(expected_sec - candidate_sec)
     if delta <= HIGH_TOLERANCE_SEC:
@@ -248,7 +249,10 @@ def pick_best(
             continue
         gap = (
             abs(duration_sec - rec.duration_sec)
-            if duration_sec is not None and rec.duration_sec is not None
+            if duration_sec is not None
+            and duration_sec > 0
+            and rec.duration_sec is not None
+            and rec.duration_sec > 0
             else float("inf")
         )
         agreed.append(

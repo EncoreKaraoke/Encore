@@ -209,6 +209,10 @@ class FakeResponse:
     def read(self) -> bytes:
         return self._body
 
+    def read1(self, _size: int = -1) -> bytes:
+        body, self._body = self._body, b""
+        return body
+
     def __enter__(self) -> FakeResponse:
         return self
 
@@ -358,3 +362,13 @@ def test_a_lookup_without_both_fields_is_refused_before_any_request() -> None:
 def test_the_provider_can_be_turned_off() -> None:
     assert build_provider(enabled=False) is None
     assert build_provider(enabled=True) is not None
+
+
+def test_a_word_ending_before_it_starts_is_clamped_to_its_start() -> None:
+    payload = {
+        "meta": {"level": "word"},
+        "lines": [{"text": "a b", "start": 0, "words": [{"text": "a", "start": 900, "end": 400}]}],
+    }
+    words = parse_response(json.dumps(payload)).segments[0]["words"]
+    assert isinstance(words, tuple)
+    assert words[0]["start"] == words[0]["end"] == 0.9

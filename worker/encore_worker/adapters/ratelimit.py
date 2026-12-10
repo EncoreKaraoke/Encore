@@ -11,6 +11,7 @@ What each choice prevents: `docs/arch/05-worker.md` §6.
 
 from __future__ import annotations
 
+import http.client
 import threading
 import time
 from collections.abc import Callable
@@ -30,6 +31,31 @@ MIN_INTERVAL_SEC = 1.0
 #: thing. Anything outside this set is the CALLER's status ladder to interpret — a 404 means "no lyrics for
 #: this song", which is a normal answer and must not be retried.
 RETRY_STATUSES = frozenset({503, 429})
+
+#: Bytes per read of a provider's answer: one `read1` returns what one socket read gave, so the deadline is
+#: checked between reads however slowly the answer drips.
+_CHUNK = 64 * 1024
+
+
+def read_by(response: Any, ends: float, *, now: Callable[[], float] = time.monotonic) -> bytes:
+    """The whole body of `response`, or `TimeoutError` once the clock passes `ends`.
+
+    A socket `timeout` bounds each READ, not the answer: a server dripping a byte every few seconds never
+    trips it, and the gate is held across the request, so every lookup in the process would queue behind it.
+    shortcut: a read already blocked runs out its own `timeout` before this sees the clock, so the bound is
+    `ends` plus one read timeout; tighten with the socket's own timeout if that ever matters.
+    """
+    chunks: list[bytes] = []
+    while chunk := response.read1(_CHUNK):
+        chunks.append(chunk)
+        if now() > ends:
+            raise TimeoutError("the provider's answer did not arrive within its deadline")
+    body = b"".join(chunks)
+    # `read1` ends quietly where `read` raised: a reply short of its Content-Length is still a fault (#4672).
+    missing = getattr(response, "length", None)
+    if missing:
+        raise http.client.IncompleteRead(body, missing)
+    return body
 
 
 class RateLimiter:

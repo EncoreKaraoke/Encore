@@ -8,6 +8,8 @@ the second it saves.
 
 from __future__ import annotations
 
+import http.client
+import io
 import threading
 
 import pytest
@@ -18,6 +20,7 @@ from encore_worker.adapters.ratelimit import (
     MIN_INTERVAL_SEC,
     RETRY_STATUSES,
     RateLimiter,
+    read_by,
 )
 
 
@@ -259,3 +262,35 @@ def test_throttling_is_counted_separately_from_pacing() -> None:
     assert stats["throttled"] == 1
     assert stats["retries"] == 1
     assert stats["calls"] == 2, "both attempts count as calls"
+
+
+class _Wire:
+    """A socket whose whole conversation is `raw`, for a real `http.client.HTTPResponse`."""
+
+    def __init__(self, raw: bytes) -> None:
+        self._raw = raw
+
+    def makefile(self, *_a: object, **_k: object) -> io.BufferedReader:
+        return io.BufferedReader(io.BytesIO(self._raw))
+
+
+def _reply(raw: bytes) -> http.client.HTTPResponse:
+    reply = http.client.HTTPResponse(_Wire(raw))  # type: ignore[arg-type]
+    reply.begin()
+    return reply
+
+
+def test_read_by_returns_a_whole_answer() -> None:
+    assert read_by(_reply(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nlyr!"), ends=1e12) == b"lyr!"
+
+
+def test_read_by_still_calls_a_reply_cut_short_a_fault() -> None:
+    """`read` raised `IncompleteRead` on a short body (#4672); `read1` does not, so `read_by` must."""
+    with pytest.raises(http.client.IncompleteRead):
+        read_by(_reply(b'HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{"a":'), ends=1e12)
+
+
+def test_read_by_stops_once_its_deadline_passes() -> None:
+    reply = _reply(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nlyr!")
+    with pytest.raises(TimeoutError):
+        read_by(reply, ends=1.0, now=lambda: 5.0)
