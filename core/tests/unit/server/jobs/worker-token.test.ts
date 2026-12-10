@@ -66,18 +66,23 @@ test('only the exact token matches, whatever the lengths', () => {
 	expect(workerTokenMatches(null, 's3 cr&t=/')).toBe(false);
 });
 
-test('#4640: the token is read from `Authorization: Bearer`, else the old query param, flagged', () => {
-	const url = (q = '') => new URL(`http://core/ws?role=worker${q}`);
+test('#4640: the token is read from `Authorization: Bearer`', () => {
 	const auth = (v: string) => new Headers({ authorization: v });
-	expect(presentedWorkerToken(auth('Bearer s3 cr&t=/'), url())).toEqual({ token: 's3 cr&t=/', viaQuery: false });
-	expect(presentedWorkerToken(auth('bearer abc'), url())).toEqual({ token: 'abc', viaQuery: false });
-	// The header wins: an old token left in ENCORE_CORE_URL cannot override it.
-	expect(presentedWorkerToken(auth('Bearer new'), url('&token=old'))).toEqual({ token: 'new', viaQuery: false });
-	expect(presentedWorkerToken(new Headers(), url('&token=old'))).toEqual({ token: 'old', viaQuery: true });
-	// Not a bearer header, and no query: nothing presented, so the gate refuses.
-	expect(presentedWorkerToken(auth('Basic abc'), url())).toEqual({ token: null, viaQuery: false });
-	expect(presentedWorkerToken(auth('Bearer '), url())).toEqual({ token: null, viaQuery: false });
-	expect(presentedWorkerToken(new Headers(), url())).toEqual({ token: null, viaQuery: false });
+	expect(presentedWorkerToken(auth('Bearer s3 cr&t=/'))).toBe('s3 cr&t=/');
+	expect(presentedWorkerToken(auth('bearer abc'))).toBe('abc');
+	// Not a bearer header: nothing presented, so the gate refuses.
+	expect(presentedWorkerToken(auth('Basic abc'))).toBeNull();
+	expect(presentedWorkerToken(auth('Bearer '))).toBeNull();
+	expect(presentedWorkerToken(new Headers())).toBeNull();
+});
+
+// #4709: the one-release `?token=` form is gone. Called as server.ts used to call it, with the upgrade's URL, a query
+// token alone presents nothing, and a gate miss is the upgrade's 401.
+test('#4709: a query token alone is refused', () => {
+	const asBefore = presentedWorkerToken as (headers: Headers, url: URL) => unknown;
+	const presented = asBefore(new Headers(), new URL('http://core/ws?role=worker&token=abc'));
+	expect(presented).toBeNull();
+	expect(workerTokenMatches(null, 'abc')).toBe(false);
 });
 
 // DL-BLD-35: with no token core still boots, and the gate refuses every worker instead of opening.

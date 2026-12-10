@@ -2705,10 +2705,10 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 - **It rides in a header** (#4640): the worker sends `Authorization: Bearer <token>` on the upgrade, and the URL
   carries none. A query string is the part of a request a reverse proxy, tunnel or load balancer writes to its access
   log; a header is not.
-  - **The `?token=` form still works for this release**, so a newer core takes an older worker. A header wins over it.
-    The first worker to use it logs one line a boot, never the token: `a worker sent its token in the /ws URL`.
-    The next release drops it.
-  - `presentedWorkerToken` (`worker-token.ts`) reads both; `probe/worker-token-header.spec.ts` dials each way.
+  - **Only the header counts** (#4709). A `?token=` in the URL, which a worker from before #4640 sends, is refused
+    with `401` like no token at all; update that worker.
+  - `presentedWorkerToken` (`worker-token.ts`) reads the header alone; `probe/worker-token-header.spec.ts` dials each
+    way.
 - **The caveat.** On plain `ws://` the header is cleartext too, so the token stops a device that merely reaches
   the port. It does not stop someone who can sniff the Wi-Fi.
 - `probe/p9-settings.spec.ts` dials with no token (401), a wrong one (401) and core's (opens), and checks core's log

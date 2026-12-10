@@ -10,7 +10,9 @@ const HELLO = { type: 'worker:hello', workerId: 'worker-1', capabilities: ['stem
 const settle = () => new Promise((r) => setTimeout(r, 200));
 
 async function openWorker(baseURL: string, token: string | null): Promise<WebSocket> {
-	const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=worker&token=${encodeURIComponent(token ?? '')}`);
+	const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=worker`, {
+		headers: { authorization: `Bearer ${token ?? ''}` }
+	});
 	await new Promise((resolve, reject) => {
 		ws.once('open', resolve);
 		ws.once('error', reject);

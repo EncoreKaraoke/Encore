@@ -149,7 +149,7 @@ services:
       # through one `/ws` endpoint and reads `role` to decide what the connection may do. A worker
       # dialling `/worker` is simply never upgraded, which looks exactly like the core being down.
       - ENCORE_CORE_URL=ws://core:3000/ws?role=worker
-      # Appended by the worker as `&token=`; must match core's (see the core service).
+      # Sent by the worker as `Authorization: Bearer` on the upgrade; must match core's (see the core service).
       - ENCORE_WORKER_TOKEN=${ENCORE_WORKER_TOKEN:-}
       # Read at every dial when the line above is empty: the token core made on first boot.
       - ENCORE_WORKER_TOKEN_FILE=/app/auth/worker-token

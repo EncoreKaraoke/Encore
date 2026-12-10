@@ -9,7 +9,7 @@
 // tests/e2e/fake-align-worker.mjs (the observer that reads `params` off the wire and claims nothing).
 //
 // IN-PROCESS, where the old pair were spawned children handed an `EPORT`. Nothing in the protocol depends on
-// process identity: the auth token is a query param, `EPORT` only told the child which core to dial, and the
+// process identity: the auth token is an upgrade header, `EPORT` only told the child which core to dial, and the
 // hub keys a session by the `workerId` carried on the socket. Running here instead buys three things — the
 // fault flags become typed options rather than env strings, the assign record and the log are readable
 // directly rather than by tailing a file (the old probes had to poll a LOG FILE because a buried stdout
@@ -284,9 +284,10 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 	let stopped = false;
 	let upgradeFailure: string | null = null;
 
-	const query = new URLSearchParams({ role: 'worker' });
-	if (token) query.set('token', token);
-	const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?${query}`);
+	// In the upgrade's header, as the real worker sends it: core no longer reads a `token` query param (#4709).
+	const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=worker`, {
+		headers: token ? { authorization: `Bearer ${token}` } : {}
+	});
 
 	/** A spec stops a worker MID-JOB on purpose (that is the dead-worker case), so a send racing the close
 	 *  must be dropped rather than rejected into the test. */
