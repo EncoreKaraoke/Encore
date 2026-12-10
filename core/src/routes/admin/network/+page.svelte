@@ -129,6 +129,7 @@
 			throw new Error('refused');
 		}
 		info = res.data;
+		toast.info(n.address.forget.done, { durationMs: 4000 });
 	}
 
 	async function newCode() {

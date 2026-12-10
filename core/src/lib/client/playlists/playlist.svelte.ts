@@ -89,6 +89,14 @@ export class OnePlaylist {
 		return r;
 	}
 
+	/** The toast's Undo of a move or remove (#5026): never queued offline, as #5019's rule (the toast holds it until the
+	 *  socket is back), then sent once. `tooLate` when its token ran out; a `stale` list reloads and says nothing. */
+	async undo(token: string): Promise<'done' | 'tooLate' | 'failed'> {
+		const r = await this.run({ op: 'undo', undo: token }, true);
+		if (r.ok || r.code === 'stale') return 'done';
+		return r.code === 'undo_expired' ? 'tooLate' : 'failed';
+	}
+
 	/** After a reconnect: the waiting edits, in order, each once with its own key. A refused one is dropped. */
 	async flush(): Promise<boolean> {
 		const who = owner();

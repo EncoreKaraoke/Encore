@@ -1493,7 +1493,9 @@ export const en = keepDots({
 		why: {
 			songChanged: 'the song has changed',
 			leftLine: 'that song has left the line',
-			backInLine: "you're back in the line"
+			backInLine: "you're back in the line",
+			// G-13: a playlist edit's Undo token ran out while the phone was offline (#5026).
+			ranOut: 'the time ran out'
 		},
 		seeLine: 'See the line',
 		lineMoved: "Moved. Everyone's phone updates.",

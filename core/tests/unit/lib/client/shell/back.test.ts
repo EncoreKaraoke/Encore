@@ -27,7 +27,7 @@ afterEach(() => {
 	g.performance = saved.performance;
 });
 
-test('a cold load has nothing of the app before it; a push does; a replace onto the first entry still has nothing', () => {
+test('a cold load has nothing of the app before it; a push does; Back onto the first entry has nothing again', () => {
 	at(1_000);
 	noteEntry({ type: 'enter' });
 	expect(hasAppEntryBefore()).toBe(false);

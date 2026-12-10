@@ -25,6 +25,14 @@
 		const id = setInterval(() => (nowMs = party.serverNow()), 60_000);
 		return () => clearInterval(id);
 	});
+	// And at `opensAt` itself: the card reads "nothing locked" as the locks lift, not up to a minute later (#5026).
+	$effect(() => {
+		const at = party.room?.host?.away?.opensAt;
+		const ms = at ? Date.parse(at) - party.serverNow() : 0;
+		if (!(ms > 0)) return;
+		const id = setTimeout(() => (nowMs = party.serverNow()), ms + 1);
+		return () => clearTimeout(id);
+	});
 	const meId = $derived(party.me?.singerId);
 	const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.singer.host;
 	const view = $derived(hostCardOf(party.room?.host ?? null, meId, nameOf, nowMs));
