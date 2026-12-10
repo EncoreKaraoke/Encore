@@ -140,8 +140,12 @@
 	async function deletePlaylist(): Promise<void> {
 		const name = pl?.name ?? '';
 		const body = await api.delete<{ undo: string }>(`/api/me/playlists/${encodeURIComponent(id)}`);
-		// Deleted on another phone first: My playlists, no toast (§11).
-		if (!body.ok && body.code === 'not_found') return void (await toMyPlaylists());
+		// Deleted on another phone first: it's gone all the same, so it leaves the phone's list too, then My playlists
+		// with no toast (§11, #5029).
+		if (!body.ok && body.code === 'not_found') {
+			playlists.drop(id);
+			return void (await toMyPlaylists());
+		}
 		// The confirm stays open and says Couldn't save.
 		if (!body.ok) throw { code: body.code };
 		const undo = body.data.undo;

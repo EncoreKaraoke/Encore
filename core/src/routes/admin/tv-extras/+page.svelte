@@ -57,7 +57,8 @@
 			method: 'PUT',
 			body: JSON.stringify({ enabled })
 		});
-		if (!res.ok) throw new Error('code' in res ? res.code : 'failed');
+		// The code as `code`, which Confirm reads (`locked`, `stale`, `rate_limited`), as other pages throw it (#5030).
+		if (!res.ok) throw { code: 'code' in res ? res.code : 'failed' };
 		// Re-enabling clears the auto-off on the server (D-48); the reply is the row's new state.
 		const x = extras;
 		if (x) extras = { ...x, state: x.state.map((st) => (st.key === key ? res.data.state : st)) };
