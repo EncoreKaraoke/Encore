@@ -154,6 +154,19 @@ export function assertNameFree(
 	if (clash) throw new NameTakenError(name);
 }
 
+/** #5300: a session whose seat went `gone` gave its name back to the pool and its seat back to the cap. It may take
+ *  them up again only while both are still free; otherwise it is no one here, and the phone joins again (G-01/G-03),
+ *  where the name and cap are checked. A seat lost only to a restart (no presence yet) comes back as before. */
+export function seatLost(app: EncoreApp, s: Pick<Singer, 'id' | 'displayName'> & { roomId: string }): boolean {
+	const { here, away } = roomMembership(app, s.roomId);
+	const members = [...here, ...away];
+	if (members.some((m) => m.id === s.id)) return false;
+	const key = nameKey(s.displayName);
+	if (members.some((m) => nameKey(m.displayName) === key)) return true;
+	const cap = phoneCap(app);
+	return cap > 0 && members.length >= cap;
+}
+
 /**
  * The person's earlier nights in this room whose queued turns a proven return takes over (docs/SERVER.md#kept-people).
  * Empty while one of them is singing: the room is watching that turn, so the join waits for it as before. Only the
