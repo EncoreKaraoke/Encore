@@ -36,10 +36,12 @@ function seed<E extends { sender: string }>(
 	since: number,
 	into: Map<string, E>,
 	count: Map<string, number>,
-	entry: (row: ReturnType<OpStore['load']>[number]) => E
+	entry: (row: ReturnType<OpStore['load']>[number]) => E | null
 ): void {
 	for (const row of store?.load(since) ?? []) {
-		into.set(row.id, entry(row));
+		const e = entry(row);
+		if (!e) continue;
+		into.set(row.id, e);
 		count.set(row.sender, (count.get(row.sender) ?? 0) + 1);
 	}
 }
@@ -105,11 +107,13 @@ export class AckMemo<A> {
 	constructor(now: () => number, store?: OpStore) {
 		this.#now = now;
 		this.#store = store;
-		seed(store, now() - OP_TTL_MS, this.#acks, this.#count, ({ at, sender, ack }) => ({
-			at,
-			sender,
-			ack: JSON.parse(ack ?? 'null') as A
-		}));
+		seed(store, now() - OP_TTL_MS, this.#acks, this.#count, ({ at, sender, ack }) => {
+			try {
+				return { at, sender, ack: JSON.parse(ack ?? '') as A };
+			} catch {
+				return null; // a damaged row is no answer: the op is still in the ledger, so it is re-acked plainly
+			}
+		});
 	}
 
 	#drop(id: string): void {

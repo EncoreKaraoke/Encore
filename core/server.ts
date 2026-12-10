@@ -250,6 +250,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 		} catch (err) {
 			console.error(`[core] state flush on second signal failed: ${errorLine(err)}`);
 		}
+		room.flushOps();
 		process.exit(1);
 	}
 	shuttingDown = true;
@@ -263,6 +264,8 @@ async function gracefulShutdown(signal: string): Promise<void> {
 		const unfinished = await app.pendingDeletes.flush(SHUTDOWN_DELETE_WAIT_MS);
 		if (unfinished.length) console.warn(`[core] deletes not finished at shutdown: ${unfinished.join(', ')}`);
 		state.flushNow();
+		// After the line, so a resend after the restart finds the ops it changed applied (#5228). Never throws.
+		room.flushOps();
 		app.reaper.stop();
 		await mdns?.stop();
 		server.stop();

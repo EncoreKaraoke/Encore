@@ -1,65 +1,121 @@
-// The op ledger's and the ack memo's rows on disk (`op_ledger`, #5228), so a restart keeps their 10 min. Relative
-// imports only: ws/room.ts reaches this.
+// The op ledger's and the ack memo's rows on disk (#5228), so a restart keeps their 10 min. A sidecar SQLite file of
+// its own beside encore.sqlite, not a table in the schema baseline: changing the baseline makes every existing install
+// refuse to boot until its data folder (and its library) is deleted, and a resend ledger is not worth that. A missing
+// file is created; a corrupt one is moved aside, and if none can be opened the ledger is memory-only, as before.
+// Relative imports only: ws/room.ts reaches this.
 
-import { and, eq, lte } from 'drizzle-orm';
-import type { DB } from '../db';
-import { opLedger } from '../db/schema';
+import type { Database } from 'bun:sqlite';
+import { renameSync } from 'node:fs';
+import { openDb } from '../db';
 import type { OpStore } from './op-ledger';
 
 /** The line's own write-behind window (app.ts's `AuthoritativeState`): an op's row is armed after its change is, so
  *  the change reaches disk first, and a restart between them re-acks nothing it did not apply. */
 const FLUSH_MS = 250;
 
-/** One `kind`'s rows: 'op' for the ledger, 'ack' for the memo. Writes are batched into one transaction a window
- *  later: one synchronous write per op cost about 7 ms of the socket loop, for each tap of a flood. */
-export function sqliteOpStore(db: DB, kind: 'op' | 'ack', flushMs = FLUSH_MS): OpStore & { flush(): void } {
-	// Each key's newest write, in order; null deletes it.
-	const pending = new Map<string, { at: number; sender: string; ack: string | null } | null>();
+type Row = { at: number; sender: string; ack: string | null };
+
+function open(path: string): Database {
+	// openDb's handle, as every server handle is (row-cache.test.ts's guard); its Drizzle side is unused here.
+	const db = openDb(path).sqlite;
+	try {
+		db.exec(
+			'CREATE TABLE IF NOT EXISTS op_ledger (kind TEXT NOT NULL, key TEXT NOT NULL, sender TEXT NOT NULL, ' +
+				'at INTEGER NOT NULL, ack TEXT, PRIMARY KEY (kind, key))'
+		);
+		// Reads every page, so a file that opens but is damaged is caught here rather than mid-party.
+		const check = db.query<{ integrity_check: string }, []>('PRAGMA integrity_check').get();
+		if (check?.integrity_check !== 'ok') throw new Error(`integrity check: ${check?.integrity_check ?? 'no answer'}`);
+		return db;
+	} catch (err) {
+		db.close();
+		throw err;
+	}
+}
+
+/** The sidecar at `path`, or null when it cannot be used: a damaged file is moved aside once and a new one made. */
+function openOrReplace(path: string): Database | null {
+	try {
+		return open(path);
+	} catch (err) {
+		console.error(`[ops] op ledger ${path} unreadable, starting it empty: ${String(err)}`);
+	}
+	if (path === ':memory:') return null;
+	try {
+		renameSync(path, `${path}.corrupt-${Date.now()}`);
+		return open(path);
+	} catch (err) {
+		console.error(`[ops] op ledger kept in memory only: ${String(err)}`);
+		return null;
+	}
+}
+
+/** The ledger's store ('op') and the memo's ('ack'), one file between them. Writes are batched into one transaction a
+ *  window later: one synchronous write per op cost about 7 ms of the socket loop, for each tap of a flood. `flush`
+ *  writes what is pending now (a graceful stop). */
+export function openOpStores(
+	path: string,
+	flushMs = FLUSH_MS
+): { op: OpStore; ack: OpStore; flush(): void; close(): void } {
+	const db = openOrReplace(path);
+	const pending = new Map<string, { kind: string; key: string; row: Row | null }>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	const flush = () => {
 		if (timer) clearTimeout(timer);
 		timer = null;
-		const writes = [...pending];
+		if (!db || !pending.size) return void pending.clear();
+		const writes = [...pending.values()];
 		pending.clear();
 		try {
-			db.transaction((tx) => {
-				for (const [key, row] of writes) {
-					if (!row)
-						tx.delete(opLedger)
-							.where(and(eq(opLedger.kind, kind), eq(opLedger.key, key)))
-							.run();
-					else
-						tx.insert(opLedger)
-							.values({ kind, key, ...row })
-							.onConflictDoUpdate({ target: [opLedger.kind, opLedger.key], set: row })
-							.run();
-				}
-			});
+			const put = db.query(
+				'INSERT INTO op_ledger (kind, key, sender, at, ack) VALUES (?, ?, ?, ?, ?) ' +
+					'ON CONFLICT (kind, key) DO UPDATE SET sender = excluded.sender, at = excluded.at, ack = excluded.ack'
+			);
+			const drop = db.query('DELETE FROM op_ledger WHERE kind = ? AND key = ?');
+			db.transaction(() => {
+				for (const { kind, key, row } of writes)
+					if (row) put.run(kind, key, row.sender, row.at, row.ack);
+					else drop.run(kind, key);
+			})();
 		} catch (err) {
 			// Memory stays authoritative: these rows only matter to a restart, so a failed write is logged, not fatal.
-			console.error(`[ops] ledger write failed: ${String(err)}`);
+			console.error(`[ops] op ledger write failed: ${String(err)}`);
 		}
 	};
-	const later = (key: string, row: { at: number; sender: string; ack: string | null } | null) => {
-		pending.delete(key);
-		pending.set(key, row);
-		timer ??= setTimeout(flush, flushMs);
-		(timer as { unref?: () => void }).unref?.();
+	const store = (kind: 'op' | 'ack'): OpStore => {
+		const later = (key: string, row: Row | null) => {
+			const id = `${kind}\u0000${key}`;
+			pending.delete(id);
+			pending.set(id, { kind, key, row });
+			timer ??= setTimeout(flush, flushMs);
+			(timer as { unref?: () => void }).unref?.();
+		};
+		return {
+			load(since) {
+				if (!db) return [];
+				try {
+					db.query('DELETE FROM op_ledger WHERE kind = ? AND at <= ?').run(kind, since);
+					return db
+						.query<{ id: string; at: number; sender: string; ack: string | null }, [string]>(
+							'SELECT key AS id, at, sender, ack FROM op_ledger WHERE kind = ? ORDER BY at'
+						)
+						.all(kind);
+				} catch (err) {
+					console.error(`[ops] op ledger read failed, starting it empty: ${String(err)}`);
+					return [];
+				}
+			},
+			put: (id, at, sender, ack) => later(id, { at, sender, ack }),
+			drop: (id) => later(id, null)
+		};
 	};
 	return {
-		load(since) {
-			db.delete(opLedger)
-				.where(and(eq(opLedger.kind, kind), lte(opLedger.at, since)))
-				.run();
-			return db
-				.select({ id: opLedger.key, at: opLedger.at, sender: opLedger.sender, ack: opLedger.ack })
-				.from(opLedger)
-				.where(eq(opLedger.kind, kind))
-				.orderBy(opLedger.at)
-				.all();
-		},
-		put: (id, at, sender, ack) => later(id, { at, sender, ack }),
-		drop: (id) => later(id, null),
-		flush
+		op: store('op'),
+		ack: store('ack'),
+		flush,
+		close() {
+			flush();
+			db?.close();
+		}
 	};
 }
