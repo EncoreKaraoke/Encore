@@ -3264,7 +3264,13 @@ open duet.
   and `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer
   lit for the join flourish; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
-  `boxWarnings` is always a list.
+  `boxWarnings` is always a list. A turn whose song can't be made is `picking` (T-05 §1, #5005).
+- **The open duet card:** "Open: anyone?" and "{a} needs a partner for {song}. Say yes on your phone.", the owner's
+  words (#5006 ruling 3). The icon sits on the title's row; the name's line, the song and "Say yes on your phone."
+  each take lines of their own; the name is one line (then "...") and the song 2 lines (then "..."). The card grows inside the right
+  column: the line card folds its rows under it, then goes, and a column still short folds the song to 1 line, so
+  the instruction is never cut and the border never runs past the column (#5040; `?state=T-02/open-long` is
+  "Maximiliana" and "Bohemian Rhapsody (Remastered 2011)", `T-02/open-wide` the same with 16 wide letters).
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
   `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song; `T-02/surprise` makes
   the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
@@ -3436,6 +3442,12 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   runs from the stack's ResizeObserver, whose first report comes after the frame's layout and before its paint, so
   the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, so no frame paints
   unfolded.
+- **Instrumental (#5004):** the server says only playing or paused. A playing song in a lyric gap of 8 s or more before
+  the next line (`longGap`, from the song's start for the first) is drawn `instrumental`, with the engine's countdown.
+- **Beat dots:** their `animation-duration` is set once per song from `beat.bpm` (`beatMsOf` in `$lib/beat.ts`, the
+  phone's beat ring's too, #5004). A song with no tempo has no dots (spec §8, #5040 ruling); the
+  fixtures' song on stage has 120 bpm, so the parity frames keep them (`?state=T-04/no-tempo` has none). The phone's ring keeps its token's 500 ms.
+- **Nobody next:** the band shows no pill (#4304; kept against the spec's "Next up: nobody yet", #5006 ruling 2).
 - **Reading and English (proposals 46, 49):** off `room.settings.lyricsRomanization` and `lyricsTranslation` and the
   `LyricDoc` line's `romanization` and `translation`. Each row but the far one shows its reading under the words,
   static (one wipe layer per line, §8); with Translation on, the sung line's English is a bar under the lyrics, and
@@ -3629,7 +3641,8 @@ Which band shows is `bandAt` (above).
 - **Layout:** the 288 px QR plate (a frame box, `min(18rem, 30vw)`) and the copy column 48 px apart, centred in the
   safe frame; the host chip in its bottom-right corner, with the column kept clear of it.
 - **States:** the box starting (`waiting`) wins, then the room full, then a code change (the old code struck for 4 s),
-  then a newcomer ("Joined" and their chip for 2 s, restarted by the next). Both holds are timeouts started by a
+  then a newcomer ("Joined" and their chip for 2 s, restarted by the next; only someone who wasn't among the newest
+  before, so the newest leaving greets nobody, `arrival`, #5002). Both holds are timeouts started by a
   change while T-01 is up, never by the first paint. The OPEN sign is lit and the hero's halo hums only while the
   door is open (default, joined); otherwise the hero takes the dim cyan and the live row a spinner. Full says so once,
   in the hero (#4830): no sign, and the plate shows its icon with no word. AT-03,
@@ -3783,7 +3796,8 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 `src/lib/tv/screens/T16Offline.svelte` on `/tv` once the socket has been off for over 3 s between songs, on
 any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`, timed from the first down state so a
 flip between connecting and offline doesn't restart the 3 s). Mid-song the room's main TV keeps its stage up until its
-own player ends or fails the song (`TvLocal.ended`, set from the player's report, #4952), as the stale snapshot still
+own player ends or fails the song (`TvLocal.ended`, from the player's `onStop`, #4952; a stall offline that it doesn't
+report counts, and the turn playing again clears it, #5025), as the stale snapshot still
 says `playing`; a copy (T-13, T-14, or a second main) has no sound of its own and shows T-16 after the 3 s mid-song
 too (#4954 ruling 1).
 
@@ -3832,9 +3846,10 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 - **Steps:** each row is an icon and a word (Done, Working, Next, Didn't work), in job order, keyed by job. A step
   changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
   After a failed step nothing is listed, and the hero and footer say the singer keeps their spot. The chip names
-  the singer, so the hero and footer don't (#4830).
+  the singer, so the hero and footer don't (#4830). When the 3 s hold ends the server raises T-06's Couldn't play for
+  the turn's singer (`fail.tv`, `holdEnds` in `ws/room.ts`, #5005), and the turn is the line's "Picking another song".
 - **Footer:** "About 2 minutes" from `usuallyMin`, then ". If longer, {who} goes first" for the
-  next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
+  next turn by someone else that can go (not picking or on hold, #5005). Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** the column's gaps and the steps' padding are frame boxes, so at 1.3 the words grow and the air
   doesn't, and the footer (the wait line) stays. Where a column is still too tall, `fitCol` drops the footer, then the
@@ -3851,7 +3866,7 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 `src/lib/tv/screens/T10Featured.svelte` on `/tv` for scene `featured`, the server's 10 s card between songs
 when a crate becomes featured (D-09), by hand or by its phase starting; a phase crate that takes over from an
 unfeatured or deleted hand pick gets no card (#4954). A second crate featured while the card is up restarts it for the
-new one (`server/tv/holds.ts`). The snapshot's `people` always carries the kicker's one name (#4951). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
+new one, still behind a phase card waiting (`server/tv/holds.ts`, #5023). The snapshot's `people` always carries the kicker's one name (#4951). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
@@ -3893,7 +3908,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   user); paused while not playing or once the clock holds. No per-frame writes (TVS-25b).
 - **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
   and the code stay. The right column folds rows from the bottom into "+ n more", one row kept; "+ n more" shows only when rows fold,
-  never for turns past the 5 (#4954 ruling 3).
+  never for turns past the 5 (#4954 ruling 3). It refits when the rows' turns, songs, partners or tags change, not on
+  every snapshot (#5024).
 - **Never shown here:** notices, the band, the host chip; nothing takes focus.
 - **Fixtures:** `role=board` makes the fixture's screen the board, named "Kitchen" (`fixture-tv.ts`); `drift=` as T-14.
 
@@ -3990,12 +4006,13 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
   doesn't fit. The corner QR is top-right; the last song's plate sits above the column.
 - **Then (R4C-19):** the line after this turn, minus every turn with someone from the stage in it, 3 chips at most,
   as many as fit, then "+ n more" (with the server's `line.more`). The label and the host chip, last, never shrink. A
-  live room notice takes the row. A room song shows the people here instead (7 newest at most, fitted); the last song
-  has no Then row.
+  live room notice takes the row. A room song shows the people here instead (the 7 newest, newest first, fitted,
+  #5003); the last song has no Then row.
 - **Count:** "Starting in 5" … "Starting in 1", then "Here we go", from `ceil((introEndsAt - now) / 1000)` on core's
   clock (`serverClock`, #2771: `tv:ping` / `tv:pong`, the page's own clock until the first pong), re-read when its
   offset moves. One `tvClock` deadline steps it at each whole second: no frames, no animation, and a socket stall
-  doesn't hold it.
+  doesn't hold it. A pause in the intro ends it, so the TV shows T-04 paused (SERVER.md "The intro", #4641; kept
+  against the spec's held count, #5006 ruling 1).
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
   Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last.

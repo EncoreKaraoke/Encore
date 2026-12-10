@@ -53,11 +53,16 @@
 	// the first 5 turns and says "+ n more" only for rows it folds (§3, #4954 ruling 3), never for the line past them.
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const turns = $derived(tv.line.turns.slice(0, ROWS));
+	// What the rows draw, as a string: a snapshot with the same line makes a new `turns` array, and the fit runs once
+	// per change, not per snapshot (#5024, TVS-25).
+	const lineKey = $derived(
+		turns.map((r) => `${r.id}:${r.songId}:${r.partner?.singerId ?? ''}:${r.status ?? ''}`).join()
+	);
 	let right = $state<HTMLElement>();
 	$effect(() => {
 		if (!right) return;
 		const col = right;
-		void turns;
+		void lineKey;
 		const w = watchFit(col, () => {
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');

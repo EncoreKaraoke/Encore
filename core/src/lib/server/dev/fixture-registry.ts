@@ -233,6 +233,10 @@ export const STATES = {
 	 *  newcomer just in, or the next song on hold. */
 	'T-02': 'T-02',
 	'T-02/open': 'T-02/open',
+	/** #5040: the open duet with a long name and song title. */
+	'T-02/open-long': 'T-02/open-long',
+	/** #5040 review: the same with 16 wide letters for the name, which clamps to its one line. */
+	'T-02/open-wide': 'T-02/open-wide',
 	'T-02/join': 'T-02/join',
 	'T-02/held': 'T-02/held',
 	/** T-02 (#2853, the prototype's `#T-02/empty`, `/notice`, `/nospace`): nobody in the line (Up for grabs); Alex just
@@ -296,6 +300,8 @@ export const STATES = {
 	'T-04/wave': 'T-04/wave',
 	'T-04/instrumental': 'T-04/instrumental',
 	'T-04/slow': 'T-04/slow',
+	/** T-04 §8 (#5040): the song on stage has no tempo, so the band draws no beat dots. */
+	'T-04/no-tempo': 'T-04/no-tempo',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, and leave the room as it is, except `first`, H-03's first run of the same box (fixtures.ts).
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

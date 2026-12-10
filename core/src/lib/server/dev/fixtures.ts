@@ -192,8 +192,15 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	// D-44 Song colours (#2558): Theo's song has a picture, so T-04's budget and paint checks run with the wash on.
 	// No onsets or energy: the beat itself stays the room's hue, as a song with no record. The palette is the worker's
 	// sidecar data, so it lives in JSON as the sidecar does, not as a colour in code (DS-16).
-	if (at === 'theo' && snapshot.now)
-		snapshot.now.beat = { bpm: null, onsetsMs: [], energy: [], palette: [...songColours.theo] };
+	// T-04 §8: the beat dots show only with a tempo (#5040 ruling), so the song on stage has one: 120 bpm, the 500 ms
+	// pulse the dots and the phone's ring drew before.
+	if (snapshot.now)
+		snapshot.now.beat = {
+			bpm: 120,
+			onsetsMs: [],
+			energy: [],
+			...(at === 'theo' && { palette: [...songColours.theo] })
+		};
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
 	if (at === 'finale' && snapshot.now) {
 		const here = snapshot.people.filter((p) => p.here).length;
@@ -925,6 +932,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	// A cheer wave: twelve bursts in its one second (tv.js `cheerWave(12)`), the newest 8 as the wire sends them.
 	if (name === 'T-04/wave') s.cheers.recent = reactionBursts(s, 12, nowMs).slice(-8);
 	if (name === 'T-04/instrumental' && s.now) s.now.state = 'instrumental';
+	if (name === 'T-04/no-tempo' && s.now?.beat) s.now.beat.bpm = null;
 	if (name === 'T-12' || name === 'T-12/end' || name === 'T-12/private') {
 		// The night's end is the reel's start (D-23): now, or ten minutes ago, past every card.
 		const at = name === 'T-12' ? nowMs : nowMs - 600_000;
@@ -1018,10 +1026,13 @@ const T04_STATES: ReadonlySet<string> = new Set([
 	'T-04/duet',
 	'T-04/wave',
 	'T-04/instrumental',
-	'T-04/slow'
+	'T-04/slow',
+	'T-04/no-tempo'
 ]);
 
 const CROWD = /^crowd\d+$/;
+/** T-02's long open calls (#5040): who asks, for "Bohemian Rhapsody (Remastered 2011)". */
+const OPEN_LONG = { 'T-02/open-long': 'Maximiliana', 'T-02/open-wide': 'WWWWWWWWWWWWWWWW' } as const;
 
 /** T-04/duet at a crowd (tv.js `CROWD_DUET`): Bartholomew sings his song in the line with Anne-Marie, so it leaves
  *  the line. A crowd without both of them keeps its stage. */
@@ -1107,7 +1118,15 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 	}
 	const waiting = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!);
 	// An open call has nobody yet (#3856): Priya asks alone, as the prototype's "Priya needs a partner".
-	if (name === 'T-02/open' && waiting[1]) Object.assign(waiting[1], { partner: null, duet: { state: 'open' } });
+	const call = waiting[1];
+	const long = OPEN_LONG[name as keyof typeof OPEN_LONG];
+	if ((name === 'T-02/open' || long) && call) Object.assign(call, { partner: null, duet: { state: 'open' } });
+	// #5040's probe and review: a long name and song, and 16 wide letters, which the 1.3 card must hold with its
+	// "Say yes" whole.
+	if (long && call) {
+		for (const p of s.people) if (p.singerId === call.singer.singerId) p.name = p.firstName = long;
+		for (const song of s.songs) if (song.id === call.songId) song.title = 'Bohemian Rhapsody (Remastered 2011)';
+	}
 	if (name === 'T-02/held' && waiting[0]) waiting[0].status = 'held';
 	if (name === 'T-02/surprise' && waiting[0]) surpriseFor(s, waiting[0]);
 	if (name === 'T-02/empty') s.turns = [];

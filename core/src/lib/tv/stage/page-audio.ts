@@ -11,6 +11,7 @@ type Sink = {
 	onSlow: (on: boolean) => void;
 	onRun: (on: boolean) => void;
 	onSeek: () => void;
+	onStop?: (turnId: string | null) => void;
 };
 const quiet: Sink = { send: () => {}, onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
 let sink: Sink = quiet;
@@ -40,6 +41,7 @@ export function pageAudio(s: Sink = sink) {
 				onSlow: (on) => sink.onSlow(on),
 				onRun: (on) => sink.onRun(on),
 				onSeek: () => sink.onSeek(),
+				onStop: (id) => sink.onStop?.(id),
 				linkUp: () => navigator.onLine && link.connection === 'online',
 				onCaps: (k) => {
 					canKey = k;

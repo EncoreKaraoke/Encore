@@ -36,6 +36,18 @@ describe('TvHolds', () => {
 		expect(h.at(t + featuredMs, true)).toBeNull();
 	});
 
+	test('a crate featured while T-10 shows with a phase card waiting restarts behind the phase card (#5023)', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask({ kind: 'featured' });
+		h.at(T, true);
+		h.ask(phaseAsk('warmup', 'peak'));
+		h.ask({ kind: 'featured' });
+		const t = T + 4_000;
+		expect(h.at(t, true)).toEqual({ kind: 'phase', from: 'warmup', to: 'peak', endsAt: t + phaseMs });
+		expect(h.at(t + phaseMs, true)).toEqual({ kind: 'featured', endsAt: t + phaseMs + featuredMs });
+		expect(h.at(t + phaseMs + featuredMs, true)).toBeNull();
+	});
+
 	test('one at a time, in the order asked: the phase card, then the crate it featured, then the night so far', () => {
 		const h = new TvHolds(TV_TIMINGS);
 		h.ask(phaseAsk('peak', 'late'));

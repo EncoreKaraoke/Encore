@@ -146,3 +146,36 @@ test("a song that fails on stage sends the TV fail.tv, naming its singer, for th
 		deps.state.hydrate(before.entries, before.playback);
 	}
 });
+
+test("#5005: a song whose making fails sends fail.tv once T-05's hold ends, naming the turn's singer", async () => {
+	const deps = room.depsFor(phoneSide!);
+	const before = { entries: [...deps.state.entries], playback: { ...deps.state.playback } };
+	const id = 'make-m1';
+	try {
+		// Not made yet: stems still queued, no instrumental.
+		deps.mediaById.set(id, { ...media(id), stemStatus: 'queued', lyricsStatus: 'none', instrumentalRef: undefined });
+		deps.state.hydrate(
+			[{ id: 'make-t1', mediaId: id, singerId: ana.id, status: 'queued' as const, rotationSeq: 0, addedAt: 1 }],
+			null
+		);
+		const job = app.jobs.enqueue(id, 'stems', 0, app.now());
+		const failedAt = app.now();
+		app.jobs.fail(job.id, 'boom', failedAt);
+		// A TV that connects now sees T-05's failed step; the band follows the 3 s hold.
+		const tv = await connect('role=tv');
+		const deadline = Date.now() + 6_000;
+		let band: TvNotice | undefined;
+		while (!band && Date.now() < deadline) {
+			band = tv
+				.flatMap((f) => (f.t === 'delta' ? (f.d ?? []) : []))
+				.flatMap((d) => (d.type === 'tv.notice' ? (d.notices ?? []) : []))
+				// Not the test above's band: this one starts as the hold ends.
+				.find((n) => n.key === 'fail.tv' && Date.parse(n.at) >= failedAt + 2_900);
+			await Bun.sleep(20);
+		}
+		expect(band?.by).toMatchObject({ singerId: ana.id });
+	} finally {
+		deps.mediaById.delete(id);
+		deps.state.hydrate(before.entries, before.playback);
+	}
+});

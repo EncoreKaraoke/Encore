@@ -19,6 +19,7 @@
 	import { LYRICS_DEFAULT, lookStyle, shownLines } from './lyric-look';
 	import StageViz from './StageViz.svelte';
 	import { motion } from '$lib/design/motion';
+	import { beatMsOf } from '$lib/beat';
 
 	/** `--enc-motion-easing-out`: the TV bundle animates by WAAPI (no svelte/transition, #3638), which takes no var(). */
 	const GLIDE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -98,6 +99,7 @@
 	const words = $derived(variant === 'words');
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
+	const beatMs = $derived(beatMsOf(now.beat?.bpm));
 	// "Then again" when the next turn's song, singer or partner is on stage: derive.ts nextUpOf's `again` rule.
 	const onStage = $derived([now.singer.id, ...(now.partner ? [now.partner.id] : [])]);
 
@@ -330,6 +332,7 @@
 			slow={slow}
 			reconnecting={reconnecting}
 			paused={paused}
+			beatMs={beatMs}
 			room={room}
 			clock={clock}
 			segment={segment}

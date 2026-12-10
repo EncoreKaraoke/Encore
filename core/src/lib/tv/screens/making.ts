@@ -22,8 +22,9 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const cut = sorted.findIndex((s) => s.state === 'failed');
 	const steps = cut < 0 ? sorted : sorted.slice(0, cut + 1);
 	const failed = cut >= 0;
-	// The next turn by someone else is named, a duet by both: "If longer, Priya & Mina go first".
-	const next = tv.line.turns.find((x) => x.singer.singerId !== m.for.singerId);
+	// The next turn by someone else is named, a duet by both: "If longer, Priya & Mina go first". Never one picking another
+	// song or on hold, which can't go first (#5005).
+	const next = tv.line.turns.find((x) => x.singer.singerId !== m.for.singerId && !x.status);
 	const nextB = next?.partner ? first(next.partner.singerId) : '';
 	const nextName = next ? (nextB ? t.tv.t05.duo(first(next.singer.singerId), nextB) : first(next.singer.singerId)) : '';
 	const usually = m.usuallyMin === undefined ? '' : t.tv.t05.usually(m.usuallyMin);

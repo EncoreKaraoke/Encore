@@ -169,13 +169,14 @@ export const t = {
 				last: (song: string) => ['Last song:', ` ${song}`] as const
 			},
 			openDuet: {
-				title: 'Open: anyone can join',
-				// The name and the song are bold; a song the room doesn't hold drops its clause. "by phone", not "on your
-				// phone": at 1.3 the card's three lines end on "phone." (#4455 review).
+				// The owner's words (2026-12-07, #5006 ruling 3); the card's layout makes them fit at 1.3, not the words.
+				title: 'Open: anyone?',
+				// The name and the song are bold; a song the room doesn't hold drops its clause. The card draws the song
+				// (clamped) and the instruction (never clamped) on lines of their own (#5040).
 				body: (a: string, song: string) =>
 					song
-						? ([a, ' needs a partner for ', song, '. Say yes by phone.'] as const)
-						: ([a, ' needs a partner. Say yes by phone.', '', ''] as const)
+						? { who: a, ask: ' needs a partner for', song: `${song}.`, say: 'Say yes on your phone.' }
+						: { who: a, ask: ' needs a partner.', song: '', say: 'Say yes on your phone.' }
 			}
 		},
 		idea: {

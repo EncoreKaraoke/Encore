@@ -60,6 +60,8 @@
 		guideLevel: null,
 		lyricsUrl: '/lyrics/s-1',
 		canKey: true,
+		// T-04 §8: the beat dots need a tempo.
+		beat: { bpm: 120, onsetsMs: [], energy: [] },
 		...over
 	});
 

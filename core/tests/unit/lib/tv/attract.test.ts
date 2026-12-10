@@ -3,7 +3,7 @@ import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import type { STATES } from '$lib/server/dev/fixture-registry';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
-import { attractCopy, attractState, liveLine, lit } from '$lib/tv/screens/attract';
+import { arrival, attractCopy, attractState, liveLine, lit } from '$lib/tv/screens/attract';
 import { personIn } from '$lib/tv/person';
 
 // T-01 Attract (§5, §9, §12): each state from the TV snapshot and the screen's two holds, and the live line by
@@ -82,6 +82,17 @@ test('the joined state names the newest arrival, the host chip names the host', 
 	expect(personIn(joined, joined.here.newest[0]?.singerId)).toMatchObject({ firstName: 'Theo', slot: 3 });
 	expect(personIn(joined, 'nobody')).toBeNull();
 	expect(personIn(joined, undefined)).toBeNull();
+});
+
+test('#5002: Joined greets a new arrival only, never the newest leaving or the first paint', () => {
+	const here = (...ids: string[]) => ids.map((singerId) => ({ singerId }));
+	expect(arrival(undefined, here('a'))).toBeNull();
+	expect(arrival(['a'], here('b', 'a'))).toBe('b');
+	// B leaves: A is newest again, but was already here.
+	expect(arrival(['b', 'a'], here('a'))).toBeNull();
+	// B comes back: a new arrival again.
+	expect(arrival(['a'], here('b', 'a'))).toBe('b');
+	expect(arrival(['a'], here())).toBeNull();
 });
 
 test('#2959: every T-01 state is the room before its first song, even at a moment with a song on stage', () => {

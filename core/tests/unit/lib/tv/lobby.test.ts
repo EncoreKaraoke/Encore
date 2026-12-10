@@ -79,10 +79,21 @@ test('an open duet takes the idea card place, never at last call', () => {
 });
 
 test('the open duet card names its song, and with no song drops the clause, never "for ."', () => {
-	expect(t.tv.t02.openDuet.body('Priya', 'Valerie').join('')).toBe(
-		'Priya needs a partner for Valerie. Say yes by phone.'
-	);
-	expect(t.tv.t02.openDuet.body('Priya', '').join('')).toBe('Priya needs a partner. Say yes by phone.');
+	// The owner's words (#5006 ruling 3).
+	expect(t.tv.t02.openDuet.title).toBe('Open: anyone?');
+	// #5040: the song and the instruction are parts of their own, so the card clamps only the song.
+	expect(t.tv.t02.openDuet.body('Priya', 'Valerie')).toEqual({
+		who: 'Priya',
+		ask: ' needs a partner for',
+		song: 'Valerie.',
+		say: 'Say yes on your phone.'
+	});
+	expect(t.tv.t02.openDuet.body('Priya', '')).toEqual({
+		who: 'Priya',
+		ask: ' needs a partner.',
+		song: '',
+		say: 'Say yes on your phone.'
+	});
 });
 
 test('the phase card: warm-up and late; peak has the ticker instead', () => {

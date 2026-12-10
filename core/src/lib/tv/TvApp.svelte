@@ -136,7 +136,8 @@
 			audio = 'ok';
 		}
 	}
-	// #4952: the turn this page's player ended (or failed): offline, the snapshot still says `playing` after it.
+	// #4952: the turn this page's player ended (or failed): offline, the snapshot still says `playing` after it. Set by
+	// the player itself (#5025), so a stall offline it doesn't report counts, and a turn that plays again clears it.
 	let endedTurn = $state<string | null>(null);
 	const screen = $derived(
 		tv ? screenOf(tv, { offlineMs, audio, ended: !!endedTurn && endedTurn === tv.now?.turnId }) : null
@@ -344,10 +345,7 @@
 	const send = (frame: object) => {
 		client?.send(frame);
 		const f = frame as { status?: string; entryId?: string };
-		if (f.status === 'ended' || f.status === 'failed') {
-			unsent = f;
-			endedTurn = f.entryId ?? null;
-		}
+		if (f.status === 'ended' || f.status === 'failed') unsent = f;
 	};
 	$effect(() => {
 		const on = tv?.now?.turnId;
@@ -555,6 +553,7 @@
 					<screens.stage.T04Stage
 						tv={view!}
 						send={send}
+						onstop={(id) => (endedTurn = id)}
 						quiet={!main}
 						relayed={relayed}
 						reconnecting={offlineMs > OFFLINE_SCREEN_MS}
