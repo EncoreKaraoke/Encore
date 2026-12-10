@@ -452,7 +452,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		appDrop: ['[data-screen="G-04"] .lnk', '[data-screen="G-04"] [data-region="sheet-foot"] > span[id]']
 	},
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
-	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
+	// Copy (#4653): the title says the box can't make songs, so no plate says it again; the tag, the admin line and the
+	// primary are shorter.
+	'S-10': {
+		proto: ['.librow'],
+		app: ['[data-region="cantmake-held"] li'],
+		protoDrop: ['.warnplate:has(+ .grp[aria-labelledby="hld"])'],
+		protoCopy: [
+			['.librow .tag.warn', 'Held: keeps its place', 'Keeps its place'],
+			['.grp[aria-labelledby="hld"] + p.small', ' They can start it again.', ''],
+			['[data-act="seeReady"]', 'See songs that are ready', 'Ready songs']
+		]
+	},
 	// Copy (#4652): the Can't make tonight group says it once: no note in its head, no Can't make tag on its rows.
 	'G-06': {
 		proto: [],

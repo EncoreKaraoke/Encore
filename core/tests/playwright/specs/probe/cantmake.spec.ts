@@ -39,6 +39,8 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="cantmake-held"] h3')).toHaveText(s.heldHeading, { timeout: 30_000 });
 		// #4653: the title says the box can't make songs, so no plate says it again.
 		await expect(plate(page)).toHaveCount(0);
+		// With no plate, the hidden status carries the title, so the maker going off again is announced too.
+		await expect(page.locator(S10).getByRole('status')).toHaveText(s.title);
 		await expect(heldRow(page)).toContainText(s.yours);
 		await expect(heldRow(page)).toContainText(s.heldTag);
 		// The test box has no admin account, so the note names nobody (§5 "No admin known").
@@ -59,7 +61,7 @@ test.describe('previewed', () => {
 		const worker = await startFakeWorker(world, { slowMsFor: { stems: 10_000 } });
 		await expect(page.locator(`${S10} h2`)).toHaveText(s.onTitle, { timeout: 30_000 });
 		await expect(plate(page)).toHaveCount(0);
-		// The plate's status unmounts, so a status region mounted in both states announces it (rule 8).
+		// A status region mounted in both states announces the change (rule 8).
 		await expect(page.locator(S10).getByRole('status')).toHaveText(s.onTitle);
 		await expect(page.locator('[data-region="cantmake-note"]')).toHaveCount(0);
 		await expect(page.locator(S10)).toBeVisible();
