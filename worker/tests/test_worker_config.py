@@ -179,6 +179,33 @@ async def test_a_job_assigned_while_a_restart_loads_its_model_is_refused() -> No
     assert saved == [{"ENCORE_DEVICE": "cpu"}]
 
 
+async def test_a_restart_cut_off_by_a_dropped_session_takes_jobs_again_and_answers_nothing() -> None:
+    """A change ends with the session it came on: core sends the saved settings again after the next hello,
+    and a change left running would answer on that socket, or hold the worker refusing jobs."""
+    loading, release = threading.Event(), threading.Event()
+
+    def load(_kind: str, _model: str) -> str | None:
+        loading.set()
+        release.wait(5.0)
+        return None
+
+    sock = LiveSocket([_config(device="cpu", aligner="HUBERT_ASR_LARGE")])
+    c = client(sock)
+    c.device = "cuda"
+    c.load_model = load
+    saved: list[dict[str, str]] = []
+    c.restart_with = saved.append
+    async with Session(c, sock):
+        await asyncio.to_thread(loading.wait, 5.0)
+        await sock.later.put(None)  # the connection drops while the model loads
+    try:
+        await _until(lambda: not c._configuring)
+    finally:
+        release.set()
+    assert c._restarting is False
+    assert saved == [] and "worker:config-ack" not in sock.types()
+
+
 async def test_a_restart_whose_model_will_not_load_takes_jobs_again() -> None:
     sock = LiveSocket([_config(device="cpu", aligner="HUBERT_ASR_XLARGE")])
     c = client(sock)

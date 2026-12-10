@@ -73,11 +73,11 @@ class Ownership:
         self, *, owned: frozenset[str], revoked: frozenset[str], unknown: frozenset[str]
     ) -> None:
         """Apply a `job:claim-ack`. `unknown` is LOST but keeps its OWN reason, being a real desync
-        rather than an ordinary reassignment (docs/arch/05-worker.md §7.1)."""
-        for job_id in owned:
-            self._ours.add(job_id)
-            self._lost.pop(job_id, None)
-            self._unconfirmed.discard(job_id)
+        rather than an ordinary reassignment (docs/arch/05-worker.md §7.1).
+
+        `owned` only confirms: a job that finished or was lost since the claim was sent stays let go, as a
+        result sent from the outbox just after the claim is (#4779)."""
+        self._unconfirmed -= owned
         for job_id in revoked:
             self.revoked(job_id, Reason.CLAIM_DENIED)
         for job_id in unknown:

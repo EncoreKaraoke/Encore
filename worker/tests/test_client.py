@@ -93,7 +93,7 @@ def client(
     run_job: Callable[[f.Assign], Awaitable[f.Complete]] | None = None,
     caps: frozenset[str] = CAPS,
     cfg: Config = CFG,
-    strict: bool = False,
+    strict: bool = True,
 ) -> Client:
     async def ok(a: f.Assign) -> f.Complete:
         return f.Complete(worker_id=cfg.worker_id, job_id=a.job_id, media_uri="media/m1.mp3")
@@ -108,10 +108,14 @@ def client(
         capabilities=caps,
         backend="mlx",
         backoff=no_backoff,
-        # Opt-in, because the default is now the PUSH-ONLY guard: today's core answers no `job:claim`, and
-        # requiring a confirmation it cannot send would refuse every publish after the full cook.
+        # As `Ownership`'s own default: core answers every `job:claim`. `strict=False` is the old-core mode.
         ownership=Ownership(require_confirmation=strict),
     )
+
+
+def running(c: Client, job_id: str = "j1") -> None:
+    """Hold `job_id` as running, as `_on_assign` does, for a test that reports progress on it directly."""
+    c._running[job_id] = asyncio.get_running_loop().create_task(asyncio.sleep(3600))
 
 
 class Session:
@@ -439,7 +443,7 @@ async def test_with_confirmation_off_it_does_not_claim_at_all() -> None:
     because it is what makes the deadlock impossible if core is ever rolled back.
     """
     sock = FakeSocket([assign()])
-    async with Session(client(sock), sock):
+    async with Session(client(sock, strict=False), sock):
         pass
     assert "job:claim" not in sock.types()
 
@@ -454,7 +458,7 @@ async def test_with_confirmation_off_a_job_may_publish_without_a_claim_round() -
     moment the job ends and a check after the session drains reads an empty ledger."""
     gate = Gate()
     sock = FakeSocket([assign()])
-    c = client(sock, run_job=gate)
+    c = client(sock, run_job=gate, strict=False)
     async with Session(c, sock):
         await asyncio.wait_for(gate.entered.wait(), 5.0)
         assert c.ownership.may_publish("j1") is True
@@ -696,6 +700,7 @@ async def test_progress_and_state_are_separate_frames() -> None:
     sock = FakeSocket()
     c = client(sock)
     async with Session(c, sock):
+        running(c)
         await c.progress("j1", Stage.ALIGNING, 40)
         await c.state("j1", "verify", 2, "retime", "coverage 0.42", "align-on-mix")
 
@@ -748,6 +753,7 @@ async def test_keepalive_emits_once_per_tick_with_time_injected() -> None:
             raise asyncio.CancelledError  # end the loop deterministically
 
     async with Session(c, sock):
+        running(c)
         with pytest.raises(asyncio.CancelledError):
             await keepalive(c, "j1", Stage.SEPARATING, every_sec=10.0, sleep=fake_sleep)
 
@@ -765,6 +771,7 @@ async def test_keepalive_repeats_the_steps_last_real_figure() -> None:
             raise asyncio.CancelledError
 
     async with Session(c, sock):
+        running(c)
         await c.progress("j1", Stage.SEPARATING, 40)
         with pytest.raises(asyncio.CancelledError):
             await keepalive(c, "j1", Stage.SEPARATING, sleep=once)
@@ -781,6 +788,7 @@ async def test_progress_interleaved_with_keepalives_never_goes_backwards() -> No
     sock = LiveSocket()
     c = client(sock)
     async with Session(c, sock):
+        running(c)
         sink = progress_sink(_ReporterFor(c), "j1", Stage.SEPARATING)
         keeper = asyncio.create_task(keepalive(c, "j1", Stage.SEPARATING, every_sec=0.05))
         for pct in range(10, 70, 10):
@@ -796,6 +804,7 @@ async def test_a_new_stage_starts_from_its_own_figure() -> None:
     sock = FakeSocket()
     c = client(sock)
     async with Session(c, sock):
+        running(c)
         await c.progress("j1", Stage.DOWNLOADING, 100)
         await c.progress("j1", Stage.SEPARATING, 5)
     assert [s["pct"] for s in sock.sent if s.get("type") == "job:progress"] == [100, 5]
@@ -1168,6 +1177,7 @@ async def test_the_keepalive_emits_progress_on_a_timer() -> None:
             raise asyncio.CancelledError
 
     async with Session(c, socket):
+        running(c)
         with contextlib.suppress(asyncio.CancelledError):
             await transport.keepalive(c, "j1", Stage.ALIGNING, sleep=fake_sleep)
 
@@ -1419,6 +1429,61 @@ async def test_a_result_reached_with_no_socket_is_sent_on_the_next_session() -> 
     assert c._outbox == {}
 
 
+async def test_the_claims_answer_does_not_take_back_a_result_sent_after_the_claim() -> None:
+    """#4779: core answers the reconnect's claim before it reads the result sent just after it, so the
+    answer still says `owned`. Taken as ours again, the job was listed running in every heartbeat after."""
+    gate, redial = Gate(), asyncio.Event()
+    first = FakeSocket([assign("j1")])
+    second = FakeSocket([{"type": "job:claim-ack", "owned": ["j1"]}])
+    second.release.set()
+    sockets = [first, second]
+
+    async def connect(_url: str) -> FakeSocket:
+        if len(sockets) == 1:
+            await redial.wait()
+        return sockets.pop(0)
+
+    c = client(first, run_job=gate)
+    c.connect = connect
+    serving = asyncio.create_task(c.serve_forever(max_attempts=2))
+    await asyncio.wait_for(gate.entered.wait(), 5.0)
+    first.release.set()
+    await _until(lambda: c._socket is None)
+    gate.release.set()
+    await _until(lambda: "j1" not in c._running)
+    redial.set()
+    await asyncio.wait_for(serving, 5.0)
+
+    kinds = second.types()
+    assert kinds.index("job:claim") < kinds.index("job:complete"), "the claim goes first, as core reads it"
+    assert c.ownership.running() == frozenset(), "the next heartbeat lists nothing"
+    assert c.ownership.pending_claims() == frozenset(), "and the next claim asks for nothing"
+
+
+async def test_a_report_after_the_jobs_result_is_neither_sent_nor_kept() -> None:
+    """A port's thread can report after the job ended (`progress_sink`): the figure was kept for good."""
+    sock = FakeSocket([assign("j1")])
+    c = client(sock)
+    async with Session(c, sock):
+        await c.drain(timeout_sec=5.0)
+        await c.progress("j1", Stage.ALIGNING, 90)
+    assert "job:progress" not in sock.types()
+    assert c._last_pct == {}
+
+
+class _SendFails(FakeSocket):
+    async def send(self, message: str) -> None:
+        raise ConnectionError("gone")
+
+
+async def test_a_hello_that_cannot_be_sent_redials_rather_than_serving_the_socket() -> None:
+    """Unregistered, nothing core would read follows; the session waited on a socket that said nothing."""
+    sock = _SendFails()
+    c = client(sock)
+    await asyncio.wait_for(c.serve_forever(max_attempts=1), 5.0)
+    assert not sock.drained.is_set(), "the socket was never read"
+
+
 async def test_a_frame_nested_too_deep_to_parse_is_skipped_not_fatal() -> None:
     """json's parser raises RecursionError, not ValueError, past its depth: it ended the session."""
     sock = FakeSocket([assign()])
@@ -1438,6 +1503,7 @@ async def test_keepalive_goes_quiet_past_its_ceiling() -> None:
         pass
 
     async with Session(c, sock):
+        running(c)
         await asyncio.wait_for(
             keepalive(c, "j1", Stage.SEPARATING, every_sec=10.0, ceiling_sec=35.0, sleep=no_sleep), 1.0
         )

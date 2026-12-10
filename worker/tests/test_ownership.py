@@ -18,11 +18,9 @@ from encore_worker.transport.ownership import Ownership, Reason, Standing
 
 
 def strict() -> Ownership:
-    """A ledger with the PULL half enabled — i.e. against a core that answers `job:claim`.
+    """A ledger with the PULL half enabled — i.e. against a core that answers `job:claim`, as core does.
 
-    Explicit because the default is now False: today's core implements neither claim frame, and requiring a
-    confirmation it can never send would refuse every publish. Tests of the strong guarantee must opt in, so
-    that what they prove is unambiguous.
+    The default too, but named, so a test of the strong guarantee says what it proves.
     """
     return Ownership(require_confirmation=True)
 
