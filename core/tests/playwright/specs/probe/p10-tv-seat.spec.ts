@@ -296,6 +296,10 @@ test('the TV goes away with a copy open and no other connect: the copy is promot
 		);
 		for (let i = 0; i < 60 && lastNow(mayaWs.room) !== 'e-p'; i++) await sleep(250);
 		expect(lastNow(mayaWs.room), 'the song never reached the stage').toBe('e-p');
+		// Paused for the wait: these TVs never report, so a playing 8 s song would end on the room's own clock
+		// (#4597) long before the copy's report below, and there would be no `now` for it to move.
+		mayaWs.ws.send(JSON.stringify({ t: 'cmd', opId: 'op-e-p-pause', op: { op: 'play.pause' } }));
+		await sleep(500);
 		mayaWs.ws.close();
 		await sleep(Math.max(0, 61_000 - (Date.now() - t0)));
 		tv.ws.close();
