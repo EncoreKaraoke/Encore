@@ -657,7 +657,8 @@ Everything is ready), Hidden on phones shows only when something is hidden (R5-9
 Running chip, as the section title already says so (R5-98). The making row's art takes `JobBrief.signColour`, the
 song's own colour (#3964). First run shows until two steps are done and no song has been made (`showsFirstRun`, the
 snapshot's `box.songsMade`); step 1's command goes once a worker is connected, step 3 is To do with a link to that
-worker's Test this worker, and step 4 names the join address or says there is none yet (#5196). First run ends on its note, "TV, sound and a test song: Room settings › Ready for tonight,
+worker's Test this worker, and step 4 names the join address or says there is none yet (#5196). Step 4 stays To do:
+the snapshot carries no join check until D-45 (#5287). First run ends on its note, "TV, sound and a test song: Room settings › Ready for tonight,
 on any phone." The sub waits for the store (the server seed, see Admin store), so it never reads "0 workers" (#4893); the seed comes on a client navigation too, so signing in lands on a ready
 home. The box's Room for songs is the snapshot's `freeGb`, "–" until the space check is read (#4991). The times
 in Needs you tick every 60 s, and a hide from an admin with no phone names the box's admin (#4992).
@@ -979,7 +980,7 @@ hairline between rows. An offline row is dimmed.
 - **The sub, the meter and the low banner:** they read the snapshot's `storage`, the same numbers the phones' "Room for
   new songs" check uses (`subText`, `meterPct`, `src/lib/admin/storage.ts`). With no cap the sub drops the cap and
   there's no meter; a disk that fills before the cap says so. The snapshot's free space is the space check's, and
-  the list's `GET` fills in the rest; the low banner follows the live snapshot (#4991). The low banner names who hid it from the phones.
+  the list's `GET` fills in the rest; the low banner follows the live snapshot (#4991), so it shows when that `GET` fails too (#5283). The low banner names who hid it from the phones.
 - **What's using space:** `GET /api/admin/storage`'s parts, with four skeleton rows until it answers. A part to keep
   carries the Back up tag (data loss); the others have no tag, and Lyrics and song facts no helper (R5-110, one
   helper per row).

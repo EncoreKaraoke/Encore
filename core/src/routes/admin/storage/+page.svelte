@@ -38,7 +38,10 @@
 	let failed = $state(false);
 	// The figures are this page's own read (#4991: the snapshot's are placeholders); the low flag follows the live space check.
 	const live = $derived(s.storage);
-	const box = $derived(info ? { ...info, low: live?.low ?? info.low } : null);
+	const low = $derived(live?.low ?? info?.low ?? false);
+	// The warning stands on the live check alone, so a failed read doesn't hide it (#5283).
+	const stopGb = $derived(info?.stopGb ?? live?.stopGb ?? 0);
+	const box = $derived(info ? { ...info, low } : null);
 	const pct = $derived(box ? meterPct(box) : null);
 	const hidden = $derived(s.hidden.find((h) => h.checkId === 'space'));
 	const preview = $derived(info?.clearPreview ?? null);
@@ -89,11 +92,11 @@
 	sub={box ? subText(box) : undefined}
 	back={{ href: resolve('/admin/more'), label: t.admin.more.title }}
 >
-	{#if box?.low}
+	{#if low}
 		<div class="banner" role="status">
 			<AlertIcon aria-hidden="true" />
 			<div>
-				<b>{st.low.title(box.stopGb)}</b>
+				<b>{st.low.title(stopGb)}</b>
 				{#if hidden}<p><Tag variant="info" icon={Info} label={st.hiddenBy(hidden.byName, hidden.role)} /></p>{/if}
 			</div>
 		</div>
@@ -138,7 +141,7 @@
 				label={st.clear.row(preview ? preview.gb.toFixed(1) : '0.0')}
 				helper={st.clear.help}
 				icon={Disk}
-				disabledReason={s.offReason ?? (info && nothing ? st.nothing : undefined)}
+				disabledReason={s.offReason ?? (failed ? st.loadFailed : info && nothing ? st.nothing : undefined)}
 				disabled={!info}
 				control={{
 					kind: 'destructive',

@@ -173,11 +173,14 @@
 	// Merge: `?merge` is the picker over this page (AR-32), so Back closes it; then the confirm.
 	const picking = $derived(page.url.searchParams.has('merge') && acc !== null);
 	let others = $state<AccountRow[] | null>(null);
+	// A failed read says so, and Try again clears it to read again (#5286).
+	let othersFailed = $state(false);
 	let into = $state<AccountRow | null>(null);
 	$effect(() => {
-		if (!picking || others) return;
+		if (!picking || others || othersFailed) return;
 		void call<{ items: AccountRow[] }>('/api/admin/accounts').then((res) => {
-			others = res.ok ? res.data.items.filter((r) => r.personId !== id) : [];
+			if (res.ok) others = res.data.items.filter((r) => r.personId !== id);
+			else othersFailed = true;
 		});
 	});
 	const closePicker = () => goto(self, { replaceState: true, noScroll: true, keepFocus: true });
@@ -350,6 +353,11 @@
 					/>
 				{/each}
 			</SettingsGroup>
+		{:else if othersFailed}
+			<p role="alert">
+				{t.admin.accounts.loadError}
+				<Button variant="quiet" size="mini" onclick={() => (othersFailed = false)}>{t.admin.accounts.retry}</Button>
+			</p>
 		{:else}
 			<Skeleton class="sk" />
 		{/if}

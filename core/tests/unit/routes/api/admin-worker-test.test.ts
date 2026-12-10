@@ -246,7 +246,10 @@ test('B8: a second test while one runs is 409 stale; an offline worker 404; no a
 	h.join('w2');
 	const first = await start(event(h.admin, { id: 'w1' }));
 	const { testId } = ((await first.json()) as ApiOk<{ testId: string }>).data;
-	expect((await start(event(h.admin, { id: 'w1' }))).status).toBe(409);
+	const again = await start(event(h.admin, { id: 'w1' }));
+	expect(again.status).toBe(409);
+	// #5284: the running test's id, so a second admin follows it.
+	expect(await again.json()).toMatchObject({ code: 'stale', detail: { testId } });
 	expect((await start(event(h.admin, { id: 'ghost' }))).status).toBe(404);
 	expect((await start(event(jar(), { id: 'w1' }))).status).toBe(401);
 	expect((await read(event(h.admin, { id: 'w2', testId }))).status).toBe(404);

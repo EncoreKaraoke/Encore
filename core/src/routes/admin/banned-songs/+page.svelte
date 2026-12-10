@@ -210,8 +210,11 @@
 						<Switch
 							bind:checked={() => info!.builtinAllowed, (on) => void allowBuiltin(on)}
 							aria-label={b.allowLabel(info.builtin.title)}
+							aria-describedby={off ? 'allow-off' : undefined}
 							disabled={Boolean(off) || builtinBusy}
 						/>
+						<!-- A-26 §5 (#5287): offline, the switch carries the reason, as a Button does; the banner shows it. -->
+						{#if off}<span id="allow-off" hidden>{off}</span>{/if}
 					</label>
 				</li>
 				{#each info.songs as song, i (song.key)}

@@ -206,6 +206,8 @@ test('A-10: a busy worker refuses a second test, and only an admin starts or rea
 		await openTest(page, 'a10-a');
 		await sheet(page, 'a10-a').getByRole('button', { name: x.start }).click();
 		await expect(sheet(page, 'a10-a').getByText(x.cantStart.busy('a10-a'))).toBeVisible();
+		// #5284: the sheet follows the running one to its result (A-10 §11).
+		await expect(sheet(page, 'a10-a').getByText(x.passed)).toBeVisible({ timeout: 15_000 });
 		// A test id reads only through the worker it ran on.
 		expect((await page.request.get(`/api/admin/workers/a10-a/test/${testId}`)).status()).toBe(200);
 		expect((await page.request.get(`/api/admin/workers/a10-b/test/${testId}`)).status()).toBe(404);

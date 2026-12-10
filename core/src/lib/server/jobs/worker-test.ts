@@ -129,10 +129,11 @@ export class WorkerTests {
 
 	/** Starts a test, or says why not: the worker is not connected, a test is already running on it, or it is
 	 *  making a song for the room. */
-	start(workerId: string): { testId: string } | 'offline' | 'running' | 'busy' {
+	start(workerId: string): { testId: string } | 'offline' | { running: string } | 'busy' {
 		const jobs = this.jobsFor(workerId);
 		if (!jobs) return 'offline';
-		if (this.#byWorker.has(workerId)) return 'running';
+		const live = this.#byWorker.get(workerId);
+		if (live) return { running: live.testId };
 		if (this.#d.busy(workerId)) return 'busy';
 		const testId = randomUUID();
 		const mediaId = `${PREFIX}${testId}`;
