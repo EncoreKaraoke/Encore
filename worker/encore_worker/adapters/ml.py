@@ -1121,13 +1121,17 @@ class PyannoteDiarizer:
     def _preloaded(audio_path: str) -> dict[str, Any]:
         """The file as pyannote's in-memory input: a `(channel, time)` float32 tensor plus its rate.
 
-        MONO, and not a loss: pyannote downmixes internally anyway.
+        MONO, and not a loss: pyannote downmixes internally anyway. A song with no vocals stem is diarized on
+        the raw download, an m4a or webm the WAV reader can't open, so that goes through ffmpeg (#4618).
         """
         import torch  # noqa: PLC0415 - lazy by design; see the module docstring
 
         from encore_worker.domain.audio.wav import read_wav_mono  # noqa: PLC0415
 
-        signal, rate = read_wav_mono(audio_path)
+        try:
+            signal, rate = read_wav_mono(audio_path)
+        except Exception:  # noqa: BLE001 - soundfile's refusals have no common type; ffmpeg reads the rest
+            signal, rate = load_audio_mono_16k(audio_path), 16000
         # float32 because pyannote's models are, and `[None, :]` for the shape its loader asserts on.
         waveform = torch.from_numpy(signal.astype("float32", copy=False))[None, :]
         return {"waveform": waveform, "sample_rate": int(rate)}
@@ -1141,7 +1145,14 @@ class PyannoteDiarizer:
                     from pyannote.audio import Pipeline  # noqa: PLC0415
                 except ImportError as missing:
                     raise ModelUnavailable("pyannote.audio is not installed") from missing
-                return Pipeline.from_pretrained(self._checkpoint)
+                import torch  # noqa: PLC0415 - lazy by design; see the module docstring
+
+                # Loaded on CPU: pyannote moves a pipeline only when its config names a device, and the
+                # published ones don't (#4616).
+                loaded = Pipeline.from_pretrained(self._checkpoint)
+                if loaded is None:  # typed Optional; 4.0 raises for a gated checkpoint instead
+                    raise ModelUnavailable(f"pyannote could not load {self._checkpoint}")
+                return loaded.to(torch.device(self._device))
 
             pipeline = _cached(self._device, f"diarize:{self._checkpoint}", build)
             annotation = pipeline(self._preloaded(audio_path))

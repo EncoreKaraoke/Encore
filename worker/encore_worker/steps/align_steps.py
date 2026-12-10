@@ -2369,7 +2369,9 @@ class AlignStepsImpl:
         target = audio.vocals_path or audio.path
         try:
             turns = await asyncio.to_thread(cli.in_job, self._a.diarizer.diarize, target)
-        except Exception:  # noqa: BLE001 - a diarizer that cannot answer must not fail a job
+        except Exception as failed:  # noqa: BLE001 - a diarizer that cannot answer must not fail a job
+            # Said, so "no duet parts" is never mistaken for "one voice" (#4618).
+            print(f"[worker] WARNING: diarization skipped for {job.job_id}: {failed!r}", flush=True)
             return doc
         heard = replace(doc, voices=attribute.speaker_count(turns), parts=0)
         if not turns:
