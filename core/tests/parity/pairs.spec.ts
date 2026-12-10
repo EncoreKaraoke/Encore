@@ -512,6 +512,14 @@ const H08_TOAST =
 	"the prompt reads as one line; the prototype's toast sets its bold lead and the rest as two columns, a line taller";
 // At a phone, the prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
 const C10_ONLY = 'EncoreUI-Assets#25';
+// From 768 the quiet button's edge and fill differ too, which with the bar takes the pair past its tolerance.
+const C10_QUIET = `${C10_ONLY}; #5127 ruling (#5164): Show the join code is the spec's quiet button, the prototype's filled`;
+const C12_QUIET = "#5127 ruling (#5164): New crate is the spec's quiet button; the prototype's is filled";
+const C07_LAST_CALL = "DL-BLD-104 (#5168): Times starts with the Last call switch, which the prototype doesn't have";
+const C01_SPLIT = `${SPLIT_MOMENTS}; #5091 (#5128): with the heading hidden, the checks' (i) lines up with the column`;
+const NOWCARD_130 =
+	"#5063 (#5073): at 130 % the compact now card's byline wraps whole onto a second line, where the prototype's cuts it";
+const SHEET_HEAD_130 = "#5063 (#5073): at 130 % the sheet head's subtitle runs under the title and the ×, a line lower";
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
 const C10_PACKED =
 	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
@@ -703,6 +711,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			{
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
 				...splitKnown(SPLIT_MOMENTS, at && [...at]),
+				// At 1280 the (i)'s move (#5128) takes these three past their tolerance too.
+				...(/^C-01 (Party on|Alex locked|You're the host)/.test(k) ? { w1280: C01_SPLIT } : {}),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
 				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {})
 			}
@@ -765,7 +775,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'S-07 Already kept (See your night is the button)': { p320: S07_DOTS },
 	"S-07 Party's over, you sang": { p320: S07_DOTS },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
-	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY },
+	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY, t768: C10_QUIET, w1024: C10_QUIET, w1280: C10_QUIET },
+	'C-12 Default: Belters, Duets, Warm-up, Last call': {
+		p390: C12_QUIET,
+		t768: C12_QUIET,
+		w1024: C12_QUIET,
+		w1280: C12_QUIET
+	},
 	'C-03 Sound works (default)': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
 	'C-03 Split': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
 	'C-05 Default (Song colours)': { p320: C05_TILES },
@@ -773,8 +789,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-06 Default': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
 	'C-06 Late phase': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
 	// At 320 the bar covers Late night's card at late; peak's rows now clear it and pass.
-	'C-07 Auto, peak': { p390: C07_TIMES },
-	'C-07 Auto, late': { p390: C07_TIMES, p320: NOWBAR_ROW },
+	'C-07 Auto, peak': { p390: C07_TIMES, t768: C07_LAST_CALL, w1024: C07_LAST_CALL, w1280: C07_LAST_CALL },
+	'C-07 Auto, late': {
+		p390: C07_TIMES,
+		p320: NOWBAR_ROW,
+		t768: C07_LAST_CALL,
+		w1024: C07_LAST_CALL,
+		w1280: C07_LAST_CALL
+	},
 	"G-06 Can't make tonight group": {
 		p390: G06_MAKING,
 		p320: G06_MAKING,
@@ -1309,6 +1331,15 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	'C-01 Offline t130 @p320': { why: C01_WRAP },
+	// At 130 % the (i)'s move (#5128) takes Offline past its tolerance at 1440 too.
+	'C-01 Offline t130 @w1440': { why: C01_SPLIT },
+	// The line's page with the panel open: its now card at 130 % (#5063), the same for H-06 and H-07's row menu.
+	...Object.fromEntries(
+		['H-06 Alex host, line open (only Skip locked)', 'H-07 Menu, own row, line locked'].flatMap((n) =>
+			(['t768', 'w1024', 'w1280'] as const).map((vp) => [`${n} t130 @${vp}`, { why: NOWCARD_130 }])
+		)
+	),
+	'H-07 Deep-link sheet t130 @t768': { why: SHEET_HEAD_130 },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
