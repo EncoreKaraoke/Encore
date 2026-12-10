@@ -110,6 +110,7 @@ const everyRoute = async (values: Record<string, string>) => [
 	await rules.PUT(event('/api/admin/rules', values, 'PUT', { perSinger: 2 })),
 	await network.GET(event('/api/admin/network', values)),
 	await network.PUT(event('/api/admin/network', values, 'PUT', { joinOrigin: ORIGIN })),
+	await network.DELETE(event('/api/admin/network', values, 'DELETE')),
 	await checkRoute(event('/api/admin/network/check', values, 'POST')),
 	await sourcesRoute(event('/api/admin/sources', values)),
 	await storageRoute(event('/api/admin/storage', values)),
@@ -126,10 +127,13 @@ test('every box route is the admin’s only: 401 not_joined without a session, a
 
 test('#2575: a joined guest gets 403 admin_only on every box route, and nothing is written', async () => {
 	const { app } = install();
+	// `getGlobal()` doesn't carry the kept proxy, so DELETE's write is checked on its own.
+	app.settings.setProxyOrigin('https://karaoke.example');
 	const before = { global: app.settings.getGlobal(), profile: app.settings.getProfile() };
 	for (const r of await everyRoute({ encore_singer: GUEST_TOKEN }))
 		expect(await answer(r)).toEqual([403, 'admin_only']);
 	expect({ global: app.settings.getGlobal(), profile: app.settings.getProfile() }).toEqual(before);
+	expect(app.settings.getProxyOrigin()).toBe('https://karaoke.example');
 });
 
 test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved through the profile', async () => {
@@ -193,6 +197,13 @@ test('network: the saved address is offered as the proxy one; PUT answers Networ
 		await network.GET(event('/api/admin/network', admin))
 	);
 	expect(after.options[0]).toEqual({ origin: 'https://karaoke.example', kind: 'proxy' });
+	// DELETE forgets it, but not while it is the join address.
+	const gone = await data<{ options: { kind: string }[] }>(
+		await network.DELETE(event('/api/admin/network', admin, 'DELETE'))
+	);
+	expect(gone.options.some((o) => o.kind === 'proxy')).toBe(false);
+	await network.PUT(event('/api/admin/network', admin, 'PUT', { joinOrigin: 'https://karaoke.example' }));
+	expect((await network.DELETE(event('/api/admin/network', admin, 'DELETE'))).status).toBe(409);
 
 	app.settings.setGlobal({ joinOrigin: 'https://karaoke.example' });
 	const seen: string[] = [];

@@ -46,13 +46,16 @@ export function hostCardOf(
 	const c = t.room.hostCard;
 	if (host.by.singerId === meId) return { kind: 'me', line: locks.length ? c.meLocked(locks.length) : c.meNone };
 	const name = nameOf(host.by.singerId);
-	const away = opensInMin(host.away, nowMs);
+	// Past `opensAt` the quiet host's locks have lifted (D-02, server's `hostLocksOpen`): they keep host, and nothing
+	// is locked until their phone is back (#4935).
+	const lifted = !!host.away && nowMs >= Date.parse(host.away.opensAt);
+	const away = lifted ? null : opensInMin(host.away, nowMs);
 	return {
 		kind: 'other',
 		title: c.otherTitle(name),
 		name,
 		quiet: away === null ? '' : c.quiet(away),
-		line: host.all ? t.host.locked.allPlate : locks.length ? c.lockedSome(locks) : c.nothing,
+		line: lifted ? c.nothing : host.all ? t.host.locked.allPlate : locks.length ? c.lockedSome(locks) : c.nothing,
 		// "Ask Alex" asks about the first lock, else about being the host (D-40 `control`).
 		ask: locks[0] ?? 'host'
 	};

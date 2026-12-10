@@ -69,6 +69,15 @@ describe('hostCardOf', () => {
 		});
 	});
 
+	test('a quiet host past opensAt: no countdown, nothing locked (#4935)', () => {
+		const away = { since: '2026-12-04T21:30:00Z', opensAt: new Date(NOW).toISOString() };
+		expect(hostCardOf(host({ away, all: true }), 'me', nameOf, NOW)).toMatchObject({
+			kind: 'other',
+			quiet: '',
+			line: 'Nothing locked'
+		});
+	});
+
 	test('locksOf: all nine under Lock everything', () => {
 		expect(locksOf(host({ all: true }))).toHaveLength(9);
 		expect(locksOf(null)).toEqual([]);

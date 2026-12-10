@@ -32,7 +32,7 @@
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues } from './hub';
-	import { crateCount, loadCrateCount } from './crate-count';
+	import { crateCount, crateName, loadCrateCount } from './crate-count';
 	import { endNight, lastSong, showNight } from './end-night';
 
 	const a = t.room.areas;
@@ -50,6 +50,8 @@
 				)
 			: {}
 	);
+	// The featured crate's name (C-01 §4, #4935), from the same crates read as the count.
+	const featuredName = $derived($crateName(party.room?.featuredCrateId));
 	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
 	$effect(() => {
 		if (party.room) void loadCrateCount(party.room.cratesRev);
@@ -134,7 +136,11 @@
 		<SettingsGroup title={a.group.moments}>
 			<SettingsRow
 				label={a.featureCrate}
-				helper={party.room?.featuredCrateId ? t.crate.feature.onEveryPhone : t.crate.feature.none}
+				helper={featuredName
+					? t.crate.feature.now(featuredName)
+					: party.room?.featuredCrateId
+						? t.crate.feature.onEveryPhone
+						: t.crate.feature.none}
 				icon={Star}
 				control={{
 					kind: 'navigate',

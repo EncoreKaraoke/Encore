@@ -2,7 +2,7 @@
 // `cratesRev` so the hub and the split view share one read, and C-12's own list feeds it.
 import { afterEach, expect, test } from 'bun:test';
 import { get } from 'svelte/store';
-import { crateCount, crateCountSeen, forgetCrateCount, loadCrateCount } from '$lib/client/room/crate-count';
+import { crateCount, crateCountSeen, crateName, forgetCrateCount, loadCrateCount } from '$lib/client/room/crate-count';
 
 afterEach(() => forgetCrateCount());
 
@@ -13,7 +13,11 @@ function server(answers: unknown[], seen: string[] = []): typeof fetch {
 	}) as unknown as typeof fetch;
 }
 
-const crates = (n: number) => ({ ok: true, data: Array.from({ length: n }, (_, i) => ({ id: `c${i}` })) });
+const c = (id: string) => ({ id, name: id });
+const crates = (n: number) => ({
+	ok: true,
+	data: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, name: `Crate ${i}` }))
+});
 
 test('reads every crate once per revision, and again when the revision moves', async () => {
 	const seen: string[] = [];
@@ -48,17 +52,24 @@ test('a failed read keeps the last count, and the next ask tries again', async (
 
 test("C-12's own list is the count for its revision: no second read", async () => {
 	const seen: string[] = [];
-	crateCountSeen(7, [{}, {}]);
+	crateCountSeen(7, [c('a'), c('b')]);
 	await loadCrateCount(7, server([], seen));
 	expect(get(crateCount)).toBe(2);
 	expect(seen).toEqual([]);
+});
+
+test('the same read names the featured crate (#4935)', async () => {
+	await loadCrateCount(1, server([crates(2)]));
+	expect(get(crateName)('c1')).toBe('Crate 1');
+	expect(get(crateName)(null)).toBeUndefined();
+	expect(get(crateName)('gone')).toBeUndefined();
 });
 
 test('an answer for an older revision does not replace a newer count', async () => {
 	let answer: (r: Response) => void = () => {};
 	const slow = (() => new Promise<Response>((r) => (answer = r))) as unknown as typeof fetch;
 	const old = loadCrateCount(1, slow);
-	crateCountSeen(2, [{}]);
+	crateCountSeen(2, [c('a')]);
 	answer(new Response(JSON.stringify(crates(6))));
 	await old;
 	expect(get(crateCount)).toBe(1);

@@ -30,6 +30,17 @@ export function testBlock(
 	return 'unchecked';
 }
 
+/** Is this page's last answer spent (#4936)? The check went Ready, the room picked another output (D-43: it tests
+ *  again), or another phone played a test (Not ready → Needs you). The server's not-heard and untested read alike,
+ *  so the answer can't be told from the state alone. */
+export function answerSpent(
+	prev: Check['state'] | undefined,
+	next: Check['state'] | undefined,
+	sameOutput: boolean
+): boolean {
+	return next === 'ready' || !sameOutput || (prev === 'not-ready' && next === 'needs-you');
+}
+
 /** Why Play a test sound waits, first reason wins (C-03 §5, §11); `undefined` when it can play. */
 export function playBlocked(x: {
 	offline: boolean;

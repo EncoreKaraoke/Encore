@@ -77,6 +77,13 @@ export function setJoinOrigin(app: EncoreApp, joinOrigin: string): void {
 	if (isProxy(joinOrigin)) app.settings.setProxyOrigin(joinOrigin);
 }
 
+/** Forgets the kept proxy address; false while it is the join address, which a pick of another has to change first. */
+export function forgetProxyOrigin(app: EncoreApp): boolean {
+	if (isProxy(app.settings.getGlobal().joinOrigin)) return false;
+	app.settings.setProxyOrigin('');
+	return true;
+}
+
 export function networkOf(app: EncoreApp): NetworkInfo {
 	const env = configuredOrigin();
 	const stored = app.settings.getGlobal().joinOrigin;
