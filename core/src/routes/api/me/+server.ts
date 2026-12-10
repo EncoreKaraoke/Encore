@@ -12,12 +12,12 @@ import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { assertNameFree, isSlot, NameTakenError } from '$lib/server/singers/join';
 import { meFor } from '$lib/server/singers/me';
-import { publicSinger, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { publicSinger } from '$lib/server/singers/repository';
 import { joinedSinger } from '$lib/server/host-gate';
 
 export const GET: RequestHandler = async ({ cookies }) => {
-	const token = cookies.get(SESSION_COOKIE);
-	const singer = getApp().singers.bySessionToken(token);
+	// Joined in this room, as PATCH reads it: another room's session, or a seat from before End the night, is no one (#5033).
+	const singer = joinedSinger(cookies);
 	if (!singer) return json({ singer: null }, { status: 401 });
 	return json({ singer: publicSinger(singer) });
 };

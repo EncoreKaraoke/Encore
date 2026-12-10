@@ -238,6 +238,10 @@ test('the sound check: test plays the chime and asks, heard answers; no TV is st
 		state: 'not-ready',
 		fix: { label: 'Play it again', action: 'sound.test' }
 	});
+	// #5034: no chime has played, so there is nothing to answer, and the check stays as it was.
+	const early = await soundHeard(ev(ana.cookies, 'POST', {}, { heard: true }));
+	expect([early.status, (await body(early)).code]).toEqual([409, 'stale']);
+	expect(byId(await checksOf(ana.cookies)).get('sound')?.state).toBe('not-ready');
 	expect((await soundTest(ev(ana.cookies, 'POST'))).status).toBe(200);
 	expect(chimes).toEqual(['ok']);
 	expect(byId(await checksOf(ana.cookies)).get('sound')).toMatchObject({

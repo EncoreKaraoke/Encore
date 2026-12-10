@@ -22,9 +22,7 @@ export const GET: RequestHandler = async ({ cookies, params, url }) => {
 	if (!app.savedWorkers.get(id) && !app.workers.get(id)) return apiFail(404, 'not_found');
 	const ctx = metricsContext(app);
 	const items = app.attempts
-		.finishedIn({ fromMs: 0, toMs: Number.MAX_SAFE_INTEGER, workerId: id }, limit + ctx.hidden.size)
-		.filter((a) => !ctx.hidden.has(a.mediaId))
-		.slice(0, limit)
+		.finishedIn({ fromMs: 0, toMs: Number.MAX_SAFE_INTEGER, workerId: id, notMedia: ctx.hidden }, limit)
 		.map((a) => attemptRow(a, ctx));
 	return apiOk({ items });
 };
