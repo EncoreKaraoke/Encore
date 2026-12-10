@@ -94,6 +94,57 @@ async def test_a_failed_prefetch_costs_nothing_align_looks_it_up_itself(tmp_path
     assert ("texts", "prefetch-failed", None) in reporter.states, "the prefetch's failure is on the trail"
 
 
+async def test_a_thread_that_wont_start_fails_its_lookup_and_align_looks_it_up_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_thread(self: threading.Thread) -> None:
+        raise RuntimeError("can't start new thread")
+
+    provider = FakeProvider(SHEET)
+    reporter = Reporter()
+    impl = steps(tmp_path, reporter=reporter, providers=(provider,))
+    song = job(tmp_path, artist="a-ha", track="Take On Me")
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", no_thread)
+        impl.prefetch_provider_lyrics(song, audio(tmp_path))  # does not raise
+    got = await impl.fetch_provider_lyrics(song, audio(tmp_path))
+    assert provider.calls == [("a-ha", "Take On Me")], "align's own lookup, the only one"
+    assert len(got) == 1
+    assert ("texts", "prefetch-failed", None) in reporter.states
+
+
+async def test_align_stops_waiting_on_a_stuck_lookup_and_asks_the_provider_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class StuckOnceProvider(FakeProvider):
+        """The prefetch's lookup hangs until released; align's own answers at once."""
+
+        def __init__(self, cues: Sequence[Segment] | None = None) -> None:
+            super().__init__(cues)
+            self.release = threading.Event()
+
+        def fetch(self, *, artist: str, track: str, duration_sec: float | None) -> Sequence[Segment]:
+            if not self.calls:
+                self.calls.append((artist, track))
+                self.release.wait(5.0)
+                return []
+            return super().fetch(artist=artist, track=track, duration_sec=duration_sec)
+
+    monkeypatch.setattr(lyrics_prefetch, "WAIT_SEC", 0.05)
+    provider = StuckOnceProvider(SHEET)
+    reporter = Reporter()
+    impl = steps(tmp_path, reporter=reporter, providers=(provider,))
+    song = job(tmp_path, artist="a-ha", track="Take On Me")
+    impl.prefetch_provider_lyrics(song, audio(tmp_path))
+    try:
+        got = await impl.fetch_provider_lyrics(song, audio(tmp_path))
+    finally:
+        provider.release.set()
+    assert len(provider.calls) == 2, "the stuck prefetch, then align's own lookup"
+    assert len(got) == 1
+    assert ("texts", "prefetch-failed", None) in reporter.states, "the wait that ran out is on the trail"
+
+
 async def test_no_lookup_starts_without_both_keys(tmp_path: Path) -> None:
     provider = FakeProvider(SHEET)
     steps(tmp_path, providers=(provider,)).prefetch_provider_lyrics(
