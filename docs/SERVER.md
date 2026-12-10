@@ -230,8 +230,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **`turn.you-up` (D-37).** When a turn's intro begins, or else when the TV confirms its start (`startedId`), the room
   channel adds `turn.you-up` to the frame of every phone of that turn's singer and of its joined partner (`partnerId`),
   once per turn on stage; never the TV. A phone of either that says `hello` or `resync` while that turn waits in its
-  intro gets it as a `turn.you-up` event after the answer, once per socket (`youUpFor`), since the delta went to the
-  socket it had then (#4628). The ring logs neither.
+  intro, or while it plays or is paused (`startedId` is the song on stage, #5347), gets it as a `turn.you-up` event
+  after the answer, once per socket (`youUpFor`), since the delta went to the socket it had then (#4628). The ring
+  logs neither.
 - **The intro and Start (D-37, `player.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
   does the new TV, which shows the intro (T-03). A song whose singer or joined partner holds such a phone, in a room
   with such a TV, waits, paused at 0, in its intro (`playback.introUntil`,
