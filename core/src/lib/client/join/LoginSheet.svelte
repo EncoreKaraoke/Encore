@@ -78,7 +78,16 @@
 			resetting ? '/api/account/reset' : '/api/account/login',
 			resetting ? { username: name.trim(), code: code.trim(), password } : { username: name.trim(), password }
 		);
-		if (res.ok) return onin(res.data?.person?.name ?? name.trim());
+		// Busy until the join that follows has answered; then free again, so a sheet reopened after a refused join (a
+		// 429, a full room) can send and close (#4956 review).
+		if (res.ok) {
+			try {
+				await onin(res.data?.person?.name ?? name.trim());
+			} finally {
+				busy = false;
+			}
+			return;
+		}
 		const outcome = loginOutcome(res, resetting);
 		busy = false;
 		plate = outcome === 'in' ? null : outcome;

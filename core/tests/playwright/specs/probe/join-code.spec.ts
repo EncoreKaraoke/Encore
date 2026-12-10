@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { SEL } from '../../world/selectors';
 
 const FIND = 'Find the party';
 const form = (page: Page) => page.locator('[data-region="code-form"]');
@@ -183,6 +184,43 @@ test.describe('previewed', () => {
 			await page.waitForTimeout(500);
 			await page.screenshot({ path: `${shots}/g04-tapped-390.png` });
 		}
+		await page.context().close();
+	});
+
+	test('G-04, #4916: a log in whose join is refused leaves the sheet free; opened again, × closes it', async ({
+		world,
+		browser
+	}) => {
+		// A kept guest with a login, on their own phone.
+		const theo = await world.openPhone('Theo');
+		expect((await theo.request.post('/api/me/keep')).ok()).toBe(true);
+		const username = `theo_${Math.random().toString(36).slice(2, 8)}`;
+		const password = 'moon river 77';
+		expect((await theo.request.put('/api/me/password', { data: { username, password } })).ok()).toBe(true);
+
+		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		await page.setViewportSize({ width: 390, height: 844 });
+		// Every returning join from this phone answers "not joined": the first opens G-04 (G-01 §6), and the one its log in
+		// starts opens it again at once, the same sheet.
+		await page.route('**/api/join', (r) =>
+			r.request().method() === 'POST'
+				? r.fulfill({ status: 401, json: { ok: false, code: 'not_joined', retryable: false } })
+				: r.fallback()
+		);
+		await page.goto(`/join/${encodeURIComponent(world.code)}`);
+		await page.locator(SEL.nameInput).fill('Theo');
+		await page.getByRole('button', { name: en.join.name.clashMe }).click();
+		const l = en.join.login;
+		const sheet = page.getByRole('dialog', { name: l.title });
+		await sheet.getByLabel(l.name).fill(username);
+		await sheet.getByLabel(l.password, { exact: true }).fill(password);
+		const logged = page.waitForResponse((r) => r.url().endsWith('/api/account/login'));
+		await sheet.getByRole('button', { name: l.cta }).click();
+		expect((await logged).status()).toBe(200);
+		// Open again, and no longer "Logging in…".
+		await expect(sheet.getByRole('button', { name: l.cta })).toBeEnabled();
+		await sheet.getByRole('button', { name: en.state.close }).click();
+		await expect(sheet).toHaveCount(0);
 		await page.context().close();
 	});
 });
