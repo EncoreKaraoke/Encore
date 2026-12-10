@@ -23,9 +23,11 @@ domain/      pure functions: audio analysis, lyrics logic
 artifacts/   store keys and the local filesystem store
 ```
 
-Two rules a guard test enforces (`tests/test_layers.py`): **`domain/` is pure** — no torch, scipy, numba
-or adapter imports, and numpy only under `domain/audio/` — and **`steps/` depends on `adapters/ports.py`
-and never on a concrete adapter**. A step that imported a workflow would invert the dependency direction;
+A guard test (`tests/test_layers.py`) enforces which layer may import which (`ALLOWED`): **`domain/` is
+pure** — no adapter imports and nothing in `BANNED_IN_DOMAIN` (torch, dbos, asyncio, whisperx and the
+like); numpy is allowed, in `domain/lyrics/` as well as `domain/audio/`. `steps/` takes its ports as
+arguments but may import concrete adapters (`separate_steps`, `completion` and `align_steps` do); what it
+may not import is a workflow. A step that imported a workflow would invert the dependency direction;
 the layer test caught exactly that, which is why `domain/identity.py` is in `domain/` rather than beside
 the fetch flow.
 
@@ -43,7 +45,7 @@ records; bytes stay on disk.
 `steps/align_steps.py` reached **3 696 lines**, the longest module in the repo. Splitting it was an API
 break, because ~14 module-level privates were imported BY NAME from 4 test modules and 6 bench scripts, so it
 was split as a **pure move** with those imports re-pointed: `align_steps.py` keeps `Adapters`,
-`Reporter`, `AlignStepsImpl` and `now_ms` (**2 530** lines, the engines and the repair ladder still inside
+`Reporter`, `AlignStepsImpl` and `now_ms` (**2 434** lines, the engines and the repair ladder still inside
 `_time_text_global`), and the module-level helpers went to six siblings by what they are —
 
 | module | what it owns |
@@ -87,7 +89,7 @@ Four things actually vary, and a registry row names each:
 | field | what it answers |
 | ----- | --------------- |
 | architecture | what network (`mdx`, `vr`, `demucs`, `mdxc`, `melband`) |
-| runtime | what executes it (`torch`, `onnx`, `mlx`) — and in which process |
+| runtime | what executes it (`torch`, `mlx`, `subprocess`) — and in which process |
 | weights | where the bytes live (a package's own zoo, an HF repo, a URL) |
 | stems | which output is which — **measured, never inferred** |
 
@@ -116,10 +118,12 @@ long-input cost but a different measurement — per-call overhead dominates it (
 `tfr-flyaway`"). The one clip figure that survived re-measurement is the Metal one, whose per-call overhead is
 small enough that a 7 s clip and a 194 s song give the same rate.
 
-**A process boundary is a dependency fact, not a style choice, and it is a cost.** `audio-separator`'s torch
-floor is above this worker's pin, so it gets its own environment and is shelled out to — but an extra venv, a
+**A process boundary is a dependency fact, not a style choice, and it is a cost.** An extra venv, a
 serialisation boundary and a capability probe that must run an interpreter rather than ask an import all have
-to be paid, so in-process is preferred and this is reached for only where a version bound genuinely forbids it.
+to be paid, so in-process is preferred and a separate venv is reached for only where a version bound genuinely
+forbids it. `audio-separator` is not that case: it is pinned to 0.45.0 in this worker's own environment (the
+`audiosep` extra) so it fits the torch pin, and runs as a child of this worker's Python only so a stop can
+kill it (#3919, §9.1).
 The MLX runtime is the case where in-process was **earned**: on whisperx 3.8.6 it was impossible (that release
 requires `huggingface-hub<1.0.0` while `mlx-audio` requires `>=1.0`, so the two were unsatisfiable and it ran
 in a sidecar virtualenv behind a subprocess), and pinning whisperx 3.8.7rc1 dropped the ceiling and the sidecar
@@ -180,7 +184,7 @@ in §2.2 is one of them, so a declaration is a cross-check and the backing track
 the low-frequency energy); **it refuses rather than guesses** (a model that emits one file, or five, or two the measurement cannot separate, fails the job
 non-retryably with a legible reason — retrying would re-run a multi-minute inference to reach the same
 verdict); and **it heartbeats from a thread**, because the library's separate call is a blocking
-in-process call with no progress callback, and a quiet step of several minutes is exactly what the core's
+call with no progress callback, and a quiet step of several minutes is exactly what the core's
 reaper treats as a dead worker. That ticker is a liveness signal, not a completion estimate, and says so.
 
 **Building the catalogue is off the handshake's critical path.** It is synchronous, CPU- and network-bound,
@@ -343,8 +347,8 @@ minutes", which is the number a singer actually decides on).
 Its pitch tracker lives in that module rather than in a shared one, and is deliberately simple: a per-frame
 normalised autocorrelation with a clarity gate, plus hz→MIDI. The vocals stem is already isolated
 (monophonic-ish) and all that is needed is per-frame pitch to bucket into semitones, not a
-transcription-grade tracker. All three modules are **numpy and stdlib only** — no torch, no soundfile, no
-librosa: the key chromagram is a plain rfft with a log-frequency→pitch-class bin map, and the stem is a plain
+transcription-grade tracker. All three modules are **numpy and stdlib only**, bar loudness's `pyloudnorm` —
+no torch, no soundfile, no librosa: the key chromagram is a plain rfft with a log-frequency→pitch-class bin map, and the stem is a plain
 PCM WAV in scratch at this point, before it is encoded.
 
 These three modules are **ported verbatim** from the worker this replaced — algorithm, constants and
@@ -678,7 +682,8 @@ running a thousand times fast, which looks like a bug in the player.
 default: a miss, our own malformed request (never retried — retrying sends the same malformed request
 twice), and provider trouble (retryable) are three different answers.
 
-**A duration is sent when known and the lookup is retried without it on a miss.** A provider uses the
+**A duration is sent when known; LRCLIB, and only LRCLIB, retries without it on a miss** (`lrclib.fetch`,
+once, on a 404 — the multiplexer does not). A provider uses the
 duration to disambiguate a single edit from an album version, which is exactly the "right song, wrong
 master" case that produces confidently misplaced lyrics. But the duration this worker measures is the
 **upload's**, not the recording's: a music video with an intro, an outro or a spoken skit is minutes
@@ -1088,6 +1093,13 @@ replaced learned it the other way: a rejected engine name failed deep inside a s
 named ffmpeg rather than the setting. Nothing below reads the environment directly, so a test builds a
 config literal instead of mutating process state — which is also why every field has a default.
 
+**The admin page can change a box without a redeploy.** Core sends `worker:config` (`frames.Configure`:
+concurrency, threads, device, aligner, asrModel, each optional), applied all or nothing
+(`client._on_config`), and the worker answers `worker:config-ack`. Concurrency, aligner and ASR model apply
+live. Device and threads only take effect at boot, so they are saved as `ENCORE_DEVICE` / `ENCORE_THREADS` in
+`config-overrides.json` in the worker cache (`host/overrides.py`) and the worker restarts itself; the file is
+read under the real environment, so a variable set by hand still wins.
+
 **What this box can do is probed, not assumed**, and two separate questions live in that module: a
 best-effort **description** for the dashboard (a diagnostic must never fail a handshake, so every field is
 optional and a failed probe omits rather than guesses) and a load-bearing **resolution** of which
@@ -1113,13 +1125,14 @@ last thing that could still be missing. The pattern each one follows, and the fa
 | `stems:melband-mlx` | the `mlx_audio` module | an import rather than a subprocess probe, which only became true with the whisperx 3.8.7rc1 pin: on 3.8.6 the huggingface-hub bound made `mlx-audio` uninstallable alongside whisperx, so this had to run a sidecar interpreter. Gated on the runtime being **installed** and never on the accelerator being Apple Silicon — a Mac without the `mlx` extra cannot run these models, so a hardware-shaped gate would advertise work the box must reject. The platform check is implied, `mlx-audio` only installing on darwin/arm64. Withheld from #3917 until `adapters/melband.py` ran it (#3962) |
 | `stems:audiosep` | the `audio_separator` module | sufficient here in a way it was not for roformer: the zoo's child is this worker's own Python (`python -m encore_worker.adapters.audiosep`, killable since #3919), so an importable module really is the whole requirement, there being no separate binary whose absence could make it unrunnable. Checkpoints download on demand. It was deliberately withheld until the adapter existed, advertising ahead of the implementation being the roformer failure again |
 | the mlx ones, at boot | `hardware.mlx_blocked`: each mlx engine's imports in a **child** interpreter (`mlx.core` and `mlx_audio_io` for the `demucs-mlx` engine behind `stems` when demucs-mlx is installed in the worker's own environment — one from ENCORE_MLX_BIN or PATH runs its own Python and is not probed — and `mlx.core` plus the Mel-Band module the adapter imports for `stems:melband-mlx`) | installed is not runnable: an mlx-audio-io built for another mlx passes every gate above and exits 1 on every job (#3581). Tried once at boot; a failure drops the capability and prints why, and a probe that only times out keeps it and warns. A tool's own "can't start here" output (`proc.BrokenInstall`) is non-retryable, so a box that still meets one fails the job once |
-| `diarize` | the `pyannote.audio` module | **advertised but not routed on**, which is core's behaviour rather than an oversight: `requiredCapability` maps only fetch / stems / stems-upgrade / align and core's source never mentions `diarize`. So it changes no dispatch — it restores what the worker this replaced reported, which is what an operator reads off the dashboard to tell a box that can attribute lines to singers from one that publishes single-colour lyrics. Gated on the module because diarization is an import here, and pyannote is HF-gated and heavy |
+| `diarize` | the `pyannote.audio` module | **advertised but not routed on**, which is core's behaviour rather than an oversight: `requiredCapability` maps only fetch / stems / stems-upgrade / stems-remake / align / align-remake and core's source never mentions `diarize`. So it changes no dispatch — it restores what the worker this replaced reported, which is what an operator reads off the dashboard to tell a box that can attribute lines to singers from one that publishes single-colour lyrics. Gated on the module because diarization is an import here, and pyannote is HF-gated and heavy |
 
 **Backend resolution: an explicit setting always wins**, even when the box cannot honour it, because the
 failure then names the setting — which is what an operator who typed it needs. Auto-selection prefers `mlx` on
 Apple Silicon (Metal, and materially faster there) and otherwise torch, and it carries its own **reason**:
-"auto-selected mlx (Apple Silicon)" and "explicitly configured mlx" behave identically but mean different
-things when a box turns out to be separating on the wrong engine.
+"auto-selected mlx (Apple Silicon, demucs_mlx present)" and "explicitly configured mlx" behave identically but
+mean different things when a box turns out to be separating on the wrong engine. An Apple-Silicon box with no
+demucs-mlx says so: "auto-selected torch (demucs-mlx not found: ...)".
 
 **The ML runtime takes one process-wide lock**, not one per model. The point is not mutual exclusion between
 checkpoints: a box with concurrency above 1 must not load two multi-GB models at once, nor run two inferences
@@ -1389,8 +1402,8 @@ and three legitimate paragraphs, so it was replaced with one number per kind, in
 | 3. own-line `#` comment run | 6 lines | `host/config.py` held 261 lines of `ALIGN_EXPERIMENTS` commentary. `#` continuation was the cheapest way to keep an essay, so it has a bound of its own. |
 | 4. `#:` attribute comment | 3 lines | A calibrated constant carries its value, its unit and a pointer — never its derivation, which is a measurement. |
 | 5. bridged prose BLOCK | 18 lines | Exactly what rules 1 and 3 allow back to back, i.e. the worst legal combination: a BACKSTOP that catches a THIRD paragraph, not a bound anything sits on (the worst block measured 13). |
-| 6. per-module prose/code | 0.55 at >= 100 code lines | The package's worst module is `domain/lyrics/policy.py`. Below 100 lines of code the ratio measures a module's INTERFACE — a Protocol or a table of constants is one line of code per declaration — so rules 1-5 and 7 carry those. |
-| 7. per-layer prose/code | 0.55 | Read over all 11 package directories RECURSIVELY: a top-level-only list left `domain/audio` above the bound and invisible behind `domain/`'s average. The worst layer is `artifacts/`. |
+| 6. per-module prose/code | 0.55 at >= 100 code lines | The package's worst module is `adapters/demucs_pool.py` (`TIGHTEST["ratio"]`). Below 100 lines of code the ratio measures a module's INTERFACE — a Protocol or a table of constants is one line of code per declaration — so rules 1-5 and 7 carry those. |
+| 7. per-layer prose/code | 0.55 | Read over all 10 package directories (`LAYERS`) RECURSIVELY: a top-level-only list left `domain/audio` above the bound and invisible behind `domain/`'s average. The worst layer is `domain/` (`TIGHTEST["layer"]`). |
 | 8. package prose/code | 0.52 | Below the layer bound on purpose: every layer sitting at its own bound would be a different package from this one. 1.21 before the first sweep, **0.82** at the snapshot the per-kind rules were set on, **0.49** after. |
 | 9. root aggregates | tests 0.33, forced-alignment harness 0.28, stem-separation harness 0.30 | Measured on the shipped tree: `worker/tests` **0.27** (0.3114 at the snapshot the rules were set on; later tests moved it to 0.3158, then to 0.2696, inside the 0.33 bound), `docs/benchmarks/forced-alignment/scripts` **0.26**, `docs/benchmarks/stem-separation/scripts` **0.22** (and the package **0.44**, 0.49 before later code moved it). Each quote is held by `test_the_quoted_root_ratios_still_measure_what_they_say`, because the two figures this row first carried (0.3124 and 0.2580) were already stale when they shipped. |
 | 10. consecutive comment overlap | 0.6 Jaccard on content words | `pool_gate.py`'s `ARMS` carried `SOUND_CUES`' `#:` block verbatim: three index claims that were false of its own tuple, and the arms' real semantics deleted. Set in the gap the tree measures — the one real pair **0.889**, the next **0.436** over **773** adjacent disjoint pairs — so a pasted block fails and two comments about related constants do not. |
@@ -1461,10 +1474,11 @@ withdrawn and in the README as a reading at the same time.
 
 **What the layers measured, before and after.** At the directive the orchestration layer `steps/` read **1.80**
 prose lines per line of code and **0.78** after the first sweep; `domain/` and `adapters/` read **1.02** and
-**0.89** before its third task and **0.92** and **0.84** after it. On the shipped tree they read **0.48**, **0.51** and **0.49** (`_layer_ratio`,
-recursive), and the worst layer of all is `artifacts/` at **0.545** — the only one anywhere near rule 7's 0.55,
-which is why `TIGHTEST["layer"]` names it. The first-sweep figures are history, kept labelled: a number quoted
-as today's reading has to be re-measured (0.78 is above the bound a layer at 0.78 would fail).
+**0.89** before its third task and **0.92** and **0.84** after it. On the shipped tree they read **0.42**,
+**0.48** and **0.44** (`_layer_ratio`, recursive), every layer is inside rule 7's 0.55, and the worst is
+`domain/` at **0.48**, with `domain/lyrics` and `domain/audio` just under it, which is why `TIGHTEST["layer"]`
+names it. The first-sweep figures are history, kept labelled: a number quoted as today's reading has to be
+re-measured (0.78 is above the bound a layer at 0.78 would fail).
 
 **The pointers are checked too, over the same roots.** `worker/tests/test_docs_pointers.py` resolves every
 `docs/` path the code cites, every `path §N`, every cited README section title and every `XA-`/`XW-` invariant

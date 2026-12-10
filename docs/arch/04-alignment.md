@@ -366,7 +366,7 @@ sized for 17 characters 18 targets to force through.
 | **R4** | a claimed line whose window the stem is silent in | the same window, decoded on the **mix** |
 
 Each stage records which measurement placed each line (`_Source`: blind / anchored / window / mix /
-adopted). That provenance reaches the trail, steers two default-off arms, and **gates grading** (§6).
+adopted / primed). That provenance reaches the trail, steers two default-off arms, and **gates grading** (§6).
 
 **The repair window is held open, and capped.** A claim carries an end only where the sheet gave one, so
 the reader defaults it to `start + 1.0 s` — which is every LRC's last stamp and every short caption cue.
@@ -664,7 +664,7 @@ deliberately supports every language WhisperX tables. The rule is therefore:
   therefore never fired for those scripts, and a word document published `high` and **vouched** on a lift
   measured over whatever Latin the sheet happened to carry. Both engines now pass
   `language.nonlatin_script(texts)` to `may_time_words`, so a text whose dominant script is non-Latin
-  declines its words whatever row its bundle has; the exemptions are unchanged — a
+  declines its words on an English row; on its own calibrated row it keeps them. The exemptions are unchanged — a
   transcript of this recording, a pin (all-`low`), and `h3-ungated-words` as the control;
 * the placement-margin floor **abstains** on a bundle nobody fitted one for, rather than reading 10 nats
   off somebody else's scale.
@@ -901,7 +901,8 @@ Three floors, because a map moves claims that may already be right:
   the paired lines explained, the winner is not a clock and the vote abstains;
 * **two floors on the mode candidate alone**, because unlike every other candidate it is _chosen_ by
   maximising the vote's own score: the window must hold at least five differences, and it must be
-  **isolated** — widening it must not gather more lines. Without the isolation guard a correctly timed
+  **isolated** — widening it by the tolerance either side must gather fewer than `margin` more lines (up
+  to `margin − 1` are allowed). Without the isolation guard a correctly timed
   47-line sheet against a uniformly late decode would have moved all 47 claims.
 
 **Why the mode exists at all.** A median is robust to a few wild lines and to nothing else: it breaks
@@ -1113,7 +1114,7 @@ Three signals, in the order they are trusted:
 
 1. the **script histogram** of the text, from the stdlib Unicode database (no data files, no dependency);
 2. for a script that is effectively one language among the models WhisperX tables, that language;
-3. for **Latin** script — 24 of WhisperX's 42 languages, and every song in this corpus — what Whisper
+3. for **Latin** script — 27 of the 41 languages WhisperX tables (`LATIN_LANGUAGES`), and every song in this corpus — what Whisper
    **heard** where ASR produced the text, else lingua-py, else what the job declared.
 
 `heard` outranks the detector on Latin script because the one caller that supplies `heard` is the
@@ -1327,7 +1328,7 @@ that text ranked — and shown — above what the re-align published. Their timi
 it is not sent.
 
 **Candidates are not optional decoration.** Core's retention sweep builds its cleanup set from the
-reported candidate list (`core/src/lib/server/media/retention.ts:182`), so any document this worker wrote and did not declare is never enumerated and
+reported candidate list (`derivedRefsOf` in `core/src/lib/server/media/retention.ts`), so any document this worker wrote and did not declare is never enumerated and
 therefore never evicted — it leaks for the life of the library. They are also what lets a re-pick switch
 to another reading without re-fetching the audio. They are reported even when nothing was published: the
 files exist regardless, so they must be nameable.
@@ -1375,11 +1376,12 @@ also carry **`romanization`**, a second script printed UNDER the original at a s
 (`core/src/lib/tv/stage/LyricStage.svelte`, each line's `reading`). Three rules make it safe to add:
 
 1. **It never replaces the text and is never a target.** The boundary is per FUNCTION rather than per
-   module: `romanize.build_romanizer` + `romanization_of` are reached only from
-   `_line_doc` at publish time, from the line text that is already decided, and nothing upstream of the
-   decode can see that field — invariant **XA-19**. The module's TARGET-side twin,
-   `romanize.build_transliterator`, is a different question governed by **XA-20**: under `mms-roman`,
-   `units._transliterated` calls it to build the Latin target sequence MMS_FA decodes.
+   module: the display romaniser `romanize.build_romanizer` builds is applied only by
+   `align_lines._with_readings` at publish time (`AlignStepsImpl._write`), from the line text that is
+   already decided, and nothing upstream of the decode can see that field — invariant **XA-19**. The
+   module's TARGET-side twin, `romanize.build_transliterator`, is a different question governed by
+   **XA-20**: under `mms-roman`, `units._transliterated` calls it, through the same `romanization_of`, to
+   build the Latin target sequence MMS_FA decodes.
 2. **It is absent rather than empty when there is nothing to show**, which is what keeps every older
    document and every recorded bench row parsing unchanged. A Latin-only line gets none even inside a
    Chinese sheet (it would print a copy of itself), and a backend that hands the text straight back, blank,
@@ -1434,7 +1436,7 @@ line".
 
 Sheets write backing vocals in brackets: `Somebody (somebody)`, or a whole `(Dance)` line. 14 of 20 songs
 sampled for proposal 48 do this, and none of their 60 LRCLIB sheets times an overlap. So every written
-document is passed through `parts.labelled` (`AlignSteps._write`) on its way to disk:
+document is passed through `parts.labelled` (`AlignStepsImpl._write`) on its way to disk:
 
 - **`aside: true`** goes on each word R1 owns: the mid-line and trailing groups of §8, judged by the
   letter test, since there is no matrix at write time. A group that opens the line stays unlabelled, as R1
@@ -1460,7 +1462,7 @@ in the line, and on line documents. 80 of 80 word lines in four real songs (zh, 
 ### 11.4 English, for a mixed room
 
 Each line with a non-Latin letter in a `zh`, `ja` or `ko` document gets a display-only `translation`
-(proposal 49), in `AlignSteps._write` after its reading, so every engine's document carries it. It is made
+(proposal 49), in `AlignStepsImpl._write` after its reading, so every engine's document carries it. It is made
 whatever the room's Translation switch says, so turning it on works at once. The TV decides where it shows.
 
 - **The model** is opus-mt (Helsinki-NLP), one Marian model per language at a pinned revision, through
@@ -1490,7 +1492,7 @@ change has to respect, with the mechanism that holds it.
 | - | --------- | ------------- | ------- |
 | **XA-01** | **A measured onset is never moved by a display pass.** The word-end post-pass moves ends only, only forward, and only on a stem. | Onsets are what the ball follows and what every accuracy metric scores; the rejected energy-snap prototype moved onsets and lost. | `tests/test_ends.py`, `tests/test_align_ends.py`; the bench asserts every song's onset digest is unchanged across the arm. |
 | **XA-02** | **Per-line provenance is recorded for every line, and grading reads the BLIND verdict.** A line re-timed inside a claim window may grade `high` only where the blind decode corroborated that claim. | A window repair agrees with its own claim by construction, so corroboration measured after it is circular. | `_Source` on every repair stage; `tests/test_align_provenance.py`. |
-| **XA-03** | **Corroboration is computed from the blind decode only.** GRADING reads `blind_verdict` and nothing else, so no stage can corroborate itself. The ADOPTION REFERENCE MEDIAN is deliberately NOT held to this: the shipped default recomputes it per stage off the current generation, repaired lines included, and `l1-blind-median` — the arm that takes it from the blind decode once — is default-OFF because it LOST (25 gross / 569 within ±500 ms against 33 / 549 on the 20 cases that move; LOG.md, "The L1 arms, priced on the song the review read them from"). The adoption median is a repair input, not a grade. | Mixing repaired lines into a GRADE lets a stage vouch for itself; mixing them into the adoption reference was measured and is the better read. | `blind_verdict` is the only verdict `line_confidence` reads (`align_steps`); `Reconciliation.agrees`; the `l1-*` arms A/B the median half, and §14 records each as a failed arm rather than a control. |
+| **XA-03** | **Corroboration is computed from the blind decode only.** GRADING reads `blind_verdict` and nothing else, so no stage can corroborate itself. The ADOPTION REFERENCE MEDIAN is deliberately NOT held to this: the shipped default recomputes it per stage off the current generation, repaired lines included, and `l1-blind-median` — the arm that takes it from the blind decode once — is default-OFF because it LOST (25 gross / 569 within ±500 ms against 33 / 549 on the 20 cases that move; LOG.md, "The L1 arms, priced on the song the review read them from"). The adoption median is a repair input, not a grade. | Mixing repaired lines into a GRADE lets a stage vouch for itself; mixing them into the adoption reference was measured and is the better read. | `blind_verdict` is the only verdict `line_confidence` reads (`align_lines._LineGrades`); `Reconciliation.agrees`; the `l1-*` arms A/B the median half, and §14 records each as a failed arm rather than a control. |
 | **XA-04** | **A claim is mapped onto our clock exactly once, before the first reconcile, and only the claims move.** Our own timings are never shifted to match a sheet. | Repair windows, adoptions and corroboration must all ask about the same instant the audio does; an offset sheet is still a fact about the sheet. | `claimmap.consensus`, called once in `_time_text_global` and once in `_line_sync_clock`. |
 | **XA-05** | **A refusal is terminal for the text; a decline is not.** `Refused` means a gate measured that this text does not describe this audio → next text, never LINE_SYNC. A decline means nothing measured it → the ladder may degrade. | Line-syncing a refused text publishes the same wrong words on the text's own clock. Conflating the two either publishes wrong words or throws away a readable sheet. | `policy.decide` rules 0 and 1; `records.Refused`. |
 | **XA-06** | **An emission-scale threshold is read only off the row of the bundle that produced the matrix.** No row ⇒ the gate stands down and the attempt declines (word timings), or the rule abstains (the margin floor). Never a borrowed number. | The bands are nats per letter on one model's scale; the envelope gate that used to catch the fallback passes 189/380 wrong texts. | `lexical.CALIBRATED` / `calibration` / `margin_floor`; `__main__.align_model_for` refuses an uncalibrated **named** bundle before the worker accepts a job; `tests/test_lexical.py`, `tests/test_ml_devices.py`. |
@@ -1499,13 +1501,13 @@ change has to respect, with the mechanism that holds it.
 | **XA-09** | **The nesting invariant holds: syllable ⊆ word ⊆ line, all ordered.** | Every level groups the same character spans, so it holds by construction — and the property test is what catches a refactor that breaks construction. | `tests/test_generate.py`. |
 | **XA-10** | **A non-character column is never a CTC target** — the blank, the word separator, the unknown and sentence markers — and WHICH id is the blank comes from the matrix, never from a literal. | The kernel refuses a target list containing the blank outright; a lyric's literal `\|` forced a word separator into the middle of a word; 23 of WhisperX's 36 HF models put their pad somewhere other than 0. | `generate.excluded_of` / `blank_of`; `tests/test_generate.py`, `tests/test_ml_contract.py`. |
 | **XA-11** | **A decode arm's extra targets are counted in every span check and relabelled to blank before grouping.** `spans == targets − separators − stars`. | Getting it wrong does not mis-time anything subtly; it raises on every song — which is the point. | `generate.char_targets`; `adapters/ml.starred`. |
-| **XA-12** | **The gate decodes read the UNSTARRED, separator-free matrix.** The placement margin reads the starred trellis. | The gates' floors are calibrated on star-free target sequences, so an arm reaching them would measure a recalibration. A margin measured on a decode that did not run is not evidence about the one that did. | `align_steps` passes the matrices explicitly; `host.config.ALIGN_EXPERIMENTS` documents it per arm. |
+| **XA-12** | **The gate decodes read the UNSTARRED, separator-free matrix.** The placement margin reads the starred trellis. | The gates' floors are calibrated on star-free target sequences, so an arm reaching them would measure a recalibration. A margin measured on a decode that did not run is not evidence about the one that did. | `align_steps` passes the matrices explicitly; the arms are in §14 (`host.config.ALIGN_EXPERIMENTS` points there). |
 | **XA-13** | **Every attempt is staged in job scratch and placed only after the ownership check; a pin places one document, at the pinned ref.** | Unreported documents leak for the life of the library; a rejected attempt must not become a rival candidate beside the file the TV is showing. | `steps.api.attempt_ref` / `store_ref`; `workflows.align._publish`. |
 | **XA-14** | **`vouched` is a positive claim.** True means a gate read these words and did not doubt them; unmeasured is False. | Core reads True as a claim and ranks it as one. | `records.TimedDoc.vouched`; `test_core_contract.py` ↔ `worker-align-contract.test.ts`. |
 | **XA-15** | **`domain/` is pure: no `dbos`, `asyncio`, `torch`, `torchaudio`, `whisperx`, `pyannote` or `demucs` anywhere under it, and no import of a layer above it.** Numpy and the standard library are allowed. Randomness is seeded from the DATA and never from a clock, and the only filesystem reads are packaged read-only data; both are named allowlists that can only shrink. | The suite runs with no ML installed, so a decision in `domain/` is testable with no model and no event loop; and a `domain` call reached from a DBOS workflow body must give the same answer on a replay, or one attempt would load two bundles and key two emission matrices. | `tests/test_layers.py` — `BANNED_IN_DOMAIN`, `ALLOWED`, `SEEDED_FROM_DATA`, `PACKAGED_DATA_READERS`, plus `DOMAIN_BACKENDS` / `PACKAGED_DATA_BACKENDS` for the third-party backends that open packaged data behind a stdlib door the scan cannot see. |
 | **XA-16** | **A checkpointed record only ever gains APPENDED fields, restored through `restore_appended`.** | Pickle restores a slotted dataclass positionally, so a field added after a checkpoint was written is left unset and reading it raises — fork after fork, until the core's attempt ceiling. | `steps/records.py`; `tests/test_checkpoints.py`. |
 | **XA-18** | **The vendored decoder on an EMPTY graph is `torchaudio.functional.forced_align` frame for frame.** Same tie-break, same final state, same float32 accumulation, same refusals; the extra arcs are the only thing that may move a published byte. | A second decoder is only worth having if swapping it in is provably free — otherwise every arm measured through it is measuring the swap as well. | `domain/lyrics/viterbi.py`; `tests/test_ml_contract.py` against the real kernel, `tests/test_viterbi.py` without torch; the `vendored` control arm. |
-| **XA-19** | **A romanisation is DISPLAY ONLY: written at publish time, additive, and absent when there is nothing to show.** It never replaces a line's text, never reaches a target sequence or a gate, and a document without it parses exactly as it did before. | A second script in the alignment targets would be words nobody sings, and a mandatory field would break every stored document and every recorded bench row. The backends are also an optional extra, so "absent" is the common case. | `domain/lyrics/romanize.build_romanizer` + `romanization_of`, reached only from `_line_doc`; the TARGET-side twin `build_transliterator` is XA-20's and not this row's; `tests/test_romanize.py`, `tests/test_nonlatin_lane.py`; `core/src/lib/tv/lyrics.ts` `parseLyricsDoc`. |
+| **XA-19** | **A romanisation is DISPLAY ONLY: written at publish time, additive, and absent when there is nothing to show.** It never replaces a line's text, never reaches a target sequence or a gate, and a document without it parses exactly as it did before. | A second script in the alignment targets would be words nobody sings, and a mandatory field would break every stored document and every recorded bench row. The backends are also an optional extra, so "absent" is the common case. | `domain/lyrics/romanize.build_romanizer`, applied only by `align_lines._with_readings` at publish time; the TARGET-side twin `build_transliterator` (through the shared `romanization_of`, from `units._transliterated`) is XA-20's and not this row's; `tests/test_romanize.py`, `tests/test_nonlatin_lane.py`; `core/src/lib/tv/lyrics.ts` `parseLyricsDoc`. |
 | **XA-20** | **A unit rule changes what is LOOKED UP, never what is published.** A vocabulary fold (`zh-simplify`) and a romanised target sequence (`mms-roman`) decide which dictionary entries a word becomes; `Line.text`, `Word.word` and every syllable fragment stay the characters the sheet wrote, and every target carries the index of the grapheme it came from. | A romanised published text would be words nobody asked for, in a script the room did not choose — and a span that lost its grapheme would time the wrong character of the line. The unit half is stronger still: it may not change the target sequence at all. | `domain/lyrics/units.py`, `generate.char_ids` / `char_targets`; `tests/test_units.py`. |
 | **XA-21** | **Which arms and which bundle time a non-Latin language is a per-language TABLE ROW, and a language with no row is not routed.** `units.ROUTED` carries the arms, the bundle and the number each row was chosen on; a calibration row is one (bundle, LANGUAGE) pair's. No language ever reads a neighbour's route or a neighbour's bands. | The arms do not agree across languages — MMS_FA wins zh by 1.48 and ko by 20.00 points and LOSES ja by 11 — so one default is a measured regression for somebody; and MMS_FA serving two languages means a bundle-keyed calibration would gate Korean on Chinese numbers. | `units.ROUTED` / `route` / `arms_for` / `stage2_bundle`, `lexical.CALIBRATED`'s paired key, `__main__.nonlatin_routes_for`; the `nonlatin-unrouted` control; `tests/test_units.py`, `tests/test_nonlatin_lane.py`, `tests/test_lexical.py`. |
 | **XA-17** | **A machinery fault is typed and propagates; anything else an attempt raises is one attempt declining.** | A fault that fails every attempt identically used to walk the whole ladder and publish `no lyrics` for a song whose words were never measured. | `adapters/ports.InfraFault`; `transport.Client` sends `retryable` from the class. |
