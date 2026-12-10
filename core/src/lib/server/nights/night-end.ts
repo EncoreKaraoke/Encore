@@ -54,6 +54,12 @@ export function partyStarted(app: App): boolean {
 	return app.rooms.startedAt(app.activeRoomId) !== null;
 }
 
+/** The phase clock moves only while the party is on: not before Start, and not inside End now's window (#4944,
+ *  #5087). */
+export function phaseClockRuns(app: App): boolean {
+	return partyStarted(app) && pending(app).at === null;
+}
+
 /** `POST /api/room/start`: `started_at` once, then the first turn starts under the normal rules. */
 export function startParty(app: EncoreApp): { ok: true; startedAt: string } | { ok: false; code: ErrorCode } {
 	settleNightEnd(app);
@@ -129,6 +135,8 @@ export function endNight(
 	app.rooms.setEndAfter(app.activeRoomId, null);
 	app.rooms.setEndedAt(app.activeRoomId, now, by);
 	Object.assign(p, { at: now, paused: false, gen: p.gen + 1 });
+	// Nothing from the night asks for a decision after End now (#5087); `phases` is absent only in unit harnesses.
+	app.phases?.drop();
 	const { currentEntryId, positionSec, isPlaying } = app.state.playback;
 	const onStage = app.state.entries.find((e) => e.id === currentEntryId);
 	if (onStage) {

@@ -11,8 +11,9 @@ type Handed = { banner: Snippet; owns: () => boolean };
 /** `owns`: whether this route draws the banner itself (`screenOwnsBanner`). */
 export const setScreenBanner = (banner: Snippet, owns: () => boolean): void => void setContext(KEY, { banner, owns });
 
-/** The shell's banner, only on a route that owns it: Discover also sits under sheets (`/song/…`) whose route doesn't. */
-export const screenBanner = (): (() => Snippet | undefined) => {
+/** The shell's banner, only on a route that owns it: Discover also sits under sheets (`/song/…`) whose route doesn't.
+ *  `over`: a full page drawn over any route (S-10) covers the shell's own slot, so it always draws it (#5089). */
+export const screenBanner = (over = false): (() => Snippet | undefined) => {
 	const handed = getContext<Handed | undefined>(KEY);
-	return () => (handed?.owns() ? handed.banner : undefined);
+	return () => (over || handed?.owns() ? handed?.banner : undefined);
 };

@@ -172,6 +172,42 @@ describe('the prompt', () => {
 		expect(phases.tick().prompt?.to).toBe('peak');
 	});
 
+	test('#5086: a new host mid-minute is asked the same prompt, to the same time; the old host is no longer asked', () => {
+		const { w, phases } = world();
+		const first = phases.tick().prompt!;
+		w.now += 20_000;
+		w.host = { singerId: 'maya' };
+		const step = phases.tick();
+		expect(step).toEqual({ changed: true, prompt: { ...first, askedOf: { singerId: 'maya' } } });
+		expect(phases.askedOf()).toEqual({ singerId: 'maya' });
+		// Asked once: the next tick has nothing new to say.
+		expect(phases.tick()).toEqual({ changed: false });
+		w.now = Date.parse(first.switchesAt);
+		expect(phases.tick().switched).toBe('peak');
+	});
+
+	test("#5086: a pick held for the song stays its picker's when the host changes", () => {
+		const { w, phases } = world();
+		w.song = { endsAt: T0 + 120_000 };
+		phases.pick('late', { singerId: 'maya' });
+		w.host = { singerId: 'theo' };
+		expect(phases.tick()).toEqual({ changed: false });
+		expect(phases.askedOf()).toEqual({ singerId: 'maya' });
+	});
+
+	test("#5087: End now drops the clock's prompt; a held pick stays", () => {
+		const { phases } = world();
+		phases.tick();
+		expect(phases.drop()).toEqual({ changed: true });
+		expect(phases.view().pending).toBeNull();
+		expect(phases.drop()).toEqual({ changed: false });
+		const held = world();
+		held.w.song = { endsAt: T0 + 120_000 };
+		held.phases.pick('late', HOST);
+		expect(held.phases.drop()).toEqual({ changed: false });
+		expect(held.phases.view().pending?.to).toBe('late');
+	});
+
 	test('`switch` switches now when no song is on', () => {
 		const { w, phases } = world();
 		phases.tick();

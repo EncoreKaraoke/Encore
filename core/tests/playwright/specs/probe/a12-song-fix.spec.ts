@@ -209,6 +209,9 @@ test('#4895: a song in its delete window is S-03 on A-12, and a refused Undo say
 	await ana.goto(`/admin/library/${id}`);
 	await expect(ana.getByText(f.gone)).toBeVisible();
 	await expect(ana.getByRole('link', { name: f.back, exact: true })).toBeVisible();
+	// §5: titled "Song fix" as for an unknown song, never the deleted song's own title (#5074).
+	await expect(ana.getByRole('heading', { name: f.title, exact: true })).toBeVisible();
+	await expect(ana.getByRole('heading', { name: /Caroline/i })).toHaveCount(0);
 });
 
 test('#4947: Fix the words’ Show all keeps every line, past the server’s first 200', async ({ world }) => {

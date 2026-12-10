@@ -156,6 +156,15 @@ export function createPhases(deps: PhaseDeps) {
 			return { changed: true };
 		},
 
+		/** End now (#5087): the clock's own prompt goes, as nothing from the night asks after it; a pick held for the song
+		 *  stays. An Undo of the end lets the clock ask again on its next turn. */
+		drop(): PhaseStep {
+			if (!pending || !pendingAuto) return { changed: false };
+			pending = null;
+			pendingAuto = false;
+			return { changed: true };
+		},
+
 		/** Who may answer the pending prompt besides `canRoom('phases')`: the person it was asked of. */
 		askedOf(): PersonRef | null {
 			return pending?.askedOf ?? null;
@@ -169,6 +178,14 @@ export function createPhases(deps: PhaseDeps) {
 			const stage = deps.stage();
 			if (heldUntil !== null && heldUntil <= now) heldUntil = null;
 			if (due && !stage.on) return apply(due);
+			// The clock's prompt is the host's: a new host mid-minute is asked it, to the same time, and the old one no
+			// longer is (#5086). A pick held for the song stays its picker's. shortcut: asked on the clock's next turn (10 s), not
+			// at the hand-over itself; call `tick` from the host change if that lag shows.
+			const host = deps.host();
+			if (pending && pendingAuto && host && host.singerId !== pending.askedOf.singerId) {
+				pending = { ...pending, askedOf: host };
+				return { changed: true, prompt: pending };
+			}
 			const stored = deps.load();
 			// An auto prompt switches only while auto is still on (#4856).
 			const live = !pendingAuto || stored.mode === 'auto';

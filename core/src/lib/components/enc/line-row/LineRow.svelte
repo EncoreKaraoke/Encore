@@ -49,6 +49,8 @@
 		onswap?: (id: string) => void;
 		/** C-ROW-08: your failed row's Try again, which makes the song again (D-11). */
 		onretry?: (id: string) => void;
+		/** S-10 §1: your held row's "Held" line opens Can't make songs right now (#5089). */
+		onheld?: () => void;
 		/** C-ROW-04: the locked line's host, for the note above your own row's actions. */
 		lock?: LockView | null;
 		/** C-ROW-04: the list's name in "Remove from {list}" (playlists and crates). */
@@ -77,6 +79,7 @@
 		onmenu,
 		onswap,
 		onretry,
+		onheld,
 		lock = null,
 		listName,
 		onopen,
@@ -95,6 +98,7 @@
 	// H-06 §5: someone else's turn that is picking another song yields its place: no grip and no Play next (D-11).
 	const picking = $derived(tv?.status === 'picking');
 	const mine = $derived(tv?.mine ?? songOnly);
+	const heldLink = $derived(held && mine && !!onheld);
 	const names = $derived(tv ? [tv.singer, tv.partner].filter((p) => p !== null).map((p) => p.firstName) : []);
 	const label = $derived(songOnly ? turn.song.title : t.line.rowLabel(turn.song.title, names.join(' + ')));
 	const yes = (c: Capability) => c === 'yes';
@@ -277,7 +281,11 @@
 				{#if failed}
 					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
-					<span class="line2 later"><DotLine text={laterLabel} /></span>
+					{#if heldLink}
+						<button type="button" class="line2 later held" onclick={onheld}><DotLine text={laterLabel} /></button>
+					{:else}
+						<span class="line2 later"><DotLine text={laterLabel} /></span>
+					{/if}
 				{:else if tv}
 					<!-- #4141: each singer's bubble and name are one unit, so a duet wraps after its "+" (the prototype's
 					  `.lrow .who`), never between a bubble and its name. -->
@@ -295,9 +303,11 @@
 							</span>
 						{/if}
 					</span>
-					{#if picking}<span class="line2">{t.line.picking}</span>{:else if held}<span class="line2"
-							>{t.line.mineHeld}</span
-						>{/if}
+					{#if picking}<span class="line2">{t.line.picking}</span>{:else if heldLink}<button
+							type="button"
+							class="line2 held"
+							onclick={onheld}>{t.line.mineHeld}</button
+						>{:else if held}<span class="line2">{t.line.mineHeld}</span>{/if}
 				{/if}
 			</div>
 		{/if}
@@ -508,6 +518,17 @@
 		.open :global(.art) {
 			display: none;
 		}
+	}
+	/* S-10's way in: the held line as a link, its words and size unchanged (#5089). */
+	.held {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		text-align: start;
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+		cursor: pointer;
 	}
 	.line2,
 	.bad {

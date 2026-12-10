@@ -86,6 +86,34 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#5084: Remove person from the sheet keeps the row sheet, not the gone one, while the confirm is busy', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		const xi = await turnOf(sam, 'Xi');
+		await sam.goto(`/line?row=${xi.id}`);
+		const sheet = sam.getByRole('dialog', { name: xi.title });
+		await sheet.getByRole('button', { name: en.line.sheetRemovePersonAria('Xi') }).click();
+		const confirm = sam.getByRole('alertdialog', { name: en.line.rmPersonTitle('Xi') });
+		await expect(confirm).toBeVisible({ timeout: 10_000 });
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await sam.route('**/api/room/people/*/remove', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await confirm.getByRole('button', { name: en.line.rmPersonYes }).click();
+		// The optimistic reorder has taken Xi's row out of the line; the sheet behind the confirm is still Xi's.
+		await expect(rowOf(sam, 'Xi')).toHaveCount(0);
+		await expect(sam.getByRole('dialog', { name: en.line.sheetGone })).toHaveCount(0);
+		release();
+		await expect(toast(sam).getByText(en.toast.removedPerson('Xi'))).toBeVisible({ timeout: 10_000 });
+		await expect(sheet).toHaveCount(0);
+		await expect(sam.getByRole('dialog', { name: en.line.sheetGone })).toHaveCount(0);
+		await worker.stop();
+	});
+
 	test('H-07-AT-11: /line?row=nope is the gone state, and Back to the line closes it', async ({ world }) => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await room(world);

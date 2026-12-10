@@ -49,7 +49,8 @@ export function endedCopy(s: EndedSource): EndedCopy {
 		return {
 			saved: true,
 			sign: t.state.ended.saved,
-			lead: sang ? t.state.ended.savedLine(night) : t.state.ended.byNoSongs(name),
+			// H-09 §3: the night's line, songs or none; never your own name in the third person (#5089).
+			lead: t.state.ended.savedLine(night),
 			facts: null
 		};
 	return {

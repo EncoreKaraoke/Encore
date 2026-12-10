@@ -23,7 +23,15 @@ import { Crates } from '$lib/server/crates/repository';
 import { removePerson, restorePerson } from '$lib/server/singers/remove';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
-import { END_UNDO_MS, endNight, endedView, resumeNightEnd, settleNightEnd } from '$lib/server/nights/night-end';
+import {
+	END_UNDO_MS,
+	endNight,
+	endedView,
+	phaseClockRuns,
+	resumeNightEnd,
+	settleNightEnd,
+	undoEnd
+} from '$lib/server/nights/night-end';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { POST as joinRoom } from '$routes/api/join/+server';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
@@ -310,6 +318,31 @@ test('#4876 the close starts the next night fresh: warm-up, auto, Last call off,
 	clock.now += PROMPT_MS;
 	phases.tick();
 	expect(app.rooms.phase(room).phase).not.toBe('late');
+});
+
+test('#5087 End now drops the clock’s prompt and holds the clock through the window; an Undo lets it ask again', () => {
+	const { app, clock } = installApp();
+	const room = app.activeRoomId;
+	const phases = createPhases({
+		now: () => clock.now,
+		localMinutes: () => 23 * 60,
+		stage: () => ({ on: false, endsAt: clock.now }),
+		started: () => phaseClockRuns(app as never),
+		host: () => ({ singerId: 'h' }),
+		load: () => app.rooms.phase(room),
+		save: (patch) => app.rooms.setPhase(room, patch)
+	});
+	Object.assign(app, { phases });
+	expect(phases.tick().prompt?.to).toBe('peak');
+	const maya = joined(app, 'Maya', 1);
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	expect(phases.view().pending).toBeNull();
+	// Inside the window the clock asks nothing and switches nothing.
+	clock.now += 30_000;
+	expect(phases.tick()).toEqual({ changed: false });
+	expect(app.rooms.phase(room).phase).toBe('warmup');
+	expect(undoEnd(app as never)).toBe(true);
+	expect(phases.tick().prompt?.to).toBe('peak');
 });
 
 test('#4944 a night closed at 01:00 stays in warm-up until the next Start the party, though the clock reads late', () => {
