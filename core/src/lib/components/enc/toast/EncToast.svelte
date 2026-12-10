@@ -65,6 +65,8 @@
 		if (content.kind === 'action') return void (content.onaction?.(), close());
 		if (content.kind === 'fail') return void (content.onretry?.(), close());
 		pending = true;
+		// Cleared for the retry, so an Undo that fails again is read out again (#4760 review).
+		failed = false;
 		const result = await sendUndo(content.op!).catch(() => null);
 		pending = false;
 		failed = result === null;
