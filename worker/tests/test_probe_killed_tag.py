@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 from encore_worker.adapters.ffprobe import FfmpegProbe
+from encore_worker.adapters.proc import looks_like_oom
 
 _DESCRIBE = """\
 Input #0, mp3, from '/media/audio/m1.mp3':
@@ -45,3 +46,20 @@ def test_peak_of_a_failed_measure_titled_killed_is_read_not_out_of_memory(tmp_pa
     ).encode()
     probe = FfmpegProbe(_fake_ffmpeg(tmp_path, body, 1))
     assert probe.peak_dbfs(str(tmp_path / "m1.mp3")) == -1.5
+
+
+def test_a_song_titled_out_of_memory_is_measured_not_failed_as_oom(tmp_path: Path) -> None:
+    """#4559: the probe's normal exit 1 is not a failure, and "Out of Memory" in its tags is not an OOM."""
+    body = _DESCRIBE.format(title="Out of Memory") + "[Parsed_volumedetect_0] max_volume: -2.0 dB\n"
+    probe = FfmpegProbe(_fake_ffmpeg(tmp_path, body.encode(), 1))
+    assert probe.duration_sec(str(tmp_path / "m1.mp3")) == 253.0
+    assert probe.peak_dbfs(str(tmp_path / "m1.mp3")) == -2.0
+
+
+def test_ffmpeg_echo_of_the_file_is_not_read_as_oom_but_a_real_oom_still_is() -> None:
+    """#4559: any ffmpeg run echoes the input's path and tags; the OOM markers skip that echo only."""
+    echo = "Input #0, mp3, from '/media/Failed to Allocate.mp3':\n" + _DESCRIBE.format(title="Out of Memory")
+    echo += "    lyrics          : first line\n                    : cannot allocate memory, she sang\n"
+    assert not looks_like_oom(echo)
+    assert looks_like_oom(echo + "[aac @ 0x1] Cannot allocate memory\n")
+    assert looks_like_oom("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB\n")

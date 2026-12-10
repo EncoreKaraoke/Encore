@@ -123,19 +123,20 @@ class FfmpegProbe:
         self._bin = ffmpeg_bin
 
     def duration_sec(self, audio_path: str) -> float:
+        # `-i` with no output makes ffmpeg exit non-zero after printing what we want, so the exit says nothing
+        # (#4559). A watchdog stop still raises; a `ToolFailed` (cancelled) still parses what it heard.
         try:
-            # `-i` with no output makes ffmpeg exit non-zero after printing what we want.
-            return parse_duration(run(duration_argv(audio_path, self._bin), timeout_sec=60.0))
+            return parse_duration(run(duration_argv(audio_path, self._bin), timeout_sec=60.0, check=False))
         except ToolFailed as failed:
             return parse_duration(failed.output)
 
     def peak_dbfs(self, audio_path: str) -> float | None:
         """Peak level, or None when it could not be measured at all.
 
-        A `ToolFailed` is still worth parsing: ffmpeg exits non-zero after printing the summary for some
-        inputs, so the number is often present in the output of a "failed" run.
+        The exit is not read: ffmpeg exits non-zero after printing the summary for some inputs, so the number
+        is often present in the output of a "failed" run.
         """
         try:
-            return parse_max_volume(run(volume_argv(audio_path, self._bin), timeout_sec=600.0))
+            return parse_max_volume(run(volume_argv(audio_path, self._bin), timeout_sec=600.0, check=False))
         except ToolFailed as failed:
             return parse_max_volume(failed.output)
