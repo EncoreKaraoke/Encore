@@ -111,8 +111,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	let failTimer: ReturnType<typeof setTimeout> | undefined;
 	let slow = false;
 	let retried = false;
-	/** #4629: the song stopped while the link was down. Its `failed` waits for the link, then the song is tried again. */
-	let held = false;
+	/** #4629: the song is stopped (a stall's watch is on, or it failed) until it plays again. A link that comes back then
+	 *  tries it again (`relinked`): the stop may be the outage's, even one that read as online. */
+	let stuck = false;
 	let running = false;
 	/** The turn this element played to its end: over until the room moves off it. */
 	let ended: string | null = null;
@@ -219,13 +220,13 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		clearTimeout(retryTimer);
 		clearTimeout(failTimer);
 		slowTimer = retryTimer = failTimer = undefined;
-		held = false;
+		stuck = false;
 	}
-	/** The song can't play. With the link down that is the outage's doing: Catching up stays up, and `relinked` tries the
-	 *  song again where the room is, so a song that outlived the buffer is not reported failed (#4629). */
+	/** The song can't play. With the link down that is the outage's doing: no `failed`, Catching up stays up, and
+	 *  `relinked` tries the song again where the room is, so a song that outlived the buffer isn't failed (#4629). */
 	function fail(): void {
+		stuck = true;
 		if (hooks.linkUp()) report('failed');
-		else held = true;
 	}
 
 	/** The element waits: the clock holds (the lyrics hold with it), and the watchdog's clock starts. */
@@ -236,6 +237,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		if (!el.seeking) run(false);
 		clearTimeout(clearTimer);
 		if (slowTimer || unlockWait || !now || now.state === 'paused') return;
+		stuck = true;
 		slowTimer = setTimeout(() => (setSlow(true), run(false)), SLOW_AFTER_MS);
 		// Once per stall: reload the file and pick up where the room is, then give up and say so.
 		retryTimer = setTimeout(() => {
@@ -362,10 +364,11 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			const at = roomSec(now);
 			if (seekPlan(el.currentTime, at)) seek(at);
 		},
-		/** The socket is open again. A song held by `fail` is loaded again at the room's playhead, and watched afresh: a
-		 *  stall that outlasts `STALL_FAIL_MS` with the link up is the song's, and is reported then (#4629). */
+		/** The socket is open again (or the network is back). A song stopped since, mid-watch or failed, is loaded again at
+		 *  the room's playhead and watched afresh: a stall that outlasts `STALL_FAIL_MS` with the link up is the song's,
+		 *  and is reported then (#4629). A song playing is left alone. */
 		relinked(): void {
-			if (!held || !now || now.state === 'paused') return;
+			if (!stuck || !now || now.state === 'paused') return;
 			clearStall();
 			retried = true;
 			el.load();
