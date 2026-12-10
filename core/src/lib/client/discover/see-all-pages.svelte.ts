@@ -1,4 +1,5 @@
 // G-07 See all's pages: the streamed first page, then each next one joined on (no song twice, AR-13).
+import { untrack } from 'svelte';
 import type { ApiResult } from '$lib/party/api';
 import type { SeeAllShelfId, ShelfPage, Song } from '$lib/contract';
 import { PART_TIMEOUT_MS } from '$lib/client/search/query.svelte';
@@ -35,7 +36,8 @@ export class ShelfPages {
 			this.head = undefined;
 			this.rows = [];
 		}
-		this.filtering = shelf === this.#shelf && this.head !== undefined;
+		// Untracked: `show` runs in SeeAll's effect, which would otherwise re-run on every `head` it sets below.
+		this.filtering = shelf === this.#shelf && untrack(() => this.head) !== undefined;
 		this.#shelf = shelf;
 		this.#f = f;
 		this.#first = first;
