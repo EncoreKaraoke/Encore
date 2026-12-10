@@ -59,6 +59,11 @@ async function openNewTv(world: World): Promise<Page> {
 async function turn(world: World, singer: Page, query: string, fan?: Page, cheers = 0) {
 	await queueReady(singer, query);
 	await expect.poll(() => current(world), { timeout: 30_000 }).not.toBeNull();
+	// No cheers while the song waits for its Start (G-27 section 4, #5133): the claps go once it plays.
+	if (cheers)
+		await expect
+			.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying, { timeout: 30_000 })
+			.toBe(true);
 	for (let i = 0; i < cheers; i++) await rawReact(fan!);
 	await expect.poll(() => current(world), { timeout: 30_000 }).toBeNull();
 }
