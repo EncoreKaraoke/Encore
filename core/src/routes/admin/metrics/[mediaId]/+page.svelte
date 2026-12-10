@@ -250,8 +250,9 @@
 									<StatusChip kind="ok" text={l.run.ready(dur(run.readySec))} />
 								{:else if making}
 									<StatusChip kind="info" text={l.run.making} />
-								{:else if !failure}
-									<!-- R5-116: the Couldn't be made banner already says it. -->
+								{:else if !(failure && i === 0)}
+									<!-- R5-116: the Couldn't be made banner already says it for the newest run (AT-1); an older
+									  run that never finished still reads Not ready. -->
 									<StatusChip kind="no" text={l.run.notReady} />
 								{/if}
 							</header>

@@ -325,7 +325,7 @@ export const t = keepDots({
 				phones: (n: string) => `Sign out ${n}'s phones`,
 				reset: 'Reset password'
 			},
-			noPassword: (n: string) => `${n} has no password to reset`,
+			noPassword: 'No password yet',
 			// Admin power, and the server's 409 for a person with no login (D-46).
 			noLogin: (n: string) => `${n} has no password to log in with`,
 			noPhones: 'No phones are signed in',
@@ -393,7 +393,6 @@ export const t = keepDots({
 				until: (d: string) => `Until ${d}`,
 				signOut: 'Sign out',
 				viaLogin: (n: string) => `Signed in with ${n}'s login`,
-				viaLoginHelp: 'Your login opens Admin on this phone.',
 				stopLogin: 'Stop my login opening Admin here',
 				stopLoginHelp: 'Log out on You, or turn off Use my login below.'
 			},
@@ -557,6 +556,8 @@ export const t = keepDots({
 				showAll: (n: number) => `Show all ${n}`,
 				more: 'Show more',
 				remake: 'Re-make',
+				// While the request is on its way: Queued only once the box said yes.
+				queuing: 'Queuing…',
 				queued: 'Queued',
 				toast: (title: string) => `Re-make of ${title} queued`,
 				failed: "Couldn't re-make it · Try again",
@@ -817,6 +818,7 @@ export const t = keepDots({
 				toast: { added: 'Line added', removed: 'Line removed', reset: 'Back to the 8 default lines' }
 			},
 			lineBad: 'Lines can be 1 to 60 characters.',
+			linesFull: "That's the most lines the phone can have (50).",
 			loadFailed: "Couldn't load this",
 			retry: 'Try again',
 			failed: "Couldn't save · Try again"
@@ -1051,7 +1053,7 @@ export const t = keepDots({
 			// An extra this build has no name for (an unlisted one), so the raw key never shows.
 			someExtra: 'an effect',
 			backOn: 'Turn it back on',
-			// C-SET-01's words, for Turn it back on (a button, not a row, so it has no row to roll back).
+			// C-SET-01's words, for a failed Undo toast (#4928): a toast, not a row, so it has no row to roll back.
 			saveFailed: "Couldn't save · Try again",
 			noScreen: 'No screen connected',
 			confirm: {

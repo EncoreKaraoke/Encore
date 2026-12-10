@@ -74,6 +74,7 @@
 	let busy = $state(false);
 	let now = $state(Date.now());
 	let queued = $state(new Set<string>());
+	let asking = $state(new Set<string>());
 	let moreOpen = $state(false);
 	let allOpen = $state(false);
 	let gettingMore = $state(false);
@@ -164,13 +165,17 @@
 	}
 
 	async function remake(r: AttemptRow) {
-		queued = new Set([...queued, r.mediaId]);
+		// Busy while the request is on its way; Queued only once the box said yes.
+		asking = new Set([...asking, r.mediaId]);
 		const res = await call<unknown>(`/api/admin/library/${encodeURIComponent(r.mediaId)}/remake`, {
 			method: 'POST',
 			body: JSON.stringify({ what: 'auto', using: 'default' })
 		});
-		if (res.ok) return toast.info(mt.fails.toast(r.title), { durationMs: 4000 });
-		queued = new Set([...queued].filter((id) => id !== r.mediaId));
+		asking = new Set([...asking].filter((id) => id !== r.mediaId));
+		if (res.ok) {
+			queued = new Set([...queued, r.mediaId]);
+			return toast.info(mt.fails.toast(r.title), { durationMs: 4000 });
+		}
 		// Re-make starts again from a song that was made once; a first make that failed is made again from a pick.
 		toast.fail(res.code === 'not_found' ? mt.fails.neverMade(r.title) : mt.fails.failed, { durationMs: 6000 });
 	}
@@ -375,6 +380,7 @@
 		rows={rows}
 		now={now}
 		queued={queued}
+		asking={asking}
 		offReason={s.offReason}
 		onremake={(r) => void remake(r)}
 		onnavigate={onnavigate}

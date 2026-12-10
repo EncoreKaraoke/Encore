@@ -185,6 +185,12 @@ export function adminMetrics(
 				.filter((v): v is number => v !== null)
 		) ?? 0;
 
+	// The Failures list's rows (`failurePage` over the shown attempts): failed or retried, never a cancel, and no
+	// waiting surprise. "Show all {n}", the Failed card and the daily series all count these, so n is the list's (#4906).
+	const failedRows = attempts.filter(
+		(a) => (a.outcome === 'failed' || a.outcome === 'abandoned') && !ctx.hidden.has(a.mediaId)
+	);
+
 	const days: string[] = [];
 	for (let t = range.fromMs; t < range.toMs; t += 3_600_000) {
 		const d = ctx.dayOf(t);
@@ -196,9 +202,7 @@ export function adminMetrics(
 		return {
 			date,
 			made: that.length,
-			failed: attempts.filter(
-				(a) => (a.outcome === 'failed' || a.outcome === 'abandoned') && ctx.dayOf(a.finishedAt!) === date
-			).length,
+			failed: failedRows.filter((a) => ctx.dayOf(a.finishedAt!) === date).length,
 			p50ReadySec: sec(percentile(spans, 50))
 		};
 	});
@@ -217,7 +221,7 @@ export function adminMetrics(
 			failedPct: all.length ? 100 - okPct : 0,
 			made: done.length,
 			songs: all.length,
-			failedAttempts: attempts.filter((a) => a.outcome !== 'ready').length
+			failedAttempts: failedRows.length
 		},
 		timeSplit: {
 			typical: split({

@@ -22,6 +22,7 @@
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';
+	import { showCode } from '$lib/components/enc/qr/qr';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
 
@@ -90,11 +91,14 @@
 	/** Pick a join address; Undo puts the old one back (D-46: a second PUT). */
 	async function pick(origin: string, undoable = true) {
 		const before = info?.joinOrigin;
+		// §6: an optimistic tick. The old address's row lets go at once, and a refusal puts it back.
+		if (info) info = { ...info, joinOrigin: origin };
 		const res = await call<NetworkInfo>('/api/admin/network', {
 			method: 'PUT',
 			body: JSON.stringify({ joinOrigin: origin })
 		});
 		if (!res.ok) {
+			if (info && before && info.joinOrigin === origin) info = { ...info, joinOrigin: before };
 			toast.fail(n.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
@@ -129,7 +133,8 @@
 			toast.fail(n.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
-		toast.info(n.newCode.done(res.data.code), { durationMs: 4000 });
+		// Spaced as the QR block shows it ("PINE 42").
+		toast.info(n.newCode.done(showCode(res.data.code)), { durationMs: 4000 });
 	}
 
 	const kindLabel = (k: NetworkInfo['options'][number]['kind']) => n.address[k];

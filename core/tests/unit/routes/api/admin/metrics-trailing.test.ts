@@ -73,6 +73,12 @@ test('ENC-API-091 AC1, AC2: the CSV has one row per filtered attempt, the metric
 	const metrics = (await (await metricsRoute(event('/api/admin/metrics?days=7'))).json()) as { data: { n: number } };
 	const res = await csvRoute(event('/api/admin/metrics.csv?days=7'));
 	expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+	// A-23 §6's name, the one the page gives its download (`csvName`), so the URL opened directly names it alike (#4906).
+	expect(res.headers.get('content-disposition')).toBe('attachment; filename="encore-attempts-7d.csv"');
+	const narrow = await csvRoute(event('/api/admin/metrics.csv?days=1&worker=stage-gpu&jobType=align'));
+	expect(narrow.headers.get('content-disposition')).toBe(
+		'attachment; filename="encore-attempts-1d-stage-gpu-align.csv"'
+	);
 	const lines = (await res.text()).split('\r\n').filter(Boolean);
 	expect(lines.length - 1).toBe(metrics.data.n);
 	expect(metrics.data.n).toBe(3);

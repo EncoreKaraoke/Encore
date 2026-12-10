@@ -125,12 +125,7 @@
 	<div class="groups">
 		<SettingsGroup title={a.browser.title}>
 			{#if v.via === 'login' && v.me}
-				<SettingsRow
-					label={a.browser.viaLogin(v.me.name)}
-					helper={a.browser.viaLoginHelp}
-					icon={User}
-					control={{ kind: 'info', value: '' }}
-				/>
+				<SettingsRow label={a.browser.viaLogin(v.me.name)} icon={User} control={{ kind: 'info', value: '' }} />
 				<!-- D-30: the session IS the login, so there's nothing to sign out here; You logs the phone out. -->
 				<SettingsRow
 					label={a.browser.stopLogin}

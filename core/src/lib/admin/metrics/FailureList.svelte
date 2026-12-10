@@ -14,14 +14,16 @@
 	interface Props {
 		rows: FailurePage['items'];
 		now: number;
-		/** Songs whose Re-make is queued, or on its way. */
+		/** Songs whose Re-make the box queued. */
 		queued: ReadonlySet<string>;
+		/** Songs whose Re-make is on its way: the button is busy until the box answers. */
+		asking: ReadonlySet<string>;
 		offReason?: string;
 		onremake: (row: AttemptRow) => void;
 		/** Inside a sheet, where a link closes it first. */
 		onnavigate?: () => void;
 	}
-	let { rows, now, queued, offReason, onremake, onnavigate }: Props = $props();
+	let { rows, now, queued, asking, offReason, onremake, onnavigate }: Props = $props();
 	const f = t.admin.metrics.fails;
 	const jobName = t.admin.jobs.name;
 	const dev = t.admin.metrics.filter;
@@ -60,8 +62,10 @@
 					<Button
 						variant="secondary"
 						size="tap"
-						disabled={queued.has(r.mediaId) || Boolean(offReason)}
+						disabled={queued.has(r.mediaId) || asking.has(r.mediaId) || Boolean(offReason)}
 						disabledReason={offReason}
+						loading={asking.has(r.mediaId)}
+						loadingLabel={f.queuing}
 						onclick={() => onremake(r)}>{queued.has(r.mediaId) ? f.queued : f.remake}</Button
 					>
 				</span>

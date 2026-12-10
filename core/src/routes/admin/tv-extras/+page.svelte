@@ -147,10 +147,10 @@
 		open
 		oncancel={() => (backOn = null)}
 		onconfirm={async () => {
-			// Held before the sheet goes: `row` is the block's, and reads null once `backOn` is cleared.
-			const r = row;
+			// §6: not optimistic. The sheet's button is busy until the PUT answers; a refusal keeps the sheet open with
+			// its own "Couldn't save" line, and only an `ok` closes it.
+			await flip(row, true);
 			backOn = null;
-			await flip(r, true).catch(() => toast.fail(k.saveFailed, { durationMs: 4000 }));
 		}}
 	/>
 {/if}

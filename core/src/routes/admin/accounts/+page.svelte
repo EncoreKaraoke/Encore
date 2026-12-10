@@ -11,6 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import type { AccountRow } from '$lib/contract/admin-http';
 	import type { PersonView } from '$lib/party/types';
 	import { adminRequest } from '$lib/admin/api';
@@ -84,7 +85,9 @@
 	back={{ href: resolve('/admin/more'), label: t.admin.more.title }}
 >
 	{#if failed && !rows}
-		<p role="alert">{k.loadError} <Button variant="quiet" size="mini" onclick={() => void load()}>{k.retry}</Button></p>
+		<p role="alert">
+			{k.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{k.retry}</Button>
+		</p>
 	{:else if !rows}
 		<ul class="rows" aria-busy="true">
 			{#each { length: 6 }, i (i)}<li><Skeleton class="sk" /></li>{/each}

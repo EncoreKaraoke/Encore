@@ -2412,7 +2412,8 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
   - `DELETE …/{key}`: the removed row, so Undo can post it again; `403 forbidden` for the built-in key, `404` for a
     key that isn't banned.
   - `PUT /api/admin/shame-phrases` `{ phrases }`: trimmed, empty and duplicate lines dropped; 1 to 50 lines of at
-    most 60 characters, else `bad_request` (`detail.index` for a long line). `POST …/reset`: the 8 defaults.
+    most 60 characters, else `bad_request` (`detail.index` for a long line, `detail.max: '50'` for too many).
+    `POST …/reset`: the 8 defaults.
   - Every write bumps `rev`; nothing is broadcast. A failed write is `500 internal`.
 - **`GET /api/songs/shame-phrases`**: the pool, joined only, for a custom ban's popup.
 - shortcut: the ban set is matched in memory per request; move to an indexed table only if a box ever needs more
@@ -3207,7 +3208,9 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
   failed, carries the song log's `failure` (`lastFailure`, song-log.ts), so A-23 §5 shows the same lean fail line as A-06 and A-24, named from that newest attempt.
 - **`GET /api/admin/metrics.csv`** takes the same filters and serves the same attempts as `text/csv`, one row each
   with `CSV_COLUMNS` (times in epoch ms), so its row count is `/api/admin/metrics`'s `n`. A cell that starts with
-  `= + - @`, a tab or a return is prefixed with `'`, so a spreadsheet never runs it as a formula.
+  `= + - @`, a tab or a return is prefixed with `'`, so a spreadsheet never runs it as a formula. Its file name is A-23's,
+  as the page names its download: `encore-attempts-{days}d[-{worker}][-{model}][-{jobType}].csv` (`csvFileName`), with
+  `{from}-{to}` for a date range.
 - **`GET /api/admin/metrics/queue`** answers `{ running, waiting }`, each waiting job with why (`no-worker`, `held`,
   `busy`): the admin channel's `admin.queue`, over HTTP.
 - **`GET /api/admin/metrics/songs/{mediaId}`** (A-24) answers `SongLog`: the song, how often it was sung, every

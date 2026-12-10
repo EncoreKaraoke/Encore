@@ -106,9 +106,11 @@ test('phrases: trimmed, empty and duplicate lines dropped, 1 to 50 lines of at m
 	expect(bans.phrases()).toEqual(['Really?', 'No.']);
 	expect(bans.setPhrases(['', '   '])).toEqual({ ok: false, code: 'bad_request' });
 	expect(bans.setPhrases([])).toEqual({ ok: false, code: 'bad_request' });
+	// The 51st names the cap, so A-26 says it instead of the length rule (#4906).
 	expect(bans.setPhrases(Array.from({ length: 51 }, (_, i) => `Line ${i}`))).toEqual({
 		ok: false,
-		code: 'bad_request'
+		code: 'bad_request',
+		detail: { max: '50' }
 	});
 	expect(bans.setPhrases(['ok', 'x'.repeat(61)])).toEqual({ ok: false, code: 'bad_request', detail: { index: '1' } });
 	expect(bans.setPhrases(['x'.repeat(60)]).ok).toBe(true);

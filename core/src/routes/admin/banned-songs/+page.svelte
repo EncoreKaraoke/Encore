@@ -97,8 +97,9 @@
 		q = text;
 		clearTimeout(timer);
 		const v = text.trim();
-		if (!v) return void (hits = null);
+		// Bumped for an empty field too, so a search still on its way draws nothing under it.
 		const mine = ++asked;
+		if (!v) return void (hits = null);
 		timer = setTimeout(async () => {
 			const res = await call<SearchLibraryResult>(`/api/songs/search?q=${encodeURIComponent(v)}&part=library`);
 			if (mine === asked && res.ok) hits = [...res.data.ready, ...res.data.cant];
@@ -140,7 +141,8 @@
 			body: JSON.stringify({ phrases: lines })
 		});
 		if (!res.ok) {
-			if (res.code === 'bad_request') toast.fail(b.lineBad, { durationMs: 6000 });
+			if (res.code === 'bad_request')
+				toast.fail(res.detail?.max !== undefined ? b.linesFull : b.lineBad, { durationMs: 6000 });
 			else saveFailed();
 			return false;
 		}
@@ -198,11 +200,12 @@
 					<Tag icon={Lock} label={b.builtin} />
 					<label class="allow">
 						<span>{b.allow}</span>
+						<!-- Bound through the box's value, so a refused PUT shows it again: a one-way `checked` into the
+						  `$bindable` Switch kept the flip, since the reload brought back the same value. -->
 						<Switch
-							checked={info.builtinAllowed}
+							bind:checked={() => info!.builtinAllowed, (on) => void allowBuiltin(on)}
 							aria-label={b.allowLabel(info.builtin.title)}
 							disabled={Boolean(off) || builtinBusy}
-							onCheckedChange={(on) => void allowBuiltin(on)}
 						/>
 					</label>
 				</li>
