@@ -100,7 +100,9 @@
 				aria-labelledby={showKey ? guideId : undefined}
 			/>
 		</section>
-		<p class="note">{s.remember(song.title, !showKey)}</p>
+		<!-- Only the lead's turn is remembered per song (`rememberedGuide` reads the singer's own turns), so the
+		  partner's sheet makes no such promise (#5374). -->
+		{#if showKey}<p class="note">{s.remember(song.title)}</p>{/if}
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" size="action" block onclick={onclose}><Check aria-hidden="true" />{s.done}</Button>
