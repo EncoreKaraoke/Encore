@@ -189,7 +189,11 @@ test('G-04 §6, AT-03: a wrong password clears and refocuses it; the right one c
 
 	await sheet.locator('#login-pw').fill('lantern-maple-42');
 	await sheet.getByRole('button', { name: 'Log in' }).click();
-	await expect(page.getByText('Logged in as Robin. Your playlists are here.')).toBeVisible({ timeout: 10_000 });
+	await expect(
+		page.locator('[data-region="toast"]').getByText('Logged in as Robin. Your playlists are here.')
+	).toBeVisible({
+		timeout: 10_000
+	});
 	expect(joins).toHaveLength(1);
 	expect(joins[0]!.body).toMatchObject({ code, returning: true });
 	// The sheet's entry was gone before the join, so the join's replace takes the moment's entry.

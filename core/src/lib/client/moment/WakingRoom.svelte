@@ -14,7 +14,7 @@
 	const shelfLayout = $derived(layout.size === 'wide' ? 'grid-one-row' : 'rail');
 
 	onMount(() => {
-		document.querySelector<HTMLElement>('[data-screen="S-09"] h2')?.focus();
+		document.querySelector<HTMLElement>('[data-screen="S-09"] h1')?.focus();
 		// Each try re-runs the layout's load; the box is ready once it stops saying it is starting.
 		let arrived = false;
 		const loop = new RetryLoop(async () => {

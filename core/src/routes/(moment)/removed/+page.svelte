@@ -23,7 +23,7 @@
 	const ASK_EVERY_MS = 1_000;
 
 	onMount(() => {
-		document.querySelector<HTMLElement>('[data-screen="S-08"] h2')?.focus();
+		document.querySelector<HTMLElement>('[data-screen="S-08"] h1')?.focus();
 		// Only a removal that just happened can be undone. The removal keeps who and until when in `sessionStorage`, so a
 		// reload inside the window still knows; a cold load later, or a fixture, has nothing to wait for.
 		const waiting = removedWaiting(sessionStorage, Date.now());
