@@ -315,6 +315,18 @@ export class JobRepository {
 		return new Set(rows.map((r) => r.mediaId));
 	}
 
+	/** Every media with a not-yet-finished job of one of `types`, in one select: `findLive` plus `!isTerminalJob` for
+	 *  every song at once. The boot eviction pass asks it of the whole library, which a point select per song stalled
+	 *  for a second on 3,000 songs (#5441). */
+	mediaWithUnfinishedJob(types: readonly JobType[]): Set<string> {
+		const rows = this.#db
+			.selectDistinct({ mediaId: jobs.mediaId })
+			.from(jobs)
+			.where(and(inArray(jobs.jobType, [...types]), notInArray(jobs.status, [...TERMINAL_JOB_STATUSES])))
+			.all();
+		return new Set(rows.map((r) => r.mediaId));
+	}
+
 	/** Every media someone has asked to make, in any state: A-11's library beside the ready songs and the files. */
 	mediaWithChainJob(): Set<string> {
 		const rows = this.#db

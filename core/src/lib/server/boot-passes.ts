@@ -34,7 +34,7 @@ import {
 } from './media/sidecar';
 import type { Playlists } from './playlists/repository';
 import { slicer } from './slice';
-import { isTerminalJob, type JobType, type Media, type ServerEvent } from '../contract';
+import type { JobType, Media, ServerEvent } from '../contract';
 
 const REMAKES: readonly JobType[] = ['stems-upgrade', 'stems-remake', 'align-remake'];
 
@@ -261,15 +261,11 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				// never evicted either.
 				// A song with a Make it again (or an upgrade) still to run keeps its stems too: evicted, the remake's work is
 				// thrown away on completion (#4029), and the host asked for it (#4786).
-				const remaking = (id: string) =>
-					REMAKES.some((t) => {
-						const j = jobs.findLive(id, t);
-						return !!j && !isTerminalJob(j.status);
-					});
+				// One select for the whole library: a lookup per song held the event loop on a big one (#5441).
 				const protectedIds = new Set<string>([
 					...queued().map((e) => e.mediaId),
 					...kept,
-					...ready.map((m) => m.id).filter(remaking)
+					...jobs.mediaWithUnfinishedJob(REMAKES)
 				]);
 				const doomed = planEviction(candidates, cap, protectedIds);
 				let freed = 0;
