@@ -177,6 +177,8 @@ export const STATES = {
 	/** G-20 Mine (`#now/songs`, party.js's seed): this phone's Valerie, then Total Eclipse of the Heart, Superstition
 	 *  and Zombie, which couldn't be got ready. */
 	'mine-seed': 'mine-seed',
+	/** #4739: mine-seed with Superstition and Zombie stepped out, Valerie and Total Eclipse still in the line. */
+	'out-some': 'out-some',
 	/** H-06 at `duet`: before the song on stage ends, so before Kai's song fails (party.js `failures`, `after: 'song'`):
 	 *  Kai's turn is still being made, not picking another, as the phone prototype draws it. */
 	'before-fail': 'before-fail',

@@ -47,8 +47,8 @@
 		canFor,
 		canMine,
 		everyoneIdsOf,
-		isOut,
 		mineIdsOf,
+		outCount,
 		mineSubOf,
 		movedLine,
 		reorderLine,
@@ -68,7 +68,9 @@
 	const everyone = $derived(views(everyoneIds).map((v, i) => (v.place === i + 1 ? v : { ...v, place: i + 1 })));
 	const mineIds = $derived(mineIdsOf(party.lineOrder, party.turns));
 	const mine = $derived(views(mineIds));
-	const out = $derived(isOut(mineIds, party.turns));
+	const outN = $derived(outCount(mineIds, party.turns));
+	// Move counts only the songs in the line, as the server does; the stepped-out ones follow them.
+	const lined = $derived(mineIds.length - outN);
 	const firstRound = $derived.by(() => {
 		const rounds = mineIds.map((id) => party.turns.get(id)).filter((x) => x && x.place != null);
 		return rounds[0]?.round ?? 1;
@@ -431,9 +433,13 @@
 				</div>
 			{/if}
 		{:else if mine.length}
-			{#if out}
+			{#if outN}
 				<div class="out" data-region="line-out">
-					<p><b>{t.line.out}</b> {t.line.outKept}</p>
+					{#if lined}
+						<p><b>{t.line.outSome(outN)}</b></p>
+					{:else}
+						<p><b>{t.line.out}</b> {t.line.outKept}</p>
+					{/if}
 					<span
 						><Button
 							variant="secondary"
@@ -452,10 +458,10 @@
 							turn={turn}
 							me={party.me?.singerId}
 							context="mine"
-							can={canMine(online)}
+							can={canMine(online, !!party.turns.get(turn.id)?.out)}
 							laterLabel={sub(turn.id)}
 							index={i}
-							count={mine.length}
+							count={lined}
 							onmove={moveMine}
 							onremove={(id) => remove(id, 'mine')}
 							onmenu={mineMenu(i)}

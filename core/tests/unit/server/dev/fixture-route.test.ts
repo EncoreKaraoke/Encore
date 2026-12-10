@@ -770,6 +770,14 @@ describe('client and admin overrides and states', () => {
 				seeded.songs.some((x) => x.id === id),
 				id
 			).toBe(true);
+		// #4739: out-some steps out the two later ones and keeps the first two in the line.
+		const some = buildFixture(req({ at: 'theo', states: ['out-some'] }), T).snapshot;
+		expect(some.turns.filter((x) => x.mine).map((x) => [x.songId, x.out])).toEqual([
+			['valerie', false],
+			['total-eclipse', false],
+			['superstition', true],
+			['zombie', true]
+		]);
 		// The URL form the parity pairs use.
 		expect(parseFixtureRequest('theo', 'mine-seed', {}).ok).toBe(true);
 		expect(parseFixtureRequest('theo', 'people-empty', {}).ok).toBe(true);

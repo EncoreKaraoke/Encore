@@ -378,6 +378,8 @@ export const en = keepDots({
 		mineEmpty: 'No songs yet.',
 		out: 'Out of the line',
 		outKept: 'Your songs are kept.',
+		/** Some of your songs are out and some still in the line (#4727). */
+		outSome: (n: number) => (n === 1 ? '1 song out' : `${n} songs out`),
 		getBackIn: 'Get back in',
 		addAnother: 'Add another song',
 		invite: (name: string) => `${name} asked you to sing`,
