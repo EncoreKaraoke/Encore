@@ -57,6 +57,10 @@ test('G-23-AT-06: duet shows On deck, You’re next, after Priya and Mina, Valer
 		await expect(deck.getByRole('group', { name: 'Key' })).toContainText('original');
 		await expect(deck.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
 	});
+	// The override clears once On deck moves on: You're up is the route's "Your turn" again.
+	await room.load('theo', 'youre-up');
+	await expect(page.locator(DECK)).toHaveCount(0);
+	await expect(page).toHaveTitle('Your turn');
 });
 
 test('G-23 §5: ready shows the tag and I’m not ready after all; a joined duet "sing it together"', async ({ room }) => {

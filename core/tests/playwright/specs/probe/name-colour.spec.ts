@@ -123,7 +123,10 @@ test.describe('previewed', () => {
 		for (const [size, vp] of Object.entries(SIZES)) {
 			await sam.setViewportSize(vp);
 			for (const text of [100, 130] as const) {
-				await sam.evaluate((p) => (document.documentElement.style.fontSize = p === 100 ? '' : `${p}%`), text);
+				await sam.evaluate((big) => {
+					if (big) document.documentElement.dataset.text = '130';
+					else delete document.documentElement.dataset.text;
+				}, text === 130);
 				await sam.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 				const wide = size === 'w1280';
 				const q = await quality(sam, {
