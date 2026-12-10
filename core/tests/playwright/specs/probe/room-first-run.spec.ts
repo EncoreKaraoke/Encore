@@ -6,6 +6,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { holdStage } from '../../world/playback';
+import { toastSaying } from '../../world/toast';
 
 const NEXT = '[data-region="next-step"]';
 const CHECKS = '[data-region="checks"]';
@@ -89,6 +93,73 @@ test.describe('previewed, blocked', () => {
 		await expect(sam.locator(CHECKS)).toContainText("Changes wait until you're back.");
 		await sam.context().setOffline(false);
 	});
+});
+
+/** Every look `id`'s row takes from now on, in order, read back with `seen`. */
+async function watchLooks(page: Page, id: string): Promise<() => Promise<string[]>> {
+	await page.evaluate((id) => {
+		const w = window as unknown as { looks: string[] };
+		const look = () => document.querySelector(`[data-region="checks"] [data-check="${id}"]`)?.getAttribute('data-look');
+		w.looks = [look() ?? ''];
+		new MutationObserver(() => {
+			const l = look();
+			if (l && l !== w.looks.at(-1)) w.looks.push(l);
+		}).observe(document.querySelector('[data-region="checks"]')!, { subtree: true, attributes: true, childList: true });
+	}, id);
+	return () => page.evaluate(() => (window as unknown as { looks: string[] }).looks);
+}
+
+test.describe('previewed, H-04 rows (#5081, #5082)', () => {
+	test.use({ startParty: false });
+
+	test('#5081: Play it again holds Checking until Needs you, then focus is on Yes, I heard it', async ({ world }) => {
+		await world.openTv();
+		const sam = await world.openPhone('Sam');
+		await openRoom(sam);
+		const again = row(sam, 'sound').getByRole('button', { name: 'Play it again' });
+		await expect(again).toBeVisible({ timeout: 15_000 });
+		const seen = await watchLooks(sam, 'sound');
+		await again.click();
+		await expect(row(sam, 'sound')).toHaveAttribute('data-look', 'needs-you', { timeout: 10_000 });
+		await expect(row(sam, 'sound').getByRole('button', { name: 'Yes, I heard it' })).toBeFocused();
+		// Never back to Not ready in between.
+		expect(await seen()).toEqual(['not-ready', 'checking', 'needs-you']);
+	});
+
+	test('#5081: Skip for tonight stays Skipped through the room patch, and focus never drops to <body>', async ({
+		world
+	}) => {
+		// Sound (no TV here) is a soft check anyone may skip for the room.
+		const sam = await world.openPhone('Sam');
+		await openRoom(sam);
+		const skip = row(sam, 'sound').getByRole('button', { name: 'Skip for tonight' });
+		await expect(skip).toBeVisible();
+		const seen = await watchLooks(sam, 'sound');
+		await skip.click();
+		await expect(toastSaying(sam, en.toast.check.skipped)).toBeVisible();
+		await sam.waitForTimeout(1_500);
+		expect(await seen()).toEqual(['not-ready', 'skipped']);
+		expect(await sam.evaluate(() => document.activeElement !== document.body)).toBe(true);
+	});
+});
+
+test("#5082: mid-song, the sound row's Play it again says the test waits for the song, not Couldn't save", async ({
+	world
+}) => {
+	test.setTimeout(120_000);
+	const worker = await startFakeWorker(world);
+	const zed = await world.openPhone('Zed');
+	await readySong(world, zed, 'caroline');
+	await queueReady(zed, 'caroline');
+	await world.openTv();
+	await holdStage(zed);
+	await openRoom(zed);
+	const again = row(zed, 'sound').getByRole('button', { name: 'Play it again' });
+	await expect(again).toBeVisible({ timeout: 15_000 });
+	await again.click();
+	await expect(toastSaying(zed, en.room.sound.test.busy)).toBeVisible();
+	await expect(toastSaying(zed, "Couldn't save")).toHaveCount(0);
+	await worker.stop();
 });
 
 /** Both hard checks Ready: the admin gives the box a reachable address (A-14), and the TV's page pairs. Making new

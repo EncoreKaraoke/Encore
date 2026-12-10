@@ -82,6 +82,11 @@ test.describe('previewed', () => {
 		await confirm.getByRole('button', { name: 'Cancel' }).click();
 		await expect(confirm).toHaveCount(0);
 		await expect(end).toBeFocused();
+		// §5 Offline (#5089 item 3): End song waits with Restart and Pause (Resume, as the song is held).
+		await zed.context().setOffline(true);
+		await expect(pb(zed, 'Resume')).toBeDisabled({ timeout: 15_000 });
+		await expect(end).toBeDisabled();
+		await zed.context().setOffline(false);
 		await worker.stop();
 	});
 

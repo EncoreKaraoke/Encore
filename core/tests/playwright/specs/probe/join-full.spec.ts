@@ -126,6 +126,31 @@ test.describe('previewed, a box that takes one phone', () => {
 		await page.context().close();
 	});
 
+	test('#5089 item 15: full at load (no join sent), Try again is busy until the reload answers', async ({
+		world,
+		browser
+	}) => {
+		await world.openPhone('Alex');
+		const page = await fresh(world, browser);
+		await page.goto(`/join/${world.code}`);
+		const screen = page.locator('[data-screen="S-11"]');
+		await expect(screen).toBeVisible();
+		// The reload held, so its pending state can be read.
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await page.route(`**/join/${world.code}/__data.json*`, async (route) => {
+			await held;
+			await route.continue();
+		});
+		const retry = page.locator(actions).getByRole('button', { name: 'Try again' });
+		await retry.click();
+		await expect(retry).toHaveAttribute('aria-busy', 'true');
+		release();
+		await expect(retry).not.toHaveAttribute('aria-busy', 'true');
+		await expect(screen).toBeVisible();
+		await page.context().close();
+	});
+
 	// The PR's frames: JOIN_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: S-11 at 320 and 390', async ({ world, browser }) => {
 		const dir = process.env.JOIN_SHOTS;

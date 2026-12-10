@@ -238,7 +238,8 @@
 		playback={{
 			canRestart: cap('playback'),
 			canPause: cap('playback'),
-			canSkip: mine ? 'yes' : cap('skip'),
+			// H-05 §5 Offline (#5089 item 3): your own End song waits with Restart and Pause.
+			canSkip: mine ? (online ? 'yes' : 'offline') : cap('skip'),
 			lock,
 			// Lean: before the party the card's "Party not started" says why, so the row has no note of its own.
 			...(!online ? { disabledReason: t.line.offlineNote } : {}),

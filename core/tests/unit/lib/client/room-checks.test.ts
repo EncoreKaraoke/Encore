@@ -91,6 +91,8 @@ test('H-03 §3: a hard blocker shows only the reason; soft problems offer Start 
 	expect(nextStep(view({ make: { state: 'not-ready' } }))).toEqual({ kind: 'soft', n: 1 });
 	expect(nextStep(view({ sound: { state: 'needs-you' } }))).toEqual({ kind: 'soft', n: 1 });
 	expect(nextStep(view({}))).toEqual({ kind: 'ready' });
+	// #5083: a Checking row isn't to fix, as the drawer's toFixOf (C-01 §7): Start the party, no badge.
+	expect(nextStep(view({ space: { state: 'checking' } }))).toEqual({ kind: 'ready' });
 	// Skipped tonight, or hidden on this phone, isn't "to fix" here.
 	const hidden = listed(all({ make: { state: 'not-ready' }, test: { state: 'not-ready' } })).map((c) =>
 		toView(c, ctx({ hiddenMine: (id) => id === 'make' }))

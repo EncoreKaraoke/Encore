@@ -73,9 +73,10 @@ export function listed(checks: readonly Check[]): Check[] {
 	return CHECK_ORDER.flatMap((id) => checks.find((c) => c.id === id) ?? []);
 }
 
-/** Still to fix on this phone: not Ready, not skipped for tonight, not hidden here (C-01 §7). */
+/** Still to fix on this phone: Not ready or Needs you (a Checking row isn't yet), not skipped for tonight, not
+ *  hidden here (C-01 §7, the drawer's `toFixOf`). */
 export const toFix = (views: readonly CheckView[]): CheckView[] =>
-	views.filter((v) => v.state !== 'ready' && !v.hiddenFor);
+	views.filter((v) => (v.state === 'not-ready' || v.state === 'needs-you') && !v.hiddenFor);
 
 /** Both hard checks Ready (`HARD_CHECKS`): guests can come in, so Start the party anyway is offered. */
 export const hardOk = (views: readonly CheckView[]): boolean =>

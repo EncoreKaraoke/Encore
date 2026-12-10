@@ -59,7 +59,8 @@ function tv(f: CheckFacts): Body {
 
 function sound(f: CheckFacts): Body {
 	const again = { fix: { label: c.sound.fix, action: 'sound.test' as const } };
-	if (!f.tvName) return notReady(c.sound.not, again);
+	// No TV, nothing to ring: the chime answers 409 there (#5082), so the row offers no Play it again until one pairs.
+	if (!f.tvName) return notReady(c.sound.not);
 	if (f.sound === 'heard') return ready(c.sound.ok);
 	if (f.sound === 'asked')
 		return { state: 'needs-you', line: c.sound.not, fix: { label: c.heard, action: 'sound.heard' } };
