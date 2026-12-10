@@ -6,7 +6,7 @@ import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../
 import { handleQueueCommand } from '../realtime/hub';
 import { bansOf } from '../banned';
 import type { PlaylistRow } from './repository';
-import { library, origin } from './service';
+import { libraryFor, origin } from './service';
 
 interface Plan {
 	report: AddAllReport;
@@ -19,7 +19,8 @@ interface Plan {
  *  needing a new process also takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: D-11's "failed
  *  tonight" counts as `cantMake` once ENC-API-035 marks it. */
 function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
-	const lib = library(app);
+	// Another singer's waiting Surprise counts as gone, as the list shows it (#4569).
+	const lib = libraryFor(app, singerId);
 	const waiting = app.state.entries.filter((e) => e.singerId === singerId && isWaiting(e));
 	const mine = new Set(waiting.map((e) => e.mediaId));
 	const limit = app.settings.getEffective(app.activeRoomId).room.songsPerGuest;

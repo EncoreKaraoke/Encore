@@ -226,6 +226,22 @@ async function fixture(app: App) {
 const preview = (token: string, id: string) =>
 	previewRoute(event(`/api/me/playlists/${id}/add-all/preview`, 'POST', token, { id }));
 
+test("#4569: Add all counts another singer's waiting Surprise as gone, and never adds it", async () => {
+	const app = installApp();
+	const ana = guest(app, 'Ana');
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, ana.sessionToken);
+	for (const songId of ['ready1', 'ready2']) await put(ana.sessionToken, id, { op: 'add', songId });
+	const turn = { id: 'e-t', singerId: theo.id, mediaId: 'ready1', status: 'queued', surprise: true, addedAt: T0 };
+	app.state.hydrate([turn] as never, null);
+	const r = await json(await preview(ana.sessionToken, id));
+	expect(r.data).toMatchObject({ ready: 1, cantMake: 1 });
+	const row = app.playlists.get({ singerId: ana.id, personId: null }, id)!;
+	const asked: string[] = [];
+	addAll(app as unknown as EncoreApp, row, ana.id, (m) => (asked.push(m), `turn-${m}`));
+	expect(asked).toEqual(['ready2']);
+});
+
 test('AC1: the preview counts match the fixture: ready, unmade, cant (and gone), already', async () => {
 	const app = installApp();
 	const { theo, id } = await fixture(app);
