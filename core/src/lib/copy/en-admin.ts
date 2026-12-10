@@ -760,7 +760,10 @@ export const t = keepDots({
 				title: (title: string) => `Delete ${title}?`,
 				body: 'Its files go, and it leaves every line, crate and playlist.',
 				yes: 'Delete song',
-				done: (title: string) => `Deleted ${title}`
+				done: (title: string) => `Deleted ${title}`,
+				// #4994: the server's refusals, said as what to do.
+				kept: "Can't delete a kept song · Turn Keep off first",
+				queued: "Can't delete it while it's in tonight's line"
 			},
 			failed: "Couldn't save · Try again",
 			gone: 'Not in the library',
@@ -1305,7 +1308,9 @@ export const t = keepDots({
 				savedPlain: 'Saved',
 				reset: (v: string) => `Back to the default: ${v}`,
 				atOnce: 'Saved · applies between songs',
-				loadFailed: (w: string, m: string) => `${w} couldn't load ${m}`
+				// §5: the worker's own error line after it, when it sent one (#4993).
+				loadFailed: (w: string, m: string, error?: string) => `${w} couldn't load ${m}${error ? `: ${error}` : ''}`,
+				notHere: (m: string) => `${m} isn't on this worker`
 			},
 			lastOff: {
 				title: 'No worker will be able to make new songs',

@@ -190,7 +190,12 @@
 		const gone = title;
 		const id = mediaId;
 		const res = await call<{ undo: string }>(api, { method: 'DELETE' });
-		if (!res.ok) return void toast.fail(f.failed, { durationMs: 4000 });
+		if (!res.ok) {
+			// A kept song, or one in tonight's line, is refused with its reason (#4994): say it, not Try again.
+			const why = res.code === 'stale' && 'detail' in res ? res.detail?.reason : undefined;
+			const line = why === 'kept' ? f.del.kept : why === 'queued' ? f.del.queued : f.failed;
+			return void toast.fail(line, { durationMs: 4000 });
+		}
 		const { undo } = res.data;
 		fix?.forget();
 		await goto(resolve('/admin/library'), { replaceState: true });

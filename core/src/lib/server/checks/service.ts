@@ -34,6 +34,11 @@ export class RoomChecks {
 		this.#gather = gather;
 	}
 
+	/** The space figure the room last saw, as the check says it (A-06's Room for songs, #4991); null until it is read. */
+	space(): CheckFacts['space'] {
+		return this.#space;
+	}
+
 	/** The last built list, with the admin's details; empty until the first refresh. */
 	list(): Check[] {
 		return this.#list;

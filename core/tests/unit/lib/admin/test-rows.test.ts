@@ -1,6 +1,6 @@
 // A-10 Test this worker: the sheet's rows and outcome from what core reports.
 import { expect, test } from 'bun:test';
-import { DROPPED, testOutcome, testRows } from '$lib/admin/test';
+import { DROPPED, spentOnClose, testOutcome, testRows } from '$lib/admin/test';
 import type { WorkerTest } from '$lib/contract/admin-http';
 
 const all = { fetch: true, stems: true, align: true };
@@ -56,4 +56,14 @@ test('a step core ran for a job the page thinks is off still shows', () => {
 		'fetch',
 		'align'
 	]);
+});
+
+// #4993: closing the sheet on a finished or refused test spends it; a running one, or a reopen, keeps the steps.
+test('#4993: spentOnClose resets only on the open-to-closed edge with no test running', () => {
+	expect(spentOnClose(true, false, false)).toBe(true);
+	expect(spentOnClose(true, false, true)).toBe(false);
+	// A test that ended while closed: the next open (closed to open) keeps its result.
+	expect(spentOnClose(false, true, false)).toBe(false);
+	expect(spentOnClose(true, true, false)).toBe(false);
+	expect(spentOnClose(false, false, false)).toBe(false);
 });

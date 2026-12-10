@@ -2,10 +2,10 @@
 // snapshot's `storage`, the same the phones' "Room for new songs" check reads (AR-12, R4B-04).
 import { t } from '$lib/copy/en-admin';
 import { SEP } from '$lib/copy/sep';
-import type { AdminSnapshot } from '$lib/contract/state';
+import type { StorageInfo } from '$lib/contract/admin-http';
 
 const st = t.admin.storage;
-type Storage = AdminSnapshot['storage'];
+type Storage = Omit<StorageInfo, 'parts' | 'clearPreview'>;
 
 /** "52.2 GB", or "320 MB" under a gigabyte (admin.js). */
 export const sizeText = (gb: number): string => (gb < 1 ? `${Math.round(gb * 1000)} MB` : `${gb.toFixed(1)} GB`);

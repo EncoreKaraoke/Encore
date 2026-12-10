@@ -640,7 +640,8 @@ export interface AdminSnapshot {
 	storage: {
 		capGb: number | null;
 		usedGb: number;
-		freeGb: number;
+		/** Null until the box has read its free space (#4991). */
+		freeGb: number | null;
 		songsRoom: number;
 		diskFreeGb: number;
 		stopGb: number;

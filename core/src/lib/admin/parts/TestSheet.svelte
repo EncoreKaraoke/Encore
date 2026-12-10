@@ -14,7 +14,7 @@
 	import type { JobType } from '$lib/contract/state';
 	import type { ApiResult } from '$lib/party/api';
 	import { dur } from '$lib/admin/format';
-	import { DROPPED, testOutcome, testRows } from '$lib/admin/test';
+	import { DROPPED, spentOnClose, testOutcome, testRows } from '$lib/admin/test';
 	import ErrorLine from './ErrorLine.svelte';
 	import StatusChip from './StatusChip.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -91,6 +91,20 @@
 		}
 		testing[workerId] = res.data.testId;
 	}
+
+	// A finished test, or a refusal, is spent once the sheet closes on it (#4993): the next open is Ready to start. A
+	// test still running keeps its steps, and one that ends while closed shows its result on the next open.
+	let wasOpen = false;
+	$effect(() => {
+		const now = open;
+		untrack(() => {
+			if (spentOnClose(wasOpen, now, Boolean(testing[workerId]))) {
+				view = null;
+				cantStart = null;
+			}
+			wasOpen = now;
+		});
+	});
 
 	// One read chain per running test, started here (by Start, or a test this page finds running), and kept going while
 	// the sheet is closed: reopening shows its live state, and A-08's "Testing…" chip ends when the test does (#4860).

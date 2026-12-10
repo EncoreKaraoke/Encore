@@ -452,8 +452,8 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
     D-46, for the old song page). `lines` edits the shown lines by index: one past the end adds a line, an empty one
     drops it (up to 400 of 300 characters), and the whole text is re-timed. A source and line edits in one save are
     `400`. `offsetMs` (within ±5 s, stored on the 50 ms grid within ±3 s) moves every word with no re-time; a song
-    with no lyrics document yet answers `409 stale` with `detail.reason: 'no-lyrics'`. A save that changes the words closes the song's open reports
-    (`fixed`, D-29).
+    with no lyrics document yet answers `409 stale` with `detail.reason: 'no-lyrics'`. A save that changes the words or the nudge closes the song's open reports
+    (`fixed`, D-29, #4994).
   - `POST /api/admin/library/{id}/lyrics/undo { undo }` puts back what that one save changed, words and nudge, within
     10 s (D-46 kind (b)); `410 undo_expired` after, `409 stale` when the lyrics changed again since. The old song page
     offers Undo only during those 10 s after its own save.
@@ -971,7 +971,8 @@ control, API-07).
 - **`GET /api/admin/snapshot`** answers the same snapshot over HTTP, the admin shell's server-side seed: `401
 not_joined` without a session, `500 internal` on a failure.
 - shortcut: `model-missing` and `reports` join Needs you as their sources land (D-15 catalogue checks,
-  D-29), as do the storage figures and open reports in the snapshot (zero and empty until then); `admin.test` and
+  D-29); the snapshot's storage has the cap (env), and the free space and songs it holds from the space check (`null`
+  and 0 until read, #4991), with used and disk-free 0 (A-13 reads them from `GET /storage`); `admin.test` and
   `lastTest` come with D-15 B8; rooms have no name yet. (`tv-extra-off` is live, one row per auto-off extra, and the
   version is `releaseVersion()`: see Versions and protocol, #4134.)
 - **No `legacy` on the wire (ENC-CLN-001).** A snapshot or delta frame carries the D-01 room and its deltas only.

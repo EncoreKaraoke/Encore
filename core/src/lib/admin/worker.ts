@@ -42,6 +42,22 @@ export function stemOptions(catalogue: WorkerCatalogue | null): StemOption[] {
 		.map(({ engine, model, label }) => ({ engine, model, label, missing: !has(model) }));
 }
 
+/** A-08 §4's slider steps (#4993): a step whose model the worker's catalogue lists but hasn't downloaded calls
+ *  `refuse` and rejects, so the thumb goes back and nothing is sent. With no list for `kind` (offline, or none
+ *  reported) it saves, as `stemOptions` offers every model then and the server checks the save. */
+export async function saveStep(
+	catalogue: WorkerCatalogue | null,
+	kind: 'stems' | 'asr',
+	model: string,
+	save: () => Promise<unknown>,
+	refuse: () => void
+): Promise<unknown> {
+	const list = catalogue?.[kind];
+	if (!list?.length || list.some((m) => m.id === model && m.downloaded)) return save();
+	refuse();
+	throw new Error('model_missing');
+}
+
 /** A-08 §4's three stems steps, Faster to Better. */
 export const STEM_STEPS: readonly { engine: SeparatorEngineId; model: string }[] = [
 	{ engine: 'demucs', model: 'htdemucs' },

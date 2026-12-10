@@ -24,6 +24,7 @@
 		ASR_STEPS,
 		clockOf,
 		lastOnlineFor,
+		saveStep,
 		slowOnCpu,
 		STEM_STEPS,
 		stemOptions,
@@ -74,7 +75,9 @@
 	const now = $derived(Date.now());
 
 	// A-10: `?test` is the Test sheet over this page (AR-32), so a cold load or Back opens and closes it.
-	const testOpen = $derived(page.url.searchParams.has('test') && Boolean(worker) && !offline);
+	// Open while the worker drops, so the running step says it went offline (A-10 §5, #4993): a close here would keep
+	// `?test` and reopen the sheet on its own once the worker is back.
+	const testOpen = $derived(page.url.searchParams.has('test') && Boolean(worker));
 	let testButton = $state<HTMLElement | null>(null);
 	async function closeTest(then?: () => void) {
 		await goto(resolve('/admin/workers/[workerId]', { workerId: id }), {
@@ -315,7 +318,7 @@
 		if (!res.ok) {
 			const why =
 				res.code === 'model_missing' && model
-					? w.toast.loadFailed(who, model)
+					? w.toast.loadFailed(who, model, 'detail' in res ? (res.detail?.error as string | undefined) : undefined)
 					: undo
 						? t.admin.common.undoFailed
 						: w.toast.failed;
@@ -341,6 +344,9 @@
 	/** The sheet's "Reset to the default", when the worker overrides the field. */
 	const resetIn = (job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) =>
 		isOverride(job, field) ? { label: j.resetDefault, onreset: () => void resetField(job, field, shown) } : undefined;
+	/** A slider step on a model the worker lacks is refused, not saved (#4993): the thumb goes back. */
+	const stepTo = (kind: 'stems' | 'asr', model: string, label: string, save: () => Promise<unknown>) =>
+		saveStep(catalogue, kind, model, save, () => toast.fail(w.toast.notHere(label), { durationMs: 4000 }));
 	const asrLabel = (id: string) => catalogue?.asr.find((m) => m.id === id)?.label ?? id;
 	const alignerLabel = (id: string) => catalogue?.aligners.find((m) => m.id === id)?.label ?? id;
 
@@ -494,7 +500,10 @@
 									value={stepOf(eff.stems.model)}
 									model={stemLabel(eff.stems.model)}
 									disabledReason={off}
-									onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
+									onchange={(step) => {
+										const m = STEM_STEPS[step]!.model;
+										return stepTo('stems', m, stemLabel(m), () => pickStem(m));
+									}}
 								/>
 								<!-- Model missing (00-shell's `problem`): the warn plate and its helper say so, with no badge (less text). -->
 								<ModelPicker
@@ -587,13 +596,12 @@
 									value={ASR_STEPS.indexOf(eff.align.asrModel)}
 									model={asrLabel(eff.align.asrModel)}
 									disabledReason={off}
-									onchange={(step) =>
-										saveField(
-											'align',
-											{ asrModel: ASR_STEPS[step] },
-											w.toast.saved(name, asrLabel(ASR_STEPS[step]!)),
-											asrLabel(ASR_STEPS[step]!)
-										)}
+									onchange={(step) => {
+										const m = ASR_STEPS[step]!;
+										return stepTo('asr', m, asrLabel(m), () =>
+											saveField('align', { asrModel: m }, w.toast.saved(name, asrLabel(m)), asrLabel(m))
+										);
+									}}
 								/>
 								<ModelPicker
 									label={j.asr.label}

@@ -36,7 +36,9 @@
 
 	let info = $state<StorageInfo | null>(null);
 	let failed = $state(false);
-	const box = $derived(s.storage);
+	// The figures are this page's own read (#4991: the snapshot's are placeholders); the low flag follows the live space check.
+	const live = $derived(s.storage);
+	const box = $derived(info ? { ...info, low: live?.low ?? info.low } : null);
 	const pct = $derived(box ? meterPct(box) : null);
 	const hidden = $derived(s.hidden.find((h) => h.checkId === 'space'));
 	const preview = $derived(info?.clearPreview ?? null);
@@ -54,7 +56,7 @@
 	onMount(() => void load());
 	// A fixture box (D-32, as A-16's): the real core's disk isn't the prototype's, so its parts are theirs too.
 	$effect(() => {
-		const b = box;
+		const b = live;
 		if (fixture() && b) void import('$lib/admin/fixtures').then(({ storageFixture }) => (info = storageFixture(b)));
 	});
 
