@@ -5,6 +5,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository, HOST_INVITE_MS } from '$lib/server/rooms/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { roomGate } from '$lib/server/rooms/room-gate';
 import { expireInvite, inviteViews } from '$lib/server/rooms/handover';
@@ -35,6 +36,7 @@ function installApp() {
 		activeRoomId: rooms.create(T0).id,
 		singers: new SingerRepository(db),
 		presence: new PresenceTracker(),
+		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		publish: () => {},
 		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
@@ -50,6 +52,8 @@ afterEach(() => void delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY
 const jar = (values: Record<string, string>) => ({ get: (n: string) => values[n], set: () => {}, delete: () => {} });
 function joined(app: App, name: string) {
 	const s = app.singers.create(name, 1, T0, app.activeRoomId);
+	// In the room, as a join leaves them (an invite goes only to someone here or away).
+	app.presence.connect(s.id, T0);
 	return { id: s.id, cookies: jar({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 const req = (method: string, body?: unknown) =>
@@ -239,4 +243,17 @@ test('D-40: a hostless invite names who sent it on the invitee’s state, and it
 	expect(inviteViews(app as never).mine).toEqual({ id: inv.id, from: { singerId: maya.id }, expiresAt: inv.expiresAt });
 	await call(decline, ana, 'POST', {}, inv.id);
 	expect(eventsTo(sent, maya.id).at(-1)).toMatchObject({ kind: 'host.invite-answer', id: inv.id, answer: 'declined' });
+});
+
+test('#4740 review: whoever sent an invite takes it back, in a room with no host too; nobody else may', async () => {
+	const { app, sent } = installApp();
+	const maya = joined(app, 'Maya');
+	const ana = joined(app, 'Ana');
+	const ben = joined(app, 'Ben');
+	const { id } = (await json(await call(handover, ana, 'POST', { to: maya.id }))).data.invite;
+	expect((await call(cancel, ben, 'DELETE', {}, id)).status).toBe(403);
+	expect((await call(cancel, maya, 'DELETE', {}, id)).status).toBe(403);
+	expect(await json(await call(cancel, ana, 'DELETE', {}, id))).toEqual({ ok: true, data: {} });
+	expect(eventsTo(sent, maya.id).at(-1)).toEqual({ kind: 'host.invite-cancelled', id });
+	expect(app.rooms.inviteById(id)?.status).toBe('cancelled');
 });

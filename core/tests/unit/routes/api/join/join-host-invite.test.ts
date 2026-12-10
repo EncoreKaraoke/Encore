@@ -8,6 +8,7 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { NightLog } from '$lib/server/nights/repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import type { JoinResult } from '$lib/contract/join';
 
@@ -27,6 +28,7 @@ function installApp() {
 		presence: new PresenceTracker(),
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),
+		nights: new NightLog(db),
 		now: () => NOW,
 		publish: () => {}
 	};

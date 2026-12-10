@@ -24,6 +24,8 @@ const UNDO_GRACE_MS = 2_000;
 interface Removed {
 	roomId: string;
 	displayName: string;
+	/** The kept person behind the singer, if any: their phone can rejoin as a new singer inside the window. */
+	personId: string | null;
 	session: string | null;
 	turns: { entry: QueueEntry; before: { prevId: string | null; nextId: string | null } }[];
 	until: number;
@@ -91,13 +93,28 @@ export function removePerson(
 	app.roomChanged?.({ key: 'notice.person', by, name: target.displayName, at: new Date(app.now()).toISOString() });
 
 	const ttl = REMOVE_UNDO_MS + UNDO_GRACE_MS;
-	removedOf(app).set(targetId, { roomId, displayName: target.displayName, session, turns, until: app.now() + ttl });
+	removedOf(app).set(targetId, {
+		roomId,
+		displayName: target.displayName,
+		personId: app.singers.byId(targetId)?.personId ?? null,
+		session,
+		turns,
+		until: app.now() + ttl
+	});
 	return { undo: app.signer.sign(RESTORE_USE, { singerId: targetId, by: actor.singerId }, ttl) };
 }
 
 /** Why a restore is refused: `expired` a forged, spent or late token; `not_found` an asker outside the removed person's
- *  room; `forbidden` the `people` control; `duplicate` their name, held again by someone who joined in the window. */
+ *  room; `forbidden` the `people` control; `duplicate` their name, held again by someone who joined in the window, or
+ *  their kept phone, joined again. */
 export type RestoreRefusal = 'expired' | 'not_found' | 'forbidden' | 'duplicate';
+
+/** A singer of this kept person in the room now (here or away). */
+function rejoined(app: EncoreApp, roomId: string, personId: string): boolean {
+	const { here, away } = roomMembership(app, roomId);
+	const ids = new Set(app.singers.byPerson(personId).map((s) => s.id));
+	return [...here, ...away].some((s) => ids.has(s.id));
+}
 
 /** Undo of a removal inside its window, from inside their room: whoever removed them, or anyone the `people` control
  *  lets in. Their session comes back, so the same phone is in again, and each turn goes back beside its old neighbour.
@@ -125,6 +142,11 @@ export function restorePerson(
 			return false;
 		}
 		// The name was free at once (D-24): one rejoined under it, so putting this person back would make two of them.
+		// So would a kept person whose phone has joined again since, under any name.
+		if (r.personId && rejoined(app, r.roomId, r.personId)) {
+			refused = 'duplicate';
+			return false;
+		}
 		try {
 			assertNameFree(app, r.roomId, r.displayName, d.singerId);
 		} catch (e) {

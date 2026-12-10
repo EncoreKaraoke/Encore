@@ -1015,10 +1015,13 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     is 1–16 UTF-16 units after trim, a slot 1–10). A first-time join needs `name` and `slot`; a taken name is
     `409 duplicate` with `detail.name`. `returning: true` ignores any `name` and `slot` and is proved by cookies only
     (R1): a live device cookie joins as the kept person and rotates the device token; else a singer cookie of
-    tonight's singer here gets that same singer back; else `401 not_joined`. `409 room_full` carries `detail.cap`;
+    tonight's singer here gets that same singer back; else `401 not_joined`. A singer cookie from before End the
+    night's close (a phone online through it) is not handed its old seat: that singer leaves, as Leave does, and the
+    phone gets a new singer of tonight under the same name and colour (#4740). `409 room_full` carries `detail.cap`;
     `404 not_found`, `410 code_expired`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
-    makes no second singer. A kept phone's replay also re-reads its device cookie, so a retry after a lost response
+    makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A
+    kept phone's replay also re-reads its device cookie, so a retry after a lost response
     is re-sent the token that response rotated to (inside the rotation grace). Only the same caller gets the replay:
     the answer is bound to the address, the body and the session and device cookies the request carried. Any other
     request with that `opId` is a fresh join and never gets the first answer's token. A retry that already holds the
@@ -1305,8 +1308,8 @@ room (API-07).
   ask about the same target within 2 minutes is `429 cooldown`.
 - **The host write cap.** Take, Stop, the locks, Ask and Cancel share 20 a minute per singer (`429 rate_limited`).
 - **Hand-over** (C-11 Make host, C-25). **`POST /api/room/host/handover { to }`**: the host, or anyone joined while the
-  room has none (a plain invite to take host); `to` must be someone else in the room (`400 bad_request` for yourself
-  or a missing `to`, `404 not_found` for no such member, `403 forbidden` from a guest while there is a host). It
+  room has none (a plain invite to take host); `to` must be someone else in the room now, here or away
+  (`400 bad_request` for yourself or a missing `to`, `404 not_found` for no such member, one who left or was removed, `403 forbidden` from a guest while there is a host). It
   writes a `host_invites` row (`from_singer_id`, the host who handed over or null in a hostless room, and `asked_by`,
   whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12; a fixtures build may shorten it with
   `ENCORE_HOST_INVITE_MS` for C-25's AT-07 probe), replaces a pending one (now
@@ -1315,7 +1318,8 @@ room (API-07).
   past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent (or someone
   took a hostless room), `409 stale`. Accepting makes the invitee host with `since` restarted and the room's locks
   unchanged, and the room hears `notice.hostNow`. The server's clock decides expiry; no client timer moves host
-  state. **`DELETE …/handover/{id}`** (Cancel): the host who sent it (`403 forbidden` otherwise, `404` for no such
+  state. **`DELETE …/handover/{id}`** (Cancel): whoever sent it (`asked_by`), the host or anyone in a hostless room
+  (`403 forbidden` otherwise, `404` for no such
   invite, `410 invite_expired` once settled or past its time); the invitee hears `host.invite-cancelled`, as an
   invitee whose invite a new one replaced does. A decline, and an expiry (a timer at `expires_at`), send
   `host.invite-answer { id, answer, by }` to `asked_by`; an accept is told by the deltas and `notice.hostNow`.
@@ -1769,7 +1773,8 @@ room on Settings → People, so their name is free and their turns stop waiting.
   single use; a forged, spent or late one is `410 undo_expired`. From inside the removed person's room only
   (`404 not_found` otherwise), by whoever removed them, or anyone the `people` control lets in (the room gate's
   refusal otherwise). Their name was free at once, so while someone who joined in the window holds it, the restore
-  is `409 duplicate`, as a join under that name is: never two people of one name. A refused restore does not spend
+  is `409 duplicate`, as a join under that name is: never two people of one name. So is a kept person whose phone
+  joined again in the window, under any name. A refused restore does not spend
   the token, so it lands once the name is free again inside the window. A turn whose song was deleted since is not
   booked again.
   shortcut: a host the removal cleared stays cleared, and a skipped song stays skipped.

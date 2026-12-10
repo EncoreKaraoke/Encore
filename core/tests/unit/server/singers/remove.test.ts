@@ -250,3 +250,16 @@ test('someone in another room is unknown here', () => {
 	const far = app.singers.create('Far', 2, T0, other.id);
 	expect(removePerson(app, room, { singerId: maya.id }, far.id)).toEqual({ refused: 'unknown' });
 });
+
+test('#4740 review: restore is refused while the removed kept person is in the room again, under any name', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya');
+	const theo = app.singers.create('Theo', 2, T0, room, 'p-theo');
+	app.presence.connect(theo.id);
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	// Theo's kept phone joins again inside the window, under a new name: putting Theo back would make two of him.
+	const again = app.singers.create('Ted', 2, T0, room, 'p-theo');
+	app.presence.connect(again.id);
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('duplicate');
+	expect(app.singers.bySessionToken(theo.sessionToken)).toBeNull();
+});

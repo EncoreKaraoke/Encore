@@ -10,6 +10,8 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { NightLog } from '$lib/server/nights/repository';
+import { nightEndedFor } from '$lib/server/singers/leave';
 import { migratedDb } from '$lib/server/db/test-db';
 import type { JoinResult } from '$lib/contract/join';
 import type { ApiError, ServerEvent } from '$lib/contract';
@@ -31,6 +33,7 @@ function installApp() {
 		presence: new PresenceTracker(),
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),
+		nights: new NightLog(db),
 		now: () => NOW,
 		publish: (e: ServerEvent) => void published.push(e)
 	};
@@ -229,4 +232,39 @@ test('409 room_full carries detail.cap from the server (D-18)', async () => {
 	const res = await post({ code: active.code, opId: opId(), name: 'Dana', slot: 2 });
 	expect(res.status).toBe(409);
 	expect(await err(res)).toEqual({ ok: false, code: 'room_full', retryable: true, detail: { cap: '1' } });
+});
+
+test('#4740: a phone online through End the night gets a new singer of tonight on Join again, not its old seat', async () => {
+	const { app, active, published } = installApp();
+	const { jar, set } = cookieJar();
+	const first = (await ok(await post({ code: active.code, opId: opId(), name: 'Maya', slot: 3 }, jar))).me;
+	const oldToken = set[SESSION_COOKIE];
+	// Her phone stays open through the close, so she is still here in the next party.
+	app.presence.connect(first.singerId);
+	app.nights.close(active.id, NOW + 1);
+	Object.assign(app, { now: () => NOW + 2 });
+	const res = await post({ code: active.code, opId: opId(), returning: true }, jar);
+	expect(res.status).toBe(200);
+	const { me } = await ok(res);
+	expect(me.singerId).not.toBe(first.singerId);
+	expect(me).toMatchObject({ name: 'Maya', slot: 3 });
+	expect(app.singers.bySessionToken(oldToken)).toBeNull();
+	const tonight = app.singers.bySessionToken(set[SESSION_COOKIE]);
+	expect(tonight?.id).toBe(me.singerId);
+	// The singer Leave reads is tonight's, so it isn't 410 room_ended.
+	expect(nightEndedFor(app as never, tonight!)).toBe(false);
+	expect(published).toContainEqual({ type: 'singer:left', singerId: first.singerId });
+});
+
+test('#4740 review: a repeated opId whose session has ended since joins again rather than hand back a dead token', async () => {
+	const { app, active } = installApp();
+	const id = opId();
+	const first = (await ok(await post({ code: active.code, opId: id, name: 'Maya', slot: 1 }, undefined, MAYA))).me;
+	// She left (or was removed) before the retry landed.
+	app.singers.endSession(first.singerId);
+	app.presence.forget(first.singerId);
+	const { jar, set } = cookieJar();
+	const again = (await ok(await post({ code: active.code, opId: id, name: 'Maya', slot: 1 }, jar, MAYA))).me;
+	expect(again.singerId).not.toBe(first.singerId);
+	expect(app.singers.bySessionToken(set[SESSION_COOKIE])?.id).toBe(again.singerId);
 });
