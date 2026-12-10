@@ -51,10 +51,14 @@
 	.join > :global([hidden]) {
 		display: none;
 	}
-	/* The code stays when "Join" folds; where it still meets the sign, the corner closes up to it (#4566). */
+	/* The code stays when "Join" folds; where it still meets the sign, the corner closes up to it, and the code rides at
+	   the plate's top rather than its middle, clear of a tall sign line under the corner (#4566, T-03's duet). */
 	.corner:global([data-corner-tight]) {
 		gap: var(--enc-space-2xs);
 		padding-inline-start: var(--enc-space-2xs);
+	}
+	.corner:global([data-corner-tight]) .join {
+		align-self: flex-start;
 	}
 	.code {
 		font-size: var(--enc-font-size-tv960-name);

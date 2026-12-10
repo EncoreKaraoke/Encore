@@ -1,7 +1,7 @@
 // G-18 §4, §7: what the Now bar reads off the party store, as pure functions so each rule is tested once. The bar
 // itself reads no store field; `PartyNowBar` hands these to it.
 import { t } from '$lib/copy';
-import type { CheckId, HostState, RoomView } from '$lib/contract';
+import type { CheckId, HostState, RoomView, TvStatus } from '$lib/contract';
 import type { MyStatus, NowView, PersonView, SongView } from '$lib/party/types';
 import type { Now } from '$lib/contract';
 
@@ -134,3 +134,12 @@ export function beatMsOf(bpm: number | null | undefined): number | null {
  *  line; else the song. */
 export const opensAt = (me: MyStatus, isHost: boolean): 'song' | 'line' =>
 	isHost ? 'song' : me.kind === 'in-line' || me.kind === 'next' ? 'line' : 'song';
+
+/** What the bar says of the room's TV (`tv.status`), and whether it still counts as lost. A TV gone past the seat's
+ *  15 s grace (`TV_SEAT_GRACE_MS`) reads `none`, and it is still gone, so "TV reconnecting" stays until it is back
+ *  (`ok`). A seat that was never held, or freed with no drop first, reads ok. A dropped TV the host then removes also
+ *  stays "reconnecting" until a TV is back: rare, and the host just chose it. */
+export function tvOf(status: TvStatus, lost: boolean): { tv: 'ok' | 'reconnecting'; lost: boolean } {
+	const down = status === 'reconnecting' || (status === 'none' && lost);
+	return { tv: down ? 'reconnecting' : 'ok', lost: down };
+}

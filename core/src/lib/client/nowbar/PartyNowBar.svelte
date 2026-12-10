@@ -4,6 +4,11 @@
   pill's place, so the pill shifts nothing when it comes (#2835). The first-time hint
   (hintOf) shows once per phone for 8 s, remembered in `device.seenHints`; the beat ring keeps the song's tempo (D-26).
   shortcut: the room's song count for "again after 3 songs" is the recap's, which stays 0 until D-17 (ENC-API-055). -->
+<script module lang="ts">
+	/** The TV-lost answer, shared by every bar so a page change keeps it (a reload can't). */
+	let tvLost = { night: '', lost: false };
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -21,7 +26,7 @@
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
-	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
+	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf, tvOf } from './from-party';
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 
@@ -87,7 +92,14 @@
 	const room = $derived({ started: party.room?.started ?? true, toFix, onHub: page.url.pathname === '/room', onTurn });
 	const paused = $derived(party.now?.state === 'paused');
 	const connection = $derived(pillConnection(connectionBanner.showFor));
-	const tv = $derived<'ok' | 'reconnecting'>(party.tv === 'reconnecting' ? 'reconnecting' : 'ok');
+	// A TV that dropped stays "reconnecting" past the seat's grace, when `tv.status` reads `none` (tvOf). `tvLost` is plain,
+	// not state: it only carries the last answer to the next one, across bars (/turn's and the layout's) for the night.
+	const tv = $derived.by(() => {
+		const night = party.room?.nightId ?? '';
+		const r = tvOf(party.tv, tvLost.night === night && tvLost.lost);
+		tvLost = { night, lost: r.lost };
+		return r.tv;
+	});
 	// The pill the hint would sit in: over a loud line 2 it waits, unseen (R4A-06).
 	const tone = $derived(pillOf({ now, me, room, paused, connection, tv }).tone);
 	const hintDue = $derived(
