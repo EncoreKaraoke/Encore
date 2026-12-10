@@ -260,6 +260,26 @@ test('One more song: its turn removed moves it to the next; the line emptied end
 	expect(endedView(app as never)?.by).toEqual({ singerId: maya!.id });
 });
 
+test('One more song (#5229): its turn moved behind another before it starts moves it to the new first turn', async () => {
+	const { app, room } = installApp();
+	const [maya] = line(app);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	await ok(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })));
+	expect(app.rooms.endAfter(room.id)?.turnId).toBe('e-1');
+	// Theo's Wait a turn puts Ana's first: hers is the one more song now, and only it plays before the night ends.
+	app.state.applyQueueOp({ op: 'line.let-others-first', id: 'e-1', toIdx: 1 });
+	settleEndAfter(app as never);
+	expect(app.rooms.endAfter(room.id)?.turnId).toBe('e-2');
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBe('e-2');
+	// On stage it stays the one more song, though Theo's is first in the line now.
+	settleEndAfter(app as never);
+	expect(app.rooms.endAfter(room.id)?.turnId).toBe('e-2');
+	handleTelemetry({ entryId: 'e-2', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBeNull();
+	expect(endedView(app as never)?.by).toEqual({ singerId: maya!.id });
+});
+
 test('DELETE: cancels a pending One more song and the night goes on; its maker or `night` only, else 403', async () => {
 	const { app, room } = installApp();
 	const [maya, theo] = line(app);

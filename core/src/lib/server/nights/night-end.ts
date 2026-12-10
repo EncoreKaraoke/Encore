@@ -109,7 +109,9 @@ function onLine(app: EncoreApp, turnId: string): boolean {
 
 /** The first waiting turn in line order, never the one on stage ("one more song" means the next one). */
 const firstWaiting = (app: EncoreApp) =>
-	app.state.entries.find((e) => isWaiting(e) && e.id !== app.state.playback.currentEntryId) ?? null;
+	app.state.entries
+		.sort((a, b) => a.rotationSeq - b.rotationSeq)
+		.find((e) => isWaiting(e) && e.id !== app.state.playback.currentEntryId) ?? null;
 
 export type EndRefusal = { ok: false; code: Extract<ErrorCode, 'stale' | 'room_ended'> };
 
@@ -196,11 +198,20 @@ export function onStaged(app: EncoreApp, turnId: string | null): void {
 }
 
 /** After a turn ends or leaves the line: One more song's turn sung runs End now as its asker; that turn removed before
- *  it played moves to the next waiting one; nothing waiting ends the night at once. */
+ *  it played moves to the next waiting one; nothing waiting ends the night at once. One more song is the next song, not
+ *  that turn: moved back behind another before it starts, it follows the line's new first turn (#5229). */
 export function settleEndAfter(app: EncoreApp, setTimer: SetTimer = defaultTimer): void {
 	const e = app.rooms.endAfter(app.activeRoomId);
-	if (!e || pending(app).at !== null || onLine(app, e.turnId)) return;
+	if (!e || pending(app).at !== null) return;
 	const sung = app.rooms.endAfterStaged(app.activeRoomId);
+	if (onLine(app, e.turnId)) {
+		const first = sung || app.state.playback.currentEntryId === e.turnId ? null : firstWaiting(app);
+		if (first && first.id !== e.turnId) {
+			app.rooms.setEndAfter(app.activeRoomId, { ...e, turnId: first.id });
+			app.roomChanged?.();
+		}
+		return;
+	}
 	const next = sung ? null : firstWaiting(app);
 	if (next) {
 		app.rooms.setEndAfter(app.activeRoomId, { ...e, turnId: next.id });
@@ -239,7 +250,8 @@ function closeNight(app: EncoreApp, at: number): void {
 	const p = pending(app);
 	const by = endedBy(app);
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
-	// The waiting turns go first, so the stage's end below finds nothing to start; on disk now, not 250 ms later.
+	// The waiting turns go first, so the stage's end below finds nothing to start; on disk now, not 250 ms later. Their
+	// songs are still made: a made song is the library's, as on a leave (jobs/cancel.ts), so no job is cancelled (#5229).
 	for (const entry of app.state.entries.filter(isWaiting)) {
 		app.state.applyQueueOp({ op: 'line.remove', id: entry.id });
 		app.publish(QUEUE_CHANGED);

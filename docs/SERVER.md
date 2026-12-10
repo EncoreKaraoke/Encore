@@ -560,7 +560,9 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
 - **A late Add of a turn already sung is re-acked** (#4172): the ledger lives in memory for 10 minutes, and a
   phone resends its dropped Add whenever it is back. An Add whose turn the play log shows went on stage, and that
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
-  taken. A turn removed before it was sung leaves no such record.
+  taken. A turn removed before it was sung leaves no such record. An Add whose turn is still waiting in the line
+  (same singer and song) is re-acked with nothing applied too, so a resend the ledger forgot (a restart, past 10 min)
+  keeps the turn's place and its key and guide (#5228).
 - **A late Remove of a turn already gone is re-acked** (#4603): after a restart the ledger has forgotten it, and the
   turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`, and nothing else:
   nothing moved, so the room is not re-synced. A turn still in the line keeps every check.
@@ -2014,12 +2016,16 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }` clears it. A second
   end while one is open is `410 room_ended` (the first won). A song on stage with under 30 s left finishes; any
   other is paused where it is (`rooms.ended_paused`, so an Undo after a restart still plays it on, #4085). Nothing
-  new starts while the window is open: a song that finishes leaves the stage idle. The TV shows the finale and the phone's room routes go to `/ended`.
+  new starts while the window is open: a song that finishes leaves the stage idle. A new turn (`line.add`) is
+  refused `room_ended` then, since the close would clear it; a re-add of a turn already in the line is re-acked
+  (#5229). The close removes every waiting turn but cancels none of their songs' jobs: a made song is the
+  library's, as on a leave. The TV shows the finale and the phone's room routes go to `/ended`.
 - **One more song, then end.** `when: 'after-next'` answers `{ when: 'after-next', endAfter }` and stores
   `rooms.end_after_*`: the first waiting turn in line order, never the one on stage. It is `RoomView.endAfter`, and
   the TV marks that turn `lastSong`. When that turn ends, nothing else starts and End now runs with `by` = who asked.
   The turn removed before it played moves One more song to the next waiting turn; nothing waiting ends the night at
-  once. Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it. When that turn
+  once. One more song is the next song, not that turn: moved behind another before it reaches the stage (a Wait a
+  turn, a move), it moves to the line's new first waiting turn (#5229). Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it. When that turn
   reaches the stage, `rooms.end_after_staged_at` records it, so a restart while it's on stage still ends the night
   after it (#2548); a new or moved One more song clears it.
 - **Undo and cancel.** `DELETE /api/room/night/end {}` → `ApiOk<{}>`. Inside the minute it undoes End now: the line

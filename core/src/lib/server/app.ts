@@ -59,7 +59,7 @@ import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
 import { liveConfigFor } from './jobs/model-settings';
 import { recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
-import { onStaged, partyStarted, phaseClockRuns, settleEndAfter, stageHeld } from './nights/night-end';
+import { endedView, onStaged, partyStarted, phaseClockRuns, settleEndAfter, stageHeld } from './nights/night-end';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { createPhases, minutesIn, phaseZone, roomPhoneZone, type PhaseStep, type Phases } from './realtime/phases';
 import type { PersonRef } from '../contract/roles';
@@ -765,6 +765,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		tvConnected: perFrame.tvConnected ?? (() => app.screens?.connected?.() ?? true),
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
+		nightEnding: () => endedView(app) !== null,
 		partyStarted: () => partyStarted(app),
 		showsStart: (ids) => app.showsStart?.(ids) ?? false,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
