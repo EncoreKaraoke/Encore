@@ -155,6 +155,9 @@ test("G-06 §12: the top row is the first drawn, ready then online then can't, a
 	// A library song still being made is drawn under Not ready yet, after the ready ones.
 	const prepFirst = { status: 'ok', data: { ready: [{ ...song('p'), state: 'prep' }, song('a')], cant: [], total: 2 } };
 	expect(topRow({ library: prepFirst as never, online: loading })?.id).toBe('a');
+	// By the states Search draws by: "p" has finished making and "a" is being made again, so "p" is on top.
+	const now = (s: { id: string; state: Song['state'] }) => (s.id === 'p' ? 'ready' : s.id === 'a' ? 'prep' : s.state);
+	expect(topRow({ library: prepFirst as never, online: loading }, now)?.id).toBe('p');
 });
 
 test('G-06: a library song still being made leaves Ready tonight for Not ready yet, by its state now', () => {

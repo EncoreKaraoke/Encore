@@ -362,8 +362,9 @@ with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the s
   every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
   the hub's `onEntryAdded` reprioritise when the add lands.
 - **C3 `SongCard`'s row never shrinks its text below its longest word**: Add drops under it instead (DL-BLD-79).
-  See [See all (G-07)](#see-all-g-07). Its tags stay one line, cut with "…", and add nothing to the text's width;
-  "✓ Added" is the ✓ circle in a row under 17em, so it keeps Add's side slot.
+  See [See all (G-07)](#see-all-g-07). Its tags stay one line, cut with "…", and add nothing to the text's width.
+  In a row under 17em (320 at 100 %, and 130 %) "✓ Added" is the ✓ circle, so it keeps Add's side slot; under 12.5em
+  (320 at 130 %) a tag with a short form shows it ("Sung 6×", still read as "Sung 6× here") rather than cut.
 
 ### The dev gallery on `vite dev`
 
@@ -1963,7 +1964,8 @@ over it, on the load's own entry (AR-32).
   Try again.
 - **Only ready songs are Ready tonight.** A library song still being made heads Not ready yet, above the online
   rows, without its prep tag (the head says "about 2 min each"), and "{n} found" doesn't count it. The split reads
-  the store's live state, so a song that finishes moves up (#4778's batch).
+  the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
+  the same states, so it asks about the row drawn on top.
 - **At 320 × 130 %** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
   "Or try a crate" dots end the link before them, so a wrapped line never starts with "·".
 - shortcut: no song sheet (G-10) or banned-song popup (D-49); the crate chips link to G-08's route; the

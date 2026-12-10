@@ -140,9 +140,13 @@ export function splitLibrary<T extends Pick<Song, 'state'>>(
 /** The first row Search draws, in group order (ready, then Not ready yet's library and online rows, can't): what a
  *  settled query's banned-song popup asks about (G-06 §12). Undefined while that row isn't known yet; null when there
  *  are no rows. */
-export function topRow(s: Pick<SearchRun, 'library' | 'online'>): Song | null | undefined {
+export function topRow(
+	s: Pick<SearchRun, 'library' | 'online'>,
+	state?: (s: Song) => Song['state']
+): Song | null | undefined {
 	if (s.library.status !== 'ok') return undefined;
-	const lib = splitLibrary(s.library.data.ready);
+	// The states Search draws by (the store's, `state`), so the popup asks about the row that is on top.
+	const lib = splitLibrary(s.library.data.ready, state);
 	if (lib.ready[0]) return lib.ready[0];
 	if (lib.prep[0]) return lib.prep[0];
 	if (s.online.status === 'loading') return undefined;

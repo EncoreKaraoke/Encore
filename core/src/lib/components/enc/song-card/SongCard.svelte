@@ -62,6 +62,7 @@
 			variant={tag.variant}
 			icon={tag.icon ? TAG_ICONS[tag.icon] : undefined}
 			spoken={tag.spoken}
+			short={layout === 'row' ? tag.short : undefined}
 		/>{/each}
 {/snippet}
 
@@ -220,13 +221,15 @@
 		max-width: 100%;
 		min-width: 0;
 	}
-	.srow .tags :global(.tag .t) {
+	.srow .tags :global(.tag .t),
+	.srow .tags :global(.tag .t-short) {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	/* "✓ Added" keeps Add's side slot: where the row is too narrow for its word beside the text (320 × 130 %), it is the
-	   ✓ circle, as a song that becomes yours on screen is (its label still says Added). */
+	   ✓ circle, as a song that becomes yours on screen is (its label still says Added). A row's content box is 16em at
+	   320 × 100 %, 18.4em at 360 × 100 %, and 11.6 and 13.5em at 320 and 360 × 130 %. */
 	@container (width < 17em) {
 		.srow > :global(.add[data-pill]) {
 			width: var(--enc-size-tap);
@@ -235,6 +238,16 @@
 		}
 		.srow > :global(.add[data-pill] .word) {
 			display: none;
+		}
+	}
+	/* A tag with a short form shows it where the full one would be cut: 320 × 130 % (11.6em) says "Sung 6×", not
+	   "Sung 6× …", while 360 × 130 % (13.5em) and 100 % still fit the full one. It is always read whole. */
+	@container (width < 12.5em) {
+		.srow .tags :global(.tag:has(.t-short) .t) {
+			display: none;
+		}
+		.srow .tags :global(.tag .t-short) {
+			display: inline;
 		}
 	}
 	/* Artists wrap rather than cut off (R4A-19, app.css `.srow .tx .ar`). */
