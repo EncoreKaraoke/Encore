@@ -19,7 +19,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -73,17 +73,26 @@ def _heartbeat(on_progress: object, stop: threading.Event) -> None:
             return
 
 
-def _outputs(out_dir: str, before: frozenset[str]) -> list[str]:
-    """Audio files that appeared in `out_dir` during the run, newest-stable order.
+def _snapshot(out_dir: str) -> dict[str, tuple[int, int, int]]:
+    """Each audio file in `out_dir`, with what changes when it is written: inode, size, mtime."""
+    found = {}
+    for name in os.listdir(out_dir):
+        if name.lower().endswith(_AUDIO_SUFFIXES):
+            path = os.path.join(out_dir, name)
+            st = os.stat(path)
+            found[path] = (st.st_ino, st.st_size, st.st_mtime_ns)
+    return found
+
+
+def _outputs(out_dir: str, before: Mapping[str, tuple[int, int, int]]) -> list[str]:
+    """Audio files written in `out_dir` during the run, newest-stable order.
 
     DIFFED AGAINST A SNAPSHOT rather than globbed outright: the scratch directory is reused across attempts
     within one job, so a previous attempt's stems could otherwise be mistaken for this one's — and with two
-    stale files present the role detection would happily classify the wrong pair.
+    stale files present the role detection would happily classify the wrong pair. By what each file IS, not
+    its name: a rerun writes the same two names over the last attempt's, and those are this run's (#4554).
     """
-    now = {
-        os.path.join(out_dir, name) for name in os.listdir(out_dir) if name.lower().endswith(_AUDIO_SUFFIXES)
-    }
-    return sorted(now - before)
+    return sorted(path for path, sig in _snapshot(out_dir).items() if before.get(path) != sig)
 
 
 class ZooSeparator:
@@ -125,9 +134,7 @@ class ZooSeparator:
     ) -> ZooSeparation:
         """The full result including the role evidence. `separate` is the port-shaped wrapper over this."""
         os.makedirs(out_dir, exist_ok=True)
-        before = frozenset(
-            os.path.join(out_dir, n) for n in os.listdir(out_dir) if n.lower().endswith(_AUDIO_SUFFIXES)
-        )
+        before = _snapshot(out_dir)
 
         # The model loads and runs in a CHILD (#3919): `proc.run`'s deadline, stall watch and cancel kill it,
         # where an in-process call could only be waited out. Its log lines are what the stall watch hears.

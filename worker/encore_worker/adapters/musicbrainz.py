@@ -12,6 +12,7 @@ the two budgets are independent and sharing one would make a lyrics lookup pay f
 
 from __future__ import annotations
 
+import http.client
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -60,7 +61,9 @@ def _urllib_fetch(url: str, headers: dict[str, str]) -> tuple[int, str]:
     except urllib.error.HTTPError as exc:
         # A status is an ANSWER, not an exception: the caller's ladder decides what 404 and 503 mean.
         return int(exc.code), ""
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+    # `HTTPException`: a reply cut off mid-body (`IncompleteRead`) or a garbled status line is not an
+    # `OSError`, and must decline like one (#4556).
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
         raise AnnotationFetchError(f"musicbrainz unreachable: {exc}") from exc
 
 

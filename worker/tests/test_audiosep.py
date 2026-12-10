@@ -37,12 +37,25 @@ def test_only_files_that_appeared_during_this_run_are_considered(tmp_path: objec
     attempt's stems left in the directory would give role detection four files to choose two from — and it
     would classify a pair happily, just not this attempt's pair."""
     out = str(tmp_path)
-    stale = write(os.path.join(out, "stale_(Vocals)_x.wav"), (440.0,))
-    before = frozenset({stale})
+    write(os.path.join(out, "stale_(Vocals)_x.wav"), (440.0,))
+    before = audiosep._snapshot(out)
     fresh = write(os.path.join(out, "fresh_(Instrumental)_x.wav"), (110.0,))
 
     got = audiosep._outputs(out, before)
     assert got == [fresh]
+
+
+def test_a_rerun_that_writes_the_same_names_over_the_last_attempt_counts_them(tmp_path: object) -> None:
+    """#4554: audio-separator names its outputs the same every run, so a retry in the same scratch overwrites
+    the last attempt's two files. Those two are this run's output, not "0 files"."""
+    out = str(tmp_path)
+    names = [os.path.join(out, f"in_({role})_x.wav") for role in ("Instrumental", "Vocals")]
+    for name in names:
+        write(name, (110.0,))
+    before = audiosep._snapshot(out)
+    for name in names:
+        write(name, (220.0, 330.0), seconds=1.0)  # the rerun: same names, new audio
+    assert audiosep._outputs(out, before) == sorted(names)
 
 
 def test_non_audio_files_in_the_output_directory_are_ignored(tmp_path: object) -> None:
@@ -50,7 +63,7 @@ def test_non_audio_files_in_the_output_directory_are_ignored(tmp_path: object) -
     with open(os.path.join(out, "notes.txt"), "w") as handle:
         handle.write("not audio")
     audio = write(os.path.join(out, "a_(Vocals)_x.wav"), (440.0,))
-    assert audiosep._outputs(out, frozenset()) == [audio]
+    assert audiosep._outputs(out, {}) == [audio]
 
 
 # ── the heartbeat ────────────────────────────────────────────────────────────────────────────────

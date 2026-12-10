@@ -10,6 +10,8 @@ Every test here is hermetic: `pick_best` and the parser are pure, and the client
 
 from __future__ import annotations
 
+import http.client
+import urllib.request
 from typing import Any
 
 import pytest
@@ -19,6 +21,7 @@ from encore_worker.adapters.musicbrainz import (
     MusicBrainzClient,
     annotate_or_reason,
 )
+from encore_worker.adapters.ratelimit import RateLimiter
 from encore_worker.domain import metadata as md
 
 
@@ -275,6 +278,30 @@ def test_a_transport_fault_declines_with_the_fault_as_the_reason() -> None:
     found, why = annotate_or_reason(Blocked(), "A", "B", 195.0)
     assert found is None
     assert why is not None and "throttled" in why
+
+
+def test_a_reply_cut_off_mid_body_declines_rather_than_failing_the_job(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#4556: `IncompleteRead` is an `HTTPException`, not an `OSError`; the real fetch still declines."""
+
+    class Truncated:
+        status = 200
+
+        def __enter__(self) -> Truncated:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            raise http.client.IncompleteRead(b"{")
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_a, **_k: Truncated())
+    client = MusicBrainzClient(rate_limiter=RateLimiter(now=lambda: 0.0, sleep=lambda _s: None))
+    found, why = annotate_or_reason(client, "TheFatRat", "Fly Away", 195.0)
+    assert found is None
+    assert why is not None and "unreachable" in why
 
 
 def test_no_names_declines_without_a_lookup() -> None:
