@@ -121,6 +121,36 @@ test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % 
 	await expect(toastOf(page).getByText(line)).toBeHidden();
 });
 
+test('#5289 follow-up: a host’s toast with an icon and a TV line keeps a long name whole at 320 and 130 %', async ({
+	page
+}) => {
+	await open(page, { width: 320, text: 130 });
+	await page.locator('[data-open="toast-host"]').click();
+	const toast = toastOf(page);
+	await expect(toast).toBeVisible();
+	// The host keeps the TV line at 130 % (R3-15); the gallery's phone is a guest, so it is marked the host's here.
+	await toast.evaluate((el) => el.setAttribute('data-host', ''));
+	await expect(toast.locator('.tv')).toBeVisible();
+	const broken = await toast.evaluate((root) => {
+		const out: string[] = [];
+		const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let n = walk.nextNode(); n; n = walk.nextNode())
+			for (const m of n.textContent!.matchAll(/\S{2,}/g)) {
+				const word = document.createRange();
+				word.setStart(n, m.index!);
+				word.setEnd(n, m.index! + m[0].length);
+				if (new Set([...word.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size > 1)
+					out.push(m[0]);
+			}
+		return out;
+	});
+	expect(broken, 'words broken over two lines').toEqual([]);
+	// The message and Undo don't fit side by side, so Undo drops under it.
+	const msg = (await toast.locator('.msg').boundingBox())!;
+	const undo = (await toast.getByRole('button', { name: en.toast.undo }).boundingBox())!;
+	expect(undo.y).toBeGreaterThanOrEqual(msg.y + msg.height - 1);
+});
+
 /** The live regions above the toast's text, nearest first. */
 const liveAbove = (toast: Locator) =>
 	toast.evaluate((el) => {

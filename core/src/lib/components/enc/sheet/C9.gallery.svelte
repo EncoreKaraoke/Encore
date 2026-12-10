@@ -100,6 +100,13 @@
 		// The skip's words as PartyNowCard sends them: the TV says who skipped. (The gallery's Undo goes to its own sender.)
 		'toast-tv': () =>
 			toast.undo(t.toast.skipped(NAME, SONG), { kind: 'host', undo: 'u2' }, { tv: t.notice.skip({ by: 'Sam' }) }),
+		// A host's: an icon, a TV line and a long name, the one that must stay whole beside the icon (#5289 follow-up).
+		'toast-host': () =>
+			toast.undo(
+				t.toast.skipped('Christopher', SONG),
+				{ kind: 'host', undo: 'u5' },
+				{ icon: Skip, tv: t.notice.skip({ by: 'Maximiliana' }) }
+			),
 		'toast-action': () => toast.action(t.toast.add.dup, { label: t.toast.seeLine, onaction: () => {} }),
 		'toast-fail': () => toast.fail(t.state.couldntSave, { onretry: () => {} }),
 		'toast-late': () => toast.undo(t.toast.lineMoved, { kind: 'night', undo: 'u3' }),
