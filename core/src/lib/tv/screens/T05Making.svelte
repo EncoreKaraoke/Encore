@@ -43,15 +43,17 @@
 		if (!col || !chip || !hero || !steps) return;
 		const [c, k, h, s] = [col, chip, hero, steps];
 		const drop = [foot, song].filter((e): e is HTMLElement => !!e);
-		// Then, where the hero's text still runs under the corner at 1.3, the corner's label folds (#4566, T-03's #3721).
+		// Then, where the hero's text still runs under the corner at 1.3, the corner's "Join" folds and the code stays
+		// (#4566). Only the lines the clamp shows count: a hidden third line is not under anything.
 		fit = watchFit(c, () => {
 			fitCol(c, { items: [k, h, s], dropOrder: drop });
 			afterReads(() => {
-				if (c.parentElement)
-					fitCorner(
-						c.parentElement,
-						[h.querySelector('bdi'), k.firstElementChild].filter((e) => !!e)
-					);
+				if (!c.parentElement) return;
+				const shown = h.getBoundingClientRect().bottom;
+				const lines = [...(h.querySelector('bdi')?.getClientRects() ?? [])].filter((r) => r.top < shown);
+				fitCorner(c.parentElement, [...lines, ...(k.firstElementChild ? [k.firstElementChild] : [])], {
+					keepCode: true
+				});
 			});
 		});
 		return () => fit?.stop();

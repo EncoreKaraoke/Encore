@@ -145,16 +145,22 @@ for (const scale of TV_SCALES)
 					const SHOT_DIR = process.env.SHOT_DIR;
 					const file = `t05-${state.replace('/', '-')}-${names ?? 'fixture'}-x${scale}.png`;
 					if (SHOT_DIR) await tv.page.screenshot({ path: `${SHOT_DIR}/${file}` });
+					// The lines the clamp shows, each its own box; the code stays whatever the fold does (#4566's ruling).
 					const hits = await tv.page.evaluate(() => {
+						const hero = document.querySelector('.making .hero')!;
 						const range = document.createRange();
-						range.selectNodeContents(document.querySelector('.making .hero')!);
-						const h = range.getBoundingClientRect();
+						range.selectNodeContents(hero);
+						const shown = hero.getBoundingClientRect().bottom;
+						const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.top < shown);
 						return [...document.querySelectorAll<HTMLElement>('.making [data-corner-qr] > *')]
 							.filter((el) => !el.hidden && el.getBoundingClientRect().width > 0)
 							.map((el) => el.getBoundingClientRect())
-							.filter((c) => h.left < c.right && h.right > c.left && h.top < c.bottom && h.bottom > c.top).length;
+							.filter((c) =>
+								lines.some((h) => h.left < c.right && h.right > c.left && h.top < c.bottom && h.bottom > c.top)
+							).length;
 					});
 					expect.soft(hits, `${state} ${names ?? 'fixture names'}`).toBe(0);
+					await expect.soft(tv.page.locator('.making [data-tv-code]')).toBeVisible();
 				}
 		} finally {
 			await tv.close();

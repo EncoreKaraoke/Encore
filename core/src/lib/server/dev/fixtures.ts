@@ -1321,6 +1321,9 @@ function surpriseFor(s: FixtureSnapshot, turn: Turn): void {
 		signColour: signColourOf(id)
 	});
 	turn.songId = id;
+	// As the server's `secretMedia`: the real song leaves the TV's list unless a turn it shows still names it.
+	if (song && song.id !== s.now?.songId && !s.turns.some((t) => t.songId === song.id))
+		s.songs = s.songs.filter((x) => x !== song);
 }
 
 const KINDS: ReactionBurst['kind'][] = ['clap', 'love', 'fire', 'star', 'again'];

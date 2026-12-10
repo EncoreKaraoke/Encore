@@ -3683,7 +3683,8 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** at 1.3 `fitCol` drops the footer, then the song line; the chip, the hero and the steps stay.
-  Where the hero's text still runs under the corner, the corner's label folds and the plate stays (`fitCorner`, #4566).
+  Where the shown lines of the hero still run under the corner, "Join" folds and the room code stays with the plate
+  (`fitCorner`'s `keepCode`, #4566): guests without a camera join by the code.
 - **Motion:** the Working pill's spinner is the only loop, a CSS `rotate`, still under reduced motion. Nothing
   schedules frames and nothing is focusable.
 - **Fixtures:** `?state=T-05` makes the song on stage at any moment still being made (stems working), and

@@ -18,7 +18,9 @@
 		<!-- `data-tv-code` carries the code as it is; the text is spaced for reading ("PINE 42"). -->
 		<!-- `data-corner-label`: `fitCorner` may fold it beside the plate; with the code alone it never folds. -->
 		<span class="join" data-corner-label={show === 'qr' ? '' : undefined}
-			>{t.tv.join.label}<span class="code" data-tv-code={room.code}>{t.tv.code(room.code)}</span></span
+			><span data-corner-word>{t.tv.join.label}</span><span class="code" data-tv-code={room.code}
+				>{t.tv.code(room.code)}</span
+			></span
 		>
 		{#if show === 'qr'}<TvQr svg={room.qrSvg} code={room.code} size="tv-corner" />{/if}
 	</div>
@@ -44,9 +46,15 @@
 		flex-direction: column;
 		color: var(--enc-color-text-secondary);
 	}
-	/* `:global`, as only `fitCorner` sets the attribute. */
-	.join:global([hidden]) {
+	/* `:global`, as only `fitCorner` sets these. */
+	.join:global([hidden]),
+	.join > :global([hidden]) {
 		display: none;
+	}
+	/* The code stays when "Join" folds; where it still meets the sign, the corner closes up to it (#4566). */
+	.corner:global([data-corner-tight]) {
+		gap: var(--enc-space-2xs);
+		padding-inline-start: var(--enc-space-2xs);
 	}
 	.code {
 		font-size: var(--enc-font-size-tv960-name);
