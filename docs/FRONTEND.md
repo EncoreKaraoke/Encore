@@ -1272,7 +1272,8 @@ its timer, its action or a newer one.
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open (one too tall for that gap starts `space.3xs` under the screen's top and covers the
-  drawer's top: `place.ts` gives the room, `EncToast` drops by what it lacks, R2-26); in `(moment)` at the top (`size.tap`), clear of Start and I'm in, and lower by a moment's own
+  drawer's top: `place.ts` gives the room, `EncToast` drops by what it lacks, R2-26); in `(moment)` at the top, under the moment's top row (`space.xs × 2 + size.action`, `place.ts`),
+  clear of Start and I'm in, and lower by a moment's own
   `--enc-toast-drop` (G-02's code boxes, so "You left the room" never covers them, #5194). On phone and tablet, a
   toast that shows while a sheet is still up (G-15's Saved to, G-32's Username changed) goes to the top too, so it
   never covers the sheet's footer button. A sheet is up when it's on a history entry (`page.state.sheet`) or is a
@@ -2872,8 +2873,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
     ended view and S-11 live there (G-01 is #1989).
   - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
     **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
-- **Find waits** until all 6 characters are in. "Type the whole code" is its screen-reader reason only, since the six
-  "ABCD 12" boxes show it (`setSaidElsewhere`, #5195). Offline it dims, and a tap shows
+- **Find waits** until all 6 characters are in. "Type the whole code" isn't drawn under it (the six "ABCD 12" boxes
+  show it, #5195): Find is aria-disabled and a tap toasts it (`reasonToast`, lean P3, #5234). Offline it dims, and a tap shows
   "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
 - **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`), or after
@@ -3097,8 +3098,9 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   `sessionStorage` (`you-up-told.ts`), so a reload or a typed address in the same intro stays where it is, and a tab
   that slept through the start still opens `/turn` (#4761).
 - **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song (no artist line
-  for a song with none), and what's set ("Key +2 (D) · guide full"), only when the singer changed the key or set a
-  guide of the turn's own (#5195). Start sends `play.resume` and shows as loading until the `playback`
+  for a song with none and no partner; "with Priya" alone when only the partner is known), and what's set
+  ("Key +2 (D) · guide full"), only when the key isn't 0 or the stage's guide (`now.guideLevel`) isn't the room's
+  default (#5195, #5232: the turn has left `party.turns` by You're up, so it is read off `now`). Start sends `play.resume` and shows as loading until the `playback`
   delta changes the screen. Focus starts on the sign.
 - **The count** (`countdown.ts`): the room's `autoStartSec` (5 unless set, 0 for none), kept per turn so Back and
   Forward find it. Under Start it reads "Starts by itself in **5**", the number counting down; screen readers hear
@@ -3140,8 +3142,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       the change's frame only lays out the words. Under reduced motion (`motion.reduced`: the OS setting or
       `html[data-motion=reduce]`) the wipe counts as motion too: no pairs run, and each word's fill is set at each read
       of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
-  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold; no row before the first
-    cheer, #5195), and Report lyrics (DL-BLD-97). The report
+  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold; no words before the first
+    cheer, #5195, but the row keeps its height so Report lyrics never moves mid-song, #5234), and Report lyrics (DL-BLD-97). The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,

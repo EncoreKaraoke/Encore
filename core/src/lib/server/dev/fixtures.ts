@@ -711,6 +711,10 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'login' && s.me) Object.assign(s.me, { kept: true, hasLogin: true, username: s.me.name });
 	if (name === 'me-admin' && s.me) s.me.isAdmin = true;
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
+	if (name === 'youre-up-guide') {
+		myTurnOnStage(s, nowMs, null);
+		if (s.now) s.now.guideLevel = 1;
+	}
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
 	if (name === 'failed' || name === 'failed-has-next' || name === 'failed-yielded' || name === 'failed-retried')

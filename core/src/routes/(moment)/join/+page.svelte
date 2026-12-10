@@ -25,7 +25,6 @@
 	import { withJoinNext } from '$lib/join-next';
 	import { hasAppEntryBefore, noteEntry } from '$lib/client/shell/back';
 	import { findParty, fixturePlate, type FindOutcome } from '$lib/client/join/find';
-	import { setSaidElsewhere } from '$lib/components/enc/said-elsewhere';
 	import { dismissInfo } from '$lib/components/enc/toast/toast';
 
 	type Plate = Exclude<FindOutcome, 'go'>;
@@ -51,8 +50,6 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus the encoded code
 		void goto(`${resolve('/join')}/${encodeURIComponent(left)}`, { replaceState: true });
 	}
-	// The six "ABCD 12" boxes show what a whole code is, so "Type the whole code" is the button's described-by only.
-	setSaidElsewhere(() => t.join.code.needCode);
 
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 	const complete = $derived(value.length === CODE_LENGTH);
@@ -152,6 +149,7 @@
 				loadingLabel={t.join.code.cta}
 				disabled={!complete || checking}
 				disabledReason={complete ? undefined : t.join.code.needCode}
+				reasonToast
 				offline={offline}><Check aria-hidden="true" />{t.join.code.cta}</Button
 			>
 		</div>
@@ -216,17 +214,10 @@
 	:global(html:has(.g02)) {
 		--enc-toast-drop: calc(var(--enc-space-lg) + var(--enc-size-tap));
 	}
-	/* Its full height (the button, and the reason line under it) from the first paint: a slow phone can paint before
-	   the reason is parsed, and the bottom-pinned block would grow upwards when it lands, a layout shift. */
+	/* Find's reason is a toast on tap (P3, #5234), so the block is the button alone. */
 	.go {
 		margin-top: auto;
 		display: grid;
-		align-content: start;
-		min-height: calc(
-			var(--enc-size-action) + var(--enc-space-sm) + var(--enc-font-size-phone-small) * var(--enc-font-line-height-body)
-		);
 		gap: var(--enc-space-sm);
-		/* The reason under the held button is centred, as the prototype's `.reason`. */
-		text-align: center;
 	}
 </style>

@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { SEL } from '../../world/selectors';
+import { toastSaying } from '../../world/toast';
 
 const FIND = 'Find the party';
 const form = (page: Page) => page.locator('[data-region="code-form"]');
@@ -72,6 +73,12 @@ test.describe('previewed', () => {
 		const reason = await find.getAttribute('aria-describedby');
 		expect(reason).toBeTruthy();
 		await expect(page.locator(`[id="${reason!.split(' ').pop()}"]`)).toHaveText('Type the whole code');
+		// #5234: the reason isn't drawn under Find; a tap says it in a toast (P3), and sends nothing.
+		await expect(find).toHaveAttribute('aria-disabled', 'true');
+		await find.click({ force: true });
+		await expect(toastSaying(page, en.join.code.needCode)).toBeVisible();
+		await expect(page).toHaveURL(/\/join$/);
+		await box(page).focus();
 
 		// The room's own code off the TV, in lower case and with the TV's space ("MANE 42").
 		await page.keyboard.type(`${code.slice(3, 4).toLowerCase()} ${code.slice(4)}`);

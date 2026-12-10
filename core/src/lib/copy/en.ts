@@ -1363,7 +1363,7 @@ export const en = keepDots({
 			label: "You're up",
 			title: (name: string) => `You're up, ${name}!`,
 			titleDuet: (name: string, mate: string) => `You're up, ${name} and ${mate}!`,
-			withMate: (mate: string) => ` · with ${mate}`,
+			withMate: (mate: string) => `with ${mate}`,
 			setNow: (key: string, keyName: string, guide: string) => `Key ${key} (${keyName}) · guide ${guide}`,
 			start: 'Start',
 			// The number is its own node (bold, tabular), so the sentence comes back in parts around it.

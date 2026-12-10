@@ -204,12 +204,11 @@
 		</div>
 
 		{#snippet countFirst()}<b class="count">{lead[0]}</b>{lead[1]}{/snippet}
-		<!-- #5195: the row comes with the first cheer; no "No cheers yet". -->
-		{#if cheers.people}
-			<p class="cheers" data-region="turn-cheers">
-				<Clap aria-hidden="true" /><span><DotLine text={cheered} first={countFirst} /></span>
-			</p>
-		{/if}
+		<!-- #5195: the words come with the first cheer; no "No cheers yet". The row keeps its height until then, so Report
+		  lyrics doesn't move under the singer's thumb mid-song (#5234). -->
+		<p class="cheers" data-region="turn-cheers">
+			{#if cheers.people}<Clap aria-hidden="true" /><span><DotLine text={cheered} first={countFirst} /></span>{/if}
+		</p>
 
 		<div data-region="turn-report">
 			<Button
@@ -392,6 +391,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--enc-space-xs);
+		/* The icon's height or the line's, so the empty row is as tall as the filled one. */
+		min-block-size: max(var(--enc-size-icon-sm), 1lh);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
