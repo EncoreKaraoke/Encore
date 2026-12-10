@@ -180,7 +180,7 @@
 
 	/** "N to fix": the first open problem, centred, with focus on its first button (H-03 §6, H-04 §6). */
 	function toFirstFix(): void {
-		const first = views.find((v) => (v.state === 'not-ready' || v.state === 'needs-you') && !v.hiddenFor);
+		const first = toFix(views)[0];
 		const row = first && rowOf(first.id);
 		if (!row) return;
 		const reduce = device.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
