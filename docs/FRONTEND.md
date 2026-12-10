@@ -538,14 +538,14 @@ A control can owe one of two things, and which one depends on whether it holds a
 
 **THE BAR IS NOT A SUBSTITUTE FOR THE NOTICE.** It answers "is the link up?", is up for the whole outage, and
 deliberately declines to say which taps survive; the notice answers "did the command I just issued land?". Nor is
-the bar reliably up when a send fails — `connected` flips in the socket's `onclose`/`#presumeDead`, while a send
+the bar reliably up when a send fails — `store.connection` changes only in `PartyClient`'s `#dropped`, while a send
 reports `false` the moment `readyState` leaves OPEN, so a tap in the window before `close` is dispatched is lost
 under a bar that is not showing yet.
 
 **THE LIMIT NEITHER CUE COVERS, recorded because it is real:** a FROZEN socket still reads OPEN, so the send
 returns `true` and the command is lost with no signal anywhere. Nothing at a call site can see that. What bounds
-it is `WsClient`'s liveness watchdog and its `offline` listener — without them, detection waits out
-`heartbeatMs` + `livenessTimeoutMs`, 15s + 10s, and client.ts holds the measured readings from a real cut.
+it is `PartyClient`'s heartbeat watchdog and its `offline` listener (`lib/party/client.ts`): a socket that answers
+no `hb` is dropped within `HEARTBEAT_MS` + `LIVENESS_MS`, 15 s + 10 s.
 
 ### You're up: `/turn`
 

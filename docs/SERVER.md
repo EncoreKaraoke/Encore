@@ -3520,10 +3520,10 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   never a member, because `stems` holds file keys.
 - **A declared type is not a validated one.** Normalize an incoming frame at the boundary
   (`normalizeSongProfile`) — it is untrusted.
-- **The worker never branches mid-plan.** Every divergence resolves in `plan_for` before the first step
-  runs; a conditional skip is `Step.applies`, an early finish is `StepResult(STOP, reason=…)`. RETRY belongs
-  to the CORE, because the core owns the attempt ledger — a worker-internal retry loop would report one
-  process where three engines were tried.
+- **A new attempt belongs to the CORE**, because the core owns the attempt ledger: a worker-internal loop over
+  engines would report one process where three were tried. Inside one attempt the worker re-runs only a failed
+  step, through DBOS's bounded step retries, and never one whose fault says it is not retryable
+  (`_worth_retrying` in `workflows/dbos_align.py`; docs/arch/05-worker.md §8).
 - **Annotation is best-effort by construction.** A declined match, an unreachable service or a disabled
   flag all leave the normalizer's values in place and must never fail a process: a karaoke night does not
   stop because a metadata service is down.
