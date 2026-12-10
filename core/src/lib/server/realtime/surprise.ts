@@ -23,40 +23,6 @@ export function hiddenFrom(entries: readonly QueueEntry[], viewer: string | unde
 	return entries.filter((e) => isHiddenSurprise(e) && e.singerId !== viewer);
 }
 
-/** Songs a singer is making as a surprise whose turn has not landed yet: song id -> singer id. */
-export type Holds = ReadonlyMap<string, string>;
-
-/** How long a surprise's first `/api/process` holds its song back before the add arrives. */
-export const SURPRISE_HOLD_MS = 120_000;
-
-/**
- * Sing on an unmade song asks for it to be made BEFORE the turn exists (`/api/process` with `surprise`), so for that round trip no
- * entry says it is a surprise. The request says so instead: the song's progress is its singer's alone until the add
- * lands, or until the hold lapses (a refused add).
- */
-export class SurpriseHolds {
-	#held = new Map<string, { singerId: string; until: number }>();
-	/** False, changing nothing, when another singer's hold on the song is still live (#3818). */
-	hold(mediaId: string, singerId: string, now: number): boolean {
-		const h = this.#held.get(mediaId);
-		if (h && h.singerId !== singerId && h.until > now) return false;
-		this.#held.set(mediaId, { singerId, until: now + SURPRISE_HOLD_MS });
-		return true;
-	}
-	/** Drops the singer's own hold, for a make that never started. */
-	release(mediaId: string, singerId: string): void {
-		if (this.#held.get(mediaId)?.singerId === singerId) this.#held.delete(mediaId);
-	}
-	live(now: number): Holds {
-		const out = new Map<string, string>();
-		for (const [id, h] of this.#held) {
-			if (h.until > now) out.set(id, h.singerId);
-			else this.#held.delete(id);
-		}
-		return out;
-	}
-}
-
 /** The stand-in for one hidden turn: the song's readiness, with every field that could name it left out. */
 export function surpriseStub(entry: Pick<QueueEntry, 'id'>, media: Media | undefined): Media {
 	const [stems, lyrics] = GATES.map((g) => !!media && g.done(media));
@@ -78,11 +44,10 @@ interface View {
 	secretMedia: Set<string>;
 }
 
-function viewOf(entries: readonly QueueEntry[], viewer: string | undefined, holds?: Holds): View {
+function viewOf(entries: readonly QueueEntry[], viewer: string | undefined): View {
 	const hidden = new Map(hiddenFrom(entries, viewer).map((e) => [e.id, e]));
 	const shown = new Set(entries.filter((e) => !hidden.has(e.id)).map((e) => e.mediaId));
-	const held = [...(holds ?? [])].filter(([, singer]) => singer !== viewer).map(([id]) => id);
-	const secretMedia = new Set([...[...hidden.values()].map((e) => e.mediaId), ...held].filter((id) => !shown.has(id)));
+	const secretMedia = new Set([...hidden.values()].map((e) => e.mediaId).filter((id) => !shown.has(id)));
 	return { hidden, secretMedia };
 }
 
@@ -114,10 +79,9 @@ export function redactFor(
 	event: ServerEvent,
 	entries: readonly QueueEntry[],
 	viewer: string | undefined,
-	mediaById: ReadonlyMap<string, Media>,
-	holds?: Holds
+	mediaById: ReadonlyMap<string, Media>
 ): ServerEvent[] {
-	const v = viewOf(entries, viewer, holds);
+	const v = viewOf(entries, viewer);
 	if (!v.hidden.size && !v.secretMedia.size) return [event];
 	switch (event.type) {
 		case 'queue:sync': {
@@ -147,8 +111,8 @@ export function redactFor(
 }
 
 /** Song ids that only hidden turns name, for a list that shows no turns at all (`/api/search`'s recent picks). */
-export function secretMediaFor(entries: readonly QueueEntry[], viewer: string | undefined, holds?: Holds): Set<string> {
-	return viewOf(entries, viewer, holds).secretMedia;
+export function secretMediaFor(entries: readonly QueueEntry[], viewer: string | undefined): Set<string> {
+	return viewOf(entries, viewer).secretMedia;
 }
 
 /**
@@ -161,10 +125,9 @@ export function maskLibrary<P extends { media: Media }>(
 	noMakerFailed: string[],
 	entries: readonly QueueEntry[],
 	viewer: string | undefined,
-	mediaById: ReadonlyMap<string, Media>,
-	holds?: Holds
+	mediaById: ReadonlyMap<string, Media>
 ): { library: Media[]; processing: P[]; noMakerFailed: string[] } {
-	const v = viewOf(entries, viewer, holds);
+	const v = viewOf(entries, viewer);
 	if (!v.hidden.size && !v.secretMedia.size) return { library, processing, noMakerFailed };
 	const turnsOf = (mediaId: string) => [...v.hidden.values()].filter((e) => e.mediaId === mediaId);
 	return {

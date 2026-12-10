@@ -58,10 +58,9 @@ export const GET: RequestHandler = async ({ url, request, cookies }) => {
 	// A surprise song (#1463) is left out of the catalog and listed in flight under its turn's stub, except to its
 	// singer: a song turning ready under its own id would name it. shortcut: the facets still count it, so a brand-new
 	// artist shows in the filter; drop it there too if a host reports guessing from it.
-	const holds = app.surpriseHolds?.live(app.now());
-	const anyHidden = hiddenFrom(app.state.entries, undefined).length > 0 || !!holds?.size;
+	const anyHidden = hiddenFrom(app.state.entries, undefined).length > 0;
 	const viewer = anyHidden ? app.singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id : undefined;
-	const live = maskLibrary(library, processing, noMakerFailed, app.state.entries, viewer, app.mediaById, holds);
+	const live = maskLibrary(library, processing, noMakerFailed, app.state.entries, viewer, app.mediaById);
 
 	// Gzipped: every phone refetches this on connect and on each song turning ready (~800 KB at 500 songs, ~100 KB gzipped).
 	return gzipJson(request, {

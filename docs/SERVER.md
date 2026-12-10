@@ -2010,12 +2010,9 @@ waiting song. Rotation never reads it.
   under its stubs, except to its singer's cookie. The empty search's recent and popular picks leave it out
   (`secretMediaFor`). The admin's metrics leave it out of their titles (`metricsContext`). Up for grabs needs an idle
   queue, so it is never offered while a surprise waits.
-- **Before the turn exists.** Sing on an unmade song asks for it to be made before the add (`processAndQueue`), so
-  for that round trip no entry says it is a surprise. `/api/process` with `surprise: true` says so instead: it holds
-  the song (`SurpriseHolds`, for at most `SURPRISE_HOLD_MS`), and every seam above treats a held song as hidden from
-  everyone but its singer. Its first progress frame and every one after go to the singer alone until the add lands.
-  The hold comes only once the song is known and still to make, just before the job starts, and never over another
-  singer's live hold (#3818): a ready song, a made-up id or someone else's surprise gets none.
+- **Only a turn is hidden.** A singer makes a waiting turn a surprise from the line (`turn.surprise`), so nothing hides
+  a song before its turn exists. The old pre-add hold on `/api/process` (`SurpriseHolds`) had no caller left on the
+  new phone and was removed (#4531).
 - **The TV.** It gets the stub too, so it preloads nothing of the song: the song loads when it starts. The reveal is
   the start itself. `beginSinging` flips the entry to `playing`, the next `turn.upsert` names it to everyone, and the
   TV's "Now singing" card shows it.

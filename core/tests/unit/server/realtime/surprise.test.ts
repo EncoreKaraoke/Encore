@@ -5,14 +5,7 @@
 import { test, expect } from 'bun:test';
 import { handleQueueCommand, syncEvent, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { nowPlayingEvent, reconcileOnReady } from '$lib/server/realtime/player';
-import {
-	SURPRISE_HOLD_MS,
-	SurpriseHolds,
-	maskLibrary,
-	redactFor,
-	secretMediaFor,
-	surpriseStub
-} from '$lib/server/realtime/surprise';
+import { maskLibrary, redactFor, secretMediaFor, surpriseStub } from '$lib/server/realtime/surprise';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
@@ -292,37 +285,6 @@ test('/api/search with no words: a surprise is not among the just-added songs', 
 	expect([...secretMediaFor(harness([entry('a', 'theo', { mediaId: 'm-secret' })]).state.entries, undefined)]).toEqual(
 		[]
 	);
-});
-
-test('an unmade surprise, before its turn lands: its progress is the singer’s alone, from the first frame', () => {
-	// Sing on an unmade song asks for it to be made BEFORE the add, so no entry says "surprise" yet: the hold does.
-	const h = harness([entry('maya1', 'maya')]);
-	const holds = new SurpriseHolds();
-	holds.hold('m-secret', 'theo', 1_000);
-	const live = holds.live(1_000);
-	const status: ServerEvent = {
-		type: 'media:status',
-		mediaId: 'm-secret',
-		status: 'separating',
-		pct: 0,
-		requestedBy: 'theo'
-	};
-	expect(redactFor(status, h.state.entries, 'maya', h.mediaById, live)).toEqual([]);
-	expect(redactFor(status, h.state.entries, undefined, h.mediaById, live)).toEqual([]);
-	expect(redactFor(status, h.state.entries, 'theo', h.mediaById, live)).toEqual([status]);
-	// The in-flight list and the empty search hold it back too.
-	const lib = maskLibrary([OPEN], [{ media: SECRET }], [], h.state.entries, 'maya', h.mediaById, live);
-	expect(lib.processing).toEqual([]);
-	expect([...secretMediaFor(h.state.entries, undefined, live)]).toEqual(['m-secret']);
-	// A refused add leaves nothing held for good: the hold lapses.
-	expect(holds.live(1_000 + SURPRISE_HOLD_MS).size).toBe(0);
-});
-
-test('a hold never hides a song someone else queued openly', () => {
-	const h = harness([entry('maya1', 'maya', { mediaId: 'm-secret' })]);
-	const holds = new Map([['m-secret', 'theo']]);
-	const status: ServerEvent = { type: 'media:status', mediaId: 'm-secret', status: 'aligning', pct: 50 };
-	expect(redactFor(status, h.state.entries, 'ana', h.mediaById, holds)).toEqual([status]);
 });
 
 test('Up for grabs: never offered while a surprise waits, so the lobby cannot name it', () => {

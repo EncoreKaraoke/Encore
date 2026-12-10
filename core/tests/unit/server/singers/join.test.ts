@@ -33,7 +33,6 @@ import { SearchLog } from '$lib/server/songs/search-log';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { createSigner } from '$lib/server/signed-token';
 import { RoomChecks } from '$lib/server/checks/service';
-import { SurpriseHolds } from '$lib/server/realtime/surprise';
 import { createPhases } from '$lib/server/realtime/phases';
 
 function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRepository; activeRoomId: string } {
@@ -94,7 +93,6 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		mediaStore: new LocalMediaStore(),
 		mediaStoreConfig: { kind: 'local' },
 		pendingDeletes: new PendingDeletes(() => {}),
-		surpriseHolds: new SurpriseHolds(),
 		phases: createPhases({
 			now: () => 1_700_000_000_000,
 			localMinutes: () => 0,

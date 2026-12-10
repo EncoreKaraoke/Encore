@@ -11,7 +11,7 @@ import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
 import { PresenceTracker } from '$lib/server/realtime/presence';
-import { SurpriseHolds, maskLibrary } from '$lib/server/realtime/surprise';
+import { maskLibrary } from '$lib/server/realtime/surprise';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
 import { EMPTY_SONG_PROFILE, type Media, type SearchLibraryResult } from '$lib/contract';
@@ -46,7 +46,6 @@ function installApp(songs: Media[]) {
 		crates: new Crates(db),
 		searchLog: new SearchLog(db),
 		presence: new PresenceTracker(),
-		surpriseHolds: new SurpriseHolds(),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		restoringMedia: () => false,
 		pendingDeletes: new Set<string>(),

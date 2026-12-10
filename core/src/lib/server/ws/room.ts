@@ -126,7 +126,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const roomSockets = new Set<Ws>();
 	function redactedFor(ws: Ws, e: ServerEvent | null): ServerEvent[] {
 		if (!e) return [];
-		return redactFor(e, state.entries, ws.data.singerId, app.mediaById, app.surpriseHolds.live(app.now()));
+		return redactFor(e, state.entries, ws.data.singerId, app.mediaById);
 	}
 	/** To one socket, as its viewer may see it: the only way a queue or song frame reaches a single client. */
 	function sendTo(ws: Ws, e: ServerEvent): void {
@@ -148,9 +148,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	});
 
 	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
-	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'> & {
-		holds: ReturnType<typeof app.surpriseHolds.live>;
-	};
+	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'>;
 	function roomFacts(): RoomFacts {
 		const onStage = state.entries.find((e) => e.id === state.playback.currentEntryId);
 		stageBeat.load(onStage ? app.mediaById.get(onStage.mediaId) : undefined);
@@ -165,7 +163,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return {
 			songFailed,
 			songOverdue,
-			holds: app.surpriseHolds.live(app.now()),
 			roomId: app.activeRoomId,
 			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
@@ -203,9 +200,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The room as `viewer` may see it: today's state through the same redaction the old wire uses. A broadcast hands
 	 *  every socket the same `facts`; a lone read (a hello, the TV page) reads its own. */
 	function viewOf(viewer: string | undefined, sync: Sync, facts: RoomFacts = roomFacts()): RoomSnapshot {
-		const { holds, ...shared } = facts;
-		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
-		return buildRoomSnapshot(seen, state.playback, { ...shared, viewer });
+		const seen = redactFor(sync, state.entries, viewer, app.mediaById)[0] as Sync;
+		return buildRoomSnapshot(seen, state.playback, { ...facts, viewer });
 	}
 	/** The room a phone is sent: its cheers name no one (#4308). A TV's keeps each burst's `by` for T-04's lane. */
 	const asPhone = (room: RoomSnapshot): PhoneRoom => ({ ...room, cheers: phoneCheers(room.cheers) });
@@ -564,7 +560,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  broadcast, as it would were no one cheering. */
 	function broadcast(e: ServerEvent | null, cheered = false): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
-		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
+		const secret = hiddenFrom(state.entries, undefined).length > 0;
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
 		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
 		// (`partnerId` is set only by an accept), never anyone else or the TV.

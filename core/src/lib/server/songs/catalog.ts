@@ -52,7 +52,7 @@ const library = (app: EncoreApp): Media[] => [...app.mediaById.values()].filter(
 /** The songs only someone else's hidden Surprise turn names (#1463), which `viewer` must not see by their own id:
  *  `/api/library`'s rule, for search, song detail and the shelves too (#4084). No viewer (an admin) sees none. */
 const secretsFor = (app: EncoreApp, viewer: string | undefined): Set<string> =>
-	secretMediaFor(app.state.entries, viewer, app.surpriseHolds?.live(app.now()));
+	secretMediaFor(app.state.entries, viewer);
 
 /** The library as `viewer` may see it: no song being deleted, none of another singer's Surprise songs. */
 export function libraryFor(app: EncoreApp, viewer: string | undefined): Media[] {
