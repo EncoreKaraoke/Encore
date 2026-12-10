@@ -1,5 +1,5 @@
-<!-- G-24 §3.1 row 4, §3.3 row 3: the turn's song card. The art, the title (wraps, never truncates) and the artist, with
-  " · with Priya" in a duet. -->
+<!-- G-24 §3.1 row 4, §3.3 row 3: the turn's song card. The art, the title (wraps, never truncates) and the artist; in a
+  duet, "with Priya" joined to it by `SEP` (alone with no artist). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { SEP } from '$lib/copy/sep';

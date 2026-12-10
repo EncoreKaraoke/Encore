@@ -194,6 +194,9 @@ export class WorkerTests {
 		if (!run || run.current?.jobId !== msg.jobId) return true; // a late frame of a finished step
 		if (msg.type === 'job:complete') {
 			for (const ref of [msg.mediaUri, ...refsOf(msg.artifacts)]) this.#own(run, ref);
+			// #5272: a fetch of a local file moves it into the library, so the steps after it read where it published.
+			const moved = toRelativeKey(msg.mediaUri);
+			if (run.current.job === 'fetch' && moved && run.written.has(moved)) run.media.sourceRef = moved;
 			this.#finish(run, true);
 		} else if (msg.type === 'job:failed') this.#finish(run, false, msg.error);
 		else if (msg.type === 'job:reject') this.#finish(run, false, msg.reason || 'refused');
@@ -246,7 +249,8 @@ export class WorkerTests {
 			processingId: run.media.id,
 			mediaId: run.media.id,
 			jobType: job,
-			// Every step reads the sample itself, so one failed step does not fail the ones after it.
+			// Every step reads the sample itself (where a passed fetch put it), so one failed step does not fail the ones
+			// after it.
 			sourceUri: run.media.sourceRef,
 			params
 		});

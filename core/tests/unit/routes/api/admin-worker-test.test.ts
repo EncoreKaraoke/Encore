@@ -92,6 +92,30 @@ async function run(h: ReturnType<typeof boot>, workerId = 'w1') {
 	return { testId, view: ((await got.json()) as ApiOk<WorkerTest>).data };
 }
 
+test('#5272: the fetch moves the sample into the library, so the steps after it read where the fetch put it', async () => {
+	const h = boot();
+	h.join('w1');
+	await run(h);
+	const assigns = h.sent.filter((c): c is Assign => c.type === 'job:assign');
+	const id = assigns[0]!.mediaId;
+	expect(assigns.map((a) => a.sourceUri)).toEqual([`test/${id}.wav`, `audio/${id}.wav`, `audio/${id}.wav`]);
+});
+
+test("#5272: a failed fetch, or one that names another song's file, leaves the next steps on the sample", async () => {
+	for (const answer of [
+		(a: Assign): WorkerMessage =>
+			a.jobType === 'fetch' ? ({ type: 'job:failed', workerId: 'w1', jobId: a.jobId, error: 'no' } as never) : done(a),
+		(a: Assign): WorkerMessage =>
+			a.jobType === 'fetch' ? ({ ...done(a), mediaUri: 'audio/m1.wav' } as WorkerMessage) : done(a)
+	]) {
+		const h = boot(answer);
+		h.join('w1');
+		await run(h);
+		const assigns = h.sent.filter((c): c is Assign => c.type === 'job:assign');
+		expect(new Set(assigns.map((a) => a.sourceUri))).toEqual(new Set([h.written[0]]));
+	}
+});
+
 test('B8: a test gives one step per job type the worker has on, each on the sample, and publishes nothing', async () => {
 	const h = boot((a) =>
 		done(a, a.jobType === 'stems' ? { stems: { instrumental: `derived/stems/${a.mediaId}-instrumental.flac` } } : {})
@@ -105,14 +129,17 @@ test('B8: a test gives one step per job type the worker has on, each on the samp
 		{ job: 'align', ms: 1500, ok: true }
 	]);
 	const assigns = h.sent.filter((c): c is Assign => c.type === 'job:assign');
-	expect(assigns.map((a) => [a.jobType, a.sourceUri, a.params.fetcher])).toEqual(
-		['fetch', 'stems', 'align'].map((j) => [j, h.written[0], 'local'])
-	);
+	const id = assigns[0]!.mediaId;
+	// The fetch reads the sample; the rest read where it moved it (#5272).
+	expect(assigns.map((a) => [a.jobType, a.sourceUri, a.params.fetcher])).toEqual([
+		['fetch', h.written[0], 'local'],
+		['stems', `audio/${id}.wav`, 'local'],
+		['align', `audio/${id}.wav`, 'local']
+	]);
 	// The library, the jobs table and the line are as they were.
 	expect([...h.mediaById.keys()]).toEqual(['m1']);
 	expect(h.jobs.listByStatus('queued')).toEqual([]);
 	// The sample and everything the steps wrote are deleted at the end.
-	const id = assigns[0]!.mediaId;
 	expect(h.deleted.sort()).toEqual(
 		[`audio/${id}.wav`, `derived/stems/${id}-instrumental.flac`, `test/${id}.wav`].sort()
 	);

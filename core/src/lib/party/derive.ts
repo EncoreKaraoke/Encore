@@ -45,7 +45,8 @@ export function recapOf(
 ): RecapTotals {
 	const singers = [...new Set(sung.flatMap(singersOf))];
 	const named = sung.filter((e) => !singersOf(e).some((id) => hidden.has(id)));
-	const loud = named.reduce<SungEntry | null>((b, e) => (!b || e.cheers > b.cheers ? e : b), null);
+	// #5276: a song nobody cheered is no one's Loudest.
+	const loud = named.reduce<SungEntry | null>((b, e) => (e.cheers > (b?.cheers ?? 0) ? e : b), null);
 	return {
 		songs: sung.length,
 		singers: singers.length,

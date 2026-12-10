@@ -82,7 +82,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			const home = page.locator('[data-region="admin-page"]');
 			await expect(home).toContainText('First run', QUICK);
 			await expect(home).toContainText('1. Connect a worker', QUICK);
-			await expect(home).toContainText('docker compose up -d worker', QUICK);
+			await expect(home).toContainText('./dev.sh compose --stems up -d', QUICK);
 			await expect(home).toContainText('2. Check the models', QUICK);
 			await expect(home).toContainText('Defaults: Demucs, word-by-word timing, Whisper base', QUICK);
 			await expect(home).toContainText('3. Test the worker', QUICK);
@@ -215,15 +215,16 @@ test.describe('a real box', () => {
 		await expect(check(sam, 'tv')).toHaveAttribute('data-look', 'ready', { timeout: 20_000 });
 	});
 
-	test('Flow 09b · sound check: Play it again puts the test sound on the TV (T-08); Yes, I heard it makes it Ready', async ({
+	test('Flow 09b · sound check: Play the test sound puts it on the TV (T-08); Yes, I heard it makes it Ready', async ({
 		world
 	}) => {
 		const tv = await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room');
 		const sound = check(sam, 'sound');
-		await expect(sound).toContainText(en.room.check.sound.not);
-		await sound.getByRole('button', { name: en.room.check.sound.fix }).click();
+		// #5279: nothing played yet, so nothing to ask about.
+		await expect(sound).not.toContainText(en.room.check.sound.not);
+		await sound.getByRole('button', { name: en.room.check.sound.first }).click();
 		await expectScreen(tv, 'T-08');
 		await sound.getByRole('button', { name: en.room.check.heard }).click();
 		await expect(sound).toHaveAttribute('data-look', 'ready');

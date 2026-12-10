@@ -22,6 +22,7 @@
 	import { areaValues, hostRowOf, locksOf } from './hub';
 	import { crateCount, loadCrateCount, revOf } from './crate-count';
 	import { liveHost } from './host-now.svelte';
+	import { takeHostHere } from './take-alone';
 
 	interface Props {
 		/** The current area's href (a child page passes its parent's, C-13 → /room/crates). */
@@ -56,7 +57,7 @@
 	function onHostRow(e: MouseEvent): void {
 		if (hostRow.mine) return;
 		e.preventDefault();
-		openSheet('', 'take-host');
+		void takeHostHere();
 	}
 	function onDoorRow(e: MouseEvent): void {
 		e.preventDefault();

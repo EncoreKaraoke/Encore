@@ -851,7 +851,9 @@ export const en = keepDots({
 				name: 'Sound on the TV',
 				ok: 'You heard the test sound.',
 				not: 'Did you hear it?',
-				fix: 'Play it again'
+				fix: 'Play it again',
+				/** Before the first chime (#5279): nothing heard yet to ask about. */
+				first: 'Play the test sound'
 			},
 			join: {
 				name: 'Phones joining',
@@ -1097,9 +1099,15 @@ export const en = keepDots({
 			expiredTitle: 'This invite expired'
 		},
 		endNight: {
-			// R5-53: no audience count.
+			// R5-53: no audience count. A zero count is left out (#5279): "2 songs · 2 singers", not "· 0 cheers".
 			nightLine: (r: { songs: number; singers: number; cheers: number }) =>
-				`${plural(r.songs, 'song', 'songs')} · ${plural(r.singers, 'singer', 'singers')} · ${r.cheers} cheers`,
+				[
+					r.songs && plural(r.songs, 'song', 'songs'),
+					r.singers && plural(r.singers, 'singer', 'singers'),
+					r.cheers && `${r.cheers} cheers`
+				]
+					.filter(Boolean)
+					.join(' · '),
 			seeNight: 'See your night'
 		}
 	},

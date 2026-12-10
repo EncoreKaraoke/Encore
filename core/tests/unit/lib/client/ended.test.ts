@@ -35,9 +35,13 @@ test('S-07-AT-05: at finale Alex ended it, you sang Valerie, and the night line 
 });
 
 test('S-07-AT-05: at late you did not sing, so you cheered everyone on', () => {
-	const copy = endedCopy(liveSource(store('late', 'ended'))!);
+	const guest = liveSource(store('late', 'ended'))!;
+	const copy = endedCopy(guest);
 	expect(copy.facts?.sang).toBe('You cheered everyone on');
 	expect(copy.facts?.night).toBe(`9 songs${SEP}6 singers${SEP}49 cheers`);
+	// #5279: a zero count is left out.
+	const quiet = endedCopy({ ...guest, recap: { ...guest.recap!, songs: 2, singers: 2, cheers: 0 } });
+	expect(quiet.facts?.night).toBe(`2 songs${SEP}2 singers`);
 });
 
 test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night saved, with the minute', () => {
@@ -57,7 +61,8 @@ test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night s
 test('#5089 H-09 §3: Night saved with nobody sung is still the night line, never "Sam ended the night" to Sam', () => {
 	const mine = liveSource(store('finale', 'ended-by-me'))!;
 	const copy = endedCopy({ ...mine, recap: { ...mine.recap!, songs: 0, cheers: 0 } });
-	expect(copy).toEqual({ saved: true, sign: 'Night saved', lead: `0 songs${SEP}7 singers${SEP}0 cheers`, facts: null });
+	// #5279: a zero count is left out.
+	expect(copy).toEqual({ saved: true, sign: 'Night saved', lead: '7 singers', facts: null });
 	// No recap yet: no line at all, rather than a third-person one.
 	expect(endedCopy({ ...mine, recap: null }).lead).toBe('');
 });

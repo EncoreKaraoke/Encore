@@ -946,7 +946,7 @@ hairline between rows. An offline row is dimmed.
   and the Now line says what the job does ("Splitting the voice").
 - **Blocked banner:** its title alone, shown when the workers there are don't cover a job. With no worker at all, the
   pill says it, and the page has no sub.
-- **No workers:** the copyable `docker compose up -d worker` and the address and token a worker elsewhere needs.
+- **No workers:** the copyable `./dev.sh compose --stems up -d` (the Quickstart's, run from the repo root) and the address and token a worker elsewhere needs.
 - **The token, masked:** shown only as `---- {last 4}`. The admin snapshot carries `box.workerTokenTail`, read by
   `workerTokenTail()` the way the gate reads the token, so the full token never reaches the page, its HTML or the
   snapshot, and only an admin gets the snapshot. Copy copies the command, never the token.

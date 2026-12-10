@@ -277,9 +277,9 @@ describe('migration off the legacy layout', () => {
 		}
 	});
 
-	it('ensureLayout creates every class dir', () => {
+	it('ensureLayout creates every class dir, and the library drop folder (#5279)', () => {
 		ensureLayout();
-		for (const d of ['audio', 'derived/stems', 'derived/lyrics', 'derived/thumbs', 'meta', 'work']) {
+		for (const d of ['audio', 'derived/stems', 'derived/lyrics', 'derived/thumbs', 'meta', 'work', 'library']) {
 			expect(existsSync(join(root, ...d.split('/')))).toBe(true);
 		}
 		expect(mediaRoot()).toBe(root);

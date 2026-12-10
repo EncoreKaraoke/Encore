@@ -236,7 +236,8 @@ test('the sound check: test plays the chime and asks, heard answers; no TV is st
 	const ana = joined(app, 'Ana');
 	expect(byId(await checksOf(ana.cookies)).get('sound')).toMatchObject({
 		state: 'not-ready',
-		fix: { label: 'Play it again', action: 'sound.test' }
+		line: '',
+		fix: { label: 'Play the test sound', action: 'sound.test' }
 	});
 	// #5034: no chime has played, so there is nothing to answer, and the check stays as it was.
 	const early = await soundHeard(ev(ana.cookies, 'POST', {}, { heard: true }));

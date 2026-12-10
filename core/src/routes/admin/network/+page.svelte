@@ -265,24 +265,27 @@
 			</div>
 		</section>
 	{/if}
-	<div data-region="room-code">
-		<SettingsGroup title={n.newCode.group}>
-			<SettingsRow
-				label={n.newCode.row}
-				disabledReason={off ?? (s.room ? undefined : n.join.noRoom)}
-				control={{
-					kind: 'destructive',
-					confirm: {
-						title: n.newCode.title,
-						body: n.newCode.body,
-						confirmLabel: n.newCode.yes,
-						danger: true,
-						onconfirm: newCode
-					}
-				}}
-			/>
-		</SettingsGroup>
-	</div>
+	<!-- #5279: no room yet, so no code to replace; the group waits for the first room. -->
+	{#if s.room}
+		<div data-region="room-code">
+			<SettingsGroup title={n.newCode.group}>
+				<SettingsRow
+					label={n.newCode.row}
+					disabledReason={off}
+					control={{
+						kind: 'destructive',
+						confirm: {
+							title: n.newCode.title,
+							body: n.newCode.body,
+							confirmLabel: n.newCode.yes,
+							danger: true,
+							onconfirm: newCode
+						}
+					}}
+				/>
+			</SettingsGroup>
+		</div>
+	{/if}
 </AdminPage>
 
 <style>

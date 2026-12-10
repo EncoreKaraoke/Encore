@@ -60,9 +60,19 @@ test('tv: no TV is not ready with Pair the TV, which is the recheck', () => {
 	});
 });
 
-test('sound: untested and not heard offer Play it again; asked needs you; a locked TV says so to the admin', () => {
-	for (const sound of ['untested', 'not-heard'] as const)
-		expect(one(facts({ sound }), 'sound')).toMatchObject({ state: 'not-ready', fix: { action: 'sound.test' } });
+test('sound: untested and not heard offer the chime; asked needs you; a locked TV says so to the admin', () => {
+	// #5279: before the first chime, no "Did you hear it?" and the fix plays the test sound.
+	expect(one(facts({ sound: 'untested' }), 'sound')).toMatchObject({
+		state: 'not-ready',
+		line: '',
+		fix: { label: 'Play the test sound', action: 'sound.test' }
+	});
+	expect(one(facts({ sound: 'not-heard' }), 'sound')).toMatchObject({
+		state: 'not-ready',
+		line: 'Did you hear it?',
+		fix: { label: 'Play it again', action: 'sound.test' }
+	});
+	expect(one(facts({ sound: 'untested', tvName: null }), 'sound').line).toBe('');
 	expect(one(facts({ sound: 'asked' }), 'sound')).toMatchObject({
 		state: 'needs-you',
 		line: 'Did you hear it?',
