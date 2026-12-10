@@ -7,6 +7,7 @@ import { createCoalescer } from '$lib/party/coalesce';
 import { OpQueue, QUEUE_KEY } from '$lib/party/ops';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
+import { firstTelling } from '$lib/client/turn/you-up-told';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
@@ -176,6 +177,7 @@ async function askSomeoneElse(): Promise<void> {
 /** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes and opens `/turn`
  *  from wherever it is, in this entry's place, so an open sheet or the drawer goes with it (AR-30). */
 function youUp(turnId: string): void {
+	if (!firstTelling(sessionStorage, turnId)) return;
 	buzzYouUp(turnId);
 	if (page.url.pathname !== '/turn') void goto(resolve('/turn'), { replaceState: true });
 }
