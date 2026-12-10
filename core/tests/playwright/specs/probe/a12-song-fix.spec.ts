@@ -209,3 +209,29 @@ test('#4895: a song in its delete window is S-03 on A-12, and a refused Undo say
 	await expect(ana.getByText(f.gone)).toBeVisible();
 	await expect(ana.getByRole('link', { name: f.backToLibrary, exact: true })).toBeVisible();
 });
+
+test('#4947: Fix the words’ Show all keeps every line, past the server’s first 200', async ({ world }) => {
+	const worker = await startFakeWorker(world);
+	const ana = await world.openPhone('Ana');
+	await world.becomeHost(ana);
+	await readySong(world, ana, 'caroline');
+	await worker.stop();
+	const id = (await world.awaitDemoTrack('caroline')).id;
+	// A 260-line song from Caroline's own first line: the detail sends 200 of them unless asked for all.
+	const LONG = 260;
+	await ana.route(new RegExp(`/api/admin/library/${id}(\\?lines=all)?$`), async (route) => {
+		const res = await route.fetch();
+		const body = (await res.json()) as {
+			data: { lyrics: { lineCount: number; lines: Record<string, unknown>[] } };
+		};
+		const one = body.data.lyrics.lines[0]!;
+		const full = Array.from({ length: LONG }, (_, i) => ({ ...one, index: i, text: `Line ${i + 1}` }));
+		const all = route.request().url().endsWith('?lines=all');
+		body.data.lyrics = { ...body.data.lyrics, lineCount: LONG, lines: all ? full : full.slice(0, 200) };
+		await route.fulfill({ response: res, json: body });
+	});
+	await ana.goto(`/admin/library/${id}`);
+	await ana.getByRole('button', { name: f.words.showAll(LONG) }).click();
+	await expect(ana.getByLabel(f.words.line(LONG), { exact: true })).toHaveValue(`Line ${LONG}`);
+	await expect(ana.getByRole('button', { name: f.words.showAll(LONG) })).toHaveCount(0);
+});
