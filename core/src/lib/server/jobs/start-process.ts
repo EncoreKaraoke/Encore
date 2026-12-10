@@ -43,7 +43,8 @@ export function processRefusal(
 	app: EncoreApp,
 	state: ProcessState
 ): { error: string; reason?: string; status: number } | null {
-	// 404 as on every mediaId route (XR-API-04). POST /api/process answers it before asking; the hub's add reads the words.
+	// A guard: no caller reaches it. POST /api/process answers unknown media 404 before asking, and prepareTurn returns
+	// first (the hub's validateCommand refused the add). 404, as on every mediaId route (XR-API-04), if one ever does.
 	if (state === 'unknown') return { error: 'unknown media', status: 404 };
 	// A metadata-only source (Spotify): no fetcher can pull its bytes, so this is a permanent refusal.
 	if (state === 'not-processable')
