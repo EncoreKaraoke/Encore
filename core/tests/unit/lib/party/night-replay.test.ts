@@ -124,7 +124,8 @@ test('#4664: a replayed Add refused rate_limited stays queued with no toast, and
 		store,
 		storage,
 		sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} },
-		setTimeoutFn: (fn, ms) => timers.push({ fn, ms })
+		// The flood waits only (200 ms to 3.2 s), not the wait on each replay's answer.
+		setTimeoutFn: (fn, ms) => void (ms <= 3_200 && timers.push({ fn, ms }))
 	});
 	client.open();
 	socks[0]!.open();

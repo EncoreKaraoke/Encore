@@ -662,22 +662,66 @@ test('#3834: an own Add replayed on a socket that dropped mid-pass is sent again
 /** Two Adds kept offline, then the phone back online with a timer it drives itself. */
 function twoQueuedAdds() {
 	const h = harness('reconnecting');
+	// The flood waits (200 ms to 3.2 s) apart from the waits on a replay's answer.
 	const timers: { fn: () => void; ms: number }[] = [];
+	const answers: { fn: () => void; ms: number }[] = [];
 	const kept = new Map<string, string>();
 	let n = 0;
+	let redials = 0;
 	const q = new OpQueue({
-		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		client: { send: (f: object) => (h.sent.push(f as never), true), reconnectNow: () => void redials++ },
 		store: h.store,
 		sink: { undo() {}, fail: (m) => void h.toasts.push(`fail:${m}`), saved() {} },
 		storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) },
 		newId: () => `op-${++n}`,
-		setTimeoutFn: (fn, ms) => timers.push({ fn, ms })
+		setTimeoutFn: (fn, ms) => (ms > 3_200 ? answers : timers).push({ fn, ms })
 	});
 	q.run({ op: 'line.add', turnId: 't-a', songId: 'first' });
 	q.run({ op: 'line.add', turnId: 't-b', songId: 'second' });
 	h.store.connection = 'online';
-	return { ...h, q, timers, sentIds: () => h.sent.map((s) => s.opId) };
+	const queued = () => (JSON.parse(kept.get(QUEUE_KEY) ?? '[]') as QueuedOp[]).map((x) => x.opId);
+	return { ...h, q, timers, answers, queued, redials: () => redials, sentIds: () => h.sent.map((s) => s.opId) };
 }
+
+test('a replayed op with no answer goes again, then redials; nothing behind it goes first', async () => {
+	const h = twoQueuedAdds();
+	await h.q.replay();
+	expect(h.sentIds()).toEqual(['op-1']);
+	expect(h.answers.map((t) => t.ms)).toEqual([10_000]);
+	// No ack and no reject: the same command goes again, same opId, and the second Add still waits.
+	h.answers.shift()!.fn();
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1']);
+	expect(h.redials()).toBe(0);
+	// Silence again: the socket is redialed. Its open (PartyClient: onDrop, then onOpen) replays from the top.
+	h.answers.shift()!.fn();
+	expect(h.redials()).toBe(1);
+	expect(h.sentIds()).toEqual(['op-1', 'op-1']);
+	h.q.dropped();
+	await h.q.resume();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1', 'op-1']);
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1', 'op-1', 'op-2']);
+	h.q.onFrame(ack('op-2'));
+	expect(h.queued()).toEqual([]);
+	expect(h.toasts).toEqual([]);
+});
+
+test('an answer in time stops the wait: no resend, no redial', async () => {
+	const h = twoQueuedAdds();
+	await h.q.replay();
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-2']);
+	// op-1's wait runs out after its ack: nothing.
+	h.answers.shift()!.fn();
+	// op-2's own wait, after its ack, does nothing either.
+	h.q.onFrame(ack('op-2'));
+	h.answers.shift()!.fn();
+	expect(h.sentIds()).toEqual(['op-1', 'op-2']);
+	expect(h.redials()).toBe(0);
+});
 
 test('two offline Adds replay one at a time, so a rate-limited first one still lands first', async () => {
 	const h = twoQueuedAdds();

@@ -37,6 +37,8 @@ export interface ToastLine {
 export interface Sender {
 	/** False when there is no open socket. */
 	send(frame: object): boolean;
+	/** Drop the socket and dial again (PartyClient's AR-25a): its open replays the queue from the top. */
+	reconnectNow?(): void;
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -81,6 +83,8 @@ export const DONE_KEY = 'enc-ops-done';
 const DONE_KEPT = 100;
 const RETRY_MS = 200;
 const RETRY_MAX_MS = 3_200;
+/** How long a replayed command's answer is waited on before it is sent again, then before the socket is redialed. */
+const ANSWER_MS = 10_000;
 
 /** This phone's person changed (Leave, a new join, a removal): the last one's waiting ops go with them (#4601). */
 export function forgetQueue(storage: Pick<Storage, 'removeItem'> | undefined): void {
@@ -335,7 +339,9 @@ export class OpQueue {
 
 	/** After the socket opens, after each snapshot, and on each replayed command's answer: the queue in order, one op at
 	 *  a time, each with its own opId. A command is the last thing a pass sends: the next goes once it is answered, so a
-	 *  refused one (the flood guard's, kept and resent) can never let a later Add land before it. Ops made on another
+	 *  refused one (the flood guard's, kept and resent) can never let a later Add land before it. One with no answer in
+	 *  ANSWER_MS goes again, same opId; a second silence redials, and the new socket's open replays from the top, so a
+	 *  lost frame can't hold the queue and nothing goes out of order. Ops made on another
 	 *  night are dropped first. One pass at a time: one asked for during a pass (a socket that dropped and reopened under
 	 *  it, #3834) runs when it ends. A network failure stops the pass and keeps that op and the rest for the next one. */
 	async replay(): Promise<void> {
@@ -364,8 +370,15 @@ export class OpQueue {
 				// Already sent on this socket (the open's pass, then its snapshot's): its answer goes on.
 				if (this.#pending.has(q.opId)) return;
 				// The ack or reject settles it, and runs the next pass (a resend reuses the opId).
-				this.#pending.set(q.opId, { rollback: () => {}, replayed: true, op: q.op, title: q.title });
-				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op, nightId: q.nightId })) this.#pending.delete(q.opId);
+				const sent: Pending = { rollback: () => {}, replayed: true, op: q.op, title: q.title };
+				this.#pending.set(q.opId, sent);
+				const frame = { t: 'cmd', opId: q.opId, op: q.op, nightId: q.nightId };
+				if (!this.#client.send(frame)) return void this.#pending.delete(q.opId);
+				// No answer (a frame lost on a live socket): once more, then a redial, so the queue never waits for good.
+				this.#awaitAnswer(q.opId, sent, () => {
+					if (!this.#client.send(frame)) return void this.#pending.delete(q.opId);
+					this.#awaitAnswer(q.opId, sent, () => this.#client.reconnectNow?.());
+				});
 				return;
 			}
 			const res = await this.#http(q);
@@ -400,6 +413,14 @@ export class OpQueue {
 		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
 		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;
 		this.#sink.fail(own ?? this.#copy(code));
+	}
+
+	/** `silent` runs if this very send of `opId` is still unanswered after ANSWER_MS; an answer, or a resend on a new
+	 *  socket (a new pending entry), makes it a no-op. */
+	#awaitAnswer(opId: OpId, sent: Pending, silent: () => void): void {
+		this.#setTimeout(() => {
+			if (this.#pending.get(opId) === sent) silent();
+		}, ANSWER_MS);
 	}
 
 	/** One pass after the wait, 200 ms then doubling to 3.2 s: core's bucket gives a token per 100 ms (SERVER.md). */
