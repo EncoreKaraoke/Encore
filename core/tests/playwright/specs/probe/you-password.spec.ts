@@ -8,6 +8,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
 import { returningData } from '../../world/join';
+import { toastSaying } from '../../world/toast';
 
 const p = en.you.password;
 const u = en.you.username;
@@ -124,7 +125,7 @@ test.describe('previewed', () => {
 		// AT-06 with AT-08's Enter: valid twice, Enter in Type it again saves.
 		await fill(page, { [p.pw1]: PW, [p.pw2]: PW });
 		await sheet(page).getByLabel(p.pw2, { exact: true }).press('Enter');
-		await expect(page.getByText(p.doneSet('Sam'))).toBeVisible();
+		await expect(toastSaying(page, p.doneSet('Sam'))).toBeVisible();
 		await expect(sheet(page)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/you\/account$/);
 		const change = page.locator('[data-screen="G-31"]').getByRole('link', { name: new RegExp(a.changePw) });
@@ -209,7 +210,7 @@ test.describe('previewed', () => {
 		// AT-13: right this time; the toast, back on the password sheet with the new name.
 		await un.getByLabel(u.current, { exact: true }).fill(PW);
 		await un.getByRole('button', { name: u.save }).click();
-		await expect(page.getByText(u.done)).toBeVisible();
+		await expect(toastSaying(page, u.done)).toBeVisible();
 		await expect(un).toHaveCount(0);
 		await expect(row).toContainText(name + 'x');
 		// AT-07: change the password; the other phone is signed out.
@@ -217,7 +218,7 @@ test.describe('previewed', () => {
 		await fill(page, { [u.current]: PW, [p.pw1]: NEW, [p.pw2]: NEW });
 		// Username changed's toast sits at the top, clear of Save (#2767).
 		await save(page);
-		await expect(page.getByText(p.doneChange)).toBeVisible();
+		await expect(toastSaying(page, p.doneChange)).toBeVisible();
 		expect(await join(other)).toBe(401);
 		// AT-10 for the username save (the current password) and the change (both): only those PUTs carry them.
 		const carrying = (secret: string) => sent.filter((s) => s.includes(secret));
