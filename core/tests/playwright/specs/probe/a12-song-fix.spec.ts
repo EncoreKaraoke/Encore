@@ -85,6 +85,8 @@ test('A-12-AT-03, AT-04, AT-05: report banner, re-make on online workers only, r
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => ids(ana)).toContain(id);
 		expect(await ids(bo)).toContain(id);
+		// A-11 §11 (#4864): the list reads itself again and the row is back, with no reload or focus.
+		await expect(ana.locator(`[data-song="${id}"]`)).toHaveCount(1);
 	} finally {
 		await worker.stop();
 	}
@@ -106,4 +108,67 @@ test('A-12: an unknown song says it is gone and goes back to the Library', async
 	await expect(ana.getByRole('heading', { name: f.title })).toBeVisible();
 	await ana.getByRole('link', { name: f.back, exact: true }).click();
 	await expect(ana).toHaveURL(/\/admin\/library$/);
+	// §5 Not found (#4864): S-03 in the pane, its own way back.
+	await ana.goto('/admin/library/nope');
+	await shoot(ana, 'song-fix-gone');
+	await ana.getByRole('link', { name: f.backToLibrary, exact: true }).click();
+	await expect(ana).toHaveURL(/\/admin\/library$/);
+});
+
+test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is sent', async ({ world }) => {
+	const ana = await world.openPhone('Ana');
+	await world.becomeHost(ana);
+	await readySong(world, ana, 'caroline');
+	const id = (await world.awaitDemoTrack('caroline')).id;
+	await ana.goto(`/admin/library/${id}`);
+	await ana.getByRole('button', { name: f.timing.earlier }).click();
+	const sent: string[] = [];
+	ana.on('request', (r) => {
+		if (r.method() !== 'GET' && r.url().includes('/api/admin/')) sent.push(`${r.method()} ${r.url()}`);
+	});
+	await ana.context().setOffline(true);
+	await expect(ana.getByText(t.admin.conn.title, { exact: true })).toBeVisible({ timeout: 10_000 });
+	const writes = [
+		ana.getByRole('button', { name: new RegExp(f.remake.sound) }),
+		ana.getByRole('button', { name: new RegExp(f.remake.lyrics) }),
+		ana.getByRole('button', { name: new RegExp(f.song.rename) }),
+		ana.getByRole('switch', { name: new RegExp(f.song.keep) }),
+		ana.getByRole('button', { name: new RegExp(f.song.delete) }),
+		ana.getByRole('button', { name: f.save })
+	];
+	for (const w of writes) {
+		await expect(w).toBeDisabled();
+		await expect(w).toHaveAccessibleDescription(t.admin.conn.disabled);
+	}
+	await shoot(ana, 'song-fix-offline');
+	for (const w of writes) await w.click({ force: true });
+	expect(sent).toEqual([]);
+	await ana.context().setOffline(false);
+});
+
+test('A-12-AT-9 (#4864): a stale save says someone else changed the lyrics, and Reload reads theirs', async ({
+	world
+}) => {
+	const ana = await world.openPhone('Ana');
+	await world.becomeHost(ana);
+	await readySong(world, ana, 'caroline');
+	const id = (await world.awaitDemoTrack('caroline')).id;
+	await ana.goto(`/admin/library/${id}`);
+	await ana.getByRole('button', { name: f.timing.earlier }).click();
+	await expect(ana.getByText(f.timing.value(-1), { exact: true })).toBeVisible();
+	// Another admin saves first: +0.5 s at the rev this page opened on.
+	const detail = (await (await ana.request.get(`/api/admin/library/${id}`)).json()) as {
+		data: { lyrics: { rev: number } };
+	};
+	const other = await ana.request.put(`/api/admin/library/${id}/lyrics`, {
+		data: { rev: detail.data.lyrics.rev, offsetMs: 500 }
+	});
+	expect(other.status(), await other.text()).toBe(200);
+	await ana.getByRole('button', { name: f.save }).click();
+	const alert = ana.getByRole('alert').filter({ hasText: f.stale });
+	await expect(alert).toBeVisible();
+	await shoot(ana, 'song-fix-stale');
+	await alert.getByRole('button', { name: f.reload }).click();
+	await expect(alert).toHaveCount(0);
+	await expect(ana.getByText(f.timing.value(5), { exact: true })).toBeVisible();
 });

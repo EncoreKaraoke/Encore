@@ -25,13 +25,17 @@
 		busy: boolean;
 		/** Why the last save was refused, under the button row (§5 Error saving). */
 		refusal: string | null;
+		/** §7 `409 stale`: the refusal's Reload, which reads the other admin's lyrics over the draft. */
+		onreload?: () => void;
+		/** ADM-SH-21: why Save is off while the box is unreachable. */
+		off?: string;
 		onsave: (edit: LyricsEdit) => Promise<boolean>;
 		/** Loads past the server's first lines, for Show all. */
 		onall: () => void;
 		/** Discard: the page clears the last refusal with the draft. */
 		ondiscard: () => void;
 	}
-	let { lyrics, route, busy, refusal, onsave, onall, ondiscard }: Props = $props();
+	let { lyrics, route, busy, refusal, onreload, off, onsave, onall, ondiscard }: Props = $props();
 	const f = t.admin.songFix;
 	/** §4: the first 50 line fields, then Show all. */
 	const FIRST = 50;
@@ -223,9 +227,9 @@
 <div class="btns" data-part="save-row">
 	<!-- Nothing to save: lean P3, the reason is a toast on a tap, not a line beside the button. -->
 	<Button
-		disabled={!edit || locked}
-		disabledReason={edit ? undefined : f.changeToSave}
-		reasonToast
+		disabled={!edit || locked || Boolean(off)}
+		disabledReason={off ?? (edit ? undefined : f.changeToSave)}
+		reasonToast={!off}
 		loading={saving}
 		loadingLabel={f.saving}
 		onclick={() => void save()}><Check aria-hidden="true" />{f.save}</Button
@@ -234,7 +238,12 @@
 		<Button variant="quiet" onclick={() => (take(lyrics, false), ondiscard())}>{f.discard}</Button>
 	{/if}
 </div>
-{#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
+{#if refusal}
+	<p class="refusal" role="alert">
+		{refusal}
+		{#if onreload}<Button variant="quiet" size="mini" onclick={onreload}>{f.reload}</Button>{/if}
+	</p>
+{/if}
 
 <Confirm
 	open={!!asking}
