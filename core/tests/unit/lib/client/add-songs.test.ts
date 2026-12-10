@@ -76,11 +76,18 @@ function answer(body: unknown, status = 200) {
 test('AT-07: one PUT …/items add-many with the ticked ids, answering its Undo; Undo spends that token', async () => {
 	const sent = answer({ ok: true, data: { items: [], undo: 'u1' } });
 	expect(await serverApi.add('belters', ['a', 'b'])).toEqual({ ok: true, undo: 'u1' });
-	expect(await serverApi.undo('belters', 'u1')).toBe(true);
+	expect(await serverApi.undo('belters', 'u1')).toBe(null);
 	expect(sent).toEqual([
 		{ url: '/api/room/crates/belters/items', method: 'PUT', body: { op: 'add-many', songIds: ['a', 'b'] } },
 		{ url: '/api/room/crates/belters/items', method: 'PUT', body: { op: 'undo', undo: 'u1' } }
 	]);
+});
+
+test('#4939: a late Undo says why (410 undo_expired), any other refusal is a plain failure', async () => {
+	answer({ ok: false, code: 'undo_expired', retryable: false }, 410);
+	expect(await serverApi.undo('belters', 'u1')).toBe('undo_expired');
+	answer({ ok: false, code: 'locked', retryable: false }, 403);
+	expect(await serverApi.undo('belters', 'u1')).toBe('failed');
 });
 
 test('the online part asks part=online and answers its songs', async () => {

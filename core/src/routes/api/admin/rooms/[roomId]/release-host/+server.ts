@@ -5,6 +5,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
+import { voidInvites } from '$lib/server/rooms/handover';
 
 export const POST: RequestHandler = async ({ cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
@@ -14,6 +15,8 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 	if (!app.rooms.byId(roomId)) return apiFail(404, 'not_found');
 	const host = app.rooms.host(roomId);
 	if (host) {
+		// The served room's invitee and inviter hear the hand-over end (#4941).
+		if (roomId === app.activeRoomId) voidInvites(app);
 		app.rooms.releaseHost(roomId);
 		// The served room's phones and TV hear it; another room's hosting just ends.
 		if (roomId === app.activeRoomId)

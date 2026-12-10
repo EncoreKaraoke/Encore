@@ -192,7 +192,8 @@ function playingHarness() {
 		publish: h.deps.publish,
 		presence: { forget: (_id: string) => {} },
 		// A room with no opt-in host (D-02), so Leave ends no hosting and voids no invite.
-		rooms: { host: () => null, endInvites: () => {} }
+		rooms: { host: () => null, pendingInvite: () => null },
+		now: () => 0
 	} as unknown as EncoreApp;
 	return { ...h, app };
 }

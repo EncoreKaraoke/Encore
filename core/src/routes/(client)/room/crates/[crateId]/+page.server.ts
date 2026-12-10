@@ -15,7 +15,8 @@ export const load: PageServerLoad = async ({ fetch, locals, params, parent }) =>
 	if (fixtureHolds(locals)) return { id: params.crateId, crate: new Promise<CrateLoad>(() => {}) };
 	let res: Response;
 	try {
-		res = await fetch(`/api/room/crates/${encodeURIComponent(params.crateId)}`);
+		// `?all=1`: every crate C-12 lists opens here, read-only when `crates` is locked (#4939).
+		res = await fetch(`/api/room/crates/${encodeURIComponent(params.crateId)}?all=1`);
 	} catch {
 		return { id: params.crateId, crate: Promise.resolve<CrateLoad>(null) };
 	}

@@ -45,7 +45,8 @@ export interface RoomNotice {
 export type RoomEvent =
 	| { kind: 'notice'; notice: RoomNotice }
 	| { kind: 'host.invite'; id: string; from: PersonRef; expiresAt: string }
-	| { kind: 'host.invite-cancelled'; id: string }
+	/** `reason: 'stale'`: the inviter left or stopped hosting (C-25's toast, #4941); none when they took it back. */
+	| { kind: 'host.invite-cancelled'; id: string; reason?: 'stale'; from?: PersonRef }
 	| { kind: 'host.invite-answer'; id: string; answer: HostAnswer; by: PersonRef }
 	| { kind: 'host.asked'; by: PersonRef; control: AskTarget }
 	| { kind: 'phase.prompt'; to: Phase; switchesAt: string }

@@ -1728,7 +1728,8 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 
 `src/routes/(client)/room/crates/[crateId]/` (ENC-ROOM-413), drawn by `client/room/CrateEditor.svelte` in `RoomShell`
 with the `crates` control and Back to `/room/crates`. The page's server load reads the crate through its own API, as
-G-08's does, so an unknown crate is the page's 404 (S-03). `client/room/crate.ts` holds the rows, the ready count and
+G-08's does, so an unknown crate is the page's 404 (S-03). It asks with `?all=1`, as C-12's list does, so a guest
+opens a hidden crate or one under 3 ready too, read-only while `crates` is locked (#4939). `client/room/crate.ts` holds the rows, the ready count and
 the name rule, unit-tested.
 
 - **Name:** a `maxlength 24` field that saves on change (blur or Enter) through `PATCH /api/room/crates/{id}`, trimmed;
@@ -1747,9 +1748,10 @@ the name rule, unit-tested.
 - **Show it:** Feature it (H-10's `featureCrate`: its toast, Undo and TV line; waits on a hidden crate or one under 3
   ready), Hide from guests and Feature automatically at (C13 rows with no helpers, `PATCH { hidden }` / `{ phase }`).
 - **Delete crate:** a confirm (no history entry), then `DELETE`, and C-12 takes the page's place, so Back never
-  returns to it; its toast's Undo restores the crate (`POST …/restore`) and the TV line names who did it.
+  returns to it: `history.back()` when C-12 is the entry under it, else a replace (#4939). Its toast's Undo restores
+  the crate (`POST …/restore`) and the TV line names who did it; a late Undo says "Too late to undo".
 - **Live:** another phone's edit refetches on `cratesRev`, unless an op of ours is on its way; Feature it follows
-  `featuredCrateId`.
+  `featuredCrateId`, and a `song.upsert` re-renders its row and the ready count (the store's copy, as on G-08).
 - **Locked / offline:** the C-24 plate and the shell's fieldset, and C6 drops its grips, ⋯ and swipe.
 
 ### C-06 TV look: on screen
@@ -2295,7 +2297,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 - **Three views:** no host (Take host?), someone else (`{host} is the host`, the lock plate and Ask), and you (Open
   Host controls). A host away past grace is still the other view.
 - **Not optimistic:** Take host shows loading until the server answers. A 409 `host_taken` re-renders the sheet as
-  the winner's view with no toast. A win closes the sheet, toasts with Undo (the `DELETE`), and the screen routes to
+  the winner's view with no toast, until the room's next change of host names who hosts (#4940). A win closes the sheet, toasts with Undo (the `DELETE`), and the screen routes to
   `/room/host` after the close, at once under reduced motion. Offline, Take host is disabled with the reconnecting line.
 - **The Room sheet's host row** opens it through `ontakehost` when you're not the host; as the host it goes to
   `/room/host`.
@@ -2357,7 +2359,8 @@ shows as `LockedSheet`.
   the lock lifts while it shows, it reads "{Control} is open" with OK only.
 - **History:** an event sheet with no entry (AR-34). Back or Esc closes it, and focus goes back to the control.
 - **A refused op** (`reject locked`, a race) rolls back, then opens the sheet for its control (`controlOfOp`, the
-  ops sink's `locked`).
+  ops sink's `locked`). It reads locked even before the `me.patch` with the lock arrives, then follows the live
+  capability (`lockedSheet.told`, #4942).
 - **On the host's phone**, an ask toasts "{name} asked about {what}." When the server lifts a quiet host's locks
   (`notice.open`), guests get "{host}'s phone went quiet: room controls are open"
   (`client/host/lock-toasts.ts`).
@@ -2381,7 +2384,8 @@ and the countdown and answers are `become-host.ts`.
   turn waits for a `(client)` page (R4A-21).
 - **× is not an answer:** the invite stays, and the Now bar's handle dot says "{name} wants to make you the host" (it
   outranks the lock dot) until it is answered or expires. One that runs out while closed toasts "{name}'s host invite
-  expired."; one the host cancels closes with no toast.
+  expired."; one the host cancels closes with no toast. One voided because the inviter left, stopped hosting or was
+  released toasts the same line, open or closed (`host.invite-cancelled { reason: 'stale' }`, #4941).
 - **Not optimistic:** Accept loads until the server answers. Accept toasts with a Host controls action, No thanks tells
   the host. A 410 shows the Expired view; a 409 `stale` or 403 (the inviter stopped being host) closes with the expired
   toast. Offline, both answers are disabled.

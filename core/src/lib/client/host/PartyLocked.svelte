@@ -48,7 +48,13 @@
 	$effect(() => {
 		if (control) last = control;
 	});
-	const locked = $derived(!!last && party.me?.capabilities[last] === 'locked');
+	// C-24 §5 Refused (#4942): a refusal can beat its `me.patch` here, so the sheet stays locked until the live
+	// capability is locked too; from then on it follows it (the host unlocking shows the open view).
+	const live = $derived(!!last && party.me?.capabilities[last] === 'locked');
+	$effect(() => {
+		if (live) lockedSheet.told = false;
+	});
+	const locked = $derived(live || (!!last && lockedSheet.told));
 
 	const close = () => (lockedSheet.control = null);
 	async function ask(): Promise<void> {

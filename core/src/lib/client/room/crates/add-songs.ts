@@ -57,8 +57,8 @@ export interface AddSongsApi {
 	online: (q: string, signal: AbortSignal) => Promise<Song[] | null>;
 	/** One `add-many` (D-42), answering with its Undo. */
 	add: (crateId: string, songIds: string[]) => Promise<AddAnswer>;
-	/** Spends that Undo: removes exactly the items the call made. */
-	undo: (crateId: string, token: string) => Promise<boolean>;
+	/** Spends that Undo: removes exactly the items the call made. Null when it did; else why not (#4939). */
+	undo: (crateId: string, token: string) => Promise<null | 'undo_expired' | 'failed'>;
 }
 
 const items = (crateId: string, op: CrateItemsOp) =>
@@ -84,5 +84,8 @@ export const serverApi: AddSongsApi = {
 		if (r.ok) return r.data.undo ? { ok: true, undo: r.data.undo } : { ok: false, code: 'failed' };
 		return { ok: false, code: r.code === 'locked' || r.code === 'not_found' ? r.code : 'failed' };
 	},
-	undo: async (crateId, token) => (await items(crateId, { op: 'undo', undo: token })).ok
+	undo: async (crateId, token) => {
+		const r = await items(crateId, { op: 'undo', undo: token });
+		return r.ok ? null : r.code === 'undo_expired' ? 'undo_expired' : 'failed';
+	}
 };

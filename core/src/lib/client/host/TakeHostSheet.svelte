@@ -5,6 +5,7 @@
   shortcut: no screen mounts it until C-01 (/room) and C-23 (/room/host) land (#2050, #2066); the C-22 gallery section
   shows every view. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { t } from '$lib/copy';
 	import { durations } from '$lib/design/tokens';
 	import type { HostState } from '$lib/contract/roles';
@@ -53,6 +54,15 @@
 	const k = t.host.take;
 	// A 409 names the winner before their room.patch arrives; the live host wins once it does.
 	let takenBy = $state<string | null>(null);
+	// Only until a room.patch names the host: any change of host, to the winner or to none, ends it (#4940), so a
+	// winner who has stopped hosting is never named here.
+	let hostSeen = untrack(() => host?.by.singerId ?? null);
+	$effect(() => {
+		const id = host?.by.singerId ?? null;
+		if (id === hostSeen) return;
+		hostSeen = id;
+		takenBy = null;
+	});
 	let pending = $state(false);
 	const view = $derived(takenBy && !host ? 'other' : takeHostView(host, meId));
 	const hostName = $derived(nameOf(host?.by.singerId ?? takenBy ?? ''));

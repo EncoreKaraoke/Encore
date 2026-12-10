@@ -3,6 +3,7 @@
 import { ROOM_CONTROLS, type AskTarget, type HostState, type RoomControl } from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
 import type { EncoreApp } from '../app';
+import { voidInvites } from './handover';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -80,6 +81,8 @@ export function stopHost(app: EncoreApp, singerId: string): HostResult<Record<st
 		since: Date.parse(host.since),
 		until: now + RESTORE_MS
 	});
+	// Their hand-over goes with hosting (D-02), and its invitee hears why (#4941).
+	voidInvites(app);
 	app.rooms.releaseHost(room);
 	app.roomChanged?.({ key: 'notice.release', by: host.by, at: iso(now) });
 	return { ok: true, data: {} };

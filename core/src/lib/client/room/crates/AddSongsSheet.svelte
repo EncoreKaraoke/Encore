@@ -109,7 +109,10 @@
 		onclose();
 		toast.undo(a.added(ids.length, crate.name), {
 			kind: 'local',
-			run: () => void api.undo(crateId, token).then((ok) => !ok && toast.fail(t.state.couldntSave))
+			run: () =>
+				void api.undo(crateId, token).then((why) => {
+					if (why) toast.fail(why === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
+				})
 		});
 	}
 
