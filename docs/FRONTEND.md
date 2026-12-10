@@ -1249,9 +1249,11 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   sits under the message, indented past the icon (`RunOptions.icon`, #4479).
 - **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
   before Tab moved in, else to the page's first heading.
-- **Read out**: the toaster sits in a polite live region (`data-region="toast-live"`) that is in the page from boot.
-  Sonner's own region mounts with the first toast, and a region inserted with its text isn't read, so without it
-  the first toast on a page went unheard (#4686). Later toasts are read once, by sonner's. A failure is `role=alert`.
+- **Read out**: the toaster's two hidden regions read every toast out. They are in the page from boot and only their
+  text changes, since a region mounted with its text is not announced: `data-region="toast-live"` (polite) for most
+  toasts, `data-region="toast-alert"` (assertive) for a failure and for an Undo that fails in place. The toast on
+  screen is no live region: our toast has no role, and sonner's list and item are quietened as they mount (#4686,
+  #4704 review). A toast is no Tab stop; its Undo is.
 - A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. A guest's "On the TV" line drops at
   130 %; the host's stays. With reduced motion it appears and leaves at once.
 
@@ -1923,7 +1925,7 @@ over it, on the load's own entry (AR-32).
   Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
   which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's 404 hides it), and opens
+- **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's `song: null` hides it), and opens
   G-11's sheet.
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
@@ -2049,7 +2051,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **Opening:** Discover's Surprise me loads the sheet's module and pushes `/surprise` (`lazySheet`, AR-08, AR-32); Back,
   ×, the scrim or Escape close it. A cold load of `/surprise` renders Discover (its own load) and opens the sheet in
   place (`openSheetCold`), so closing it replaces the entry with Discover.
-- **The pick** is D-36's (`GET /api/room/surprise?not=`); its 404 is the empty line, anything else the error line with
+- **The pick** is D-36's (`GET /api/room/surprise?not=`); its `song: null` is the empty line, anything else the error line with
   Try again. Another asks again, never for the song showing, and a newer ask aborts an older one. Offline, Another
   picks from Discover's cached Ready tonight shelf under the same rules (`pickOffline`).
 - **Add** stays in the sheet (`AddSong`, `songs/add.svelte.ts`); once the song is yours (or on stage as yours)

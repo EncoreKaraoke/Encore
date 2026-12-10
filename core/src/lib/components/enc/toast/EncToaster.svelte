@@ -15,6 +15,7 @@
 	import EncToast from './EncToast.svelte';
 	import { heldSheets } from '../sheet/back-hold';
 	import { layout } from '$lib/client/layout.svelte';
+	import { t } from '$lib/copy';
 
 	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
 
@@ -68,13 +69,57 @@
 			window.removeEventListener('online', online);
 		};
 	});
+
+	// The toast is read out from the two regions below, in the page from boot and never remounted: a region mounted with
+	// its text is not announced (#4704 review). Only their text changes: the live toast's sentence (and its TV line),
+	// in the assertive one for a failure or an Undo that failed in place, else the polite one. Emptied first and filled
+	// a beat later, so the same sentence twice in a row is read twice.
+	let polite = $state('');
+	let assertive = $state('');
+	$effect(() => {
+		const l = liveToast.current;
+		polite = assertive = '';
+		if (!l) return;
+		const tv = l.failed || !l.content.opts.tv ? '' : ` ${t.toast.onTv(l.content.opts.tv)}`;
+		const text = (l.failed ?? l.content.message) + tv;
+		const loud = !!l.failed || l.content.kind === 'fail';
+		const fill = setTimeout(() => void (loud ? (assertive = text) : (polite = text)), 50);
+		return () => clearTimeout(fill);
+	});
+
+	/** As sonner's parts mount: each toast is read, not focused, so its item leaves the Tab order (`tabindex=0` there;
+	 *  an Undo inside stays its own stop); and the regions above read it out, so sonner's list and item, each a live
+	 *  region mounted with its toast, are quietened (#4704 review). */
+	function untab(node: HTMLElement) {
+		const off = () => {
+			node.querySelectorAll('[data-sonner-toast][tabindex="0"]').forEach((li) => li.setAttribute('tabindex', '-1'));
+			node.querySelectorAll('section[aria-live], [data-sonner-toast][aria-live]').forEach((s) => {
+				s.removeAttribute('aria-live');
+				s.removeAttribute('aria-atomic');
+				s.removeAttribute('aria-relevant');
+			});
+		};
+		const mo = new MutationObserver(off);
+		// Attributes too: sonner sets an item's aria-live again when the toast updates in place.
+		mo.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-live', 'tabindex'] });
+		off();
+		return { destroy: () => mo.disconnect() };
+	}
 </script>
 
-<!-- In the page from boot, so the first toast lands in a live region already there: sonner's own one mounts with that
-  toast, and a region inserted with its text isn't read (#4686). Later toasts are read once, by sonner's. -->
-<div data-region="toast-live" aria-live="polite">
+<!-- The toast's two live regions (#4704 review): mounted from boot, whether sonner's chunk comes or not, so a toast's
+  words land in a region already there. The toast drawn on screen is no live region. -->
+<div class="vh" data-region="toast-live" aria-live="polite" aria-atomic="true">{polite}</div>
+<div class="vh" data-region="toast-alert" aria-live="assertive" aria-atomic="true">{assertive}</div>
+<div data-region="toast-shown">
 	{#if Toaster}
-		<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width} style:--enc-toast-room={place.room}>
+		<div
+			class="enc-toaster"
+			data-at={at}
+			style:--enc-toast-w={place.width}
+			style:--enc-toast-room={place.room}
+			use:untab
+		>
 			<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
 			<Toaster
 				theme="dark"

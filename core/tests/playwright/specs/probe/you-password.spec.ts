@@ -185,6 +185,9 @@ test.describe('previewed', () => {
 		page.on('request', (r) => r.method() === 'PUT' && r.url().includes('/api/me/password') && puts++);
 		await un.getByLabel(u.label, { exact: true }).fill('ab');
 		await expect(un).toContainText('2/24');
+		// The count is read with the field, never as a live region (no announcement as it changes).
+		await expect(un.getByLabel(u.label, { exact: true })).toHaveAccessibleDescription(/2\/24/);
+		await expect(un.locator('[aria-live]')).toHaveCount(0);
 		await un.getByRole('button', { name: u.save }).click();
 		await expect(un).toContainText(u.invalid);
 		expect(puts).toBe(0);

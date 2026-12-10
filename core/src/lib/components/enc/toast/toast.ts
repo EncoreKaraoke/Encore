@@ -28,8 +28,9 @@ export interface ToastContent {
 const MAX_MS = 120_000;
 
 // The toast on screen now, so the toaster holds its place for that toast's whole life (S-05 §3, #2793).
-// Its content and life too, for EncToaster to draw it while sonner's chunk can't load (offline on a first visit).
-type Live = { id: string; content: ToastContent; durationMs: number };
+// Its content and life too, for EncToaster to draw it while sonner's chunk can't load (offline on a first visit), and
+// to read it out from its own regions. `failed` is the line an Undo that failed in place puts up (read as a failure).
+type Live = { id: string; content: ToastContent; durationMs: number; failed?: string };
 let live: Live | null = null;
 const changed = new Set<() => void>();
 const subscribe = createSubscriber((update) => {
@@ -82,6 +83,11 @@ export function replace(id: string, content: ToastContent, durationMs: number): 
 		onDismiss: ended,
 		onAutoClose: ended
 	});
+}
+
+/** The live toast's Undo failed in place: the toaster reads `line` out as a failure (assertive). */
+export function sayFailed(id: string, line: string): void {
+	if (live?.id === id) setLive({ ...live, failed: line });
 }
 
 export const dismiss = (id: string): void => {

@@ -33,14 +33,16 @@ export const load: PageServerLoad = async ({ fetch, locals, cookies, parent, dep
 		]);
 		return { shelves, crates, playlists };
 	});
-	// G-11: Surprise me hides on D-36's 404 (fewer than 3 qualify); any other answer keeps it. An in-memory pick, so
-	// awaiting it costs the page nothing. A held fixture (S-04) keeps it, held like the lists.
+	// G-11: Surprise me hides on D-36's `song: null` (fewer than 3 qualify); any other answer, a failure too, keeps it.
+	// An in-memory pick, so awaiting it costs the page nothing. A held fixture (S-04) keeps it, held like the lists.
 	const surprise =
 		fixtureHolds(locals) ||
-		(await fetch('/api/room/surprise').then(
-			(r) => r.status !== 404,
-			() => true
-		));
+		(await fetch('/api/room/surprise')
+			.then((r) => r.json() as Promise<ApiOk<{ song: unknown }> | ApiError>)
+			.then(
+				(b) => !(b.ok && b.data.song === null),
+				() => true
+			));
 	const app = getApp();
 	// The first name as the room's snapshot gives it (room-snapshot.ts), so the socket's changes nothing.
 	const shown = app.singers.byId(joinedSingerId(cookies) ?? '')?.displayName;
