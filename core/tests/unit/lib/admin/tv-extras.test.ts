@@ -2,6 +2,7 @@
 import { test, expect } from 'bun:test';
 import { TV_EXTRA_DEFS, withScreens } from '$lib/server/tv-extras';
 import { extraRows } from '$lib/admin/tv-extras';
+import { clockOf } from '$lib/admin/worker';
 import { t } from '$lib/copy/en-admin';
 import type { TvExtraState } from '$lib/contract';
 import { SEP } from '$lib/copy/sep';
@@ -67,4 +68,17 @@ test('on has no chip; auto-off reads off with the warn chip and names the screen
 		id === 'tv-1' ? 'Living room' : undefined
 	);
 	expect(extraRows(kept)[1]!.autoOff!.screen).toBe('Living room');
+});
+
+test('A-25 §5: an on row\'s footnote adds "On since {time}."; off, auto-off and an on with no time keep the budget', () => {
+	const autoOff = { at: AT, screenId: 'tv-1', reason: 'fps' as const, medianFps: 40, longFrames: 0 };
+	const state: TvExtraState[] = [
+		{ key: 'beat-visualizer', enabled: true, status: 'on', onSince: AT },
+		{ key: 'glow-flicker', enabled: true, status: 'auto-off', autoOff, onSince: AT },
+		{ key: 'dense-cheers', enabled: true, status: 'on' },
+		off('hype-meter')
+	];
+	const [beat, glow, dense, hype] = extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []), 'en-GB');
+	expect(beat!.footnote).toBe(`${beat!.budget} On since ${clockOf(AT, 'en-GB')}.`);
+	for (const r of [glow!, dense!, hype!]) expect(r.footnote).toBe(r.budget);
 });

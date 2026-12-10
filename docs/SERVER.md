@@ -2433,7 +2433,8 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
   for every extra until it graduates (TV-67, PH-06; the `extras-graduation` check in docs/E2E.md).
 - **The switches** are `global_settings.tv_extras` (JSON `TvExtraState[]`), edited in place. A key missing from it, or
   bad JSON, reads as the extra's `default`, so a box that never opened A-25 needs no write. Keys this build doesn't know are ignored on
-  read and kept on write.
+  read and kept on write. Each switch on stores `onSince`, the time it went on, which an `on` or `auto-off` state
+  carries for A-25's "On since {time}." An on stored before the box kept the time reads without it.
 - **Auto-off is per screen, for that screen's session, in memory.** `reportOff(screenId, report)` turns one extra off
   for one screen; another screen that copes keeps it. The extra's state reads `auto-off`, with the first reporter's
   `autoOff` detail, while `enabled` stays the admin's choice. A second report from the same screen, or one for an extra

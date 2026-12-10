@@ -106,7 +106,7 @@
 		</div>
 	{:else}
 		{#each rows as row (row.key)}
-			<SettingsGroup footnote={row.budget}>
+			<SettingsGroup footnote={row.footnote}>
 				<SettingsRow
 					label={row.label}
 					helper={row.what}

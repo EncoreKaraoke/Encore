@@ -1056,6 +1056,7 @@ export const t = keepDots({
 			// C-SET-01's words, for a failed Undo toast (#4928): a toast, not a row, so it has no row to roll back.
 			saveFailed: "Couldn't save · Try again",
 			noScreen: 'No screen connected',
+			onSince: (time: string) => `On since ${time}.`,
 			confirm: {
 				title: (extra: string) => `Turn on ${extra}?`,
 				body: 'If the TV stutters, it switches this off by itself.',
