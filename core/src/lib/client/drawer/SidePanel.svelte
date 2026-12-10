@@ -56,8 +56,11 @@
 
 	// Opened: focus on its heading, or the line's when it opened at the line (as the drawer does, G-18 §6), and then
 	// your row in view, as the drawer's.
+	// Already open as the page arrives (/turn's own panel as G-23 shows): the page's heading keeps focus (#5150).
+	let arriving = untrack(() => open);
 	$effect(() => {
-		if (!open) return;
+		if (!open) return void (arriving = false);
+		if (arriving) return void (arriving = false);
 		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		void tick().then(() => {
 			const lineHeading = at === 'line' ? linePart?.querySelector<HTMLElement>('h2, h3') : null;

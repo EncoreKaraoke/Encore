@@ -12,6 +12,8 @@ const people = (n: number) => plural(n, 'person', 'people');
 const rippleRest = (names: string) => (names ? ` cheered · ${names} just now` : ' cheered');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
 const controls = (n: number) => (n === 1 ? 'control' : 'controls');
+/** The pill name's status sentence, or nothing when there is none (#5149: no ". ."). */
+const said = (status: string) => (status ? ` ${status}.` : '');
 const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
 // `notice.lock`'s `what`: the host.control labels below, as they read mid-sentence.
 const CONTROL: Record<RoomControl, string> = {
@@ -320,10 +322,10 @@ export const en = keepDots({
 		getReady: 'Get ready',
 		handleAria: 'Pull up: now playing, the line and the room',
 		newReason: (reason: string) => `. New: ${reason}`,
-		pillAria: (singer: string, song: string, status: string) => `${singer} · ${song}. ${status}. Open the line`,
-		pillAriaNobody: (status: string) => `Nobody's singing. ${status}. Open the line`,
-		pillAriaNext: (status: string) => `You're next. ${status}. Open the line`,
-		pillAriaPre: (status: string) => `Party not started. ${status}. Open the line`,
+		pillAria: (singer: string, song: string, status: string) => `${singer} · ${song}.${said(status)} Open the line`,
+		pillAriaNobody: (status: string) => `Nobody's singing.${said(status)} Open the line`,
+		pillAriaNext: (status: string) => `You're next.${said(status)} Open the line`,
+		pillAriaPre: (status: string) => `Party not started.${said(status)} Open the line`,
 		openLine: 'Open the line',
 		/** The pill name's sentence join, read but not shown. */
 		join: '.',
@@ -661,6 +663,11 @@ export const en = keepDots({
 			toastAuto: 'Auto phases on',
 			toastManual: (phase: string) => `Auto paused. The night stays in ${phase} until you pick.`,
 			toastPicked: (voice: string) => `The lights change: ${voice}`,
+			// D-22 holds a pick made mid-song until the song ends (DL-BLD-104).
+			toastPickedLater: (voice: string) => `The lights change after this song: ${voice}`,
+			lastCall: 'Last call',
+			toastLastCallOn: 'Last call is on',
+			toastLastCallOff: 'Last call is off',
 			voice: { warmup: 'Come on in', peak: 'Encore!', late: 'One more?' }
 		},
 		// C-09 Add a screen (§8); the plate's own words (Copy link, Link copied, Added) are `qr.*`.

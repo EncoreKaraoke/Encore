@@ -70,6 +70,27 @@ test.describe('previewed', () => {
 		await expect(mode(sam, 'On their own')).toHaveAttribute('aria-checked', 'true');
 	});
 
+	test('#5148: the Last call switch PUTs { lastCall }, toasts with Undo, and Discover says it; Undo turns it off', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		const priya = await world.openPhone('Priya');
+		await openPhases(sam);
+		const lastCall = sam.locator(PAGE).getByRole('switch', { name: 'Last call' });
+		await expect(lastCall).toHaveAttribute('aria-checked', 'false');
+		const put = sam.waitForRequest((r) => r.url().endsWith('/api/room/phase') && r.method() === 'PUT');
+		await lastCall.click();
+		expect((await put).postDataJSON()).toEqual({ lastCall: true });
+		const toast = sam.locator('[data-sonner-toast]').filter({ hasText: 'Last call is on' });
+		await expect(toast).toBeVisible();
+		await expect(lastCall).toHaveAttribute('aria-checked', 'true');
+		await priya.goto('/');
+		await expect(priya.getByText(/Last call:/)).toBeVisible();
+		await toast.getByRole('button', { name: 'Undo' }).click();
+		await expect(lastCall).toHaveAttribute('aria-checked', 'false');
+		await expect(priya.getByText(/Last call:/)).toHaveCount(0);
+	});
+
 	test('C-07 §6: When I choose pauses auto with its toast and plate; Turn auto back on brings it back', async ({
 		world
 	}) => {
@@ -141,6 +162,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toContainText('Alex is the host');
 		for (const n of ['Warm-up', 'Peak', 'Late night']) await expect(phaseBtn(sam, n)).toBeDisabled();
 		await expect(mode(sam, 'When I choose')).toBeDisabled();
+		await expect(sam.locator(PAGE).getByRole('switch', { name: 'Last call' })).toBeDisabled();
 		await expect(sam.getByRole('button', { name: 'Peak from 30 minutes later' })).toBeDisabled();
 		const forced = await sam.request.put('/api/room/phase', { data: { phase: 'late' } });
 		expect(forced.status()).toBe(403);
