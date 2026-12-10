@@ -18,19 +18,17 @@ export function lyricDocFor(
 	if (!doc) return null;
 	const shift = song.offsetMs ?? 0;
 	const ms = (sec: number | null) => (sec === null ? 0 : Math.max(0, Math.round(sec * 1000 + shift)));
+	// The worker labels its parts 'A' and 'B' (04-alignment §11.1). Once it named a voice, a line it left unlabelled
+	// is unknown, never guessed (#4878); a song it attributed nothing in takes party.js's duet pattern.
+	const own = doc.lines.map((l) => l.part?.toLowerCase());
+	const attributed = own.some((p) => p === 'a' || p === 'b');
 	const lines: LyricLine[] = doc.lines.map((l, i) => {
-		// The line's own part when the lyrics carry one, else party.js's duet pattern; a solo is the singer's alone.
-		// The worker labels its parts 'A' and 'B' (04-alignment §11.1).
-		const own = l.part?.toLowerCase();
-		const p = isPart(own) ? own : DEFAULT_PARTS[i % DEFAULT_PARTS.length]!;
-		const who = parts(turn, [p])[0];
-		const part: LyricLine['part'] = !turn.partner
-			? null
-			: who === 'both'
-				? 'both'
-				: who === turn.singer.singerId
-					? 'a'
-					: 'b';
+		const mine = own[i];
+		const p = isPart(mine) ? mine : attributed ? null : DEFAULT_PARTS[i % DEFAULT_PARTS.length]!;
+		const who = p && parts(turn, [p])[0];
+		// A solo is the singer's alone.
+		const part: LyricLine['part'] =
+			!turn.partner || !who ? null : who === 'both' ? 'both' : who === turn.singer.singerId ? 'a' : 'b';
 		return {
 			startMs: ms(l.start),
 			endMs: ms(l.end),
