@@ -90,11 +90,23 @@ test('G-25-AT-01: at 320 × 130 % Pick another song and Try this one again are i
 	});
 });
 
-test('G-25-AT-07: focus on the h1; Tab → the primary → Try this one again; Try sends turn.retry', async ({ room }) => {
+test('G-25-AT-11: with its one retry spent, Try this one again is gone; Pick another song stays', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const screen = page.locator(FAILED);
+	await whileFailed(room, page, 'failed-retried', async () => {
+		await expect(screen.getByRole('button', { name: 'Pick another song' })).toBeVisible();
+		await expect(screen.getByRole('button', { name: 'Try this one again' })).toHaveCount(0);
+	});
+});
+
+test('G-25-AT-07: focus lands on the h1; Tab → the primary → Try this one again; Try sends turn.retry', async ({
+	room
+}) => {
 	const page = await samOnTurn(room);
 	const screen = page.locator(FAILED);
 	await whileFailed(room, page, 'failed-has-next', async () => {
-		await screen.getByRole('heading', { level: 1 }).focus();
+		// Arrival focus (#5170): the page puts it on the heading; the test never moves it there by hand.
+		await expect(screen.getByRole('heading', { level: 1 })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(screen.getByRole('button', { name: 'Sing Jolene instead' })).toBeFocused();
 		await page.keyboard.press('Tab');

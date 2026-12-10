@@ -24,7 +24,8 @@
 		next: { title: string } | null;
 		canRetry: boolean;
 		offline: boolean;
-		pending: boolean;
+		/** The op in flight: its button shows it (§4). */
+		pending: 'swap' | 'retry' | null;
 		onswap: () => void;
 		onpick: () => void;
 		onretry: () => void;
@@ -77,7 +78,7 @@
 
 		<div class="go" data-region="turn-actions">
 			{#if next}
-				<Button variant="primary" size="action" block loading={pending} offline={offline} onclick={onswap}
+				<Button variant="primary" size="action" block loading={pending === 'swap'} offline={offline} onclick={onswap}
 					><Mic aria-hidden="true" />{t.turn.fail.singInstead(next.title)}</Button
 				>
 			{:else}
@@ -88,7 +89,7 @@
 			{/if}
 			{#if canRetry}
 				<!-- S-01 §6: offline it is aria-disabled and a tap toasts; the banner says why. -->
-				<Button variant="quiet" size="action" block offline={offline} onclick={onretry}
+				<Button variant="quiet" size="action" block loading={pending === 'retry'} offline={offline} onclick={onretry}
 					><Restart aria-hidden="true" />{cause === 'played' ? f.retry : t.state.tryAgain}</Button
 				>
 			{/if}

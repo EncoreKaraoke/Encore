@@ -51,7 +51,8 @@ const TITLES: Record<string, () => string> = {
 	'/(moment)/turn': () => t.turn.waiting.label
 };
 
-/** The `<title>` for a phone route id, or null (an error page) to keep the root layout's fallback. */
-export function screenTitle(routeId: string | null): string | null {
-	return (routeId && TITLES[routeId]?.()) || null;
+/** The `<title>` for a phone route id, or null (an error page) to keep the root layout's fallback. `own`: the title
+ *  the page set for the screen it shows (`layout.screenTitle`), ahead of the route's. */
+export function screenTitle(routeId: string | null, own: string | null = null): string | null {
+	return own || (routeId && TITLES[routeId]?.()) || null;
 }

@@ -193,10 +193,11 @@ export const STATES = {
 	'deck-duet': 'deck-duet',
 	'deck-open': 'deck-open',
 	/** G-25: the phone's song failed on stage (`-has-next`: with Jolene, another ready song of its, in the line), or
-	 *  `-yielded`: its turn waits first in the line, picking (D-11). */
+	 *  `-yielded`: its turn waits first in the line, picking (D-11); `-retried`: so, with its one retry spent. */
 	failed: 'failed',
 	'failed-has-next': 'failed-has-next',
 	'failed-yielded': 'failed-yielded',
+	'failed-retried': 'failed-retried',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** G-14, G-16, G-36's door: sheets with no URL of their own, opened on load over the page (the layout, and Help for

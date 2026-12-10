@@ -28,7 +28,8 @@ export class TurnCountdown {
 	}
 
 	/** #5139 (G-24 §1.3): the server starts the song at its `introUntil` whatever this phone saw, so a count that was
-	 *  held (hidden, Back) never shows more than the server has left. */
+	 *  held (hidden, Back) never shows more than the server has left. Caught up straight to 0, `step` never returns
+	 *  `due`, so this phone sends no Start: the server's `armIntro` starts the song at `introUntil` itself. */
 	catchUp(serverLeftSec: number): void {
 		if (serverLeftSec < this.left) this.left = Math.max(0, serverLeftSec);
 	}

@@ -3193,6 +3193,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 
 `/turn` while your turn is the TV's Up next (G-24 §1.2 row 7). `Deck.svelte`, the When line in `turn/deck.ts`.
 
+- **The page title** is "On deck" (R5-29): `/turn` sets `layout.screenTitle` while On deck shows, ahead of the
+  route's "Your turn" (#5170).
 - **The card** (the pink tube): "You're next" (no eyebrow, R5-29; it flickers on once per turn under the `flicker-on`
   exception, `sessionStorage` `enc-deck-lit:<turnId>`, never with reduced motion; then it hums), "After Shallow ·
   about 4 min" (the song alone: its singers are on the Now bar, R5-30; nobody on stage, "As soon as the TV is ready"),
@@ -3228,7 +3230,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   server signs no token, #5139) and replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
   here. While the failed song is on stage the Now bar says "Nobody's singing" (G-18).
 - **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`). In a joined duet
-  either singer may Try again or Pick another (G-25 §5, #5132); the first op wins.
+  either singer may Try again or Pick another (G-25 §5, #5132); the first op wins. One op is in flight at a time,
+  and the button that sent it shows its loading state until the ack (§4, #5170).
 - Offline, the swap and the retry are aria-disabled and a tap toasts "Reconnecting… try again in a moment" (S-01 §6,
   #5130); Pick another song still works (navigation only).
 - **Dev fixtures:** `?state=failed`, `failed-has-next` (Jolene in the line) and `failed-yielded`.
