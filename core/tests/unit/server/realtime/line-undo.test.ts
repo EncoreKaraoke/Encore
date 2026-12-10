@@ -149,8 +149,11 @@ test("#5341: Wait a turn's Undo puts back every pick of yours it moved, in their
 	const t = r.act('theo', { op: 'line.let-others-first', turnId: 'theo' });
 	expect(r.line()).toEqual(['ana', 'theo', 'theo2', 'jo', 'bo']);
 	expect(t.before).toEqual({ prevId: null, nextId: 'ana' });
+	expect(r.state.entries.find((e) => e.id === 'theo')?.deferred).toBe(true);
+	// One Undo does both: the block goes back and the turn is no longer deferred (#5331 with #5341).
 	expect(r.back('theo', t)).toEqual({ ok: true });
 	expect(r.line()).toEqual(['theo', 'theo2', 'ana', 'jo', 'bo']);
+	expect(r.state.entries.find((e) => e.id === 'theo')?.deferred).toBeUndefined();
 });
 
 describe('the inverse lands against the line as it is now (QA-15)', () => {
