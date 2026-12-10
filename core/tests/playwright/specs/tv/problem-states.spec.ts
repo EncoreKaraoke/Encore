@@ -144,7 +144,8 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 	test("A song couldn't be made: T-05 error, its singer keeps their spot", async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'theo', 'T-05/error');
 		try {
-			await shows(room, 'T-05', [tv.t05.pill.failed, "'s song can't be made", 'keeps their spot and picks another.']);
+			// The singer's chip names whose song it is, so the words don't (#4830).
+			await shows(room, 'T-05', [tv.t05.pill.failed, tv.t05.errorHero, tv.t05.errorFooter]);
 		} finally {
 			await room.close();
 		}
