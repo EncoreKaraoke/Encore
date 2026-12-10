@@ -628,6 +628,15 @@ test('#5354: the turn that leaves the stage is T-02`s last song, "Nice one" only
 	expect(app.lastSong).toBeNull();
 });
 
+test('#5391 review: a song that could not play is never the last song; the one sung before it stays', () => {
+	const { app } = installApp();
+	const { maya } = onStage(app, 190);
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBe('e-1');
+	handleTelemetry({ entryId: 'e-1', positionSec: 0, failed: true }, hub(app));
+	expect(app.lastSong).toMatchObject({ turnId: 'e-0', singer: { singerId: maya.id }, skipped: false });
+});
+
 test('room.ended goes out at once with at, undoUntil and by; its clearing is room.patch { ended: null }', () => {
 	const snapshot = JSON.parse(readFileSync(joinPath(at('tests/fixtures/party'), 'duet.json'), 'utf8'))
 		.snapshot as RoomSnapshot;

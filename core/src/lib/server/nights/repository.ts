@@ -440,8 +440,9 @@ export class NightLog {
 		return this.#discards.filter((d) => d.owner.personId === personId).map((d) => d.nightId);
 	}
 
-	/** The owner's nights, newest first. Times span the owner's own turns, so no one else's reach them. A turn that
-	 *  would not play is not a song sung: it counts in neither the songs nor the times, as in the phone's story. */
+	/** The owner's nights, newest first. Times span the owner's own turns, so no one else's reach them. Only a song
+	 *  sung (DL-BLD-59) counts, in the songs and the times, as the history list reads it (`historyOf`): never a failed
+	 *  turn, a skip under 30 s or a song cut by End now. A night with none is not one of the owner's. */
 	nightsFor(owner: HistoryOwner): NightSummary[] {
 		return this.#db
 			.select({
@@ -451,7 +452,7 @@ export class NightLog {
 				songs: sql<number>`count(*)`
 			})
 			.from(performances)
-			.where(and(this.#owns(owner), ne(performances.end, 'failed')))
+			.where(and(this.#owns(owner), this.#sung()))
 			.groupBy(performances.nightId)
 			.orderBy(desc(sql`2`))
 			.all()
