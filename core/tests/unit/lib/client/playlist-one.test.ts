@@ -71,7 +71,7 @@ test('#5292: offline, an edit goes on the own-edit queue, and shows over the ser
 	// A read before the queue sends it still shows it.
 	await one.load();
 	expect(one.pl!.items.map((i) => i.id)).toEqual(['i-2']);
-	// With no night or singer known yet the queue keeps nothing: the edit comes back out.
+	// With no owner known at all (the queue's `write` keeps nothing) the edit comes back out.
 	const cold = new OnePlaylist(
 		'road',
 		answer(() => ok(two)),

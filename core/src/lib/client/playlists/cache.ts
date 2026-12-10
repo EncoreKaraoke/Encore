@@ -77,6 +77,33 @@ export function dropFromCache(storage: Store, owner: string | null, id: string):
 		);
 }
 
+/** G-13's own store of waiting edits, retired for the own-edit queue (#5292): its rows, read once as the queue's
+ *  playlist writes (each keeps its `opId`, so a resend the server already took is answered from its replay), and the
+ *  key removed. A broken row is left out. */
+export function carryPending(
+	storage: Store
+): { opId: string; owner: string; method: 'PUT'; path: string; body: unknown }[] {
+	try {
+		const raw = storage?.getItem(RETIRED_PENDING_KEY);
+		if (!raw) return [];
+		storage?.removeItem(RETIRED_PENDING_KEY);
+		const rows: unknown = JSON.parse(raw);
+		if (!Array.isArray(rows)) return [];
+		const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+		return rows
+			.filter((r) => str(r?.opId) && str(r?.owner) && str(r?.playlistId) && r?.op && typeof r.op === 'object')
+			.map((r) => ({
+				opId: r.opId,
+				owner: r.owner,
+				method: 'PUT' as const,
+				path: `/api/me/playlists/${encodeURIComponent(r.playlistId)}/items`,
+				body: r.op
+			}));
+	} catch {
+		return [];
+	}
+}
+
 /** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists) that isn't `owner`'s goes, at
  *  the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal (`owner` null: all
  *  of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.
@@ -85,8 +112,6 @@ export function forgetPlaylists(storage: Storage | undefined, owner: string | nu
 	if (!storage) return;
 	try {
 		if (owner) storage.setItem(OWNER_KEY, JSON.stringify({ owner }));
-		// G-13's own store of waiting edits, retired for the own-edit queue (#5292): what it still holds is dropped.
-		storage.removeItem(RETIRED_PENDING_KEY);
 		const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
 			(k): k is string => !!k?.startsWith('enc.playlist')
 		);

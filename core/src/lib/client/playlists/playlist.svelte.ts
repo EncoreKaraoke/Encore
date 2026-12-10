@@ -84,7 +84,7 @@ export class OnePlaylist {
 		}
 		if (!online) {
 			if (await this.#queue()?.write('PUT', this.#path, op)) return { ok: 'queued' };
-			// No night or singer known yet (a cold load offline): nothing to keep it for, so it comes back out.
+			// No owner known at all (this phone was never anyone): nothing to keep it for, so it comes back out.
 			if (this.#server) this.#items(this.#over(this.#server));
 			return { ok: false, code: 'offline' };
 		}

@@ -2524,7 +2524,10 @@ and the countdown and answers are `become-host.ts`.
   reply's token); ⋯'s Move up and Move down only announce. After a remove, focus goes to the next row's open button.
 - **Offline** (AR-23c) the edits go on the own-edit queue (`OpQueue.write`), each with its own `opId`, and are sent
   after the next snapshot wherever the guest is; a refused one says Couldn't save. Until then the page shows them
-  over the server's list (`waiting`). The old page-only store (`enc.playlist.pending.v1`) is dropped (#5292). A list
+  over the server's list (`waiting`). They are the person's, not the night's: bound to their owner (the person, else
+  the singer), they outlive the night and are kept even before a cold load's first snapshot, for the owner this phone
+  last was. The old page-only store's rows (`enc.playlist.pending.v1`) go onto the queue once, each with its `opId`
+  (#5292, #5315). A list
   deleted on another phone answers an edit `not_found`, which reads it again into the gone state. Add all and Delete
   playlist dim, and a tap says why (C8's `offline`, lean P3, #4958).
 - **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title

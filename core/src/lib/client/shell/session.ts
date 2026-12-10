@@ -12,7 +12,14 @@ import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
 import { keepRemoved } from '$lib/client/moment/restored';
-import { forgetPlaylists, forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
+import {
+	carryPending,
+	forgetPlaylists,
+	forgetThisPhone,
+	offlineNow,
+	ownerOf,
+	phoneOwner
+} from '$lib/client/playlists/cache';
 import { shamePopup } from '$lib/client/shame/shame.svelte';
 import { t } from '$lib/copy';
 import { goto, invalidateAll } from '$app/navigation';
@@ -127,6 +134,8 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 	queue ??= new OpQueue({
 		client,
 		store: party,
+		// Playlist writes are the person's, kept across nights; offline before a snapshot, the one this phone last was.
+		owner: () => phoneOwner(party.me, storage(), offlineNow(party.connection)),
 		// #4827: a replay unanswered twice drops the socket; the redial's open replays the queue in order.
 		onStuck: () => client.reconnectNow(),
 		storage: localStorage,
@@ -151,6 +160,8 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 				void shamePopup.show({ shame, title: title || party.songs.get(songId)?.title || '' })
 		}
 	});
+	// G-13's retired store of waiting edits goes onto the queue once, ahead of any snapshot (#5315).
+	queue.adopt(carryPending(storage()));
 	setUndoSender(
 		undoSender({
 			line: (token) => queue!.undo(token),
