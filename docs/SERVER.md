@@ -1090,7 +1090,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     A gone seat whose phone comes back takes a place only while one is free: at its socket's join, in a room that
     filled meanwhile, its session ends and the socket closes with `4001`, so the phone joins again and the room never
     holds more phones than the cap (`seatFits`, #5377). Presence comes only from sockets, so that is where a seat
-    comes back; its next request then finds no session.
+    comes back; its next request then finds no session. A turn in the line also keeps a seat, so Add all (the one
+    HTTP route that books turns) asks `seatFits` first and answers `401 not_joined` when the seat no longer fits.
     `409 room_full` carries `detail.cap`; `404 not_found`, `410 code_expired`, `410 room_ended`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A
