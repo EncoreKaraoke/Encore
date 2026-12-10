@@ -72,11 +72,11 @@ exhausted.
 
 Three things can produce timings, and the report says which did (`report.Engine`):
 
-| engine     | what it is                                                              | knobs it reads                |
-| ---------- | ----------------------------------------------------------------------- | ----------------------------- |
-| `global`   | the whole-song CTC decode above — the path                              | `LINE_SYNC` only              |
-| `windowed` | WhisperX's per-segment aligner, kept for an aligner with no matrix      | every knob                    |
-| `lineSync` | the text's own claimed line starts, placed on our clock — terminal rung  | none                          |
+| engine      | what it is                                                              | knobs it reads                |
+| ----------- | ----------------------------------------------------------------------- | ----------------------------- |
+| `global`    | the whole-song CTC decode above — the path                              | `LINE_SYNC` only              |
+| `windowed`  | WhisperX's per-segment aligner, kept for an aligner with no matrix      | every knob                    |
+| `line-sync` | the text's own claimed line starts, placed on our clock — terminal rung | none                          |
 
 **A knob is offered only to an engine that reads it,** and the reason is a measured regression: under
 the global decode, `thin coverage → ALIGN_ON_MIX` became the only live re-decode retry, fired on nothing
@@ -1339,7 +1339,8 @@ every line the person saw in the source.
 
 A duet shown in one colour is a duet nobody can follow, so a line may carry which voice sang it and the TV
 colours by it. The wire field is **`part`**, an abstract label (`"A"`, `"B"`), because that is what the TV
-reads (`core/src/lib/tv/lyrics.ts` `LyricLine.part`, coloured by `duetPartColors`); letters are assigned by
+reads (`core/src/lib/tv/lyrics.ts` `LyricLine.part`; `lyricDocFor` maps it to the singer or the partner, and
+`LyricRow.svelte` colours the line in that person's colour); letters are assigned by
 **first appearance**, as the worker this replaced assigned them, so the label is the same on a re-run
 whatever strings the diarizer produced and carries no identity. `domain/lyrics/attribute.py` writing the
 diarizer's own `"SPEAKER_00"` into a field nothing in core reads is why no attribution ever reached a
