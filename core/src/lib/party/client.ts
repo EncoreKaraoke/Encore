@@ -107,10 +107,10 @@ const DOOR_EVERY = 4;
 export const HEARTBEAT_MS = 15_000;
 /** The server answers every `hb`; silence this long after one means the socket is gone without a close. */
 export const LIVENESS_MS = 10_000;
-/** #3970: a dial not open this long is dropped, so a socket stuck connecting backs off and tries again. */
-export const DIAL_TIMEOUT_MS = 10_000;
-/** Each stuck dial in a row waits one step longer, up to this, so a slow link can still finish its handshake. */
-export const DIAL_TIMEOUT_MAX_MS = 30_000;
+/** #3970: a dial not open this long is dropped, so a socket stuck connecting backs off and tries again. Fixed, and under
+ *  the backoff's slowest step, so a dial that hangs (a box gone from the LAN) keeps T-16's 8 s cycle: 8 s plus 5 s at
+ *  most, not a dial that grows to 30 s (#5269, ruling a). */
+export const DIAL_TIMEOUT_MS = 5_000;
 
 type TimerSlot = 'retry' | 'hb' | 'live' | 'dial';
 
@@ -310,8 +310,7 @@ export class PartyClient {
 		this.#retryAt(null);
 		const sock = this.#o.connect(this.url);
 		this.#sock = sock;
-		const deadline = Math.min(DIAL_TIMEOUT_MS * (this.#attempt + 1), DIAL_TIMEOUT_MAX_MS);
-		this.#arm('dial', deadline, () => this.#dropped());
+		this.#arm('dial', DIAL_TIMEOUT_MS, () => this.#dropped());
 		let opened = false;
 		sock.onopen = () => {
 			opened = true;

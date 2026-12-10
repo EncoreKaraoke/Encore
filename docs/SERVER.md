@@ -848,7 +848,8 @@ queue and playback state was actually lost.
   every waiting card, and a featured card goes right behind a phase card waiting or on show (the crate its phase
   featured); a featured card ends with its crate, or when another crate takes its slot (an unfeatured hand pick's
   phase crate, DL-BLD-96, #5265); the night's close clears them all. The hub sets one timer for the card's end, whose
-  broadcast returns the TV to the lobby or the next card.
+  broadcast returns the TV to the lobby or the next card. A card asked before Start the party spends its time on T-01
+  and never shows, since `scene()` returns `attract` first (accepted, #5271 nit 30).
 - **The hand-off waits for the cards (#5264, DL-BLD-104).** As a song ends, `advance` asks the phases for a switch held
   for it (`songEnded`: a pick, a due switch, a prompt whose minute ran out) before it picks the next turn, so T-09 and
   any T-10 it brings are asked inside the hand-off. A card shows, and gets its end, on core's clock as the gap starts

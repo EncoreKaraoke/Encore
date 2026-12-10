@@ -3,10 +3,10 @@
   `words` variant: three centred lines (prev, current at 48, next), no bands, cheers, notices, host chip or QR.
   Between songs: "Up next" and the next singer's names, else "The mic is free". Muted: it never makes an
   AudioContext. Nothing takes focus. The words follow the main TV's relayed clock (`followClock.ts`); one fps-10 check
-  re-reads it and says "Catching up..." while the room and the TV are 300 ms apart (D-21).
-  shortcut: no `tv:drift` report to the server (the old TV's copies sent one); up when a screen's sync row needs it. -->
+  re-reads it and says "Catching up..." while the room and the TV are 300 ms apart (D-21). The same drift goes to the
+  server as `tv:drift` at most every 2 s (§7, #5267), which is what Room › Screens reads for "Out of sync". -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { ClientEvent, TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
@@ -16,7 +16,11 @@
 	import { playheadClock } from './t04';
 	import T04Stage from './T04Stage.svelte';
 
-	let { tv, relayed = () => null }: { tv: TvSnapshot; relayed?: () => Relayed | null } = $props();
+	let {
+		tv,
+		relayed = () => null,
+		send = () => {}
+	}: { tv: TvSnapshot; relayed?: () => Relayed | null; send?: (e: ClientEvent) => void } = $props();
 
 	const follow = createFollowClock({
 		base: playheadClock(
@@ -33,9 +37,18 @@
 	// One read-only check at 10 fps (T-14 §12.1a): it re-anchors the words on a jump and flips the chip, nothing else.
 	// It runs inside the stage's lyrics check, the copy's one frame callback (#3801).
 	const watch = createDriftWatch((on) => (catching = on));
+	/** T-14 §7: how often the copy may tell the server its drift. */
+	const DRIFT_REPORT_MS = 2_000;
+	let reported = -Infinity;
 	const check = () => {
 		if (follow.take()) rev++;
-		watch(follow.driftMs(), Date.now());
+		const drift = follow.driftMs();
+		const now = Date.now();
+		watch(drift, now);
+		if (drift !== null && now - reported >= DRIFT_REPORT_MS) {
+			reported = now;
+			send({ type: 'tv:drift', ms: Math.round(drift) });
+		}
 	};
 	// Paused, the check stops and nothing is behind: the chip goes, through the watch so a resume can show it again.
 	$effect(() => {

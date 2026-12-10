@@ -197,7 +197,7 @@ test('ADM-SH-13: a 4401 close is terminal: expired once, no redial, no banner', 
 });
 
 test('ADM-SH-07: the banner shows only after 3 s offline; mutating controls are off with the reason; back online is "Connected again" for 2 s', async () => {
-	const { store, last, online } = await setup();
+	const { store, sockets, last, online } = await setup();
 	online(1);
 	const own = { disabled: true, disabledReason: 'Nothing to save' };
 	expect(store.mutating()).toEqual({ disabled: false });
@@ -222,6 +222,9 @@ test('ADM-SH-07: the banner shows only after 3 s offline; mutating controls are 
 	expect(store.workerList).toHaveLength(3);
 
 	jest.advanceTimersByTime(10_000);
+	// The box answers the next dial: a dial that hangs is given up at 5 s (#5269), so the one open now may be gone.
+	const dials = sockets.length;
+	while (sockets.length === dials) jest.advanceTimersByTime(100);
 	online(2, { ...SNAP, openReports: 1 });
 	expect(store.banner).toBe('back');
 	expect(store.openReports).toBe(1);

@@ -15,9 +15,8 @@
 		$props();
 </script>
 
-<Rotator count={facts.length} slot="b" onturn={onturn}>
-	{#snippet child(k)}
-		{@const f = facts[k]!}
+<Rotator items={facts} slot="b" onturn={onturn}>
+	{#snippet child(f)}
 		<div class="card" data-ticker={f.key} class:hot={f.key === 'loudest'}>
 			{#if f.key === 'loudest'}
 				{@const [b, song, dash, count] = t.tv.t02.ticker.loudest(f.title, f.cheers)}

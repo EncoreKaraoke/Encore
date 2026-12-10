@@ -136,7 +136,7 @@ export const t = {
 				none: 'Be the first in.',
 				one: (a: string) => `${a} is setting up`,
 				singing: (n: number, who: string, duet: boolean) => `${n} here - ${who} ${duet ? 'are' : 'is'} singing`,
-				first: (n: number, who: string) => `${n} here - ${who} sings first`,
+				first: (n: number, who: string, duet = false) => `${n} here - ${who} ${duet ? 'sing' : 'sings'} first`,
 				pick: (n: number) => `${n} here - pick a song on your phone`
 			}
 		},

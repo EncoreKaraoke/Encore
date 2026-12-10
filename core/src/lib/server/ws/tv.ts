@@ -259,12 +259,13 @@ export function createTvChannel(
 			const room = app.activeRoomId;
 			const reload: TvReload = { id: crypto.randomUUID(), at: new Date(app.now()).toISOString(), by };
 			const keys = tvScreens.socketsOf(room, id);
-			if (keys.length) {
-				for (const k of keys) tvSockets.get(k)?.send(reloadFrame(reload));
-				return 'sent';
-			}
+			for (const k of keys) tvSockets.get(k)?.send(reloadFrame(reload));
+			// A socket silent past one ping may already be dead, though not yet dropped (T-16 shows before `TV_SILENT_MS`):
+			// the reload is queued for its next connect too, and the page skips one it already did (#5268).
+			const live = keys.some((k) => app.now() - (heardAt.get(k) ?? 0) < TV_PING_MS * 1.5);
+			if (live) return 'sent';
 			// D-47: a screen away tonight gets it when it next connects; one never seen is unknown.
-			if (!tvScreens.known(room, id)) return 'unknown';
+			if (!keys.length && !tvScreens.known(room, id)) return 'unknown';
 			tvScreens.queueReload(room, id, reload);
 			return 'queued';
 		},

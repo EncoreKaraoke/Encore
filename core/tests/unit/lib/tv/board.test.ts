@@ -73,3 +73,10 @@ test("#4375: playing, a TV's position report re-anchors the playhead in step and
 	// Paused, the key is the playhead as sent.
 	expect(fillKeyOf({ now: { ...again, state: 'paused' } }, key)).not.toBe(key);
 });
+
+test('#5271 nit 41: an instrumental runs as playing does, so its re-anchor in step keeps the key too', () => {
+	const s = tvAt('theo');
+	const n = { ...s.now!, state: 'instrumental' as const, positionSec: 10, positionAt: '2026-12-09T10:00:00.000Z' };
+	const key = fillKeyOf({ now: n });
+	expect(fillKeyOf({ now: { ...n, positionSec: 14.04, positionAt: '2026-12-09T10:00:04.000Z' } }, key)).toBe(key);
+});

@@ -1,7 +1,7 @@
 <!-- T-13 Up next board (screens/tv/T-13): a second screen for the kitchen, whatever the room's scene. The copy chip,
   then two columns: the now card (or the mic-free card) over the join row, and the Up next card. Muted, and it shows
   no notice, band or host chip (TVS-17). The progress fill is one WAAPI scaleX per song segment, made again only when
-  `now` changes (pause, resume, seek, a new song) or the copy clock jumps to the main TV (#2863: one fps-1 check),
+  `now` changes (pause, resume, seek, a new song) or the copy clock jumps or holds (#2863: one fps-1 check),
   never a per-frame write (TVS-25b). The Up next card is T-02's LineCard at 5 rows, with T-02's box line under it. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
@@ -9,6 +9,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { playheadClock } from './t04';
+	import { playheadRuns } from '$lib/playhead';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import TvChip from '../chips/TvChip.svelte';
@@ -78,7 +79,8 @@
 	});
 
 	// The fill follows the main TV's relayed clock over the room's playhead (T-14's copy clock); one fps-1 check
-	// (§12.1a's one rAF user) re-reads it and bumps `jump` only when the position moved past 100 ms.
+	// (§12.1a's one rAF user) re-reads it and bumps `jump` when the position moved past 100 ms, or when the copy clock
+	// starts or ends its hold (the relayed clock went stale, #5271 nit 40), so the fill stops where the words stop.
 	const follow = createFollowClock({
 		base: playheadClock(
 			() => tv.now,
@@ -93,7 +95,15 @@
 	const singing = $derived(!!tv.now);
 	$effect(() => {
 		if (!singing) return;
-		return untrack(() => onFrame(() => void (follow.take() && jump++), { fps: 1 }));
+		return untrack(() =>
+			onFrame(
+				() => {
+					const ran = follow.playing;
+					if (follow.take() || follow.playing !== ran) jump++;
+				},
+				{ fps: 1 }
+			)
+		);
 	});
 
 	// The fill depends on the stage's turn, its playhead and a clock jump only, never on the derived card, so a line
@@ -116,7 +126,8 @@
 			easing: 'linear',
 			fill: 'forwards'
 		});
-		if (n.state !== 'playing' || !playing) run.pause();
+		// An instrumental runs as playing does (#5271 nit 41, the playhead's own rule).
+		if (!playheadRuns(n.state) || !playing) run.pause();
 		return () => run.cancel();
 	});
 </script>

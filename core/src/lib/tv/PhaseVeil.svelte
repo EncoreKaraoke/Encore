@@ -1,6 +1,7 @@
 <!-- TVS-07, TV-26, T-09 §8 base: a phase change repaints the backdrop at once (its colour is the root's own), and
   this one scene veil in the old phase's colour fades out over `ui` (320 ms) on top of it all, then unmounts. One promoted
-  layer for a third of a second; reduced motion swaps. A timeout ends it, never a frame.
+  layer for a third of a second; reduced motion swaps. A timeout ends it, never a frame. There is no backdrop
+  deferral for a phase patch mid-song (DL-BLD-24(3), TVS-07): the server never switches the phase mid-song (#5271 nit 31).
   shortcut: the `phase-crossfade` extra's 8 s two-layer form comes with that extra (ENC-TVX). -->
 <script lang="ts">
 	import type { Phase } from '$lib/contract';
