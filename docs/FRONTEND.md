@@ -2833,7 +2833,9 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
   `503 starting` or a 404 can't become S-02 or S-03 in S-09's place (#2539).
 - **Mid-session (AT-11):** a socket answered `{ t: 'error', code: 'starting' }` on hello sets `party.starting` until
   the next snapshot. Both layouts show S-09 for it, and the redials on AR-25's backoff raise no S-01 banner unless the
-  phone is really offline (`EncShell`).
+  phone is really offline (`EncShell`). The backoff grows through the `starting` answers: it resets on the server's
+  first other frame, not on the socket's open, so a box still starting is asked at 0.5/1/2/4/8 s, not every 0.5 s
+  (#4840).
 - **Retrying:** each try is `invalidateAll()`, so the layout's load runs again, on AR-25's schedule (`RetryLoop`,
   `client/state/useRetry.svelte.ts`). The page's own load was the first try, so the next waits 0.5 s, then 1 s, 2 s,
   4 s, then 8 s, ±20 %. No request is sent while the tab is hidden; one goes at once on `online` and when the tab is

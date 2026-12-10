@@ -49,9 +49,11 @@ function sessionChanged(): void {
 	recheck();
 	redial();
 }
+/** One dial either way: an open client redials (`reconnectNow`); a closed one (a `left` close) is opened. Each is a
+ *  no-op in the other state, so the order matters: `open()` first would dial and have `reconnectNow` drop that dial. */
 function redial(): void {
-	socket?.open();
 	socket?.reconnectNow();
+	socket?.open();
 }
 const onReturn = returnRedial({
 	online: () => party.connection === 'online',
