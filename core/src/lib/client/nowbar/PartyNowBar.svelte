@@ -154,7 +154,10 @@
 	}
 	// G-18 §6: dragging the pill up shows the drawer under the finger, on a phone where the drawer is (#4962).
 	// /turn's bar has no drawer under it, so it pulls nothing.
-	if (!untrack(() => onTurn)) onPullOpen(openFromPill);
+	// The bar takes its handler back as it unmounts, so the module holds no unmounted layout (#5290).
+	$effect(() => {
+		if (!untrack(() => onTurn)) return onPullOpen(openFromPill);
+	});
 	const pull = $derived(layout.size !== 'wide' && !onTurn ? nowPull : undefined);
 
 	const pill = $derived<NowPillProps | undefined>(
