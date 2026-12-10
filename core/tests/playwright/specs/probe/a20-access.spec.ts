@@ -172,7 +172,7 @@ test.describe('a minted key', () => {
 		await expect(dialog).toContainText(power.title('Ruth'));
 		for (const g of power.grants) await expect(dialog).toContainText(g);
 		await confirm(page, power.yes('Ruth'));
-		await expect(page.getByText(power.on('Ruth'))).toBeVisible();
+		await expect(toast(page).getByText(power.on('Ruth'))).toBeVisible();
 		await expect(toggle).toHaveAttribute('aria-checked', 'true');
 
 		// AT-06: the login alone opens Admin, and its This browser rows say so, with no Sign out to call.

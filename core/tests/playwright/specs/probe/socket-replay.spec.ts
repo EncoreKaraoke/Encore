@@ -67,10 +67,11 @@ test('a reconnect at the current epoch gets only the missed deltas; another epoc
 		back.filter((f) => f.t === 'snapshot'),
 		'a snapshot for a client the ring can catch up'
 	).toEqual([]);
+	// The missed revs come in one frame (#5205).
 	const deltas = back.filter((f) => f.t === 'delta');
-	expect(deltas.length).toBeGreaterThan(0);
-	expect(deltas.map((f) => f.from)).toEqual(deltas.map((_, i) => rev + 1 + i));
-	expect(deltas.every((f) => f.epoch === epoch && f.from === f.rev)).toBe(true);
+	expect(deltas).toHaveLength(1);
+	expect(deltas[0]).toMatchObject({ epoch, from: rev + 1 });
+	expect(deltas[0]!.rev).toBeGreaterThanOrEqual(rev + 1);
 	// The roster change as a D-01 delta, and nothing else riding along (the old stores' `legacy` went with #2177).
 	const joined = deltas.flatMap((f) => f.d ?? []).filter((e) => e.type === 'person.upsert');
 	expect(joined.at(-1)?.person).toMatchObject({ singerId: ana, here: true });
@@ -78,9 +79,9 @@ test('a reconnect at the current epoch gets only the missed deltas; another epoc
 	// The replay ends with this socket's own `me`.
 	expect(deltas.at(-1)!.d!.at(-1)?.type).toBe('me.patch');
 
-	// Up to date: nothing. Another run's epoch: one whole snapshot.
+	// Up to date: an empty delta at its rev. Another run's epoch: one whole snapshot.
 	const now = deltas.at(-1)!.rev!;
-	expect(await hello({ t: 'hello', epoch, rev: now })).toEqual([]);
+	expect(await hello({ t: 'hello', epoch, rev: now })).toEqual([{ t: 'delta', epoch, from: now, rev: now, d: [] }]);
 	expect((await hello({ t: 'hello', epoch: 'a-previous-run', rev: now })).map((f) => f.t)).toEqual(['snapshot']);
 	phone.ws.close();
 });

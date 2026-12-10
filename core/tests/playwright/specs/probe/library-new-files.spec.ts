@@ -15,7 +15,8 @@ async function found(page: Page, file: string): Promise<number> {
 	return all.filter((m) => m.sourceRef?.includes(file)).length;
 }
 
-const FOUND_ONE = 'Found 1 new file · being made';
+// The file is listed at once, made when picked, so the toast says no "being made" (#5200).
+const FOUND_ONE = 'Found 1 new file';
 
 const copyIn = (world: World, file: string, hz: number) =>
 	seedDemoLibrary(world.mediaDir, [{ file, seconds: 8, hz: [hz] }]);

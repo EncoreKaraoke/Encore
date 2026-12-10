@@ -25,12 +25,17 @@ async function admin(world: World, browser: Browser, viewport = PHONE): Promise<
 	return page;
 }
 const checkAgain = (page: Page) => page.getByRole('button', { name: n.check });
+/** Saves the address this browser opened, which both checks reach; with none the page has no check or QR (#5197). */
+async function joinHere(world: World, page: Page) {
+	expect((await page.request.put('/api/admin/network', { data: { joinOrigin: world.baseURL } })).status()).toBe(200);
+}
 
 test('A-14-AT-01: Check again says Checking…, then the browser and the box both reach the address', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser);
+	await joinHere(world, page);
 	// The page checks from this browser on open, so it never shows a reach it hasn't tested.
 	const checks = page.waitForRequest((r) => r.url().endsWith('/api/admin/network/check'));
 	await page.goto('/admin/network');
@@ -90,6 +95,7 @@ test('A-14-AT-02: picking the http address shows the plain-http check; Undo puts
 
 test('A-14-AT-04: a new room code asks first, then the code changes', async ({ world, browser }) => {
 	const page = await admin(world, browser);
+	await joinHere(world, page);
 	await page.goto('/admin/network');
 	const caption = page.locator('.qr .code');
 	await expect(caption).toBeVisible();
@@ -104,6 +110,7 @@ test('A-14-AT-04: a new room code asks first, then the code changes', async ({ w
 
 test('A-14-AT-05: Check again is in view at 320 × 640 at 130 %', async ({ world, browser }) => {
 	const page = await admin(world, browser, { width: 320, height: 640 });
+	await joinHere(world, page);
 	await page.goto('/admin/network');
 	await expect(checkAgain(page)).toBeVisible();
 	await setBigText(page, true);
