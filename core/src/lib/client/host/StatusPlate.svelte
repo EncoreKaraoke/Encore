@@ -55,8 +55,9 @@
 	.plate[data-tone='hint'] > :global(svg) {
 		color: var(--enc-color-text-secondary);
 	}
-	/* Sized from its longest word, so the action wraps under the line once that word and the action no longer fit side
-	   by side, rather than squeezing a name into a column too narrow for it (#5060). */
+	/* Sized from its longest word, at any text size, so the action wraps under the line once that word and the action
+	   no longer fit side by side, rather than squeezing a name into a column too narrow for it (#5060). Ordinary names
+	   at 100 % still fit beside it, so the plate is unchanged there. */
 	p {
 		flex: 1 1 min-content;
 		min-width: 0;

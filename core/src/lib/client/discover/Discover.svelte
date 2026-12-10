@@ -595,9 +595,11 @@
 		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
-	/* Sized from its longest word: once that word and See all with ⋯ no longer fit side by side, they drop under the
-	   title, so an ordinary name is never broken inside ("Alexandrin / a", #5062). Only a word wider than the whole row
-	   (a 63-character curator, #3722) still breaks, so the page never scrolls sideways. h2s, as the shelves' (#4918). */
+	/* Sized from its longest word, at any text size: once that word and See all with ⋯ no longer fit side by side, they
+	   drop under the title, so an ordinary name is never broken inside ("Alexandrin / a", #5062). Ordinary names at 100 %
+	   still fit, so the row is unchanged there. A word wider than the whole row (a 63-character curator, #3722) takes the
+	   line, with See all and ⋯ under it, and still breaks so the page never scrolls sideways. h2s, as the shelves'
+	   (#4918). */
 	h2 {
 		flex: 1 1 min-content;
 		min-width: 0;

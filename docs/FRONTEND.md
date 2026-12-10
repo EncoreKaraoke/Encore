@@ -2015,6 +2015,8 @@ over it, on the load's own entry (AR-32).
 - **More crates' heading (#5062).** The title is sized from its longest word, so See all and ⋯ drop under it before
   a name would break inside ("Alexandrin / a"). Only a word wider than the whole row (#3722's 63 characters) still
   breaks.
+- **At every text size (#5073).** The rule isn't scoped to 130 %: at 100 % ordinary names keep See all and ⋯ in the
+  row, and only a word too wide to sit beside them (#3722's curator) takes the line, with See all and ⋯ under it.
 
 ### Search (G-06)
 
@@ -2354,6 +2356,8 @@ host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask so
   768 and 1280, 100 % and 130 %.
 - **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for
   Maximiliana to accept." at 130 % on a 320 phone rather than squeezing the name until it is clipped.
+- **At every text size (#5073).** The rule isn't scoped to 130 %: at 100 % ordinary names keep Cancel beside the line,
+  and only a word too wide to sit beside it puts Cancel under the line, at the plate's end.
 - shortcut: AT-04's parity pairs skip until the parity harness's app side joins a phone and previews (every `(client)`
   pair does today).
 
