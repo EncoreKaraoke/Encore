@@ -242,9 +242,8 @@ def card_report(device: str, report: Report, torch: Any = None) -> Report:
     if kind not in ("cuda", "xpu") or kind != report.accelerator or not index.isdigit() or int(index) == 0:
         return report
     try:
-        if torch is None:
-            import torch  # noqa: PLC0415 - already imported by the probe that found the card
-        api = getattr(torch, kind)
+        # Already imported by the probe that found the card; a test passes its own.
+        api = getattr(torch if torch is not None else importlib.import_module("torch"), kind)
         name = str(api.get_device_name(int(index)))
     except Exception:  # noqa: BLE001 - a diagnostic, as in `gpu_of`
         return report
@@ -663,16 +662,17 @@ def resolve_warm_separator(
     1 GB each. Off on an accelerator, where it is unmeasured."""
     if configured is False:
         return Jobs(0, "explicitly off (ENCORE_WARM_SEPARATOR)")
+    cpu = device_kind(device) == "cpu"  # `cpu:0` is the CPU too
     if configured:
-        if device != "cpu" or backend != "torch":
-            where = device if device != "cpu" else backend
+        if not cpu or backend != "torch":
+            where = device if not cpu else backend
             return Jobs(0, f"explicitly on, but {where}: only CPU torch keeps a separator loaded")
         if free_ram_gb is not None and free_ram_gb < WARMUP_MIN_FREE_RAM_GB:
             tight = f"{free_ram_gb:.1f} GiB RAM free, under {WARMUP_MIN_FREE_RAM_GB:.0f}"
             return Jobs(0, f"explicitly on, but {tight}: it gives its RAM back there")
         floor = f"{WARMUP_MIN_FREE_RAM_GB:.0f}"
         return Jobs(1, f"explicitly on (ENCORE_WARM_SEPARATOR; let go while under {floor} GiB RAM free)")
-    if device != "cpu":
+    if not cpu:
         return Jobs(0, f"auto off ({device}: measured on CPU only)")
     need = WARMUP_MIN_FREE_RAM_GB + max(1, workers) * _DEMUCS_WORKER_GB
     if free_ram_gb is not None and free_ram_gb < need:

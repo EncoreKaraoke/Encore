@@ -352,6 +352,7 @@ def test_the_warm_separator_picks_itself_and_can_be_set_by_hand() -> None:
     assert hardware.resolve_warm_separator(None, device="cuda", free_ram_gb=60.0, workers=4).count == 0
     forced = hardware.resolve_warm_separator(True, device="cpu", free_ram_gb=6.0, workers=4)
     assert forced.count == 1 and "explicitly on" in forced.why, "1 keeps it past auto's own RAM bar"
+    assert hardware.resolve_warm_separator(True, device="cpu:0", free_ram_gb=60.0, workers=4).count == 1
     assert hardware.resolve_warm_separator(False, device="cpu", free_ram_gb=60.0, workers=4).count == 0
     assert Config.from_env({"ENCORE_WARM_SEPARATOR": "0"}).warm_separator is False
     assert Config.from_env({}).warm_separator is None
