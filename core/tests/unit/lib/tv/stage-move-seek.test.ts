@@ -60,7 +60,8 @@ async function onStage(state: string, sec: number, headRev: number) {
 		send: () => {},
 		onSlow: () => {},
 		onRun: () => {},
-		onSeek: () => {}
+		onSeek: () => {},
+		linkUp: () => true
 	});
 	const base = {
 		turnId: 't-1',

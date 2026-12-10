@@ -82,9 +82,13 @@ const clock = {
 	hold() {}
 };
 
+/** Whether the TV can reach core (#4629). */
+let linkUp = true;
+
 /** A playing song whose audio ran dry and waits, with what the TV sent and showed. */
 async function stalled() {
 	timers = [];
+	linkUp = true;
 	const el = new FakeAudio();
 	const sent: TelemetryFrame[] = [];
 	const slow: boolean[] = [];
@@ -92,7 +96,8 @@ async function stalled() {
 		send: (f) => void sent.push(f),
 		onSlow: (on) => void slow.push(on),
 		onRun: () => {},
-		onSeek: () => {}
+		onSeek: () => {},
+		linkUp: () => linkUp
 	});
 	const now = {
 		turnId: 't-1',
@@ -144,5 +149,48 @@ test('a pause mid-stall clears Catching up; a resume with the audio still dry is
 	advance(20_000);
 	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
 	expect(el.readyState).toBe(2);
+	audio.destroy();
+});
+
+test('#4629: a stall that outlasts the buffer while the link is down is not reported failed; back online, the song is tried again', async () => {
+	const { el, sent, slow, audio } = await stalled();
+	linkUp = false;
+	const loads = { n: 0 };
+	el.load = () => void loads.n++;
+	advance(40_000);
+	// The outage's doing, not the song's: nothing failed, and Catching up stays up.
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	expect(slow.at(-1)).toBe(true);
+
+	// The link is back: the song is loaded again and played where the room is.
+	linkUp = true;
+	const plays = el.plays;
+	audio.relinked();
+	expect(loads.n).toBeGreaterThan(0);
+	expect(el.plays).toBe(plays + 1);
+	el.readyState = 4;
+	el.dispatchEvent(new Event('playing'));
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	expect(sent.at(-1)?.status).toBe('playing');
+	audio.destroy();
+});
+
+test('#4629: back online, a song that still cannot play is reported failed once, a full watch after the relink', async () => {
+	const { el, sent, audio } = await stalled();
+	linkUp = false;
+	el.dispatchEvent(new Event('error'));
+	advance(40_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	linkUp = true;
+	audio.relinked();
+	advance(7_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	advance(2_000);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
+	// A second relink with nothing held does nothing.
+	audio.relinked();
+	advance(20_000);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
 	audio.destroy();
 });

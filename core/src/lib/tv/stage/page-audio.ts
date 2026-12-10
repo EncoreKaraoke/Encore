@@ -4,6 +4,7 @@
 import type { TelemetryFrame } from '../telemetry';
 import { audioClock } from '../clock';
 import { createStageAudio } from './stageAudio';
+import { link } from '../link.svelte';
 
 type Sink = {
 	send: (f: TelemetryFrame) => void;
@@ -28,11 +29,20 @@ export function pageAudio(s: Sink = sink) {
 				send: (f) => sink.send(f),
 				onSlow: (on) => sink.onSlow(on),
 				onRun: (on) => sink.onRun(on),
-				onSeek: () => sink.onSeek()
+				onSeek: () => sink.onSeek(),
+				linkUp: () => navigator.onLine && link.connection === 'online'
 			})
 		};
+		// #4629: the network back with the socket still open brings no `onOpen`, so it is a relink too.
+		addEventListener('online', relinkStageAudio);
 	}
 	return page;
+}
+
+/** #4629: the TV can reach core again (its socket opened, or the network came back): a song the outage stopped is
+ *  tried again where the room is. */
+export function relinkStageAudio(): void {
+	page?.player.relinked();
 }
 
 /** A screen that stopped being the room's TV: the page's player stops and reports to no one. */

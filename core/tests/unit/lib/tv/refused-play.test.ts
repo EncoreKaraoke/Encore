@@ -93,7 +93,8 @@ async function started(state: AudioContextState) {
 		send: (f) => void sent.push(f),
 		onSlow: (on) => void slow.push(on),
 		onRun: () => {},
-		onSeek: () => {}
+		onSeek: () => {},
+		linkUp: () => true
 	});
 	await audio.update({
 		turnId: 't-1',

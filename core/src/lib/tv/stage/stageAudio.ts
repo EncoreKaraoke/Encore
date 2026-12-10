@@ -50,6 +50,8 @@ export interface StageAudioHooks {
 	onRun: (running: boolean) => void;
 	/** The element landed on a new place (a seek, playing or paused): the clock is there now, a new progress segment. */
 	onSeek: () => void;
+	/** #4629: whether the TV can reach core now. A stall or a load error while it can't is the link's, not the song's. */
+	linkUp: () => boolean;
 }
 
 /** #2546: what reaches the worklet as the key changes. The first change goes at once (a new song's preset key is not
@@ -109,6 +111,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	let failTimer: ReturnType<typeof setTimeout> | undefined;
 	let slow = false;
 	let retried = false;
+	/** #4629: the song stopped while the link was down. Its `failed` waits for the link, then the song is tried again. */
+	let held = false;
 	let running = false;
 	/** The turn this element played to its end: over until the room moves off it. */
 	let ended: string | null = null;
@@ -215,6 +219,13 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		clearTimeout(retryTimer);
 		clearTimeout(failTimer);
 		slowTimer = retryTimer = failTimer = undefined;
+		held = false;
+	}
+	/** The song can't play. With the link down that is the outage's doing: Catching up stays up, and `relinked` tries the
+	 *  song again where the room is, so a song that outlived the buffer is not reported failed (#4629). */
+	function fail(): void {
+		if (hooks.linkUp()) report('failed');
+		else held = true;
 	}
 
 	/** The element waits: the clock holds (the lyrics hold with it), and the watchdog's clock starts. */
@@ -239,7 +250,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			seek(at);
 			play();
 		}, STALL_RETRY_MS);
-		failTimer = setTimeout(() => report('failed'), STALL_FAIL_MS);
+		failTimer = setTimeout(fail, STALL_FAIL_MS);
 	}
 
 	function onPlaying(): void {
@@ -278,7 +289,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		['pause', () => (clock.pause(), run(false), now?.state === 'paused' && report('paused'))],
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
 		['ended', () => ((ended = now?.turnId ?? null), report('ended'), clock.stop(), run(false))],
-		['error', () => report('failed')],
+		['error', fail],
 		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12).
 		['timeupdate', () => !el.paused && report('playing')]
 	];
@@ -350,6 +361,17 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			if (!now || !loaded || now.state === 'paused') return;
 			const at = roomSec(now);
 			if (seekPlan(el.currentTime, at)) seek(at);
+		},
+		/** The socket is open again. A song held by `fail` is loaded again at the room's playhead, and watched afresh: a
+		 *  stall that outlasts `STALL_FAIL_MS` with the link up is the song's, and is reported then (#4629). */
+		relinked(): void {
+			if (!held || !now || now.state === 'paused') return;
+			clearStall();
+			retried = true;
+			el.load();
+			seek(roomSec(now));
+			play();
+			onWaiting();
 		},
 		destroy(): void {
 			clearStall();
