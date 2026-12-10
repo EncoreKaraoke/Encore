@@ -15,13 +15,16 @@
 		icon?: Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
 		/** Read in place of `label` when the short word needs its long form ("2 min to get ready", R5-13). */
 		spoken?: string;
+		/** A shorter label a caller can show in `label`'s place where it won't fit (`.t-short`; SongCard's narrow row).
+		 *  `label` is still what's read. */
+		short?: string;
 	}
-	let { label, variant = 'neutral', icon: Icon, spoken }: Props = $props();
+	let { label, variant = 'neutral', icon: Icon, spoken, short }: Props = $props();
 </script>
 
 <span class="tag" data-variant={variant}>
-	{#if Icon}<Icon aria-hidden="true" />{/if}{#if spoken}<span class="t" aria-hidden="true">{label}</span><span
-			class="vh">{spoken}</span
+	{#if Icon}<Icon aria-hidden="true" />{/if}{#if spoken || short}<span class="t" aria-hidden="true">{label}</span
+		>{#if short}<span class="t-short" aria-hidden="true">{short}</span>{/if}<span class="vh">{spoken ?? label}</span
 		>{:else}<span class="t">{label}</span>{/if}
 </span>
 
@@ -37,6 +40,9 @@
 		font-size: var(--enc-font-size-phone-min);
 		font-weight: var(--enc-font-weight-semibold);
 		white-space: nowrap;
+	}
+	.t-short {
+		display: none;
 	}
 	.tag :global(svg) {
 		width: var(--enc-size-icon-xs);

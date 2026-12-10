@@ -81,6 +81,13 @@ describe('tags, marks and hooks', () => {
 		expect(tags(card({ layout: 'tile' }))).toBe(0);
 		expect(tags(card({ layout: 'tile', song: { ...base, state: 'prep' } }))).toBe(1);
 	});
+	test('a row tag with a short form carries it for the narrow row, and is still read whole', () => {
+		const sung = { label: 'Sung 6× here', variant: 'neutral' as const, short: 'Sung 6×' };
+		const html = card({ song: { ...base, tags: [sung] } });
+		expect(html).toMatch(/<span class="t-short[^"]*" aria-hidden="true">Sung 6×<\/span>/);
+		expect(html).toMatch(/<span class="vh[^"]*">Sung 6× here<\/span>/);
+		expect(card({ layout: 'tile', song: { ...base, state: 'prep', tags: [sung] } })).not.toContain('t-short');
+	});
 
 	test('C-SONG-03: the query is marked in title and artist; C-SONG-04: the parity hooks are on the root', () => {
 		const html = card({ query: 'vale' });

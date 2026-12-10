@@ -71,7 +71,8 @@
 	$effect(() => () => clearTimeout(shameTimer));
 	$effect(() => {
 		const q = run.q;
-		const top = topRow(run);
+		// The store's states, as the groups are drawn by them (a song that started or finished making moved).
+		const top = topRow(run, (s) => live(s).state);
 		// Every settled query reaches QueryShame, an empty one included, so settling back on the banned one reopens it.
 		if (settled !== q || !shame.settle(q, top ?? undefined) || !top?.shame) return;
 		hidden = { q, id: top.id };
