@@ -1097,6 +1097,53 @@ async def test_a_box_without_the_zoo_still_sends_its_model_lists() -> None:
     assert frame["asr"] == [{"id": "base", "label": "base", "downloaded": False, "rank": 2}]
 
 
+def _catalogues(socket: FakeSocket) -> list[dict[str, object]]:
+    return [s for s in socket.sent if s["type"] == "worker:catalogue"]
+
+
+async def test_a_model_a_job_downloads_is_offered_without_a_reconnect() -> None:
+    """#5198: the hello's catalogue is read before the first job fetches Whisper, so it said "Not on this
+    worker" until the next reconnect. After a job, a changed list is sent again."""
+    socket = FakeSocket([assign()])
+    on_disk = {"base": False}
+
+    async def job(a: f.Assign) -> f.Complete:
+        await _until(lambda: bool(_catalogues(socket)))  # the hello's list, read before the download
+        on_disk["base"] = True
+        return f.Complete(worker_id=CFG.worker_id, job_id=a.job_id, media_uri="media/m1.mp3")
+
+    c = client(socket, run_job=job)
+    c.models = lambda _caps: (
+        (),
+        (),
+        (f.ModelInfo(id="base", label="base", downloaded=on_disk["base"], rank=2),),
+    )
+    async with Session(c, socket):
+        await _until(lambda: len(_catalogues(socket)) == 2)
+
+    asr = [frame["asr"] for frame in _catalogues(socket)]
+    assert asr == [
+        [{"id": "base", "label": "base", "downloaded": False, "rank": 2}],
+        [{"id": "base", "label": "base", "downloaded": True, "rank": 2}],
+    ]
+
+
+async def test_an_unchanged_catalogue_is_not_sent_again_after_a_job() -> None:
+    socket = FakeSocket([assign()])
+
+    async def job(a: f.Assign) -> f.Complete:
+        await _until(lambda: bool(_catalogues(socket)))
+        return f.Complete(worker_id=CFG.worker_id, job_id=a.job_id, media_uri="media/m1.mp3")
+
+    c = client(socket, run_job=job)
+    c.models = lambda _caps: ((), (), (f.ModelInfo(id="base", label="base", downloaded=True, rank=2),))
+    async with Session(c, socket):
+        await _until(lambda: any(s["type"] == "job:complete" for s in socket.sent))
+        await c.refresh_catalogue()
+
+    assert len(_catalogues(socket)) == 1
+
+
 async def test_a_box_with_no_catalogue_sends_no_frame() -> None:
     """`catalogue` is None without the `audiosep` extra. An empty frame would tell the core to replace a
     worker's capabilities with nothing."""

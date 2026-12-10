@@ -579,7 +579,7 @@ async def main() -> None:
                 warm=True,
             )
             steps.append(("warm separator", lone.start_warm))
-        background.append(asyncio.create_task(asyncio.to_thread(_warm_up, steps)))
+        background.append(asyncio.create_task(_warm_then_offer(steps, client)))
     try:
         await client.serve_forever()
     finally:
@@ -619,6 +619,12 @@ def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
         adapters.diarizer.use_vad_threads(picked.count)
     line = f"threads {profile.threads.count} (alignment), {picked.count} (voice detection): {picked.why}"
     print(f"[worker] {line}", flush=True)
+
+
+async def _warm_then_offer(steps: Sequence[tuple[str, Callable[[], object]]], client: Client) -> None:
+    """Warm up off the loop, then offer the models it downloaded (#5198)."""
+    await asyncio.to_thread(_warm_up, steps)
+    await client.refresh_catalogue()
 
 
 def _warm_up(steps: Sequence[tuple[str, Callable[[], object]]]) -> None:
