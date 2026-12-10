@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { sendPlayerCommand, serverPlayback } from '../../world/playback';
 import { en } from '$lib/copy/en';
 import { t as adminEn } from '$lib/copy/en-admin';
 
@@ -190,7 +191,9 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await room.load('doors', 'T-02/empty');
 			await expectScreen(tv, 'T-02');
 			await expect(tv.locator('[data-screen="T-02"]')).toContainText('The mic is free', QUICK);
-			await expect(tv.locator('[data-screen="T-02"]')).toContainText('Pick a song on your phone', QUICK);
+			// The fixture room is at warm-up, whose card says to pick one, so the hero's line doesn't say it too (#4657).
+			await expect(tv.locator('[data-screen="T-02"]')).toContainText('Come on in. Pick an easy one.', QUICK);
+			await expect(tv.locator('[data-screen="T-02"]')).not.toContainText('Pick a song on your phone');
 		});
 	});
 }
@@ -234,6 +237,11 @@ test.describe('a real room', () => {
 			await queueReady(alex, 'caroline');
 			await queueReady(jo, 'prayer');
 			await queueReady(sam, 'believin');
+			// #5218: the demo tracks are 8 s (seed.ts), and with no TV the room plays them out, so all three would be done
+			// inside the grace. Jo, never reloaded, holds the stage paused; a Skip still works on a paused song.
+			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBeNull();
+			await sendPlayerCommand(jo, { cmd: 'pause' });
+			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 			const put = await sam.request.put('/api/room/settings', { data: { patch: { presenceGraceMinutes: 1 } } });
 			expect(put.status(), 'the grace set to its 1 minute floor').toBe(200);
 
@@ -296,6 +304,9 @@ test.describe('a real room', () => {
 			await expect
 				.poll(async () => (onStage = await stageOf(sam)), { message: 'the next song is up', timeout: 30_000 })
 				.toMatch(new RegExp(`^(?!${turnId}$).+`));
+			// The next song is held too, so it is still on stage for the taps below (#5218).
+			await sendPlayerCommand(jo, { cmd: 'pause' });
+			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 			const back = await (await browser.newContext({ baseURL: world.baseURL, storageState: kept })).newPage();
 			await back.goto('/room/host');
 			await expect(back.locator('[data-region="host-status"]')).toContainText("You're the host", QUICK);

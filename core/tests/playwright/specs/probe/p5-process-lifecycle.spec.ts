@@ -274,7 +274,9 @@ test('an artifact the worker never wrote must not be published as ready', async 
 		try {
 			const started = await requestProcess(phone, media.id);
 			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
-			const last = await awaitTerminal(watch, 15_000, 'skip-write terminal');
+			// A stem core can't find is a retryable failure (#4285): 3 attempts, each refused after the 2 s present bound,
+			// 5 s and 10 s apart, so the song can't be made about 21 s in (#5216).
+			const last = await awaitTerminal(watch, 45_000, 'skip-write terminal');
 
 			// PRECONDITIONS, not the claim: the fault has to have landed, or "published ready" would be about
 			// a ref that is perfectly servable.

@@ -53,10 +53,11 @@ test('G-01 §9: a cold load flickers the party sign on under the flicker-on exce
 }) => {
 	for (const motion of ['no-preference', 'reduce'] as const) {
 		const page = await phone(world, browser, motion);
-		await page.goto(`/join/${world.code}`);
+		// The fixture room (the fixture door's PINE42, served by `?at=`, as G-01's parity pair): a room with no name
+		// draws no sign at all (#4726), and a real room has none yet.
+		await page.goto('/join/PINE42?at=arrive');
 		const sign = page.locator('[data-screen="G-01"] [data-motion-exception="flicker-on"] h1');
-		// Attached, not visible: this test room has no party name, so the sign has no text to draw.
-		await expect(sign).toBeAttached();
+		await expect(sign).toBeVisible();
 		const flickering = await sign.evaluate((el) => el.getAnimations().length > 0);
 		expect(flickering, motion).toBe(motion === 'no-preference');
 		await page.context().close();

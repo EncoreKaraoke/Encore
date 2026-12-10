@@ -10,6 +10,8 @@ import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { sendPlayerCommand, serverPlayback } from '../../world/playback';
+import { toastSaying } from '../../world/toast';
 import type { Page } from '@playwright/test';
 
 const YOU = '[data-screen="G-29"]';
@@ -115,6 +117,11 @@ test.describe('the shell', () => {
 		// /turn, #3256).
 		const ana = await world.openPhone('Ana');
 		await queueReady(ana, 'caroline');
+		// #5215: paused, so the demo track's 8 s don't play out and Cal's turn come up: that sends Cal's phone to /turn
+		// while every chunk is refused, and the page's own chunk fails instead of the sheet's.
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBeNull();
+		await sendPlayerCommand(ana, { cmd: 'pause' });
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 		await page.goto('/');
 		await page.locator('[data-shelf="ready-tonight"]').getByRole('button', { name: /^Add / }).first().click();
 		await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
@@ -133,7 +140,8 @@ test.describe('the shell', () => {
 		const chunk = (u: URL) => u.pathname.startsWith('/_app/immutable/') && u.pathname.endsWith('.js');
 		await ctx.route(chunk, (route) => route.abort());
 		await room.click();
-		const fail = page.getByRole('alert').filter({ hasText: "Couldn't load this" });
+		// The toast as drawn (#4760: its words are in the toaster's live regions too, which have no Try again).
+		const fail = toastSaying(page, "Couldn't load this");
 		await expect(fail).toBeVisible();
 		await expect(page.locator('[data-room-sheet]')).toHaveCount(0);
 		await ctx.unroute(chunk);
