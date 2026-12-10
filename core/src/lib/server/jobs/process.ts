@@ -161,6 +161,13 @@ export function requestProcess(mediaId: string, deps: ProcessDeps, singerId?: st
 	if (state === 'playing') return null;
 	if (state === 'ready') return null;
 	if (state === 'over-limit') return null;
+	// `processing` off a gate left `queued` with no root job to dedupe to (a torn write) files a NEW one: the cap the
+	// state skipped still holds for it (#4786).
+	const cap = maxProcessesPerSinger(deps);
+	const filesNew = !deps.jobs.findLive(mediaId, 'fetch') && !deps.jobs.findLive(mediaId, 'stems');
+	if (state === 'processing' && filesNew && singerId && cap !== PROCESSES_UNCAPPED) {
+		if (countInFlightProcesses(singerId, deps, mediaId) >= cap) return null;
+	}
 
 	if (stemsMissing(media, deps)) forgetProcess(media, deps.jobs);
 	media.stemStatus = 'queued'; // rotation holds this slot until the instrumental exists
@@ -173,7 +180,8 @@ export function requestProcess(mediaId: string, deps: ProcessDeps, singerId?: st
 	const job = deps.jobs.enqueue(mediaId, first, priority, deps.now(), undefined, singerId);
 	// A `ready` job still occupies the dedup slot, so enqueue can hand one back for a media whose ready flags
 	// were lost — and leaving that `queued` against a job that will never run again deadlocks rotation.
-	if (job.status === 'ready') markMediaReady(mediaId, deps.mediaById);
+	// The ref it kept wins over the default key: a Make it again's stems sit under a tagged name (#4786).
+	if (job.status === 'ready') markMediaReady(mediaId, deps.mediaById, media.instrumentalRef);
 	return job;
 }
 

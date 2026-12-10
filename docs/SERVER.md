@@ -2948,7 +2948,8 @@ stems pair or aligner pin stays.
   still measures derived files on the local disk.
 - **Keep.** The boot eviction pass adds kept songs to `protectedIds`. When kept songs alone pass 90% of the
   cap it logs `kept songs use X of Y GB`, naming the unkept songs it evicted, and Manage shows the same line.
-  A cap below the kept total leaves Encore over the cap.
+  A cap below the kept total leaves Encore over the cap. A song with a live `stems-upgrade`, `stems-remake` or
+  `align-remake` is protected too: evicted, the remake's work would be thrown away on completion (#4786).
 - **Delete with Undo, not a dialog.** `PendingDeletes` (`src/lib/server/media/library-manage.ts`) holds
   each delete for `DELETE_UNDO_MS` (10 s) plus 2 s, so an Undo tapped as the phone's toast closes still
   lands, then runs `deleteSongNow`, which also takes the song out of every queue. D-46 deleted the old immediate

@@ -390,6 +390,31 @@ test('a singer at the cap is refused a NEW process (over-limit), and the count i
 	expect(d.mediaById.get('over')!.stemStatus).toBe('none'); // never flipped to processing
 });
 
+test('a gate left queued with no job behind it files no new job past the singer’s cap (#4786)', () => {
+	const d = deps();
+	for (let i = 0; i < CAP; i++) runProcess(d, 'm' + i, 'alice');
+	d.mediaById.set('torn', media('torn', { stemStatus: 'queued' })); // a torn write: the gate, and no job
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-torn', 'torn', 'alice') });
+	expect(requestProcess('torn', d, 'alice')).toBeNull();
+	expect(d.jobs.findLive('torn', 'fetch')).toBeNull();
+	// Under the cap, the same torn gate gets its job, as before.
+	expect(requestProcess('torn', d, 'bob')).not.toBeNull();
+});
+
+test('a song whose ready flags were lost keeps the stems it names when its ready job is handed back (#4786)', () => {
+	const d = deps();
+	const tagged = 'derived/stems/r1-01jabc-instrumental.flac'; // a Make it again's, under its tag
+	d.mediaById.set('r1', media('r1', { stemStatus: 'queued', instrumentalRef: tagged }));
+	for (const type of ['fetch', 'stems'] as const) {
+		const job = d.jobs.enqueue('r1', type, 0, T0);
+		d.jobs.assign(job.id, 'w1', null, T0);
+		d.jobs.accept(job.id, null, T0);
+		d.jobs.complete(job.id, T0);
+	}
+	expect(requestProcess('r1', d)!.status).toBe('ready');
+	expect(d.mediaById.get('r1')).toMatchObject({ stemStatus: 'ready', instrumentalRef: tagged });
+});
+
 test('the cap is PER singer and only bounds concurrency — another singer and a freed slot both proceed', () => {
 	const d = deps();
 	for (let i = 0; i < CAP; i++) runProcess(d, 'm' + i, 'alice');

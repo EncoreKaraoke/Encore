@@ -660,3 +660,32 @@ test('a lyrics remake that finds nothing keeps the old lyrics', async () => {
 	await drained();
 	expect(h.deleted).toEqual([]);
 });
+
+test('a frame whose jobId matches no row cannot get a held completion’s files deleted once they are swapped in (#4786)', async () => {
+	const queue: Entry[] = [{ id: 'e1', status: 'queued', mediaId: 'm1' }];
+	const now = { current: null as string | null };
+	const h = harness(queue, now);
+	const job = h.jobs.enqueue('m1', 'stems-upgrade', 0, T0);
+	h.mediaById.get('m1')!.separator = { engine: 'demucs', model: 'htdemucs' }; // below the upgrade
+	h.hello();
+	const tag = assigns(h.sent)[0]!.params.outputTag!;
+	now.current = 'e1';
+	complete(h, job.id, tagged(tag)); // held for the turn: the song does not name these yet
+	// The same id in lower case finds no row, but its tag is the held job's.
+	const refs = tagged(tag);
+	const stems = { instrumental: refs[0], vocals: refs[1], guideMix: refs[2] };
+	h.hub.handle({
+		type: 'job:complete',
+		workerId: 'w1',
+		jobId: job.id.toLowerCase(),
+		mediaUri: 'x',
+		artifacts: { stems }
+	});
+	queue[0]!.status = 'done';
+	now.current = null;
+	h.hub.settle();
+	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(refs[0]);
+	await drained();
+	expect(h.deleted.flat().filter((r) => refs.includes(r))).toEqual([]);
+	expect(h.deleted).toEqual([OLD_REFS]);
+});

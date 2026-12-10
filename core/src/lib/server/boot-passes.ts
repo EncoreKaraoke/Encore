@@ -34,7 +34,9 @@ import {
 } from './media/sidecar';
 import type { Playlists } from './playlists/repository';
 import { slicer } from './slice';
-import type { Media, ServerEvent } from '../contract';
+import { isTerminalJob, type JobType, type Media, type ServerEvent } from '../contract';
+
+const REMAKES: readonly JobType[] = ['stems-upgrade', 'stems-remake', 'align-remake'];
 
 export interface BootPassDeps {
 	mediaById: Map<string, Media>;
@@ -257,7 +259,18 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				// Never strip a process out from under a live or queued entry: the LIVE queue, read now, so a restart
 				// mid-party keeps the playing song and a song queued since boot keeps its stems (#4086). Kept songs are
 				// never evicted either.
-				const protectedIds = new Set<string>([...queued().map((e) => e.mediaId), ...kept]);
+				// A song with a Make it again (or an upgrade) still to run keeps its stems too: evicted, the remake's work is
+				// thrown away on completion (#4029), and the host asked for it (#4786).
+				const remaking = (id: string) =>
+					REMAKES.some((t) => {
+						const j = jobs.findLive(id, t);
+						return !!j && !isTerminalJob(j.status);
+					});
+				const protectedIds = new Set<string>([
+					...queued().map((e) => e.mediaId),
+					...kept,
+					...ready.map((m) => m.id).filter(remaking)
+				]);
 				const doomed = planEviction(candidates, cap, protectedIds);
 				let freed = 0;
 				let evicted = 0;

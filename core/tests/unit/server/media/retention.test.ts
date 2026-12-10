@@ -643,7 +643,7 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 	});
 
 	/** Songs a (queued), b (saved first of the other two) and c, 1,000 bytes of stems each, and the pass over them. */
-	function library() {
+	function library(remaking: string[] = []) {
 		const songs = ['a', 'b', 'c'].map((id) => (put(`derived/stems/${id}-instrumental.m4a`, 1000), media(id)));
 		const upserted: Media[] = [];
 		const published: ServerEvent[] = [];
@@ -651,7 +651,11 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 		const pass = bootPasses({
 			mediaById: new Map(songs.map((m) => [m.id, m])),
 			mediaRepo: { listReady: () => songs, upsert: (m: Media) => void upserted.push({ ...m }) } as never,
-			jobs: { supersedeForRerun: () => false } as never,
+			jobs: {
+				supersedeForRerun: () => false,
+				findLive: (id: string, type: string) =>
+					remaking.includes(id) && type === 'stems-remake' ? { status: 'queued' } : null
+			} as never,
 			playlists: { lastAddedByOrigin: () => savedAt } as never,
 			store: local,
 			loudness: (() => null) as never,
@@ -672,6 +676,12 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, false, true]);
 		expect(upserted.map((m) => [m.id, m.stemStatus, m.instrumentalRef])).toEqual([['b', 'none', undefined]]);
 		expect(published).toEqual([{ type: 'media:status', mediaId: 'b', status: 'canceled', pct: 0 }]);
+	});
+
+	it('spares a song with a Make it again still to run, and the next one goes instead (#4786)', async () => {
+		const { pass, onDisk } = library(['b']);
+		await pass.run();
+		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, true, false]);
 	});
 
 	it('plans from a Keep still queued behind its write: the kept song stays and the next one goes instead', async () => {

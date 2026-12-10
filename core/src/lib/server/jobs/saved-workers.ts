@@ -119,6 +119,17 @@ export function workerDoes(
 // GiB (1024³), the unit the worker's own boot log and RAM picks use, so the admin view and the log agree.
 const gb = (bytes: number | null | undefined) => (bytes ? Math.round((bytes / 1024 ** 3) * 10) / 10 : null);
 
+/** A row's last hello, or an empty one when it does not parse: one bad row must not take the whole A-07 list down
+ *  (#4786), as `model-settings.ts` already guards its own read. */
+function savedHelloOf(raw: string): SavedHello {
+	try {
+		const hello = JSON.parse(raw) as Partial<SavedHello> | null;
+		return { capabilities: [], version: '', ...hello, host: { ...hello?.host } };
+	} catch {
+		return { capabilities: [], version: '', host: {} };
+	}
+}
+
 /** One A-07 row. `session` is the live registry entry, null when the worker is offline. */
 export function workerView(
 	row: typeof workers.$inferSelect,
@@ -126,7 +137,7 @@ export function workerView(
 	busy: boolean,
 	settings?: ProcessSettings
 ): Worker {
-	const hello = JSON.parse(row.lastHello) as SavedHello;
+	const hello = savedHelloOf(row.lastHello);
 	const caps = session?.capabilities ?? hello.capabilities;
 	const platform = [hello.host.platform, hello.host.machine].filter(Boolean).join(' ') || 'unknown';
 	const gpu = isGpuAccelerator(hello.host.accelerator);
@@ -205,7 +216,7 @@ export class SavedWorkers {
 	catalogued(workerId: string, models: SavedModels): void {
 		const row = this.get(workerId);
 		if (!row) return;
-		const hello = JSON.parse(row.lastHello) as SavedHello;
+		const hello = savedHelloOf(row.lastHello);
 		hello.models = { aligners: models.aligners.slice(0, 32), asr: models.asr.slice(0, 32) };
 		this.#db
 			.update(workers)
@@ -235,7 +246,11 @@ export class SavedWorkers {
 	}
 
 	rename(workerId: string, name: string): boolean {
-		const hit = this.#db.update(workers).set({ name }).where(eq(workers.id, workerId));
+		// A forgotten worker (inside its Undo window) is not renamed or reconfigured, as `get` does not see it (#4786).
+		const hit = this.#db
+			.update(workers)
+			.set({ name })
+			.where(and(eq(workers.id, workerId), isNull(workers.forgottenAt)));
 		return hit.returning({ id: workers.id }).all().length > 0;
 	}
 
@@ -250,7 +265,10 @@ export class SavedWorkers {
 	setSettings(workerId: string, settings: StoredWorkerSettings): boolean {
 		const { overrides, off } = settings;
 		const stored = JSON.stringify({ ...overrides, ...(off.length ? { off } : {}) });
-		const hit = this.#db.update(workers).set({ settings: stored }).where(eq(workers.id, workerId));
+		const hit = this.#db
+			.update(workers)
+			.set({ settings: stored })
+			.where(and(eq(workers.id, workerId), isNull(workers.forgottenAt)));
 		return hit.returning({ id: workers.id }).all().length > 0;
 	}
 

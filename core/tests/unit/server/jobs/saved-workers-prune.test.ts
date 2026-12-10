@@ -1,7 +1,9 @@
 // #3668: saved workers offline for 30 days drop off A-07, once a day, never a connected one.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { dailyWorkerPrune, SavedWorkers, WORKER_OFFLINE_KEEP_MS } from '$lib/server/jobs/saved-workers';
+import { dailyWorkerPrune, listWorkers, SavedWorkers, WORKER_OFFLINE_KEEP_MS } from '$lib/server/jobs/saved-workers';
+import { workers } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 import type { WorkerSession } from '$lib/server/jobs/registry';
 
 const DAY = 86_400_000;
@@ -80,4 +82,28 @@ test('the prune runs at most once a day, the first a day after boot', () => {
 	clock += 1;
 	tick();
 	expect(ids(saved)).toEqual(['recent']);
+});
+
+test('a forgotten worker inside its Undo window is neither renamed nor reconfigured (#4786)', () => {
+	const saved = box();
+	saved.forget('old', T0 + DAY);
+	expect(saved.rename('old', 'Den PC')).toBe(false);
+	expect(saved.setSettings('old', { overrides: {}, off: ['fetch'] })).toBe(false);
+	expect(saved.restore('old')).toBe(true);
+	expect(saved.get('old')).toMatchObject({ name: 'old' });
+	expect(saved.settings('old')?.off).toEqual([]);
+});
+
+test('a saved hello that does not parse leaves that row bare, not the whole list down (#4786)', () => {
+	const db = migratedDb();
+	const saved = new SavedWorkers(db);
+	saved.seen(hello('ok'), T0);
+	saved.seen(hello('bad'), T0);
+	db.update(workers).set({ lastHello: '{"capabilities":' }).where(eq(workers.id, 'bad')).run();
+	const rows = listWorkers(saved, { get: () => null }, new Set());
+	expect(rows.map((w) => [w.id, w.machine.platform])).toEqual([
+		['ok', 'unknown'],
+		['bad', 'unknown']
+	]);
+	expect(() => saved.catalogued('bad', { aligners: [], asr: [] })).not.toThrow();
 });
