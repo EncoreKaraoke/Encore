@@ -12,6 +12,7 @@ beside it.
 | [shadcn-svelte](https://github.com/huntabyte/shadcn-svelte) components, vendored and edited | `core/src/lib/components/ui/` | MIT | Hunter Johnston, CokaKoala, shadcn | [`LICENSE`](core/src/lib/components/ui/LICENSE) |
 | [Lucide](https://github.com/lucide-icons/lucide) icon geometry, copied as path data; some of these icons are derived from [Feather](https://github.com/feathericons/feather) | `core/src/lib/ui/icons.ts` | ISC; the Feather-derived ones also MIT | Lucide Icons and Contributors; Cole Bemis | [`icons.LICENSE`](core/src/lib/ui/icons.LICENSE) (lists the Feather-derived icons) |
 | A patch to [svelte-adapter-bun](https://github.com/gornostay25/svelte-adapter-bun) 1.0.1, which carries lines of its `dist/index.js` | `core/patches/svelte-adapter-bun@1.0.1.patch` | MIT | Volodymyr Palamar | [`svelte-adapter-bun.LICENSE`](core/patches/svelte-adapter-bun.LICENSE) |
+| A patch to [svelte-sonner](https://github.com/wobsoriano/svelte-sonner) 1.2.1, which carries lines of its `dist/Toaster.svelte` | `core/patches/svelte-sonner@1.2.1.patch` | MIT | Robert Soriano | [`svelte-sonner.LICENSE`](core/patches/svelte-sonner.LICENSE) |
 
 Installed dependencies (npm and PyPI packages) are not copied into this repo and keep their own licences;
 `@lucide/svelte` is one of them, used by three of the vendored components.

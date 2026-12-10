@@ -16,8 +16,9 @@ process.env.ENCORE_PARITY_PORT ??= String(20_000 + Math.floor(Math.random() * 10
 const PARITY_ORIGIN = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 // The probe specs that took longest on main's first 6-shard run (6f16935f4): wont-play 7.7 min of test time, the rest
 // 1.7-3 min each, all in shards 4/6 and 6/6. The last five kept 7-shard run 48110199254's 4/7 at 23 min (~9 min of tests).
+// retained-nodes (#5290) sings 11 rounds of two 8 s songs: ~4-5 min locally.
 const SLOW_PROBES =
-	/\/(wont-play|p21-missed-window|p6-lyrics|p3-key-shift|p2-guiding-track|host-take-become|keep-me|p21-no-dead-ends|p10-tv-reload|p10-tv-copy)\.spec\.ts$/;
+	/\/(wont-play|p21-missed-window|p6-lyrics|p3-key-shift|p2-guiding-track|host-take-become|keep-me|p21-no-dead-ends|p10-tv-reload|p10-tv-copy|retained-nodes)\.spec\.ts$/;
 // core-component's CI shards 1-3, grouped by spec time (#4075; 5-run means, ~1,616 s in all). `--shard` splits by test
 // count in file order, which put gallery (~371 s) and c9 (~215 s) in one 16-min shard. Shard 4 runs every spec not
 // named here, so a new spec still runs. shortcut: the groups are hand-balanced; re-measure if a shard passes ~10 min.

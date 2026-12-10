@@ -11,7 +11,14 @@ test("G-36's Credits list matches what CREDITS.md credits in the app", () => {
 	const code = [...section('Code\n').matchAll(/^\| (?:A patch to )?\[([^\]]+)\]/gm)].map((m) => m[1]);
 	const rest = [...credits.matchAll(/^## Data: (.+)$/gm)].map((m) => m[1]);
 	const names = [...code, ...rest];
-	expect(names).toEqual(['shadcn-svelte', 'Lucide', 'svelte-adapter-bun', 'Moby Hyphenator', 'common passwords']);
+	expect(names).toEqual([
+		'shadcn-svelte',
+		'Lucide',
+		'svelte-adapter-bun',
+		'svelte-sonner',
+		'Moby Hyphenator',
+		'common passwords'
+	]);
 	const list: readonly string[] = t.you.help.credits;
 	expect(list).toHaveLength(names.length);
 	for (const name of names)

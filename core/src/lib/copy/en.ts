@@ -1850,6 +1850,7 @@ export const en = keepDots({
 				'shadcn-svelte components, MIT',
 				'Lucide icons, ISC (some from Feather, MIT)',
 				'svelte-adapter-bun, MIT',
+				'svelte-sonner, MIT',
 				'Moby Hyphenator word list, public domain',
 				'SecLists common passwords, MIT'
 			] as const,
