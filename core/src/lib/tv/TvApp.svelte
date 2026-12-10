@@ -477,7 +477,7 @@
 			},
 			onFrame: (f) => {
 				// #4610: the host's Reload, sent to this screen alone and done at most once, so it can't loop (#5268).
-				if (isReloadOrder(f)) return void (reloadFor(f, sessionStorage) && location.reload());
+				if (isReloadOrder(f)) return void (reloadFor(f, () => sessionStorage) && location.reload());
 				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
 				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
 				if (e.type === 'tv:chime' && screen === 'T-08') void ring();

@@ -233,8 +233,21 @@ describe('the TV feed (D-47)', () => {
 			getItem: (k: string) => done.get(k) ?? null,
 			setItem: (k: string, v: string) => void done.set(k, v)
 		};
-		expect(reloadFor(again as ServerFrame, store)).toBe(true);
-		expect(reloadFor(again as ServerFrame, store)).toBe(false);
+		expect(reloadFor(again as ServerFrame, () => store)).toBe(true);
+		expect(reloadFor(again as ServerFrame, () => store)).toBe(false);
+		// Site data blocked: reading the store, or using it, throws. The page reloads anyway, every time (1706's review).
+		const blocked = (): Storage => {
+			throw new DOMException('The operation is insecure.', 'SecurityError');
+		};
+		const broken = {
+			getItem: (): string | null => {
+				throw new DOMException('denied', 'SecurityError');
+			},
+			setItem: () => {}
+		};
+		expect(reloadFor(again as ServerFrame, blocked)).toBe(true);
+		expect(reloadFor(again as ServerFrame, blocked)).toBe(true);
+		expect(reloadFor(again as ServerFrame, () => broken)).toBe(true);
 		back.ws.close();
 		await Bun.sleep(100);
 	});

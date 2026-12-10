@@ -3915,8 +3915,9 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   the scene. At a change the accents switch at once, the backdrop holds the old phase's colour (the old layer), and the
   new phase's layer fades in over it by `opacity` over `motion.duration.phase` (8 s); then the backdrop takes the new
   colour as the layer goes. Two `[data-phase-layer]` during the fade, one (the backdrop) after; off, none. A room
-  notice live as the fade starts is held (the TV keeps its own copy), then shown when the fade ends with its life
-  left (`heldThroughFade`, #5266); one in the same broadcast as the change may not be held. Tests:
+  notice that arrives during the fade is held (the TV keeps its own copy), then shown when the fade ends with its
+  life left (`heldThroughFade`, #5266); one already up as the fade starts keeps showing, and one in the same
+  broadcast as the change may not be held. Tests:
   `tests/playwright/specs/tv/phase-crossfade.spec.ts` (TV-66 on T-09 included), `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
 - shortcut: the room-glow atlas cell waits for ENC-TVF-012.
 
