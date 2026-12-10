@@ -124,6 +124,38 @@
 
 	// §3 at font scale 1.3: the Then row folds first, then the dots, then the corner's label; the sign, kicker, song
 	// and count never drop.
+	/** The smallest the sign steps down to, of its own size, to clear the corner's plate. */
+	const SIGN_MIN = 0.8;
+	/** A sign line still under the corner once its label has folded (the plate stays). The column first moves its
+	 *  content down past the plate (`padding-block-start`, twice the overlap, as it centres), where it still fits; else
+	 *  the sign steps down 5% (`--sign-k`, to SIGN_MIN at most) and tries again. Each try runs the column's fit again
+	 *  (`refit`), which drops its rows for the room the move takes and gives them back to a smaller sign. */
+	function clearCorner(scene: HTMLElement, c: HTMLElement, s: HTMLElement, refit: () => void): void {
+		const corner = scene.querySelector('[data-corner-qr]');
+		if (!corner) return;
+		/** How far the sign's lines under the corner reach up into it, in px; 0 when none does. */
+		const overlap = () => {
+			const p = corner.getBoundingClientRect();
+			const under = [...s.querySelectorAll('.line')]
+				.map((l) => l.getBoundingClientRect())
+				.filter((r) => r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top);
+			return under.length ? Math.max(...under.map((r) => p.bottom - r.top)) : 0;
+		};
+		const fits = () => c.scrollHeight <= c.clientHeight + 0.5;
+		for (let k = 100; k >= SIGN_MIN * 100; k -= 5) {
+			if (k < 100) {
+				c.style.removeProperty('padding-block-start');
+				s.style.setProperty('--sign-k', String(k / 100));
+				refit();
+			}
+			const d = overlap();
+			if (!d) return;
+			c.style.paddingBlockStart = `${Math.ceil(2 * d) + 2}px`;
+			refit();
+			if (!overlap() && fits()) return;
+		}
+		c.style.removeProperty('padding-block-start');
+	}
 	let col = $state<HTMLElement>();
 	let dots = $state<HTMLElement>();
 	let kicker = $state<HTMLElement>();
@@ -139,11 +171,17 @@
 		const keep = [k, s, songEl, n].filter((e): e is HTMLElement => !!e);
 		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its "Join" folds and the room
 		// code stays: guests without a camera join by it (#3721, as T-05's #4566).
+		// The plate itself never folds, so a sign that still runs under the corner then steps down (`clearCorner`).
+		const refit = () => fitCol(c, { items: keep, dropOrder: drop });
 		colFit = watchFit(c, () => {
-			fitCol(c, { items: keep, dropOrder: drop });
+			s.style.removeProperty('--sign-k');
+			c.style.removeProperty('padding-block-start');
+			refit();
 			// It reads the lines where the column's drops leave them, so after those writes.
 			afterReads(() => {
-				if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'), { keepCode: true });
+				if (!c.parentElement) return;
+				fitCorner(c.parentElement, s.querySelectorAll('.line'), { keepCode: true });
+				clearCorner(c.parentElement, c, s, refit);
 			});
 		});
 		return () => colFit?.stop();
@@ -314,13 +352,17 @@
 	.sign {
 		margin: 0;
 		max-inline-size: 100%;
-		font-size: var(--enc-font-size-tv960-sign);
+		font-size: calc(var(--enc-font-size-tv960-sign) * var(--sign-k, 1));
 		line-height: var(--enc-font-line-height-tight);
 	}
 	.line {
 		display: inline-block;
 		max-inline-size: 100%;
 		vertical-align: top;
+	}
+	/* Stepped down to clear the corner's plate (`clearCorner`); 1 unless a long duet runs under it at 1.3. */
+	.sign .line :global([data-size='sign']) {
+		font-size: calc(var(--enc-font-size-tv960-sign) * var(--sign-k, 1));
 	}
 	/* Each line its own box, one line-height tall, so the two never overlap; "…" past the frame. */
 	.line :global(.word) {

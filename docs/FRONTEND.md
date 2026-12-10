@@ -3175,7 +3175,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   T-09 and T-11 (#3721). T-03's and T-05's fit passes fold the word "Join" (`fitCorner`'s `keepCode`) where a
   long duet's sign or a long hero runs under it at 1.3; the room code stays with the plate, since guests without a
   camera join by it, and where it still meets the text the corner closes its gap and sets the code at
-  the plate's top rather than drop it.
+  the plate's top rather than drop it. The plate never folds, so on T-03 a sign line still under it moves the column's
+  content down past it (`clearCorner`), or, where that no longer fits, steps the sign down to 80 % until it clears.
 - **`signs/SignPlate`** and **`signs/NeonWord`**: a lit sign is the Ring in its colour, an unlit one its dim border.
   NeonWord's static 4 px text glow is only at `sign` or `heading` size and never with `stage` (T-04, T-14), so no lyric
   computes a text-shadow (TV-70).
