@@ -162,7 +162,7 @@ test("a skip's Undo puts the song back without a second turn.you-up when the TV 
 	const skipped = { ...deps.state.entries.find((e) => e.id === 't3')! };
 	handlePlayerCommand({ cmd: 'skip', entryId: 't3' }, deps);
 	await until(() => told('cy', 't4') === 1, "Cy never heard turn.you-up for t4's intro");
-	unskip(deps, skipped, 't4', 30);
+	unskip(deps, skipped, 't4', { positionSec: 30, intro: false, paused: false, pausedBy: null });
 	// The TV plays the song it was given back: its confirm is not a new start.
 	handleTelemetry({ entryId: 't3', positionSec: 31, playing: true }, deps);
 	handleTelemetry({ entryId: 't3', positionSec: 32, playing: true }, deps);

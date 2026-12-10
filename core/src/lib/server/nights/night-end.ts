@@ -167,7 +167,8 @@ export function undoEnd(app: EncoreApp): boolean {
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
 	const hub = serverHub(app);
 	if (paused && app.state.playback.currentEntryId) {
-		app.state.setPlayback({ isPlaying: true });
+		// Playing again clears "Paused by", as every play does: End the night's pause was no person's.
+		app.state.setPlayback({ isPlaying: true, pausedBy: null });
 		hub.publish({ type: 'playback:state', state: app.state.playback, rev: app.state.rev });
 	}
 	// A song that finished inside the window left the stage idle: the next turn starts now.

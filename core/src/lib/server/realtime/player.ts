@@ -34,7 +34,7 @@ interface Stage {
 	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
 	endWatch: WeakMap<object, EndWatch>;
 	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
-	resumed: WeakMap<object, { id: string; at: number }>;
+	resumed: WeakMap<object, { id: string; at: number | null }>;
 	awaitCount: number;
 	holdCount: number;
 	introCount: number;
@@ -513,14 +513,31 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 export function isResumed(state: HubDeps['state']): boolean {
 	const r = stage.resumed.get(state);
 	const p = state.playback;
-	return !!r && r.id === p.currentEntryId && r.at === p.startedAt;
+	return !!r && r.id === p.currentEntryId && r.at === (p.startedAt ?? null);
 }
 
-/** Undo of a skip (D-38, R3-01): the skipped turn, from the row kept when it was skipped, back on stage from
- *  `positionSec`, where it was skipped (#4638), and the turn that started after it back at the front of the waiting line
- *  with its singer and prefs. shortcut: the night log keeps the skip, and the successor keeps the `lastSungAt` stamp its
- *  start wrote. */
-export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null, positionSec: number): void {
+/** How the song on stage was when it was skipped, for its Undo to put back: where it was (#4638), and whether it
+ *  waited for its singer's Start (in its intro, or paused in it) or was paused, and by whom (#4677). */
+export interface SkippedAs {
+	positionSec: number;
+	intro: boolean;
+	paused: boolean;
+	pausedBy: string | null;
+}
+
+/** The song on stage as `SkippedAs`, read before the skip moves the stage on. A failure hold reads as playing, as its
+ *  Undo always has. */
+export function skippedAs(deps: HubDeps, positionSec: number): SkippedAs {
+	const p = deps.state.playback;
+	const intro = p.startedAt == null && !p.heldUntilMs;
+	return { positionSec, intro, paused: !intro && !p.isPlaying && !p.heldUntilMs, pausedBy: p.pausedBy ?? null };
+}
+
+/** Undo of a skip (D-38, R3-01): the skipped turn, from the row kept when it was skipped, back on stage as it was
+ *  (`SkippedAs`): in its intro again from 0, paused where it was, or playing from there. The turn that started after it
+ *  goes back to the front of the waiting line with its singer and prefs. shortcut: the night log keeps the skip, and the
+ *  successor keeps the `lastSungAt` stamp its start wrote. */
+export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null, was: SkippedAs): void {
 	const { state } = deps;
 	heldForNotice.delete(state);
 	fallbackDue.delete(state);
@@ -530,9 +547,24 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 		state.applyQueueOp({ op: 'line.move', id: successorId, toIdx: 0 }, { heldId: null });
 	}
 	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
-	const at = nowMs(deps);
-	state.setPlayback({ ...songStart(skipped), positionSec, currentEntryId: skipped.id, isPlaying: true, startedAt: at });
-	stage.resumed.set(state, { id: skipped.id, at });
+	introFor.delete(state);
+	stage.pausedIntro.delete(state);
+	const back = { ...songStart(skipped), currentEntryId: skipped.id };
+	if (was.intro) {
+		// Its singer hadn't started it: the intro again, as `beginIntro` gives any song that becomes the one on stage.
+		state.setPlayback({ ...back, isPlaying: true });
+		beginIntro(deps, skipped);
+	} else {
+		const { positionSec, paused, pausedBy } = was;
+		state.setPlayback({
+			...back,
+			positionSec,
+			isPlaying: !paused,
+			pausedBy: paused ? pausedBy : null,
+			startedAt: nowMs(deps)
+		});
+	}
+	stage.resumed.set(state, { id: skipped.id, at: state.playback.startedAt ?? null });
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	emitNowPlaying(deps);
@@ -551,7 +583,7 @@ export function endStage(deps: HubDeps): void {
 const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
 
 /** The D-01 code a refused player command answers with; the old wire's sender hears `player:stale`/`player:locked`. */
-type PlayerRefusal = Extract<ErrorCode, 'stale' | 'not_yours' | 'locked'>;
+type PlayerRefusal = Extract<ErrorCode, 'stale' | 'not_yours' | 'locked' | 'room_ended'>;
 
 export function handlePlayerCommand(
 	cmd: PlayerCommand,
@@ -591,8 +623,9 @@ export function handlePlayerCommand(
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return 'locked';
 	}
-	// The night is ending (D-23): a play or restart starts nothing; Undo is what plays the song on.
-	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return null;
+	// The night is ending (D-23): a play or restart starts nothing, so it is refused, not acked with a notice (#4676).
+	// End the night's Undo is what plays the song on.
+	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return 'room_ended';
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
 	let intro: QueueEntry | null = null;

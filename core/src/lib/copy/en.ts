@@ -124,6 +124,7 @@ export const en = keepDots({
 		cant_make: "The box can't make that one right now. Pick a ready song.",
 		rate_limited: 'Too many tries. Wait a minute.',
 		stale: 'That song has moved on. Nothing changed.',
+		room_ended: 'The night is ending. Nothing changed.',
 		bad_login: 'Wrong name or password',
 		duplicate: 'Already in your songs',
 		starting: 'The box is starting. The party opens in a moment. This page tries again by itself.'

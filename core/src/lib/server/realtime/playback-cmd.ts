@@ -8,7 +8,7 @@ import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
 import type { Signer } from '../signed-token';
 import { roomRefusal, type HubDeps } from './hub';
-import { handlePlayerCommand, inIntro, unskip } from './player';
+import { handlePlayerCommand, inIntro, skippedAs, unskip, type SkippedAs } from './player';
 
 export const SKIP_UNDO_USE = 'skip-undo';
 /** The server's cap (D-38); the phone offers Undo while its 5 s toast is up. */
@@ -63,8 +63,8 @@ export function createPlayback(signer: Signer, now: () => number) {
 		undoId: string;
 		skipped: QueueEntry;
 		successorId: string | null;
-		/** Where the skipped song was when it was skipped. */
-		positionSec: number;
+		/** How the skipped song was when it was skipped. */
+		was: SkippedAs;
 		stage: number;
 		until: number;
 	} | null = null;
@@ -87,15 +87,22 @@ export function createPlayback(signer: Signer, now: () => number) {
 				const may = turn && (isMine(turn, actor) || !roomRefusal(deps, 'playback'));
 				if (may && deps.state.playback.isPlaying) return { ok: false, code: 'stale' };
 			}
+			if (op.op === 'play.pause') {
+				// Nor does a pause of a song already paused: no second notice, and "Paused by" keeps who paused it. A song in
+				// its intro or a failure hold is not playing either, and a pause there still does something.
+				const p = deps.state.playback;
+				const may = turn && (isMine(turn, actor) || !roomRefusal(deps, 'playback'));
+				if (may && !p.isPlaying && !p.heldUntilMs && !inIntro(deps, stage)) return { ok: false, code: 'stale' };
+			}
 			// The old engine reads a joined partner as someone else; on a duet both singers' song is theirs (D-07).
 			// "Paused by" still names the partner who sent it (#4530).
 			const asOwner =
 				turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
 			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
 			const start = op.op === 'play.resume' && inIntro(deps, stage);
-			// Where the song is now, read before the skip moves the stage on: its Undo picks it up there (#4638).
+			// How the song is now, read before the skip moves the stage on: its Undo puts it back so (#4638, #4677).
 			const at = now();
-			const head = playheadNow(deps, at);
+			const was = skippedAs(deps, playheadNow(deps, at));
 			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
 			if (refused) return { ok: false, code: refused };
 			// #4641, #4698: a resume or restart that left the song in its intro played nothing, so the room hears no notice.
@@ -114,7 +121,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 				undoId: id,
 				skipped: turn,
 				successorId,
-				positionSec: head,
+				was,
 				stage: deps.state.stageTurns,
 				until: at + SKIP_UNDO_MS
 			};
@@ -152,7 +159,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 			if (!data || !last) return { ok: false, code: refused };
 			lastSkip = null;
 			deps.seenOp?.(opId);
-			unskip(deps, last.skipped, last.successorId, last.positionSec);
+			unskip(deps, last.skipped, last.successorId, last.was);
 			// The skip gave up the song's claim on the worker, as a remove does (hub.ts `onEntryRemoved`); it takes it back.
 			deps.onEntryAdded?.(last.skipped.mediaId, deps.state.entries as QueueEntry[]);
 			return { ok: true };

@@ -434,3 +434,62 @@ test('D-05 (#2760): a pause names who sent it on now.pausedBy while it lasts; pl
 	expect(r.state.playback).toMatchObject({ currentEntryId: 'jo', pausedBy: null });
 	expect(r.snap().now?.pausedBy).toBeUndefined();
 });
+
+test('#4676: while the night is ending, a Resume, Restart or Start is refused, not acked with a notice', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(1_000);
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false });
+		r.held.on = true;
+		const before = { ...r.state.playback };
+		// Theo's Start in his intro, and Jo's Restart and Resume: none starts anything, so none is told to the room.
+		for (const [who, op] of [
+			['theo', { op: 'play.resume' }],
+			['jo', { op: 'play.restart' }],
+			['jo', { op: 'play.resume' }]
+		] as const)
+			expect(r.playback.run(op, r.as(who)), `${who} ${op.op}`).toEqual({ ok: false, code: 'room_ended' });
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: before.introUntil });
+	}));
+
+test('a second Pause of a song already paused reads stale, and "Paused by" keeps who paused it', () => {
+	const r = room();
+	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+	expect(r.playback.run({ op: 'play.pause' }, r.as('jo'))).toMatchObject({ ok: true, notice: { key: 'notice.pause' } });
+	expect(r.playback.run({ op: 'play.pause' }, r.as('bo'))).toEqual({ ok: false, code: 'stale' });
+	expect(r.state.playback.pausedBy).toBe('jo');
+});
+
+test('#4677: a skip’s Undo puts a paused song back paused, where it was, with "Paused by"', () => {
+	const r = room();
+	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+	handlePlayerCommand({ cmd: 'seek', entryId: 'theo', positionSec: 40 }, r.as('theo'));
+	expect(r.playback.run({ op: 'play.pause' }, r.as('jo'))).toMatchObject({ ok: true });
+	const skipped = r.playback.run({ op: 'play.skip', turnId: 'theo' }, r.as('bo'));
+	const undo = (skipped as { undo: UndoToken }).undo;
+	expect(r.playback.undo(undo, 'u1', r.as('bo'))).toEqual({ ok: true });
+	expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false, positionSec: 40, pausedBy: 'jo' });
+});
+
+test('#4677: a skip’s Undo puts a song skipped in its intro back in its intro, from 0, for its singer’s Start', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(1_000);
+		const skipped = r.playback.run({ op: 'play.skip', turnId: 'theo' }, r.as('bo'));
+		const undo = (skipped as { undo: UndoToken }).undo;
+		r.tick(1_000);
+		expect(r.playback.undo(undo, 'u1', r.as('bo'))).toEqual({ ok: true });
+		expect(r.state.playback).toMatchObject({
+			currentEntryId: 'theo',
+			isPlaying: false,
+			positionSec: 0,
+			startedAt: null,
+			introUntil: 1_007_000
+		});
+		expect(r.snap().now?.state).toBe('intro');
+		// Theo's Start plays it, as in any intro.
+		expect(r.playback.run({ op: 'play.resume' }, r.as('theo'))).toEqual({ ok: true });
+		expect(r.state.playback).toMatchObject({ isPlaying: true, startedAt: 1_002_000 });
+	}));
