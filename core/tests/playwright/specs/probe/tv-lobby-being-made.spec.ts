@@ -21,6 +21,10 @@ import { openBrowseFromHome } from '../../world/actors';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+// The sampler asks /api/search four times a second, past D-36's 20 searches per 10 s: a fixture core's own machine
+// skips the bucket (#4534), so this one runs as one (#4660).
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+
 const SONG = 'caroline';
 const SAMPLE_MS = 250;
 const MAKING = "Getting Maya's song ready";
@@ -62,7 +66,10 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 		 *  aligning, is stems done (an instrumental) with no lyrics yet. */
 		type Row = { id: string; instrumentalRef?: string | null; lyricsRef?: string | null };
 		const refs = async () => {
-			const body = (await phone.request.get(`/api/search?q=${SONG}`).then((r) => r.json())) as Record<string, Row[]>;
+			const res = await phone.request.get(`/api/search?q=${SONG}`);
+			// A refused read is not "not made yet": it would sample a lie the TV never told.
+			expect(res.status(), `GET /api/search: ${await res.text()}`).toBe(200);
+			const body = (await res.json()) as Record<string, Row[]>;
 			const row = Object.values(body)
 				.filter(Array.isArray)
 				.flat()
