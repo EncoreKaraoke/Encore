@@ -1,5 +1,4 @@
-// D-13: POST /api/room/checks/{id}/recheck -> run this check again now (the TV's "Pair the TV", the test song's
-// "Play a test song"). Anyone joined, under every lock; once per check every 5 s. See docs/SERVER.md#setup-checks.
+// D-13: POST /api/room/checks/{id}/recheck -> run this check again now (the TV's "Pair the TV"). Anyone joined, under every lock; once per check every 5 s. See docs/SERVER.md#setup-checks.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';

@@ -68,6 +68,27 @@ const OFFLINE_ENV = {
 	no_proxy: LOOPBACK
 };
 
+const ipv4 = (address: string, internal = false) => ({
+	address,
+	netmask: internal ? '255.0.0.0' : '255.255.255.0',
+	family: 'IPv4',
+	mac: '00:00:00:00:00:00',
+	internal,
+	cidr: `${address}/${internal ? 8 : 24}`
+});
+/** The address the test box advertises: core binds 127.0.0.1 and has no LAN, so ENCORE_TEST_INTERFACES stands in for
+ *  a home network. Without one, Phones can join is Not ready and the TV shows no QR (#5273). Only the advertised text
+ *  changes; phones in a spec still open core at 127.0.0.1. As wide as 127.0.0.1, so the TV's layout budgets hold. */
+export const TEST_LAN = '10.0.0.20';
+/** The box as it binds, 127.0.0.1 alone, so nothing is advertised: for a spec about the missing address or one that
+ *  sets its own, `test.use({ coreEnv: NO_LAN })`. */
+export const NO_LAN = { ENCORE_TEST_INTERFACES: '' };
+/** A box whose home network has this address, for a spec about a long one (#5346). */
+export const lanEnv = (address: string) => ({
+	ENCORE_TEST_INTERFACES: JSON.stringify({ lo: [ipv4('127.0.0.1', true)], wlan0: [ipv4(address)] })
+});
+const LAN_ENV = lanEnv(TEST_LAN);
+
 /**
  * Boot core and wait until it answers /health.
  *
@@ -113,6 +134,7 @@ export async function startCore({ mediaDir, env = {}, dataDir: ownDir, internet 
 				// answered with real catalog rows, so a zero-match probe never saw its empty state and a fixture search's
 				// rows kept re-rendering under the click (#1134).
 				...(internet ? {} : OFFLINE_ENV),
+				...LAN_ENV,
 				ENCORE_ADMIN_TOKEN: TEST_HOST_KEY,
 				ENCORE_WORKER_TOKEN_FILE: tokenFile,
 				...env

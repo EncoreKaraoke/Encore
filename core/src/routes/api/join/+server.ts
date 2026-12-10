@@ -9,6 +9,7 @@ import { parseJoinRequest } from '$lib/contract/join';
 import { join, joinRateLimit } from '$lib/server/singers/join-request';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { requireJsonType } from '$lib/server/http/json-body';
+import { fromAnotherMachine } from '$lib/server/loopback';
 import type { ApiError } from '$lib/contract';
 
 export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
@@ -31,5 +32,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
 	// ONE cookie: the session token resolves through the singers row to exactly one room, so no room is ever read from
 	// a client-supplied value (see $lib/server/realtime/room-scope).
 	setSessionCookie(cookies, r.token, request, url);
+	// #5273: a phone from another machine got here, so the address works even with none declared.
+	if (fromAnotherMachine(getClientAddress(), url.origin)) void app.checks.phoneJoined(app).catch(() => {});
 	return json({ ok: true, data: r.result });
 };

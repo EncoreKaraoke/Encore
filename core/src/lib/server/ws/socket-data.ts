@@ -64,6 +64,9 @@ export type SocketData = {
 	fresh?: boolean;
 	/** A `/tv` turned away at open (the room's screen cap): its close has nothing to undo. */
 	refused?: boolean;
+	/** #5274: a phone whose cookies hold the admin session at the upgrade (`adminSessionOf`, the door's check), never a
+	 *  client claim. Its `me.isAdmin`. shortcut: read once per socket; a sign-out shows on the next connect. */
+	isAdmin?: boolean;
 	/** A `role=admin`'s tokens, checked at the upgrade and re-checked each window (D-45). */
 	admin?: { key?: string; device?: string };
 	/** A `/tv` shut out (T-15): one screen too many, or removed, and by whom. Its snapshot says so. */

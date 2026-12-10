@@ -1,14 +1,15 @@
 // ENC-ROOM-303 (H-03 First-run setup; D-13, D-14, D-39): /room before the party starts, on a real build, previewed
 // (DL-BLD-58). The world starts no party here (`startParty: false`), so the box holds every song until Start.
 // shortcut: no fixtures run in this build, so AT-02's quality matrix and AT-04's parity land with the fixture-backed
-// screens, and the states come from the real box: a test box has no reachable address (Phones can join is Not
-// ready, the hard blocker) until ENCORE_PUBLIC_ORIGIN gives it one, and no maker (Making new songs is Not ready).
+// screens, and the states come from the real box: the blocked box has no LAN (`NO_LAN`: Phones can join is Not
+// ready, the hard blocker), and no maker (Making new songs is Not ready).
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { holdStage } from '../../world/playback';
+import { NO_LAN, TEST_HOST_KEY } from '../../world/core';
 import { toastSaying } from '../../world/toast';
 
 const NEXT = '[data-region="next-step"]';
@@ -46,7 +47,8 @@ async function openRoom(page: Page): Promise<void> {
 }
 
 test.describe('previewed, blocked', () => {
-	test.use({ startParty: false });
+	// The box has no address at all, so Phones can join stays Not ready (#5273).
+	test.use({ startParty: false, coreEnv: NO_LAN });
 
 	test('H-03-AT-05, AT-07: a hard blocker shows why and no Start; the first problem has focus; Ready rows fold', async ({
 		world
@@ -76,6 +78,22 @@ test.describe('previewed, blocked', () => {
 			await sam.waitForTimeout(300);
 			await sam.screenshot({ path: `${shots}/h03-blocked-${width}.png`, fullPage: true });
 		}
+	});
+
+	test("#5274: the admin's own phone opens the box's fix in Admin, never asks the admin", async ({ world }) => {
+		const ada = await world.openPhone('Ada');
+		expect((await ada.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } })).status()).toBe(200);
+		await openRoom(ada);
+		await expect(row(ada, 'join').getByRole('link', { name: 'Open in Admin' })).toHaveAttribute(
+			'href',
+			'/admin/network'
+		);
+		await expect(row(ada, 'join')).not.toContainText("Ask the box's admin");
+		// #5275: the test song row offers only Skip.
+		await expect(row(ada, 'test').getByRole('button')).toHaveText(['Skip for tonight']);
+		const shots = process.env.FIRST_SHOTS;
+		if (shots)
+			for (const id of ['join', 'test']) await row(ada, id).screenshot({ path: `${shots}/h03-admin-${id}-390.png` });
 	});
 
 	test('H-03-AT-09, AT-10: offline, Start is off with the line; Lock everything closes none of the checklist', async ({

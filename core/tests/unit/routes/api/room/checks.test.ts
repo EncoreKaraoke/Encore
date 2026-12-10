@@ -305,6 +305,19 @@ test('recheck: any joined person, once per check every 5 s (429 with Retry-After
 	expect((await recheck(ev(ana.cookies, 'POST', { id: 'nope' }))).status).toBe(404);
 });
 
+test('#5273: with no address declared, the first phone from another machine makes Phones can join ready, once', async () => {
+	const { app, facts, changes } = installApp();
+	facts.joinAddress = null;
+	const join = async () => (await app.checks.refresh(app as never)).find((c) => c.id === 'join')?.state;
+	expect(await join()).toBe('not-ready');
+	const before = changes.length;
+	await app.checks.phoneJoined(app as never);
+	expect(changes.length).toBe(before + 1);
+	expect(await join()).toBe('ready');
+	await app.checks.phoneJoined(app as never);
+	expect(changes.length).toBe(before + 1);
+});
+
 test('room.patch: a change in a check tells the room; a rebuild that only moves lastChecked does not', async () => {
 	const { app, facts, changes } = installApp();
 	await app.checks.refresh(app as never);

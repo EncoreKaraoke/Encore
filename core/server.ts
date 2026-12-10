@@ -158,7 +158,8 @@ const server = Bun.serve<SocketData>({
 			}
 			// D-48: a TV page's first socket says so, so its screen tries every extra again (a reload, not a reconnect).
 			const fresh = role === 'tv' && url.searchParams.get('fresh') === '1';
-			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join, fresh };
+			const isAdmin = role === 'phone' && !!adminSessionOf(app, adminTokens(req.headers.get('cookie')));
+			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join, fresh, isAdmin };
 			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });
 		}

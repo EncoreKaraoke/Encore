@@ -26,6 +26,8 @@ export interface CheckFacts {
 	/** The address phones open, as people type it; null when the box has none phones can reach. */
 	joinAddress: string | null;
 	joinHttps: boolean;
+	/** A phone on another machine joined at an address phones can open (#5273), so joining works without one declared. */
+	remotePhone?: boolean;
 	workers: CheckWorker[];
 	/** Whether the fleet can make a song at the room's quality (`WorkerHub.canMake`). */
 	canMake: boolean;
@@ -73,7 +75,7 @@ function sound(f: CheckFacts): Body {
 
 function join(f: CheckFacts): Body {
 	// Lean: no line; the Not ready pill says it, and the phone opens `join.ask` under the row's Details.
-	if (!f.joinAddress) return notReady('');
+	if (!f.joinAddress) return f.remotePhone ? ready(c.join.ok) : notReady('');
 	return ready(c.join.ok, f.joinHttps ? undefined : c.join.detail);
 }
 
@@ -110,7 +112,8 @@ function space(f: CheckFacts): Body {
 
 function test(f: CheckFacts): Body {
 	if (f.lastPlayed) return ready(c.test.ok(f.lastPlayed.title));
-	return notReady('', { fix: { label: c.test.fix, action: 'test.play' } });
+	// #5275: no fix button; a recheck can't play a song, so the row is soft and skippable until a song plays.
+	return notReady('');
 }
 
 // shortcut: screens in step is D-41 (ENC-API-141); with one TV it is always ready, and the phone never lists it.

@@ -236,6 +236,13 @@ describe('the join address (#1791, DL-BLD-34)', () => {
 		expect(tv.room.qrSvg.match(/<path/g)?.length).toBe(1);
 		expect(tv.room.qrSvg).toContain(`d="${qrShape(tv.room.joinUrl).d}"`);
 	});
+	test('#5273: a loopback-only join address draws no QR and no address, so the TV says it cannot show one', () => {
+		for (const joinOrigin of ['http://127.0.0.1:3000', 'http://localhost:3000']) {
+			const tv = buildTvSnapshot(room('theo'), facts({ joinOrigin }));
+			expect(tv.room.qrSvg).toBe('');
+			expect(tv.room.address).toBe('');
+		}
+	});
 });
 
 describe('T-05: the making card (D-47 TvMaking)', () => {

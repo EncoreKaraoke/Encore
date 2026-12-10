@@ -3,6 +3,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { eq, isNotNull } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
+import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import {
 	PeopleRepository,
@@ -43,10 +44,12 @@ function installApp() {
 	const released: string[] = [];
 	const app = {
 		db,
+		checks: { phoneJoined: async () => {} },
 		rooms,
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-test'),
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),

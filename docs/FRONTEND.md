@@ -4350,12 +4350,13 @@ far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The
 
 ### An unroutable join address
 
-**An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
-every state, reachable or not. The host is told by D-13's "Phones can join", which reads not ready for a loopback,
-unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in `server/loopback.ts`), and A-14's
-reach checks tell the admin. The STATED TRADE is that a guest can scan a code that will not resolve: the address is
-only unroutable when nobody has set a party address, which in practice means a laptop showing this to itself.
-`tv-stage-words` holds that attract, the lobby and the stage never say so.
+**An unroutable join address is the host's to fix** (redesign T6, P09). The host is told by D-13's "Phones can join",
+which reads not ready for a loopback, unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in
+`server/loopback.ts`), and A-14's reach checks tell the admin. The one exception is a box whose only address is
+loopback (#5273): a QR there goes nowhere, so `TvSnapshot.room` carries no `qrSvg` and no `address`. Where a plate
+was, `TvQr` says "Can't show a join code" (the TV corner keeps the room code); T-01 drops its "go to" line and its hero
+reads "Almost ready"; the stage's lyric join keeps its code with no QR. `tv-stage-words` holds that no TV screen
+otherwise talks about the address; `probe/loopback-tv.spec.ts` holds the exception.
 
 ### Up for grabs
 

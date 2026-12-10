@@ -9,6 +9,7 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
+import { HostKey } from '$lib/server/host-key';
 import { NAME_MAX, type ApiError, type ApiOk, type MeView, type ServerEvent } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -34,6 +35,7 @@ function room() {
 		nights: { closedAt: () => null },
 		singers,
 		people,
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-test'),
 		presence,
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),

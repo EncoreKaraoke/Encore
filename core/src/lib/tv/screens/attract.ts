@@ -55,6 +55,15 @@ export function liveLine(tv: TvSnapshot): string {
 
 /** Each state's words: the hero, the address line around the bold address, and the live line. */
 export function attractCopy(tv: TvSnapshot, s: AttractState) {
+	const copy = attractWords(tv, s);
+	// #5273: no address phones can open, so no "go to" line and nothing to scan (the waiting hero); the plate says it
+	// can't show a code.
+	if (tv.room.address) return copy;
+	const hero = copy.hero === t.tv.t01.hero ? t.tv.t01.waiting.hero : copy.hero;
+	return { ...copy, hero, address: ['', '', ''] as const };
+}
+
+function attractWords(tv: TvSnapshot, s: AttractState) {
 	const addr = tv.room.address;
 	if (s === 'waiting')
 		return { hero: t.tv.t01.waiting.hero, address: t.tv.t01.waiting.address(addr), live: t.tv.t01.waiting.live };

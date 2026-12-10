@@ -2236,6 +2236,10 @@ and serves nothing, so the worst case is a byte count in the admin library total
 | `PUT /api/room/checks/{id}/hidden { hidden }`                       | `ApiOk<{}>`: Skip for tonight, for the room                                                                                                                                                                                                                   | see below           |
 | `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one                                                                                                                                                                                    | admin               |
 
+- **A joined phone proves the address (#5273).** With no join address saved, set or found, `join` is not ready until
+  a phone joins from another machine (`fromAnotherMachine` in `server/loopback.ts`: a non-loopback client at a
+  non-loopback origin, so Docker's bridge at `localhost` doesn't count). Then `app.checks.phoneJoined` marks it ready
+  until core restarts. The test song has no fix (#5275): it turns ready when a song plays, and is skippable until then.
 - **The test screen (T-08).** A test sound opens a 30 s window (`SOUND_TEST_MS`, `app.checks.testEndsAt()`): the
   room's TV shows scene `test` until "Did you hear it?" is answered or the window ends, and the room channel's hold
   timer sends the TV its next scene then. A second test restarts the window. A song started inside the window is

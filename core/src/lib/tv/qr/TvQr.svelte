@@ -34,7 +34,11 @@
 	const overlay = $derived(OVERLAY[state] ?? null);
 </script>
 
-{#if show === 'qr'}
+{#if show === 'qr' && !read && state !== 'loading'}
+	<!-- #5273: no QR for an address no phone opens (the server sends none): the plate's place says why there is no code
+	  to scan. The corner draws no plate then (TvCorner). -->
+	<p class="code-only" data-size={size} data-join="none">{t.tv.join.none}</p>
+{:else if show === 'qr'}
 	<div
 		class="plate"
 		data-size={size}

@@ -38,7 +38,8 @@
 	const tvFix = { label: p.tv.fix, action: 'tv.pair' } as const;
 	const tv = wire('tv', 'not-ready', { line: p.tv.not('192.168.1.20:3000'), fix: tvFix });
 	const sound = wire('sound', 'needs-you', { line: p.sound.not, fix: { label: p.sound.fix, action: 'sound.test' } });
-	const test = wire('test', 'not-ready', { fix: { label: p.test.fix, action: 'test.play' } });
+	// #5275: the test song's row has no fix, only Skip for tonight.
+	const test = wire('test', 'not-ready');
 	const make = wire('make', 'not-ready', { line: p.make.not });
 	const join = wire('join', 'not-ready');
 	const asked = (admin: string | null) => ({ ...make, askedAdmin: { by: sam, at, admin } });

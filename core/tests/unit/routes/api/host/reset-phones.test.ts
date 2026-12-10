@@ -35,6 +35,7 @@ function installApp() {
 	const released: string[] = [];
 	const app = {
 		db,
+		checks: { phoneJoined: async () => {} },
 		rooms,
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),

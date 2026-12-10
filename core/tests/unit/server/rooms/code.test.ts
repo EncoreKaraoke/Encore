@@ -34,8 +34,10 @@ function installApp() {
 	const clock = { now: T0 };
 	const published: ServerEvent[] = [];
 	const rebroadcasts: number[] = [];
+	const remoteJoins: number[] = [];
 	const app = {
 		db,
+		checks: { phoneJoined: async () => void remoteJoins.push(clock.now) },
 		rooms,
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
@@ -51,7 +53,7 @@ function installApp() {
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	return { app, room, clock, rebroadcasts, admin: jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }) };
+	return { app, room, clock, rebroadcasts, remoteJoins, admin: jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }) };
 }
 
 function jar(initial: Record<string, string> = {}) {
@@ -92,6 +94,15 @@ test('joining with an old code returns 410 code_expired and no detail, never the
 	// A code nobody ever used is still a plain 404, and the new code joins.
 	expect((await join(event(jar(), '/api/join', joinBody('ZZZZ99', { name: 'Jo' })))).status).toBe(404);
 	expect((await join(event(jar(), '/api/join', joinBody(fresh.code, { name: 'Jo' })))).status).toBe(200);
+});
+
+test('#5273: a phone joining from another machine tells the checks; the box’s own browser does not', async () => {
+	const { room, remoteJoins } = installApp();
+	const local = { ...(event(jar(), '/api/join', joinBody(room.code, { name: 'Ruth' })) as object) };
+	expect((await join({ ...local, getClientAddress: () => '127.0.0.1' } as never)).status).toBe(200);
+	expect(remoteJoins).toHaveLength(0);
+	expect((await join(event(jar(), '/api/join', joinBody(room.code, { name: 'Sam' })))).status).toBe(200);
+	expect(remoteJoins).toHaveLength(1);
 });
 
 test('phones in the room keep their session after rotation', async () => {

@@ -140,7 +140,8 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	await expect(row('ready')).toContainText('Ready');
 	await expect(row('ready').locator('.line')).toHaveCount(0);
 	expect(await buttons('ready')).toEqual([]);
-	expect(await buttons('not-ready')).toEqual(['Play a test song', 'Skip for tonight']);
+	// #5275: the test song's row has no fix to press, only Skip for tonight.
+	expect(await buttons('not-ready')).toEqual(['Skip for tonight']);
 	await expect(row('not-ready')).toContainText('Not ready');
 	expect(await buttons('needs-you')).toEqual(['Yes, I heard it', 'No, play it again']);
 	await expect(row('needs-you')).toHaveCSS('border-top-style', 'dashed');
@@ -162,9 +163,8 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	// Its name holds what it shows (axe label-content-name-mismatch): the tag, the check, then ", details".
 	await expect(row('box-guest').locator('details summary')).toHaveAccessibleName('Not ready Making new songs, details');
 	await expect(row('details').locator('details summary')).toHaveAccessibleName('Not ready TV, details');
-	// Offline: both server actions wait with their reason; Skip for tonight is the room's, a server write (#2684).
+	// Offline: Skip for tonight is the room's, a server write, so it waits with its reason (#2684).
 	const offline = row('offline');
-	await expect(offline.getByRole('button', { name: 'Play a test song' })).toBeDisabled();
 	await expect(offline).toContainText("Changes wait until you're back.");
 	const skip = offline.getByRole('button', { name: 'Skip for tonight' });
 	await expect(skip).toBeDisabled();
@@ -198,12 +198,12 @@ test('C12 keyboard path: each row top to bottom, its head (Details) first, then 
 		);
 	}
 	expect(order.slice(0, 6)).toEqual([
-		'not-ready:Play a test song',
 		'not-ready:Skip for tonight',
 		'details:Not ready TV, details',
 		'details:Pair the TV',
 		'details:Open Screens',
-		'needs-you:Yes, I heard it'
+		'needs-you:Yes, I heard it',
+		'needs-you:No, play it again'
 	]);
 	await page.locator('[data-case="details"] summary').focus();
 	await page.keyboard.press('Enter');

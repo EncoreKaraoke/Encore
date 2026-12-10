@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startCore, type Core } from '../../world/core';
+import { NO_LAN, startCore, TEST_LAN, type Core } from '../../world/core';
 import { HELLO } from '../../world/frames';
 
 let core: Core;
@@ -23,8 +23,8 @@ test.afterAll(async () => {
 
 type Snapshot = { t: string; room: Record<string, unknown> & { room?: Record<string, unknown> } };
 
-async function snapshotOf(role: string): Promise<Snapshot> {
-	const ws = new WebSocket(`${core.baseURL.replace(/^http/, 'ws')}/ws?role=${role}`);
+async function snapshotOf(role: string, at: Core = core): Promise<Snapshot> {
+	const ws = new WebSocket(`${at.baseURL.replace(/^http/, 'ws')}/ws?role=${role}`);
 	const frames: Snapshot[] = [];
 	ws.on('message', (m) => frames.push(JSON.parse(String(m))));
 	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
@@ -42,14 +42,30 @@ test('a TV hello gets the TvSnapshot; a phone hello still gets the RoomSnapshot'
 	// An empty room: nobody here, so the TV invites people in.
 	expect(tv.scene).toBe('attract');
 	const room = tv.room as { joinUrl: string; address: string; qrSvg: string; code: string };
-	// The QR opens the address this TV reached the box at, with the room's code.
-	expect(room.joinUrl).toBe(`${core.baseURL}/join/${encodeURIComponent(room.code)}`);
+	// This TV reached the box at loopback, so the QR opens the box's LAN address instead, with the room's code (#3893).
+	const lan = `${TEST_LAN}:${new URL(core.baseURL).port}`;
+	expect(room.joinUrl).toBe(`http://${lan}/join/${encodeURIComponent(room.code)}`);
 	// The address as people type it, with no scheme (DL-BLD-87).
-	expect(room.address).toBe(new URL(core.baseURL).host);
+	expect(room.address).toBe(lan);
 	expect(room.qrSvg.match(/<svg/g)?.length).toBe(1);
 	expect(room.qrSvg.match(/<path/g)?.length).toBe(1);
 
 	const phone = (await snapshotOf('phone')).room;
 	expect(phone).toHaveProperty('me');
 	expect(phone).not.toHaveProperty('scene');
+});
+
+test('#5273: on a box with only loopback, the TV gets no QR and no address', async () => {
+	const dir = mkdtempSync(join(tmpdir(), 'enc-media-'));
+	const lone = await startCore({ mediaDir: dir, env: NO_LAN });
+	try {
+		const tv = (await snapshotOf('tv', lone)).room;
+		const room = tv.room as { address: string; qrSvg: string; code: string };
+		expect(room.qrSvg).toBe('');
+		expect(room.address).toBe('');
+		expect(room.code).not.toBe('');
+	} finally {
+		await lone.stop();
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

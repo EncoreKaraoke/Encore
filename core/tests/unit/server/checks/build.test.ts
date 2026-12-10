@@ -93,6 +93,11 @@ test('join (DL-BLD-55): ready with any address phones can reach; plain http is a
 	expect(one(facts(), 'join').details).toBeUndefined();
 });
 
+test('join (#5273): with no address declared, a phone that joined from another machine makes it ready', () => {
+	expect(one(facts({ joinAddress: null, remotePhone: true }), 'join').state).toBe('ready');
+	expect(one(facts({ joinAddress: null, remotePhone: false }), 'join').state).toBe('not-ready');
+});
+
 test('make: no maker, one that cannot make or download is not ready; an unanswered recheck is checking', () => {
 	const not = 'Ready songs still play';
 	expect(one(facts({ workers: [] }), 'make')).toMatchObject({ state: 'not-ready', line: not });
@@ -130,11 +135,10 @@ test('space: under 10 songs of room is not ready; an unmeasured volume is checki
 	expect(one(facts({ space: null }), 'space').state).toBe('checking');
 });
 
-test('test: nothing played tonight offers Play a test song', () => {
-	expect(one(facts({ lastPlayed: null }), 'test')).toMatchObject({
-		state: 'not-ready',
-		fix: { label: 'Play a test song', action: 'test.play' }
-	});
+test('test (#5275): nothing played tonight is not ready with no fix; it is soft, so Skip for tonight is the way on', () => {
+	const row = one(facts({ lastPlayed: null }), 'test');
+	expect(row.state).toBe('not-ready');
+	expect(row.fix).toBeUndefined();
 });
 
 test('marks show only on a check that is not ready; box warnings are the unhidden box problems with a sentence', () => {

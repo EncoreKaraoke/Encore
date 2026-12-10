@@ -861,8 +861,10 @@ export const en = keepDots({
 				name: 'Phones joining',
 				ok: 'Phones on this wifi can open the party.',
 				// C-09's Add a screen note; the check row has no line of its own (lean) and opens `ask` under Details.
-				not: "Phones can't open the party yet. The box's admin can switch it to the safe address.",
-				ask: "The box's admin can switch it to the safe address.",
+				not: "Phones can't open the party yet. The box's admin can set its address.",
+				ask: "The box's admin can set the address phones open.",
+				// #5273/#5274: the admin's own phone reads A-14's fix, until a phone joins from another machine.
+				adminDetail: 'No join address. Set ENCORE_PUBLIC_ORIGIN, e.g. http://192.168.1.20:3000, and restart.',
 				// DL-BLD-55: plain http never turns the check red; the admin reads this under Details.
 				detail: 'Phones join over plain http. Some phone features (like buzzing) may not work.'
 			},
@@ -884,8 +886,7 @@ export const en = keepDots({
 			},
 			test: {
 				name: 'Test song',
-				ok: (title: string) => `${title} played on the TV with lyrics.`,
-				fix: 'Play a test song'
+				ok: (title: string) => `${title} played on the TV with lyrics.`
 			},
 			pill: {
 				ready: 'Ready',
@@ -909,7 +910,8 @@ export const en = keepDots({
 			hideMine: 'Hide',
 			hideMineLabel: 'Hide on my phone',
 			showAgain: 'Show it again',
-			open: (area: string) => `Open ${area}`
+			open: (area: string) => `Open ${area}`,
+			openAdmin: 'Open in Admin'
 		},
 		// H-03 / H-04 §8: the next step above the checks, before the party and once it's on
 		next: {

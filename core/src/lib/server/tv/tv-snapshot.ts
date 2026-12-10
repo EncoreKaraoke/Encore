@@ -29,6 +29,7 @@ import type {
 } from '../../contract/state';
 import { nextUpOf } from '../../party/derive';
 import { joinAddressLabel } from '../../tv/join-address';
+import { isUnreachableJoinOrigin } from '../loopback';
 import { lyricsUrlOf, songOf } from '../realtime/room-snapshot';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
@@ -279,16 +280,18 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 
 	// As the old /tv page builds it (D-33): `/join/{code}`, or `/join` with no code.
 	const joinUrl = r.code ? `${facts.joinOrigin}/join/${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/join`;
+	// #5273: a loopback-only address goes nowhere on a phone, so no QR and no address; TvQr says it can't show a code.
+	const joinable = !isUnreachableJoinOrigin(facts.joinOrigin);
 	const media = now ? facts.stage(now.songId) : null;
 	return {
 		screen: facts.screen,
 		room: {
 			code: r.code,
 			...(facts.previousCode && { previousCode: facts.previousCode }),
-			qrSvg: qrSvg(joinUrl),
+			qrSvg: joinable ? qrSvg(joinUrl) : '',
 			joinUrl,
 			// DL-BLD-87 (#3860): as people type it, no scheme (`joinAddressLabel`).
-			address: joinAddressLabel(facts.typed(facts.joinOrigin)),
+			address: joinable ? joinAddressLabel(facts.typed(facts.joinOrigin)) : '',
 			phase: r.phase,
 			lastCall: r.lastCall,
 			started: r.started,

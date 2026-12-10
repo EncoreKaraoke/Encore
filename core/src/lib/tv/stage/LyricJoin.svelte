@@ -10,7 +10,8 @@
 
 {#if show !== 'none'}
 	<div class="join">
-		{#if show === 'qr'}
+		<!-- #5273: no QR for an address no phone opens; the code stays. -->
+		{#if show === 'qr' && room.qrPath}
 			<svg
 				class="qr"
 				viewBox={room.viewBox ?? `0 0 ${room.qrSize} ${room.qrSize}`}

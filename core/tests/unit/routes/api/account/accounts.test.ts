@@ -1,6 +1,7 @@
 // Saved accounts (proposal 30 v2, PR 2): one test per security rule in docs/SERVER.md#saved-accounts.
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
+import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, DEVICE_IDLE_MS, PeopleRepository } from '$lib/server/people/repository';
 import { pruneIdlePeople } from '$lib/server/people/keep';
@@ -48,6 +49,7 @@ function installApp() {
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-test'),
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),

@@ -3,7 +3,10 @@
 import type { Cookies } from '@sveltejs/kit';
 import type { MeView } from '../../contract';
 import type { EncoreApp } from '../app';
+import { adminSessionOf } from '../admin/session';
+import { ADMIN_COOKIE } from '../host-key';
 import { readDevice } from '../people/keep';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
@@ -36,7 +39,10 @@ export function meFor(
 	cookies: Pick<Cookies, 'get' | 'set'>,
 	req: { request: Request; url: URL }
 ): MeView {
-	const me = meViewOf(singer, hostNow(app), app.now(), inviteViews(app));
+	// #5274: the admin's own phone, from its admin session cookies (the admin door's check), never a client claim.
+	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
+	const isAdmin = !!adminSessionOf(app, { key: cookies.get(ADMIN_COOKIE), device });
+	const me = { ...meViewOf(singer, hostNow(app), app.now(), inviteViews(app)), isAdmin };
 	const personId = singer.personId;
 	if (!personId) return me;
 	const login = app.people.loginOf(personId);

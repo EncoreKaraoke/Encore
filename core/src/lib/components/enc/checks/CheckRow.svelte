@@ -105,9 +105,10 @@
 		</div>
 	{:else if fix || ask || hide}
 		<div class="twin">
-			{#if fix?.action === 'screens.fix'}
-				<!-- H-04 §5: a dropped TV's fix is the "Open Screens" link, a navigation rather than a server action. -->
-				<Button variant="quiet" size="mini" href={SCREENS}>{fix.label}</Button>
+			{#if fix?.action === 'screens.fix' || fix?.href}
+				<!-- H-04 §5: a dropped TV's fix is the "Open Screens" link, a navigation rather than a server action; so is an
+				  admin's Open in Admin (#5274). -->
+				<Button variant="quiet" size="mini" href={fix.href ?? SCREENS}>{fix.label}</Button>
 			{:else if fix}
 				<Button
 					variant="secondary"

@@ -7,6 +7,7 @@ import { watchQuality } from '../../../parity/quality';
 import { paintGuards, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { screenBudget } from '../../world/tv-budgets';
+import { lanEnv } from '../../world/core';
 
 // The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -196,6 +197,27 @@ for (const scale of TV_SCALES)
 			await ctx.close();
 		}
 	});
+
+test.describe('the widest address', () => {
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ...lanEnv('192.168.100.200') } });
+	for (const scale of TV_SCALES)
+		test(`T-02 warm-up join card (#5346) x${scale}: a long address is whole, on one line, inside its column`, async ({
+			world,
+			browser
+		}) => {
+			const { ctx, page } = await open(browser, world.baseURL, 'at=jo&phase=warmup', scale);
+			try {
+				const addr = page.locator('[data-join-card] [data-join-address]');
+				await expect(addr).toContainText('192.168.100.200:');
+				const col = await box(page, '[data-col="right"]');
+				const a = await box(page, '[data-join-card] [data-join-address]');
+				expect(a.r, 'the address ends past its column').toBeLessThanOrEqual(col.r);
+				expect(await addr.evaluate((e) => e.getClientRects().length)).toBe(1);
+			} finally {
+				await ctx.close();
+			}
+		});
+});
 
 for (const scale of TV_SCALES)
 	test(`T-02 room notices (#4447) x${scale}: none says what the host chip says, and none overlaps "+ n more"`, async ({

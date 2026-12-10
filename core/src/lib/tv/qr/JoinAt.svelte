@@ -9,7 +9,10 @@
 	const at = $derived(text.lastIndexOf(address));
 </script>
 
-{text.slice(0, at)}<span class="addr" data-join-address>{address}</span>{text.slice(at + address.length)}
+<!-- #5273: no address phones can open says nothing here; the QR's place says it. -->
+{#if address}{text.slice(0, at)}<span class="addr" data-join-address>{address}</span>{text.slice(
+		at + address.length
+	)}{/if}
 
 <style>
 	.addr {

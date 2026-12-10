@@ -6,11 +6,11 @@ import type { Check } from '$lib/contract';
 type Send = <T>(path: string, body?: unknown) => Promise<ApiResult<T>>;
 const at = (id: string) => `/api/room/checks/${encodeURIComponent(id)}`;
 
-/** A fix button's action as its request: `tv.pair` and `test.play` are the recheck, the sound test plays the chime. */
+/** A fix button's action as its request: `tv.pair` is the recheck, the sound test plays the chime. */
 export function fixRequest(id: Check['id'], action: string): { path: string; body?: unknown } | null {
 	if (action === 'sound.test') return { path: `${at('sound')}/test` };
 	if (action === 'sound.heard') return { path: `${at('sound')}/heard`, body: { heard: true } };
-	if (action === 'tv.pair' || action === 'test.play') return { path: `${at(id)}/recheck` };
+	if (action === 'tv.pair') return { path: `${at(id)}/recheck` };
 	return null;
 }
 
