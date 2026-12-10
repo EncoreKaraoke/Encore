@@ -1,6 +1,7 @@
 <!-- A-18 Account (#2097): one saved account under its Singer chip. Sign-in (sign out the phones, a one-time reset
   code shown once and never kept), Admin power (on asks first, R4B-01; off for your own login asks too) and Tidy up
-  (merge, delete). Nothing is optimistic (ADM-SH-20): each confirm waits on the server; power, merge and delete Undo.
+  (merge, delete). Nothing is optimistic (ADM-SH-20): each confirm waits on the server; power, merge and delete Undo,
+  except power off for your own login or from a login session, whose Undo would need the key.
   shortcut: the merge picker lists the first 50 accounts (A-17's first page); page it when a box keeps more. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
@@ -131,8 +132,9 @@
 		}
 		const was = acc;
 		if (was) acc = { ...was, admin: res.data.admin, phones: Math.max(0, was.phones - res.data.signedOutPhones) };
-		if (!undoable) return;
 		const said = on ? p.on(name) : was?.isMe ? p.stopped : p.off(name);
+		// Your own power off was confirmed, and putting power back needs the key: no Undo then (#4901).
+		if (!undoable || (!on && (was?.isMe || data.via !== 'key'))) return void (undoable && toast.info(said));
 		toast.action(said, {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
@@ -180,13 +182,18 @@
 			body: JSON.stringify({ into: o.personId })
 		});
 		into = null;
+		// #4529: merging an admin login needs the key's own session.
+		if (!res.ok && res.code === 'forbidden') return void toast.fail(p.needsKey, { durationMs: 6000 });
 		if (!res.ok) return refused(res, a.failed.merge);
 		await leave(a.toast.merged(o.name), res.data.undo);
 	}
-	const mergeLoses = $derived(Boolean(acc?.admin && into && !into.admin));
-	const mergeBody = $derived(
-		acc && into ? a.merge.body(into.name) + (mergeLoses ? ` ${a.merge.losesAdmin(name)}` : '') : ''
+	// The repository's merge: `into`'s login wins and this one's goes; with none, this login moves to `into` (#4901).
+	const mergeLoses = $derived(Boolean(acc?.admin && into?.hasPassword && !into.admin));
+	const mergeMoves = $derived(Boolean(acc?.admin && into && !into.hasPassword));
+	const mergeLine = $derived(
+		mergeLoses ? a.merge.losesAdmin(name) : mergeMoves && into ? a.merge.movesAdmin(into.name) : ''
 	);
+	const mergeBody = $derived(acc && into ? [a.merge.body(into.name), mergeLine].filter(Boolean).join(' ') : '');
 	// §11: removing the box's only admin login is allowed, and the confirm says Admin then needs the key.
 	const lastLogin = $derived(Boolean(acc?.lastAdminLogin));
 	const delNote = $derived(
@@ -293,7 +300,7 @@
 			<SettingsRow
 				icon={People}
 				label={a.tidy.merge}
-				disabledReason={off}
+				disabledReason={off ?? (acc.admin && data.via !== 'key' ? p.needsKey : undefined)}
 				control={{ kind: 'navigate', href: `${self}?merge` }}
 			/>
 			<SettingsRow

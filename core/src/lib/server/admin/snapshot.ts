@@ -257,12 +257,13 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 	const screens = app.screens?.list() ?? [];
 	const tvExtras = withScreens(
 		app.settings ? tvExtrasOf(app).admin() : { defs: [...TV_EXTRA_DEFS], state: [] },
-		screens
+		screens,
+		(id) => (app.settings ? tvExtrasOf(app).nameOf(id) : undefined)
 	);
 	const extrasOff = tvExtras.state.flatMap((s) => {
 		if (!s.autoOff) return [];
 		const label = tvExtras.defs.find((d) => d.key === s.key)?.label ?? s.key;
-		const screen = screens.find((x) => x.id === s.autoOff!.screenId)?.name ?? '';
+		const screen = tvExtras.screens.find((x) => x.id === s.autoOff!.screenId)?.name ?? '';
 		return [{ key: s.key, label, screen, at: s.autoOff.at }];
 	});
 	return {

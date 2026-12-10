@@ -364,7 +364,9 @@ export const t = keepDots({
 				nights: (c: number) => `${c} night${c === 1 ? '' : 's'}`,
 				title: (n: string, o: string) => `Merge ${n} into ${o}?`,
 				body: (o: string) => `Nights, playlists and phones move to ${o}.`,
-				losesAdmin: (n: string) => `${n}'s admin power goes with it.`,
+				// The merge keeps `into`'s login: `n`'s admin login is dropped, or moves when `into` has none (#4901).
+				losesAdmin: (n: string) => `${n}'s admin power is dropped.`,
+				movesAdmin: (o: string) => `Admin power moves to ${o}.`,
 				yes: 'Merge'
 			},
 			del: {

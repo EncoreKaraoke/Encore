@@ -60,6 +60,8 @@ export class TvExtras {
 	#offFor = new Map<string, Set<TvExtraKey>>();
 	/** Per extra, the first screen's report, until the admin switches that extra again. */
 	#autoOff = new Map<TvExtraKey, TvExtraAutoOff>();
+	/** The name each reporting screen had when it reported. */
+	#names = new Map<string, string>();
 
 	constructor(
 		private readonly settings: Pick<SettingsRepository, 'getTvExtrasColumn' | 'setBanColumn'>,
@@ -89,6 +91,11 @@ export class TvExtras {
 		return { defs: [...this.defs], state: this.state() };
 	}
 
+	/** A reporting screen's name as it was when it reported, for one that is no longer connected. */
+	nameOf(screenId: string): string | undefined {
+		return this.#names.get(screenId);
+	}
+
 	/** The admin's switch (D-48). Either way it clears the auto-off, on every screen: switching on is "try again". */
 	set(key: TvExtraKey, enabled: boolean): TvExtraState {
 		const stored = this.#stored();
@@ -104,11 +111,13 @@ export class TvExtras {
 
 	/** A screen gave up on an extra (TV-66). False when there was nothing to turn off: the admin's switch is off, or
 	 *  this screen had already turned it off (idempotent, so no second Needs-you row). */
-	reportOff(screenId: string, r: ExtraOffReport, now: number): boolean {
+	reportOff(screenId: string, r: ExtraOffReport, now: number, name?: string): boolean {
 		const current = this.state().find((s) => s.key === r.key);
 		if (!current?.enabled) return false;
 		const keys = this.#offFor.get(screenId) ?? new Set<TvExtraKey>();
 		if (keys.has(r.key)) return false;
+		// Kept so the plate still names a TV that was only unplugged (A-25 §7, #4904).
+		if (name) this.#names.set(screenId, name);
 		keys.add(r.key);
 		this.#offFor.set(screenId, keys);
 		// The first screen to report names the auto-off; a second one only turns it off for itself.
@@ -124,9 +133,21 @@ export class TvExtras {
 		return true;
 	}
 
-	/** A screen's session ended (it reloaded or left): it tries every extra again. */
-	forgetScreen(screenId: string): void {
+	/** A screen came back fresh (it reloaded): it tries every extra again. An auto-off it named passes to a screen that
+	 *  still has it off, else the row is On again (A-25 §11); an admin's Off is the stored switch and stays. True when a
+	 *  row changed. */
+	forgetScreen(screenId: string): boolean {
 		this.#offFor.delete(screenId);
+		let changed = false;
+		for (const [key, off] of this.#autoOff) {
+			if (off.screenId !== screenId) continue;
+			const still = [...this.#offFor].find(([, keys]) => keys.has(key))?.[0];
+			if (still) this.#autoOff.set(key, { ...off, screenId: still });
+			else this.#autoOff.delete(key);
+			changed = true;
+		}
+		if (changed) this.#rev++;
+		return changed;
 	}
 
 	/** What one screen renders: `enabled && !autoOffForThisScreen`, or the dev override (`?extras=`) when given. */
@@ -148,15 +169,20 @@ export class TvExtras {
 }
 
 /** A-25's read: the catalogue and state, the names of the screens its auto-offs name, and how many screens are on
- *  the box now. `screens` is the box's live list, so a screen gone since is left out and the page names it by id. */
+ *  the box now. `screens` is the box's live list; a screen not on it takes the name it reported with (`nameOf`), and
+ *  only one with neither is left out, for the page to name by id. */
 export function withScreens(
 	base: { defs: TvExtraDef[]; state: TvExtraState[] },
-	screens: readonly { id: string; name: string }[]
+	screens: readonly { id: string; name: string }[],
+	nameOf: (screenId: string) => string | undefined = () => undefined
 ): TvExtrasAdmin {
 	const named = new Set(base.state.flatMap((s) => (s.autoOff ? [s.autoOff.screenId] : [])));
 	return {
 		...base,
-		screens: screens.filter((s) => named.has(s.id)).map(({ id, name }) => ({ id, name })),
+		screens: [...named].flatMap((id) => {
+			const name = screens.find((s) => s.id === id)?.name ?? nameOf(id);
+			return name ? [{ id, name }] : [];
+		}),
 		connected: screens.length
 	};
 }

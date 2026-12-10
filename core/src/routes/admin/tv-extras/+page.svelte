@@ -70,7 +70,8 @@
 		toast.action(enabled ? k.toast.on(row.label) : k.toast.off(row.label, row.fallback), {
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
-			onaction: () => void flip(row, !enabled, false).catch(() => {})
+			// §5 Error: a failed Undo says so; the row keeps the state the server has.
+			onaction: () => void flip(row, !enabled, false).catch(() => toast.fail(k.saveFailed, { durationMs: 4000 }))
 		});
 	}
 

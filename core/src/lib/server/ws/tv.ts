@@ -364,7 +364,8 @@ export function createTvChannel(
 			if (seated(ws)) showEverythingOnSeat(ws.data.roomId, ws.data.tvKey);
 			const screenId = tvScreens.screenOf(ws.data.roomId, ws.data.tvKey)!;
 			// D-48: a reloaded page tries every extra again; a socket that only reconnected keeps its auto-offs.
-			if (ws.data.fresh) tvExtrasOf(app).forgetScreen(screenId);
+			// A-25 sees an auto-off it named go back to On.
+			if (ws.data.fresh && tvExtrasOf(app).forgetScreen(screenId)) app.roomChanged?.();
 			// D-47: a reload asked for while it was away, once, before anything else it is sent.
 			const reload = tvScreens.takeReload(ws.data.roomId, screenId);
 			if (reload) ws.send(reloadFrame(reload));
@@ -471,7 +472,8 @@ export function createTvChannel(
 					const screenId = tvScreens.screenOf(ws.data.roomId!, ws.data.tvKey);
 					// This screen's map loses the extra on the room's next broadcast (`tv.extras`); the admin's Needs-you row
 					// comes with its channel's next window.
-					if (screenId && tvExtrasOf(app).reportOff(screenId, report, app.now())) app.roomChanged?.();
+					const name = screenId ? app.screens?.list().find((s) => s.id === screenId)?.name : undefined;
+					if (screenId && tvExtrasOf(app).reportOff(screenId, report, app.now(), name)) app.roomChanged?.();
 					break;
 				}
 				case 'tv:claim':

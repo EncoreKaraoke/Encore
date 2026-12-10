@@ -62,4 +62,9 @@ test('on has no chip; auto-off reads off with the warn chip and names the screen
 		autoOff: { screen: 'Living room', line: `Living room${SEP}${glow!.autoOff!.time}` }
 	});
 	expect(extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []))[1]!.autoOff!.screen).toBe('tv-1');
+	// #4904: unplugged, it keeps the name it reported with.
+	const kept = withScreens({ defs: [...TV_EXTRA_DEFS], state }, [], (id) =>
+		id === 'tv-1' ? 'Living room' : undefined
+	);
+	expect(extraRows(kept)[1]!.autoOff!.screen).toBe('Living room');
 });
