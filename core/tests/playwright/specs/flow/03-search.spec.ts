@@ -9,6 +9,7 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const PHONE = { width: 390, height: 844 };
@@ -82,7 +83,7 @@ test('flow 03, results as you type: Ready tonight, the row’s state, and its bi
 	await expect(row).toBeVisible({ timeout: 10_000 });
 	await expect(sam.locator(`${READY} h2`)).toContainText(s.group.ready);
 	await row.getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(placed('sweet-caroline'))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(placed('sweet-caroline'))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
 
@@ -100,7 +101,7 @@ test('flow 03, tap the row: G-10 Song sheet; Add from it; then See it in the lin
 	const foot = sam.locator(`${SHEET} [data-region="sheet-foot"]`);
 	await foot.getByRole('button', { name: en.song.addLabel }).click();
 	await expect(sam.locator(SHEET)).toHaveCount(0);
-	await expect(sam.getByText(placed('livin-on-a-prayer'))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(placed('livin-on-a-prayer'))).toBeVisible({ timeout: 10_000 });
 	await row.locator('button.open').click();
 	await expect(foot.getByRole('button', { name: en.song.seeLine })).toBeVisible({ timeout: 10_000 });
 	await foot.getByRole('button', { name: en.song.seeLine }).click();
@@ -143,7 +144,7 @@ test('flow 03, online search fails: one line says so, and the songs here still s
 	await expect(sam.locator('[data-group="online"]')).toContainText(s.onlineError, { timeout: 10_000 });
 	const row = sam.locator(READY).locator('li', { hasText: 'sweet-caroline' });
 	await row.getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(placed('sweet-caroline'))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(placed('sweet-caroline'))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
 

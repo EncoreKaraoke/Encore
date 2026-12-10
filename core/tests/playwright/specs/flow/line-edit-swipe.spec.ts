@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
+import { toast } from '../../world/toast';
 import {
 	LINE,
 	lineRoom,
@@ -60,8 +61,8 @@ test('LINE-EDIT-22…28 (G-20-AT-08, H-06-AT-06): a touch swipe snaps back short
 		// LINE-EDIT-24: its Remove takes Wu's song out, with the TV line and Undo.
 		const wu = await titleOf(phone, 'Wu');
 		await rowOf(phone, 'Wu').locator('.swx').dispatchEvent('click');
-		await expect(phone.getByText(en.line.removed('Wu', wu))).toBeVisible(TOAST);
-		await expect(phone.getByText(tvLine('Wu'))).toBeVisible();
+		await expect(toast(phone).getByText(en.line.removed('Wu', wu))).toBeVisible(TOAST);
+		await expect(toast(phone).getByText(tvLine('Wu'))).toBeVisible();
 		await expect(rows(phone)).toHaveCount(3);
 		await phone.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(phone), TOAST).toEqual(START);
@@ -84,8 +85,8 @@ test('LINE-EDIT-22…28 (G-20-AT-08, H-06-AT-06): a touch swipe snaps back short
 		// LINE-EDIT-28: the same full swipe on Xi's row toasts what the TV says.
 		const xi = await titleOf(phone, 'Xi');
 		await swipeRow(phone, 'Xi', -300);
-		await expect(phone.getByText(en.line.removed('Xi', xi))).toBeVisible(TOAST);
-		await expect(phone.getByText(tvLine('Xi'))).toBeVisible();
+		await expect(toast(phone).getByText(en.line.removed('Xi', xi))).toBeVisible(TOAST);
+		await expect(toast(phone).getByText(tvLine('Xi'))).toBeVisible();
 		await expect(rowOf(phone, 'Xi')).toHaveCount(0, TOAST);
 		expect(ops(cmds, 'line.remove')).toHaveLength(3);
 	} finally {
@@ -110,7 +111,7 @@ test('LINE-EDIT-29, 30 (G-20-AT-13, H-06-AT-11): with reduced motion a full swip
 		// LINE-EDIT-29
 		const xi = await titleOf(phone, 'Xi');
 		await swipeRow(phone, 'Xi', -300);
-		await expect(phone.getByText(en.line.removed('Xi', xi))).toBeVisible(TOAST);
+		await expect(toast(phone).getByText(en.line.removed('Xi', xi))).toBeVisible(TOAST);
 		await expect.poll(() => singers(phone), TOAST).toEqual(['Yan', 'You', 'Wu']);
 	} finally {
 		await phone.context().close();

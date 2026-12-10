@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
 
@@ -108,10 +109,10 @@ test.describe('previewed', () => {
 		await row(page, 'leave').click();
 		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.leave.yes }).click();
 		await expect(page).toHaveURL(/\/join$/);
-		const toast = page.getByText(en.toast.you.left);
-		await expect(toast).toBeVisible();
+		const left = toast(page).getByText(en.toast.you.left);
+		await expect(left).toBeVisible();
 		// At the top, clear of the thumb zone (C-TST-01).
-		const box = await toast.boundingBox();
+		const box = await left.boundingBox();
 		expect(box!.y).toBeLessThan((page.viewportSize()?.height ?? 844) / 2);
 		await shot(page, 'left-join');
 		// Back reaches Discover's entry, and AR-31's guard sends it on: never a joined room page.
@@ -132,7 +133,7 @@ test.describe('previewed', () => {
 		await page.reload();
 		await row(page, 'logout').click();
 		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.logout.yes }).click();
-		await expect(page.getByText(en.toast.you.loggedOut)).toBeVisible();
+		await expect(toast(page).getByText(en.toast.you.loggedOut)).toBeVisible();
 		await expect(page.locator(CONFIRM)).toHaveCount(0);
 		await expect(row(page, 'logout')).toHaveCount(0);
 		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(h.accountTonight);
@@ -159,7 +160,7 @@ test.describe('previewed', () => {
 		await row(page, 'delhist').click();
 		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.delhist.yes }).click();
 		await sent;
-		await expect(page.getByText(en.toast.you.historyDeleted)).toBeVisible();
+		await expect(toast(page).getByText(en.toast.you.historyDeleted)).toBeVisible();
 		await expect(nightsRow).toContainText('0');
 		await expect(row(page, 'delhist')).toBeDisabled();
 		await page.unroute('**/api/me/nights?*');

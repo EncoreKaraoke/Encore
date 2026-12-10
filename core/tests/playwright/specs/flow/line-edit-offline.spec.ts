@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 import { goOffline } from '../../world/actors';
+import { toast } from '../../world/toast';
 import {
 	lineRoom,
 	openLine,
@@ -53,7 +54,7 @@ test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there 
 		const turnId = await rowOf(phone, 'You').getAttribute('data-line-row');
 		await swipeRow(phone, 'You', -300);
 		await expect(rows(phone).filter({ hasText: mine })).toHaveCount(0);
-		await expect(phone.getByText(en.line.offlineMine)).toBeVisible(TOAST);
+		await expect(toast(phone).getByText(en.line.offlineMine)).toBeVisible(TOAST);
 		await expect(phone.locator('[data-region="toast"] .tv')).toHaveCount(0);
 		const saved = await phone.evaluate(
 			() => JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string; op: unknown }[]

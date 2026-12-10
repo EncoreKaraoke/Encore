@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const m = en.crate.menu;
@@ -61,7 +62,9 @@ test.describe('previewed', () => {
 		await menu(sam)
 			.getByRole('menuitem', { name: m.feature('Duets') })
 			.click();
-		await expect(sam.getByText(en.toast.crateFeatured('Duets'), { exact: true })).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.crateFeatured('Duets'), { exact: true })).toBeVisible({
+			timeout: 10_000
+		});
 		expect(puts).toEqual([{ crateId: ids.Duets }]);
 		await expect(menu(sam)).toHaveCount(0);
 		await expect(sam.locator(LEAD)).toBeVisible({ timeout: 10_000 });
@@ -92,7 +95,7 @@ test.describe('previewed', () => {
 		await menu(sam)
 			.getByRole('menuitem', { name: m.stop('Belters') })
 			.click();
-		await expect(sam.getByText(en.toast.crateStopped)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.crateStopped)).toBeVisible({ timeout: 10_000 });
 		await expect(sam.locator(LEAD)).toHaveCount(0, { timeout: 10_000 });
 		await worker.stop();
 	});

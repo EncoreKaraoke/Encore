@@ -11,6 +11,7 @@ import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import type { Phase } from '$lib/contract/state';
 import { en } from '$lib/copy/en';
 import { splitDots } from '$lib/copy/sep';
@@ -126,7 +127,7 @@ test.describe('Flow 11 · on a real room', () => {
 		await expect(prompt(alex, 'peak').locator('b', { hasText: 'Peak in 1 min' })).toBeVisible();
 		await expect(prompt(sam, 'peak'), 'only the host is asked').toHaveCount(0);
 		await alex.getByRole('button', { name: en.toast.phase.notYet }).click();
-		await expect(alex.getByText(en.toast.phase.held)).toBeVisible();
+		await expect(toast(alex).getByText(en.toast.phase.held)).toBeVisible();
 		await expect(prompt(alex, 'peak')).toHaveCount(0);
 		await allIn('warmup', [alex, sam], tv);
 	});
@@ -137,10 +138,10 @@ test.describe('Flow 11 · on a real room', () => {
 		test.setTimeout(180_000);
 		const { alex, sam, tv } = await night(world, { phasePeakAt: 0, phaseLateAt: NEVER });
 		await expect(prompt(alex, 'peak')).toBeVisible(TICK);
-		await expect(alex.getByText(en.toast.phase.switched('peak'))).toBeVisible(SWITCH);
+		await expect(toast(alex).getByText(en.toast.phase.switched('peak'))).toBeVisible(SWITCH);
 		await expect(tv.locator('[data-phase-card]')).toHaveAttribute('data-phase-card', 'peak');
 		await allIn('peak', [alex, sam], tv);
-		await expect(sam.getByText(en.toast.phase.switched('peak')), 'the Undo is the asked phone’s').toHaveCount(0);
+		await expect(toast(sam).getByText(en.toast.phase.switched('peak')), 'the Undo is the asked phone’s').toHaveCount(0);
 	});
 
 	test('Winding down → "Late night in 1 min"; no answer → Late night on every surface', async ({ world }) => {
@@ -150,7 +151,7 @@ test.describe('Flow 11 · on a real room', () => {
 		await allIn('peak', [alex, sam], tv, SWITCH);
 		await put(alex, '/api/room/settings', { patch: { phaseLateAt: 1 } });
 		await expect(prompt(alex, 'late')).toBeVisible(TICK);
-		await expect(alex.getByText(en.toast.phase.switched('late night'))).toBeVisible(SWITCH);
+		await expect(toast(alex).getByText(en.toast.phase.switched('late night'))).toBeVisible(SWITCH);
 		await allIn('late', [alex, sam], tv);
 	});
 

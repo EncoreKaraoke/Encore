@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
@@ -57,7 +58,7 @@ test('S-08-AT-04: the remover’s Undo within 10 s brings the phone back home wi
 	await expect(sam.locator(S08)).toBeVisible();
 	expect((await alex.request.post(`/api/room/people/${id}/restore`, { data: { undo } })).status()).toBe(200);
 	await expect(sam).toHaveURL(/\/$/, { timeout: 5_000 });
-	await expect(sam.getByText(en.toast.restored)).toBeVisible();
+	await expect(toast(sam).getByText(en.toast.restored)).toBeVisible();
 	expect((await sam.request.get('/api/me')).status()).toBe(200);
 });
 
@@ -72,7 +73,7 @@ test('a reload of /removed inside the window still recognises the remover’s Un
 	await expect(sam.locator(S08)).toBeVisible();
 	expect((await alex.request.post(`/api/room/people/${id}/restore`, { data: { undo } })).status()).toBe(200);
 	await expect(sam).toHaveURL(/\/$/, { timeout: 5_000 });
-	await expect(sam.getByText(en.toast.restored)).toBeVisible();
+	await expect(toast(sam).getByText(en.toast.restored)).toBeVisible();
 });
 
 test('#2471: a rejoin as someone else in another tab during the window is not the Undo', async ({ world }) => {
@@ -89,7 +90,7 @@ test('#2471: a rejoin as someone else in another tab during the window is not th
 	// Past a few of the page's 1 s asks, inside the 12 s window.
 	await sam.waitForTimeout(3_500);
 	await expect(sam).toHaveURL(/\/removed$/);
-	await expect(sam.getByText(en.toast.restored)).toHaveCount(0);
+	await expect(toast(sam).getByText(en.toast.restored)).toHaveCount(0);
 });
 
 // The song on stage skipped before the removal is D-24's, in tests/unit/server/singers/remove.test.ts.

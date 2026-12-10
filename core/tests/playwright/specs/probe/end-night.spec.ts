@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { stagePaused } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
@@ -60,7 +61,7 @@ test.describe('previewed', () => {
 		const bodies: unknown[] = [];
 		sam.on('request', (r) => r.url().endsWith('/api/room/night/end') && bodies.push(r.postDataJSON()));
 		await confirm.getByRole('button', { name: c.alt }).click();
-		await expect(sam.getByText(en.toast.lastSong)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.lastSong)).toBeVisible({ timeout: 10_000 });
 		expect(bodies).toEqual([{ when: 'after-next' }]);
 		await expect(confirm).toHaveCount(0);
 		await expect(sam).toHaveURL(/\/now/);

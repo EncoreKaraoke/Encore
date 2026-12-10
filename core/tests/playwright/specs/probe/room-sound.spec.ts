@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 
 const PAGE = '[data-screen="C-03"]';
 const TEST = `${PAGE} [data-region="sound-test"]`;
@@ -76,7 +77,7 @@ test.describe('previewed', () => {
 		const heard = sam.waitForRequest((r) => r.url().endsWith('/api/room/checks/sound/heard'));
 		await yes.click();
 		expect((await heard).postDataJSON()).toEqual({ heard: true });
-		await expect(sam.getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
 		// Works has no plate: the section's tag says Ready and Play stays (#3548).
 		await expect(sam.locator(TEST).getByText(en.room.check.pill.ready, { exact: true })).toBeVisible();
 		await expect(sam.locator(`${TEST} [data-plate]`)).toHaveCount(0);

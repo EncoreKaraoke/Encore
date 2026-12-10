@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
+import { toast } from '../../world/toast';
 import { sendPlayerCommand } from '../probe/audio-probe-support';
 import { dragGrip, LINE, lineRoom, openLine, ops, rowOf, rows, singers, titleOf, touchPhone } from './line-edit-room';
 
@@ -25,8 +26,8 @@ test('LINE-EDIT-01, 02, 03 (G-20-AT-06): a touch drag of Xi`s grip moves the row
 		await dragGrip(phone, 'Xi', 1);
 		await expect.poll(() => singers(phone), TOAST).toEqual(['Yan', 'You', 'Wu', 'Xi']);
 		// LINE-EDIT-02: someone else's song, so the toast says what the TV says.
-		await expect(phone.getByText(en.toast.lineMoved)).toBeVisible(TOAST);
-		await expect(phone.getByText(tvLine('move', 'Xi'))).toBeVisible();
+		await expect(toast(phone).getByText(en.toast.lineMoved)).toBeVisible(TOAST);
+		await expect(toast(phone).getByText(tvLine('move', 'Xi'))).toBeVisible();
 		// LINE-EDIT-03
 		await phone.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(phone), TOAST).toEqual(START);
@@ -60,7 +61,7 @@ test('LINE-EDIT-04…09 (G-20-AT-07): Xi`s grip by keyboard says each step, drop
 		await sam.keyboard.press('Space');
 		await expect.poll(() => ops(cmds, 'line.move').length).toBe(1);
 		expect(ops(cmds, 'line.move')[0]!.op).toMatchObject({ toIndex: 3 });
-		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible(TOAST);
+		await expect(toast(sam).getByText(en.toast.lineMoved)).toBeVisible(TOAST);
 		await expect(sam.getByRole('button', { name: 'Undo' })).toBeVisible();
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'You', 'Wu', 'Xi']);
 		// LINE-EDIT-08: focus stays on the grip, where the row now is.
@@ -93,7 +94,7 @@ test('LINE-EDIT-10, 11 (H-06-AT-10): Wu`s row by keyboard from 4th to 2nd says s
 		);
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
 		// LINE-EDIT-10
-		await expect(sam.getByText(tvLine('move', 'Wu'))).toBeVisible(TOAST);
+		await expect(toast(sam).getByText(tvLine('move', 'Wu'))).toBeVisible(TOAST);
 		// LINE-EDIT-11
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(sam), TOAST).toEqual(START);
@@ -120,7 +121,7 @@ test('LINE-EDIT-12, 13 (H-06-AT-09): moving your own song has no TV line in the 
 		// Down one: Yan's On deck row keeps 1st (proposal 14), so the case reads "moved up or down" (docs/E2E.md).
 		for (const key of ['Space', 'ArrowDown', 'Space']) await sam.keyboard.press(key);
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Xi', 'You', 'Wu']);
-		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible(TOAST);
+		await expect(toast(sam).getByText(en.toast.lineMoved)).toBeVisible(TOAST);
 		// LINE-EDIT-12
 		await expect(sam.getByText(/^On the TV:/)).toHaveCount(0);
 		// LINE-EDIT-13: a beat for the broadcast; nothing for the TV to say.
@@ -142,11 +143,11 @@ test('LINE-EDIT-14, 15, 20, 21 (QA-12, H-06-AT-06): ⋯ › Remove takes Xi`s so
 		await rowOf(sam, 'Xi').locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
 		// LINE-EDIT-14
-		await expect(sam.getByText(en.line.removed('Xi', title))).toBeVisible(TOAST);
-		await expect(sam.getByText(tvLine('remove', 'Xi'))).toBeVisible();
+		await expect(toast(sam).getByText(en.line.removed('Xi', title))).toBeVisible(TOAST);
+		await expect(toast(sam).getByText(tvLine('remove', 'Xi'))).toBeVisible();
 		await expect(rows(sam)).toHaveCount(3);
 		// LINE-EDIT-20: Xi's own phone is told, and the row is gone there too.
-		await expect(xi.getByText(en.notice.phone.removedYours('Sam', title))).toBeVisible(TOAST);
+		await expect(toast(xi).getByText(en.notice.phone.removedYours('Sam', title))).toBeVisible(TOAST);
 		await expect(rows(xi)).toHaveCount(3);
 		// LINE-EDIT-15
 		await sam.getByRole('button', { name: 'Undo' }).click();
@@ -169,8 +170,8 @@ test('LINE-EDIT-16, 17 (QA-12, H-07): ⋯ › Play next puts Wu`s song right aft
 		await expectScreen(sam, 'H-07');
 		await sam.getByRole('menuitem', { name: en.line.menuPlayNext }).click();
 		// LINE-EDIT-16: Yan keeps On deck (proposal 14), so the toast says where it really lands.
-		await expect(sam.getByText(en.toast.playsAfter(title, 'Yan'))).toBeVisible(TOAST);
-		await expect(sam.getByText(tvLine('play-next', 'Wu'))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.playsAfter(title, 'Yan'))).toBeVisible(TOAST);
+		await expect(toast(sam).getByText(tvLine('play-next', 'Wu'))).toBeVisible();
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
 		// LINE-EDIT-17
 		await sam.getByRole('button', { name: 'Undo' }).click();
@@ -195,7 +196,7 @@ test('LINE-EDIT-18, 19 (G-20-AT-09): Undo after the song on stage changed says i
 		await expect(sam.locator(LINE)).not.toContainText('Yan', TOAST);
 		await undo.click();
 		// LINE-EDIT-18
-		const late = sam.getByText(en.toast.tooLate(en.toast.why.songChanged));
+		const late = toast(sam).getByText(en.toast.tooLate(en.toast.why.songChanged));
 		await expect(late).toBeVisible(TOAST);
 		// LINE-EDIT-19
 		await expect(sam.getByRole('button', { name: 'Undo' })).toHaveCount(0);

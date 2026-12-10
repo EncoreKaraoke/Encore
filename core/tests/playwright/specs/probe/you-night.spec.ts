@@ -5,6 +5,7 @@
 // shortcut: AT-04's parity pairs run once G-29's switch PR serves /you unpreviewed; AT-03's S-07 leg is S-07's own.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import type { MeNights, NightRecap } from '$lib/contract/nights';
 import { quality, watchQuality } from '../../../parity/quality';
@@ -188,7 +189,7 @@ test.describe('previewed', () => {
 		const download = page.waitForEvent('download');
 		await page.keyboard.press('Enter');
 		await download;
-		await expect(page.getByText(en.toast.night.picSaved)).toBeVisible();
+		await expect(toast(page).getByText(en.toast.night.picSaved)).toBeVisible();
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
 			timeout: 15_000

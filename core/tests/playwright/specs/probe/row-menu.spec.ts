@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { stagePaused } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
@@ -48,8 +49,8 @@ test.describe('previewed', () => {
 		const confirm = sam.getByRole('alertdialog', { name: en.line.rmPersonTitle('Xi') });
 		await expect(confirm).toBeVisible();
 		await confirm.getByRole('button', { name: en.line.rmPersonYes }).click();
-		await expect(sam.getByText(en.toast.removedPerson('Xi'))).toBeVisible({ timeout: 10_000 });
-		await expect(sam.getByText(en.toast.onTv(en.notice.person({ by: 'Sam', name: 'Xi' })))).toBeVisible();
+		await expect(toast(sam).getByText(en.toast.removedPerson('Xi'))).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(en.toast.onTv(en.notice.person({ by: 'Sam', name: 'Xi' })))).toBeVisible();
 		await expect(rowOf(sam, 'Xi')).toHaveCount(0);
 		// AR-30: Xi's phone is told, on S-08.
 		await expect(xi).toHaveURL(/\/removed$/, { timeout: 10_000 });

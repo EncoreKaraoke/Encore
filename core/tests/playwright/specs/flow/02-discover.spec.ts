@@ -7,6 +7,7 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const PHONE = { width: 390, height: 844 };
@@ -84,11 +85,11 @@ test('flow 02, a song on a shelf: Add says your place and time; Add again says i
 	const title = titles[1]!;
 	const card = sam.locator(`${SHELF} [data-song-card="tile"]`, { hasText: title });
 	await card.getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(placed(title))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(placed(title))).toBeVisible({ timeout: 10_000 });
 	const mine = card.getByRole('button', { name: /is in your songs$/ });
 	await expect(mine).toBeVisible({ timeout: 10_000 });
 	await mine.click();
-	await expect(sam.getByText(en.toast.add.dup)).toBeVisible();
+	await expect(toast(sam).getByText(en.toast.add.dup)).toBeVisible();
 	await worker.stop();
 });
 
@@ -113,7 +114,7 @@ test('flow 02, tap the card: G-10 Song sheet with Add, Save to playlist and Sing
 	await expectScreen(sam, 'G-10');
 	await foot.getByRole('button', { name: en.song.addLabel }).click();
 	await expect(sam.locator(SHEET)).toHaveCount(0);
-	await expect(sam.getByText(placed(title))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(placed(title))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
 
@@ -131,7 +132,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	await expect(sam.getByRole('heading', { level: 1 })).toHaveText('Belters');
 	await expect(sam.locator('[data-region="crate-by"]')).toContainText(en.crate.byline('Sam'));
 	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });
 	await sam.goBack();
 	await expectScreen(sam, 'G-05');
 	await tiles.getByRole('link', { name: d.seeAll }).click();
@@ -149,7 +150,7 @@ test('flow 02, See all on a shelf: G-07 lists the whole shelf, and a row adds', 
 	await expect(sam.getByRole('heading', { level: 1, name: en.shelf['ready-tonight'].title })).toBeVisible();
 	await expect(sam.locator('[data-region="browse-list"] [data-song-card="row"]')).toHaveCount(3);
 	await row(sam, titles[0]!).getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
 
@@ -173,7 +174,7 @@ test.describe('the party not started', () => {
 		const pick = (await card.innerText()).trim();
 		await sam.locator('[data-region="surprise"]').getByRole('button', { name: en.song.addLabel }).click();
 		await expect(sam.getByRole('button', { name: en.surprise.added })).toBeVisible({ timeout: 10_000 });
-		await expect(sam.getByText(added(pick))).toBeVisible();
+		await expect(toast(sam).getByText(added(pick))).toBeVisible();
 		await worker.stop();
 	});
 });
@@ -189,7 +190,7 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 	await expectScreen(sam, 'G-08');
 	await expect(row(sam, title)).toContainText(en.song.tag.prep);
 	await row(sam, title).getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(en.toast.add.prep(title))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(en.toast.add.prep(title))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
 
@@ -216,7 +217,7 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	await expect(alts).toHaveCount(3);
 	for (const t of titles) await expect(sam.locator(`${SHEET} .rows`)).toContainText(t);
 	await alts.filter({ hasText: titles[0]! }).getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
+	await expect(toast(sam).getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
 	await failing.stop();
 });
 
@@ -230,7 +231,7 @@ test('flow 02, offline: the shelves stay, and Add waits on the phone until the c
 	await expect(sam.locator(`${SHELF} [data-song-card="tile"]`)).toHaveCount(3);
 	const card = sam.locator(`${SHELF} [data-song-card="tile"]`, { hasText: titles[0]! });
 	await card.getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByText(en.line.offlineMine)).toBeVisible();
+	await expect(toast(sam).getByText(en.line.offlineMine)).toBeVisible();
 	await sam.context().setOffline(false);
 	await expect(card.getByRole('button', { name: /is in your songs$/ })).toBeVisible({ timeout: 15_000 });
 	await worker.stop();
