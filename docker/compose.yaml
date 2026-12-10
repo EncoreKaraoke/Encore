@@ -133,6 +133,9 @@ services:
     # worker token in worker-auth the same way. container-layout.test.ts pins this gid to core's base image.
     group_add:
       - "1000"
+    # Named by its torch build (#4551): `up` builds only a missing image, so one shared name kept a CPU image
+    # running after a switch to CUDA. Each build has its own name, and a switch builds the one it lacks.
+    image: encore-worker:${ENCORE_TORCH_EXTRA:-cpu}
     build:
       context: ..
       dockerfile: docker/worker.Dockerfile

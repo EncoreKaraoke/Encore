@@ -48,6 +48,18 @@ test('nothing server.ts loads at runtime imports a SvelteKit alias ($lib, $app, 
 	expect(offenders).toEqual([]);
 });
 
+test('#4551 the worker image is named by its torch build, so a CPU/CUDA switch builds the other one', () => {
+	type Compose = { services: Record<string, { image?: string; build?: { args?: Record<string, string> } }> };
+	const read = (file: string) => Bun.YAML.parse(readFileSync(join(CORE, `../docker/${file}`), 'utf8')) as Compose;
+	for (const [file, extra] of [
+		['compose.yaml', '${ENCORE_TORCH_EXTRA:-cpu}'],
+		['compose.cuda.yaml', '${ENCORE_TORCH_EXTRA:-cu128}']
+	] as const) {
+		const worker = read(file).services.worker!;
+		expect([worker.image, worker.build?.args?.TORCH_EXTRA]).toEqual([`encore-worker:${extra}`, extra]);
+	}
+});
+
 test('compose hands ENCORE_WORKER_TOKEN to both core and the worker', () => {
 	// compose's docker/.env only feeds `${}` substitution: a key a service does not list never reaches it.
 	const compose = Bun.YAML.parse(readFileSync(join(CORE, '../docker/compose.yaml'), 'utf8')) as {

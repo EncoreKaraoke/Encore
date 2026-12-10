@@ -144,6 +144,15 @@ def test_a_box_slower_than_its_hardware_names_the_fix() -> None:
     assert (note.code, note.text) == ("faster-setup", f"This box could be faster: {MAC_FIX}")
 
 
+def test_a_cpu_image_on_an_nvidia_box_names_the_rebuild_not_dev_sh() -> None:
+    """#4551: in a container the wheels are the image's, so `bash dev.sh` would change nothing."""
+    for engine in ("docker", "podman"):
+        assert faster(replace(LINUX, container_engine=engine), gpu=True) == (
+            "an NVIDIA GPU, but this image's torch is CPU-only. "
+            "Fix: ./dev.sh compose --cuda --stems build worker"
+        )
+
+
 def test_no_faster_setup_note_where_the_box_already_runs_its_best_or_was_set_by_hand() -> None:
     assert faster(MAC, hardware.Backend("mlx", "auto-selected mlx")) is None
     assert faster(MAC, set_backend=True) is None  # ENCORE_SEPARATOR_BACKEND=torch is the operator's call

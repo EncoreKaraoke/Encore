@@ -35,6 +35,8 @@ services:
     # PID-1 zombie reaping — see the note in the base compose.yaml. Restated here because a reader of this
     # override should not have to know Compose merge rules to see it.
     init: true
+    # Its own name, as the base file's (#4551), so the CPU image is never the one that runs here.
+    image: encore-worker:${ENCORE_TORCH_EXTRA:-cu128}
     build:
       args:
         TORCH_EXTRA: ${ENCORE_TORCH_EXTRA:-cu128}

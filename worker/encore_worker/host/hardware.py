@@ -332,6 +332,12 @@ def faster_setup(
     linux_x86 = report.platform.startswith("Linux") and report.machine == "x86_64"
     cpu_wheels = report.accelerator == "cpu" and report.torch_cuda is False
     if linux_x86 and cpu_wheels and nvidia_seen():
+        # In a container the wheels are the image's, so the fix is a CUDA image, not dev.sh (#4551).
+        if report.container_engine:
+            return (
+                "an NVIDIA GPU, but this image's torch is CPU-only. "
+                "Fix: ./dev.sh compose --cuda --stems build worker"
+            )
         return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
     return None
 
