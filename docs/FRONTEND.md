@@ -46,9 +46,9 @@ project, and the lyrics `ball` setting's values became real utilities on the tel
 
 Two consequences a change has to respect:
 
-- **A utility written outside those folders is scanned by nothing and emitted nowhere.** A width or a tap floor a
-  route needs has to be a component variant or scoped CSS, never a class in a route (`app.css`'s `.vh` exists for
-  this reason).
+- **A utility written outside those folders' `.svelte` files is scanned by nothing and emitted nowhere.** A class
+  built in a `.ts` file, or in a folder with no `@source` line, has to be a component variant or scoped CSS. (`routes`
+  joined the list in #4120; `app.css`'s `.vh` dates from before.)
 - **Preflight is the floor, in `@layer base`, so every utility outranks it.** It zeroes margins, padding and
   borders, gives form controls `font: inherit`, `color: inherit` and a transparent background, and strips list
   and link styling, so a component styles what it draws rather than undoing the UA's.
@@ -332,8 +332,8 @@ a property of the event, so delta arithmetic such as `ev.clientY - startY` is sa
 
 ### The list rows
 
-The old rows, `SongRow`, `QueueRow` and `ProcessingCard`, went with the old screens; `.list-row` in `src/app.css`
-goes with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the same traps:
+The old rows, `SongRow`, `QueueRow` and `ProcessingCard`, went with the old screens, and `.list-row` left `src/app.css`
+with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the same traps:
 
 - **The root's `class` attribute stays STATIC.** Any contrast check derives a row's classes by
   splitting that attribute on whitespace, so an interpolation hands it a token it then applies as a regex and
@@ -342,9 +342,9 @@ goes with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets 
   which makes it a scroll container: a mark inside is clipped off-box exactly when the title is long enough to
   need the ellipsis, which is the state the mark exists to announce. The title's `flex-grow` must stay 0, or the
   clamp box fills the line and pushes the mark to the column's far edge.
-- **A row announces the stage it CHANGED INTO, never the stage it was BORN in.** Both `SongRow` and
-  `ProcessingCard` capture `bornStage` once with `untrack` and gate their `role="status"` region on a difference
-  from it. Without it a list mounts one polite region per row, all reading one sentence: measured on /library at 63
+- **A row announces the stage it CHANGED INTO, never the stage it was BORN in.** The deleted `SongRow`
+  and `ProcessingCard` captured `bornStage` once with `untrack` and gated their `role="status"` region on a
+  difference from it; a new row that announces does the same. Without it a list mounts one polite region per row, all reading one sentence: measured on /library at 63
   `role=status` insertions against 3 removals, and the same wall was latent on /queue for every stranded turn the
   moment a card kind stopped requiring a live status. Driven with the guard in place, a /queue arrival rendering 99
   stalled cards inserts 3 regions and removes 3, leaving the route's own announcer. What it gives up deliberately
@@ -356,7 +356,7 @@ goes with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets 
 - **A dragged row is transparent to hit-testing.** It is translated to sit under the finger, so as the topmost
   element at the pointer it is what `elementFromPoint` returns instead of the drop slot beneath, and a release
   on a legal target commits nothing.
-- **`SongRow` offers ONE primary action.** A turn with no process is held and skipped by the rotation forever; a
+- **A song row offers ONE primary action** (the deleted `SongRow` did). A turn with no process is held and skipped by the rotation forever; a
   process with no turn gives the singer nothing. The deleted `process-and-queue.ts` ran both: the process first,
   then the add, and the add only if the process started. The POST marks the song `queued` before it answers, so
   every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
@@ -483,7 +483,7 @@ CLAIM 10, the first dock tap of a run took 80–105 ms against 59–81 ms on `ma
 ### The old dock and `/queue`, deleted
 
 After the room switch (#3096), the old dock, its Queue sheet, `/queue` and what only they used were deleted together.
-`/queue` now redirects to `/line`, so a phone that still had it open doesn't get a 404 when it reloads. Where each
+Its `/line` redirect went too (#3276), so an old `/queue` link is now a 404. Where each
 part went:
 
 | The old part                                                   | Now                                                                                                                                  |
@@ -999,7 +999,7 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 - **Failures** (`FailureList`): each failed or retried attempt with its error line and Re-make
   (`POST …/library/{id}/remake`, `what: 'auto'`). Re-make only applies to a song that was made once; for a first make
   that failed, the toast says to pick it on a phone. Show all opens every failure in a sheet, 50 at a time. A song
-  that gave up has `failSentence` (A-24's words) under its last try, from the row's `failure`.
+  that gave up has `failLine` (the same words as A-06 and A-24) under its last try, from the row's `failure`.
 - **Titles and bars** link to the song's log (A-24).
 
 #### A-25 TV extras
@@ -1050,8 +1050,8 @@ once on open and again when a queue job for the song leaves the admin store's qu
   above 1, the warm-up only as "no warm-up" when it did not run (that step paid its model loads), and a hand-set
   device, backend or threads gets a short tail. A download at one job, or an attempt from a
   worker too old to say, has no second line.
-- **Couldn't be made:** `failSentence` (`src/lib/admin/fail.ts`). A-06's Needs you item is the shorter `failLine`
-  ("{Job} on {worker}: {reason} · {singer} kept their spot"), until this page's own lean pass. The server
+- **Couldn't be made:** `failLine` (`src/lib/admin/fail.ts`), "{Job} on {worker}: {reason} · {singer} kept their
+  spot", the same line as A-06's Needs you item; the lean pass (#4107) cut the longer sentence. The server
   names that run's first failure, not the hung retries after it.
 - **Re-make** POSTs `…/library/{id}/remake` (`what: 'auto'`), as A-23. It is disabled offline. **Fix this song** opens
   A-12.
@@ -1341,8 +1341,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting and On
   deck (`/turn`'s own bar, `room.onTurn`), which say your place themselves, line 2 is empty and "You're next" isn't
   loud (R5-26); offline it's "Reconnecting" without the place.
-- **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `elapsedOf` runs the
-  progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
+- **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `playheadSec`
+  (`src/lib/playhead.ts`) runs the progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
   the pill and the banner change together.
 - **The handle's dot** (`dotOf`): someone else's locks ("Alex locked 1 room control"), else setup checks to fix when
   nobody else hosts; none while you sing or once a host's away time opened the controls. Opening the drawer marks it
@@ -3029,8 +3029,8 @@ and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). 
   the page asks `/api/me` once a second (`restoreCheck`, `src/lib/client/moment/restored.ts`). Only your own singer id
   back is the Undo: it toasts "You're back in the room." and replaces itself with `/`. A joined answer for someone
   else (a rejoin in another tab, #2471) stops the asking and says nothing. Who was removed, and until when, are kept
-  in `sessionStorage` (`enc.removed`) from the removal itself, so a reload inside the window still asks. shortcut: `/` is the old home until switch group 1 (#2000), so its toaster shows that toast; a push
-  replaces the polling once a removed phone keeps a socket.
+  in `sessionStorage` (`enc.removed`) from the removal itself, so a reload inside the window still asks. shortcut: polling, until a removed phone keeps a socket
+  and a push can replace it.
 - The dev fixture door's `?state=removed` stands in for `page.state` (`src/lib/server/fixture-removed.ts`): the host,
   else Alex, and the moment's code. Its parity pairs are `/removed?at=theo&state=removed` and `?at=duet`.
 - shortcut: `/join/{code}` is G-03's route, so until it ships Join again with a code lands on S-03.

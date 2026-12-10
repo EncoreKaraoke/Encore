@@ -40,8 +40,8 @@ are the ones that carry the room, and each of those is ruled: a deliberate, name
 
 - **Phone:** opening the app, joining, searching and adding a song all fit their budgets on a mid-range phone. A
   wait that usually ends in under 300 ms shows **nothing**: no spinner, no skeleton. A longer one shows a
-  placeholder shaped like what is coming. A wait past 3 s says in words what is happening (3 s before the dock's
-  "Reconnecting…").
+  placeholder shaped like what is coming. A wait past 3 s says in words what is happening (3 s before S-01's
+  "Reconnecting…" banner).
 - **TV:** audio starts under the "Now singing" card within 300 ms, so there is no dead air. The lyrics reel holds
   60 fps during a song on the TV the room actually uses.
 - **We choose** fewer bytes and fewer round trips **over** richer payloads (`queue:sync` went from 810 KB to 28 KB
@@ -60,19 +60,22 @@ are the ones that carry the room, and each of those is ruled: a deliberate, name
 **Rule.** The screen holds still under your thumb and your eyes. Motion only explains a change, and it never
 delays the content.
 
-- **Phone:** the dock stays one height. The queue holds still when your song starts. A card arriving from another
+- **Phone:** the Now bar stays one height. The line holds still when your song starts. A card arriving from another
   phone settles in and never shoves the row you were about to tap.
 - **TV:** the lyrics never jump. The "Now singing" card fades in and out over the stage. Nothing new draws over a
   word.
 - **We choose** a short, plain fade or settle **over** a showy transition, and a cut **over** any motion that adds
   a wait.
 - **Checks:**
-  - **CLS 0** on every state change, at 390×844 and 320×568 (checklist items 5 and 9, and the `dock-cls` probe).
+  - **CLS 0** on every state change, at 390×844 and 320×568 (checklist items 5 and 9, `gate:measured` CLAIM 11, and the
+    `room-areas-cls` and `slider-cls` probes).
     A layout-shift waiver is judged by its cause, not its count.
   - Durations are tokens only (checklist item 3): the `--enc-motion-duration-*` set in
     `core/design/tokens/tokens.json` (`tap` 180, `ui` 320 and `sheet` 420 ms on a control's path; `bloom`, `cheer`,
     `flicker` and `hum` are the room's moments, never between a tap and its answer). The old UI's 120 / 250 / 400 ms
-    ladder and its 400 ms cap went with it. **No content is held invisible for longer than
+    ladder went with it. Its 400 ms cap stays as CLAIM 14 (`MOTION_MAX_MS` in
+    `core/tests/playwright/specs/gate/speed-measure.ts`): an animation past it on a phone moment the gate drives
+    fails, bar loops and the two named exceptions (DS-21). **No content is held invisible for longer than
     `--enc-motion-duration-ui` (320 ms),** with one exception: the Room list (#3518, `RoomAreas`) holds its groups'
     place from the first paint and keeps them hidden until the first room update arrives, so nothing seen moves.
     The handoff hold is the one ruled wait on a control's path.
@@ -84,13 +87,13 @@ delays the content.
 phone.
 
 - **Phone:** at 320×568 the next action (Sing, your On deck controls, Try again) sits above the fold and above the
-  dock without scrolling, or the page brings it to you. There is one accent-filled primary action per screen
+  Now bar without scrolling, or the page brings it to you. There is one accent-filled primary action per screen
   ([`UI-DESIGN.md`](UI-DESIGN.md) §4). No menus a guest doesn't need, no jargon, no explainer paragraphs.
 - **TV:** it is always obvious whose turn it is and what is next. During a song the TV shows only the singer, the
   song, who is next and how to join.
 - **We choose** removing a step **over** explaining it, and automatic **over** configurable.
 - **Checks:**
-  - At 320×568 the primary action's box lies between the header and the dock's top edge. There is no horizontal
+  - At 320×568 the primary action's box lies between the header and the Now bar's top edge. There is no horizontal
     overflow (`scrollWidth ≤ clientWidth`). Ruled copy is never ellipsised: it wraps to two lines at most, with
     no orphaned last word.
   - At most **25 words** above the fold on any guest screen, not counting song titles and names (**calibrate**).
@@ -174,6 +177,8 @@ because a throttled page on a shared, loaded box swings 2–3× between runs. Th
 Button (its strings are `copy/en-error.ts`, its action `error-action.ts`). The server resolves
 routes, so the client ships no manifest of every page and a new page adds nothing to the others (#1364). The toaster's code and styles load with the first toast, through `$lib/ui/toast`, which saved about
 8.7 KB of JS and 2.6 KB of CSS on each phone tab. Every other row is reported by the PR that touches it, measured on `main` and on the branch.
+The rows that name `/queue` or the dock were measured on the old UI, which the room switch deleted (#3096); they
+stand until a PR re-measures them on `/line` and the Now bar.
 
 | Moment                                              | Target                                    | Today (1×)       | Today (4×)    | Notes                                                                      |
 | --------------------------------------------------- | ----------------------------------------- | ---------------- | ------------- | -------------------------------------------------------------------------- |
@@ -195,7 +200,7 @@ routes, so the client ships no manifest of every page and a new page adds nothin
 | Skip → new song's audio running                     | ≤ 300 ms                                  | 43 (26–83)       | –             | `<audio>` element state only; WebAudio audibility is not proven            |
 | Skip → lyrics back                                  | the ruled 2.5 s hold                      | 2608 (2551–2681) | –             | ceremony, not lag                                                          |
 | Natural song end → next card                        | ≤ 300 ms after the last line              | **unmeasured**   |               | only skips were measured                                                   |
-| Link lost → the dock's "Reconnecting…"              | 3 s (ruled)                               | **unmeasured**   |               | `SHOW_AFTER_MS` in `core/src/lib/party/connection-banner.svelte.ts`        |
+| Link lost → S-01's "Reconnecting…"                  | 3 s (ruled)                               | **unmeasured**   |               | `SHOW_AFTER_MS` in `core/src/lib/party/connection-banner.svelte.ts`        |
 | Lyrics reel frame rate on a real TV                 | 60 fps, 0 dropped in a 10 s window        | **unmeasured**   |               | headless with no GPU drops 0–81 frames per 2.6 s, so it cannot answer this |
 | Any row, on a real phone on Wi-Fi                   | the same targets                          | **unmeasured**   |               |                                                                            |
 
@@ -205,10 +210,10 @@ The timers that sit on a budget moment today. Adding one, or lengthening one, ne
 here. Paths are under `core/src/`. The new TV's attract (T-01) and Now singing intro (T-03) draw without a fade, so
 the old TV's two fade rows went with it (ENC-TVC-090).
 
-| Wait                                    | Length                   | Where                                                           | Status                                                   |
-| --------------------------------------- | ------------------------ | --------------------------------------------------------------- | -------------------------------------------------------- |
-| Handoff: skip → lyrics back             | 2.5 s (a host setting)   | `songIntroMs` in `lib/contract/core/settings.ts`                | ruled: the card tells the room whose turn it is          |
-| Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
-| Link lost → the dock's "Reconnecting…"  | 3 s                      | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
-| Pending indicator grace                 | 300 ms                   | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |
-| Search field debounce after a keystroke | 150 ms                   | `DEBOUNCE_MS` in `lib/components/enc/search/SearchField.svelte` | **not yet ruled**: about 75% of keystroke → result today |
+| Wait                                    | Length                 | Where                                                           | Status                                                   |
+| --------------------------------------- | ---------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| Handoff: skip → lyrics back             | 2.5 s (a host setting) | `songIntroMs` in `lib/contract/core/settings.ts`                | ruled: the card tells the room whose turn it is          |
+| Try again acknowledgement               | 1.5 s hold             | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
+| Link lost → S-01's "Reconnecting…"      | 3 s                    | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
+| Pending indicator grace                 | 300 ms                 | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |
+| Search field debounce after a keystroke | 150 ms                 | `DEBOUNCE_MS` in `lib/components/enc/search/SearchField.svelte` | **not yet ruled**: about 75% of keystroke → result today |

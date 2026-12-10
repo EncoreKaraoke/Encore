@@ -15,7 +15,7 @@ against this list.
 
 Needs, from `core/`: `bun install`, `bun run build`, a Chromium for Playwright (`bunx playwright install chromium`,
 or `PW_CHROMIUM` pointing at one; see [E2E.md](E2E.md#chromium-discovery)), and ffmpeg on `PATH` or in `FFMPEG_BIN`
-for the rows that seed songs (`phone-on-deck-heads-up`, `tv-song-intro`). Without ffmpeg those two fail with "the
+for the rows that seed songs (`tv-song-failed`, `tv-song-failed-to-card`, `tv-lyrics-fix`). Without ffmpeg those fail with "the
 seeded library never indexed a local track". The GIF and PNG encoding is pure JS and needs nothing else.
 
 ```sh
@@ -44,7 +44,7 @@ intersect; `min gap` is the closest two `each` boxes came (negative is an overla
 
 A new row is `{ name, what, open, trigger, only, stepMs }`: `open` gets a fresh page to just before the motion,
 `trigger` fires it, `only` selects the subject so an unrelated fade is listed under `others` instead. Use
-`stepMs` 33 for motion of 0.5 s or more and 12 for `--motion-fast`. Drive the product's own trigger, never a
+`stepMs` 33 for motion of 0.5 s or more and 12 for `--enc-motion-duration-tap` (180 ms). Drive the product's own trigger, never a
 hand-set class: a row that fakes the state change records a frame the product never shows. A row that needs a
 longer song adds one to `LIBRARY` (the fixture's are 8 s), and `startFakeWorker(world, { seconds })` makes the
 stems match. A row whose honest record is a cut goes in `CUTS`, and the PR that gives it motion takes it out. A
@@ -64,8 +64,8 @@ Answer each from `filmstrip.png`, `metrics.json` and the diff. A PR says which p
 2. **No jump at either end.** Compare `before` with `0 ms`, and the last frame with the settled state. Anything
    that changes at `0 ms` without being in `declared` is a jump, unless it is a content change that is meant to be
    instant (new text, a removed label) and the PR says so.
-3. **The duration is a token in the source.** The CSS says `var(--motion-fast)`, `var(--motion-base)` or
-   `var(--motion-slow)`, and has no literal delay either. **The tool checks this:** `declared[].source.duration` is
+3. **The duration is a token in the source.** The CSS says one of the `var(--enc-motion-duration-*)` tokens
+   (`core/design/tokens/tokens.json`: `tap` 180 ms, `ui` 320 ms, `sheet` 420 ms, …), and has no literal delay either. **The tool checks this:** `declared[].source.duration` is
    the authored text from the built CSS (`durationMs` alone is the same 400 for a token and a literal `0.4s`), and
    any literal time left once the `var()`s are taken out (a duration or a delay; `0s` is fine) fails the run. A
    row's `literalsAllowed` can waive exactly one named literal, with a reason, and the source needs a comment at
@@ -83,7 +83,7 @@ Answer each from `filmstrip.png`, `metrics.json` and the diff. A PR says which p
 8. **No hard-coded durations or colours, and each keyframe is defined once.** Colours come from theme variables.
    **The tool checks the colours that animate** (a transition's end-state rules, an animation's keyframes) and fails
    the run on a literal such as `#ff2d95`. Colours that don't animate, and whether a keyframe that already exists
-   (for example `app.css`'s `.pop-in`) is reused rather than copied into the component, are read from the diff.
+   (for example `skeleton.css`'s `enc-shimmer`) is reused rather than copied into the component, are read from the diff.
 9. **The live run did not get worse.** One run is noise (the on-deck row gave 4 to 12 dropped frames on identical
    code), so the live pass runs 3 times (`MOTION_LIVE_RUNS`) and records the **median and range** in
    `live.droppedFrames` and `live.longAnimationFrames` (each `{ median, min, max }`; no single-run value is kept). Run the row on `main` and on the branch,
@@ -91,7 +91,7 @@ Answer each from `filmstrip.png`, `metrics.json` and the diff. A PR says which p
    noise. `droppedFrames` counts intervals over 1.5x the run's OWN median interval (`live.frameIntervalP50Ms`), so a
    tree that paints faster has a lower bar: when the two medians differ, judge by the absolute numbers,
    `live.frameIntervalP95Ms` and `live.longAnimationFrames` (#1060). A row with a TV playing in the same browser
-   (`phone-on-deck-heads-up`) is the noisiest. These are headless
+   (the `tv-song-failed` rows) is the noisiest. These are headless
    numbers (see Limits), so compare them, never quote them as a phone's.
 10. **It is readable.** `clip.gif` is at most 1.5 MB and 4 s; `filmstrip.png` is at most 2000 px a side (crop with
     `stripClip`, shrink with `scale`).
@@ -108,7 +108,7 @@ already checks the line; `gate:measured` CLAIM n is a spec in `core/tests/playwr
 ### Speed (tenets 1 and 2)
 
 - **S1.** Tap to first visible change is at most 100 ms, at CPU 1× and 4×, for every control the PR touches.
-  **Automated** at 1× for Sing (+), the dock tabs, On deck's key and Try again (`gate:measured` CLAIM 10, the best
+  **Automated** at 1× for Add (+), On deck's key and Try again (`gate:measured` CLAIM 10, the best
   of 5 taps). The 4× numbers are printed and attached to the run but **not gated**: on a shared, loaded box a
   throttled page swings 2–3× between runs, so they are checked on a quiet machine or by the reviewer's A/B run
   (main and branch, same box). A control the gate does not tap is the reviewer's.
@@ -116,32 +116,28 @@ already checks the line; `gate:measured` CLAIM n is a spec in `core/tests/playwr
   that table are **automated** (`gate:measured` CLAIM 9, 10 and 13). For any other row, measure on `main` and on
   the branch; a regression is the branch's median above `main`'s maximum (motion check 9's rule).
 - **S3.** No spinner or skeleton is on screen for less than 300 ms: it is never painted, or it stays at least
-  300 ms (`PENDING_GRACE_MS` is the pattern), and a wait past 3 s says so in words. A placeholder that the real
-  content replaces is not a flash: content is never held back behind an indicator (an owner ruling, #1171). **Automated** (`gate:measured`
-  CLAIM 12) on cold loads, the Sing search and a lost `/api/me` (words after 3 s of asking and by 4 s, #1093). "Finding the room…" on the QR link (#1089), "Loading the queue…" on
-  `/queue` (#1090) and the Sing search's two (the skeleton rows and the field's spinner) are fixed and gate as plain
-  tests. The two load lines keep their box from the first frame and are seen only past `PENDING_GRACE_MS`, the one
-  place the grace lives; the content that replaces one later is never held back for it (#1171). Their words are
-  written as text into a live region already in the accessibility tree (the `load-lines-announce` probe, #1328).
+  300 ms (`LOOKING_GRACE_MS` in `client/search/Search.svelte` is the pattern), and a wait past 3 s says so in
+  words. A placeholder that the real content replaces is not a flash: content is never held back behind an
+  indicator (an owner ruling, #1171). **Automated** (`gate:measured` CLAIM 12) on cold loads and the Sing search:
+  its two indicators (the skeleton rows and the field's spinner) gate as plain tests.
 - **S4.** A new or longer timer on a budget moment is in the [deliberate waits](UI-TENETS.md#deliberate-waits)
   table with the owner's ruling. Read from the diff.
 
 ### Stillness (tenet 3)
 
-- **M1.** Nothing runs longer than `--motion-slow` (400 ms), and no content is held at opacity 0 for longer than
-  `--motion-base` (250 ms), beyond the ruled exceptions in tenet 3. This tightens motion check 3. **Automated**
-  for the phone's search, add, tab and On deck moments (`gate:measured` CLAIM 14, declared duration plus delay of
-  every animation that runs; loops and the strip's `--motion-tick` progress fill are not motion), the `/queue` Now
-  card's `arrive` included (370 ms, #1092). For other motion, read `metrics.json`'s
-  `declared[].durationMs`.
+- **M1.** Nothing on a phone moment runs longer than 400 ms (`MOTION_MAX_MS`), and no content is held at opacity 0
+  for longer than `--enc-motion-duration-ui` (320 ms), beyond the ruled exceptions in tenet 3. This tightens motion
+  check 3. **Automated** for the phone's add and On deck moments (`gate:measured` CLAIM 14, declared duration plus
+  delay of every animation that runs; loops, the Now bar's progress `.fill` and the two named exceptions,
+  `youre-up` and `flicker-on`, are not counted). For other motion, read `metrics.json`'s `declared[].durationMs`.
 - **M2.** CLS 0 on the cold loads and the phone moments above, counting **every** shift, the ones within 500 ms of
   the tap that caused them included (a tap does not license a jump). **Automated** (`gate:measured` CLAIM 11,
   stepping the On deck key included). Other state changes
-  are `dock-cls` and `queue-now-cls` (probes) and the reviewer's.
+  are `room-areas-cls` and `slider-cls` (probes) and the reviewer's.
 
 ### Glance (tenet 4)
 
-- **G1.** At 320×568 the screen's primary action lies between the header and the dock's top edge, or the page
+- **G1.** At 320×568 the screen's primary action lies between the header and the Now bar's top edge, or the page
   brings it there. Not automated yet; a gate candidate for `measured-hit-extents`.
 - **G2.** At 320 px there is no horizontal overflow and no ellipsised ruled copy; ruled copy wraps to at most two
   lines with no orphaned last word. Overflow and ellipsis are gate candidates; orphans are a human check.
@@ -151,7 +147,7 @@ already checks the line; `gate:measured` CLAIM n is a spec in `core/tests/playwr
 ### Truth (tenet 5)
 
 - **T1.** A live screen equals a reloaded one, and phone and TV agree within 1 s (the handoff within 1.5 s).
-  Covered in part by the `fresh-pick-every-phone` and `handoff` probes.
+  Covered in part by the `handoff` probes (`handoff`, `tv-handoff-card`).
 - **T2.** Every failure state the PR touches shows a next action. Automated for the song-making failures
   (`p21-no-dead-ends`); a new failure state adds a case there.
 
@@ -238,7 +234,7 @@ clone of just that branch under the OS temp dir and deletes it at the end. An op
 
 - **Headless numbers are not your TV.** The suite runs Chromium with `--disable-gpu`, so frame cadence and dropped
   frames are a floor on a dev box. Read them as regressions (check 9), not absolutes. A row with a TV playing in
-  the same browser (`phone-on-deck-heads-up`) shows more long frames than one without. The seek frames are
+  the same browser (the `tv-song-failed` rows) shows more long frames than one without. The seek frames are
   exact by construction.
 - **Only seekable motion.** CSS animations and transitions and WAAPI (Svelte 5 transitions included) step
   exactly. A script tween (the lyrics reel), `<video>` and canvas do not.
