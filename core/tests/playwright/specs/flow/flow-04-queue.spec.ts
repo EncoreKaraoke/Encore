@@ -232,7 +232,9 @@ test('Flow 04 · Mine: menu → Remove, Swap, Let others go first, each sent fro
 	});
 });
 
-test('Flow 04 · a pick that failed to prepare → its row says so, with Try again and Pick another', async ({ room }) => {
+test('Flow 04 · G-21-AT-12 (as ruled on #5139): a pick that failed to prepare → its row says so, with Try again and Pick another; Remove is in its ⋯', async ({
+	room
+}) => {
 	const page = await samLooks(room);
 	await at(room, 'theo', 'mine-seed', async () => {
 		await openLine(page);
@@ -242,6 +244,10 @@ test('Flow 04 · a pick that failed to prepare → its row says so, with Try aga
 		const fix = failed.locator('[data-region="row-fix"]');
 		await expect(fix.getByRole('button', { name: en.line.mineRetry })).toBeVisible(QUICK);
 		await expect(fix.getByRole('button', { name: en.line.minePick })).toBeVisible(QUICK);
+		// Try again is DL-D-58's second action, so Remove moved to the row's menu (#3005).
+		await failed.locator('button[aria-haspopup="menu"]').click(QUICK);
+		await expect(page.getByRole('menuitem', { name: en.line.menuRemove })).toBeVisible(QUICK);
+		await page.keyboard.press('Escape');
 		// #4178: at 320 the pair may stack, but no label breaks inside its button (each text run is one line box).
 		await page.setViewportSize({ width: 320, height: 640 });
 		await expect.poll(() => fix.getByRole('button').evaluateAll(oneLine), QUICK).toBe(true);

@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 import type { Moment } from '$lib/server/dev/fixture-registry';
+import { en } from '$lib/copy/en';
 
 const WAITING = '[data-turn-screen="waiting"]';
 
@@ -189,6 +190,75 @@ test('G-22-AT-07: when Sam becomes next the screen moves to On deck in place, wi
 	await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible();
 	expect(new URL(page.url()).pathname).toBe('/turn');
 	expect(await page.evaluate(() => history.length)).toBe(length);
+});
+
+/** A client-side move to `href`, as a tap on a link makes it (a push, the socket kept). */
+async function follow(page: Page, href: string): Promise<void> {
+	await page.evaluate((to) => {
+		const a = Object.assign(document.createElement('a'), { href: to, textContent: 'go' });
+		document.querySelector('main')?.append(a);
+		a.click();
+	}, href);
+	await page.waitForURL((u) => `${u.pathname}${u.search}` === href);
+}
+
+test('G-22-AT-03: opened from Discover, Waiting turning into On deck keeps /turn and the history; Back returns to Discover', async ({
+	room
+}) => {
+	const { guest } = await room.open('jo', { guest: '/', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	await follow(page, '/turn?at=jo');
+	await room.load('jo');
+	await expect(page.locator(WAITING).getByRole('heading', { level: 1 })).toHaveText('2nd');
+	const length = await page.evaluate(() => history.length);
+	await room.load('duet');
+	await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible();
+	expect(new URL(page.url()).pathname).toBe('/turn');
+	expect(await page.evaluate(() => history.length)).toBe(length);
+	await page.goBack();
+	await page.waitForURL((u) => u.pathname === '/');
+	await expect(page.locator('[data-turn-screen]')).toHaveCount(0);
+});
+
+test('G-22-AT-10: offline 3.1 s, the banner says Reconnecting… alone with Try again, the place stays 3rd and Wait a turn is off', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const screen = page.locator(WAITING);
+	await whileWaiting(room, page, 'theo', undefined, async () => {
+		await page.context().setOffline(true);
+		// The banner's grace (S-01 §5) is 3 s.
+		await page.waitForTimeout(3_100);
+		const banner = page.locator('[data-region="conn-banner"]');
+		// Lean (#3548): the word alone, no second sentence.
+		await expect(banner.locator('p')).toHaveText(en.nowbar.reconnecting, { timeout: 10_000 });
+		await expect(banner.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
+		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('3rd');
+		await expect(screen.getByRole('button', { name: 'Wait a turn' })).toHaveAttribute('aria-disabled', 'true');
+		await page.context().setOffline(false);
+	});
+});
+
+test('G-22-AT-12: at theo, Before you is the TV’s Up next order up to Sam: Jo, then Priya + Mina', async ({ room }) => {
+	const { guest, tv } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	const screen = page.locator(WAITING);
+	await expect(screen).toBeVisible();
+	const coach = screen.locator('[data-region="turn-coach"]');
+	if (await coach.count()) await coach.getByRole('button', { name: 'Got it' }).click();
+	const rows = screen.locator('[data-region="turn-before"] li');
+	await expect(rows).toHaveCount(3);
+	// The TV's own snapshot is what it draws; its line runs Jo's and Priya + Mina's songs, then Sam's Valerie. The
+	// phone's rows after Now singing name the same songs in the same order (the names are AT-06's).
+	type TvLine = { line?: { turns: { id: string; song?: { title: string } }[] } };
+	const tvTurns = () => (tv.room() as unknown as TvLine | undefined)?.line?.turns ?? [];
+	await expect.poll(() => tvTurns().length).toBeGreaterThan(2);
+	const tvLine = tvTurns();
+	const samAt = tvLine.findIndex((r) => r.id === 'turn-sam-valerie');
+	expect(samAt).toBe(2);
+	const phone = await rows.evaluateAll((els) => els.slice(1).map((el) => el.textContent ?? ''));
+	expect(phone).toHaveLength(samAt);
+	for (const [i, r] of tvLine.slice(0, samAt).entries()) expect(phone[i]).toContain(r.song!.title);
 });
 
 test('G-22-AT-08: focus starts on the place; Tab reaches the link, then the two actions; Let someone go first sends its op', async ({

@@ -106,6 +106,28 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('G-21-AT-03: Mine’s ⋯ › Save to playlist opens G-15 over the line; Back closes it with the drawer at Mine, and Back again closes the drawer', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await openLine(sam);
+		await mineBtn(sam).click();
+		await expect(rows(sam)).toHaveCount(2);
+		await rows(sam).nth(0).locator('button[aria-haspopup="menu"]').click();
+		await sam.getByRole('menuitem', { name: en.line.menuSave }).click();
+		await expect(sam.getByRole('dialog', { name: en.line.menuSave })).toBeVisible();
+		await sam.goBack();
+		await expect(sam.getByRole('dialog', { name: en.line.menuSave })).toHaveCount(0);
+		await expect(sam).toHaveURL(/\/line$/);
+		await expect(mineBtn(sam)).toHaveAttribute('aria-pressed', 'true');
+		await expect(rows(sam)).toHaveCount(2);
+		await sam.goBack();
+		await expect(sam).toHaveURL(/:\d+\/$/);
+		await expect(sam.locator(LINE)).toHaveCount(0);
+		await worker.stop();
+	});
+
 	test('G-21 §6, G-20 §6: Mine’s ⋯ › Save to playlist opens G-15 over the line, Back reopens it; after a Remove focus is on the next ⋯', async ({
 		world
 	}) => {
