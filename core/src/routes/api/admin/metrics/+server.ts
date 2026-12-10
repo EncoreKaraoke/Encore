@@ -2,6 +2,7 @@
 // where the time goes, by worker and model, daily trends and failures by cause, over the filtered attempts. Admin
 // only; guests get no metrics. See docs/SERVER.md#processing-metrics.
 import type { RequestHandler } from '@sveltejs/kit';
+import type { JobAttempt } from '$lib/contract';
 import { getApp } from '$lib/server/app';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
@@ -18,10 +19,18 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	const filter = metricsFilter(url, now);
 	if (typeof filter === 'string') return adminError(400, filter);
 	const today = new Date(now);
-	const madeSince = (fromMs: number) => madeIn(app.attempts.finishedIn({ fromMs, toMs: now + 1 }));
+	// A song's outcome is its whole process's, not the window's rows (#4782).
+	const runsOf = (rows: JobAttempt[], toMs: number) =>
+		app.attempts.ofProcesses([...new Set(rows.map((a) => a.processingId))], toMs);
+	const madeSince = (fromMs: number) => {
+		const rows = app.attempts.finishedIn({ fromMs, toMs: now + 1 });
+		return madeIn(rows, runsOf(rows, now + 1), fromMs);
+	};
+	const rows = app.attempts.finishedIn(filter);
 	return apiOk(
 		adminMetrics(
-			app.attempts.finishedIn(filter),
+			rows,
+			runsOf(rows, filter.toMs),
 			filter,
 			{
 				today: madeSince(new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()),

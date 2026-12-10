@@ -47,6 +47,9 @@ test.describe('previewed', () => {
 		await expect(sam.locator(`${PAGE} [data-region="phase-now"]`)).toContainText('Peak');
 		await expect(sam.locator(`${PAGE} [data-region="phase-now"]`)).toContainText('next: Late night around 00:30');
 		await expect(phaseBtn(sam, 'Peak')).toHaveAttribute('aria-pressed', 'true');
+		// The pressed card names the phase: Right now and the neon word are read, not shown (#4788).
+		await expect(sam.locator(`${PAGE} [data-region="phase-now"] [data-now]`)).toHaveAttribute('data-now', 'read');
+		await expect(sam.getByRole('region', { name: 'Right now' })).toBeVisible();
 		await expect(plate(sam)).toHaveCount(0);
 
 		const put = sam.waitForRequest((r) => r.url().endsWith('/api/room/phase') && r.method() === 'PUT');

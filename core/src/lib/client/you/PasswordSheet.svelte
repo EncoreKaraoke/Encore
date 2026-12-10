@@ -39,7 +39,6 @@
 	let plate = $state<'short' | 'match' | 'rateLimited' | null>(null);
 	let userError = $state<'invalid' | 'taken' | null>(null);
 	let wrongCurrent = $state(false);
-	let said = $state('');
 	let pw1El = $state<HTMLInputElement | null>(null);
 	let userEl = $state<HTMLInputElement | null>(null);
 	let currentEl = $state<HTMLInputElement | null>(null);
@@ -139,7 +138,8 @@
 			<div class="field" data-field="username">
 				<div class="labrow">
 					<Label for="un">{u.label}</Label>
-					<span class="count" aria-hidden="true">{u.count([...username].length)}</span>
+					<!-- Read with the field, not as a live region: no announcement while typing or on leaving it. -->
+					<span id="unCount" class="count">{u.count([...username].length)}</span>
 				</div>
 				<Input
 					id="un"
@@ -151,10 +151,9 @@
 					bind:ref={userEl}
 					bind:value={username}
 					aria-invalid={!!userError || undefined}
-					aria-describedby={userError ? 'unErr' : 'unHint'}
+					aria-describedby={`${userError ? 'unErr' : 'unHint'} unCount`}
 					readonly={saving}
 					oninput={() => (userError = null)}
-					onblur={() => (said = u.count([...username].length))}
 				/>
 				{#if userError}
 					<p id="unErr" class="inline-err">{userError === 'taken' ? u.taken : u.invalid}</p>
@@ -207,7 +206,6 @@
 				{/if}
 			</Alert>
 		{/if}
-		<span class="vh" aria-live="polite">{said}</span>
 	</form>
 	{#snippet footer()}
 		<Button
@@ -266,13 +264,5 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-status-error-fg);
-	}
-	.vh {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 </style>

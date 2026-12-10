@@ -209,7 +209,8 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 		if (mine && !nightEndedFor(app, mine)) {
 			joined = { result: { me: meOfSinger(app, mine) }, token: cookies.get(SESSION_COOKIE)! };
 		} else if (mine) {
-			// #4740: last night's seat leaves the room, and the phone joins tonight under its name and colour.
+			// #4740: last night's seat leaves the room, and the phone joins tonight under its name and colour. It leaves
+			// first, or its own name is taken. A refused join keeps nothing: that seat could do nothing tonight anyway.
 			leaveRoom(app, mine);
 			const r = tryJoin(app, { displayName: mine.displayName, slot: mine.slot, code: body.code });
 			if (!r.ok) return r;

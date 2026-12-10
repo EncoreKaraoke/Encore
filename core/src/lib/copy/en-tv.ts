@@ -91,11 +91,12 @@ export const t = {
 			release: (n: NoticeArgs) => `${n.by} stopped being host`,
 			open: (n: NoticeArgs) => `${n.by}'s phone went quiet`
 		},
-		// T-06 notice band: the chip is a node, so the sentence comes back in parts around it.
+		// T-06 notice band: the chip is a node, so the sentence comes back in parts around it. With no one to name
+		// (no actor on the notice), the sentence stands alone.
 		band: {
-			skipped: <C>(chip: C) => [chip, ' skipped the song'] as const,
-			paused: <C>(chip: C) => ['Paused by ', chip] as const,
-			failed: (a: string) => `${a}'s song couldn't play`,
+			skipped: <C>(chip?: C) => (chip === undefined ? ['Song skipped'] : [chip, ' skipped the song']),
+			paused: <C>(chip?: C) => (chip === undefined ? ['Paused'] : ['Paused by ', chip]),
+			failed: (a?: string) => (a ? `${a}'s song couldn't play` : "The song couldn't play"),
 			back: 'Connected again',
 			lastCall: 'Last call: one more song'
 		},

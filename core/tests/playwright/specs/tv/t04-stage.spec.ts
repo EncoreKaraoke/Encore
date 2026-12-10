@@ -1065,7 +1065,7 @@ test('T-04-AT-18: progress is one linear scaleX, no transition, never written wh
 	}
 });
 
-test('T-04 no lyrics: Sing your heart out and the no-lyrics line, the title once, in the top band', async ({
+test('T-04 no lyrics: Sing your heart out and the no-lyrics line, the title once: the top band, or here while it is covered', async ({
 	browser,
 	world
 }) => {
@@ -1077,6 +1077,20 @@ test('T-04 no lyrics: Sing your heart out and the no-lyrics line, the title once
 		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
 	} finally {
 		await ctx.close();
+	}
+	// While a room notice takes the top band's title place, the middle names the song; the Paused band sits over the
+	// top band and leaves its title, so paused it is not repeated (#4788).
+	for (const [over, shown] of [
+		['T-04/notice', 1],
+		['T-04/paused', 0]
+	] as const) {
+		const { ctx, page } = await open(browser, world.baseURL, `at=theo&state=T-04/nolyrics,${over}`);
+		try {
+			await expect(page.locator(`${STAGE} .none-line`)).toHaveText('No lyrics');
+			await expect(page.locator(`${STAGE} .none-title`), over).toHaveCount(shown);
+		} finally {
+			await ctx.close();
+		}
 	}
 });
 

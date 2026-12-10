@@ -56,6 +56,9 @@ test('flow 01, typed address: G-02 with no code; a wrong code says so; the TV’
 	await sam.getByRole('button', { name: j.code.cta }).click();
 	await expect(sam).toHaveURL(new RegExp(`/join/${world.code}$`));
 	await expectScreen(sam, 'G-01');
+	// #4726: a real room has no name yet, so the screen's one h1 is the lead, never an empty sign.
+	await expect(sam.getByRole('heading', { level: 1 })).toHaveText(j.name.joining);
+	await expect(sam.locator('[data-screen="G-01"] .sign')).toHaveCount(0);
 	await sam.context().close();
 });
 

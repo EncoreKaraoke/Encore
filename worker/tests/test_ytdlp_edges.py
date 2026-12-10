@@ -103,6 +103,38 @@ def test_the_fetch_progress_is_the_audio_s_never_a_caption_file_s(tmp_path: Path
     assert seen == [0, 50, 100]
 
 
+# -- a stop, and a failure with nothing written ---------------------------------------------------------
+
+
+def test_a_stopped_fetch_is_stopped_even_with_its_audio_written(tmp_path: Path) -> None:
+    """The audio kept after a caption failure is for yt-dlp's own exit, not for a job core took back."""
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "original.m4a").write_bytes(b"audio")
+    token = cli.CancelToken()
+    token.cancel()
+    bound = cli.current_token.set(token)
+    try:
+        with pytest.raises(cli.ToolFailed) as raised:
+            cli.YtDlpAudio(_fake_ytdlp(tmp_path, "exit 0")).fetch(WATCH, str(out), with_captions=True)
+    finally:
+        cli.current_token.reset(bound)
+    assert raised.value.output == "cancelled"
+
+
+def test_a_caption_call_that_wrote_nothing_says_why(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A miss to the aligner either way, but the log said nothing, so a 429 read as a song with no track."""
+    out = tmp_path / "out"
+    out.mkdir()
+    says = "ERROR: [youtube] abc: Unable to download video subtitles for 'en': HTTP Error 429"
+    ytdlp = _fake_ytdlp(tmp_path, f"echo {shlex.quote(says)}; exit 1")
+    assert cli.YtDlpCaptions(ytdlp).fetch(WATCH, str(out), automatic=False) == ()
+    logged = capsys.readouterr().out
+    assert "exited 1 with no authored track" in logged and "HTTP Error 429" in logged
+
+
 # -- a source is never an option (nit 9) ----------------------------------------------------------------
 
 

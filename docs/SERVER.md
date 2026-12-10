@@ -890,7 +890,7 @@ queue and playback state was actually lost.
     singer". A joined duet partner's song is theirs too.
   - **`locked`:** `pause`, `resume`, `restart` or `seek` on someone else's song when the host locked `playback`, or
     a skip when they locked `skip`.
-  - **`not_joined`:** no singer on the socket.
+  - **`not_joined`:** no singer on the socket, or one from before End the night's close (#4740).
   - **`room_ended`:** `resume` (a Start included) or `restart` while the night is ending (`stageHeld`, D-23): it would
     start nothing, so it is refused rather than acked with a notice (#4676). End the night's Undo plays the song on.
 
@@ -1029,7 +1029,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     tonight's singer here gets that same singer back; else `401 not_joined`. A singer cookie from before End the
     night's close (a phone online through it) is not handed its old seat: that singer leaves, as Leave does, and the
     phone gets a new singer of tonight under the same name and colour (#4740). Until then that seat is not joined
-    (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there; Leave and
+    (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there, and a socket
+    still holding it is refused `not_joined` on every `cmd`; Leave and
     `/ended` still read its session. `409 room_full` carries `detail.cap`;
     `404 not_found`, `410 code_expired`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
@@ -2343,7 +2344,7 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
   `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
-  sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `404 not_found`. `seed` makes the pick repeatable for the
+  sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `200` with `song: null`, an answer rather than a fault. `seed` makes the pick repeatable for the
   parity suite, and is `400` unless the build is a fixture build, `ENCORE_FIXTURES=1` is set and the caller is on loopback
   (`localFixtureCaller`, as the fixture route).
 - **The surprise op is `turn.surprise`** (DL-BLD-33): the old queue op `surprise` is renamed in place in the one
@@ -3170,8 +3171,11 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
 - **`GET /api/admin/metrics`** answers `Metrics`. `n` is the attempts in the filter, so a worker filter changes it
   and every breakdown. `tooFew` is fewer than 10 songs made, the averages' sample. The overview's p50 and p90 are
   pick to ready over the songs that reached ready (`pickReachedReady`), leaving out one that began before the
-  window. `okPct` is those songs over every process with an attempt in the filter. `madeToday` (since local
-  midnight) and `madeWeek` ignore the filter. `timeSplit` is `readySongs`' split: the median song, and the newest
+  window. `okPct` is those songs over every process with an attempt in the filter. Whether a song was made is read
+  from its whole process up to the window's end (`AttemptLedger.ofProcesses`), not from the rows the window and
+  filter kept (#4782). So a song whose stems sealed before midnight and whose lyrics sealed after it counts as made,
+  and a `jobType` or `worker` filter narrows the rows, not the songs' outcomes. `madeToday` (since local midnight)
+  and `madeWeek` ignore the filter and count the songs whose last step sealed in that span. `timeSplit` is `readySongs`' split: the median song, and the newest
   8 without a waiting surprise. `daily` has one row per local day in the range: songs made, attempts failed or
   retried, and that day's median, null on a day nothing was made. `byAsr` groups by speech model and aligner; an
   aligner of null is a row from before B5's column, which A-23 reads as "Not recorded".
@@ -3436,6 +3440,9 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
   A `device` or `threads` change needs a restart: the worker saves it in its cache (`host/overrides.py`, read under
   the real environment, so a variable set by hand still wins), acks `restarting`, and exits for its supervisor to
   start it again; it refuses while a job is running. Nothing in the model profile sends `device` or `threads` yet.
+- **Saves take turns** (#4783). Profile saves run one at a time, and so do one worker's saves and Resets. Each one
+  reads, asks and writes only after the one before it has finished, so a save waiting on a model load can't write
+  back values from before a quicker one. A save for one worker never waits on another worker's load.
 - **Not yet:** routing reads the profile, not a worker's own overrides of it.
 
 ### Test this worker

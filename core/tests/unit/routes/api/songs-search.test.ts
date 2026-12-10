@@ -379,7 +379,7 @@ test('G-10: song detail and Surprise carry the song’s plays on this box (C2’
 	expect(picked.get('b')).toBeUndefined();
 });
 
-test('D-36: Surprise picks a ready song not in the line, not sung tonight and not the last pick; 404 under 3', async () => {
+test('D-36: Surprise picks a ready song not in the line, not sung tonight and not the last pick; `song: null` under 3', async () => {
 	const songs = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => media(id, `Song ${id}`));
 	const app = installApp([...songs, media('p', 'Not made', 'Band', false)]);
 	const me = joined(app);
@@ -406,7 +406,9 @@ test('D-36: Surprise picks a ready song not in the line, not sung tonight and no
 	expect([...picks].sort()).toEqual(['d', 'e', 'f']);
 	// e joins the line: two left is "library too small".
 	app.state.entries.push({ id: 't2', singerId: 'someone', mediaId: 'e', status: 'queued' });
-	expect(await json(await surprise(event(me, '/api/room/surprise?not=c')))).toMatchObject({ code: 'not_found' });
+	const few = await surprise(event(me, '/api/room/surprise?not=c'));
+	expect(few.status).toBe(200);
+	expect(await json(few)).toEqual({ ok: true, data: { song: null } });
 });
 
 test('D-36: Surprise takes a seed only in a fixture build with ENCORE_FIXTURES=1 from loopback; the same seed, the same song', async () => {

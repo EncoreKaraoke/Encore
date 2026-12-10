@@ -46,6 +46,7 @@ import { visualKey } from '../media/paths';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
 import { phoneCap } from '../singers/join';
+import { nightEndedFor } from '../singers/leave';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { liveJoinOrigin, typedOrigin } from '../public-origin';
@@ -894,7 +895,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				case 'hb':
 					send(ws, frame.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: frame.t0, at: app.now() });
 					break;
-				case 'cmd':
+				case 'cmd': {
+					// #4740: a socket held through End the night's close still carries last night's singer, who is not joined
+					// tonight, as on HTTP. Join again gives the phone tonight's singer and a new socket.
+					const me = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
+					if (me && nightEndedFor(app, me)) {
+						send(ws, { t: 'reject', opId: frame.opId, code: 'not_joined' });
+						return true;
+					}
 					// A socket with no singer is refused `not_joined` by every op, so it needs no bucket of its own. A resend of an
 					// op already acked costs no token: its op answers it from the memo, so a reconnect's replay is free.
 					if (ws.data.singerId && !acks.get(opKey(ws, frame.opId)) && !cmdBucket.take(ws.data.singerId, app.now())) {
@@ -918,6 +926,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						resync();
 					}
 					return true;
+				}
 			}
 			// On `hb` too, so a screen that took the seat while connected still starts a waiting hold.
 			tv.greeted(ws, deps);

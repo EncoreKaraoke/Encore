@@ -241,7 +241,8 @@ def pick_music_video(hits: str, song: VideoSeen) -> str | None:
     shorter), or opens or closes with a scene the record doesn't have.
     """
     artist, track = _words(song.artist), _words(song.track)
-    if not artist or not track:
+    # No song length, no window: every hit, a ten-minute compilation included, would pass it.
+    if not artist or not track or not song.duration:
         return None
     for line in hits.splitlines():
         parts = line.split("|", 2)
@@ -255,7 +256,7 @@ def pick_music_video(hits: str, song: VideoSeen) -> str | None:
         if any(f" {word} " in named and f" {word} " not in own for word in _NOT_THE_VIDEO):
             continue
         try:
-            longer = float(duration) - song.duration if song.duration else 0.0
+            longer = float(duration) - song.duration
         except ValueError:
             continue  # `NA`: a hit of unknown length cannot pass the length window
         if -60 <= longer <= 90:
@@ -339,8 +340,9 @@ class YtDlpAudio:
             )
         except ToolFailed as exc:
             # With `--ignore-errors` yt-dlp still exits 1 when any one track failed (a caption 429). The audio
-            # it wrote is good; with no audio, the failure is the download's own and is raised as it is.
-            if not with_captions or original_audio(out_dir) is None:
+            # it wrote is good; with no audio, the failure is the download's own and is raised as it is. A job
+            # stopped is stopped, audio or not.
+            if not with_captions or _cancelled(exc) or original_audio(out_dir) is None:
                 if type(exc) is ToolFailed and unfetchable_line(exc.output):
                     raise Unfetchable(exc.argv, exc.code, exc.output) from exc
                 raise
@@ -349,6 +351,12 @@ class YtDlpAudio:
         if found is None:
             raise ToolFailed([self._bin], 0, f"yt-dlp reported success but wrote nothing into {out_dir}")
         return found
+
+
+def _cancelled(exc: ToolFailed) -> bool:
+    """Was this run ended by its job's stop, not by yt-dlp? `run` raises that as
+    `ToolFailed(argv, -1, "cancelled")`."""
+    return exc.code == -1 and exc.output == "cancelled"
 
 
 def original_audio(out_dir: str) -> str | None:
@@ -481,14 +489,20 @@ class YtDlpCaptions:
         except ToolFailed as exc:
             failed = exc
         path = find_caption_file(out_dir, automatic=automatic)
+        kind = "automatic" if automatic else "authored"
+        # -1 is ours (cancelled or stalled): yt-dlp did not exit, we stopped it.
+        how = "" if failed is None else f"exited {failed.code}" if failed.code >= 0 else "was stopped"
         if path is None:
+            if failed is not None:
+                # A miss to the caller either way, but not a song with no track: say why there is none.
+                print(
+                    f"[captions] yt-dlp {how} with no {kind} track ({failed.output.strip()[-200:]})",
+                    flush=True,
+                )
             return ()  # a video with no track of this kind is the common case
         if failed is not None:
             # yt-dlp exits non-zero when ANY requested track fails (a 429 on the second), even after it wrote
             # the first. The written track is still good, so keep it and say what went wrong.
-            kind = "automatic" if automatic else "authored"
-            # -1 is ours (cancelled or stalled): yt-dlp did not exit, we stopped it.
-            how = f"exited {failed.code}" if failed.code >= 0 else "was stopped"
             print(
                 f"[captions] yt-dlp {how} after writing {os.path.basename(path)}; "
                 f"keeping the {kind} track ({failed.output.strip()[-200:]})",

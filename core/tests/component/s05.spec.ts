@@ -1,6 +1,6 @@
 // S-05 Toast with Undo on the C9 gallery: where the toast sits above the dock (§3), its size at 320 and 130 %,
 // Escape giving focus back (§6), the guest's TV line at 130 % (R3-15), and reduced motion (§9).
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { frameQuery } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
@@ -120,17 +120,65 @@ test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % 
 	await expect(toastOf(page).getByText(en.toast.onTv(en.toast.endNight))).toBeHidden();
 });
 
-test('#4686: the first toast lands in a live region that was in the page before it', async ({ page }) => {
+/** The live regions above the toast's text, nearest first. */
+const liveAbove = (toast: Locator) =>
+	toast.evaluate((el) => {
+		const out: string[] = [];
+		for (let e: Element | null = el; e; e = e.parentElement)
+			if (e.matches('[aria-live],[role=status],[role=alert],[role=log]'))
+				out.push(`${e.tagName.toLowerCase()}:${e.getAttribute('aria-live') ?? e.getAttribute('role')}`);
+		return out;
+	});
+
+test('#4686, #4704 review: the two live regions are in the page before any toast, and only their text changes', async ({
+	page
+}) => {
 	await open(page);
-	const live = page.locator('[data-region="toast-live"][aria-live="polite"]');
-	await expect(live).toHaveCount(1);
-	// Before any toast: the region is there, empty, and sonner's own isn't mounted yet.
-	expect(await live.evaluate((el) => el.children.length)).toBe(0);
-	await expect(page.locator('section[aria-live]')).toHaveCount(0);
-	const before = await live.elementHandle();
+	// Before any toast: both regions are there and empty, each marked so a remount would show.
+	const polite = page.locator('[data-region="toast-live"]');
+	const assertive = page.locator('[data-region="toast-alert"]');
+	await expect(polite).toHaveAttribute('aria-live', 'polite');
+	await expect(assertive).toHaveAttribute('aria-live', 'assertive');
+	for (const r of [polite, assertive]) {
+		await expect(r).toHaveText('');
+		await r.evaluate((el) => void ((el as HTMLElement).dataset.since = 'boot'));
+	}
 	await page.locator('[data-open="toast-undo"]').click();
-	await expect(live.locator('[data-region="toast"]')).toBeVisible();
-	expect(await live.evaluate((el, was) => el === was, before)).toBe(true);
+	await expect(toastOf(page)).toBeVisible();
+	// Its sentence as written; the toast draws a "·" line's dots in CSS, so both are compared without them.
+	const flat = async (l: Locator) => (await l.textContent())!.replace(/[·\s]/g, '');
+	await expect.poll(() => flat(polite)).toBe(await flat(toastOf(page).locator('.text')));
+	await expect(assertive).toHaveText('');
+	// The toast on screen is no live region: sonner's list and item are quietened.
+	expect(await liveAbove(toastOf(page))).toEqual([]);
+	// A failure is read from the assertive one (the toast it replaces may still be leaving).
+	await page.locator('[data-open="toast-fail"]').click();
+	const fail = page.locator('[data-region="toast"][data-kind="fail"]');
+	await expect(fail).toBeVisible();
+	await expect.poll(() => flat(assertive)).toBe(await flat(fail.locator('.text')));
+	await expect(polite).toHaveText('');
+	expect(await liveAbove(fail)).toEqual([]);
+	// The same two elements throughout: never remounted with their text.
+	for (const r of [polite, assertive]) await expect(r).toHaveAttribute('data-since', 'boot');
+});
+
+test('#4704 review: a toast is no Tab stop; its Undo is', async ({ page }) => {
+	await open(page);
+	await page.locator('[data-open="toast-info"]').click();
+	await expect(toastOf(page)).toBeVisible();
+	await expect(page.locator('[data-sonner-toast]').first()).toHaveAttribute('tabindex', '-1');
+	await page.locator('[data-open="toast-undo"]').click();
+	const undo = toastOf(page).getByRole('button').first();
+	await expect(undo).toBeVisible();
+	for (const li of await page.locator('[data-sonner-toast]').all()) await expect(li).toHaveAttribute('tabindex', '-1');
+	// From the page's last stop, Tab reaches the Undo and never the toast around it.
+	const seen: string[] = [];
+	for (let i = 0; i < 40 && !(await undo.evaluate((b) => b === document.activeElement)); i++) {
+		await page.keyboard.press('Tab');
+		seen.push(await page.evaluate(() => (document.activeElement?.hasAttribute('data-sonner-toast') ? 'toast' : '')));
+	}
+	await expect(undo).toBeFocused();
+	expect(seen).not.toContain('toast');
 });
 
 test('S-05-AT-08: with reduced motion the toast appears with no animation', async ({ page }) => {

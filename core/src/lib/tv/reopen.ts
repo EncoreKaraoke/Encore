@@ -16,6 +16,7 @@ export function reopen(
 	io: { relink: () => void; send: (frame: object) => void }
 ): Unsent {
 	const pending = unsent?.status === 'failed' && unsent.entryId === onStage ? null : unsent;
+	// Cleared before the relink: a `failed` the relink's fresh watch reports is a new verdict, sent by `send` itself.
 	io.relink();
 	if (pending) io.send(pending);
 	return pending;

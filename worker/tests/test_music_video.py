@@ -164,6 +164,12 @@ def test_a_hit_of_unknown_length_is_not_the_video() -> None:
     assert cli.pick_music_video("mv|NA|a-ha - Take On Me (Official Video)\n", TAKE_ON_ME) is None
 
 
+def test_with_no_length_for_the_song_no_hit_is_the_video() -> None:
+    """With the song's own length unknown, every hit passed the window, a ten-hour loop included."""
+    song = cli.VideoSeen(480, 480, None, "a-ha", "Take on Me", "Take on Me")
+    assert cli.pick_music_video("loop|36000|a-ha - Take On Me (Official Video)\n", song) is None
+
+
 def test_the_search_asks_for_five_hits_without_opening_them() -> None:
     argv = cli.search_argv("a-ha Take on Me official music video")
     assert "--flat-playlist" in argv and argv[-1] == "ytsearch5:a-ha Take on Me official music video"
