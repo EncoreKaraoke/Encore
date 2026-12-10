@@ -105,7 +105,8 @@ test.describe('previewed', () => {
 		const name = alex.locator('#crname');
 		await name.fill('Big o');
 		const refetched = alex.waitForResponse(
-			(r) => r.url().endsWith(`/api/room/crates/${id}`) && r.request().method() === 'GET'
+			// C-13 reads it with `?all=1` (#4979), so the path, not the whole URL.
+			(r) => new URL(r.url()).pathname.endsWith(`/api/room/crates/${id}`) && r.request().method() === 'GET'
 		);
 		// Sam hides the crate: cratesRev moves, so Alex's page reads the crate again.
 		const sam = await world.openPhone('Sam');
