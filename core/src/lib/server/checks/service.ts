@@ -99,9 +99,13 @@ export class RoomChecks {
 		this.#testEndsAt = now + SOUND_TEST_MS;
 	}
 
-	soundHeard(heard: boolean): void {
+	/** The answer to a test, or a change of mind after one. False while untested: no chime has played on this output
+	 *  (or a new output reset it), so there is nothing to answer (#5034). */
+	soundHeard(heard: boolean): boolean {
+		if (this.#sound === 'untested') return false;
 		this.#sound = heard ? 'heard' : 'not-heard';
 		this.#testEndsAt = null;
+		return true;
 	}
 
 	/** A new audio output (D-43): the room tests the sound again. */

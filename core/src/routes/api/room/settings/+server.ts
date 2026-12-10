@@ -41,6 +41,8 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 	const { patch } = body;
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return apiError(400, 'bad_request');
 	const keys = Object.keys(patch);
+	// An empty patch changes nothing and names no control to check, so it is refused, not a 200 that broadcasts (#5036).
+	if (keys.length === 0) return apiError(400, 'bad_request');
 	const isPhase = (k: string) => (PHASE_KEYS as readonly string[]).includes(k);
 	const controls: RoomControl[] = [];
 	if (keys.some(isPhase)) controls.push('phases');

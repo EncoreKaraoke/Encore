@@ -42,6 +42,8 @@ function installApp(db: ReturnType<typeof migratedDb>) {
 		rooms,
 		activeRoomId: room.id,
 		singers,
+		// No night closed: GET /api/me reads `joinedSinger`, which asks (#5033).
+		nights: { closedAt: () => null },
 		presence: new PresenceTracker(),
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),

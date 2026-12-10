@@ -7,13 +7,14 @@ import { getApp } from '$lib/server/app';
 import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { issueResetCode } from '$lib/server/people/accounts';
+import { isListed } from '$lib/server/people/admin';
 
 export const POST: RequestHandler = async ({ cookies, params }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const app = getApp();
 	const personId = params.personId ?? '';
-	if (!app.people.exists(personId)) return apiError(404, 'not_found');
+	if (!isListed(app, personId)) return apiError(404, 'not_found');
 	const issued = issueResetCode(app, personId);
 	if (!issued) return apiError(409, 'stale', { login: 'none' });
 	const res = apiOk({ code: issued.code, expiresAt: new Date(issued.expiresAt).toISOString() });

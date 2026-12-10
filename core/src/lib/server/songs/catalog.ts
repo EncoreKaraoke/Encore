@@ -10,7 +10,7 @@ import {
 	type Song,
 	type SongDetail
 } from '../../contract';
-import { historyOwner } from '../nights/service';
+import { roomCaller } from '../nights/service';
 import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
 import { originKey, searchOnline } from '../media/online-search';
@@ -36,14 +36,14 @@ export interface Caller {
 }
 
 /** The joined caller of the room on now, from the session (and their kept person when the device proves it), or
- *  null for no session or one from another room. */
+ *  null for no session, one from another room, or a seat from before its last End the night (#5033). */
 export function callerOf(
 	app: EncoreApp,
 	cookies: Pick<Cookies, 'get' | 'set'>,
 	req: { request: Request; url: URL }
 ): Caller | null {
-	const c = historyOwner(app, cookies, req);
-	return c && c.me.roomId === app.activeRoomId ? { singerId: c.me.id, owner: c.owner } : null;
+	const c = roomCaller(app, cookies, req);
+	return c ? { singerId: c.me.id, owner: c.owner } : null;
 }
 
 /** The library as guests may add from it: no song being deleted. */

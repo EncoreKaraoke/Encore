@@ -44,7 +44,8 @@ export const addBan = asAdmin(async ({ request }) => {
 	let artist = body.artist;
 	if (typeof body.mediaId === 'string') {
 		const m = app.mediaById.get(body.mediaId);
-		if (!m) return apiFail(404, 'not_found');
+		// A song in its delete Undo window is no library song (#5036).
+		if (!m || app.pendingDeletes.has(m.id)) return apiFail(404, 'not_found');
 		[title, artist] = [m.title, m.artist ?? ''];
 	}
 	if (typeof title !== 'string' || typeof artist !== 'string') return apiFail(400, 'bad_request');

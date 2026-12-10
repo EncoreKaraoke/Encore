@@ -13,7 +13,8 @@ export const POST: RequestHandler = async ({ cookies, request }) => {
 	if (!body) return apiFail(400, 'bad_request');
 	const { heard } = body;
 	if (typeof heard !== 'boolean') return apiFail(400, 'bad_request');
-	app.checks.soundHeard(heard);
+	// Untested (no chime yet, or a new output since): 409, so a stale page reads the check again (#5034).
+	if (!app.checks.soundHeard(heard)) return apiFail(409, 'stale');
 	await app.checks.refresh(app);
 	return apiOk({});
 };

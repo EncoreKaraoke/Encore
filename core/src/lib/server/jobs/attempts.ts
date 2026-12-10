@@ -3,7 +3,7 @@
 // only supported way to touch a row — calling `transition` directly leaves no trace here.
 // See docs/SERVER.md#the-attempt-ledger.
 
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { jobAttempts } from '../db/schema';
 import { ulid, type AttemptOutcome, type Job, type JobAttempt } from '../../contract';
@@ -179,12 +179,21 @@ export class AttemptLedger {
 	}
 
 	/** Sealed attempts finished in `[fromMs, toMs)`, narrowed to one worker, one model (stems, speech or aligner) and
-	 *  one job type (D-16), newest first. */
+	 *  one job type (D-16), newest first. `notMedia` leaves songs out before the limit, so a hidden song's several
+	 *  attempts never shorten the page (#5035). */
 	finishedIn(
-		f: { fromMs: number; toMs: number; workerId?: string; model?: string; jobType?: JobAttempt['jobType'] },
+		f: {
+			fromMs: number;
+			toMs: number;
+			workerId?: string;
+			model?: string;
+			jobType?: JobAttempt['jobType'];
+			notMedia?: ReadonlySet<string>;
+		},
 		limit = 20_000
 	): JobAttempt[] {
 		const m = f.model;
+		const not = f.notMedia?.size ? [...f.notMedia] : null;
 		return this.#db
 			.select()
 			.from(jobAttempts)
@@ -195,7 +204,8 @@ export class AttemptLedger {
 					lt(jobAttempts.finishedAt, f.toMs),
 					f.workerId ? eq(jobAttempts.workerId, f.workerId) : undefined,
 					f.jobType ? eq(jobAttempts.jobType, f.jobType) : undefined,
-					m ? or(eq(jobAttempts.model, m), eq(jobAttempts.asrModel, m), eq(jobAttempts.aligner, m)) : undefined
+					m ? or(eq(jobAttempts.model, m), eq(jobAttempts.asrModel, m), eq(jobAttempts.aligner, m)) : undefined,
+					not ? notInArray(jobAttempts.mediaId, not) : undefined
 				)
 			)
 			.orderBy(desc(jobAttempts.finishedAt))

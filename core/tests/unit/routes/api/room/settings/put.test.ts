@@ -109,7 +109,9 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 		tvDimLate: true,
 		presenceGraceMinutes: 5
 	});
-	for (const body of [{ tvReactions: true }, { patch: [] }, { patch: 'x' }]) expect((await put(body)).status).toBe(400);
+	// An empty patch names no control to check and changes nothing (#5036).
+	for (const body of [{ tvReactions: true }, { patch: [] }, { patch: 'x' }, { patch: {} }])
+		expect((await put(body)).status).toBe(400);
 });
 
 test('PUT: phaseLateAt must be after phasePeakAt, checked against the stored time too', async () => {

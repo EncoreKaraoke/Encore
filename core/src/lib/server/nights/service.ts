@@ -7,6 +7,7 @@ import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
 import { keptCaller } from '../people/keep';
 import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
+import { nightEndedFor } from '../singers/leave';
 import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type HistoryOwner, type TurnEnd } from './repository';
 
 /** The hub's `onTurnEnded`. What the turn ended with is read now; only the write waits for `defer`, so it lands
@@ -67,6 +68,17 @@ export function historyOwner(
 	if (!me) return null;
 	const personId = me.personId ? (keptCaller(app, cookies, req)?.device.person.id ?? null) : null;
 	return { me, owner: { singerId: me.id, personId } };
+}
+
+/** {@link historyOwner}, only when they are joined to the room on now: a session from another room is no one here, and
+ *  so is a seat from before its last End the night (#4740, #5033), as `joinedSinger` reads them. */
+export function roomCaller(
+	app: EncoreApp,
+	cookies: Pick<Cookies, 'get' | 'set'>,
+	req: { request: Request; url: URL }
+): { me: StoredSinger; owner: HistoryOwner } | null {
+	const c = historyOwner(app, cookies, req);
+	return c && c.me.roomId === app.activeRoomId && !nightEndedFor(app, c.me) ? c : null;
 }
 
 /** How far back "Tonight" looks. shortcut: a party longer than this shows only its last two days; widen if one is. */

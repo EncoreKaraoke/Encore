@@ -1473,7 +1473,8 @@ changes nothing in the room (API-07).
   `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
   HTTP admin gate. The socket never runs it, and reads neither cookie (API-07).
   `PUT /api/admin/session/login { use }` (D-30) sets it on the caller's own login only: turning it on needs the
-  key's own session (`holdsHostKey`, else 403), turning it off needs an admin; 409 with no login on this phone.
+  key's own session (`holdsHostKey`, else 403 with `detail.need: 'key'`), turning it off needs an admin; 409 with
+  no login on this phone.
   **Turning it on signs out the person's other phones** and re-keys this one, as "Sign out the other phones"
   does: the flag follows the person, so without that a phone kept before the login existed would be the host
   too. From then on, only this phone and phones that log in afterwards count.
@@ -1890,7 +1891,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   reads and deletes only its own night. A night you sang nothing in, one still going, one deleted and the
   reserved id `tonight` are all 404, and with Keep off every night is, as the list hides them (#4018).
   `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that
-  pass, oldest first; a failed turn (D-11) is not one.
+  pass, oldest first; a failed turn (D-11) is not one. It is tonight's room's only: a seat from a night that has
+  closed, or a session from another room, is `401 not_joined` (#5033).
   The phone reads them on G-33 (`/you/nights`) and G-34 (`/you/nights/[id]`); the old You pages that loaded them on
   the server went with ENC-YOU-090.
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
@@ -2153,7 +2155,7 @@ and serves nothing, so the worst case is a byte count in the admin library total
 | `GET /api/room/checks`                                              | `ApiOk<Check[]>`                                                                                                                                                                  | joined, or an admin |
 | `POST /api/room/checks/{id}/recheck`                                | `ApiOk<Check>`; `make` sends every worker `worker:recheck`. 429 `rate_limited` (`Retry-After: 5`) within 5 s for the same check; 404 for an unknown id                            | joined              |
 | `POST /api/room/checks/sound/test`                                  | `ApiOk<{}>`; one `tv:chime` to the seat, then the sound check needs you. 409 `stale` with no TV seated; 429 `cooldown`, `detail.reason = 'song-playing'`, while a song is current | joined              |
-| `POST /api/room/checks/sound/heard { heard }`                       | `ApiOk<{}>`; `true` is ready, `false` is not ready                                                                                                                                | joined              |
+| `POST /api/room/checks/sound/heard { heard }`                       | `ApiOk<{}>`; `true` is ready, `false` is not ready; `409 stale` while untested (no chime yet, #5034)                                                                              | joined              |
 | `PUT /api/room/checks/{id}/hidden { hidden }`                       | `ApiOk<{}>`: Skip for tonight, for the room                                                                                                                                       | see below           |
 | `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one                                                                                                        | admin               |
 

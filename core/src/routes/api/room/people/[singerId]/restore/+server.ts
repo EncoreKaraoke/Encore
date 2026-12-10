@@ -12,7 +12,8 @@ import { restorePerson } from '$lib/server/singers/remove';
 export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const app = getApp();
 	const asker = peopleActor(app, cookies);
-	if (!asker) return apiFail(401, 'not_joined');
+	// An admin session alone is not joined (API-07): 401 up front, whatever the id (#5036).
+	if (!asker?.actor.singerId) return apiFail(401, 'not_joined');
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');
 	const { undo } = body;

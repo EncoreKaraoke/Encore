@@ -1,7 +1,7 @@
 // #4999 (G-07 §7, G-08 §5): a row that leaves a list while it holds focus hands it on, never to the page.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { keepRowFocus } from '$lib/client/shell/focus';
+import { focusLastRow, keepRowFocus } from '$lib/client/shell/focus';
 
 const win = new Window({ url: 'http://localhost/browse/room' });
 const doc = win.document as unknown as Document;
@@ -51,5 +51,15 @@ test('another row leaving, or focus already moved on, changes nothing', async ()
 	doc.getElementById('c')!.remove();
 	await settle();
 	expect(doc.activeElement?.textContent).toBe('a');
+	keep.destroy();
+});
+
+test('a failed next page’s Try again: the last row takes focus, else the heading', () => {
+	const { ul, keep } = list(['a', 'b', 'c']);
+	focusLastRow(ul);
+	expect(doc.activeElement?.textContent).toBe('c');
+	ul.innerHTML = '';
+	focusLastRow(ul);
+	expect(doc.activeElement?.tagName).toBe('H1');
 	keep.destroy();
 });

@@ -6,7 +6,7 @@
   Back with no in-app entry goes to Discover. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { firstChip, focusOnArrival, focusPageHeading, keepRowFocus } from '$lib/client/shell/focus';
+	import { firstChip, focusLastRow, focusOnArrival, focusPageHeading, keepRowFocus } from '$lib/client/shell/focus';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -15,7 +15,7 @@
 	import { HISTORY_MIN, type RoomHistory, type SeeAllShelfId, type ShelfPage, type Song } from '$lib/contract';
 	import { ShelfPages } from './see-all-pages.svelte';
 	import RoomHistoryHead from './RoomHistory.svelte';
-	import { api } from '$lib/party/api';
+	import { request } from '$lib/party/api';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -45,7 +45,7 @@
 	} = $props();
 
 	// The streamed first page, then every page after it joined on; a chip filters in place (#4913).
-	const pages = new ShelfPages((path) => api.get(path));
+	const pages = new ShelfPages((path, signal) => request(path, { signal }));
 	$effect(() => pages.show(shelf, f, first));
 
 	// The room loves' head keeps its last answer while a chip's reload brings the next (#4913), rather than blanking.
@@ -66,6 +66,7 @@
 
 	// The next page is asked for once the last rows come near (G-07 §5), so the list never stops at 50.
 	let sentinel = $state<HTMLElement | null>(null);
+	let rowsEl = $state<HTMLElement | null>(null);
 	$effect(() => {
 		const el = sentinel;
 		if (!el) return;
@@ -157,7 +158,7 @@
 			{#if showHead && lovesHead && phone}<RoomHistoryHead history={lovesHead} fold />{/if}
 			{#if views.length}
 				<!-- #4999: a row that leaves Ready now while it holds focus hands it to the next row. -->
-				<ul class="rows" data-region="browse-list" use:keepRowFocus>
+				<ul class="rows" data-region="browse-list" bind:this={rowsEl} use:keepRowFocus>
 					{#each views as song (song.id)}
 						<li>
 							<SongCard
@@ -181,7 +182,8 @@
 								variant="secondary"
 								size="tap"
 								onclick={() => {
-									focusPageHeading();
+									// Before Try again goes: the last row, where the new rows join, keeps the reader's place.
+									focusLastRow(rowsEl);
 									void pages.loadMore();
 								}}>{t.state.tryAgain}</Button
 							></span

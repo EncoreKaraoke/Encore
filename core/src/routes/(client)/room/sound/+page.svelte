@@ -98,7 +98,11 @@
 		sending = true;
 		const res = await api.post('/api/room/checks/sound/heard', { heard });
 		sending = false;
-		if (!res.ok) return void toast.fail(t.state.couldntSave);
+		if (!res.ok) {
+			// `stale`: the output changed since the test (#5034), so the page offers the test again.
+			if (res.code === 'stale') tested = false;
+			return void toast.fail(t.state.couldntSave);
+		}
 		tested = false;
 		heardOn = settings?.audioOutput;
 		lastHeard = heard;
