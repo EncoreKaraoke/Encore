@@ -663,7 +663,7 @@ export const en = keepDots({
 			toastAuto: 'Auto phases on',
 			toastManual: (phase: string) => `Auto paused. The night stays in ${phase} until you pick.`,
 			toastPicked: (voice: string) => `The lights change: ${voice}`,
-			// D-22 holds a pick made mid-song until the song ends (DL-BLD-103).
+			// D-22 holds a pick made mid-song until the song ends (DL-BLD-104).
 			toastPickedLater: (voice: string) => `The lights change after this song: ${voice}`,
 			lastCall: 'Last call',
 			toastLastCallOn: 'Last call is on',

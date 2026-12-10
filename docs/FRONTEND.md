@@ -1722,7 +1722,7 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
   phase's voice ("The lights change: Come on in" / "Encore!" / "One more?") with the TV line and Undo, which puts the
   phase back and then auto when it was on (two PUTs: a pick is always manual). A pick the server holds for the song's
   end (`pending.to` in the PUT's answer) says "The lights change after this song: …" with no TV line (#5150).
-- **Last call** (#5148, DL-BLD-103): a switch row under the picker, `PUT { lastCall }`, toast "Last call is on" / "…
+- **Last call** (#5148, DL-BLD-104): a switch row under the picker, `PUT { lastCall }`, toast "Last call is on" / "…
   off" with Undo (the old value back); no TV line, the TV's own sign says it.
 - **Times:** Peak from (19:00–02:00) and Late night from (an hour after peak to 03:00), C13 steppers in half-hours
   saving `phasePeakAt` / `phaseLateAt` (minutes after midnight, past 1440 after it). Raising peak past late night's

@@ -87,7 +87,7 @@
 		);
 	}
 
-	/** DL-BLD-103: Last call, a row's switch; a refusal throws so the row rolls back, and Undo puts the old value back. */
+	/** DL-BLD-104: Last call, a row's switch; a refusal throws so the row rolls back, and Undo puts the old value back. */
 	async function setLastCall(on: boolean): Promise<void> {
 		const res = await putPhase({ lastCall: on });
 		if (!res.ok) throw res;
