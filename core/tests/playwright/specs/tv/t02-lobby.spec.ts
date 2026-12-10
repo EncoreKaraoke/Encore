@@ -439,7 +439,7 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 	}
 });
 
-test('T-02 (#3856, #3863): the open call names its one singer; under a band the hero says Next up', async ({
+test('T-02 (#3856, #3863): the open call names its one singer; under a band the hero says Up next', async ({
 	world,
 	browser
 }) => {
@@ -455,7 +455,7 @@ test('T-02 (#3856, #3863): the open call names its one singer; under a band the 
 	try {
 		await expect(band.page.locator('[data-sign-slot]')).toBeHidden();
 		await expect(band.page.locator('[data-next-up]')).toBeVisible();
-		await expect(band.page.locator('[data-next-up]')).toHaveText('Next up');
+		await expect(band.page.locator('[data-next-up]')).toHaveText('Up next');
 	} finally {
 		await band.ctx.close();
 	}

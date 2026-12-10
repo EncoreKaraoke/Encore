@@ -125,13 +125,13 @@ test('AT-05, AT-07: no AudioContext is made over a song; nothing is focusable', 
 	}
 });
 
-test('§5 between songs: Next up and the next singer; nobody next, the mic is free', async ({
+test('§5 between songs: Up next and the next singer; nobody next, the mic is free', async ({
 	browser,
 	world
 }, testInfo) => {
 	const next = await open(browser, world.baseURL, 'at=jo&state=T-02');
 	try {
-		await expect(next.page.locator('[data-between] .label')).toHaveText('Next up');
+		await expect(next.page.locator('[data-between] .label')).toHaveText('Up next');
 		await expect(next.page.locator('[data-between] .who')).not.toBeEmpty();
 	} finally {
 		await next.ctx.close();

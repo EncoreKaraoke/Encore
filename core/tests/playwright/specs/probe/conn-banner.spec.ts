@@ -50,10 +50,10 @@ test.describe('previewed', () => {
 		expect(shownIn).toBeLessThan(3_100);
 
 		await page.context().setOffline(false);
-		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 		await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 4_000 });
 		log = await stamps(page);
-		const held = at(log, (s) => s === 'gone')! - at(log, (s) => s === 'Connected')!;
+		const held = at(log, (s) => s === 'gone')! - at(log, (s) => s === 'Connected again')!;
 		expect(held).toBeGreaterThan(1_900);
 		expect(held).toBeLessThan(2_100);
 		expect(await page.evaluate(() => history.length)).toBe(entries);
@@ -145,7 +145,7 @@ test.describe('previewed', () => {
 		// S-01 §6: focus on Try again moves to the column's heading when the plate goes.
 		await retry.focus();
 		await page.context().setOffline(false);
-		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 		await expect(page.locator('[data-screen="G-29"] h1')).toBeFocused();
 	});
 
@@ -179,7 +179,7 @@ test.describe('previewed', () => {
 		expect(offline - settled, 'the banner and waiting state coming').toBeLessThan(0.01);
 
 		await page.context().setOffline(false);
-		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 		await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 4_000 });
 		await page.waitForTimeout(800);
 		expect((await cls()) - offline, 'the banner and waiting state going').toBeLessThan(0.01);
@@ -207,7 +207,7 @@ test.describe('previewed', () => {
 			await join.screenshot({ path: `${dir}/join-offline-${width}.png` });
 			await page.context().setOffline(false);
 			await join.context().setOffline(false);
-			await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+			await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 			await page.screenshot({ path: `${dir}/search-connected-${width}.png` });
 			await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 4_000 });
 		}

@@ -31,7 +31,7 @@ export const en = keepDots({
 		conn: {
 			wait: "Changes wait until you're back.",
 			pillPlace: (n: number) => `You're still ${ord(n)}`,
-			connected: 'Connected',
+			connected: 'Connected again',
 			// Lean §3.6b: a header's chip while offline, and the toast a control the connection dimmed shows on a tap.
 			chip: 'Reconnecting…',
 			tapToast: 'Reconnecting… try again in a moment'
@@ -179,15 +179,15 @@ export const en = keepDots({
 					: `${n.by} changed the order`,
 		host: (n: NoticeArgs) => `${n.by} is the host`,
 		hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
-		release: () => 'Room controls are open to everyone',
+		release: () => 'Room controls are open',
 		// No `what` or `all` is Lock everything; an id this build doesn't know still reads as a sentence.
 		lock: (n: NoticeArgs) =>
 			!n.what || n.what === 'all'
 				? `${n.by} locked everything`
 				: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
-		open: () => 'Room controls are open again',
+		open: () => 'Room controls are open',
 		'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
-		duetSolo: (n: NoticeArgs) => `${n.by} is singing solo now`,
+		duetSolo: (n: NoticeArgs) => `${n.by} is singing solo`,
 		// G-28 `toast.declined`: a decline, an expiry and an invitee who left read the same (D-07).
 		duetDeclined: (n: NoticeArgs) => `${n.by} said not this time.`,
 		phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
@@ -466,7 +466,7 @@ export const en = keepDots({
 			putBack: (title: string, n: number) => `Put back. ${title} is ${ord(n)} again.`,
 			orderBack: 'Order put back',
 			saved: 'New order saved',
-			savedNext: (title: string) => `New order saved. Next up: ${title}`
+			savedNext: (title: string) => `New order saved. Up next: ${title}`
 		}
 	},
 
@@ -1495,7 +1495,7 @@ export const en = keepDots({
 		},
 		seeLine: 'See the line',
 		lineMoved: "Moved. Everyone's phone updates.",
-		mineMoved: (title: string, next: string) => `Moved ${title}. Next up: ${next}.`,
+		mineMoved: (title: string, next: string) => `Moved ${title}. Up next: ${next}.`,
 		mineRemoved: (title: string) => `Removed ${title}`,
 		mineSwapPick: 'Pick a song to swap in',
 		mineSwapped: (title: string) => `Swapped in ${title}`,

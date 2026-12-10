@@ -60,7 +60,7 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 			await expect(c, path).toHaveAccessibleDescription(control[1]);
 		}
 		await page.context().setOffline(false);
-		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 	}
 });
 

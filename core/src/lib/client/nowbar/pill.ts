@@ -86,7 +86,7 @@ export function pill(p: PillInput): Pill {
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > Over Waiting > You're next >
 	// In line > the rest.
 	let line2: PillLine;
-	// #4080: the connection banner, shown with this tone on the same timer, says "Reconnecting…" and "Connected";
+	// #4080: the connection banner, shown with this tone on the same timer, says "Reconnecting…" and "Connected again";
 	// the bar only keeps your place.
 	if (offline) line2 = plain(inLine && me.place && !onWait ? t.state.conn.pillPlace(me.place) : '');
 	else if (tvDown) line2 = split(n.tvReconnecting);
