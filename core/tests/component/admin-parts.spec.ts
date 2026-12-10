@@ -178,3 +178,44 @@ test('the empty and first-run block is C16 EmptyCard', async ({ page }) => {
 	await open(page, 'phone');
 	await expect(demo(page, 'empty').getByRole('heading')).toBeVisible();
 });
+
+test('#5117: the rest of the admin parts, each in its screen copy', async ({ page }) => {
+	await open(page, 'phone');
+	await expect(demo(page, 'status-chip').locator('[data-chip="icon-only"]')).toContainText(t.admin.worker.result.ready);
+	await expect(demo(page, 'command').locator('#cmd-worker')).toContainText(t.admin.workers.empty.cmd);
+	await expect(demo(page, 'command').getByRole('button', { name: t.admin.copy.label })).toHaveCount(1);
+	const banners = demo(page, 'conn').locator('[data-region="admin-conn-banner"]');
+	await expect(banners).toHaveText([`${t.admin.conn.title} ${t.admin.conn.line}`, t.admin.conn.back]);
+	await expect(demo(page, 'link-row')).toContainText(t.admin.access.key.fixed);
+	await expect(demo(page, 'head-switch').getByRole('switch')).toHaveCount(4);
+	const q = t.admin.jobs.quality;
+	const thumbs = demo(page, 'quality').locator('[data-slot="slider-thumb"]');
+	await expect(thumbs.nth(1)).toHaveAttribute('aria-valuetext', q.output(q.custom, 'htdemucs_6s'));
+	// The thumb is a 44 px target around its 16 px dot.
+	const box = (await thumbs.first().boundingBox())!;
+	expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+	await expect(demo(page, 'model-picker')).toContainText(t.admin.jobs.missing);
+	await expect(demo(page, 'model-picker')).toContainText(t.admin.jobs.slowCpu);
+});
+
+test('#5112, #5111, #5119: A-11 chips, the admin SettingsRow forms, the power confirm and the admin disclosure', async ({
+	page
+}) => {
+	await open(page, 'phone');
+	const lib = t.admin.library;
+	const chips = demo(page, 'chips');
+	await expect(chips.getByRole('group', { name: lib.viewLabel })).toHaveCount(2);
+	await expect(chips.getByRole('group', { name: lib.filterLabel }).locator('button')).toHaveText(
+		Object.values(lib.filter)
+	);
+	const rows = demo(page, 'settings-row');
+	await expect(rows.getByRole('radio', { name: t.admin.sources.audio.yt })).toBeChecked();
+	await rows.locator('[data-row="power"]').getByRole('switch').press('Space');
+	const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+	await expect(dialog).toContainText(t.admin.account.power.grants[0]!);
+	await expect(dialog).toContainText(t.admin.account.power.signsOut);
+	await page.keyboard.press('Escape');
+	const disc = demo(page, 'disclosure');
+	await expect(disc.locator('details')).toHaveCount(2);
+	await expect(disc.locator('details[open]')).toHaveCount(1);
+});

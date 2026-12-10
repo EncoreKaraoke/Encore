@@ -3429,8 +3429,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   the plate's top rather than drop it. The plate never folds, so on T-03 a sign line still under it moves the column's
   content down past it (`clearCorner`), or, where that no longer fits, steps the sign down to 80 % until it clears.
 - **`signs/SignPlate`** and **`signs/NeonWord`**: a lit sign is the Ring in its colour, an unlit one its dim border.
-  NeonWord's static 4 px text glow is only at `sign` or `heading` size and never with `stage` (T-04, T-14), so no lyric
-  computes a text-shadow (TV-70).
+  NeonWord's static 4 px text glow is only at `sign` size, never `lyric` (T-02, T-14), so no lyric computes a
+  text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
   control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything locked").
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:

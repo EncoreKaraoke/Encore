@@ -131,6 +131,7 @@
 	}
 	/* C13's row head: the icon before the name, as SettingsRow draws it. */
 	.head {
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-md);
@@ -143,7 +144,14 @@
 	}
 	.txt {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-3xs);
+		min-width: 0;
+		overflow-wrap: break-word;
+	}
+	/* ENCORE_ADMIN_TOKEN can't fit at 320 and 130 %: like a long name, it may break (QA word-split allows `anywhere`). */
+	.txt > small {
+		overflow-wrap: anywhere;
 	}
 	.lbl {
 		color: var(--enc-color-text-primary);
