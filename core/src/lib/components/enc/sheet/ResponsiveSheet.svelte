@@ -94,7 +94,7 @@
 </script>
 
 {#snippet inner(withLead: boolean)}
-	<header class="head" data-region="sheet-head">
+	<header class="head" class:phone={!wide} data-region="sheet-head">
 		<!-- The prototype's `.sh .t`: the subtitle sits under the title, beside the ×. -->
 		<div class="t">
 			<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title"
@@ -202,6 +202,19 @@
 	.t {
 		flex: 1;
 		min-width: 0;
+	}
+	/* G-10 at 320 × 130 %: beside a lead's art, a ⋯ and the ×, the title had about 70 px and broke inside a word
+	   ("Dancin/g Queen"). At 130 % a phone sheet with a lead puts its title on its own row under them instead. */
+	:global(html[data-text='130']) .head.phone:has(> .lead) {
+		flex-wrap: wrap;
+	}
+	:global(html[data-text='130']) .head.phone:has(> .lead) .t {
+		order: 1;
+		flex-basis: 100%;
+	}
+	/* The ⋯ and the × keep the row's end. */
+	:global(html[data-text='130']) .head.phone > .lead {
+		margin-inline-end: auto;
 	}
 	/* The prototype's `h2` in `.sh`: the sign face, condensed and bold, at title size with display tracking. */
 	.head :global(.title) {
