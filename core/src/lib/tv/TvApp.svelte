@@ -37,10 +37,12 @@
 	import { playheadSec } from '$lib/playhead';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand, { bandText } from './notices/NoticeBand.svelte';
+	import { noticeText } from './notices/NoticeSentence.svelte';
+	import { shownNotice, statusLine } from './notices/said.svelte';
 	import { bandAt, holdFailed, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
-	import { flourish, onFrame, sampleFrames } from './frame';
+	import { flourish, sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
 	import { anyOn, blame, extraMounts, extraOn, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
@@ -197,18 +199,20 @@
 	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
 	// band with the same sentence (a second skip by Sam) is read again. A rename while one is up changes its words
 	// in place, as the plate's chip does.
-	let said = $state('');
 	const bandSays = $derived(band ? bandText(band) : '');
 	const bandEvent = $derived(band ? `${band.kind}:${band.at ?? ''}:${band.by?.id ?? ''}` : '');
-	$effect(() => {
-		void bandEvent;
-		said = '';
-		if (untrack(() => bandSays)) return onFrame(() => (said = untrack(() => bandSays)), { once: true });
-	});
-	$effect(() => {
-		const text = bandSays;
-		if (text && untrack(() => said)) said = text;
-	});
+	const bandLine = statusLine(
+		() => bandEvent,
+		() => bandSays
+	);
+	// The room notice on screen, row or top mode (#4835), said the same way: a new notice is read even when its
+	// sentence matches the last one.
+	const noticeSays = $derived(shownNotice.current ? noticeText(shownNotice.current) : '');
+	const noticeEvent = $derived(shownNotice.current?.id ?? '');
+	const noticeLine = statusLine(
+		() => noticeEvent,
+		() => noticeSays
+	);
 	$effect(() => {
 		if (!tv) return;
 		const ends = [...tv.notices.map((n) => Date.parse(n.expiresAt)), back?.until ?? 0, failHold.window?.until ?? 0];
@@ -448,9 +452,11 @@
 		data-phase={tv.room.phase}
 		data-dim-late={tv.room.settings.tvDimLate ? undefined : 'off'}
 	>
-		<!-- T-06's words, mounted all along so only the text changes (#4756): a region mounted with its words isn't
-		  reliably read. First in the frame, so it paints under everything and no running layer promotes it (T-04 §8). -->
-		<p class="vh" role="status" data-region="band-status">{said}</p>
+		<!-- T-06's words and the room notice's (TVS-17), mounted all along so only the text changes (#4756, #4835): a
+		  region mounted with its words isn't reliably read. First in the frame, so they paint under everything and no
+		  running layer promotes them (T-04 §8). -->
+		<p class="vh" role="status" data-region="band-status">{bandLine.text}</p>
+		<p class="vh" role="status" data-region="notice-status">{noticeLine.text}</p>
 		<!-- D-44 `tvBehind: 'beat'`: the song's colours over the night's while it is on stage (`songWash`). -->
 		<div
 			class="backdrop"

@@ -8,6 +8,7 @@
 	import { noticeAt } from '../notices/queue';
 	import TvChip from '../chips/TvChip.svelte';
 	import NoticeSentence from '../notices/NoticeSentence.svelte';
+	import { tellShown } from '../notices/said.svelte';
 	import { glowFlicker } from '../glow-flicker';
 
 	let {
@@ -45,6 +46,8 @@
 		return noticeAt(notices, Date.now())?.notice ?? null;
 	});
 	$effect.pre(() => onnotice?.(!!notice));
+	// Said by TvApp's notice status line, mounted all along (#4835); `.notice` itself isn't a live region.
+	$effect(() => tellShown(notice));
 </script>
 
 <header class="band">

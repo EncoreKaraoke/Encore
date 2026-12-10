@@ -3157,7 +3157,7 @@ the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone 
 open duet.
 
 - **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
-  its own overflow once per change on `frame.ts` (`watchFit`): the left drops "Nice one", then the "Next up" label (drawn only with no lit UP NEXT sign, R5-94),
+  its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Next up" label (drawn only with no lit UP NEXT sign, R5-94),
   then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
   the right folds line rows from the bottom into "+ n more", one row kept (under a T-06 band, which takes
   60 px, none: at 1.3 the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
@@ -3482,6 +3482,11 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 - **The sentence** (`NoticeSentence`): the actor's `TvChip` inside it (`sm` on top, `md` in a row), `{b}` as a plain
   `<bdi>`, from the `en-tv.ts` sentence split where the nodes go. `release` and `open` lead with the host icon and
   name the actor on a second line.
+- **Read aloud (#4835):** the row and the top band are not live regions. `RoomNotice` and `TopBand` tell `TvApp` the
+  notice they show (`tellShown`, after each screen's own filters, so a notice T-02's host chip already says isn't
+  read), and `TvApp` says it on a second always-mounted `role="status"` line (`data-region="notice-status"`) as plain
+  text (`noticeText`: the chip as its first name, the second line after the first, no "+n more"). It is empty with
+  no notice; each new notice clears it and says its sentence on the next frame, as the band's line does (`statusLine`).
 - **Leaving:** `RoomNotice` (a row) and `TopBand` each hold the TV's one clock to the next `expiresAt`, so a notice
   leaves on time with no frame from the server, and the hold stops while the page is hidden.
 - **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
@@ -3746,7 +3751,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
   the maker, else "Tonight's crate"; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
-  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row"` rows (56 tall, the flame in the song's colour; no Ready tag, as every row is ready) and
+  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row"` rows (56 tall, the flame in the song's colour; no Ready tag, as every row is ready; the
+  title and then " - {artist}" in what it leaves, each cut with "…", the artist left out under 3 em) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
 - **Fit:** once per change on `frame.ts`, a name its 2 lines can't hold (the 24-character cap at 1.3) steps down 5% at
