@@ -3389,7 +3389,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   keeps it lit and still, and chips wait behind it. Off, it is lit and still at full strength. Tests: the T-04 cases
   in `tests/playwright/specs/tv/glow-flicker.spec.ts`, and T-04's in `tv-perf/extras/glow-flicker.perf.ts`.
 - **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
-  flight); a chip asks for it and waits while another holds it. `dense-cheers` adds the lane's second slot.
+  flight); a chip asks for it and waits while another holds it. `dense-cheers` adds the lane's second slot. Under
+  reduced motion (the media query or `data-motion="reduce"`) Get ready swaps at once with no brighten (#4757).
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
   `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
   the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):
@@ -3478,7 +3479,9 @@ Which band shows is `bandAt` (above).
 
 - **Layout:** a flat plate 0 → 75 across the whole frame with a 3 px edge in its kind's colour, no blur and no
   shadow; the row (icon, then the sentence with the actor's `sm` chip inside it) sits in the safe frame, one line, the
-  sentence ending in "…" only as a last resort. `role="status"`; it never takes focus.
+  sentence ending in "…" only as a last resort. It never takes focus. Its words are read from one `role="status"`
+  line (`data-region="band-status"`), mounted for the TV's whole life, first in the frame, whose text alone changes
+  (`bandText`, #4756): a region mounted with its words isn't reliably read. The plate itself has no role.
 - **The scene under it:** while a band is up the scene starts at y 87 (`.scene[data-band-space]`, one write per band,
   no transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
   While a scene powers down (below) it keeps the space it had, and the new one lands with its own.

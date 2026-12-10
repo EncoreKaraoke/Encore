@@ -32,7 +32,7 @@ for (const rate of TV_RATES)
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-04', motion: 'no-preference' });
 		try {
 			await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
-			const band = tv.page.locator('[role="status"][data-band="paused"]');
+			const band = tv.page.locator('[data-region="band"][data-band="paused"]');
 			await watchScene(tv.page);
 			let shown = 0;
 			// On a fixed schedule from the start, so a slow load doesn't push the last cycles past the trace's end.

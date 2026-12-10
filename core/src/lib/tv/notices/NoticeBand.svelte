@@ -1,16 +1,30 @@
 <!-- T-06 Notice band (screens/tv/T-06): one short sentence across the top of whatever is showing, naming who did it:
   a skip, a pause, a song that couldn't play, the TV back online, last call. A flat plate in its kind's colours with a
-  3 px edge: no blur, no shadow. It fades in once over 320 ms (`ui`) and unmounts with no exit; `role="status"`, never
-  focusable. Which band and for how long is `bandAt`'s (queue.ts) and TvApp's. -->
-<script lang="ts">
+  3 px edge: no blur, no shadow. It fades in once over 320 ms (`ui`) and unmounts with no exit; never focusable. It has
+  no role: TvApp's status line, mounted all along, says `bandText` (#4756). Which band and for how long is `bandAt`'s
+  (queue.ts) and TvApp's. -->
+<script module lang="ts">
 	import { t } from '$lib/copy/en-tv';
+	import type { Band } from './queue';
+
+	/** The band's sentence as plain text, the chip as its first name: what TvApp's status line says. */
+	export function bandText(band: Band): string {
+		const name = band.by?.firstName ?? '';
+		const say = t.tv.band;
+		if (band.kind === 'skipped') return say.skipped(name).join('');
+		if (band.kind === 'paused') return say.paused(name).join('');
+		if (band.kind === 'failed') return say.failed(name);
+		return band.kind === 'back' ? say.back : say.lastCall;
+	}
+</script>
+
+<script lang="ts">
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import TvChip from '../chips/TvChip.svelte';
-	import type { Band } from './queue';
 
 	let { band }: { band: Band } = $props();
 
@@ -22,7 +36,7 @@
 	{#if band.by}<TvChip person={band.by} size="sm" />{/if}
 {/snippet}
 
-<div class="band" role="status" data-band={band.kind} data-region="band">
+<div class="band" data-band={band.kind} data-region="band">
 	<div class="row">
 		<Icon aria-hidden="true" class="ic" />
 		<p class="say">
