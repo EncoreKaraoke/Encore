@@ -9,6 +9,19 @@ const T = 1_000_000;
 const { phaseMs, featuredMs, soFarMs } = TV_TIMINGS;
 
 describe('TvHolds', () => {
+	test('#5264: a card waiting or on show is due, so the next turn waits; due ends with the last card', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		expect(h.due(T)).toBe(false);
+		h.ask(phaseAsk('warmup', 'peak'));
+		h.ask({ kind: 'featured' });
+		expect(h.due(T)).toBe(true);
+		h.at(T, true);
+		expect(h.due(T + phaseMs - 1)).toBe(true);
+		h.at(T + phaseMs, true);
+		expect(h.due(T + phaseMs + featuredMs - 1)).toBe(true);
+		expect(h.due(T + phaseMs + featuredMs)).toBe(false);
+	});
+
 	test('a phase change shows for phaseMs, then nothing', () => {
 		const h = new TvHolds(TV_TIMINGS);
 		h.ask(phaseAsk('warmup', 'peak'));

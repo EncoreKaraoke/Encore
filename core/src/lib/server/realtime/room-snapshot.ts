@@ -45,7 +45,6 @@ import type {
 	TvStatus,
 	Turn
 } from '../../contract/state';
-import { effectiveSongIntroMs } from '../../contract/core/settings';
 import type { Screen } from '../../contract/screens';
 import { etasOf, recapOf } from '../../party/derive';
 import type { PhaseView } from './phases';
@@ -342,9 +341,9 @@ export const lyricsUrlOf = (m: Pick<Media, 'lyricsRef'> | undefined): string | n
 /** D-25: each waiting turn's round (its singer's 1st, 2nd… turn in the line, capped at 5), its place (null after the
  *  first round), and its minutes to start through the shared `etaOf`, all in one pass (`etasOf`, #4244). A turn's
  *  numbers depend only on the turns ahead of it, so a reorder changes the moved range's turns and nobody else's. */
-export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, songIntroMs: number): Turn[] {
+export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null): Turn[] {
 	const order = { lineOrder: line.map((t) => t.id), turns: new Map(line.map((t) => [t.id, t])), songs, now };
-	const etas = etasOf(order, songIntroMs);
+	const etas = etasOf(order);
 	const seen = new Map<string, number>();
 	return line.map((t, i) => {
 		const k = (seen.get(t.singer.singerId) ?? 0) + 1;
@@ -376,8 +375,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		...placed(
 			queued.filter(inLine).map((e, i) => turnFor(e, i + 1)),
 			songs,
-			now,
-			sync.settings?.room ? effectiveSongIntroMs(sync.settings.room) : 0
+			now
 		),
 		// D-37: a stepped-out turn keeps its row, song and prefs, with no place or time, after the line.
 		...queued.filter((e) => !inLine(e)).map((e) => ({ ...turnFor(e, 0), place: null, out: true }))

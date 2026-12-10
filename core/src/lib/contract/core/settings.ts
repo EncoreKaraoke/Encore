@@ -192,11 +192,6 @@ export interface StoredRoomSettings {
 	tvNextMode: 'end' | 'always' | 'off';
 	tvQrMode: 'between' | 'always' | 'off';
 	tvCodeShown: boolean;
-	/** A separate boolean and NOT a `songIntroMs === 0` sentinel, which would destroy the dialled-in
-	 *  duration on toggle off. */
-	songIntroEnabled: boolean;
-	/** How long the intro card holds, in ms (integer; surfaced in seconds). */
-	songIntroMs: number;
 	/** Read ONLY through `resolveLyricsPresentation`. See docs/SERVER.md#settings-scopes. */
 	lyricsBall: LyricsBallStyleId;
 	lyricsHighlight: LyricsHighlightId;
@@ -253,9 +248,6 @@ const isSongIntro = (v: unknown): v is 'short' | 'full' => v === 'short' || v ==
 /** The last minute a phase time may name: 23:59 the next day. */
 const MAX_PHASE_AT = 2879;
 
-export const MIN_SONG_INTRO_MS = 500;
-export const MAX_SONG_INTRO_MS = 10_000;
-
 const DEFAULT_AUTO_START_SEC = 5;
 const MAX_AUTO_START_SEC = 30;
 
@@ -267,8 +259,6 @@ export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	tvNextMode: 'end',
 	tvQrMode: 'between',
 	tvCodeShown: true,
-	songIntroEnabled: true,
-	songIntroMs: 2500,
 	lyricsBall: DEFAULT_LYRICS_BALL,
 	lyricsHighlight: DEFAULT_LYRICS_HIGHLIGHT,
 	lyricsLeadMs: DEFAULT_LYRICS_LEAD_MS,
@@ -292,11 +282,6 @@ export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	phaseLateAt: 1470
 };
 
-/** The hold the TV applies: 0 when the intro is off, which the controller's hard-cut branch handles. */
-export function effectiveSongIntroMs(room: Pick<StoredRoomSettings, 'songIntroEnabled' | 'songIntroMs'>): number {
-	return room.songIntroEnabled ? room.songIntroMs : 0;
-}
-
 /** EVERY field falls back to the CURRENT room value. */
 const ROOM_FIELD_RULES: FieldRules<StoredRoomSettings> = {
 	// An unlisted algorithm leaves the room on the one it is running, never swapping mid-party.
@@ -307,9 +292,6 @@ const ROOM_FIELD_RULES: FieldRules<StoredRoomSettings> = {
 	tvNextMode: admitted(isTvNextMode),
 	tvQrMode: admitted(isTvQrMode),
 	tvCodeShown: keptBoolean,
-	songIntroEnabled: keptBoolean,
-	// 0 is deliberately BELOW the range: the boolean owns "off".
-	songIntroMs: clampedInt(MIN_SONG_INTRO_MS, MAX_SONG_INTRO_MS),
 	lyricsBall: admitted(isValidLyricsBall),
 	lyricsHighlight: admitted(isValidLyricsHighlight),
 	// Down to D-44's nudge of +1 s: a room whose TV shows words early may push them later.

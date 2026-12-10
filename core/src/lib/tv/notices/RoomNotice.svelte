@@ -7,6 +7,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import type { TvNoticeView } from '$lib/party/types';
 	import { tvClock } from '../rotation-clock';
+	import { serverClock } from '../server-clock.svelte';
 	import { nextExpiryIn } from '../stage/notices';
 	import { noticeAt } from './queue';
 	import NoticeSentence from './NoticeSentence.svelte';
@@ -14,16 +15,17 @@
 
 	let { notices, children }: { notices: readonly TvNoticeView[]; children?: Snippet } = $props();
 
+	// Expiries are core's times, so they are read on core's clock (#5262).
 	let clock = $state(0);
 	$effect(() => {
 		void clock;
-		const ms = nextExpiryIn(notices, Date.now());
+		const ms = nextExpiryIn(notices, serverClock.now());
 		if (ms === null) return;
 		return tvClock.hold(ms, () => (clock = Date.now()));
 	});
 	const shown = $derived.by(() => {
 		void clock;
-		return noticeAt(notices, Date.now());
+		return noticeAt(notices, serverClock.now());
 	});
 	// Said by TvApp's notice status line, which is mounted all along (#4835); the row itself isn't a live region.
 	$effect(() => tellShown(shown?.notice ?? null));

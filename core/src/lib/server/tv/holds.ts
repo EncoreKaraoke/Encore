@@ -61,6 +61,11 @@ export class TvHolds {
 		return stageClear ? this.#shown : null;
 	}
 
+	/** A card on show at `now`, or one waiting: the next turn waits for them (#5264). */
+	due(now: number): boolean {
+		return this.#waiting.length > 0 || (!!this.#shown && now < this.#shown.endsAt);
+	}
+
 	/** When the card on show ends, for the hub's one timer; null with none. */
 	endsAt(): number | null {
 		return this.#shown?.endsAt ?? null;

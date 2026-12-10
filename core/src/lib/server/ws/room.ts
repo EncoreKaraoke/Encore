@@ -9,6 +9,7 @@ import type {
 	Cheers,
 	Delta,
 	JobType as StepJob,
+	Phase,
 	PhoneCheers,
 	PhoneRoom,
 	RoomSnapshot,
@@ -421,12 +422,22 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
 	const holds = new TvHolds(TV_TIMINGS);
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
-	const timedBroadcast = guarded('room:hold', () => broadcast(null));
+	// The last card's end starts the turn that waited for it (#5264); its publish broadcasts. Else one broadcast.
+	const timedBroadcast = guarded('room:hold', () =>
+		holds.due(app.now()) ? broadcast(null) : reconcileOnReady(depsOf(undefined))
+	);
 	const resync = guarded('room:resync', () => broadcast(null));
-	/** The card on show now: none over a song; a featured card ends with its crate (D-09). */
-	function holdNow(room: RoomSnapshot, featured: boolean) {
-		if (!featured) holds.drop('featured');
+	// The crate the featured card was asked for: another taking its slot (the phase's, after an unfeature) gets no card.
+	let cardCrate: string | null = null;
+	/** The card on show now: none over a song; a featured card ends with its crate (D-09, DL-BLD-96, #5265). */
+	function holdNow(room: RoomSnapshot, featured: string | undefined) {
+		if (featured !== cardCrate) holds.drop('featured');
 		return holds.at(app.now(), room.now === null);
+	}
+	/** T-10 for the crate featured now. */
+	function askFeatured(): void {
+		cardCrate = app.rooms.featured(app.activeRoomId).crateId;
+		holds.ask({ kind: 'featured' });
 	}
 	/** After each broadcast: one more when the card on show ends, which shows the next or returns to the lobby, or
 	 *  when T-08's window closes. */
@@ -439,8 +450,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		holdTimer = setTimeout(timedBroadcast, Math.max(0, end - app.now()) + 1);
 		holdTimer.unref?.();
 	}
-	app.tvHold = (card) => holds.ask(card);
+	app.tvHold = (card) => (card.kind === 'featured' ? askFeatured() : holds.ask(card));
 	app.tvHoldsClear = () => holds.clear();
+	app.tvCardsDue = () => holds.due(app.now());
 
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
@@ -453,7 +465,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			? fixture.previousCode
 			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
 		// A fixture room brings its own card and crate (T-09's and T-10's states); a real one asks the hub's.
-		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, !!featuredCrate);
+		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, featuredCrate?.id);
 		// A fixture's song on stage plays on from when the fixture loaded (T-04).
 		const staged =
 			fixture?.loadedAt && room.now
@@ -745,13 +757,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  as an `event`, to the one person it asks. */
 	function phaseChanged(step: PhaseStep, by?: PersonRef): void {
 		if (!step.changed) return;
-		if (step.switched) {
-			// D-21: the room's TV shows the change between songs for `phaseMs` (T-09), then any crate it featured (T-10).
-			holds.ask(phaseAsk(tvView?.room.phase, step.switched));
-			// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
-			if (featureForPhase(app, step.switched) && app.rooms.featured(app.activeRoomId).crateId)
-				holds.ask({ kind: 'featured' });
-		}
+		if (step.switched) phaseCards(step.switched);
 		const at = new Date(app.now()).toISOString();
 		roomChanged(...(step.switched && by ? [{ key: 'notice.phase' as const, by, what: step.switched, at }] : []));
 		const ask = step.prompt;
@@ -761,6 +767,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					send(ws, { t: 'event', e: { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt } });
 	}
 	app.phaseChanged = phaseChanged;
+	/** D-21: the room's TV shows a switch between songs for `phaseMs` (T-09), then any crate it featured (T-10). */
+	function phaseCards(to: Phase): void {
+		holds.ask(phaseAsk(tvView?.room.phase, to));
+		// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
+		if (featureForPhase(app, to) && app.rooms.featured(app.activeRoomId).crateId) askFeatured();
+	}
+	// #5264: a switch held for the song applies as it ends, inside the hand-off, so its cards come before the next turn;
+	// the hand-off's own publish carries the new phase.
+	app.songEnded = () => {
+		const step = app.phases.songEnded();
+		if (step.switched) phaseCards(step.switched);
+	};
 	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
 	const phaseTick = guarded('room:phase', () => phaseChanged(app.phases.tick()));
 	let stageSeen = state.playback.currentEntryId;

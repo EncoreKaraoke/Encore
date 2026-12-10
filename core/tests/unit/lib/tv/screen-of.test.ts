@@ -75,6 +75,15 @@ test('TVS-06: offline past 3 s is T-16 unless a song plays; then shut out, block
 	expect(screenOf({ ...lobby, screen: { ...lobby.screen, role: 'words' } }, ok)).toBe('T-14');
 });
 
+test('#5263: OK pressed and the sound works, T-07 leaves before the server clears its flag, even offline', () => {
+	const flagged = { ...tv('arrive'), scene: 'tap-for-sound' as const, now: null };
+	expect(screenOf(flagged, { offlineMs: 0, audio: 'unknown' })).toBe('T-07');
+	expect(screenOf(flagged, ok)).toBe('T-02');
+	expect(screenOf({ ...flagged, room: { ...flagged.room, started: false } }, ok)).toBe('T-01');
+	const singing = tv('theo');
+	expect(screenOf({ ...singing, scene: 'tap-for-sound' }, { offlineMs: 1000, audio: 'ok' })).toBe('T-04');
+});
+
 test('#4133: a TV moves to a new build at the start or between turns, never in an intro or a song', () => {
 	const quiet = (
 		scene: TvSnapshot['scene'],
@@ -83,7 +92,8 @@ test('#4133: a TV moves to a new build at the start or between turns, never in a
 	) => {
 		const s = { ...tv('arrive'), scene, now: null };
 		const at = { ...s, screen: { ...s.screen, role } };
-		return quietToReload(at, screenOf(at, ok), shell);
+		// Sound not known yet, as after a reload: a blocked flag still reads T-07.
+		return quietToReload(at, screenOf(at, { offlineMs: 0, audio: 'unknown' }), shell);
 	};
 	const scenes = Object.keys(SCENES) as TvSnapshot['scene'][];
 	expect(scenes.filter((s) => quiet(s))).toEqual(['attract', 'waiting', 'lobby', 'phase', 'featured', 'so-far']);

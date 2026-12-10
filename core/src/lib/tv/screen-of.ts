@@ -57,5 +57,9 @@ export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	if (local.audio === 'blocked' && tv.screen.role === 'main' && !tv.screen.copy) return 'T-07';
 	if (tv.screen.role === 'board') return 'T-13';
 	if (tv.screen.role === 'words') return 'T-14';
+	// T-07 leaves on the press (DL-TV-21, #5263): with this page's sound working, the server's blocked flag is old news,
+	// so the TV shows the stage or the room until the next snapshot brings the scene under it.
+	if (tv.scene === 'tap-for-sound' && local.audio === 'ok')
+		return tv.now ? 'T-04' : tv.room.started && tv.here.count > 0 ? 'T-02' : 'T-01';
 	return BY_SCENE[tv.scene];
 }

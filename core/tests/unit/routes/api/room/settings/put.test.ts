@@ -259,16 +259,7 @@ test('PUT: two phones on the same field, last write wins', async () => {
 test('PUT: a stored column with no wire field of its name is bad_request, so nothing writes by name (#3542)', async () => {
 	const { settings } = installApp();
 	const before = settings.getRoom(ROOM);
-	for (const key of [
-		'lyricsLeadMs',
-		'lyricsHighlight',
-		'lyricsBall',
-		'lyricsFont',
-		'tvProgressStyle',
-		'tvReactions',
-		'songIntroEnabled',
-		'songIntroMs'
-	]) {
+	for (const key of ['lyricsLeadMs', 'lyricsHighlight', 'lyricsBall', 'lyricsFont', 'tvProgressStyle', 'tvReactions']) {
 		const res = await put({ patch: { [key]: before[key as keyof typeof before] } });
 		expect(res.status, key).toBe(400);
 		expect(await fieldOf(res), key).toBe(key);
@@ -276,17 +267,13 @@ test('PUT: a stored column with no wire field of its name is bad_request, so not
 	expect(settings.getRoom(ROOM)).toEqual(before);
 });
 
-test('PUT: the reading switches and the Now singing card are wire rows (#3542); a bad value is bad_request', async () => {
-	const { settings } = installApp();
-	const s = await data(await put({ patch: { lyricsRomanization: true, lyricsTranslation: true, handoffMs: 5000 } }));
-	expect(s).toMatchObject({ lyricsRomanization: true, lyricsTranslation: true, handoffMs: 5000, upForGrabs: true });
-	expect(settings.getRoom(ROOM)).toMatchObject({ songIntroEnabled: true, songIntroMs: 5000 });
-	expect((await data(await put({ patch: { handoffMs: 0 } }))).handoffMs).toBe(0);
-	expect(settings.getRoom(ROOM)).toMatchObject({ songIntroEnabled: false, songIntroMs: 5000 });
+test('PUT: the reading switches are wire rows (#3542); a bad value, or the gone Now singing card (#5260), is bad_request', async () => {
+	installApp();
+	const s = await data(await put({ patch: { lyricsRomanization: true, lyricsTranslation: true } }));
+	expect(s).toMatchObject({ lyricsRomanization: true, lyricsTranslation: true, upForGrabs: true });
+	expect(s).not.toHaveProperty('handoffMs');
 	for (const [patch, field] of [
-		[{ handoffMs: 400 }, 'handoffMs'],
-		[{ handoffMs: 10_001 }, 'handoffMs'],
-		[{ handoffMs: 2500.5 }, 'handoffMs'],
+		[{ handoffMs: 2500 }, 'handoffMs'],
 		[{ lyricsTranslation: 'yes' }, 'lyricsTranslation'],
 		[{ upForGrabs: 1 }, 'upForGrabs']
 	] as const) {

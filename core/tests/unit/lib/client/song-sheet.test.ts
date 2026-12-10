@@ -57,8 +57,8 @@ test('G-10 §8: the sub line drops what it doesn’t have', () => {
 	expect(t.song.sub('', undefined, '0:08')).toBe('0:08');
 });
 
-test("#3902: the preview counts each song ahead's intro card, as the server's etaMin for the same place does", () => {
-	// Two 3-min songs ahead, 1 min left on stage, a 30 s intro card: 1 + 3.5 + 3.5 = 8 min, not 7.
+test("#3902: the preview counts each song ahead, as the server's etaMin for the same place does", () => {
+	// Two 3-min songs ahead, 1 min left on stage: 1 + 3 + 3 = 7 min (an intro adds no fixed time, #5260).
 	const line = {
 		lineOrder: ['t1', 't2'],
 		turns: new Map([
@@ -71,7 +71,6 @@ test("#3902: the preview counts each song ahead's intro card, as the server's et
 		]),
 		now: { durationSec: 200, positionSec: 140 }
 	};
-	expect(previewOf(line, 30_000)).toEqual({ place: 3, etaMin: 8 });
-	expect(previewOf(line, 30_000).etaMin).toBe(etaOf(line, 2, 30_000));
-	expect(previewOf(line, 0)).toEqual({ place: 3, etaMin: 7 });
+	expect(previewOf(line)).toEqual({ place: 3, etaMin: 7 });
+	expect(previewOf(line).etaMin).toBe(etaOf(line, 2));
 });

@@ -362,16 +362,16 @@ test('garbage in a settings write degrades to the current value, per field', asy
 		},
 		{
 			scope: 'room',
-			body: { handoffMs: -99999 },
-			field: 'songIntroMs',
-			expected: baseline.room.songIntroMs,
+			body: { autoStartSec: -99999 },
+			field: 'autoStartSec',
+			expected: baseline.room.autoStartSec,
 			refused: true
 		},
 		{
 			scope: 'room',
-			body: { handoffMs: 99999999 },
-			field: 'songIntroMs',
-			expected: baseline.room.songIntroMs,
+			body: { autoStartSec: 99999999 },
+			field: 'autoStartSec',
+			expected: baseline.room.autoStartSec,
 			refused: true
 		}
 	];

@@ -17,11 +17,11 @@ export interface SheetFacts {
 	preview: { place: number; etaMin: number };
 }
 
-/** The preview for a song not in the line: last in it, after every song ahead and its intro card, as the server counts
- *  each turn's `etaMin` (D-25, the room's `handoffMs`). `line.now` is the song on stage at this moment (app.js `etaMin`). */
-export function previewOf(line: Parameters<typeof etaOf>[0], handoffMs: number): SheetFacts['preview'] {
+/** The preview for a song not in the line: last in it, after every song ahead, as the server counts each turn's
+ *  `etaMin` (D-25). `line.now` is the song on stage at this moment (app.js `etaMin`). */
+export function previewOf(line: Parameters<typeof etaOf>[0]): SheetFacts['preview'] {
 	const ahead = line.lineOrder.length;
-	return { place: ahead + 1, etaMin: etaOf(line, ahead, handoffMs) };
+	return { place: ahead + 1, etaMin: etaOf(line, ahead) };
 }
 
 /** The footer's primary (§5): Add, See it in the line for your own pick, disabled for a song that can't be made, and

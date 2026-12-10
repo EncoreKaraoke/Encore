@@ -685,7 +685,6 @@ export const en = keepDots({
 			title: 'Turns',
 			group: { between: 'Between songs' },
 			grabs: { label: 'Up for grabs' },
-			handoff: { label: 'Now singing card', off: 'Off', sec: (ms: number) => `${ms / 1000} s` },
 			skip: { label: 'Who can skip a song' },
 			limit: { label: 'Songs per guest', none: 'No limit' },
 			grace: { label: 'Skip a quiet phone after', hint: 'Their turn moves later', min: (m: number) => `${m} min` }

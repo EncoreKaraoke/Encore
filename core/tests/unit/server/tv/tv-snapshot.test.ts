@@ -188,6 +188,16 @@ describe('TvSnapshot at every party.js moment', () => {
 	});
 });
 
+test('T-01 Room full is the join’s rule (D-18): held seats count, away ones too; a cap of 0 is none (#5257, #5258)', () => {
+	const r = room('arrive');
+	const seats = r.people.length;
+	const away = { ...r, people: r.people.map((p, i) => (i ? p : { ...p, here: false, away: true })) };
+	const full = (s: RoomSnapshot, cap: number) => buildTvSnapshot({ ...s, room: { ...s.room, cap } }, facts()).room.full;
+	expect(full(away, seats)).toBe(true);
+	expect(full(away, seats + 1)).toBe(false);
+	expect(full(r, 0)).toBe(false);
+});
+
 describe('nextUp when the only turns left are someone on stage (R4C-19)', () => {
 	test('the singer on stage is named, never "nobody", while a turn of theirs is next (#4304)', () => {
 		const r = room('duet');

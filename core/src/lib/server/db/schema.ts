@@ -395,6 +395,7 @@ export const roomSettings = sqliteTable('room_settings', {
 		.notNull()
 		.default('between'),
 	tvCodeShown: integer('tv_code_shown', { mode: 'boolean' }).notNull().default(true),
+	// shortcut: the two song_intro columns are unread since the setting went (#5260); a migration drops them.
 	songIntroEnabled: integer('song_intro_enabled', { mode: 'boolean' }).notNull().default(true),
 	songIntroMs: integer('song_intro_ms').notNull().default(2500),
 	// Enum-constrained like tv_progress_style, so a hand-edited DB cannot smuggle in a style the renderer has no branch for.

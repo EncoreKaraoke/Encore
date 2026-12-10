@@ -21,7 +21,7 @@ import {
 } from '$lib/contract';
 import { etaOf, myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
 import { toRoomSettings, type RoomSettings } from '$lib/contract/settings';
-import { DEFAULT_ROOM_SETTINGS, effectiveSongIntroMs } from '$lib/contract/core/settings';
+import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import {
 	extrasOverride,
 	isMoment,
@@ -232,7 +232,7 @@ function fillEta(s: FixtureSnapshot): void {
 	};
 	order.lineOrder.forEach((id, i) => {
 		const turn = order.turns.get(id)!;
-		turn.etaMin ??= etaOf(order, i, effectiveSongIntroMs(DEFAULT_ROOM_SETTINGS));
+		turn.etaMin ??= etaOf(order, i);
 	});
 }
 

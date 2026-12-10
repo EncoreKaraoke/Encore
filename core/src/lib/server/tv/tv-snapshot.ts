@@ -292,7 +292,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			phase: r.phase,
 			lastCall: r.lastCall,
 			started: r.started,
-			full: here.length >= r.cap,
+			// As a join is refused (`roomFull`, D-18): every held seat counts, away ones too, and a cap of 0 is none.
+			full: r.cap > 0 && room.people.length >= r.cap,
 			cap: r.cap,
 			endAfterTurnId: r.endAfter?.turnId ?? null,
 			settings: r.settings

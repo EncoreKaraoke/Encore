@@ -115,6 +115,11 @@ export interface HubDeps {
 	tvConnected?: () => boolean;
 	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
 	stageHeld?: () => boolean;
+	/** The TV has a between-songs card on show or waiting (T-09, T-10, T-11): the next turn waits for it (#5264). Absent
+	 *  reads as no. */
+	cardsDue?: () => boolean;
+	/** The song on stage is ending (#5264): a phase switch held for it applies before the next turn is picked. */
+	songEnded?: () => void;
 	/** End the night's Undo is open: the close will clear the line, so a new turn is refused `room_ended` (#5229).
 	 *  Absent reads as no. */
 	nightEnding?: () => boolean;
