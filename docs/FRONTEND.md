@@ -2011,6 +2011,9 @@ over it, on the load's own entry (AR-32).
   An empty query asks for your recent and tonight's searches, drawn as chips. A query feeds those chips only once
   the person settles on it: it found something and stayed for 2 s, or they added a result. That sends one
   `log=1` request; the requests typing sends are never logged (#2498).
+- **No flash while typing (§11).** While the next key's library part is on its way, the last answered rows stay
+  drawn (`holding`), so the skeleton shows only for the first query or after the field was emptied. The banned-song
+  popup reads the live query, never a held row. The field is `type="search"` (§4), a `searchbox`.
 - **The URL keeps the query without adding history.** Each settled query is written to `?q=` with `replaceState`, so
   typing adds no entries, Back leaves Search, and Forward brings the query back.
 - **Focus starts in the field.** On a phone this brings the keyboard up, so the Now bar and the tabs start hidden on

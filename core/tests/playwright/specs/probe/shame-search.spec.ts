@@ -27,7 +27,7 @@ test('G-06-AT-16, AT-18, AT-19: a settled banned search opens the popup once; th
 	const sam = await world.openPhone('Sam');
 	await sam.setViewportSize({ width: 390, height: 844 });
 	await sam.goto('/search');
-	const field = sam.getByRole('textbox', { name: en.search.placeholder });
+	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
 	const rows = sam.locator('[data-region="search-results"] [data-song-card="row"]');
 
@@ -72,7 +72,7 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 	const sam = await world.openPhone('Sam');
 	await sam.setViewportSize({ width: 390, height: 844 });
 	await sam.goto('/search');
-	const field = sam.getByRole('textbox', { name: en.search.placeholder });
+	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
 	const row = sam.locator('[data-region="search-results"] [data-song-card="row"]').filter({ hasText: BANNED });
 	const shot = async (name: string) => {

@@ -14,7 +14,8 @@
 		label?: string;
 		/** The field's name when it has no visible `label` (C-14's "Search songs to add"); else the placeholder. */
 		ariaLabel?: string;
-		type?: 'text' | 'password';
+		/** `search` (G-06 §4) is a `searchbox`; `text` stays the default for the fields that filter in place. */
+		type?: 'text' | 'search' | 'password';
 		clearable?: boolean;
 		invalid?: boolean;
 		describedBy?: string;
@@ -66,7 +67,7 @@
 {:else}
 	{#if label}<label class="label" for={id}>{label}</label>{/if}
 	<div class="field" class:clears={clearable && value} class:key={type === 'password'}>
-		{#if type === 'text'}<span class="icon" aria-hidden="true"><Search /></span>{/if}
+		{#if type !== 'password'}<span class="icon" aria-hidden="true"><Search /></span>{/if}
 		<Input
 			variant="enc"
 			bind:ref={ref}
@@ -80,7 +81,7 @@
 			maxlength={maxlength}
 			autocomplete="off"
 			spellcheck={type === 'password' ? false : undefined}
-			enterkeyhint={type === 'text' ? 'search' : undefined}
+			enterkeyhint={type === 'password' ? undefined : 'search'}
 			oninput={typed}
 		/>
 		{#if clearable && value}
@@ -122,6 +123,10 @@
 		padding-left: calc(var(--enc-space-base) + var(--enc-size-icon-sm) + var(--enc-space-sm));
 		padding-right: var(--enc-space-xs);
 		text-overflow: ellipsis;
+	}
+	/* The clear × is ours; a search input's own cancel button would be a second one. */
+	.field :global(input.encore-field::-webkit-search-cancel-button) {
+		appearance: none;
 	}
 	.key :global(input.encore-field) {
 		padding-left: var(--enc-space-base);

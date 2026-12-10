@@ -182,6 +182,15 @@ export function topRow(
 	return s.library.data.cant[0] ?? null;
 }
 
+/** What Search draws: a query and its two parts. */
+export type Shown = Pick<SearchRun, 'q' | 'library' | 'online'>;
+
+/** G-06 §11 (no flash): while a newer query's library part is on its way, the last answered results stay drawn, so each
+ *  key doesn't blank the rows; the first query, and one after the field was emptied, still show the skeleton. */
+export function holding(was: Shown, now: Shown): Shown {
+	return now.library.status === 'loading' && was.library.status === 'ok' ? was : now;
+}
+
 /** "No match": every group empty and nothing still on its way (an offline phone says so in the online group instead). */
 export function noMatch(s: Pick<SearchRun, 'library' | 'online'>): boolean {
 	const lib = s.library.status === 'ok' && s.library.data.ready.length + s.library.data.cant.length === 0;

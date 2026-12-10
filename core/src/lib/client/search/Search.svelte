@@ -31,7 +31,7 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
-	import { Q_MAX, SearchRun, cleanQ, noMatch, splitLibrary, topRow } from './query.svelte';
+	import { Q_MAX, SearchRun, cleanQ, holding, noMatch, splitLibrary, topRow, type Shown } from './query.svelte';
 
 	const s = t.search;
 	// G-06 §5: offline is the socket down for 3 s, S-01's own count (#4911). A cold load's `connecting` is not: the
@@ -39,6 +39,10 @@
 	const online = () => connectionBanner.showFor !== 'offline';
 	const run = new SearchRun({ get: (path, signal) => request(path, { signal }), isOnline: online });
 	const songs = new AddSong();
+	// The results as drawn: the last answered ones stay while the next key's are on their way (§11). The banned-song popup
+	// reads `run` itself, so it never asks about a held row.
+	let held: Shown = { q: '', library: { status: 'idle' }, online: { status: 'idle' } };
+	const view = $derived.by(() => (held = holding(held, { q: run.q, library: run.library, online: run.online })));
 
 	// The address bar, not page.url: a shallow replaceState leaves page.url as the entry's first URL, and Back then
 	// Forward navigates to that one, so only `location` still has this entry's `?q=`.
@@ -123,7 +127,7 @@
 	const LOOKING_GRACE_MS = 300;
 	let looking = $state(false);
 	$effect(() => {
-		if (run.online.status !== 'loading') return void (looking = false);
+		if (view.online.status !== 'loading') return void (looking = false);
 		const id = setTimeout(() => (looking = true), LOOKING_GRACE_MS);
 		return () => clearTimeout(id);
 	});
@@ -141,8 +145,8 @@
 	// #4599: a song.upsert re-renders its card, as on See all: the store's state wins while the results hold the song,
 	// so a song that fails to make stops saying it's getting ready.
 	$effect(() => {
-		const lib = run.library.status === 'ok' ? [...run.library.data.ready, ...run.library.data.cant] : [];
-		const web = run.online.status === 'ok' ? run.online.data.online : [];
+		const lib = view.library.status === 'ok' ? [...view.library.data.ready, ...view.library.data.cant] : [];
+		const web = view.online.status === 'ok' ? view.online.data.online : [];
 		return party.hold([...lib, ...web].map((x) => x.id));
 	});
 	const live = (s: Song): Song => {
@@ -174,6 +178,7 @@
 			<SearchField
 				bind:value={value}
 				mode="field"
+				type="search"
 				placeholder={s.placeholder}
 				maxlength={Q_MAX}
 				oninput={settle}
@@ -214,8 +219,8 @@
 				{/if}
 			</div>
 		{:else}
-			<Loading pending={run.library.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
-				{#if run.library.status === 'error'}
+			<Loading pending={view.library.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
+				{#if view.library.status === 'error'}
 					<div class="error" role="alert">
 						<p>{s.error}</p>
 						<span
@@ -230,9 +235,9 @@
 							></span
 						>
 					</div>
-				{:else if noMatch(run)}
+				{:else if noMatch(view)}
 					<div data-region="search-empty">
-						<EmptyCard title={s.empty.title(run.q)} body={s.empty.body}>
+						<EmptyCard title={s.empty.title(view.q)} body={s.empty.body}>
 							{#snippet actions()}
 								<ul class="chips">
 									{#each crates as c (c.id)}
@@ -244,10 +249,12 @@
 						</EmptyCard>
 					</div>
 				{:else}
-					{@const { ready: libReady, prep: libPrep } = split(run.library.status === 'ok' ? run.library.data.ready : [])}
+					{@const { ready: libReady, prep: libPrep } = split(
+						view.library.status === 'ok' ? view.library.data.ready : []
+					)}
 					<div class="results" data-region="search-results">
-						{#if run.library.status === 'ok' && libReady.length}
-							{@const lib = run.library.data}
+						{#if view.library.status === 'ok' && libReady.length}
+							{@const lib = view.library.data}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`): every match the limit may cut
 							  (`total`), less the can't-make ones in their own group below, less the ones still being made (Not ready
 							  yet), less the banned row once hidden. shortcut: a still-being-made match the limit cut still counts here;
@@ -264,30 +271,30 @@
 						<!-- The group is there with library songs still being made, or once the online part has looked past the
 						  grace, offline, on error, or with songs; a quick or empty answer leaves no head, so nothing below it moves
 						  (tenet 3). -->
-						{#if libPrep.length || (run.online.status === 'loading' ? looking : run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length))}
+						{#if libPrep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !shown(view.online.data.online).length))}
 							<section data-group="online">
 								<h2 class="grp">
-									{run.online.status === 'offline' && !libPrep.length ? s.group.offline : s.group.online}
-									{#if run.online.status === 'loading'}
+									{view.online.status === 'offline' && !libPrep.length ? s.group.offline : s.group.online}
+									{#if view.online.status === 'loading'}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
-									{:else if libPrep.length || (run.online.status === 'ok' && shown(run.online.data.online).length)}
+									{:else if libPrep.length || (view.online.status === 'ok' && shown(view.online.data.online).length)}
 										<small>{s.group.onlineEach}</small>
 									{/if}
 								</h2>
 								{#if libPrep.length}{@render rows(views(libPrep).map(unprepped))}{/if}
-								{#if run.online.status === 'offline'}
+								{#if view.online.status === 'offline'}
 									<p class="plate" role="status"><Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span></p>
-								{:else if run.online.status === 'error'}
+								{:else if view.online.status === 'error'}
 									<p class="note">{s.onlineError}</p>
-								{:else if run.online.status === 'ok'}
-									{@render rows(onlineViews(shown(run.online.data.online)))}
+								{:else if view.online.status === 'ok'}
+									{@render rows(onlineViews(shown(view.online.data.online)))}
 								{/if}
 							</section>
 						{/if}
-						{#if run.library.status === 'ok' && shown(run.library.data.cant).length}
+						{#if view.library.status === 'ok' && shown(view.library.data.cant).length}
 							<section data-group="cant">
 								<h2 class="grp">{s.group.cant}</h2>
-								{@render rows(cantViews(shown(run.library.data.cant)))}
+								{@render rows(cantViews(shown(view.library.data.cant)))}
 							</section>
 						{/if}
 					</div>
@@ -305,7 +312,7 @@
 				<SongCard
 					song={c.song}
 					layout="row"
-					query={run.q}
+					query={view.q}
 					added={c.added}
 					mine={c.mine}
 					onopen={(id) => openSongSheet(id)}
