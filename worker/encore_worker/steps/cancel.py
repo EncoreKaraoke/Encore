@@ -15,3 +15,8 @@ from encore_worker.steps.records import JobRef
 def bind_cancel_token(job: JobRef) -> None:
     """Make job `job`'s cancel token the current one, on whichever loop and context this runs."""
     cli.bind(job.job_id)
+
+
+def release_cancel_token(job: JobRef) -> None:
+    """The body's end: drop the token a recovered run made, unless the transport's runner holds the job."""
+    cli.release(job.job_id)

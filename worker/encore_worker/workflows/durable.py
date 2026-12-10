@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from encore_worker.steps.api import AlignSteps, SeparateSteps
-from encore_worker.steps.cancel import bind_cancel_token
+from encore_worker.steps.cancel import bind_cancel_token, release_cancel_token
 from encore_worker.steps.records import AlignOutcome, JobRef
 from encore_worker.workflows.align import run_align
 from encore_worker.workflows.stems import ABANDONED, StemsOutcome, run_stems
@@ -68,14 +68,20 @@ def declare(dbos: Any) -> None:
         await asyncio.to_thread(_providers_ready.wait)  # a recovered run can start before `register`
         assert _align_steps_for is not None
         bind_cancel_token(job)
-        return await run_align(job, _align_steps_for(job))
+        try:
+            return await run_align(job, _align_steps_for(job))
+        finally:
+            release_cancel_token(job)
 
     @DBOS.workflow(name="encore-stems")
     async def stems_flow(job: JobRef) -> StemsOutcome:
         await asyncio.to_thread(_providers_ready.wait)
         assert _stems_steps_for is not None
         bind_cancel_token(job)
-        return await run_stems(job, _stems_steps_for(job))
+        try:
+            return await run_stems(job, _stems_steps_for(job))
+        finally:
+            release_cancel_token(job)
 
     _align_flow = align_flow
     _stems_flow = stems_flow
@@ -232,8 +238,8 @@ _UNDER_WAY = ["PENDING", "ENQUEUED"]
 
 
 async def live_jobs() -> frozenset[str]:
-    """The jobs with a run of this build still under way, so the scratch sweep keeps theirs: a run launch
-    recovered has no `cli.tokens` entry until core sends its job again. Another build's is never resumed."""
+    """The jobs with a run of this build still under way, so the scratch sweep keeps theirs: an ENQUEUED run
+    has no `cli.tokens` entry until its body starts. Another build's is never resumed."""
     if _align_flow is None and _stems_flow is None:
         return frozenset()
     from dbos import DBOS  # noqa: PLC0415
