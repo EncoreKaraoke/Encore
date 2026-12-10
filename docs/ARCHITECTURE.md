@@ -102,8 +102,16 @@ The socket's frames (D-01, `core/src/lib/contract/socket.ts`):
    from the view it last had. Then the sender gets `ack` at that `rev`.
 5. A resend that already applied (the op ledger, or a sung turn's late Add, #4172) applies nothing. The hub
    publishes the same `changed` signal, and the sender gets `ack`.
-6. A reconnect's `hello {epoch, rev}` gets nothing, the missed deltas from the ring, or a snapshot. The ring keeps
-   deltas only, no event payloads; a replay across a hidden surprise is a snapshot. A rev gap sends `resync`.
+6. A reconnect's `hello {epoch, rev}` gets an empty delta at that rev (nothing missed), the missed deltas from the
+   ring in one frame, or a snapshot. One frame, so a phone never walks through a song that ended while it was away
+   (#5205); it says "Connected again" once that answer is applied. The ring keeps deltas only, no event payloads; a
+   replay across a hidden surprise is a snapshot. A rev gap sends `resync`.
+7. An op whose socket drops before its answer is sent once more on the next socket, with its opId (#5204): step 5
+   answers it with its first ack if it had landed. Only a second drop, or no socket back within 10 s, fails it.
+
+The TV needs about 1.5 Mbps to the box (#5206). The stage stem is a full-size file (FLAC, about 1 Mbps), so on a
+slower link the TV plays the song slower than real time, in stalls too short for its stall notice. The TV belongs on
+the room's wifi, not a phone link.
 
 Validate every client field before it reaches state or SQLite: one missing `singerId` once killed the whole server.
 

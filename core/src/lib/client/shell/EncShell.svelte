@@ -58,8 +58,9 @@
 		client = connectParty(held, keepClock);
 	});
 	// S-09: a box still starting redials on its own; only a phone really offline shows S-01 then (S-09-AT-09, AT-14).
+	// #5205: back is once the screen has caught up, not when the socket opens.
 	const banner = useConnectionBanner(
-		() => (waking() ? party.connection === 'offline' : isTrouble(party.connection)),
+		() => (waking() ? party.connection === 'offline' : isTrouble(party.connection) || party.catchingUp),
 		held
 	);
 

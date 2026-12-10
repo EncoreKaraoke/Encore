@@ -1307,8 +1307,10 @@ its timer, its action or a newer one.
   done on its `ack`. An ack with an `undo` token shows the Undo toast with `message`. A `reject` rolls back and toasts
   the code in its own words: an unknown code is "Couldn't save · Try again". A `locked` reject on an op the sink can
   name (`controlOfOp`) opens C-24's sheet for that control instead; any other `locked` toasts C-24's sentence. A send
-  with no open socket rolls back at once, and so does one still waiting when its socket drops (`onDrop`, Try again's
-  `reconnectNow` included): no answer comes, so its control can be tapped again. Your own op still waiting then (an
+  with no open socket rolls back at once. One still waiting when its socket drops (`onDrop`, Try again's
+  `reconnectNow` included) is held, still applied, and sent once more on the next open with its opId (#5204): core
+  answers one it already applied with its first ack. A second drop, or no open within 10 s, rolls it back, so its
+  control can be tapped again. Your own op still waiting then (an
   Add, removing your pick) is kept on the phone instead, still applied, and replays with its opId like an offline one.
   Coming back to the front always redials (#3809), but on an online socket with an op in flight the redial waits for
   that op's ack or reject (`redial-on-return.ts`), so a return does not fail what just landed (#4628).

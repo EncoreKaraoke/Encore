@@ -51,11 +51,13 @@ test('an op in flight on an online socket: its ack settles it, then the redial',
 	expect(h.log).toEqual(['recheck', 'redial']);
 });
 
-test('the redial it waits out is what fails an op in flight', () => {
+test('the redial it waits out holds an op in flight for its one resend on the next socket (#5204), with no failure', async () => {
 	const h = harness();
 	h.queue.run({ op: 'line.skip', turnId: 't1' } as never, { apply: () => () => {} } as never);
 	h.queue.dropped();
-	expect(h.failed.length).toBe(1);
+	expect(h.failed).toEqual([]);
+	await h.queue.resume();
+	expect(h.sent).toEqual([h.sent[0]!, h.sent[0]!]);
 });
 
 test('a drop while held is its own redial: the ack wait ends with it', () => {

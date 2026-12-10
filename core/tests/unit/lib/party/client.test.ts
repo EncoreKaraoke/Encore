@@ -299,6 +299,32 @@ test('AR-25: offline then online reconnects within the backoff, says hello with 
 	expect(sockets.length).toBe(8);
 });
 
+test("#5205: a phone back from a drop is catching up until the hello's answer is applied, a replay or nothing missed", () => {
+	const { client, last, store, c } = setup();
+	client.open();
+	last().open();
+	// A page's first socket has nothing to catch up: its snapshot is the room.
+	expect(store.catchingUp).toBe(false);
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 5, room: S });
+	last().drop();
+	c.advance(c.nextIn());
+	last().open();
+	// Online, but the screen still shows the room from before the drop: S-01 waits.
+	expect(store.connection).toBe('online');
+	expect(store.catchingUp).toBe(true);
+	last().frame(delta(6, 8, [{ type: 'tv.status', status: 'none' }, playback(null)]));
+	expect(store.catchingUp).toBe(false);
+	expect(store.rev).toBe(8);
+	// Nothing missed: the server's empty delta at the rev held says so.
+	last().drop();
+	c.advance(c.nextIn());
+	last().open();
+	expect(store.catchingUp).toBe(true);
+	last().frame(delta(8, 8, []));
+	expect(store.catchingUp).toBe(false);
+	expect(store.rev).toBe(8);
+});
+
 test('onDrop runs once per dropped socket, a silent one included, so ops sent on it stop waiting for an answer', () => {
 	let drops = 0;
 	const { client, last, c } = setup({ onDrop: () => drops++ });
