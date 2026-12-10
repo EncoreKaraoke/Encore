@@ -332,6 +332,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			if (said && said.turnId === next.turnId && said.headRev !== next.headRev) {
 				// A move since the turn's last word: to a new place (a Restart, a seek: #4419's rule), the song goes there;
 				// to none (a pause, a resume), the word stands and is said again under it.
+				// shortcut: #4226's re-anchor on a report from just before the end reads as a new place, so the song replays
+				// its last fraction of a second and ends again; core would need to mark re-anchors as no place to upgrade.
 				if (next.state === under?.state) said = ended = null;
 				else report(said.status);
 			}

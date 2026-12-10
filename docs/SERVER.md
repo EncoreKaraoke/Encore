@@ -224,11 +224,11 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   and sends no notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
   itself, so a phone asleep never stalls the room. That fallback is the conductor's default while the design rules on
   it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
-  change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; anyone
-  else's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
+  change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
+  guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
   countdown, so its singer still starts it (#4641); that resume plays nothing, so it sends no notice. Another
   guest's `play.resume` in a running intro starts nothing either: the countdown runs on. The host's starts the song
-  now, as does a play with no singer behind it. The singer's own resume is their Start; their
+  now, running or paused, as does a play with no singer behind it. The singer's own resume is their Start; their
   own restart in the intro is not, and starts the countdown again like anyone's. "Move us later" is `line.let-others-first` on the
   turn in its intro, from its singer or partner: the turn goes back behind the next playable turn, whose intro begins;
   `stale` with nobody to let through, and once the song plays. Its ack carries an Undo (kind `move`) that puts the
