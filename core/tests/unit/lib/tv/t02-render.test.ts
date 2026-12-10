@@ -48,3 +48,12 @@ test('T-02/open asks anyone to sing the second waiting turn; T-02/held holds the
 	expect(tvAt({ at: 'jo', state: 'T-02/open' }).line.turns.filter((t) => t.openDuet)).toHaveLength(1);
 	expect(tvAt({ at: 'jo', state: 'T-02/held' }).line.turns[0]?.status).toBe('held');
 });
+
+test("T-02/surprise (#1463): the next turn's song is the stand-in, and the real one leaves the TV's list", () => {
+	const req = parseFixtureRequest('crowd8', 'T-02/surprise', {});
+	if (!req.ok) throw new Error(JSON.stringify(req));
+	const { snapshot } = buildFixture(req.value, NOW) as unknown as { snapshot: { songs: { id: string }[] } };
+	const ids = snapshot.songs.map((s) => s.id);
+	expect(ids.some((id) => id.startsWith('surprise:'))).toBe(true);
+	expect(ids).not.toContain('anything-love');
+});

@@ -255,6 +255,21 @@ for (const scale of TV_SCALES)
 		}
 	});
 
+for (const scale of TV_SCALES)
+	test(`T-02 surprise (#1463) x${scale}: the next song is the stand-in, nothing names the real one`, async ({
+		world,
+		browser
+	}) => {
+		const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-02/surprise', scale);
+		try {
+			await expect(page.locator('main.scene')).toContainText('Surprise song');
+			if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/t02-surprise-${scale}.png` });
+			await expect(page.locator('main.scene')).not.toContainText(/Meat Loaf|I'd Do Anything/);
+		} finally {
+			await ctx.close();
+		}
+	});
+
 test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the phase', async ({ world, browser }) => {
 	for (const [q, word] of [
 		['at=jo', 'Up next'],
