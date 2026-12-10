@@ -83,7 +83,8 @@
 	<!-- Empty, or on wide every song a repeat from above: no shelf, not a heading over nothing. -->
 	<section class="shelf" aria-labelledby="{uid}-h" data-shelf={id}>
 		<div class="head">
-			<h3 id="{uid}-h">{title}</h3>
+			<!-- An h2: a shelf sits right under Discover's h1 (#4558), and an h3 there skipped a level. -->
+			<h2 id="{uid}-h">{title}</h2>
 			{#if seeAllHref || menu}
 				<span class="acts">
 					{#if seeAllHref}<a href={seeAllHref}>{t.discover.seeAll}</a>{/if}
@@ -133,8 +134,10 @@
 		flex-wrap: wrap;
 		margin: 0 0 var(--enc-space-sm);
 	}
-	h3 {
+	/* Drawn as the h3 it was: phone.css tracks h2 tight, h3 not. */
+	h2 {
 		margin: 0;
+		letter-spacing: normal;
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-bold);

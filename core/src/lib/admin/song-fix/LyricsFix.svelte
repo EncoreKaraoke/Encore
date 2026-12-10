@@ -191,7 +191,7 @@
 	/>
 </SettingsGroup>
 
-<section class="grp" aria-labelledby="fw-title">
+<section class="grp" aria-labelledby="fw-title" data-part="words-group">
 	<h2 id="fw-title">{f.words.title}</h2>
 	<div class="card" data-part="words">
 		{#if empty}
@@ -281,7 +281,7 @@
 	   for it (its button, its padding and the dock under it, plus a gap), and a focused line is scrolled clear of it.
 	   On the document, not a margin on the field: focus only scrolls a field the viewport cuts, and one under the row
 	   is in the viewport. */
-	:global(html:has(.grp:focus-within + [data-part='save-row'])) {
+	:global(html:has([data-part='words-group']:focus-within + [data-part='save-row'])) {
 		scroll-padding-bottom: calc(
 			var(--dock-h, 0rem) + var(--enc-size-tap) + 2 * var(--enc-space-xs) + var(--enc-space-xs)
 		);

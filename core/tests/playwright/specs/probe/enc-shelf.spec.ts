@@ -65,7 +65,7 @@ test('QA-08: every C3 state, at 390 and 1280, 100 and 130 %, three phases, motio
 					expect(page_.scroll, `${label}: the page itself never scrolls sideways`).toBeLessThanOrEqual(page_.width);
 					// A rail's cards run past the edge on purpose; everything else stays inside it.
 					const boxes = await page
-						.locator('section#C3 :is(h3, .head a, .cap, .err button, .err p)')
+						.locator('section#C3 :is(h2, .head a, .cap, .err button, .err p)')
 						.evaluateAll((els) =>
 							els.map((el) => {
 								const r = el.getBoundingClientRect();
@@ -75,7 +75,7 @@ test('QA-08: every C3 state, at 390 and 1280, 100 and 130 %, three phases, motio
 					for (const b of boxes) {
 						expect(b.right, `${label} ${b.tag}`).toBeLessThanOrEqual(page_.width);
 						if (b.tag === 'A' || b.tag === 'BUTTON') expect(b.h, `${label} ${b.tag}`).toBeGreaterThanOrEqual(44);
-						if (b.tag === 'H3') expect(b.over, `${label} ${b.tag}`).toBe(false);
+						if (b.tag === 'H2') expect(b.over, `${label} ${b.tag}`).toBe(false);
 					}
 					await expect(page.locator('[data-state="lead-crate"] section[data-shelf]')).toBeVisible();
 				}

@@ -27,6 +27,8 @@
 		current: string;
 	}
 	let { current }: Props = $props();
+	/** Each group's label id: the groups are role=group, named by their labels. */
+	const uid = $props.id();
 
 	const groups = areaGroups(true);
 	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
@@ -62,8 +64,8 @@
 
 {#snippet hostGroup()}
 	{@const here = current === HOST_HREF}
-	<section class="group" data-region="areas-host">
-		<h3>{t.room.areas.group.host}</h3>
+	<section class="group" data-region="areas-host" role="group" aria-labelledby="{uid}-host">
+		<p class="gl" id="{uid}-host">{t.room.areas.group.host}</p>
 		<ul>
 			<li>
 				{#if party.room}
@@ -93,14 +95,16 @@
 {/snippet}
 
 <nav class="areas" aria-label={t.room.shell.areasNav} data-region="room-areas">
-	<h2>{t.room.shell.areasTitle}</h2>
+	<!-- Labels, not headings: this nav comes before the page's h1, so an h2 and h3s here put the outline out of
+	  order. The nav keeps its name (areasNav). -->
+	<p class="tt">{t.room.shell.areasTitle}</p>
 	<!-- The values come with the room, which the server doesn't have, and one can wrap its row (People's "7 here, 1
 	  away"). The groups take their place from the first paint but stay hidden until the room is here, so nothing seen
 	  moves when they fill in (#2728). -->
 	<div class="groups" class:wait={!party.room}>
 		{#each groups as g (g.id)}
-			<section class="group">
-				<h3>{g.title}</h3>
+			<section class="group" role="group" aria-labelledby="{uid}-{g.id}">
+				<p class="gl" id="{uid}-{g.id}">{g.title}</p>
 				<ul>
 					{#each g.areas as area (area.href)}
 						{@const Icon = AREA_ICONS[area.icon]}
@@ -142,8 +146,8 @@
 			{#if g.id === 'tonight'}{@render hostGroup()}{/if}
 		{/each}
 		<!-- The box (G-36 §8): The box's admin opens the admin door over the page (RoomShell mounts it). -->
-		<section class="group" data-region="areas-box">
-			<h3>{t.room.areas.group.box}</h3>
+		<section class="group" data-region="areas-box" role="group" aria-labelledby="{uid}-box">
+			<p class="gl" id="{uid}-box">{t.room.areas.group.box}</p>
 			<ul>
 				<li>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `/admin` is its own bundle (AR-03), never a client route -->
@@ -167,12 +171,28 @@
 		min-width: 0;
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 	}
-	h2 {
+	/* Both set in base.css's heading face, as the h2 and h3s they were; the title keeps the phone's h2 tracking
+	   (phone.css), the group labels the h3's own. */
+	.tt,
+	.gl {
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
+		font-weight: var(--enc-font-weight-bold);
+		line-height: var(--enc-font-line-height-tight);
+		text-wrap: balance;
+	}
+	.tt {
 		display: flex;
 		align-items: center;
 		min-height: var(--enc-size-tap);
 		margin: 0 0 var(--enc-space-lg);
 		font-size: var(--enc-font-size-page-title);
+		letter-spacing: var(--enc-font-tracking-display);
+	}
+	@media (width <= 22.5em) {
+		.tt {
+			letter-spacing: normal;
+		}
 	}
 	.groups {
 		display: contents;
@@ -184,7 +204,7 @@
 		display: grid;
 		gap: var(--enc-space-xs);
 	}
-	h3 {
+	.gl {
 		margin: var(--enc-space-xs) 0 0;
 		padding-inline: var(--enc-space-base);
 		font-size: var(--enc-font-size-phone-label);
