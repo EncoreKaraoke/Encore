@@ -172,6 +172,7 @@
 		color: var(--enc-color-status-warn-fg);
 	}
 	.lnk {
+		min-block-size: var(--enc-size-tap-min);
 		padding: 0;
 		border: 0;
 		background: none;

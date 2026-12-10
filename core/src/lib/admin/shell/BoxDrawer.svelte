@@ -111,7 +111,7 @@
 		<h2 id="dw-k">{d.key}</h2>
 		<a class="item" href={resolve('/admin/access')} onclick={go}>
 			<Lock aria-hidden="true" />
-			<span class="tx"><b>{d.access}</b><small>{d.accessLine}</small></span>
+			<span class="tx"><b>{d.access}</b></span>
 			<span class="chev"><Back aria-hidden="true" /></span>
 		</a>
 	</section>

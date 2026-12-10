@@ -110,7 +110,9 @@
 	.name {
 		font-weight: var(--enc-font-weight-bold);
 	}
+	/* The id breaks at its own `-` first, and anywhere only when one part alone is wider than the row (A-07 §5). */
 	.id {
+		overflow-wrap: break-word;
 		font-family: var(--enc-font-family-mono);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);

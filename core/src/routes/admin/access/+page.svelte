@@ -114,7 +114,7 @@
 		const said = on ? power.on(name) : power.stopped;
 		if (!undoable) return void toast.info(said, { durationMs: 6000 });
 		toast.action(said, {
-			durationMs: 6000,
+			durationMs: 10_000,
 			label: t.admin.library.undo,
 			onaction: () => void setUseLogin(!on, false).catch(() => {})
 		});
@@ -190,7 +190,7 @@
 					kind: 'destructive',
 					confirm: {
 						title: a.everywhere.title,
-						body: v.via === 'login' ? a.everywhere.bodyLogin : a.everywhere.body(open ?? 1),
+						body: v.via === 'login' ? a.everywhere.bodyLogin : a.everywhere.body(open),
 						confirmLabel: a.everywhere.yes,
 						danger: true,
 						onconfirm: signOutEverywhere

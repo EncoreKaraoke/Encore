@@ -737,7 +737,8 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 - **Unknown song:** "Not in the library" and Back to the Library.
 - Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
   `unit/lib/admin/lyrics.test.ts`.
-- shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety).
+- **Draft safety:** leaving with unsaved changes asks first (§5 Dirty), and a draft is stashed when the session
+  goes, then comes back after sign-in (§6, `lib/admin/draft.ts`).
 
 **A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
 first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin

@@ -220,7 +220,7 @@ test('D-30 GET /api/admin/link: the minted link and a masked one, never cached',
 	expect(res.headers.get('cache-control')).toBe('no-store');
 	const { data } = (await res.json()) as { data: { link: string; masked: string } };
 	expect(data.link).toBe(`${ORIGIN}/admin#k=${app.hostKey.mintedKey()}`);
-	expect(data.masked).toBe(`${ORIGIN}/admin#k=••••••••`);
+	expect(data.masked).toBe(`${ORIGIN}/admin#k=ADMIN-KEY-••••`);
 	expect(data.masked).not.toContain(app.hostKey.mintedKey()!);
 });
 
