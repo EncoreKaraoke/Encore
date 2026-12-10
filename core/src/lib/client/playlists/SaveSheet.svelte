@@ -107,8 +107,11 @@
 
 	/** Undo: the inverse op (the new item out, or the removed one back at its place, D-08). */
 	async function undoTo(listId: string, op: PlaylistItemOp | null): Promise<void> {
-		if (!op) return;
+		if (!op || busy.includes(listId)) return;
+		// The list is busy while its Undo is on the way, so a tap on it can't interleave with it (#5030).
+		busy = [...busy, listId];
 		const answer = await send(listId, op);
+		busy = busy.filter((id) => id !== listId);
 		if (!answer || answer === 'duplicate') return void load();
 		if (lists) lists = ticked(lists, listId, itemFor(answer.items, songId));
 	}

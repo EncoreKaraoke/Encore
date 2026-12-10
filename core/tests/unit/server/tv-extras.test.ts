@@ -79,6 +79,8 @@ test('A-25 §5 "On since": each switch on keeps its own time; a stored on with n
 	extras.reportOff('tv-1', { key: 'glow-flicker', ...fps }, T0 + 1);
 	expect(extras.state().find((s) => s.key === 'glow-flicker')?.onSince).toBe(new Date(T0).toISOString());
 	expect(extras.set('glow-flicker', true, T0 + 60_000).onSince).toBe(new Date(T0 + 60_000).toISOString());
+	// On again while already on (an Undo of an off that never landed) is the admin's latest switch on (#5030).
+	expect(extras.set('glow-flicker', true, T0 + 120_000).onSince).toBe(new Date(T0 + 120_000).toISOString());
 	// An on written before the box kept the time.
 	settings.setBanColumn('tvExtras', JSON.stringify([{ key: 'hype-meter', enabled: true, status: 'on' }]));
 	expect(extras.state().find((s) => s.key === 'hype-meter')).toEqual({

@@ -123,13 +123,18 @@
 	let builtinBusy = $state(false);
 	async function allowBuiltin(allowed: boolean) {
 		builtinBusy = true;
+		// The switch moves at once, and stays held until the reload lands: a refusal's reload puts it back (#5030).
+		if (info) info = { ...info, builtinAllowed: allowed };
 		const res = await call<{ allowed: boolean }>('/api/admin/banned-songs/builtin', {
 			method: 'PUT',
 			body: JSON.stringify({ allowed })
 		});
-		builtinBusy = false;
-		if (!res.ok) saveFailed();
+		if (!res.ok) {
+			if (info) info = { ...info, builtinAllowed: !allowed };
+			saveFailed();
+		}
 		await load();
+		builtinBusy = false;
 	}
 
 	// What the phone says: each change is the whole list, PUT; the reset is its own endpoint.

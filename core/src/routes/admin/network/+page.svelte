@@ -38,7 +38,9 @@
 	let failed = $state(false);
 	let checking = $state(false);
 	/** This browser's own answer: checked on open and by Check again. Only it gets the "this browser" lines. */
-	let mine = $state<{ ok: boolean; at: string } | null>(null);
+	let mine = $state<{ ok: boolean; at: string; origin: string } | null>(null);
+	/** A pick on its way: its tick shows, but Forget waits for the box's answer (#5030). */
+	let picking = $state(false);
 
 	const off = $derived(s.offReason);
 	const hidden = $derived(s.hidden.find((h) => h.checkId === 'join'));
@@ -46,7 +48,9 @@
 	// One address is no choice: the QR card carries it, and the radios show only when there's more than one.
 	const choosing = $derived((info?.options.length ?? 0) > 1);
 	// The kept proxy address, once another is picked: it can be forgotten (#4926's nit).
-	const forgettable = $derived(info?.options.find((o) => o.kind === 'proxy' && o.origin !== info?.joinOrigin)?.origin);
+	const forgettable = $derived(
+		picking ? undefined : info?.options.find((o) => o.kind === 'proxy' && o.origin !== info?.joinOrigin)?.origin
+	);
 
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 	const fixture = () => fixturesBuilt && s.fixture;
@@ -70,7 +74,7 @@
 		if (!fixture() || !b) return;
 		void import('$lib/admin/fixtures').then(({ networkFixture }) => {
 			info = networkFixture(b, Date.now());
-			mine = { ok: true, at: info.lastCheck!.at };
+			mine = { ok: true, at: info.lastCheck!.at, origin: info.joinOrigin };
 		});
 	});
 
@@ -78,13 +82,15 @@
 	async function checkAgain(asked = false) {
 		if (!info || fixture()) return;
 		checking = true;
+		// The address checked, which the "can't reach" line names, not one picked while it ran (#5030).
+		const origin = info.joinOrigin;
 		const [box, ok] = await Promise.all([
 			call<NonNullable<NetworkInfo['lastCheck']>>('/api/admin/network/check', { method: 'POST' }),
-			browserReaches(info.joinOrigin)
+			browserReaches(origin)
 		]);
 		checking = false;
-		if (box.ok) info = { ...info, lastCheck: box.data };
-		mine = { ok, at: new Date().toISOString() };
+		if (box.ok && info) info = { ...info, lastCheck: box.data };
+		mine = { ok, at: new Date().toISOString(), origin };
 		if (asked && ok && box.ok && box.data.ok) toast.info(n.reach.ok, { durationMs: 4000 });
 	}
 
@@ -93,10 +99,12 @@
 		const before = info?.joinOrigin;
 		// §6: an optimistic tick. The old address's row lets go at once, and a refusal puts it back.
 		if (info) info = { ...info, joinOrigin: origin };
+		picking = true;
 		const res = await call<NetworkInfo>('/api/admin/network', {
 			method: 'PUT',
 			body: JSON.stringify({ joinOrigin: origin })
 		});
+		picking = false;
 		if (!res.ok) {
 			if (info && before && info.joinOrigin === origin) info = { ...info, joinOrigin: before };
 			toast.fail(n.failed, { durationMs: 6000 });
@@ -156,7 +164,7 @@
 				spinner={!mine && !off}
 				title={mine && !mine.ok ? n.reach.no : n.reach.ok}
 				line={mine
-					? (mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(info.joinOrigin)) +
+					? (mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(mine.origin)) +
 						(split ? ` ${n.reach.split}` : '')
 					: ''}
 			>
