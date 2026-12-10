@@ -194,6 +194,8 @@ test.describe('Flow 11 · on a real room', () => {
 			await expect(peak).toHaveAttribute('aria-pressed', 'true');
 			// Mid-song: the room, the TV and the singer stay in Warm-up.
 			await expect(alex.locator('[data-region="phase-now"] .sign')).toHaveText(NAME.warmup);
+			// The pressed card and the room differ, so the plate shows the phase still on (#4788).
+			await expect(alex.locator('[data-region="phase-now"] .sign')).toBeVisible();
 			expect(await tvPhase(tv)).toBe('warmup');
 			expect(await phaseOn(jo)).toBe('warmup');
 			// The song ends: everyone changes together.

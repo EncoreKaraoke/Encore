@@ -276,8 +276,9 @@
 		<div class="lyrics" bind:this={region}>
 			{#if !lines}
 				<div class="none">
-					<!-- The top band names the song, so the title shows here only where there is none (Words only, T-14). -->
-					{#if words}<p class="none-title">{now.song.title}</p>{/if}
+					<!-- The top band names the song, so the title shows here only while nothing does: Words only (T-14), or
+					  while a room notice takes the top band's title place. The Paused band sits over it and leaves it. -->
+					{#if words || noticeUp}<p class="none-title">{now.song.title}</p>{/if}
 					{#if !words}<p class="none-sing">{t.tv.t04.singOut}</p>{/if}
 					<p class="none-line">{t.tv.t04.noLyrics}</p>
 				</div>
