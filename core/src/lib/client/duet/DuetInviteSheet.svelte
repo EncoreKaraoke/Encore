@@ -26,13 +26,14 @@
 	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
-	import { acceptRefusal, inviteFor, ranOutOf } from './duet';
+	import { acceptRefusal, inviteFor, ranOutOf, turnOrStage } from './duet';
 	import { lineSpotOf } from '$lib/client/turn/waiting';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
 	// The invite runs on core's clock: a phone set ahead must not end it early (the #3740 review).
-	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, party.serverNow()));
+	// The turn on stage's invite too, in its intro (#5332 nit 16).
+	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, party.serverNow(), party.now));
 	const endsAt = $derived(turn?.duet?.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN);
 	/** The chip counts on this phone's clock, so its end is core's moved onto it. */
 	const chipAt = $derived(endsAt - party.clockOffsetMs);
@@ -62,7 +63,8 @@
 			{ op: 'duet.accept', turnId },
 			{
 				// Read on the ack: the place the duet now has in the line.
-				message: () => t.toast.duet.yes(title, who, spotOf(turnId)),
+				message: () =>
+					party.now?.turnId === turnId ? t.toast.duet.yesNow(who) : t.toast.duet.yes(title, who, spotOf(turnId)),
 				// Read before `onSettled`'s close: `stale` is the run-out line alone; another refusal toasts and stays.
 				refusalCopy: (code) => acceptRefusal(code, () => (expired = true)),
 				onSettled: (ok) => {
@@ -84,7 +86,7 @@
 		release(turnId);
 		held[turnId] = setTimeout(() => {
 			delete held[turnId];
-			if (inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow()))
+			if (inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow(), party.now))
 				ops()?.run({ op: 'duet.decline', turnId });
 		}, durations.toast);
 		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId), offline: true });
@@ -111,7 +113,7 @@
 		}
 		const was = last;
 		last = null;
-		if (was && ranOutOf(party.turns.get(was.turnId), was.endsAt, party.serverNow())) ranOut();
+		if (was && ranOutOf(turnOrStage(party.turns, was.turnId, party.now), was.endsAt, party.serverNow())) ranOut();
 	});
 </script>
 

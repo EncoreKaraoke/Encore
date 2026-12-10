@@ -4,6 +4,7 @@
 import { isWaiting, type DuetQueueOp, type EntryDuet, type QueueEntry } from '../../contract';
 import type { HubDeps } from './hub';
 import { notYours } from './on-deck-ops';
+import { inIntro } from './player';
 import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** R12: an unanswered invite plays solo after 2 minutes (G-28 `duet.invite.timeout` promises it). */
@@ -97,7 +98,8 @@ export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 		case 'duet.decline':
 			if (duet?.state === 'invited') {
 				if (duet.to !== actor) return notYours;
-				return inviteLive(duet, now) && isWaiting(target) ? null : duetGone;
+				// The turn on stage in its intro still waits on the answer: a yes makes it a duet before its song starts.
+				return inviteLive(duet, now) && (isWaiting(target) || inIntro(deps, target.id)) ? null : duetGone;
 			}
 			if (duet?.state === 'open' && op.op === 'duet.accept') {
 				if (target.singerId === actor) return notYours;

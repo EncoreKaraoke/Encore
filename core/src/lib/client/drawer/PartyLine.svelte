@@ -98,8 +98,13 @@
 	};
 
 	// G-20 §3 / G-28: an invite waiting on you sits on top of the line, and opens its answer.
-	const invite = $derived(firstInvite(party.lineOrder, party.turns, party.me?.singerId));
-	const inviteView = $derived(invite ? party.turnView(invite.id) : null);
+	// The turn on stage's too, in its intro (#5332 nit 16): no turn row, so its view is its singer and song.
+	const invite = $derived(firstInvite(party.lineOrder, party.turns, party.me?.singerId, party.now));
+	const inviteView = $derived.by(() => {
+		const singer = invite && party.personView(invite.singer.singerId);
+		const song = invite && party.songView(invite.songId);
+		return invite && singer && song ? { id: invite.id, singer, song } : null;
+	});
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
 		return turn ? mineSubOf(turn, firstRound, partnerOf(id)) : undefined;

@@ -206,11 +206,20 @@ function confirmStart(deps: HubDeps, id: string): boolean {
  *  stamp as an input, so stamping after the reseq leaves the starting singer at their own front.
  *  Callers still publish — each of the three sites publishes a different combination. */
 function beginSinging(deps: HubDeps, entry: QueueEntry): void {
-	// The start ends an unanswered invite (applyOp's `status`), and its inviter hears so, never a silent drop.
-	tellInviter(deps, entry, nowMs(deps));
+	// An unanswered invite goes on stage with the turn: its intro may still bring the partner in (`endInvite`).
 	deps.state.applyQueueOp({ op: 'status', id: entry.id, status: 'playing' });
 	deps.onSang?.(entry.singerId);
 	deps.state.reorder();
+}
+
+/** The song `id` really starts (its Start, its countdown, or no intro at all): an invite still unanswered ends now, its
+ *  inviter hears so (never a silent drop), and the turn plays solo (#5332 nit 16). Every first start of a song calls it. */
+function endInvite(deps: HubDeps, id: string | null): void {
+	const entry = deps.state.entries.find((e) => e.id === id);
+	if (entry?.duet?.state !== 'invited') return;
+	tellInviter(deps, entry, nowMs(deps));
+	deps.state.applyQueueOp({ op: 'duet.expire', id: entry.id });
+	publishQueue(deps);
 }
 
 /**
@@ -341,8 +350,9 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	introFor.delete(state);
 	const singers = [entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])];
 	if (!state.playback.isPlaying || !deps.showsStart?.(singers)) {
-		if (state.playback.isPlaying) state.setPlayback({ startedAt: nowMs(deps) });
-		return;
+		if (!state.playback.isPlaying) return;
+		state.setPlayback({ startedAt: nowMs(deps) });
+		return endInvite(deps, entry.id);
 	}
 	const ms = introMs(deps);
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
@@ -418,14 +428,18 @@ function reIntro(deps: HubDeps, entry: QueueEntry, positionSec = 0): void {
 function leaveIntro(deps: HubDeps): void {
 	introFor.delete(deps.state);
 	deps.state.setPlayback({ isPlaying: true, introUntil: null, startedAt: nowMs(deps) });
+	endInvite(deps, deps.state.playback.currentEntryId);
 }
 
 /** What a start of the song ALREADY on stage writes (a failure hold's release, a play or restart after a pause):
  *  playing, with `startedAt` stamped now unless this song already had one. A new song (Pick another, an Undo of a
- *  skip) stamps now itself: this reads the state before the new song's reset lands. */
+ *  skip) stamps now itself: this reads the state before the new song's reset lands. A song with no `startedAt` yet (a
+ *  held one, a pause in its intro) starts for the first time here, so its unanswered invite ends (`endInvite`). */
 function playing(deps: HubDeps): Partial<PlaybackState> {
+	const { startedAt: was, currentEntryId } = deps.state.playback;
+	if (was == null) endInvite(deps, currentEntryId);
 	// No wait left either: a start before a restart's wait was resumed still clears the saved one.
-	const startedAt = deps.state.playback.startedAt ?? nowMs(deps);
+	const startedAt = was ?? nowMs(deps);
 	return { isPlaying: true, startedAt, pausedBy: null, introUntil: null, heldUntilMs: null };
 }
 
@@ -498,6 +512,7 @@ export function playSwapped(deps: HubDeps, id: string): void {
 	if (state.playback.currentEntryId === held.id) state.applyQueueOp({ op: 'status', id: held.id, status: 'queued' });
 	beginSinging(deps, turn);
 	state.setPlayback({ ...songStart(turn), currentEntryId: turn.id, isPlaying: true, startedAt: nowMs(deps) });
+	endInvite(deps, turn.id);
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 }
@@ -596,6 +611,8 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 			pausedBy: paused ? pausedBy : null,
 			startedAt: nowMs(deps)
 		});
+		// A failure hold's Undo reads as playing: that song starts here, so its invite ends as any start's does.
+		endInvite(deps, skipped.id);
 	}
 	stage.resumed.set(state, { id: skipped.id, at: state.playback.startedAt ?? null });
 	publishQueue(deps);

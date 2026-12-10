@@ -1570,6 +1570,8 @@ export const en = keepDots({
 			posted: (me: string, title: string) => `Posted on the TV: ${me} needs a partner for ${title}.`,
 			claimed: (name: string) => `${name} claimed your open duet.`,
 			yes: (title: string, name: string, n: number) => `You're singing ${title} with ${name}. ${ord(n)} in line.`,
+			// #5332 nit 16: a yes to the turn on stage, in its intro, has no place in line.
+			yesNow: (name: string) => `You're up with ${name}.`,
 			toldNo: (name: string) => `Told ${name}: not this time.`
 		},
 		// H-08: the phase prompt, to the one phone asked (D-22).
