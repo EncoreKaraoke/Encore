@@ -121,7 +121,10 @@ export const summaryOf = (app: EncoreApp, id: string, viewer: string | undefined
 	roomCrates(app, viewer).find((c) => c.id === id)!;
 
 /** D-09: Discover's list, for everyone who may not edit crates and for `?for=browse`. */
-export const browsable = (c: CrateSummary) => !c.hidden && c.readyCount >= MIN_READY;
+export const browsable = (c: CrateSummary) => !c.hidden && featurable(c);
+
+/** D-09: a crate is featured by hand only with 3 ready songs (H-10). */
+export const featurable = (c: CrateSummary) => c.readyCount >= MIN_READY;
 
 /** H-10's sheet (`?for=feature`): every non-hidden crate, for an actor who may edit crates; else the browse list.
  *  The featured crate comes first on both. */

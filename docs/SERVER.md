@@ -2317,7 +2317,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   `room.patch { cratesRev }`, so another phone's open C-12/C-13 refetches. In memory: a restart starts again at 0.
 - **The featured crate** (`crates/featured.ts`, DL-BLD-56). One at a time, in `rooms.featured_crate_id`, first in
   every list and `featured: true`. `PUT /api/room/featured-crate { crateId }` features one by hand (not a hidden
-  one: `400`, `detail.reason: 'hidden'`, since guests' Discover never shows it) or stops with `null`; it needs `canRoom('crates')`, records the singer in `featured_by`, and sends
+  one: `400`, `detail.reason: 'hidden'`, since guests' Discover never shows it; nor one under 3 ready songs, D-09:
+  `400`, `detail.reason: 'needs3'`, #4931) or stops with `null`; it needs `canRoom('crates')`, records the singer in `featured_by`, and sends
   every phone and the TV `room.patch { featuredCrateId }` with `notice.crate` (`feature` or `unfeature`).
   - **Phases.** When a phase starts, its linked crate (the first visible one with that `phase`) is featured, or the
     slot empties if it has none, unless a crate is featured by hand: a hand pick stays through every phase change.

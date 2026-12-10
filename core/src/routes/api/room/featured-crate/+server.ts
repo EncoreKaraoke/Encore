@@ -7,7 +7,7 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
 import { featureByHand } from '$lib/server/crates/featured';
-import { byOf } from '$lib/server/crates/service';
+import { byOf, featurable, summaryOf } from '$lib/server/crates/service';
 
 export const PUT: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app, singerId) => {
@@ -20,6 +20,9 @@ export const PUT: RequestHandler = (event) =>
 		if (crateId !== null && !crate) return apiFail(404, 'not_found');
 		if (crate?.hidden)
 			return json({ ok: false, code: 'bad_request', retryable: false, detail: { reason: 'hidden' } }, { status: 400 });
+		// D-09: under 3 ready songs, as the sheet's tiles say; the server's count, not the phone's (#4931).
+		if (crate && crate.id !== app.rooms.featured(room).crateId && !featurable(summaryOf(app, crate.id, singerId)))
+			return json({ ok: false, code: 'bad_request', retryable: false, detail: { reason: 'needs3' } }, { status: 400 });
 		const was = app.rooms.featured(room).crateId;
 		const wasName = was ? app.crates.get(room, was)?.name : undefined;
 		featureByHand(app, crate?.id ?? null, singerId);

@@ -60,8 +60,14 @@
 					: null
 	);
 
+	// S-05 §6: offline, an Undo that needs the box is disabled with the reason; nothing is queued.
+	const waits = $derived(
+		content.kind === 'undo' && party.connection !== 'online' && !(content.op?.kind === 'local' && content.op.offline)
+	);
+	const waitId = $props.id();
+
 	async function press(): Promise<void> {
-		if (pending) return;
+		if (pending || waits) return;
 		if (content.kind === 'action') return void (content.onaction?.(), close());
 		if (content.kind === 'fail') return void (content.onretry?.(), close());
 		pending = true;
@@ -102,7 +108,14 @@
 		{/if}
 	</p>
 	{#if button}
-		<button type="button" class="act" disabled={pending} onclick={press}>{button}</button>
+		<button
+			type="button"
+			class="act"
+			disabled={pending || waits}
+			aria-describedby={waits ? waitId : undefined}
+			onclick={press}>{button}</button
+		>
+		{#if waits}<span id={waitId} class="sr-only">{t.state.conn.wait}</span>{/if}
 	{/if}
 </div>
 

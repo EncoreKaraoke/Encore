@@ -1277,6 +1277,9 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   (R3-01). A playlist, crate, person or screen Undo posts its token to that thing's `…/restore`; a `410` is too late,
   and any other failure is the toast's Couldn't save. A removal's toast leads with the minus icon, and a TV line
   sits under the message, indented past the icon (`RunOptions.icon`, #4479).
+- **Offline** (§6, #4931): an Undo that needs the box is disabled, described by "Changes wait until you're back.",
+  and nothing is queued. A `local` Undo marked `offline: true` stays live: an op the queue holds (the ops sink's
+  inverse, Add all's removals) or this phone's own state (Hide for me, a duet No's hold).
 - **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
   before Tab moved in, else to the page's first heading.
 - **Read out**: the toaster's two hidden regions read every toast out. They are in the page from boot and only their
@@ -2067,7 +2070,10 @@ line (`notice.crate`) and an Undo that puts the crate before back.
   it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
   With no crates, its empty state's Make a crate goes to C-12's starters. In the split view (55em and up) the hub's
   area list hides, but Tonight's moments (`room-moments`) stay, so the row is there on a laptop too. Its pinned foot
-  is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. `?state=feature` opens it on load
+  is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. Edit crates and Make a crate
+  replace the sheet's entry (`goToPlace`), so Back from C-12 is `/room` without the sheet (AT-09). A refusal under 3
+  ready songs toasts "Needs 3 ready songs"; a crate hidden since the sheet loaded, "That crate is gone.".
+  `?state=feature` opens it on load
   in a fixture build (`HubAreas`), for the parity pairs.
 - **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
   and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per

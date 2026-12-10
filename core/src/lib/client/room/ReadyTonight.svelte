@@ -135,7 +135,11 @@
 		} else if (nightId) {
 			const night = nightId;
 			device.hideCheck(night, id);
-			toast.undo(t.toast.check.hiddenMine, { kind: 'local', run: () => device.showCheck(night, id) });
+			toast.undo(t.toast.check.hiddenMine, {
+				kind: 'local',
+				run: () => device.showCheck(night, id),
+				offline: true
+			});
 		}
 		void focusRow(id);
 	}

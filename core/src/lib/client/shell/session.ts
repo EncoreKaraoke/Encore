@@ -137,7 +137,8 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			undo: (message, token, o) => toast.undo(message, { kind: 'line', token, onStage: party.now?.turnId ?? null }, o),
 			fail: (message) => toast.fail(message),
 			saved: (message, o) => toast.info(message, o),
-			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run }, o),
+			// The inverse is an op, so the queue holds it offline (S-05 §6).
+			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run, offline: true }, o),
 			// C-24: a control locked under the op opens its sheet, once the op has rolled back.
 			locked: (op) => {
 				const control = controlOfOp(op, party.now?.turnId ?? null);

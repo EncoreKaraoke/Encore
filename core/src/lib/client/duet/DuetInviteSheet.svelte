@@ -83,7 +83,7 @@
 			if (inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow()))
 				ops()?.run({ op: 'duet.decline', turnId });
 		}, durations.toast);
-		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId) });
+		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId), offline: true });
 		onclose();
 	}
 

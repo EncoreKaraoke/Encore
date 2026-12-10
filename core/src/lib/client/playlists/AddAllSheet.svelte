@@ -68,7 +68,9 @@
 		// Undo takes each new turn out again (own picks, D-04); one already on stage stays.
 		toast.undo(message, {
 			kind: 'local',
-			run: () => added.forEach((turnId) => ops()?.run({ op: 'line.remove', turnId }))
+			run: () => added.forEach((turnId) => ops()?.run({ op: 'line.remove', turnId })),
+			// Line ops, which the queue holds offline (S-05 §6).
+			offline: true
 		});
 	}
 </script>

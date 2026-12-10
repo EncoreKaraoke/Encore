@@ -441,6 +441,20 @@ test('D-09: a hidden crate cannot be featured, since guests would never see it',
 	expect((await feature(me, id)).status).toBe(200);
 });
 
+test('#4931: a crate under 3 ready songs cannot be featured; at 3 it can', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2']);
+	app.notices.length = 0;
+	const refused = await feature(me, id);
+	expect(refused.status).toBe(400);
+	expect(await json(refused)).toMatchObject({ code: 'bad_request', detail: { reason: 'needs3' } });
+	expect(featuredId(app)).toBeNull();
+	expect(app.notices).toEqual([]);
+	const full = await crateWith(me, 'Duets', ['m1', 'm2', 'm3']);
+	expect((await feature(me, full)).status).toBe(200);
+});
+
 test('D-09: a phase change features the linked crate unless a crate is featured by hand (DL-BLD-56)', async () => {
 	const app = installApp();
 	const me = person(app, 'Hana');
@@ -487,14 +501,14 @@ test('D-42: ?all=1 lists every crate to any joined person, hidden and under 3 re
 	const app = installApp();
 	const host = person(app, 'Hana');
 	const guest = person(app, 'Gus');
-	const full = await crateWith(host, 'Belters', ['m1', 'm2', 'm3']);
 	const short = await crateWith(host, 'Duets', ['m1']);
+	const full = await crateWith(host, 'Belters', ['m1', 'm2', 'm3']);
 	const hidden = await crateWith(host, 'Late', ['m1', 'm2', 'm3']);
 	await patch(host, hidden, { hidden: true });
-	await feature(host, short);
+	await feature(host, full);
 	lockCrates(app, host);
 	const all = (await json(await list(guest, '?all=1'))).data as { id: string }[];
-	expect(all.map((c) => c.id)).toEqual([short, full, hidden]);
+	expect(all.map((c) => c.id)).toEqual([full, short, hidden]);
 	// Read-only for the guest: locked, so a write is still refused.
 	expect((await items(guest, full, { op: 'add', songId: 'm4' })).status).toBe(403);
 	expect((await list(jar(), '?all=1')).status).toBe(401);

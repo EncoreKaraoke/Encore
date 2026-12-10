@@ -17,6 +17,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
+	import { goToPlace } from '$lib/client/shell/history.svelte';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -50,6 +51,11 @@
 		const ok = await featureCrate(crate && { id: crate.id, name: crate.name }, me);
 		if (!ok) void load();
 	}
+	/** §6: the sheet's shallow entry is replaced, so Back from C-13 returns to `/room` without the sheet (AT-09). */
+	function toCrates(e: MouseEvent): void {
+		e.preventDefault();
+		void goToPlace(resolve('/room/crates'));
+	}
 	const captionOf = (c: CrateSummary) =>
 		c.id === featuredId ? f.onEveryPhone : c.readyCount < MIN_READY ? f.needs3 : f.ready(c.readyCount);
 </script>
@@ -70,7 +76,7 @@
 		{:else if crates && !crates.length}
 			<div class="empty">
 				<h3>{f.emptyTitle}</h3>
-				<Button variant="primary" size="action" block href={resolve('/room/crates')}
+				<Button variant="primary" size="action" block href={resolve('/room/crates')} onclick={toCrates}
 					><Plus aria-hidden="true" />{f.make}</Button
 				>
 			</div>
@@ -94,7 +100,7 @@
 		{/if}
 	</Loading>
 	{#snippet footer()}
-		<Button variant="quiet" size="action" block href={resolve('/room/crates')}
+		<Button variant="quiet" size="action" block href={resolve('/room/crates')} onclick={toCrates}
 			><Settings aria-hidden="true" />{f.edit}</Button
 		>
 		{#if featured}
