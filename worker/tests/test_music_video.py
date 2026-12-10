@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from encore_worker.adapters import cli
+from encore_worker.adapters import ytdlp as ytdlp_module
 from encore_worker.adapters.ports import Luma
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
@@ -100,13 +101,25 @@ def test_the_adapter_returns_the_video_and_its_luma(tmp_path: Path) -> None:
     assert got == (str(out / "original.video.mp4"), Luma(mean=0.4, peak=0.4))
 
 
-@pytest.mark.parametrize(("writes", "code"), [(False, 1), (False, 0)], ids=["no-format", "wrote-nothing"])
-def test_no_video_to_keep_is_none_never_an_error(tmp_path: Path, writes: bool, code: int) -> None:
+NO_FORMAT = (
+    "ERROR: [youtube] abc: Requested format is not available. "
+    "Use --list-formats for a list of available formats"
+)
+
+
+@pytest.mark.parametrize(("code", "says"), [(1, NO_FORMAT), (0, "")], ids=["no-format", "wrote-nothing"])
+def test_no_video_to_keep_is_none_never_an_error(tmp_path: Path, code: int, says: str) -> None:
     """`Requested format is not available` exits 1: that song simply has no video to keep."""
     out = tmp_path / "out"
     out.mkdir()
-    ytdlp = _fake_ytdlp(tmp_path, writes=writes, code=code)
+    ytdlp = _fake_ytdlp(tmp_path, writes=False, code=code, says=says)
     assert cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)).fetch(WATCH, str(out)) is None
+
+
+def test_the_video_download_prints_its_progress_so_a_slow_one_is_not_a_stall() -> None:
+    """`--print` implies `--quiet`, which hid every `[download]` line from the idle watchdog (#4736)."""
+    argv = cli.video_argv(WATCH, "/out")
+    assert "--progress" in argv and argv.index("--progress") < argv.index("--print")
 
 
 def _seen(*values: object) -> str:
@@ -440,6 +453,33 @@ async def test_a_kept_video_whose_note_fails_is_still_reported_kept(tmp_path: Pa
     media = tmp_path / "media"
     ref = await _keep(media, FakeVideo(), cfg=ON, reporter=MuteReporter())
     assert ref == "derived/video/m1.mp4" and (media / ref).is_file()
+
+
+async def test_a_download_that_fails_is_recorded_failed_not_as_no_video(tmp_path: Path) -> None:
+    """A 403 is not "this song has no video" (#4736): the trail says it failed, and why."""
+    ytdlp = _fake_ytdlp(
+        tmp_path, writes=False, code=1, says="ERROR: unable to download video data: HTTP Error 403"
+    )
+    reporter = Reporter()
+    got = await _keep(
+        tmp_path / "media", cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)), cfg=ON, reporter=reporter
+    )
+    assert got == "" and reporter.notes[-1][:2] == ("video", "failed")
+    assert "403" in reporter.notes[-1][2]
+
+
+async def test_a_stalled_download_is_recorded_failed_not_as_no_video(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A slow link killed as stalled read as "no H.264 music video" (#4736)."""
+    monkeypatch.setattr(ytdlp_module, "YTDLP_IDLE_SEC", 1.0)
+    ytdlp = _fake_ytdlp(tmp_path, writes=True, sleeps=5)
+    reporter = Reporter()
+    got = await _keep(
+        tmp_path / "media", cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)), cfg=ON, reporter=reporter
+    )
+    assert got == "" and reporter.notes[-1][:2] == ("video", "failed")
+    assert "Stalled" in reporter.notes[-1][2]
 
 
 async def test_a_real_out_of_memory_from_yt_dlp_is_caught(tmp_path: Path) -> None:

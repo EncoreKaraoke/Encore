@@ -25,7 +25,7 @@ from encore_worker.artifacts.scratch import job_dir
 from encore_worker.domain.audio import profile as audio_profile
 from encore_worker.domain.audio import visual, wav
 from encore_worker.domain.identity import Identified, identify_from_title
-from encore_worker.host.config import Config
+from encore_worker.host.config import ENCODED_STEM_EXTS, Config
 from encore_worker.host.mlrt import accelerator_lock
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps import video as video_step
@@ -70,7 +70,10 @@ class SeparateStepsImpl:
         self._encoder = encoder or FfmpegEncoder(config.ffmpeg_bin, config.flac_level)
         # The LIVE value the transport learned from `worker:welcome`; config is only the fallback, because
         # core owns the storage layout (`Config.publish_stem_format`).
-        self._publish_ext = publish_stem_format or config.publish_stem_format
+        asked = publish_stem_format or config.publish_stem_format
+        # A core that announces `wav` or `m4a` gets FLAC under FLAC's own name, never FLAC bytes under
+        # another (#4738).
+        self._publish_ext = asked if asked in ENCODED_STEM_EXTS else keys.INSTRUMENTAL_EXT
         #: Song colours' measurement for this job, once started (`_start_visual`).
         self._visual: asyncio.Task[str] | None = None
         #: The publish encodes for this job, once started (`_start_encodes`).
@@ -198,7 +201,8 @@ class SeparateStepsImpl:
 
         guide_ref: str | None = None
         if staged_guide is not None:
-            guide_ref = keys.guide_mix_key(job.media_id, ext, tag)
+            # Always at `GUIDE_MIX_EXT`: core's retention and delete look for it there.
+            guide_ref = keys.guide_mix_key(job.media_id, keys.GUIDE_MIX_EXT, tag)
             await self._store.put(guide_ref, staged_guide)
 
         await self._keep_visual(job, visual)

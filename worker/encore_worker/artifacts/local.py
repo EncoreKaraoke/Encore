@@ -26,9 +26,10 @@ def write_json_atomically(path: str, obj: object) -> None:
         mode = 0o666 & ~umask
     handle, staged = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".writing-", suffix=".part")
     try:
-        # mkstemp makes the file 0600, and core may run as another user that must still read it.
-        os.fchmod(handle, mode)
+        # Wrapped first, so the descriptor closes whatever raises below, the chmod included.
         with os.fdopen(handle, "w", encoding="utf-8") as out:
+            # mkstemp makes the file 0600, and core may run as another user that must still read it.
+            os.fchmod(out.fileno(), mode)
             json.dump(obj, out, ensure_ascii=False)
             out.flush()
             os.fsync(out.fileno())

@@ -395,6 +395,15 @@ def test_a_bad_override_is_refused_at_the_boundary(key: str, value: str) -> None
         Config.from_env({key: value})
 
 
+@pytest.mark.parametrize("asked", ["wav", "m4a", ".WAV"])
+def test_a_box_set_to_a_stem_format_the_encoder_cannot_write_refuses_to_start(asked: str) -> None:
+    """The encoder writes FLAC only: a box set to `wav` published FLAC bytes under `.wav` (#4738)."""
+    with pytest.raises(ConfigError, match="ENCORE_PUBLISH_STEM_FORMAT"):
+        Config.from_env({"ENCORE_PUBLISH_STEM_FORMAT": asked})
+    assert Config.from_env({"ENCORE_PUBLISH_STEM_FORMAT": ".FLAC"}).publish_stem_format == "flac"
+    assert Config.from_env({}).publish_stem_format == "flac"
+
+
 def test_apply_threads_pins_the_children_too(monkeypatch: pytest.MonkeyPatch) -> None:
     """demucs runs as a child process, so torch.set_num_threads alone would leave it on every core."""
     for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS"):

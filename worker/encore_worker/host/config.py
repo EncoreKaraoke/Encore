@@ -25,6 +25,11 @@ from urllib.parse import urlsplit
 from encore_worker.host import ffmpeg, overrides
 from encore_worker.host.hardware import beside_python
 
+#: The containers `adapters/encode.py` WRITES, which is all a publish may be named: `keys.KNOWN_STEM_EXTS`'s
+#: `m4a` and `wav` are older rows' only (#4738). FLAC alone, for sync: AAC's priming would shift one stem
+#: against the other.
+ENCODED_STEM_EXTS: tuple[str, ...] = ("flac",)
+
 _TOKEN_PARAM = re.compile(r"(token=)[^&#\s'\"]*")
 #: A URL's `user:password@`, up to the last `@` before the host ends (a password may itself hold one).
 _USERINFO = re.compile(r"(\b[a-z][a-z0-9+.-]*://)[^/?#\s'\"]*@", re.IGNORECASE)
@@ -311,6 +316,13 @@ class Config:
                 f"Expected one of {', '.join(ASR_COMPUTE_TYPES)}, or leave it unset."
             )
 
+        stem_format = text("ENCORE_PUBLISH_STEM_FORMAT", "flac").lstrip(".").lower()
+        if stem_format not in ENCODED_STEM_EXTS:
+            raise ConfigError(
+                f"ENCORE_PUBLISH_STEM_FORMAT={stem_format!r} is not a format this worker writes: its encoder "
+                f"writes {', '.join(ENCODED_STEM_EXTS)} only. Leave it unset."
+            )
+
         dbos_db = text("ENCORE_DBOS_DB", "encore-worker.sqlite")
         concurrency = _positive_int(src, "ENCORE_WORKER_CONCURRENCY", 0)
         worker_id = _checked_worker_id(optional("ENCORE_WORKER_ID"))
@@ -352,7 +364,7 @@ class Config:
             job_ceiling_sec=_positive_float(src, "ENCORE_JOB_CEILING_SEC", JOB_CEILING_SEC),
             # A FALLBACK only: core announces the live value at handshake and that wins. This exists so a
             # worker started against an older core, which announces nothing, still publishes something.
-            publish_stem_format=text("ENCORE_PUBLISH_STEM_FORMAT", "flac").lstrip(".").lower(),
+            publish_stem_format=stem_format,
             flac_level=_positive_int(src, "ENCORE_FLAC_LEVEL", 5),
             offline=_flag(src, "ENCORE_OFFLINE"),
             save_music_videos=_flag(src, "ENCORE_SAVE_MUSIC_VIDEOS"),
