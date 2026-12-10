@@ -3692,7 +3692,9 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
   still valid for phones that can reach the box. No button (R4C-18), no host chip; nothing takes focus.
 - **The retry line:** "Trying again in {n} s" to the next attempt, else "Trying again now...". `PartyClient` writes
   `link.retryAt` (`tv/link.svelte.ts`) when it arms a retry on the AR-25 backoff and clears it as it dials; the line reads it on
-  `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. The spinner is a compositor
+  `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. It is `aria-hidden` (#4838):
+  T-16 tells `TvApp`'s screen status line (`data-region="screen-status"`, `tellScreen`) the hero and the line as it
+  was on entry, then "Trying again now..." once per attempt, so the seconds are never read. The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
 - The "Connected again" band on return is T-06's (`TvApp.svelte`). shortcut: TVS-42's 10-minute

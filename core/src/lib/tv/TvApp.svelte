@@ -38,7 +38,7 @@
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand, { bandText } from './notices/NoticeBand.svelte';
 	import { noticeText } from './notices/NoticeSentence.svelte';
-	import { shownNotice, statusLine } from './notices/said.svelte';
+	import { screenSays, shownNotice, statusLine } from './notices/said.svelte';
 	import { bandAt, holdFailed, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
@@ -212,6 +212,11 @@
 	const noticeLine = statusLine(
 		() => noticeEvent,
 		() => noticeSays
+	);
+	// What a screen says for itself (T-16's outage, #4838), the same way.
+	const screenLine = statusLine(
+		() => screenSays.current?.event ?? '',
+		() => screenSays.current?.text ?? ''
 	);
 	$effect(() => {
 		if (!tv) return;
@@ -452,11 +457,12 @@
 		data-phase={tv.room.phase}
 		data-dim-late={tv.room.settings.tvDimLate ? undefined : 'off'}
 	>
-		<!-- T-06's words and the room notice's (TVS-17), mounted all along so only the text changes (#4756, #4835): a
+		<!-- T-06's words, the room notice's (TVS-17) and a screen's own (T-16), mounted all along so only the text changes (#4756, #4835): a
 		  region mounted with its words isn't reliably read. First in the frame, so they paint under everything and no
 		  running layer promotes them (T-04 §8). -->
 		<p class="vh" role="status" data-region="band-status">{bandLine.text}</p>
 		<p class="vh" role="status" data-region="notice-status">{noticeLine.text}</p>
+		<p class="vh" role="status" data-region="screen-status">{screenLine.text}</p>
 		<!-- D-44 `tvBehind: 'beat'`: the song's colours over the night's while it is on stage (`songWash`). -->
 		<div
 			class="backdrop"

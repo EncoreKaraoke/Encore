@@ -2,7 +2,7 @@
   `offlineMs`; mid-song T-04 stays). Hands off (R4C-18): it retries by itself, phones stay in, and the fix if it
   doesn't is on a phone. Two columns: the state on the left, the last known join QR on the right (still valid for
   phones that can reach the box). The retry line counts down to PartyClient's next attempt (`link.retryAt`, AR-25)
-  on frame.ts's one 1 Hz tick, which writes its text and nothing else. Nothing takes focus. -->
+  on frame.ts's one 1 Hz tick, which writes its text and counts attempts. Nothing takes focus. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv-screens';
@@ -12,26 +12,44 @@
 	import JoinAt from '../qr/JoinAt.svelte';
 	import { onFrame } from '../frame';
 	import { retryLine } from './offline';
+	import { untrack } from 'svelte';
+	import { tellScreen } from '../notices/said.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 
 	let line = $state<HTMLElement>();
+	// #4838: the countdown is shown, not read (it changes every second). TvApp's screen status line says the hero
+	// and the line as it was on entry, then "Trying again now..." once per attempt; the seconds are never an event.
+	let opening = '';
+	let trying: boolean | null = null;
+	let tries = $state(0);
 	$effect(() => {
 		const el = line;
 		if (!el) return;
 		const at = link.retryAt;
-		const write = () => void (el.textContent = retryLine(at, Date.now()));
-		write();
+		const write = () => {
+			const words = retryLine(at, Date.now());
+			el.textContent = words;
+			opening ||= words;
+			const now = words === t.tv.t16.retryNow;
+			// A new attempt is the countdown reaching "now"; a screen that opens on "now" is the opening, not one.
+			if (now && trying === false) tries++;
+			trying = now;
+		};
+		untrack(write);
 		// TVS-25: the countdown is the one frame.ts user here, at 1 Hz.
 		return onFrame(write, { fps: 1 });
 	});
+	$effect(() => tellScreen(`T-16:${tries}`, tries ? t.tv.t16.retryNow : `${t.tv.t16.hero}. ${opening}`));
 </script>
 
 <div class="offline" data-offline>
 	<div class="l">
 		<Wifi class="icon" aria-hidden="true" />
 		<h1 class="hero">{t.tv.t16.hero}</h1>
-		<p class="retry"><span class="spin" aria-hidden="true"></span><span bind:this={line} aria-live="polite"></span></p>
+		<p class="retry">
+			<span class="spin" aria-hidden="true"></span><span bind:this={line} data-retry-line aria-hidden="true"></span>
+		</p>
 		<p class="body">{t.tv.t16.stuck}</p>
 	</div>
 	<div class="r">

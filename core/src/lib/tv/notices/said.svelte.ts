@@ -1,4 +1,4 @@
-// TvApp's status lines (#4756, #4835): visually hidden polite regions, mounted all along so only their text changes,
+// TvApp's status lines (#4756, #4835, #4838): visually hidden polite regions, mounted all along so only their text changes,
 // since a region mounted with its words isn't reliably read.
 import { untrack } from 'svelte';
 import type { TvNoticeView } from '$lib/party/types';
@@ -36,6 +36,24 @@ class Shown {
 	current = $state.raw<TvNoticeView | null>(null);
 }
 export const shownNotice = new Shown();
+
+/**
+ * What a screen says for itself (#4838, T-16): an event key and its words, said by TvApp's screen status line. The
+ * screen picks what counts as a new event, so a 1 Hz countdown on screen is not one.
+ */
+class ScreenSays {
+	current = $state.raw<{ event: string; text: string } | null>(null);
+}
+export const screenSays = new ScreenSays();
+
+/** Told from an `$effect` by the screen; its teardown takes it back unless the screen has said something since. */
+export function tellScreen(event: string, text: string): () => void {
+	const said = { event, text };
+	screenSays.current = said;
+	return () => {
+		if (screenSays.current === said) screenSays.current = null;
+	};
+}
 
 /** Told from an `$effect` by whatever shows a notice; its teardown takes it back unless another has replaced it. */
 export function tellShown(notice: TvNoticeView | null): (() => void) | undefined {
