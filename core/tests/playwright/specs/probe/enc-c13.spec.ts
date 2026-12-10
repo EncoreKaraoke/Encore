@@ -4,10 +4,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
 import { PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { en } from '$lib/copy/en';
 
 test.describe.configure({ mode: 'serial' });
 
 const WIDTHS = [390, 320, 1280];
+// The section's rows are real screens' rows, in their catalogue copy.
+const LINES = en.room.tvLyrics.lines.label;
+const OUT = en.room.sound.out;
 
 let gallery: Gallery;
 test.beforeAll(async () => {
@@ -102,7 +106,7 @@ test('C13: toggle, stepper, segmented and radio save on change, by keyboard, wit
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	// Toggle: the whole row is the switch, named by its label; Space flips it and the helper shows ✓ Saved.
-	const quiet = state('group').getByRole('switch', { name: 'Skip a quiet phone' });
+	const quiet = state('group').getByRole('switch', { name: en.room.turns.grace.label });
 	await expect(quiet).toHaveAttribute('aria-checked', 'true');
 	await quiet.focus();
 	await page.keyboard.press('Space');
@@ -110,31 +114,34 @@ test('C13: toggle, stepper, segmented and radio save on change, by keyboard, wit
 	await expect(quiet.getByRole('status')).toHaveText('Saved');
 
 	// Stepper: − value + in a group named by the label; + is disabled at the limit.
-	const lines = state('variants').getByRole('group', { name: 'Lines before and after' });
-	await expect(lines.getByRole('button', { name: 'More Lines before and after' })).toBeDisabled();
-	await lines.getByRole('button', { name: 'Less Lines before and after' }).click();
+	const lines = state('variants').getByRole('group', { name: LINES });
+	await expect(lines.getByRole('button', { name: `More ${LINES}` })).toBeDisabled();
+	await lines.getByRole('button', { name: `Less ${LINES}` }).click();
 	await expect(lines.locator('output')).toHaveText('2');
-	await expect(lines.getByRole('button', { name: 'More Lines before and after' })).toBeEnabled();
+	await expect(lines.getByRole('button', { name: `More ${LINES}` })).toBeEnabled();
 
 	// Segmented: one pressed choice with a tick; the arrow moves and Space picks.
-	const size = state('variants').getByRole('radio', { name: 'Bigger' });
+	const size = state('variants').getByRole('radio', { name: en.room.tvLyrics.size.bigger });
 	await expect(size).toHaveAttribute('aria-checked', 'true');
 	await expect(size.locator('svg')).toHaveCount(1);
 	await size.focus();
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('Space');
-	await expect(state('variants').getByRole('radio', { name: 'Huge' })).toHaveAttribute('aria-checked', 'true');
+	await expect(state('variants').getByRole('radio', { name: en.room.tvLyrics.size.huge })).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
 
 	// Radio rows: a named radiogroup, one tab stop; the arrow keys move and pick.
-	const group = state('radio').getByRole('radiogroup', { name: 'Where sound plays' });
-	const tv = group.getByRole('radio', { name: 'TV speakers' });
+	const group = state('radio').getByRole('radiogroup', { name: OUT.label });
+	const tv = group.getByRole('radio', { name: OUT.tv, exact: true });
 	await expect(tv).toHaveAttribute('aria-checked', 'true');
 	await expect(group.locator('[role="radio"][tabindex="0"]')).toHaveCount(1);
 	await tv.focus();
 	await page.keyboard.press('ArrowDown');
-	const laptop = group.getByRole('radio', { name: 'This laptop' });
-	await expect(laptop).toBeFocused();
-	await expect(laptop).toHaveAttribute('aria-checked', 'true');
+	const soundbar = group.getByRole('radio', { name: OUT.soundbar });
+	await expect(soundbar).toBeFocused();
+	await expect(soundbar).toHaveAttribute('aria-checked', 'true');
 	await expect(tv).toHaveAttribute('aria-checked', 'false');
 });
 
@@ -144,14 +151,14 @@ test('C13: select picks in a sheet of tick rows; destructive always asks first, 
 	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
-	const select = state('select').getByRole('button', { name: /^Where sound plays/ });
-	await expect(select).toContainText('TV speakers');
+	const select = state('select').getByRole('button', { name: new RegExp(`^${OUT.label}`) });
+	await expect(select).toContainText(OUT.tv);
 	await select.press('Enter');
-	const sheet = page.getByRole('dialog', { name: 'Where sound plays' });
+	const sheet = page.getByRole('dialog', { name: OUT.label });
 	await expect(sheet).toBeVisible();
-	await sheet.getByRole('radio', { name: 'This laptop' }).click();
+	await sheet.getByRole('radio', { name: OUT.soundbar }).click();
 	await expect(sheet).toBeHidden();
-	await expect(select).toContainText('This laptop');
+	await expect(select).toContainText(OUT.soundbar);
 
 	const rows = state('destructive').getByRole('button');
 	await expect(rows.nth(0)).toHaveClass(/danger/);
@@ -194,7 +201,7 @@ test('C13: saving, error, disabled and locked say what is going on', async ({ pa
 	// Disabled: a dashed control, described by the reason.
 	const off = state('disabled').getByRole('switch');
 	await expect(off).toBeDisabled();
-	await expect(off).toHaveAccessibleDescription("Needs a connection. You're offline");
+	await expect(off).toHaveAccessibleDescription(en.you.phone.buzzCant);
 
 	// Locked (C-24): with `onlocked`, a focusable button named by the label and who to ask; without it, inert text.
 	const rows = state('locked').getByRole('button');

@@ -46,6 +46,11 @@
 	// States the prototype's default night never draws.
 	const cantSong = song('o-cant', 'Bohemian Rhapsody', 'Queen', 1975, 'cyan', { state: 'cant' });
 	const heldSong = song('o-held', 'Dreams', 'Fleetwood Mac', 1977, 'lilac', { state: 'held' });
+	// Search's Not ready yet: an online hit, unlit art with a cloud, not on the box yet.
+	const onlineSong: SongView = {
+		...song('o-online', 'Dancing On My Own', 'Robyn', 2010, 'pink', { state: 'prep' }),
+		online: true
+	};
 
 	let added = $state<string[]>([]);
 	const mine = ['dancing-queen'];
@@ -95,6 +100,12 @@
 				onadd={add}
 			/>
 		{/each}
+	</div>
+
+	<!-- The online card, and a card already added (shown without a tap). -->
+	<div class="rows" data-states="online-added">
+		<SongCard song={onlineSong} layout="row" onopen={open} onadd={() => {}} />
+		<SongCard song={survive} layout="row" added onopen={open} onadd={() => {}} />
 	</div>
 
 	<!-- Loading (02 C2): the C16 skeletons stand in for tiles and rows until the songs arrive. -->

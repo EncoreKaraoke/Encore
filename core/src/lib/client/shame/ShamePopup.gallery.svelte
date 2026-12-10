@@ -19,10 +19,23 @@
 		random: Math.random,
 		focused: () => document.activeElement as HTMLElement | null
 	});
+	// The pool fetch fails, so the custom popup leads with its fallback headline.
+	const noPool = new Popup({
+		fetchPool: async () => Promise.reject(new Error('offline')),
+		storage: () => sessionStorage,
+		random: Math.random,
+		focused: () => document.activeElement as HTMLElement | null
+	});
 	let q = $state('sweet caroline');
 	let field = $state<HTMLInputElement | null>(null);
 	// Demo text: the songs and buttons only open the popup; the popup's own copy is the real one.
-	const DEMO = { settle: 'Settle', addBuiltin: 'Add Sweet Caroline', addCustom: 'Add Wonderwall' };
+	const DEMO = {
+		settle: 'Settle',
+		addBuiltin: 'Add Sweet Caroline',
+		addCustom: 'Add Wonderwall',
+		addFallback: 'Add Wonderwall, no phrase pool',
+		addUntitled: 'Add a song with no title'
+	};
 	const pickFromSearch = () => {
 		q = '';
 		field?.focus();
@@ -44,8 +57,17 @@
 	<Button data-demo="add-custom" variant="add" onclick={() => void popup.show({ shame: 'custom', title: 'Wonderwall' })}
 		>{DEMO.addCustom}</Button
 	>
+	<Button
+		data-demo="add-fallback"
+		variant="add"
+		onclick={() => void noPool.show({ shame: 'custom', title: 'Wonderwall' })}>{DEMO.addFallback}</Button
+	>
+	<Button data-demo="add-untitled" variant="add" onclick={() => void popup.show({ shame: 'builtin', title: '' })}
+		>{DEMO.addUntitled}</Button
+	>
 </div>
 {#if popup.open}<ShamePopup popup={popup} />{/if}
+{#if noPool.open}<ShamePopup popup={noPool} />{/if}
 
 <style>
 	.demos {

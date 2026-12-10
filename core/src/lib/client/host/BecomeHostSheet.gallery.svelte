@@ -1,10 +1,10 @@
-<!-- C-25 Become host? in the A-03 gallery (DS-25): the invite with a lock and with none, expired, offline, and an
-  answer the server refuses as expired (410). `?c25=<state>` opens one on load. The clock stops at 1:42 left and the
+<!-- C-25 Become host? in the A-03 gallery (DS-25): the invite with a lock and with none, 30 s left, expired, offline,
+  and the answers the server refuses: expired (410), void and failed. `?c25=<state>` opens one on load. The clock stops at 1:42 left and the
   answers are held here, so the gallery reaches no box. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'C-25', title: 'Become host?', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'BecomeHostSheet', title: 'Become host? (C-25)', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
@@ -20,18 +20,26 @@
 	const ALEX = { name: 'Alex', firstName: 'Alex', slot: 2, isHost: true } as PersonView;
 	const NOW = Date.parse('2026-12-05T22:40:00Z');
 	const invite = (leftSec: number) => ({ id: 'inv-1', expiresAt: new Date(NOW + leftSec * 1000).toISOString() });
-	const STATES: Record<string, { left: number; locks: number; offline?: boolean; refuse?: boolean }> = {
+	// `refuse`: what the server answers instead (410 expired, the invite void, or a failed write).
+	type Refusal = 'expired' | 'void' | 'failed';
+	const STATES: Record<string, { left: number; locks: number; offline?: boolean; refuse?: Refusal }> = {
 		invite: { left: 102, locks: 1 },
 		'nothing-locked': { left: 102, locks: 0 },
+		// C-25 §80-81: the last 30 s.
+		'thirty-left': { left: 30, locks: 1 },
 		expired: { left: 0, locks: 1 },
 		offline: { left: 102, locks: 1, offline: true },
-		'too-late': { left: 102, locks: 1, refuse: true }
+		'too-late': { left: 102, locks: 1, refuse: 'expired' },
+		// "Alex's host invite expired." and the sheet closes.
+		void: { left: 102, locks: 1, refuse: 'void' },
+		// The toast, and the sheet stays.
+		failed: { left: 102, locks: 1, refuse: 'failed' }
 	};
 	const answer =
-		(refuse?: boolean) =>
+		(refuse?: Refusal) =>
 		async (_id: string, a: 'accept' | 'decline'): Promise<InviteOutcome> => {
 			await new Promise((r) => setTimeout(r, 600));
-			if (refuse) return { kind: 'expired' };
+			if (refuse) return { kind: refuse };
 			return a === 'accept'
 				? { kind: 'accepted', host: { by: { singerId: 's-sam' }, since: '', locks: ['skip'], all: false } }
 				: { kind: 'declined' };

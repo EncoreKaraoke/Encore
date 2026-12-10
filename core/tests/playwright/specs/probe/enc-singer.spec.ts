@@ -17,6 +17,8 @@ test.afterAll(async () => gallery?.stop());
 
 const C7 = 'section#C7';
 const PICKER = 'section#SlotPicker';
+/** The plain picker; the `named` one (G-30) follows it. */
+const PLAIN = `${PICKER} [data-state="picker"]`;
 const names = ['Pink', 'Cyan', 'Orange', 'Lilac', 'Lime', 'Gold', 'Tomato', 'Sky', 'Mint', 'Violet'];
 const base: FrameParams = { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: null };
 
@@ -154,17 +156,17 @@ test('C-SLOT-01: a labelled group of 10 pressed-state buttons; each names its co
 	page
 }) => {
 	await open(page, { ...base, section: 'SlotPicker' });
-	const group = page.getByRole('group', { name: 'Your colour' });
+	const group = page.locator(PLAIN).getByRole('group', { name: 'Your colour' });
 	await expect(group.getByRole('button')).toHaveCount(10);
 	await expect(group.getByRole('button', { name: 'Cyan, Jo has it too' })).toHaveAttribute('aria-pressed', 'false');
 	await expect(group.getByRole('button', { name: 'Lilac, Priya has it too' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(group.getByRole('button', { name: 'Pink', exact: true })).toHaveText('S');
 	// G-01 §3: the colour's name under each swatch, who has it under that ("Jo too", R5-03).
-	await expect(page.locator(`${PICKER} .who:not(.holder)`)).toHaveText(names);
-	await expect(page.locator(`${PICKER} .holder`)).toHaveText(['Jo too', 'Priya too']);
-	await expect(page.locator(`${PICKER} button[aria-pressed="true"] .tick`)).toHaveCount(1);
+	await expect(page.locator(`${PLAIN} .who:not(.holder)`)).toHaveText(names);
+	await expect(page.locator(`${PLAIN} .holder`)).toHaveText(['Jo too', 'Priya too', 'Maximilianna Lee too']);
+	await expect(page.locator(`${PLAIN} button[aria-pressed="true"] .tick`)).toHaveCount(1);
 	const glow = await page
-		.locator(`${PICKER} button`)
+		.locator(`${PLAIN} button`)
 		.evaluateAll((els) => els.map((e) => getComputedStyle(e).boxShadow !== 'none'));
 	expect(glow.filter(Boolean)).toHaveLength(1);
 });
@@ -180,11 +182,11 @@ test('QA-08: keyboard path walks the 10 colours in order; Enter and Space pick, 
 		order.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')?.split(',')[0] ?? ''));
 	}
 	expect(order).toEqual(names);
-	const pressed = page.locator(`${PICKER} button[aria-pressed="true"]`);
-	await page.locator(`${PICKER} button`).nth(1).focus();
+	const pressed = page.locator(`${PLAIN} button[aria-pressed="true"]`);
+	await page.locator(`${PLAIN} button`).nth(1).focus();
 	await page.keyboard.press('Enter');
 	await expect(pressed).toHaveAttribute('aria-label', 'Cyan, Jo has it too');
-	await page.locator(`${PICKER} button`).nth(6).focus();
+	await page.locator(`${PLAIN} button`).nth(6).focus();
 	await page.keyboard.press('Space');
 	await expect(pressed).toHaveAttribute('aria-label', 'Tomato');
 	await expect(page.locator(`${PICKER} [data-state="picker"]`)).toHaveAttribute('data-value', '7');

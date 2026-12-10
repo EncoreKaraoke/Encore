@@ -10,7 +10,8 @@
 	// empty shelf, which renders nothing. Song names are sample data, not UI copy.
 	import { t } from '$lib/copy';
 	import type { SongView } from '$lib/party/types';
-	import Clap from '../icons/Clap.svelte';
+	import type { CrateSummary } from '$lib/contract';
+	import ShelfMenu from '$lib/client/discover/ShelfMenu.svelte';
 	import Host from '../icons/Host.svelte';
 	import More from '../icons/More.svelte';
 	import Star from '../icons/Star.svelte';
@@ -20,7 +21,14 @@
 	import { seenAbove } from './seen';
 	import ShelfError from './ShelfError.svelte';
 
-	const TITLE = { lead: 'Belters', loves: 'The room loves', tonight: 'Sung tonight', last: 'You sang last time' };
+	// As Discover titles them: `t.shelf[id]`; the lead crate's name is the host's (data).
+	const TITLE = {
+		lead: 'Belters',
+		loves: t.shelf['room-loves'].title,
+		tonight: t.shelf['sung-tonight'].title,
+		last: t.shelf['you-sang-last-time'].title
+	};
+	// A shelf's caption is the server's (`shelf.caption`), so it is data here.
 	const CAPTION = 'Most sung and cheered';
 	const COLOURS = ['pink', 'orange', 'cyan', 'lilac'] as const;
 	const song = (id: string, title: string, artist: string, i: number): SongView => ({
@@ -62,8 +70,20 @@
 	];
 	// Page order: the lead crate, then the room loves, then tonight's one row (each repeat from above is wide-hidden).
 	const seen = seenAbove([{ songs: crate }, { songs: loves }, { songs: tonight }]);
-	let featured = $state(true);
 	const added = new SvelteSet<string>();
+	let retried = $state(0);
+	// The lead crate as the room sends it (fixture data).
+	const BELTERS: CrateSummary = {
+		id: 'belters',
+		name: TITLE.lead,
+		phase: null,
+		hidden: false,
+		order: 0,
+		count: 8,
+		readyCount: 8,
+		readyNow: 7,
+		featured: true
+	};
 </script>
 
 {#snippet card(s: SongView)}
@@ -81,10 +101,49 @@
 		id="featured-crate"
 		title={TITLE.lead}
 		caption={t.chips.tag.pickedBy('Alex')}
-		captionIcon={featured ? Star : Host}
+		captionIcon={Star}
 		songs={crate}
 		seeAllHref="#C3"
 		menu={crateMenu}
+		layout="rail"
+		card={card}
+	/>
+</div>
+<!-- H-10 §3: ⋯ opened, its menu inline under the heading, as Discover's `leadPanel`. -->
+<div data-state="lead-crate-menu">
+	<Shelf
+		id="featured-crate"
+		title={TITLE.lead}
+		caption={t.chips.tag.pickedBy('Alex')}
+		captionIcon={Star}
+		songs={crate.slice(0, 4)}
+		seeAllHref="#C3"
+		menu={crateMenu}
+		panel={leadPanel}
+		layout="rail"
+		card={card}
+	/>
+</div>
+{#snippet leadPanel()}
+	<ShelfMenu
+		crates={[BELTERS]}
+		featuredId={BELTERS.id}
+		locked={false}
+		offline={false}
+		onfeature={() => {}}
+		onlocked={() => {}}
+		onclose={() => {}}
+	/>
+{/snippet}
+<!-- The lead crate the host picked but didn't feature: the host icon (Discover's `lead.featured`). -->
+<div data-state="lead-crate-picked">
+	<Shelf
+		id="featured-crate"
+		title={TITLE.lead}
+		caption={t.chips.tag.pickedBy('Alex')}
+		captionIcon={Host}
+		songs={crate.slice(0, 4)}
+		seeAllHref="#C3"
 		layout="rail"
 		card={card}
 	/>
@@ -94,7 +153,6 @@
 		id="room-loves"
 		title={TITLE.loves}
 		caption={CAPTION}
-		captionIcon={Clap}
 		songs={loves}
 		seeAllHref="#C3"
 		layout="rail"
@@ -132,7 +190,8 @@
 <div data-state="loading-one-row">
 	<Shelf id="room-loves" title={TITLE.loves} songs={[]} loading layout="grid-one-row" card={card} />
 </div>
-<div data-state="error"><ShelfError onretry={() => (featured = !featured)} /></div>
+<!-- Try again reloads the shelves on Discover; here it only counts, for the probe. -->
+<div data-state="error" data-retried={retried}><ShelfError onretry={() => retried++} /></div>
 <div data-state="empty"><Shelf id="sung-tonight" title={TITLE.tonight} songs={[]} layout="rail" card={card} /></div>
 
 <style>

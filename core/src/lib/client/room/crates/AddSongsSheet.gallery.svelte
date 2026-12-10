@@ -1,10 +1,10 @@
-<!-- C-14 Add songs to a crate in the A-03 gallery: the sheet over a stand-in for C-13's Add songs, on a held API (no
-  box): the history list, search, a save that fails, the crate locked, offline, a first night with no history, and a
-  search that fails. `?c14=<state>` opens one on load; what the held writes saw is on [data-c14-calls]. -->
+<!-- C-14 Add songs to a crate in the A-03 gallery, opened from a trigger per state, on a held API (no box): the history
+  list, search, a save that fails, the crate locked, the crate gone, offline, a first night with no history, shelves
+  that fail to load, and a search that fails. `?c14=<state>` opens one on load; what the held writes saw is on [data-c14-calls]. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'C-14', title: 'Add songs to a crate', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'AddSongsSheet', title: 'Add songs to a crate (C-14)', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
@@ -66,13 +66,22 @@
 	const has = (s: Song, q: string) => `${s.title} ${s.artist}`.toLowerCase().includes(q.toLowerCase());
 	const SHELVES: Shelf[] = [shelf('room-loves', SONGS.slice(0, 10)), shelf('sung-tonight', SONGS.slice(5, 20))];
 
-	type View = { add?: 'failed' | 'locked'; offline?: boolean; empty?: boolean; searchFails?: boolean };
+	type View = {
+		add?: 'failed' | 'locked' | 'not_found';
+		offline?: boolean;
+		empty?: boolean;
+		searchFails?: boolean;
+		shelvesFail?: boolean;
+	};
 	const STATES: Record<string, View> = {
 		default: {},
 		'save-fails': { add: 'failed' },
 		locked: { add: 'locked' },
+		// The crate was deleted elsewhere: the sheet closes for the page to explain, as locked.
+		'crate-gone': { add: 'not_found' },
 		offline: { offline: true },
 		'first-night': { empty: true },
+		'shelves-fail': { shelvesFail: true },
 		'search-fails': { searchFails: true }
 	};
 
@@ -89,7 +98,7 @@
 
 	function apiFor(v: View): AddSongsApi {
 		return {
-			shelves: async () => (v.empty ? [] : SHELVES),
+			shelves: async () => (v.shelvesFail ? null : v.empty ? [] : SHELVES),
 			online: async (q) => (v.searchFails ? null : ONLINE.filter((s) => has(s, q))),
 			search: async (q) => {
 				if (v.searchFails) return null;
@@ -103,8 +112,7 @@
 			},
 			add: async (_id, ids) => {
 				calls.add = [...calls.add, ids];
-				if (v.add === 'failed') return { ok: false, code: 'failed' };
-				if (v.add === 'locked') return { ok: false, code: 'locked' };
+				if (v.add) return { ok: false, code: v.add };
 				return { ok: true, undo: `undo-${calls.add.length}` };
 			},
 			undo: async (_id, token) => {

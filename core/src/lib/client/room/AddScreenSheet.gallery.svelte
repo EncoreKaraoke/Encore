@@ -4,7 +4,7 @@
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'C-09', title: 'Add a screen', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'AddScreenSheet', title: 'Add a screen (C-09)', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
@@ -15,8 +15,9 @@
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import AddScreenSheet from './AddScreenSheet.svelte';
 
-	// Fixture data, not copy: the demo night's box (C-09 AT-05) and the screen that joins (AT-06).
-	const invite = { code: 'TV-2', url: 'http://encore.local/PINE42/tv', expiresAt: '2099-01-01T00:00:00Z' };
+	// Fixture data, not copy: the demo night's box (C-09 AT-05), in the URL shape the invite route mints, and the
+	// screen that joins (AT-06).
+	const invite = { code: 'TV-2', url: 'http://encore.local/tv?room=PINE42', expiresAt: '2099-01-01T00:00:00Z' };
 	const kitchen: Screen = {
 		id: 's-kitchen',
 		name: 'Kitchen tablet',
@@ -33,6 +34,8 @@
 		joinBad?: boolean;
 		failed?: boolean;
 		offline?: boolean;
+		/** No admin known: "Ask the box's admin". */
+		noAdmin?: boolean;
 	};
 	const STATES: Record<string, View> = {
 		waiting: { invite: true },
@@ -40,6 +43,7 @@
 		joined: { invite: true, joined: kitchen },
 		unnamed: { invite: true, joined: { ...kitchen, name: null } },
 		'join-bad': { invite: true, joinBad: true },
+		'join-bad-anon': { invite: true, joinBad: true, noAdmin: true },
 		loading: {},
 		failed: { failed: true },
 		offline: { invite: true, offline: true }
@@ -77,7 +81,7 @@
 			failed={!!s.failed}
 			joined={s.joined ?? late}
 			joinBad={!!s.joinBad}
-			admin="Ruth"
+			admin={s.noAdmin ? undefined : 'Ruth'}
 			offline={!!s.offline}
 			onclose={() => (open = null)}
 			onretry={() => {}}

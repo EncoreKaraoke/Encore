@@ -54,6 +54,7 @@
 <div class="row" data-state="sizes">
 	<SingerChip person={theo} size="sm" />
 	<SingerChip person={theo} size="md" />
+	<SingerChip person={theo} size="lg" />
 </div>
 <div class="row" data-state="bubbles"><SingerBubbles people={crowd.slice(0, 4)} /></div>
 <div class="row" data-state="bubbles-more"><SingerBubbles people={crowd} count={14} /></div>

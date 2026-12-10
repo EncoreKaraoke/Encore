@@ -20,29 +20,10 @@
 	import SettingsGroup from './SettingsGroup.svelte';
 	import SettingsRow from './SettingsRow.svelte';
 
-	// Gallery fixtures: sample settings from the style guide's #c-set; real pages pass their own catalogue copy.
-	const s = {
-		party: 'The party',
-		saves: 'Changes save by themselves.',
-		setup: 'Setup checklist',
-		setupHint: 'Phones, sound and songs',
-		quiet: 'Skip a quiet phone',
-		quietHint: 'If nobody answers, they sing after the next person',
-		songs: 'Songs each in the line',
-		songsHint: 'How many one person can queue',
-		whoSkips: 'Who can skip',
-		singerHost: 'The singer and host',
-		motion: 'Reduce motion',
-		motionHint: 'Signs stay lit; nothing flickers or slides',
-		lines: 'Lines before and after',
-		linesHint: 'Most it can show is 3',
-		size: 'Lyric size on the TV',
-		code: 'Room code',
-		version: 'Version',
-		online: 'Search online for songs',
-		offline: "Needs a connection. You're offline",
-		sound: 'Where sound plays'
-	};
+	// Each row is a real screen's, in its catalogue copy: C-01's areas, C-02 Turns, C-04 TV look, C-06 Sound, G-35
+	// Phone settings and G-36 Help and about.
+	const r = t.room;
+	const ph = t.you.phone;
 	const alex: PersonView = {
 		id: 'p-alex',
 		name: 'Alex',
@@ -77,14 +58,14 @@
 	let size = $state('bigger');
 	let sound = $state('tv');
 	const sizes = [
-		{ value: 'big', label: 'Big' },
-		{ value: 'bigger', label: 'Bigger' },
-		{ value: 'huge', label: 'Huge' }
+		{ value: 'big', label: r.tvLyrics.size.big },
+		{ value: 'bigger', label: r.tvLyrics.size.bigger },
+		{ value: 'huge', label: r.tvLyrics.size.huge }
 	];
 	const outputs = [
-		{ value: 'tv', label: 'TV speakers' },
-		{ value: 'laptop', label: 'This laptop' },
-		{ value: 'bt', label: 'Bluetooth speaker', helper: 'Not connected' }
+		{ value: 'tv', label: r.sound.out.tv },
+		{ value: 'soundbar', label: r.sound.out.soundbar },
+		{ value: 'box', label: r.sound.out.box }
 	];
 
 	// Saving and Couldn't save are what a tap leads to, so the gallery taps those rows once.
@@ -99,16 +80,15 @@
 
 <div class="states" bind:this={root}>
 	<div data-state-name="group">
-		<SettingsGroup title={s.party} footnote={s.saves}>
+		<SettingsGroup title={r.areas.group.party}>
 			<SettingsRow
-				label={s.setup}
-				helper={s.setupHint}
+				label={r.areas.ready}
 				icon={Host}
 				control={{ kind: 'navigate', href: at, tag: { variant: 'warn', label: t.you.home.toFix(2) } }}
 			/>
 			<SettingsRow
-				label={s.quiet}
-				helper={s.quietHint}
+				label={r.turns.grace.label}
+				helper={r.turns.grace.hint}
 				icon={Clock}
 				control={{
 					kind: 'toggle',
@@ -119,8 +99,7 @@
 				}}
 			/>
 			<SettingsRow
-				label={s.songs}
-				helper={s.songsHint}
+				label={r.turns.limit.label}
 				icon={Queue}
 				control={{
 					kind: 'stepper',
@@ -132,7 +111,11 @@
 					}
 				}}
 			/>
-			<SettingsRow label={s.whoSkips} icon={Skip} control={{ kind: 'navigate', href: at, value: s.singerHost }} />
+			<SettingsRow
+				label={r.turns.skip.label}
+				icon={Skip}
+				control={{ kind: 'navigate', href: at, value: r.areas.skipSinger }}
+			/>
 		</SettingsGroup>
 	</div>
 
@@ -140,8 +123,7 @@
 		<SettingsGroup>
 			<SettingsRow label={t.you.home.name} icon={User} control={{ kind: 'navigate', href: at, value: 'Sam' }} />
 			<SettingsRow
-				label={s.motion}
-				helper={s.motionHint}
+				label={ph.rmLabel}
 				icon={Moon}
 				control={{
 					kind: 'toggle',
@@ -152,8 +134,7 @@
 				}}
 			/>
 			<SettingsRow
-				label={s.lines}
-				helper={s.linesHint}
+				label={r.tvLyrics.lines.label}
 				control={{
 					kind: 'stepper',
 					value: lines,
@@ -165,7 +146,7 @@
 				}}
 			/>
 			<SettingsRow
-				label={s.size}
+				label={r.tvLyrics.size.label}
 				control={{
 					kind: 'segmented',
 					value: size,
@@ -175,17 +156,16 @@
 					}
 				}}
 			/>
-			<SettingsRow label={s.code} icon={Qr} control={{ kind: 'info', value: 'PINE 42' }} />
-			<SettingsRow label={s.version} icon={Info} control={{ kind: 'info', value: '2.4.1' }} />
+			<SettingsRow label={t.you.help.roomCode} icon={Qr} control={{ kind: 'info', value: 'PINE 42' }} />
+			<SettingsRow label={t.you.help.version} icon={Info} control={{ kind: 'info', value: '2.4.1' }} />
 		</SettingsGroup>
 	</div>
 
 	<div data-state-name="radio">
-		<SettingsGroup radiogroup={s.sound}>
+		<SettingsGroup radiogroup={r.sound.out.label} footnote={r.sound.out.info}>
 			{#each outputs as o (o.value)}
 				<SettingsRow
 					label={o.label}
-					helper={o.helper}
 					control={{
 						kind: 'radio',
 						checked: sound === o.value,
@@ -202,12 +182,12 @@
 	<div data-state-name="select">
 		<SettingsGroup>
 			<SettingsRow
-				label={s.sound}
+				label={r.sound.out.label}
 				control={{
 					kind: 'select',
 					value: sound,
-					title: s.sound,
-					options: outputs.map((o) => ({ value: o.value, label: o.label, hint: o.helper })),
+					title: r.sound.out.label,
+					options: outputs.map((o) => ({ value: o.value, label: o.label })),
 					onchange: async (v) => {
 						sound = v;
 					}
@@ -286,9 +266,9 @@
 	<div data-state-name="disabled">
 		<SettingsGroup>
 			<SettingsRow
-				label={s.online}
+				label={ph.buzzLabel}
 				icon={Search}
-				disabledReason={s.offline}
+				disabledReason={ph.buzzCant}
 				control={{ kind: 'toggle', checked: false, onchange: ok }}
 			/>
 		</SettingsGroup>
@@ -296,21 +276,29 @@
 
 	<div data-state-name="rapid">
 		<SettingsGroup>
-			<SettingsRow label={s.motion} icon={Moon} control={{ kind: 'toggle', checked: rapid, onchange: slow }} />
+			<SettingsRow label={ph.rmLabel} icon={Moon} control={{ kind: 'toggle', checked: rapid, onchange: slow }} />
 		</SettingsGroup>
 	</div>
 
 	<div data-state-name="saving">
 		<SettingsGroup>
-			<SettingsRow label={s.quiet} icon={Clock} control={{ kind: 'toggle', checked: false, onchange: never }} />
+			<SettingsRow
+				label={r.turns.grace.label}
+				icon={Clock}
+				control={{ kind: 'toggle', checked: false, onchange: never }}
+			/>
 		</SettingsGroup>
 	</div>
 
 	<div data-state-name="error">
 		<SettingsGroup>
-			<SettingsRow label={s.quiet} icon={Clock} control={{ kind: 'toggle', checked: false, onchange: fail }} />
 			<SettingsRow
-				label={s.songs}
+				label={r.turns.grace.label}
+				icon={Clock}
+				control={{ kind: 'toggle', checked: false, onchange: fail }}
+			/>
+			<SettingsRow
+				label={r.turns.limit.label}
 				icon={Queue}
 				control={{ kind: 'stepper', value: 3, min: 1, max: 5, onchange: fail }}
 			/>
@@ -328,7 +316,7 @@
 			<SettingsRow
 				label={t.host.control.skip.label}
 				lock={away}
-				control={{ kind: 'navigate', href: at, value: s.singerHost }}
+				control={{ kind: 'navigate', href: at, value: r.areas.skipSinger }}
 			/>
 		</SettingsGroup>
 	</div>

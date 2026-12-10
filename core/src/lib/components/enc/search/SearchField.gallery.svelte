@@ -9,6 +9,7 @@
 	// with no clear, an invalid field, then the code boxes empty, part-typed, full and invalid. The label and the two
 	// error lines are sample strings: each screen passes its own copy key.
 	import CodeInput from '$lib/client/join/CodeInput.svelte';
+	import { Q_MAX } from '$lib/client/search/query.svelte';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import AlertIcon from '../icons/Alert.svelte';
 	import { t } from '$lib/copy';
@@ -28,9 +29,12 @@
 <div class="row" data-state="door">
 	<SearchField value="" mode="door" placeholder={t.discover.door} oninput={noop} onclear={noop} />
 </div>
-<div class="row" data-state="empty"><SearchField bind:value={empty} mode="field" oninput={noop} onclear={noop} /></div>
+<!-- As G-06 passes it: a search input, capped at the query's length. -->
+<div class="row" data-state="empty">
+	<SearchField bind:value={empty} mode="field" type="search" maxlength={Q_MAX} oninput={noop} onclear={noop} />
+</div>
 <div class="row" data-state="typing">
-	<SearchField bind:value={typing} mode="field" oninput={noop} onclear={noop} />
+	<SearchField bind:value={typing} mode="field" type="search" maxlength={Q_MAX} oninput={noop} onclear={noop} />
 </div>
 <div class="row" data-state="labelled">
 	<SearchField value="" mode="field" label={sample.find} oninput={noop} onclear={noop} />

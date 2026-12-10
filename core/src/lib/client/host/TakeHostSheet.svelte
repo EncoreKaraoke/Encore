@@ -1,9 +1,8 @@
 <!-- C-22 Take host (C9 ResponsiveSheet): confirm becoming the room's host, saying up front that it locks nothing; with
   a host already, who it is and Ask {host}; as the host, Open Host controls. Not optimistic: the server decides who
   wins, and a 409 re-renders the sheet as that host's view with no toast. The screen opens it (shallow, AR-32) and
-  routes: `ontook` and `onopencontrols` go to /room/host, the toast's Undo `onundone` to /room.
-  shortcut: no screen mounts it until C-01 (/room) and C-23 (/room/host) land (#2050, #2066); the C-22 gallery section
-  shows every view. -->
+  routes: `ontook` and `onopencontrols` go to /room/host, the toast's Undo `onundone` to /room. PartyTakeHost mounts
+  it; the C-22 gallery section shows every view. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { t } from '$lib/copy';

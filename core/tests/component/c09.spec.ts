@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
 	test.setTimeout(120_000);
 	gallery = await startGallery('/components/enc/frame');
 	const context = await browser.newContext();
-	await gallery.open(await context.newPage(), '/components/enc/frame?section=C-09', '[data-c09]');
+	await gallery.open(await context.newPage(), '/components/enc/frame?section=AddScreenSheet', '[data-c09]');
 	await context.close();
 });
 test.afterAll(async () => gallery?.stop());
@@ -50,7 +50,7 @@ async function openC09(
 		text: o.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!o.reduceMotion,
-		section: 'C-09'
+		section: 'AddScreenSheet'
 	});
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}${o.state ? `&c09=${o.state}` : ''}`, {
 		waitUntil: 'networkidle'
@@ -109,7 +109,7 @@ test('C-09 §3, §8: waiting says what C-09 says', async ({ page }) => {
 	// #4655: no line over the QR; it and its caption are the instruction.
 	await expect(sheet(page).locator('[data-region="sheet-body"] > p')).toHaveCount(0);
 	await expect(sheet(page)).toContainText('TV-2');
-	await expect(sheet(page)).toContainText('encore.local/PINE42/tv');
+	await expect(sheet(page)).toContainText('encore.local/tv?room=PINE42');
 	await expect(sheet(page)).toContainText(a.waiting);
 	await expect(sheet(page).getByRole('button', { name: en.qr.copy })).toBeVisible();
 });
@@ -117,7 +117,10 @@ test('C-09 §3, §8: waiting says what C-09 says', async ({ page }) => {
 test('C-09-AT-05: Copy link puts the URL on the clipboard and reads "Link copied" for 2 s', async ({ page }) => {
 	await openC09(page, { state: 'waiting' });
 	await sheet(page).getByRole('button', { name: en.qr.copy }).click();
-	await expect(page.locator('[data-copied-text]')).toHaveAttribute('data-copied-text', 'http://encore.local/PINE42/tv');
+	await expect(page.locator('[data-copied-text]')).toHaveAttribute(
+		'data-copied-text',
+		'http://encore.local/tv?room=PINE42'
+	);
 	const copied = sheet(page).getByRole('button', { name: en.qr.copied });
 	await expect(copied).toBeVisible();
 	await page.waitForTimeout(1500);

@@ -30,6 +30,11 @@
 		<Check aria-hidden="true" />
 		<AlertTitle>{t.song.report.sentLead}</AlertTitle>
 	</Alert>
+	<!-- The neutral plate, no variant: the reconnecting line. -->
+	<Alert role="status" data-case="neutral">
+		<Info aria-hidden="true" />
+		<AlertTitle>{t.state.offlineLine}</AlertTitle>
+	</Alert>
 </div>
 
 <style>
