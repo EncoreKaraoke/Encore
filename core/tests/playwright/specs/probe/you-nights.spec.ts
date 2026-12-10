@@ -168,6 +168,12 @@ test.describe('previewed', () => {
 		await expect(keep(page)).toBeFocused();
 		await page.keyboard.press('Space');
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'false');
+		// Keep on's save is held, so the Tabs below land while it is on the way: the list must follow the switch at
+		// once (#4431). A loaded nightly found that race only now and then (#4527).
+		await page.route('**/api/me/nights/keep', async (r) => {
+			await new Promise((done) => setTimeout(done, 500));
+			await r.continue();
+		});
 		const running = await page.evaluate(
 			() =>
 				document.getAnimations().filter((x) => x.playState === 'running' && Number(x.effect?.getTiming().duration) > 1)
@@ -180,6 +186,7 @@ test.describe('previewed', () => {
 			await page.keyboard.press('Tab');
 			await expect(page.locator(`${G33} [data-night="${id}"]`)).toBeFocused();
 		}
+		await expect(keep(page)).not.toHaveAttribute('aria-busy', 'true');
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
 			timeout: 15_000
