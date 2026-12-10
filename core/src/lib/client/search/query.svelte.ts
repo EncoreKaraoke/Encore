@@ -9,6 +9,8 @@ export const Q_MAX = 100;
 export const ONLINE_MIN = 3;
 /** A query that stays this long is one the person settled on, so it may feed their recent searches (#2498). */
 export const LOG_AFTER_MS = 2_000;
+/** G-06 §7: a part that hasn't answered in 8 s is an `internal` error, with Try again, not a skeleton for good. */
+export const PART_TIMEOUT_MS = 8_000;
 
 /** The query as matched and as written to `?q=`: trimmed, at most 100 characters. */
 export const cleanQ = (raw: string): string => raw.trim().slice(0, Q_MAX);
@@ -36,13 +38,24 @@ export class SearchRun {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	#cache = new Map<string, SearchLibraryResult>();
 	#logAfterMs: number;
+	#timeoutMs: number;
 	#logTimer: ReturnType<typeof setTimeout> | undefined;
 	#logged = '';
 
-	constructor(o: { get: Get; isOnline: () => boolean; logAfterMs?: number }) {
+	constructor(o: { get: Get; isOnline: () => boolean; logAfterMs?: number; timeoutMs?: number }) {
 		this.#get = o.get;
 		this.#isOnline = o.isOnline;
 		this.#logAfterMs = o.logAfterMs ?? LOG_AFTER_MS;
+		this.#timeoutMs = o.timeoutMs ?? PART_TIMEOUT_MS;
+	}
+
+	/** One part's request, ended as `internal` once it has waited `timeoutMs`. A newer query still aborts it. */
+	#part<T>(path: string, signal: AbortSignal): Promise<ApiResult<T>> {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<ApiResult<T>>((resolve) => {
+			timer = setTimeout(() => resolve({ ok: false, code: 'internal', retryable: true }), this.#timeoutMs);
+		});
+		return Promise.race([this.#get<T>(path, signal), late]).finally(() => clearTimeout(timer));
 	}
 
 	/** Run `raw` (already debounced by the field). Resolves when both parts have answered. */
@@ -68,7 +81,7 @@ export class SearchRun {
 		}
 		this.library = { status: 'loading' };
 		this.online = q.length >= ONLINE_MIN ? { status: 'loading' } : { status: 'idle' };
-		const lib = this.#get<SearchLibraryResult>(`/api/songs/search?q=${enc}&part=library`, ctl.signal).then((r) => {
+		const lib = this.#part<SearchLibraryResult>(`/api/songs/search?q=${enc}&part=library`, ctl.signal).then((r) => {
 			if (!live()) return;
 			if (r.ok) this.#cache.set(q, r.data);
 			this.library = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
@@ -76,7 +89,7 @@ export class SearchRun {
 		});
 		const onl =
 			q.length >= ONLINE_MIN
-				? this.#get<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
+				? this.#part<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
 						if (!live()) return;
 						this.online = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
 					})
@@ -122,7 +135,7 @@ export class SearchRun {
 	async #suggestions(signal: AbortSignal, live: () => boolean): Promise<void> {
 		if (this.suggest.status === 'ok' || !this.#isOnline()) return;
 		this.suggest = { status: 'loading' };
-		const r = await this.#get<SearchSuggestions>('/api/songs/search?q=', signal);
+		const r = await this.#part<SearchSuggestions>('/api/songs/search?q=', signal);
 		if (!live()) return;
 		this.suggest = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
 	}
