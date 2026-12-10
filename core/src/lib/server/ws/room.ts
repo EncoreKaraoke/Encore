@@ -56,7 +56,7 @@ import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
 import { visualKey } from '../media/paths';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
-import { phoneCap, seatLost } from '../singers/join';
+import { phoneCap } from '../singers/join';
 import { nightEndedFor } from '../singers/leave';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
@@ -876,12 +876,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 		/** Joins the room once the socket's role has let it in. */
 		join(ws: Ws): void {
-			// A Leave that landed after the upgrade ended this token, so the socket opens as a spectator. So does a `gone`
-			// seat whose name or place was taken since (#5300): its phone joins again instead of coming back.
-			singerSockets.bindAtOpen(ws, (token) => {
-				const s = app.singers.bySessionToken(token);
-				return s && !seatLost(app, s) ? s : null;
-			});
+			// A Leave that landed after the upgrade ended this token, so the socket opens as a spectator.
+			singerSockets.bindAtOpen(ws, (token) => app.singers.bySessionToken(token));
 			roomSockets.add(ws);
 			// Own room topic only: isolation is between rooms, not against a viewer of the room this box
 			// serves. An unscoped spectator defaults to the served room.

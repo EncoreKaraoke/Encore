@@ -1066,9 +1066,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     phone gets a new singer of tonight under the same name and colour (#4740). Until then that seat is not joined
     (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there, and a socket
     still holding it is refused `not_joined` on every `cmd`; Leave and
-    `/ended` still read its session. So is a `gone` seat whose name another guest holds now, or whose place the cap
-    gave away (`seatLost`, #5300): its socket opens as a spectator and the phone joins again, where both are
-    checked. A seat gone only because the core restarted, its name and place still free, comes back.
+    `/ended` still read its session. A `gone` seat gave its name and place back: when a join, a rename or a restore
+    takes that name, or the room's last place, the seat's session ends (`endLostSeats`, #5300), so its phone is no
+    one here and joins again, where both are checked. A seat gone only to a restart keeps its session until then.
     `409 room_full` carries `detail.cap`; `404 not_found`, `410 code_expired`, `410 room_ended`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A

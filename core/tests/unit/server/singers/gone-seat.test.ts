@@ -1,72 +1,63 @@
-// #5300: a `gone` seat gave its name and its place back. Its old session must not take them up again once someone
-// else has them, or the room holds two people of one name, or more phones than the cap.
+// #5300: a `gone` seat gave its name and its place back. Once a join takes either, the seat's old session must end,
+// or its phone comes back beside the new guest: two people of one name, or more phones than the cap.
 //
-// BASE-RED: on origin/main `joinedSinger` returns the gone Sam in the first and third cases.
+// BASE-RED: on origin/main Sam's session still resolves in the first and third cases.
 import { test, expect, afterEach } from 'bun:test';
-import { joinedSinger } from '$lib/server/host-gate';
+import { doJoin } from '$lib/server/singers/join';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
+import type { EncoreApp } from '$lib/server/app';
 
-const APP_KEY = Symbol.for('encore.app');
 const NOW = 1_700_000_000_000;
 
-function installApp() {
+function harness() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(1);
 	const singers = new SingerRepository(db);
-	const presence = new PresenceTracker();
-	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
+	const app = {
 		db,
 		rooms,
 		activeRoomId: room.id,
 		singers,
 		nights: { closedAt: () => null },
-		presence,
+		presence: new PresenceTracker(),
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),
 		now: () => NOW,
 		publish: () => {}
-	};
+	} as unknown as EncoreApp;
 	// Sam's seat is gone: no presence record (the sweep dropped it, or the core restarted).
 	const sam = singers.create('Sam', 1, NOW - 60_000, room.id);
-	return { room, singers, presence, sam };
+	return { app, sam };
 }
 
-const cookies = (token: string) => ({ get: () => token });
-
 afterEach(() => {
-	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	delete process.env.ENCORE_MAX_PHONES;
 });
 
-test('a gone seat whose name another guest took since is no one here', () => {
-	const { room, singers, presence, sam } = installApp();
-	const other = singers.create('sam ', 2, NOW - 1000, room.id);
-	presence.connect(other.id, NOW);
-	expect(joinedSinger(cookies(sam.sessionToken))).toBeUndefined();
+test('a join that takes a gone seat’s name ends that seat’s session', () => {
+	const { app, sam } = harness();
+	doJoin(app, { displayName: 'sam ', slot: 2 });
+	expect(app.singers.bySessionToken(sam.sessionToken)).toBeNull();
 });
 
-test('a gone seat whose name and place are still free comes back, as after a restart', () => {
-	const { room, singers, presence, sam } = installApp();
-	const other = singers.create('Dana', 2, NOW - 1000, room.id);
-	presence.connect(other.id, NOW);
-	expect(joinedSinger(cookies(sam.sessionToken))?.id).toBe(sam.id);
+test('a gone seat whose name and place are still free keeps its session, as after a restart', () => {
+	const { app, sam } = harness();
+	doJoin(app, { displayName: 'Dana', slot: 2 });
+	expect(app.singers.bySessionToken(sam.sessionToken)?.id).toBe(sam.id);
 });
 
-test('a gone seat is no one here once the room is full without it', () => {
-	const prev = process.env.ENCORE_MAX_PHONES;
-	process.env.ENCORE_MAX_PHONES = '1';
-	try {
-		const { room, singers, presence, sam } = installApp();
-		const other = singers.create('Dana', 2, NOW - 1000, room.id);
-		presence.connect(other.id, NOW);
-		expect(joinedSinger(cookies(sam.sessionToken))).toBeUndefined();
-	} finally {
-		if (prev === undefined) delete process.env.ENCORE_MAX_PHONES;
-		else process.env.ENCORE_MAX_PHONES = prev;
-	}
+test('a join that takes the room’s last place ends every gone seat’s session', () => {
+	process.env.ENCORE_MAX_PHONES = '2';
+	const { app, sam } = harness();
+	const maya = doJoin(app, { displayName: 'Maya', slot: 3 }).singer;
+	app.presence.connect(maya.id);
+	expect(app.singers.bySessionToken(sam.sessionToken)?.id).toBe(sam.id);
+	doJoin(app, { displayName: 'Dana', slot: 2 });
+	expect(app.singers.bySessionToken(sam.sessionToken)).toBeNull();
 });

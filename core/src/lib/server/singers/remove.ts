@@ -13,7 +13,7 @@ import { neighboursOf, undoIndex } from '../realtime/line-undo';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isWaiting } from '../../contract';
 import { roomGate } from '../rooms/room-gate';
-import { assertNameFree, NameTakenError, roomMembership } from './join';
+import { assertNameFree, endLostSeats, NameTakenError, roomMembership } from './join';
 import { doLeave, removableOnLeave } from './leave';
 import { hashToken } from './repository';
 
@@ -179,6 +179,7 @@ export function restorePerson(
 	// In the room again, as away until their phone, closed by the removal, reconnects.
 	app.presence.connect(data.singerId, app.now());
 	app.presence.disconnect(data.singerId, app.now());
+	endLostSeats(app, r.roomId, r.displayName);
 	const hub = serverHub(app, actor.singerId);
 	for (const { entry, before } of r.turns) {
 		// A song deleted from the library since is not booked again.

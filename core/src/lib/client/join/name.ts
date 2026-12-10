@@ -40,11 +40,7 @@ export function cutName(s: string): string {
 
 /** #5303: S-11 from a refused join gives way when Try again could not send that join again (the name now clashes, and
  *  the name view's plate asks), or when the refreshed view is no party to join (S-11 §11: changed or wrong wins). */
-export function fullGivesWay(
-	fullAt: { returning: boolean } | null,
-	clash: string | null,
-	view: JoinView
-): boolean {
+export function fullGivesWay(fullAt: { returning: boolean } | null, clash: string | null, view: JoinView): boolean {
 	return !!fullAt && ((!fullAt.returning && !!clash) || view === 'expired' || view === 'wrong');
 }
 

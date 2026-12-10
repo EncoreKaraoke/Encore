@@ -6,7 +6,6 @@ import type { ApiError, ErrorCode } from '$lib/contract';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { nightEndedFor } from '$lib/server/singers/leave';
-import { seatLost } from '$lib/server/singers/join';
 import { hostByTokens } from '$lib/server/host-check';
 import { apiFail } from '$lib/server/http/api';
 import { signInHref } from '$lib/admin/next';
@@ -34,11 +33,11 @@ export function joinedSingerId(cookies: Pick<Cookies, 'get'>): string | undefine
 
 /** {@link joinedSingerId}'s singer row. A session from another room is no one here, and so is a seat from before the
  *  room's last End the night (#4740): that phone is sent to Join again, which gives it a new singer. Leave and /ended
- *  read the session themselves. So is a `gone` seat whose name or place was taken since (#5300, `seatLost`). */
+ *  read the session themselves. */
 export function joinedSinger(cookies: Pick<Cookies, 'get'>) {
 	const app = getApp();
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	return me && me.roomId === app.activeRoomId && !nightEndedFor(app, me) && !seatLost(app, me) ? me : undefined;
+	return me && me.roomId === app.activeRoomId && !nightEndedFor(app, me) ? me : undefined;
 }
 
 /** How this browser is an admin (D-03 `via`), or null when it is not one. The key's own session wins. */

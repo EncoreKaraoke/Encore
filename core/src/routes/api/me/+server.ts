@@ -10,7 +10,7 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
-import { assertNameFree, isSlot, NameTakenError } from '$lib/server/singers/join';
+import { assertNameFree, endLostSeats, isSlot, NameTakenError } from '$lib/server/singers/join';
 import { meFor } from '$lib/server/singers/me';
 import { publicSinger } from '$lib/server/singers/repository';
 import { joinedSinger } from '$lib/server/host-gate';
@@ -56,6 +56,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	if (!updated) return apiFail(500, 'internal', true);
 	// A kept person carries the new name and colour to the next night.
 	if (updated.personId) app.people.update(updated.personId, updated.displayName, updated.slot);
+	// A gone seat of this name gives it up for good (#5300).
+	if (name !== me.displayName) endLostSeats(app, me.roomId, name);
 	// One room re-read: the snapshot diff sends `person.upsert` to the room and the TV and `me.patch` to your own
 	// phones.
 	app.publish(roomSyncOf(app));
