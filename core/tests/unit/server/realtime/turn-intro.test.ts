@@ -230,6 +230,46 @@ test('now.startedAt is stamped on every start: the song after a failure (TV resu
 		expect(p.state.playback.startedAt).toBe(1_002_000);
 	}));
 
+test("#4641: someone else's Pause or Restart in the intro keeps the singer's Start; their own Resume is it", () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(2_000);
+		// Jo pauses Theo's intro: paused, and the countdown is gone.
+		r.playback.run({ op: 'play.pause' }, r.as('jo'));
+		expect(r.snap().now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'jo' } });
+		r.tick(10_000);
+		expect(r.state.playback.isPlaying).toBe(false);
+		// Jo's Resume puts it back in its intro, with a whole countdown.
+		r.playback.run({ op: 'play.resume' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_017_000, startedAt: null });
+		expect(r.snap().now?.state).toBe('intro');
+		// Jo's Restart in the intro: still the intro, its countdown again from now.
+		r.tick(1_000);
+		handlePlayerCommand({ cmd: 'restart', entryId: 'theo' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_018_000, positionSec: 0 });
+		// A Restart after a pause in the intro, too.
+		r.playback.run({ op: 'play.pause' }, r.as('jo'));
+		handlePlayerCommand({ cmd: 'restart', entryId: 'theo' }, r.as('jo'));
+		expect(r.snap().now).toMatchObject({ state: 'intro', startedAt: null });
+		// The earlier countdowns start nothing; the last one does.
+		r.tick(4_999);
+		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
+		r.tick(1);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_018_000 });
+
+		// The singer's own Resume after a pause in the intro is their Start, a joined partner's too.
+		const own = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, own.as('jo'));
+		own.playback.run({ op: 'play.pause' }, own.as('jo'));
+		expect(own.playback.run({ op: 'play.resume' }, own.as('ana'))).toMatchObject({ ok: true });
+		expect(own.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_000_000 });
+		// Once the song has started, a pause and someone else's Resume just play it on.
+		own.playback.run({ op: 'play.pause' }, own.as('jo'));
+		own.playback.run({ op: 'play.resume' }, own.as('jo'));
+		expect(own.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_000_000 });
+	}));
+
 test('Start before the party has started is `starting`; a second Start of the same song is `stale`', () =>
 	withFakeTimers(() => {
 		const early = room({ start: ['theo'], partyStarted: false });
