@@ -165,7 +165,8 @@
 		gap: var(--enc-space-base);
 		text-align: center;
 	}
-	.r > :first-child {
+	/* Global: the first child is TvQr's root, scoped to its own component, so a scoped rule never reached it. */
+	.r > :global(:first-child) {
 		margin-block-start: auto;
 	}
 	/* §3: the plate is 160 here (02 C14: tv-mid is 120 to 160 by screen), sized by the viewport like every frame box. */

@@ -100,9 +100,25 @@ for (const scale of TV_SCALES)
 						range.selectNodeContents(col.querySelector(sel)!);
 						return range.getBoundingClientRect();
 					};
-					return { code: text('.code'), join: text('.join'), host: box(':scope > .host') };
+					return {
+						code: text('.code'),
+						codeBox: box('.code'),
+						join: text('.join'),
+						host: box(':scope > .host'),
+						qr: box(':scope > :first-child'),
+						col: col.getBoundingClientRect(),
+						gap: parseFloat(getComputedStyle(col).rowGap)
+					};
 				});
 				expect(r.code.bottom, `${state}: the code runs into the host chip`).toBeLessThanOrEqual(r.host.top + 0.5);
+				// The QR, address and code sit centred in what the chip leaves: the air above them is the air below, less
+				// the column's gap before the chip (a scoped margin never reached TvQr's root and left them at the top).
+				const above = r.qr.top - r.col.top;
+				const below = r.host.top - r.gap - r.codeBox.bottom;
+				expect(
+					Math.abs(above - below),
+					`${state}: the QR group is off centre (${above} above, ${below} below)`
+				).toBeLessThanOrEqual(4);
 				for (const [k, b] of [
 					['join', r.join],
 					['code', r.code],
