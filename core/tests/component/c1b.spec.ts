@@ -8,7 +8,7 @@ import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry'
 import { en } from '$lib/copy/en';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const STATES = ['at-song', 'at-line', 'at-mine', 'empty'];
+const STATES = ['at-song', 'at-line', 'at-mine', 'empty', 'at-line-locked', 'at-line-offline', 'at-line-tv'];
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
 
 test.describe.configure({ mode: 'default' });
@@ -46,7 +46,8 @@ async function openC1b(page: Page, p: Partial<FrameParams> & { state?: string } 
 	await page.locator('[data-c1b]').waitFor();
 }
 
-const drawer = (page: Page) => page.locator('[data-drawer]');
+// The side panel on wide (C-DRW-03), the drawer otherwise.
+const drawer = (page: Page) => page.locator('[data-drawer], [data-region="side-panel"]');
 const height = async (l: Locator) => (await l.boundingBox())!.height;
 
 /** A slow touch (or mouse) drag on `el`: 30 steps 30 ms apart, `dy` px down (negative is up). */

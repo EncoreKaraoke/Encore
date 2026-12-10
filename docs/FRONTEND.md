@@ -1257,8 +1257,10 @@ file, `<Name>.gallery.svelte`, next to the component anywhere under `src/lib/`; 
 `import.meta.glob`, so adding one adds its section with no other edit. `src/lib/gallery/enc/registry.ts` lists
 the parts due at GATE-2 (DL-BLD-05); one with no file yet shows as Pending. `/components/enc/frame` renders the
 sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=reduce&section=<id>`): app parts at
-390 / 1280, TV parts only at 960 × 540 (DL-BLD-08). `/components/enc` puts that page in an iframe of the
-frame's size, with toggles.
+390 / 1280, TV parts only at 960 × 540 (DL-BLD-08), admin parts (`surfaces: ['admin']`: AdminParts, AdminCharts)
+only when asked for by id, so a guest frame carries no admin copy. `/components/enc` puts that page in an iframe of
+the frame's size, with toggles; its Section picker lists every section file's id (`sectionIds`), not only the
+GATE-2 ones. A section's fixtures are drawn as its screens draw them: the screen's props and its catalogue copy.
 
 ### Toast with Undo (S-05)
 

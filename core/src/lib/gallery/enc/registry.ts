@@ -119,8 +119,20 @@ export function frameQuery(p: FrameParams): string {
  *  not every file and its imports. Each file states its meta on one line (`export const meta … = { id: '…', …`). */
 export function filesClaiming(sources: Record<string, string>, id: string): string[] {
 	return Object.entries(sources)
-		.filter(([, src]) => /export const meta\b[^\n]*\bid: '([^']+)'/.exec(src)?.[1] === id)
+		.filter(([, src]) => metaId(src) === id)
 		.map(([path]) => path);
+}
+const metaId = (src: string) => /export const meta\b[^\n]*\bid: '([^']+)'/.exec(src)?.[1];
+
+/** Every section id the picker offers, in the gallery's order (DUE first, then the rest by id), read from the
+ *  sources so a non-DUE or admin-only section can be asked for by name (#5096). */
+export function sectionIds(sources: Record<string, string>): string[] {
+	const dueIds = new Set(DUE.map((d) => d.id));
+	const extra = Object.values(sources)
+		.map(metaId)
+		.filter((id): id is string => !!id && !dueIds.has(id))
+		.sort((a, b) => a.localeCompare(b));
+	return [...DUE.map((d) => d.id), ...new Set(extra)];
 }
 
 /** The sections a frame shows: those for its surface, or the one asked for when it has that surface. */

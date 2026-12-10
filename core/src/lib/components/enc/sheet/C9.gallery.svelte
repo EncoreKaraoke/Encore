@@ -1,5 +1,5 @@
-<!-- C9 in the A-03 gallery (DS-25): every sheet size, the 11 S-06 confirms plus working and failed, and each toast
-  kind. A modal cannot sit inline, so each state has a trigger; `?c9=<state>` opens one on load for the tests. -->
+<!-- C9 in the A-03 gallery (DS-25): every sheet size and head, its Loading and Error, the S-06 confirms plus working
+  and failed, and each toast kind. (A confirm's bullets and footnote are admin-only copy, so AdminParts shows them.) A modal cannot sit inline, so each state has a trigger; `?c9=<state>` opens one on load for the tests. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
@@ -10,8 +10,11 @@
 	import { onMount, type Component } from 'svelte';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
-	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
+	import More from '$lib/components/enc/icons/More.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
@@ -30,16 +33,30 @@
 	const LIST = 'Road trip';
 	const CRATE = '90s bangers';
 
-	type Sheet = { title: string; size?: 'auto' | 'half' | 'tall'; lead?: boolean; footer?: boolean; subtitle?: string };
+	// Each head as a screen draws it: H-05's Room sheet with its ‹ and HOST tag, G-10's art (kept wide) with ⋯ More.
+	type Body = 'text' | 'loading' | 'error';
+	type Sheet = {
+		title: string;
+		size?: 'auto' | 'half' | 'tall';
+		head?: 'back' | 'art';
+		footer?: boolean;
+		subtitle?: string;
+		body?: Body;
+	};
 	const sheets: Record<string, Sheet> = {
 		'sheet-auto': { title: t.line.sheetLabel(SONG) },
 		'sheet-half': { title: t.line.sheetLabel(SONG), size: 'half', footer: true },
 		'sheet-tall': { title: t.line.sheetLabel(SONG), size: 'tall', footer: true, subtitle: t.line.sheetOwn },
-		'sheet-lead': { title: t.line.sheetLabel(SONG), lead: true },
-		'sheet-long': { title: t.line.rmPersonTitle(LONG) }
+		'sheet-back': { title: t.room.sheet.title, subtitle: t.room.sheet.youHost, head: 'back' },
+		'sheet-art': { title: SONG, subtitle: t.song.sub('Amy Winehouse', 2006, '3:53'), size: 'half', head: 'art' },
+		'sheet-long': { title: t.line.rmPersonTitle(LONG) },
+		// C9's Loading (the head, then grey blocks) and Error (one line and Try again inside the sheet).
+		'sheet-loading': { title: t.room.sheet.title, body: 'loading' },
+		'sheet-error': { title: t.room.sheet.title, body: 'error' }
 	};
+	const art = { id: 'valerie', signColour: 'pink' } as const;
 
-	type C = { title: string; body: string; yes: string; icon: Component; alt?: boolean };
+	type C = { title: string; body: string; yes: string; icon?: Component; alt?: boolean; danger?: boolean };
 	const c = t.confirm;
 	const confirms: Record<string, C> = {
 		leave: { ...c.leave, icon: Close },
@@ -53,6 +70,8 @@
 		},
 		endsong: { ...c.endSong, icon: Skip },
 		endnight: { title: c.endNight.title, body: c.endNight.body(2), yes: c.endNight.yes, icon: Moon, alt: true },
+		// Nobody waiting: no body, and no "End after this song" (S-06 §116).
+		'endnight-empty': { title: c.endNight.title, body: c.endNight.body(0), yes: c.endNight.yes, icon: Moon },
 		delcrate: { title: c.delCrate.title(CRATE), body: c.delCrate.body, yes: c.delCrate.yes, icon: Close },
 		rmperson: {
 			title: t.line.rmPersonTitle(NAME),
@@ -61,7 +80,8 @@
 			icon: Close
 		},
 		rmguest: { title: t.line.rmPersonTitle(NAME), body: c.rmGuest.body(NAME), yes: t.line.rmPersonYes, icon: Close },
-		signout: { ...t.you.account.signOutConfirm, icon: User },
+		// G-31 signs out with a plain confirm: no danger, no icon (Account.svelte).
+		signout: { ...t.you.account.signOutConfirm, danger: false },
 		stophost: { ...c.stopHost, icon: Close }
 	};
 
@@ -77,7 +97,9 @@
 	const toasts: Record<string, () => void> = {
 		'toast-info': () => toast.info(t.toast.ready),
 		'toast-undo': () => toast.undo(t.toast.mineRemoved(SONG), { kind: 'playlist', id: 'pl-road', undo: 'u1' }),
-		'toast-tv': () => toast.undo(t.toast.skipped(NAME, SONG), { kind: 'host', undo: 'u2' }, { tv: t.toast.endNight }),
+		// The skip's words as PartyNowCard sends them: the TV says who skipped. (The gallery's Undo goes to its own sender.)
+		'toast-tv': () =>
+			toast.undo(t.toast.skipped(NAME, SONG), { kind: 'host', undo: 'u2' }, { tv: t.notice.skip({ by: 'Sam' }) }),
 		'toast-action': () => toast.action(t.toast.add.dup, { label: t.toast.seeLine, onaction: () => {} }),
 		'toast-fail': () => toast.fail(t.state.couldntSave, { onretry: () => {} }),
 		'toast-late': () => toast.undo(t.toast.lineMoved, { kind: 'night', undo: 'u3' }),
@@ -134,22 +156,38 @@
 		subtitle={s.subtitle}
 		size={s.size}
 		onclose={() => (open = null)}
+		back={s.head === 'back' ? { label: t.room.sheet.back, onclick: () => (open = null) } : undefined}
+		tag={s.head === 'back' ? hostTag : undefined}
+		lead={s.head === 'art' ? artLead : undefined}
+		wideLead={s.head === 'art'}
+		more={s.head === 'art' ? moreBtn : undefined}
+		footer={s.footer ? foot : undefined}
 		data-c9-state={id}
 	>
-		{#snippet lead()}
-			{#if s.lead}
-				<Button variant="quiet" size="icon" aria-label={t.line.sheetBack}><Back aria-hidden="true" /></Button>
-			{/if}
-		{/snippet}
-		<p>{t.line.sheetOwn}</p>
-		{#snippet footer()}
-			{#if s.footer}
-				<p>{t.line.sheetPlace(3)}</p>
-				<Button block>{t.line.sheetPlayNext}</Button>
-			{/if}
-		{/snippet}
+		{#if s.body === 'loading'}
+			<SkeletonRows count={3} />
+		{:else if s.body === 'error'}
+			<div class="error" role="alert">
+				<p>{t.state.error.title}</p>
+				<Button variant="secondary" size="tap">{t.state.tryAgain}</Button>
+			</div>
+		{:else}
+			<p>{t.line.sheetOwn}</p>
+		{/if}
 	</ResponsiveSheet>
 {/each}
+
+{#snippet hostTag()}<Tag variant="host" label={t.room.hostTag} />{/snippet}
+{#snippet artLead()}<SongArt song={art} size="row" />{/snippet}
+{#snippet moreBtn()}
+	<Button variant="quiet" size="icon" aria-label={t.song.more(SONG)} aria-haspopup="menu"
+		><More aria-hidden="true" /></Button
+	>
+{/snippet}
+{#snippet foot()}
+	<p>{t.line.sheetPlace(3)}</p>
+	<Button block>{t.line.sheetPlayNext}</Button>
+{/snippet}
 
 {#each Object.entries(confirms) as [id, k] (id)}
 	<Confirm
@@ -158,6 +196,7 @@
 		body={k.body}
 		confirmLabel={k.yes}
 		icon={k.icon}
+		danger={k.danger}
 		alt={k.alt ? { label: c.endNight.alt, icon: Mic, onselect: confirmOp } : undefined}
 		onconfirm={confirmOp}
 		oncancel={() => (open = null)}

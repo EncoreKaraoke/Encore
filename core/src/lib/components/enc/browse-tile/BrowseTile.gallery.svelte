@@ -7,6 +7,8 @@
 <script lang="ts">
 	// Every C4 state (02 C4): links in the four rotating colours, featured, a 24-character name that wraps, a
 	// pressed and an unpressed choice, and a disabled choice whose caption says why. Sample data, not UI copy.
+	import { t } from '$lib/copy';
+	import Check from '../icons/Check.svelte';
 	import Host from '../icons/Host.svelte';
 	import Star from '../icons/Star.svelte';
 	import BrowseTile from './BrowseTile.svelte';
@@ -18,12 +20,17 @@
 		{ label: 'Warm-up', caption: '5 ready', icon: Host },
 		{ label: 'Last call, slow and sad!', caption: '4 ready', icon: Host }
 	];
+	// H-10's Feature sheet: the featured crate wears Check and "On every phone", the rest their ready count, and one
+	// under 3 ready is disabled with why (FeatureCrateSheet's `captionOf`).
+	const f = t.crate.feature;
 	const choices = [
-		{ id: 'belters', label: 'Belters', caption: '7 songs' },
-		{ id: 'duets', label: 'Duets', caption: '8 songs' },
-		{ id: 'quiet', label: 'Quiet ones', caption: 'Needs 3 ready songs', disabled: true }
+		{ id: 'belters', label: 'Belters', ready: 7 },
+		{ id: 'duets', label: 'Duets', ready: 8 },
+		{ id: 'quiet', label: 'Quiet ones', ready: 2 }
 	];
 	let featured = $state('belters');
+	const captionOf = (c: (typeof choices)[number]) =>
+		c.id === featured ? f.onEveryPhone : c.ready < 3 ? f.needs3 : f.ready(c.ready);
 </script>
 
 <div class="grid" data-state="links">
@@ -35,11 +42,11 @@
 	{#each choices as c, i (c.id)}
 		<BrowseTile
 			label={c.label}
-			caption={c.caption}
-			icon={featured === c.id ? Star : Host}
+			caption={captionOf(c)}
+			icon={featured === c.id ? Check : Host}
 			colour={COLOURS[i % 4]!}
 			pressed={featured === c.id}
-			disabled={c.disabled}
+			disabled={c.ready < 3}
 			onclick={() => (featured = c.id)}
 		/>
 	{/each}

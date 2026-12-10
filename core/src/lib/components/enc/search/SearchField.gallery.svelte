@@ -24,7 +24,10 @@
 	let wrong = $state('PINE41');
 </script>
 
-<div class="row" data-state="door"><SearchField value="" mode="door" oninput={noop} onclear={noop} /></div>
+<!-- G-05's door says "Search" (Discover passes its own placeholder). -->
+<div class="row" data-state="door">
+	<SearchField value="" mode="door" placeholder={t.discover.door} oninput={noop} onclear={noop} />
+</div>
 <div class="row" data-state="empty"><SearchField bind:value={empty} mode="field" oninput={noop} onclear={noop} /></div>
 <div class="row" data-state="typing">
 	<SearchField bind:value={typing} mode="field" oninput={noop} onclear={noop} />

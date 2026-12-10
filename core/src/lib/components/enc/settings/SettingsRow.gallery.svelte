@@ -216,6 +216,7 @@
 		</SettingsGroup>
 	</div>
 
+	<!-- Each row opens its own screen's confirm (#5111): G-29's Delete your history and Log out, G-31's Sign out. -->
 	<div data-state-name="destructive">
 		<SettingsGroup>
 			<SettingsRow
@@ -224,9 +225,9 @@
 				control={{
 					kind: 'destructive',
 					confirm: {
-						title: t.you.account.keepOffConfirm.title,
-						body: t.you.account.keepOffConfirm.body,
-						confirmLabel: t.you.account.keepOffConfirm.yes,
+						title: t.confirm.delhist.title,
+						body: t.confirm.delhist.body,
+						confirmLabel: t.confirm.delhist.yes,
 						danger: true,
 						onconfirm: ok
 					}
@@ -251,10 +252,31 @@
 				control={{
 					kind: 'destructive',
 					confirm: {
+						title: t.confirm.logout.title,
+						body: t.confirm.logout.body,
+						confirmLabel: t.confirm.logout.yes,
+						onconfirm: fail
+					}
+				}}
+			/>
+		</SettingsGroup>
+	</div>
+
+	<!-- G-31's Keep: turning it off asks first, and the switch stays on until yes. -->
+	<div data-state-name="toggle-confirm">
+		<SettingsGroup title={t.you.account.groupKeep}>
+			<SettingsRow
+				label={t.you.account.keep}
+				control={{
+					kind: 'toggle',
+					checked: true,
+					onchange: ok,
+					confirmOff: {
 						title: t.you.account.keepOffConfirm.title,
 						body: t.you.account.keepOffConfirm.body,
 						confirmLabel: t.you.account.keepOffConfirm.yes,
-						onconfirm: fail
+						icon: Close,
+						danger: true
 					}
 				}}
 			/>

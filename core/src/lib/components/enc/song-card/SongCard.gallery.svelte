@@ -7,54 +7,45 @@
 </script>
 
 <script lang="ts">
-	import { t } from '$lib/copy';
-	import type { SongView, TagView } from '$lib/party/types';
+	import type { SongView } from '$lib/party/types';
+	import { tagsOf } from '$lib/party/song-view';
 	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
 	import SkeletonTiles from '$lib/components/enc/loading/SkeletonTiles.svelte';
 	import SongCard from './SongCard.svelte';
 
-	const tag = t.song.tag;
-	const prep: TagView = { label: tag.prep, variant: 'warn', icon: 'cloud' };
-	const cant: TagView = { label: tag.cant, variant: 'no', icon: 'alert' };
-	const held: TagView = { label: tag.held, variant: 'info', icon: 'pause' };
-	const duet: TagView = { label: tag.duet, variant: 'neutral', icon: 'duet' };
-	const sung = (n: number): TagView => ({ label: tag.sung(n), variant: 'neutral' });
-
-	// party.js / data.js at ui-polish-3: id, title, artist, year, colour and tags as the prototype draws them.
+	// party.js / data.js at ui-polish-3: id, title, artist, year and colour as the prototype draws them. The tags come
+	// from `tagsOf`, as every screen's do, so the short labels and the prep tag's spoken name are the real ones (#5101).
+	type Live = { state?: SongView['state']; duet?: boolean; sung?: number };
 	const song = (
 		id: string,
 		title: string,
 		artist: string,
 		year: number,
 		signColour: SongView['signColour'],
-		tags: TagView[] = [],
-		extra: Partial<SongView> = {}
+		{ state = 'ready', duet = false, sung }: Live = {}
 	): SongView => ({
 		id,
 		title,
 		artist,
 		year,
 		signColour,
-		tags,
 		durationSec: 200,
-		state: 'ready',
-		duet: false,
-		...extra
+		state,
+		duet,
+		tags: tagsOf({ state, duet, sung })
 	});
 
-	const totalEclipse = song('total-eclipse', 'Total Eclipse of the Heart', 'Bonnie Tyler', 1983, 'pink', [sung(3)]);
-	const livin = song('livin-prayer', "Livin' on a Prayer", 'Bon Jovi', 1986, 'orange', [prep], { state: 'prep' });
-	const shallow = song('shallow', 'Shallow', 'Lady Gaga & Bradley Cooper', 2018, 'lilac', [duet, sung(3)], {
-		duet: true
-	});
-	const dancing = song('dancing-queen', 'Dancing Queen', 'ABBA', 1976, 'pink', [sung(5)]);
-	const valerie = song('valerie', 'Valerie', 'Amy Winehouse', 2007, 'orange', [sung(6)]);
+	const totalEclipse = song('total-eclipse', 'Total Eclipse of the Heart', 'Bonnie Tyler', 1983, 'pink', { sung: 3 });
+	const livin = song('livin-prayer', "Livin' on a Prayer", 'Bon Jovi', 1986, 'orange', { state: 'prep' });
+	const shallow = song('shallow', 'Shallow', 'Lady Gaga & Bradley Cooper', 2018, 'lilac', { duet: true, sung: 3 });
+	const dancing = song('dancing-queen', 'Dancing Queen', 'ABBA', 1976, 'pink', { sung: 5 });
+	const valerie = song('valerie', 'Valerie', 'Amy Winehouse', 2007, 'orange', { sung: 6 });
 	const zutons = song('valerie-zutons', 'Valerie', 'The Zutons', 2006, 'cyan');
 	const survive = song('survive', 'I Will Survive', 'Gloria Gaynor', 1978, 'lilac');
 
 	// States the prototype's default night never draws.
-	const cantSong = song('o-cant', 'Bohemian Rhapsody', 'Queen', 1975, 'cyan', [cant], { state: 'cant' });
-	const heldSong = song('o-held', 'Dreams', 'Fleetwood Mac', 1977, 'lilac', [held], { state: 'held' });
+	const cantSong = song('o-cant', 'Bohemian Rhapsody', 'Queen', 1975, 'cyan', { state: 'cant' });
+	const heldSong = song('o-held', 'Dreams', 'Fleetwood Mac', 1977, 'lilac', { state: 'held' });
 
 	let added = $state<string[]>([]);
 	const mine = ['dancing-queen'];

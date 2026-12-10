@@ -9,6 +9,7 @@ import {
 	buildSections,
 	filesClaiming,
 	frameQuery,
+	sectionIds,
 	parseFrameParams,
 	sectionsFor,
 	type SectionModule
@@ -107,4 +108,17 @@ test('#2898: only the meta line counts, and two files claiming one id are both r
 	};
 	expect(filesClaiming(sources, 'C8')).toEqual(['/a.gallery.svelte', '/c.gallery.svelte']);
 	expect(filesClaiming(sources, 'C9')).toEqual(['/b.gallery.svelte']);
+});
+
+test('#5096: the picker offers every DUE id, then each other claimed id once, admin-only ones included', () => {
+	const meta = (id: string, s = 'app') =>
+		`<script module>\n\texport const meta: SectionMeta = { id: '${id}', title: 'x', surfaces: ['${s}'] };\n</script>`;
+	const ids = sectionIds({
+		'/z.gallery.svelte': meta('TV-parts', 'tv'),
+		'/a.gallery.svelte': meta('AdminParts', 'admin'),
+		'/c8.gallery.svelte': meta('C8'),
+		'/twin.gallery.svelte': meta('AdminParts', 'admin')
+	});
+	expect(ids.slice(0, DUE.length)).toEqual(DUE.map((d) => d.id));
+	expect(ids.slice(DUE.length)).toEqual(['AdminParts', 'TV-parts']);
 });

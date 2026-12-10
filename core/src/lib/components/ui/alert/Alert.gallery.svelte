@@ -20,14 +20,15 @@
 		<AlertTitle>{t.join.code.wrongTitle}</AlertTitle>
 		<AlertDescription>{t.join.code.wrongBody}</AlertDescription>
 	</Alert>
+	<!-- Each plate's copy is a screen's own for that variant: G-01's name clash (warn), G-10's report sent (ok). -->
 	<Alert variant="warn" role="status" data-case="warn">
 		<Info aria-hidden="true" />
-		<AlertTitle>{t.join.code.expiredTitle}</AlertTitle>
-		<AlertDescription>{t.join.code.expiredBody}</AlertDescription>
+		<AlertTitle>{t.join.name.clashTitle('Priya')}</AlertTitle>
+		<AlertDescription>{t.join.name.clashBody('Priya')}</AlertDescription>
 	</Alert>
 	<Alert variant="ok" role="status" data-case="ok">
 		<Check aria-hidden="true" />
-		<AlertTitle>{t.state.conn.connected}</AlertTitle>
+		<AlertTitle>{t.song.report.sentLead}</AlertTitle>
 	</Alert>
 </div>
 
