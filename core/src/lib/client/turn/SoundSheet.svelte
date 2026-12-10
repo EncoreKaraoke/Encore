@@ -96,7 +96,7 @@
 				aria-labelledby={showKey ? guideId : undefined}
 			/>
 		</section>
-		<p class="note">{s.remember(song.title)}</p>
+		<p class="note">{s.remember(song.title, !showKey)}</p>
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" size="action" block onclick={onclose}><Check aria-hidden="true" />{s.done}</Button>

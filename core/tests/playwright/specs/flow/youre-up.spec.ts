@@ -172,6 +172,7 @@ test("#5337: singing as the duet's partner, no End song, and the sound sheet has
 		const sheet = page.getByRole('dialog');
 		await expect(sheet.getByRole('heading', { name: 'Guide voice' })).toBeVisible();
 		await expect(sheet.getByRole('heading', { name: 'Key', exact: true })).toHaveCount(0);
+		await expect(sheet.getByText(/^We'll use this next time/)).toBeVisible();
 	});
 });
 

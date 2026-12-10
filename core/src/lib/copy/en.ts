@@ -1410,7 +1410,8 @@ export const en = keepDots({
 			guide: 'Guide voice',
 			// R5-36: the (i) popover's sentence on Guide voice.
 			guideHint: 'The singer, quietly underneath you.',
-			remember: (title: string) => `We'll use these next time you sing ${title}.`,
+			// `one`: the partner's sheet, the guide alone (#5337).
+			remember: (title: string, one = false) => `We'll use ${one ? 'this' : 'these'} next time you sing ${title}.`,
 			done: 'Done',
 			keyOff: 'Key change is off on this TV.',
 			guideOff: 'This song has no guide voice.'
