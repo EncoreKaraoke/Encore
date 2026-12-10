@@ -121,7 +121,8 @@
 				</p>
 			</div>
 			{#if coach}
-				<div class="coach" role="status" data-region="turn-coach">
+				<!-- No status role: it is drawn with the screen, so a region would not be announced, and it holds a control. -->
+				<div class="coach" data-region="turn-coach">
 					<span>{t.turn.waiting.coach}</span>
 					<button class="lnk" type="button" onclick={seeCoach}>{t.turn.waiting.coachOk}</button>
 				</div>
