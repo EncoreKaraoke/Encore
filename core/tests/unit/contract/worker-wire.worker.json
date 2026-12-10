@@ -125,6 +125,7 @@
 		],
 		"slotsFree": 1,
 		"type": "worker:heartbeat",
+		"vadThreads": 8,
 		"workerId": "w1"
 	},
 	{

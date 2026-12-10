@@ -172,7 +172,7 @@ def test_the_measured_pick_reaches_every_pyannote_model_and_the_boot_line(
     transcriber = Timed(device="cpu", vad_threads=16)
     diarizer = ml.PyannoteDiarizer(device="cpu", vad_threads=16)
     adapters = SimpleNamespace(transcriber=transcriber, diarizer=diarizer)
-    entry._measure_vad(adapters, profile_for())  # type: ignore[arg-type]
+    assert entry._measure_vad(adapters, profile_for()) == 16  # type: ignore[arg-type]
     assert transcriber.vad_threads == 16 and diarizer._vad_threads == 16
     line = capsys.readouterr().out
     assert "threads 32 (alignment), 16 (voice detection): measured at boot (8: 1.9 s" in line

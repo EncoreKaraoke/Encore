@@ -707,6 +707,8 @@ class Client:
                 lanes_free=free,
                 # Core sizes the lanes from hello; these follow a live `concurrency` change (#5047).
                 lanes=sizes,
+                # Hello's is the pick before the boot warm-up measured it (#5208).
+                vad_threads=self.vad_threads,
             )
         )
 

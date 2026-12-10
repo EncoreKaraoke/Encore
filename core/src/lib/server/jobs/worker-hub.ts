@@ -1075,6 +1075,8 @@ export class WorkerHub {
 	#onHeartbeat(msg: Extract<WorkerMessage, { type: 'worker:heartbeat' }>): void {
 		const now = this.#d.now();
 		this.#d.registry.heartbeat(msg.workerId, msg.slotsFree, now, workerLanes(msg.lanesFree), workerLanes(msg.lanes, 1));
+		// Measured by the boot warm-up after hello went (#5208); held to hello's bounds.
+		if (isCount(msg.vadThreads)) this.#d.registry.vadThreads(msg.workerId, msg.vadThreads);
 		// A `running` job of this worker's that its heartbeat no longer lists is one it has stopped holding (its
 		// terminal frame was lost, or it restarted on the same socket). Its lease ends now, so the reaper's next tick
 		// requeues or fails it by the usual rules instead of after the whole progress lease. The worker lists a job

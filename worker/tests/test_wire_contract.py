@@ -94,6 +94,7 @@ SAMPLES: tuple[f.ToCore, ...] = (
         running_job_ids=("j1",),
         lanes_free={"fetch": 1, "compute": 0},
         lanes={"fetch": 1, "compute": 2},
+        vad_threads=8,
     ),
     f.Accept(worker_id="w1", job_id="j1"),
     f.Reject(worker_id="w1", job_id="j1", reason="no free slots"),

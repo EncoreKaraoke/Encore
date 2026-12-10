@@ -178,6 +178,13 @@ export class WorkerRegistry {
 		w.lastSeen = now;
 	}
 
+	/** The voice detection's threads its boot warm-up measured after hello (#5208): the profile, and so every
+	 *  attempt stamped from it, says the count that runs. No-op for a worker that is not registered. */
+	vadThreads(workerId: string, count: number): void {
+		const w = this.#workers.get(workerId);
+		if (w) w.profile = { ...w.profile, vadThreads: count };
+	}
+
 	get(workerId: string): WorkerSession | null {
 		return this.#workers.get(workerId) ?? null;
 	}
