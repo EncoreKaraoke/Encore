@@ -129,7 +129,7 @@ ALIGN_EXPERIMENTS = (
 )
 
 #: The torch devices `ENCORE_DEVICE` may name (lowered first): ROCm cards answer as `cuda`.
-_DEVICE = re.compile(r"cpu|mps|(?:cuda|xpu)(?::\d+)?")
+_DEVICE = re.compile(r"(?:cpu|mps)(?::0)?|(?:cuda|xpu)(?::\d+)?")
 
 
 class ConfigError(ValueError):
@@ -282,6 +282,9 @@ class Config:
                 f"ENCORE_DEVICE={device!r} is not a torch device this worker can use. "
                 "Expected cpu, cuda, cuda:N, xpu, xpu:N or mps, or leave it unset to auto-detect."
             )
+        # torch's one CPU and one MPS device; the branches above compare the bare name.
+        if device in ("cpu:0", "mps:0"):
+            device = device[:3]
 
         core_url = text("ENCORE_CORE_URL", "ws://localhost:3000/ws?role=worker")
         parts = urlsplit(core_url)

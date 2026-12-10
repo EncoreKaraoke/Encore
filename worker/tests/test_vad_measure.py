@@ -153,6 +153,8 @@ def test_the_measured_pick_reaches_every_pyannote_model_and_the_boot_line(
 def test_a_jobs_own_asr_model_runs_at_the_measured_count(monkeypatch: pytest.MonkeyPatch) -> None:
     """#4617: `transcriber_for` builds after the measurement, so it takes the measured count."""
     monkeypatch.setattr(ml.WhisperTranscriber, "time_vad", lambda self, counts, **_k: {8: 1.9, 16: 0.9})
+    found = hardware.module_available  # CI has no whisperx, and without it no transcriber is built
+    monkeypatch.setattr(hardware, "module_available", lambda name: name == "whisperx" or found(name))
     adapters = entry.build_adapters(Config(), device="cpu")
     assert adapters.transcriber_for is not None
     entry._measure_vad(adapters, profile_for())
