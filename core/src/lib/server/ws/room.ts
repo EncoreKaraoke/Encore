@@ -473,7 +473,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// `lastChainJob` reads only the three readiness steps; a step queued again is no longer failed.
 		const last = app.jobs.lastChainJob(songId);
 		const failed = last?.status === 'failed' && !live[last.jobType as StepJob] ? (last.jobType as StepJob) : null;
-		if (failed) holdEnds(last!.updatedAt + FAILED_HOLD_MS);
+		if (failed) holdEnds(last!.updatedAt + FAILED_HOLD_MS, songId);
 		const usuallyMin = typicalNow();
 		return {
 			steps: makingSteps(live, failed),
@@ -482,15 +482,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			...(failed && { failedAt: last!.updatedAt })
 		};
 	}
-	/** One republish when a failed step's hold ends, so the TVs leave T-05 for the lobby with nothing else moving. */
+	/** One republish when a failed step's hold ends, so the TVs leave T-05 for the lobby with nothing else moving, and
+	 *  T-02 shows Couldn't play for the turn's singer (T-05 §1, #5005), as a song failing on stage does (T-06). */
 	const failedHolds = new Set<number>();
-	function holdEnds(at: number): void {
+	function holdEnds(at: number, songId: string): void {
 		const ms = at - app.now();
 		if (ms <= 0 || failedHolds.has(at)) return;
 		failedHolds.add(at);
 		setTimeout(
 			guarded('room:failed-hold', () => {
 				failedHolds.delete(at);
+				const turn = state.entries.find((e) => e.mediaId === songId && isWaiting(e));
+				if (turn) tvNotices.add({ key: 'fail.tv', by: { singerId: turn.singerId } });
 				broadcast(null);
 			}),
 			ms + 50

@@ -173,7 +173,9 @@ function tvTurn(t: Turn, endAfter: string | undefined, songs: RoomSnapshot['song
 		place: t.place,
 		...(t.id === endAfter && { lastSong: true }),
 		...(song && { song: { title: song.title, artist: song.artist } }),
-		...((t.status === 'picking' || t.status === 'held') && { status: t.status }),
+		// T-05 §1 (#5005): a song that can't be made leaves its singer picking another, as one that failed on stage does.
+		...((t.status === 'picking' || t.status === 'failed') && { status: 'picking' as const }),
+		...(t.status === 'held' && { status: 'held' as const }),
 		...(t.duet?.state === 'open' && { openDuet: true })
 	};
 }

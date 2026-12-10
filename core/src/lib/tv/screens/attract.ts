@@ -24,6 +24,13 @@ export function attractState(tv: TvSnapshot, holds: AttractHolds): AttractState 
 	return 'default';
 }
 
+/** The newcomer "Joined" greets: the newest one here when they weren't among the newest before (#5002), so the newest
+ *  leaving greets nobody. `before` undefined is the first paint, not an arrival. */
+export function arrival(before: readonly string[] | undefined, newest: TvSnapshot['here']['newest']): string | null {
+	const id = newest[0]?.singerId;
+	return before && id && !before.includes(id) ? id : null;
+}
+
 /** The OPEN sign lit, the hero's halo humming: only while the door is open (R4C-04). */
 export const lit = (s: AttractState): boolean => s === 'default' || s === 'joined';
 

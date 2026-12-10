@@ -33,6 +33,7 @@
 		slow = false,
 		reconnecting = false,
 		paused = false,
+		beatMs = null,
 		room,
 		clock = null,
 		segment = '',
@@ -50,6 +51,9 @@
 		slow?: boolean;
 		reconnecting?: boolean;
 		paused?: boolean;
+		/** T-04 §8: the beat dots' pulse, set once per song from `beat.bpm` (`beatMsOf`, #5004). Without a tempo there are
+		 *  no dots: a pulse would claim a beat nobody knows (#5040 ruling). */
+		beatMs?: number | null;
 		room: StageRoom;
 		/** T-04 live: the song clock. Progress, time and Get ready then follow it, not `position`. */
 		clock?: SongClock | null;
@@ -180,7 +184,7 @@
 		void [tag, beat, joinShow(onScreen, true)];
 		untrack(() => fitHost?.refit());
 	});
-	const beat = $derived(!paused && phase !== 'late');
+	const beat = $derived(!!beatMs && !paused && phase !== 'late');
 	const edge = $derived(nextUp ? `var(--enc-color-singer-${nextUp.singer.slot})` : undefined);
 	// The time's still part (" / 3:40") and the width its ticking part keeps: the length, every figure a nought.
 	const ofLength = $derived(t.tv.t04.time(0, durationSec).replace(/^[^/]*/, ' '));
@@ -249,7 +253,7 @@
 				<span>{tag}</span>
 			</p>
 		{:else if beat}
-			<span class="beat" aria-hidden="true" data-damage-exempt="beat">
+			<span class="beat" aria-hidden="true" data-damage-exempt="beat" style:animation-duration={`${beatMs}ms`}>
 				<i></i><i></i><i></i><i></i>
 			</span>
 		{/if}
@@ -463,7 +467,7 @@
 			opacity: 1;
 		}
 	}
-	/* TVS-27: one loop on one element. The four dots pulse together, in place, on the 500 ms beat: the group scales
+	/* TVS-27: one loop on one element. The four dots pulse together, in place, on the song's beat: the group scales
 	   and fades as one, so the band runs one infinite animation (one layer), not four. Nothing moves across the
 	   band: a dot stepping across it cost main-thread frames at 6× CPU (#2985's perf traces). */
 	.beat {

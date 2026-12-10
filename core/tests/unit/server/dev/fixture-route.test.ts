@@ -53,8 +53,12 @@ function moment(name: string, served = true) {
 	// G-26: the song on stage has its guide voice.
 	for (const song of s.songs) if (song.id === s.now?.songId) song.hasGuide = true;
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
-	// D-44 Song colours (#2558): Theo's song on stage has a palette.
-	if (name === 'theo' && s.now) s.now.beat = expect.objectContaining({ palette: expect.any(Array) });
+	// T-04 §8: the song on stage has a tempo; D-44 Song colours (#2558): Theo's has a palette.
+	if (s.now)
+		s.now.beat =
+			name === 'theo'
+				? expect.objectContaining({ bpm: 120, palette: expect.any(Array) })
+				: { bpm: 120, onsetsMs: [], energy: [] };
 	if (name === 'theo' || name === 'packed')
 		s.people = s.people.map((p: { singerId: string }) =>
 			expect.objectContaining({ singerId: p.singerId, joinedAt: expect.any(String) })

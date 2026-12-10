@@ -215,9 +215,12 @@ test('flow 08: Open: anyone → posted on the TV: Open: anyone can join, who nee
 		() => expect(card).toBeVisible(QUICK),
 		async () => {
 			await expectScreen(tv.page, 'T-02');
-			await expect(card).toContainText('Open: anyone can join', QUICK);
+			// The owner's words (#5006 ruling 3), the song and the instruction on lines of their own (#5040).
+			await expect(card).toContainText('Open: anyone?', QUICK);
 			// party.js `theo` T-02/open: Priya's Shallow is the open call, with nobody yet (#3856).
-			await expect(card).toContainText('Priya needs a partner for Shallow. Say yes by phone.', QUICK);
+			await expect(card.locator('p').first()).toHaveText('Priya needs a partner for', QUICK);
+			await expect(card.locator('[data-duet-song]')).toHaveText('Shallow.', QUICK);
+			await expect(card.locator('[data-duet-say]')).toHaveText('Say yes on your phone.', QUICK);
 		}
 	);
 });

@@ -57,6 +57,15 @@ describe('makingView', () => {
 		expect(makingView(duet, m({ usuallyMin: undefined })).footer).toBe('If longer, Jo & Mina go first');
 		expect(makingView(duet, m()).footer).toBe('About 2 minutes. If longer, Jo & Mina go first');
 	});
+	test('#5005: a turn picking another song or on hold never "goes first"; the next one that can is named', () => {
+		const line = tv('jo');
+		line.line.turns[0].status = 'picking';
+		expect(makingView(line, m({ usuallyMin: undefined })).footer).toBe('');
+		line.line.turns.push({ ...line.line.turns[0], id: 't3', singer: { singerId: 'mina' }, status: undefined });
+		expect(makingView(line, m({ usuallyMin: undefined })).footer).toBe('If longer, Mina goes first');
+		line.line.turns[0].status = 'held';
+		expect(makingView(line, m({ usuallyMin: undefined })).footer).toBe('If longer, Mina goes first');
+	});
 	test('it failed: no step after the failed one, and the singer keeps their spot', () => {
 		const v = makingView(
 			tv('jo'),

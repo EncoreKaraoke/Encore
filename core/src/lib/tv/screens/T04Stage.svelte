@@ -11,7 +11,14 @@
 	import { tvViews } from '../views';
 	import { hostIdOf } from '../person';
 	import LyricStage from '../stage/LyricStage.svelte';
-	import { buildLines, CHECK_FPS, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
+	import {
+		buildLines,
+		CHECK_FPS,
+		createLyricsEngine,
+		longGap,
+		type LyricsEngine,
+		type SongClock
+	} from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
 	import { lookScale, nudgedClock } from '../stage/lyric-look';
 	import { extraOn } from '../extras-guard.svelte';
@@ -38,7 +45,8 @@
 		quiet = false,
 		relayed = () => null,
 		reconnecting = false,
-		onCheck
+		onCheck,
+		onstop
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
@@ -49,6 +57,8 @@
 		relayed?: () => Relayed | null;
 		reconnecting?: boolean;
 		onCheck?: () => void;
+		/** #5025: the player's song stopped for good (`turnId`) or plays again (null); TvApp's T-16 switch. */
+		onstop?: (turnId: string | null) => void;
 	} = $props();
 
 	const views = tvViews(() => tv);
@@ -83,7 +93,8 @@
 					send: (f) => send(f),
 					onSlow: (on) => (slow = on),
 					onRun: (on) => (running = on),
-					onSeek: () => seeks++
+					onSeek: () => seeks++,
+					onStop: (id) => onstop?.(id)
 				})
 			: null
 	);
@@ -154,6 +165,13 @@
 	let current = $state(0);
 	let count = $state<number | null>(null);
 	let engine = $state.raw<LyricsEngine | null>(null);
+	// #5004: the server only says playing or paused; a playing song in a lyric gap of 8 s or more is Instrumental, its
+	// countdown the engine's `count` (TV-25). `current` is then the next line to sing.
+	const stageNow = $derived(
+		now?.state === 'playing' && count !== null && lines && longGap(lines, current)
+			? { ...now, state: 'instrumental' as const }
+			: now
+	);
 
 	// D-44's `tvLyrics` lands from the next lyric line, so words never jump mid-line: at a line change, or at once while
 	// no line is being sung (no lyrics yet, or an instrumental gap). The nudge moves the lyrics' clock only.
@@ -282,11 +300,11 @@
 	});
 </script>
 
-{#if now}
+{#if stageNow}
 	<div class="t04" data-screen-part={variant === 'words' ? 'T-14' : 'T-04'}>
 		<LyricStage
 			variant={variant}
-			now={now}
+			now={stageNow}
 			lines={lines}
 			current={current}
 			instrumentalSec={count ?? 0}

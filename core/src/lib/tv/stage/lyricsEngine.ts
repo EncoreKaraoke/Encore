@@ -167,6 +167,16 @@ export function instrumentalSec(lines: readonly Pick<BuiltLine, 'start' | 'end'>
 	return next ? Math.ceil(next.start! - pos) : null;
 }
 
+/** T-04 §5: a gap this long in the lyric doc is Instrumental, with its countdown. */
+export const INSTRUMENTAL_GAP_SEC = 8;
+
+/** Is the gap before line `next` (from the line before it, or the song's start) an instrumental one (#5004)? */
+export function longGap(lines: readonly Pick<BuiltLine, 'start' | 'end'>[], next: number): boolean {
+	const line = lines[next];
+	if (!line) return false;
+	return line.start! - (lines[next - 1]?.end ?? 0) >= INSTRUMENTAL_GAP_SEC;
+}
+
 /** #4331: the rate that brings a wipe `animMs` to the clock's `clockMs` over `EASE_MS`, in place of a jump: under
  *  `JUMP_MS` off, it moves under 14 ms a frame more or less than the clock. 1 once it is within a few ms. Checks
  *  landing `gapMs` apart, past `EASE_MS` (a jank), spread it over that gap, so one rate never runs past the clock. */

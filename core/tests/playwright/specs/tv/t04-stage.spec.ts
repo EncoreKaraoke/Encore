@@ -645,6 +645,17 @@ test('T-04 beat dots, motion on: one infinite animation, on the group, in place'
 	}
 });
 
+// T-04 §8 (#5040 ruling): the dots pulse on the song's beat, so a song with no tempo draws none.
+test('T-04 beat dots: a song with no bpm draws no dots', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/no-tempo');
+	try {
+		await expect(page.locator(`${STAGE} footer .track`)).toHaveCount(1);
+		await expect(page.locator(`${STAGE} .beat`)).toHaveCount(0);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-04-AT-13: a warm second load paints and starts the first lit wipe in under 1.5 s', async ({
 	browser,
 	world

@@ -439,13 +439,66 @@ test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room
 	}
 });
 
+// #5040: a long name and song, and (the review) 16 wide letters, which clamp to the name's one line.
+for (const [state, who] of [
+	['T-02/open-long', 'Maximiliana'],
+	['T-02/open-wide', 'WWWWWWWWWWWWWWWW']
+] as const)
+	for (const scale of TV_SCALES)
+		test(`T-02 open duet, ${who} (#5040) x${scale}: "Say yes" is whole, the card ends inside its column`, async ({
+			world,
+			browser
+		}) => {
+			const { ctx, page } = await open(browser, world.baseURL, `at=theo&state=${state}`, scale);
+			try {
+				const card = page.locator('[data-open-duet]');
+				await expect(card.locator('p').first()).toHaveText(`${who} needs a partner for`);
+				await expect(card.locator('[data-duet-say]')).toHaveText('Say yes on your phone.');
+				const m = await card.evaluate((el) => {
+					const box = (e: Element) => e.getBoundingClientRect();
+					const col = el.closest('[data-col="right"]')!;
+					const say = el.querySelector<HTMLElement>('[data-duet-say]')!;
+					const song = el.querySelector<HTMLElement>('[data-duet-song]')!;
+					const name = el.querySelector<HTMLElement>('[data-duet-who]')!;
+					// The song's visible lines: its text's line boxes that start inside its clamped box.
+					const shown = box(song);
+					const tops = [...song.querySelector('strong')!.getClientRects()]
+						.filter((r) => r.top < shown.bottom - 1)
+						.map((r) => Math.round(r.top));
+					return {
+						card: box(el).toJSON(),
+						col: box(col).toJSON(),
+						say: box(say).toJSON(),
+						sayCut: say.scrollHeight - say.clientHeight,
+						songLines: new Set(tops).size,
+						nameLines: name.getClientRects().length,
+						nameRight: box(name).right
+					};
+				});
+				// The instruction is never clamped or cut, and sits inside the card.
+				expect(m.sayCut, 'Say yes clipped').toBeLessThanOrEqual(0);
+				expect(m.say.bottom).toBeLessThanOrEqual(m.card.bottom + 0.5);
+				// The name is one line inside the card, the song at most 2.
+				expect(m.nameLines).toBe(1);
+				expect(m.nameRight).toBeLessThanOrEqual(m.card.right + 0.5);
+				expect(m.songLines).toBeLessThanOrEqual(2);
+				// The card's border stays inside its column, at both scales.
+				expect(m.card.bottom, 'card bottom').toBeLessThanOrEqual(m.col.bottom + 0.5);
+				expect(m.card.right, 'card right').toBeLessThanOrEqual(m.col.right + 0.5);
+				expect(m.card.left).toBeGreaterThanOrEqual(m.col.left - 0.5);
+			} finally {
+				await ctx.close();
+			}
+		});
+
 test('T-02 (#3856, #3863): the open call names its one singer; under a band the hero says Up next', async ({
 	world,
 	browser
 }) => {
 	const open1 = await open(browser, world.baseURL, 'at=theo&state=T-02/open');
 	try {
-		await expect(open1.page.locator('[data-open-duet]')).toContainText('Priya needs a partner for Shallow.');
+		await expect(open1.page.locator('[data-open-duet] p').first()).toHaveText('Priya needs a partner for');
+		await expect(open1.page.locator('[data-open-duet] [data-duet-song]')).toHaveText('Shallow.');
 		// With the UP NEXT plate lit, the plate says it.
 		await expect(open1.page.locator('[data-next-up]')).toBeHidden();
 	} finally {

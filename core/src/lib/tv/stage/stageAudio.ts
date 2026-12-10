@@ -54,6 +54,9 @@ export interface StageAudioHooks {
 	linkUp: () => boolean;
 	/** D-37 (#5048): the graph is built, and the key can move (a pitch shifter loaded) or can't. */
 	onCaps?: (canKey: boolean) => void;
+	/** #5025: the turn's song can't go on (it ended, or it failed, said or not: offline it isn't, #4629); null once it
+	 *  plays again (a Restart, a seek back, a relink). T-16's "after the song" reads it. */
+	onStop?: (turnId: string | null) => void;
 }
 
 /** #2546: what reaches the worklet as the key changes. The first change goes at once (a new song's preset key is not
@@ -236,6 +239,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	 *  `relinked` tries the song again where the room is, so a song that outlived the buffer isn't failed (#4629). */
 	function fail(): void {
 		stuck = true;
+		hooks.onStop?.(now?.turnId ?? null);
 		if (hooks.linkUp()) report('failed');
 	}
 
@@ -273,6 +277,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		retried = false;
 		// Playing again, the song took back its `failed` (#4629's relink): nothing is said again under a later move.
 		said = null;
+		hooks.onStop?.(null);
 		clock.play(el.currentTime);
 		run(true);
 		clearTimeout(clearTimer);
@@ -306,7 +311,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// (#3586). Not a pause the room didn't ask for (a stop, the song's end).
 		['pause', () => (clock.pause(), run(false), now?.state === 'paused' && report('paused'))],
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
-		['ended', () => ((ended = now?.turnId ?? null), report('ended'), clock.stop(), run(false))],
+		['ended', () => ((ended = now?.turnId ?? null), hooks.onStop?.(ended), report('ended'), clock.stop(), run(false))],
 		['error', fail],
 		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12). Not the one a seek fires just
 		// before its `seeked`, which reads the clock still at the old place under the seek's `headRev` (#4650).

@@ -12,6 +12,7 @@ import {
 	instrumentalSec,
 	keepSame,
 	lineAt,
+	longGap,
 	rowCap,
 	rowKeyframes,
 	splitRows,
@@ -142,6 +143,16 @@ test('lineAt and the instrumental countdown (TV-25): whole seconds to the next l
 	expect(instrumentalSec(lines, 5)).toBe(5);
 	expect(instrumentalSec(lines, 5.4)).toBe(5);
 	expect(instrumentalSec(lines, 99)).toBeNull();
+});
+
+test('#5004 (T-04 §5): Instrumental is a gap of 8 s or more before the next line, the song start counting', () => {
+	const lines = [
+		{ start: 8, end: 12 },
+		{ start: 15, end: 18 },
+		{ start: 26, end: 30 }
+	];
+	expect([0, 1, 2, 3].map((i) => longGap(lines, i))).toEqual([true, false, true, false]);
+	expect(longGap([{ start: 7.9, end: 9 }], 0)).toBe(false);
 });
 
 test('TV-21: keyframe offsets are each word start and end over the row span; the fill mirrors the clip', () => {

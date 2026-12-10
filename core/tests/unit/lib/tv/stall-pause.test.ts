@@ -92,12 +92,14 @@ async function stalled(positionSec = 0) {
 	const el = new FakeAudio();
 	const sent: TelemetryFrame[] = [];
 	const slow: boolean[] = [];
+	const stops: (string | null)[] = [];
 	const audio = createStageAudio(el as unknown as HTMLAudioElement, clock as never, {
 		send: (f) => void sent.push(f),
 		onSlow: (on) => void slow.push(on),
 		onRun: () => {},
 		onSeek: () => {},
-		linkUp: () => linkUp
+		linkUp: () => linkUp,
+		onStop: (id) => void stops.push(id)
 	});
 	const now = {
 		turnId: 't-1',
@@ -115,8 +117,34 @@ async function stalled(positionSec = 0) {
 	el.dispatchEvent(new Event('waiting'));
 	const set = (state: string) =>
 		audio.update({ ...now, state, positionAt: new Date(Date.now()).toISOString() } as never);
-	return { el, sent, slow, audio, set };
+	return { el, sent, slow, stops, audio, set };
 }
+
+test('#5025: a stall offline that outlasts the watch stops the turn for T-16, unsaid; playing again takes it back', async () => {
+	const { el, sent, stops, audio } = await stalled(90);
+	expect(stops).toEqual([null]);
+	linkUp = false;
+	advance(40_000);
+	expect(sent.filter((f) => f.status === 'failed')).toEqual([]);
+	expect(stops.at(-1)).toBe('t-1');
+	linkUp = true;
+	audio.relinked();
+	el.readyState = 4;
+	el.dispatchEvent(new Event('playing'));
+	expect(stops.at(-1)).toBeNull();
+	audio.destroy();
+});
+
+test('#5025: an ended song stops its turn; the same turn playing again (a Restart) takes it back', async () => {
+	const { el, stops, audio } = await stalled(90);
+	el.readyState = 4;
+	el.dispatchEvent(new Event('playing'));
+	el.dispatchEvent(new Event('ended'));
+	expect(stops.at(-1)).toBe('t-1');
+	el.dispatchEvent(new Event('playing'));
+	expect(stops.at(-1)).toBeNull();
+	audio.destroy();
+});
 
 test('a room pause during a stall: the TV neither replays the song nor reports it failed', async () => {
 	const { el, sent, audio, set } = await stalled();

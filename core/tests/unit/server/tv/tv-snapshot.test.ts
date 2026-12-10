@@ -304,6 +304,8 @@ describe("No dead ends (D-11): a turn whose song can't be made", () => {
 		expect(tv.nextUp).not.toBeNull();
 		expect(tv.nextUp!.id).not.toBe(front.id);
 		expect(tv.line.turns.map((t) => t.id)).toContain(front.id);
+		// #5005 (T-05 §1): its row is "Picking another song", as after a song that failed on stage.
+		expect(tv.line.turns.find((t) => t.id === front.id)?.status).toBe('picking');
 	});
 
 	test('between songs, T-05 shows its failure for the hold and then the lobby, as for any failed making', () => {

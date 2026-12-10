@@ -15,7 +15,7 @@
 	import { fitCol, watchFit } from '../fit';
 	import { extraOn } from '../extras-guard.svelte';
 	import { glowFlicker, warmFlicker } from '../glow-flicker';
-	import { attractCopy, attractState, EXPIRED_MS, JOINED_MS, lit, type AttractState } from './attract';
+	import { arrival, attractCopy, attractState, EXPIRED_MS, JOINED_MS, lit, type AttractState } from './attract';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 	const views = tvViews(() => tv);
@@ -23,20 +23,20 @@
 	// -- The holds: a newcomer while on T-01 (the newest in each batch only), and a code change (D-19). --
 	let newcomer = $state<string | null>(null);
 	let oldCode = $state<string | null>(null);
-	let seenNewest: string | undefined;
+	let seenNewest: string[] | undefined;
 	let seenCode: string | undefined;
 	let joinedTimer: ReturnType<typeof setTimeout> | undefined;
 	let codeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	$effect(() => {
-		const id = tv.here.newest[0]?.singerId;
-		// The first paint is not an arrival.
-		if (seenNewest !== undefined && id && id !== seenNewest) {
+		const newest = tv.here.newest;
+		const id = arrival(seenNewest, newest);
+		if (id) {
 			newcomer = id;
 			clearTimeout(joinedTimer);
 			joinedTimer = setTimeout(() => (newcomer = null), JOINED_MS);
 		}
-		seenNewest = id ?? '';
+		seenNewest = newest.map((p) => p.singerId);
 	});
 	$effect(() => {
 		const code = tv.room.code;

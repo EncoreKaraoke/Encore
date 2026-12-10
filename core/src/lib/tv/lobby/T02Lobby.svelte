@@ -64,9 +64,7 @@
 	const card = $derived(phaseCardOf(look, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const duet = $derived(openDuetOf(tv.line.turns, look));
-	const duetBody = $derived(
-		duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), duet.song?.title ?? '') : ['', '', '', '']
-	);
+	const duetBody = $derived(duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), duet.song?.title ?? '') : null);
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
 	const notices = $derived(views.notices);
 	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes, or in as many as the column
@@ -152,6 +150,8 @@
 			const line = rows.length && more ? { rows, more, total: n, keep } : null;
 			const lineCard = col.querySelector<HTMLElement>('[data-line-card]');
 			if (lineCard) setHidden(lineCard, false);
+			const duetSong = col.querySelector<HTMLElement>('[data-duet-song]');
+			if (duetSong) delete duetSong.dataset.folded;
 			for (const el of ideas) setHidden(el, false);
 			if (extra) setHidden(extra, false);
 			if (line) showRows(rows, line.more, n, rows.length);
@@ -165,6 +165,8 @@
 				const k = line ? foldRows(col, { ...line, over: dropped.over, cuts }) : 0;
 				// #4446: an open duet that still doesn't fit under the folded card (1.3) takes the card's place.
 				if (open && lineCard && k === 0 && overflowOf(col) > 0.5) setHidden(lineCard, true);
+				// #5040: still short, the song title folds to 1 line; "Say yes on your phone." never does.
+				if (duetSong && overflowOf(col) > 0.5) duetSong.dataset.folded = '';
 				// Only past the fold: one more read, never in a column that fits.
 				if (!extra?.childElementCount || k > keep || overflowOf(col) <= 0.5) return;
 				setHidden(extra, true);
@@ -281,14 +283,16 @@
 					nextId={next?.id}
 				/>
 			{/if}
-			{#if duet}
+			{#if duet && duetBody}
 				<!-- The open call is asked of the room, so it stays and the line folds under it. -->
 				<div class="card ring duet" data-open-duet>
-					<Duet class="big-icon" aria-hidden="true" />
-					<span>
+					<span class="duet-head">
+						<Duet class="big-icon" aria-hidden="true" />
 						<strong class="name">{t.tv.t02.openDuet.title}</strong>
-						<p><strong>{duetBody[0]}</strong>{duetBody[1]}<strong>{duetBody[2]}</strong>{duetBody[3]}</p>
 					</span>
+					<p><strong class="who" data-duet-who>{duetBody.who}</strong>{duetBody.ask}</p>
+					{#if duetBody.song}<p class="song-title" data-duet-song><strong>{duetBody.song}</strong></p>{/if}
+					<p data-duet-say>{duetBody.say}</p>
 				</div>
 			{:else}
 				<div class="extra" data-right-extra>
@@ -380,7 +384,6 @@
 	.name {
 		font-size: var(--enc-font-size-tv960-name);
 	}
-	/* At 1.3 "Open: anyone can join" takes two lines: balanced, so "join" never sits alone. */
 	.duet .name {
 		display: block;
 		text-wrap: balance;
@@ -438,9 +441,42 @@
 	.duet {
 		box-shadow: inset 0 0 0 0.125rem var(--enc-color-accent-late);
 	}
+	/* The owner's words (#5006 ruling 3), never cut where it matters (#5040): only the song title clamps, at 2 lines;
+	   the name's line and "Say yes on your phone." are whole. The icon sits on the title's row, so the words take the
+	   card's width. The card grows inside its column and the line card folds its rows under it (the right column's
+	   fit), which folds the song to 1 line if the column is still short. */
+	.duet {
+		display: block;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.duet-head {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+	}
 	.duet p {
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
+		display: block;
+		overflow-wrap: anywhere;
+	}
+	/* The name is one line, then "..." (#5040 review): " needs a partner for" wraps after it, so a wide name is never
+	   the line that pushes "Say yes" out of the column. */
+	.duet .who {
+		display: inline-block;
+		max-width: 100%;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		vertical-align: bottom;
+	}
+	.duet .song-title {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	.duet .song-title:global([data-folded]) {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
 	}
 	.card :global(.big-icon) {
 		flex: none;
