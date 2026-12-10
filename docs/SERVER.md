@@ -2194,8 +2194,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
   last: `lyrics-unreachable` when no provider answered. `workerNotes` keeps only well-shaped strings, 300
   characters and 16 notes at most. The check is one lookup of a fixed public song through the providers, opener and
   proxy every song uses; it carries no guest data and never runs on a timer. `worker:warnings` names its own
-  `workerId`, and the hub files the notes under that id without tying it to the connection. That is the same trust
-  as `worker:catalogue` and `worker:heartbeat`: any socket holding the worker token can speak for any worker id. No
+  `workerId`, and the hub files the notes under that id. Like every worker frame, it is refused unless that id is the
+  one the socket's `worker:hello` bound it to (`ws/worker.ts`). No
   note names a path: the YouTube gap says what yt-dlp is missing, and the boot log lists the config files it read.
 - **The chime.** The TV plays a 1 s tone with WebAudio and answers `tv:audio` `ok`, or `locked` when its sound needs a
   tap. Locked, it shows the tap hint at once (on the lobby too) and plays again on the next tap, answering `ok`.
@@ -2896,7 +2896,8 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   planner**, not left to callers, so no caller can forget it. A protected song still COUNTS toward the total,
   so an unreachable cap reports "evict everything allowed" rather than under-reporting pressure.
 - **A lossy stem is never recompressed to FLAC** — lossless cannot recover discarded data, it only bloats
-  the file. Only a legacy uncompressed stem is recompressed in place.
+  the file. Only a legacy uncompressed stem is recompressed in place, and both refs follow it: `instrumentalRef`,
+  and a `vocalsRef` that named the deleted `.wav` (#4781).
 
 ### Managing the library
 
@@ -3279,8 +3280,9 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Priority is the earliest `rotationSeq` needing that media, not FIFO.**
 - **Leases:** `ackTimeoutMs` is 10s (grace to `job:accept` after dispatch) and `progressLeaseMs` is 30s
   (grace to the next progress frame while running). The lease KIND is inferred from the job's status and is
-  not stored. An `assigned` expiry requeues with `attempts` UNCHANGED, because the worker never started; a
-  `running` expiry BURNS an attempt, because the worker is assumed dead. `maxAttempts` defaults to 3, and
+  not stored. Either expiry BURNS an attempt (`lostLease`): a `running` worker is assumed dead, and an offer never
+  accepted counts too (#4573), or a job that crashes its worker before `job:accept` is offered forever. The requeued
+  job then backs off like a retryable failure (`backOff`, #4786). `maxAttempts` defaults to 3, and
   `attemptsExhausted` is the one place that rule is written — the reaper and the `job:failed` handler both
   call it rather than re-testing the comparison. The heartbeat interval advertised to a worker is
   deliberately HALF the progress lease, so one dropped tick cannot breach it.
@@ -3322,7 +3324,9 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   includes a lyrics backfill (`BACKFILL_PRIORITY`) on a song someone has queued: it runs at the turn's place
   rather than last. A job with no waiting turn keeps the priority it was filed with, after every song in line. Work no
   turn waits on (a `stems-upgrade`, a host's `align-remake`) goes after all of a song's readiness steps, whatever its
-  song's place (#4684). A retryable failure waits `RETRY_BACKOFF_MS` per attempt spent before it is offered again, and
+  song's place (#4684). A retryable failure, or a lost lease (the reaper's or a reconnecting worker's hello), waits
+  `RETRY_BACKOFF_MS` per attempt spent, at most `RETRY_BACKOFF_MAX_MS`, before it is offered again (#4786). The
+  failure's reason is kept on the attempt it ends (#4785). And
   a job that prefers a GPU counts its wait from when its attempt was queued, which a later reprioritize does not move.
 
 ### Saved workers

@@ -186,11 +186,12 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 			enabled: () => process.env.ENCORE_LYRICS_BACKFILL !== '0',
 			run: async () => {
 				// LOWEST priority, so a singer's live process always jumps the whole backfill queue; dedup on (mediaId, jobType) makes a restart idempotent.
-				const need = needsLyricsBackfill(mediaById.values());
-				for (const id of need) {
-					jobs.enqueue(id, 'align', BACKFILL_PRIORITY, Date.now());
-					markLyricsQueued(id, mediaById);
-				}
+				// Dedup hands back a `ready` align that already ran and found no word timing: nothing is queued for it,
+				// so the song is neither marked queued (no job would settle it) nor counted (#4786).
+				const need = needsLyricsBackfill(mediaById.values()).filter(
+					(id) => jobs.enqueue(id, 'align', BACKFILL_PRIORITY, Date.now()).status !== 'ready'
+				);
+				for (const id of need) markLyricsQueued(id, mediaById);
 				if (need.length > 0) {
 					console.log(
 						`[core] lyrics backfill: queued ${need.length} align job(s) for already-processed songs` +
@@ -220,6 +221,14 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 					const live = mediaById.get(mediaId);
 					if (live && live.instrumentalRef !== ref) {
 						live.instrumentalRef = ref;
+						mediaRepo.upsert(live);
+					}
+				}
+				// Only a ref that names the converted (deleted) file moves: a guide linked elsewhere stays (#4781).
+				for (const [mediaId, { from, to }] of rc.newVocalsRefs) {
+					const live = mediaById.get(mediaId);
+					if (live && live.vocalsRef === from) {
+						live.vocalsRef = to;
 						mediaRepo.upsert(live);
 					}
 				}

@@ -56,15 +56,17 @@ export interface RecompressTarget {
 	kind: 'instrumental' | 'vocals';
 }
 
-/** PURE. The vocals ref is derived from the key convention, not stored on Media, and is
- *  existence-checked by the caller. */
+/** PURE. Targets are existence-checked by the caller. A legacy instrumental implies a legacy vocals stem from the same
+ *  process, its sibling. A song whose instrumental is already converted but whose `vocalsRef` still names a `.wav` is
+ *  planned too: an earlier run converted that file and left the ref on the deleted one (#4781). */
 export function planRecompress(all: Media[]): RecompressTarget[] {
 	const out: RecompressTarget[] = [];
 	for (const m of all) {
 		if (isLegacyStemRef(m.instrumentalRef)) {
 			out.push({ mediaId: m.id, from: m.instrumentalRef!, to: instrumentalKey(m.id), kind: 'instrumental' });
-			// A legacy instrumental implies a legacy vocals stem from the same process.
 			out.push({ mediaId: m.id, from: siblingVocalsRef(m.instrumentalRef!), to: vocalsKey(m.id), kind: 'vocals' });
+		} else if (isLegacyStemRef(m.vocalsRef)) {
+			out.push({ mediaId: m.id, from: m.vocalsRef!, to: vocalsKey(m.id), kind: 'vocals' });
 		}
 	}
 	return out;
@@ -78,6 +80,9 @@ export interface RecompressResult {
 	failed: number;
 	/** mediaId → its new instrumental ref, for the caller to persist. */
 	newRefs: Map<string, string>;
+	/** mediaId → the legacy vocals ref it converted and the new one, for the caller to persist where `vocalsRef`
+	 *  still names the old one: the old file is deleted. */
+	newVocalsRefs: Map<string, { from: string; to: string }>;
 }
 
 export type Transcoder = (absFrom: string, absTo: string) => Promise<boolean>;
@@ -97,8 +102,13 @@ export async function recompressLegacyStems(
 		bytesAfter: 0,
 		skipped: 0,
 		failed: 0,
-		newRefs: new Map()
+		newRefs: new Map(),
+		newVocalsRefs: new Map()
 	};
+	const record = (t: RecompressTarget) =>
+		t.kind === 'instrumental'
+			? res.newRefs.set(t.mediaId, t.to)
+			: res.newVocalsRefs.set(t.mediaId, { from: t.from, to: t.to });
 
 	for (const t of targets) {
 		const absFrom = safeMediaPath(t.from);
@@ -106,12 +116,12 @@ export async function recompressLegacyStems(
 		if (!absFrom || !absTo || !existsSync(absFrom)) {
 			res.skipped++;
 			// The ref still needs updating if a previous run already converted the file.
-			if (absTo && existsSync(absTo) && t.kind === 'instrumental') res.newRefs.set(t.mediaId, t.to);
+			if (absTo && existsSync(absTo)) record(t);
 			continue;
 		}
 		if (existsSync(absTo)) {
 			res.skipped++;
-			if (t.kind === 'instrumental') res.newRefs.set(t.mediaId, t.to);
+			record(t);
 			continue;
 		}
 
@@ -131,7 +141,7 @@ export async function recompressLegacyStems(
 		res.bytesBefore += before;
 		res.bytesAfter += statSync(absTo).size;
 		res.converted++;
-		if (t.kind === 'instrumental') res.newRefs.set(t.mediaId, t.to);
+		record(t);
 		rmSync(absFrom, { force: true }); // only now is the legacy file redundant
 	}
 	return res;

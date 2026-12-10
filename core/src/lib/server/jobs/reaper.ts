@@ -23,6 +23,9 @@ export interface ReaperOptions {
 	onReaped?: OnReaped;
 	/** Hook fired once per job moved to terminal `failed` this tick, so the app can settle its gate. */
 	onFailed?: OnJobFailed;
+	/** Fires once per job a lost lease requeued, with the attempts now spent, so the hub can back it off (#4786).
+	 *  Not for boot recovery: a core restart is not the job's fault. */
+	onRequeued?: (jobId: string, attempts: number) => void;
 	/** Fires on EVERY tick, changed or not — `onReaped` means "capacity may have changed", `onTick` means
 	 *  "time has passed". A purely time-based expiry (e.g. an unservable-job TTL checked only inside the
 	 *  event-driven `WorkerHub.dispatch()`) never gets a `sweep()` action to trigger `onReaped`, so folding
@@ -37,6 +40,7 @@ export class JobReaper {
 	#now: () => number;
 	#onReaped: OnReaped;
 	#onFailed: OnJobFailed;
+	#onRequeued: (jobId: string, attempts: number) => void;
 	#onTick: () => void;
 	#timer: ReturnType<typeof setInterval> | null = null;
 
@@ -46,6 +50,7 @@ export class JobReaper {
 		this.#now = opts.now ?? Date.now;
 		this.#onReaped = opts.onReaped ?? (() => {});
 		this.#onFailed = opts.onFailed ?? (() => {});
+		this.#onRequeued = opts.onRequeued ?? (() => {});
 		this.#onTick = opts.onTick ?? (() => {});
 	}
 
@@ -56,8 +61,10 @@ export class JobReaper {
 		const actions = sweep(inflight, now);
 		for (const action of actions) {
 			// The repository's revoke hook tells the worker that held it (#3845).
-			if (action.kind === 'requeue') this.#jobs.requeue(action.id, action.attempts, now);
-			else this.#onFailed(this.#jobs.fail(action.id, action.error, now, action.attempts));
+			if (action.kind === 'requeue') {
+				this.#jobs.requeue(action.id, action.attempts, now);
+				this.#onRequeued(action.id, action.attempts);
+			} else this.#onFailed(this.#jobs.fail(action.id, action.error, now, action.attempts));
 		}
 		if (actions.length > 0) this.#onReaped();
 		// onTick fires after onReaped so a tick that changed something has already redispatched first.
