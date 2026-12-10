@@ -204,7 +204,7 @@ which group tests into one section), `attachShots` (both shots, so a passing pai
 ## Speed gate
 
 CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe area. The specs are
-`specs/gate/measured-speed-{load,taps,waits}.spec.ts` (`gate-speed`) and `measured-tv-safe-area.spec.ts` (`gate`);
+`specs/gate/measured-speed-{load,taps}.spec.ts` (`gate-speed`) and `measured-tv-safe-area.spec.ts` (`gate`);
 the measurer is `specs/gate/speed-measure.ts`.
 
 | Claim | What                                                                                | Budget                                 |
@@ -212,9 +212,9 @@ the measurer is `specs/gate/speed-measure.ts`.
 | 9     | a cold load paints its primary control                                              | the budget table's row, at 1×          |
 | 10    | tap to first visible change: Add (+), On deck key, Try again                        | 100 ms at 1×                           |
 | 11    | layout shift on cold loads and the phone session                                    | CLS 0                                  |
-| 12    | no indicator on screen for under 300 ms; a lost party called lost after 3 s, by 4 s | 300 ms grace; 3-4 s from the first ask |
+| 12    | no indicator on screen for under 300 ms (cold loads, a Sing search)                 | 300 ms grace                           |
 | 13    | CSS and JS each route ships, gzipped                                                | a ceiling per route, ratchets down     |
-| 14    | phone motion, declared duration plus delay                                          | 400 ms (`--motion-slow`)               |
+| 14    | phone motion, declared duration plus delay                                          | 400 ms (`--enc-motion-duration-phone-max`) |
 | 15    | TV text inside the 48/27 px safe area at 960×540, empty room and a song             | 0 elements outside                     |
 
 **Times are taken in the page, never in Node.** A tap is `performance.timeOrigin + event.timeStamp` of the real
@@ -241,8 +241,8 @@ by the reviewer's A/B run (main and branch, same box).
   loading word ("Loading…", "Searching…", "Finding the room…", "Joining…"). They are polled every 8 ms beside a
   MutationObserver, because an opacity step fires no mutation. One still on screen when the watch ends is not a flash.
 - _Motion:_ every animation and transition `document.getAnimations()` reports, by its declared timing, so a loaded host
-  reads the same numbers. Loops (a spinner, a shimmer) are indicators, and the strip's progress fill moves on
-  `--motion-tick` by design; neither counts. Nor do the two named phone exceptions, matched by attribute on the
+  reads the same numbers. Loops (a spinner, a shimmer) are indicators, and the strip's progress fill (`.fill`) is
+  exempt by design; neither counts. Nor do the two named phone exceptions, matched by attribute on the
   element or an ancestor: `data-motion-exception="youre-up"` and `"flicker-on"` (any other value still counts).
   `measured-motion.spec.ts` (`gate`) pins that rule and shows Reduce motion stopping motion on new screens, from the OS
   setting or `html[data-motion=reduce]` (`src/lib/design/motion.css`).
@@ -258,8 +258,7 @@ by the reviewer's A/B run (main and branch, same box).
 the claim can be the expected failure. Fixing the cause turns it "Expected to fail, but passed"; the fixing PR deletes
 the call. Each cause has its own test, so a fix flips only its own. None is open today: #1089 (QR "Finding the
 room…"), #1090 (`/queue` "Loading the queue…"), #1092 (the Now card's `arrive`) and #3215 (an Add's ✓ and the Now
-bar's hint) are fixed and gate as plain tests named for their issue. The lost party's words are timed in the page from the first `/api/me` ask, 3 s to 4 s plus a
-timer's slack: when an `expect` poll finds them is up to a second late, which read as about 5 s (#1093).
+bar's hint) are fixed and gate as plain tests named for their issue.
 
 ## The `world` fixture
 

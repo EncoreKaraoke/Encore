@@ -189,12 +189,12 @@ of failed processes on specific videos is not a broken install.
 ## What it does
 
 - **Phone remote** — scan to join (a name and a colour off a colour ring, no signup), then three tabs:
-  **Sing** (one search box over YouTube and your library, ordered by whether you can sing it _now_, with
-  one-tap queue), **Queue** (`/queue`: the rotation, drag-reorder, remove with undo, now-playing
-  transport) and **Library** (`/library`: the songs already made, filtered in place).
+  **Discover** (`/`: one search box over YouTube and your library, ordered by whether you can sing it
+  _now_, with one-tap add), **Playlists** (`/playlists`) and **You** (`/you`). The line (`/line`, or the
+  drawer the Now bar opens) is the rotation and the now-playing transport.
 - **Keep me** — after your first song, one tap on the You tab keeps you on that phone. Next time the QR
-  opens on "Welcome back" and one tap puts you in. No email, no password; **Delete me** removes you.
-- **Your turn** — while the song before yours plays, an **On deck** card on the Queue tab sets the key
+  opens on "Welcome back" and one tap puts you in. No email, no password; **Forget me** removes you.
+- **Your turn** — while the song before yours plays, an **On deck** card (`/turn`) sets the key
   and guide your song will start in, and offers **Not yet** once to let the next singer go first. When
   the TV shows the "Now singing" card for you, your phone says **You're up**, on any tab.
 - **Reactions** — phones send cheers from the now-playing strip, and the TV floats them up the side of
@@ -229,10 +229,9 @@ of failed processes on specific videos is not a broken install.
   visualizer (plasma, starfield, ripples, phase curves). Every option is pinned dark so the lyrics
   stay readable. There are deliberately no spectrum bars: the TV does not listen to the audio, so they
   would only be pretending. Why: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §4.
-- **Stats and audit** — `/stats` is public and aggregate-only (library size, most-sung, top artists,
-  sings per day). `/metrics` is internal: time per pipeline step with queue wait separated out,
+- **Metrics and audit** — `/admin/metrics` is the admin's: time per pipeline step with queue wait separated out,
   end-to-end per process, and cost per model measured against the model's own declared `rtFactor`. Any
-  song links to `/metrics/<mediaId>` — every run, every retry, which model ran it, and why it failed.
+  song links to `/admin/metrics/<mediaId>` — every run, every retry, which model ran it, and why it failed.
 - **Real-time and optimistic** — every tap renders instantly, twenty phones stay in sync over flaky
   wifi, and reconnects self-heal.
 
@@ -240,7 +239,7 @@ of failed processes on specific videos is not a broken install.
 
 > ⚠️ **Treat Encore as trusted-LAN-only software.**
 >
-> - Any device that can reach the port can join as a singer. **Settings, `/metrics`, `/admin`, song
+> - Any device that can reach the port can join as a singer. **Settings, `/admin` (metrics included), song
 >   deletes and a song's lyrics re-pick are the host's**: open the `Admin link:` core prints at startup (`docker compose logs core`) on
 >   your phone, or set `ENCORE_ADMIN_TOKEN` and open `http://<this machine>:3000/admin#k=<that value>`. A new
 >   link is made at every start, so a lost one is a restart away.
@@ -300,9 +299,9 @@ core/                 ← Container 1: the TypeScript project (own package.json,
   src/lib/contract/   the realtime contract, made physical — imported by client, server AND worker
   src/lib/server/     authoritative backend (state, rotation, playback, jobs, media, db)
   src/lib/            client: optimistic store, ws client, components, TV gapless controller
-  src/routes/         phone (+page = Sing, /queue, /library), /tv, /settings, /admin, /stats,
-                      /metrics, /song, /api
-  tests/              unit/ (bun) + playwright/ (Chromium: gate | flow | probe | shot)
+  src/routes/         (client)/ phone (+page = Discover, /playlists, /you, /room, /song), (moment)/,
+                      /tv, /admin (metrics included), /media, /api
+  tests/              unit/ (bun) + playwright/ (Chromium; projects in playwright.config.ts)
   config/ drizzle/    drizzle + knip configs; migrations
 worker/               ← Container 2: Python stems/align (dials home; `--profile stems`)
 docker/               ← both Dockerfiles, compose files and .env.example
@@ -344,7 +343,7 @@ one of them.
 | `HOST`                                       | `0.0.0.0`                             | bind address (use `127.0.0.1` to keep it off the network)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `ENCORE_BIND`                                | `0.0.0.0`                             | Docker only: the host address core's port 3000 is published on. Unset = every interface, so phones on the Wi-Fi can join; `127.0.0.1` keeps a Docker install off the network                                                                                                                                                                                                                                                                                                                              |
 | `ENCORE_MAX_SCREENS`                         | `4`                                   | how many cookieless `/tv` screens one room allows at once (one more is told "too many", T-15 "{n} screens"); a screen with its cookie is never refused. `0` = no cap. Read once at start |
-| `ENCORE_ADMIN_TOKEN`                         | unset                                 | a fixed host key, at least 24 characters (core refuses to start with a shorter one). Make it random, e.g. `openssl rand -base64 24`: its length is the only guard against guessing. The host link is then `/host#k=<value>`. Unset means core makes a new key at every start and prints the host link — see Security                                                                                                                                                                                      |
+| `ENCORE_ADMIN_TOKEN`                         | unset                                 | a fixed host key, at least 24 characters (core refuses to start with a shorter one). Make it random, e.g. `openssl rand -base64 24`: its length is the only guard against guessing. The host link is then `/admin#k=<value>`. Unset means core makes a new key at every start and prints the host link — see Security                                                                                                                                                                                      |
 | `ENCORE_WORKER_TOKEN`                        | unset                                 | shared secret required on `role=worker` WS upgrades; a worker without a matching `token` gets `401`. At least 24 characters (core refuses to start with a shorter one); make it random, e.g. `openssl rand -base64 24`. Unset means core makes one on first boot in `ENCORE_WORKER_TOKEN_FILE` — see Security                                                                                                                                                                                             |
 | `ENCORE_WORKER_TOKEN_FILE`                   | `auth/worker-token` beside `DATA_DIR` | where core keeps the token it makes when `ENCORE_WORKER_TOKEN` is unset (0600; 0640 in a container, for the worker in core's group), and where the worker reads it. Compose pins `/app/auth/worker-token` on the `worker-auth` volume. Inside `MEDIA_DIR` (as with `MEDIA_DIR=X`, `DATA_DIR=X/data`) core logs a warning and boots: `/media` never serves the token or `DATA_DIR`. Core sets the file's mode at every boot, and its directory's only when that is the default `auth/` or one core created |
 | `ENCORE_DISCOVERY`                           | on                                    | LAN discovery for TV clients (UDP, on the HTTP listener's address). `0` turns it off. See [LAN discovery](docs/SERVER.md#lan-discovery) |
@@ -362,7 +361,7 @@ one of them.
 | `S3_ENDPOINT`, `S3_REGION`, `S3_PREFIX`      | AWS, unset, none                      | `MEDIA_STORE=object` only: the S3-compatible server's URL (unset = AWS), its region, and a key prefix (`encore` stores `audio/x.flac` as `encore/audio/x.flac`)                                                                                                                                                                                                                                                                                                                                     |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`   | unset                                 | `MEDIA_STORE=object` only: a key scoped to the bucket, set on core AND on each worker (the same names in both). Both or neither: unset falls back to `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` (a worker: boto3's own chain). Never logged                                                                                                                                                                                                                                                        |
 | `S3_SESSION_TOKEN`, `AWS_SESSION_TOKEN`      | unset                                 | `MEDIA_STORE=object` only: the session token temporary credentials (STS, SSO, an assumed role) need beside the key pair, on core and on each worker. Never logged |
-| `ENCORE_SONG_INTRO_MS`                       | seeds `2500`                          | song-intro card duration, seeded into the room on **first boot only** (`0` seeds it off, for a pure gapless hard-cut). `INTERSTITIAL_MS` is still read as a deprecated alias. Both the duration and the on/off toggle live in the room's `/settings` afterwards                                                                                                                                                                                                                                           |
+| `ENCORE_SONG_INTRO_MS`                       | seeds `2500`                          | song-intro card duration, seeded into the room on **first boot only** (`0` seeds it off, for a pure gapless hard-cut). `INTERSTITIAL_MS` is still read as a deprecated alias. Both the duration and the on/off toggle live in the room's settings (`/room/sound`) afterwards                                                                                                                                                                                                                                           |
 | `ENCORE_LYRICS_BACKFILL`                     | on                                    | set `0` to skip the boot-time lyrics backfill for already-processed songs                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `ENCORE_VOCALS_BACKFILL`                     | on                                    | set `0` to skip the boot-time guiding-track (vocals stem) backfill                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `ENCORE_EPHEMERAL`                           | unset                                 | `1` → in-memory DB; nothing persists (handy for a throwaway instance)                                                                                                                                                                                                                                                                                                                                                                                                                                     |

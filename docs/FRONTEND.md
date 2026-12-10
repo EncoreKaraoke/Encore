@@ -169,7 +169,7 @@ Every route has to work on Chrome 111, the Android TV WebView floor. After `bun 
   blanked): any `radial-gradient(`, RoT §3.2.3's one named ban, since a gradient built in code (an inline style
   string, as #2896's first Song colours wash was) never reaches a stylesheet. It fails even with `--css111`.
 
-`--css111` is leg 8 of `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030,
+`--css111` is leg 9 of `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030,
 ENC-TVP-012). It fails on the Chrome 111 findings, the TV code scan, and the TV denylist over the new TV's CSS. It
 prints, without failing, any CSS still tagged as the old `/tv`'s (its layout and page went with it, ENC-TVC-090)
 and linear or conic gradients, which 04 §9 doesn't ban and #2896's review allowed. Each TV line is tagged `[FAIL]`,
@@ -421,7 +421,7 @@ area to the glyph is how a control ends up present and unhittable.
 
 **The TV has its own icon set (#1677).** `icons.ts` is the whole phone map, so anything under `lib/tv` draws
 through `src/lib/tv/TvIcon.svelte` and `src/lib/ui/tv-icons.ts` instead: only the marks the TV draws (play, flame,
-gift), copied from their phone twins rather than shared, because a shared module became its own chunk that every
+gift, mic, hash, volume), copied from their phone twins rather than shared, because a shared module became its own chunk that every
 phone route paid for. `tests/unit/lib/tv/tv-icons.test.ts` fails if a TV file imports the phone set or a copy drifts
 from its twin. A new TV mark goes in `tv-icons.ts` (and in `icons.ts` if the phone draws it too).
 
@@ -466,9 +466,10 @@ everywhere. Instead `hooks.server.ts` inlines `error-page.css` (which imports `s
 page that carries `data-error-page`, so a server-rendered error is styled on first paint and with JavaScript off
 (#1361); the page's own lazy import covers an error rendered on the client. `error-page-first-paint.spec.ts` checks it
 with JavaScript off. An error page has no dock, so it links back to the room itself: `/tv` from the TV, `/` from
-anywhere else. Its top bar (#1466) is `PageHeader`'s back arrow and title drawn in the page's own markup, styled from
-`error-page.css`: `PageHeader` and its Button put ~17 KB gz of JS on `/tv`. The title says what happened ("Not
-found", "Something went wrong"), so the status code and the server's default message are not repeated.
+anywhere else. Under `/tv` and `/admin` its top bar (#1466) is `PageHeader`'s back arrow and title drawn in the page's own markup,
+styled from `error-page.css`: `PageHeader` and its Button put ~17 KB gz of JS on `/tv`. The title says what
+happened ("Not found", "Something broke"), so the status code and the server's default message are not repeated.
+Every other route draws S-03 "That doesn't exist" or S-02 "Something broke" in `MomentShell`.
 
 The router resolves routes on the server (`router.resolution: 'server'` in `vite.config.ts`, #1364). With the
 default, every route's entry JS carried a manifest of every page, about 47 B gzip per page, so each new page grew `/`,
@@ -491,8 +492,8 @@ part went:
 | `OnDeckCard`, the stalled and failed cards and their Retry     | `/turn` (G-22 to G-26) and the line's own rows                                                                                       |
 | `PhoneHeader`, `GuideMore`, `keyboard.ts`, `swipe.ts`          | nothing: only the dock and `/queue` used them                                                                                        |
 
-`/queue` is a plain 404 now (`route-groups.spec.ts`), like the old settings pages. `--dock-h` stays: the admin shell
-publishes it, and `base.css`, the new toasts and `ManageRow` read it. One rule from the dock's progress hairline
+`/queue` is a plain 404 now (`route-groups.spec.ts`), like the old settings pages. `--dock-h` stays: the admin shell and
+the phone's NowBar publish it, and `base.css`, the toasts (`place.ts`) and the phone's docked pages read it. One rule from the dock's progress hairline
 carries over to any clock that extrapolates between broadcasts: capture its anchor inside the effect that also reads
 `isPlaying`, because a resume re-delivers an equal `positionSec`, and an equal primitive written into a `$state`
 scalar notifies nothing.
@@ -565,10 +566,8 @@ draws a room song as any other.
 
 #1463. The server does the hiding (docs/SERVER.md, Surprise song). The phone's parts are three controls and one look.
 
-- **The gift key on Sing**, after the field (not in Pick another). A toggle (`aria-pressed`, lit in the accent) whose
-  name says what it does: "Surprise: hide my next song until it starts". The next add carries `surprise` on the add
-  itself (`addSong`), so not even its first frame names the song. The tap takes it (`takeSurprise`), so the key turns
-  off once that song is in.
+- **Surprise song / Not a surprise** on your own row's ⋯ in the line (`turn.surprise`, see G-21). The gift key on
+  Sing went with G-05's switch.
 - **The Surprise chip on your own waiting row** went with `/queue`'s rows; the new phone's surprise is
   `src/lib/client/surprise/`.
 - **Someone else's surprise** is their stub: the row's title is "Surprise song" after a gift mark, in the accent ink,
@@ -1478,7 +1477,7 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 (the row) and `PartyRoom` (the row and sheet), with the pure rules in `controls.ts`.
 
 - **Who may press what** is `capOf`: offline first, then nothing to control (nothing on, or the party not started:
-  the row is disabled with "Pause and Skip start working once the party does."), then the server's `canRoom` (D-02).
+  the row is disabled under the card's "Party not started" heading), then the server's `canRoom` (D-02).
   Your own song's Restart and Pause are always yours, and its Skip is **End song**, behind S-06's "End your song
   early?" (`play.end-mine`).
 - **No optimism** for playback (AR-22's exception): the state comes from the `playback` delta, the toast on the ack.
@@ -2930,7 +2929,7 @@ minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); ever
   window closed and the page stays; none means someone undid it, so it goes home with the same toast.
 - **Dev fixtures:** `?state=ended` (the host, else Alex, ended it a moment ago), `ended-kept` and `ended-by-me`. At
   `finale` the fixture also fills `MeView.tonight` from the same songs as its recap.
-- shortcut: See your night is G-34's `/you/nights/tonight`, which until it ships lands on S-03. A cold load knows no
+- See your night is G-34's `/you/nights/tonight`. A cold load knows no
   name of yours, so with no live room it reads "Thanks for coming".
 
 ### The turn: You're up (G-24)
@@ -3046,8 +3045,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   server's guard (AR-31).
 - **Dev fixtures:** `?at=theo` (3rd), `?at=jo` (2nd), `?state=waiting-duet` (Priya joined) and `out-of-line`.
   `tests/playwright/specs/flow/waiting.spec.ts` runs them on a fixture build.
-- shortcut: no Now bar or tab bar on `/turn` yet (the `(moment)` layout has neither), so See the line navigates
-  to `/line` rather than opening the drawer over the page.
+- shortcut: `/turn` has no line drawer, so See the line navigates to `/line` rather than opening it over the page.
 
 ### The turn: On deck (G-23)
 
@@ -3112,7 +3110,6 @@ and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). 
   and a push can replace it.
 - The dev fixture door's `?state=removed` stands in for `page.state` (`src/lib/server/fixture-removed.ts`): the host,
   else Alex, and the moment's code. Its parity pairs are `/removed?at=theo&state=removed` and `?at=duet`.
-- shortcut: `/join/{code}` is G-03's route, so until it ships Join again with a code lands on S-03.
 
 ### Can't make songs right now (S-10)
 
@@ -4018,7 +4015,7 @@ the default `'interactive'` hint then sizes the WebAudio buffer below one hardwa
 2048-frame period on an onn. 4K), so it underruns on nearly every cycle: a constant, even stutter. So:
 
 - `/tv?shell=android`, or any Android WebView (`; wv)` in the user agent), asks for `latencyHint: 'playback'`.
-  Desktop and phone browsers pass no hint and keep their default.
+  Since TV-32 every other browser asks for it too (`latencyHintNow`, `src/lib/tv/clock.ts`).
 - `?audioLatency=` overrides it on any browser, for tuning a box without a rebuild: `interactive`, `balanced`,
   `playback`, or seconds in (0, 1], e.g. `/tv?shell=android&audioLatency=0.15`. Anything else is ignored.
   On a shell, load the URL from remote DevTools (`chrome://inspect`).
@@ -4098,10 +4095,10 @@ guest's copy without details.
 
 ### Show the night
 
-Anyone joined taps **Show the night** on the Queue tab, a Party control since the settings split. It is offered only
-when nothing is playing or queued, and the server checks that again (docs/SERVER.md#tonight). The TV shows T-11 So
-far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The TV sends no answer, so the host's
-phone says "Sent to the TV." rather than that the night is on.
+Anyone joined taps **Show the night** in the C-01 hub's Tonight's moments. It is offered only
+when nothing is playing or queued (else "Between songs only", or "After the first song"), and the server checks that again (docs/SERVER.md#tonight). The TV shows T-11 So
+far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The phone toasts "On the TV now", or
+"Couldn't show it · Try again" on a refusal.
 
 ### An unroutable join address
 
@@ -4118,12 +4115,9 @@ Proposal 42. Songs the box has already made, offered when nobody's queued. Which
 them, is docs/SERVER.md#up-for-grabs. On the TV, T-02's lobby rotates them (see
 [T-02](#t-02-lobby--between-songs-enc-tvl-602)).
 
-- **On the phone (PR 2), the Queue's empty state lists the same songs,** under "Nothing queued yet" and, with a
-  song playing (#1535), under "Nobody's up next". One row each: the title, the
-  artist under it, and **Sing it**, a 44 px button. A tap is the queue's ordinary `addSong`, so rotation, the
-  per-singer cap and On deck apply as for any add. **Find a song** stays under the list, quiet (ghost) while songs
-  are offered. The room store keeps `upForGrabs` from each `queue:sync`, so the Queue sheet, which renders the same
-  page, shows it too. The sync carries the songs whenever nothing is queued; the playing song is an entry, so it is
+- **On the phone, the line's empty state (`PartyLine`) lists up to 3 of them** under "Up for grabs" (#1535): the
+  title and artist, and a + that adds it as your turn, so rotation, the per-singer cap and On deck apply as for any
+  add. With none, it says "No one in line yet." The room store keeps `upForGrabs` from each `queue:sync`. The sync carries the songs whenever nothing is queued; the playing song is an entry, so it is
   never offered, and the stage still draws no row.
 
 ### Behind the lyrics

@@ -659,8 +659,8 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn, the hub emits one
   `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`); your own turns emit nothing.
 - **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.move-mine`, `line.remove`, `line.play-next`,
-  `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`, and the five
-  `duet.*` ops) are
+  `line.let-others-first`, `line.swap`, `line.step-out`, `line.step-in`, `turn.prefs`, `turn.retry`, `turn.ready`,
+  `turn.for-room`, `turn.surprise`, and the five `duet.*` ops) are
   translated in `realtime/line-cmd.ts` onto the hub's `runQueueCommand` and answered `ack` or `reject`
   (`locked`, `not_yours`, `stale`, else `bad_request`; each refusal carries its code). Every other RoomOp still
   answers `bad_request`.
@@ -1308,8 +1308,8 @@ room (API-07).
   by the server and the snapshot: no host, yes; the host, yes; otherwise `locked` when `all` or the control is in
   `locks`. The server asks it through `roomGate(app, singerId, control)` (`src/lib/server/rooms/room-gate.ts`), which
   first needs a singer joined to the active room (`joinedSingerId`); its HTTP refusals are `401 not_joined` and
-  `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked queue op is an `op:reject` with reason
-  `The host locked this.`, and a locked player command is `player:locked { cmd }` to that phone only.
+  `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked line op or `play.*` op is answered
+  `reject` with code `locked`.
 - **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
@@ -1408,7 +1408,7 @@ quality ceiling included), the library, accounts, the join address and the opera
 queue (skip, reorder, remove, pick a song); the TV only displays.
 `can()` (`src/lib/server/capabilities.ts`) says what the machine lets an actor do: `settings:write-processing`,
 `settings:write-global`, `operator:read`, `media:delete`, `media:edit` and `people:reset` need `actor.host` (an admin);
-`player:control` and `screens:manage` need a joined singer or an admin; the setup checks ask a joined singer
+playback and the Screens page are room controls (`roomGate`, `canRoom`), not capabilities; the setup checks ask a joined singer
 directly ([Setup checks](#setup-checks)). The quality ceiling is the
 model profile's (D-31), on the admin-only `PUT /api/admin/profile`. No room control is a capability, so an admin session alone
 changes nothing in the room (API-07).
@@ -1706,7 +1706,8 @@ rules and `PeopleRepository` the rows.
   any client can send it and pick its own bucket, and a request missing it fails. Under Docker, add both names to
   core's `environment:` list in `docker/compose.yaml`, which passes only the names it lists.
 - **No enumeration.** Every failed login is the same `401 bad_login` with no detail, byte for byte: an unknown
-  username, a wrong password and a malformed body read the same, and each runs exactly one verify (against a
+  username, a wrong password and a malformed field read the same (a body that isn't a JSON object is
+  `400 bad_request`, before any lookup), and each runs exactly one verify (against a
   random dummy hash when no login matches, made once at boot so the first one costs no extra hash), so neither the
   body nor the time tells them apart. A lock answers `429 rate_limited` as the address bucket does (D-34, R20),
   after the same one verify, with `Retry-After` the whole seconds left on the lock (the bucket's is its 6 s refill);
@@ -2400,7 +2401,7 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
 - **Private.** The refusal goes to the asking socket only: no notice, no event, no TV delta, no admin Needs-you item,
   and no log line.
 - **Admin endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or the room's
-  host gets `403 admin_only`, nobody joined `401 not_joined` (other admin routes keep the 401 until D-46).
+  host gets `403 admin_only`, nobody joined `401 not_joined`, as on every admin route (D-46).
   - `GET /api/admin/banned-songs`: `BannedSongsAdmin`, the built-in row first, the admin's bans newest first, the pool.
   - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty title (an empty artist is
     a song with none, matched as that), `not_found` for an unknown song, `duplicate` for a ban already there
@@ -2987,7 +2988,7 @@ stems pair or aligner pin stays.
   `/api/search` (Sing's recent and popular lists included) leave it out, and the hub refuses an add of it as `unknown media` (`HubDeps.isDeleting`), so a
   phone says the song is gone.
 - **Every screen follows.** Scheduling a delete broadcasts `media:status` `canceled`, and Undo `ready`, so each
-  phone re-reads Library. A rename broadcasts `ready` (true, as only a ready song can be renamed) and a
+  phone re-reads Library. A rename of a ready song broadcasts `ready`, and every rename sends a
   room-wide `queue:sync`, so the TV and the queue show the new name at once.
 - **Make it again, the sound, never un-readies the song.** It is a `stems-remake` job, which shares the
   re-separation path with the auto `stems-upgrade`:
@@ -3114,7 +3115,7 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   `null` cannot blank what assign wrote and no path lands in those columns.
 - **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `warmSeparator`, `warmup` and `handSet`
   finish the profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
-  `threads`. `warmSeparator` (migration 0002) says whether torch demucs stayed loaded between songs, so a
+  `threads`. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a
   warm stems attempt can be told from a cold one; a fetch gets none, like `threads`. `handSet`
   names which of `PROFILE_SETTINGS` the worker's operator set by hand (comma-joined; `''` means none, and
   `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
@@ -3240,7 +3241,7 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   column-based predicate is hostage to every terminal path remembering to pass a sink.
 - **Nothing is broadcast, because every `queue:sync` already carries the turn's media** and each screen draws
   the turn from it; the only thing `media:status` could add is `'failed'`, which claims a process ran. The missing witness was the OPERATOR's: a boot census plus a per-pass warning when
-  a turn newly dies, on the reaper's existing `onTick` (core keeps exactly two periodic timers).
+  a turn newly dies, on the reaper's existing `onTick`, so no new timer is added.
 - **Two consecutive passes, not a grace constant.** The hub's `prepareAdd` starts the job before the add is
   booked (below), so Sing leaves no window where a turn exists and no job does; requiring the same song dead on
   two passes covers any other gap with no number to defend.
