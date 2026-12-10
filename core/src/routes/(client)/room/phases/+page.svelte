@@ -1,4 +1,4 @@
-<!-- C-07 Night phases (/room/phases): Right now (the phase as a neon word, since when, and what's next), whether phases
+<!-- C-07 Night phases (/room/phases): since when and what's next (the pressed card names the phase), whether phases
   switch on their own or only when you choose, a phase to pick now, and the two phase times. In RoomShell with the
   `phases` control: locked, C-24's plate with every control off; offline the shell's fieldset turns them off and
   nothing is queued. A pick is `PUT /api/room/phase { phase, mode: 'manual' }` (D-22): pressed at once, the TV and the
@@ -37,6 +37,7 @@
 		if (picked && (room?.phase === picked || room?.phasePending?.to === picked)) picked = null;
 	});
 	const pressed = $derived(picked ?? room?.phasePending?.to ?? room?.phase ?? 'warmup');
+	const waiting = $derived(!!room && pressed !== room.phase);
 
 	const since = $derived(room ? sinceTime(room.phaseSince) : '');
 	const next = $derived.by(() => {
@@ -95,8 +96,12 @@
 <RoomShell title={k.title} back="/room" control="phases" screen="C-07">
 	{#if room && settings}
 		<section class="now" data-region="phase-now" aria-labelledby="c07-now">
-			<p id="c07-now">{k.now}</p>
-			<p class="sign" data-t={name(room.phase)}>{name(room.phase)}</p>
+			<!-- The pressed card names the phase, so Right now is read, not shown, until a pick waits for the song's end
+			  and the two differ (D-22). -->
+			<div class={waiting ? 'cur' : 'vh'} data-now={waiting ? 'shown' : 'read'}>
+				<p id="c07-now">{k.now}</p>
+				<p class="sign" data-t={name(room.phase)}>{name(room.phase)}</p>
+			</div>
 			<!-- No phase start: no "Since …", only what's next, capitalised as it then starts the line (#3024). -->
 			<p class="line">
 				<DotLine text={since ? `${k.since(since)}${SEP}${next}` : next.charAt(0).toUpperCase() + next.slice(1)} />
@@ -181,6 +186,10 @@
 	/* "Right now" is body text, as the prototype's `.phnow .lab2` (its small-label rule is the QR plate's only). */
 	.now p {
 		margin: 0;
+	}
+	.cur {
+		display: grid;
+		gap: var(--enc-space-3xs);
 	}
 	/* The phase as a neon sign word: the sign face, black, with the glow behind it from its own copy (DS glow rules). */
 	/* As the prototype's .neon: the word in the primary ink, the phase's colour only in its glow. */

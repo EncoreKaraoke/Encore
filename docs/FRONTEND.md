@@ -1626,20 +1626,20 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 `src/routes/(client)/room/phases/+page.svelte` at `/room/phases` (ENC-ROOM-407), in RoomShell with the `phases`
 control, from the hub's "Night phases" row. The time rules are in `client/room/phases.ts`, unit-tested.
 
-- **Right now:** the phase as a neon word in the phase's accent, "Since {time}", and what's next: Peak around its time
-  from warm-up, late night around its time from peak, "last one" (the card already says Late night, #4655), or,
-  with auto off, "stays until you pick another".
+- **Right now:** "Since {time}" and what's next: Peak around its time from warm-up, late night around its time from
+  peak, "last one" (the card already says Late night, #4655), or, with auto off, "stays until you pick another". The
+  pressed card names the phase, so "Right now" and the phase's neon word are read, not shown (`.vh`), until a pick
+  waits for the song's end: then the card and the room differ, and the plate shows the phase still on (#4788).
 - **Lean** (#3548): no group header or helper over Switch phases, no note under the picker, Times says "Used when auto
   is on" only with auto off, and the time rows have no "About" helper (the stepper shows the time).
 - **Switch phases:** On their own / When I choose (`PUT /api/room/phase { mode }`), each with its 3 s toast ("Auto
-  phases on" back to auto). With auto
-  off, the Auto paused plate shows with Turn auto back on.
+  phases on" back to auto). With auto off, the Auto paused plate shows with Turn auto back on.
 - **Pick a phase now:** `PhasePicker` (`client/room/PhasePicker.svelte`, the PicturePicker pattern): Warm-up, Peak and
-  Late night as `aria-pressed` buttons, each its icon and name with no caption (#4655). A pick is `PUT { phase, mode: 'manual' }` (D-22), pressed at once and held
-  until the room has it, live or waiting for the song's end (`phasePending.to`); a pick of the phase already on with
-  auto off sends nothing. Its toast is the phase's voice ("The lights change: Come on in" / "Encore!" / "One more?")
-  with the TV line and Undo, which puts the phase back and then auto when it was on (two PUTs: a pick is always
-  manual).
+  Late night as `aria-pressed` buttons, each its icon and name with no caption (#4655). A pick is
+  `PUT { phase, mode: 'manual' }` (D-22), pressed at once and held until the room has it, live or waiting for the
+  song's end (`phasePending.to`); a pick of the phase already on with auto off sends nothing. Its toast is the
+  phase's voice ("The lights change: Come on in" / "Encore!" / "One more?") with the TV line and Undo, which puts the
+  phase back and then auto when it was on (two PUTs: a pick is always manual).
 - **Times:** Peak from (19:00–02:00) and Late night from (an hour after peak to 03:00), C13 steppers in half-hours
   saving `phasePeakAt` / `phaseLateAt` (minutes after midnight, past 1440 after it). Raising peak past late night's
   hour pushes late night along in the same PUT.
@@ -1711,9 +1711,9 @@ the name rule, unit-tested.
 ### C-09 Add a screen
 
 `AddScreenSheet` (`src/lib/client/room/`) is a C9 sheet with a C14 tile. It shows the code another TV or tablet
-scans to join the room's screens, then waits for one to do so. No line over the QR: it and its "Screen code"
-caption are the instruction (#4655). `PartyAddScreen`, in the (client) layout, opens it while
-the shallow entry says `sheet: 'add-screen'`. C-08's Add a screen opens it at the shallow `/room/screens/add`
+scans to join the room's screens, then waits for one to do so. No line over the QR: it and its "Screen code" caption
+are the instruction (#4655). `PartyAddScreen`, in the (client) layout, opens it while the shallow entry says
+`sheet: 'add-screen'`. C-08's Add a screen opens it at the shallow `/room/screens/add`
 (`openAddScreen`); a cold load of that URL (`screens/add/+page.svelte`, which wins over `[screenId]`) renders Screens
 with it open on the load's own entry. Over Screens, closing it returns to Screens (`closeSheetTo`), so Back never
 reopens it. The pure rules are `add-screen.ts`, unit-tested.
@@ -3152,9 +3152,10 @@ open duet.
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
-  chip and song share what it leaves, #4533; on T-02 the picking turn already under Next up has no title, #4657), `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
-  `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
-  the join flourish; a live notice takes the row, TVS-17).
+  chip and song share what it leaves, #4533; on T-02 the picking turn already under Next up has no title, #4657),
+  `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion)
+  and `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer
+  lit for the join flourish; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
   `boxWarnings` is always a list.
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
@@ -3305,10 +3306,12 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 
 - **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
   starts the TVF-010 engine on them. The previous turn's engine and lines go with it. While the doc is on its way
-  the region is empty; "No lyrics for this one." is only for a turn with none. A lyrics fix mid-song moves the URL's
-  `?v=` (the words' version, `lyricsVersionOf`), so the screen reads it again; the words on stage stay until the fixed
-  ones land, then the running engine takes them (`swap`). Each unchanged line stays the same object (`keepSame`), so
-  its row keeps its node and its wipe, and only the rewritten rows change, as a cut (#2154). A fix re-times the whole
+  the region is empty; "No lyrics for this one." is only for a turn with none. Its title is the top band's, and shows
+  in the middle only while a room notice takes that title's place (#4788). A lyrics fix mid-song moves
+  the URL's `?v=` (the words' version, `lyricsVersionOf`), so the screen reads it again; the words on stage stay until
+  the fixed ones land, then the running engine takes them (`swap`). Each unchanged line stays the same object
+  (`keepSame`), so its row keeps its node and its wipe, and only the rewritten rows change, as a cut (#2154). A fix
+  re-times the whole
   song; the line being sung keeps its old times while its words are unchanged, so its wipe isn't re-made.
 - **The lyric look (D-44 `tvLyrics`, #2558):** `stage/lyric-look.ts`. T04Stage takes `room.settings.tvLyrics` at the
   next line change, or at once while no line is being sung (no lyrics yet, an instrumental gap), so words never jump
