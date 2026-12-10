@@ -96,7 +96,8 @@ test('QA-08: every C7 and SlotPicker state, at 390 and 1280, 100 and 130 %, thre
 
 test('DS-06: every colour disc sits beside a visible name, and every bubble carries its name', async ({ page }) => {
 	await open(page, { ...base, section: 'C7' });
-	const chips = await page.locator(`${C7} .chip`).evaluateAll((els) =>
+	// A blank chip (G-01, no name typed yet) is a dashed swatch with no name: the field's label says it (#5195).
+	const chips = await page.locator(`${C7} :not([data-state="blank"]) > .chip`).evaluateAll((els) =>
 		els.map((el) => {
 			const name = el.querySelector('.name') as HTMLElement;
 			return { name: name.textContent?.trim(), visible: name.offsetWidth > 0 };
@@ -120,7 +121,7 @@ test('02 C7: you, host, away, blank, large and a truncated long name', async ({ 
 	await expect(state('host').locator('.host')).toHaveText('Host');
 	await expect(state('away').locator('.away-word')).toHaveText('Away');
 	await expect(state('away')).toHaveCSS('border-top-style', 'dashed');
-	await expect(state('blank').locator('.name')).toHaveText('Your name');
+	await expect(state('blank').locator('.name')).toHaveCount(0);
 	await expect(state('blank').locator('i')).toHaveText('');
 	const [md, lg] = await Promise.all(
 		['default', 'large'].map((s) =>
