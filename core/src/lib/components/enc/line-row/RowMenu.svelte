@@ -15,6 +15,8 @@
 		/** The item's action as `data-act` (the prototype's own name for it), where a test picks an item by what it does. */
 		act?: string;
 	}
+	/** The open menu that has an `opener`: opening another closes it (G-21 §4, one at a time). */
+	let shut: (() => void) | null = null;
 </script>
 
 <script lang="ts">
@@ -26,11 +28,41 @@
 		note?: string;
 		/** One line under the items, for what holds them all ("Changes wait until you're back."). */
 		foot?: string;
-		onclose: () => void;
+		/** `away`: closed by a tap outside, focus leaving, or another menu opening, so focus isn't taken back. */
+		onclose: (away?: boolean) => void;
+		/** The button that opens it. Given, the menu is one of a list's (G-21 §4, §6): opening it closes any other,
+		 *  and a tap outside or focus leaving closes it; the opener's own tap is left to toggle it. */
+		opener?: HTMLElement;
 	}
-	let { label, items, note, foot, onclose }: Props = $props();
+	let { label, items, note, foot, onclose, opener }: Props = $props();
 
 	let menu: HTMLElement;
+	const outside = (n: EventTarget | null) => !(n instanceof Node) || !(menu.contains(n) || opener?.contains(n));
+	// A press closes on its click, not on the way down: the menu is inline, so closing first would move the rows under
+	// the pointer and the tap would miss another row's ⋯.
+	let pressing = false;
+	$effect(() => {
+		if (!opener) return;
+		const mine = () => onclose(true);
+		shut?.();
+		shut = mine;
+		const down = () => (pressing = true);
+		const up = () => (pressing = false);
+		const click = (e: MouseEvent) => outside(e.target) && onclose(true);
+		document.addEventListener('pointerdown', down, true);
+		document.addEventListener('pointerup', up, true);
+		document.addEventListener('click', click, true);
+		return () => {
+			document.removeEventListener('pointerdown', down, true);
+			document.removeEventListener('pointerup', up, true);
+			document.removeEventListener('click', click, true);
+			if (shut === mine) shut = null;
+		};
+	});
+	function onfocusout(e: FocusEvent) {
+		// Tab out of the menu (to anywhere but its own ⋯) closes it; focus that goes nowhere (a redraw) doesn't.
+		if (opener && !pressing && e.relatedTarget && outside(e.relatedTarget)) onclose(true);
+	}
 	// Focus starts on the first enabled item that is not a danger one, so Enter, Enter never removes. With none, the
 	// menu itself takes focus and the arrow keys reach the items.
 	$effect(() => {
@@ -55,7 +87,15 @@
 	}
 </script>
 
-<div class="menu" role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onkeydown}>
+<div
+	class="menu"
+	role="menu"
+	aria-label={label}
+	tabindex="-1"
+	bind:this={menu}
+	onkeydown={onkeydown}
+	onfocusout={onfocusout}
+>
 	{#if note}<p class="note"><Lock aria-hidden="true" /><span>{note}</span></p>{/if}
 	{#each items as item, i (item.label)}
 		<!-- H-07 §5: the divider sits only between groups, never above a lone item. -->

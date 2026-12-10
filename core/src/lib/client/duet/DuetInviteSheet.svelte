@@ -26,7 +26,7 @@
 	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
-	import { inviteFor, ranOutOf } from './duet';
+	import { acceptRefusal, inviteFor, ranOutOf } from './duet';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
@@ -60,12 +60,13 @@
 			{
 				// Read on the ack: the place the duet now has in the line.
 				message: () => t.toast.duet.yes(title, who, party.turns.get(turnId)?.place ?? 1),
+				// Read before `onSettled`'s close: `stale` is the run-out line alone; another refusal toasts and stays.
+				refusalCopy: (code) => acceptRefusal(code, () => (expired = true)),
 				onSettled: (ok) => {
 					answering = false;
 					// Joined: the invite going now is the join, never a run-out.
 					if (ok) ended = true;
 					if (ok) onclose();
-					else expired = true;
 				}
 			}
 		);

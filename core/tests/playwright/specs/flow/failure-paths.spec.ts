@@ -83,6 +83,10 @@ test.describe('A song fails', () => {
 		// It plays: the TV's intro names Sam, then the stage has Sam's new song.
 		await expect(tv.locator(`${SEL.tvIntro}, ${SEL.tvStage}`)).toContainText('Sam', { timeout: 30_000 });
 		await expect(tv.locator(SEL.tvStage)).toContainText(/sweet-caroline/i, { timeout: 30_000 });
+		// G-25-AT-03 (the #4980 ruling): the pick went back to the turn's own entry, so Back leaves `/turn`; there is
+		// no second `/turn` where Discover was.
+		await sam.goBack();
+		await expect.poll(() => new URL(sam.url()).pathname).not.toBe('/turn');
 	});
 
 	test('A song can’t be made: the phone says Can’t make tonight, and Admin home’s Needs you names it (A-06)', async ({

@@ -11,7 +11,7 @@ import { layout } from '$lib/client/layout.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 import Restart from '$lib/components/enc/icons/Restart.svelte';
 
-/** `fromTurn`: G-25's Pick another song, so the pick goes back to `/turn` (replaced) rather than to The line. */
+/** `fromTurn`: G-25's Pick another song, so the pick goes back to the `/turn` entry rather than to The line. */
 let current = $state<{ turnId: string; title: string; fromTurn?: boolean } | null>(null);
 
 /** The turn being swapped and its song's title, or null. */
@@ -59,11 +59,10 @@ export function swapIn(song: { id: string; title: string }): void {
 				return () => (current = at);
 			},
 			message: t.toast.mineSwapped(song.title),
-			// G-25: once it lands, back to the turn, which re-resolves; Discover's entry gives way (AR-30). A refusal
-			// keeps you on Discover, still picking.
-			...(at.fromTurn
-				? { onSettled: (ok: boolean) => void (ok && goto(resolve('/turn'), { replaceState: true })) }
-				: {})
+			// G-25: once it lands, back to the turn's own entry, which re-resolves (the #4980 ruling on AT-03: Back then
+			// reaches the page before the turn, with no second `/turn`). Past the song sheet too when the pick came from
+			// it. A refusal keeps you on Discover, still picking.
+			...(at.fromTurn ? { onSettled: (ok: boolean) => void (ok && history.go(page.state.sheet ? -2 : -1)) } : {})
 		}
 	);
 	if (at.fromTurn) return;

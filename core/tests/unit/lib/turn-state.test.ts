@@ -1,6 +1,15 @@
 // G-24 §1.2 and §7.2: which `/turn` screen shows, row by row, and You're up's countdown.
 import { expect, test } from 'bun:test';
-import { guideName, resolveTurnScreen, type TurnInput } from '$lib/client/turn/turnState';
+import { guideName, otherSinger, resolveTurnScreen, type TurnInput } from '$lib/client/turn/turnState';
+
+test("#4971 (G-24 §3.1, G-25 §4): a duet's mate is the other singer on either phone, none solo", () => {
+	const sam = { id: 's-sam' };
+	const mina = { id: 's-mina' };
+	expect(otherSinger(sam, mina, 's-sam')).toBe(mina);
+	// The partner's own phone: the lead, never themselves.
+	expect(otherSinger(sam, mina, 's-mina')).toBe(sam);
+	expect(otherSinger(sam, null, 's-sam')).toBeNull();
+});
 
 test('§3.1: the guide word: none or 0 is off, part way is low, all the way is full', () => {
 	expect([null, 0, 0.35, 0.99, 1].map(guideName)).toEqual(['off', 'off', 'low', 'low', 'full']);

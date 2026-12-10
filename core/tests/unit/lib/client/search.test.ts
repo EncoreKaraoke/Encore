@@ -115,6 +115,9 @@ test('#4912 (G-06 §7): a part that never answers ends as an internal error afte
 	await done;
 	expect(run.library.status).toBe('ok');
 	expect(run.online).toEqual({ status: 'error', code: 'internal' });
+	// The #4948 review: the hung request is aborted too, so it gives its connection back; the answered one isn't.
+	expect(s.calls.find((c) => c.path.includes('part=online'))!.signal.aborted).toBe(true);
+	expect(s.calls.find((c) => c.path.includes('part=library'))!.signal.aborted).toBe(false);
 	// A hung library part shows the error line (and its Try again) the same way.
 	await run.set('queen');
 	expect(run.library).toEqual({ status: 'error', code: 'internal' });

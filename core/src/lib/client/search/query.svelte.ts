@@ -49,13 +49,23 @@ export class SearchRun {
 		this.#timeoutMs = o.timeoutMs ?? PART_TIMEOUT_MS;
 	}
 
-	/** One part's request, ended as `internal` once it has waited `timeoutMs`. A newer query still aborts it. */
+	/** One part's request, ended as `internal` once it has waited `timeoutMs`, and aborted then too so a phone with few
+	 *  sockets gets the connection back (the #4948 review). A newer query still aborts it. */
 	#part<T>(path: string, signal: AbortSignal): Promise<ApiResult<T>> {
+		const own = new AbortController();
+		const stop = () => own.abort();
+		signal.addEventListener('abort', stop, { once: true });
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<ApiResult<T>>((resolve) => {
-			timer = setTimeout(() => resolve({ ok: false, code: 'internal', retryable: true }), this.#timeoutMs);
+			timer = setTimeout(() => {
+				resolve({ ok: false, code: 'internal', retryable: true });
+				own.abort();
+			}, this.#timeoutMs);
 		});
-		return Promise.race([this.#get<T>(path, signal), late]).finally(() => clearTimeout(timer));
+		return Promise.race([this.#get<T>(path, own.signal), late]).finally(() => {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', stop);
+		});
 	}
 
 	/** Run `raw` (already debounced by the field). Resolves when both parts have answered. */

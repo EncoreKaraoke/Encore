@@ -37,6 +37,14 @@ export const EXPIRY_SLACK_MS = 2_000;
 export const ranOutOf = (after: Pick<Turn, 'duet'> | undefined, endsAt: number, nowMs: number): boolean =>
 	!!after && !after.duet && nowMs >= endsAt - EXPIRY_SLACK_MS;
 
+/** A refused `duet.accept`'s words (the #4980 ruling 4): the server's `stale` is the invite gone, which the sheet's
+ *  "That invite ran out." says (`ranOut`), so no toast; another refusal keeps its own toast. */
+export function acceptRefusal(code: string, ranOut: () => void): null | undefined {
+	if (code !== 'stale') return undefined;
+	ranOut();
+	return null;
+}
+
 /** The newest invite waiting on you (the drawer's banner, G-20), first in the line's order. */
 export function firstInvite(order: readonly string[], turns: ReadonlyMap<string, Turn>, meId: string | undefined) {
 	for (const id of order) {
