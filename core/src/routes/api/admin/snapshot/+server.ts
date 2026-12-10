@@ -6,6 +6,7 @@ import { adminSnapshot } from '$lib/server/admin/snapshot';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { adminRefused } from '$lib/server/host-gate';
 import { adminSessionOf, adminTokens } from '$lib/server/admin/session';
+import { errorLine } from '$lib/error-report';
 
 export const GET: RequestHandler = async ({ request, cookies }) => {
 	const app = getApp();
@@ -14,7 +15,7 @@ export const GET: RequestHandler = async ({ request, cookies }) => {
 	try {
 		return apiOk(adminSnapshot(app, session));
 	} catch (err) {
-		console.error('[core] admin snapshot failed:', err);
+		console.error(`[core] admin snapshot failed: ${errorLine(err)}`);
 		return apiFail(500, 'internal');
 	}
 };

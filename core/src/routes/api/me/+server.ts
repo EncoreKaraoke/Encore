@@ -13,6 +13,7 @@ import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { assertNameFree, isSlot, NameTakenError } from '$lib/server/singers/join';
 import { meFor } from '$lib/server/singers/me';
 import { publicSinger, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { joinedSinger } from '$lib/server/host-gate';
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const token = cookies.get(SESSION_COOKIE);
@@ -23,7 +24,8 @@ export const GET: RequestHandler = async ({ cookies }) => {
 
 export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	const app = getApp();
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	// Joined in this room: the rename is checked against its people and published to it.
+	const me = joinedSinger(cookies);
 	// No capability check: your OWN profile needs no standing beyond being yourself (§1.5 "own things").
 	if (!me) return apiFail(401, 'not_joined');
 	// 03's write cap, on the one shared bucket (#3839).

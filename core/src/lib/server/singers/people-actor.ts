@@ -1,14 +1,13 @@
-// Who is asking on the People routes, from the cookies alone: the joined singer and their room, or the host in the
-// active room. Null for anyone else.
+// Who is asking on the People routes, from the cookies alone: the singer joined in the active room, or the host. Null
+// for anyone else, a session from another room included.
 import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
 import type { Actor } from '../capabilities';
-import { isHost } from '../host-gate';
-import { SESSION_COOKIE } from './repository';
+import { isHost, joinedSingerId } from '../host-gate';
 
 export function peopleActor(app: EncoreApp, cookies: Pick<Cookies, 'get'>): { actor: Actor; roomId: string } | null {
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const singerId = joinedSingerId(cookies);
 	const host = isHost(cookies);
-	if (!me && !host) return null;
-	return { actor: { singerId: me?.id, host }, roomId: me?.roomId ?? app.activeRoomId };
+	if (!singerId && !host) return null;
+	return { actor: { singerId, host }, roomId: app.activeRoomId };
 }

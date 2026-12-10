@@ -26,11 +26,14 @@ from encore_worker.host import ffmpeg, overrides
 from encore_worker.host.hardware import beside_python
 
 _TOKEN_PARAM = re.compile(r"(token=)[^&#\s'\"]*")
+#: A URL's `user:password@`, up to the last `@` before the host ends (a password may itself hold one).
+_USERINFO = re.compile(r"(\b[a-z][a-z0-9+.-]*://)[^/?#\s'\"]*@", re.IGNORECASE)
 
 
 def redact_token(text: str) -> str:
-    """`text` with every `token=` query value blanked, for anything that may echo a dialled URL into a log."""
-    return _TOKEN_PARAM.sub(r"\1<redacted>", text)
+    """`text` with every `token=` query value and URL `user:password@` blanked, for anything that may echo a
+    dialled URL into a log."""
+    return _USERINFO.sub(r"\1<redacted>@", _TOKEN_PARAM.sub(r"\1<redacted>", text))
 
 
 def clean_token(raw: str) -> str:

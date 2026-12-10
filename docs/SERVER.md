@@ -1334,7 +1334,10 @@ changes nothing in the room (API-07).
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
   key at every start (`HostKey`, `src/lib/server/host-key.ts`) and prints it once, as
-  `[core] Admin link: <address>/admin#k=<key>` (D-03, `adminLinkLine`); `docker compose logs core` shows it. The minted key stays in
+  `[core] Admin link: <address>/admin#k=<key>` (D-03, `adminLinkLine`); `docker compose logs core` shows it. A
+  rotation (`POST /api/admin/key/rotate`) prints the new one the same way. That line is the whole key, so anyone who
+  can read core's log can open Server until the next restart or rotation: keep the log as private as the key, and
+  cut the line out of a log you share. A fixed `ENCORE_ADMIN_TOKEN` is never printed. The minted key stays in
   memory only, for an admin's `GET /api/admin/link` (D-30), and is never written to the DB; a fixed
   `ENCORE_ADMIN_TOKEN` is kept only as its SHA-256 and never handed back. The address is the bound one when `HOST` is
   a specific address and no join address is declared; otherwise the same pick as the TV's QR
@@ -2444,6 +2447,11 @@ checked would not be the name sent. Only `X-Forwarded-Host` is a comma chain.
   `public-origin.ts` (`requestHost`, `resolveOrigin`). Otherwise any client could send them. Behind a trusted proxy the
   forwarded name is the one checked, so it must be on the list too. Behind an HTTPS proxy, set `ENCORE_PUBLIC_ORIGIN`
   or `ENCORE_TRUST_PROXY=1`: with neither, core sees plain HTTP and sets and clears its cookies without `Secure`.
+- **With `ENCORE_TRUST_PROXY=1`, core must be reachable only through that proxy.** The proxy must set
+  `X-Forwarded-Host` itself, replacing any the client sent. If core's own port is also open on the LAN, a rebinding
+  page can reach it directly with an `X-Forwarded-Host` of an allowed name and pass this check. It is a same-origin
+  request, so a browser sends that header with no preflight. Bind core to the proxy's network (`HOST=127.0.0.1`, or no
+  published port under Docker).
 - **A `/ws` handshake with no `Origin` passes.** A browser always sends one on a WebSocket, so this is the worker
   (`ws://core:3000` in compose) or a script, which can send any `Host` anyway. An HTTP request with no `Origin` is
   still checked, because a browser's same-origin `GET` sends none.

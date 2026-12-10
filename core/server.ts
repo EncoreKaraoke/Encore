@@ -23,6 +23,7 @@ import { parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
 import { socketSingerId, type SocketData, type Ws } from './src/lib/server/ws/socket-data';
 import { guarded } from './src/lib/server/guarded';
+import { errorLine } from './src/lib/error-report';
 import { createWorkerChannel } from './src/lib/server/ws/worker';
 import { createTvChannel } from './src/lib/server/ws/tv';
 import { createRoomChannel } from './src/lib/server/ws/room';
@@ -241,7 +242,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 		try {
 			state.flushNow();
 		} catch (err) {
-			console.error('[core] state flush on second signal failed:', err);
+			console.error(`[core] state flush on second signal failed: ${errorLine(err)}`);
 		}
 		process.exit(1);
 	}
@@ -261,7 +262,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 		server.stop();
 	} catch (err) {
 		ok = false;
-		console.error('[core] error during graceful shutdown:', err);
+		console.error(`[core] error during graceful shutdown: ${errorLine(err)}`);
 	}
 	process.exit(ok ? 0 : 1);
 }

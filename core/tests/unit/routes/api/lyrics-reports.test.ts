@@ -95,6 +95,15 @@ test('D-29: a joined guest reports a song, and a second open report by the same 
 	expect((await report(event(guest(app, 'Maya'), { mediaId: 'm1' }, { kind: 'words' }))).status).toBe(200);
 });
 
+test('a session from another room is not joined here: 401, and no report is opened', async () => {
+	const { app } = installApp();
+	const other = new RoomRepository(app.db).create(T0);
+	const old = jar({ [SESSION_COOKIE]: app.singers.create('Theo', 1, T0, other.id).sessionToken });
+	const res = await answer(await report(event(old, { mediaId: 'm1' }, { kind: 'words' })));
+	expect(res).toEqual({ status: 401, body: { ok: false, code: 'not_joined', retryable: false } });
+	expect((await report(event(guest(app, 'Theo'), { mediaId: 'm1' }, { kind: 'words' }))).status).toBe(200);
+});
+
 test("#4569: another singer's waiting Surprise is no song to report; its singer may still report it", async () => {
 	const { app } = installApp();
 	const theo = app.singers.create('Theo', 1, T0, app.activeRoomId);

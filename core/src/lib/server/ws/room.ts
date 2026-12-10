@@ -16,6 +16,7 @@ import type {
 } from '../../contract/state';
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
+import { errorLine } from '../../error-report';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { accountsOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
@@ -870,7 +871,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					} catch (err) {
 						// #3808: an op that threw part-way may have changed the room in memory. Its sender is told, and every
 						// screen is sent the room as it now is, rather than staying behind until the next change.
-						console.error(`[room:cmd] ${frame.op.op} failed, resyncing the room:`, err);
+						console.error(`[room:cmd] ${frame.op.op} failed, resyncing the room: ${errorLine(err)}`);
 						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
 						resync();
 					}

@@ -11,6 +11,7 @@ import {
 	type QueueEntry,
 	type PlaybackState
 } from '../../contract';
+import { errorLine } from '../../error-report';
 
 export interface StatePersistence {
 	/** Write-behind sink. Called (debounced) after mutations; must be side-effect-only. */
@@ -226,7 +227,9 @@ export class AuthoritativeState {
 	#retryFlush(err: unknown): void {
 		this.#flushFailures++;
 		const retryMs = Math.min(Math.max(this.#flushDelayMs, 1) * 2 ** this.#flushFailures, 30_000);
-		console.error(`[state] write-behind flush failed (${this.#flushFailures}x), retrying in ${retryMs}ms:`, err);
+		console.error(
+			`[state] write-behind flush failed (${this.#flushFailures}x), retrying in ${retryMs}ms: ${errorLine(err)}`
+		);
 		this.#scheduleFlush(retryMs);
 	}
 

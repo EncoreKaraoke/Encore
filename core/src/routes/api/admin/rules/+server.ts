@@ -10,6 +10,7 @@ import { readJsonPatch } from '$lib/server/http/json-body';
 import { parseRulesPatch, rulesOf } from '$lib/server/admin/box-settings';
 import { maxPhonesFromEnv } from '$lib/server/singers/join';
 import { depsOf, isRefusal, putProfile, refusalDetail } from '$lib/server/jobs/model-settings';
+import { errorLine } from '$lib/error-report';
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const refused = requireAdmin(cookies);
@@ -39,7 +40,7 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 				...(patch.maxPhones !== undefined ? { maxPhones: patch.maxPhones } : {})
 			});
 	} catch (err) {
-		console.error('[core] admin rules save failed, put back:', err);
+		console.error(`[core] admin rules save failed, put back: ${errorLine(err)}`);
 		app.settings.setProfile(beforeProfile);
 		app.settings.setGlobal({
 			maxProcessesPerSinger: beforeGlobal.maxProcessesPerSinger,

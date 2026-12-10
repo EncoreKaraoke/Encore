@@ -2,14 +2,14 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { joinedSinger } from '$lib/server/host-gate';
 import { processState } from '$lib/server/jobs/process';
 import { processRefusal, startProcess, stemsPresent } from '$lib/server/jobs/start-process';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
 	const app = getApp();
-	const singer = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const singer = joinedSinger(cookies);
 	if (!singer) return json({ error: 'not joined' }, { status: 401 });
 
 	const body = await readJsonBody(request);

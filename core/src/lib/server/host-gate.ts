@@ -27,9 +27,14 @@ export function isHost(cookies: Pick<Cookies, 'get'>): boolean {
 /** The singer this phone is joined as in the served room, or undefined. The room's opt-in host and its locks (D-02)
  *  are judged against this alone, never an admin session (API-07). */
 export function joinedSingerId(cookies: Pick<Cookies, 'get'>): string | undefined {
+	return joinedSinger(cookies)?.id;
+}
+
+/** {@link joinedSingerId}'s singer row. A session from another room is no one here. */
+export function joinedSinger(cookies: Pick<Cookies, 'get'>) {
 	const app = getApp();
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	return me && me.roomId === app.activeRoomId ? me.id : undefined;
+	return me && me.roomId === app.activeRoomId ? me : undefined;
 }
 
 /** How this browser is an admin (D-03 `via`), or null when it is not one. The key's own session wins. */
