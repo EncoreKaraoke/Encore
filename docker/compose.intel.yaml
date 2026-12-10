@@ -7,8 +7,7 @@
 #
 # PARKED. The deploy target moved to NVIDIA (see compose.cuda.yaml). Kept because the Arc box
 # may come back. The worker side is done: worker/encore_worker/host/hardware.py probes cuda, then xpu,
-# then mps, then cpu, so an xpu build of torch that sees the card runs on it with no setting (#3900).
-# What is still missing is that torch build in the image: see the build args below.
+# then mps, then cpu, so the xpu build of torch below runs on the card with no setting (#3900).
 #
 # NOTE this uses the BASE Dockerfile. PyTorch ships native torch.xpu upstream, so intel-extension-for-pytorch
 # should no longer be needed. The old IPEX-based Dockerfile.intel has been DELETED, and nothing in the worker
@@ -27,17 +26,13 @@ services:
     image: encore-worker:cpu
     build:
       args:
-        # BLOCKED, and stated rather than left to fail at build time: the new worker selects its torch index
-        # through an EXTRA (`[tool.uv.sources]` maps `cpu` and `cu128` to their own indexes), and there is no
-        # `xpu` extra in worker/pyproject.toml. Reviving this target means adding one there — a lock
-        # change, not a compose change: it also needs `pytorch-triton-xpu` from the xpu index, and re-locking
-        # with it moves every Linux image to transformers 5 (tracked in #3900). `TORCH_INDEX_URL` is inert
-        # here; the old worker read it, this one does not.
-        TORCH_EXTRA: cpu
+        # The worker selects its torch index through an EXTRA: `[tool.uv.sources]` maps `xpu` to
+        # download.pytorch.org/whl/xpu (Linux x86_64 wheels only). `TORCH_INDEX_URL` is inert here; the old
+        # worker read it, this one does not.
+        TORCH_EXTRA: xpu
 
     # No `environment:` block. The worker probes the device (cuda, then xpu, then mps, then cpu) and the
-    # capability list itself, and advertises only what it can prove. With the CPU wheels above it finds no
-    # xpu and runs on cpu, and ENCORE_DEVICE=xpu can't help: CPU-only torch has no xpu to run on.
+    # capability list itself, and advertises only what it can prove; a card it can't reach leaves it on cpu.
     # ENCORE_DEVICE still wins over the probe whenever it is set. UNTESTED, like everything in this file.
 
     devices:

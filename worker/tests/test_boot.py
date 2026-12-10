@@ -72,7 +72,7 @@ def test_dev_sh_picks_cuda_wheels_only_where_a_gpu_answers_and_says_why(
     assert torch_extra(tmp_path, system=system, machine=machine, gpu=gpu) == (expected, why)
 
 
-@pytest.mark.parametrize("pinned", ["cpu", "cu128"])
+@pytest.mark.parametrize("pinned", ["cpu", "cu128", "xpu"])
 def test_encore_torch_extra_wins_over_the_pick(tmp_path: Path, pinned: str) -> None:
     for system, machine in (("Linux", "x86_64"), ("Darwin", "arm64")):
         got = torch_extra(tmp_path, system=system, machine=machine, gpu=pinned == "cpu", env=pinned)
@@ -89,7 +89,7 @@ def test_an_unknown_torch_extra_is_refused_by_name(tmp_path: Path) -> None:
     """Otherwise it dies deep inside `uv sync` with "Extra `x` is not defined"."""
     with pytest.raises(subprocess.CalledProcessError) as failed:
         torch_extra(tmp_path, system="Linux", machine="x86_64", gpu=True, env="cuda")
-    assert "ENCORE_TORCH_EXTRA=cuda: expected cpu or cu128" in failed.value.stderr
+    assert "ENCORE_TORCH_EXTRA=cuda: expected cpu, cu128 or xpu" in failed.value.stderr
 
 
 def test_the_gpu_probe_cannot_hang_dev_sh() -> None:

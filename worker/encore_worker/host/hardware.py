@@ -214,16 +214,19 @@ def gpu_of(torch: Any) -> tuple[str, str | None, int | None, int | None]:
     """(accelerator, device name, the first device's memory in bytes, device count) as `torch` sees them.
 
     An NVIDIA card first, then an Intel one (`torch.xpu`, only in an xpu build of torch), then Apple's, whose
-    MPS shares the system RAM, so it reports no memory or count of its own (#4278).
+    MPS shares the system RAM, so it reports no memory or count of its own (#4278). Each card has its own
+    `try`, so a driver that raises skips that card alone and the next one is still checked.
     """
-    try:
-        xpu = getattr(torch, "xpu", None)
-        for name, api in (("cuda", torch.cuda), ("xpu", xpu)):
+    for name, api in (("cuda", torch.cuda), ("xpu", getattr(torch, "xpu", None))):
+        try:
             if api is not None and api.is_available():
                 return name, api.get_device_name(0), _gpu_memory(api), _gpu_count(api)
+        except Exception:  # noqa: BLE001 - probing a driver can fail on a misconfigured box
+            continue
+    try:
         if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
             return "mps", "Apple GPU", None, None
-    except Exception:  # noqa: BLE001 - probing a driver can fail on a misconfigured box
+    except Exception:  # noqa: BLE001 - as above
         pass
     return "cpu", None, None, None
 

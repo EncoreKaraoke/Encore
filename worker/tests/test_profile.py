@@ -115,11 +115,20 @@ def test_an_nvidia_gpu_beats_an_intel_one(monkeypatch: pytest.MonkeyPatch) -> No
         SimpleNamespace(is_available=lambda: 1 / 0),  # a driver that fails the probe
     ],
 )
-def test_no_usable_intel_gpu_is_not_xpu(monkeypatch: pytest.MonkeyPatch, xpu: Any) -> None:
-    """The probe falls through to mps (or cpu); a failing driver lands on cpu, as a failing cuda one does."""
+def test_no_usable_intel_gpu_falls_through_to_mps(monkeypatch: pytest.MonkeyPatch, xpu: Any) -> None:
+    """A torch with no xpu, an xpu build with no card, and a driver that raises all go on to Apple's check:
+    the stand-in has mps, so the box is mps, never xpu and never cpu by mistake."""
     _torch_with(monkeypatch, cuda=False, xpu=xpu)
     box = hardware.probe()
-    assert box.accelerator != "xpu" and hardware.device_for(None, box) != "xpu"
+    assert (box.accelerator, box.device_name) == ("mps", "Apple GPU")
+    assert hardware.device_for(None, box) == "mps"
+
+
+def test_a_failing_probe_with_nothing_after_it_is_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    _torch_with(monkeypatch, cuda=False, xpu=SimpleNamespace(is_available=lambda: 1 / 0))
+    monkeypatch.setattr(sys.modules["torch"], "backends", SimpleNamespace(mps=None))
+    box = hardware.probe()
+    assert (box.accelerator, box.device_name) == ("cpu", None)
 
 
 def _gpu(name: str, total: Any, count: Any) -> SimpleNamespace:
@@ -150,6 +159,29 @@ def test_apple_mps_and_a_driver_that_will_not_say_send_no_gpu_memory(monkeypatch
     _torch_with(monkeypatch, cuda=False, xpu=_gpu("Arc", lambda: 1 / 0, lambda: 1 / 0))
     wire = hardware.probe().to_wire()
     assert wire["accelerator"] == "xpu" and "vramBytes" not in wire and "deviceCount" not in wire
+
+
+def _raises() -> bool:
+    raise RuntimeError("driver")
+
+
+@pytest.mark.parametrize("broken", ["cuda", "xpu"])
+def test_gpu_of_skips_only_the_card_whose_driver_raises(broken: str) -> None:
+    """Each card has its own try: a raising cuda or xpu probe still reaches the next card, here Apple's."""
+    cards = {name: SimpleNamespace(is_available=lambda: False) for name in ("cuda", "xpu")}
+    cards[broken] = SimpleNamespace(is_available=_raises)
+    mps = SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True))
+    torch = SimpleNamespace(cuda=cards["cuda"], xpu=cards["xpu"], backends=mps)
+    assert hardware.gpu_of(torch) == ("mps", "Apple GPU", None, None)
+
+
+def test_gpu_of_keeps_the_intel_cards_memory_and_count_after_a_raising_cuda() -> None:
+    torch = SimpleNamespace(
+        cuda=SimpleNamespace(is_available=_raises),
+        xpu=_gpu("Arc", 16 * 1024**3, 2),
+        backends=SimpleNamespace(mps=None),
+    )
+    assert hardware.gpu_of(torch) == ("xpu", "Arc", 16 * 1024**3, 2)
 
 
 def test_contained_means_a_cgroup_limit_is_in_force(tmp_path: Any) -> None:

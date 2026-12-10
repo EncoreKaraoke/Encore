@@ -32,8 +32,8 @@ dependencies = [
 # incompatible C++ ABI and fails as `ImportError: undefined symbol`. demucs/whisperx/pyannote were
 # resolved together against this set — do NOT re-pin any one of them without re-resolving the group.
 #
-# `cpu` and `cu128` differ ONLY in which index torch comes from (see [tool.uv.sources]); the pins are
-# identical, so a box switching backends does not silently move model versions too.
+# `cpu`, `cu128` and `xpu` differ ONLY in which index torch comes from (see [tool.uv.sources]); the pins
+# are identical, so a box switching backends does not silently move model versions too.
 cpu = [
     "torch==2.8.0",
     "torchaudio==2.8.0",
@@ -43,6 +43,14 @@ cu128 = [
     "torch==2.8.0",
     "torchaudio==2.8.0",
     "torchvision==0.23.0",
+]
+# Intel GPUs (Arc), Linux x86_64 only, like cu128. torch+xpu needs pytorch-triton-xpu, which only the xpu
+# index carries, and `[tool.uv.sources]` maps a direct dependency alone, so it is named here.
+xpu = [
+    "torch==2.8.0",
+    "torchaudio==2.8.0",
+    "torchvision==0.23.0",
+    "pytorch-triton-xpu==3.4.0",
 ]
 # The model stack itself, independent of which torch index served the tensors.
 ml = [
@@ -68,6 +76,9 @@ ml = [
     # where the actual defect was.
     "whisperx==3.8.7rc1",
     "pyannote.audio==4.0.0",
+    # Transitive (whisperx, pyannote), held to the major the real-song A/B verified (#3900), so a re-lock
+    # cannot move it again unseen.
+    "transformers>=5.17,<6",
     "bs-roformer-infer==0.1.5",
     "soundfile>=0.13",
     "pyloudnorm==0.2.0",
@@ -330,25 +341,34 @@ name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
+[[tool.uv.index]]
+name = "pytorch-xpu"
+url = "https://download.pytorch.org/whl/xpu"
+explicit = true
+
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-xpu", extra = "xpu" },
 ]
 torchaudio = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-xpu", extra = "xpu" },
 ]
 torchvision = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-xpu", extra = "xpu" },
 ]
+pytorch-triton-xpu = [{ index = "pytorch-xpu", extra = "xpu" }]
 
 [tool.uv]
-# Declaring the two backends MUTUALLY EXCLUSIVE is what lets one lockfile hold both: uv resolves a
-# separate branch per extra instead of trying to satisfy two torch indexes at once (which is
+# Declaring the backends MUTUALLY EXCLUSIVE is what lets one lockfile hold them all: uv resolves a
+# separate branch per extra instead of trying to satisfy several torch indexes at once (which is
 # unsatisfiable, and without this is a resolution error rather than a clear message).
-conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cu128" }, { extra = "xpu" }]]
 # mlx-audio-io ships only an sdist, built against the newest mlx<0.33 its build-system allows, and the result
 # runs only on that mlx. `match-runtime` builds it against the mlx this lock installs, so a new mlx release
 # can't split the two again (#3580).
