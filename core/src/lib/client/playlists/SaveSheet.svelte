@@ -21,7 +21,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { openPlaylistNameFor } from '$lib/client/shell/history.svelte';
 	import PlaylistTickRow from './PlaylistTickRow.svelte';
-	import { itemFor, ticked } from './save';
+	import { itemFor, removeUndo, ticked } from './save';
 	import { uuid } from '$lib/uuid';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -88,7 +88,7 @@
 			return;
 		}
 		const itemId = itemFor(answer.items, songId);
-		const undo = answer.undo;
+		const back = removeUndo(answer.undo);
 		lists = ticked(lists!, pl.id, itemId);
 		const name = pl.name;
 		if (adding)
@@ -97,10 +97,10 @@
 				{ kind: 'local', run: () => void undoTo(pl.id, itemId ? { op: 'remove', itemId } : null) },
 				{ icon: Heart }
 			);
-		else
+		else if (back)
 			toast.undo(
 				t.playlist.toast.removedFrom(name),
-				{ kind: 'local', run: () => void undoTo(pl.id, undo ? { op: 'undo', undo } : null) },
+				{ kind: 'local', run: () => void undoTo(pl.id, back) },
 				{ icon: Close }
 			);
 	}
