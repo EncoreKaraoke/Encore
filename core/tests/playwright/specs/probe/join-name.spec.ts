@@ -94,6 +94,7 @@ test.describe('previewed', () => {
 		// The clash plate alone, not a second error plate saying the same.
 		await expect(page.getByText('Is that you, Zed?')).toBeVisible();
 		await expect(page.locator('[data-plate="error"]')).toHaveCount(0);
+		if (process.env.G02_SHOTS) await page.screenshot({ path: `${process.env.G02_SHOTS}/g01-taken-390.png` });
 		await page.getByRole('button', { name: "That's me" }).click();
 		await expect(page.getByRole('dialog', { name: 'Log in on this phone' })).toBeVisible();
 		await page.context().close();
@@ -108,6 +109,7 @@ test.describe('previewed', () => {
 		await field(page).fill('Sam');
 		await page.getByRole('button', { name: CTA }).click();
 		await expect(page.locator('[data-plate="error"]')).toContainText("Couldn't save · Try again");
+		if (process.env.G02_SHOTS) await page.screenshot({ path: `${process.env.G02_SHOTS}/g01-lost-390.png` });
 		await page.unroute('**/api/join');
 		await page.getByRole('button', { name: CTA }).click();
 		await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
