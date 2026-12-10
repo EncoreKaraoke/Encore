@@ -38,9 +38,9 @@ class FakeSocket implements PartySocket {
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-const snapOf = (nightId: string): RoomSnapshot => {
+const snapOf = (nightId: string, singerId?: string): RoomSnapshot => {
 	const s = JSON.parse(readFileSync(at('tests/fixtures/party/arrive.json'), 'utf8')).snapshot as RoomSnapshot;
-	return { ...s, room: { ...s.room, nightId } };
+	return { ...s, room: { ...s.room, nightId }, ...(singerId && { me: { ...s.me!, singerId } }) };
 };
 
 test('an Add queued offline on night n1 goes back tagged n1; refused room_ended, it is dropped quietly', async () => {
@@ -94,4 +94,47 @@ test('an Add queued offline on night n1 goes back tagged n1; refused room_ended,
 	await tick();
 	expect(cmds()).toHaveLength(1);
 	expect([...kept.values()].some((v) => v.includes('t-late'))).toBe(false);
+});
+
+test('an Add the last singer left queued on this phone never goes out as the next one’s (#4601)', async () => {
+	const kept = new Map<string, string>();
+	const storage = {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v)
+	};
+	const phone = () => {
+		const store = new PartyStore();
+		const sock = new FakeSocket();
+		let queue: InstanceType<typeof OpQueue> | null = null;
+		const client = new PartyClient({
+			role: 'phone',
+			store,
+			bindLifecycle: false,
+			connect: () => sock,
+			setTimeoutFn: () => 0,
+			clearTimeoutFn: () => {},
+			onFrame: (f) => void queue?.onFrame(f),
+			onSnapshot: () => void (store.connection === 'online' && queue?.replay()),
+			onOpen: () => void (store.connection === 'online' && queue?.resume())
+		});
+		queue = new OpQueue({ client, store, storage, sink: { undo() {}, fail() {}, saved() {} } });
+		client.open();
+		sock.open();
+		const cmds = () => sock.sent.filter((f) => f.t === 'cmd');
+		return { store, sock, queue, cmds };
+	};
+	// Sam adds a song offline: it waits on the phone, as Sam's.
+	const sam = phone();
+	sam.sock.frame({ t: 'snapshot', epoch: 'e1', rev: 1, room: snapOf('n1', 'sam') } as ServerFrame);
+	await tick();
+	sam.sock.drop();
+	expect(sam.queue.run({ op: 'line.add', turnId: 't-sam', songId: 'm1' })).not.toBeNull();
+
+	// The page reloads with Ana joined on this phone the same night: her snapshot sends none of it, and drops it.
+	const ana = phone();
+	ana.sock.frame({ t: 'snapshot', epoch: 'e1', rev: 2, room: snapOf('n1', 'ana') } as ServerFrame);
+	await tick();
+	expect(ana.cmds()).toEqual([]);
+	expect(kept.get('enc-ops')).toBe('[]');
+	expect(ana.queue.adding('m1')).toBe(false);
 });

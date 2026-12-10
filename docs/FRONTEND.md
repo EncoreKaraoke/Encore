@@ -1266,6 +1266,8 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
   offline. Each op is kept with the night it was made on (`room.nightId`, D-20; a box keeps one room id for good),
   and ops from another night are dropped unsent, so an Add left from an earlier night never lands in the next one.
+  Each also names the singer who made it (`me.singerId`), and only that singer's ops replay; a join, Leave and a
+  removal clear `enc-ops` (`forgetThisPhone`), so the next singer on a handed-over phone never sends the last one's (#4601).
   `adding(songId)` says an Add of that song is on its way or kept for tonight, and `AddSong` treats it like a song
   already yours, so a second tap does not book it twice (#4173).
 - **Two tabs** (#4188): tabs share `enc-ops`, and a browser syncs each tab's view of it later, so a tab may write
@@ -2300,7 +2302,8 @@ and the countdown and answers are `become-host.ts`.
   cold load offline, `phoneOwner` answers with that, so G-12 and G-13 still read their copies and an offline edit
   still waits. Online it never guesses: the snapshot on the way says who this is. A removal clears it with the rest,
   and so do a successful join and Leave the room (`forgetThisPhone`), so a new guest on the phone never reads the
-  last one's.
+  last one's. `forgetThisPhone` also deletes the pages and `__data.json` the service worker kept (`forgetSessionPages`),
+  which the server built for the last singer and would serve offline to the next, their Surprise song included (#4596).
   A lost phone that was signed out from elsewhere and stays offline still shows its owner's lists until its next
   snapshot. No push
   channel: it reads again when the page shows, after a reconnect, and when this phone becomes someone else.

@@ -5,9 +5,9 @@
 import { build, files, version } from '$service-worker';
 // The decisions live in a plain module so they can be unit-tested: nothing in THIS file can be, because
 // `$service-worker` is a virtual module that exists only inside a build.
-import { isCacheable, isPassThrough, isStream } from '$lib/sw-policy';
+import { CACHE_PREFIX, isCacheable, isPassThrough, isStream } from '$lib/sw-policy';
 
-const CACHE = `encore-cache-${version}`;
+const CACHE = `${CACHE_PREFIX}${version}`;
 const PRECACHE = [...build, ...files];
 
 declare const self: ServiceWorkerGlobalScope;

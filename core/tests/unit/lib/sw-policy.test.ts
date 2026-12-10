@@ -6,7 +6,14 @@
 // rejected UNHANDLED on the 206 that `media/[...path]` returns by design, and a full 200 was written whole
 // to the SD card beside the app shell.
 import { test, expect } from 'bun:test';
-import { isCacheable, isPassThrough, isStream, type RequestFacts } from '$lib/sw-policy';
+import {
+	forgetSessionPages,
+	isCacheable,
+	isPassThrough,
+	isSessionPage,
+	isStream,
+	type RequestFacts
+} from '$lib/sw-policy';
 
 const req = (over: Partial<RequestFacts> = {}): RequestFacts => ({
 	method: 'GET',
@@ -89,4 +96,36 @@ test("a no-store response is not cached: a (moment) page is this session's guard
 	// Other directives still cache, and a token that only contains the word is not no-store.
 	expect(isCacheable(res(true, 200, 'private, no-cache'))).toBe(true);
 	expect(isCacheable(res(true, 200, 'max-age=60, x-no-store-hint'))).toBe(true);
+});
+
+test('a handed-over phone forgets the last singer’s pages and their data, and keeps the shell (#4596)', async () => {
+	const urls = [
+		'/',
+		'/line',
+		'/song/m-secret',
+		'/__data.json',
+		'/crates/c1/__data.json',
+		'/_app/immutable/entry/start.js',
+		'/icon-192.png',
+		'/media/derived/lyrics/m1.json'
+	];
+	expect(urls.filter(isSessionPage)).toEqual(urls.slice(0, 5));
+	const kept = new Map([
+		['encore-cache-v1', urls.map((u) => ({ url: `https://box.local${u}` }))],
+		['other-cache', [{ url: 'https://box.local/line' }]]
+	]);
+	const store = {
+		keys: async () => [...kept.keys()],
+		open: async (name: string) => ({
+			keys: async () => kept.get(name)!,
+			delete: async (r: { url: string }) => {
+				const rest = kept.get(name)!.filter((x) => x !== r);
+				kept.set(name, rest);
+				return true;
+			}
+		})
+	} as unknown as Pick<CacheStorage, 'keys' | 'open'>;
+	await forgetSessionPages(store);
+	expect(kept.get('encore-cache-v1')!.map((r) => new URL(r.url).pathname)).toEqual(urls.slice(5));
+	expect(kept.get('other-cache')).toHaveLength(1);
 });

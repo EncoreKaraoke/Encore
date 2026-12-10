@@ -11,7 +11,7 @@ import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
 import { keepRemoved } from '$lib/client/moment/restored';
-import { forgetPlaylists, ownerOf } from '$lib/client/playlists/cache';
+import { forgetPlaylists, forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
 import { shamePopup } from '$lib/client/shame/shame.svelte';
 import { t } from '$lib/copy';
 import { goto, invalidateAll } from '$app/navigation';
@@ -169,7 +169,7 @@ function youUp(turnId: string): void {
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
  *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */
 function removedYou(by: PersonRef): void {
-	forgetPlaylists(storage(), null);
+	forgetThisPhone();
 	removedNow = true;
 	const name = party.people.get(by.singerId)?.firstName;
 	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };

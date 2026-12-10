@@ -44,8 +44,9 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. `nightId` is the night
  *  it was made in (`RoomView.nightId`, D-20): it replays only then, so an Add left from an earlier night never lands in
  *  the next one, though a box keeps one room for good. A command's `title` is its song's, so a replayed Add refused
- *  `song_banned` can still name it after a reload (D-49). */
-export type QueuedOp = { opId: OpId; nightId: string } & (
+ *  `song_banned` can still name it after a reload (D-49). `singerId` is who made it: it replays only for them, so the
+ *  next singer on a handed-over phone never sends it (#4601). */
+export type QueuedOp = { opId: OpId; nightId: string; singerId: string } & (
 	{ kind: 'cmd'; op: RoomOp; title?: string } | { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown }
 );
 type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
@@ -78,6 +79,16 @@ export const QUEUE_KEY = 'enc-ops';
 /** The opIds last taken off the queue, so another tab doesn't put them back (#4188). */
 export const DONE_KEY = 'enc-ops-done';
 const DONE_KEPT = 100;
+
+/** This phone's person changed (Leave, a new join, a removal): the last one's waiting ops go with them (#4601). */
+export function forgetQueue(storage: Pick<Storage, 'removeItem'> | undefined): void {
+	try {
+		storage?.removeItem(QUEUE_KEY);
+		storage?.removeItem(DONE_KEY);
+	} catch {
+		// private mode: nothing was kept
+	}
+}
 
 interface Pending {
 	rollback: () => void;
@@ -144,7 +155,9 @@ export class OpQueue {
 		const nightId = this.#nightId();
 		return (
 			[...this.#pending.values()].some((p) => isAdd(p.op)) ||
-			this.#queued().some((q) => q.kind === 'cmd' && q.nightId === nightId && isAdd(q.op))
+			this.#queued().some(
+				(q) => q.kind === 'cmd' && q.nightId === nightId && q.singerId === this.#singerId() && isAdd(q.op)
+			)
 		);
 	}
 
@@ -158,9 +171,10 @@ export class OpQueue {
 		if (op.op.startsWith('line.')) this.lineOpAt = Date.now();
 		if (!this.online) {
 			const nightId = this.#nightId();
-			if (!nightId || !this.#ownQueueable(op)) return null;
+			const singerId = this.#singerId();
+			if (!nightId || !singerId || !this.#ownQueueable(op)) return null;
 			o.apply?.();
-			this.#enqueue({ kind: 'cmd', opId, nightId, op, ...(o.title !== undefined && { title: o.title }) });
+			this.#enqueue({ kind: 'cmd', opId, nightId, singerId, op, ...(o.title !== undefined && { title: o.title }) });
 			this.#sink.saved(en.line.offlineMine);
 			return opId;
 		}
@@ -188,15 +202,17 @@ export class OpQueue {
 	async write(method: 'PUT' | 'PATCH', path: string, body: unknown, o: RunOptions = {}): Promise<boolean> {
 		const opId = this.#newId();
 		const nightId = this.#nightId();
-		// Offline with no night known yet: nothing to scope it to, so it isn't kept (its control is disabled then).
-		if (!this.online && !nightId) return false;
+		const singerId = this.#singerId();
+		// Offline with no night or singer known yet: nothing to scope it to, so it isn't kept (its control is disabled then).
+		if (!this.online && (!nightId || !singerId)) return false;
 		const rollback = o.apply?.() ?? (() => {});
 		if (!this.online) {
-			this.#enqueue({ kind: 'http', opId, nightId: nightId!, method, path, body });
+			this.#enqueue({ kind: 'http', opId, nightId: nightId!, singerId: singerId!, method, path, body });
 			this.#sink.saved(en.line.offlineMine);
 			return true;
 		}
-		const res = await this.#http({ kind: 'http', opId, nightId: nightId ?? '', method, path, body });
+		const q = { kind: 'http', opId, nightId: nightId ?? '', singerId: singerId ?? '', method, path, body } as const;
+		const res = await this.#http(q);
 		if (res.ok) return true;
 		rollback();
 		this.#sink.fail(this.#copy(res.code));
@@ -285,12 +301,14 @@ export class OpQueue {
 	 *  its control can be tapped again. A queued replay stays queued. */
 	dropped(): void {
 		const nightId = this.#nightId();
+		const singerId = this.#singerId();
 		let kept = false;
 		for (const [opId, p] of this.#pending) {
 			if (p.replayed) continue;
-			if (p.own && p.op && nightId) {
+			if (p.own && p.op && nightId && singerId) {
 				this.#pending.delete(opId);
-				this.#enqueue({ kind: 'cmd', opId, nightId, op: p.op, ...(p.title !== undefined && { title: p.title }) });
+				const title = p.title !== undefined && { title: p.title };
+				this.#enqueue({ kind: 'cmd', opId, nightId, singerId, op: p.op, ...title });
 				kept = true;
 			} else this.#settle(opId, 'network');
 		}
@@ -316,10 +334,12 @@ export class OpQueue {
 
 	async #pass(): Promise<void> {
 		const nightId = this.#nightId();
-		if (!nightId) return;
+		const singerId = this.#singerId();
+		if (!nightId || !singerId) return;
 		const all = this.#queued();
-		const here = all.filter((q) => q.nightId === nightId);
-		this.#unqueue(...all.filter((q) => q.nightId !== nightId).map((q) => q.opId));
+		const ours = (q: QueuedOp) => q.nightId === nightId && q.singerId === singerId;
+		const here = all.filter(ours);
+		this.#unqueue(...all.filter((q) => !ours(q)).map((q) => q.opId));
 		for (const q of here) {
 			if (q.kind === 'cmd') {
 				// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
@@ -380,6 +400,10 @@ export class OpQueue {
 
 	#nightId(): string | null {
 		return this.#store.room?.nightId || null;
+	}
+
+	#singerId(): string | null {
+		return this.#store.me?.singerId || null;
 	}
 
 	async #http(q: HttpOp) {
