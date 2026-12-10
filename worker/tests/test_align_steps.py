@@ -1985,6 +1985,32 @@ async def test_reshift_moves_the_text_onto_the_previous_alignment(tmp_path: Path
     )
 
 
+async def test_a_reshift_pairs_by_line_past_an_untimed_aligned_line(tmp_path: Path) -> None:
+    """The #4620 twin: the previous alignment left line two untimed, and dropping it from the reference
+    alone paired every later line with its neighbour, so the sheet moved 15 s instead of 5."""
+    aligner = FakeAligner()
+    impl = steps(tmp_path, aligner=aligner)
+    segments = tuple({"start": 10.0 * i, "end": 10.0 * i + 1, "text": f"l{i}"} for i in range(4))
+    previous: dict[str, object] = {
+        "lines": [
+            {"words": [] if i == 1 else [{"word": "x", "start": 10.0 * i + 5, "end": 10.0 * i + 6}]}
+            for i in range(4)
+        ]
+    }
+    text = TextRef(tier=Tier.CANDIDATE, label="lrclib", segments=segments, timing=TIMING_LINE, language="en")
+    await impl.time_text(
+        TimeRequest(
+            job=job(tmp_path),
+            text=text,
+            audio=audio(tmp_path),
+            language="en",
+            knobs=frozenset({Knob.RESHIFT}),
+            reference_starts=AlignStepsImpl._aligned_line_starts(previous),
+        )
+    )
+    assert [s["start"] for s in aligner.calls[0][0]] == [5.0, 15.0, 25.0, 35.0]  # main: 15 s later
+
+
 async def test_the_written_record_carries_line_starts_for_the_next_attempt(tmp_path: Path) -> None:
     """Without these the next RESHIFT has no reference and silently degrades to the identity."""
     impl = steps(tmp_path, aligner=FakeAligner(words=3))

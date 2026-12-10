@@ -2227,17 +2227,17 @@ class AlignStepsImpl:
         return timed
 
     @staticmethod
-    def _aligned_line_starts(doc: dict[str, object]) -> tuple[float, ...]:
+    def _aligned_line_starts(doc: dict[str, object]) -> tuple[float | None, ...]:
         """Each line's start, from its FIRST TIMED WORD — never the line's own `start` field, which some
-        aligners copy through unchanged while moving the words inside it."""
-        starts: list[float] = []
+        aligners copy through unchanged while moving the words inside it. None for an untimed line, so
+        the index stays the line's: a reshift pairs by it."""
         lines = doc.get("lines")
         if not isinstance(lines, list):
             return ()
+        starts: list[float | None] = []
         for line in lines:
             words = measure.timed_words({"lines": [line]})
-            if words:
-                starts.append(min(start for _w, start, _e in words))
+            starts.append(min(start for _w, start, _e in words) if words else None)
         return tuple(starts)
 
     def _placed(self, req: TimeRequest) -> tuple[Segment, ...]:
@@ -2278,9 +2278,14 @@ class AlignStepsImpl:
             segments = list(place.apply_shift(segments, shift))
         if not req.reshift or not req.reference_starts:
             return tuple(segments)
-        shift = place.estimate_shift_from_starts(
-            [start for start, _end in measure.line_spans(segments)], list(req.reference_starts)
-        )
+        # Paired by LINE INDEX, a line untimed on either side skipped on both: dropping it from one list only
+        # compared every later line with its neighbour (the #4620 twin).
+        paired = [
+            (spans[0][0], ref)
+            for segment, ref in zip(segments, req.reference_starts, strict=False)
+            if ref is not None and (spans := measure.line_spans([segment]))
+        ]
+        shift = place.estimate_shift_from_starts([own for own, _r in paired], [ref for _o, ref in paired])
         return place.apply_shift(segments, shift)
 
     def _activity_fit(

@@ -19,15 +19,15 @@ from encore_worker.domain.lyrics.report import Engine, TimingReport
 def _words(text: str) -> Iterator[str]:
     """A word for the purposes of comparing two texts: letters or digits, any script, with the combining
     marks after them. `\\w` has no marks, so a Hindi vowel sign or an NFD accent split the word (#4623)."""
-    word = ""
+    word: list[str] = []
     for ch in text:
         if ch.isalnum() or (word and unicodedata.category(ch).startswith("M")):
-            word += ch
+            word.append(ch)
         elif word:
-            yield word
-            word = ""
+            yield "".join(word)
+            word = []
     if word:
-        yield word
+        yield "".join(word)
 
 
 class Tier(StrEnum):

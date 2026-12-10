@@ -6,7 +6,7 @@ line with vibrato and a slide over a hum and a breath of noise, and a chord prog
 
 Two kinds of check. The literals were read off main's implementation (`d3c54c15`) on aarch64 and hold to 1e-12
 on any machine, since x86_64 moves the last digit. Bit-exactness is held on the machine running the test:
-the batched pitch track against main's frame-by-frame math, and the threaded profile against its parts.
+the batched pitch track against the frame-by-frame reference math, and the threaded profile against its parts.
 """
 
 from __future__ import annotations
@@ -138,8 +138,8 @@ def test_the_whole_profile_is_mains(tmp_path: Path) -> None:
 
 
 def _mains_pitch_track(samples: np.ndarray, rate: int) -> list[tuple[float, float]]:
-    """main's (`d3c54c15`) tracker math, one frame at a time, kept here as the same-machine reference, with
-    #4622's search start."""
+    """The reference tracker math, one frame at a time: `d3c54c15`'s, with #4622's search start. The
+    same-machine reference the batched track must equal to the bit."""
     n, hop = 2048, 512
     min_lag = max(1, int(rate / 1100.0))
     max_lag = min(n - 1, int(rate / 65.0))
