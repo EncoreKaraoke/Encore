@@ -2,7 +2,7 @@
 // broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
+import { graceMsOf, inLine, isWaiting, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type {
@@ -57,7 +57,7 @@ import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
 import { visualKey } from '../media/paths';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
-import { phoneCap } from '../singers/join';
+import { phoneCap, seatFits } from '../singers/join';
 import { nightEndedFor } from '../singers/leave';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
@@ -916,7 +916,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		/** Joins the room once the socket's role has let it in. */
 		join(ws: Ws): void {
 			// A Leave that landed after the upgrade ended this token, so the socket opens as a spectator.
-			singerSockets.bindAtOpen(ws, (token) => app.singers.bySessionToken(token));
+			// #5377: so does a gone seat's phone back in a room that filled meanwhile; its tab is closed to join again.
+			let lost = false;
+			singerSockets.bindAtOpen(ws, (token) => {
+				const me = app.singers.bySessionToken(token);
+				if (!me || me.id !== ws.data.singerId || seatFits(app, me)) return me;
+				lost = true;
+				return null;
+			});
+			if (lost && ws.data.role === 'phone') ws.close(LEFT_CLOSE_CODE, 'the room is full');
 			roomSockets.add(ws);
 			// Own room topic only: isolation is between rooms, not against a viewer of the room this box
 			// serves. An unscoped spectator defaults to the served room.

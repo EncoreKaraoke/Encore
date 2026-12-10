@@ -1085,6 +1085,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     `/ended` still read its session. A `gone` seat gave its name and place back: when a join, a rename or a restore
     takes that name, or the room's last place, the seat's session ends (`endLostSeats`, #5300), so its phone is no
     one here and joins again, where both are checked. A seat gone only to a restart keeps its session until then.
+    A gone seat whose phone comes back takes a place only while one is free: at its socket's join, in a room that
+    filled meanwhile, its session ends and the socket closes with `4001`, so the phone joins again and the room never
+    holds more phones than the cap (`seatFits`, #5377). Presence comes only from sockets, so that is where a seat
+    comes back; its next request then finds no session.
     `409 room_full` carries `detail.cap`; `404 not_found`, `410 code_expired`, `410 room_ended`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A
