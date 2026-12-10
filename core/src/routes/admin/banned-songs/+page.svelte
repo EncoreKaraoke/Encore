@@ -219,7 +219,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if info.songs.length === 0}<div class="pad"><EmptyCard title={b.empty} /></div>{/if}
+			{#if info.songs.length === 0}<div class="pad"><EmptyCard title={b.empty(!info.builtinAllowed)} /></div>{/if}
 			<p class="rule">{b.rule}</p>
 			<div class="pad">
 				<Button

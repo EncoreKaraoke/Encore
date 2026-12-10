@@ -268,7 +268,8 @@ export const t = keepDots({
 					line: (origin: string) => `Guests open ${origin}`,
 					fix: 'Check the join address'
 				},
-				testOff: 'Connect a worker first'
+				testOff: 'Connect a worker first',
+				note: 'TV, sound and a test song: Room settings › Ready for tonight, on any phone.'
 			}
 		},
 		role: { host: 'host', admin: 'admin' },
@@ -777,7 +778,8 @@ export const t = keepDots({
 			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
-			empty: 'Nothing banned. Brave.',
+			// "else" while the built-in row above it is banned (DL-BLD-83, #4896).
+			empty: (builtinBanned: boolean) => (builtinBanned ? 'Nothing else banned. Brave.' : 'Nothing banned. Brave.'),
 			add: 'Add a song',
 			ban: 'Ban',
 			banLabel: (title: string, artist: string) => `Ban ${byArtist(title, artist)}`,

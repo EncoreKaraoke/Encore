@@ -69,6 +69,7 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import { saidElsewhere } from '$lib/components/enc/said-elsewhere';
 
 	let {
 		class: className,
@@ -105,6 +106,7 @@
 		);
 	}
 
+	const elsewhere = saidElsewhere();
 	const reasonId = $props.id();
 	// On the element too, so a container can style one variant in its context (a sheet's quiet footer button). Not
 	// `data-variant`: shadcn parts and galleries already use that name for their own.
@@ -164,5 +166,7 @@
 	</button>
 {/if}
 {#if off && disabledReason}
-	<span id={reasonId} class="text-phone-small text-text-secondary" hidden={soft}>{disabledReason}</span>
+	<span id={reasonId} class="text-phone-small text-text-secondary" hidden={soft || elsewhere(disabledReason)}
+		>{disabledReason}</span
+	>
 {/if}

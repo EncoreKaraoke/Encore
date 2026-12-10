@@ -53,7 +53,8 @@
 	const g = $derived(glance(p, s.blocked));
 	const first = $derived(s.ready && s.workerList.length === 0);
 	const steps = $derived(firstRun(s.workerList));
-	const summary = $derived(workersSummary(s.workerList, s.queue));
+	// Nothing until the box is known: an empty store would read "0 workers" (#4893).
+	const summary = $derived(s.ready ? workersSummary(s.workerList, s.queue) : undefined);
 
 	// Hide, Show and Mark as seen show at once (AR-22); the channel's next write to the store is the truth again.
 	let hideOver = $state<Partial<Record<CheckId, Hidden | null>>>({});
@@ -210,6 +211,7 @@
 					)}
 					{@render step('no', h.first.state.todo, h.first.s4.title, h.first.s4.line(s.box?.joinUrl ?? ''), s4)}
 				</ol>
+				<p class="note">{h.first.note}</p>
 			</section>
 		{:else}
 			<div class="glance">
@@ -475,7 +477,8 @@
 		min-width: 0;
 	}
 	/* Admin paragraphs keep to a reading measure (admin.css `p`). */
-	.step p {
+	.step p,
+	.first > .note {
 		margin: 0;
 		max-width: var(--enc-size-measure);
 		font-size: var(--enc-font-size-phone-small);

@@ -35,8 +35,9 @@ afterEach(() => {
 
 const cookiesOf = (values: Record<string, string> = {}) => ({ get: (n: string) => values[n] });
 
+/** A client navigation's load: the gate alone, with no AdminSnapshot seed (#4893, a page load's only). */
 function pageEvent(path: string, cookies = cookiesOf()) {
-	return { cookies, url: new URL(path, ORIGIN) } as never;
+	return { cookies, url: new URL(path, ORIGIN), isDataRequest: true } as never;
 }
 
 /** The admin layout's own load, on the unit tests' box, which is not previewed (ENC-ADMA-090: the gate is live). */
@@ -94,7 +95,7 @@ test('ADM-SH-10: /admin/sign-in and /admin/key render signed out', async () => {
 	installApp();
 	expect(ADMIN_DOORS).toEqual(['/admin/sign-in', '/admin/key']);
 	for (const path of ['/admin/sign-in', '/admin/sign-in?expired=1&next=%2Fadmin', '/admin/key'])
-		expect(await gate(pageEvent(path)), path).toEqual({ admin: { signedIn: false } });
+		expect(await gate(pageEvent(path)), path).toEqual({ admin: { signedIn: false, seed: null } });
 });
 
 test('ADM-SH-10: a live admin session opens every admin URL; a revoked or foreign cookie does not', async () => {
@@ -102,7 +103,7 @@ test('ADM-SH-10: a live admin session opens every admin URL; a revoked or foreig
 	const token = app.hostKey.open(NOW);
 	for (const path of [...GATED, ...ADMIN_DOORS])
 		expect(await gate(pageEvent(path, cookiesOf({ [ADMIN_COOKIE]: token }))), path).toEqual({
-			admin: { signedIn: true }
+			admin: { signedIn: true, seed: null }
 		});
 	// The old cookie name is never read (ADM-SH-10), and a revoked session is signed out (ADM-SH-13).
 	expect(await outcome(() => gate(pageEvent('/admin', cookiesOf({ encore_host: token }))))).not.toBe('none');

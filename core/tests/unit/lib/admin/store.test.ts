@@ -345,3 +345,16 @@ test('00-shell §7: an `?at=` with no admin state is the default box (three work
 	expect(store.workerList.map((w) => w.id)).toEqual(['stage-gpu', 'kitchen-laptop', 'old-mini']);
 	expect(store.box?.workerTokenTail).toBe('7f3a');
 });
+
+test('#4893: the page load seed is the store before the socket says hello; a store already read keeps its own', async () => {
+	const store = new AdminStore();
+	await openAdmin({ store, seed: SNAP, client: { connect: (url) => new FakeSocket(url), bindLifecycle: false } });
+	expect(store.ready).toBe(true);
+	expect(store.workerList.map((w) => w.id)).toEqual(SNAP.workers.map((w) => w.id));
+	closeAdmin();
+
+	const read = new AdminStore();
+	read.applySnapshot({ ...SNAP, workers: [] });
+	await openAdmin({ store: read, seed: SNAP, client: { connect: (url) => new FakeSocket(url), bindLifecycle: false } });
+	expect(read.workerList).toEqual([]);
+});

@@ -2,10 +2,27 @@
 import type { LayoutServerLoad } from './$types';
 import { isHost } from '$lib/server/host-gate';
 import { adminGate } from '$lib/server/admin-gate';
+import { getApp } from '$lib/server/app';
+import { adminSessionOf, adminTokens } from '$lib/server/admin/session';
+import { adminSnapshot } from '$lib/server/admin/snapshot';
+import { errorLine } from '$lib/error-report';
 
 // Reading url.pathname makes SvelteKit rerun this on every admin navigation, so a session lost mid-use is caught there.
-export const load: LayoutServerLoad = ({ cookies, url }) => {
+export const load: LayoutServerLoad = ({ cookies, url, request, isDataRequest }) => {
 	const signedIn = isHost(cookies);
 	adminGate(signedIn, url);
-	return { admin: { signedIn } };
+	return { admin: { signedIn, seed: signedIn && !isDataRequest ? seedOf(request) : null } };
 };
+
+/** 00-shell §1/§7: the AdminSnapshot the shell renders from before its socket's hello, on a page load only (a client
+ *  navigation already has the store). Null when it can't be read: the page then waits for the socket, as before. */
+function seedOf(request: Request) {
+	try {
+		const app = getApp();
+		const session = adminSessionOf(app, adminTokens(request.headers.get('cookie')));
+		return session ? adminSnapshot(app, session) : null;
+	} catch (err) {
+		console.error(`[core] admin seed failed: ${errorLine(err)}`);
+		return null;
+	}
+}

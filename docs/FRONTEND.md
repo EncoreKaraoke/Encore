@@ -654,7 +654,8 @@ the row's helper line (SettingsRow `helperLine`), a StatusChip under the name, a
 Less text (#3548): an item says only what its title doesn't (no line for No worker connected, the reports or
 Everything is ready), Hidden on phones shows only when something is hidden (R5-97), and a running job has no
 Running chip, as the section title already says so (R5-98). The making row's art takes `JobBrief.signColour`, the
-song's own colour (#3964).
+song's own colour (#3964). First run ends on its note, "TV, sound and a test song: Room settings › Ready for tonight,
+on any phone." The sub waits for the store (the server seed, see Admin store), so it never reads "0 workers" (#4893).
 
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
@@ -833,6 +834,14 @@ admin channel answers no `hb` (API-092).
   `<Button {...adminStore.mutating()}>`, or `mutating({ disabled, disabledReason })` for a control with its own
   reason (offline wins); a settings row takes `disabledReason={adminStore.offReason}`. Reads stay on screen and
   nothing is queued. `src/lib/admin/parts/ConnectionBanner.svelte` is the plate, at the top of the page column.
+  The banner already says "Reconnecting…", so the admin layout registers `offReason` with `setSaidElsewhere`
+  (`src/lib/components/enc/said-elsewhere.ts`): a `Button` or `SettingsRow` whose reason is that one keeps it as a
+  hidden `aria-describedby` only, and a row keeps its own helper (#4897).
+- **Server seed (00-shell §1, §7).** `routes/admin/+layout.server.ts` returns `admin.seed`, the `AdminSnapshot`, on
+  a signed-in page load (not a client navigation, whose store is already read); `openAdmin({ seed })` applies it
+  before dialling, so the pages draw the box before the socket's hello and keep it if the socket never comes (#4893).
+  shortcut: the store is a module singleton, so it is applied in the browser after hydration, not during SSR (that
+  would share one store across requests); upgrade with a per-request store in context.
 - **Fixtures (00-shell §7, GAP-A10).** In dev and `ENCORE_FIXTURES=1` builds an admin `?state=` (`first`, `offline`,
   `missing`, `testfail`, `storagelow`, `plainhttp`, `hidden`, `asked`, `expired`, `nolog`, comma-separated) makes
   `openAdmin` load `adminFixture()` (`src/lib/admin/fixtures.ts`, the prototype's admin-data) and dial nothing;
@@ -1146,8 +1155,9 @@ reads `GET /api/admin/banned-songs` again after each of its own writes.
 - **Banned on this box:** Sweet Caroline first, never removable; its one control is an **Allow** switch (#3583), off
   by default, one `PUT …/builtin { allowed }`. On, its line says "Anyone can queue it." and phones search
   and add it with no popup; a Ban on it in the sheet turns the switch back off. The admin's bans follow,
-  newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, "Nothing
-  else banned. Brave." while the admin has none.
+  newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, while
+  the admin has none, "Nothing else banned. Brave." with Sweet Caroline banned and "Nothing banned. Brave." with it
+  allowed (#4896).
 - **Add a song:** a sheet over the library search (D-36, `part=library`). An admin session that isn't a guest in the
   room may search the library this way (SERVER.md, Song search). Each result ends in **Ban**, **Banned** or the locked
   **Built in** (`banEnd`, `src/lib/admin/banned.ts`). Ban is one `POST { mediaId }`, with Undo.

@@ -176,10 +176,36 @@ test('A-06-AT-07: ?state=first: the four steps, and Test a worker is off with it
 	const test3 = card.getByRole('button', { name: h.first.s3.fix });
 	await expect(test3).toBeDisabled();
 	await expect(test3).toHaveAccessibleDescription(h.first.testOff);
+	// #4893: the card ends on where the rest of tonight's setup lives.
+	await expect(card).toContainText(h.first.note);
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a06-first-p390.png'), fullPage: true });
 	// #4082: step 1 is the one place the missing worker shows; with nothing else to say, no Needs you.
 	await expect(needs(page)).toHaveCount(0);
 	await expect(making(page)).toHaveCount(0);
 	await expect(hiddenSect(page)).toHaveCount(0);
+});
+
+test('#4893: the server seed draws the box with no socket hello, and keeps it under the offline banner', async ({
+	world,
+	browser
+}) => {
+	const one = await startFakeWorker(world, { workerId: 'a06-seed' });
+	try {
+		const page = await admin(world, browser, LAPTOP);
+		// Every admin socket is closed at once: only the page load's seed can know the worker.
+		await page.routeWebSocket(/\/ws\?role=admin/, (ws) => ws.close());
+		await page.goto('/admin');
+		const sub = page.locator('header.phead p.sub');
+		await expect(sub).toHaveText(/^1 worker\b/);
+		await expect(page.locator('section[aria-labelledby="a06-first"]')).toHaveCount(0);
+		await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+			timeout: 10_000
+		});
+		await expect(sub).toHaveText(/^1 worker\b/);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a06-seed-offline-l1280.png'), fullPage: true });
+	} finally {
+		await one.stop();
+	}
 });
 
 test('A-06-AT-08: at 390 × 844 At a glance and no sub; Being made opens the drawer; 1280 has the sub, no glance', async ({
