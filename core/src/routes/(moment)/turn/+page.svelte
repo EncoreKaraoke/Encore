@@ -25,6 +25,7 @@
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
+	import { lockViewOf } from '$lib/client/host/lock';
 	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { COALESCE_MS, ops } from '$lib/client/shell/session';
@@ -94,6 +95,12 @@
 	const asPartner = $derived(!!partner && now?.partner?.singerId === party.me?.singerId);
 	// Singing and Song didn't play name the other singer as the mate, on either phone (#4971).
 	const mate = $derived(otherSinger(singer, partner, party.me?.singerId));
+	// The partner's Restart is the room's (DL-OWN-11, #5337): off under a `playback` lock, as the drawer's (`cap`).
+	const restartLock = $derived.by(() => {
+		if (!asPartner || party.me?.capabilities?.playback !== 'locked') return null;
+		const by = lockViewOf(party.room?.host ?? null, (id) => party.personView(id), party.serverNow())?.by.firstName;
+		return by ? t.errors.locked(by) : t.room.playback.lockedAriaNoHost(t.room.playback.restart);
+	});
 	const song = $derived(now ? party.songView(now.songId) : null);
 	// #5348: S-01's own state, after its 3 s, as the Now bar reads it: a redial the page asked for (back to the front)
 	// neither dims Start nor sets the count back to 3. A tap inside the 3 s gets the queue's toast.
@@ -506,6 +513,7 @@
 		}}
 		onsound={() => openSheet('', 'sound')}
 		asPartner={asPartner}
+		restartLock={restartLock}
 	/>
 	{#if soundSheet.component}
 		<soundSheet.component

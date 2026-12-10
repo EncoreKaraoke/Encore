@@ -4,6 +4,7 @@
 // ignition once per turn.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
+import { toastSaying } from '../../world/toast';
 
 const UP = '[data-screen="G-24"]';
 
@@ -171,6 +172,20 @@ test("#5337: singing as the duet's partner, no End song, and the sound sheet has
 		const sheet = page.getByRole('dialog');
 		await expect(sheet.getByRole('heading', { name: 'Guide voice' })).toBeVisible();
 		await expect(sheet.getByRole('heading', { name: 'Key', exact: true })).toHaveCount(0);
+	});
+});
+
+test("#5337: the partner's Restart is the room's: under a Playback lock it is off, and a tap says why", async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	await whileShowing(room, page, 'singing-duet-mate-locked', async () => {
+		const turn = page.locator('[data-region="turn"]');
+		const restart = turn.getByRole('button', { name: 'Restart' });
+		await expect(restart).toHaveAttribute('aria-disabled', 'true');
+		await restart.click({ force: true });
+		await expect(toastSaying(page, 'Only Alex can change this right now.')).toBeVisible();
+		await expect(turn.getByText(/again from the top\?$/)).toHaveCount(0);
 	});
 });
 

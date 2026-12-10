@@ -16,6 +16,7 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
@@ -47,6 +48,8 @@
 		onsound: () => void;
 		/** The duet's joined partner's phone: End song and the key are the singer's (DL-OWN-11, #5337). */
 		asPartner?: boolean;
+		/** Why the partner's Restart is off: the room's `playback` lock (`cap('playback')`, as the drawer's). A tap toasts it. */
+		restartLock?: string | null;
 	}
 	let {
 		turnId,
@@ -61,7 +64,8 @@
 		offline,
 		onreport,
 		onsound,
-		asPartner = false
+		asPartner = false,
+		restartLock = null
 	}: Props = $props();
 
 	/** Under reduced motion the fill steps at each read of the clock: four a second, the coalesced store's rate (AR-16). */
@@ -180,8 +184,16 @@
 					><Guide aria-hidden="true" />{asPartner ? t.turn.sound.guide : t.turn.singing.keyGuide}</Button
 				>
 				<span bind:this={restartBtn}
-					><Button variant="quiet" size="mini" offline={offline} onclick={() => void ask(true)}
-						><Restart aria-hidden="true" />{t.room.playback.restart}</Button
+					><Button
+						variant="quiet"
+						size="mini"
+						offline={offline}
+						disabled={!!restartLock}
+						disabledReason={restartLock ?? undefined}
+						reasonToast
+						onclick={() => void ask(true)}
+						>{#if restartLock}<Lock aria-hidden="true" />{:else}<Restart aria-hidden="true" />{/if}{t.room.playback
+							.restart}</Button
 					></span
 				>
 			</div>

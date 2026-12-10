@@ -702,8 +702,9 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		applyState(s, AS_MATE[name as keyof typeof AS_MATE], nowMs, at);
 		return swapLead(s);
 	}
-	if (name === 'singing-duet-mate') {
+	if (name === 'singing-duet-mate' || name === 'singing-duet-mate-locked') {
 		myTurnOnStage(s, nowMs, 'priya', true);
+		if (name === 'singing-duet-mate-locked') setHost(s, 'alex', nowMs, { locks: ['playback'], all: false });
 		return swapLead(s);
 	}
 	if (name === 'first') firstRun(s, nowMs, false, false);

@@ -287,7 +287,10 @@ can change this entry` for anyone else, the host and an admin session included (
   an invite only `duet.to`'s; an open duet's accept anyone's but the singer's, first accept wins and the second is
   `stale`; the joined partner may `duet.leave` ("I drop out") and set the guide (`turn.prefs` with the key
   unchanged), and on a failed turn Try again (`turn.retry`) or Pick another (`line.swap`, G-25 §5, #5132; the first
-  op wins), never the key or End song (`turnRight`). **The partner's guide change sets it for the whole turn**:
+  op wins), never the key or End song (`turnRight`). On stage the partner's own are the guide (`play.guide`) and
+  the intro's Start; their pause, resume, restart and skip follow the room's rules like any guest's (`playback-cmd.ts`
+  `sendsAsOwner`, DL-OWN-11, #5337), so a `playback` lock or "Who can skip: The singer" holds them.
+  **The partner's guide change sets it for the whole turn**:
   the TV plays one guide track, so there is one `guideLevel` per turn and no per-partner level. An invite expires
   (`duet-expiry.ts`, swept from `emitNowPlaying` and one timer per invite) at 2 min, or when its turn MOVES ONTO On
   deck: an invite made on a turn already On deck (a short line) keeps its 2 minutes. A turn that starts with its

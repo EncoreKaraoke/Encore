@@ -57,7 +57,7 @@
 
 <ResponsiveSheet
 	open={open}
-	title={s.title}
+	title={showKey ? s.title : s.guide}
 	size="auto"
 	onclose={onclose}
 	aria-description={s.label}
@@ -82,16 +82,18 @@
 			</section>
 		{/if}
 		<section class="block">
-			<h3 class="lab">
-				<Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} />
-			</h3>
+			<!-- On the partner's sheet the title is Guide voice (#5337), so the block doesn't say it again. -->
+			{#if showKey}<h3 class="lab">
+					<Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} />
+				</h3>{/if}
 			<GuideSwitch
+				aria-label={showKey ? undefined : s.guide}
 				value={guideName(guideLevel)}
 				onchange={(g) => onguide(LEVEL[g])}
 				disabled={!!guideWhy}
 				disabledReason={guideWhy}
 				offline={offline && !guideWhy}
-				aria-labelledby={guideId}
+				aria-labelledby={showKey ? guideId : undefined}
 			/>
 		</section>
 		<p class="note">{s.remember(song.title)}</p>
