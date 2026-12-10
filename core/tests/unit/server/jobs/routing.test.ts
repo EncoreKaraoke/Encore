@@ -118,6 +118,16 @@ test('D-15 B6: a stems job waits for the busy GPU, and goes to the CPU worker af
 	// The mini, with more free slots, is never picked: stems are off there.
 });
 
+test('#4684: the GPU wait counts from when the attempt was queued, so a later reprioritize does not restart it', () => {
+	const busy = fixture({ studio: 0 });
+	// A queue add of the same song lowered its priority 59 s in, which moves `updatedAt`, not the attempt's queue time.
+	const reprioritized = job('s', 'stems', T0 + 59_000);
+	const route = { ...facts(T0 + 61_000), queuedAt: () => T0 };
+	expect(planAssignments([reprioritized], busy, capabilityFor, () => false, route)[0]?.workerId).toBe('laptop');
+	// Without a ledger it reads `updatedAt`, as before.
+	expect(pick(reprioritized, busy, T0 + 61_000)).toBeNull();
+});
+
 test('D-15 B6: without preferGpuForStems, rank and free slots decide', () => {
 	const noGpu = { ...DEFAULT_MODEL_PROFILE, preferGpuForStems: false };
 	const planned = planAssignments([job('s', 'stems')], fixture(), capabilityFor, () => false, facts(T0, noGpu));

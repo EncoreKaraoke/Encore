@@ -3289,7 +3289,10 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Dispatch follows the line.** Every pass, a queued job whose song has a waiting turn takes that turn's current
   place as its priority (the first waiting turn on the song), so jobs run in line order even after moves. That
   includes a lyrics backfill (`BACKFILL_PRIORITY`) on a song someone has queued: it runs at the turn's place
-  rather than last. A job with no waiting turn keeps the priority it was filed with.
+  rather than last. A job with no waiting turn keeps the priority it was filed with, after every song in line. Work no
+  turn waits on (a `stems-upgrade`, a host's `align-remake`) goes after all of a song's readiness steps, whatever its
+  song's place (#4684). A retryable failure waits `RETRY_BACKOFF_MS` per attempt spent before it is offered again, and
+  a job that prefers a GPU counts its wait from when its attempt was queued, which a later reprioritize does not move.
 
 ### Saved workers
 

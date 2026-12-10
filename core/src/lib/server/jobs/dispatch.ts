@@ -310,6 +310,9 @@ export interface RouteFacts {
 	preferGpu: (jobType: JobType) => boolean;
 	/** The profile's `cpuFallbackAfterSec`, in ms. */
 	cpuFallbackAfterMs: number;
+	/** When the job's current wait began: its open attempt's `enqueuedAt`. Not `updatedAt`, which every queue add's
+	 *  reprioritize moves, restarting the fallback (#4684). Falls back to `updatedAt` without a ledger. */
+	queuedAt?: (job: Job) => number;
 }
 
 /** B6's facts from the model profile, the dispatched settings and each worker's job types turned off (A-08's switches,
@@ -319,6 +322,7 @@ export function routeFactsFor(d: {
 	settings: ProcessSettings;
 	profile: Pick<ModelProfile, 'preferGpuForStems' | 'cpuFallbackAfterSec'>;
 	off: (workerId: string) => readonly JobType[];
+	queuedAt?: (job: Job) => number;
 }): RouteFacts {
 	// The model a job names, and which catalogue list holds it: a pinned remake's own (B9), else the dispatched one.
 	const modelOf = (
@@ -344,7 +348,8 @@ export function routeFactsFor(d: {
 			return info.downloaded ? info.rank : null;
 		},
 		preferGpu: (t) => d.profile.preferGpuForStems && publishesInstrumental(t),
-		cpuFallbackAfterMs: d.profile.cpuFallbackAfterSec * 1000
+		cpuFallbackAfterMs: d.profile.cpuFallbackAfterSec * 1000,
+		...(d.queuedAt ? { queuedAt: d.queuedAt } : {})
 	};
 }
 
@@ -392,7 +397,7 @@ export function planAssignments(
 		const holdForGpu =
 			gpus.length > 0 &&
 			gpus.every((w) => freeFor(slots.get(w.workerId)!, lane) <= 0) &&
-			route!.now - job.updatedAt <= route!.cpuFallbackAfterMs;
+			route!.now - (route!.queuedAt?.(job) ?? job.updatedAt) <= route!.cpuFallbackAfterMs;
 		const score = (w: WorkerSession) =>
 			(prefer && route!.gpu(w) ? 100 : 0) + (ranks.get(w.workerId) ?? 0) * 10 + freeFor(slots.get(w.workerId)!, lane);
 		let best: WorkerSession | null = null;

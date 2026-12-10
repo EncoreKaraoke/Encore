@@ -2,7 +2,7 @@
 // WorkerHub wires on the repository. A worker's own report (its fail, its reject) sends it nothing back.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerHub, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { JobReaper } from '$lib/server/jobs/reaper';
@@ -74,6 +74,8 @@ test("the worker's own failure, retried or final, sends it nothing back", () => 
 	const h = harness();
 	const jobId = h.held('stems');
 	h.hub.handle({ type: 'job:failed', workerId: 'w1', jobId, error: 'oom', retryable: true });
+	h.setClock(T0 + RETRY_BACKOFF_MS); // past the retry's backoff (#4684)
+	h.hub.dispatch();
 	expect(h.jobs.byId(jobId)!.status).toBe('assigned'); // requeued and offered to w1 again
 	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId });
 	h.hub.handle({ type: 'job:failed', workerId: 'w1', jobId, error: 'bad file', retryable: false });
