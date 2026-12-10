@@ -16,7 +16,8 @@
 
 <nav class="nav" aria-label={s.navLabel} data-region="admin-nav">
 	{#each GROUPS as g (g.id)}
-		<h2>{s.groups[g.id]}</h2>
+		<!-- A label, not a heading: the nav comes before the page's h1, so six h2s here put the outline out of order. -->
+		<p class="gl">{s.groups[g.id]}</p>
 		{#each g.rows as row (row.id)}
 			{@const badge = badges[row.id]}
 			<a
@@ -44,15 +45,20 @@
 		background: var(--enc-color-ink-1);
 		border-right: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
-	h2 {
+	/* Set as the h2 it was: base.css's heading face, which a `p` doesn't get. */
+	.gl {
 		margin: 0;
 		padding: var(--enc-space-sm) var(--enc-space-sm) var(--enc-space-3xs);
 		color: var(--enc-color-text-secondary);
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
+		font-weight: var(--enc-font-weight-bold);
+		line-height: var(--enc-font-line-height-tight);
 		font-size: var(--enc-font-size-phone-min);
 		letter-spacing: var(--enc-font-tracking-caps);
 		text-transform: uppercase;
 	}
-	h2:first-child {
+	.gl:first-child {
 		padding-top: 0;
 	}
 	a {

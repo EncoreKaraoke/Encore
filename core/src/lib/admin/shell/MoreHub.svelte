@@ -31,12 +31,13 @@
 	const free = $derived(s.storage ? s.storage.freeGb.toFixed(1) : null);
 </script>
 
-<SettingsGroup title={m.groups.making}>
+<!-- Level 2: the groups sit right under the page's "Settings" h1. -->
+<SettingsGroup title={m.groups.making} level={2}>
 	<SettingsRow icon={Settings} label={rows.profile} helper={m.profile} control={nav('/admin/profile')} />
 	<SettingsRow icon={Queue} label={rows.rules} helper={m.rules} control={nav('/admin/rules')} />
 	<SettingsRow icon={Cloud} label={rows.sources} helper={m.sources} control={nav('/admin/sources')} />
 </SettingsGroup>
-<SettingsGroup title={m.groups.box}>
+<SettingsGroup title={m.groups.box} level={2}>
 	<SettingsRow
 		icon={Disk}
 		label={rows.storage}
@@ -52,7 +53,7 @@
 	/>
 	<SettingsRow icon={Info} label={m.about} helper={m.aboutLine} control={nav('/admin/about')} />
 </SettingsGroup>
-<SettingsGroup title={m.groups.people}>
+<SettingsGroup title={m.groups.people} level={2}>
 	<SettingsRow icon={People} label={rows.accounts} helper={m.accounts} control={nav('/admin/accounts')} />
 	<SettingsRow
 		icon={Mic}
@@ -61,10 +62,10 @@
 		control={nav('/admin/rooms')}
 	/>
 </SettingsGroup>
-<SettingsGroup title={m.groups.access}>
+<SettingsGroup title={m.groups.access} level={2}>
 	<SettingsRow icon={Lock} label={rows.access} helper={m.access} control={nav('/admin/access')} />
 	<SettingsRow icon={Key} label={m.key} helper={m.keyLine} control={nav('/admin/key')} />
 </SettingsGroup>
-<SettingsGroup title={m.groups.later}>
+<SettingsGroup title={m.groups.later} level={2}>
 	<SettingsRow icon={Star} label={rows.tags} helper={m.tagsLine} control={nav('/admin/tags')} />
 </SettingsGroup>

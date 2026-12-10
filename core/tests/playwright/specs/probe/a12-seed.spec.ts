@@ -181,6 +181,41 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 	}
 });
 
+test('#4608: Tab down the lines at 1280 × 800 and 390 × 844, and each focused line stays fully above the stuck Save row', async ({
+	world,
+	browser
+}) => {
+	const worker = await startFakeWorker(world, { seconds: 36 });
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await readySong(world, ana, 'long');
+		const track = await world.awaitDemoTrack('long');
+		for (const viewport of [
+			{ width: 1280, height: 800 },
+			{ width: 390, height: 844 }
+		]) {
+			const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
+			await world.becomeHost(page);
+			await page.goto(`/admin/library/${track.id}`);
+			await page.getByLabel(f.words.line(1), { exact: true }).focus();
+			const row = page.locator('[data-part="save-row"]');
+			const lines = await page.locator('[data-part="words"] input').count();
+			expect(lines).toBeGreaterThan(5);
+			for (let n = 2; n <= lines; n++) {
+				await page.keyboard.press('Tab');
+				const line = page.getByLabel(f.words.line(n), { exact: true });
+				await expect(line).toBeFocused();
+				const [field, bar] = [(await line.boundingBox())!, (await row.boundingBox())!];
+				expect(field.y + field.height, `${viewport.width}: Line ${n}`).toBeLessThanOrEqual(bar.y);
+			}
+			await page.context().close();
+		}
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('A-12-AT-02: leaving with an unsaved line asks first; Cancel stays, Leave goes and drops the draft', async ({
 	world
 }) => {
