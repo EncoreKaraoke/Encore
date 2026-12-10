@@ -3,7 +3,7 @@
 //
 // A move that landed 1st would put Ana's second song ahead of Theo's first and flip the new TV's "Next up" (T-04's
 // bottom band) to Ana. The server holds the On deck row for its singer (proposal 14), so Theo stays first and "Next
-// up" Theo never moves. The move is the `line.move` the line's grip sends (H-02), sent past the grip's own bounds, so
+// up" Theo never moves. The move is the `line.move` the line's grip sends (G-20), sent past the grip's own bounds, so
 // what is measured is the server's hold. The grip's side (no grip on someone else's On deck row) is line.spec.ts's
 // G-20-AT-07.
 import { test, expect, type World } from '../../world/fixtures';

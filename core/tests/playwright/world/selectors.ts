@@ -56,7 +56,7 @@ export const SEL = {
 
 	// phone remote
 	/* The old dock (NowPlayingStrip), its Queue sheet and `/queue` are gone (the old dock's removal, after #2821), and
-	   their keys with them. What is playing is the Now bar's (H-01) on a switched page, and `/turn`'s on the singer's. */
+	   their keys with them. What is playing is the Now bar's (G-18) on a switched page, and `/turn`'s on the singer's. */
 	/** "What is playing": the Now bar's "Singer · Song" line with a song on (its avatar is `.off` without one), or on
 	 *  the singer's own phone `/turn`'s song: G-24's You're up and Singing (never the after-song screen's). */
 	npStripTitle:
@@ -92,7 +92,7 @@ export const SEL = {
 	addTurn: 'button.add[data-kind="add"]',
 	sing: 'button.add[data-kind="prep"]',
 	/* The old Queue tab's rows and cards (`.qrow`, `.proc` and its stalled and failed kinds) went with `/queue`: the
-	   line's rows are H-02's (`[data-region="line"]`). */
+	   line's rows are G-20's (`[data-region="line"]`). */
 	/** The same Adds, for chaining under a card (`addTurn`/`sing` above are unscoped too since the switch). */
 	addAction: 'button.add[data-kind="add"]',
 	singAction: 'button.add[data-kind="prep"]',

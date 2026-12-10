@@ -158,7 +158,7 @@ async function stageASound(world: World): Promise<Stage> {
 		.getByRole('button', { name: /^Add / })
 		.first()
 		.click();
-	// ONTO THE LINE (H-02 at /line), because that is where the rotation is.
+	// ONTO THE LINE (G-20 at /line), because that is where the rotation is.
 	await openLine(phone);
 
 	// THE SONG IS IN THE ROTATION. Measured as line rows OR what is playing, not as rows alone: an idle room

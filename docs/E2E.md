@@ -797,7 +797,7 @@ I6 cannot be dropped or weakened, and a run that never evaluated it FAILS rather
 
 ### Count rotation rows on /line
 
-Discover (`/`) and Search render no line rows; the rotation is H-02's `/line`. A phone left on Discover or in search
+Discover (`/`) and Search render no line rows; the rotation is G-20's `/line`. A phone left on Discover or in search
 reads ZERO rows while the server's waiting set grows, which manufactures a false I5 or a presence check that
 can never pass. The fuzz driver returns each phone to `/line` after an add (`restOnLine`) for this reason. The
 line's Everyone view hides a phone's own later-round turns, so I5 holds the rows to at most the server's waiting

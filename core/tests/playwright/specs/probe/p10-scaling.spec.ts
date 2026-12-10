@@ -294,7 +294,7 @@ interface RemoteReading {
 	colours: Record<string, ColourReading>;
 }
 
-/** The HOME surface's own targets (G-05 Discover, with the Now bar's line, H-01), then the SEARCH surface's —
+/** The HOME surface's own targets (G-05 Discover, with the Now bar's line, G-18), then the SEARCH surface's —
  *  namespaced rather than merged, because `h1` and `p` exist on both and one key would overwrite the other. The old
  *  Queue tab's row title went with `/queue`. */
 const REMOTE_COLOUR_TARGETS: [string, string][] = [

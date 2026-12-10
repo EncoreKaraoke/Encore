@@ -1,7 +1,7 @@
 // P22 — THE PHONE NEVER LIES ABOUT BEING JOINED (proposal 08). Three claims, each about what a phone RENDERS across a
 // real reload or reconnect, which is why they need a browser:
 //
-//   1. A cold load of the line (`/line`, H-02) never says the line is empty over a line that has songs in it: the
+//   1. A cold load of the line (`/line`, G-20) never says the line is empty over a line that has songs in it: the
 //      socket's first snapshot is what fills it, and the empty state must wait for it.
 //   2. None of it shifts the layout: CLS 0 for a guest who never joined (sent to G-02 by the server, AR-31) and for a
 //      joined phone.
@@ -22,7 +22,7 @@ import { SEL } from '../../world/selectors';
 import { queueReady } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
-/** The line's rows, and its empty state (H-02). */
+/** The line's rows, and its empty state (G-20). */
 const LINE_ROW = '[data-region="line"] [data-line-row]';
 const LINE_EMPTY = '[data-region="line"] .empty';
 

@@ -45,7 +45,7 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 }
 
 /**
- * Reach the drawer's line (H-02 at `/line`, AR-33): the room's turns, in order. Cold, so a spec reads the page the
+ * Reach the drawer's line (G-20 at `/line`, AR-33): the room's turns, in order. Cold, so a spec reads the page the
  * room serves. The old Queue tab and its sheet went with the old dock.
  */
 export async function openLine(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {

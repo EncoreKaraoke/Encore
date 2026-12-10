@@ -82,7 +82,7 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		await queueReady(maya, 'mayday');
 		await queueReady(ana, 'the chosen');
 
-		// Maya's line (H-02 at /line, where /queue went): Theo singing, Maya on deck, Ana behind her. Still written as
+		// Maya's line (G-20 at /line, where /queue went): Theo singing, Maya on deck, Ana behind her. Still written as
 		// `phone-queue`, the name README.md shows.
 		await maya.emulateMedia({ reducedMotion: 'reduce' });
 		await openLine(maya);

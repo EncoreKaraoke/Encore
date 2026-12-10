@@ -116,7 +116,7 @@ async function texts(page: Page, selector: string): Promise<string[]> {
 }
 
 const CARD = '[data-region="song-card"]';
-/** A line row's song title (C-ROW's LineRow in H-02). */
+/** A line row's song title (C-ROW's LineRow in G-20). */
 const LINE_TITLE = '[data-region="line"] [data-line-row] .tx b';
 
 /** The drawer's song card, cold at `/now`. */
@@ -264,7 +264,7 @@ test.describe('on the new TV', () => {
 			const demoRow = maya.locator(SEL.songRow).filter({ hasText: demo.title });
 			await demoRow.getByRole('button', { name: /^Add / }).first().click();
 
-			// ONTO THE LINE (H-02 at /line), where the rotation's waiting turns are. Ada is still on `/`, and `rotationOf`
+			// ONTO THE LINE (G-20 at /line), where the rotation's waiting turns are. Ada is still on `/`, and `rotationOf`
 			// takes her there itself when it is asked.
 			await openLine(maya);
 

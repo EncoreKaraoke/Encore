@@ -125,7 +125,7 @@ test('a turn in flight when the room loses its maker: the room says it cannot ma
 		await maya.locator(SEL.search).fill('caroline');
 		await maya.locator(SEL.sing).first().click();
 		await expect(maya.locator(SEL.added).first(), 'the turn is taken').toBeVisible({ timeout: 15_000 });
-		// The drawer's line (H-02): her row, in flight.
+		// The drawer's line (G-20): her row, in flight.
 		await openLine(maya);
 		const row = maya.locator('[data-region="line"] [data-line-row]', { hasText: /caroline/i });
 		await expect(row, 'the turn is in flight').toBeAttached({ timeout: 10_000 });

@@ -1,7 +1,7 @@
 // P22 — A HUNG JOB BECOMES A FAILED SONG. A worker that accepts the stems job, reports once and then goes quiet
 // with its socket open is what the real worker does once its keepalive ceiling has passed on a step nothing
 // could kill (worker/encore_worker/transport/client.py `keepalive`). The fake is JavaScript, so this proves core
-// and the line's row (H-02); the Python watchdog and ceiling are proven by the worker's own unit tests.
+// and the line's row (G-20); the Python watchdog and ceiling are proven by the worker's own unit tests.
 //
 // THE CLOCK IS CORE'S OWN. Nothing is shortened: each attempt waits out the 30s progress lease plus a 3s reaper
 // tick, and the job has 3 attempts (jobs/repository.ts), so the song reads failed after about 100s. Before the
@@ -61,7 +61,7 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 			.filter((l) => l.includes('hanging stems'));
 		expect(hangs.length, 'each attempt was given to the worker and hung').toBeGreaterThanOrEqual(2);
 
-		// The drawer's line (H-02): her row says her song can't be made.
+		// The drawer's line (G-20): her row says her song can't be made.
 		await openLine(maya);
 		await expect(maya.locator('[data-line-row].err', { hasText: /caroline/i })).toContainText(en.line.mineFailed, {
 			timeout: 5_000

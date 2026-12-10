@@ -48,7 +48,7 @@ test("every line row names its song and singer on its ⋯ and its grip, so two s
 		for (const q of ['believin', 'caroline', 'bohemian']) await queueReady(phone, q);
 		// The same song as one of Maya's waiting turns, so only the singer tells the two rows' names apart.
 		await queueReady(theo, 'caroline');
-		// The drawer's line (H-02): each row's ⋯ and grip carry "{song}, {singer}" (LineRow's label).
+		// The drawer's line (G-20): each row's ⋯ and grip carry "{song}, {singer}" (LineRow's label).
 		await openLine(phone);
 		const rows = phone.locator('[data-region="line"] [data-line-row]');
 		// Everyone (G-20 §4): Maya's first song is on stage, her second and Theo's share round 2, and her third is a

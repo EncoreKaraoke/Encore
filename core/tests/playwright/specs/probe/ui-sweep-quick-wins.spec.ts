@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
 /**
- * The Now bar's "Singer · Song" line (H-01, C-NOW-01: one line, then cut), rewritten in the DOM with `title`, and
+ * The Now bar's "Singer · Song" line (G-18, C-NOW-01: one line, then cut), rewritten in the DOM with `title`, and
  * what of it shows: the whole name, and the title's first three characters. Shown is inside the line's own box, which
  * clips to its first line. (The old dock's strip laid the name and title out in two boxes; it went with the old dock.)
  */
@@ -108,7 +108,7 @@ test.describe('on the new TV', () => {
 			// Another singer's turn waits behind Theo's: Theo's phone goes to `/turn` once his song starts, so it can't add.
 			await queueReady(theo, 'believin');
 			await queueReady(await world.openPhone('Bo'), 'caroline');
-			// A phone that isn't singing, on Discover, reads the room's song off its Now bar (H-01).
+			// A phone that isn't singing, on Discover, reads the room's song off its Now bar (G-18).
 			const cy = await world.openPhone('Cy');
 			await cy.goto('/');
 			await expect(cy.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 30_000 });

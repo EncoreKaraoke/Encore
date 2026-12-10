@@ -227,7 +227,7 @@ async function room(world: World, breakIt?: (tv: Page, theoMedia: string) => Pro
 	await breakIt?.(tv, theoMedia);
 	await queueReady(theo, 'believin');
 	await queueReady(ana, 'prayer');
-	// Theo waits on his turn (`/turn`: On deck, You're up, then G-25 when his song fails), Ana on the line (H-02).
+	// Theo waits on his turn (`/turn`: On deck, You're up, then G-25 when his song fails), Ana on the line (G-20).
 	await theo.goto('/turn');
 	await openLine(ana);
 	// Maya's song on stage (past its intro): the stage element exists from here on.
@@ -253,7 +253,7 @@ async function skipMaya(
 	await recordStarts(tv);
 	await transportTap(maya, 'skip');
 	const t0 = Date.now();
-	// Home to Discover, off her own `/turn`, so her Now bar (H-01) reads the room.
+	// Home to Discover, off her own `/turn`, so her Now bar (G-18) reads the room.
 	await maya.goto('/');
 	await maya.locator(SEL.discover).first().waitFor({ state: 'attached' });
 	await expect.poll(() => current(world), { timeout: 10_000 }).not.toBe(mayaId);
@@ -306,7 +306,7 @@ async function expectMovedOn(
 	// HIS SPOT: Ana sings now, and his turn is still first in the line behind her.
 	expect(anaEntry).toBeDefined();
 	expect(q.find((e) => e.status !== 'playing')?.id).toBe(theoId);
-	// Maya's Now bar (H-01) names who sings now: Ana's own phone is on `/turn`.
+	// Maya's Now bar (G-18) names who sings now: Ana's own phone is on `/turn`.
 	await expect(r.maya.locator(SEL.npStripWho)).toContainText('Ana');
 	// HELD while the notice says she is up next: the room is paused and the TV's song has not moved.
 	for (const at of [1_000, 3_000]) {
