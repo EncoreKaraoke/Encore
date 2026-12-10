@@ -120,7 +120,7 @@ MAX_ROOT_RATIO = {TESTS_ROOT: 0.33, HARNESS_ROOT: 0.28, SEPARATION_ROOT: 0.30}
 #: What each root MEASURES, to the two decimals it is quoted in to here and in docs/arch/05-worker.md §12 and
 #: held there by `test_the_quoted_root_ratios_still_measure_what_they_say`: two quoted root ratios were stale
 #: on the day they shipped and no test could see it.
-MEASURED_ROOT_RATIO = {PACKAGE_ROOT: 0.44, TESTS_ROOT: 0.27, HARNESS_ROOT: 0.26, SEPARATION_ROOT: 0.22}
+MEASURED_ROOT_RATIO = {PACKAGE_ROOT: 0.44, TESTS_ROOT: 0.32, HARNESS_ROOT: 0.26, SEPARATION_ROOT: 0.22}
 
 #: How far a quoted ratio may sit ABOVE the tree's reading before it is stale rather than merely conservative.
 #: Below the reading it is stale at once: that direction claims less prose than the root carries. One-sided,
