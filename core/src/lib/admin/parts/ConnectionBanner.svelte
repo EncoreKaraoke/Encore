@@ -1,4 +1,4 @@
-<!-- ADM-SH-21 (S-01 for admin): at the top of the page column, 3 s after the socket goes; "Connected" for 2 s when it's
+<!-- ADM-SH-21 (S-01 for admin): at the top of the page column, 3 s after the socket goes; "Connected again" for 2 s when it's
   back. No Try again: the channel redials on its own and admin changes are never queued (AR-23a). -->
 <script lang="ts">
 	import { t } from '$lib/copy/en-admin';

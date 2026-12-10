@@ -65,7 +65,7 @@ export class AdminStore implements AdminChannelStore {
 		if (c === 'expired' && was !== 'expired') this.onExpired?.();
 	}
 
-	/** ADM-SH-21: the banner's state, 3 s after the socket goes and for 2 s ("Connected") after it's back. */
+	/** ADM-SH-21: the banner's state, 3 s after the socket goes and for 2 s ("Connected again") after it's back. */
 	get banner(): BannerShow {
 		return this.#banner.showFor;
 	}

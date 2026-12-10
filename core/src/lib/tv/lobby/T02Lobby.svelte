@@ -380,6 +380,11 @@
 	.name {
 		font-size: var(--enc-font-size-tv960-name);
 	}
+	/* At 1.3 "Open: anyone can join" takes two lines: balanced, so "join" never sits alone. */
+	.duet .name {
+		display: block;
+		text-wrap: balance;
+	}
 	.dim {
 		color: var(--enc-color-text-secondary);
 	}

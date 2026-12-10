@@ -11,7 +11,7 @@ export const t = keepDots({
 		conn: {
 			title: 'Reconnecting…',
 			line: "Can't reach the box",
-			back: 'Connected',
+			back: 'Connected again',
 			disabled: 'Reconnecting…'
 		},
 		// With no clipboard (plain http) the text is selected for a copy by hand, and the label still says `done`.

@@ -824,7 +824,7 @@ value per worker wins, patches merge). Two differences from the phone: a close *
 admin channel answers no `hb` (API-092).
 
 - **Offline (ADM-SH-07, ADM-SH-21).** The store runs S-01's timer itself (`$lib/party/connection-banner`, shared
-  with the phone): `banner` is `offline` 3 s after the socket goes, then `back` ("Connected") for 2 s. While it is
+  with the phone): `banner` is `offline` 3 s after the socket goes, then `back` ("Connected again") for 2 s. While it is
   `offline`, `offReason` is `admin.conn.disabled` and every mutating control takes it through one call:
   `<Button {...adminStore.mutating()}>`, or `mutating({ disabled, disabledReason })` for a control with its own
   reason (offline wins); a settings row takes `disabledReason={adminStore.offReason}`. Reads stay on screen and
