@@ -240,8 +240,8 @@ test("#4641: someone else's Pause or Restart in the intro keeps the singer's Sta
 		expect(r.snap().now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'jo' } });
 		r.tick(10_000);
 		expect(r.state.playback.isPlaying).toBe(false);
-		// Jo's Resume puts it back in its intro, with a whole countdown.
-		r.playback.run({ op: 'play.resume' }, r.as('jo'));
+		// Jo's Resume puts it back in its intro, with a whole countdown. It played nothing, so it says nothing.
+		expect(r.playback.run({ op: 'play.resume' }, r.as('jo'))).toEqual({ ok: true });
 		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_017_000, startedAt: null });
 		expect(r.snap().now?.state).toBe('intro');
 		// Jo's Restart in the intro: still the intro, its countdown again from now.
@@ -266,7 +266,10 @@ test("#4641: someone else's Pause or Restart in the intro keeps the singer's Sta
 		expect(own.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_000_000 });
 		// Once the song has started, a pause and someone else's Resume just play it on.
 		own.playback.run({ op: 'play.pause' }, own.as('jo'));
-		own.playback.run({ op: 'play.resume' }, own.as('jo'));
+		expect(own.playback.run({ op: 'play.resume' }, own.as('jo'))).toEqual({
+			ok: true,
+			notice: { key: 'notice.play', turnId: 'theo' }
+		});
 		expect(own.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_000_000 });
 	}));
 
