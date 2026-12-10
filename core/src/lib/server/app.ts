@@ -100,7 +100,7 @@ import {
 	type Ordering
 } from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
-import type { Cheers, TvSnapshot } from '../contract/state';
+import type { Cheers, TvLastSong, TvSnapshot } from '../contract/state';
 import type { FixtureTv } from './fixture-tv';
 
 export interface EncoreApp {
@@ -233,6 +233,10 @@ export interface EncoreApp {
 	tvCardEnd?: () => void;
 	/** The song on stage ended (#5264): a phase switch held for it applies now, and asks its cards. OPTIONAL as above. */
 	songEnded?: () => void;
+	/** The last turn that left the stage tonight: T-02's "Nice one" and its ticker's Last song (#5354), and when a song
+	 *  finishing inside End the night's window ended, for the reel's start (#5355). Null from the night's close.
+	 *  shortcut: in memory, so a restart forgets it until the next song ends. */
+	lastSong?: TvLastSong | null;
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;
@@ -820,6 +824,16 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 			recordTurn(app, entry, end, endedWith);
 			if (end === 'failed') app.playFailures?.set(entry.mediaId, app.now());
 			else if (end === 'finished') app.playFailures?.delete(entry.mediaId);
+			const partnerId = entry.duet?.state === 'joined' ? entry.partnerId : undefined;
+			app.lastSong = {
+				turnId: entry.id,
+				songId: entry.mediaId,
+				singer: { singerId: entry.singerId },
+				...(partnerId && { partner: { singerId: partnerId } }),
+				// R4C-11: only a song sung to its end says "Nice one".
+				skipped: end !== 'finished',
+				endedAt: new Date(app.now()).toISOString()
+			};
 			if (end === 'failed') app.songFailed?.({ singerId: entry.singerId });
 			// D-39: One more song's turn just ended, so the night ends now.
 			settleEndAfter(app);

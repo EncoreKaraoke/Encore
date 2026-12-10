@@ -223,6 +223,9 @@ export function meViewOf(
 	};
 }
 
+/** The name a screen calls someone by: the first word of their display name. */
+export const firstNameOf = (displayName: string): string => displayName.split(/\s+/)[0] ?? displayName;
+
 function personOf(
 	s: NonNullable<Sync['singers']>[number],
 	here: boolean,
@@ -235,7 +238,7 @@ function personOf(
 		...(away && awayAt !== undefined && { awaySince: iso(awayAt) }),
 		singerId: s.id,
 		name: s.displayName,
-		firstName: s.displayName.split(/\s+/)[0] ?? s.displayName,
+		firstName: firstNameOf(s.displayName),
 		slot: s.slot,
 		here,
 		away,

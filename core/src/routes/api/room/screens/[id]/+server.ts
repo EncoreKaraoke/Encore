@@ -9,7 +9,7 @@ import { screenNamed, screenNotice, screensControl } from '$lib/server/rooms/scr
 import { cleanScreenName, screenNameTooLong } from '$lib/server/rooms/tv-screens';
 import { SCREEN_SHOWS, type ScreenShows } from '$lib/contract/screens';
 
-/** The restore token the 5 s toast spends; restore needs none (D-41), so it only names the screen. */
+/** The restore token the Undo toast spends (`DELETE_UNDO_MS`, 10 s); restore needs none (D-41), so it only names the screen. */
 const SCREEN_RESTORE_USE = 'screen-restore';
 
 export const PATCH: RequestHandler = async ({ request, cookies, params }) => {

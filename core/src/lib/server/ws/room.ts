@@ -509,9 +509,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				...(fixture?.boxReady === false && { boxReady: false }),
 				...(hold && { hold }),
 				// T-03: the intro's countdown ends when the hub's does (D-37); a fixture room brings its own end.
-				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : state.playback.introUntil
+				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : state.playback.introUntil,
+				// #5355: a song left playing by End now keeps the stage up until it ends.
+				...(!fixture && state.playback.isPlaying && { playing: true })
 			},
-			...(fixture?.last && { payload: { last: fixture.last } }),
+			// T-02's last song (#5354): the hub's, or a fixture room's own.
+			...(fixture
+				? fixture.last && { payload: { last: fixture.last } }
+				: app.lastSong && { payload: { last: app.lastSong } }),
+			// T-11 and T-12 name tonight's singers whose phone has gone (#5356); a fixture room's people are its own.
+			...(!fixture && { named: (id: string) => app.singers.byId(id) ?? undefined }),
 			joinOrigin: liveJoinOrigin(ws.data.joinOrigin ?? ''),
 			typed: typedOrigin,
 			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).

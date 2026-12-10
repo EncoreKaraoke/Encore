@@ -84,6 +84,12 @@ test('#5263: OK pressed and the sound works, T-07 leaves before the server clear
 	expect(screenOf({ ...singing, scene: 'tap-for-sound' }, { offlineMs: 1000, audio: 'ok' })).toBe('T-04');
 });
 
+test('#5361 nit 11: a browser TV reloaded on the finale shows the reel, not Tap for sound; it plays none', () => {
+	const finale = { ...tv('late'), scene: 'finale' as const, now: null };
+	expect(screenOf(finale, { offlineMs: 0, audio: 'blocked' })).toBe('T-12');
+	expect(screenOf({ ...finale, scene: 'lobby' }, { offlineMs: 0, audio: 'blocked' })).toBe('T-07');
+});
+
 test('#4133: a TV moves to a new build at the start or between turns, never in an intro or a song', () => {
 	const quiet = (
 		scene: TvSnapshot['scene'],

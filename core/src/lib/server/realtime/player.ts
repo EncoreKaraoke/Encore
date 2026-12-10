@@ -603,11 +603,12 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 	emitNowPlaying(deps);
 }
 
-/** End the night's close (D-23): the song on stage ends as skipped, with no room control asked; the room is told. */
-export function endStage(deps: HubDeps): void {
+/** The song on stage ends, with no room control asked; the room is told. A leave ends it as skipped; End the night's
+ *  close (D-23) as `cut`, never sung (#5357). */
+export function endStage(deps: HubDeps, outcome: Extract<TurnEnd, 'skipped' | 'cut'> = 'skipped'): void {
 	if (!deps.state.playback.currentEntryId) return;
 	heldForNotice.delete(deps.state);
-	advance(deps, 'skipped');
+	advance(deps, outcome);
 	deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
 	emitNowPlaying(deps);
 }

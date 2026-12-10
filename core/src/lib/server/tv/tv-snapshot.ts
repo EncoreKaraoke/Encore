@@ -15,6 +15,7 @@ import {
 import type {
 	RecapTotals,
 	RoomSnapshot,
+	Slot,
 	Turn,
 	TvFeaturedCrate,
 	TvIdea,
@@ -30,7 +31,7 @@ import type {
 import { nextUpOf } from '../../party/derive';
 import { joinAddressLabel } from '../../tv/join-address';
 import { isUnreachableJoinOrigin } from '../loopback';
-import { lyricsUrlOf, songOf } from '../realtime/room-snapshot';
+import { firstNameOf, lyricsUrlOf, songOf } from '../realtime/room-snapshot';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
 import { TV_NOTICE_MS } from './tv-notices';
@@ -81,6 +82,9 @@ export interface TvFacts {
 	typed: (origin: string) => string;
 	/** The files the stage plays for a song. */
 	stage: (songId: string) => StageMedia;
+	/** Tonight's singer by id, for a name the room's people no longer hold: someone the recap names whose phone has gone
+	 *  (#5356). Absent: only the room's people are named. */
+	named?: (singerId: string) => { displayName: string; slot: Slot } | undefined;
 	/** The server-held notices still live, newest first (`tv-notices.ts`). */
 	notices?: TvNotice[];
 	/** T-02's Up for grabs: the songs the room is offered while nobody's queued (`media/up-for-grabs.ts`); absent is none. */
@@ -90,6 +94,9 @@ export interface TvFacts {
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
 	scene?: Partial<Pick<SceneInput, 'boxReady' | 'ended' | 'audioBlocked' | 'testing' | 'hold'>> & {
 		introEndsAt?: number | null;
+		/** The song on stage plays on (the hub's `isPlaying`): after End now, one with under 30 s left (#5355). A
+		 *  fixture room's finale holds its last song as sung, so it leaves this out. */
+		playing?: boolean;
 	};
 }
 
@@ -235,30 +242,30 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		ended: facts.scene?.ended ?? !!r.ended,
 		audioBlocked: facts.scene?.audioBlocked ?? false,
 		testing: facts.scene?.testing ?? false,
-		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: songOnStage?.state === 'ready' } : null,
+		stage: now
+			? {
+					introEndsAt: facts.scene?.introEndsAt ?? null,
+					songReady: songOnStage?.state === 'ready',
+					...(facts.scene?.playing && { playing: true })
+				}
+			: null,
 		hold: facts.scene?.hold ?? null,
 		making: !now && !!making
 	};
 	const sceneOf = scene(input);
 	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
 	const makingShown = sceneOf === 'making' ? making : undefined;
-	// T-12: the reel starts when the night was ended (D-23), so a reload or a second TV shows the same card (TV-44).
-	const reelStartedAt = facts.payload?.reelStartedAt ?? (r.ended ? Date.parse(r.ended.at) : undefined);
-	const payload = scenePayload(sceneOf, input, {
-		...facts.payload,
-		...(reelStartedAt !== undefined && { reelStartedAt }),
-		...(makingShown && { making: makingShown }),
-		phase: r.phase,
-		recap
-	});
+	const last = facts.payload?.last;
 
 	// D-06: the song's cheers, while it is on stage and someone cheered (the room's feed is empty with cheers off).
 	const cheers = now && (room.cheers.people || room.cheers.recent.length) ? room.cheers : undefined;
 	// Only the people the TV shows: who's here (newest), the stage, the line, next up, whom the recap names (never
 	// anyone who opted out: recapOf() leaves them unnamed), who did each live notice (its chip, SHARED TVS-18), who
-	// took this screen out (T-15 names them), and who sent each cheer in flight (T-04's lane).
+	// took this screen out (T-15 names them), who sent each cheer in flight (T-04's lane), and T-02's "Nice one".
 	const refs: (PersonRef | null | undefined)[] = [
 		facts.screen.removedBy,
+		last?.singer,
+		last?.partner,
 		...(cheers?.recent ?? []).map((b) => b.by),
 		...(facts.notices ?? []).map((n) => n.by),
 		...(recap
@@ -277,6 +284,28 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));
 	const people: TvSnapshot['people'] = {};
 	for (const p of room.people) if (shown.has(p.singerId)) people[p.singerId] = { firstName: p.firstName, slot: p.slot };
+	// Tonight's singers whose phone has gone (left, or idle past the grace) are still named (#5356): leaving is not
+	// opting out (T-12 §5).
+	for (const id of shown) {
+		const s = people[id] ? undefined : facts.named?.(id);
+		if (s) people[id] = { firstName: firstNameOf(s.displayName), slot: s.slot };
+	}
+
+	// T-12: the reel starts when the night was ended (D-23), so a reload or a second TV shows the same card (TV-44); a
+	// song that finished inside the window holds it until that song ended (#5355).
+	const endedAt = r.ended ? Date.parse(r.ended.at) : undefined;
+	const lastEnd = last ? Date.parse(last.endedAt) : undefined;
+	const reelStartedAt =
+		facts.payload?.reelStartedAt ??
+		(endedAt !== undefined && lastEnd !== undefined ? Math.max(endedAt, lastEnd) : endedAt);
+	const payload = scenePayload(sceneOf, input, {
+		...facts.payload,
+		...(reelStartedAt !== undefined && { reelStartedAt }),
+		...(makingShown && { making: makingShown }),
+		phase: r.phase,
+		recap,
+		named: (id) => id in people
+	});
 
 	// As the old /tv page builds it (D-33): `/join/{code}`, or `/join` with no code.
 	const joinUrl = r.code ? `${facts.joinOrigin}/join/${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/join`;

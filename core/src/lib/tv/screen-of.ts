@@ -54,7 +54,8 @@ export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	const singing = tv.now?.state === 'playing' && !local.ended && tv.screen.role === 'main' && !tv.screen.copy;
 	if (local.offlineMs > OFFLINE_SCREEN_MS && !singing) return 'T-16';
 	if (tv.screen.status !== 'ok') return 'T-15';
-	if (local.audio === 'blocked' && tv.screen.role === 'main' && !tv.screen.copy) return 'T-07';
+	// The finale plays no sound, so a TV reloaded on it shows the reel, not Tap for sound (#5361 nit 11).
+	if (local.audio === 'blocked' && tv.scene !== 'finale' && tv.screen.role === 'main' && !tv.screen.copy) return 'T-07';
 	if (tv.screen.role === 'board') return 'T-13';
 	if (tv.screen.role === 'words') return 'T-14';
 	// T-07 leaves on the press (DL-TV-21, #5263): with this page's sound working, the server's blocked flag is old news,

@@ -26,8 +26,8 @@ export interface SceneInput {
 	audioBlocked: boolean;
 	/** A T-08 test is running on this screen. */
 	testing: boolean;
-	/** The song on stage, or null between songs. */
-	stage: { introEndsAt: number | null; songReady: boolean } | null;
+	/** The song on stage, or null between songs. `playing`: it plays on, not paused (the hub's `isPlaying`). */
+	stage: { introEndsAt: number | null; songReady: boolean; playing?: boolean } | null;
 	/** A between-songs card on show (phase change, featured crate, the night so far) and when it ends. A phase card
 	 *  names the change. */
 	hold: { kind: 'phase' | 'featured' | 'so-far'; endsAt: number; from?: Phase; to?: Phase } | null;
@@ -44,21 +44,27 @@ export interface PayloadFacts {
 	/** T-12: when the reel started, and the night's totals its cards are drawn from. */
 	reelStartedAt?: number;
 	recap?: RecapTotals;
+	/** Whom the TV can name (its `people`), for the cards that name someone. */
+	named?: (singerId: string) => boolean;
 	/** The phase now, for a phase card that names no change. */
 	phase: Phase;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** T-12's cards, after dropping every card with nothing true to say (R4C-14), so the TV's "2 of 6" is the server's. */
-export function finaleCards(r: RecapTotals | undefined): TvRecapCardKind[] {
+/** T-12's cards, after dropping every card with nothing true to say (R4C-14), so the TV's "2 of 6" is the server's.
+ *  `named`: whether the TV can name someone; Firsts with nobody it can name is dropped, not drawn empty (#5356). */
+export function finaleCards(
+	r: RecapTotals | undefined,
+	named: (singerId: string) => boolean = () => true
+): TvRecapCardKind[] {
 	if (!r) return ['thanks'];
 	const cards: TvRecapCardKind[] = [];
 	if (r.songs > 0) cards.push('songs');
 	// T-12 §4: a loudest moment nobody cheered says nothing true.
 	if (r.loud && r.loud.cheers > 0) cards.push('loud');
 	if (r.duets.length) cards.push('duet');
-	if (r.firsts.length) cards.push('firsts');
+	if (r.firsts.some((p) => named(p.singerId))) cards.push('firsts');
 	if (r.cheers > 0) cards.push('cheers');
 	cards.push('thanks');
 	return cards;
@@ -91,7 +97,7 @@ export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvSce
 			};
 		case 'finale':
 			// The reel starts at the night's end (`RoomView.ended.at`, tv-snapshot.ts); `now` only when that is unknown.
-			return { scene: 'finale', reelStartedAt: iso(f.reelStartedAt ?? s.now), cards: finaleCards(f.recap) };
+			return { scene: 'finale', reelStartedAt: iso(f.reelStartedAt ?? s.now), cards: finaleCards(f.recap, f.named) };
 		default:
 			return { scene: sc };
 	}
@@ -99,7 +105,8 @@ export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvSce
 
 /** The first rule that holds wins, from the screens that cover everything to the ones that fill a gap. */
 export function scene(s: SceneInput): TvScene {
-	if (s.ended) return 'finale';
+	// D-23: a song with under 30 s left plays out after End now, so the stage stays up until it ends (#5355).
+	if (s.ended && !s.stage?.playing) return 'finale';
 	if (!s.boxReady) return 'waiting';
 	if (s.audioBlocked) return 'tap-for-sound';
 	// A song started inside T-08's window wins: the stage is never hidden behind the test (D-13).
