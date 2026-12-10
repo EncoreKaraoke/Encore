@@ -401,8 +401,8 @@ Everything else is an **override**, with a default that suits one worker beside 
   `mlx` on Apple Silicon when `demucs-mlx` is installed)
 - **Separation** — `ENCORE_FLAC_LEVEL` (`5`), `ENCORE_ZOO_MODEL_DIR` (where the `audio-separator` zoo
   caches its 100–400 MB checkpoints; defaults to `$XDG_CACHE_HOME/encore-worker/separator-models`, which the
-  Docker image keeps on a named volume), `ENCORE_PUBLISH_STEM_FORMAT` (`flac`; a fallback only, since core
-  announces the real value at handshake)
+  Docker image keeps on a named volume), `ENCORE_PUBLISH_STEM_FORMAT` (`flac`, the only
+  format its encoder writes; any other value refuses to start)
 - **Lyrics and metadata** — `ENCORE_ASR_MODEL` (`base`; one of `tiny`, `base`, `small`, `medium`,
   `large-v2`, `large-v3`, and only a fallback for a job that names none), `ENCORE_ALIGN_MODEL` (the
   English alignment bundle; unset = this device's default), `ENCORE_LRCMUX_URL` and `ENCORE_LRCLIB_URL`

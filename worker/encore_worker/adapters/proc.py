@@ -227,9 +227,11 @@ def run(
     cancel: CancelToken | None = None,
     env: Mapping[str, str] | None = None,
     check: bool = True,
+    progress_after: re.Pattern[str] | None = None,
 ) -> str:
     """Run a command to completion, returning its combined output. `env` is laid over this process's.
     `check=False` returns the output whatever the exit, for a probe that exits non-zero by design (#4559).
+    `progress_after` reports no figure until a line matches it: what a tool prints before is not the work.
 
     SYNCHRONOUS on purpose, every caller already being inside `asyncio.to_thread`. The child gets its own
     process group, so a kill takes the whole tree. The deadline, the token and `idle_sec` (no output for
@@ -262,7 +264,13 @@ def run(
         raise
     name = os.path.basename(argv[0])
     drain = Drain(
-        proc, token=token, timeout_sec=timeout_sec, idle_sec=idle_sec, on_progress=on_progress, name=name
+        proc,
+        token=token,
+        timeout_sec=timeout_sec,
+        idle_sec=idle_sec,
+        on_progress=on_progress,
+        name=name,
+        progress_after=progress_after,
     )
     try:
         # Inside the `try`: a thread that can't start (no memory, no threads left) still kills the child and
@@ -328,12 +336,15 @@ class Drain:
         on_progress: ProgressSink | None,
         name: str,
         until: str | None = None,
+        progress_after: re.Pattern[str] | None = None,
     ) -> None:
         # `stdout=PIPE` guarantees this; narrowed without an `assert`, which `-O` would strip.
         if proc.stdout is None:  # pragma: no cover - unreachable with stdout=PIPE
             raise ToolFailed([name], -1, "no stdout pipe")
         self.proc, self.stream, self.token, self.until = proc, proc.stdout, token, until
         self.timeout_sec, self.idle_sec, self.on_progress = timeout_sec, idle_sec, on_progress
+        #: Until a line matches this, no figure is reported (`run`'s `progress_after`); None once one has.
+        self.progress_after = progress_after
         self.lines: list[str] = []
         self.last: str | None = None  # the `until` line, once read
         self.why: list[str] = []  # set before a kill, read after the child is reaped
@@ -387,6 +398,10 @@ class Drain:
                     return
                 self.lines.append(line)
                 # A killed run reports nothing more, even from a descendant that outlives it: its job is over.
+                if self.progress_after is not None:
+                    if self.progress_after.search(line):
+                        self.progress_after = None
+                    continue
                 if self.on_progress is not None and not self.why:
                     pct = parse_pct(line)
                     if pct is not None:

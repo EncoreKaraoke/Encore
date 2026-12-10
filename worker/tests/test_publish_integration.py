@@ -309,19 +309,24 @@ async def test_a_lost_lease_publishes_nothing_at_all(media: Path) -> None:
 # ── the format is a parameter, because core names it ─────────────────────────────────────────────
 
 
-async def test_the_published_ext_follows_the_configured_format(media: Path) -> None:
-    """Core owns the storage layout and announces the format. A worker that hardcoded `flac` would write a
-    file core's recorded ref does not name."""
+@pytest.mark.parametrize("asked", ["wav", "m4a"])
+async def test_a_format_the_encoder_cannot_write_is_published_as_flac_under_flac_s_name(
+    media: Path, asked: str
+) -> None:
+    """The encoder writes FLAC only, so a core announcing `wav` or `m4a` got FLAC bytes under that extension,
+    and the guide mix where core's retention never deletes it (#4738). Every ref is the bytes' own name."""
     steps = SeparateStepsImpl(
-        config=Config(media_dir=str(media), publish_stem_format="wav"),
+        config=Config(media_dir=str(media)),
         audio=None,  # type: ignore[arg-type]
         reporter=Reporter(),
         store=LocalArtifactStore(Roots.under(str(media))),
+        publish_stem_format=asked,
     )
     published = await steps.publish_stems(job(media), separated(media))
-    assert published.instrumental == keys.instrumental_key(MEDIA_ID, "wav")
-    assert published.instrumental.endswith(".wav")
-    assert (media / published.instrumental).is_file()
+    assert published.instrumental == keys.instrumental_key(MEDIA_ID, "flac")
+    assert published.vocals == keys.vocals_key(MEDIA_ID, "flac")
+    assert published.guide_mix == keys.guide_mix_key(MEDIA_ID, keys.GUIDE_MIX_EXT)
+    assert (media / published.instrumental).read_bytes()[:4] == b"fLaC"
 
 
 async def test_publishing_twice_is_idempotent(media: Path) -> None:

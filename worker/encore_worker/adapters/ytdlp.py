@@ -48,6 +48,8 @@ def audio_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
         "bestaudio/best",
         "-o",
         os.path.join(out_dir, "original.%(ext)s"),
+        # Every builder ends `--`, then the source: a source that starts with `-` is a URL, never an option.
+        "--",
         source_uri,
     ]
 
@@ -78,6 +80,7 @@ def caption_argv(
         "vtt/srt/best",
         "-o",
         out_template,
+        "--",
         source_uri,
     ]
 
@@ -110,6 +113,7 @@ def fetch_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
         "--write-info-json",
         "-o",
         os.path.join(out_dir, "original.%(ext)s"),
+        "--",
         source_uri,
     ]
 
@@ -134,6 +138,9 @@ def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
         "--socket-timeout",
         str(YTDLP_SOCKET_TIMEOUT_SEC),
         "--newline",
+        # `--print` implies `--quiet`, which hides the `[download]` lines: without this the idle watchdog
+        # hears nothing and kills any download over `YTDLP_IDLE_SEC` as stalled (#4736).
+        "--progress",
         "--no-simulate",
         "--print",
         VIDEO_FIELDS,
@@ -141,6 +148,7 @@ def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
         VIDEO_FORMAT,
         "-o",
         os.path.join(out_dir, "original.video.%(ext)s"),
+        "--",
         source_uri,
     ]
 
@@ -200,6 +208,7 @@ def search_argv(query: str, ytdlp_bin: str = "yt-dlp", count: int = 5) -> list[s
         str(YTDLP_SOCKET_TIMEOUT_SEC),
         "--print",
         "%(id)s|%(duration)s|%(title)s",
+        "--",
         f"ytsearch{count}:{query}",
     ]
 
@@ -257,6 +266,49 @@ def pick_music_video(hits: str, song: VideoSeen) -> str | None:
 # ── adapters ─────────────────────────────────────────────────────────────────────────────────────
 
 
+#: What yt-dlp's `ERROR:` line says about a source it can never fetch, matched case-insensitively (#4735).
+#: A 429 or a network error says none of these, so it stays retryable.
+UNFETCHABLE_MARKERS = (
+    "video unavailable",
+    "private video",
+    "has been removed",
+    "no longer available",
+    "available in your country",
+    "sign in to confirm your age",
+    "premieres in",
+    "this live event will begin",
+)
+
+
+def unfetchable_line(output: str) -> str | None:
+    """yt-dlp's `ERROR:` line naming a source it can never fetch, or None. Only `ERROR:` lines: a title
+    is not one."""
+    for line in output.splitlines():
+        low = line.lower()
+        if low.startswith("error:") and any(marker in low for marker in UNFETCHABLE_MARKERS):
+            return line.strip()
+    return None
+
+
+class Unfetchable(ToolFailed):
+    """A source yt-dlp can never fetch: removed, private, geo-blocked, age-gated, or a premiere not started.
+
+    NOT retryable: the next attempt asks for the same source and is told the same (#4735). Its message is
+    yt-dlp's own line, so the room hears why.
+    """
+
+    retryable = False
+
+    def __init__(self, argv: Sequence[str], code: int, output: str) -> None:
+        super().__init__(argv, code, output)
+        self.args = (f"yt-dlp can't fetch this source: {unfetchable_line(output) or output.strip()[-400:]}",)
+
+
+#: The audio's own `Destination:` line, `original.<ext>`: the caption files' `100%` lines come before it
+#: (#4737).
+_AUDIO_DESTINATION = re.compile(r"^\[download\] Destination: .*[/\\]original\.[^./\\\s]+\s*$")
+
+
 class YtDlpAudio:
     """`AudioFetcher` over yt-dlp."""
 
@@ -275,11 +327,19 @@ class YtDlpAudio:
         leaves its caption tracks beside the audio for `fetched_captions`."""
         argv = fetch_argv if with_captions else audio_argv
         try:
-            run(argv(source_uri, out_dir, self._bin), on_progress=on_progress, idle_sec=YTDLP_IDLE_SEC)
+            run(
+                argv(source_uri, out_dir, self._bin),
+                on_progress=on_progress,
+                idle_sec=YTDLP_IDLE_SEC,
+                # The caption tracks download first, each printing its own `100%`: the figure is the audio's.
+                progress_after=_AUDIO_DESTINATION if with_captions else None,
+            )
         except ToolFailed as exc:
             # With `--ignore-errors` yt-dlp still exits 1 when any one track failed (a caption 429). The audio
             # it wrote is good; with no audio, the failure is the download's own and is raised as it is.
             if not with_captions or original_audio(out_dir) is None:
+                if type(exc) is ToolFailed and unfetchable_line(exc.output):
+                    raise Unfetchable(exc.argv, exc.code, exc.output) from exc
                 raise
             print(f"[fetch] yt-dlp exited {exc.code} after writing the audio; keeping it", flush=True)
         found = original_audio(out_dir)
@@ -290,11 +350,17 @@ class YtDlpAudio:
 
 def original_audio(out_dir: str) -> str | None:
     """The `original.<ext>` audio yt-dlp wrote: never a caption track, info JSON or partial download."""
-    for path in sorted(glob.glob(os.path.join(out_dir, "original.*"))):
+    # Escaped: a scratch path holding `[` or `*` is a name, not a pattern.
+    for path in sorted(glob.glob(os.path.join(glob.escape(out_dir), "original.*"))):
         name = os.path.basename(path)
         if name.count(".") == 1 and not name.endswith((".vtt", ".srt", ".json", ".part", ".ytdl")):
             return path
     return None
+
+
+#: What yt-dlp says, lowercased, when the source has no format `VIDEO_FORMAT` matches: no video to keep,
+#: not a fault.
+NO_FORMAT = "requested format is not available"
 
 
 class YtDlpVideo:
@@ -336,10 +402,21 @@ class YtDlpVideo:
         return path, parse_luma(measured)
 
     def _download(self, uri: str, out_dir: str) -> tuple[str, VideoSeen | None] | None:
-        """`original.video.mp4` for `uri` and what its download printed, or None when nothing was written."""
-        printed = self._run_quietly(video_argv(uri, out_dir, self._bin))
+        """`original.video.mp4` for `uri` and what its download printed, or None when there is none to keep.
+
+        Only "no such format" and a stop are no video. Any other failure (a stall, a 403) RAISES, so it is
+        recorded as `failed` rather than as a song with no video (#4736).
+        """
+        try:
+            printed = run(video_argv(uri, out_dir, self._bin), idle_sec=YTDLP_IDLE_SEC, cancel=self._cancel)
+        except ToolFailed as exc:
+            stopped = self._cancel is not None and self._cancel.cancelled
+            if not stopped and NO_FORMAT not in exc.output.lower():
+                raise
+            print(f"[fetch] no music video: yt-dlp exited {exc.code}", flush=True)
+            return None
         path = os.path.join(out_dir, "original.video.mp4")  # an avc1 video-only stream is always mp4
-        if printed is None or not os.path.isfile(path):
+        if not os.path.isfile(path):
             return None
         return path, parse_video_seen(printed)
 
@@ -369,7 +446,7 @@ def fetched_captions(out_dir: str) -> dict[str, str]:
     machine = info.get("automatic_captions") or {}
     written: dict[str, str] = {}
     for ext in ("srt", "vtt"):  # vtt last, so it wins when both were written
-        for path in glob.glob(os.path.join(out_dir, f"original.*.{ext}")):
+        for path in glob.glob(os.path.join(glob.escape(out_dir), f"original.*.{ext}")):
             written[os.path.basename(path)[len("original.") : -len(ext) - 1]] = path
     # One track per language, authored where there is one. Authored is any `en.*`, `en` first. Machine is
     # `en-orig`, or `en` only when `en-orig` exists: without it, machine `en` is a translation.
@@ -427,7 +504,7 @@ def find_caption_file(out_dir: str, *, automatic: bool = False) -> str | None:
     for ext in ("vtt", "srt"):
         langs = {
             os.path.basename(path)[: -len(ext) - 1].rpartition(".")[2]: path
-            for path in glob.glob(os.path.join(out_dir, f"*.{ext}"))
+            for path in glob.glob(os.path.join(glob.escape(out_dir), f"*.{ext}"))
         }
         if automatic:
             if "en-orig" in langs:

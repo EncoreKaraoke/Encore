@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from encore_worker.artifacts import keys
-from encore_worker.artifacts.local import LocalArtifactStore, Roots
+from encore_worker.artifacts.local import LocalArtifactStore, Roots, write_json_atomically
 from encore_worker.artifacts.ports import ArtifactStore, ArtifactStoreError
 
 
@@ -269,3 +269,21 @@ async def test_exists_is_false_for_a_directory(store: LocalArtifactStore, tmp_pa
     would let a publish step skip its work and report success."""
     await store.put(keys.instrumental_key("m1"), a_file(tmp_path / "x.flac", b"y"))
     assert await store.exists("derived/stems") is False
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="counts descriptors in /proc")
+def test_a_json_write_that_fails_part_way_leaves_no_descriptor_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The chmod ran before the descriptor was wrapped, so its failure left the file open: one per write."""
+
+    def refused(_fd: int, _mode: int) -> None:
+        raise PermissionError("chmod refused")
+
+    monkeypatch.setattr(os, "fchmod", refused)
+    before = len(os.listdir("/proc/self/fd"))
+    for _ in range(3):
+        with pytest.raises(PermissionError):
+            write_json_atomically(str(tmp_path / "record.json"), {"a": 1})
+    assert len(os.listdir("/proc/self/fd")) == before
+    assert os.listdir(tmp_path) == [], "and no staged file is left behind"
