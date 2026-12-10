@@ -388,24 +388,34 @@ test('D-10: the server’s order is the prototype’s: lead crate, room loves, s
 	]);
 });
 
-test('D-09/D-10: the lead crate is the featured one, else the asked phase’s; a host crate of 1 song still shows', async () => {
+test('D-09/D-10: the lead crate is the featured one, else the asked phase’s', async () => {
 	const app = installApp(['a', 'b', 'c', 'd']);
 	const late = crate(app, 'Last call', ['a', 'b', 'c'], 'late');
-	crate(app, 'Belters', ['d', 'c', 'b'], 'peak');
+	const peak = crate(app, 'Belters', ['d', 'c', 'b'], 'peak');
 	// Nothing featured: the room's phase (peak) picks Belters; `?phase=late` picks Last call.
 	expect((await discover(app))[0]).toMatchObject({ id: 'featured-crate', title: 'Belters' });
 	expect(ids((await discover(app, guest(app), '?phase=late'))[0])).toEqual(['a', 'b', 'c']);
-	// Featured by hand wins over the phase, and a crate of one song is exempt from the floor of 3.
-	const one = crate(app, 'Hers', ['d']);
-	app.rooms.setFeatured(app.activeRoomId, one.id, 's1', T0);
+	// Featured by hand wins over the phase.
+	app.rooms.setFeatured(app.activeRoomId, peak.id, 's1', T0);
 	const got = await discover(app, guest(app), '?phase=late');
-	expect(got[0]).toMatchObject({ id: 'featured-crate', title: 'Hers' });
-	expect(ids(got[0])).toEqual(['d']);
+	expect(got[0]).toMatchObject({ id: 'featured-crate', title: 'Belters' });
 	// A lead crate is a song shelf, so Ready tonight does not stand in beside it.
 	expect(got.map((s) => s.id)).not.toContain('ready-tonight');
-	app.rooms.setFeatured(app.activeRoomId, late.id, 's1', T0);
+	// A hidden featured crate gives way to the phase's.
+	app.crates.patch(app.activeRoomId, peak.id, { hidden: true }, T0);
+	expect((await discover(app, guest(app), '?phase=late'))[0]).toMatchObject({ title: 'Last call' });
 	app.crates.patch(app.activeRoomId, late.id, { hidden: true }, T0);
-	expect((await discover(app)).map((s) => s.id)).not.toContain('featured-crate');
+	expect((await discover(app, guest(app), '?phase=late')).map((s) => s.id)).not.toContain('featured-crate');
+});
+
+test('#5294 (G-05 §11): a featured crate under 3 ready songs stops leading, and the phase’s crate leads', async () => {
+	const app = installApp(['a', 'b', 'c', 'd', 'e']);
+	crate(app, 'Last call', ['a', 'b', 'c'], 'late');
+	const few = crate(app, 'Hers', ['d', 'e']);
+	app.rooms.setFeatured(app.activeRoomId, few.id, 's1', T0);
+	const got = await discover(app, guest(app), '?phase=late');
+	expect(got[0]).toMatchObject({ id: 'featured-crate', title: 'Last call' });
+	expect(got.map((s) => s.title)).not.toContain('Hers');
 });
 
 test('D-10: the crates marker needs a crate guests can browse; your playlists needs one of the caller’s', async () => {

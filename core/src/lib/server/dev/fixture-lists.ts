@@ -130,10 +130,13 @@ export function fixtureAddAllPreview(room: FixtureRoom, id: string): AddAllRepor
 	return report;
 }
 
-/** The host's crates, in party.js's order, none featured (as the prototype's C-12). Alex made them all. */
+/** The host's crates, in party.js's order, none featured (as the prototype's C-12) unless `crate-thin-featured` says
+ *  so. Alex made them all. */
 function cratesAt(room: FixtureRoom): Crate[] {
 	return (room.noCrates ? [] : catalogue().crates).map((c, order) => {
-		const songs = c.songs.map((id) => songAt(room, id));
+		const duets = c.id === 'duets' ? room.duets : undefined;
+		const ids = duets === 'no-songs' ? [] : duets === 'thin-featured' ? c.songs.slice(0, 2) : c.songs;
+		const songs = ids.map((id) => songAt(room, id));
 		return {
 			id: c.id,
 			name: c.name,
@@ -143,7 +146,7 @@ function cratesAt(room: FixtureRoom): Crate[] {
 			count: songs.length,
 			readyCount: songs.filter((s) => s.state !== 'cant').length,
 			readyNow: songs.filter((s) => s.state === 'ready').length,
-			featured: false,
+			featured: duets === 'thin-featured',
 			by: { singerId: 'alex' },
 			items: songs.map((s, position) => ({ id: `${c.id}-${position + 1}`, songId: s.id, position })),
 			songs

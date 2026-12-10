@@ -5,9 +5,9 @@
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
   G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. The lead crate
   shelf's ⋯ and the More crates row's ⋯ feature a crate on every phone (H-10).
-  G-25's turn swap has its own plate, whose Cancel goes back to the turn. shortcut: See all links
-  to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
-  shelf is one row and a song shows once (ENC-WIDE-004). -->
+  G-25's turn swap has its own plate, whose Cancel goes back to the turn. See all links to G-07 and G-09, crate tiles
+  to G-08's route; your playlists are G-12's lines, with See all and New playlist (G-14). Wide, each shelf is one row
+  and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
 	import { focusOnArrival } from '$lib/client/shell/focus';
@@ -15,7 +15,8 @@
 	import { page } from '$app/state';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { closeOverlay, openSheetCold, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, openPlaylistName, openSheetCold, openSongSheet } from '$lib/client/shell/history.svelte';
+	import PlaylistLine from '$lib/client/playlists/PlaylistLine.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary, ShelfId } from '$lib/contract';
@@ -139,7 +140,9 @@
 	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
-	const blocks = $derived(loaded?.shelves ? discoverBlocks(loaded.shelves, moreCrates.length > 0) : []);
+	const blocks = $derived(
+		loaded?.shelves ? discoverBlocks(loaded.shelves, moreCrates.length > 0, !!loaded.playlists?.length) : []
+	);
 
 	// H-10 §3 (a): which crate ⋯ is open, the lead shelf's or More crates'. Closing gives focus back to its ⋯ (§6).
 	let menuAt = $state<'lead' | 'more' | null>(null);
@@ -206,6 +209,26 @@
 
 {#snippet leadMenu()}{@render moreButton('lead', lead?.name ?? '')}{/snippet}
 {#snippet leadPanel()}{#if lead}{@render menuOf([lead])}{/if}{/snippet}
+
+{#snippet playlistsRail()}
+	<!-- G-05 §3.10: the first 3 of your playlists as G-12's lines, its See all, and New playlist (G-14, online only). -->
+	<section class="playlists" data-region="playlists">
+		<div class="lbl">
+			<h2>{d.playlists}</h2>
+			<span class="acts">
+				<a href={resolve('/playlists')}>{d.seeAll}</a>
+				<Button variant="quiet" size="mini" offline={offline} onclick={() => openPlaylistName()}
+					>{t.playlist.list.new}</Button
+				>
+			</span>
+		</div>
+		<ul>
+			{#each (loaded?.playlists ?? []).slice(0, 3) as pl (pl.id)}
+				<li><PlaylistLine playlist={pl} href={resolve('/(client)/playlists/[id]', { id: pl.id })} /></li>
+			{/each}
+		</ul>
+	</section>
+{/snippet}
 
 {#snippet crateTiles(crates: CrateSummary[])}
 	<section class="crates" data-region="crate-tiles">
@@ -314,9 +337,11 @@
 				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
 				  under it (app.js:360). -->
 				{#if !loaded.shelves}<ShelfError onretry={() => void invalidateAll()} />{:else}
-					{#each blocks as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
+					{#each blocks as block (block.kind === 'shelf' ? block.shelf.id : block.kind)}
 						{#if block.kind === 'crates'}
 							{@render crateTiles(moreCrates)}
+						{:else if block.kind === 'playlists'}
+							{@render playlistsRail()}
 						{:else}
 							{@const shelf = block.shelf}
 							{@const copy = shelfCopy[shelf.id]}
@@ -348,20 +373,6 @@
 							</Shelf>
 						{/if}
 					{/each}
-
-					{#if loaded.playlists?.length}
-						<section class="playlists" data-region="playlists">
-							<h2>{d.playlists}</h2>
-							<ul>
-								{#each loaded.playlists.slice(0, 3) as pl (pl.id)}
-									<li>
-										<a href={resolve(`/playlists/${pl.id}`)}><b>{pl.name}</b><span>{d.playlistCount(pl.count)}</span></a
-										>
-									</li>
-								{/each}
-							</ul>
-						</section>
-					{/if}
 				{/if}
 			{/if}
 		</Loading>
@@ -667,20 +678,11 @@
 		width: max(calc(var(--enc-size-tile-rail) * 1.1), 6rem);
 		scroll-snap-align: start;
 	}
-	.playlists a {
-		display: grid;
-		gap: var(--enc-space-3xs);
-		min-width: var(--enc-size-tile-rail);
-		min-height: var(--enc-size-tap);
-		padding: var(--enc-space-sm);
-		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
-		border-radius: var(--enc-radius-row);
-		color: var(--enc-color-text-primary);
-		text-decoration: none;
-	}
-	.playlists span {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
+	/* G-12's line, as a rail card: wide enough for its art, name and count, with the next one peeking in. */
+	.playlists li {
+		flex: none;
+		width: min(85%, 18rem);
+		scroll-snap-align: start;
 	}
 	/* 320 and 130 % fold the same (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags
 	   go, your chip keeps only its initial (the link's aria-label still names you) and, as the prototype's, its padding,

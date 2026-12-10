@@ -86,6 +86,8 @@ export interface FixtureRoom {
 	shelvesFail?: true;
 	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
 	noCrates?: true;
+	/** `?state=crate-thin-featured` / `crate-no-songs` (#5294, #5299): Duets featured with 2 ready, or with no songs. */
+	duets?: 'thin-featured' | 'no-songs';
 	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
 	removed?: { name: string; code: string };
 	/** `?state=ended` and its variants (S-07): `/ended`'s load, as the night record would answer it. */
@@ -552,6 +554,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.includes('surprise-empty')) room.surpriseEmpty = true;
 	if (req.states.includes('online-pending')) room.holdOnline = true;
 	if (req.states.includes('crates-empty')) room.noCrates = true;
+	if (req.states.includes('crate-thin-featured')) room.duets = 'thin-featured';
+	if (req.states.includes('crate-no-songs')) room.duets = 'no-songs';
 	const o = req.overrides;
 	if (o.phase) s.room.phase = o.phase;
 	if (o.people) setPeople(s, Number(o.people));

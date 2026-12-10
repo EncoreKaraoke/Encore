@@ -4,7 +4,6 @@ import type { EncoreApp } from '../app';
 import type { Phase } from '../../contract';
 import { roomCaller } from '../nights/service';
 import { browsable, roomCrates } from '../crates/service';
-import { phaseCrate } from '../crates/featured';
 import { libraryFor } from '../songs/catalog';
 import { ROOM_LOVES_WINDOW_MS, type ShelfSource } from './shelves';
 
@@ -30,11 +29,15 @@ export function shelfSourceFor(
 		// Without another singer's Surprise songs, so no shelf (Ready tonight above all) names one (#4084).
 		library: () => libraryFor(app, caller.me.id),
 		plays: () => new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays])),
+		// G-05 §11 (#5294): only a crate guests can browse leads (D-09: 3 ready), so the phone always finds it in the
+		// crates list and draws its See all; a featured one that fell under 3 gives way to the phase's.
 		leadCrate: () => {
-			const id = app.rooms.featured(roomId).crateId ?? phaseCrate(app, phase ?? app.phases.view().phase);
-			const row = id ? app.crates.get(roomId, id) : null;
-			if (!row || row.hidden) return null;
-			return { name: row.name, songIds: app.crates.itemsOf([row.id]).map((i) => i.mediaId) };
+			const shown = roomCrates(app, caller.me.id).filter(browsable);
+			const featured = app.rooms.featured(roomId).crateId;
+			const want = phase ?? app.phases.view().phase;
+			const lead = shown.find((c) => c.id === featured) ?? shown.find((c) => c.phase === want);
+			if (!lead) return null;
+			return { name: lead.name, songIds: app.crates.itemsOf([lead.id]).map((i) => i.mediaId) };
 		},
 		hasCrates: () => roomCrates(app, caller.me.id).some(browsable),
 		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0,

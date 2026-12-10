@@ -129,7 +129,8 @@ export function fixtureCratePage(room: FixtureRoom, id: string): Crate | null {
 /** G-05 Discover's shelves (D-10), in the route's order and floor: the lead crate (the featured one, else `phase`'s),
  *  then the same lists See all pages, with the crates and playlists markers the door also answers. */
 export function fixtureShelves(room: FixtureRoom, phase: Phase | null): Shelf[] {
-	const crates = fixtureCrates(room, new URLSearchParams('all=1')) ?? [];
+	// Only a crate guests can browse leads, as the route's (#5294).
+	const crates = fixtureCrates(room, new URLSearchParams()) ?? [];
 	const want = phase ?? room.snapshot.room.phase;
 	const lead = crates.find((c) => c.featured) ?? crates.find((c) => c.phase === want);
 	const crate = lead && fixtureCrate(room, lead.id);
