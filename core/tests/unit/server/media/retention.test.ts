@@ -152,6 +152,36 @@ describe('recompressLegacyStems', () => {
 		expect(again.converted).toBe(0);
 		expect(again.newRefs.get('a')).toBe('derived/stems/a-instrumental.flac');
 	});
+
+	it('reports the vocals ref it moved, so a vocalsRef on the deleted .wav follows it (#4781)', async () => {
+		put('derived/stems/a-instrumental.wav', 1000);
+		put('derived/stems/a-vocals.wav', 1000);
+		const targets = planRecompress([
+			media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav', vocalsRef: 'derived/stems/a-vocals.wav' })
+		]);
+		const res = await recompressLegacyStems(targets, fakeTranscode());
+		expect(existsSync(join(root, 'derived/stems/a-vocals.wav'))).toBe(false);
+		expect(res.newVocalsRefs.get('a')).toEqual({
+			from: 'derived/stems/a-vocals.wav',
+			to: 'derived/stems/a-vocals.flac'
+		});
+	});
+
+	it('repairs a song an earlier run left with its vocalsRef on the deleted .wav (#4781)', async () => {
+		put('derived/stems/a-instrumental.flac', 100);
+		put('derived/stems/a-vocals.flac', 100);
+		const broken = media('a', {
+			instrumentalRef: 'derived/stems/a-instrumental.flac',
+			vocalsRef: 'derived/stems/a-vocals.wav'
+		});
+		const targets = planRecompress([broken]);
+		expect(targets).toEqual([
+			{ mediaId: 'a', from: 'derived/stems/a-vocals.wav', to: 'derived/stems/a-vocals.flac', kind: 'vocals' }
+		]);
+		const res = await recompressLegacyStems(targets, fakeTranscode());
+		expect(res.converted).toBe(0);
+		expect(res.newVocalsRefs.get('a')?.to).toBe('derived/stems/a-vocals.flac');
+	});
 });
 
 describe('planEviction', () => {

@@ -355,7 +355,14 @@ export class JobRepository {
 
 	/** The EVENT, not a bare destination status, is the input — the machine can tell a REJECT from a
 	 *  LEASE_EXPIRED even though both land on `queued`. Throws on an illegal event or unknown id. */
-	transition(id: string, event: JobEvent, patch: JobPatch, now: number, by: TakenBy = 'core'): Job {
+	transition(
+		id: string,
+		event: JobEvent,
+		patch: JobPatch,
+		now: number,
+		by: TakenBy = 'core',
+		sealedError?: string
+	): Job {
 		const current = this.byId(id);
 		if (!current) throw new Error(`unknown job: ${id}`);
 		const to = assertEvent(current.status, event);
@@ -365,7 +372,7 @@ export class JobRepository {
 			// Sealed BEFORE the row write, so the abandon dates from the pre-transition attempt; the fresh
 			// attempt opens AFTER it, so its number counts the row just sealed. Reordering breaks both.
 			const outcome = OUTCOME_FOR_EVENT[event];
-			if (outcome) this.#ledger?.closed(id, outcome, now, patch.error ?? null);
+			if (outcome) this.#ledger?.closed(id, outcome, now, patch.error ?? sealedError ?? null);
 			const next = { ...patch, status: to, updatedAt: now };
 			this.#db.update(jobs).set(next).where(eq(jobs.id, id)).run();
 			const row = this.byId(id)!;
@@ -447,10 +454,19 @@ export class JobRepository {
 	/** `cause` names WHY — REJECT, LEASE_EXPIRED or boot RECOVER — three distinct events all landing on
 	 *  `queued`, validated against the machine so a caller cannot smuggle in one the status forbids. The
 	 *  CALLER decides whether `attempts` increments: a lost lease does (`lostLease`), a reject or a boot recover does not. */
-	requeue(id: string, attempts: number, now: number, cause: JobEvent = 'LEASE_EXPIRED', by: TakenBy = 'core'): Job {
-		// Both ledger writes ride the machine off `cause` (see REQUEUE_EVENTS).
+	requeue(
+		id: string,
+		attempts: number,
+		now: number,
+		cause: JobEvent = 'LEASE_EXPIRED',
+		by: TakenBy = 'core',
+		error?: string
+	): Job {
+		// Both ledger writes ride the machine off `cause` (see REQUEUE_EVENTS). `error` (a retryable failure's) goes on
+		// the sealed attempt only: the job row's `error` is read as a terminal failure's.
 		// `etaSec` cleared: a queued job has no estimate until an attempt runs, and its last overrun is not it.
-		return this.transition(id, cause, { workerId: null, leaseExpiresAt: null, attempts, etaSec: null }, now, by);
+		const patch = { workerId: null, leaseExpiresAt: null, attempts, etaSec: null };
+		return this.transition(id, cause, patch, now, by, error);
 	}
 
 	/** What the per-singer cap is derived from. Counts only a live ROOT-process job (`fetch`/`stems`),

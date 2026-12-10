@@ -3,7 +3,7 @@
 // its "unknown action" refusals go when it says hello as another version.
 import { expect, test } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerHub, RETRY_BACKOFF_MS, RETRY_BACKOFF_MAX_MS } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -27,6 +27,7 @@ function harness() {
 	const registry = new WorkerRegistry();
 	const sent: Array<{ to: string; cmd: WorkerCommand }> = [];
 	const broadcasts: ServerEvent[] = [];
+	const clock = { now: T0 };
 	const hub = new WorkerHub({
 		queueEntries: () => [],
 		jobs,
@@ -35,7 +36,7 @@ function harness() {
 		mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
 		toWorker: (to, cmd) => sent.push({ to, cmd }),
 		broadcast: (e) => void broadcasts.push(e),
-		now: () => T0
+		now: () => clock.now
 	});
 	const hello = (workerId: string, version = '1') =>
 		hub.handle({ type: 'worker:hello', workerId, capabilities: ['stems'], concurrency: 1, version });
@@ -49,7 +50,7 @@ function harness() {
 		expect(jobs.byId(job.id)!.status).toBe('running');
 		return job.id;
 	};
-	return { hub, jobs, registry, hello, assigned, running, broadcasts };
+	return { hub, jobs, registry, hello, assigned, running, broadcasts, clock };
 }
 
 test('a worker back mid-job is not offered a job for the slot its running one holds', () => {
@@ -80,7 +81,7 @@ test('a restarted worker that lost its job gets work once its heartbeat says it 
 	expect(h.jobs.byId(lost)!.status).toBe('assigned');
 });
 
-test('a job offered to a worker that reconnects before accepting is offered again at once, not after its ack timeout', () => {
+test('a job offered to a worker that reconnects before accepting is taken back at once, then offered after its backoff', () => {
 	const h = harness();
 	h.hello('w1');
 	const job = h.jobs.enqueue('m1', 'stems', 0, T0).id;
@@ -88,9 +89,12 @@ test('a job offered to a worker that reconnects before accepting is offered agai
 	expect(h.assigned('w1')).toEqual([job]);
 	h.registry.remove('w1'); // the socket dropped, maybe with the offer on it
 	h.hello('w1');
+	expect(h.jobs.byId(job)!.status).toBe('queued'); // not held for its 10 s ack timeout
+	expect(h.jobs.byId(job)!.attempts).toBe(1); // a missed accept costs an attempt (#4573)
+	h.clock.now = T0 + RETRY_BACKOFF_MS; // and backs off like any lost lease (#4786)
+	h.hub.dispatch();
 	expect(h.assigned('w1')).toEqual([job, job]);
 	expect(h.jobs.byId(job)!.status).toBe('assigned');
-	expect(h.jobs.byId(job)!.attempts).toBe(1); // a missed accept costs an attempt (#4573)
 });
 
 test('a job whose offer crashes its worker every time fails at the attempt cap (#4573)', () => {
@@ -98,9 +102,11 @@ test('a job whose offer crashes its worker every time fails at the attempt cap (
 	h.hello('w1');
 	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
 	h.hub.dispatch();
-	for (let i = 0; i < 10 && h.jobs.byId(job.id)!.status === 'assigned'; i++) {
-		h.registry.remove('w1'); // the worker dies on the offer and comes back
+	for (let i = 0; i < 10 && h.jobs.byId(job.id)!.status !== 'failed'; i++) {
+		h.registry.remove('w1'); // the worker dies on the offer and comes back, once its backoff is past
 		h.hello('w1');
+		h.clock.now += RETRY_BACKOFF_MAX_MS;
+		h.hub.dispatch();
 	}
 	expect(h.jobs.byId(job.id)!.status).toBe('failed');
 	expect(h.jobs.byId(job.id)!.attempts).toBe(job.maxAttempts);

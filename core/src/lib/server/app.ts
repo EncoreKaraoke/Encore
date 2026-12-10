@@ -508,6 +508,8 @@ export function getApp(): EncoreApp {
 	// A lease expiry may have changed capacity, so redispatch.
 	const reaper = new JobReaper(jobs, {
 		onReaped: () => workerHub.dispatch(),
+		// Before `onReaped`'s dispatch, so a job that crashed its worker is not offered straight back (#4786).
+		onRequeued: (jobId, attempts) => workerHub.backOff(jobId, attempts),
 		// Dispatch, settle, the dead-turn sweep and the daily prunes: tick.ts.
 		onTick: reaperTick(() => app),
 		// A reaper-killed process reaches terminal `failed` without the worker reporting it, so it never hits worker-hub's onFailed. The SAME shared epilogue must run here, or the phone stays pinned on the processing percentage forever.

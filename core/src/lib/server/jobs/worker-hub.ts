@@ -167,10 +167,13 @@ export type Broadcast = (event: ServerEvent) => void;
  *  ui:review row of a Try again after the TTL), which would otherwise wait two minutes per run. */
 const UNSERVABLE_TTL_MS = positiveMs(process.env.ENCORE_UNSERVABLE_TTL_MS) ?? 120_000;
 
-/** A retryable failure waits this long per attempt spent before it is offered again (#4684): offered at once, a
- *  download that hit a network blip spent all three attempts within seconds. The reaper's 3 s tick dispatches it.
+/** A retryable failure, or a lost lease, waits this long per attempt spent before it is offered again (#4684,
+ *  #4786): offered at once, a download that hit a network blip, or a job that crashes its worker, spent all three
+ *  attempts within seconds. Capped at RETRY_BACKOFF_MAX_MS. The reaper's 3 s tick dispatches it.
  *  shortcut: a fixed linear step, unmeasured; tune it when the ledger shows which failures a wait cures. */
 export const RETRY_BACKOFF_MS = 5_000;
+export const RETRY_BACKOFF_MAX_MS = 30_000;
+const retryDelayMs = (attempts: number) => Math.min(RETRY_BACKOFF_MS * attempts, RETRY_BACKOFF_MAX_MS);
 
 /** A positive whole number of milliseconds, or undefined: a 0 or negative TTL would fail every job on first sight. */
 export function positiveMs(raw: string | undefined): number | undefined {
@@ -516,7 +519,7 @@ export class WorkerHub {
 	 *  UNSERVABLE_TTL_MS measures. Pruned on every terminal path or an id for a job that died while
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
-	/** When a job requeued after a retryable failure may be offered again (`RETRY_BACKOFF_MS`). In memory: a restart's
+	/** When a job requeued after a retryable failure or a lost lease may be offered again (`backOff`). In memory: a restart's
 	 *  boot recovery requeues everything anyway. */
 	#retryAt = new Map<string, number>();
 	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
@@ -1005,8 +1008,10 @@ export class WorkerHub {
 				continue;
 			}
 			const lost = lostLease(job);
-			if (lost.kind === 'requeue') this.#d.jobs.requeue(job.id, lost.attempts, this.#d.now());
-			else
+			if (lost.kind === 'requeue') {
+				this.#d.jobs.requeue(job.id, lost.attempts, this.#d.now());
+				this.backOff(job.id, lost.attempts);
+			} else
 				reportTerminalFailure(
 					this.#d.jobs.fail(job.id, lost.error, this.#d.now(), lost.attempts),
 					'reaper',
@@ -1237,8 +1242,10 @@ export class WorkerHub {
 	 *  so a requeue would only burn every remaining attempt to arrive back here. */
 	#refuseSilentInstrumental(msg: Extract<WorkerMessage, { type: 'job:complete' }>, ref: string): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!this.#owns(job, msg) || job.status !== 'running') return; // stale
+		// Cancelled while its instrumental was checked: its files are named nowhere, as at `#onComplete` (#4784).
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job);
 		this.#unservableSince.delete(msg.jobId);
+		this.#unknownTo.delete(msg.jobId);
 		this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
 		this.#trails.delete(msg.jobId);
 		const updated = this.#d.jobs.fail(
@@ -1261,8 +1268,9 @@ export class WorkerHub {
 	 *  is a worker fault a new attempt can fix, and the song keeps whatever it had until one does. */
 	#refuseMissingStems(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job); // as above (#4784)
 		console.warn(
-			`[core] refused a completion for media ${job?.mediaId}: core cannot find a stem the worker reported ` +
+			`[core] refused a completion for media ${job.mediaId}: core cannot find a stem the worker reported ` +
 				`within ${PRESENT_BOUND_MS} ms, so it is not published as ready.`
 		);
 		this.#onFailed({
@@ -1382,7 +1390,8 @@ export class WorkerHub {
 	/** The completion body proper, reached once the reported instrumental is not measurably silent. */
 	#completeVerified(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!this.#owns(job, msg) || job.status !== 'running') return; // stale
+		// Stale: cancelled (or reaped) while its instrumental was checked, so its files go, as at `#onComplete` (#4784).
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job);
 		this.#unservableSince.delete(msg.jobId); // terminal — prune any stale unservable tracking
 		// MUST precede `complete`, which seals the attempt row; a sealed row is never written again.
 		this.#d.attempts?.reportFacts(msg.jobId, {
@@ -1512,8 +1521,9 @@ export class WorkerHub {
 			// LEASE_EXPIRED — the reaper's dead-worker paths share those events and must not double-free a
 			// slot the registry reclaims itself. The `workerId` guard above proves this worker is alive.
 			this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
-			this.#d.jobs.requeue(msg.jobId, attempts, this.#d.now(), 'LEASE_EXPIRED', by);
-			this.#retryAt.set(msg.jobId, this.#d.now() + RETRY_BACKOFF_MS * attempts);
+			// The attempt is sealed with the worker's reason, or the ledger shows a retry with no cause (#4785).
+			this.#d.jobs.requeue(msg.jobId, attempts, this.#d.now(), 'LEASE_EXPIRED', by, msg.error);
+			this.backOff(msg.jobId, attempts);
 			this.dispatch();
 		} else {
 			this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType)); // same explicit release, same reason as above
@@ -1612,18 +1622,33 @@ export class WorkerHub {
 		});
 	}
 
+	/** A job just requeued with `attempts` spent is not offered again for `retryDelayMs(attempts)`: a retryable
+	 *  failure, or a lost lease (the reaper's, through `onRequeued`, and a hello's). */
+	backOff(jobId: string, attempts: number): void {
+		this.#retryAt.set(jobId, this.#d.now() + retryDelayMs(attempts));
+	}
+
 	/** Plans assignments against live capacity, then per job: assign (ack lease) + claim slot + send
 	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. */
 	dispatch(): void {
+		const now = this.#d.now();
 		// Trails of jobs the reaper requeued or failed, or that were cancelled, would leak or reach the next attempt.
 		for (const id of this.#trails.keys()) {
 			const s = this.#d.jobs.byId(id)?.status;
 			if (s !== 'assigned' && s !== 'running') this.#trails.delete(id);
 		}
+		// A job cancelled while queued never reaches the hub's terminal paths, so its tracking goes here (#4786),
+		// before the early return: an empty queue is exactly when the last one was cancelled.
+		for (const [id, at] of this.#retryAt)
+			if (at <= now || this.#d.jobs.byId(id)?.status !== 'queued') this.#retryAt.delete(id);
+		for (const map of [this.#unservableSince, this.#unknownTo])
+			for (const id of map.keys()) {
+				const s = this.#d.jobs.byId(id)?.status;
+				if (s === undefined || isTerminalJob(s)) map.delete(id);
+			}
 		const queued = this.#d.jobs.listByStatus('queued');
 		if (queued.length === 0) return;
 		const workers = this.#d.registry.list();
-		const now = this.#d.now();
 
 		// Routed by the SETTINGS-resolved capability (e.g. stems:roformer), not the bare job type, so a
 		// room-lowered process quality reaches a matching worker.
@@ -1647,8 +1672,6 @@ export class WorkerHub {
 			return [OUTSTANDING_CHAIN.includes(j.jobType) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
 		};
 		const byKey = (a: number[], b: number[]) => a.reduce((d, x, i) => d || x - b[i]!, 0);
-		for (const [id, at] of this.#retryAt)
-			if (at <= now || this.#d.jobs.byId(id)?.status !== 'queued') this.#retryAt.delete(id);
 		const runnable = queued
 			.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current) && !this.#retryAt.has(j.id))
 			.map((j) => ({ j, k: key(j) }))
