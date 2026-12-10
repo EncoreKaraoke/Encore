@@ -236,7 +236,9 @@ test.describe('previewed', () => {
 		await sam.waitForLoadState('networkidle');
 		await sam.context().setOffline(true);
 		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toBeDisabled({ timeout: 20_000 });
-		await expect(plate).toContainText(en.state.offlineLine);
+		// S-01 §6 (#4983): the tap's toast is its reason, with no line beside it.
+		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toHaveAccessibleDescription(en.state.conn.tapToast);
+		await expect(plate).not.toContainText(en.state.offlineLine);
 		await sam.context().setOffline(false);
 		await expect(plate.getByRole('button', { name: 'Ask Alex' })).toBeEnabled({ timeout: 20_000 });
 		// The host's own page stays editable.

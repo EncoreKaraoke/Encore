@@ -343,8 +343,7 @@
 				block
 				loading={retrying}
 				loadingLabel={t.join.full.retry}
-				disabled={offline || retrying}
-				disabledReason={offline ? t.state.conn.wait : undefined}
+				offline={offline}
 				onclick={() => void retry()}><Restart aria-hidden="true" />{t.join.full.retry}</Button
 			>
 			<Button variant="quiet" size="action" block onclick={toCode}>{t.join.full.start}</Button>

@@ -120,6 +120,27 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#4988 S-06 §5: the night locked under an open End the night confirm closes it and opens C-24; the unlock leaves it shut', async ({
+		world
+	}) => {
+		const alex = await world.openPhone('Alex');
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/now?room=1');
+		await sam
+			.locator('[data-room-sheet]')
+			.getByRole('button', { name: new RegExp(`^${en.room.sheet.endNight}`) })
+			.click();
+		const confirm = sam.getByRole('alertdialog', { name: en.confirm.endNight.title });
+		await expect(confirm).toBeVisible();
+		await lock(alex, ['night']);
+		await expect(confirm).toHaveCount(0, { timeout: 10_000 });
+		await expect(sam.getByRole('dialog', { name: 'End the night is locked' })).toBeVisible();
+		expect((await alex.request.put('/api/room/host/locks', { data: { locks: [], all: false } })).ok()).toBe(true);
+		await expect(sam.getByRole('dialog', { name: 'End the night is open' })).toBeVisible({ timeout: 10_000 });
+		await expect(confirm).toHaveCount(0);
+	});
+
 	// AT-02: under Lock everything, the guest's Turns page (its plate) and the locked sheet (End the night on /room).
 	const SIZES = [
 		['p390', 390, 844],

@@ -216,8 +216,7 @@
 			block
 			loading={saving}
 			loadingLabel={p.saving}
-			disabled={!online || saving}
-			disabledReason={online ? undefined : t.state.conn.wait}><Check aria-hidden="true" />{p.save}</Button
+			offline={!online}><Check aria-hidden="true" />{p.save}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>

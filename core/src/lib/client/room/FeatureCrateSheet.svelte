@@ -104,14 +104,7 @@
 			><Settings aria-hidden="true" />{f.edit}</Button
 		>
 		{#if featured}
-			<Button
-				variant="quiet"
-				size="action"
-				block
-				disabled={offline}
-				disabledReason={t.state.conn.wait}
-				onclick={() => void pick(null)}>{f.stop}</Button
-			>
+			<Button variant="quiet" size="action" block offline={offline} onclick={() => void pick(null)}>{f.stop}</Button>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>

@@ -2,13 +2,18 @@
 // or screen through its HTTP restore (D-08, D-09, D-24, D-28); the night's is H-09's own button (D-23), not a toast.
 import { t } from '$lib/copy';
 import type { UndoResult, UndoSender } from '$lib/components/enc/toast/undo';
-import type { UndoToken } from '$lib/contract/ops';
+import type { UndoKind, UndoToken } from '$lib/contract/ops';
+import type { RoomControl } from '$lib/contract/roles';
 import { api } from '$lib/party/api';
 
 export interface UndoSenderDeps {
 	line: (token: UndoToken) => Promise<UndoResult>;
 	/** The turn on stage now: a line Undo made under another one is too late (R3-01). */
 	onStage: () => string | null;
+	/** Whether the turn is in `party.lineOrder` now: an Undo for a song that left it is too late (S-05 §7, #4986). */
+	inLine: (turnId: string) => boolean;
+	/** C-24: the host locked that control under the Undo; it opens the locked sheet (S-05 §11, #4985). */
+	locked: (control: RoomControl) => void;
 	fetch: (url: string, init: RequestInit) => Promise<Response>;
 }
 
@@ -19,21 +24,44 @@ const RESTORE: Record<'playlist' | 'crate' | 'person' | 'screen', (id: string) =
 	screen: (id) => `/api/room/screens/${encodeURIComponent(id)}/restore`
 };
 
-const tooLate = (): UndoResult => ({ ok: false, why: t.toast.why.songChanged });
+// The room control each restore's lock is; a playlist is your own, never locked.
+const CONTROL: Partial<Record<'playlist' | 'crate' | 'person' | 'screen', RoomControl>> = {
+	crate: 'crates',
+	person: 'people',
+	screen: 'screens'
+};
+
+// A remove's turn is meant to be gone, and a skip's is checked by the stage; the rest touch a turn still waiting.
+const IN_LINE_KINDS: readonly UndoKind[] = ['move', 'play-next', 'move-mine', 'swap'];
+
+const tooLate = (why: string = t.toast.why.songChanged): UndoResult => ({ ok: false, why });
+
+/** R3-01's check before anything is sent: the turn the Undo touches has left the line, or is back in it by hand. A
+ *  stepped-out turn is out of the line order, so one in it again needs no Undo. */
+function staleLine(token: UndoToken, inLine: (turnId: string) => boolean): UndoResult | null {
+	if (token.kind === 'step-out') return inLine(token.turnId) ? tooLate(t.toast.why.backInLine) : null;
+	if (IN_LINE_KINDS.includes(token.kind) && !inLine(token.turnId)) return tooLate(t.toast.why.leftLine);
+	return null;
+}
 
 export function undoSender(d: UndoSenderDeps): UndoSender {
 	// The typed client only ever calls it with a path and an init (#3979).
 	const fetchFn = d.fetch as typeof fetch;
+	const lockedOut = (control: RoomControl): UndoResult => (d.locked(control), { ok: false, locked: true });
 	return async (op) => {
 		if (op.kind === 'line') {
 			if (op.onStage !== undefined && op.onStage !== d.onStage()) return tooLate();
-			return d.line(op.token);
+			const stale = staleLine(op.token, d.inLine);
+			if (stale) return stale;
+			const res = await d.line(op.token);
+			return 'locked' in res ? lockedOut('line') : res;
 		}
 		if (op.kind === 'phase') {
 			// The phase it left, then Auto again (a pick turns it off and the prompt was Auto's), held as Not yet holds,
 			// or the clock asks again within seconds (#4929).
 			for (const body of [{ phase: op.phase }, { mode: 'auto', hold: true }]) {
 				const res = await api.put('/api/room/phase', body, fetchFn);
+				if (!res.ok && res.code === 'locked') return lockedOut('phases');
 				if (!res.ok) throw new Error(`phase ${res.code}`);
 			}
 			return { ok: true };
@@ -41,8 +69,11 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 		if (!('id' in op)) throw new Error(`no ${op.kind} undo`);
 		const res = await api.post(RESTORE[op.kind](op.id), { undo: op.undo }, fetchFn);
 		if (res.ok) return { ok: true };
-		// errors.undo_expired is the songChanged form (S-05 §5); anything else is the toast's Couldn't save.
+		// errors.undo_expired is the songChanged form (S-05 §5); `locked` is C-24's sheet; anything else is the toast's
+		// Couldn't save.
 		if (res.code === 'undo_expired') return tooLate();
+		const control = CONTROL[op.kind];
+		if (res.code === 'locked' && control) return lockedOut(control);
 		throw new Error(`restore ${res.code}`);
 	};
 }

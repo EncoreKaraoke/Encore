@@ -148,14 +148,8 @@
 				<Button variant="secondary" size="action" block onclick={onfind}
 					><Browse aria-hidden="true" />{t.turn.waiting.pickAnother}</Button
 				>
-				<Button
-					variant="quiet"
-					size="mini"
-					block
-					loading={pending}
-					disabled={offline}
-					disabledReason={t.state.conn.wait}
-					onclick={onlater}>{t.turn.letOthers}</Button
+				<Button variant="quiet" size="mini" block loading={pending} offline={offline} onclick={onlater}
+					>{t.turn.letOthers}</Button
 				>
 			</div>
 		{:else}
@@ -170,12 +164,7 @@
 					<p><b>{t.turn.outTitle}</b></p>
 					<p>{t.turn.outKept}</p>
 					<span
-						><Button
-							variant="primary"
-							size="action"
-							disabled={offline}
-							disabledReason={t.state.conn.wait}
-							onclick={onstepin}>{t.turn.getBackIn}</Button
+						><Button variant="primary" size="action" offline={offline} onclick={onstepin}>{t.turn.getBackIn}</Button
 						></span
 					>
 				{:else}

@@ -14,7 +14,8 @@ const BANNER = '[data-region="conn-banner"]';
 const UP = '[data-screen="G-24"]';
 /** A control each tab disables offline, with the consequence line as its description. */
 const DISABLED: Record<string, [string, RegExp]> = {
-	'/playlists': [`button:has-text("${en.playlist.list.new}")`, new RegExp(`^${en.state.conn.wait}$`)],
+	// S-01 §6 (#4983): Button's `offline`, aria-disabled with the tap's toast as its reason, no line beside it.
+	'/playlists': [`button:has-text("${en.playlist.list.new}")`, new RegExp(`^${en.state.conn.tapToast}$`)],
 	// Lean P3 (#3706): a settings row keeps its helper, and its reason is the tap's toast.
 	'/you': ['[data-row="leave"] :is(button, a)', new RegExp(`${en.state.conn.tapToast}$`)]
 };
@@ -62,6 +63,32 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 		await page.context().setOffline(false);
 		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 	}
+});
+
+test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and a tap says why; the drawer and a sheet say Reconnecting…', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.goto('/playlists');
+	await page.waitForLoadState('networkidle');
+	await goOffline(page);
+	const add = page.getByRole('button', { name: en.playlist.list.new }).first();
+	await expect(add).toHaveAttribute('aria-disabled', 'true');
+	await expect(add).not.toHaveAttribute('disabled');
+	await expect(page.getByText(en.state.conn.wait, { exact: true })).toHaveCount(0);
+	await add.click({ force: true });
+	await expect(toast(page).getByText(en.state.conn.tapToast)).toBeVisible();
+	await page.context().setOffline(false);
+	await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
+
+	await page.goto('/now?room=1');
+	await expect(page.locator('[data-room-sheet]')).toBeVisible();
+	await goOffline(page);
+	const head = page.locator('[data-region="sheet-head"]').filter({ hasText: en.state.conn.chip });
+	await expect(head).toHaveCount(1, { timeout: 6_000 });
+	await expect(page.locator('[data-region="drawer-conn"]')).toHaveText(en.state.conn.chip);
+	await page.context().setOffline(false);
+	await expect(head).toHaveCount(0, { timeout: 10_000 });
 });
 
 test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it starts again from 3 and sends one Start", async ({

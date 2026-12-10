@@ -64,3 +64,22 @@ test('S-05-AT-03: a toast left alone goes after its time; Xi stays out on both p
 		await worker.stop();
 	}
 });
+
+test('#4987 S-05 §5: focus on Undo holds the toast past its time; focus leaving gives it its time again', async ({
+	world
+}) => {
+	const { worker, sam } = await lineRoom(world);
+	try {
+		await openLine(sam);
+		await removeXi(sam);
+		const undo = toast(sam).getByRole('button', { name: en.toast.undo });
+		await undo.focus();
+		await sam.waitForTimeout(durations.toast + 1_500);
+		await expect(undo).toBeVisible();
+		await expect(undo).toBeFocused();
+		await undo.blur();
+		await expect(undo).toHaveCount(0, { timeout: durations.toast + 5_000 });
+	} finally {
+		await worker.stop();
+	}
+});

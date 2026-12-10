@@ -89,7 +89,8 @@
 	}
 
 	async function submit(): Promise<void> {
-		if (saving) return;
+		// Offline the button is aria-disabled, not disabled (S-01 §6), so Enter in the field still submits.
+		if (saving || !online) return;
 		const sent = nameOf(name);
 		if (!sent) {
 			empty = true;
@@ -218,9 +219,7 @@
 			block
 			loading={saving}
 			loadingLabel={n.saving}
-			disabled={!online || saving}
-			disabledReason={online ? undefined : t.state.conn.wait}
-			><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
+			offline={!online}><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>

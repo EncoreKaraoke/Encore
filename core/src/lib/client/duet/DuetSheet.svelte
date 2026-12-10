@@ -116,14 +116,7 @@
 </ResponsiveSheet>
 
 {#snippet footer()}
-	<Button
-		variant="primary"
-		size="action"
-		block
-		loading={sending}
-		disabled={!online || sending}
-		disabledReason={online ? undefined : t.state.conn.wait}
-		onclick={send}
+	<Button variant="primary" size="action" block loading={sending} offline={!online} onclick={send}
 		><Duet aria-hidden="true" />{pick === 'open'
 			? t.duet.who.postOpen
 			: t.duet.who.send(picked?.firstName ?? '')}</Button

@@ -85,6 +85,17 @@ export function liveSource(p: Pick<PartyStore, 'room' | 'me' | 'people' | 'recap
 	};
 }
 
+/** What `GET /api/room/ended`'s answer means once the live end at `liveAt` went away (#4984). The night it closed has
+ * the same instant; an Undo leaves no live end, so the answer is none or an earlier night from the last 12 h. Any other
+ * failure says nothing either way, so the page asks again. */
+export function settledAs(
+	res: { ok: true; data: Pick<EndedView, 'at'> } | { ok: false; code: string },
+	liveAt: string | null
+): 'closed' | 'undone' | 'retry' {
+	if (res.ok) return liveAt !== null && Date.parse(res.data.at) === Date.parse(liveAt) ? 'closed' : 'undone';
+	return res.code === 'not_found' ? 'undone' : 'retry';
+}
+
 /** A cold load's view (`GET /api/room/ended`), with your name from the page's load. */
 export const viewSource = (v: EndedView, meName: string | null): EndedSource => ({
 	byName: v.byFirstName,
