@@ -61,10 +61,11 @@
 </div>
 
 <style>
-	/* T-16 §3 at 960 × 540: the state 616 wide on the left, the QR column 200 on the right, 48 apart, centred. */
+	/* T-16 §3 at 960 × 540: the state 616 wide on the left, the QR column 200 on the right, 48 apart, centred. The
+	   column grows to the join address, which never breaks (JoinAt): at ×1.3 a 5-digit port is wider than 200. */
 	.offline {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) calc(100vw * 200 / 960);
+		grid-template-columns: minmax(0, 1fr) minmax(calc(100vw * 200 / 960), min-content);
 		grid-template-rows: minmax(0, 1fr);
 		column-gap: var(--enc-space-3xl);
 		align-items: center;

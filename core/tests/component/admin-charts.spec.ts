@@ -80,9 +80,10 @@ test('SparkRow: one button named title, now line, the series in words, then "Ope
 	await open(page);
 	const row = page.locator('button[data-chart=trend]');
 	// The hidden parts are their own boxes, so the computed name has a space before ":" and "."; screen readers
-	// read past it, and the name still starts with the visible title (WCAG 2.5.3, axe below).
+	// read past it, and the name still starts with the visible title (WCAG 2.5.3, axe below). The "·" keeps to the
+	// item before it with a no-break space (`keepDots`, #3732), hence `\s`.
 	await expect(row).toHaveAccessibleName(
-		/^Songs made per day ?: 7 today · 39 in this filter ?\. Per day: 4, 9, 2, 0, 6, 11, 7\. Open the chart$/
+		/^Songs made per day ?: 7 today\s· 39 in this filter ?\. Per day: 4, 9, 2, 0, 6, 11, 7\. Open the chart$/
 	);
 	await expect(row.locator('svg.spark')).toHaveAttribute('aria-hidden', 'true');
 	expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);

@@ -7,6 +7,7 @@ import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
 import { splitDots } from '$lib/copy/sep';
+import { expectOfflineTap } from '../playwright/world/toast';
 
 /** The toast's line is a DotLine (DL-BLD-78, #4111): its dots are `::before`s with empty alt text, so its text is the
  *  items run together. */
@@ -279,15 +280,19 @@ test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at
 		await expect(dialog(page).locator(sel)).toBeInViewport({ ratio: 1 });
 });
 
-test('S-06 §5: offline, confirm and alt wait and say why; Cancel still closes', async ({ page }) => {
+test('S-06 §5, S-01 §6 (#5130): offline, confirm and alt are aria-disabled and a tap toasts; Cancel still closes', async ({
+	page
+}) => {
 	await openC9(page, { state: 'confirm-offline' });
 	const d = dialog(page);
-	await expect(d.locator('[data-confirm]')).toBeDisabled();
+	await expectOfflineTap(page, d.locator('[data-confirm]'));
 	await expect(d.locator('[data-alt]')).toHaveAttribute('aria-disabled', 'true');
-	await expect(d.getByText(en.state.conn.wait)).toBeVisible();
+	// The banner says why: no "Changes wait" line on the sheet (#5153).
+	await expect(d.getByText(en.state.conn.wait)).toHaveCount(0);
 	await d.locator('[data-alt]').click({ force: true });
 	await expect(page.locator('[data-ops]')).toHaveText('0');
-	await d.locator('[data-cancel]').click();
+	// The toast sits over the footer, so Cancel is pressed from the keyboard.
+	await d.locator('[data-cancel]').press('Enter');
 	await expect(d).toHaveCount(0);
 });
 
@@ -321,7 +326,8 @@ test('C-TST-01/02, S-05-AT-07: Undo is reachable by keyboard, the toast holds 5 
 		}).observe(document.body, { childList: true, subtree: true });
 	});
 	const opener = page.locator('[data-open="toast-undo"]');
-	await opener.click();
+	// From the keyboard: a pointer left over the toast would hold it (sonner pauses on hover).
+	await opener.press('Enter');
 	const toast = page.locator('[data-region="toast"]');
 	await expect(toast).toContainText(en.toast.mineRemoved('Valerie'));
 	await expect(opener).toBeFocused(); // a toast never takes focus
@@ -333,7 +339,7 @@ test('C-TST-01/02, S-05-AT-07: Undo is reachable by keyboard, the toast holds 5 
 	expect(gone - shown, 'how long the toast stayed').toBeGreaterThanOrEqual(5_000);
 	expect(gone - shown, 'how long the toast stayed').toBeLessThan(6_000);
 
-	await opener.click();
+	await opener.press('Enter');
 	await expect(toast).toBeVisible();
 	const undo = toast.getByRole('button', { name: en.toast.undo });
 	for (let i = 0; i < 80 && !(await undo.evaluate((el) => el === document.activeElement)); i++)

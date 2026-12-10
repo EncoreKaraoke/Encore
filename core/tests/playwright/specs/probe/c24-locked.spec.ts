@@ -102,7 +102,7 @@ test.describe('previewed', () => {
 		await lock(alex, ['line']);
 		// A cold /line opens the drawer at The line.
 		await bo.goto('/line');
-		const tag = bo.getByRole('button', { name: 'Alex locked the line. Ask Alex' });
+		const tag = bo.getByRole('button', { name: en.line.lockedAria('Alex') });
 		await expect(tag).toBeVisible({ timeout: 10_000 });
 		await tag.click();
 		const sheet = bo.getByRole('dialog', { name: 'The line is locked' });
@@ -213,7 +213,7 @@ test.describe('previewed', () => {
 			line: {
 				ui: async () => {
 					await sam.goto('/line');
-					await expect(sam.getByRole('button', { name: 'Alex locked the line. Ask Alex' })).toBeVisible();
+					await expect(sam.getByRole('button', { name: en.line.lockedAria('Alex') })).toBeVisible();
 				}
 			},
 			people: {
