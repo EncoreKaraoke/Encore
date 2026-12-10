@@ -4,10 +4,10 @@
 // ALL singers, since there is no FK cascade. PLAYING-SONG SKIP: deleting the playing song skips to the next
 // entry — it neither refuses nor leaves a dangling current.
 import { test, expect } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deleteMediaEntirely, type DeleteMediaDeps } from '$lib/server/media/delete';
+import { deleteLocal, deleteMediaEntirely, type DeleteMediaDeps } from '$lib/server/media/delete';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import { type Media, type QueueEntry, type ServerEvent, type LyricsCandidate } from '$lib/contract';
@@ -308,5 +308,31 @@ test('deletes the song’s files from an object store, sidecar first and off the
 		if (saved === undefined) delete process.env.MEDIA_DIR;
 		else process.env.MEDIA_DIR = saved;
 		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test('a sidecar delete stays inside the meta root: nothing above it, through a link, or the root itself', () => {
+	const saved = process.env.MEDIA_DIR;
+	const top = mkdtempSync(join(tmpdir(), 'encore-del-root-'));
+	const root = join(top, 'media');
+	process.env.MEDIA_DIR = root;
+	try {
+		mkdirSync(join(root, 'meta'), { recursive: true });
+		const keep = join(top, 'keep');
+		mkdirSync(keep);
+		writeFileSync(join(keep, 'k.txt'), 'k');
+		writeFileSync(join(root, 'meta', 'm2.json'), '{}');
+		symlinkSync(keep, join(root, 'meta', 'linked'));
+		for (const ref of ['meta/../../keep', 'meta/%2e%2e/%2e%2e/keep', 'meta/linked/k.txt', 'meta', 'meta/'])
+			deleteLocal(ref);
+		expect(existsSync(join(keep, 'k.txt'))).toBe(true);
+		expect(existsSync(join(root, 'meta', 'm2.json'))).toBe(true);
+		// CONTROL: the sidecar itself is deleted.
+		deleteLocal('meta/m2.json');
+		expect(existsSync(join(root, 'meta', 'm2.json'))).toBe(false);
+	} finally {
+		if (saved === undefined) delete process.env.MEDIA_DIR;
+		else process.env.MEDIA_DIR = saved;
+		rmSync(top, { recursive: true, force: true });
 	}
 });

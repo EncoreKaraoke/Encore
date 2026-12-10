@@ -84,6 +84,26 @@ describe('toRelativeKey — the absolute-path bug', () => {
 		expect(toRelativeKey(undefined)).toBeNull();
 	});
 
+	it('takes a worker ref only as a key inside a class root, never one that climbs out or names a sidecar', () => {
+		// Strings, not `join`: join would resolve the `..` away before toRelativeKey saw it.
+		for (const ref of [
+			'derived/../../outside',
+			'derived/stems/%2e%2e/%2E%2E/outside',
+			'audio/./m1.wav',
+			'derived\\stems\\m1.flac',
+			'derived/stems/m1\0.flac',
+			'derived/stems/%E0%A4%A',
+			'meta/m2.json',
+			`${root}/derived/../meta/m2.json`,
+			`${root}/derived/stems/../../../outside`,
+			`${root}/meta/m2.json`
+		])
+			expect(toRelativeKey(ref), JSON.stringify(ref)).toBeNull();
+		// CONTROL: the same names written plainly are kept.
+		expect(toRelativeKey('derived/stems/m1.flac')).toBe('derived/stems/m1.flac');
+		expect(toRelativeKey(`${root}/derived/stems/m1.flac`)).toBe('derived/stems/m1.flac');
+	});
+
 	it('resolves against a class dir pointed OUTSIDE the media root', () => {
 		const far = mkdtempSync(join(tmpdir(), 'encore-audio-'));
 		process.env.ENCORE_AUDIO_DIR = far;

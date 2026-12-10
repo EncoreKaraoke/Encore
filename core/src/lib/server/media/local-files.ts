@@ -35,21 +35,31 @@ export function safeRefSyntax(ref: string): string | null {
 /**
  * Resolve a ref to an absolute path PROVABLY inside that ref's storage class root, or null if it
  * escapes — defeats `../`, absolute paths, URL-encoded traversal, NUL, sibling-prefix escapes
- * (`/media-evil`) and symlinks that lead out. Returns null (caller → 404) rather than throwing.
+ * (`/media-evil`) and symlinks that lead out. Any class, `meta/` included: this is the containment alone, for
+ * core's own reads and deletes. What `/media` may SERVE is `safeMediaPath`.
  */
-export function safeMediaPath(ref: string): string | null {
+export function containedMediaPath(ref: string): { path: string; base: string; real: string } | null {
 	const decoded = safeRefSyntax(ref);
 	if (decoded === null) return null;
 
 	const { base, rest } = resolveBase(decoded);
 	const candidate = resolve(join(base, rest));
-	// must be base itself's child: prefix check with a trailing separator so /media-evil can't pass
+	// must be base itself or its child: prefix check with a trailing separator so /media-evil can't pass
 	if (!under(candidate, base)) return null;
 	// Real paths too, or a link planted under media serves any file core can read (#1206). A class root that is
 	// itself a link or a mount still works, because both sides are resolved.
 	const real = realPath(candidate);
 	const realBase = realPath(base);
 	if (!real || !realBase || !under(real, realBase)) return null;
+	return { path: candidate, base, real };
+}
+
+/** {@link containedMediaPath}, minus what the public `/media` route must never serve. Null (the caller answers 404) rather
+ *  than throwing. */
+export function safeMediaPath(ref: string): string | null {
+	const contained = containedMediaPath(ref);
+	if (!contained) return null;
+	const { path: candidate, base, real } = contained;
 
 	// Never serve caches or the authoritative sidecar records through the public media route. `meta/`
 	// is the library's source of truth, not media to stream — and carries retained raw uploader metadata.

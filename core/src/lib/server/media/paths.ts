@@ -231,16 +231,35 @@ export const LEGACY = {
 	thumbs: '.thumbs'
 } as const;
 
+/** A relative key that stays where it says: no NUL, no backslash, and no `.` or `..` segment, plain or %-encoded. */
+function keyStaysPut(key: string): boolean {
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(key);
+	} catch {
+		return false;
+	}
+	return ![key, decoded].some(
+		(k) => k.includes('\0') || k.includes('\\') || k.split('/').some((s) => s === '.' || s === '..')
+	);
+}
+
 /**
  * Workers report ABSOLUTE paths in `job:complete`, and `safeMediaPath` rejects any ref starting with
  * "/" — so an unnormalized ref can never be served even though the file exists. Null when the path
- * falls outside every known class root.
+ * falls outside every known class root. This is where a worker's ref enters core, so it is checked once here: a
+ * relative one with a `..` (or a NUL, or a backslash) is refused, so no later read, serve or delete gets it.
  */
 export function toRelativeKey(uri: string | undefined | null): string | null {
 	if (!uri) return null;
 	const raw = uri.trim();
 	if (!raw) return null;
-	if (!isAbsolute(raw)) return raw.replace(/^\/+/, ''); // already relative
+	if (!isAbsolute(raw)) {
+		const key = raw.replace(/^\/+/, ''); // already relative
+		return keyStaysPut(key) && classOf(key) !== 'meta' ? key : null;
+	}
+	// An absolute path is taken only as written: no `..` to resolve away, and only inside a class root below.
+	if (!keyStaysPut(raw.split(sep).join('/'))) return null;
 	const abs = resolve(raw);
 	// Annotated BEFORE the sort, not cast after it: a bare array literal of pairs infers as `string[][]`, so the
 	// comparator's `a[0]` was an optional element and the `as` cast was papering over that rather than typing it.
@@ -256,13 +275,13 @@ export function toRelativeKey(uri: string | undefined | null): string | null {
 	for (const [dir, prefix] of candidates) {
 		if (abs === dir) continue;
 		if (abs.startsWith(dir + sep)) {
-			return (
+			const key =
 				prefix +
 				abs
 					.slice(dir.length + 1)
 					.split(sep)
-					.join('/')
-			);
+					.join('/');
+			return classOf(key) !== 'meta' ? key : null;
 		}
 	}
 	return null;
