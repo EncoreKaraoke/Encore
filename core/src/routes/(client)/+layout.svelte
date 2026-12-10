@@ -256,7 +256,10 @@
 		:global([data-region='cantmake']) {
 			--enc-rail-w: var(--enc-size-rail);
 		}
-		.dock:has(:global([data-region='nav'])) ~ .page {
+		/* Either order (#4963): the server draws the dock after the page, as it doesn't know the width; the client moves
+		   it first once it's wide. Padding only one of them shifts the page on hydration (#2728). */
+		.dock:has(:global([data-region='nav'])) ~ .page,
+		.page:has(~ .dock :global([data-region='nav'])) {
 			padding-left: var(--enc-rail-w);
 		}
 		/* S-10 covers the page column, beside the rail as the page is. */
