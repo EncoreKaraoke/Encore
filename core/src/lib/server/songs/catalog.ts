@@ -70,7 +70,7 @@ function songIn(app: EncoreApp, m: Media): Song {
 	return shame ? { ...song, banned: true, shame } : song;
 }
 
-/** `part=library`: today's matching (a case-insensitive substring of title or artist), `ready` first by plays.
+/** `part=library`: every word of `q` in the title or artist (`matchesQuery`), `ready` first by plays.
  *  `viewer` is the caller's singer; a song only another singer's Surprise names is left out (#4084). */
 export function searchLibrary(app: EncoreApp, q: string, limit: number, viewer?: string): SearchLibraryResult {
 	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));

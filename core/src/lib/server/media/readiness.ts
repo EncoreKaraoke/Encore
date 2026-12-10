@@ -11,11 +11,13 @@ import { readinessOf } from '../../contract/process/readiness';
 
 export { readinessOf };
 
-/** Case-insensitive substring match over the fields a human would search by. */
+/** Case-insensitive: every word of the query is in the title or the artist, in any order, so "queen bohemian" finds
+ *  Bohemian Rhapsody by Queen (the #5332 ruling). */
 export function matchesQuery(m: Media, query: string): boolean {
-	const q = query.trim().toLowerCase();
-	if (!q) return false;
-	return m.title.toLowerCase().includes(q) || (m.artist ?? '').toLowerCase().includes(q);
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	if (!words.length) return false;
+	const hay = `${m.title}\n${m.artist ?? ''}`.toLowerCase();
+	return words.every((w) => hay.includes(w));
 }
 
 export interface SearchPartition {

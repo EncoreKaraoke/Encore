@@ -9,12 +9,13 @@ import { LIMIT_MAX, ONLINE_MIN, Q_MAX, searchLibrary, searchOnlineSongs, suggest
 
 function query(params: URLSearchParams) {
 	const q = (params.get('q') ?? '').trim();
-	const part = params.get('part') ?? 'library';
+	const raw = params.get('part') ?? 'library';
+	const part: 'library' | 'online' = raw === 'online' ? 'online' : 'library';
 	const limitRaw = params.get('limit');
 	const limit = limitRaw === null ? LIMIT_MAX : Number(limitRaw);
 	const bad =
 		q.length > Q_MAX ||
-		(part !== 'library' && part !== 'online') ||
+		(raw !== 'library' && raw !== 'online') ||
 		!Number.isInteger(limit) ||
 		limit < 1 ||
 		limit > LIMIT_MAX;
@@ -27,7 +28,7 @@ function adminLibrary(event: RequestEvent): Response {
 	const app = getApp();
 	const { q, part, limit, bad } = query(event.url.searchParams);
 	if (bad || part !== 'library' || !q) return fail(400, 'bad_request');
-	if (!takeSearch(app, 'admin')) return fail(429, 'rate_limited', { 'Retry-After': '1' });
+	if (!takeSearch(app, 'admin', 'library')) return fail(429, 'rate_limited', { 'Retry-After': '1' });
 	return ok(searchLibrary(app, q, limit));
 }
 
@@ -38,7 +39,7 @@ export const GET: RequestHandler = async (event) => {
 		if (bad) return fail(400, 'bad_request');
 		if (!q) return ok(suggestions(app, caller));
 		if (part === 'online' && q.length < ONLINE_MIN) return fail(400, 'bad_request');
-		if (!takeSearch(app, caller.singerId)) return fail(429, 'rate_limited', { 'Retry-After': '1' });
+		if (!takeSearch(app, caller.singerId, part)) return fail(429, 'rate_limited', { 'Retry-After': '1' });
 		if (part === 'library') {
 			const result = searchLibrary(app, q, limit, caller.singerId);
 			// `log=1`: the person settled on this query (it stayed, or they acted on a result), so if it found something it

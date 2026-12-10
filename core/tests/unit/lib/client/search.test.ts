@@ -5,7 +5,7 @@ import type { Song } from '$lib/contract';
 
 // ENC-DISC-106 (G-06 §7, D-36): the search runner's two parts, aborting older queries, and the offline cache.
 
-const { SearchRun, cleanQ, holding, noMatch, splitLibrary, topRow, Q_MAX } =
+const { SearchRun, cleanQ, groupsOf, holding, noMatch, topRow, Q_MAX } =
 	await import('$lib/client/search/query.svelte');
 
 const song = (id: string) => ({
@@ -147,6 +147,62 @@ test('#4997 (G-06 §7): a rate-limited part keeps the last results it had; with 
 	s.calls.at(-1)!.answer(limited);
 	await lone;
 	expect(fresh.library).toEqual({ status: 'error', code: 'rate_limited' });
+	run.stop();
+	fresh.stop();
+});
+
+test('#5318: a part limited while typing keeps its last answer even when the key before went unanswered, and the query asks again', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, rateRetryMs: 20 });
+	const limited = { ok: false, code: 'rate_limited', retryable: true } as const;
+	const lib = (q: string) =>
+		({ ok: true, data: { part: 'library', q, ready: [song(q)], cant: [], total: 1 } }) as const;
+	const onl = (q: string) =>
+		({ ok: true, data: { part: 'online', q, online: [song(`o-${q}`)], clipped: false } }) as const;
+	const at = (q: string, part: string) => s.calls.filter((c) => c.path.includes(`q=${q}&part=${part}`)).at(-1)!;
+	const first = run.set('bohe');
+	at('bohe', 'library').answer(lib('bohe'));
+	at('bohe', 'online').answer(onl('bohe'));
+	await first;
+	// The next key's parts are aborted before they answer: both are still loading when "bohemi" is typed.
+	void run.set('bohem');
+	const last = run.set('bohemi');
+	at('bohemi', 'library').answer(limited);
+	at('bohemi', 'online').answer(limited);
+	await last;
+	expect(run.library.status === 'ok' && run.library.data.q).toBe('bohe');
+	expect(run.online.status === 'ok' && run.online.data.q).toBe('bohe');
+	// Nobody types again: once the limit allows, the same query asks again and its own answer shows.
+	await Bun.sleep(40);
+	at('bohemi', 'library').answer(lib('bohemi'));
+	at('bohemi', 'online').answer(onl('bohemi'));
+	await flush();
+	expect(run.library.status === 'ok' && run.library.data.q).toBe('bohemi');
+	expect(run.online.status === 'ok' && run.online.data.q).toBe('bohemi');
+	// A newer key ends the wait: a limited query that was replaced never asks again.
+	const asked = s.calls.length;
+	const gone = run.set('queen');
+	at('queen', 'library').answer(limited);
+	at('queen', 'online').answer(limited);
+	await gone;
+	void run.set('');
+	await Bun.sleep(40);
+	expect(s.calls.slice(asked).filter((c) => c.path.includes('q=queen'))).toHaveLength(2);
+	run.stop();
+});
+
+test('#5332: offline with fewer than 3 characters has no online group, as online', async () => {
+	const s = server();
+	let online = false;
+	const run = new SearchRun({ get: s.get, isOnline: () => online });
+	await run.set('va');
+	expect(run.online.status).toBe('idle');
+	await run.set('val');
+	expect(run.online.status).toBe('offline');
+	online = true;
+	void run.set('va');
+	run.wentOffline();
+	expect(run.online.status).toBe('idle');
 });
 
 test('#2498: only a query that stayed, or one acted on, is sent with log=1, once; typing sends none', async () => {
@@ -210,6 +266,17 @@ test('G-06 §5: no match is every group empty with nothing still on its way; an 
 	expect(run.library.status).toBe('idle');
 });
 
+test('#5319, #5332: no match also when online search failed, and when the only row is the hidden banned one', () => {
+	const lib = (ready: string[]) => ({ status: 'ok', data: { ready: ready.map(song), cant: [], total: ready.length } });
+	const failed = { status: 'error', code: 'offline_worker' } as const;
+	expect(noMatch({ library: lib([]), online: failed } as never)).toBe(true);
+	expect(noMatch({ library: lib(['a']), online: failed } as never)).toBe(false);
+	expect(noMatch({ library: lib([]), online: { status: 'offline' } } as never)).toBe(false);
+	expect(noMatch({ library: lib(['b']), online: { status: 'idle' } } as never, undefined, (x) => x.id !== 'b')).toBe(
+		true
+	);
+});
+
 test("G-06 §12: the top row is the first drawn, ready then online then can't, and unknown while it may still change", () => {
 	const lib = (ready: string[], cant: string[]) =>
 		({ status: 'ok', data: { ready: ready.map(song), cant: cant.map(song), total: 0 } }) as never;
@@ -230,14 +297,36 @@ test("G-06 §12: the top row is the first drawn, ready then online then can't, a
 });
 
 test('G-06: a library song still being made leaves Ready tonight for Not ready yet, by its state now', () => {
-	const list: { id: string; state: Song['state'] }[] = [song('a'), { ...song('p'), state: 'prep' }, song('b')].map(
-		(s) => ({ id: s.id, state: s.state as Song['state'] })
-	);
-	const by = splitLibrary(list);
+	const parts = (online: Song[]) =>
+		({
+			library: {
+				status: 'ok',
+				data: { ready: [song('a'), { ...song('p'), state: 'prep' }, song('b')], cant: [], total: 3 }
+			},
+			online: { status: 'ok', data: { online } }
+		}) as never;
+	const by = groupsOf(parts([]));
 	expect(by.ready.map((s) => s.id)).toEqual(['a', 'b']);
 	expect(by.prep.map((s) => s.id)).toEqual(['p']);
+	expect(by.found).toBe(2);
 	// The store's live state wins: "p" finished making, "b" is being made again.
-	const now = splitLibrary(list, (s) => (s.id === 'p' ? 'ready' : s.id === 'b' ? 'prep' : s.state));
+	const now = groupsOf(parts([]), (s) => (s.id === 'p' ? 'ready' : s.id === 'b' ? 'prep' : s.state));
 	expect(now.ready.map((s) => s.id)).toEqual(['a', 'p']);
 	expect(now.prep.map((s) => s.id)).toEqual(['b']);
+	// The hidden banned row leaves its group and the count.
+	expect(groupsOf(parts([]), undefined, (x) => x.id !== 'a')).toMatchObject({ found: 1 });
+});
+
+test("#5321: an online hit that is already a ready or failed library song goes in Ready tonight or Can't make", () => {
+	const g = groupsOf({
+		library: { status: 'ok', data: { ready: [song('a')], cant: [], total: 1 } },
+		online: {
+			status: 'ok',
+			data: { online: [song('r'), { ...song('x'), state: 'cant' }, { ...song('o'), state: 'prep' }] }
+		}
+	} as never);
+	expect(g.ready.map((s) => s.id)).toEqual(['a', 'r']);
+	expect(g.cant.map((s) => s.id)).toEqual(['x']);
+	expect(g.online.map((s) => s.id)).toEqual(['o']);
+	expect(g.found).toBe(2);
 });

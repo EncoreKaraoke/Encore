@@ -43,6 +43,13 @@ test('matchesQuery covers title and artist, case-insensitively; empty query matc
 	expect(matchesQuery(song, '   ')).toBe(false);
 });
 
+test('#5332: every word of the query, in any order, across title and artist', () => {
+	const song = m('q', { title: 'Bohemian Rhapsody', artist: 'Queen' });
+	expect(matchesQuery(song, 'queen bohemian')).toBe(true);
+	expect(matchesQuery(song, '  rhapsody   QUEEN ')).toBe(true);
+	expect(matchesQuery(song, 'queen halo')).toBe(false);
+});
+
 test('partitions into ready / processing / unacquired', () => {
 	const catalog = [
 		ready('r1', { title: 'Take On Me' }),
