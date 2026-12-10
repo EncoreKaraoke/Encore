@@ -79,7 +79,8 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
   takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. The
   profile and the global settings are two saves, so it is all or nothing: if either fails, both go back as they
-  were and the answer is `500 internal`.
+  were and the answer is `500 internal`. A `maxPhones` while `ENCORE_MAX_PHONES` is set is `403 forbidden` with
+  `detail.env: 'ENCORE_MAX_PHONES'`, and nothing is written.
 - **Network** (A-14). `GET /api/admin/network` -> `NetworkInfo`: the join address, the addresses on offer (a saved
   one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
   `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`.
@@ -449,7 +450,7 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
     D-46, for the old song page). `lines` edits the shown lines by index: one past the end adds a line, an empty one
     drops it (up to 400 of 300 characters), and the whole text is re-timed. A source and line edits in one save are
     `400`. `offsetMs` (within ±5 s, stored on the 50 ms grid within ±3 s) moves every word with no re-time; a song
-    with no timed words answers `409 no-lyrics`. A save that changes the words closes the song's open reports
+    with no lyrics document yet answers `409 stale` with `detail.reason: 'no-lyrics'`. A save that changes the words closes the song's open reports
     (`fixed`, D-29).
   - `POST /api/admin/library/{id}/lyrics/undo { undo }` puts back what that one save changed, words and nudge, within
     10 s (D-46 kind (b)); `410 undo_expired` after, `409 stale` when the lyrics changed again since. The old song page
@@ -465,7 +466,7 @@ A guest can say a song's lyrics are wrong; only the admin fixes them (D-29, `src
   one. `line` is the lyric line on the guest's card when they reported from `/turn` (#3632): trimmed, and cut to 200
   code points rather than refused, since the guest didn't type it. One open report per person per song: a second answers `409 duplicate` (a kept person counts as one across
   nights; a unique index on open rows holds it per singer). Each singer gets 10 writes a minute, one back every
-  6 s (the login guard's bucket): past that, `429 rate_limited` with `Retry-After: 6`.
+  6 s (`takeWrite`, the per-singer write bucket): past that, `429 rate_limited` with `Retry-After: 6`.
 - `GET /api/admin/library/reports` lists the open ones, newest first, and
   `POST /api/admin/library/reports/<id>/close {reason: 'fixed' | 'not-a-problem'}` closes one.
   `POST /api/admin/library/reports/<id>/reopen` is its Undo (D-46): within 10 s of the close, else `410 undo_expired`;
@@ -570,7 +571,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap); while it is set, `PUT /api/admin/rules`
   refuses `maxPhones` with `403 forbidden` and `detail.env`. `GET /api/join/{code}` carries `full` and `cap`, from
   the same `roomFull` the join uses, so a phone sees the full room before it taps; the snapshot's `room.cap` too.
-- **The policy map is not the published roster.** `server.ts` holds a module-level `membership` CACHE, and
+- **The policy map is not the published roster.** The room's socket handler (`lib/server/ws/room.ts`) holds a `membership` CACHE in its closure, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. (The one `queue:sync`
   built elsewhere, `app.ts`'s `onMediaReady` broadcast, reads `presence.online()` live and omits `away`.) It
@@ -621,7 +622,8 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   cannot reconcile.
 - **Adding a processing step is one entry in `GATES`** in `src/lib/contract/queue/gates.ts`, including its
   `MEDIA_STAGES` stop. A separate gate-id → stage map means registering a new gate in two places, and the
-  second is the one nobody thinks to look for.
+  second is the one nobody thinks to look for. A gate whose stop is a new stage also adds it to `MEDIA_STAGES`
+  (`src/lib/contract/core/events.ts`); the gate's `stage: MediaStage` type refuses one that isn't there.
 
 ## Server, realtime and persistence
 
@@ -1068,9 +1070,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   it: IN-ROOM (full access), FOREIGN (refused, and subscribed only to its own room's topic), SPECTATOR (no
   room at all — a legitimate viewer, still gated per command on mutation). An unscoped viewer of the served
   room is not a cross-room leak, and treating it as one breaks the TV.
-- **HTTP statuses are part of the contract, because the phone branches on them.** `429` means a limit, and
-  exactly one exists: the per-singer concurrent-process cap on `/api/process`, so a limit is
-  distinguishable from a generic refusal; `409` is a
+- **HTTP statuses are part of the contract, because the phone branches on them.** `429 rate_limited` means a limit
+  (the per-singer write buckets, the join and log-in guards, the per-singer concurrent-process cap on
+  `/api/process`, and others), so a limit is distinguishable from a generic refusal; `409` is a
   conflict the caller can resolve (a taken name, a song that is not processable); `404` is an unknown media
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
   `/api/process` answers every refusal on the `ApiError` envelope with `detail.reason`: `429 rate_limited`
@@ -1239,8 +1241,8 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   following. Core keeps the latest one per socket, only from a TV socket that does not hold the seat, only when finite,
   and clamped to ±60 s. A report older than 10 s is not shown.
 - **Make this the TV** moves the seat at once, as a `tv:claim` would, and makes that screen the room's TV. A screen becomes the TV mid-song only when it
-  is tapped there (owner ruling, proposal 34), so the action is refused with `409 mid-song` while a song is current.
-  A cookieless screen gets `409 no-cookie`.
+  is tapped there (owner ruling, proposal 34), so the action is refused with `409 stale` and `detail.reason: 'mid-song'` while a song is
+  current. A cookieless screen gets `409 stale` with `detail.reason: 'no-cookie'`.
 - **A screen's row** (D-41): `status` is `ok` while a socket is up, `reconnecting` for 30 s after the last one drops
   (`RECONNECTING_MS`), then `not-connected`, and `removed` after a `DELETE`. `sync` is `behind` past 300 ms of
   drift, with `behindSec` to a tenth, else `ok`; `syncing` for the 2 s after a resync. `name` is null until named,
@@ -1383,7 +1385,8 @@ every 10 s and whenever the stage changes.
   `switchesAt`, never whom it asks) for everyone; the asked person's `MeView.phasePrompt` adds `askedOf`, so a reload
   rebuilds their prompt (DL-BLD-67); with nobody to
   ask it just switches. No answer in 1 min switches. "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it
-  20 min. shortcut: the clock alone suggests; D-22's energy signal and C-07's own times (D-43) come later.
+  20 min. The clock suggests at the room's own times (D-43, `times` in `realtime/phases.ts`). shortcut: D-22's energy
+  signal comes later.
 - **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
   shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`.
@@ -1640,8 +1643,8 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
 | The thief uses the copy first                                                    | The rotation goes the other way. Once the grace ends, the owner's phone is no longer welcomed back, which is how the theft shows, and it can no longer sign out, rename or delete the person. The thief, holding the only live token and a linked night, CAN rename the person and Delete me them, history included. The recovery is the admin's Sign out phones: it signs out every phone kept as that person, the thief's included, and keeps the account, so the owner logs in again (or joins fresh and keeps themselves again). This sits inside the plain-HTTP Wi-Fi sniffing risk below: an HTTPS proxy is what prevents the copy. |
 | A phone lost or sold                                                             | Sign out other phones from the phone you have, or Delete me, or ask the host to Reset phones. Or wait: 180 days unused and it is signed out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | A guest resetting someone's phones                                               | 403: Reset phones needs the host session; a guest's or the TV's cookie holds no host capability, and a cross-site request is refused by the Origin check first.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| A device cookie planted from another port on this host (plain HTTP only)         | The victim sees "Welcome back" with the planter's name and taps "I'm someone else"; the planter gains nothing from it, but the plant blocks the victim's own Keep me (409). `__Host-` closes it over HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Deleting or signing out someone else                                             | 401 unless the singer cookie and the device cookie name the same person. Every `/api/me/*` route reads the person from the cookies, never the URL or body.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| A device cookie planted from another port on this host (plain HTTP only)         | The victim sees "Welcome back" with the planter's name and taps "I'm someone else"; the planter gains nothing from it, but the plant blocks the victim's own Keep me (403). `__Host-` closes it over HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Deleting or signing out someone else                                             | 403 `forbidden` unless the singer cookie and the device cookie name the same person. Every `/api/me/*` route reads the person from the cookies, never the URL or body.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | CSRF from another site                                                           | The Origin check refuses every write ([Requests from other sites](#requests-from-other-sites)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | The DB file or a backup                                                          | Device tokens are stored as SHA-256 only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Sniffing the Wi-Fi                                                               | As for every cookie over plain HTTP. A kept person holds a name and a colour, never an email or payment detail; a [saved account](#saved-accounts)'s password crosses plain HTTP once per login.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -1956,9 +1959,9 @@ Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
   `ApiOk<{ recap }>` and holds the TV's T-11 "So far" (D-21, `soFarMs`), which the room broadcast carries. Nothing
   plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`).
-- **What the room saw.** Tonight is the latest run of `plays` with no 6-hour gap, ending within 6 hours of now
-  (`tonightPlays`, looking back 48 hours). `plays` is singer-free, so a song the room heard counts whoever sang
-  it.
+- **What the room saw.** Tonight is the room's performance turns (`recapNow`, `nights.recapTurns`, looking back
+  48 hours), cut to the latest run with no 6-hour gap that ends within 6 hours of now (`tonightPlays`), as
+  [Tonight's turns](#the-recap) says. The singer-free `plays` log is read only for Up for grabs (`upForGrabsFor`).
 
 ### Party lifecycle
 
@@ -2062,8 +2065,8 @@ turns it off.
   with fewer than 5 ready songs, or with no plays, offers nothing.
 - **Privacy.** The pick reads `plays`, which has no singer column, so nothing about who sang reaches a screen.
   Each record is `{ mediaId, title, artist }` and nothing else, which a unit test holds.
-- **On the wire.** `queue:sync` carries `upForGrabs` only while nothing is waiting (`queueIdle`: no `queued`
-  entry, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only its deltas, so the publisher
+- **On the wire.** `queue:sync` carries `upForGrabs` only while nothing is waiting (`queueIdle`: no `queued` or
+  `picking` entry, `isWaiting`, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only its deltas, so the publisher
   (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
   (`grabsSource`), but a song that stops being playable leaves the very next sync. The new TV reads the same pick
@@ -2452,7 +2455,8 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
 ### Signed tokens
 
 `src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) and the
-admin's box-warning restore (D-13) now, and the line's Undo (D-04, ENC-API-021) must reuse it rather than sign its own.
+admin's box-warning restore (D-13), and the line's Undo (D-04, ENC-API-021, `realtime/line-undo.ts`), which signs with
+it rather than its own.
 
 - **Shape.** A token is a base64url JSON envelope (`use`, a random `jti`, `exp`, `data`) and its HMAC-SHA256,
   checked in constant time. `use` names the purpose, so one kind can never be spent as another.
@@ -2742,7 +2746,7 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   application, so a default is a literal in `DEFAULT_ROOM_SETTINGS` and `DEFAULT_GLOBAL_SETTINGS`
   (`contract/core/settings.ts`) rather than a computed value. The contract is the source of truth, so change `DEFAULT_*` first, then the
   column, then `bun run db:generate`, never the reverse (`tests/unit/server/db/room-settings-defaults.test.ts`
-  fails on any drift, and nothing reads the column default at runtime). A changed default reaches no existing
+  fails on any `room_settings` drift; no test holds the `global_settings` defaults yet; nothing reads the column default at runtime). A changed default reaches no existing
   row, and needs not to: dev databases are remade with `bun run db:reset`, not upgraded.
 - **There are no migrations: one baseline, regenerated in place.** Encore has no production usage, so
   `schema.ts` is edited in place (columns added, renamed, retyped and deleted in the PR that needs them) and
@@ -2797,7 +2801,7 @@ The four storage classes, the ref layout and the audio policy are in `docs/ARCHI
 
 **Where media lives.** `MEDIA_STORE=local` (the default) keeps it on the media volume. `MEDIA_STORE=object` keeps
 audio and derived files in `S3_BUCKET` (#3976), and workers publish into it with no shared volume; the S3 client is
-built lazily, only then (`server/app.ts`, `media/object-store.ts`). Boot refuses an object store it can't use, rather
+built lazily, only then (`src/lib/server/app.ts`, `media/object-store.ts`). Boot refuses an object store it can't use, rather
 than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`
 (`media/store-problem.ts`, run by `server.ts` and `vite.config.ts`). The refusal names the variable, never a value.
 
@@ -3034,10 +3038,8 @@ stems pair or aligner pin stays.
   - Delete removes any remake document a crash left behind (`<id>-<tag>-….json`).
 - **Bulk Make it again** is the same remake per picked song: each its own job and tag, each at `NO_QUEUE_PRIORITY`
   behind every guest's pick, so a whole library can be asked at once and the worker gets to it between turns. A song
-  already being remade keeps its job. Bulk Lyrics again is the same for the lyrics: one `align-remake` per song,
-  behind every pick, and, as for one song, not held for a queued or playing song's turn, because the TV swaps the
-  new lyrics in between lines.
-- Not yet: the folder watch (PR 5).
+  already being remade keeps its job. It takes `{ stemsModel }` alone and files `stems-remake`; there is no bulk
+  lyrics remake, and only one song's Lyrics again files an `align-remake`.
 
 #### Same song
 
@@ -3047,7 +3049,7 @@ writes from a guest and from another site.
 | Route                               | Body                   | Does                                                                                                                                                                                                             |
 | ----------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/admin/library/same-song`  |                        | `{ pairs: [[a, b], ...] }`, the ready songs that look like one song twice.                                                                                                                                       |
-| `POST /api/admin/library/merge`     | `{ keepId, dropId }`   | `dropId` becomes `keepId` everywhere, then is deleted. Answers `{ moved }`, its queued turns moved. 409 `playing` while `dropId` is the song on now; 404 for one song, an unknown one or one in its Undo window. |
+| `POST /api/admin/library/merge`     | `{ keepId, dropId }`   | `dropId` becomes `keepId` everywhere, then is deleted. Answers `{ moved }`, queued turns moved. 409 `stale` (reason `playing`) while `dropId` is on; 404 for one song, an unknown one or one in its Undo window. |
 | `POST /api/admin/library/different` | `{ mediaIds: [a, b] }` | "They're different": `library.notSame` in both songs' `meta/<id>.json`, so the pair is never offered again.                                                                                                      |
 
 - **A pair** (`likelyPairs`) has the same title after `songKey` (no case, accents, brackets, "feat." or video
