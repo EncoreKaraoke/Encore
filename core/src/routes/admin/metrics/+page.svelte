@@ -535,7 +535,8 @@
 	.body > :global(*) {
 		transition: opacity var(--enc-motion-quick, 0s);
 	}
-	.body.dim > :global(:not([role='alert'])) {
+	/* The numbers are stale; the error and the filters, which still work offline (§5), stay at full opacity. */
+	.body.dim > :global(:not([role='alert'], [data-filter-bar])) {
 		opacity: 0.6;
 	}
 	/* The prototype's `.sect` and its header's 3xs inset (admin.css). */

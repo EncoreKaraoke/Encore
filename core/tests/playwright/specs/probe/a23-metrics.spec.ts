@@ -164,6 +164,10 @@ test('A-23 #4902: a filter whose read fails keeps the last numbers dimmed under 
 	const failed = page.getByRole('alert').filter({ hasText: mt.loadFailed });
 	await expect(failed).toBeVisible();
 	await expect(page.locator('.body')).toHaveClass(/\bdim\b/);
+	// The stale numbers dim; the error and the filters, which still work, don't.
+	await expect(page.locator('.body > section[aria-labelledby="ov"]')).toHaveCSS('opacity', '0.6');
+	await expect(failed).toHaveCSS('opacity', '1');
+	await expect(page.locator('.body > [data-filter-bar]')).toHaveCSS('opacity', '1');
 	await expect(select(page, 'worker')).toBeFocused();
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a23-read-failed-l1280.png') });
 	await page.unrouteAll();
