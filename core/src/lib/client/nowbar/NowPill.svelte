@@ -88,6 +88,8 @@
 	// stays in the name. Not while offline, "You're next" or TV reconnecting, when line 2 is the news (the prototype's
 	// `!next`).
 	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && p.tone !== 'next' && tv !== 'reconnecting');
+	// An empty line 2 adds no sentence, so line 1's join is the only one before what follows (#5149).
+	const bare = $derived(!p.line2.strong && !p.line2.rest);
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');
@@ -146,15 +148,15 @@
 								>{` (${t.line.forRoomAria})`}</span
 							>{/if}<span class="join">{n.join}</span></span
 					>
-					<span class="l2" class:hinted={hinted} class:bare={!p.line2.strong && !p.line2.rest}
+					<span class="l2" class:hinted={hinted} class:bare={bare}
 						><span class="was"
 							><!-- Keyed on the bold lead: a reused text node behind a lead that comes or goes starts somewhere
 							else, which is a layout shift (CLAIM 11); new nodes are not. -->{#key p.line2.strong}{#if p.line2.strong}<b
 										>{p.line2.strong}</b
 									>{/if}{p.line2.rest}{/key}</span
-						>{#if hinted}<span class="join">{n.join}</span><span class="hl"
+						>{#if hinted}{#if !bare}<span class="join">{n.join}</span>{/if}<span class="hl"
 								><Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}</span
-							>{/if}<span class="join">{n.join} {n.openLine}</span></span
+							>{/if}<span class="join">{bare && !hinted ? '' : n.join} {n.openLine}</span></span
 					>
 				</span>
 			</button>

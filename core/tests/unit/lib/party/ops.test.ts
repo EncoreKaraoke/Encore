@@ -466,6 +466,15 @@ test('AR-24: Undo sends line.undo with the token; undo_expired is the reason alo
 	await expect(h.q.undo(token)).rejects.toThrow();
 });
 
+test("#5150: an Undo is this phone moving the line, so the On deck bump it causes isn't told back", async () => {
+	const h = harness();
+	expect(h.q.lineOpAt).toBe(0);
+	const done = h.q.undo(token);
+	expect(Date.now() - h.q.lineOpAt).toBeLessThan(1_000);
+	h.q.onFrame(ack('op-1'));
+	await done;
+});
+
 test("#4743: past the singer's cap, an add and an Undo both say the cap's one line", async () => {
 	const h = harness();
 	const capped = (opId: string) =>

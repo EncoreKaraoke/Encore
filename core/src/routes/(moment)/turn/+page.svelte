@@ -16,11 +16,11 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { toast } from '$lib/components/enc/toast/toast';
+	import { dismissInfo, toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
@@ -49,6 +49,9 @@
 	import { cantTurnOf, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { remake } from '$lib/client/song/remake';
 	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
+
+	// #5150: the turn takes the phone over; a word left from the page before (a duet's "You're singing…") goes.
+	onMount(dismissInfo);
 
 	// §7.4: the after-song memo, and what this page last saw of your song while it played.
 	let after = $state<AfterMemo | null>(null);

@@ -231,3 +231,10 @@ describe('the right side and the edge', () => {
 		});
 	});
 });
+
+test('#5149: on /turn, where line 2 says nothing, the name has one join, never ". ."', () => {
+	const p = pill({ ...base, me: next, room: { started: true, toFix: 0, onTurn: true } });
+	expect(p.line2.strong + p.line2.rest).toBe('');
+	expect(p.aria).not.toContain('. .');
+	expect(p.aria).toEndWith('Mr Brightside. Open the line');
+});

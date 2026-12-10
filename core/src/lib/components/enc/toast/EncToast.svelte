@@ -73,8 +73,10 @@
 			content.op.onStage !== undefined &&
 			content.op.onStage !== (party.now?.turnId ?? null)
 	);
+	// An Undo that went through is done: a skip's Undo moves the stage itself, which is no reason to say too late (#5147).
+	let undone = $state(false);
 	$effect(() => {
-		if (stageMoved && !pending) expire(t.toast.why.songChanged);
+		if (stageMoved && !pending && !undone) expire(t.toast.why.songChanged);
 	});
 	const expire = (why: string) =>
 		replace(id, { kind: 'info', message: t.toast.tooLate(why), opts: { icon: Info } }, durations['toast-expired']);
@@ -92,7 +94,7 @@
 		if (result === null) return;
 		// Locked: C-24's sheet already says why (S-05 §11).
 		if (result.ok && result.said) sayUndone(result.said);
-		if (result.ok || 'locked' in result) return close();
+		if (result.ok || 'locked' in result) return ((undone = true), close());
 		if (!('line' in result)) return expire(result.why);
 		replace(id, { kind: 'info', message: result.line, opts: { icon: Info } }, durations['toast-expired']);
 	}

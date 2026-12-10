@@ -121,6 +121,11 @@ export const dismiss = (id: string): void => {
 	sonner.dismiss(id);
 };
 
+/** #5150: a moment screen takes the phone over, so a word from the page before it goes; an Undo stays. */
+export function dismissInfo(): void {
+	if (live?.content.kind === 'info') dismiss(live.id);
+}
+
 export const toast = {
 	undo(message: string, op: UndoOp, o: ToastOpts = {}): void {
 		show({ kind: 'undo', message, opts: o, op });

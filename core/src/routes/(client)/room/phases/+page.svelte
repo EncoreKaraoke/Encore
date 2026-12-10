@@ -10,7 +10,7 @@
 	import { SEP } from '$lib/copy/sep';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { Phase } from '$lib/contract';
+	import type { Phase, PhaseState } from '$lib/contract';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import PhasePicker from '$lib/client/room/PhasePicker.svelte';
 	import { hm, LATE_MAX_STEP, lateMinStep, PEAK_STEPS, peakPatch } from '$lib/client/room/phases';
@@ -52,7 +52,8 @@
 		return k.lastOne;
 	});
 
-	const putPhase = (body: { phase?: Phase; mode?: 'auto' | 'manual' }) => api.put('/api/room/phase', body);
+	const putPhase = (body: { phase?: Phase; mode?: 'auto' | 'manual'; lastCall?: boolean }) =>
+		api.put<PhaseState>('/api/room/phase', body);
 	const refused = (res: { code: string }) =>
 		toast.fail(res.code === 'locked' ? t.errors.locked(hostName) : t.state.couldntSave);
 
@@ -77,11 +78,23 @@
 			picked = null;
 			return refused(res);
 		}
+		// Held for the song's end (D-22): the lights haven't changed yet, and the TV says nothing until they do.
+		const later = res.data.pending?.to === p;
 		toast.undo(
-			k.toastPicked(k.voice[p]),
+			later ? k.toastPickedLater(k.voice[p]) : k.toastPicked(k.voice[p]),
 			{ kind: 'local', run: () => void undo(was) },
-			{ tv: t.notice.phase({ by: myName, what: p }) }
+			later ? {} : { tv: t.notice.phase({ by: myName, what: p }) }
 		);
+	}
+
+	/** DL-BLD-103: Last call, a row's switch; a refusal throws so the row rolls back, and Undo puts the old value back. */
+	async function setLastCall(on: boolean): Promise<void> {
+		const res = await putPhase({ lastCall: on });
+		if (!res.ok) throw res;
+		toast.undo(on ? k.toastLastCallOn : k.toastLastCallOff, {
+			kind: 'local',
+			run: () => void putPhase({ lastCall: !on }).then((r) => r.ok || refused(r))
+		});
 	}
 	/** D-22: Undo is the inverse PUT, the phase it replaced, then auto again when it was on. */
 	async function undo(was: { phase: Phase; auto: boolean }): Promise<void> {
@@ -140,6 +153,10 @@
 			</div>
 			<PhasePicker labelledby="c07-pick" value={pressed} onchange={(p) => void pick(p)} />
 		</section>
+
+		<SettingsGroup>
+			<SettingsRow label={k.lastCall} control={{ kind: 'toggle', checked: room.lastCall, onchange: setLastCall }} />
+		</SettingsGroup>
 
 		<section class="times" data-region="phase-times">
 			<div class="head">

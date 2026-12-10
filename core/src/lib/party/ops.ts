@@ -286,6 +286,8 @@ export class OpQueue {
 	undo(
 		token: UndoToken
 	): Promise<{ ok: true } | { ok: false; why: string } | { ok: false; line: string } | { ok: false; locked: true }> {
+		// An Undo is this phone moving the line too (a skip's puts a turn back ahead of mine): no bump told back (#5150).
+		this.lineOpAt = Date.now();
 		return new Promise((resolve, reject) => {
 			const opId = this.#newId();
 			this.#pending.set(opId, {
