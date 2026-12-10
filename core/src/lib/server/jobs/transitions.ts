@@ -18,6 +18,7 @@ export const JOB_TRANSITIONS: Record<JobStatus, Partial<Record<JobEvent, JobStat
 		ACCEPT: 'running',
 		REJECT: 'queued', // worker declined (no attempt burned)
 		LEASE_EXPIRED: 'queued', // ack-timeout
+		FAIL: 'failed', // ack-timeout with attempts exhausted (#4573)
 		RECOVER: 'queued', // boot recovery of an assigned-but-not-yet-accepted attempt
 		CANCEL: 'canceled',
 		REPRIORITIZE: 'assigned' // scheduling-only self-loop — an assigned process can still be pulled forward

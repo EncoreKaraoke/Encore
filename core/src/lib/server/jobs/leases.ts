@@ -1,8 +1,7 @@
 // Pure lease policy — no DB, no clock, no IO; the I/O orchestrator is reaper.ts. A job is "owned" by a
 // worker only while a deadline the reaper checks hasn't passed; the lease kind is inferred from the
-// job's STATUS, not stored separately. Ack lease (assigned, pre-accept) requeues with attempts
-// unchanged on expiry — the worker never started. Progress lease (running) means expiry burns an
-// attempt (worker assumed dead). See docs/ARCHITECTURE.md §7.
+// job's STATUS, not stored separately. The ack lease (assigned, pre-accept) and the progress lease (running)
+// each burn an attempt on expiry. See docs/ARCHITECTURE.md §7.
 
 import type { Job } from '../../contract';
 
@@ -40,30 +39,27 @@ export type ReapAction =
 	| { id: string; kind: 'requeue'; attempts: number; reason: 'ack-timeout' | 'progress-lease-expired' }
 	| { id: string; kind: 'fail'; attempts: number; error: string };
 
-/** PURE — reaper.ts applies the actions. `assigned` expiry (ack-timeout) requeues with attempts
- *  UNCHANGED since the worker never started; `running` expiry burns an attempt, failing if exhausted. */
-export function sweep(jobs: Job[], now: number): ReapAction[] {
-	const actions: ReapAction[] = [];
-	for (const job of jobs) {
-		if (job.leaseExpiresAt == null || now <= job.leaseExpiresAt) continue; // lease alive
+/** A lost lease on an `assigned` or `running` job: either burns an attempt and fails at the cap. An offer never
+ *  accepted counts too (#4573), or a job that crashes its worker before `job:accept` is offered forever. */
+export function lostLease(job: Job): ReapAction {
+	const attempts = job.attempts + 1;
+	const reason = job.status === 'assigned' ? 'ack-timeout' : 'progress-lease-expired';
+	if (!attemptsExhausted(attempts, job.maxAttempts)) return { id: job.id, kind: 'requeue', attempts, reason };
+	const what = reason === 'ack-timeout' ? 'never accepted the job' : 'died: progress-lease expired';
+	return {
+		id: job.id,
+		kind: 'fail',
+		attempts,
+		error: `worker ${what} (attempts exhausted ${attempts}/${job.maxAttempts})`
+	};
+}
 
-		if (job.status === 'assigned') {
-			actions.push({ id: job.id, kind: 'requeue', attempts: job.attempts, reason: 'ack-timeout' });
-		} else if (job.status === 'running') {
-			const attempts = job.attempts + 1;
-			if (attemptsExhausted(attempts, job.maxAttempts)) {
-				actions.push({
-					id: job.id,
-					kind: 'fail',
-					attempts,
-					error: `worker died: progress-lease expired (attempts exhausted ${attempts}/${job.maxAttempts})`
-				});
-			} else {
-				actions.push({ id: job.id, kind: 'requeue', attempts, reason: 'progress-lease-expired' });
-			}
-		}
-	}
-	return actions;
+/** PURE — reaper.ts applies the actions: each expired `assigned` or `running` job's `lostLease`. */
+export function sweep(jobs: Job[], now: number): ReapAction[] {
+	return jobs
+		.filter((job) => job.status === 'assigned' || job.status === 'running')
+		.filter((job) => job.leaseExpiresAt != null && now > job.leaseExpiresAt)
+		.map(lostLease);
 }
 
 /** Boot recovery: every owning WS session is gone by definition, so every in-flight job resets to

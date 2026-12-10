@@ -423,7 +423,8 @@ queued → assigned → running → ready
 
 - Ack lease: assignment must be accepted in 10s.
 - Progress lease: running job must report at least every ~30s.
-- Reaper requeues expired jobs; boot resets orphaned `assigned`/`running` to `queued`.
+- Reaper requeues expired jobs, each expiry costing an attempt, and fails them at the cap; boot resets
+  orphaned `assigned`/`running` to `queued` at no cost.
 - Priority is the earliest `rotationSeq` needing that media, not FIFO.
 - Acquisition is its own job. A process starts at `fetch`, which chains to `stems` through
   `followUps()`, so a separation is never dispatched before its input exists. A local media skips

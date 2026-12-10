@@ -89,7 +89,20 @@ test('a job offered to a worker that reconnects before accepting is offered agai
 	h.hello('w1');
 	expect(h.assigned('w1')).toEqual([job, job]);
 	expect(h.jobs.byId(job)!.status).toBe('assigned');
-	expect(h.jobs.byId(job)!.attempts).toBe(0);
+	expect(h.jobs.byId(job)!.attempts).toBe(1); // a missed accept costs an attempt (#4573)
+});
+
+test('a job whose offer crashes its worker every time fails at the attempt cap (#4573)', () => {
+	const h = harness();
+	h.hello('w1');
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.dispatch();
+	for (let i = 0; i < 10 && h.jobs.byId(job.id)!.status === 'assigned'; i++) {
+		h.registry.remove('w1'); // the worker dies on the offer and comes back
+		h.hello('w1');
+	}
+	expect(h.jobs.byId(job.id)!.status).toBe('failed');
+	expect(h.jobs.byId(job.id)!.attempts).toBe(job.maxAttempts);
 });
 
 test('a refusal as an unknown action outlives a hello from the same version', () => {

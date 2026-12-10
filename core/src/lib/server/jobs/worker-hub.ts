@@ -62,7 +62,14 @@ import {
 	type TerminalFailureDeps
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
-import { ackDeadline, progressDeadline, attemptsExhausted, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
+import {
+	ackDeadline,
+	progressDeadline,
+	attemptsExhausted,
+	lostLease,
+	DEFAULT_LEASE_CONFIG,
+	type LeaseConfig
+} from './leases';
 import { LOUDNESS_PROBE_TIMEOUT_MS } from '../media/loudness';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
 import {
@@ -973,11 +980,21 @@ export class WorkerHub {
 		// A reconnect mid-job: the fresh count gives back the slots of jobs core still has on this worker, and the
 		// dispatch below runs before the worker's first heartbeat can say so (#4166). That heartbeat sets the real
 		// count, and ends the lease of any job a restarted worker no longer holds. A job offered and not accepted is
-		// taken back now, as its ack timeout would 10 s later: its offer may have gone down with the old socket.
+		// taken back now, as its ack timeout would 10 s later, and costs the same attempt (#4573).
 		for (const job of this.#d.jobs.listByStatus('assigned', 'running')) {
 			if (job.workerId !== msg.workerId) continue;
-			if (job.status === 'assigned') this.#d.jobs.requeue(job.id, job.attempts, this.#d.now());
-			else this.#d.registry.claimSlot(msg.workerId, laneOf(job.jobType));
+			if (job.status !== 'assigned') {
+				this.#d.registry.claimSlot(msg.workerId, laneOf(job.jobType));
+				continue;
+			}
+			const lost = lostLease(job);
+			if (lost.kind === 'requeue') this.#d.jobs.requeue(job.id, lost.attempts, this.#d.now());
+			else
+				reportTerminalFailure(
+					this.#d.jobs.fail(job.id, lost.error, this.#d.now(), lost.attempts),
+					'reaper',
+					this.#failureSinks()
+				);
 		}
 		// Its "unknown action" refusals are forgotten once it says hello as another version (#4167).
 		const refusedAs = this.#refusedAs.get(msg.workerId);
