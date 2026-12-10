@@ -11,6 +11,7 @@ import type { World } from '../../world/fixtures';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast, toastSaying } from '../../world/toast';
 import { ops, recordCmds, type Cmd } from './line-edit-room';
 
 const PHONE = { width: 390, height: 844 };
@@ -60,7 +61,7 @@ async function askSam(priya: Page, sam: Page, title: string, priyaCmds: Cmd[]) {
 	await singTogether(priya, title);
 	await priya.locator(`${WHO} [role="radio"]`).filter({ hasText: 'Sam' }).click();
 	await priya.getByRole('button', { name: 'Send invite to Sam' }).click();
-	await expect(priya.getByText(`Invite sent to Sam. ${title} is in your songs.`)).toBeVisible({ timeout: 10_000 });
+	await expect(toastSaying(priya, `Invite sent to Sam. ${title} is in your songs.`)).toBeVisible({ timeout: 10_000 });
 	const snap = firstSnapshot(sam);
 	await sam.goto('/line');
 	const { me, people, turns } = await snap;
@@ -108,9 +109,9 @@ test('flow 08: Sing together → Who with? → invite Sam → Yes → queued as 
 		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
 		await expect(sam.locator(INVITE)).toHaveCount(0, { timeout: 10_000 });
 		await expect(
-			sam.getByText(new RegExp(`You're singing ${mine} with Priya\\. \\d+(st|nd|rd|th) in line\\.`))
+			toast(sam).getByText(new RegExp(`You're singing ${mine} with Priya\\. \\d+(st|nd|rd|th) in line\\.`))
 		).toBeVisible({ timeout: 10_000 });
-		await expect(priya.getByText(`Sam is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(priya, `Sam is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
 	});
 
 	await test.step('Turn comes up → both phones: On deck', async () => {
@@ -155,9 +156,9 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 
 	await test.step('No thanks → Sam said not this time, with Ask someone else', async () => {
 		await sam.locator(INVITE).getByRole('button', { name: 'Not this time' }).click();
-		await expect(sam.getByText('Told Priya: not this time.')).toBeVisible();
+		await expect(toastSaying(sam, 'Told Priya: not this time.')).toBeVisible();
 		// The no is held for its toast's Undo, then sent.
-		await expect(priya.getByText('Sam said not this time.')).toBeVisible({ timeout: 15_000 });
+		await expect(toastSaying(priya, 'Sam said not this time.')).toBeVisible({ timeout: 15_000 });
 		expect(sentOps(sent.sam, 'duet.decline')).toEqual([{ op: 'duet.decline', turnId }]);
 		expect(sentOps(sent.sam, 'duet.accept')).toEqual([]);
 	});
@@ -172,7 +173,7 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 	await test.step('Open: anyone → Posted on the TV', async () => {
 		await priya.locator(`${WHO} [data-who="open"]`).click();
 		await priya.locator(WHO).getByRole('button', { name: 'Post it as open' }).click();
-		await expect(priya.getByText(`Posted on the TV: Priya needs a partner for ${mine}.`)).toBeVisible({
+		await expect(toastSaying(priya, `Posted on the TV: Priya needs a partner for ${mine}.`)).toBeVisible({
 			timeout: 10_000
 		});
 		// A new turn for the song, posted as open.

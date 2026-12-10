@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toastSaying } from '../../world/toast';
 
 const SHEET = '[data-region="surprise"]';
 
@@ -151,7 +152,7 @@ test.describe('previewed', () => {
 		await page.locator(SHEET).getByRole('button', { name: 'Another' }).click();
 		await expect.poll(() => pickTitle(page)).not.toBe(first);
 		await page.locator(SHEET).getByRole('button', { name: 'Add' }).click();
-		await expect(page.getByText('Saved on this phone')).toBeVisible();
+		await expect(toastSaying(page, 'Saved on this phone')).toBeVisible();
 		expect(cmds.filter((c) => c.op.op === 'line.add')).toHaveLength(0);
 		await page.context().setOffline(false);
 		await expect.poll(() => cmds.filter((c) => c.op.op === 'line.add').length, { timeout: 15_000 }).toBe(1);

@@ -56,7 +56,7 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	await expect(toastSaying(host, FOUND_ONE)).toBeVisible();
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 	await look.click();
-	await expect(host.getByText('No new files')).toBeVisible();
+	await expect(toastSaying(host, 'No new files')).toBeVisible();
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 
 	const guest = await world.openPhone('Ana');
@@ -70,5 +70,5 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	await look.click();
 	await expect(toastSaying(host, FOUND_ONE).last()).toBeVisible();
 	await look.click();
-	await expect(host.getByText('No new files').last()).toBeVisible();
+	await expect(toastSaying(host, 'No new files').last()).toBeVisible();
 });

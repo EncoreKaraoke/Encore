@@ -143,7 +143,7 @@ test.describe('previewed', () => {
 			.first()
 			.click();
 		await expect.poll(() => ops(cmds, 'line.swap').length).toBe(1);
-		await expect(sam.getByText(/^Swapped in /)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(/^Swapped in /)).toBeVisible({ timeout: 10_000 });
 		await expect(sam.locator(LINE)).toBeVisible();
 		await worker.stop();
 	});
@@ -174,7 +174,7 @@ test.describe('previewed', () => {
 		await expect.poll(() => ops(cmds, 'line.swap').length).toBe(1);
 		await expect(sam.locator(LINE)).toBeVisible();
 		await expect(sam).toHaveURL(/\/line$/);
-		await expect(sam.getByText(/^Swapped in /)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(sam).getByText(/^Swapped in /)).toBeVisible({ timeout: 10_000 });
 		// Undo puts the old song back in its place, in this page, with no reload (the one-prune batch, #2625).
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);

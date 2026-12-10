@@ -4,6 +4,7 @@ import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { playedMedia } from '../../world/media';
+import { toastSaying } from '../../world/toast';
 import type { Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -50,7 +51,7 @@ test('Re-make the sound keeps the song ready throughout, swaps in new files, and
 			}
 			return before;
 		})();
-		await expect(host.getByText('Re-make queued', { exact: false })).toBeVisible();
+		await expect(toastSaying(host, 'Re-make queued')).toBeVisible();
 		for (const width of [390, 320]) {
 			await host.setViewportSize({ width, height: 844 });
 			const path = testInfo.outputPath(`remake-toast-${width}.png`);

@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toast, toastSaying } from '../../world/toast';
 
 const SHELF = '[data-shelf="ready-tonight"]';
 
@@ -90,7 +91,7 @@ test.describe('previewed', () => {
 		const sent = adds(cmds)[0]!;
 		await expect(page.locator(SHELF).getByRole('button', { name: new RegExp(`^Added ${title}`) })).toBeVisible();
 		await expect(
-			page.getByText(new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`))
+			toast(page).getByText(new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`))
 		).toBeVisible({
 			timeout: 10_000
 		});
@@ -106,7 +107,7 @@ test.describe('previewed', () => {
 		await expect.poll(() => adds(cmds).length).toBe(2);
 		await expect(mine).toBeVisible({ timeout: 10_000 });
 		await mine.click();
-		await expect(page.getByText('Already in your songs')).toBeVisible();
+		await expect(toastSaying(page, 'Already in your songs')).toBeVisible();
 		await page.waitForTimeout(300);
 		expect(adds(cmds)).toHaveLength(2);
 		await worker.stop();
@@ -145,7 +146,7 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await firstAdd(page).click();
-		await expect(page.getByText('Saved on this phone')).toBeVisible();
+		await expect(toastSaying(page, 'Saved on this phone')).toBeVisible();
 		expect(adds(cmds)).toHaveLength(0);
 		await page.context().setOffline(false);
 		await expect.poll(() => adds(cmds).length, { timeout: 15_000 }).toBe(1);

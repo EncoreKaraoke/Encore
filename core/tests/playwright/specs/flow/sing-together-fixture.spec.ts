@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom, type Surface } from '../../world/flow-room';
 import { goOffline } from '../../world/actors';
+import { toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const WHO = '[data-region="duet-sheet"]';
@@ -177,7 +178,7 @@ test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still 
 	await expect(invite).toHaveCount(1);
 	await expect(invite).toHaveCount(0, { timeout: 15_000 });
 	expect(Date.now() - madeAt, 'closed before core ended the invite').toBeGreaterThanOrEqual(119_000);
-	await expect(page.getByText('Told Priya: not this time.', { exact: true })).toBeVisible();
+	await expect(toastSaying(page, 'Told Priya: not this time.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 });
 
