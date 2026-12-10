@@ -268,6 +268,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		clearStall();
 		stopUnlockWait();
 		retried = false;
+		// Playing again, the song took back its `failed` (#4629's relink): nothing is said again under a later move.
+		said = null;
 		clock.play(el.currentTime);
 		run(true);
 		clearTimeout(clearTimer);

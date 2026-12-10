@@ -71,7 +71,8 @@ async function onStage() {
 		send: (f) => void sent.push(f),
 		onSlow: () => {},
 		onRun: () => {},
-		onSeek: () => {}
+		onSeek: () => {},
+		linkUp: () => true
 	});
 	const base = {
 		turnId: 't-1',
@@ -118,6 +119,16 @@ test('a Restart of the song it played out plays it from 0, saying no `ended`', a
 	expect(sent.filter((f) => f.status === 'ended')).toEqual([]);
 	expect(el.currentTime).toBeCloseTo(0, 1);
 	expect(el.paused).toBe(false);
+	audio.destroy();
+});
+
+test("a failed the song took back by playing again (#4629's relink) is not said again under a pause", async () => {
+	const { el, audio, set, sent } = await onStage();
+	el.fire('error');
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
+	el.fire('playing');
+	await set('paused', 171, 6);
+	expect(sent.filter((f) => f.status === 'failed')).toHaveLength(1);
 	audio.destroy();
 });
 
