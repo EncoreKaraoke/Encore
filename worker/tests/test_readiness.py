@@ -13,6 +13,7 @@ import sys
 import urllib.error
 from collections.abc import Sequence
 from dataclasses import replace
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -117,6 +118,7 @@ def faster(
     backend: hardware.Backend = TORCH,
     *,
     gpu: bool = False,
+    arc: bool = False,
     set_device: bool = False,
     set_backend: bool = False,
     env: dict[str, str] | None = None,
@@ -127,8 +129,35 @@ def faster(
         device_set=set_device,
         backend_set=set_backend,
         nvidia_seen=lambda: gpu,
+        arc_seen=lambda: arc,
         env={} if env is None else env,
     )
+
+
+ARC_NOTE = "an Intel Arc GPU, but torch has no xpu support, so this box runs on CPU (docs/deploy/README.md)"
+
+
+def test_an_intel_arc_card_beside_stock_torch_says_why_it_runs_on_cpu() -> None:
+    assert faster(LINUX, arc=True) == ARC_NOTE
+    assert faster(LINUX, gpu=True, arc=True) == CUDA_FIX  # the NVIDIA card has a fix; name that one
+    assert faster(LINUX, arc=True, set_device=True) is None  # ENCORE_DEVICE=cpu on purpose
+    assert faster(replace(LINUX, torch_cuda=None), arc=True) is None  # no torch at all
+
+
+def _card(drm: Path, name: str, vendor: str, device: str) -> None:
+    (drm / name / "device").mkdir(parents=True)
+    (drm / name / "device" / "vendor").write_text(vendor + "\n")
+    (drm / name / "device" / "device").write_text(device + "\n")
+
+
+def test_intel_arc_seen_reads_the_drm_cards(tmp_path: Path) -> None:
+    assert hardware.intel_arc_seen(str(tmp_path / "missing")) is False
+    _card(tmp_path, "card0", "0x8086", "0x46a6")  # a laptop's built-in Intel GPU: no hint
+    _card(tmp_path, "card1", "0x10de", "0x5690")  # not Intel, whatever its id
+    (tmp_path / "card0-DP-1").mkdir()  # a connector, not a card
+    assert hardware.intel_arc_seen(str(tmp_path)) is False
+    _card(tmp_path, "card2", "0x8086", "0x56A0")  # Arc A770
+    assert hardware.intel_arc_seen(str(tmp_path)) is True
 
 
 def test_a_box_slower_than_its_hardware_names_the_fix() -> None:

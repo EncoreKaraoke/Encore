@@ -14,7 +14,7 @@ import platform
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -51,7 +51,7 @@ class Report:
 
     @property
     def cuda(self) -> bool:
-        """Derived so it cannot disagree with `accelerator`. False for ROCm, which reports as cuda."""
+        """Derived so it cannot disagree with `accelerator`. True for ROCm too: torch reports it as cuda."""
         return self.accelerator == "cuda"
 
     def to_wire(self) -> dict[str, object]:
@@ -279,18 +279,41 @@ def device_for(configured: str | None, report: Report) -> str:
     return {"cuda": "cuda", "xpu": "xpu", "mps": "mps"}.get(report.accelerator, "cpu")
 
 
+def device_kind(device: str) -> str:
+    """The device without its index: `cuda:1` is `cuda`."""
+    return device.strip().split(":", 1)[0]
+
+
 def has_device(device: str, report: Report) -> bool:
-    """Whether this box can run on the torch device `device` (`cuda:1` counts as `cuda`): the CPU always, else
-    only the accelerator the probe found."""
-    kind = device.strip().split(":", 1)[0]
-    return kind == "cpu" or kind == report.accelerator
+    """Whether this box can run on the torch device `device`: the CPU always, else only the accelerator the
+    probe found, and an index (`cuda:1`) only below the device count when the probe knows it (#4547)."""
+    kind, _, index = device.strip().partition(":")
+    if kind == "cpu":
+        return True
+    if kind != report.accelerator:
+        return False
+    if not index:
+        return True
+    if not index.isdigit():
+        return False
+    return report.device_count is None or int(index) < report.device_count
 
 
 def auto_asr_compute(device: str) -> str:
-    """The transcriber's compute type when none is set. float16 is an optimisation on CUDA alone; elsewhere it
-    reads as a bad transcription, not a dtype error. int8 is never picked: it is unmeasured against the
-    alignment corpus."""
-    return "float16" if device == "cuda" else "float32"
+    """The transcriber's compute type when none is set. float16 is an optimisation on CUDA alone, any index
+    of it; elsewhere it reads as a bad transcription, not a dtype error. int8 is never picked: it is
+    unmeasured against the alignment corpus."""
+    return "float16" if device_kind(device) == "cuda" else "float32"
+
+
+def enable_mps_fallback(env: MutableMapping[str, str], *, apple_silicon: bool) -> bool:
+    """Let an op MPS lacks run on the CPU instead of failing the job: `PYTORCH_ENABLE_MPS_FALLBACK=1` on
+    Apple Silicon, unless set by hand. Called before anything imports torch, which reads it then, and
+    inherited by the separator children. @returns whether it set it."""
+    if not apple_silicon or "PYTORCH_ENABLE_MPS_FALLBACK" in env:
+        return False
+    env["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
+    return True
 
 
 def nvidia_gpu_seen() -> bool:
@@ -304,6 +327,26 @@ def nvidia_gpu_seen() -> bool:
     return out.returncode == 0 and "GPU" in out.stdout
 
 
+#: PCI device ids of Intel's discrete Arc cards: Alchemist 0x56xx, Battlemage 0xe2xx. The built-in GPU every
+#: Intel laptop has is left out, so the hint is not on every one. shortcut: two families; add the next one
+#: when it ships.
+_INTEL_ARC_PREFIXES = ("0x56", "0xe2")
+
+
+def intel_arc_seen(drm: str = "/sys/class/drm") -> bool:
+    """True when Linux lists an Intel Arc card (`vendor` 0x8086 and an Arc `device` id). False off Linux."""
+    try:
+        cards = [c for c in os.listdir(drm) if c.startswith("card") and "-" not in c]
+    except OSError:
+        return False
+    for card in cards:
+        vendor = _read(os.path.join(drm, card, "device", "vendor"))
+        device = (_read(os.path.join(drm, card, "device", "device")) or "").lower()
+        if vendor == "0x8086" and device.startswith(_INTEL_ARC_PREFIXES):
+            return True
+    return False
+
+
 def faster_setup(
     report: Report,
     backend: Backend,
@@ -311,12 +354,14 @@ def faster_setup(
     device_set: bool,
     backend_set: bool,
     nvidia_seen: Callable[[], bool] = nvidia_gpu_seen,
+    arc_seen: Callable[[], bool] = intel_arc_seen,
     env: Mapping[str, str] | None = None,
 ) -> str | None:
-    """Why this box runs slower than its hardware allows, with the command that fixes it, or None. Only where
-    `dev.sh` has the fix (no CUDA wheels for Linux aarch64), or where torch was built for a GPU it cannot
-    reach. A hand-set backend silences the Mac note; a hand-set device, or a GPU hidden with
-    `CUDA_VISIBLE_DEVICES` "" or -1, silences the NVIDIA ones."""
+    """Why this box runs slower than its hardware allows, with the command that fixes it, or None. Only
+    where `dev.sh` has the fix (no CUDA wheels for Linux aarch64), where torch was built for a GPU it cannot
+    reach, or where an Intel Arc card sits beside a torch with no xpu support. A hand-set backend silences
+    the Mac note; a hand-set device, or a GPU hidden with `CUDA_VISIBLE_DEVICES` "" or -1, silences the GPU
+    ones."""
     if report.apple_silicon and backend.name == "torch" and not backend_set:
         return "Apple Silicon without demucs-mlx. Fix: bash dev.sh"
     if device_set or (os.environ if env is None else env).get("CUDA_VISIBLE_DEVICES") in ("", "-1"):
@@ -333,6 +378,11 @@ def faster_setup(
     cpu_wheels = report.accelerator == "cpu" and report.torch_cuda is False
     if linux_x86 and cpu_wheels and nvidia_seen():
         return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
+    if linux_x86 and cpu_wheels and arc_seen():
+        # No dev.sh fix: there is no xpu extra yet (docs/deploy/README.md, compose.intel.yaml).
+        return (
+            "an Intel Arc GPU, but torch has no xpu support, so this box runs on CPU (docs/deploy/README.md)"
+        )
     return None
 
 
@@ -590,7 +640,7 @@ def resolve_asr_batch(
     """
     if asr_batch:
         return Jobs(asr_batch, f"explicitly configured {asr_batch} (ENCORE_ASR_BATCH)")
-    if device == "cuda":
+    if device_kind(device) == "cuda":
         if vram_bytes is None:
             return Jobs(ASR_BATCH, f"auto {ASR_BATCH} (cuda, VRAM unknown)")
         vram = vram_bytes / 2**30

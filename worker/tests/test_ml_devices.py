@@ -29,6 +29,7 @@ from encore_worker.adapters.ml import (
     ModelUnavailable,
     clear_cache,
     transcriber_device,
+    transcriber_load_args,
 )
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.host.config import Config, ConfigError
@@ -53,6 +54,14 @@ def test_mps_is_resolved_to_cpu_for_the_transcriber() -> None:
 def test_a_supported_device_passes_through(device: str) -> None:
     assert transcriber_device(device) == device
     assert device in CTRANSLATE2_DEVICES
+
+
+@pytest.mark.parametrize("device", ["cuda:0", "cuda:1"])
+def test_an_indexed_cuda_device_keeps_its_index(device: str) -> None:
+    """`ENCORE_DEVICE=cuda:1` transcribes on the second GPU, not the CPU (#4547)."""
+    assert transcriber_device(device) == device
+    assert transcriber_load_args(device) == ("cuda", int(device[-1]))
+    assert transcriber_load_args("cuda") == ("cuda", 0) and transcriber_load_args("mps") == ("cpu", 0)
 
 
 @pytest.mark.parametrize("device", ["mps", "xpu", "rocm", "vulkan", "", "MPS", "CUDA"])

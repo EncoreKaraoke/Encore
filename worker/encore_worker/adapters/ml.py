@@ -67,8 +67,18 @@ _SAFE_GLOBALS_REGISTERED = False
 
 def transcriber_device(device: str) -> str:
     """The device the TRANSCRIBER can use, which is not always the device torch offers: each component asks
-    for what it can take (docs/arch/04-alignment.md §3.1)."""
-    return device if device in CTRANSLATE2_DEVICES else "cpu"
+    for what it can take (docs/arch/04-alignment.md §3.1). A CUDA index stays (`cuda:1`), so whisper runs on
+    the card the rest of the job does (#4547); `transcriber_load_args` splits it for CTranslate2."""
+    kind, _, index = device.partition(":")
+    if kind not in CTRANSLATE2_DEVICES:
+        return "cpu"
+    return device if kind == "cuda" and index.isdigit() else kind
+
+
+def transcriber_load_args(device: str) -> tuple[str, int]:
+    """`transcriber_device` as CTranslate2 takes it: the kind and the card's index (0 unless named)."""
+    kind, _, index = transcriber_device(device).partition(":")
+    return kind, int(index) if index else 0
 
 
 def _allow_pyannote_checkpoints() -> None:
@@ -611,12 +621,14 @@ class WhisperTranscriber:
                 ) from missing
             _allow_pyannote_checkpoints()
             # The transcriber's device is NOT the job's (docs/arch/04-alignment.md §3.1).
-            device = transcriber_device(self._device)
+            device, index = transcriber_load_args(self._device)
             from encore_worker.host.hardware import auto_asr_compute  # noqa: PLC0415
 
             compute = self._compute or auto_asr_compute(device)
             threads = self._asr_threads
-            return whisperx.load_model(self._checkpoint, device, compute_type=compute, threads=threads)
+            return whisperx.load_model(
+                self._checkpoint, device, device_index=index, compute_type=compute, threads=threads
+            )
 
         # Cached under the RESOLVED device, so asking for mps and getting cpu shares one handle.
         return _cached(transcriber_device(self._device), f"whisper:{self._checkpoint}", build)

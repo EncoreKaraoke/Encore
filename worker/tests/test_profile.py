@@ -82,6 +82,21 @@ def test_an_intel_gpu_is_found_and_picked_with_no_setting(monkeypatch: pytest.Mo
     assert box.to_wire()["accelerator"] == "xpu"
 
 
+def test_apple_silicon_turns_on_the_mps_cpu_fallback_unless_set_by_hand() -> None:
+    """An op mps lacks then runs on the CPU instead of failing the job (#4547)."""
+    env: dict[str, str] = {}
+    assert hardware.enable_mps_fallback(env, apple_silicon=True) and env == {
+        "PYTORCH_ENABLE_MPS_FALLBACK": "1"
+    }
+    off = {"PYTORCH_ENABLE_MPS_FALLBACK": "0"}
+    assert (
+        not hardware.enable_mps_fallback(off, apple_silicon=True)
+        and off["PYTORCH_ENABLE_MPS_FALLBACK"] == "0"
+    )
+    linux: dict[str, str] = {}
+    assert not hardware.enable_mps_fallback(linux, apple_silicon=False) and linux == {}
+
+
 def test_encore_device_still_wins_on_an_intel_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
     _torch_with(monkeypatch, cuda=False, xpu=ARC)
     assert hardware.device_for("cpu", hardware.probe()) == "cpu"
