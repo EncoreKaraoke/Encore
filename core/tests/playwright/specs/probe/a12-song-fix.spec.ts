@@ -6,6 +6,7 @@ import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 import type { Media } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
+import { toastSaying } from '../../world/toast';
 
 const f = t.admin.songFix;
 const ids = async (page: Page) =>
@@ -78,7 +79,7 @@ test('A-12-AT-03, AT-04, AT-05: report banner, re-make on online workers only, r
 		await expect(ana.getByText(f.del.body)).toBeVisible();
 		await ana.getByRole('button', { name: f.del.yes }).click();
 		await expect(ana).toHaveURL(/\/admin\/library$/);
-		await expect(ana.getByText(f.del.done(before))).toBeVisible();
+		await expect(toastSaying(ana, f.del.done(before))).toBeVisible();
 		await expect(ana.locator(`[data-song="${id}"]`)).toHaveCount(0);
 		expect(await ids(ana)).not.toContain(id);
 		expect(await ids(bo)).not.toContain(id);
@@ -116,9 +117,11 @@ test('A-12: an unknown song says it is gone and goes back to the Library', async
 });
 
 test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is sent', async ({ world }) => {
+	const worker = await startFakeWorker(world);
 	const ana = await world.openPhone('Ana');
 	await world.becomeHost(ana);
 	await readySong(world, ana, 'caroline');
+	await worker.stop();
 	const id = (await world.awaitDemoTrack('caroline')).id;
 	await ana.goto(`/admin/library/${id}`);
 	await ana.getByRole('button', { name: f.timing.earlier }).click();
@@ -149,26 +152,37 @@ test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is s
 test('A-12-AT-9 (#4864): a stale save says someone else changed the lyrics, and Reload reads theirs', async ({
 	world
 }) => {
-	const ana = await world.openPhone('Ana');
-	await world.becomeHost(ana);
-	await readySong(world, ana, 'caroline');
-	const id = (await world.awaitDemoTrack('caroline')).id;
-	await ana.goto(`/admin/library/${id}`);
-	await ana.getByRole('button', { name: f.timing.earlier }).click();
-	await expect(ana.getByText(f.timing.value(-1), { exact: true })).toBeVisible();
-	// Another admin saves first: +0.5 s at the rev this page opened on.
-	const detail = (await (await ana.request.get(`/api/admin/library/${id}`)).json()) as {
-		data: { lyrics: { rev: number } };
-	};
-	const other = await ana.request.put(`/api/admin/library/${id}/lyrics`, {
-		data: { rev: detail.data.lyrics.rev, offsetMs: 500 }
-	});
-	expect(other.status(), await other.text()).toBe(200);
-	await ana.getByRole('button', { name: f.save }).click();
-	const alert = ana.getByRole('alert').filter({ hasText: f.stale });
-	await expect(alert).toBeVisible();
-	await shoot(ana, 'song-fix-stale');
-	await alert.getByRole('button', { name: f.reload }).click();
-	await expect(alert).toHaveCount(0);
-	await expect(ana.getByText(f.timing.value(5), { exact: true })).toBeVisible();
+	const worker = await startFakeWorker(world);
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await readySong(world, ana, 'caroline');
+		const id = (await world.awaitDemoTrack('caroline')).id;
+		await ana.goto(`/admin/library/${id}`);
+		const first = ana.getByLabel(f.words.line(1), { exact: true });
+		await first.fill('Mine');
+		// Another admin saves a line first, at the rev this page opened on; its re-time runs on the fake worker.
+		const read = async () =>
+			(
+				(await (await ana.request.get(`/api/admin/library/${id}`)).json()) as {
+					data: { lyrics: { rev: number; lines: { index: number; text: string }[] } };
+				}
+			).data.lyrics;
+		const before = await read();
+		const other = await ana.request.put(`/api/admin/library/${id}/lyrics`, {
+			data: { rev: before.rev, lines: [{ index: before.lines[0]!.index, text: 'Theirs' }] }
+		});
+		expect(other.status(), await other.text()).toBe(200);
+		const save = ana.getByRole('button', { name: f.save });
+		await expect(save).toBeEnabled({ timeout: 30_000 });
+		await save.click();
+		const alert = ana.getByRole('alert').filter({ hasText: f.stale });
+		await expect(alert).toBeVisible();
+		await shoot(ana, 'song-fix-stale');
+		await alert.getByRole('button', { name: f.reload }).click();
+		await expect(alert).toHaveCount(0);
+		await expect(first).toHaveValue('Theirs');
+	} finally {
+		await worker.stop();
+	}
 });

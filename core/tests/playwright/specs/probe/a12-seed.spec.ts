@@ -2,6 +2,7 @@
 // admin only, reached from A-11's song sheet. Real endpoints and a fake worker; a line edit's re-time is the worker's.
 import { test, expect } from '../../world/fixtures';
 import { t } from '$lib/copy/en-admin';
+import { toastSaying } from '../../world/toast';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
@@ -67,7 +68,7 @@ test('A-12: the admin opens a song from the library, fixes a line and the timing
 		await line1.fill('one line');
 		await later.click();
 		await save.click();
-		await expect(ana.getByText(f.saved)).toBeVisible();
+		await expect(toastSaying(ana, f.saved)).toBeVisible();
 		await expect.poll(async () => (await audit(ana, track.id)).lyricsOffsetMs).toBe(100);
 		await expect
 			.poll(async () => String((await audit(ana, track.id)).lyricsRef ?? ''), { timeout: 20_000 })
@@ -115,7 +116,7 @@ test('A-12-AT-01: a reported song: edit Line 2, Save, "Saving…", the toast; th
 		await save.click();
 		await expect(ana.getByRole('button', { name: f.saving })).toBeVisible();
 		release();
-		await expect(ana.getByText(f.saved)).toBeVisible();
+		await expect(toastSaying(ana, f.saved)).toBeVisible();
 		await ana.unroute('**/lyrics');
 
 		// D-46: the words' fix closes the report, so the banner goes and A-11 Reports no longer lists it.
@@ -174,7 +175,9 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 		// Tapped straight from the focused line: the dock waits for the tap to end, so Save doesn't move under it.
 		await expect(phone.getByLabel(f.words.line(1), { exact: true })).toBeFocused();
 		await phone.getByRole('button', { name: f.save }).click();
-		await expect(phone.getByText(/reload to see the newer version/)).toBeVisible();
+		const stale = phone.getByRole('alert').filter({ hasText: f.stale });
+		await expect(stale).toBeVisible();
+		await expect(stale.getByRole('button', { name: f.reload })).toBeVisible();
 		await expect(phone.locator('[data-region="admin-dock"]')).toBeVisible();
 	} finally {
 		await worker.stop();
@@ -292,7 +295,7 @@ test('A-12-AT-06, ADM-SH-13: an unsaved line survives a lost session and comes b
 			await ana.getByLabel('Admin key').fill(TEST_HOST_KEY);
 			await ana.getByRole('button', { name: 'Sign in' }).click();
 			await expect(ana).toHaveURL(new RegExp(`${here}$`));
-			await expect(ana.getByText(t.admin.common.draftRestored)).toBeVisible();
+			await expect(toastSaying(ana, t.admin.common.draftRestored)).toBeVisible();
 			await expect(line1).toHaveValue(text);
 			await expect(ana.getByRole('button', { name: f.save })).toBeEnabled();
 		};
