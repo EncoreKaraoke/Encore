@@ -406,6 +406,8 @@ const ADMIN_STATUS =
 const ADMIN_PILL =
 	"#4203: the status pill's lines are DotLines, so on a phone they wrap only between items, where the prototype's wrap mid-item; here the pill is a line taller or shorter";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
+const A23_RANGE_TRACK =
+	"#4730: from 70em the range's column is at least its own min-width, where the prototype's auto-fit column is narrower and the range runs under Worker; so Worker, Model and Job type start further right, and Export's column fits the attempts count beside Download CSV, where the prototype's wraps it under, and the page below is a line higher";
 // The seed sends the prototype's line (#3632), but D-29's POST takes no time, and its kinds are the phone's labels.
 const A12_REPORT =
 	'A-12\'s report banner: its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
@@ -549,6 +551,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-08 CPU worker, all default': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: ADMIN_STATUS, w1280: ADMIN_STATUS },
+	'A-23 Laptop, 7 days': { w1280: A23_RANGE_TRACK },
 	'A-07 default': { p390: A07_ROWS, t768: A07_ROWS, w1024: A07_ROWS, w1280: A07_ROWS },
 	'A-07 first run': { p390: ADMIN_PILL },
 	'A-08 GPU worker with 2 overrides': { p320: ADMIN_PILL },
