@@ -36,6 +36,8 @@
 		onclose?: () => void;
 		/** Confirm's working state: closing is blocked and × is disabled (S-06 §5). */
 		busy?: boolean;
+		/** Where focus goes on open in place of the title, e.g. G-32's Username row on the way back from its sheet. */
+		initialFocus?: () => HTMLElement | null | undefined;
 		/** Passed to the dialog element, e.g. `aria-describedby`, `aria-description`, `data-region`. */
 		[attr: string]: unknown;
 	}
@@ -54,6 +56,7 @@
 		children,
 		onclose,
 		busy = false,
+		initialFocus,
 		...rest
 	}: Props = $props();
 
@@ -117,7 +120,7 @@
 	function focusTitle(e: Event): void {
 		e.preventDefault();
 		opener = noteOpener();
-		heading?.focus();
+		(initialFocus?.() ?? heading)?.focus();
 	}
 	function focusBack(e: Event): void {
 		const noted = opener;

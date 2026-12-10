@@ -46,12 +46,14 @@
 	box-shadow: var(--enc-glow-press);
 }
 
-/* A blurred copy of the word behind it; the element carries the word again in data-t. */
+/* A blurred copy of the word behind it; the element carries the word again in data-t. Its alt text is empty, so a
+   screen reader reads the word once (#5366); a browser without `/ alt` keeps the first `content`. */
 @utility neon-text {
 	position: relative;
 	isolation: isolate;
 	&::before {
 		content: attr(data-t);
+		content: attr(data-t) / '';
 		position: absolute;
 		inset: 0;
 		z-index: -1;

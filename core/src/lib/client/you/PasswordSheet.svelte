@@ -21,7 +21,14 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { passwordProblem, refusalOf, usernameOf } from './password';
 
-	let { onclose, onusername }: { onclose: () => Promise<void>; onusername: () => void } = $props();
+	let {
+		onclose,
+		onusername,
+		fromUsername = false
+	}: { onclose: () => Promise<void>; onusername: () => void; fromUsername?: boolean } = $props();
+	let userRow = $state<HTMLElement | null>(null);
+	// Back from the Username sheet, focus returns to the row that opened it, as every sheet's opener does.
+	const initialFocus = () => (fromUsername ? userRow?.querySelector<HTMLElement>('a, button') : null);
 	const p = t.you.password;
 	const u = t.you.username;
 
@@ -44,6 +51,12 @@
 	let currentEl = $state<HTMLInputElement | null>(null);
 
 	const focus = async (el: HTMLInputElement | null) => (await tick(), el?.focus());
+	/** The plate is drawn under the fields: on a short screen it'd sit under the footer, so it is brought into view (#5362). */
+	async function showPlate(p: NonNullable<typeof plate>, el: HTMLInputElement | null): Promise<void> {
+		plate = p;
+		await focus(el);
+		document.getElementById('pwPlate')?.scrollIntoView({ block: 'nearest' });
+	}
 
 	async function save(): Promise<void> {
 		if (saving || !online) return;
@@ -56,10 +69,7 @@
 			return void focus(userEl);
 		}
 		const problem = passwordProblem(pw1, pw2);
-		if (problem) {
-			plate = problem;
-			return void focus(pw1El);
-		}
+		if (problem) return void showPlate(problem, pw1El);
 		saving = true;
 		const body = hasLogin ? { password: pw1, currentPassword: current } : { username: login, password: pw1 };
 		const res = await api.put<MeView>('/api/me/password', body);
@@ -75,7 +85,7 @@
 				current = '';
 				return void focus(currentEl);
 			}
-			if (why === 'rateLimited') plate = 'rateLimited';
+			if (why === 'rateLimited') void showPlate('rateLimited', null);
 			else toast.fail(t.state.couldntSave);
 			return;
 		}
@@ -92,6 +102,7 @@
 	size="auto"
 	data-screen="G-32"
 	data-region="sheet"
+	initialFocus={initialFocus}
 	onclose={() => void onclose()}
 >
 	<form
@@ -104,7 +115,7 @@
 		}}
 	>
 		{#if hasLogin}
-			<div data-region="username-row">
+			<div data-region="username-row" bind:this={userRow}>
 				<SettingsRow
 					label={u.row}
 					helper={u.change}
@@ -174,7 +185,7 @@
 				bind:ref={pw1El}
 				bind:value={pw1}
 				aria-invalid={plate === 'short' || undefined}
-				aria-describedby="pwH"
+				aria-describedby={plate ? 'pwH pwPlate' : 'pwH'}
 				readonly={saving}
 			/>
 			<p id="pwH" class="help">{p.help(PASSWORD_MIN)}</p>
@@ -194,7 +205,7 @@
 			/>
 		</div>
 		{#if plate}
-			<Alert variant="error" role="alert" data-plate="error"
+			<Alert id="pwPlate" variant="error" role="alert" data-plate="error"
 				><AlertIcon aria-hidden="true" />
 				{#if plate === 'short'}
 					<AlertTitle>{p.shortTitle}</AlertTitle>

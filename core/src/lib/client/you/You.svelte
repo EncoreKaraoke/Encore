@@ -80,11 +80,29 @@
 		offline: !online
 	});
 
-	// G-37's three, through the server, never queued offline (AR-23).
-	async function post(run: () => ReturnType<typeof api.post>): Promise<void> {
-		const res = await run();
-		if (!res.ok) throw res;
+	/** Off the room: this phone forgets them and goes to /join (AR-30: Back never reaches /you with it again). */
+	async function toJoin(code: string | undefined): Promise<void> {
+		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
+		forgetThisPhone();
+		// G-02's Back goes to the room's G-01.
+		await goto(resolve('/join'), { replaceState: true, ...(code ? { state: { left: code } } : {}) });
+		// #996: this phone's other tabs hear it at once (`session.ts` asks the guard again). After the move, so this
+		// tab's own ask can't race it.
+		announceSession();
 	}
+	// G-37's three, through the server, never queued offline (AR-23). False when the phone was no longer in the room:
+	// it goes to /join as Leave does, not to a Couldn't save that can never succeed (#5369).
+	async function post(run: () => ReturnType<typeof api.post>): Promise<boolean> {
+		const code = party.room?.code;
+		const res = await run();
+		if (res.ok) return true;
+		if (res.code !== 'not_joined') throw res;
+		await toJoin(code);
+		return false;
+	}
+	// The confirm closes once its action returns: a toast shown after that is placed at the dock, not where a sheet
+	// still showing would put it, at the top over the page (#5364).
+	const afterConfirm = (fn: () => void) => void setTimeout(fn);
 	async function leave(): Promise<void> {
 		// Read before the request: the leave can clear the room from `party` before it returns.
 		const code = party.room?.code;
@@ -95,27 +113,21 @@
 			announceSession();
 			return;
 		}
-		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
-		forgetThisPhone();
-		// AR-30: the room is behind them; Back never reaches /you with it again. G-02's Back goes to the room's G-01.
-		await goto(resolve('/join'), { replaceState: true, ...(code ? { state: { left: code } } : {}) });
-		// #996: this phone's other tabs hear it at once (`session.ts` asks the guard again). After the move, so this
-		// tab's own ask can't race it.
-		announceSession();
+		await toJoin(code);
 		// After the move, so /join's toaster shows it at the top (C-TST-01).
 		toast.info(t.toast.you.left, { icon: Check });
 	}
 	async function logOut(): Promise<void> {
-		await post(() => api.delete('/api/me/session', {}));
+		if (!(await post(() => api.delete('/api/me/session', {})))) return;
 		// This phone forgets you: your playlists' copies go, no Log out row, and Account reads Tonight (§5).
 		forgetThisPhone();
 		party.applyDelta({ type: 'me.patch', patch: { kept: false, hasLogin: false } });
-		toast.info(t.toast.you.loggedOut, { icon: Check });
+		afterConfirm(() => toast.info(t.toast.you.loggedOut, { icon: Check }));
 	}
 	async function deleteHistory(): Promise<void> {
-		await post(() => api.delete('/api/me/history', {}));
+		if (!(await post(() => api.delete('/api/me/history', {})))) return;
 		if (party.me) nightsDeleted(party.me.singerId);
-		toast.info(t.toast.you.historyDeleted, { icon: Check });
+		afterConfirm(() => toast.info(t.toast.you.historyDeleted, { icon: Check }));
 	}
 
 	// D-32 `?state=confirm-leave|confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that confirm on load,

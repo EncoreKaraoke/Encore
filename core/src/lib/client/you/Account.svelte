@@ -79,6 +79,13 @@
 	const passwordSheet = lazySheet('password', () => import('./PasswordSheet.svelte'));
 	const usernameSheet = lazySheet('username', () => import('./UsernameSheet.svelte'));
 	const sheet = $derived(kept ? page.state.sheet : undefined);
+	// Back from the Username sheet (its Save, ×, or the browser's) lands on the row that opened it (#5369, nit 2).
+	let lastSheet: string | undefined;
+	let fromUsername = $state(false);
+	$effect.pre(() => {
+		fromUsername = lastSheet === 'username' && sheet === 'password';
+		lastSheet = sheet;
+	});
 	$effect(() => {
 		if (sheet === 'password') void passwordSheet.load();
 		if (sheet === 'username') void usernameSheet.load();
@@ -125,7 +132,7 @@
 	</p>
 
 	<div data-region="group-keep">
-		<SettingsGroup title={a.groupKeep}>
+		<SettingsGroup title={a.groupKeep} level={2}>
 			<SettingsRow
 				label={a.keep}
 				control={{
@@ -175,7 +182,11 @@
 	</div>
 
 	{#if passwordSheet.component && sheet === 'password'}
-		<passwordSheet.component onclose={closePassword} onusername={() => void openUsername()} />
+		<passwordSheet.component
+			onclose={closePassword}
+			onusername={() => void openUsername()}
+			fromUsername={fromUsername}
+		/>
 	{/if}
 	{#if usernameSheet.component && sheet === 'username'}<usernameSheet.component onclose={closeUsername} />{/if}
 </main>

@@ -184,7 +184,12 @@ test.describe('previewed', () => {
 		await row(page, 'delhist').click();
 		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.delhist.yes }).click();
 		await sent;
-		await expect(toast(page).getByText(en.toast.you.historyDeleted)).toBeVisible();
+		const deleted = toast(page).getByText(en.toast.you.historyDeleted);
+		await expect(deleted).toBeVisible();
+		// At the dock, as Log out's: the confirm has closed by the time it shows, not over the page's top (#5364).
+		const box = await deleted.boundingBox();
+		expect(box!.y).toBeGreaterThan((page.viewportSize()?.height ?? 844) / 2);
+		await shot(page, 'delhist-toast');
 		await expect(nightsRow).toContainText('0');
 		await expect(row(page, 'delhist')).toBeDisabled();
 		await page.unroute('**/api/me/nights?*');
@@ -193,6 +198,27 @@ test.describe('previewed', () => {
 			en.you.nights.emptyTitle
 		);
 	});
+
+	for (const exit of ['logout', 'delhist'] as const)
+		test(`#5369 nit 11: ${exit} refused with not_joined goes to /join, as Leave does`, async ({ world }) => {
+			const page = await world.openPhone(exit === 'logout' ? 'Di' : 'Ed');
+			await keep(page);
+			await pastNights(page);
+			await page.goto('/you');
+			const path = exit === 'logout' ? '/api/me/session' : '/api/me/history';
+			await page.route(`**${path}`, (r) =>
+				r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"code":"not_joined"}' })
+			);
+			// The room still has this phone (only its answer says not_joined), so /join's guard sends it on to `/`: the
+			// move is read off /join's own load.
+			const toJoin = page.waitForRequest((r) => new URL(r.url()).pathname.startsWith('/join/__data.json'));
+			await row(page, exit).click();
+			await page.locator(CONFIRM).getByRole('button', { name: EXITS[exit].yes }).click();
+			await toJoin;
+			await expect(page).not.toHaveURL(/\/you$/);
+			await expect(page.locator(CONFIRM)).toHaveCount(0);
+			await expect(page.getByText(en.state.couldntSave)).toHaveCount(0);
+		});
 
 	test('G-37-AT-08, AT-11: Enter opens it with its title focused; Tab goes ×, the danger button, Cancel, round; Esc puts focus back; no animation under reduced motion', async ({
 		world

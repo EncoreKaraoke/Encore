@@ -2734,9 +2734,10 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **With a login:** the Username row (C13) with the current username, then Current password and the new one twice;
   Save sends `{ password, currentPassword }`, the server signs out the other phones, and the toast says so. The row's
   Change opens the **Username sheet** on the same URL (Back returns to the password sheet): Username and Current
-  password, `{ username, currentPassword }`, "Username changed".
+  password, `{ username, currentPassword }`, "Username changed". Back from it, by Save, × or the browser, puts focus on
+  the Username row's Change.
 - **Checks first:** under 8 is "That password is too short", two different ones "The two don't match", each on the
-  plate with Password focused; a username that isn't 3-24 letters, numbers or _ is said under the field. Nothing is
+  plate, scrolled into view and in Password's description, with Password focused; a username that isn't 3-24 letters, numbers or _ is said under the field. Nothing is
   sent for any of them.
 - **Refusals:** a taken username (409) under Username; a wrong current password (401 `bad_login`) under Current
   password, which is cleared and focused; `rate_limited` on the plate; anything else Couldn't save, the sheet kept.
@@ -2756,7 +2757,7 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   box (AR-43), so the rows work offline and add no history entry. Bigger text and Reduce motion set `html[data-text]`
   and `html[data-motion]` at once, and `app.html`'s pre-paint script has them from a reload's first paint (AR-44).
 - **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "Can't buzz here: the
-  screen lights up".
+  screen lights up". A fixture build's `?state=no-buzz` (D-32) draws it on any phone.
 - **Back** (AR-42): the entry before when it is the app's own, else `/you` in its place.
 - shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
   column for now, and their polish is phase 5.
@@ -2790,7 +2791,10 @@ summary reads as a C13 row).
   and "{place} · {n} songs · {cheers} cheers" ("a party" when the room is gone). No nights, or Keep off, is the empty
   block, which says which. Tablet puts the rows two-up.
 - **One fetch:** `loadNights` (`GET /api/me/nights`, D-35), which also refreshes You's count; a failure shows "Some of
-  this didn't load" and Try again. Keep my nights saves through C13 with `PUT /api/me/nights/keep`, optimistic, rolled
+  this didn't load" and Try again, which puts focus back on the title once the list is in. With a list this phone
+  already read, any failed load (offline or not) shows that list instead, with no sign of the failure: it is seconds
+  old (the #5369 ruling, nit 12). Offline, a row's tap toasts "Reconnecting…" and stays, as G-34 can't load (#5365).
+  Keep my nights saves through C13 with `PUT /api/me/nights/keep`, optimistic, rolled
   back with Couldn't save (a second tap retries, no Try again: the #4980 ruling), and disabled offline with "Changes
   wait until you're back." (never queued).
 - **Back** (AR-42): the `/you` entry it came from, else `/you` in its place. A row opens the night, G-34.
@@ -2812,7 +2816,7 @@ are `night.ts` (unit-tested).
   best, your duet, and the night's loudest; its room numbers are the store's live `recap` (D-17) when it has one.
 - **The load** is universal (`+page.ts`): an unknown or deleted night, or one you sang nothing in, is the API's 404 and
   S-03, and so is any night on a phone with no session (`not_joined`); any other failure is the error line with Try
-  again.
+  again under the page's title row, focus on the title on arrival and after Try again (#5368), and no Save picture.
 - **Save picture** draws the card in view with `night-picture.ts` (the old page's renderer), in that card's colour,
   then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline.
 - **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
@@ -2833,6 +2837,8 @@ Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with
   person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist
   copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
 - **Delete your history:** `DELETE /api/me/history`; Your nights reads 0 and the row waits. "Your history is deleted."
+  Log out's and this one's toasts show once the confirm has closed, so they sit at the dock, not at the top (#5364).
+  Either one refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
 - **Refused:** the confirm stays open with Couldn't save · Try again on its plate (C9's); never queued offline, where
   the three rows wait with "Changes wait until you're back." (AR-23).
 - `?state=confirm-leave|confirm-logout|confirm-delhist` opens one on load, once its row can be pressed; `kept` (and

@@ -285,3 +285,23 @@ test.describe('the night ended while this phone missed it', () => {
 		await expect(flo.locator(YOU)).toHaveCount(0);
 	});
 });
+
+test('#5369 nit 1: on each settings page, the groups are h2s under its h1, none skipping a level', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
+	for (const [path, screen] of [
+		['/you', 'G-29'],
+		['/you/account', 'G-31'],
+		['/you/nights', 'G-33'],
+		['/you/phone', 'G-35'],
+		['/you/help', 'G-36']
+	] as const) {
+		await page.goto(path);
+		const main = page.locator(`[data-screen="${screen}"]`);
+		await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
+		await expect(main.getByRole('heading', { level: 3 }), path).toHaveCount(0);
+	}
+});

@@ -5,6 +5,7 @@
 // so its history check stops at the list.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import type { MeNights } from '$lib/contract/nights';
 import { quality, watchQuality } from '../../../parity/quality';
@@ -193,6 +194,31 @@ test.describe('previewed', () => {
 		});
 		await expect(keep(page)).toBeDisabled();
 		await expect(keep(page)).toHaveAccessibleDescription(en.state.conn.wait);
+		// §5: G-34 can't load offline, so a row's tap says why and stays, never silent, never S-02 (#5365).
+		await page.locator(`${G33} [data-night="n2"]`).click();
+		await expect(toast(page).getByText(en.state.conn.tapToast)).toBeVisible();
+		await expect(page).toHaveURL(/\/you\/nights$/);
+		await expect(page.locator(`${G33} [data-night]`)).toHaveCount(3);
+		await shot(page, 'offline-tap');
 		await page.context().setOffline(false);
+	});
+
+	test('G-33 §5: a failed first read is the error line; Try again reads it again, focus on the heading (#5367)', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		let fail = true;
+		await page.route('**/api/me/nights?*', (r) =>
+			fail
+				? r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"code":"internal"}' })
+				: r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: NIGHTS }) })
+		);
+		await page.goto('/you/nights');
+		const alert = page.locator(G33).getByRole('alert');
+		await expect(alert).toContainText(en.state.someDidntLoad);
+		fail = false;
+		await alert.getByRole('button', { name: en.state.tryAgain }).click();
+		await expect(page.locator(`${G33} [data-night]`)).toHaveCount(3);
+		await expect(page.locator(`${G33} h1`)).toBeFocused();
 	});
 });

@@ -5,7 +5,7 @@
   shortcut: the page waits on its load (for S-03's 404), so S-04's story card shows only while a fixture room holds
   loads; `tonight` after the night ended isn't redirected to its saved id yet. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
@@ -24,22 +24,24 @@
 	import RecapCard from './RecapCard.svelte';
 	import { pastCards, tonightCards, type NightLoad, type RecapCardView } from './night';
 
-	let { night }: { night: NonNullable<NightLoad> } = $props();
+	/** `night` is null when its load failed (§5): the title row stays, with the error line and Try again (#5368). */
+	let {
+		night,
+		tonight = night?.kind === 'tonight',
+		onretry
+	}: { night: NightLoad; tonight?: boolean; onretry?: () => Promise<void> } = $props();
 	const n = t.you.night;
 
 	const nameOf = (p: PersonRef) => party.people.get(p.singerId)?.firstName ?? t.state.someone;
 	// R5-43: a past night is "Your night"; its first card keeps the date.
-	const title = $derived(night.kind === 'tonight' ? n.tonightTitle : n.title);
-	const cards = $derived<RecapCardView[]>(
-		night.kind === 'past'
-			? pastCards(night.recap, nameOf)
-			: tonightCards(
-					// The room's numbers are the store's live `recap` when it has one (D-17), else the answer's own.
-					{ ...night.recap, room: party.recap ?? night.recap.room },
-					{ name: party.room?.name ?? '', meId: party.me?.singerId },
-					nameOf
-				)
-	);
+	const title = $derived(tonight ? n.tonightTitle : n.title);
+	const cards = $derived.by<RecapCardView[]>(() => {
+		if (!night) return [];
+		if (night.kind === 'past') return pastCards(night.recap, nameOf);
+		// The room's numbers are the store's live `recap` when it has one (D-17), else the answer's own.
+		const recap = { ...night.recap, room: party.recap ?? night.recap.room };
+		return tonightCards(recap, { name: party.room?.name ?? '', meId: party.me?.singerId }, nameOf);
+	});
 
 	// The card in view, read off the rail as it scrolls; Save picture draws it.
 	let rail = $state<HTMLElement | null>(null);
@@ -90,16 +92,18 @@
 	}
 
 	// Back (AR-42): the entry before when it is the parent, else the parent in this one's place.
-	const parent = $derived(night.kind === 'tonight' ? '/you' : '/you/nights');
+	const parent = $derived(tonight ? '/you' : '/you/nights');
 	let fromParent = false;
 	afterNavigate((nav) => {
 		fromParent = nav.type !== 'enter' && nav.from?.url.pathname === parent;
 	});
 	function back(): void {
 		if (fromParent && hasAppEntryBefore()) history.back();
-		else void goto(resolve(night.kind === 'tonight' ? '/you' : '/you/nights'), { replaceState: true });
+		else void goto(resolve(tonight ? '/you' : '/you/nights'), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());
+	// Try again goes with the alert it sits in, so focus goes back to the heading (as G-33's, #5367).
+	const retry = () => void onretry?.().then(() => tick().then(focusPageHeading));
 </script>
 
 <main data-screen="G-34" class="g34">
@@ -110,34 +114,43 @@
 	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
-		<!-- A scroll region the keyboard moves through with ← / → (§6). -->
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-		<div
-			class="rail"
-			bind:this={rail}
-			role="region"
-			tabindex="0"
-			aria-label={n.railLabel}
-			data-region="recap-cards"
-			onscroll={onScroll}
-			onkeydown={onKey}
-		>
-			{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
-		</div>
+		{#if !night}
+			<div class="error" role="alert">
+				<p>{t.state.someDidntLoad}</p>
+				<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
+			</div>
+		{:else}
+			<!-- A scroll region the keyboard moves through with ← / → (§6). -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+			<div
+				class="rail"
+				bind:this={rail}
+				role="region"
+				tabindex="0"
+				aria-label={n.railLabel}
+				data-region="recap-cards"
+				onscroll={onScroll}
+				onkeydown={onKey}
+			>
+				{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
+			</div>
+		{/if}
 	</div>
 
-	<div class="go" data-region="page-action">
-		<Button
-			variant="primary"
-			size="action"
-			block
-			loading={saving}
-			loadingLabel={n.saving}
-			done={saved}
-			doneLabel={n.savedPic}
-			onclick={() => void save()}><Check aria-hidden="true" />{n.save}</Button
-		>
-	</div>
+	{#if night}
+		<div class="go" data-region="page-action">
+			<Button
+				variant="primary"
+				size="action"
+				block
+				loading={saving}
+				loadingLabel={n.saving}
+				done={saved}
+				doneLabel={n.savedPic}
+				onclick={() => void save()}><Check aria-hidden="true" />{n.save}</Button
+			>
+		</div>
+	{/if}
 </main>
 
 <style>
@@ -186,6 +199,16 @@
 		.rail {
 			scrollbar-width: none;
 		}
+	}
+	/* §5: a failed load is S-02's line with Try again, under the title row (#5368). */
+	.error {
+		display: grid;
+		gap: var(--enc-space-sm);
+		justify-items: start;
+	}
+	.error p {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
 	}
 	/* The one action, pinned over the Now bar with a fade into the phase's background. While the page scrolls, its
 	   bottom inset sits under the bar, so the button meets the bar's edge (the prototype's `.go.stick`, bottom -xl). */

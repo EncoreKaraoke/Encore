@@ -73,7 +73,7 @@
 
 	<div class="body" data-region="page-body">
 		<div data-region="help-sections">
-			<SettingsGroup title={h.groupHelp}>
+			<SettingsGroup title={h.groupHelp} level={2}>
 				<DisclosureRow icon={Info} label={h.howLabel}>
 					<ol>
 						{#each [h.how1, h.how2, h.how3] as [lead, rest] (lead)}<li><b>{lead}</b>{rest}</li>{/each}
@@ -91,7 +91,7 @@
 		</div>
 
 		<div data-region="about">
-			<SettingsGroup title={h.groupAbout}>
+			<SettingsGroup title={h.groupAbout} level={2}>
 				<div data-row="version">
 					<SettingsRow label={h.version} icon={Settings} control={{ kind: 'info', value: version }} />
 				</div>

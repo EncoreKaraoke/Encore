@@ -9,13 +9,21 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import { songViewOf } from '$lib/party/song-view';
+	import { party } from '$lib/party/store.svelte';
+	import { tapOffline } from '$lib/components/enc/disclosure/reason';
 
 	let { night }: { night: NightSummary } = $props();
 	const art = $derived(songViewOf(night.bestSong));
 	const href = $derived(resolve('/(client)/you/nights/[id]', { id: night.id }));
+	// Offline, G-34 can't load (its route and recap come from the network), so the tap says why and stays (#5365).
+	function open(e: MouseEvent): void {
+		if (party.connection === 'online') return;
+		e.preventDefault();
+		tapOffline();
+	}
 </script>
 
-<a class="night" href={href} data-night={night.id}>
+<a class="night" href={href} data-night={night.id} onclick={open}>
 	<span class="art"
 		><SongArt song={art} size="row"
 			>{#if night.bestSong.duet}<Duet />{/if}</SongArt
