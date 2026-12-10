@@ -761,7 +761,8 @@ queue and playback state was actually lost.
   back. An Undo's `id` is a signed token, bounded at the signer's 4096. A `play.seek` past the song's end lands on
   its end; a song of no known length takes the position as sent. Each singer has a burst of 100 `cmd` frames, then
   10 a second (`ws/room.ts`); past that, `reject rate_limited`. A phone keeps a replayed op so refused, unannounced,
-  and sends it again with its opId 200 ms later, doubling to 3.2 s until an ack (`party/ops.ts`, #4732). A `?role=` other than `phone`, `tv`, `admin` or
+  and sends it again with its opId 200 ms later, doubling to 3.2 s until that op is answered otherwise (`party/ops.ts`,
+  #4732). Another op's ack doesn't reset the wait. A `?role=` other than `phone`, `tv`, `admin` or
   `worker` is refused at the upgrade with `400`; no `role` is still a phone (`socketRole`).
 - **A worker frame's text (#4664).** A `job:failed` `error` is cut to 2000 characters and a `job:reject` `reason`
   to 500, not refused: a dropped `job:failed` would leave its job waiting out the lease. A `job:progress` `stage`
