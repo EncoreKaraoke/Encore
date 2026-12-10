@@ -109,11 +109,10 @@ test('A-12: an unknown song says it is gone and goes back to the Library', async
 	await expect(ana.getByRole('heading', { name: f.title })).toBeVisible();
 	await ana.getByRole('link', { name: f.back, exact: true }).click();
 	await expect(ana).toHaveURL(/\/admin\/library$/);
-	// §5 Not found (#4864): S-03 in the pane, its own way back.
+	// §5 Not found: S-03 in the pane, with no button of its own; the page's ‹ Library is the way back (DL-BLD-91).
 	await ana.goto('/admin/library/nope');
 	await shoot(ana, 'song-fix-gone');
-	await ana.getByRole('link', { name: f.backToLibrary, exact: true }).click();
-	await expect(ana).toHaveURL(/\/admin\/library$/);
+	await expect(ana.getByRole('link', { name: /Back to the Library/i })).toHaveCount(0);
 });
 
 test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is sent', async ({ world }) => {
@@ -207,7 +206,7 @@ test('#4895: a song in its delete window is S-03 on A-12, and a refused Undo say
 	// The audit read still knows it during the window; the admin detail is its 404.
 	await ana.goto(`/admin/library/${id}`);
 	await expect(ana.getByText(f.gone)).toBeVisible();
-	await expect(ana.getByRole('link', { name: f.backToLibrary, exact: true })).toBeVisible();
+	await expect(ana.getByRole('link', { name: f.back, exact: true })).toBeVisible();
 });
 
 test('#4947: Fix the words’ Show all keeps every line, past the server’s first 200', async ({ world }) => {

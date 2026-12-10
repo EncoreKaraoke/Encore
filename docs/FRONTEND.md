@@ -740,8 +740,8 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 - **This song:** Rename (the title under it; a sheet, 1–120 characters, Undo restores the old title), Keep (a switch),
   Song making log (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is
   10 s).
-- **Unknown song:** S-03 in the pane: "Not in the library" and a **Back to the Library** button, also when the admin
-  detail is a 404 (a song in its delete window, or hidden) though the catalog read still has it. Any other failed
+- **Unknown song:** S-03 in the pane: "Not in the library", with no button of its own: the page's ‹ Library is the
+  way back (DL-BLD-91, #3394). Also when the admin detail is a 404 (a song in its delete window, or hidden) though the catalog read still has it. Any other failed
   detail read says "This song didn't load." with Try again.
 - **Undo failures (ADM-SH-23):** every refused Undo, the lyrics' included, is the toast `admin.common.undoFailed`.
 - **Offline (ADM-SH-21):** every write (Re-make, Rename and its Save, Keep, Delete, Save the lyrics) is off with
