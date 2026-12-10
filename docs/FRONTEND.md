@@ -2071,6 +2071,9 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.
+- **At 130 % text** on a phone the title takes its own row under the art, ⋯ and × (C9's head with a lead, every
+  phone width; #4833). Where the body would scroll in under about three lines (320 × 568), the whole sheet scrolls
+  instead: head, body and footer in order, so nothing covers the body (any C9 phone sheet, #4841).
 - **The song** is the detail's (`GET /api/songs/{id}`, D-36: saved-in, alternatives) with the store's live state over
   it (`party.hold`): a song that fails tonight turns into its can't-make view in place. A failed read shows the error
   line and Try again.
