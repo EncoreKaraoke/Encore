@@ -250,6 +250,18 @@ test('after the window, joining with the old code returns code_expired; the line
 	expect(((await late.json()) as ApiError).code).toBe('undo_expired');
 });
 
+test('#4602 the close moves the stage on even when it is idle, so no line Undo minted before it outlives it', () => {
+	const { app, clock } = installApp();
+	const maya = joined(app, 'Maya', 1);
+	const timers: { run: () => void }[] = [];
+	endNight(app as never, { singerId: maya.id }, 'now', (_ms, run) => void timers.push({ run }));
+	expect(app.state.playback.currentEntryId).toBeNull();
+	const before = app.state.stageTurns;
+	clock.now = T0 + END_UNDO_MS + 1;
+	timers[0]!.run();
+	expect(app.state.stageTurns).toBe(before + 1);
+});
+
 test('DELETE after the window is 410 undo_expired even with no timer fired: the read closes the night', async () => {
 	const { app, room, clock } = installApp();
 	onStage(app, 80);
