@@ -10,7 +10,9 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { Song } from '$lib/contract';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
+	import type { Crate, Song } from '$lib/contract';
+	import { api } from '$lib/party/api';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -41,10 +43,16 @@
 			loadedAt = Date.now();
 		});
 	});
-	// Others' crate edits aren't pushed (D-09): shown again after a minute away, the page asks again (§7).
+	// Others' crate edits aren't pushed (D-09): shown again after a minute away, the page asks again (§7). Only an ok
+	// answer replaces the list: a failure, offline or a crate now under 3 ready (its 404) leaves the page as it is until
+	// left (§1, §5, DL-C-18; #4908), as G-09's tiles do. The next return asks again.
 	$effect(() => {
-		const onVisible = () => {
-			if (document.visibilityState === 'visible' && loadedAt && Date.now() - loadedAt > 60_000) void invalidateAll();
+		const onVisible = async () => {
+			const held = data;
+			if (document.visibilityState !== 'visible' || !held || Date.now() - loadedAt <= 60_000) return;
+			loadedAt = Date.now();
+			const body = await api.get<Crate>(`/api/room/crates/${encodeURIComponent(held.id)}`);
+			if (body.ok && data === held) data = body.data;
 		};
 		document.addEventListener('visibilitychange', onVisible);
 		return () => document.removeEventListener('visibilitychange', onVisible);
@@ -83,7 +91,9 @@
 	}
 
 	const maker = $derived(data?.by ? party.personView(data.by.singerId) : null);
-	const edit = $derived(editOf(party.me?.capabilities.crates, party.connection === 'online'));
+	// Offline is the socket down for 3 s, S-01's own count (#4911): a page open's `connecting` doesn't draw
+	// Reconnecting….
+	const edit = $derived(editOf(party.me?.capabilities.crates, connectionBanner.showFor !== 'offline'));
 	const offId = $props.id();
 	const hostName = $derived(
 		(party.room?.host && party.people.get(party.room.host.by.singerId)?.firstName) || t.singer.host

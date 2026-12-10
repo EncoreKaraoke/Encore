@@ -13,6 +13,7 @@
 	import { t } from '$lib/copy';
 	import type { CrateSummary, Song } from '$lib/contract';
 	import { party } from '$lib/party/store.svelte';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { request } from '$lib/party/api';
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
@@ -32,7 +33,9 @@
 	import { Q_MAX, SearchRun, cleanQ, noMatch, splitLibrary, topRow } from './query.svelte';
 
 	const s = t.search;
-	const online = () => party.connection === 'online';
+	// G-06 §5: offline is the socket down for 3 s, S-01's own count (#4911). A cold load's `connecting` is not: the
+	// library part is plain HTTP, so it runs at once.
+	const online = () => connectionBanner.showFor !== 'offline';
 	const run = new SearchRun({ get: (path, signal) => request(path, { signal }), isOnline: online });
 	const songs = new AddSong();
 
@@ -127,7 +130,7 @@
 	});
 
 	// Offline, the online part says it waits and the library rows stay; back online, the query runs again. An empty
-	// field asks for its chips then too: a cold load mounts before the socket is up, so the first ask was skipped.
+	// field asks for its chips then too: a page that mounted offline skipped the first ask.
 	let wasOnline = online();
 	$effect(() => {
 		const now = online();

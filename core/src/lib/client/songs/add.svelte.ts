@@ -9,6 +9,8 @@ import { durations } from '$lib/design/tokens';
 import { party } from '$lib/party/store.svelte';
 import type { SongView } from '$lib/party/types';
 import { ops } from '$lib/client/shell/session';
+import { openDrawer } from '$lib/client/shell/history.svelte';
+import { layout } from '$lib/client/layout.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 import { swapIn, swapping } from './swap.svelte';
 import { addMessage } from './add-message';
@@ -51,7 +53,14 @@ export class AddSong {
 		);
 	}
 
+	/** G-05 §6, AT-13 (#4910): "Already in your songs", with See the line opening The line at Mine (AR-33). */
 	dup(): void {
-		toast.info(t.toast.add.dup);
+		toast.action(t.toast.add.dup, { label: t.toast.seeLine, onaction: seeMine });
 	}
+}
+
+function seeMine(): void {
+	layout.lineView = 'mine';
+	// A wide panel already at The line stays open: openDrawer would close it.
+	if (!(layout.size === 'wide' && layout.panelOpen && layout.drawerAt === 'line')) openDrawer('line');
 }
