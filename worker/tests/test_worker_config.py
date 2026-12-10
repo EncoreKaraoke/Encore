@@ -4,6 +4,7 @@ settings a restart takes."""
 from __future__ import annotations
 
 import asyncio
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from encore_worker.host import hardware, overrides
 from encore_worker.host.config import Config
 from encore_worker.protocol import frames as f
 from encore_worker.steps.align_steps import Adapters
-from tests.test_client import FakeSocket, Session, _until, assign, client
+from tests.test_client import FakeSocket, LiveSocket, Session, _until, assign, client
 
 
 def _config(**fields: object) -> dict[str, object]:
@@ -148,6 +149,69 @@ async def test_a_restart_is_refused_while_a_job_runs_or_when_the_worker_cannot_r
         await _until(lambda: "worker:config-ack" in socket2.types())
         gate.set()
     assert "job(s) are running" in str(_ack(socket2)["error"])
+
+
+async def test_a_job_assigned_while_a_restart_loads_its_model_is_refused() -> None:
+    """#4560: the idle check passes before the model load, so an assign in that wait must not start a job
+    under a process about to end."""
+    loading, release = threading.Event(), threading.Event()
+
+    def load(_kind: str, _model: str) -> str | None:
+        loading.set()
+        release.wait(5.0)
+        return None
+
+    sock = LiveSocket([_config(device="cpu", aligner="HUBERT_ASR_LARGE")])
+    c = client(sock)
+    c.device = "cuda"
+    c.load_model = load
+    saved: list[dict[str, str]] = []
+    c.restart_with = saved.append
+    async with Session(c, sock):
+        await asyncio.to_thread(loading.wait, 5.0)
+        await sock.feed(assign("j1"))
+        release.set()
+        await _until(lambda: bool(saved))
+        await sock.later.put(None)
+    rejected = [s for s in sock.sent if s.get("type") == "job:reject"]
+    assert [r["jobId"] for r in rejected] == ["j1"]
+    assert "job:accept" not in sock.types()
+    assert saved == [{"ENCORE_DEVICE": "cpu"}]
+
+
+async def test_a_restart_whose_model_will_not_load_takes_jobs_again() -> None:
+    sock = LiveSocket([_config(device="cpu", aligner="HUBERT_ASR_XLARGE")])
+    c = client(sock)
+    c.device = "cuda"
+    c.load_model = lambda _k, _m: "OSError: no space left on device"
+    c.restart_with = lambda _u: None
+    async with Session(c, sock):
+        await _until(lambda: "worker:config-ack" in sock.types())
+        await sock.feed(assign("j1"))
+        await _until(lambda: "job:accept" in sock.types())
+        await sock.later.put(None)
+    assert _ack(sock)["ok"] is False
+
+
+async def test_a_restart_that_cannot_save_its_setting_takes_jobs_again() -> None:
+    """An OSError from `overrides.write` leaves the process up, so it must not refuse jobs for good."""
+    tried: list[dict[str, str]] = []
+
+    def restart(updates: dict[str, str]) -> None:
+        tried.append(updates)
+        raise OSError(28, "No space left on device")
+
+    sock = LiveSocket([_config(device="cpu")])
+    c = client(sock)
+    c.device = "cuda"
+    c.restart_with = restart
+    async with Session(c, sock):
+        await _until(lambda: bool(tried))
+        await sock.feed(assign("j1"))
+        await _until(lambda: "job:accept" in sock.types())
+        await sock.later.put(None)
+    assert tried == [{"ENCORE_DEVICE": "cpu"}]
+    assert "job:reject" not in sock.types()
 
 
 CPU_BOX = hardware.Report(machine="x86_64", python="3.12", platform="Linux")

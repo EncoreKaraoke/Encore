@@ -9,8 +9,10 @@ to align against, whether a source's miss is a miss or an error, and the ownersh
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
@@ -19,7 +21,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from encore_worker.adapters import ports
+from encore_worker.adapters import cli, ports
 from encore_worker.adapters.lrclib import parse_lrc
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
@@ -1776,6 +1778,36 @@ async def test_a_transcription_is_the_asr_tier_and_has_no_own_timings(tmp_path: 
     assert got.tier is Tier.ASR
     assert got.label == "asr:vocals"
     assert got.has_own_timings is False
+
+
+async def test_a_stopped_jobs_slot_stays_held_while_whisper_still_runs(tmp_path: Path) -> None:
+    """#4555 (WK-02): a stop cancels the await at once, but whisper runs on in its thread, so the job's token
+    must count it until it returns, or the slot is handed on while the box is still busy."""
+    entered, release = threading.Event(), threading.Event()
+
+    class SlowTranscriber:
+        def transcribe(self, audio_path: str, *, language: str | None = None) -> ports.Transcribed:
+            entered.set()
+            release.wait(5.0)
+            return ports.Transcribed(segments=())
+
+    token = cli.CancelToken()
+    bound = cli.current_token.set(token)
+    try:
+        run = asyncio.ensure_future(
+            steps(tmp_path, transcriber=SlowTranscriber()).transcribe(
+                job(tmp_path), audio(tmp_path), on_vocals=True
+            )
+        )
+        await asyncio.to_thread(entered.wait, 5.0)
+        token.cancel()
+        run.cancel()
+        assert not token.wait_idle(0.05), "whisper is still running: the slot is not free"
+        release.set()
+        assert await asyncio.to_thread(token.wait_idle, 5.0)
+    finally:
+        release.set()
+        cli.current_token.reset(bound)
 
 
 async def test_the_stems_emission_pass_starts_before_whisper_in_the_bundles_language(tmp_path: Path) -> None:
