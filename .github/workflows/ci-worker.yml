@@ -18,7 +18,7 @@ permissions:
   pull-requests: read # paths-filter lists the PR's files through the API
 
 # A new push to a PR cancels the run it replaces. A queue group's ref is its own gh-readonly-queue/... branch, so
-# it is never cancelled and never replaces another entry.
+# no other run cancels it; only GitHub does, when it rebuilds the groups behind an entry that failed.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
