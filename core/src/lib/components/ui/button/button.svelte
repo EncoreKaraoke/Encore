@@ -33,7 +33,8 @@
 				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-xs`, so it keeps them, and they
 				// made an icon button 48 × 56 where the prototype's is a 48 px circle. Its glyph is the prototype's `.ibtn svg`,
 				// icon-sm, a step under a labelled button's.
-				icon: 'size-tap min-h-tap! p-[0]! [&_svg]:size-icon-sm'
+				// `shrink-0`: beside a long title at 200 % a page head's Back would give up width, to 37 px (#5190).
+				icon: 'size-tap shrink-0 min-h-tap! p-[0]! [&_svg]:size-icon-sm'
 			},
 			block: { true: 'w-full' }
 		},

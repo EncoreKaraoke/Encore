@@ -77,10 +77,13 @@
 		text-align: center;
 		text-decoration: none;
 		-webkit-tap-highlight-color: transparent;
+		container-type: inline-size;
 	}
-	/* At 320 and 200 % text a one-word label is wider than its third: it wraps inside its own column, never over the
-	   next one's (SC 1.4.10). */
+	/* At 200 % text "Playlists" is wider than its third: the label steps down to fit its cell whole ("Playl/ists",
+	   #5192), a no-op at 100 % and 130 %. A longer word (another language) still wraps inside its own column, never over
+	   the next one's (SC 1.4.10). */
 	a span {
+		font-size: min(1em, 22cqi);
 		max-width: 100%;
 		hyphens: auto;
 		overflow-wrap: anywhere;

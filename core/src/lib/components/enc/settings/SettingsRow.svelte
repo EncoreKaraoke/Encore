@@ -581,8 +581,9 @@
 {:else}
 	<div class="setr">
 		{@render lead()}{@render text()}
-		<!-- No value, no end: an empty one would wrap to a line of its own under a full-width label. -->
-		{#if control.value}<span class="end"><span class="val">{clip(control.value)}</span></span>{/if}
+		<!-- No value, no end: an empty one would wrap to a line of its own under a full-width label. An info value is
+		  read out (G-36's version, to support), so it shows whole and wraps, never cut at 20 (#5193). -->
+		{#if control.value}<span class="end"><span class="val">{control.value}</span></span>{/if}
 	</div>
 {/if}
 <!-- P3's reason stays the row's description while the tap is what shows it, as C8's. -->

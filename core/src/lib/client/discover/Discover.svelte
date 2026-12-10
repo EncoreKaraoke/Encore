@@ -378,8 +378,10 @@
 {/if}
 
 <style>
+	/* One column no wider than the screen: an auto column grows to the shelves' min-content at 200 % (#5187). */
 	.discover {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	/* The pin stays while the page scrolls under it (G-05 §3). */
 	.pin {
@@ -652,9 +654,11 @@
 		scroll-snap-type: x proximity;
 		scrollbar-width: none;
 	}
+	/* The rail scrolls, so at large text a tile widens with it instead of breaking "Duets" inside the word (#5192);
+	   6rem stays under the px width at 100 % and 130 %, so nothing moves there. */
 	.crates li {
 		flex: none;
-		width: calc(var(--enc-size-tile-rail) * 1.1);
+		width: max(calc(var(--enc-size-tile-rail) * 1.1), 6rem);
 		scroll-snap-align: start;
 	}
 	.playlists a {
