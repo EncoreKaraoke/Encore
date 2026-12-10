@@ -1295,6 +1295,8 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   `opId`); 10 s more of silence and the phone redials (`OpQueue`'s `onStuck`, wired to `reconnectNow`), whose open
   replays from the top. So a lost frame never holds the queue for good, and nothing behind it goes first. A queue
   built without `onStuck` keeps waiting after the second silence, until its socket drops.
+  Your own op tapped online while the queue still holds yours goes behind them, and its answer toasts as a tap's.
+  One whose send fails while the store still reads online is kept for the replay, as on a drop.
   A replayed command carries its `nightId`: the open's pass runs before the server names tonight's night, so the
   server refuses one from an ended night (`room_ended`, #4027).
   A network failure stops the pass and keeps the rest for the next. A refused replay is dropped with its own copy,

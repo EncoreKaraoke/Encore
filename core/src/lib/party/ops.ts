@@ -201,7 +201,7 @@ export class OpQueue {
 		}
 		const own = this.#ownQueueable(op);
 		const rollback = o.apply?.() ?? (() => {});
-		this.#pending.set(opId, {
+		const p: Pending = {
 			rollback,
 			own,
 			message: o.message,
@@ -213,9 +213,44 @@ export class OpQueue {
 			title: o.title,
 			onSettled: o.onSettled,
 			refusalCopy: o.refusalCopy
-		});
-		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
+		};
+		// Your own op while the queue still holds yours (a replay the flood guard is holding) goes behind them, so it
+		// never lands first; the pass already under way sends it, and its answer still toasts as a live tap's.
+		if (own && this.#queued().some((q) => this.#ours(q))) {
+			this.#live.set(opId, p);
+			this.#keep(opId, p);
+			return opId;
+		}
+		this.#pending.set(opId, p);
+		if (this.#client.send({ t: 'cmd', opId, op })) return opId;
+		// The store still reads online, but the socket is gone: your own op waits for it, as on a drop (AR-23).
+		if (this.#keep(opId, p)) this.#sink.saved(en.line.offlineMine);
+		else this.#settle(opId, 'network');
 		return opId;
+	}
+
+	/** Own ops (`run`) waiting behind the queue's: what their answer says, read when the replayed command is answered. */
+	#live = new Map<OpId, Pending>();
+
+	/** The pending op, with its live tap's toast and rollback when it went behind the queue. */
+	#get(opId: OpId): Pending | undefined {
+		const p = this.#pending.get(opId);
+		const live = p && this.#live.get(opId);
+		return live ? { ...p, ...live, replayed: true } : p;
+	}
+
+	/** Your own op (AR-23) is kept on this phone, still applied, to go with its opId (D-20) on the next pass. */
+	#keep(opId: OpId, p: Pending): boolean {
+		const nightId = this.#nightId();
+		const singerId = this.#singerId();
+		if (!p.own || !p.op || !nightId || !singerId) return false;
+		this.#pending.delete(opId);
+		this.#enqueue({ kind: 'cmd', opId, nightId, singerId, op: p.op, ...(p.title !== undefined && { title: p.title }) });
+		return true;
+	}
+
+	#ours(q: QueuedOp): boolean {
+		return q.nightId === this.#nightId() && q.singerId === this.#singerId();
 	}
 
 	/** A playlist write (AR-23c): sent with `Idempotency-Key: <opId>`, or queued offline. Resolves true once it landed
@@ -264,7 +299,7 @@ export class OpQueue {
 	/** The frames PartyClient hands on (`onFrame`): true when this queue consumed it. */
 	onFrame(f: ServerFrame): boolean {
 		if (f.t === 'ack') {
-			const p = this.#pending.get(f.opId);
+			const p = this.#get(f.opId);
 			if (!p) return false;
 			this.#pending.delete(f.opId);
 			this.#unqueue(f.opId);
@@ -294,7 +329,7 @@ export class OpQueue {
 			return true;
 		}
 		if (f.t === 'reject') {
-			const p = this.#pending.get(f.opId);
+			const p = this.#get(f.opId);
 			if (!p) return false;
 			const songId = p.op && 'songId' in p.op ? p.op.songId : undefined;
 			const shame = f.detail?.shame;
@@ -326,17 +361,11 @@ export class OpQueue {
 	 *  phone, still applied, and goes again on the next open with its opId (D-20); any other fails as a network error, so
 	 *  its control can be tapped again. A queued replay stays queued. */
 	dropped(): void {
-		const nightId = this.#nightId();
-		const singerId = this.#singerId();
 		let kept = false;
 		for (const [opId, p] of this.#pending) {
 			if (p.replayed) continue;
-			if (p.own && p.op && nightId && singerId) {
-				this.#pending.delete(opId);
-				const title = p.title !== undefined && { title: p.title };
-				this.#enqueue({ kind: 'cmd', opId, nightId, singerId, op: p.op, ...title });
-				kept = true;
-			} else this.#settle(opId, 'network');
+			if (this.#keep(opId, p)) kept = true;
+			else this.#settle(opId, 'network');
 		}
 		if (kept) this.#sink.saved(en.line.offlineMine);
 	}
@@ -395,21 +424,23 @@ export class OpQueue {
 	}
 
 	#settle(opId: OpId, code: ErrorCode | 'network', detail?: Record<string, string>): void {
-		const p = this.#pending.get(opId);
+		const p = this.#get(opId);
 		if (!p) return;
+		const live = this.#live.has(opId);
 		this.#pending.delete(opId);
+		// #4664: a flood guard's refusal isn't the op's: it stays queued and applied, unannounced, and a pass sends it
+		// again once the bucket has refilled (#4732), not only on the next snapshot.
+		if (p.replayed && code === 'rate_limited') return this.#retrySoon(opId);
 		p.rollback();
 		p.onSettled?.(false);
 		if (p.settle)
 			return p.settle({ ok: false, code: code === 'network' ? 'internal' : code, ...(detail && { detail }) });
 		if (p.replayed) {
-			// #4664: a flood guard's refusal isn't the op's: it stays queued, unannounced, and a pass sends it again once
-			// the bucket has refilled (#4732), not only on the next snapshot.
-			if (code === 'rate_limited') return this.#retrySoon(opId);
 			this.#unqueue(opId);
 			this.#answered(opId, p);
-			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
-			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
+			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly; a
+			// live tap that waited behind the queue still hears why.
+			if (!live && (code === 'not_found' || code === 'room_ended' || code === 'not_joined')) return;
 		}
 		// #4743: past the singer's cap, the cap's own line, whatever the op's own words would be.
 		const own = overLimit(detail) ? en.errors.overLimit : code === 'network' ? undefined : p.refusalCopy?.(code);
@@ -442,6 +473,7 @@ export class OpQueue {
 	/** A replayed command is off the wire, landed or refused for good: the flood wait starts over if it was the op
 	 *  turned away, and the queue goes on with the next one. */
 	#answered(opId: OpId, p: Pending): void {
+		this.#live.delete(opId);
 		if (opId === this.#retryOpId) {
 			this.#retryOpId = null;
 			this.#retryMs = 0;

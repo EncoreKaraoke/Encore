@@ -242,6 +242,31 @@ test('TVS-34: resync asks for a snapshot, drops deltas until it lands, then patc
 	expect(sockets.length).toBe(before + 1);
 });
 
+test('#4813: resync while the socket is connecting keeps that dial, and its hello asks for the room whole', () => {
+	let drops = 0;
+	const { client, last, sockets, c } = setup({ onDrop: () => drops++ });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 3, room: S });
+	// A backoff dial in flight, as TV-43's wake finds it.
+	last().drop();
+	c.advance(c.nextIn());
+	expect(drops).toBe(1);
+	const dialing = last();
+	client.resync();
+	expect(sockets.length).toBe(2);
+	expect(dialing.closed).toBe(false);
+	expect(drops).toBe(1);
+	dialing.open();
+	expect(dialing.sent[0]).toEqual({ t: 'hello', start: true });
+	// Asked once: the next open says hello with what it holds again.
+	dialing.frame({ t: 'snapshot', epoch: EPOCH, rev: 3, room: S });
+	dialing.drop();
+	c.advance(c.nextIn());
+	last().open();
+	expect(last().sent[0]).toMatchObject({ t: 'hello', epoch: EPOCH, rev: 3 });
+});
+
 test('AR-25: offline then online reconnects within the backoff, says hello with epoch and rev, and applies the missed deltas', () => {
 	let online = true;
 	const { client, last, store, c, sockets } = setup({ online: () => online });
