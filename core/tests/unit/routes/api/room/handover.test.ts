@@ -30,6 +30,7 @@ function installApp() {
 		db,
 		rooms,
 		activeRoomId: rooms.create(T0).id,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-handover'),
 		presence: new PresenceTracker(),

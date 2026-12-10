@@ -42,6 +42,7 @@ function installApp() {
 		restoringMedia: () => app.restoring,
 		lyricsReports: new LyricsReports(db),
 		activeRoomId: room.id,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		media: new MediaRepository(db),

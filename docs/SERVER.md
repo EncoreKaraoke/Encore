@@ -1017,7 +1017,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     (R1): a live device cookie joins as the kept person and rotates the device token; else a singer cookie of
     tonight's singer here gets that same singer back; else `401 not_joined`. A singer cookie from before End the
     night's close (a phone online through it) is not handed its old seat: that singer leaves, as Leave does, and the
-    phone gets a new singer of tonight under the same name and colour (#4740). `409 room_full` carries `detail.cap`;
+    phone gets a new singer of tonight under the same name and colour (#4740). Until then that seat is not joined
+    (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there; Leave and
+    `/ended` still read its session. `409 room_full` carries `detail.cap`;
     `404 not_found`, `410 code_expired`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A

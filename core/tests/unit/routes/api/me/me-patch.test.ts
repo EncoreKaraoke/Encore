@@ -31,6 +31,7 @@ function room() {
 		db,
 		rooms,
 		activeRoomId: active.id,
+		nights: { closedAt: () => null },
 		singers,
 		people,
 		presence,

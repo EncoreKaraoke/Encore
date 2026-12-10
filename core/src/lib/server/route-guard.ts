@@ -77,8 +77,9 @@ export function guardLoad({
 
 export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: object): RouteFacts {
 	const app = getApp();
-	const me = joinedSingerId(cookies);
+	// Settled first: a close that just came due makes last night's seat no one here (#4740).
 	settleNightEnd(app);
+	const me = joinedSingerId(cookies);
 	return {
 		joined: !!me,
 		// D-32: a fixture room's turn for this phone keeps `/turn` open too (fixture-turn.ts).

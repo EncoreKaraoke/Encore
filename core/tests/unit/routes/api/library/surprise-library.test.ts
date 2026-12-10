@@ -63,6 +63,7 @@ function seed(secret: Media) {
 			}
 		},
 		activeRoomId: 'room-now',
+		nights: { closedAt: () => null },
 		workerHub: { isUnservable: () => false, noMakerMedia: () => [] },
 		pendingDeletes: { has: () => false },
 		popularity: { recent: () => recent, popular: () => recent },

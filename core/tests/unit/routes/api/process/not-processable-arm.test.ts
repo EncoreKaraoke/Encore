@@ -37,6 +37,7 @@ function installApp(mediaById: Map<string, Media>) {
 	const db = migratedDb();
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		now: () => 1_700_000_000_000,
+		nights: { closedAt: () => null },
 		mediaById,
 		state: new AuthoritativeState(),
 		jobs: new JobRepository(db),

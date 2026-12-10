@@ -25,6 +25,7 @@ function installApp(db: ReturnType<typeof migratedDb>, activeRoomId: string): En
 		db,
 		rooms: new RoomRepository(db),
 		activeRoomId,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		hostKey: { isHost: () => true },
 		presence: new PresenceTracker(),

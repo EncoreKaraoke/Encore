@@ -24,6 +24,7 @@ function installApp({ joined = true, locks = [] as RoomControl[] } = {}) {
 		now: () => 0,
 		settings,
 		activeRoomId: ROOM,
+		nights: { closedAt: () => null },
 		publish: (e: ServerEvent) => published.push(e),
 		checks: { soundUntested: () => sound.push('untested'), refresh: async () => [] }
 	};
