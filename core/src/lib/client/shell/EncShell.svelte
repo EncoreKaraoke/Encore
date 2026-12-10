@@ -28,13 +28,14 @@
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
 	import { usePhasePrompt } from '$lib/client/room/phase-prompt.svelte';
 	import { screenTitle } from './screen-title';
+	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
 
 	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top.
 	let { toaster, children }: { toaster: 'dock' | 'top'; children: Snippet } = $props();
 	// SC 2.4.2: the screen's own title, which the route announcer reads on each move (#4686). While the box is starting,
 	// S-09 is in the page's place, so it is S-09's, not the route's ("Discover" under "The box is starting").
-	const title = $derived(waking() ? t.state.waking.title : screenTitle(page.route.id));
+	const title = $derived(waking() ? t.state.waking.title : screenTitle(page.route.id, layout.screenTitle));
 
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
 	useSheetHost();

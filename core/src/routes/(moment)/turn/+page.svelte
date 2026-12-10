@@ -74,6 +74,11 @@
 	// G-18 R10: Waiting and On deck have the Now bar and the tabs; the rest of the turn is full screen. Singing too: its
 	// pill would repeat the tag, the song and the time (less text).
 	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none');
+	// G-23 (R5-29, #5170): On deck's `<title>` is its own; the rest of /turn keeps the route's.
+	$effect(() => {
+		layout.screenTitle = screen === 'deck' ? t.turn.deck.label : null;
+		return () => (layout.screenTitle = null);
+	});
 	// Wide, the side panel beside the bar (TurnSidePanel), loaded the first time it's wanted.
 	const wide = $derived(layout.size === 'wide');
 	const turnPanel = lazySheet('panel', () => import('$lib/client/drawer/TurnSidePanel.svelte'));
@@ -410,24 +415,25 @@
 		const s = id ? party.songView(id) : null;
 		return s ? { songId: s.id, title: s.title } : null;
 	});
-	let failPending = $state(false);
+	// The one op in flight, so its own button shows it (G-25 §4: `loading: retryPending`, #5170).
+	let failPending = $state<'swap' | 'retry' | null>(null);
 	function failSwap(): void {
 		const id = failId;
 		const next = failNext;
 		if (!id || !next || failPending) return;
-		failPending = true;
+		failPending = 'swap';
 		const sent = ops()?.run(
 			{ op: 'line.swap', turnId: id, songId: next.songId },
-			{ onSettled: () => void (failPending = false) }
+			{ onSettled: () => void (failPending = null) }
 		);
-		if (!sent) failPending = false;
+		if (!sent) failPending = null;
 	}
 	// G-25 §4 (#5139): one retry in flight, as the swap; a double tap would send a second `turn.retry` that goes stale.
 	function failRetry(): void {
 		if (!failId || failPending) return;
-		failPending = true;
-		const sent = ops()?.run({ op: 'turn.retry', turnId: failId }, { onSettled: () => void (failPending = false) });
-		if (!sent) failPending = false;
+		failPending = 'retry';
+		const sent = ops()?.run({ op: 'turn.retry', turnId: failId }, { onSettled: () => void (failPending = null) });
+		if (!sent) failPending = null;
 	}
 
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));

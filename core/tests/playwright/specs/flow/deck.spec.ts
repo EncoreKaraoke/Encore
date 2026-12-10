@@ -48,7 +48,8 @@ test('G-23-AT-06: duet shows On deck, You’re next, after Priya and Mina, Valer
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
-		// R5-29: no "On deck" eyebrow, the heading says it. R5-30: the When line names the song alone.
+		// R5-29: no "On deck" eyebrow; the page's title keeps it (#5170). R5-30: the When line names the song alone.
+		await expect(page).toHaveTitle('On deck');
 		await expect(deck.getByText('On deck', { exact: true })).toHaveCount(0);
 		await expect(deck.getByRole('heading', { level: 1 })).toHaveText("You're next");
 		await expect(deck.getByText(/^After Shallow\b/)).toBeVisible();
