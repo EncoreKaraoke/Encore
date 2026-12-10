@@ -46,6 +46,7 @@
 	import type { ErrorCode } from '$lib/contract/errors';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { cantTurnOf, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { remake } from '$lib/client/song/remake';
 	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
@@ -94,7 +95,9 @@
 	// Singing and Song didn't play name the other singer as the mate, on either phone (#4971).
 	const mate = $derived(otherSinger(singer, partner, party.me?.singerId));
 	const song = $derived(now ? party.songView(now.songId) : null);
-	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	// #5348: S-01's own state, after its 3 s, as the Now bar reads it: a redial the page asked for (back to the front)
+	// neither dims Start nor sets the count back to 3. A tap inside the 3 s gets the queue's toast.
+	const offline = $derived(connectionBanner.showFor === 'offline');
 
 	// §7.2: the room's count (D-43, 5 s unless set), kept per turn; it holds offline, hidden, or while asking.
 	const autoStartSec = $derived(party.room?.settings?.autoStartSec ?? 5);
@@ -122,7 +125,7 @@
 			const due = c.step({ offline, other: screen === 'partner' || document.hidden });
 			catchUp(c);
 			left = c.left;
-			if (due) start();
+			if (due) start(true);
 		}, 1_000);
 		return () => clearInterval(id);
 	});
@@ -137,8 +140,10 @@
 	// §5, §11 (#5135): a `stale` refusal means the song already started (the other phone's Start, or the server's own)
 	// or moved on; the screen underneath already shows it, so no toast.
 	const quietStale = (code: ErrorCode) => (code === 'stale' ? null : undefined);
-	function start(): void {
-		if (starting || offline) return;
+	function start(auto = false): void {
+		// The count's own Start, with the socket not back yet, sends nothing and says nothing: core starts the song at its
+		// `introUntil` itself.
+		if (starting || offline || (auto && party.connection !== 'online')) return;
 		starting = true;
 		const sent = ops()?.run(
 			{ op: 'play.resume' },
@@ -469,7 +474,7 @@
 			left={screen === 'partner' ? null : left}
 			offline={offline}
 			starting={starting}
-			onstart={start}
+			onstart={() => start()}
 			onsolo={solo}
 			onlater={later}
 		/>

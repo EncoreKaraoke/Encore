@@ -12,6 +12,13 @@ export type BannerShow = 'offline' | 'back' | 'none';
  *  screen says why, so no "Reconnecting…" (#2265). */
 export const isTrouble = (c: Connection): boolean => c === 'connecting' || c === 'reconnecting' || c === 'offline';
 
+/** Offline, the phone's one test of it (#5348): the socket dropped, or the browser says so. Not a page's first dial
+ *  (`connecting`), which joins and the sheets ride out; a socket op tapped then gets the queue's toast. */
+export const offlineNow = (connection: string): boolean =>
+	connection === 'offline' ||
+	connection === 'reconnecting' ||
+	(typeof navigator !== 'undefined' && navigator.onLine === false);
+
 export class ConnectionBannerTimer {
 	showFor = $state<BannerShow>('none');
 	#timer: ReturnType<typeof setTimeout> | null = null;

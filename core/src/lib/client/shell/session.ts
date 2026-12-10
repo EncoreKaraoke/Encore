@@ -37,6 +37,7 @@ import { controlOfOp } from '$lib/client/host/lock';
 import { openLocked } from '$lib/client/host/locked.svelte';
 import { declinedToast } from '$lib/client/duet/duet-toasts.svelte';
 import { phasePromptEvent } from '$lib/client/room/phase-prompt.svelte';
+import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
 
 const HOST_CONTROLS = '/room/host';
 
@@ -161,7 +162,9 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			},
 			// D-49: the popup, never a toast. The title comes with the Add, a replayed one included; else the store's copy.
 			banned: (shame, songId, title) =>
-				void shamePopup.show({ shame, title: title || party.songs.get(songId)?.title || '' })
+				void shamePopup.show({ shame, title: title || party.songs.get(songId)?.title || '' }),
+			// S-01 §6 (#5348): the dimmed control's own toast, for a tap that came before it dimmed.
+			offline: tapOfflineSoon
 		}
 	});
 	// G-13's retired store of waiting edits goes onto the queue once, ahead of any snapshot (#5315).

@@ -167,3 +167,31 @@ test('a phone of the singer or partner that redials during the intro is told onc
 	expect(youUps(cy1.heard)).toEqual([]);
 	expect(youUps(cy2.heard)).toEqual([]);
 });
+
+test('#5347: a phone of the singer that comes back once the song plays, or while it is paused, is told once', async () => {
+	const deps = room.depsFor(anySide!);
+	// The intro is over and the TV has started the song: what a phone away through the start comes back to.
+	deps.state.setPlayback({ isPlaying: true, introUntil: null, startedId: 'redial-t1' });
+	deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
+	const playing = await phone('ana');
+	const cy = await phone('cy');
+	await until(() => youUps(playing.heard).length > 0, 'the phone back mid-song hears you-up');
+	playing.ws.send(JSON.stringify({ t: 'resync' }));
+
+	deps.state.setPlayback({ isPlaying: false });
+	deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
+	const paused = await phone('ana');
+	await until(() => youUps(paused.heard).length > 0, 'the phone back while paused hears you-up');
+	await Bun.sleep(1_200);
+
+	expect(youUps(playing.heard)).toEqual(['redial-t1']);
+	expect(youUps(paused.heard)).toEqual(['redial-t1']);
+	expect(youUps(cy.heard)).toEqual([]);
+
+	// Once the song has left the stage, a phone back is told nothing.
+	deps.state.setPlayback({ currentEntryId: null, isPlaying: false });
+	deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
+	const after = await phone('ana');
+	await Bun.sleep(600);
+	expect(youUps(after.heard)).toEqual([]);
+});

@@ -32,7 +32,7 @@ test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there 
 		// Offline straight away, before the toaster's prefetch: "Saved on this phone" still shows (#3327).
 		await openLine(phone);
 		await goOffline(phone);
-		await expect(phone.getByText(en.line.offlineNote)).toBeVisible(TOAST);
+		await expect(phone.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', TOAST);
 		// LINE-EDIT-44
 		// LINE-EDIT-58
 		await expect(rows(phone).locator('button.grip')).toHaveCount(0);

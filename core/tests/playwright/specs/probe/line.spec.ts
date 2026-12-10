@@ -200,20 +200,15 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(240_000);
 		const { worker, sam, cmds } = await room(world);
-		// 700 px tall: the song card is compact (C-DRW-05) and says nothing, so the line says "Reconnecting…".
+		// 700 px tall: the song card is compact (C-DRW-05). S-01's banner says "Reconnecting…"; the line adds no note (#5348).
 		await sam.setViewportSize({ width: 390, height: 700 });
 		await openLine(sam);
 		await expect(rows(sam).nth(2).locator('button.grip')).toBeVisible();
 		await sam.waitForLoadState('networkidle');
 		await sam.context().setOffline(true);
-		const note = sam.locator(`${LINE} [data-note="offline"]`);
-		await expect(note).toHaveText(en.line.offlineNote, { timeout: 8_000 });
+		await expect(sam.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 8_000 });
 		await expect(sam.locator(`${LINE} button.grip`)).toHaveCount(0);
-		// Tall enough for the full card, which has its own note: the line's goes, so it is never said twice.
-		await sam.setViewportSize({ width: 390, height: 900 });
-		await expect(note).toHaveCount(0);
-		await sam.setViewportSize({ width: 390, height: 700 });
-		await expect(note).toBeVisible();
+		await expect(sam.locator(`${LINE} [data-note]`)).toHaveCount(0);
 		// Yan's row: nothing to do offline, so no ⋯.
 		await expect(rows(sam).nth(0).locator('button.more')).toHaveCount(0);
 		await rows(sam).nth(1).locator('button.more').click();

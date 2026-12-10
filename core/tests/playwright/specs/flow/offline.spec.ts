@@ -118,6 +118,8 @@ test("G-24-AT-13 (QA-13, §7.2, AR-25): offline, You're up holds its count; back
 	});
 
 	await goOffline(page);
+	// #5348: Start dims with S-01's banner, 3 s into the trouble (SHOW_AFTER_MS), on the page's clock.
+	await page.clock.runFor(3_100);
 	const waiting = screen.getByRole('button', { name: en.turn.up.waitingConn });
 	await expect(waiting).toHaveAttribute('aria-disabled', 'true');
 	// Lean P3 (#3706): its reason is the tap's toast.

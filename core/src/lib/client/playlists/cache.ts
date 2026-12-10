@@ -19,11 +19,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
 export const OWNER_KEY = 'enc.playlist.owner.v1';
 const RETIRED_PENDING_KEY = 'enc.playlist.pending.v1';
 
-/** Offline, so no snapshot can name `me` yet: the browser says so, or the socket is down (#2645 review). */
-export const offlineNow = (connection: string): boolean =>
-	connection === 'offline' ||
-	connection === 'reconnecting' ||
-	(typeof navigator !== 'undefined' && navigator.onLine === false);
+export { offlineNow } from '$lib/party/connection-banner.svelte';
 
 /** `me`'s owner when the phone knows it; while `offline`, the one it last knew; else null. Online, a snapshot is on the
  *  way and says who this phone is, so the last one is never guessed at (#2645 review). */

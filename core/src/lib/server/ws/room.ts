@@ -395,10 +395,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let tvView: RoomSnapshot | null = null;
 	/** The start `turn.you-up` was last sent for, so each start is told once. */
 	let youUpSent: string | null = null;
-	/** A phone of the turn's singer or joined partner (re)connected while that turn waits in its intro: the one frame
-	 *  that takes it to /turn went to a socket now gone, so this one is told, once per start (#4628). */
+	/** A phone of the turn's singer or joined partner (re)connected while that turn waits in its intro (#4628), or once
+	 *  it plays or is paused (#5347: a phone away when it started): the one frame that takes it to /turn went to a
+	 *  socket now gone, or to none, so this one is told, once per start. */
 	function youUpMissed(ws: Ws): void {
-		const id = state.playback.introUntil ? state.playback.currentEntryId : null;
+		const { introUntil, currentEntryId, startedId } = state.playback;
+		const id = introUntil || startedId === currentEntryId ? currentEntryId : null;
 		const turn = id ? state.entries.find((x) => x.id === id) : undefined;
 		const me = ws.data.singerId;
 		if (!turn || !me || ws.data.role === 'tv' || ws.data.youUpFor === turn.id) return;

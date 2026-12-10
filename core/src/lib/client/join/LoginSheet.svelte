@@ -14,6 +14,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
+	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import type { LoginPerson } from '$lib/contract';
 	import { api } from '$lib/party/api';
 	import { PASSWORD_MIN, USERNAME_MAX } from '$lib/contract/me';
@@ -50,7 +51,7 @@
 	let code = $state('');
 
 	const l = t.join.login;
-	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	const offline = $derived(offlineNow(party.connection));
 	const missing = $derived(resetting ? !name.trim() || !code.trim() || !password : !name.trim() || !password);
 	const reason = $derived(missing ? (resetting ? l.needAll : l.needBoth) : undefined);
 

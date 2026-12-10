@@ -13,8 +13,6 @@ class Layout {
 	panelOpen = $state(false);
 	drawerAt = $state<'song' | 'line'>('song');
 	lineView = $state<'everyone' | 'mine'>('everyone');
-	/** The drawer's song card is compact (C-DRW-05), so it shows no offline note of its own; set by PartyNowCard. */
-	cardCompact = $state(false);
 	/** A screen's own `<title>` where one route shows several screens (/turn's On deck, R5-29); set by that page. */
 	screenTitle = $state<string | null>(null);
 }

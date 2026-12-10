@@ -27,6 +27,8 @@ export interface OpSink {
 	locked?(op: RoomOp): boolean;
 	/** D-49: the song is banned. The popup says so instead of any toast (G-06 §12); `songId` is the song it tried. */
 	banned?(shame: BanShame, songId: string, title: string | undefined): void;
+	/** S-01 §6: an op that can't wait on this phone was tapped before its control dimmed (S-01's 3 s, a first dial). */
+	offline?(): void;
 }
 
 /** A landed op's second toast line: what the TV says about it (H-05 §6, `toast.onTv`), and the icon before its
@@ -201,14 +203,17 @@ export class OpQueue {
 	lineOpAt = 0;
 
 	/** A socket op. Online: applied, sent, settled by its ack or reject. Offline: queued if it is your own (AR-23),
-	 *  else refused with null (its control is disabled offline anyway). */
+	 *  else refused with null and the sink's `offline` (#5348: a tap before its control dimmed says why). */
 	run(op: RoomOp, o: RunOptions = {}): OpId | null {
 		const opId = this.#newId();
 		if (op.op.startsWith('line.')) this.lineOpAt = Date.now();
 		if (!this.online) {
 			const nightId = this.#nightId();
 			const singerId = this.#singerId();
-			if (!nightId || !singerId || !this.#ownQueueable(op)) return null;
+			if (!nightId || !singerId || !this.#ownQueueable(op)) {
+				this.#sink.offline?.();
+				return null;
+			}
 			o.apply?.();
 			this.#enqueue({ kind: 'cmd', opId, nightId, singerId, op, ...(o.title !== undefined && { title: o.title }) });
 			this.#sink.saved(en.line.offlineMine);

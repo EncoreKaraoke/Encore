@@ -12,6 +12,7 @@
 	import { nameDraft } from './name-draft.svelte';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
+	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -33,7 +34,7 @@
 	let taken = $state<string | null>(null);
 	let field = $state<HTMLInputElement | null>(null);
 
-	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	const offline = $derived(offlineNow(party.connection));
 	/** First names by slot, for everyone else here or away tonight (D-20); a slot several hold names the last of
 	 *  them in join order, as the prototype does. */
 	const holders = $derived.by(() => {
