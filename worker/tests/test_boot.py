@@ -130,9 +130,10 @@ def compose_run(
     machine: str = "x86_64",
     env: str = "",
     args: tuple[str, ...] = (),
+    flags: tuple[str, ...] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """`./dev.sh compose [args] --stems up` with faked docker, uname and nvidia-smi: the argv it execs on
-    stdout, its picked-and-why line on stderr."""
+    stdout, its picked-and-why line on stderr. `flags` replaces `[args] --stems` when given."""
     fake = tmp_path / "bin"
     fake.mkdir(exist_ok=True)
     (fake / "uname").write_text(f'#!/bin/sh\n[ "$1" = -s ] && echo Linux || echo {machine}\n')
@@ -143,7 +144,13 @@ def compose_run(
     for tool in ("uname", "nvidia-smi", "docker"):
         (fake / tool).chmod(0o755)
     return subprocess.run(
-        ["bash", str(REPO / "dev.sh"), "compose", *args, "--stems", "up"],
+        [
+            "bash",
+            str(REPO / "dev.sh"),
+            "compose",
+            *(flags if flags is not None else (*args, "--stems")),
+            "up",
+        ],
         cwd=REPO,  # dev.sh resolves docker/ from its cwd; the faked docker only echoes
         env={
             "PATH": f"{fake}:/usr/bin:/bin",
@@ -187,6 +194,58 @@ def test_dev_sh_compose_cuda_flag_forces_the_override_without_probing(tmp_path: 
     run = compose_run(tmp_path, runtimes=RUNC_ONLY, gpu=False, args=("--cuda",))
     assert "docker/compose.cuda.yaml" in run.stdout
     assert "dev.sh compose: cuda worker image (--cuda;" in run.stderr
+
+
+@pytest.mark.parametrize("flags", [("--cuda", "--stems"), ("--stems", "--cuda")])
+def test_dev_sh_compose_takes_cuda_and_stems_in_either_order(tmp_path: Path, flags: tuple[str, ...]) -> None:
+    """`--stems --cuda` used to hand `--cuda` to docker compose, which has no such flag."""
+    run = compose_run(tmp_path, runtimes=RUNC_ONLY, gpu=False, flags=flags)
+    assert "docker/compose.cuda.yaml --profile stems up" in run.stdout
+    assert "--cuda" not in run.stdout and "--stems" not in run.stdout
+
+
+def env_value(tmp_path: Path, line: str) -> str:
+    """Run dev.sh's own `env_value` on a .env holding `line` and one earlier value it must not return."""
+    body = re.search(r"^env_value\(\) \{\n.*?^\}\n", (REPO / "dev.sh").read_text(), re.M | re.S)
+    assert body, "dev.sh has no env_value()"
+    env = tmp_path / ".env"
+    env.write_text(f"K=stale\n# K=commented\n{line}\n")
+    run = subprocess.run(
+        ["bash", "-c", body.group(0) + 'env_value "$1" K', "-", str(env)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return run.stdout.removesuffix("\n")
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("K=cpu", "cpu"),
+        ('K="cpu"', "cpu"),
+        ("K='cpu'", "cpu"),
+        ("K=cpu   # the CPU wheels", "cpu"),
+        ("K=~/encore  ", "~/encore"),
+        # Quoted values keep a '#' and inner blanks, as the native loader keeps them.
+        ('K="a # b"', "a # b"),
+        ("K='it''s'", "it''s"),
+        ("K=", ""),
+    ],
+)
+def test_dev_sh_reads_a_dotenv_value_as_the_native_loader_does(
+    tmp_path: Path, line: str, expected: str
+) -> None:
+    """ENCORE_HOME, ENCORE_TORCH_EXTRA and the compose volumes are read before the loader runs, by this."""
+    assert env_value(tmp_path, line) == expected
+
+
+def test_dev_sh_fetches_deno_with_the_worker_venv_python() -> None:
+    """A bare python3 can be missing, or a Mac's stub that asks for the Xcode Command Line Tools."""
+    body = re.search(r"^ensure_deno\(\) \{\n.*?^\}\n", (REPO / "dev.sh").read_text(), re.M | re.S)
+    assert body
+    assert '"$VENV/bin/python" - "$DENO_VERSION"' in body.group(0)
+    assert "PY:-python3" not in body.group(0)
 
 
 # ── the diarizer, once at boot ───────────────────────────────────────────────────────────────────

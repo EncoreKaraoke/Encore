@@ -128,6 +128,8 @@ Then open **`/tv`** on the television, and **scan the QR** with phones.
 
 You can also run the worker natively instead of in Docker. It is a [uv](https://docs.astral.sh/uv/)
 project, so install uv first (`brew install uv`, `pipx install uv`, or the installer on that page).
+On a Mac, install the Xcode Command Line Tools too (`xcode-select --install`): without them `git`, `cc`
+and `/usr/bin/python3` are stubs that only offer to install them.
 `bash dev.sh` installs the worker's dependencies and runs it beside core, picking the torch wheels for this
 box and saying why. To do it by hand, pick them the same way:
 

@@ -406,13 +406,15 @@ powercfg /change hibernate-timeout-ac 0
 
 ## 9. Rollback
 
-The GPU path lives entirely in the override file, so reverting is dropping `--cuda` (the flag that adds
-that `-f`) and rebuilding against the CPU wheels:
+The GPU path lives entirely in the override file. Dropping `--cuda` is not enough to revert: on this box
+`./dev.sh compose` adds the override by itself, because Docker has the nvidia runtime and `nvidia-smi -L`
+sees the GPU. Opt out explicitly and rebuild against the CPU wheels:
 
 ```bash
-./dev.sh compose --profile stems build worker
-./dev.sh compose --profile stems up -d worker
+ENCORE_TORCH_EXTRA=cpu ./dev.sh compose --profile stems up -d --build worker
 ```
+
+To keep the CPU worker across runs, set `ENCORE_TORCH_EXTRA=cpu` in `docker/.env` instead.
 
 Data and media are untouched by this — they live in the volumes from §4, not in the image.
 

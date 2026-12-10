@@ -42,6 +42,19 @@ trap 'code=$?; [ "$code" -eq 0 ] || echo "dev.sh: failed at line $LINENO (exit $
 cd "$(dirname "$0")"
 ROOT="$PWD"
 
+# The last `KEY=` value in a .env file, read as the native loader below reads it: one pair of matching
+# double or single quotes is stripped, and an unquoted value loses a trailing ` # comment` and blanks.
+env_value() {
+	local val
+	val="$(sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n 1 || true)"
+	case "$val" in
+		\"*\") val="${val#\"}"; val="${val%\"}" ;;
+		\'*\') val="${val#\'}"; val="${val%\'}" ;;
+		*) val="${val%%[[:space:]]#*}"; val="${val%"${val##*[![:space:]]}"}" ;;
+	esac
+	echo "$val"
+}
+
 # ── ENCORE_HOME: the one folder for Encore's state (#1787) ───────────────────────────────────────
 # --home (anywhere before `compose`), then the environment, then .env, then <repo>/.encore.
 HOME_ARG="" args=()
@@ -62,8 +75,7 @@ if [ -n "$HOME_ARG" ]; then
 elif [ -n "${ENCORE_HOME:-}" ]; then
 	home="$ENCORE_HOME" home_from="ENCORE_HOME"
 else
-	home="$(sed -n 's/^ENCORE_HOME=//p' "$home_env" 2>/dev/null | tail -n 1 || true)"
-	home="${home%\"}" && home="${home#\"}" && home_from="ENCORE_HOME in ${home_env#"$ROOT"/}"
+	home="$(env_value "$home_env" ENCORE_HOME)" home_from="ENCORE_HOME in ${home_env#"$ROOT"/}"
 fi
 [ -n "$home" ] || home="$ROOT/.encore" home_from="default"
 case "$home" in
@@ -93,13 +105,17 @@ STATE_DATA="$ENCORE_HOME/data" STATE_MEDIA="$ENCORE_HOME/media" STATE_AUTH="$ENC
 if [ "${1:-}" = "compose" ]; then
 	shift
 	compose_files=(-f "$ROOT/docker/compose.yaml")
-	gpu=cpu
-	if [ "${1:-}" = "--cuda" ]; then
+	gpu=cpu cuda_flag=0 stems_flag=0
+	# `--cuda` and `--stems` lead, in either order; anything after them goes to docker compose as written.
+	while [ "${1:-}" = "--cuda" ] || [ "${1:-}" = "--stems" ]; do
+		if [ "$1" = "--cuda" ]; then cuda_flag=1; else stems_flag=1; fi
 		shift
+	done
+	if [ "$cuda_flag" = 1 ]; then
 		gpu=cuda why="--cuda"
 	else
 		# Captured, not piped into `grep -q`: under pipefail an early-exiting grep fails the whole check.
-		extra="${ENCORE_TORCH_EXTRA:-$(sed -n 's/^ENCORE_TORCH_EXTRA=\([a-z0-9]*\).*/\1/p' "$ROOT/docker/.env" 2>/dev/null | tail -n 1 || true)}"
+		extra="${ENCORE_TORCH_EXTRA:-$(env_value "$ROOT/docker/.env" ENCORE_TORCH_EXTRA)}"
 		platform="$(uname -s)/$(uname -m)"
 		if [ "$extra" = cpu ] || [ "$extra" = cu128 ]; then
 			if [ "$extra" = cu128 ]; then gpu=cuda; fi
@@ -123,10 +139,7 @@ if [ "${1:-}" = "compose" ]; then
 	# `--stems` is sugar for the worker's compose profile. Spelled here rather than left to the caller
 	# because the two worker profiles must never run together: they advertise overlapping capabilities, so
 	# the core would round-robin jobs between them and any comparison would measure whichever was idle.
-	if [ "${1:-}" = "--stems" ]; then
-		shift
-		set -- --profile stems "$@"
-	fi
+	if [ "$stems_flag" = 1 ]; then set -- --profile stems "$@"; fi
 	command -v docker >/dev/null 2>&1 || { echo "dev.sh compose: no docker on PATH" >&2; exit 127; }
 	# Without the plugin, `docker compose` prints docker's whole help page, which names nothing missing (#4259).
 	docker compose version >/dev/null 2>&1 || {
@@ -136,8 +149,8 @@ if [ "${1:-}" = "compose" ]; then
 	# The shell's value, else docker/.env's, else empty.
 	env_or_file() {
 		local v="${!1:-}"
-		if [ -z "$v" ]; then v="$(sed -n "s/^$1=//p" "$ROOT/docker/.env" 2>/dev/null | tail -n 1 || true)"; fi
-		v="${v%\"}" && v="${v#\"}" && echo "$v"
+		if [ -z "$v" ]; then v="$(env_value "$ROOT/docker/.env" "$1")"; fi
+		echo "$v"
 	}
 	# Absolute, so compose mounts the folder dev.sh resolved rather than one relative to docker/.
 	export ENCORE_HOME
@@ -547,8 +560,10 @@ ensure_deno() {
 		echo "WARNING: no deno, and this platform ($(uname -s)/$(uname -m)) has no deno release to fetch." >&2
 		return 0
 	}
-	say "fetching deno $DENO_VERSION for $target (~40 MB, into worker/.dev-ytdlp/bin)"
-	"${PY:-python3}" - "$DENO_VERSION" "$target" "$DENO_DIR" <<'PYEOF' || {
+	say "fetching deno $DENO_VERSION for $target (~40 MB, into ${DENO_DIR#"$ROOT"/})"
+	# The worker venv's python, which the uv sync above made: a bare python3 may be missing, or be the Mac
+	# stub that only offers to install the Xcode Command Line Tools.
+	"$VENV/bin/python" - "$DENO_VERSION" "$target" "$DENO_DIR" <<'PYEOF' || {
 import hashlib, io, os, stat, sys, urllib.request, zipfile
 
 version, target, dest = sys.argv[1], sys.argv[2], sys.argv[3]
