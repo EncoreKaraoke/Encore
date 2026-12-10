@@ -8,6 +8,7 @@
 	// Every C7 state (02 C7): default, you, host, away, truncated in a tight row, large, the blank preview, three
 	// sizes, and bubble stacks with and without "+ n more". Sample people, not UI copy.
 	import type { Slot } from '$lib/contract';
+	import { t } from '$lib/copy';
 	import type { PersonView } from '$lib/party/types';
 	import SingerBubbles from './SingerBubbles.svelte';
 	import SingerChip from './SingerChip.svelte';
@@ -44,7 +45,12 @@
 	<SingerChip person={person('Bartholomew-Jane', 9)} size="md" truncate />
 </div>
 <div class="row" data-state="large"><SingerChip person={person('Sam', 1)} size="lg" /></div>
-<div class="row" data-state="blank"><SingerChip person={person('', 4)} size="md" blank /></div>
+<!-- The blank preview reads no name (#5195): G-01 draws it under the field, whose label names it, so it shows here
+	beside that label, as DS-06 keeps a colour beside a name. -->
+<div class="row" data-state="blank">
+	<span>{t.join.name.label}</span>
+	<SingerChip person={person('', 4)} size="md" blank />
+</div>
 <div class="row" data-state="sizes">
 	<SingerChip person={theo} size="sm" />
 	<SingerChip person={theo} size="md" />
