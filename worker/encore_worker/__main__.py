@@ -599,8 +599,8 @@ def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
     keeps the fallback pick."""
     transcriber = adapters.transcriber
     assert isinstance(transcriber, ml.WhisperTranscriber)  # `main` adds this step only for one
-    # An accelerator's process threads are 0 (torch's own), so the candidates come from the cores there.
-    counts = hardware.vad_thread_candidates(profile.threads.count or hardware.cpu_count())
+    # The cores the profile was sized for, not its threads, which are 0 (torch's own) on an accelerator.
+    counts = hardware.vad_thread_candidates(profile.cores)
     timings = transcriber.time_vad(counts, stop=hardware.vad_timing_turned)
     picked = hardware.measured_vad_threads(timings)
     transcriber.use_vad_threads(picked.count)

@@ -1,7 +1,7 @@
 # Intel Arc GPU worker — compose OVERRIDE for docker/compose.yaml.
 #
 #   docker compose -f docker/compose.yaml -f docker/compose.intel.yaml \
-#     --stems up -d
+#     --profile stems up -d
 #
 # Run from the repo root. There is no ./dev.sh compose flag for this one: the target is PARKED.
 #

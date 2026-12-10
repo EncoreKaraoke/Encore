@@ -1,7 +1,7 @@
 // #3805: a job's streamed `job:state` trail belongs to one attempt, so closing the attempt clears it.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerHub, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -29,12 +29,14 @@ function setup() {
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
 	hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 	hub.handle({ type: 'job:state', workerId: 'w1', jobId: job.id, state: 'separating', attempt: 1 } as never);
-	return { hub, jobs, attempts, job };
+	return { hub, jobs, attempts, job, wait: (ms: number) => (clock += ms) };
 }
 
 test("a retry's attempt row does not carry the failed attempt's streamed trail", () => {
-	const { hub, jobs, attempts, job } = setup();
+	const { hub, jobs, attempts, job, wait } = setup();
 	hub.handle({ type: 'job:failed', workerId: 'w1', jobId: job.id, error: 'cuda oom', retryable: true });
+	wait(RETRY_BACKOFF_MS); // the retry's backoff (#4684)
+	hub.dispatch();
 	expect(jobs.byId(job.id)!.status).toBe('assigned');
 	hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 	hub.handle({

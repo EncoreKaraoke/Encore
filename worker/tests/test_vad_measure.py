@@ -108,7 +108,8 @@ def test_on_an_accelerator_the_measurement_times_the_cores_not_torchs_zero(
             assert tuple(counts) == (3, 6, 12)
             return {3: 2.0, 6: 1.0, 12: 1.5}
 
-    monkeypatch.setattr(hardware, "cpu_count", lambda **_: 12)
+    # The profile's own count, read once at boot: the measurement does not ask the OS again.
+    monkeypatch.setattr(hardware, "cpu_count", lambda **_: pytest.fail("cpu_count read twice"))
     transcriber = Timed(device="mps", vad_threads=6)
     adapters = SimpleNamespace(transcriber=transcriber, diarizer=None)
     entry._measure_vad(adapters, profile_for(device="mps", cores=12))  # type: ignore[arg-type]

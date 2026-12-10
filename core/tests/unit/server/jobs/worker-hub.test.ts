@@ -3,7 +3,13 @@
 // socket — sinks capture the effects.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub, validateWorkerMessage, UNSERVABLE_ERROR_PREFIX, positiveMs } from '$lib/server/jobs/worker-hub';
+import {
+	WorkerHub,
+	validateWorkerMessage,
+	UNSERVABLE_ERROR_PREFIX,
+	positiveMs,
+	RETRY_BACKOFF_MS
+} from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -505,16 +511,20 @@ test('job:failed retryable with attempts left → requeue + redispatch; exhauste
 	const job = jobs.enqueue('m1', 'stems', 0, T0);
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
 
-	// 3 attempts (maxAttempts default 3): the first two requeue and are immediately redispatched to the now-free worker,
-	// so status returns to 'assigned'; the third exhausts to terminal failed.
+	// 3 attempts (maxAttempts default 3): the first two requeue and are redispatched to the now-free worker once their
+	// backoff (#4684) has passed, so status returns to 'assigned'; the third exhausts to terminal failed.
+	let at = T0;
 	for (let i = 1; i <= 3; i++) {
-		setClock(T0 + i * 1000);
+		setClock((at += 1000));
 		hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 		hub.handle({ type: 'job:failed', workerId: 'w1', jobId: job.id, error: 'demucs blew up', retryable: true });
 		const j = jobs.byId(job.id)!;
 		expect(j.attempts).toBe(i);
 		if (i < 3) {
-			expect(j.status).toBe('assigned'); // requeued then redispatched (transient failure, keep trying)
+			expect(j.status).toBe('queued'); // held for its backoff, not offered at network speed
+			setClock((at += RETRY_BACKOFF_MS * i));
+			hub.dispatch();
+			expect(jobs.byId(job.id)!.status).toBe('assigned'); // then redispatched (transient failure, keep trying)
 		} else {
 			expect(j.status).toBe('failed'); // attempts exhausted → terminal
 			expect(j.error).toBe('demucs blew up');

@@ -167,6 +167,11 @@ export type Broadcast = (event: ServerEvent) => void;
  *  ui:review row of a Try again after the TTL), which would otherwise wait two minutes per run. */
 const UNSERVABLE_TTL_MS = positiveMs(process.env.ENCORE_UNSERVABLE_TTL_MS) ?? 120_000;
 
+/** A retryable failure waits this long per attempt spent before it is offered again (#4684): offered at once, a
+ *  download that hit a network blip spent all three attempts within seconds. The reaper's 3 s tick dispatches it.
+ *  shortcut: a fixed linear step, unmeasured; tune it when the ledger shows which failures a wait cures. */
+export const RETRY_BACKOFF_MS = 5_000;
+
 /** A positive whole number of milliseconds, or undefined: a 0 or negative TTL would fail every job on first sight. */
 export function positiveMs(raw: string | undefined): number | undefined {
 	const n = Math.floor(Number(raw));
@@ -502,6 +507,9 @@ export class WorkerHub {
 	 *  UNSERVABLE_TTL_MS measures. Pruned on every terminal path or an id for a job that died while
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
+	/** When a job requeued after a retryable failure may be offered again (`RETRY_BACKOFF_MS`). In memory: a restart's
+	 *  boot recovery requeues everything anyway. */
+	#retryAt = new Map<string, number>();
 	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
 	#makeRates = new Map<string, { at: number; rate: number }>();
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
@@ -1496,6 +1504,7 @@ export class WorkerHub {
 			// slot the registry reclaims itself. The `workerId` guard above proves this worker is alive.
 			this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
 			this.#d.jobs.requeue(msg.jobId, attempts, this.#d.now(), 'LEASE_EXPIRED', by);
+			this.#retryAt.set(msg.jobId, this.#d.now() + RETRY_BACKOFF_MS * attempts);
 			this.dispatch();
 		} else {
 			this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType)); // same explicit release, same reason as above
@@ -1589,7 +1598,8 @@ export class WorkerHub {
 			off: (workerId) => {
 				if (!offOf.has(workerId)) offOf.set(workerId, this.#d.savedWorkers?.settings(workerId)?.off ?? []);
 				return offOf.get(workerId)!;
-			}
+			},
+			queuedAt: (job) => this.#d.attempts?.openFor(job.id)?.enqueuedAt ?? job.updatedAt
 		});
 	}
 
@@ -1618,11 +1628,23 @@ export class WorkerHub {
 		const entries = this.#d.queueEntries();
 		const current = this.#d.currentEntryId?.() ?? null;
 		// In line order as it stands now (D-12): a job's priority is its turn's place when it was filed, and turns held
-		// while no maker was here may have moved since.
+		// while no maker was here may have moved since. One scale for every job (#4684): a song's readiness steps by
+		// its place, then those of songs with no waiting turn, then background work (an upgrade, a lyrics remake) in
+		// the same order, which no turn waits on.
 		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
+		// Background or not, in line or not, then the place, else the priority it was filed with, then age.
+		const key = (j: Job) => {
+			const at = place(j.mediaId);
+			return [OUTSTANDING_CHAIN.includes(j.jobType) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
+		};
+		const byKey = (a: number[], b: number[]) => a.reduce((d, x, i) => d || x - b[i]!, 0);
+		for (const [id, at] of this.#retryAt)
+			if (at <= now || this.#d.jobs.byId(id)?.status !== 'queued') this.#retryAt.delete(id);
 		const runnable = queued
-			.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current))
-			.map((j) => (place(j.mediaId) >= 0 ? { ...j, priority: place(j.mediaId) } : j));
+			.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current) && !this.#retryAt.has(j.id))
+			.map((j) => ({ j, k: key(j) }))
+			.sort((a, b) => byKey(a.k, b.k))
+			.map(({ j }, i) => ({ ...j, priority: i }));
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
 		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {
 			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event

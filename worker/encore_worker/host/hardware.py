@@ -729,6 +729,9 @@ class Profile:
     #: True when the warm-up times the VAD at `vad_thread_candidates` and replaces `vad_threads`' fallback
     #: pick with the fastest (proposal 40): auto on CPU, warm-up on, and neither thread count set by hand.
     measure_vad: bool = False
+    #: The cores every pick here was sized for (`cpu_count`, read once); the VAD measurement's candidates
+    #: come from them too.
+    cores: int = 1
     #: CTranslate2's threads for whisper (`resolve_asr_threads`).
     asr_threads: Jobs = Jobs(ASR_THREADS_CAP, "default")
     #: VAD segments whisper decodes at once (`resolve_asr_batch`).
@@ -900,6 +903,7 @@ def resolve_profile(
         warm_separator=kept,
         vad_threads=vad,
         measure_vad=measure,
+        cores=n,
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
         asr_batch=resolve_asr_batch(asr_batch, device=device, free_ram_gb=free_ram_gb, vram_bytes=vram_bytes),
     )
