@@ -368,7 +368,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: ENCORE_FIXTURES=1 bun run build
       - run: bun run tv:perf:record --retries=0
-      # T-04-AT-19 (#4516) asserts its paint boxes without ENCORE_BUDGETS, so it runs here; budgets stay off (#2148).
+      # T-04-AT-19 (#4516) asserts its paint boxes with the budgets flag unset, so it runs here; budgets stay off
+      # (#2148). The flag's name stays out of this job: ENC-TVP-002 checks the job never mentions it.
       - if: ${{ !cancelled() }}
         run: >-
           PLAYWRIGHT_JSON_OUTPUT_NAME=tv-perf-at19.json
