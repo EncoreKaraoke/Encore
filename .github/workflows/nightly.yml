@@ -368,6 +368,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: ENCORE_FIXTURES=1 bun run build
       - run: bun run tv:perf:record --retries=0
+      # T-04-AT-19 (#4516) asserts its paint boxes without ENCORE_BUDGETS, so it runs here; budgets stay off (#2148).
+      - if: ${{ !cancelled() }}
+        run: >-
+          PLAYWRIGHT_JSON_OUTPUT_NAME=tv-perf-at19.json
+          bunx playwright test --project=tv-perf t04.perf.ts -g 'AT-19' --retries=0
       - if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -381,4 +386,5 @@ jobs:
           path: |
             core/tv-perf-record.json
             core/tv-perf-record.html
+            core/tv-perf-at19.json
           retention-days: 30
