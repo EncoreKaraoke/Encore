@@ -37,9 +37,20 @@ test('T-02 shows the same three songs under Up for grabs while nobody is queued'
 	await world.openPhone('Ana');
 	await expect(tv.locator(ROOT)).toHaveAttribute('data-screen', 'T-02', { timeout: 15_000 });
 	await expect(tv.locator(`${ROOT} [data-t02]`)).toContainText('Up for grabs');
-	await expect(tv.locator(`${ROOT} [data-t02] [data-idea] .song`)).toHaveText(['Song 1', 'Song 2', 'Song 3'], {
-		timeout: 15_000
-	});
+	// #5175: the column shows them in as many as fit (#4689): in warm-up, under the join card, that is two at 1080p,
+	// so the rotation's groups are read, in order, until all three have shown; the first group leads with Song 1.
+	const songs = tv.locator(`${ROOT} [data-t02] [data-idea] .song`);
+	await expect(songs.first()).toHaveText('Song 1', { timeout: 15_000 });
+	const seen: string[] = [];
+	await expect
+		.poll(
+			async () => {
+				for (const s of await songs.allTextContents()) if (!seen.includes(s.trim())) seen.push(s.trim());
+				return seen;
+			},
+			{ timeout: 30_000, intervals: [250] }
+		)
+		.toEqual(['Song 1', 'Song 2', 'Song 3']);
 	// The column drops songs from the bottom rather than cut one (TVS-14): every song shown sits inside it, the first
 	// always shown.
 	const fit = () =>
