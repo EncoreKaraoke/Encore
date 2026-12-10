@@ -11,6 +11,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { holdStage } from '../../world/playback';
 import type { Page } from '@playwright/test';
 
 const VIEWPORT_W = 320;
@@ -170,8 +171,8 @@ test('the join surface reflows at 320px with the text doubled', async ({ world, 
 });
 
 /**
- * ON DECK, G-23 at `/turn` (the old Queue tab's On deck card went with `/queue`): its "Let someone go first" is a
- * long label beside the key and guide controls, the shape whose old row ran ~106px past the page. It renders only for
+ * ON DECK, G-23 at `/turn` (the old Queue tab's On deck card went with `/queue`): its "Wait a turn" (once "Let
+ * someone go first", #4714) is a long label beside the key and guide controls, the shape whose old row ran ~106px past the page. It renders only for
  * the singer up next, so the room is driven the way `shot/on-deck.spec.ts` drives it: three phones, a fake worker so
  * the songs are ready, Theo singing, Maya next, Ana behind her. (flow/deck.spec.ts's G-23-AT-01 holds 320 × 130 %.)
  */
@@ -187,17 +188,16 @@ test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) 
 		await queueReady(theo, 'believin');
 		// His song on stage, read on his own `/turn` (Singing).
 		await expect(theo.locator(SEL.npStripTitle).first()).toBeAttached({ timeout: 30_000 });
+		// Held on stage: no TV here, so the demo track would end on the room's clock (#4597) and Maya's turn come up,
+		// taking her On deck away before it is read.
+		await holdStage(theo);
 		await queueReady(maya, 'caroline');
 		await queueReady(ana, 'prayer');
 
 		await maya.setViewportSize({ width: VIEWPORT_W, height: VIEWPORT_H });
 		await maya.goto('/turn');
 		const deck = maya.locator('[data-turn-screen="deck"]');
-		const settled = () =>
-			deck
-				.getByRole('button', { name: /go first/i })
-				.first()
-				.waitFor({ state: 'visible' });
+		const settled = () => deck.getByRole('button', { name: 'Wait a turn' }).first().waitFor({ state: 'visible' });
 		assertReflows('/turn (On deck)', await measure(maya, '/turn (On deck)', '/turn', settled));
 		// The longest key name, "a bit higher", one step up: the readout's fixed slot (#3216) at its widest. By keyboard,
 		// since at 568 tall the sticky actions sit over the stepper.
