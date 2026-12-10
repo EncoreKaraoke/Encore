@@ -6,7 +6,7 @@
 
 <script lang="ts">
 	// Every C3 state (02 C3): the lead crate (host caption, See all, ⋯), a neutral caption, a bare shelf, one row on
-	// wide with a repeat from higher up hidden (C-SHELF-03), loading as a rail and as one row, the error line, and an
+	// wide with a repeat from higher up hidden (C-SHELF-03), the error line, and an
 	// empty shelf, which renders nothing. Song names are sample data, not UI copy.
 	import { t } from '$lib/copy';
 	import type { SongView } from '$lib/party/types';
@@ -183,12 +183,6 @@
 		seen={seen[2]}
 		card={card}
 	/>
-</div>
-<div data-state="loading-rail">
-	<Shelf id="room-loves" title={TITLE.loves} songs={[]} loading layout="rail" card={card} />
-</div>
-<div data-state="loading-one-row">
-	<Shelf id="room-loves" title={TITLE.loves} songs={[]} loading layout="grid-one-row" card={card} />
 </div>
 <!-- Try again reloads the shelves on Discover; here it only counts, for the probe. -->
 <div data-state="error" data-retried={retried}><ShelfError onretry={() => retried++} /></div>

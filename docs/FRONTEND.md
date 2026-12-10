@@ -1270,7 +1270,8 @@ GATE-2 ones. A section's fixtures are drawn as its screens draw them: the screen
 ### Toast with Undo (S-05)
 
 C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. There is no swipe to dismiss (§6): a toast goes by
-its timer, its action or a newer one.
+its timer, its action or a newer one. It leaves in place by opacity (`ui`, `easing.in`, §9). A mouse over it holds it
+as focus does, and leaving starts its whole time again (§5, #4990).
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open (one too tall for that gap starts `space.3xs` under the screen's top and covers the

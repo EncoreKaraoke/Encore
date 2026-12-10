@@ -274,12 +274,17 @@
 					return;
 				}
 			}
+			// G-01 §5 (#5001): the box still starting is S-09, which the layout draws once the loads are read again.
+			if (code === 'starting') return void invalidateAll();
+			// shortcut: a 500 is this plate rather than S-02, until the page can hand a fault to +error (as LoginSheet).
 			failed =
 				code === 'rate_limited'
 					? t.errors.rate_limited
 					: code === 'duplicate'
 						? t.join.name.clashBody(trimmed)
-						: t.state.error.bodyNoPlace;
+						: code === 'bad_request'
+							? t.errors.bad_request(NAME_MAX)
+							: t.state.error.bodyNoPlace;
 			return;
 		}
 		// "That's me" joins as the person this phone is kept as, which the server decides from its cookies alone: when

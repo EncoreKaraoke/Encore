@@ -193,6 +193,7 @@
 		onCloseAutoFocus={focusBack}
 		onclose={close}
 		aria-labelledby={titleId}
+		grabLabel={t.state.dragClose}
 		{...rest}
 	>
 		{@render inner(true)}
@@ -214,7 +215,14 @@
 		overflow: hidden;
 		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-sheet);
-		animation: enc-fade var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		/* S-06 §9 (#4990): it fades in with a small rise. `transform`, so the vendored centring `translate` is kept. */
+		animation: enc-pop var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	@keyframes -global-enc-pop {
+		from {
+			opacity: 0;
+			transform: translateY(var(--enc-space-xs));
+		}
 	}
 	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the wide `.layer`'s room inside its
 	   2xl padding (the layer covers the Now strip). */

@@ -51,7 +51,9 @@
 		grid-template-rows: auto;
 		grid-auto-rows: 0;
 		gap: 0 var(--enc-space-md);
-		margin-inline: 0;
-		padding: var(--enc-space-3xs) 0 var(--enc-space-xs);
+		/* The tiles past the row sit in 0-high rows under it: the space below is a margin, not padding, so the rail's
+		   clip hides them (#4990). */
+		margin: var(--enc-space-sm) 0 var(--enc-space-xs);
+		padding: var(--enc-space-3xs) 0 0;
 	}
 </style>

@@ -183,6 +183,12 @@
 	.enc-toaster :global([data-sonner-toast][data-y-position='bottom'][data-removed='true'][data-swipe-out='false']) {
 		--y: translateY(var(--enc-space-sm));
 	}
+	/* S-05 §9 (#4990): a toast that times out or is closed leaves in place, by opacity only, not sonner's move. */
+	.enc-toaster
+		:global([data-sonner-toast][data-front='true'][data-removed='true'][data-swipe-out='false'][data-mounted='true']) {
+		--y: translateY(0);
+		transition: opacity var(--enc-motion-duration-ui) var(--enc-motion-easing-in);
+	}
 	.bare {
 		position: fixed;
 		z-index: 999999999;
