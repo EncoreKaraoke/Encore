@@ -173,6 +173,53 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#4908: back after a minute, a refetch that fails or finds the crate gone leaves the rows on screen', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, id } = await crate(world, 'Cy');
+		const rows = page.locator('[data-region="browse-list"] [data-song-card="row"]');
+		let asked = 0;
+		/** The page comes back a minute later; the crate's GET answers with `answer`. */
+		const comeBack = async (answer: 'abort' | 404) => {
+			await page.route(`**/api/room/crates/${id}`, (r) => {
+				asked++;
+				return answer === 'abort' ? r.abort() : r.fulfill({ status: 404, json: { ok: false, code: 'not_found' } });
+			});
+			// Each return is a minute past the last ask: the clock moves on 61 s.
+			await page.evaluate(() => {
+				const now = Date.now.bind(Date);
+				Date.now = () => now() + 61_000;
+				document.dispatchEvent(new Event('visibilitychange'));
+			});
+			await expect.poll(() => asked).toBeGreaterThan(0);
+			await page.unroute(`**/api/room/crates/${id}`);
+			asked = 0;
+		};
+		await comeBack('abort');
+		await expect(rows).toHaveCount(3);
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		// Under 3 ready while it was open: still the page the guest is on, not S-03 (§1, D-09).
+		await comeBack(404);
+		await expect(rows).toHaveCount(3);
+		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Belters');
+		await worker.stop();
+	});
+
+	test('#4911: a cold open with the socket still connecting draws Edit crate as its link, not Reconnecting…', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, id } = await crate(world, 'Di');
+		// The socket opens but no room comes: the phone stays `connecting`.
+		await page.routeWebSocket(/\/ws\?role=phone/, () => {});
+		await page.goto(`/crates/${id}`);
+		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toBeVisible({ timeout: 2_000 });
+		await expect(by(page)).not.toContainText('Reconnecting…');
+		await worker.stop();
+	});
+
 	// The PR's frames: CRATE_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the crate at 390 and 320', async ({ world }) => {
 		const dir = process.env.CRATE_SHOTS;

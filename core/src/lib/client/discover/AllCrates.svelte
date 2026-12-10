@@ -4,6 +4,7 @@
   again on coming back to the page once it is a minute old. A tile pushes G-08.
   Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { focusOnArrival } from '$lib/client/shell/focus';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
@@ -61,9 +62,34 @@
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
+
+	// Back from G-08 puts focus on the tile that opened it (§6, #4909), once the tiles are in, as Discover does for its
+	// links (G-08-AT-03). The route's snapshot keeps the tile's href across the history entry.
+	let lastTile: string | null = null;
+	let returnTo = $state<string | null>(null);
+	// The route's snapshot calls these through `bind:this`, which knip does not see.
+	/** @knipignore */
+	export const capture = (): string | null => lastTile;
+	/** @knipignore */
+	export function restore(href: string | null): void {
+		returnTo = href;
+	}
+	$effect(() => {
+		const href = returnTo;
+		if (!list || !href) return;
+		void tick().then(() => {
+			const tiles = document.querySelectorAll<HTMLAnchorElement>('[data-region="crates-grid"] a[href]');
+			[...tiles].find((a) => a.getAttribute('href') === href)?.focus();
+			returnTo = null;
+		});
+	});
+	function noteTile(e: MouseEvent) {
+		const a = (e.target as Element | null)?.closest?.('a[href]');
+		if (a) lastTile = a.getAttribute('href');
+	}
 </script>
 
-<main data-region="crates" class="crates">
+<main data-region="crates" class="crates" onclickcapture={noteTile}>
 	<div class="top" data-region="crates-head">
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button

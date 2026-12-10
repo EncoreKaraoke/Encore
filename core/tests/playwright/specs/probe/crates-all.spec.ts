@@ -77,7 +77,12 @@ test.describe('previewed', () => {
 			await expect(page.getByRole('heading', { level: 1, name: 'Belters' })).toBeFocused();
 			await page.goBack();
 			await expect(page).toHaveURL(/\/crates$/);
-			await expect(page.getByRole('heading', { level: 1, name: 'All crates' })).toBeFocused();
+			// G-09 §6 (#4909): Back puts focus on the tile that opened the crate, not the heading.
+			await expect(
+				tiles(page)
+					.nth(1)
+					.getByRole('link', { name: /Belters/ })
+			).toBeFocused();
 			await page.getByRole('button', { name: 'Back to Discover' }).click();
 			await expect(page).toHaveURL(/:\d+\/$/);
 		} finally {
