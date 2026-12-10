@@ -112,6 +112,10 @@
 		"workerId": "w1"
 	},
 	{
+		"lanes": {
+			"compute": 2,
+			"fetch": 1
+		},
 		"lanesFree": {
 			"compute": 0,
 			"fetch": 1

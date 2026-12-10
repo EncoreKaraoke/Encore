@@ -296,6 +296,8 @@ export type WorkerMessage =
 			runningJobIds: string[];
 			/** Free slots per lane, from a worker that sent `lanes` in its hello. UNTRUSTED, read by `workerLanes`. */
 			lanesFree?: unknown;
+			/** Slots per lane NOW, as the hello's `lanes`: a live jobs-at-once change resizes them (#5047). UNTRUSTED. */
+			lanes?: unknown;
 	  }
 	/** `lease` on every job frame echoes the `job:assign` it answers (#3807); absent from an older worker. */
 	| { type: 'job:accept'; workerId: string; jobId: string; lease?: string }

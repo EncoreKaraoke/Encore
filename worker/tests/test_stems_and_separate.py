@@ -600,6 +600,25 @@ def test_the_completion_reports_the_j_and_threads_this_job_ran_with() -> None:
     assert (frame.facts["demucsJobs"], frame.facts["threads"]) == (4, 32)
 
 
+def test_the_completion_reports_the_backend_and_device_the_separator_ran_on() -> None:
+    """#5052: with neither sent, core kept hello's device, so a CPU run on a GPU box read as the GPU."""
+    published = PublishedStems(
+        instrumental="derived/stems/m1-instrumental.flac", backend="torch", device="cpu"
+    )
+    frame = _completion(StemsOutcome(published=published, why="ok", profile={}))
+    assert isinstance(frame, f.Complete) and frame.facts is not None
+    assert (frame.facts["backend"], frame.facts["device"]) == ("torch", "cpu")
+    bare = _completion(StemsOutcome(published=PublishedStems(instrumental="i.flac"), why="ok", profile={}))
+    assert isinstance(bare, f.Complete) and bare.facts is not None
+    assert "backend" not in bare.facts and "device" not in bare.facts, "unknown is omitted, never null"
+
+
+def test_each_separator_names_what_it_runs_on() -> None:
+    assert (TorchDemucs(device="cuda:1").backend, TorchDemucs(device="cuda:1").device) == ("torch", "cuda:1")
+    assert MlxDemucs().backend == "mlx" and not hasattr(MlxDemucs(), "device")
+    assert sep.Roformer(device="cpu").device == "cpu"
+
+
 def test_torch_demucs_names_the_j_and_threads_it_runs() -> None:
     assert (TorchDemucs(jobs=4, threads=32).jobs, TorchDemucs(jobs=4, threads=32).threads) == (4, 32)
 

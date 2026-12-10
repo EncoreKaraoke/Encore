@@ -142,6 +142,26 @@ test('B8: no step carries an artist or title, so the fetch asks MusicBrainz noth
 	}
 });
 
+test("#5046: the worker's claim of the running step is owned, not unknown, and one of a finished step revoked", async () => {
+	const h = boot(() => null);
+	h.join('w1', ['stems', 'align']);
+	await run(h);
+	const claim = (jobIds: string[]) => h.hub.handle({ type: 'job:claim', workerId: 'w1', jobIds } as WorkerMessage);
+	const acks = () => h.sent.filter((c) => c.type === 'job:claim-ack');
+	const stems = h.sent.find((c): c is Assign => c.type === 'job:assign')!;
+	claim([stems.jobId]);
+	expect(acks().at(-1)).toEqual({ type: 'job:claim-ack', owned: [stems.jobId], revoked: [], unknown: [] });
+	h.hub.handle(done(stems));
+	await settle();
+	const align = h.sent.filter((c): c is Assign => c.type === 'job:assign').at(-1)!;
+	expect(align.jobType).toBe('align');
+	claim([stems.jobId, align.jobId]);
+	expect(acks().at(-1)).toEqual({ type: 'job:claim-ack', owned: [align.jobId], revoked: [stems.jobId], unknown: [] });
+	// Another worker's claim of it is not owned.
+	h.hub.handle({ type: 'job:claim', workerId: 'w2', jobIds: [align.jobId] } as WorkerMessage);
+	expect(acks().at(-1)).toMatchObject({ owned: [], revoked: [align.jobId] });
+});
+
 test('B8: a job type turned off, or one it cannot do, is not a step', async () => {
 	const h = boot();
 	h.join('w1', ['fetch:ytdlp', 'stems']);

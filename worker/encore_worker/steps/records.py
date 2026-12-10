@@ -92,6 +92,9 @@ class PublishedStems:
     #: Its `-j` and threads, this job's share rather than the boot profile; None for an engine without them.
     demucs_jobs: int | None = None
     threads: int | None = None
+    #: What it RAN on (#5052), which a job-named engine can make differ from hello's; None when not known.
+    backend: str | None = None
+    device: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

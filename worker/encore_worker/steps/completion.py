@@ -277,6 +277,9 @@ def _stems_completion(
             # The per-job split, overwriting the boot profile core stamped at dispatch.
             **({"demucsJobs": j} if (j := getattr(stems, "demucs_jobs", None)) else {}),
             **({"threads": t} if (t := getattr(stems, "threads", None)) else {}),
+            # What the separator ran on (#5052): absent, core kept hello's device, a GPU for a CPU run.
+            **({"backend": b} if (b := getattr(stems, "backend", None)) else {}),
+            **({"device": d} if (d := getattr(stems, "device", None)) else {}),
             "refused": False,
         },
     )

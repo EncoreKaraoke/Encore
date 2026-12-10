@@ -150,10 +150,21 @@ export class WorkerRegistry {
 	}
 
 	/** The worker is the source of truth for slotsFree; no-op if it isn't registered (stale heartbeat).
-	 *  A laned worker's `lanesFree` sets each lane, clamped to its size; one that omits it keeps core's lane view. */
-	heartbeat(workerId: string, slotsFree: number, now: number, lanesFree?: Lanes): void {
+	 *  A laned worker's `lanesFree` sets each lane, clamped to its size; one that omits it keeps core's lane view.
+	 *  Its `lanes` resize them first, so a jobs-at-once change applied live reaches routing (#5047): the hello's
+	 *  sizes held until a reconnect, and capped every heartbeat's free count at them. */
+	heartbeat(workerId: string, slotsFree: number, now: number, lanesFree?: Lanes, lanes?: Lanes): void {
 		const w = this.#workers.get(workerId);
 		if (!w) return;
+		if (w.lanes && lanes) {
+			w.lanes = { ...lanes };
+			w.concurrency = lanes.compute;
+			if (w.lanesFree && !lanesFree)
+				w.lanesFree = {
+					fetch: Math.min(w.lanesFree.fetch, lanes.fetch),
+					compute: Math.min(w.lanesFree.compute, lanes.compute)
+				};
+		}
 		if (w.lanes && w.lanesFree) {
 			if (lanesFree) {
 				w.lanesFree.fetch = Math.min(lanesFree.fetch, w.lanes.fetch);

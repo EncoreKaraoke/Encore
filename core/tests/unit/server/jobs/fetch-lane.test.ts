@@ -196,6 +196,53 @@ test("a laned worker busy separating is sent the next song's fetch at once", () 
 	expect(registry.get('w1')!.lanesFree).toEqual({ fetch: 1, compute: 2 });
 });
 
+test('#5047: jobs at once raised live reaches routing through the heartbeat, and lowered caps it again', () => {
+	const { hub: h, jobs, registry, assigned } = hub();
+	const s1 = jobs.enqueue('m1', 'stems', 0, T0);
+	const s2 = jobs.enqueue('m2', 'stems', 1, T0);
+	const s3 = jobs.enqueue('m3', 'stems', 2, T0);
+	h.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: CAPS,
+		concurrency: 1,
+		version: '1',
+		lanes: { fetch: 1, compute: 1 }
+	});
+	expect(assigned()).toEqual([s1.id]);
+	// The worker took `concurrency: 2` live: one song running, one compute slot free of two.
+	const beat = (lanes: { fetch: number; compute: number }, compute: number, running: string[]) =>
+		h.handle({
+			type: 'worker:heartbeat',
+			workerId: 'w1',
+			slotsFree: compute,
+			runningJobIds: running,
+			lanesFree: { fetch: 1, compute },
+			lanes
+		});
+	beat({ fetch: 1, compute: 2 }, 1, [s1.id]);
+	h.dispatch();
+	expect(assigned()).toEqual([s1.id, s2.id]);
+	expect(registry.get('w1')!.concurrency).toBe(2);
+	// Back to one: a free count past the new size is held to it, so the third song waits.
+	beat({ fetch: 1, compute: 1 }, 4, [s1.id, s2.id]);
+	expect(registry.get('w1')!.lanesFree).toEqual({ fetch: 1, compute: 1 });
+	expect([registry.get('w1')!.lanes, registry.get('w1')!.concurrency]).toEqual([{ fetch: 1, compute: 1 }, 1]);
+	beat({ fetch: 1, compute: 1 }, 0, [s1.id, s2.id]);
+	h.dispatch();
+	expect(jobs.byId(s3.id)!.status).toBe('queued');
+});
+
+test('#5047: malformed heartbeat lanes keep the sizes it has', () => {
+	const r = registered({ fetch: 1, compute: 2 });
+	r.heartbeat('w1', 2, T0 + 1, { fetch: 1, compute: 2 }, workerLanes({ fetch: 1, compute: 0 }, 1));
+	expect([r.get('w1')!.lanes, r.get('w1')!.concurrency]).toEqual([{ fetch: 1, compute: 2 }, 2]);
+	// A lane-less session is not given lanes by a heartbeat.
+	const bare = registered();
+	bare.heartbeat('w1', 1, T0 + 1, undefined, { fetch: 1, compute: 4 });
+	expect([bare.get('w1')!.lanes, bare.get('w1')!.concurrency]).toEqual([undefined, 2]);
+});
+
 test('a worker that sends no lanes waits for a free slot before its fetch, as before', () => {
 	const { hub: h, jobs, registry, assigned } = hub();
 	const s1 = jobs.enqueue('m1', 'stems', 0, T0);

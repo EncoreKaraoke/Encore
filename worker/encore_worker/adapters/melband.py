@@ -109,6 +109,8 @@ class MelBand:
 
     #: The engine id a job names (`engine: "melband"`), as `roformer` and `audiosep` are.
     name = "melband"
+    #: MLX, for the stems completion (#5052), as `MlxDemucs`.
+    backend = "mlx"
 
     def __init__(self, *, model: str | None = None) -> None:
         self._token = resolve(model)
