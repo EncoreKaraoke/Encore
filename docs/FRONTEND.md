@@ -2632,8 +2632,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   `tabindex=-1` heading, which Tab never reaches), the name field (16 UTF-16 units, `maxlength` and the server alike),
   G-01's `SlotPicker` with `named` (every slot pickable, R9; under each its colour's name or "{Name} too" for someone
   here or away tonight, spaced as the prototype's `.slots button`), a preview chip, and Save pinned above the Now bar.
-- **Save:** `PATCH /api/me { name, slot }` (D-34), not optimistic and never queued offline (Save waits with "Changes
-  wait until you're back."). A name someone here has (409 `duplicate`) shows "{Name}'s taken" under the field, which
+- **Save:** `PATCH /api/me { name, slot }` (D-34), not optimistic and never queued offline (Save is aria-disabled and a
+  tap toasts "Reconnecting… try again in a moment", S-01 §6, #5130). A name someone here has (409 `duplicate`) shows "{Name}'s taken" under the field, which
   is `aria-invalid` and focused; typing clears it. An empty name puts yours back and sends nothing. Saved: the toast,
   then back to the `/you` entry it came from (or `/you` in its place), so Back from You never reaches `/you/name`.
 - **The draft:** filled from `party.me`; a `me.patch` from another of your phones fills it only while untouched.
@@ -3081,7 +3081,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   "Starts by itself in 5 seconds" once, when it starts (R5-32). It holds while offline, hidden or asking, comes back
   at 3 after a reconnect (AR-25), and at 0 sends Start once.
 - **Partner not ready:** a duet whose other phone is away or gone. A warn plate, "Priya isn't ready." alone (the song
-  card drops " · with Priya" there, R5-34), and Sing it solo (`duet.leave`) or Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom.
+  card drops " · with Priya" there, R5-34), and Sing it solo (`duet.leave`) or Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom. When the plate comes or goes,
+  focus moves to the heading (#5136).
+- **Stale ops** (#5135): Start, End my song and Restart pass `refusalCopy` that drops `stale` (the stage already
+  moved on), so the next screen shows with no error toast.
 - **Offline:** Start reads "Waiting for the connection…" and dims, as Sing it solo and Move us later do (C8's
   `offline`, lean P3, #3706): a tap says "Reconnecting… try again in a moment".
 - **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
@@ -3134,8 +3137,9 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   Done. Key has no hint beside it (R5-31); Guide voice's sentence is the kit's (i) popover, `InfoPop` (R5-36).
   - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
     change toasts "Key +1 on the TV now" for 2 s.
-  - Key waits while the TV can't change it (`now.canKey`), the guide while the song has none, and both while
-    offline; Done always closes.
+  - Key waits while the TV can't change it (`now.canKey`) and the guide while the song has none, each saying why.
+    Offline both are aria-disabled and a tap toasts "Reconnecting… try again in a moment" (#5130); Done always
+    closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
 - Singing has no Now bar: its pill would repeat the tag, the song and the time above it (less text).
@@ -3160,8 +3164,12 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   own height only (a line of text, not a tap-min), and the actions never move off their pinned place.
 - **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Add another song (`/`) and
   Wait a turn. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
-  `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its token.
-  Offline it is disabled with "Changes wait until you're back." (AR-23).
+  `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its
+  move token (`line-undo.ts`, #5131), which puts the turn back where it was.
+  Offline it is aria-disabled and still focusable, and a tap toasts "Reconnecting… try again in a moment"; the S-01
+  banner says why, so there is no reason line (S-01 §6, #5130).
+- **Before the first snapshot** (§5 loading, #5137): the room isn't known yet, so `/turn` shows S-04's row skeleton
+  after 300 ms, not a stand-in.
 - **Empty states, in place:** out of the line (every song of yours stepped out, kept) offers Get back in line
   (`line.step-in`); no turn left, Find a song. Both have Back to Discover. A load with no turn goes home on the
   server's guard (AR-31).
@@ -3185,7 +3193,11 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   320 × 130 %.
 - **An open duet nobody claimed:** a warn plate, Sing it solo (`duet.leave`) and Wait a turn. A song still being
   made: a plate with Sing another (Swap); Wait a turn is the actions' own link under it (#4656).
-- Offline, every control is disabled with "Changes wait until you're back." (AR-23).
+- **The joined partner** (D-07, #5132): the key is the lead's, so the partner's card has no Key and no Wait a turn;
+  the guide and I'm ready are theirs too.
+- Offline, every control is aria-disabled and still focusable (C8's `offline`, S-01 §6, #5130): a tap toasts
+  "Reconnecting… try again in a moment", nothing is sent, and there is no reason line. When I'm ready or Not ready
+  had focus, it stays on the footer's button as it changes (#5136).
 - **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet` and `deck-open`.
   `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
 
@@ -3202,8 +3214,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   Discover in swap mode (`startTurnSwap`) under its own plate, "**Pick a ready song instead**", and no toast (the plate says it once); the pick sends `line.swap`
   and, once it lands, replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
   here. While the failed song is on stage the Now bar says "Nobody's singing" (G-18).
-- **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`).
-- Offline, the swap and the retry wait, the reason said once; Pick another song still works (navigation only).
+- **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`). In a joined duet
+  either singer may Try again or Pick another (G-25 §5, #5132); the first op wins.
+- Offline, the swap and the retry are aria-disabled and a tap toasts "Reconnecting… try again in a moment" (S-01 §6,
+  #5130); Pick another song still works (navigation only).
 - **Dev fixtures:** `?state=failed`, `failed-has-next` (Jolene in the line) and `failed-yielded`.
   `tests/playwright/specs/flow/failed.spec.ts` runs them on a fixture build.
 - **Your next song can't be made** (No dead ends, D-11/D-12): when the turn at the front of the line is yours and

@@ -124,6 +124,15 @@ function room() {
 	};
 }
 
+test('#5131 (G-22-AT-08, G-23-AT-12): Wait a turn carries a move token, and Undo puts the turn back On deck', () => {
+	const r = room();
+	const t = r.act('theo', { op: 'line.let-others-first', turnId: 'theo' });
+	expect(t).toMatchObject({ kind: 'move', turnId: 'theo', before: { prevId: null, nextId: 'ana' } });
+	expect(r.line()).toEqual(['ana', 'theo', 'jo', 'bo']);
+	expect(r.back('theo', t)).toEqual({ ok: true });
+	expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
+});
+
 describe('the inverse lands against the line as it is now (QA-15)', () => {
 	test('remove: back after its old neighbour, with its key, and the song claimed again', () => {
 		const r = room();

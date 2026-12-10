@@ -80,6 +80,13 @@
 		if (!motion.reduced) ignite = true;
 	});
 	onMount(() => heading?.focus({ preventScroll: true }));
+	// §6 (#5136): the partner plate and You're up swap in place (Sing it solo, the partner back), so the h1 takes focus
+	// again rather than the page body.
+	let plate: boolean | undefined;
+	$effect(() => {
+		if (plate !== undefined && plate !== partnerMissing) heading?.focus({ preventScroll: true });
+		plate = partnerMissing;
+	});
 </script>
 
 <main

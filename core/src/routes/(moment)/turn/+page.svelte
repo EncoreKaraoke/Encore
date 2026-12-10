@@ -34,6 +34,8 @@
 	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
 	import { waitingOf } from '$lib/client/turn/waiting';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
+	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
 	import Deck from '$lib/client/turn/Deck.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
 	import { deckPrefsOf, deckWhen } from '$lib/client/turn/deck';
@@ -41,6 +43,7 @@
 	import Failed from '$lib/client/turn/Failed.svelte';
 	import { failedTurnOf, nextReadyOf } from '$lib/client/turn/failed';
 	import type { Turn } from '$lib/contract/state';
+	import type { ErrorCode } from '$lib/contract/errors';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { cantTurnOf, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
@@ -115,10 +118,16 @@
 
 	/** §6: Start, by tap or at 0. Not optimistic: Singing comes with the `playback` delta, and a refusal (its toast is
 	 *  the queue's) gives the button back, so it can be tapped again. */
+	// §5, §11 (#5135): a `stale` refusal means the song already started (the other phone's Start, or the server's own)
+	// or moved on; the screen underneath already shows it, so no toast.
+	const quietStale = (code: ErrorCode) => (code === 'stale' ? null : undefined);
 	function start(): void {
 		if (starting || offline) return;
 		starting = true;
-		const sent = ops()?.run({ op: 'play.resume' }, { onSettled: (ok) => void (ok || (starting = false)) });
+		const sent = ops()?.run(
+			{ op: 'play.resume' },
+			{ refusalCopy: quietStale, onSettled: (ok) => void (ok || (starting = false)) }
+		);
 		if (!sent) starting = false;
 	}
 	function solo(): void {
@@ -154,7 +163,7 @@
 		const id = (endedMine = now.turnId);
 		ops()?.run(
 			{ op: 'play.end-mine', turnId: id },
-			{ onSettled: (ok) => void (ok || endedMine !== id || (endedMine = null)) }
+			{ refusalCopy: quietStale, onSettled: (ok) => void (ok || endedMine !== id || (endedMine = null)) }
 		);
 	}
 
@@ -209,7 +218,7 @@
 	const leaveAfter = (path: '/' | '/line'): void => void finishMoment(resolve(path));
 	function restart(): void {
 		// The toast is the ack's, as the drawer's: a refusal shows only the queue's own.
-		ops()?.run({ op: 'play.restart' }, { message: t.toast.restarted(song?.title ?? '') });
+		ops()?.run({ op: 'play.restart' }, { message: t.toast.restarted(song?.title ?? ''), refusalCopy: quietStale });
 	}
 	// G-26: Key and guide, a shallow sheet over Singing (its module loads on open, AR-08). Leaving Singing empties its
 	// entry, so Back or Forward never reopens it after the song.
@@ -289,6 +298,8 @@
 	const deckId = $derived(screen === 'deck' ? party.nextUp?.turnId : undefined);
 	const deckTurn = $derived(deckId ? party.turns.get(deckId) : undefined);
 	const deckView = $derived(deckId ? party.turnView(deckId) : null);
+	// #5137: no room until the first snapshot; S-04's skeleton after 300 ms, never under it.
+	const coldShown = useDelayed(() => !party.room);
 	const deckMate = $derived.by(() => {
 		const tv = deckView;
 		if (!tv || deckTurn?.duet?.state !== 'joined') return null;
@@ -444,6 +455,7 @@
 		cheers={party.cheers}
 		onend={() => (endOpen = true)}
 		onrestart={restart}
+		offline={offline}
 		onreport={(line) => {
 			reportLine = line;
 			openReportHere(now.songId);
@@ -524,6 +536,7 @@
 			turnId={deckId}
 			me={me}
 			mate={deckMate}
+			partner={deckTurn.duet?.state === 'joined' && deckView.singer.id !== party.me.singerId}
 			song={deckView.song}
 			when={deckWhenLine}
 			keyShift={deckPrefs.keyShift}
@@ -543,6 +556,12 @@
 			onswap={() => void startSwap(deckId, deckView.song.title)}
 		/>
 	{/key}
+{:else if !party.room}
+	<!-- #5137 (G-22 / G-24 §5): before the first snapshot, S-04's skeleton after 300 ms, never the stand-in's End song. -->
+	<main data-loading-screen="turn">
+		<ScreenBanner />
+		{#if coldShown.current}<SkeletonRows count={3} label={t.state.loading.generic} />{/if}
+	</main>
 {:else if (screen === 'waiting' || screen === 'none') && party.room}
 	<!-- A waiting turn whose song hasn't resolved yet shows nothing rather than "not in the line" for a moment. -->
 	{#if waitMode === 'waiting' ? !!waitTurn : screen === 'none' || waitMode === 'out'}

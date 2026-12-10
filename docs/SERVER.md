@@ -274,7 +274,8 @@ can change this entry` for anyone else, the host and an admin session included (
   while nobody has said yes (a joined duet's is `stale`, DL-BLD-62); accept or decline of
   an invite only `duet.to`'s; an open duet's accept anyone's but the singer's, first accept wins and the second is
   `stale`; the joined partner may `duet.leave` ("I drop out") and set the guide (`turn.prefs` with the key
-  unchanged), never the key or End song (`turnRight`). **The partner's guide change sets it for the whole turn**:
+  unchanged), and on a failed turn Try again (`turn.retry`) or Pick another (`line.swap`, G-25 §5, #5132; the first
+  op wins), never the key or End song (`turnRight`). **The partner's guide change sets it for the whole turn**:
   the TV plays one guide track, so there is one `guideLevel` per turn and no per-partner level. An invite expires
   (`duet-expiry.ts`, swept from `emitNowPlaying` and one timer per invite) at 2 min, or when its turn MOVES ONTO On
   deck: an invite made on a turn already On deck (a short line) keeps its 2 minutes. A turn that starts with its
@@ -868,7 +869,8 @@ queue and playback state was actually lost.
   (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`tv:pong`, `tv:chime`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`)
   bump nothing and are not in the ring.
 - **Line Undo (D-04, `realtime/line-undo.ts`).** The `ack` of a `line.move`, `line.remove` or `line.play-next` of a
-  waiting turn carries an `UndoToken`. Its `id` is signed by the app's one signer (`signed-token.ts`, HMAC-SHA256,
+  waiting turn carries an `UndoToken`, as does Wait a turn's `line.let-others-first` (kind `move`, #5131) unless it
+  moved nothing or let a turn through its intro. Its `id` is signed by the app's one signer (`signed-token.ts`, HMAC-SHA256,
   10 min, single use) over ids only: the turn, its waiting neighbours before the op, the turn on stage, the stage
   count and who made it. The fields beside `id` are for the phone and are not trusted. A removed turn's row is kept in memory for the
   token's life. `line.undo` puts the turn back against the line as it is now: after its old previous neighbour if that

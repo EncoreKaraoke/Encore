@@ -192,6 +192,26 @@ test('Pick another on a picking turn is the singer’s own too: nobody else can 
 	expect(byId(state, 'theo').status).toBe('queued');
 });
 
+test('#5132 (G-25 §5): a joined duet partner may Try again or Pick another on the failed turn; the first op wins', () => {
+	const { state, deps } = room();
+	state.hydrate(
+		state.entries.map((e) => (e.id === 'theo' ? { ...e, partnerId: 'ana', duet: { state: 'joined' as const } } : e)),
+		null
+	);
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, deps);
+	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
+	const ana = { ...deps, actorSingerId: 'ana' };
+	const swap = { op: 'line.swap' as const, id: 'theo', mediaId: 'm2', keyShift: 0 };
+	expect(validateCommand({ clientOpId: 's', op: swap }, ana)).toBeNull();
+	expect(send(ana, { op: 'turn.retry', id: 'theo' })).toBe(true);
+	expect(byId(state, 'theo')).toMatchObject({ status: 'queued', retries: 1 });
+	// Theo's own Try again, a moment later, lands on a turn that is no longer picking.
+	expect(validateCommand({ clientOpId: 't', op: { op: 'turn.retry', id: 'theo' } }, deps)).toBe(
+		'this turn is not held'
+	);
+});
+
 test('Try again passes the singer’s own turn ahead of whoever is On deck: it moves nothing', () => {
 	const { state, deps } = room(['maya', 'theo', 'ana', 'bo']);
 	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, deps);

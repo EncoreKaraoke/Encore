@@ -3,6 +3,7 @@
 // probes and the switch PR (#2040); AT-09 (reduced motion) is SlotPicker's own (G-01).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { expectOfflineTap } from '../../world/toast';
 
 const SAVE = '[data-region="actions"] button';
 const field = (page: Page) => page.getByLabel('Your name', { exact: true });
@@ -67,7 +68,7 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/you\/name$/);
 	});
 
-	test('G-30-AT-01, AT-10: at 320 with 130 % text Save is in view without scrolling; offline it waits with its reason', async ({
+	test('G-30-AT-01, AT-10, #5130: at 320 with 130 % text Save is in view without scrolling; offline it waits, a tap toasts, no reason line', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
@@ -78,8 +79,9 @@ test.describe('previewed', () => {
 		await expect(sam.locator(SAVE)).toBeInViewport({ ratio: 1 });
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await sam.context().setOffline(true);
-		await expect(sam.locator(SAVE)).toBeDisabled();
-		await expect(sam.locator('[data-region="actions"]')).toContainText("Changes wait until you're back.");
+		await expect(sam.locator(SAVE)).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+		await expectOfflineTap(sam, sam.locator(SAVE));
+		await expect(sam.locator('[data-region="actions"]')).not.toContainText("Changes wait until you're back.");
 		await sam.context().setOffline(false);
 		await expect(sam.locator(SAVE)).toBeEnabled();
 	});

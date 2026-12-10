@@ -50,7 +50,9 @@
 
 	// The screen underneath already shows these outcomes, so the sheet just closes (S-06 §5).
 	const CLOSE_ON = new Set(['locked', 'stale', 'not_found']);
-	const waitReason = $derived(offline ? (offlineReason ?? t.state.conn.wait) : undefined);
+	// S-01 §6 (#5130): offline the confirm is C8's `offline` (aria-disabled, a tap toasts, the banner says why). A
+	// screen's own `offlineReason` still shows beside it.
+	const waitReason = $derived(offline ? offlineReason : undefined);
 
 	/** Closed by the room's host: the confirm goes, and C-24 says who locked it. */
 	function lockedOut(): void {
@@ -125,8 +127,9 @@
 			block
 			loading={busy === 'confirm'}
 			loadingLabel={confirmLabel}
-			disabled={offline}
+			disabled={!!waitReason}
 			disabledReason={waitReason}
+			offline={offline && !waitReason}
 			aria-disabled={offline || (busy !== null && busy !== 'confirm')}
 			onclick={() => run('confirm', onconfirm)}
 			data-confirm
