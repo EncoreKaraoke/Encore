@@ -642,19 +642,23 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 		else process.env.ENCORE_MEDIA_MAX_GB = cap;
 	});
 
-	/** Songs a (queued), b (saved first of the other two) and c, 1,000 bytes of stems each, and the pass over them. */
-	function library(remaking: string[] = []) {
+	/** Songs a (queued), b (saved first of the other two) and c, 1,000 bytes of stems each, and the pass over them.
+	 *  `remakes`: the jobs table's remake rows, which the pass reads through `listByStatus`. */
+	function library(remakes: { mediaId: string; jobType: string; status: string }[] = []) {
 		const songs = ['a', 'b', 'c'].map((id) => (put(`derived/stems/${id}-instrumental.m4a`, 1000), media(id)));
 		const upserted: Media[] = [];
 		const published: ServerEvent[] = [];
+		const jobReads: string[][] = [];
 		const savedAt = new Map(songs.map((m, i) => [`youtube\u0000${m.sourceRef}`, i + 1]));
 		const pass = bootPasses({
 			mediaById: new Map(songs.map((m) => [m.id, m])),
 			mediaRepo: { listReady: () => songs, upsert: (m: Media) => void upserted.push({ ...m }) } as never,
 			jobs: {
 				supersedeForRerun: () => false,
-				findLive: (id: string, type: string) =>
-					remaking.includes(id) && type === 'stems-remake' ? { status: 'queued' } : null
+				listByStatus: (...statuses: string[]) => (
+					jobReads.push(statuses),
+					remakes.filter((j) => statuses.includes(j.status))
+				)
 			} as never,
 			playlists: { lastAddedByOrigin: () => savedAt } as never,
 			store: local,
@@ -667,7 +671,7 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 			dispatch: () => {}
 		}).find((t) => t.name === 'derived eviction')!;
 		const onDisk = (id: string) => existsSync(join(root, 'derived', 'stems', `${id}-instrumental.m4a`));
-		return { songs, pass, upserted, published, onDisk };
+		return { songs, pass, upserted, published, onDisk, jobReads };
 	}
 
 	it('evicts the least recently saved song no queued entry holds, persists it unmade, and tells the phones', async () => {
@@ -679,9 +683,19 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 	});
 
 	it('spares a song with a Make it again still to run, and the next one goes instead (#4786)', async () => {
-		const { pass, onDisk } = library(['b']);
+		const { pass, onDisk } = library([{ mediaId: 'b', jobType: 'stems-remake', status: 'queued' }]);
 		await pass.run();
 		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, true, false]);
+	});
+
+	it('reads the unfinished jobs once for the whole library, and a finished remake spares nothing (#5217)', async () => {
+		const { pass, onDisk, jobReads } = library([
+			{ mediaId: 'b', jobType: 'stems-remake', status: 'ready' },
+			{ mediaId: 'b', jobType: 'stems', status: 'running' }
+		]);
+		await pass.run();
+		expect(jobReads).toEqual([['queued', 'assigned', 'running']]);
+		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, false, true]);
 	});
 
 	it('plans from a Keep still queued behind its write: the kept song stays and the next one goes instead', async () => {
