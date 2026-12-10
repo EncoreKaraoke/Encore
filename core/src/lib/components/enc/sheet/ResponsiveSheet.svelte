@@ -67,7 +67,8 @@
 	});
 
 	// A body that scrolls (320 at 130 %, C-SHT-01) takes focus so the keyboard can scroll it (SC 2.1.1); one that fits
-	// stays out of the tab order.
+	// stays out of the tab order. As a stop it is a region named by the title, so a screen reader names it rather than
+	// reading the whole body out (#4686).
 	let body = $state<HTMLElement | null>(null);
 	let scrolls = $state(false);
 	$effect(() => {
@@ -111,7 +112,14 @@
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div class="body" data-region="sheet-body" bind:this={body} tabindex={scrolls ? 0 : undefined}>
+	<div
+		class="body"
+		data-region="sheet-body"
+		bind:this={body}
+		tabindex={scrolls ? 0 : undefined}
+		role={scrolls ? 'region' : undefined}
+		aria-labelledby={scrolls ? titleId : undefined}
+	>
 		{@render children?.()}
 	</div>
 	{#if footer}<footer class="foot" data-region="sheet-foot">{@render footer()}</footer>{/if}

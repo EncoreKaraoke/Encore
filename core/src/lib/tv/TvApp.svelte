@@ -17,6 +17,7 @@
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
 	import { isReloadOrder } from './reload-order';
+	import { reopen, type Unsent } from './reopen';
 	import { tvEnv, type TvShell } from './env';
 	import { markReady, probe, tvDebug, tvHints, watchSocket } from './debug';
 	import { pauseWhileHidden } from './lifecycle';
@@ -304,7 +305,7 @@
 	// `ended` or `failed` is said once, by its element, and stays pending until the room moves off its song: a socket
 	// that drops with it down or in flight sends it again on the next open, or core would play the song again.
 	// Core drops it if its entry has moved on since.
-	let unsent: { status?: string; entryId?: string } | null = null;
+	let unsent: Unsent = null;
 	const send = (frame: object) => {
 		client?.send(frame);
 		const f = frame as { status?: string; entryId?: string };
@@ -403,13 +404,8 @@
 			onOpen: () => {
 				probe.opens++;
 				stopPing = serverClock.start((e) => client?.send(e));
-				// #4629: a `failed` for the song still on stage may have been measured on a link already gone (a route lost
-				// with the network still up reads as online). It is dropped, and the song is tried again below: one that
-				// truly can't play fails again after a full watch with the link up.
-				if (unsent?.status === 'failed' && unsent.entryId === tv?.now?.turnId) unsent = null;
-				// The retry before any re-send, so an old verdict doesn't race it.
-				screens.stage?.relinkStageAudio();
-				if (unsent) send(unsent);
+				// #4629: the song on stage is tried again, and a `failed` for it dropped, before anything is re-sent.
+				unsent = reopen(unsent, tv?.now?.turnId, { relink: () => screens.stage?.relinkStageAudio(), send });
 			},
 			onFrame: (f) => {
 				// #4610: the host's Reload, sent to this screen alone and at most once, so it can't loop.

@@ -40,7 +40,7 @@ test.describe('previewed', () => {
 				a.click();
 				a.remove();
 			});
-			await expect(page.getByRole('heading', { level: 2, name: 'Ready tonight' })).toBeVisible();
+			await expect(page.getByRole('heading', { level: 1, name: 'Ready tonight' })).toBeVisible();
 			const all = chips(page)
 				.getByRole('radio', CHIP(/^All 3$/))
 				.or(chips(page).getByRole('button', CHIP(/All 3$/)));
@@ -84,7 +84,7 @@ test.describe('previewed', () => {
 			await expect(chips(page).getByText(/^Ready now 3$/)).toBeVisible();
 
 			// AT-10: Back → Search → the chip group; arrows move between chips, Space picks, focus stays on the chip.
-			await page.getByRole('heading', { level: 2 }).focus();
+			await page.getByRole('heading', { level: 1 }).focus();
 			await page.keyboard.press('Shift+Tab');
 			await expect(page.getByRole('button', { name: 'Back to Discover' })).toBeFocused();
 			// The title is the arrival focus target (tabindex -1), not a tab stop.

@@ -176,8 +176,7 @@ const SURFACES: Surface[] = [
 		// the proof the session took.
 		ready: (page) => page.locator(SEL.discover)
 	},
-	// G-02 at `/join`, where `/` sends a phone that hasn't joined (#2878); its title is an h2 (as the prototype's), so
-	// the anchor is its code boxes.
+	// G-02 at `/join`, where `/` sends a phone that hasn't joined (#2878); the anchor is its code boxes.
 	{ name: 'phone-join', url: '/join', vp: PHONE, ready: (page) => page.locator(SEL.codeBoxes) },
 	// A-09, the admin's selects, toggles and range input.
 	{

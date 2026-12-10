@@ -27,9 +27,12 @@
 	import { useSheetHost } from './history.svelte';
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
 	import { usePhasePrompt } from '$lib/client/room/phase-prompt.svelte';
+	import { screenTitle } from './screen-title';
 
 	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top.
 	let { toaster, children }: { toaster: 'dock' | 'top'; children: Snippet } = $props();
+	// SC 2.4.2: the screen's own title, which the route announcer reads on each move (#4686).
+	const title = $derived(screenTitle(page.route.id));
 
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
 	useSheetHost();
@@ -80,6 +83,10 @@
 </script>
 
 <FontPreload />
+
+<svelte:head>
+	{#if title}<title>{title}</title>{/if}
+</svelte:head>
 
 {#snippet bannerPlate()}
 	<ConnectionBanner connection={party.connection} showFor={banner.showFor} onretry={() => client?.reconnectNow()} />

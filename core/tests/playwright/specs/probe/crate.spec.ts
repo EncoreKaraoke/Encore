@@ -39,7 +39,7 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page, id } = await crate(world, 'Sam');
-		await expect(page.getByRole('heading', { level: 2 })).toHaveText('Belters');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Belters');
 		await expect(by(page)).toContainText("Alex's crate");
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toHaveAttribute('href', `/room/crates/${id}`);
 		await expect(page.getByRole('radio', { name: 'All 3' })).toHaveAttribute('aria-checked', 'true');
@@ -135,7 +135,7 @@ test.describe('previewed', () => {
 		await expect(seeAll).toBeVisible({ timeout: 15_000 });
 		await seeAll.click();
 		await expect(page).toHaveURL(new RegExp(`/crates/${id}$`));
-		await expect(page.getByRole('heading', { level: 2 })).toHaveText('Belters');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Belters');
 		await page.getByRole('button', { name: 'Back to Discover' }).click();
 		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(seeAll).toBeFocused({ timeout: 10_000 });

@@ -42,7 +42,7 @@ test('S-09-AT-06, AT-03: no control to tab to; focus starts on the heading; the 
 	page
 }) => {
 	await open(page, '/?at=doors&state=waking');
-	await expect(page.locator(`${WAKING} h2`)).toBeFocused();
+	await expect(page.locator(`${WAKING} h1`)).toBeFocused();
 	expect(await page.locator(`${WAKING} a, ${WAKING} button, ${WAKING} input`).count()).toBe(0);
 	expect(new URL(page.url()).pathname).toBe('/');
 	const before = await page.evaluate(() => history.length);

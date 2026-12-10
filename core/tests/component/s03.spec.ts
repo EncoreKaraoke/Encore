@@ -67,7 +67,7 @@ test('S-03-AT-05: each way in answers 404 with "That doesn\'t exist" and one way
 	// playlist is G-13's own gone state (D-08).
 	for (const path of ['/you/nights/nope', '/crates/nope', '/song/nope', '/no-such-page']) {
 		await openNotFound(page, path);
-		await expect(page.locator(`${S03} h2`)).toHaveText(en.state.notFound.title);
+		await expect(page.locator(`${S03} h1`)).toHaveText(en.state.notFound.title);
 		await expect(page.locator(S03)).toContainText(en.state.notFound.body);
 		await expect(button(page)).toBeVisible();
 		expect(await page.locator('body').innerText(), path).not.toContain('nope');
@@ -85,7 +85,7 @@ test('S-03-AT-01: at 320 × 640 and 130 % text, Back to the room is in the viewp
 test('S-03-AT-06: focus is on the heading at render; one Tab reaches the button', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await openNotFound(page);
-	await expect(page.locator(`${S03} h2`)).toBeFocused();
+	await expect(page.locator(`${S03} h1`)).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(button(page)).toBeFocused();
 	await page.keyboard.press('Enter');
@@ -101,7 +101,7 @@ test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces th
 	await page.goto(gallery.baseURL + BEFORE);
 	await openNotFound(page, '/you/nights/nope');
 	const before = await page.evaluate(() => history.length);
-	await expect(page.locator(`${S03} h2`)).toBeFocused();
+	await expect(page.locator(`${S03} h1`)).toBeFocused();
 	await button(page).click();
 	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 	await page.waitForLoadState('load');

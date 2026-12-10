@@ -64,7 +64,7 @@ async function openError(page: Page, url = ERROR): Promise<void> {
 test('S-02-AT-05: "Something broke", the body and one way back; no stack, no message, no Now bar', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await openError(page);
-	await expect(page.locator(`${S02} h2`)).toHaveText(en.state.error.title);
+	await expect(page.locator(`${S02} h1`)).toHaveText(en.state.error.title);
 	await expect(page.locator(S02)).toContainText(en.state.error.body);
 	expect(await leadsTo(page)).toBe('/');
 	// C8's label is in the sign face: tailwind-merge once dropped `font-sign` from every Encore button.
@@ -87,7 +87,7 @@ test('S-02-AT-06: focus is on the heading at render; one Tab reaches the button;
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await openError(page);
-	await expect(page.locator(`${S02} h2`)).toBeFocused();
+	await expect(page.locator(`${S02} h1`)).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(button(page)).toBeFocused();
 	await page.keyboard.press('Enter');
@@ -103,7 +103,7 @@ test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back go
 	await page.goto(gallery.baseURL + BEFORE);
 	await openError(page);
 	const before = await page.evaluate(() => history.length);
-	await expect(page.locator(`${S02} h2`)).toBeFocused();
+	await expect(page.locator(`${S02} h1`)).toBeFocused();
 	await button(page).click();
 	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 	await page.waitForLoadState('load');
