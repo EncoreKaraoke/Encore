@@ -70,6 +70,19 @@ for (const scale of TV_SCALES)
 					.locator('.name [data-size]')
 					.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).fontSize));
 				if (ems > 2 * 1.4) failures.push(`${where}: the name is ${ems.toFixed(2)} em tall, over 2 lines`);
+				// A song's artist is cut only with 3 em to show, never to a lone " - …".
+				const lone = await tv.page
+					.locator('[data-song-row] [data-idea] .artist')
+					.evaluateAll(
+						(els) =>
+							els.filter(
+								(el) =>
+									el.checkVisibility() &&
+									el.scrollWidth > el.clientWidth + 1 &&
+									el.clientWidth < 3 * parseFloat(getComputedStyle(el).fontSize)
+							).length
+					);
+				if (lone) failures.push(`${where}: ${lone} artist(s) shown with under 3 em`);
 				if (at === 'crowd20' && c.host === 'alex')
 					await tv.page.screenshot({ path: testInfo.outputPath(`t10-${state.name}-crowd20-host-x${scale}.png`) });
 			}

@@ -94,13 +94,56 @@ test('AT-03: the retry line counts down to the next attempt, or says it is tryin
 	try {
 		await tv.ctx.setOffline(true);
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
-		const line = tv.page.locator('[data-offline] .retry [aria-live]');
+		const line = tv.page.locator('[data-offline] [data-retry-line]');
 		await expect(line).toHaveText(/^(Trying again in [1-9]\d* s|Trying again now\.\.\.)$/);
 		// The backoff reaches its 8 s step: the countdown shows it (8 s ± 20 % is at most 10 s).
 		await expect(line).toHaveText(/^Trying again in ([6-9]|10) s$/, { timeout: 20_000 });
 		const first = await line.textContent();
 		await expect(line).not.toHaveText(first!, { timeout: 2_500 });
 		await tv.ctx.setOffline(false);
+	} finally {
+		await tv.close();
+	}
+});
+
+test('#4838: the outage is read once from the screen status line, then once per attempt, never per second', async ({
+	world,
+	browser
+}) => {
+	test.setTimeout(60_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	try {
+		const status = tv.page.locator('[data-region="screen-status"]');
+		await expect(status).toHaveAttribute('role', 'status');
+		await expect(status).toHaveText('');
+		// Every text the line holds from here on, in order.
+		await status.evaluate((el) => {
+			const w = window as unknown as { said: string[] };
+			w.said = [];
+			new MutationObserver(() => w.said.push(el.textContent ?? '')).observe(el, {
+				childList: true,
+				characterData: true,
+				subtree: true
+			});
+		});
+		await tv.ctx.setOffline(true);
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
+		// The countdown is shown, not read.
+		await expect(tv.page.locator('[data-offline] [data-retry-line]')).toHaveAttribute('aria-hidden', 'true');
+		await expect(tv.page.locator('[data-offline] [aria-live]')).toHaveCount(0);
+		await tv.page.waitForTimeout(10_000);
+		const said = (await tv.page.evaluate(() => (window as unknown as { said: string[] }).said)).filter(Boolean);
+		expect(said[0]).toMatch(/^Can't reach the box\. Trying again/);
+		// After the opening, only "Trying again now..." once per attempt: T-16 shows 3 s in, where AR-25's backoff is at
+		// its 4 s then 8 s steps, so at most 3 in 10 s, where a per-second countdown would be about 10.
+		expect(
+			said.slice(1).every((s) => s === 'Trying again now...'),
+			said.join(' | ')
+		).toBe(true);
+		expect(said.length, said.join(' | ')).toBeLessThanOrEqual(4);
+		await tv.ctx.setOffline(false);
+		await expect(tv.root).not.toHaveAttribute('data-screen', 'T-16', { timeout: 15_000 });
+		await expect(status).toHaveText('');
 	} finally {
 		await tv.close();
 	}

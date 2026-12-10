@@ -89,7 +89,7 @@
 	const leftKey = $derived(
 		[next?.id, next?.status, next?.song?.title, niceOne, tickerLeft, tv.ticker.length, card?.join(), box?.key].join('|')
 	);
-	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
+	// TVS-14: the left column drops the ticker, then "Nice one", then "Next up", then folds the song line to one line, then drops the
 	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the bottom
 	// into "+ n more", then drops the hint under the line, and Up for grabs drops songs from the bottom, at least one kept. Both read
 	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
@@ -100,7 +100,10 @@
 		if (!left) return;
 		const col = left;
 		const w = (leftFit = watchFit(col, () => {
-			const drop = [...col.querySelectorAll<HTMLElement>('[data-drop]')];
+			// In `data-drop`'s order, not the column's: the ticker goes first (the T-02 spec's left column, `fitCol`).
+			const drop = [...col.querySelectorAll<HTMLElement>('[data-drop]')].sort(
+				(a, b) => Number(a.dataset.drop) - Number(b.dataset.drop)
+			);
 			const song = col.querySelector<HTMLElement>('[data-song-line]');
 			const card = col.querySelector<HTMLElement>('[data-phase-card]');
 			for (const el of drop) setHidden(el, false);
@@ -205,11 +208,11 @@
 			<!-- #4657: the warm-up card says to pick one, so the hero's line doesn't say it too. -->
 			{#if look !== 'warmup'}<p class="name sub">{t.tv.t02.micFreeSub}</p>{/if}
 		{:else}
-			{#if niceOne}<p class="name dim" data-drop data-nice-one>{niceOne}</p>{/if}
+			{#if niceOne}<p class="name dim" data-drop="2" data-nice-one>{niceOne}</p>{/if}
 			<!-- R5-94: only with no lit UP NEXT sign (late, last call), which would say it too. Dropped after "Nice one"
 			     when the column still can't fit (1.3). -->
 			<!-- DL-BLD-86 (#3863): a T-06 band hides the lit plate, so the label shows under one too (`.under-band`). -->
-			<p class="name dim" class:under-band={sign === 'up-next'} data-drop data-next-up>{t.tv.t02.nextUp}</p>
+			<p class="name dim" class:under-band={sign === 'up-next'} data-drop="3" data-next-up>{t.tv.t02.nextUp}</p>
 			<p class="hero" data-hero><NeonWord text={namesOf(next, tv.people)} size="lyric" glow={nextSlot} /></p>
 			<!-- One text box clamped at 2 lines: the artist is the title's `::after`, in the secondary colour, so a wrapped
 			     line is one box and the clamp is that box's own (no line hidden past it reads as cut or overlapping). -->
@@ -221,7 +224,7 @@
 				{/if}
 			</p>
 		{/if}
-		{#if tickerLeft}<div data-drop>
+		{#if tickerLeft}<div data-drop="1" data-ticker-slot>
 				<Ticker facts={tv.ticker} people={tv.people} onturn={() => leftFit?.refit()} />
 			</div>{/if}
 		{#if card}

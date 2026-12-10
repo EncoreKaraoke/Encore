@@ -151,6 +151,38 @@ test('#4756: a new band with the same sentence is read again: the status line cl
 	}
 });
 
+// #4835: a room notice, row mode (TVS-17, T-02's Who's here row) and top mode (T-04's TopBand), is read from one
+// status line mounted before it, whose text alone changes; the rows themselves are no live regions.
+for (const [at, state, row, says] of [
+	['crowd8', 'T-02/notices', '[data-region="notice"]', "Alex took Kai's song out"],
+	['theo', 'T-04/notice', 'header.band .notice', 'Alex locked everything']
+] as const)
+	test(`#4835: ${state}'s notice is read from the notice status line, mounted empty before it`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at, state: at === 'crowd8' ? 'T-02' : undefined });
+		try {
+			const status = tv.page.locator('[data-region="notice-status"]');
+			await expect(status).toHaveAttribute('role', 'status');
+			await expect(status).toHaveText('');
+			const node = await status.elementHandle();
+			await tv.load(at, state);
+			await expect(tv.page.locator(row)).toBeVisible();
+			// What's on screen, the chip as its first name, without "+ n more".
+			await expect(status).toHaveText(says);
+			expect(await node!.evaluate((n) => n.isConnected)).toBe(true);
+			const live = await tv.page
+				.locator(row)
+				.evaluate(
+					(el) => el.closest('[aria-live],[role=status],[role=alert],[role=log]')?.outerHTML.slice(0, 80) ?? null
+				);
+			expect(live).toBeNull();
+		} finally {
+			await tv.close();
+		}
+	});
+
 test('T-06-AT-03: a skipped band goes at its expiresAt (± 100 ms); Connected again shows after T-16 and goes after 2 s', async ({
 	world,
 	browser
