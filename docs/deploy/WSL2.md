@@ -223,8 +223,10 @@ but let the containers own the writes.
 ## 4. Configure
 
 No edits to `docker/compose.yaml` are needed. The GPU deployment is a compose **override**:
-[`docker/compose.cuda.yaml`](../../docker/compose.cuda.yaml). It supplies the CUDA wheel
-index as a build arg, the NVIDIA device reservation, and the device env — layered onto the base file
+[`docker/compose.cuda.yaml`](../../docker/compose.cuda.yaml). It supplies the CUDA torch
+build as a build arg (`TORCH_EXTRA` from `ENCORE_TORCH_EXTRA`, default `cu128`), names the image by it
+(`encore-worker:cu128`, so the CPU image never runs here) and adds the NVIDIA device reservation. It sets no
+device env. It is layered onto the base file
 rather than forking it, so later changes to core, the hardening anchor or the volume wiring still
 reach this deployment. See [`docs/deploy/README.md`](README.md) for the pattern.
 
