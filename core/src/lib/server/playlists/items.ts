@@ -52,7 +52,7 @@ function apply(app: EncoreApp, owner: HistoryOwner, row: PlaylistRow, op: Playli
 		const t = app.signer.take<{ id: string; inverse: Inverse }>(op.undo, UNDO_USE, (d) => d.id === row.id);
 		if (!t) return fail(410, 'undo_expired');
 		const done = edit(app, row, t.inverse);
-		return done.ok ? { ok: true, items: itemsOf(app, row) } : done;
+		return done.ok ? { ok: true, items: itemsOf(app, row, owner.singerId) } : done;
 	}
 	if (op.op === 'add') {
 		const media = app.mediaById.get(op.songId);
@@ -74,11 +74,11 @@ function apply(app: EncoreApp, owner: HistoryOwner, row: PlaylistRow, op: Playli
 			return [...items, item];
 		});
 		if (!inverse) return fail(409, 'duplicate');
-		return { ok: true, items: itemsOf(app, row), undo: undoFor(app, row, inverse) };
+		return { ok: true, items: itemsOf(app, row, owner.singerId), undo: undoFor(app, row, inverse) };
 	}
 	const inverse = forward(app, row, op);
 	if (!inverse.ok) return inverse;
-	return { ok: true, items: itemsOf(app, row), undo: undoFor(app, row, inverse.inverse) };
+	return { ok: true, items: itemsOf(app, row, owner.singerId), undo: undoFor(app, row, inverse.inverse) };
 }
 
 /** A remove or a move, and the inverse that undoes it; `not_found` for an item that is not in this list. */
@@ -127,7 +127,7 @@ function insertAt(items: PlaylistItemRow[], item: PlaylistItemRow, index: number
 const undoFor = (app: EncoreApp, row: PlaylistRow, inverse: Inverse) =>
 	app.signer.sign(UNDO_USE, { id: row.id, inverse }, ITEMS_TTL_MS);
 
-const itemsOf = (app: EncoreApp, row: PlaylistRow) => playlistOf(app, row).items;
+const itemsOf = (app: EncoreApp, row: PlaylistRow, viewer: string) => playlistOf(app, row, viewer).items;
 
 /** The op in a request body, or null when it is not one (API-02). */
 export function parseItemOp(v: Record<string, unknown>): PlaylistItemOp | null {

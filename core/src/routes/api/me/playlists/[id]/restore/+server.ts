@@ -11,5 +11,5 @@ export const POST: RequestHandler = (event) =>
 		const { undo } = await readJsonBody(event.request);
 		if (typeof undo !== 'string' || !undo) return apiFail(400, 'bad_request');
 		const row = restorePlaylist(app, owner, event.params.id ?? '', undo);
-		return row ? apiOk(summaries(app, [row])[0]) : apiFail(410, 'undo_expired');
+		return row ? apiOk(summaries(app, owner.singerId, [row])[0]) : apiFail(410, 'undo_expired');
 	});

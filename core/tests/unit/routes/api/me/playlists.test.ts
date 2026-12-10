@@ -154,6 +154,26 @@ test('D-11: a song whose making failed reads cant in a playlist; one still to ma
 	expect(states((await body(await get(p, id))).data)).toEqual(['ready', 'cant', 'cant']);
 });
 
+test("#4544: another singer's waiting Surprise reads as gone in a playlist, naming no id; its singer still sees it", async () => {
+	const app = installApp();
+	const ana = guest(app, 'Ana');
+	const theo = guest(app, 'Theo');
+	const hers = await made(ana.p);
+	const his = await made(theo.p);
+	for (const [i, m] of ['m1', 'm3'].entries()) addItem(app, hers.id, m, i);
+	addItem(app, his.id, 'm1', 0);
+	const turn = { id: 'e-1', singerId: theo.singer.id, mediaId: 'm1', status: 'queued', surprise: true, addedAt: T0 };
+	app.state.hydrate([turn as never], null);
+
+	const mine = (await body(await get(ana.p, hers.id))).data as { items: { songId: string }[]; readyCount: number };
+	expect(mine.items.map((i) => i.songId)).toEqual(['', 'm3']);
+	expect(mine.readyCount).toBe(1);
+	expect(((await body(await list(ana.p))).data as { readyCount: number }[])[0]!.readyCount).toBe(1);
+
+	const own = (await body(await get(theo.p, his.id))).data as { items: { songId: string; state: string }[] };
+	expect(own.items).toMatchObject([{ songId: 'm1', state: 'ready' }]);
+});
+
 test('D-08: no playlist is pre-made, and saved_songs no longer exists in the schema', async () => {
 	const app = installApp();
 	const { p } = guest(app, 'Theo');

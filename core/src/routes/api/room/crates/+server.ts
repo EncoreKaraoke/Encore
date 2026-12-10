@@ -18,13 +18,13 @@ import {
 import { playlistName } from '$lib/server/playlists/service';
 
 export const GET: RequestHandler = (event) =>
-	asJoined(event, 'read', (app, _singerId, canEdit) => {
+	asJoined(event, 'read', (app, singerId, canEdit) => {
 		// D-42 C-12: `?all=1` is every crate, hidden and under 3 ready too, for any joined person (read-only when
 		// `crates` is locked), featured first then the room's order.
-		if (event.url.searchParams.get('all') === '1') return apiOk(allCrates(roomCrates(app)));
+		if (event.url.searchParams.get('all') === '1') return apiOk(allCrates(roomCrates(app, singerId)));
 		const mode = event.url.searchParams.get('for') ?? 'browse';
 		if (mode !== 'browse' && mode !== 'feature') return apiFail(400, 'bad_request');
-		return apiOk(cratesFor(roomCrates(app), mode, canEdit));
+		return apiOk(cratesFor(roomCrates(app, singerId), mode, canEdit));
 	});
 
 export const POST: RequestHandler = (event) =>
@@ -41,5 +41,5 @@ export const POST: RequestHandler = (event) =>
 				{ status: 403 }
 			);
 		const row = app.crates.create(app.activeRoomId, name, body.phase ?? null, singerId, app.now());
-		return apiOk(summaryOf(app, row.id));
+		return apiOk(summaryOf(app, row.id, singerId));
 	});

@@ -70,7 +70,7 @@ function installApp() {
 			return 'ok';
 		},
 		reload: (id) => (log.push(`reload ${id}`), rows.has(id) ? 'sent' : 'unknown'),
-		makeTv: (id) => (log.push(`tv ${id}`), 'ok'),
+		makeTv: (id) => (log.push(`tv ${id}`), !rows.has(id) ? 'unknown' : id === 'kitchen' ? 'ok' : 'mid-song'),
 		setShow: (id, show) => (
 			log.push(`show ${id} ${show}`),
 			rows.has(id) ? (set(id, { shows: show }), 'ok') : 'unknown'
@@ -223,8 +223,20 @@ test("invite answers the room's screen-join URL, a TV-n caption and a 10-minute 
 test('reload reaches the screen named; one the room has not seen is 404', async () => {
 	const { cookies, log } = installApp();
 	expect((await call(reload, cookies, 'kitchen')).status).toBe(200);
-	expect((await call(reload, cookies, 'gone')).status).toBe(404);
+	const gone = await call(reload, cookies, 'gone');
+	expect(gone.status).toBe(404);
+	expect(await gone.json()).toEqual({ ok: false, code: 'not_found', retryable: false });
 	expect(log).toEqual(['reload kitchen', 'reload gone']);
+});
+
+test('make-tv answers the API envelope: 404 not_found for an unknown screen, 409 stale with the reason', async () => {
+	const { cookies } = installApp();
+	const gone = await call(makeTv, cookies, 'gone');
+	expect(gone.status).toBe(404);
+	expect(await gone.json()).toEqual({ ok: false, code: 'not_found', retryable: false });
+	const busy = await call(makeTv, cookies, 'hall');
+	expect(busy.status).toBe(409);
+	expect(await busy.json()).toEqual({ ok: false, code: 'stale', retryable: false, detail: { reason: 'mid-song' } });
 });
 
 test('nobody unjoined may read or act on a screen, and an admin session alone is not joined (API-07)', async () => {

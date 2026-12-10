@@ -4,6 +4,7 @@ import type { EncoreApp } from '../app';
 import type { Crate, CrateItem, CrateItemsOp, CrateSummary, PersonRef, Phase, Song } from '../../contract';
 import { MAX_ADD_MANY } from '../../contract/crates';
 import { songOf } from '../realtime/room-snapshot';
+import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
 import type { CrateItemRow, CrateRow } from './repository';
 // featured.ts reads this module's lists too; both sides only call each other's functions, never at load.
@@ -43,13 +44,20 @@ export function byOf(app: EncoreApp, singerId: string | null): PersonRef | undef
 	return s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
 }
 
-/** An item whose song left the library drops out of the crate's reads. */
-function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[]) {
+/** Whether `viewer` sees this song in a crate: in the library, not being deleted, and not another singer's Surprise
+ *  (#4084, #4544). No viewer (the TV, the room's own picks) sees no one's. */
+function shownTo(app: EncoreApp, viewer: string | undefined): (mediaId: string) => boolean {
+	const secret = secretMediaFor(app.state.entries, viewer);
+	return (id) => playable(app, id) && !secret.has(id);
+}
+
+/** An item whose song left the library, or that `viewer` may not see, drops out of the crate's reads. */
+function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[], shown: (id: string) => boolean) {
 	const songs: Song[] = [];
 	const items: CrateItem[] = [];
 	for (const it of rows) {
 		const media = app.mediaById.get(it.mediaId);
-		if (!media || app.pendingDeletes.has(media.id)) continue;
+		if (!media || !shown(media.id)) continue;
 		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
 		// the song sheet say.
 		const song = heldWithoutMaker(
@@ -75,25 +83,27 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 	return { summary, items, songs };
 }
 
-/** Every live crate of the room, in its order. */
-export function roomCrates(app: EncoreApp): CrateSummary[] {
+/** Every live crate of the room, in its order, as `viewer` sees them. */
+export function roomCrates(app: EncoreApp, viewer: string | undefined): CrateSummary[] {
 	const rows = app.crates.list(app.activeRoomId);
 	const all = app.crates.itemsOf(rows.map((r) => r.id));
+	const shown = shownTo(app, viewer);
 	return rows.map(
 		(row, i) =>
 			build(
 				app,
 				row,
 				i,
-				all.filter((it) => it.crateId === row.id)
+				all.filter((it) => it.crateId === row.id),
+				shown
 			).summary
 	);
 }
 
-/** What one crate's page shows. */
-export function crateOf(app: EncoreApp, row: CrateRow): Crate {
+/** What one crate's page shows `viewer`. */
+export function crateOf(app: EncoreApp, row: CrateRow, viewer: string | undefined): Crate {
 	const order = app.crates.list(app.activeRoomId).findIndex((c) => c.id === row.id);
-	const { summary, items, songs } = build(app, row, order, app.crates.itemsOf([row.id]));
+	const { summary, items, songs } = build(app, row, order, app.crates.itemsOf([row.id]), shownTo(app, viewer));
 	return { ...summary, items, songs };
 }
 
@@ -107,7 +117,8 @@ export function withSung(app: EncoreApp, crate: Crate): Crate {
 	return { ...crate, songs };
 }
 
-export const summaryOf = (app: EncoreApp, id: string) => roomCrates(app).find((c) => c.id === id)!;
+export const summaryOf = (app: EncoreApp, id: string, viewer: string | undefined) =>
+	roomCrates(app, viewer).find((c) => c.id === id)!;
 
 /** D-09: Discover's list, for everyone who may not edit crates and for `?for=browse`. */
 export const browsable = (c: CrateSummary) => !c.hidden && c.readyCount >= MIN_READY;
@@ -169,7 +180,7 @@ type Inverse =
 
 const playable = (app: EncoreApp, id: string) => app.mediaById.has(id) && !app.pendingDeletes.has(id);
 
-export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp): ItemsResult {
+export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp, viewer: string | undefined): ItemsResult {
 	const now = app.now();
 	let inverse: Inverse;
 	if (op.op === 'add') {
@@ -187,10 +198,11 @@ export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp): I
 		if (!gone) return { ok: false, status: 404, code: 'not_found' };
 		inverse = { op: 'add', songId: gone.item.mediaId, toIndex: gone.index };
 	} else if (op.op === 'move') {
-		// `toIndex` is a place in the crate as phones see it, without the songs that left the library (`build`): the item
-		// goes where the shown one at that place is in the stored list (#3892).
+		// `toIndex` is a place in the crate as this phone sees it (`build`): the item goes where the shown one at that
+		// place is in the stored list (#3892).
 		const stored = app.crates.itemsOf([row.id]);
-		const shown = stored.filter((it) => playable(app, it.mediaId));
+		const sees = shownTo(app, viewer);
+		const shown = stored.filter((it) => sees(it.mediaId));
 		const at = Number.isInteger(op.toIndex) ? shown[op.toIndex] : undefined;
 		if (!at) return { ok: false, status: 400, code: 'bad_request' };
 		const from = app.crates.moveItem(
@@ -212,7 +224,7 @@ export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp): I
 		inverse = undoInverse(app, row.id, spent.inverse, now);
 	}
 	const undo = app.signer.sign(ITEMS_UNDO_USE, { crateId: row.id, inverse }, UNDO_MS);
-	return { ok: true, items: crateOf(app, row).items, undo };
+	return { ok: true, items: crateOf(app, row, viewer).items, undo };
 }
 
 /** Applies an Undo against the crate as it is now, as D-04 does for the line: an item already gone stays gone, a
