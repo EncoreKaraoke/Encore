@@ -222,9 +222,7 @@
 				>{f.retry}</Button
 			>
 		</div>
-	{:else if missing}
-		<Button variant="secondary" href={resolve('/admin/library')}>{f.backToLibrary}</Button>
-	{:else if media}
+	{:else if media && !missing}
 		{#each detail?.reports ?? [] as r (r.id)}
 			<div class="banner" role="status">
 				<Alert aria-hidden="true" />
