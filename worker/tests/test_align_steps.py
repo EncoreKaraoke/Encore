@@ -26,7 +26,7 @@ from encore_worker.adapters.lrclib import parse_lrc
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.domain.document import Segment
-from encore_worker.domain.lyrics import lexical, measure
+from encore_worker.domain.lyrics import lexical, measure, place
 from encore_worker.domain.lyrics.clean import clean_segments
 from encore_worker.domain.lyrics.generate import ONSET_LEAD_SEC
 from encore_worker.domain.lyrics.policy import Knob, Tier
@@ -2005,7 +2005,7 @@ async def test_a_reshift_pairs_by_line_past_an_untimed_aligned_line(tmp_path: Pa
             audio=audio(tmp_path),
             language="en",
             knobs=frozenset({Knob.RESHIFT}),
-            reference_starts=AlignStepsImpl._aligned_line_starts(previous),
+            reference_starts=tuple(place.aligned_line_starts(previous)),
         )
     )
     assert [s["start"] for s in aligner.calls[0][0]] == [5.0, 15.0, 25.0, 35.0]  # main: 15 s later

@@ -2226,20 +2226,6 @@ class AlignStepsImpl:
         )
         return timed
 
-    @staticmethod
-    def _aligned_line_starts(doc: dict[str, object]) -> tuple[float | None, ...]:
-        """Each line's start, from its FIRST TIMED WORD — never the line's own `start` field, which some
-        aligners copy through unchanged while moving the words inside it. None for an untimed line, so
-        the index stays the line's: a reshift pairs by it."""
-        lines = doc.get("lines")
-        if not isinstance(lines, list):
-            return ()
-        starts: list[float | None] = []
-        for line in lines:
-            words = measure.timed_words({"lines": [line]})
-            starts.append(min(start for _w, start, _e in words) if words else None)
-        return tuple(starts)
-
     def _placed(self, req: TimeRequest) -> tuple[Segment, ...]:
         """The text's segments, re-placed onto THIS recording's clock before the aligner ever sees them.
 
@@ -2278,13 +2264,7 @@ class AlignStepsImpl:
             segments = list(place.apply_shift(segments, shift))
         if not req.reshift or not req.reference_starts:
             return tuple(segments)
-        # Paired by LINE INDEX, a line untimed on either side skipped on both: dropping it from one list only
-        # compared every later line with its neighbour (the #4620 twin).
-        paired = [
-            (spans[0][0], ref)
-            for segment, ref in zip(segments, req.reference_starts, strict=False)
-            if ref is not None and (spans := measure.line_spans([segment]))
-        ]
+        paired = place.paired_by_line(segments, req.reference_starts)
         shift = place.estimate_shift_from_starts([own for own, _r in paired], [ref for _o, ref in paired])
         return place.apply_shift(segments, shift)
 
@@ -2362,7 +2342,7 @@ class AlignStepsImpl:
             vouched=vouched,
             language=req.language,
             label=req.text.label,
-            line_starts=self._aligned_line_starts(doc),
+            line_starts=tuple(place.aligned_line_starts(doc)),
         )
 
     async def diarize(self, job: JobRef, audio: AudioRef, doc: TimedDoc) -> TimedDoc:

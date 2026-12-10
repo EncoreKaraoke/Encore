@@ -341,6 +341,17 @@ def test_an_untimed_line_does_not_shift_the_residuals_pairing() -> None:
     assert residual_against({"lines": lines}, own) == 0.0  # main: 4.0
 
 
+def test_an_untimed_sheet_line_does_not_shift_the_pairing_either() -> None:
+    """The other side of #4620: the SHEET's line two has no start. Dropping it from the sheet's list alone
+    pairs 20 with 15, 30 with 25 and 40 with 35, and the median reads -5 s for a sheet 5 s early."""
+    own: list[dict[str, object]] = [
+        {"start": 10.0 * i, "end": 10.0 * i + 1, "text": f"l{i}"} for i in range(5)
+    ]
+    del own[1]["start"]
+    lines = [{"words": [{"word": "x", "start": 10.0 * i + 5, "end": 10.0 * i + 6}]} for i in range(5)]
+    assert residual_against({"lines": lines}, own) == 5.0  # by order: -5.0
+
+
 def test_residual_ignores_a_copied_through_line_start() -> None:
     """Some aligners copy the input's line `start` unchanged while moving the words inside it. Reading
     that field would make the residual read zero for exactly the misplacement being detected."""
