@@ -3,10 +3,12 @@ bad, and never more than one. A fake `--serve` child stands in for demucs, speak
 
 from __future__ import annotations
 
+import io
 import os
 import sys
 import threading
 import time
+import types
 from collections.abc import Iterator
 from pathlib import Path
 from typing import cast
@@ -148,6 +150,25 @@ def test_the_serve_child_keeps_every_pool_while_songs_come_and_only_its_largest_
         out.close()
         assert demucs_pool.next_song(stdin, pools, idle_sec=0.2) == ""
     assert shut == [2]
+
+
+def test_a_pool_broken_while_idle_is_dropped_so_the_next_song_builds_a_new_one() -> None:
+    """#4553: a -j worker SIGKILLed between songs breaks the pool; the next song must not reuse it."""
+    shut: list[int] = []
+
+    class Pool:
+        def __init__(self, workers: int, broken: bool) -> None:
+            self.workers, self._pool = workers, types.SimpleNamespace(_broken=broken)
+
+        def shutdown(self, wait: bool = True) -> None:
+            shut.append(self.workers)
+
+    pools = cast("dict[int, demucs_pool.ModelProcessPool]", {4: Pool(4, broken=True)})
+    assert demucs_pool.next_song(io.StringIO('{"argv": ["a"]}\n'), pools) == '{"argv": ["a"]}\n'
+    assert pools == {} and shut == [4], "the broken pool is shut, so `pool(4)` builds a fresh one"
+    pools = cast("dict[int, demucs_pool.ModelProcessPool]", {4: Pool(4, broken=False)})
+    demucs_pool.next_song(io.StringIO('{"argv": ["b"]}\n'), pools)
+    assert list(pools) == [4] and shut == [4], "a healthy pool is kept"
 
 
 @pytest.mark.parametrize("trouble", ["fail", "die"])

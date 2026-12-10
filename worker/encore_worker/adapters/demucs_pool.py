@@ -236,7 +236,12 @@ def next_song(stdin: TextIO, pools: dict[int, ModelProcessPool], idle_sec: float
     if len(pools) > 1 and not select.select([stdin], [], [], idle_sec)[0]:
         for workers in sorted(pools)[:-1]:
             pools.pop(workers).shutdown()
-    return stdin.readline()
+    line = stdin.readline()
+    # A pool whose worker died while idle (the OOM killer, for another job) is broken for good: a new one is
+    # built for this song, rather than the song failing as out of memory without having run (#4553).
+    for workers in [w for w, p in pools.items() if getattr(getattr(p, "_pool", None), "_broken", False)]:
+        pools.pop(workers).shutdown(wait=False)
+    return line
 
 
 if __name__ == "__main__":

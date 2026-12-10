@@ -94,9 +94,15 @@ def looks_like_broken_install(output: str) -> bool:
     return any(marker in low for marker in BROKEN_INSTALL_MARKERS) or bool(_IMPORT_FAILED.search(output))
 
 
+#: What ffmpeg echoes about the FILE: its `Input #0, …, from '<path>':` header and each indented `tag : value`
+#: line (a continuation is `   : value`). A song titled "Out of Memory" is not one (#4559).
+_FFMPEG_ECHO = re.compile(r"^(?:(?:Input|Output) #\d+,.*|\s+(?:[\w.-]+(?: [\w.-]+)*\s+)?: .*)$", re.MULTILINE)
+
+
 def looks_like_oom(output: str) -> bool:
     """Did this failure run out of memory? Read off the command's own output, a subprocess being unable to
-    raise a typed exception across the boundary."""
+    raise a typed exception across the boundary. ffmpeg's echo of the file's path and tags is left out."""
+    output = _FFMPEG_ECHO.sub("", output)
     low = output.lower()
     return any(marker in low for marker in OOM_MARKERS) or bool(_KILLED.search(output))
 
@@ -214,8 +220,10 @@ def run(
     idle_sec: float | None = None,
     cancel: CancelToken | None = None,
     env: Mapping[str, str] | None = None,
+    check: bool = True,
 ) -> str:
     """Run a command to completion, returning its combined output. `env` is laid over this process's.
+    `check=False` returns the output whatever the exit, for a probe that exits non-zero by design (#4559).
 
     SYNCHRONOUS on purpose, every caller already being inside `asyncio.to_thread`. The child gets its own
     process group, so a kill takes the whole tree. The deadline, the token and `idle_sec` (no output for
@@ -276,7 +284,7 @@ def run(
             token._ended()
     drain.raise_if_stopped(argv)
     output = drain.output
-    if code != 0:
+    if code != 0 and check:
         raise failure(argv, code, output)
     return output
 
