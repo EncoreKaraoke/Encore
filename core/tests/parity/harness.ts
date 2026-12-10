@@ -585,6 +585,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// predates. Both stacks come out, with the prototype's empty note (§5 "no note", lean). The head, chips and place
 	// compare.
 	'H-07 Deep-link sheet': {
+		proto: [],
+		app: [],
 		protoDrop: ['.sheet .hacts', '.sheet .hacts + p.small.muted:empty'],
 		appDrop: ['[data-region="row-sheet"] .acts']
 	},
