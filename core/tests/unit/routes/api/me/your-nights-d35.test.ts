@@ -3,6 +3,7 @@
 // night that is not yours, `bad_request` from the guards, the shared write limit and the 500.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
+import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -64,6 +65,7 @@ function installApp() {
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-test'),
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		mediaById: new Map(

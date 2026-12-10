@@ -35,13 +35,9 @@
 </script>
 
 {#if show === 'qr' && !read && state !== 'loading'}
-	<!-- #5273: no QR for an address no phone opens (the server sends none). The corner keeps the code; elsewhere the
-	  plate's place says why there is no code to scan. -->
-	{#if size === 'tv-corner'}
-		<p class="code-only" data-size={size}><span>{t.tv.join.label}</span><span class="code">{t.tv.code(code)}</span></p>
-	{:else}
-		<p class="code-only" data-size={size} data-join="none">{t.tv.join.none}</p>
-	{/if}
+	<!-- #5273: no QR for an address no phone opens (the server sends none): the plate's place says why there is no code
+	  to scan. The corner draws no plate then (TvCorner). -->
+	<p class="code-only" data-size={size} data-join="none">{t.tv.join.none}</p>
 {:else if show === 'qr'}
 	<div
 		class="plate"

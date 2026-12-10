@@ -83,9 +83,11 @@ export const TEST_LAN = '10.0.0.20';
 /** The box as it binds, 127.0.0.1 alone, so nothing is advertised: for a spec about the missing address or one that
  *  sets its own, `test.use({ coreEnv: NO_LAN })`. */
 export const NO_LAN = { ENCORE_TEST_INTERFACES: '' };
-const LAN_ENV = {
-	ENCORE_TEST_INTERFACES: JSON.stringify({ lo: [ipv4('127.0.0.1', true)], wlan0: [ipv4(TEST_LAN)] })
-};
+/** A box whose home network has this address, for a spec about a long one (#5346). */
+export const lanEnv = (address: string) => ({
+	ENCORE_TEST_INTERFACES: JSON.stringify({ lo: [ipv4('127.0.0.1', true)], wlan0: [ipv4(address)] })
+});
+const LAN_ENV = lanEnv(TEST_LAN);
 
 /**
  * Boot core and wait until it answers /health.

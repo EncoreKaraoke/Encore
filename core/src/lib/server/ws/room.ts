@@ -236,9 +236,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const endHeld = new Set<string>();
 	const holdsEnd = (ws?: Ws) => !!ws?.data.singerId && endHeld.has(ws.data.singerId);
 	/** The room a phone is sent: its cheers name no one (#4308). A TV's keeps each burst's `by` for T-04's lane. A
-	 *  phone the end is held from reads the night as going on. */
+	 *  phone the end is held from reads the night as going on. The admin's own phone reads `me.isAdmin` (#5274). */
 	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom => {
-		const phone = { ...room, cheers: phoneCheers(room.cheers) };
+		const me = ws?.data.isAdmin ? { ...room.me, isAdmin: true } : room.me;
+		const phone = { ...room, me, cheers: phoneCheers(room.cheers) };
 		return holdsEnd(ws) && phone.room.ended ? { ...phone, room: { ...phone.room, ended: null } } : phone;
 	};
 	/** The logged deltas without the end, for a phone it is held from. */

@@ -10,19 +10,21 @@
 
 	let { room }: { room: TvSnapshot['room'] } = $props();
 
+	// #5273: with no QR (a loopback-only box) the label column is the corner, the code shown once.
 	const show = $derived(joinShow(room.settings.tvOnScreen, false));
+	const plate = $derived(show === 'qr' && !!room.qrSvg);
 </script>
 
 {#if show !== 'none'}
 	<div class="corner" data-corner-qr>
 		<!-- `data-tv-code` carries the code as it is; the text is spaced for reading ("PINE 42"). -->
 		<!-- `data-corner-label`: `fitCorner` may fold it beside the plate; with the code alone it never folds. -->
-		<span class="join" data-corner-label={show === 'qr' ? '' : undefined}
+		<span class="join" data-corner-label={plate ? '' : undefined}
 			><span data-corner-word>{t.tv.join.label}</span><span class="code" data-tv-code={room.code}
 				>{t.tv.code(room.code)}</span
 			></span
 		>
-		{#if show === 'qr'}<TvQr svg={room.qrSvg} code={room.code} size="tv-corner" />{/if}
+		{#if plate}<TvQr svg={room.qrSvg} code={room.code} size="tv-corner" />{/if}
 	</div>
 {/if}
 

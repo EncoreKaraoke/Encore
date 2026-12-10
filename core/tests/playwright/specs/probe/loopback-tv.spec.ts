@@ -18,3 +18,19 @@ test('a TV on a loopback-only box shows no QR, says it can’t show a join code,
 	await expect(screen).not.toContainText(t.tv.t01.hero);
 	await expect(screen).toContainText(t.tv.code(world.code));
 });
+
+test.describe('past the warm-up', () => {
+	// The fixture door (D-32) puts the lobby past its warm-up, where the corner replaces the join card.
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ...NO_LAN } });
+	test('with no QR, the corner is "Join" and the room code, once', async ({ world, browser }) => {
+		const ctx = await browser.newContext({ baseURL: world.baseURL });
+		const tv = await ctx.newPage();
+		await tv.goto('/tv?ui=next&at=jo&state=T-02');
+		const corner = tv.locator('[data-screen="T-02"] [data-corner-qr]');
+		await expect(corner.locator('[data-tv-code]')).toHaveCount(1);
+		// The fixture room's code, spaced: "Join" and it, nothing else.
+		await expect(corner).toHaveText(new RegExp(`^\\s*${t.tv.join.label}\\s*\\S+ \\S+\\s*$`));
+		await expect(corner.locator('[data-join="none"], .plate')).toHaveCount(0);
+		await ctx.close();
+	});
+});

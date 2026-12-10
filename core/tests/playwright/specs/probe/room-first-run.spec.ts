@@ -9,7 +9,7 @@ import { en } from '$lib/copy/en';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { holdStage } from '../../world/playback';
-import { NO_LAN } from '../../world/core';
+import { NO_LAN, TEST_HOST_KEY } from '../../world/core';
 import { toastSaying } from '../../world/toast';
 
 const NEXT = '[data-region="next-step"]';
@@ -78,6 +78,22 @@ test.describe('previewed, blocked', () => {
 			await sam.waitForTimeout(300);
 			await sam.screenshot({ path: `${shots}/h03-blocked-${width}.png`, fullPage: true });
 		}
+	});
+
+	test("#5274: the admin's own phone opens the box's fix in Admin, never asks the admin", async ({ world }) => {
+		const ada = await world.openPhone('Ada');
+		expect((await ada.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } })).status()).toBe(200);
+		await openRoom(ada);
+		await expect(row(ada, 'join').getByRole('link', { name: 'Open in Admin' })).toHaveAttribute(
+			'href',
+			'/admin/network'
+		);
+		await expect(row(ada, 'join')).not.toContainText("Ask the box's admin");
+		// #5275: the test song row offers only Skip.
+		await expect(row(ada, 'test').getByRole('button')).toHaveText(['Skip for tonight']);
+		const shots = process.env.FIRST_SHOTS;
+		if (shots)
+			for (const id of ['join', 'test']) await row(ada, id).screenshot({ path: `${shots}/h03-admin-${id}-390.png` });
 	});
 
 	test('H-03-AT-09, AT-10: offline, Start is off with the line; Lock everything closes none of the checklist', async ({

@@ -258,7 +258,7 @@
 			<div class="join-card" data-join-card>
 				<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
 				<span class="join-text">
-					<span class="name dim"><JoinAt address={tv.room.address} /></span>
+					<span class="name dim" style:--chars={tv.room.address.length}><JoinAt address={tv.room.address} /></span>
 					<span class="lyric-dim" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</span>
 				</span>
 			</div>
@@ -531,8 +531,14 @@
 	/* "Join at …" takes 2 lines (§3): the line wraps before the address, never inside it (DL-BLD-87). */
 	.join-text {
 		display: flex;
+		flex: 1 1 0;
 		flex-direction: column;
 		min-inline-size: 0;
+		container-type: inline-size;
+	}
+	/* #5346: a long address (192.168.100.200:65535) at 1.3 shrinks to its line; 0.6em is wider than any of its characters. */
+	.join-text :global([data-join-address]) {
+		font-size: min(1em, 100cqi / var(--chars) / 0.6);
 	}
 	.lyric-dim {
 		font-size: var(--enc-font-size-tv960-lyric-dim);
