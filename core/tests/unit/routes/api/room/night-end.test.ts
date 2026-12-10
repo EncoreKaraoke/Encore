@@ -169,8 +169,10 @@ test('night locked: POST 403 locked naming the host, DELETE of the host’s end 
 	// Nothing to undo yet reads as that, whoever asks.
 	const none = await undo(event(guest.cookies, 'DELETE'));
 	expect([none.status, ((await none.json()) as ApiError).code]).toEqual([410, 'undo_expired']);
+	// No session is 401 before any work, a bad body included (#5036).
 	for (const method of ['POST', 'DELETE'])
-		expect((await (method === 'POST' ? end : undo)(event(jar(), method))).status).toBe(401);
+		for (const body of [undefined, { when: 'never' }])
+			expect((await (method === 'POST' ? end : undo)(event(jar(), method, undefined, body))).status).toBe(401);
 	expect(app.rooms.endedAt(room.id)).toBeNull();
 	await ok(await end(event(host.cookies, 'POST')));
 	// The host's end: the guest, who didn't end it and is locked out of `night`, may not take it back.

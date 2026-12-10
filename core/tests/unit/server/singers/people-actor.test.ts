@@ -4,7 +4,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
-import { HostKey } from '$lib/server/host-key';
+import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { peopleActor } from '$lib/server/singers/people-actor';
 import { GET as listPeople } from '$routes/api/people/+server';
@@ -61,6 +61,18 @@ test('a session from another room is no actor, and every People route answers it
 		expect(res.status).toBe(401);
 		expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
 	}
+});
+
+test('#5036: an admin session alone is not joined, so Remove and its Undo answer 401 whatever the id', async () => {
+	const { app, here } = installApp();
+	const known = app.singers.bySessionToken(here().get(SESSION_COOKIE))!.id;
+	const key = app.hostKey.open(T0);
+	const admin = { get: (n: string) => (n === ADMIN_COOKIE ? key : undefined) };
+	for (const route of [remove, restore])
+		for (const singerId of ['someone', known]) {
+			const res = await route({ ...(event(admin, { undo: 'x' }) as object), params: { singerId } } as never);
+			expect([res.status, ((await res.json()) as { code: string }).code]).toEqual([401, 'not_joined']);
+		}
 });
 
 test('CONTROL: a singer joined here is the actor, in the active room', () => {

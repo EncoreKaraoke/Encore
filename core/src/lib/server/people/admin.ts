@@ -148,6 +148,11 @@ export function listedPeople(app: EncoreApp): ReturnType<PeopleRepository['list'
 	return app.people.list().filter((p) => !accountMerges(app).has(p.id) && !accountDeletes(app).has(p.id));
 }
 
+/** One person as {@link listedPeople} reads them: an account's own acts (reset code, sign out, admin) 404 one being
+ *  merged away or deleted, as its GET does (#5036). */
+export const isListed = (app: EncoreApp, personId: string): boolean =>
+	app.people.exists(personId) && !accountMerges(app).has(personId) && !accountDeletes(app).has(personId);
+
 /** Every kept person, last seen newest first (A-17). */
 export function accountRows(app: EncoreApp): AccountRow[] {
 	return listedPeople(app)

@@ -1469,7 +1469,8 @@ changes nothing in the room (API-07).
   `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
   HTTP admin gate. The socket never runs it, and reads neither cookie (API-07).
   `PUT /api/admin/session/login { use }` (D-30) sets it on the caller's own login only: turning it on needs the
-  key's own session (`holdsHostKey`, else 403), turning it off needs an admin; 409 with no login on this phone.
+  key's own session (`holdsHostKey`, else 403 with `detail.need: 'key'`), turning it off needs an admin; 409 with
+  no login on this phone.
   **Turning it on signs out the person's other phones** and re-keys this one, as "Sign out the other phones"
   does: the flag follows the person, so without that a phone kept before the login existed would be the host
   too. From then on, only this phone and phones that log in afterwards count.
@@ -2149,7 +2150,7 @@ and serves nothing, so the worst case is a byte count in the admin library total
 | `GET /api/room/checks`                                              | `ApiOk<Check[]>`                                                                                                                                                                  | joined, or an admin |
 | `POST /api/room/checks/{id}/recheck`                                | `ApiOk<Check>`; `make` sends every worker `worker:recheck`. 429 `rate_limited` (`Retry-After: 5`) within 5 s for the same check; 404 for an unknown id                            | joined              |
 | `POST /api/room/checks/sound/test`                                  | `ApiOk<{}>`; one `tv:chime` to the seat, then the sound check needs you. 409 `stale` with no TV seated; 429 `cooldown`, `detail.reason = 'song-playing'`, while a song is current | joined              |
-| `POST /api/room/checks/sound/heard { heard }`                       | `ApiOk<{}>`; `true` is ready, `false` is not ready                                                                                                                                | joined              |
+| `POST /api/room/checks/sound/heard { heard }`                       | `ApiOk<{}>`; `true` is ready, `false` is not ready; `409 stale` while untested (no chime yet, #5034)                                                                              | joined              |
 | `PUT /api/room/checks/{id}/hidden { hidden }`                       | `ApiOk<{}>`: Skip for tonight, for the room                                                                                                                                       | see below           |
 | `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one                                                                                                        | admin               |
 

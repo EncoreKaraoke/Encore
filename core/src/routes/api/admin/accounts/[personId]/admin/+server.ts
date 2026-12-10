@@ -7,6 +7,7 @@ import { getApp } from '$lib/server/app';
 import { adminVia, apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
+import { isListed } from '$lib/server/people/admin';
 
 export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	const refused = requireAdmin(cookies);
@@ -18,7 +19,7 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	if (on && adminVia(cookies) !== 'key') return apiError(403, 'forbidden', { need: 'key' });
 	const app = getApp();
 	const personId = params.personId ?? '';
-	if (!app.people.exists(personId)) return apiError(404, 'not_found');
+	if (!isListed(app, personId)) return apiError(404, 'not_found');
 	if (!app.people.setAdmin(personId, on, app.now())) return apiError(409, 'stale', { login: 'none' });
 	let signedOutPhones = 0;
 	if (on) {

@@ -16,7 +16,8 @@ export const PUT: RequestHandler = async ({ cookies, request, url }) => {
 	const body = await readJsonBody(request);
 	if (!body) return apiError(400, 'bad_request');
 	if (typeof body.use !== 'boolean') return apiError(400, 'bad_request');
-	if (body.use && !holdsHostKey(cookies)) return apiError(403, 'forbidden');
+	// The key's own session, as link, rotate, `…/admin` and merge say it (#5036).
+	if (body.use && !holdsHostKey(cookies)) return apiError(403, 'forbidden', { need: 'key' });
 	const req = { request, url };
 	const device = readDevice(app, cookies, req);
 	if (!device || !app.people.setAdmin(device.person.id, body.use, app.now()))

@@ -13,11 +13,14 @@ import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 
 export const POST: RequestHandler = async ({ cookies, request }) => {
 	const app = getApp();
+	// The session before any work (#5036): no cookie is 401 whatever the body.
+	const singerId = joinedSingerId(cookies);
+	if (!singerId) return apiError(401, 'not_joined');
 	const body = await readOptionalJson(request);
 	const when = body?.when ?? 'now';
 	if (!body || Object.keys(body).some((k) => k !== 'when') || (when !== 'now' && when !== 'after-next'))
 		return apiError(400, 'bad_request');
-	const gate = roomGate(app, joinedSingerId(cookies), 'night');
+	const gate = roomGate(app, singerId, 'night');
 	if (!gate.ok) return roomGateRefusal(gate);
 	const { ok: _ok, ...ended } = endNight(app, callerOf(app, cookies)!, when);
 	if ('code' in ended) return apiError(ended.code === 'stale' ? 409 : 410, ended.code);
@@ -26,10 +29,10 @@ export const POST: RequestHandler = async ({ cookies, request }) => {
 
 export const DELETE: RequestHandler = async ({ cookies, request }) => {
 	const app = getApp();
-	const body = await readOptionalJson(request);
-	if (!body || Object.keys(body).length) return apiError(400, 'bad_request');
 	const singerId = joinedSingerId(cookies);
 	if (!singerId) return apiError(401, 'not_joined');
+	const body = await readOptionalJson(request);
+	if (!body || Object.keys(body).length) return apiError(400, 'bad_request');
 	// A window that ran out closes first, so nothing left to undo reads as that, whoever asks.
 	settleNightEnd(app);
 	const maker = undoerOf(app);

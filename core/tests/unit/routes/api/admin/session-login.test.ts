@@ -109,7 +109,10 @@ test('the admin turns it off, and then the phone is not the host', async () => {
 	await put(owner.cookies, true);
 	const deviceOnly = jar({ [DEVICE_COOKIE]: owner.token });
 	// An admin by login alone may not turn it on: only the key's own session does.
-	expect((await put(deviceOnly, true)).status).toBe(403);
+	const refused = await put(deviceOnly, true);
+	expect(refused.status).toBe(403);
+	// It says so, as the other key-only acts do (#5036).
+	expect(await refused.json()).toMatchObject({ code: 'forbidden', detail: { need: 'key' } });
 	const off = await put(deviceOnly, false);
 	expect(off.status).toBe(200);
 	expect(await off.json()).toEqual({ ok: true, data: { use: false } });

@@ -20,6 +20,10 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	// 03's usual write cap: 10 a minute per writer, on the one shared bucket (#3839).
 	if (!takeWrite(singer, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
+	const mediaId = params.mediaId ?? '';
+	// The song before the body (#5036). While boot puts songs back from their sidecars, a missing song may only not be
+	// back yet (#3451). Another singer's Surprise is no song to this phone, as song detail says (#4569).
+	if (!app.media.byId(mediaId) || secretMediaFor(app.state.entries, singer.id).has(mediaId)) return missingSong(app);
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');
 	const kind = body.kind as LyricsReportKind;
@@ -29,10 +33,6 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	if (codePoints(note) > NOTE_MAX) return apiFail(400, 'bad_request');
 	if (body.line !== undefined && typeof body.line !== 'string') return apiFail(400, 'bad_request');
 	const line = [...(body.line ?? '').trim()].slice(0, LINE_MAX).join('');
-	const mediaId = params.mediaId ?? '';
-	// While boot puts songs back from their sidecars, a missing song may only not be back yet (#3451).
-	// Another singer's Surprise is no song to this phone, as song detail says (#4569).
-	if (!app.media.byId(mediaId) || secretMediaFor(app.state.entries, singer.id).has(mediaId)) return missingSong(app);
 	const by = { singerId: singer.id, personId: singer.personId };
 	const made = app.lyricsReports.open(mediaId, by, kind, note || null, app.now(), line || null);
 	return made === 'duplicate' ? apiFail(409, 'duplicate') : apiOk({});

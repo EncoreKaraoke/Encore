@@ -166,8 +166,13 @@ test('a delete waits out the Undo window, then forgets the person and everything
 	expect(res.status).toBe(200);
 	const body = (await res.json()) as { ok: true; data: { undo: string; undoMs: number } };
 	expect([body.ok, typeof body.data.undo, body.data.undoMs]).toEqual([true, 'string', 10_000]);
-	// Still there inside the window.
+	// Still there inside the window, but gone from Admin: its own acts 404 as its GET does (#5036).
 	expect(app.people.exists(theo.id)).toBe(true);
+	const acts = [
+		signOutPhones(event('/x', host, { personId: theo.id })),
+		setAdmin(event('/x', host, { personId: theo.id }, { on: false }))
+	];
+	for (const res of await Promise.all(acts)) expect(res.status).toBe(404);
 	await accountDeletes(app as never).flush();
 	expect(app.people.exists(theo.id)).toBe(false);
 	expect(app.db.select().from(personDevices).all()).toEqual([]);
