@@ -45,7 +45,7 @@ test('A-13-AT-01: Clear space asks first with the server’s figures, clears, an
 	const confirm = page.getByRole('alertdialog', { name: st.clear.confirmTitle('0.2') });
 	await expect(confirm).toContainText(st.clear.confirmBody(0));
 	await confirm.getByRole('button', { name: st.clear.yes }).click();
-	await expect(page.getByText(st.clear.done('0.2'), { exact: true })).toBeVisible();
+	await expect(toastSaying(page, st.clear.done('0.2'))).toBeVisible();
 	await expect(clearRow(page)).toBeDisabled();
 	await expect(page.getByText(st.nothing)).toBeVisible();
 });
@@ -130,4 +130,18 @@ test('A-13: only an admin reaches the page or clears', async ({ world, browser }
 	await guest.goto('/admin/storage');
 	await expect(guest.getByRole('heading', { level: 1, name: st.title })).toHaveCount(0);
 	expect((await guest.request.post('/api/admin/storage/clear', { data: { expectBytes: 0 } })).status()).toBe(403);
+});
+
+test('#4895: Clear space stays off until the server’s figures are read, and when they fail', async ({
+	world,
+	browser
+}) => {
+	orphanThumb(world);
+	const page = await admin(world, browser);
+	await page.route('**/api/admin/storage', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ status: 500, body: 'nope' }) : route.continue()
+	);
+	await page.goto('/admin/storage');
+	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(clearRow(page)).toBeDisabled();
 });

@@ -3,7 +3,7 @@
   A-24 (Log); rename, keep and delete live on A-12. Lyrics reports is the sibling route.
   shortcut: no Same song? (it had no place in A-11's spec); its routes stay for when a screen gives it one. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -99,6 +99,21 @@
 			window.removeEventListener(LIBRARY_CHANGED, focus);
 			clearTimeout(typing);
 		};
+	});
+
+	// §7: the list is HTTP, `admin.queue` flips its Being made rows. A song joining or leaving the queue reads the list
+	// again, so its row and the Being made filter follow (#4895).
+	const making = $derived(
+		[...new Set([...s.queue.running, ...s.queue.waiting].map((j) => j.mediaId))].sort().join('\n')
+	);
+	let seen: string | undefined;
+	$effect(() => {
+		const now = making;
+		// The first snapshot is where the queue starts, not a change to it.
+		if (!s.ready) return;
+		const before = seen;
+		seen = now;
+		if (before !== undefined && before !== now) untrack(() => void load());
 	});
 
 	let looking = $state(false);

@@ -46,24 +46,15 @@ export class LyricsSaves {
 		return this.#save(mediaId, body, `Couldn't save${SEP}Try again`);
 	}
 
-	/** Puts back what the last save replaced, while its window is open. */
+	/** Puts back what the last save replaced, while its window is open. A refusal resolves false and says nothing: the
+	 *  page's toast says "Couldn't undo" (ADM-SH-23); a lost session leaves for A-04 (ADM-SH-13). */
 	async undo(mediaId: string): Promise<boolean> {
 		const undo = this.#undo.get(mediaId);
 		this.#undo.delete(mediaId);
-		if (!undo) {
-			this.onRefusal('The time to undo has passed');
-			return false;
-		}
+		if (!undo) return false;
 		const res = await api.post(`${lyricsUrl(mediaId)}/undo`, { undo: undo.token });
 		if (res.ok) return true;
-		this.onRefusal(
-			res.code === 'network'
-				? 'Could not change the lyrics — check your connection'
-				: res.code === 'undo_expired'
-					? 'The time to undo has passed'
-					: refusalOf(res, 'Could not change the lyrics'),
-			res.code === 'network' ? undefined : reasonOf(res)
-		);
+		if (res.code === 'not_joined' || res.code === 'admin_only') this.onExpired();
 		return false;
 	}
 

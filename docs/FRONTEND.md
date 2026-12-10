@@ -707,7 +707,8 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
   them. Each row is the song's art, then its words (to A-12): the title, "{artist} · {length} · {size} MB" and tags
   only for exceptions (its state when not Ready, Kept, its open reports); then **Log** (A-24). What made a song is on
   A-12's head and its Log. Show more reads the next page. The list re-reads on focus and on `LIBRARY_CHANGED`
-  (`$lib/admin/library`), which A-12's delete Undo sends, so a song deleted or put back on A-12 is right (§11).
+  (`$lib/admin/library`), which A-12's delete Undo sends, so a song deleted or put back on A-12 is right (§11). It
+  also re-reads when a song joins or leaves the admin queue (§7), so Being made rows flip as their jobs move.
 - **Lyrics reports:** the guests' open reports, newest first: "{title} · {what}" in the phone's report words, the note,
   who sent it and when, then **Fix the lyrics** (A-12) and **Not a problem** (`close`, a toast with Undo: `reopen`).
 - Look for new files and Not a problem are off with the reason while the admin channel is offline.
@@ -737,7 +738,10 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 - **This song:** Rename (the title under it; a sheet, 1–120 characters, Undo restores the old title), Keep (a switch),
   Song making log (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is
   10 s).
-- **Unknown song:** S-03 in the pane: "Not in the library" and a **Back to the Library** button.
+- **Unknown song:** S-03 in the pane: "Not in the library" and a **Back to the Library** button, also when the admin
+  detail is a 404 (a song in its delete window, or hidden) though the catalog read still has it. Any other failed
+  detail read says "This song didn't load." with Try again.
+- **Undo failures (ADM-SH-23):** every refused Undo, the lyrics' included, is the toast `admin.common.undoFailed`.
 - **Offline (ADM-SH-21):** every write (Re-make, Rename and its Save, Keep, Delete, Save the lyrics) is off with
   `adminStore.offReason`; the draft and the log link stay.
 - Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
@@ -961,7 +965,8 @@ hairline between rows. An offline row is dimmed.
 - **What's using space:** `GET /api/admin/storage`'s parts, with four skeleton rows until it answers. A part to keep
   carries the Back up tag (data loss); the others have no tag, and Lyrics and song facts no helper (R5-110, one
   helper per row).
-- **Clear space:** C13's destructive row, plain (`plain`), and its danger confirm, with the server's own figures.
+- **Clear space:** C13's destructive row, plain (`plain`), and its danger confirm, with the server's own figures; the
+  row is off until those figures are read.
   A `409 stale` closes the confirm (Confirm's rule), so the page reopens it with the fresh figures. A partial clear
   says some couldn't be cleared.
 

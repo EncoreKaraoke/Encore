@@ -274,3 +274,23 @@ test("A-11: the room's host who isn't the admin, and a guest, get neither page n
 			expect([401, 403]).toContain(res.status());
 	}
 });
+
+test('#4895: A-11 rows follow the queue (§7): a song queued and then made flips with no reload', async ({ world }) => {
+	const ana = await world.openPhone('Ana');
+	await world.becomeHost(ana);
+	const id = (await world.awaitDemoTrack('caroline')).id;
+	await ana.goto('/admin/library');
+	await expect(ana.locator(`[data-song="${id}"]`)).toHaveCount(0);
+	expect((await ana.request.post('/api/process', { data: { mediaId: id } })).ok()).toBe(true);
+	const row = ana.locator(`[data-song="${id}"]`);
+	await expect(row).toHaveCount(1, { timeout: 15_000 });
+	const worker = await startFakeWorker(world);
+	try {
+		await expect(row).not.toContainText(
+			new RegExp(`${t.admin.songFix.state.waiting}|${t.admin.songFix.state.making}`),
+			{ timeout: 60_000 }
+		);
+	} finally {
+		await worker.stop();
+	}
+});

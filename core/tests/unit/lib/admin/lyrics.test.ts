@@ -146,7 +146,7 @@ test('a save that finds the admin session gone (ADM-SH-13) resolves false and ca
 	}
 });
 
-test('Undo with no save kept says the window has passed, and sends nothing', async () => {
+test('Undo with no save kept resolves false and sends nothing', async () => {
 	let calls = 0;
 	const { out, said } = await withFetch(
 		() => {
@@ -157,7 +157,7 @@ test('Undo with no save kept says the window has passed, and sends nothing', asy
 	);
 	expect(out).toBe(false);
 	expect(calls).toBe(0);
-	expect(said).toEqual(['The time to undo has passed']);
+	expect(said).toEqual([]);
 });
 
 /** A landed save, then Undo answered `undo`; what Undo sent and resolved, and what reached `onRefusal`. */
@@ -183,19 +183,19 @@ test('#4011: Save and Undo read through the typed client: JSON asked for, the to
 	]);
 });
 
-test("#4011: Undo's refusals keep their sentences", async () => {
+test("#4895: Undo's refusals resolve false and say nothing under Save: the page's toast says Couldn't undo", async () => {
 	const fail = (code: string, status: number, detail?: object) => () =>
 		jsonRes({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) }, status);
-	expect((await undoAfterSave(fail('undo_expired', 410))).said).toEqual(['The time to undo has passed']);
-	expect((await undoAfterSave(fail('stale', 409, { reason: 'stale' }))).said).toEqual([t.admin.songFix.stale]);
-	expect((await undoAfterSave(fail('internal', 500))).said).toEqual(['Could not change the lyrics']);
-	const html = await undoAfterSave(() => Promise.resolve(new Response('<html>', { status: 502 })));
-	expect({ ok: html.ok, said: html.said }).toEqual({ ok: false, said: ['Could not change the lyrics'] });
-	const dropped = await undoAfterSave(() => Promise.reject(new TypeError('Failed to fetch')));
-	expect({ ok: dropped.ok, said: dropped.said }).toEqual({
-		ok: false,
-		said: ['Could not change the lyrics — check your connection']
-	});
+	for (const undo of [
+		fail('undo_expired', 410),
+		fail('stale', 409, { reason: 'stale' }),
+		fail('internal', 500),
+		() => Promise.resolve(new Response('<html>', { status: 502 })),
+		() => Promise.reject(new TypeError('Failed to fetch'))
+	]) {
+		const { ok, said } = await undoAfterSave(undo);
+		expect({ ok, said }).toEqual({ ok: false, said: [] });
+	}
 });
 
 // lyricsEdit: what Save sends is only what the draft changed.

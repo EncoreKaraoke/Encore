@@ -150,7 +150,7 @@
 			onaction: async () => {
 				const res = await call(`${from}/undo`, { method: 'POST', body: JSON.stringify({ undo }) });
 				if (res.ok) window.dispatchEvent(new Event(ACCOUNTS_CHANGED));
-				else toast.fail(a.failed.undo, { durationMs: 4000 });
+				else toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
 			}
 		});
 	}

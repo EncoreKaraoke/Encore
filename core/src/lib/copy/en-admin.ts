@@ -336,8 +336,7 @@ export const t = keepDots({
 				reset: "Couldn't reset the password · Try again",
 				power: "Couldn't change admin power · Try again",
 				merge: "Couldn't merge · Try again",
-				del: "Couldn't delete · Try again",
-				undo: "Couldn't undo · Try again"
+				del: "Couldn't delete · Try again"
 			},
 			phonesConfirm: {
 				title: (n: string) => `Sign out ${n}'s phones?`,
@@ -441,6 +440,8 @@ export const t = keepDots({
 		// S-03 and S-02's titles, inside the admin pane (00-shell §7).
 		common: {
 			draftRestored: 'Your unsaved changes are back',
+			// ADM-SH-23: any Undo the server refused or never got.
+			undoFailed: "Couldn't undo · Try again",
 			notFound: "That doesn't exist",
 			error: 'Something broke',
 			// A-23 §8 `admin.common.dur.*` (admin.js:37-44): a duration as the admin reads it.

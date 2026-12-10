@@ -130,7 +130,8 @@ test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is s
 		if (r.method() !== 'GET' && r.url().includes('/api/admin/')) sent.push(`${r.method()} ${r.url()}`);
 	});
 	await ana.context().setOffline(true);
-	await expect(ana.getByText(t.admin.conn.title, { exact: true })).toBeVisible({ timeout: 10_000 });
+	// The banner's title is also each control's reason ("Reconnecting…", #4882), so wait on a control, not the text.
+	await expect(ana.getByRole('button', { name: new RegExp(f.song.rename) })).toBeDisabled({ timeout: 10_000 });
 	const writes = [
 		ana.getByRole('button', { name: new RegExp(f.remake.sound) }),
 		ana.getByRole('button', { name: new RegExp(f.remake.lyrics) }),
@@ -185,4 +186,26 @@ test('A-12-AT-9 (#4864): a stale save says someone else changed the lyrics, and 
 	} finally {
 		await worker.stop();
 	}
+});
+
+test('#4895: a song in its delete window is S-03 on A-12, and a refused Undo says Couldn’t undo', async ({ world }) => {
+	const worker = await startFakeWorker(world);
+	const ana = await world.openPhone('Ana');
+	await world.becomeHost(ana);
+	await readySong(world, ana, 'caroline');
+	await worker.stop();
+	const id = (await world.awaitDemoTrack('caroline')).id;
+	await ana.goto(`/admin/library/${id}`);
+	await ana.getByRole('button', { name: new RegExp(f.song.delete) }).click();
+	await ana.getByRole('button', { name: f.del.yes }).click();
+	await expect(ana).toHaveURL(/\/admin\/library$/);
+	await ana.route('**/restore', (route) =>
+		route.fulfill({ status: 410, json: { ok: false, code: 'undo_expired', retryable: false } })
+	);
+	await ana.getByRole('button', { name: 'Undo' }).click();
+	await expect(toastSaying(ana, t.admin.common.undoFailed)).toBeVisible();
+	// The audit read still knows it during the window; the admin detail is its 404.
+	await ana.goto(`/admin/library/${id}`);
+	await expect(ana.getByText(f.gone)).toBeVisible();
+	await expect(ana.getByRole('link', { name: f.backToLibrary, exact: true })).toBeVisible();
 });
