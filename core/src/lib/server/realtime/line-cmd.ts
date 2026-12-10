@@ -1,7 +1,7 @@
 // The D-01 `cmd` line RoomOps (D-04, D-11), translated onto hub QueueOps so the socket and the server's own changes
 // share one validator and one reducer (hub.ts `handleQueueCommand`). See docs/SERVER.md#the-socket-protocol.
 
-import { isWaiting, type QueueEntry, type QueueOp } from '../../contract';
+import type { QueueEntry, QueueOp } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
@@ -122,7 +122,8 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 		}
 		case 'line.let-others-first': {
 			// Where "Not yet" sends it: behind the next someone else's turn that can play.
-			const waiting = reseq(deps.state.entries as QueueEntry[], orderingOf(deps)).filter(isWaiting);
+			// The line as the reducer reads `toIdx` in: a stepped-out turn has no place in it (#4848).
+			const waiting = reseq(deps.state.entries as QueueEntry[], orderingOf(deps)).filter(inLine);
 			const target = notYetTarget(waiting, op.turnId, (e) => e.status === 'queued' && isEntryReady(e, deps.mediaById));
 			// With no target the hub still judges it, so an unknown turn or someone else's reads as such.
 			return { ok: true, op: { op: 'line.let-others-first', id: op.turnId, toIdx: target?.toIdx ?? NOBODY_BEHIND } };
