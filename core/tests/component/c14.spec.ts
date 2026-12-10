@@ -7,6 +7,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { toastSaying } from '../playwright/world/toast';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { frameQuery } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
@@ -169,7 +170,7 @@ test('C-14-AT-07: tick 6, Add: one add-many with the 6 ids in tick order; the to
 	await add(page).click();
 	await expect(sheet(page)).toHaveCount(0);
 	expect((await calls(page)).add).toEqual([ticked]);
-	const toast = page.getByText(a.added(6, 'Belters'));
+	const toast = toastSaying(page, a.added(6, 'Belters'));
 	await expect(toast).toBeVisible();
 	await page.getByRole('button', { name: en.toast.undo }).click();
 	await expect.poll(async () => (await calls(page)).undo).toEqual(['undo-1']);
@@ -242,7 +243,7 @@ test('C-14-AT-10: locked closes the sheet for the page to explain; offline keeps
 	await expect(add(page)).toHaveAccessibleDescription(en.state.conn.tapToast);
 	// A tap held offline adds nothing and toasts the reason.
 	await add(page).click({ force: true });
-	await expect(page.getByText(en.state.conn.tapToast).filter({ visible: true })).toBeVisible();
+	await expect(toastSaying(page, en.state.conn.tapToast)).toBeVisible();
 	expect((await calls(page)).add).toEqual([]);
 });
 

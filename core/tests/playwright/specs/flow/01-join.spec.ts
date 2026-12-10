@@ -4,6 +4,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
+import { toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { t } from '$lib/copy/en-tv';
 
@@ -98,7 +99,7 @@ test('flow 01, a name already here: Is that you?; I’m someone else is back on 
 	await sam.getByRole('button', { name: j.name.clashOther }).click();
 	await expectScreen(sam, 'G-01');
 	await expect(sam.getByLabel(j.name.label)).toHaveValue('priya B');
-	await expect(sam.getByText(j.name.clashAdded)).toBeVisible();
+	await expect(toastSaying(sam, j.name.clashAdded)).toBeVisible();
 	await sam.getByRole('button', { name: j.name.cta }).click();
 	await expect(sam).toHaveURL(/\/$/, { timeout: 15_000 });
 	await expectScreen(sam, 'G-05');

@@ -11,7 +11,7 @@ import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import type { Phase } from '$lib/contract/state';
 import { en } from '$lib/copy/en';
 import { splitDots } from '$lib/copy/sep';
@@ -169,7 +169,7 @@ test.describe('Flow 11 · on a real room', () => {
 		// Late night comes due while auto is off; once auto is back, the clock asks for it.
 		await put(alex, '/api/room/settings', { patch: { phasePeakAt: 0, phaseLateAt: 1 } });
 		await paused.getByRole('button', { name: k.autoBack }).click();
-		await expect(alex.getByText(k.toastAuto)).toBeVisible();
+		await expect(toastSaying(alex, k.toastAuto)).toBeVisible();
 		await expect(paused).toHaveCount(0);
 		await expect(prompt(alex, 'late')).toBeVisible(TICK);
 	});

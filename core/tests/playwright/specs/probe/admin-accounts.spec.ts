@@ -3,6 +3,7 @@
 import { test, expect } from '../../world/fixtures';
 import { readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toastSaying } from '../../world/toast';
 import type { Page } from '@playwright/test';
 import { t } from '$lib/copy/en-admin';
 
@@ -74,7 +75,7 @@ test('the host deletes an account with Undo and merges two into one', async ({ w
 			.getByRole('alertdialog', { name: a.merge.title('Dana', 'Theo') })
 			.getByRole('button', { name: a.merge.yes })
 			.click();
-		await expect(host.getByText(a.toast.merged('Theo'))).toBeVisible();
+		await expect(toastSaying(host, a.toast.merged('Theo'))).toBeVisible();
 		await expect(row(host, 'Dana')).toHaveCount(0);
 		await host.reload();
 		await expect(row(host, 'Theo')).toHaveCount(1);

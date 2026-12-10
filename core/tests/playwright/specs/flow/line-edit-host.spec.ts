@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 import { gateSocket } from '../../world/socket-gate';
+import { toastSaying } from '../../world/toast';
 import {
 	lineRoom,
 	openLine,
@@ -97,7 +98,7 @@ test('LINE-EDIT-37…41 (G-20-AT-10, H-06-AT-07): Alex`s locked line opens C-24 
 		// LINE-EDIT-40: your own song is yours to take out, lock or not, with Undo.
 		const mine = await titleOf(phone, 'You');
 		await swipeRow(phone, 'You', -300);
-		await expect(phone.getByText(en.line.removedYours(mine))).toBeVisible(TOAST);
+		await expect(toastSaying(phone, en.line.removedYours(mine))).toBeVisible(TOAST);
 		await phone.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(phone), TOAST).toEqual(START);
 		// LINE-EDIT-41: Mine is your own order, which no lock reaches (03 §1.5).

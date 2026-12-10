@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { toastSaying } from '../playwright/world/toast';
 import { quality, watchQuality, formatFailures, setBigText } from '../parity/quality';
 import { en } from '$lib/copy/en';
 
@@ -110,7 +111,7 @@ test('S-07-AT-07: focus on the h1; Tab reaches Keep, then See your night; Enter 
 	await expect(night(page)).toBeFocused();
 	await keep(page).focus();
 	await page.keyboard.press('Enter');
-	await expect(page.getByText(en.toast.kept)).toBeVisible();
+	await expect(toastSaying(page, en.toast.kept)).toBeVisible();
 	await expect(page.locator(`${S07} [data-region="moment-actions"] > :first-child`)).toHaveText(e.seeNight);
 	await expect(keep(page)).toHaveCount(0);
 	expect(keeps, 'one request').toBe(1);
