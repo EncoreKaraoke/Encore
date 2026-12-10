@@ -31,8 +31,10 @@
 	let { label, items, note, foot, onclose }: Props = $props();
 
 	let menu: HTMLElement;
+	// Focus starts on the first enabled item that is not a danger one, so Enter, Enter never removes. With none, the
+	// menu itself takes focus and the arrow keys reach the items.
 	$effect(() => {
-		menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+		(menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled):not(.danger)') ?? menu).focus();
 	});
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {

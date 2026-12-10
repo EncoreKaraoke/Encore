@@ -2,7 +2,7 @@
 // A key is defined once. A later PR that needs a missing key adds it in its own screen's group.
 import type { Phase, RoomControl } from '$lib/contract';
 import type { NoticeArgs } from './keys';
-import { ord, plural } from './format';
+import { byArtist, ord, plural } from './format';
 import { enError } from './en-error';
 import { enSongTags } from './en-song-tags';
 import { keepDots } from './sep';
@@ -343,7 +343,7 @@ export const en = keepDots({
 		closeHandle: 'Close. Or drag down',
 		closePanel: 'Close the side panel',
 		nowPlayingVh: 'Now playing',
-		byline: (names: string, artist: string) => `${names} · ${artist}`,
+		byline: (names: string, artist: string) => (artist ? `${names} · ${artist}` : names),
 		upNext: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} up next.`,
 		preParty: 'Party not started',
 		setupFix: (n: number) => `Setup: ${n} to fix`,
@@ -1095,16 +1095,16 @@ export const en = keepDots({
 	// ── C2 · Song card (G-05 §8) ──
 	song: {
 		add: {
-			label: (title: string, artist: string) => `Add ${title}, ${artist}`,
+			label: (title: string, artist: string) => `Add ${byArtist(title, artist)}`,
 			prepSuffix: ', needs about 2 minutes to get ready',
-			cantLabel: (title: string, artist: string) => `Can't add ${title}, ${artist} tonight`,
-			mineLabel: (title: string, artist: string) => `${title}, ${artist} is in your songs`,
-			doneLabel: (title: string, artist: string) => `Added ${title}, ${artist}`,
+			cantLabel: (title: string, artist: string) => `Can't add ${byArtist(title, artist)} tonight`,
+			mineLabel: (title: string, artist: string) => `${byArtist(title, artist)} is in your songs`,
+			doneLabel: (title: string, artist: string) => `Added ${byArtist(title, artist)}`,
 			done: 'Added'
 		},
 		tag: enSongTags,
 		// ── G-10 Song sheet (§8) ──
-		sheetLabel: (title: string, artist: string) => `${title}, ${artist}`,
+		sheetLabel: byArtist,
 		sub: (artist: string, year: number | undefined, len: string) => [artist, year, len].filter(Boolean).join(' · '),
 		when: {
 			youdBe: (place: number, min: number) => `You'd be ${ord(place)} · about ${min} min`,
@@ -1195,7 +1195,7 @@ export const en = keepDots({
 	surprise: {
 		label: 'Surprise me',
 		title: 'How about this?',
-		meta: (artist: string, year?: number) => (year ? `${artist} · ${year}` : artist),
+		meta: (artist: string, year?: number) => [artist, year].filter(Boolean).join(' · '),
 		add: 'Add',
 		another: 'Another',
 		added: 'Added · see the line',
@@ -1688,7 +1688,7 @@ export const en = keepDots({
 			loadFailed: "This playlist didn't load"
 		},
 		row: {
-			more: (title: string, artist: string) => `More for ${title}, ${artist}`,
+			more: (title: string, artist: string) => `More for ${byArtist(title, artist)}`,
 			add: 'Add to your songs',
 			cantAdd: "Can't add tonight",
 			inSongs: 'In your songs',
@@ -1714,7 +1714,7 @@ export const en = keepDots({
 		},
 		save: {
 			title: 'Save to playlist',
-			sub: (title: string, artist: string) => `${title} · ${artist}`,
+			sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
 			group: 'Your playlists',
 			emptyTitle: 'No playlists yet',
 			emptyBody: (title: string) => `Make one and ${title} goes straight in.`,

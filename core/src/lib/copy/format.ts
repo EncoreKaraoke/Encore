@@ -15,6 +15,11 @@ export function plural(n: number, one: string, other: string): string {
 	return `${n} ${CARD.select(n) === 'one' ? one : other}`;
 }
 
+/** A song as "Title, Artist" in a control's name, or the title alone when it has no artist (no dangling comma). */
+export function byArtist(title: string, artist: string): string {
+	return artist ? `${title}, ${artist}` : title;
+}
+
 /** Seconds as m:ss ("0:14", "3:05"). */
 export function mmss(sec: number): string {
 	const s = Math.max(0, Math.floor(sec));
