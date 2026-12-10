@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
+import { toast } from '../../world/toast';
 
 const h = en.you.home;
 const YOU = '[data-screen="G-29"]';
@@ -248,5 +249,39 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/playlists$/);
 		await page.goBack();
 		await expect(page.locator(YOU)).toBeVisible();
+	});
+});
+
+test.describe('the night ended while this phone missed it', () => {
+	// The fixture door's hold (POST /api/dev/hold-end, #5184) needs ENCORE_FIXTURES=1 at run time as well as in the build.
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+
+	test("G-37 (#5014): Leave after the close goes to /ended, not Couldn't save, and Back doesn't reach /you", async ({
+		world
+	}) => {
+		// End now's Undo window is the server's wall clock (END_UNDO_MS, 1 min): a real wait, as ended.spec.ts's.
+		test.setTimeout(150_000);
+		const ana = await world.openPhone('Ana');
+		expect((await ana.request.post('/api/room/host')).status()).toBe(200);
+		const flo = await world.openPhone('Flo');
+		await flo.goto('/');
+		await flo.goto('/you');
+		await expect(flo.locator(YOU)).toBeVisible();
+		// Flo's phone hears nothing of the end until its next write, which is the Leave below.
+		expect((await flo.request.post('/api/dev/hold-end', { data: {} })).status()).toBe(200);
+		expect((await ana.request.post('/api/room/night/end', { data: {} })).status()).toBe(200);
+		const ended = Date.now();
+		await expect(ana).toHaveURL(/\/ended$/);
+		await expect.poll(() => Date.now() - ended, { timeout: 90_000, intervals: [5_000] }).toBeGreaterThan(62_000);
+		await expect(flo, 'the held phone is still on You').toHaveURL(/\/you$/);
+		await expect(flo.locator(YOU)).toBeVisible();
+
+		await leave(flo).locator('[data-row="leave"]').getByRole('button', { name: h.leave }).click();
+		await flo.getByRole('alertdialog').getByRole('button', { name: en.confirm.leave.yes }).click();
+		await expect(flo).toHaveURL(/\/ended$/);
+		await expect(flo.locator('[data-screen="S-07"] h1')).toHaveText(en.state.ended.title);
+		await expect(toast(flo).filter({ hasText: en.state.couldntSaveShort })).toHaveCount(0);
+		await flo.goBack();
+		await expect(flo.locator(YOU)).toHaveCount(0);
 	});
 });

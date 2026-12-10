@@ -849,6 +849,11 @@ runs, and a loopback caller using a loopback host name (`localhost`, `127.x`, `[
 answers 404, or 403 from another address or host name. The default build doesn't contain it, and CI fails if
 `build/` holds `/api/dev/` or `handleFixture`.
 
+`POST /api/dev/hold-end {}` (#5184), behind the same three, holds the night's end back from the calling phone's
+session: its sockets get no `room.ended` and no `ended` in a snapshot or replay until that session's next API write
+(any method but GET or HEAD), which then reaches its route as usual. That's how `you.spec.ts` taps Leave on a phone
+that missed the close, so the route answers 410 `room_ended` (#5014). The probe sets `coreEnv: { ENCORE_FIXTURES: '1' }`.
+
 While a room is served, its joined phone's library reads are the prototype's (#3020, `dev/fixture-library.ts`): G-05's
 shelves (`/api/room/shelves`, the route's own order with the room's crate leading), G-07's See all
 (`/api/room/shelves/<id>`), G-06's search and G-11's surprise answer from `tests/fixtures/party/library.json`

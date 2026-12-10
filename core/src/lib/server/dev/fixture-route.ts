@@ -34,6 +34,7 @@ import { canRoom } from '$lib/contract/roles';
 import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
+import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import { answerLibrary, fixtureCratePage, fixtureSongs as librarySongs } from './fixture-library';
 import { answerJoin } from './fixture-join';
@@ -80,8 +81,36 @@ const localCaller = (event: RequestEvent): boolean =>
 const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
 	json({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) } satisfies ApiError, { status });
 
+/** #5184: `POST /api/dev/hold-end` from a joined phone. Its phones don't hear the night end (no `room.ended`, no
+ *  `ended` in a snapshot) until its next API write, which reaches the route as usual. */
+export const HOLD_END_PATH = '/api/dev/hold-end';
+
+/** Answers the hold, or lets it go on this session's write. Null lets the request go on as normal. */
+function holdEnd(event: RequestEvent): Response | null {
+	const { url, request } = event;
+	const unsafe = request.method !== 'GET' && request.method !== 'HEAD';
+	if (url.pathname === HOLD_END_PATH) {
+		if (!fixturesOn() || !unsafe) return refuse(404, 'not_found');
+		if (!localCaller(event)) return refuse(403, 'forbidden');
+		const singerId = joinedSingerId(event.cookies);
+		if (!singerId) return refuse(401, 'not_joined');
+		getApp().holdEnd?.(singerId, true);
+		return json({ ok: true, data: {} } satisfies ApiOk<object>);
+	}
+	// The session's own token, not joinedSinger: a seat from before the close is just the phone the hold is for.
+	const token =
+		unsafe && url.pathname.startsWith('/api/') && fixturesOn() ? event.cookies?.get(SESSION_COOKIE) : undefined;
+	if (token) {
+		const me = getApp().singers.bySessionToken(token);
+		if (me) getApp().holdEnd?.(me.id, false);
+	}
+	return null;
+}
+
 /** Answers the fixture endpoint, or loads a page's `?at=`; null lets the request go on as normal. */
 export async function handleFixture(event: RequestEvent): Promise<Response | null> {
+	const held = holdEnd(event);
+	if (held) return held;
 	const { url, request } = event;
 	const endpoint = url.pathname === FIXTURE_PATH;
 	const q = url.searchParams;

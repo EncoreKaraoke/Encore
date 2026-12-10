@@ -222,8 +222,30 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const seen = redactFor(sync, state.entries, viewer, app.mediaById)[0] as Sync;
 		return buildRoomSnapshot(seen, state.playback, { ...facts, viewer });
 	}
-	/** The room a phone is sent: its cheers name no one (#4308). A TV's keeps each burst's `by` for T-04's lane. */
-	const asPhone = (room: RoomSnapshot): PhoneRoom => ({ ...room, cheers: phoneCheers(room.cheers) });
+	/** Fixture builds only (#5184): singers whose phones don't hear the night end until their next API write, so a
+	 *  probe can tap Leave on a phone that missed it. Only the fixture door (dev/fixture-route.ts, which only a fixture
+	 *  build contains) fills it, so everywhere else it stays empty. */
+	const endHeld = new Set<string>();
+	const holdsEnd = (ws?: Ws) => !!ws?.data.singerId && endHeld.has(ws.data.singerId);
+	/** The room a phone is sent: its cheers name no one (#4308). A TV's keeps each burst's `by` for T-04's lane. A
+	 *  phone the end is held from reads the night as going on. */
+	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom => {
+		const phone = { ...room, cheers: phoneCheers(room.cheers) };
+		return holdsEnd(ws) && phone.room.ended ? { ...phone, room: { ...phone.room, ended: null } } : phone;
+	};
+	/** The logged deltas without the end, for a phone it is held from. */
+	const withoutEnd = (d: Delta[]): Delta[] =>
+		d.flatMap((x): Delta[] => {
+			if (x.type === 'room.ended') return [];
+			if (x.type !== 'room.patch' || !('ended' in x.patch)) return [x];
+			const { ended: _held, ...patch } = x.patch;
+			return Object.keys(patch).length ? [{ ...x, patch }] : [];
+		});
+	app.holdEnd = (singerId, held) => {
+		if (held) endHeld.add(singerId);
+		// Let through: the next broadcast's diff from the held view sends this phone what it missed.
+		else if (endHeld.delete(singerId)) broadcast(null);
+	};
 
 	// The song on now's reactions (D-06). One tally for the room: a second tab of the same person adds nothing.
 	const cheers = createCheers(() => app.now());
@@ -367,7 +389,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const sync = syncEvent(state, deps);
 		const room = viewOf(ws.data.singerId, sync);
 		ws.data.frames?.clear();
-		ws.data.view = ws.data.role === 'tv' ? room : asPhone(room);
+		ws.data.view = ws.data.role === 'tv' ? room : asPhone(room, ws);
 		// A TV is sent the D-21 TvSnapshot, built with no viewer (#2320): a TV socket carries no singer.
 		if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
 		// D-32: once the fixture door has loaded a room, a TV that asks again (its hello, a resync after the real room's
@@ -640,7 +662,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					: cheersOnly && (quick || !ws.data.tv)
 						? { ...ws.data.view, cheers: nextTv.cheers }
 						: viewOf(ws.data.singerId, sync!, facts!);
-			const seen = ws.data.tv ? next : asPhone(next);
+			const seen = ws.data.tv ? next : asPhone(next, ws);
 			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? phoneWide : diffSnapshots(ws.data.view, seen);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
 			if (youUp) ws.data.youUpFor = upTurn.id;
@@ -753,9 +775,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	/** The missed revs, one frame each, as this viewer reads them; the last also carries this socket's `me`. */
 	function replayTo(ws: Ws, missed: { rev: number; d: Delta[] }[], deps: HubDeps): void {
-		const now = asPhone(viewOf(ws.data.singerId, syncEvent(state, deps)));
+		const now = asPhone(viewOf(ws.data.singerId, syncEvent(state, deps)), ws);
 		missed.forEach((entry, i) => {
-			const d = deltasFor(entry.d, ws.data.singerId);
+			const logged = deltasFor(entry.d, ws.data.singerId);
+			const d = holdsEnd(ws) ? withoutEnd(logged) : logged;
 			if (i === missed.length - 1) {
 				d.push({ type: 'me.patch', patch: now.me });
 				// The logged deltas are the room as a TV sees it, so the host's own view (D-40) rides here: a pending invite,
@@ -892,7 +915,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						else if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
 						if (answer.kind === 'none') {
 							const room = viewOf(ws.data.singerId, syncEvent(state, deps));
-							ws.data.view = ws.data.role === 'tv' ? room : asPhone(room);
+							ws.data.view = ws.data.role === 'tv' ? room : asPhone(room, ws);
 							if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
 						}
 						youUpMissed(ws);

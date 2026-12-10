@@ -213,6 +213,9 @@ export interface EncoreApp {
 	/** D-32: a fixture room's reaction ticker (`?reactions=`), one `cheers` delta to every socket of the served room, a
 	 *  phone's without who (#4308). Assigned by server.ts; OPTIONAL as above. */
 	publishFixtureCheers?: (epoch: string, rev: number, cheers: Cheers) => void;
+	/** Fixture builds only (#5184): hold the night's end back from one singer's phones (`held`), or let it through
+	 *  again. Only the fixture door calls it. Assigned by server.ts; OPTIONAL as above. */
+	holdEnd?: (singerId: string, held: boolean) => void;
 	/** D-21: ask the TV for a between-songs card (T-10 a newly featured crate, T-11 "Show the night"); it shows once
 	 *  the stage is clear, for its `TvTimings` hold. Call `roomChanged` after. Assigned by server.ts; OPTIONAL as above. */
 	tvHold?: (card: { kind: 'featured' | 'so-far' }) => void;
