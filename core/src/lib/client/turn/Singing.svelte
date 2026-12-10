@@ -166,8 +166,13 @@
 		{/if}
 
 		<div class="lyrics" class:big={device.bigLyrics} data-region="turn-lyrics" aria-live="off">
-			<!-- #4597: the caption claims the TV, so it shows only while the room's TV is connected. -->
-			{#if party.tv === 'ok'}<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>{/if}
+			<!-- The caption claims the TV only while it is connected (#4597), and says the Now bar's words while it is
+			  gone (#4648). No TV at all, no caption. -->
+			{#if party.tv === 'ok'}
+				<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>
+			{:else if party.tv === 'reconnecting'}
+				<p class="cap" role="status"><AlertIcon aria-hidden="true" />{t.nowbar.tvReconnecting}</p>
+			{/if}
 			{#if now.state === 'instrumental'}
 				<p class="line">{t.turn.singing.instrumental(mmss(Math.max(0, now.durationSec - sec)))}</p>
 			{:else if !lines}
