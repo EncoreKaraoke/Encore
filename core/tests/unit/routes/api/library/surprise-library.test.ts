@@ -58,7 +58,8 @@ function seed(secret: Media) {
 		singers: { bySessionToken: (t?: string) => (t ? { id: t } : undefined) },
 		workerHub: { isUnservable: () => false, noMakerMedia: () => [] },
 		pendingDeletes: { has: () => false },
-		popularity: { recent: () => recent, popular: () => recent }
+		popularity: { recent: () => recent, popular: () => recent },
+		now: () => 1_700_000_000_000
 	};
 }
 
@@ -98,4 +99,30 @@ test('/api/search with no words: a surprise is not among the just-added or popul
 	const body = await get(search, '/api/search', 'maya');
 	expect(JSON.stringify(body)).not.toContain('Bohemian');
 	expect((body.recent as Media[]).map((m) => m.id)).toEqual(['m-open']);
+});
+
+test('#4534 /api/search with words: a guest never sees another singer’s surprise; its singer does', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
+	const guest = await get(search, '/api/search?q=bohemian', 'maya');
+	expect(JSON.stringify(guest)).not.toContain('Bohemian');
+	expect(JSON.stringify(guest)).not.toContain('m-secret');
+	const own = await get(search, '/api/search?q=bohemian', 'theo');
+	expect((own.ready as Media[]).map((m) => m.id)).toEqual(['m-secret']);
+});
+
+test('#4534 /api/search with words takes D-36’s bucket: past 20 in 10 s a singer gets 429 rate_limited', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
+	const url = new URL('http://x/api/search?q=open');
+	const ask = (who: string) =>
+		search({
+			url,
+			request: new Request(url),
+			cookies: { get: (name: string) => (name === SESSION_COOKIE ? who : undefined) }
+		} as never) as Promise<Response>;
+	for (let i = 0; i < 20; i++) expect((await ask('maya')).status).toBe(200);
+	const refused = await ask('maya');
+	expect([refused.status, refused.headers.get('retry-after')]).toEqual([429, '1']);
+	expect(await refused.json()).toMatchObject({ ok: false, code: 'rate_limited' });
+	// Per singer: another guest is not held back.
+	expect((await ask('theo')).status).toBe(200);
 });

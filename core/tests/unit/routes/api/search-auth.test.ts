@@ -39,6 +39,7 @@ function installApp() {
 		singers: { bySessionToken: (t?: string) => (t === 'maya' ? { id: 'maya', roomId: 'room' } : null) },
 		hostKey: { isHost: (t?: string) => t === 'key-session' },
 		people: { byDevice: () => null },
+		state: { entries: [] },
 		now: () => 1_700_000_000_000
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
@@ -80,6 +81,22 @@ test('this machine passes only in a fixture build with fixtures on, and only by 
 	expect((await search(get('caroline', { host: 'evil.example:3000', from: '127.0.0.1' }))).status).toBe(401);
 	expect(asked).toEqual([]);
 	expect((await search(get('caroline', local))).status).toBe(200);
+});
+
+test('#4534 the bucket spares this machine only in a fixture build: a release build with the env still gets 429', async () => {
+	const local = { host: '127.0.0.1:3000', from: '127.0.0.1', session: 'maya' };
+	const twentyOne = async () => {
+		const statuses: number[] = [];
+		for (let i = 0; i < 21; i++) statuses.push((await search(get(`song ${i}`, local))).status);
+		return statuses;
+	};
+	process.env.ENCORE_FIXTURES = '1';
+	installApp();
+	delete (globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__;
+	expect(await twentyOne()).toEqual([...Array<number>(20).fill(200), 429]);
+	installApp();
+	(globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__ = true;
+	expect(await twentyOne()).toEqual(Array<number>(21).fill(200));
 });
 
 test('a joined singer searches; a query over 100 characters is 400', async () => {
