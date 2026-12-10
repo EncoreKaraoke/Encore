@@ -11,6 +11,7 @@ import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { codePoints } from '$lib/server/secret-text';
 import { missingSong } from '$lib/server/songs/http';
+import { secretMediaFor } from '$lib/server/realtime/surprise';
 
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const app = getApp();
@@ -29,7 +30,8 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const line = [...(body.line ?? '').trim()].slice(0, LINE_MAX).join('');
 	const mediaId = params.mediaId ?? '';
 	// While boot puts songs back from their sidecars, a missing song may only not be back yet (#3451).
-	if (!app.media.byId(mediaId)) return missingSong(app);
+	// Another singer's Surprise is no song to this phone, as song detail says (#4569).
+	if (!app.media.byId(mediaId) || secretMediaFor(app.state.entries, singer.id).has(mediaId)) return missingSong(app);
 	const by = { singerId: singer.id, personId: singer.personId };
 	const made = app.lyricsReports.open(mediaId, by, kind, note || null, app.now(), line || null);
 	return made === 'duplicate' ? apiFail(409, 'duplicate') : apiOk({});

@@ -18,9 +18,11 @@ import {
 /** The stand-in's file ref. Truthy only so the stems gate reads as done; the TV never loads a stub (`isSurpriseStub`). */
 const STUB_REF = 'surprise';
 
-/** The hidden turns this viewer may not see: everyone's but their own. `viewer` undefined is a TV or a spectator. */
+/** The hidden turns this viewer may not see: everyone's but their own, and those they joined as the duet partner (an
+ *  invitee still sees the stand-in). `viewer` undefined is a TV or a spectator. */
 export function hiddenFrom(entries: readonly QueueEntry[], viewer: string | undefined): QueueEntry[] {
-	return entries.filter((e) => isHiddenSurprise(e) && e.singerId !== viewer);
+	const sings = (e: QueueEntry) => e.singerId === viewer || (e.duet?.state === 'joined' && e.partnerId === viewer);
+	return entries.filter((e) => isHiddenSurprise(e) && (viewer === undefined || !sings(e)));
 }
 
 /** The stand-in for one hidden turn: the song's readiness, with every field that could name it left out. */

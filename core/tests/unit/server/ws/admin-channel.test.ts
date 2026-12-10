@@ -12,7 +12,7 @@ import {
 	type NeedsYouItem
 } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
-import { failedAttempts, failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
+import { adminQueue, failedAttempts, failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { FAILED_TONIGHT_MS, JobRepository } from '$lib/server/jobs/repository';
 import { jobs } from '$lib/server/db/schema';
@@ -257,6 +257,50 @@ test('#3325: failedSongs lists each song whose last step failed tonight, with it
 		// No title, no known worker, no class: the ids and the worker's own line stand in.
 		{ mediaId: 'odd', song: 'odd', job: 'fetch', worker: 'gone', reason: 'exit code 3', at: new Date(T0).toISOString() }
 	]);
+});
+
+test("#4568: the admin queue and Needs you leave out a waiting surprise's song until its turn starts", () => {
+	const job = (id: string, mediaId: string, status: Job['status']): Job =>
+		({
+			id,
+			mediaId,
+			jobType: 'stems',
+			status,
+			singerId: 's-theo',
+			workerId: 'w1',
+			error: 'boom',
+			updatedAt: T0
+		}) as Job;
+	const jobs = [job('j1', 'secret', 'running'), job('j2', 'open', 'running'), job('j3', 'secret2', 'queued')];
+	const entries = [
+		{ id: 'e1', singerId: 's-theo', mediaId: 'secret', status: 'queued', surprise: true },
+		{ id: 'e2', singerId: 's-theo', mediaId: 'secret2', status: 'queued', surprise: true }
+	];
+	const app = {
+		now: () => T0,
+		state: { entries },
+		jobs: {
+			listByStatus: (...s: string[]) => jobs.filter((j) => s.includes(j.status)),
+			mediaFailedSince: () => ['secret', 'open'],
+			lastChainJob: (id: string) => jobs.find((j) => j.mediaId === id) ?? null,
+			songFailed: () => true
+		},
+		workerHub: { workers: () => [{}], held: () => false },
+		mediaById: new Map([
+			['secret', { title: 'Bohemian Rhapsody' }],
+			['open', { title: 'Jolene' }]
+		]),
+		media: { byId: (id: string) => ({ title: id === 'secret' ? 'Bohemian Rhapsody' : 'Jolene' }) },
+		singers: { byId: () => ({ id: 's-theo', displayName: 'Theo' }) }
+	} as unknown as EncoreApp;
+	const queue = adminQueue(app);
+	expect(queue.running.map((j) => j.mediaId)).toEqual(['open']);
+	expect(queue.waiting).toEqual([]);
+	expect(failedSongs(app, () => undefined).map((s) => s.mediaId)).toEqual(['open']);
+	// Once the turn is on stage it is no surprise: both lists name it again.
+	entries[0]!.status = 'playing';
+	expect(adminQueue(app).running.map((j) => j.mediaId)).toEqual(['secret', 'open']);
+	expect(failedSongs(app, () => undefined).map((s) => s.mediaId)).toEqual(['secret', 'open']);
 });
 
 test('the deltas name only what moved: a worker added or gone, the queue, and the rest as one patch', () => {

@@ -599,3 +599,21 @@ test("#4544: another singer's waiting Surprise is out of a crate for every other
 	expect(his.songs.map((s) => s.id)).toEqual(['m1', 'm2', 'm3', 'm4']);
 	expect(his.readyCount).toBe(4);
 });
+
+test("#4569: adding another singer's waiting Surprise answers as a missing song, never 409 duplicate", async () => {
+	const app = installApp();
+	const ana = person(app, 'Ana');
+	const theo = person(app, 'Theo');
+	const id = await crateWith(ana, 'Classics', ['m1']);
+	const theoId = app.singers.bySessionToken(theo.get(SESSION_COOKIE))!.id;
+	for (const mediaId of ['m1', 'm2'])
+		app.state.entries.push({ id: `e-${mediaId}`, singerId: theoId, mediaId, status: 'queued', surprise: true });
+	// m1 is in the crate, m2 is not: both read as a song she has not got.
+	for (const songId of ['m1', 'm2'])
+		expect(await json(await items(ana, id, { op: 'add', songId }))).toMatchObject({ ok: false, code: 'not_found' });
+	const many = await json(await items(ana, id, { op: 'add-many', songIds: ['m2', 'm3'] }));
+	expect((many.data as { items: { songId: string }[] }).items.map((i) => i.songId)).toEqual(['m3']);
+	// Its singer adds it like any song: m2 was left out above, and m1 is already there.
+	expect((await items(theo, id, { op: 'add', songId: 'm2' })).status).toBe(200);
+	expect((await items(theo, id, { op: 'add', songId: 'm1' })).status).toBe(409);
+});

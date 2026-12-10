@@ -167,6 +167,16 @@ test('it survives a reboot, and a row written before the column reads as no surp
 
 // ---- what everyone else is told -----------------------------------------------------------------------------------
 
+test('a joined duet partner sees the surprise they will sing; an invitee, and everyone else, still do not', () => {
+	const secret = { mediaId: 'm-secret', surprise: true };
+	const joined = entry('t1', 'theo', { ...secret, partnerId: 'ana', duet: { state: 'joined' } });
+	const invited = entry('t2', 'theo', { ...secret, mediaId: 'm-other', duet: { state: 'invited', to: 'ana' } });
+	expect([...secretMediaFor([joined, invited], 'ana')]).toEqual(['m-other']);
+	expect([...secretMediaFor([joined, invited], 'maya')].sort()).toEqual(['m-other', 'm-secret']);
+	expect([...secretMediaFor([joined, invited], undefined)].sort()).toEqual(['m-other', 'm-secret']);
+	expect([...secretMediaFor([joined, invited], 'theo')]).toEqual([]);
+});
+
 test('after hiding: another phone gets the stand-in, with no trace of the song; the singer gets the song', () => {
 	const h = room();
 	expect(handleQueueCommand(cmd(surprise('theo1', true)), h.deps)).toBe(true);

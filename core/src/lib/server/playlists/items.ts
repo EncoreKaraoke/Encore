@@ -6,6 +6,7 @@ import { ulid } from '../../contract';
 import type { HistoryOwner } from '../nights/repository';
 import type { PlaylistItemRow, PlaylistRow } from './repository';
 import { playlistOf } from './service';
+import { secretMediaFor } from '../realtime/surprise';
 
 /** An item op's reply, and the Undo token, live this long (D-08). */
 export const ITEMS_TTL_MS = 10 * 60_000;
@@ -56,7 +57,9 @@ function apply(app: EncoreApp, owner: HistoryOwner, row: PlaylistRow, op: Playli
 	}
 	if (op.op === 'add') {
 		const media = app.mediaById.get(op.songId);
-		if (!media || app.pendingDeletes.has(media.id)) return fail(404, 'not_found');
+		// Another singer's Surprise is a song this phone has not got, as song detail says (#4569).
+		const secret = secretMediaFor(app.state.entries, owner.singerId);
+		if (!media || app.pendingDeletes.has(media.id) || secret.has(media.id)) return fail(404, 'not_found');
 		let inverse = null as Inverse | null;
 		app.playlists.editItems(row.id, app.now(), (items) => {
 			if (items.some((i) => i.mediaRefSource === media.source && i.mediaRef === media.sourceRef)) return false;

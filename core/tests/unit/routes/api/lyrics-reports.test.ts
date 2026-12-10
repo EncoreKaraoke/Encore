@@ -46,6 +46,7 @@ function installApp() {
 		people: new PeopleRepository(db),
 		media: new MediaRepository(db),
 		hostKey: new HostKey(db, KEY),
+		state: { entries: [] as Record<string, unknown>[] },
 		now: () => now
 	};
 	app.media.upsert(song('m1', 'Valerie'));
@@ -92,6 +93,17 @@ test('D-29: a joined guest reports a song, and a second open report by the same 
 	// Another song, or another guest on the same song, is a new report.
 	expect((await report(event(theo, { mediaId: 'm2' }, { kind: 'other' }))).status).toBe(200);
 	expect((await report(event(guest(app, 'Maya'), { mediaId: 'm1' }, { kind: 'words' }))).status).toBe(200);
+});
+
+test("#4569: another singer's waiting Surprise is no song to report; its singer may still report it", async () => {
+	const { app } = installApp();
+	const theo = app.singers.create('Theo', 1, T0, app.activeRoomId);
+	const ana = guest(app, 'Ana');
+	app.state.entries.push({ id: 'e-1', singerId: theo.id, mediaId: 'm1', status: 'queued', surprise: true });
+	const hers = await answer(await report(event(ana, { mediaId: 'm1' }, { kind: 'words' })));
+	expect(hers.status).toBe(404);
+	const his = jar({ [SESSION_COOKIE]: theo.sessionToken });
+	expect((await report(event(his, { mediaId: 'm1' }, { kind: 'words' }))).status).toBe(200);
 });
 
 test('D-29: a kept person is one reporter across their nights', async () => {

@@ -5,7 +5,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
-import { metricsFilter } from '$lib/server/jobs/admin-metrics-request';
+import { metricsContext, metricsFilter } from '$lib/server/jobs/admin-metrics-request';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
 	const refused = requireAdmin(cookies);
@@ -14,7 +14,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	const filter = metricsFilter(url, app.now());
 	if (typeof filter === 'string') return adminError(400, filter);
 	const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-	return new Response(attemptsCsv(app.attempts.finishedIn(filter)), {
+	return new Response(attemptsCsv(app.attempts.finishedIn(filter), metricsContext(app).hidden), {
 		headers: {
 			'content-type': 'text/csv; charset=utf-8',
 			'content-disposition': `attachment; filename="encore-attempts-${day(filter.fromMs)}-${day(filter.toMs)}.csv"`

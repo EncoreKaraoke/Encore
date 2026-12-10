@@ -2008,8 +2008,13 @@ waiting song. Rotation never reads it.
   a replayed delta, and every reply to one socket are redacted for that socket (`redactedFor`).
 - **Over HTTP.** `/api/library` (`maskLibrary`) leaves the song out of the ready catalog and lists it in flight only
   under its stubs, except to its singer's cookie. The empty search's recent and popular picks leave it out
-  (`secretMediaFor`). The admin's metrics leave it out of their titles (`metricsContext`). Up for grabs needs an idle
-  queue, so it is never offered while a surprise waits.
+  (`secretMediaFor`). The admin's metrics leave it out of their titles (`metricsContext`), the admin queue and Needs
+  you leave it out (`admin/snapshot.ts`), and `metrics.csv` blanks its rows' song id, processing id and error. Up for
+  grabs needs an idle queue, so it is never offered while a surprise waits. Every seam that takes a song id answers
+  another singer's surprise as a missing song (#4569): crate and playlist adds (`404 not_found`), the lyrics report
+  and `/api/audit/{id}` (which also needs a joined caller or the admin).
+- **A duet partner.** Once a partner has joined a surprise turn they sing it, so they see the song as its singer
+  does (`hiddenFrom`). An invitee who has not joined still sees the stand-in.
 - **Only a turn is hidden.** A singer makes a waiting turn a surprise from the line (`turn.surprise`), so nothing hides
   a song before its turn exists. The old pre-add hold on `/api/process` (`SurpriseHolds`) had no caller left on the
   new phone and was removed (#4531).

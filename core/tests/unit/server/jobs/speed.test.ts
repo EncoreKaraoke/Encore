@@ -242,6 +242,18 @@ describe('CSV export', () => {
 		expect(col).toBeGreaterThan(-1);
 		expect(rows.map((r) => r[col])).toEqual(['false', 'true', '']);
 	});
+
+	it("keeps a waiting surprise's row but blanks its song id, processing id and error (#4568)", () => {
+		const csv = attemptsCsv(
+			[attempt({ id: 'r1', error: 'boom' }), attempt({ id: 'r2', mediaId: 'm2', error: 'boom' })],
+			new Set(['m1'])
+		);
+		const rows = csv.trimEnd().split('\r\n').slice(1);
+		expect(rows[0]!.startsWith('r1,j1,,,stems,1,mac,')).toBe(true);
+		expect(rows[0]).not.toContain('boom');
+		expect(rows[1]!.startsWith('r2,j1,m2,p1,stems,')).toBe(true);
+		expect(rows[1]).toContain('boom');
+	});
 });
 
 describe('attempt prune', () => {

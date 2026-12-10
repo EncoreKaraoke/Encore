@@ -256,12 +256,13 @@ test('Leave revokes the token on the server, so a copied cookie stops resolving'
 	expect(app.singers.bySessionToken(copy)).toBeNull();
 });
 
-test('a song history is the host only; a guest gets the catalog row the song page reads', async () => {
+test('a song history is the host only; a joined guest gets the catalog row the song page reads', async () => {
 	const app = installApp();
 	app.mediaById.set('m1', { id: 'm1', title: 'Caroline' });
 	const call = (cookies: ReturnType<typeof jar>) =>
 		getAudit({ ...(event('/api/audit/m1', 'GET', cookies) as object), params: { mediaId: 'm1' } } as never);
-	expect(Object.keys(await (await call(jar())).json())).toEqual(['media']);
+	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', 1, 0, 'room-1').sessionToken });
+	expect(Object.keys(await (await call(guest)).json())).toEqual(['media']);
 	expect(Object.keys(await (await call(await unlock())).json())).toEqual([
 		'media',
 		'processes',
