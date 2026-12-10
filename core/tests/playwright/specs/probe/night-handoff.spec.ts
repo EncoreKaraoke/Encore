@@ -88,8 +88,15 @@ test('#5147, #5150: a skip and its Undo tell the host nothing more, and the duet
 		const after = (await toastsOf(alex)).slice(before);
 		expect.soft(after.filter((s) => /Too late to undo/.test(s))).toEqual([]);
 		expect.soft(after.filter((s) => /goes first/.test(s))).toEqual([]);
-		// G-23 at 1280: Priya's focus is the screen's own heading, not the side panel's (#5150).
-		await expect.soft(priya.getByRole('heading', { level: 1, name: "You're next" })).toBeFocused();
+		// G-23 at 1280: Priya's focus is the screen's own heading, not the side panel's (#5150). /turn mounts its panel,
+		// lazily and already open, only beside the docked screens, so it arrives with "You're next" and took focus a tick
+		// later on main. Read once, after the panel is in and has settled, so a heading focused before the steal can't pass.
+		await expect(priya.locator('[data-region="side-panel"]')).toBeVisible();
+		await priya.waitForTimeout(500);
+		const nextFocused = await priya
+			.getByRole('heading', { level: 1, name: "You're next" })
+			.evaluate((h) => h === document.activeElement);
+		expect.soft(nextFocused, '"You\'re next" keeps focus with the side panel in').toBe(true);
 
 		// #5150 item 1 (C-07 §5 in EncoreUI-Assets #58): with Sam's song on, a pick waits for its end (D-22), and the toast says so, with no TV line.
 		await alex.goto('/room/phases');
