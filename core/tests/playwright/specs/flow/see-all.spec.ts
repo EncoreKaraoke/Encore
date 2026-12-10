@@ -65,12 +65,10 @@ test('G-07 #4913: while a chip reloads, the chips stay mounted and the pressed c
 });
 
 // G-07-AT-01 with the room's history head drawn (#4918): at 320 × 130 % the head, the chips and the first row's Add
-// are all in view without scrolling. It doesn't yet: the head ("51 sung here", the weeks chart, Top artists) fills the
-// screen, so the chips start below it. Whether the head moves under the chips or folds on a phone is a ruling (#4918).
+// are all in view without scrolling. The #4918 ruling: on a phone the head folds to one tappable line under the chips.
 test('G-07-AT-01 #4918: at 320 × 130 % the room loves head leaves Ready now and the first Add in view', async ({
 	room
 }) => {
-	test.fail(true, '#4918: the history head pushes the chips below the fold; awaiting a ruling');
 	const { guest } = await room.open('theo', { guest: '/browse/room', host: '/search', tv: '/tv' });
 	const page = guest.page;
 	await page.setViewportSize({ width: 320, height: 568 });
@@ -84,4 +82,21 @@ test('G-07-AT-01 #4918: at 320 × 130 % the room loves head leaves Ready now and
 		expect(b.y).toBeGreaterThanOrEqual(0);
 		expect(b.y + b.height).toBeLessThanOrEqual(568);
 	}
+	// The fold is one tappable line under the chips: a tap opens the weeks and Top artists.
+	const head = page.locator('[data-region="room-history"]');
+	const chipsBox = (await page.locator('[data-region="browse-filters"]').boundingBox())!;
+	expect((await head.boundingBox())!.y).toBeGreaterThan(chipsBox.y);
+	await expect(head.getByText('Top artists')).toBeHidden();
+	await head.getByText(/sung here/).click();
+	await expect(head.getByText('Top artists')).toBeVisible();
+});
+
+test('G-07 #4918: wider than a phone the room loves head is drawn whole above the chips', async ({ room }) => {
+	const { guest } = await room.open('theo', { guest: '/browse/room', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	await page.setViewportSize({ width: 1280, height: 800 });
+	const head = page.locator('[data-region="room-history"]');
+	await expect(head.getByText('Top artists')).toBeVisible();
+	const chipsBox = (await page.locator('[data-region="browse-filters"]').boundingBox())!;
+	expect((await head.boundingBox())!.y).toBeLessThan(chipsBox.y);
 });

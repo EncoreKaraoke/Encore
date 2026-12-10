@@ -28,6 +28,7 @@
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import type { SeeAllFilter } from './see-all';
 	import { songViewOf } from '$lib/party/song-view';
+	import { layout } from '$lib/client/layout.svelte';
 
 	let {
 		shelf,
@@ -58,6 +59,9 @@
 			if (p === loves) lovesHead = h;
 		});
 	});
+	const showHead = $derived(!!lovesHead && lovesHead.sung >= HISTORY_MIN);
+	// On a phone the head folds to one line under the chips, so they and the first Add stay in view (#4918, AT-01).
+	const phone = $derived(layout.size === 'phone');
 
 	// The next page is asked for once the last rows come near (G-07 §5), so the list never stops at 50.
 	let sentinel = $state<HTMLElement | null>(null);
@@ -131,7 +135,7 @@
 		>
 	</div>
 	{#if sub}<p class="sub">{sub}</p>{/if}
-	{#if lovesHead && lovesHead.sung >= HISTORY_MIN}<RoomHistoryHead history={lovesHead} />{/if}
+	{#if showHead && lovesHead && !phone}<RoomHistoryHead history={lovesHead} />{/if}
 
 	<Loading pending={head === undefined} label={t.state.loading.generic} shape="rows">
 		{#if head === null}
@@ -145,6 +149,7 @@
 			<div data-region="browse-filters">
 				<FilterChips value={f} options={chips} label={t.chips.filter.label} onchange={show} />
 			</div>
+			{#if showHead && lovesHead && phone}<RoomHistoryHead history={lovesHead} fold />{/if}
 			{#if views.length}
 				<ul class="rows" data-region="browse-list">
 					{#each views as song (song.id)}

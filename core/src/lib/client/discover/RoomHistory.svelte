@@ -1,11 +1,12 @@
 <!-- #2881: The room loves' head, all time: how many songs were sung here, the last 12 weeks as columns, and the top
-  artists with a bar each. Drawn only from HISTORY_MIN plays; no helper copy. -->
+  artists with a bar each. Drawn only from HISTORY_MIN plays; no helper copy. `fold` (a phone, #4918): one tappable
+  line, the count, that opens to the rest, so See all's chips and first Add stay on the first screen (G-07-AT-01). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import type { RoomHistory } from '$lib/contract';
 	import Columns from '$lib/components/enc/columns/Columns.svelte';
 
-	let { history }: { history: RoomHistory } = $props();
+	let { history, fold = false }: { history: RoomHistory; fold?: boolean } = $props();
 	const h = t.browse.history;
 
 	const n = $derived(history.weeks.length);
@@ -14,8 +15,7 @@
 	const top = $derived(history.artists[0]?.sings || 1);
 </script>
 
-<section class="hist" data-region="room-history">
-	<p class="sung">{h.sung(history.sung)}</p>
+{#snippet rest()}
 	<div class="weeks">
 		<Columns cols={cols} label={label} />
 		<div class="ends" aria-hidden="true"><span>{h.ago}</span><span>{h.now}</span></div>
@@ -34,7 +34,19 @@
 			{/each}
 		</ol>
 	{/if}
-</section>
+{/snippet}
+
+{#if fold}
+	<details class="hist fold" data-region="room-history">
+		<summary><span class="sung">{h.sung(history.sung)}</span><span class="chev" aria-hidden="true"></span></summary>
+		{@render rest()}
+	</details>
+{:else}
+	<section class="hist" data-region="room-history">
+		<p class="sung">{h.sung(history.sung)}</p>
+		{@render rest()}
+	</section>
+{/if}
 
 <style>
 	/* The prototype's `.empty` plate, as G-13's: sunken, a hairline round it. */
@@ -55,6 +67,44 @@
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-tight);
 		font-variant-numeric: tabular-nums;
+	}
+	/* Folded, the count is one line the size of a row's text, a tap target that opens the rest under it. */
+	.fold {
+		padding-block: 0;
+	}
+	.fold summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
+		min-block-size: var(--enc-size-tap);
+		cursor: pointer;
+		list-style: none;
+	}
+	.fold summary::-webkit-details-marker {
+		display: none;
+	}
+	.fold summary:focus-visible {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
+		outline-offset: var(--enc-border-focus-offset);
+		border-radius: var(--enc-radius-xs);
+	}
+	.fold .sung {
+		font-size: var(--enc-font-size-phone-body);
+	}
+	.fold[open] {
+		padding-block-end: var(--enc-space-md);
+	}
+	.chev {
+		inline-size: var(--enc-space-xs);
+		block-size: var(--enc-space-xs);
+		border-inline-end: var(--enc-border-line) solid currentColor;
+		border-block-end: var(--enc-border-line) solid currentColor;
+		transform: rotate(45deg);
+		color: var(--enc-color-text-secondary);
+	}
+	.fold[open] .chev {
+		transform: rotate(-135deg);
 	}
 	/* Shorter than A-23's, so The room loves' songs still start on the first screen. */
 	.weeks {
