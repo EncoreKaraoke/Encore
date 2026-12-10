@@ -152,7 +152,7 @@
 	</div>
 
 	<div data-region="group-about">
-		<SettingsGroup title={h.groupAbout}>
+		<SettingsGroup title={h.groupAbout} level={2}>
 			<SettingsRow
 				label={h.name}
 				icon={User}
@@ -177,7 +177,7 @@
 	</div>
 
 	<div data-region="group-phone">
-		<SettingsGroup title={h.groupPhone}>
+		<SettingsGroup title={h.groupPhone} level={2}>
 			<SettingsRow
 				label={h.bigText}
 				icon={Info}
@@ -193,7 +193,7 @@
 	</div>
 
 	<div data-region="group-leave">
-		<SettingsGroup title={h.groupLeave}>
+		<SettingsGroup title={h.groupLeave} level={2}>
 			<div data-row="leave">
 				<SettingsRow
 					label={h.leave}

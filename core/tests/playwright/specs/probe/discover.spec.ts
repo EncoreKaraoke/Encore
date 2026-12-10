@@ -72,7 +72,7 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page, cmds } = await discover(world, 'Sam', true);
-		await expect(page.getByRole('heading', { level: 2 })).toHaveText('What’ll you sing, Sam?');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’ll you sing, Sam?');
 		await expect(page.locator('[data-region="discover-head"] .live')).toHaveText(/^\d+ here$/);
 		await expect(page.locator(SHELF).getByRole('heading', { name: 'Ready tonight' })).toBeVisible();
 		// AT-09: no playlists and no last night: the hint, no rails.
@@ -228,7 +228,7 @@ test.describe('previewed', () => {
 		await page.evaluate(() => document.documentElement.setAttribute('data-text', '130'));
 		await folded();
 		// 130 % sets the heading at phone.label.
-		const size = await head.locator('h2').evaluate((h) => {
+		const size = await head.locator('h1').evaluate((h) => {
 			const probe = document.createElement('span');
 			probe.style.fontSize = 'var(--enc-font-size-phone-label)';
 			h.parentElement!.append(probe);

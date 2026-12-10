@@ -103,6 +103,11 @@ describe('P1 info popover', () => {
 		const out = html(InfoPop, { label: 'Ready for tonight', about: 'How checks work', text: 'Checks keep running.' });
 		expect(attr(out.match(/<button\b[^>]*>/)?.[0] ?? '', 'aria-label')).toBe('How checks work');
 	});
+
+	test('with heading, the label is the heading and the (i) sits after it, out of its name', () => {
+		const out = html(InfoPop, { label: 'Ready for tonight', text: 'Checks keep running.', heading: 'h2' });
+		expect(out).toMatch(/<h2 id="[^"]+" aria-describedby="[^"]+" tabindex="-1">Ready for tonight<\/h2><button/);
+	});
 });
 
 describe('P2 details row', () => {
