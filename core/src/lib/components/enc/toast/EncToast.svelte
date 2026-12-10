@@ -115,10 +115,12 @@
 	onfocusout={(e) => !root?.contains(e.relatedTarget as Node | null) && hold(id, false)}
 >
 	<p class="msg">
-		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
-		<span class="text"
-			><DotLine text={failed ? t.state.couldntSave : content.message} lead={!failed && !!content.opts.lead} /></span
-		>
+		<span class="head">
+			{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
+			<span class="text"
+				><DotLine text={failed ? t.state.couldntSave : content.message} lead={!failed && !!content.opts.lead} /></span
+			>
+		</span>
 		{#if content.opts.tv}
 			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{t.toast.onTv(content.opts.tv)}</span>
 		{/if}
@@ -159,21 +161,24 @@
 		   room's top, over the drawer, rather than off screen. No room set: it stays where sonner puts it. */
 		translate: 0 max(0px, var(--enc-toast-h, 0px) - var(--enc-toast-room, 100dvh));
 	}
-	/* At least the icon and the message's longest word wide (one line, so its min-content is their sum), up to the
+	/* At least the icon and the message's longest word wide (`.head`, its TV line under it), up to the
 	   whole toast: when that and the action don't fit side by side (200 %), the action drops under it rather than
 	   breaking a word (#5222). A word wider than the toast still breaks, `.text` being free to shrink. */
 	.msg {
 		display: flex;
-		align-items: center;
-		gap: var(--enc-space-2xs) var(--enc-space-xs);
+		flex-direction: column;
+		gap: var(--enc-space-2xs);
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
 		max-width: 100%;
 		margin: 0;
 	}
-	/* shortcut: with a TV line the message wraps, so its min-content is the longest word alone; move the TV line out
-	   of `.msg` if a host's toast at 200 % breaks a word. */
-	.msg:has(> .tv) {
-		flex-wrap: wrap;
+	/* The icon and the message, one row that never wraps, so its min-content is the icon and the longest word together;
+	   the TV line under it. A wrapping row let a host's message shrink past a long name beside its icon, which then
+	   broke ("Christopher's" at 320 × 130 %). */
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
 	}
 	.msg :global(.icon) {
 		flex: none;
@@ -189,12 +194,11 @@
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-2xs);
-		flex-basis: 100%;
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: 400;
 	}
 	/* Its TV line too, under the message (app.js `.tt`). */
-	.msg:has(> :global(.icon)) > .tv {
+	.msg:has(> .head > :global(.icon)) > .tv {
 		padding-inline-start: calc(var(--enc-size-icon-sm) + var(--enc-space-xs));
 	}
 	/* R3-15: at 130 % a guest's toast drops the TV line; the host keeps it. */
