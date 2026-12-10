@@ -16,8 +16,8 @@ interface Plan {
 
 /** Each item sorted into the five counts. Every song that fits takes one of the room's songs per guest (D-43, as the
  *  line add counts them); past that it is `dontFit`. A song already being made, or held (D-12), takes no process; one
- *  needing a new process also takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: D-11's "failed
- *  tonight" counts as `cantMake` once ENC-API-035 marks it. */
+ *  needing a new process also takes a slot of the singer's cap (`max_processes_per_singer`). A song not ready whose
+ *  making failed tonight is `cantMake` (D-11). */
 function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 	// Another singer's waiting Surprise counts as gone, as the list shows it (#4569).
 	const lib = libraryFor(app, singerId);
@@ -49,7 +49,9 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 			continue;
 		}
 		const state = processState(media.id, deps);
-		if (state === 'unknown' || state === 'not-processable') {
+		// D-11: one whose making failed tonight can't be made either, as the list itself tags it (service.ts).
+		const failed = state !== 'ready' && state !== 'playing' && app.jobs.songFailed(media.id, app.now());
+		if (state === 'unknown' || state === 'not-processable' || failed) {
 			report.cantMake++;
 			continue;
 		}

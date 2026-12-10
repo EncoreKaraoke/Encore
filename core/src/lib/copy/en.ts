@@ -1778,6 +1778,7 @@ export const en = keepDots({
 			addedCant: (n: number) => ` · ${n} can't be made tonight`,
 			addedPlace: (place: number) => `. You're ${ord(place)}.`,
 			allIn: (name: string) => `All of ${name} is already in your songs`,
+			yourPlaylist: 'your playlist',
 			noneMade: 'Nothing here can be made tonight',
 			deleted: (name: string) => `Deleted ${name}`
 		}

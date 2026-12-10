@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { PlaylistItem, PlaylistSummary } from '$lib/contract';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { itemFor, removeUndo, ticked } from '$lib/client/playlists/save';
+import { SAVED_CHANGED, itemFor, refusalOf, removeUndo, savedChanged, ticked } from '$lib/client/playlists/save';
 import { t } from '$lib/copy';
 
 // ENC-PL-115 (G-15 §5, §7, §8): a tick's change as the phone shows it, the song's item in an answer, and the copy.
@@ -47,6 +47,30 @@ test('#5288: a remove offers Undo only with the server’s token; one already go
 	// The sheet shows the Removed from toast only when there is an Undo to give it.
 	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
 	expect(sheet).toMatch(/else if \(back\)\s*toast\.undo\(\s*t\.playlist\.toast\.removedFrom/);
+});
+
+test('#5297, #5299: a refused tick or Undo says why: too many tries, too late for an Undo, else Couldn’t save', () => {
+	expect(refusalOf('rate_limited')).toEqual({ text: t.errors.rate_limited });
+	expect(refusalOf('internal')).toEqual({ text: t.state.couldntSave });
+	// A tick has no token to run out; an Undo's is too late, a plain line as G-13's.
+	expect(refusalOf('undo_expired')).toEqual({ text: t.state.couldntSave });
+	expect(refusalOf('undo_expired', true)).toEqual({ text: t.toast.tooLate(t.toast.why.ranOut), info: true });
+	// The failed Undo's toast is said in the sheet itself.
+	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
+	expect(sheet).toMatch(/if \(answer !== 'duplicate'\) \{\s*const say = refusalOf\(answer, true\)/);
+	// An untick of a row still holding the placeholder reads the lists, never sends `remove 'pending'`.
+	expect(sheet).toMatch(/if \(was === PENDING_ITEM\) return void load\(\);/);
+});
+
+test('#5299: a change after G-15 closed tells the song sheet, which reads "Saved" again', () => {
+	const heard: string[] = [];
+	const on = (e: Event) => heard.push((e as CustomEvent<string>).detail);
+	addEventListener(SAVED_CHANGED, on);
+	savedChanged('valerie');
+	removeEventListener(SAVED_CHANGED, on);
+	expect(heard).toEqual(['valerie']);
+	const song = readFileSync(join(import.meta.dir, '../../../../src/lib/client/song/SongSheet.svelte'), 'utf8');
+	expect(song).toMatch(/addEventListener\(SAVED_CHANGED, again\)/);
 });
 
 test('G-15 §8: the copy', () => {

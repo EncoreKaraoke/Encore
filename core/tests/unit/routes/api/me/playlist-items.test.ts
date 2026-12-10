@@ -309,6 +309,24 @@ test('D-49: Add all skips a banned song and counts it in cantMake; every other s
 	expect(report).toMatchObject({ cantMake: 3, added: ['turn-unmade1', 'turn-unmade2'] });
 });
 
+test('#5296: a song whose making failed tonight counts in cantMake and is never added; a ready one still is', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	// unmade1 failed tonight; ready1 is ready, so a failure on record does not take it.
+	app.jobs.songFailed = (m: string) => m === 'unmade1' || m === 'ready1';
+	expect((await json(await preview(theo.sessionToken, id))).data).toEqual({
+		ready: 1,
+		needPrep: 1,
+		cantMake: 3,
+		already: 1,
+		dontFit: 0
+	});
+	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
+	const asked: string[] = [];
+	addAll(app as unknown as EncoreApp, row, theo.id, (m) => (asked.push(m), `turn-${m}`));
+	expect(asked).toEqual(['ready1', 'unmade2']);
+});
+
 test('AC2: Add all never exceeds the pick limit and reports dontFit; it adds only what fits, in list order', async () => {
 	const app = installApp();
 	const { theo, id } = await fixture(app);

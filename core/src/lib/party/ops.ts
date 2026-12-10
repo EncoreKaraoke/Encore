@@ -286,6 +286,14 @@ export class OpQueue {
 		return false;
 	}
 
+	/** The bodies of your playlist writes to `path` still waiting on this phone, in order, so a page can show them
+	 *  over the server's answer until the next pass sends them. */
+	waiting(path: string): unknown[] {
+		return this.#queued()
+			.filter((q): q is HttpOp => q.kind === 'http' && q.path === path && this.#ours(q))
+			.map((q) => q.body);
+	}
+
 	/** AR-24: Undo is an op against the current line, for C9's UndoSender. `undo_expired` resolves with the reason
 	 *  alone (the toast says "Too late to undo: {why}."); any other failure rejects, so the toast shows its failed
 	 *  state. `locked` resolves as such, for the sender to open C-24 (#4985). */

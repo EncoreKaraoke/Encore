@@ -26,10 +26,20 @@ export function rowsOf(r: AddAllReport): SummaryRow[] {
 export const nothingWhyOf = (r: AddAllReport): string =>
 	r.dontFit ? t.errors.pick_limit : t.playlist.addAll.nothingWhy;
 
+/** The new turns the Undo may take out: those still waiting in the line. One that went on stage (`nowTurnId`) stays,
+ *  since removing it would end the song (§7, #5298). */
+export const stillWaiting = (
+	added: string[],
+	inLine: (turnId: string) => boolean,
+	nowTurnId: string | null
+): string[] => added.filter((turnId) => turnId !== nowTurnId && inLine(turnId));
+
 /** The toast after the add (§6): "{n} added from {name} · {cant} can't be made tonight. You're {ord}.", or, with
  *  nothing added, why: your picks filled since the preview, all-in, or none-made. */
-export function toastOf(r: AddAllReport, name: string, place: number | null): string {
+export function toastOf(r: AddAllReport, listName: string, place: number | null): string {
 	const p = t.playlist.toast;
+	// The list's own read failed: its name is not known, so the toast says "your playlist" (#5299).
+	const name = listName || p.yourPlaylist;
 	const n = r.added?.length ?? 0;
 	if (!n && r.dontFit) return t.errors.pick_limit;
 	if (!n) return r.already && !r.cantMake ? p.allIn(name) : p.noneMade;

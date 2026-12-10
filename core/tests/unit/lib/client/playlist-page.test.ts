@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Playlist, PlaylistItem, Song } from '$lib/contract';
-import { applyOp, readList, readPending, rowsOf, tagOf, writeList, writePending } from '$lib/client/playlists/playlist';
+import { applyOp, readList, rowsOf, tagOf, writeList } from '$lib/client/playlists/playlist';
 import { signColourOf } from '$lib/contract';
 import { t } from '$lib/copy';
 
@@ -100,42 +100,24 @@ test('G-13 §7: move and remove as the phone shows them before the server answer
 	expect(applyOp(items, { op: 'undo', undo: 'x' })).toBe(items);
 });
 
-test('G-13 §7: the phone keeps each list and the offline edits in order; a broken entry reads as none', () => {
+// The offline edits are the own-edit queue's now (#5292), scoped to night and singer: ops.test.ts.
+test('G-13 §7: the phone keeps each list; a broken entry reads as none', () => {
 	const s = memory();
 	writeList(s, 'p-sam', 'road', road());
 	expect(readList(s, 'p-sam', 'road')?.name).toBe('Road trip');
 	writeList(s, 'p-sam', 'road', null);
 	expect(readList(s, 'p-sam', 'road')).toBeNull();
-	writePending(s, [
-		{ opId: 'a', owner: 'p-sam', playlistId: 'road', op: { op: 'remove', itemId: 'i-africa' } },
-		{ opId: 'b', owner: 'p-sam', playlistId: 'road', op: { op: 'move', itemId: 'i-old', toIndex: 0 } }
-	]);
-	expect(readPending(s, 'p-sam').map((p) => p.opId)).toEqual(['a', 'b']);
-	writePending(s, []);
-	expect(s.getItem('enc.playlist.pending.v1')).toBeNull();
 	s.setItem('enc.playlist.v1.road', '{"items":3}');
 	expect(readList(s, 'p-sam', 'road')).toBeNull();
-	expect(readPending(undefined, 'p-sam')).toEqual([]);
 });
 
-test('G-13 §7 (#2579 review): someone else on the phone never sees a list or its waiting edits, and they are removed', () => {
+test('G-13 §7 (#2579 review): someone else on the phone never sees a list, and it is removed', () => {
 	const s = memory();
 	writeList(s, 'p-sam', 'road', road());
 	expect(readList(s, 'p-bo', 'road')).toBeNull();
 	expect(s.getItem('enc.playlist.v1.road')).toBeNull();
 	writeList(s, null, 'road', road());
 	expect(s.getItem('enc.playlist.v1.road')).toBeNull();
-	writePending(s, [
-		{ opId: 'a', owner: 'p-sam', playlistId: 'road', op: { op: 'remove', itemId: 'i-africa' } },
-		{ opId: 'b', owner: 'p-bo', playlistId: 'mine', op: { op: 'remove', itemId: 'i-x' } }
-	]);
-	// Opened before the phone knows who it is: nothing read, and nothing waiting is removed (#2591 review).
-	expect(readPending(s, null)).toEqual([]);
-	expect(JSON.parse(s.getItem('enc.playlist.pending.v1')!).map((p: { opId: string }) => p.opId)).toEqual(['a', 'b']);
-	expect(readPending(s, 'p-bo').map((p) => p.opId)).toEqual(['b']);
-	expect(readPending(s, 'p-sam')).toEqual([]);
-	expect(readPending(s, null)).toEqual([]);
-	expect(s.getItem('enc.playlist.pending.v1')).toBeNull();
 });
 
 test('G-13 §8: the copy', () => {

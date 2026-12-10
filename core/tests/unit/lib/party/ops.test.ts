@@ -589,6 +589,20 @@ test('your own live Add waits behind a replay the flood guard holds, and still t
 	expect(h.queued()).toEqual([]);
 });
 
+test("#5292: `waiting` reads a path's own kept edits in order, for the page to show them", async () => {
+	const h = harness('reconnecting');
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });
+	await h.q.write('PUT', '/api/me/playlists/p2/items', { op: 'remove', itemId: 'i9' });
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'move', itemId: 'i2', toIndex: 0 });
+	expect(h.q.waiting('/api/me/playlists/p1/items')).toEqual([
+		{ op: 'remove', itemId: 'i1' },
+		{ op: 'move', itemId: 'i2', toIndex: 0 }
+	]);
+	// Someone else on the phone now: not theirs.
+	h.store.me = { singerId: 's-next' } as never;
+	expect(h.q.waiting('/api/me/playlists/p1/items')).toEqual([]);
+});
+
 test('AR-23c: a playlist edit offline is kept with its opId and replayed with Idempotency-Key', async () => {
 	const h = harness('reconnecting');
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });

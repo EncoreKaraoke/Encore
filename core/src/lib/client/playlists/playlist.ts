@@ -68,19 +68,10 @@ export function applyOp<I extends { id: string }>(items: I[], op: PlaylistItemOp
 	return out;
 }
 
-// ── On this phone: each list as last read, and the edits waiting to be sent (AR-04, AR-23c). Both name their owner
-// (G-12's `ownerOf`): someone else on the phone never sees them, and finds them removed. ──
+// ── On this phone: each list as last read (AR-04), naming its owner (G-12's `ownerOf`): someone else on the phone
+// never sees it, and finds it removed. Edits waiting to be sent are the own-edit queue's (`party/ops.ts`, #5292). ──
 
 export const listKey = (id: string): string => `enc.playlist.v1.${id}`;
-export const PENDING_KEY = 'enc.playlist.pending.v1';
-
-/** An edit made offline, sent after the reconnect with its own `Idempotency-Key`. */
-export interface PendingOp {
-	opId: string;
-	owner: string;
-	playlistId: string;
-	op: PlaylistItemOp;
-}
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
 
@@ -116,14 +107,3 @@ export function readList(storage: Store, owner: string | null, id: string): Play
 export const writeList = (storage: Store, owner: string | null, id: string, pl: Playlist | null): void => {
 	if (owner) write(storage, listKey(id), pl ? { owner, pl } : null);
 };
-
-/** `owner`'s waiting edits, in order; anyone else's are removed. No one known yet reads none and removes none. */
-export function readPending(storage: Store, owner: string | null): PendingOp[] {
-	if (!owner) return [];
-	const all = read<PendingOp[]>(storage, PENDING_KEY, Array.isArray) ?? [];
-	const mine = all.filter((p) => p.owner === owner);
-	if (mine.length !== all.length) writePending(storage, mine);
-	return mine;
-}
-export const writePending = (storage: Store, ops: PendingOp[]): void =>
-	write(storage, PENDING_KEY, ops.length ? ops : null);

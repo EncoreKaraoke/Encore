@@ -37,12 +37,13 @@
 	import { ownerOf } from './cache';
 	import { focusOnArrival } from '$lib/client/shell/focus';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
+	import { ops } from '$lib/client/shell/session';
 
 	let { id }: { id: string } = $props();
 
 	const p = t.playlist;
 	// svelte-ignore state_referenced_locally
-	const one = new OnePlaylist(id);
+	const one = new OnePlaylist(id, fetch, ops);
 	const adder = new AddSong();
 	const online = $derived(party.connection === 'online');
 	const pl = $derived(one.pl);
@@ -52,7 +53,7 @@
 	// Read on arrival, and again whenever this phone is someone else (or `me` arrives after the page).
 	$effect(() => {
 		ownerOf(party.me);
-		untrack(() => void one.flush().then(() => one.load()));
+		untrack(() => void one.load());
 	});
 	onMount(() => {
 		// No push channel for your own lists (AR-42): read again when the page shows again.
@@ -67,11 +68,12 @@
 		if (naming && !now) void one.load();
 		naming = now;
 	});
-	// After a reconnect: the edits made offline go, once each, then the list is read again.
+	// After a reconnect: the own-edit queue sends the edits made offline (and says Couldn't save for a refused one,
+	// #5292), then the list is read again; what still waits shows over it.
 	let wasOnline = true;
 	$effect(() => {
 		const now = online;
-		if (now && !wasOnline) void one.flush().then((clean) => clean || toast.fail(t.state.couldntSave));
+		if (now && !wasOnline) void Promise.resolve(ops()?.replay()).then(() => one.load());
 		wasOnline = now;
 	});
 
@@ -86,9 +88,10 @@
 
 	async function send(op: PlaylistItemOp, done: (undo: string | undefined) => void) {
 		const r = await one.run(op, online);
-		if (r.ok === 'queued') toast.info(t.line.offlineMine);
+		// Queued: the own-edit queue says Saved on this phone. A stale or gone list reads again with no word (§7).
+		if (r.ok === 'queued') return;
 		else if (r.ok) done(r.undo);
-		else if (r.code !== 'stale') toast.fail(t.state.couldntSave);
+		else if (r.code !== 'stale' && r.code !== 'not_found') toast.fail(t.state.couldntSave);
 	}
 	// The Undo is never queued (#5026): its toast holds it while offline, then it is sent, or says it is too late.
 	async function sendUndo(undo: string): Promise<void> {

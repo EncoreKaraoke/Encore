@@ -1,9 +1,8 @@
 <!-- G-14 New or rename playlist (D-08): a sheet on the page's own URL. Name it (four ideas fill the field), then Create
   playlist, which opens the new list in the sheet's place, or Save name for a rename. An empty name is the error plate;
   a failed save keeps the sheet and the name. The draft of a new one is kept for the session. Never locked: the list
-  is yours.
-  shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue); tablet and wide are phase 5. -->
+  is yours. Offline, Save name goes on the own-edit queue (AR-23c, #5292); Create waits.
+  shortcut: tablet and wide are phase 5. -->
 <script lang="ts" module>
 	/** The new playlist's draft, kept while the phone keeps this page (§6: closing keeps it). */
 	let draft = '';
@@ -33,6 +32,7 @@
 	import { offlineNow, phoneOwner, readCache } from './cache';
 	import { readList } from './playlist';
 	import { uuid } from '$lib/uuid';
+	import { ops } from '$lib/client/shell/session';
 
 	/** `id`: the list to rename; none for a new one. `song`: song mode, from G-15 (the new list gets it first);
 	 *  `saveCold`: that G-15 came from a cold load, so there's no song sheet under it. */
@@ -90,13 +90,19 @@
 
 	async function submit(): Promise<void> {
 		// Offline the button is aria-disabled, not disabled (S-01 §6), so Enter in the field still submits.
-		if (saving || !online) return;
+		if (saving || (!online && !renaming)) return;
 		const sent = nameOf(name);
 		if (!sent) {
 			empty = true;
 			await tick();
 			field?.focus();
 			return;
+		}
+		// G-14 §5: a rename offline goes on the own-edit queue, which says Saved on this phone and sends it (#5292).
+		if (!online && listId) {
+			if (await ops()?.write('PATCH', `/api/me/playlists/${encodeURIComponent(listId)}`, { name: sent }))
+				return onclose();
+			return void toast.fail(t.state.couldntSave);
 		}
 		saving = true;
 		try {
@@ -219,7 +225,7 @@
 			block
 			loading={saving}
 			loadingLabel={n.saving}
-			offline={!online}><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
+			offline={!online && !renaming}><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>

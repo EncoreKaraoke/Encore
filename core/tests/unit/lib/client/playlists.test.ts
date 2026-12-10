@@ -78,7 +78,8 @@ test("G-12 §7: I'm someone else, Sign out phones, Delete me or a removal: anyon
 	expect(s.getItem('enc.playlist.v1.road')).toBeNull();
 	expect(s.getItem('enc.playlist.v1.broken')).toBeNull();
 	expect(s.getItem('enc.playlist.v1.mine')).not.toBeNull();
-	expect(JSON.parse(s.getItem('enc.playlist.pending.v1')!)).toEqual([{ owner: 'p-bo', opId: 'b' }]);
+	// G-13's retired store of waiting edits goes for everyone: the own-edit queue holds them now (#5292).
+	expect(s.getItem('enc.playlist.pending.v1')).toBeNull();
 	// And the phone now remembers it is Bo.
 	expect(phoneOwner(null, s, true)).toBe('p-bo');
 	// No one is (signed out, deleted, removed): everything goes, the remembered owner too; nothing else is touched.
