@@ -79,7 +79,8 @@ test('QA-08: every C6 state renders with no overflow, readable contrast, 44 px c
 					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
 					await page.locator('section#C6').waitFor();
 					const m = await measure(page);
-					expect(m.rows, where).toBe(14);
+					// #5152 added playlist-gone, a crate of three and mine-held.
+					expect(m.rows, where).toBe(19);
 					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
 				}
 	}

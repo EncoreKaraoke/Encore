@@ -598,9 +598,12 @@ test('the operator JSON is the host only, and the worker socket is open by desig
 		expect((await api(world.baseURL, 'GET', path, { cookie: adminCookie })).status, `${path}, the admin`).toBe(200);
 	}
 
-	// (b) /api/audit/[mediaId]: the attempt history and its errors are the host's; anyone gets the catalog row.
+	// (b) /api/audit/[mediaId]: the attempt history and its errors are the host's; a joined guest gets the catalog
+	// row, and a cookieless caller 401 (#4569).
 	const someone = await world.awaitDemoTrack('caroline');
-	const audit = await api(world.baseURL, 'GET', `/api/audit/${encodeURIComponent(someone.id)}`);
+	const auditPath = `/api/audit/${encodeURIComponent(someone.id)}`;
+	expect((await api(world.baseURL, 'GET', auditPath)).status, `${auditPath}, no cookie`).toBe(401);
+	const audit = await api(world.baseURL, 'GET', auditPath, { cookie: guestCookie });
 	expect(Object.keys(audit.body ?? {}), `/api/audit/${someone.id} — routes/api/audit/[mediaId]/+server.ts`).toEqual([
 		'media'
 	]);
