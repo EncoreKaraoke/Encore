@@ -193,6 +193,27 @@ async def test_a_restart_whose_model_will_not_load_takes_jobs_again() -> None:
     assert _ack(sock)["ok"] is False
 
 
+async def test_a_restart_that_cannot_save_its_setting_takes_jobs_again() -> None:
+    """An OSError from `overrides.write` leaves the process up, so it must not refuse jobs for good."""
+    tried: list[dict[str, str]] = []
+
+    def restart(updates: dict[str, str]) -> None:
+        tried.append(updates)
+        raise OSError(28, "No space left on device")
+
+    sock = LiveSocket([_config(device="cpu")])
+    c = client(sock)
+    c.device = "cuda"
+    c.restart_with = restart
+    async with Session(c, sock):
+        await _until(lambda: bool(tried))
+        await sock.feed(assign("j1"))
+        await _until(lambda: "job:accept" in sock.types())
+        await sock.later.put(None)
+    assert tried == [{"ENCORE_DEVICE": "cpu"}]
+    assert "job:reject" not in sock.types()
+
+
 CPU_BOX = hardware.Report(machine="x86_64", python="3.12", platform="Linux")
 
 

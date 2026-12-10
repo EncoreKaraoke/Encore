@@ -441,7 +441,14 @@ class Client:
         await self.heartbeat()  # the slots core may offer changed
         if restart and self.restart_with is not None:
             self._note(f"restarting to take {', '.join(sorted(restart))}")
-            self.restart_with(restart)
+            try:
+                self.restart_with(restart)
+            except Exception as failed:  # noqa: BLE001 - e.g. an OSError saving the setting
+                # The process stays up, so it takes jobs again: no restart is coming.
+                if held:
+                    self._restarting = False
+                self._note(f"could not restart to take {', '.join(sorted(restart))}: {failed}")
+                await self.heartbeat()
 
     def _config_refusal(self, cfg: f.Configure, restart: dict[str, str]) -> str | None:
         """Why this change cannot be applied as asked, or None."""
