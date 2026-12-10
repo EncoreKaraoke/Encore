@@ -349,6 +349,8 @@ let LEAD_SEC = DEFAULT_LYRICS_LEAD_MS / 1000;
 let base = '';
 let tv: Page;
 const phones: Page[] = [];
+/** Each phone's singer id (`/api/me`), in `phones` order: who may tap a turn's Start. */
+const phoneSinger: string[] = [];
 
 function startRun(seed: number, inputs: number): void {
 	SEED = seed;
@@ -372,6 +374,7 @@ function startRun(seed: number, inputs: number): void {
 	lyricsCache.clear();
 	LEAD_SEC = DEFAULT_LYRICS_LEAD_MS / 1000;
 	phones.length = 0;
+	phoneSinger.length = 0;
 }
 
 function skip(id: InvariantId, why: string): null {
@@ -1443,6 +1446,30 @@ async function maybeDeliverTap(world: Room): Promise<void> {
 	}
 }
 
+/**
+ * THE SINGER'S START. A song whose singer's phone shows Start waits in its intro for that Start (D-37), and since
+ * #4641 anyone else's Resume or Restart puts it back there with a whole countdown. The inputs come every couple of
+ * seconds, so without this no song leaves its intro and I6 has nothing to read. So the singer taps Start, as a singer
+ * does. Not drawn, so a seed's inputs stay the same; each one enters the sequence, so a replay is faithful.
+ */
+async function maybeStartIntro(): Promise<void> {
+	const { now } = await serverRoom(base, 4_000);
+	if (now?.state !== 'intro') return;
+	const i = phoneSinger.findIndex((id) => id === now.singer.singerId || id === now.partner?.singerId);
+	if (i < 0) return;
+	const r = await wirePlayer(phones[i]!, { cmd: 'play' });
+	const step: Step = {
+		who: `phone${i + 1}`,
+		input: 'singer-start',
+		detail: `the singer's Start in the intro [wire: ${r}]`
+	};
+	sequence.push(step);
+	console.log(stepLine(sequence.length - 1, step));
+	// Bounded and early-returning, as the tap's settle is: the start is observable, so it is waited for.
+	const deadline = Date.now() + TAP_SETTLE_MS;
+	while (Date.now() < deadline && (await serverRoom(base, 4_000)).now?.state === 'intro') await sleep(100);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // The run.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1493,6 +1520,8 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 			await openWire(page);
 			await restOnLine(page);
 			phones.push(page);
+			const me = (await page.request.get('/api/me').then((r) => r.json())) as { singer?: { id?: string } };
+			phoneSinger.push(me.singer?.id ?? '');
 		}
 
 		// The stall watchdog's one reload of a stuck song: the new TV's player calls `load()` at 4 s (stageAudio.ts) and
@@ -1529,6 +1558,7 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 				Date.now() < deadline &&
 				!(opening.current && opening.srv.playback?.isPlaying === true && opening.master)
 			) {
+				await maybeStartIntro();
 				await sleep(250);
 				opening = await readRoom();
 			}
@@ -1539,6 +1569,7 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		let foundReport = '';
 		let prev: InputName | null = null;
 		for (let i = 0; i < N_INPUTS; i++) {
+			await maybeStartIntro();
 			const room = await readRoom();
 			const lite: WorldLite = { current: room.current, waiting: room.waiting, processing: room.processing };
 			await maybeDeliverTap(room);
