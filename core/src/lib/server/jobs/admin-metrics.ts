@@ -60,6 +60,14 @@ interface SongPick {
 	readyMs: number | null;
 }
 
+/** The whole runs of the processes with a row in `rows`: their attempts in `history` (every sealed attempt up to the
+ *  window's end, `AttemptLedger.ofProcesses`). A song's outcome is its process's, never the rows a window or a filter
+ *  kept: a stems step sealed before midnight, or one a `jobType=align` filter leaves out, still counts (#4782). */
+function runsOf(rows: JobAttempt[], history: JobAttempt[]): JobAttempt[] {
+	const ids = new Set(rows.flatMap((a) => (a.processingId ? [a.processingId] : [])));
+	return history.filter((a) => ids.has(a.processingId));
+}
+
 /** One row per process in the rows, whether it reached ready (`pickReachedReady`). */
 function picks(attempts: JobAttempt[], fromMs: number | null): SongPick[] {
 	const by = new Map<string, JobAttempt[]>();
@@ -79,8 +87,10 @@ function picks(attempts: JobAttempt[], fromMs: number | null): SongPick[] {
 	});
 }
 
-/** Songs that reached ready in these rows. */
-export const madeIn = (attempts: JobAttempt[]): number => picks(attempts, null).filter((p) => p.reached).length;
+/** Songs whose process has a row in `rows`, reached ready (over its whole run in `history`) and last finished at or
+ *  after `fromMs`. */
+export const madeIn = (rows: JobAttempt[], history: JobAttempt[], fromMs: number): number =>
+	picks(runsOf(rows, history), null).filter((p) => p.reached && p.finishedAt >= fromMs).length;
 
 function modelStats(list: JobAttempt[], keyOf: (a: JobAttempt) => string | null, ctx: MetricsContext): ModelStat[] {
 	const groups = new Map<string, JobAttempt[]>();
@@ -117,23 +127,27 @@ function inside(ready: JobAttempt[]): Metrics['timeSplit']['inside'] {
 	return [...by.values()].map(({ ms, ...g }) => ({ ...g, runs: ms.length, avgSec: mean(ms)! / 1000 }));
 }
 
-/** The filtered rows' `Metrics`. `week`/`today` are the unfiltered rows since 7 days ago and since local midnight. */
+/** The filtered rows' `Metrics`. `week`/`today` are the unfiltered rows since 7 days ago and since local midnight.
+ *  `history` holds every sealed attempt, to the window's end, of the processes in `attempts`: the per-song made,
+ *  failed share, pick-to-ready times and split read those whole runs (`runsOf`). */
 export function adminMetrics(
 	attempts: JobAttempt[],
+	history: JobAttempt[],
 	range: { fromMs: number; toMs: number },
 	made: { today: number; week: number },
 	ctx: MetricsContext
 ): Metrics {
 	const ready = attempts.filter((a) => a.outcome === 'ready' && a.startedAt !== null && a.finishedAt !== null);
-	const all = picks(attempts, range.fromMs);
+	const runs = runsOf(attempts, history);
+	const all = picks(runs, range.fromMs);
 	const done = all.filter((p) => p.reached);
 	const times = done.flatMap((p) => (p.readyMs === null ? [] : [p.readyMs]));
 	const okPct = all.length ? Math.round((done.length / all.length) * 100) : 0;
 
 	const finishOf = new Map<string, number>();
-	for (const a of attempts)
+	for (const a of runs)
 		if (a.processingId) finishOf.set(a.processingId, Math.max(finishOf.get(a.processingId) ?? 0, a.finishedAt ?? 0));
-	const songs = readySongs(attempts, range.fromMs).songs.sort(
+	const songs = readySongs(runs, range.fromMs).songs.sort(
 		(a, b) => (finishOf.get(b.processingId) ?? 0) - (finishOf.get(a.processingId) ?? 0)
 	);
 	const split = (s: { waitMs: number; fetchMs: number; stemsMs: number; alignMs: number }): StageSplit => ({

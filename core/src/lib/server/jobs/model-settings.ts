@@ -154,9 +154,27 @@ async function confirm(d: ModelSettingsDeps, asks: Ask[]): Promise<Refusal | nul
 	};
 }
 
+/** Saves in flight: one chain for the profile and one per worker. Each save reads, asks its workers (up to a model
+ *  load's two minutes) and writes after the save before it on the same chain, so a slow save never writes back values
+ *  from before a quicker one (#4783). A profile save and a worker save don't share a chain, so a save on one worker
+ *  never waits on another's model load. */
+const saving = new Map<string, Promise<unknown>>();
+function inTurn<T>(key: string, save: () => Promise<T>): Promise<T> {
+	const run = (saving.get(key) ?? Promise.resolve()).then(save);
+	const tail = run.catch(() => undefined);
+	saving.set(key, tail);
+	void tail.then(() => {
+		if (saving.get(key) === tail) saving.delete(key);
+	});
+	return run;
+}
+
 /** `PUT /api/admin/profile`: a partial patch. Every field must land as sent, a changed model must be one a
  *  connected worker reported, and every connected worker it changes must take it. Nothing is saved on a refusal. */
-export async function putProfile(d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> {
+export const putProfile = (d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> =>
+	inTurn('profile', () => saveProfile(d, patch));
+
+async function saveProfile(d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> {
 	if (!isObject(patch)) return { status: 400, code: 'bad_request' };
 	const current = d.settings.getProfile();
 	const merged: Record<string, unknown> = { ...current, ...patch };
@@ -241,7 +259,10 @@ function confirmOne(d: ModelSettingsDeps, workerId: string, before: ModelProfile
  * field set to the profile's value is still the worker's own; only Reset drops it. A changed model must be one THIS worker reported, and a
  * connected worker must take the change.
  */
-export async function putWorkerSettings(
+export const putWorkerSettings = (d: ModelSettingsDeps, workerId: string, patch: unknown) =>
+	inTurn(`worker:${workerId}`, () => saveWorkerSettings(d, workerId, patch));
+
+async function saveWorkerSettings(
 	d: ModelSettingsDeps,
 	workerId: string,
 	patch: unknown
@@ -285,11 +306,10 @@ export async function putWorkerSettings(
 }
 
 /** `DELETE …/settings/{jobType}.{field}`: Reset, so the worker runs the profile's value for that field again. */
-export async function resetWorkerField(
-	d: ModelSettingsDeps,
-	workerId: string,
-	key: string
-): Promise<WorkerSettings | Refusal> {
+export const resetWorkerField = (d: ModelSettingsDeps, workerId: string, key: string) =>
+	inTurn(`worker:${workerId}`, () => resetField(d, workerId, key));
+
+async function resetField(d: ModelSettingsDeps, workerId: string, key: string): Promise<WorkerSettings | Refusal> {
 	const row = d.savedWorkers.get(workerId);
 	if (!row) return { status: 404, code: 'not_found' };
 	const target = overrideField(key);

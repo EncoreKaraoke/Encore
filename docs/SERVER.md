@@ -3156,8 +3156,11 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
 - **`GET /api/admin/metrics`** answers `Metrics`. `n` is the attempts in the filter, so a worker filter changes it
   and every breakdown. `tooFew` is fewer than 10 songs made, the averages' sample. The overview's p50 and p90 are
   pick to ready over the songs that reached ready (`pickReachedReady`), leaving out one that began before the
-  window. `okPct` is those songs over every process with an attempt in the filter. `madeToday` (since local
-  midnight) and `madeWeek` ignore the filter. `timeSplit` is `readySongs`' split: the median song, and the newest
+  window. `okPct` is those songs over every process with an attempt in the filter. Whether a song was made is read
+  from its whole process up to the window's end (`AttemptLedger.ofProcesses`), not from the rows the window and
+  filter kept (#4782). So a song whose stems sealed before midnight and whose lyrics sealed after it counts as made,
+  and a `jobType` or `worker` filter narrows the rows, not the songs' outcomes. `madeToday` (since local midnight)
+  and `madeWeek` ignore the filter and count the songs whose last step sealed in that span. `timeSplit` is `readySongs`' split: the median song, and the newest
   8 without a waiting surprise. `daily` has one row per local day in the range: songs made, attempts failed or
   retried, and that day's median, null on a day nothing was made. `byAsr` groups by speech model and aligner; an
   aligner of null is a row from before B5's column, which A-23 reads as "Not recorded".
@@ -3419,6 +3422,9 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
   A `device` or `threads` change needs a restart: the worker saves it in its cache (`host/overrides.py`, read under
   the real environment, so a variable set by hand still wins), acks `restarting`, and exits for its supervisor to
   start it again; it refuses while a job is running. Nothing in the model profile sends `device` or `threads` yet.
+- **Saves take turns** (#4783). Profile saves run one at a time, and so do one worker's saves and Resets. Each one
+  reads, asks and writes only after the one before it has finished, so a save waiting on a model load can't write
+  back values from before a quicker one. A save for one worker never waits on another worker's load.
 - **Not yet:** routing reads the profile, not a worker's own overrides of it.
 
 ### Test this worker

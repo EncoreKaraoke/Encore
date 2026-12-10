@@ -103,7 +103,8 @@ test('A-23-AT-05: No match and Too few say so', async ({ world, browser }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/metrics?days=7&worker=gone');
 	await expect(page.getByText(mt.noMatch)).toBeVisible();
-	await page.goto('/admin/metrics?days=1&worker=stage-gpu');
+	// Old mini's week: 4 songs made (Stage GPU's day is 11 once a song counts by its whole run, #4782).
+	await page.goto('/admin/metrics?days=7&worker=old-mini');
 	await expect(page.getByText(mt.ov.tooFew)).toBeVisible();
 });
 
