@@ -1374,7 +1374,17 @@ export class WorkerHub {
 		for (const [mediaId, refs] of this.#stale) {
 			if (inTurn(mediaId, entries, current)) continue;
 			this.#stale.delete(mediaId);
-			const doomed = [...refs];
+			// Named again since it was retired (a held completion swapped in by `settle` just before this): it stays. A frame
+			// whose jobId matches no row is retired by its tag alone, and a tag is case-folded (#4786).
+			const m = this.#d.mediaById.get(mediaId);
+			const named = new Set([
+				...stemRefsOf(m),
+				m?.lyricsRef,
+				m?.lyricsOverrideRef,
+				...(m?.lyricsCandidates ?? []).map((c) => c.ref)
+			]);
+			const doomed = [...refs].filter((ref) => !named.has(ref));
+			if (doomed.length === 0) continue;
 			void queueSidecarTask(mediaId, async () => this.#d.deleteRefs?.(doomed));
 		}
 	}

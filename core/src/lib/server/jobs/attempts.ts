@@ -142,8 +142,9 @@ export class AttemptLedger {
 		return this.#findOpen(jobId) ?? null;
 	}
 
-	/** A TIME window, not a row-count cap, so a pick that began before `sinceMs` can be left out (`readySongs`)
-	 *  rather than understated from its surviving rows. */
+	/** A TIME window, not a row-count cap. Rows are windowed by their own `finishedAt`, so a pick whose earlier steps
+	 *  finished before `sinceMs` arrives without them: `readySongs` leaves it out only when a surviving row was queued
+	 *  before the window, and a pick clipped at a step boundary is not seen as straddling it (#4782). */
 	finishedSince(sinceMs: number, limit = 20_000): JobAttempt[] {
 		return this.#db
 			.select()
