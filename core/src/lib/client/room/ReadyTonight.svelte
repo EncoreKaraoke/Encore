@@ -296,7 +296,8 @@
 	.hd :global(h2:focus-visible) {
 		outline: none;
 	}
-	/* The prototype's `.lbl` gap (`sm`) sits between its heading and the (i) too, and stays in the split view. */
+	/* The prototype's `.lbl` gap (`sm`) sits between its heading and the (i); with the heading hidden in the split view,
+	   the (i) lines up with the column (#5091). */
 	.hd :global(.dp-i) {
 		margin-inline-start: calc(var(--enc-space-sm) + var(--enc-space-2xs));
 	}
@@ -337,6 +338,9 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
+		}
+		.hd :global(.dp-i) {
+			margin-inline-start: 0;
 		}
 	}
 </style>

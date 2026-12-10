@@ -1,8 +1,7 @@
 // ENC-WIDE-001 (02 C1, WIDE.md; G-19-AT-06 wide, AT-09): the (client) shell wider than a phone, on a real build,
 // previewed (DL-BLD-58). Tablet keeps the pill and the tab bar; from 64em the tab bar is the rail on the left (the icon
 // rail to 80em, the full rail with "Encore" from there) and the pill is the docked strip along the page column's
-// bottom. shortcut: rooms have no name yet, so the brand line and the strip's party name are untested until one does;
-// G-19-AT-08 (the side panel) lands with C1b.
+// bottom. shortcut: rooms have no name yet, so the brand line and the strip's party name are untested until one does.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
