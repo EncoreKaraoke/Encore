@@ -128,9 +128,11 @@ export class OpQueue {
 	#again = false;
 	#settleMs: number;
 	#setTimeout: (fn: () => void, ms: number) => unknown;
-	/** #4732: the wait before a pass resends what the flood guard turned away; doubles until an ack. */
+	/** #4732: the wait before a pass resends what the flood guard turned away; doubles until that op is answered
+	 *  otherwise. Another op's ack says nothing about the bucket's refill for this one. */
 	#retryMs = 0;
 	#retrying = false;
+	#retryOpId: OpId | null = null;
 
 	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack. */
 	constructor(o: {
@@ -258,7 +260,7 @@ export class OpQueue {
 			if (!p) return false;
 			this.#pending.delete(f.opId);
 			this.#unqueue(f.opId);
-			this.#retryMs = 0;
+			this.#answered(f.opId, p);
 			p.settle?.({ ok: true });
 			p.onSettled?.(true);
 			const show = () => {
@@ -292,8 +294,10 @@ export class OpQueue {
 				// The tick rolls back with no toast, a replayed Add included: the popup is the whole answer (G-06 §12).
 				this.#pending.delete(f.opId);
 				this.#unqueue(f.opId);
+				this.#answered(f.opId, p);
 				p.rollback();
 				p.settle?.({ ok: false, code: f.code });
+				p.onSettled?.(false); // a screen waiting on the answer moves on, as for any refusal
 				this.#sink.banned(shame, songId, p.title);
 				return true;
 			}
@@ -329,10 +333,11 @@ export class OpQueue {
 		if (kept) this.#sink.saved(en.line.offlineMine);
 	}
 
-	/** After the socket opens and after each snapshot: the queue in order, one op at a time, each with its own opId,
-	 *  skipping one already on its way on this socket. Ops made on another night are dropped first. One pass at a
-	 *  time: one asked for during a pass (a socket that dropped and reopened under it, #3834) runs when it ends. A
-	 *  network failure stops the pass and keeps that op and the rest for the next one. */
+	/** After the socket opens, after each snapshot, and on each replayed command's answer: the queue in order, one op at
+	 *  a time, each with its own opId. A command is the last thing a pass sends: the next goes once it is answered, so a
+	 *  refused one (the flood guard's, kept and resent) can never let a later Add land before it. Ops made on another
+	 *  night are dropped first. One pass at a time: one asked for during a pass (a socket that dropped and reopened under
+	 *  it, #3834) runs when it ends. A network failure stops the pass and keeps that op and the rest for the next one. */
 	async replay(): Promise<void> {
 		if (this.#replaying) return void (this.#again = true);
 		this.#replaying = true;
@@ -356,15 +361,12 @@ export class OpQueue {
 		this.#unqueue(...all.filter((q) => !ours(q)).map((q) => q.opId));
 		for (const q of here) {
 			if (q.kind === 'cmd') {
-				// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
-				if (this.#pending.has(q.opId)) continue;
-				// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
+				// Already sent on this socket (the open's pass, then its snapshot's): its answer goes on.
+				if (this.#pending.has(q.opId)) return;
+				// The ack or reject settles it, and runs the next pass (a resend reuses the opId).
 				this.#pending.set(q.opId, { rollback: () => {}, replayed: true, op: q.op, title: q.title });
-				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op, nightId: q.nightId })) {
-					this.#pending.delete(q.opId);
-					return;
-				}
-				continue;
+				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op, nightId: q.nightId })) this.#pending.delete(q.opId);
+				return;
 			}
 			const res = await this.#http(q);
 			if (res.ok) continue;
@@ -386,8 +388,9 @@ export class OpQueue {
 		if (p.replayed) {
 			// #4664: a flood guard's refusal isn't the op's: it stays queued, unannounced, and a pass sends it again once
 			// the bucket has refilled (#4732), not only on the next snapshot.
-			if (code === 'rate_limited') return this.#retrySoon();
+			if (code === 'rate_limited') return this.#retrySoon(opId);
 			this.#unqueue(opId);
+			this.#answered(opId, p);
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
 		}
@@ -400,7 +403,8 @@ export class OpQueue {
 	}
 
 	/** One pass after the wait, 200 ms then doubling to 3.2 s: core's bucket gives a token per 100 ms (SERVER.md). */
-	#retrySoon(): void {
+	#retrySoon(opId: OpId): void {
+		this.#retryOpId = opId;
 		if (this.#retrying) return;
 		this.#retrying = true;
 		this.#retryMs = Math.min(Math.max(RETRY_MS, this.#retryMs * 2), RETRY_MAX_MS);
@@ -408,6 +412,16 @@ export class OpQueue {
 			this.#retrying = false;
 			if (this.online) void this.replay();
 		}, this.#retryMs);
+	}
+
+	/** A replayed command is off the wire, landed or refused for good: the flood wait starts over if it was the op
+	 *  turned away, and the queue goes on with the next one. */
+	#answered(opId: OpId, p: Pending): void {
+		if (opId === this.#retryOpId) {
+			this.#retryOpId = null;
+			this.#retryMs = 0;
+		}
+		if (p.replayed) void this.replay();
 	}
 
 	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */

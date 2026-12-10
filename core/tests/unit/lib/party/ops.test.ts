@@ -352,6 +352,10 @@ test('a drop before the ack: Start fails so it can be tapped again, your own Add
 	// The next open sends them again with the same opIds, which the server dedupes (D-20).
 	h.store.connection = 'online';
 	await h.q.resume();
+	// One at a time: the Remove goes once the Add is answered.
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-3', 'op-2']);
+	h.q.onFrame(ack('op-2'));
+	await tick();
 	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-2', 'op-3', 'op-2', 'op-3']);
 
 	// A queued replay sent before the drop is still kept on the phone: the next open sends it again.
@@ -629,22 +633,101 @@ test('#3834: an own Add replayed on a socket that dropped mid-pass is sent again
 	let answer: (r: Response) => void = () => {};
 	const f = fakeFetch(() => new Promise<Response>((r) => (answer = r)));
 	try {
-		// The socket opens: the Add goes on it, and the pass waits on the playlist write.
+		// The socket opens: the Add goes on it, and the playlist write waits for its answer.
 		h.store.connection = 'online';
-		const first = h.q.resume();
+		await h.q.resume();
 		expect(h.sent.map((s) => s.opId)).toEqual(['op-1']);
+		expect(f.seen).toHaveLength(0);
 		// That socket drops before the Add's ack, and the next one opens (a short drop: deltas, no snapshot).
 		h.store.connection = 'reconnecting';
 		h.q.dropped();
 		h.store.connection = 'online';
 		await h.q.resume();
+		// The Add was only ever sent on the dead socket: the new one carries it too (D-20 dedupes by opId).
+		expect(h.sent.map((s) => s.opId)).toEqual(['op-1', 'op-1']);
+		// Its ack lets the pass go on to the playlist write, which a snapshot meanwhile does not send twice.
+		h.q.onFrame(ack('op-1'));
+		await tick();
+		await h.q.replay();
 		answer(new Response(JSON.stringify({ ok: true, data: {} }), { status: 200 }));
-		await first;
+		await tick();
+		await h.q.replay();
 	} finally {
 		f.restore();
 	}
-	// The Add was only ever sent on the dead socket: the new one carries it too (D-20 dedupes by opId).
 	expect(h.sent.map((s) => s.opId)).toEqual(['op-1', 'op-1']);
-	// The playlist write went once: the second pass finds it done.
 	expect(f.seen).toHaveLength(1);
+});
+
+/** Two Adds kept offline, then the phone back online with a timer it drives itself. */
+function twoQueuedAdds() {
+	const h = harness('reconnecting');
+	const timers: { fn: () => void; ms: number }[] = [];
+	const kept = new Map<string, string>();
+	let n = 0;
+	const q = new OpQueue({
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		store: h.store,
+		sink: { undo() {}, fail: (m) => void h.toasts.push(`fail:${m}`), saved() {} },
+		storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) },
+		newId: () => `op-${++n}`,
+		setTimeoutFn: (fn, ms) => timers.push({ fn, ms })
+	});
+	q.run({ op: 'line.add', turnId: 't-a', songId: 'first' });
+	q.run({ op: 'line.add', turnId: 't-b', songId: 'second' });
+	h.store.connection = 'online';
+	return { ...h, q, timers, sentIds: () => h.sent.map((s) => s.opId) };
+}
+
+test('two offline Adds replay one at a time, so a rate-limited first one still lands first', async () => {
+	const h = twoQueuedAdds();
+	await h.q.replay();
+	expect(h.sentIds()).toEqual(['op-1']); // the second waits for the first's answer
+	h.q.onFrame(reject('op-1', 'rate_limited'));
+	await h.q.replay(); // a snapshot meanwhile: still nothing past the first
+	h.timers.shift()!.fn();
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1']);
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	expect(h.sentIds()).toEqual(['op-1', 'op-1', 'op-2']);
+	h.q.onFrame(ack('op-2'));
+	expect(h.queued()).toEqual([]);
+	expect(h.toasts).toEqual([]);
+});
+
+test("another op's ack does not reset the flood wait: only the turned-away op's answer does", async () => {
+	const h = twoQueuedAdds();
+	await h.q.replay();
+	h.q.onFrame(reject('op-1', 'rate_limited'));
+	expect(h.timers.map((t) => t.ms)).toEqual([200]);
+	// A live tap lands while the replay waits.
+	const live = h.q.run({ op: 'line.remove', turnId: 't-mine' })!;
+	h.q.onFrame(ack(live));
+	h.timers.shift()!.fn();
+	await tick();
+	h.q.onFrame(reject('op-1', 'rate_limited'));
+	expect(h.timers.map((t) => t.ms)).toEqual([400]);
+	// The turned-away op lands: the next flood starts from 200 again.
+	h.timers.shift()!.fn();
+	await tick();
+	h.q.onFrame(ack('op-1'));
+	await tick();
+	h.q.onFrame(reject('op-2', 'rate_limited'));
+	expect(h.timers.map((t) => t.ms)).toEqual([200]);
+});
+
+test('a song_banned refusal tells a screen waiting on the answer, as any refusal does', () => {
+	const h = harness();
+	const settled: boolean[] = [];
+	const q = new OpQueue({
+		client: { send: () => true },
+		store: h.store,
+		sink: { undo() {}, fail() {}, saved() {}, banned() {} },
+		storage: { getItem: () => null, setItem: () => {} },
+		newId: () => 'op-ban'
+	});
+	q.run({ op: 'line.add', turnId: 't-new', songId: 'caroline' }, { onSettled: (ok) => void settled.push(ok) });
+	q.onFrame({ t: 'reject', opId: 'op-ban', code: 'song_banned', detail: { shame: 'builtin' } } as ServerFrame);
+	expect(settled).toEqual([false]);
 });
