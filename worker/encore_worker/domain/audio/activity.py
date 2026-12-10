@@ -127,8 +127,14 @@ def fit_shift(
 
     lag = int(np.argmax(window)) + first
     # Scored at the CHOSEN lag against the real envelope, not read off the correlation's height.
-    rolled = np.roll(expected, lag)
-    r = float(np.corrcoef(actual, rolled)[0, 1])
+    # Shifted with ZERO FILL, as the lag was chosen: `np.roll` wrapped the sheet's last lines onto the intro
+    # and scored an exact offset below the gate (#4624).
+    shifted = np.zeros_like(expected)
+    if lag >= 0:
+        shifted[lag:] = expected[: len(expected) - lag]
+    else:
+        shifted[:lag] = expected[-lag:]
+    r = float(np.corrcoef(actual, shifted)[0, 1])
     if not np.isfinite(r):
         return ShiftFit(seconds=0.0, correlation=0.0)
     return ShiftFit(seconds=lag * hop, correlation=r)

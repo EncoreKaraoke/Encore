@@ -79,12 +79,16 @@ def _detect_block(frames: np.ndarray, sample_rate: int) -> list[tuple[float, flo
             continue
         corr = np.fft.irfft(spec * np.conj(spec), size)[:n] / energy
 
-        window = corr[min_lag : max_lag + 1]
+        # From the zero-lag peak's first trough, not a fixed lag: at 44.1 kHz `min_lag` is still on its
+        # slope, which outscored a low note's own period peak and left E2-A2 unvoiced (#4622).
+        rising = np.flatnonzero(np.diff(corr[min_lag : max_lag + 1]) >= 0)
+        start = min_lag + int(rising[0]) if rising.size else max_lag
+        window = corr[start : max_lag + 1]
         if window.size == 0:
             found.append((0.0, 0.0))
             continue
         peak_idx = int(np.argmax(window))
-        lag = min_lag + peak_idx
+        lag = start + peak_idx
         clarity = float(window[peak_idx])
 
         # Sub-sample lag, or a 220 Hz tone quantises into a neighbouring semitone.
