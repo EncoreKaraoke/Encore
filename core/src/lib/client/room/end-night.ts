@@ -1,6 +1,7 @@
 // H-09 End the night, from the Room sheet (H-05) and the Room settings hub (C-01). End now: /ended in this entry's
 // place, where Night saved says who ended it and has the minute's Undo (§6, AR-30). One more song, then end: the next
-// song is the last. A failure throws its code, so the confirm shows it and stays open.
+// song is the last. A failure throws its code, so the confirm shows it and stays open; `room_ended` (someone ended it
+// first) goes to S-07 at once (§5).
 import { t } from '$lib/copy';
 import { api } from '$lib/party/api';
 import { toast } from '$lib/components/enc/toast/toast';
@@ -8,7 +9,7 @@ import { finishMoment } from '$lib/client/shell/history.svelte';
 
 export async function endNight(): Promise<void> {
 	const res = await api.post<{ undoUntil: string }>('/api/room/night/end');
-	if (!res.ok) throw { code: res.code };
+	if (!res.ok && res.code !== 'room_ended') throw { code: res.code };
 	await finishMoment('/ended');
 }
 

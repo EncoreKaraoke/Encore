@@ -1501,6 +1501,8 @@ export const en = keepDots({
 		why: {
 			songChanged: 'the song has changed',
 			leftLine: 'that song has left the line',
+			// H-07: a removed person's Undo, once all of their songs have gone (#4821).
+			theirSongsLeft: 'their songs have left the line',
 			backInLine: "you're back in the line",
 			// G-13: a playlist edit's Undo token ran out while the phone was offline (#5026).
 			ranOut: 'the time ran out'
@@ -1529,7 +1531,8 @@ export const en = keepDots({
 		skipRule: 'Only the singer can skip tonight',
 		skipRuleAction: 'Turns',
 		endNight: 'The TV is playing the finale.',
-		lastSong: 'Next song is the last.',
+		// H-09 §8 `toast.endNight.oneMore`, as the prototype (`app.js:2457`): no stop.
+		lastSong: 'Next song is the last',
 		leftLine: 'You left the line. Your songs are kept.',
 		ready: 'Ready',
 		soloOpen: "You'll sing it solo.",
@@ -1631,6 +1634,8 @@ export const en = keepDots({
 			// R5-56: the waiting songs alone, and no body when none wait.
 			body: (waiting: number) => (waiting > 0 ? `${plural(waiting, 'song is', 'songs are')} still waiting.` : ''),
 			yes: 'End now',
+			// H-09 §8 `host.endNight.ending`: End now's words while it works.
+			ending: 'Ending…',
 			alt: 'End after this song'
 		},
 		delCrate: {

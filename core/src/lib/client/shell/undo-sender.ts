@@ -71,9 +71,9 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 		if (!('id' in op)) throw new Error(`no ${op.kind} undo`);
 		const res = await api.post(RESTORE[op.kind](op.id), { undo: op.undo }, fetchFn);
 		if (res.ok) return { ok: true };
-		// errors.undo_expired is the songChanged form (S-05 §5); `locked` is C-24's sheet; anything else is the toast's
-		// Couldn't save.
-		if (res.code === 'undo_expired') return tooLate();
+		// errors.undo_expired is the songChanged form (S-05 §5), but a removed person's songs have left the line
+		// (H-07 §5); `locked` is C-24's sheet; anything else is the toast's Couldn't save.
+		if (res.code === 'undo_expired') return tooLate(op.kind === 'person' ? t.toast.why.theirSongsLeft : undefined);
 		const control = CONTROL[op.kind];
 		if (res.code === 'locked' && control) return lockedOut(control);
 		throw new Error(`restore ${res.code}`);
