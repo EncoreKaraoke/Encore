@@ -33,7 +33,7 @@ async function whileFailed(room: FlowRoom, page: Page, state: string, check: () 
 	await check();
 }
 
-test('G-25-AT-05: Hold on, Sam; the plate reads as the server wrote it and names Ruth; Pick another song; no bloom', async ({
+test('G-25-AT-05 (R5-33): Hold on, Sam; the plate says only that it couldn’t play and you keep your spot; Pick another song; no bloom', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
@@ -49,7 +49,9 @@ test('G-25-AT-05: Hold on, Sam; the plate reads as the server wrote it and names
 	});
 });
 
-test('G-25-AT-06: with Jolene ready, Sing Jolene instead sends one line.swap', async ({ room }) => {
+test('G-25-AT-06: with Jolene ready, Sing Jolene instead sends one line.swap; on the echo it plays at once, with no new count', async ({
+	room
+}) => {
 	const page = await samOnTurn(room);
 	const screen = page.locator(FAILED);
 	await whileFailed(room, page, 'failed-has-next', async () => {
@@ -57,6 +59,19 @@ test('G-25-AT-06: with Jolene ready, Sing Jolene instead sends one line.swap', a
 		await screen.getByRole('button', { name: 'Sing Jolene instead' }).click();
 		await expect.poll(() => ops(page)).toEqual(['line.swap']);
 	});
+	// The fixture's stand-in for the server's echo: the same turn playing (the server half, the swap starting in the
+	// failed turn with no intro, is failed-song.test.ts's). Singing comes straight from G-25, never You're up's count.
+	await page.evaluate(() => {
+		const w = window as unknown as { __up: number };
+		w.__up = 0;
+		new MutationObserver(() => {
+			if (document.querySelector('[data-turn-screen="up"]')) w.__up++;
+		}).observe(document.body, { subtree: true, childList: true });
+	});
+	await room.load('theo', 'singing');
+	await expect(page.locator('[data-turn-screen="singing"]')).toBeVisible();
+	expect(await page.evaluate(() => (window as unknown as { __up: number }).__up)).toBe(0);
+	expect(new URL(page.url()).pathname).toBe('/turn');
 });
 
 test('G-25 §6: Pick another song pushes Discover in swap mode, and Back returns to the turn', async ({ room }) => {

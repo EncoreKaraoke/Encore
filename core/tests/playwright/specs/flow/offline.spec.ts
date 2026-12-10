@@ -93,7 +93,7 @@ test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and 
 	await expect(head).toHaveCount(0, { timeout: 10_000 });
 });
 
-test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it starts again from 3 and sends one Start", async ({
+test("G-24-AT-13 (QA-13, §7.2, AR-25): offline, You're up holds its count; back, it starts again from 3 and sends one Start", async ({
 	room
 }) => {
 	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });

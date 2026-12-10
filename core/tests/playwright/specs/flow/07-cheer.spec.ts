@@ -194,6 +194,51 @@ async function whileLate(room: FlowRoom, page: Page, check: () => Promise<void>)
 	}).toPass({ timeout: 60_000 });
 }
 
+/** Counts the cheers deltas the page's sockets are sent and every reaction pulse it paints, from its next load. */
+async function countPulses(page: Page): Promise<() => Promise<{ cheers: number; pulses: number }>> {
+	let cheers = 0;
+	page.on('websocket', (ws) =>
+		ws.on('framereceived', ({ payload }) => void (String(payload).includes('"type":"cheers"') && cheers++))
+	);
+	await page.addInitScript(() => {
+		const w = window as unknown as { __pulses: number };
+		w.__pulses = 0;
+		new MutationObserver((list) => {
+			for (const m of list) if ((m.target as Element).hasAttribute?.('data-pulse')) w.__pulses++;
+		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pulse'] });
+	});
+	return async () => ({
+		cheers,
+		pulses: await page.evaluate(() => (window as unknown as { __pulses: number }).__pulses)
+	});
+}
+
+test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses nothing; at /now it does', async ({
+	room
+}) => {
+	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv?ui=next' });
+	const page = guest.page;
+	await page.setViewportSize(PHONE);
+	const seen = await countPulses(page);
+	await page.reload();
+	// Sam is in the line, so the pill opens the drawer at The line, its song card and reactions above it.
+	await page.locator(`${BAR} .open`).click();
+	await expect(page).toHaveURL(/\/line$/);
+	await expect(page.locator(RX)).toBeVisible();
+	// The wave, loaded after the page's own load (a `?at=` load serves the moment again, without it).
+	const wave = () => room.load('theo', undefined, { reactions: '30' });
+	await wave();
+	// Three seconds of it reach the page (one cheers delta a second).
+	const base = (await seen()).cheers;
+	await expect.poll(async () => (await seen()).cheers - base, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+	expect((await seen()).pulses, 'a pulse ran at The line').toBe(0);
+	// The same wave on the card at /now pulses its reaction.
+	await page.goto('/now?at=theo');
+	await expect(page.locator(RX)).toBeVisible();
+	await wave();
+	await expect.poll(async () => (await seen()).pulses, { timeout: 15_000 }).toBeGreaterThan(0);
+});
+
 test('flow 07: no song playing → Cheer is hidden from the Now bar', async ({ room }) => {
 	const { guest } = await room.open('late', { guest: '/', host: '/search', tv: '/tv?ui=next' });
 	await guest.page.setViewportSize(PHONE);

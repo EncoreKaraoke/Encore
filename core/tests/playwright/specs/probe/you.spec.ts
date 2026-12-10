@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { quality, watchQuality } from '../../../parity/quality';
 
 const h = en.you.home;
 const YOU = '[data-screen="G-29"]';
@@ -111,6 +112,129 @@ test.describe('previewed', () => {
 		await toggle.click();
 		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
 		await page.context().setOffline(false);
+	});
+
+	test('G-29-AT-02: quality() at 320, 390, 768 and 1280 at 100 and 130 %; every row at least size.row; no sideways scroll', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Fay');
+		await watchQuality(page);
+		for (const [width, height] of [
+			[320, 640],
+			[390, 844],
+			[768, 1024],
+			[1280, 800]
+		] as const)
+			for (const big of [false, true]) {
+				const at = `${width} at ${big ? 130 : 100} %`;
+				await page.setViewportSize({ width, height });
+				await page.goto('/you');
+				await expect(page.locator(`${YOU} h1`)).toHaveText(h.title);
+				await page.evaluate((on) => {
+					if (on) document.documentElement.dataset.text = '130';
+					else delete document.documentElement.dataset.text;
+				}, big);
+				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+				expect(await quality(page, opts), at).toEqual([]);
+				const { rows, row, wide } = await page.evaluate((sel) => {
+					const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--enc-size-row'));
+					const heights = [...document.querySelectorAll(`${sel} .setr`)].map((el) => el.getBoundingClientRect().height);
+					const d = document.documentElement;
+					return { rows: heights, row: px, wide: d.scrollWidth > d.clientWidth };
+				}, YOU);
+				expect(rows.length, at).toBeGreaterThan(5);
+				for (const r of rows) expect(r, `${at}: a row under size.row`).toBeGreaterThanOrEqual(row - 0.5);
+				expect(wide, `${at}: sideways scroll`).toBe(false);
+				// The chip's colour comes with its name.
+				await expect(page.locator(`${YOU} [data-region="me"]`)).toContainText('Fay');
+			}
+	});
+
+	test('G-29-AT-07: Tab runs the rows in §6’s order, each with the cyan focus ring; Space on Bigger text toggles it', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Gus');
+		await page.goto('/you');
+		await expect(page.locator(`${YOU} h1`)).toBeFocused();
+		const ring = await page.evaluate(() => {
+			const probe = Object.assign(document.createElement('i'), {});
+			probe.style.color = 'var(--enc-color-accent-focus)';
+			document.body.append(probe);
+			const c = getComputedStyle(probe).color;
+			probe.remove();
+			return c;
+		});
+		for (const label of [
+			h.roomSettings,
+			h.name,
+			h.account,
+			h.nights,
+			h.playlists,
+			h.bigText,
+			h.phone,
+			h.help,
+			h.leave
+		]) {
+			await page.keyboard.press('Tab');
+			const focused = await page.evaluate((you) => {
+				const el = document.activeElement as HTMLElement | null;
+				const s = el ? getComputedStyle(el) : null;
+				return {
+					row: !!el?.matches(`${you} .setr`),
+					text: el?.textContent ?? '',
+					outline: s ? `${s.outlineStyle} ${s.outlineColor}` : ''
+				};
+			}, YOU);
+			expect(focused.row, `${label}: focus on a row`).toBe(true);
+			expect(focused.text, 'the next row in §6').toContain(label);
+			expect(focused.outline, `${label}: the focus ring`).toBe(`solid ${ring}`);
+			if (label === h.bigText) {
+				await page.keyboard.press('Space');
+				await expect(page.locator('html')).toHaveAttribute('data-text', '130');
+				await expect(page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) })).toHaveAttribute(
+					'aria-checked',
+					'true'
+				);
+			}
+		}
+	});
+
+	test('G-29-AT-08: under reduced motion, toggling Bigger text runs no animation', async ({ world }) => {
+		const page = await world.openPhone('Hal');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/you');
+		const toggle = page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) });
+		await expect(toggle).toHaveAttribute('aria-checked', 'false');
+		const running = () =>
+			page.evaluate(
+				() =>
+					document
+						.getAnimations()
+						.filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1).length
+			);
+		for (const on of ['true', 'false']) {
+			await toggle.click();
+			await expect(toggle).toHaveAttribute('aria-checked', on);
+			expect(await running(), `toggled ${on === 'true' ? 'on' : 'off'}`).toBe(0);
+		}
+	});
+
+	test('G-29-AT-03: Name and colour opens /you/name; Back is You, and Back again the tab page before it', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Ivy');
+		await page.goto('/');
+		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
+		await expect(page.locator(YOU)).toBeVisible();
+		await about(page)
+			.getByRole('link', { name: new RegExp(h.name) })
+			.click();
+		await expect(page).toHaveURL(/\/you\/name$/);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/you$/);
+		await expect(page.locator(YOU)).toBeVisible();
+		await page.goBack();
+		await expect(page).toHaveURL(/:\d+\/$/);
 	});
 
 	test('G-29-AT-03: Your playlists opens /playlists, and Back is You', async ({ world }) => {
