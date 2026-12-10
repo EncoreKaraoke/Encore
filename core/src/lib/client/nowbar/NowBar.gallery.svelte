@@ -70,11 +70,18 @@
 		newDot: false,
 		hint: 'none',
 		elapsedSec: 84,
+		// As PartyNowBar always passes them: the wide strip's "Next: Jo" and the icon rail's party name.
+		party: 'Friday night',
+		nextName: 'Jo',
 		onopen: noop,
 		oncheer: noop,
 		onready: noop
 	};
 	const pre = { now: null, room: { started: false, toFix: 2 } };
+	// C-NOW-01's one truncation case: a long name and a long title, cut with "…".
+	const anneMarie = person('p-am', 'Anne-Marie Kowalczyk', 9);
+	const long = song(anneMarie, 'I’d Do Anything for Love (But I Won’t Do That)');
+	const failedNow: NowView = { ...brightside, state: 'failed' };
 
 	const states: { id: string; props: Pill }[] = [
 		{ id: 'browsing', props: base },
@@ -87,12 +94,23 @@
 		{ id: 'paused', props: { ...base, paused: true, me: third } },
 		{ id: 'out', props: { ...base, me: { kind: 'out' } } },
 		{ id: 'duet', props: { ...base, now: song(theo, 'Shallow', priya) } },
+		// The duet partner's own phone: "You + Theo".
+		{ id: 'duet-partner', props: { ...base, now: song(theo, 'Shallow', me), meId: me.id } },
+		{ id: 'long-name', props: { ...base, now: long } },
+		{ id: 'next-failed', props: { ...base, me: { ...next, problem: 'failed' } } },
+		{ id: 'next-held', props: { ...base, me: { ...next, problem: 'held' } } },
+		// Reactions off in Room settings: no Clap.
+		{ id: 'reactions-off', props: { ...base, reactions: false } },
+		{ id: 'on-turn', props: { ...base, me: third, room: { started: true, toFix: 0, onTurn: true } } },
+		{ id: 'on-hub', props: { ...base, ...pre, room: { started: false, toFix: 2, onHub: true } } },
+		{ id: 'now-failed', props: { ...base, now: failedNow } },
 		{ id: 'offline', props: { ...base, connection: 'reconnecting' } },
 		{ id: 'offline-in-line', props: { ...base, connection: 'reconnecting', me: third, paused: true } },
 		{ id: 'tv-reconnecting', props: { ...base, tv: 'reconnecting', paused: true } },
 		{ id: 'back', props: { ...base, connection: 'back', me: third } },
 		{ id: 'new-dot', props: { ...base, me: third, newDot: true, newReason: t.nowbar.dot.lock('Alex', 1, false) } },
 		{ id: 'hint', props: { ...base, me: third, hint: 'line' } },
+		{ id: 'hint-playing', props: { ...base, me: third, hint: 'playing' } },
 		// "You're next" keeps its line 2: no hint over it.
 		{ id: 'hint-next', props: { ...base, me: next, hint: 'line' } },
 		// One case per overlapping line-2 pair (DL-BLD-09): the higher one shows.
@@ -120,7 +138,7 @@
 			<span>{t.search.placeholder}</span>
 			<input type="search" bind:value={field} />
 		</label>
-		<NowBar pill={{ ...base, me: third }} tab="discover" fieldsIn={dockSurface} />
+		<NowBar pill={{ ...base, me: third }} tab="discover" fieldsIn={dockSurface} party={base.party} />
 	</div>
 	{#each states as s (s.id)}
 		<div class="surface" data-state-name={s.id}>

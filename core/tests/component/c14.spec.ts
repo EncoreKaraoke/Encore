@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
 	test.setTimeout(120_000);
 	gallery = await startGallery('/components/enc/frame');
 	const context = await browser.newContext();
-	await gallery.open(await context.newPage(), '/components/enc/frame?section=C-14', '[data-c14]');
+	await gallery.open(await context.newPage(), '/components/enc/frame?section=AddSongsSheet', '[data-c14]');
 	await context.close();
 });
 test.afterAll(async () => gallery?.stop());
@@ -54,7 +54,7 @@ async function openC14(
 		text: o.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!o.reduceMotion,
-		section: 'C-14'
+		section: 'AddSongsSheet'
 	});
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}${o.state ? `&c14=${o.state}` : ''}`, {
 		waitUntil: 'networkidle'

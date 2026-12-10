@@ -1,10 +1,10 @@
-<!-- C-22 Take host in the A-03 gallery (DS-25): no host, someone else (with locks and with none), you, offline, and a
-  Take host that loses to someone else (409). `?c22=<state>` opens one on load. The writes are held here, so the
+<!-- C-22 Take host in the A-03 gallery (DS-25): no host, someone else (with locks and with none), you, offline, a Take
+  host that loses to someone else (409), and a Take host or an Ask that fails. `?c22=<state>` opens one on load. The writes are held here, so the
   gallery reaches no box. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'C-22', title: 'Take host', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'TakeHostSheet', title: 'Take host (C-22)', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
@@ -20,23 +20,32 @@
 	const NAMES: Record<string, string> = { 's-alex': 'Alex', 's-sam': 'Sam' };
 	const since = '2026-12-05T22:35:00';
 	const alex = (locks: HostState['locks']): HostState => ({ by: { singerId: 's-alex' }, since, locks, all: false });
-	const STATES: Record<string, { host: HostState | null; offline?: boolean; take?: TakeOutcome['kind'] }> = {
+	type State = { host: HostState | null; offline?: boolean; take?: TakeOutcome['kind']; askFails?: boolean };
+	const STATES: Record<string, State> = {
 		none: { host: null },
 		other: { host: alex(['skip']) },
 		'other-open': { host: alex([]) },
 		you: { host: { by: { singerId: 's-sam' }, since, locks: [], all: false } },
 		offline: { host: null, offline: true },
-		taken: { host: null, take: 'taken' }
+		taken: { host: null, take: 'taken' },
+		// C-22 §80: the couldn't-save toast, and the button back at rest.
+		'take-fails': { host: null, take: 'failed' },
+		'ask-fails': { host: alex(['skip']), askFails: true }
 	};
 	const wait = () => new Promise<void>((r) => setTimeout(r, 600));
 	const take =
 		(kind: TakeOutcome['kind'] = 'took') =>
 		async (): Promise<TakeOutcome> => {
 			await wait();
+			if (kind === 'failed') return { kind: 'failed' };
 			return kind === 'taken'
 				? { kind: 'taken', hostId: 's-alex' }
 				: { kind: 'took', host: { by: { singerId: 's-sam' }, since, locks: [], all: false } };
 		};
+	const ask = (fails?: boolean) => async () => {
+		await wait();
+		return fails ? ('failed' as const) : ('asked' as const);
+	};
 
 	let open = $state<string | null>(null);
 	onMount(() => {
@@ -65,7 +74,7 @@
 			onopencontrols={() => (open = null)}
 			onundone={() => {}}
 			take={take(s.take)}
-			ask={async () => 'asked'}
+			ask={ask(s.askFails)}
 			undo={async () => true}
 		/>
 	{/if}

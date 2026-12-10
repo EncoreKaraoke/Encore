@@ -40,6 +40,21 @@
 	<div data-state-name="locked">
 		<PlaybackRow paused={false} {...all('locked')} mySong={false} lock={lock} ontogglepause={noop} {...on} />
 	</div>
+	<!-- Live, playback and skip come from separate caps: a host who locked Skip only. -->
+	<div data-state-name="skip-locked">
+		<PlaybackRow
+			paused={false}
+			{...all('yes')}
+			canSkip="locked"
+			mySong={false}
+			lock={lock}
+			ontogglepause={noop}
+			{...on}
+		/>
+	</div>
+	<div data-state-name="my-song-skip-locked">
+		<PlaybackRow paused={false} {...all('yes')} canSkip="locked" mySong lock={lock} ontogglepause={noop} {...on} />
+	</div>
 	<div data-state-name="locked-no-host">
 		<PlaybackRow paused={false} {...all('locked')} mySong={false} ontogglepause={noop} {...on} />
 	</div>

@@ -5,8 +5,9 @@
 </script>
 
 <script lang="ts">
-	// Every C10 state (02 C10): closed, open, the room pulse on Clap and on a folded reaction, the "Nice!" rest, and
-	// off (nothing playing, you're singing, offline, or the room's reactions off), which renders nothing.
+	// Every C10 state (02 C10): closed, open, the room pulse on Clap and on a folded reaction, the "Nice!" rest;
+	// offline (G-27 §5: the buttons stay, disabled, closed and open); and off (nothing playing, you're singing, or the
+	// room's reactions off), which renders nothing.
 	import CheerButton from './CheerButton.svelte';
 	import ReactionsAccordion, { type Reaction } from './ReactionsAccordion.svelte';
 
@@ -32,6 +33,12 @@
 	</div>
 	<div data-state="resting">
 		<CheerButton name={SINGER} resting={true} onclick={() => {}} />
+	</div>
+	<div data-state="offline">
+		<ReactionsAccordion open={false} roomReaction={null} disabled={false} off name={SINGER} onreact={onreact} />
+	</div>
+	<div data-state="offline-open">
+		<ReactionsAccordion open={true} roomReaction={null} disabled={false} off name={SINGER} onreact={onreact} />
 	</div>
 	<div data-state="off">
 		<ReactionsAccordion open={false} roomReaction={null} disabled={true} name={SINGER} onreact={onreact} />

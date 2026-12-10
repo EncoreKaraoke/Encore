@@ -28,7 +28,7 @@ test.beforeAll(async ({ browser }) => {
 	test.setTimeout(120_000);
 	gallery = await startGallery('/components/enc/frame');
 	const context = await browser.newContext();
-	await gallery.open(await context.newPage(), '/components/enc/frame?section=C-25', '[data-c25]');
+	await gallery.open(await context.newPage(), '/components/enc/frame?section=BecomeHostSheet', '[data-c25]');
 	await context.close();
 });
 test.afterAll(async () => gallery?.stop());
@@ -51,7 +51,7 @@ async function openC25(
 		text: o.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!o.reduceMotion,
-		section: 'C-25'
+		section: 'BecomeHostSheet'
 	});
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}${o.state ? `&c25=${o.state}` : ''}`, {
 		waitUntil: 'networkidle'

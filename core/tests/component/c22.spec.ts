@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
 	test.setTimeout(120_000);
 	gallery = await startGallery('/components/enc/frame');
 	const context = await browser.newContext();
-	await gallery.open(await context.newPage(), '/components/enc/frame?section=C-22', '[data-c22]');
+	await gallery.open(await context.newPage(), '/components/enc/frame?section=TakeHostSheet', '[data-c22]');
 	await context.close();
 });
 test.afterAll(async () => gallery?.stop());
@@ -50,7 +50,7 @@ async function openC22(
 		text: o.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!o.reduceMotion,
-		section: 'C-22'
+		section: 'TakeHostSheet'
 	});
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}${o.state ? `&c22=${o.state}` : ''}`, {
 		waitUntil: 'networkidle'

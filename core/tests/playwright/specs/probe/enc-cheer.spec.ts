@@ -117,7 +117,8 @@ test('02 C10: the room pulse lands on Clap, and on +4 while the reaction is fold
 
 test('QA-08: contrast of every label is at least 4.5:1 on its button', async ({ page }) => {
 	await openC10(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C10' });
-	const ratios = await page.locator(`${C10} button span`).evaluateAll((els) => {
+	// Offline's disabled buttons are inactive controls, which WCAG 1.4.3 leaves out.
+	const ratios = await page.locator(`${C10} button:not(:disabled) span`).evaluateAll((els) => {
 		const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
 		const lum = ([r, g, b]: number[]) => {
 			const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

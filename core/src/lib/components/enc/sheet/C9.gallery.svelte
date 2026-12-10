@@ -168,7 +168,9 @@
 			<SkeletonRows count={3} />
 		{:else if s.body === 'error'}
 			<div class="error" role="alert">
-				<p>{t.state.error.title}</p>
+				<!-- S-02's plate: its title and its body line. -->
+				<p><b>{t.state.error.title}</b></p>
+				<p>{t.state.error.body}</p>
 				<Button variant="secondary" size="tap">{t.state.tryAgain}</Button>
 			</div>
 		{:else}

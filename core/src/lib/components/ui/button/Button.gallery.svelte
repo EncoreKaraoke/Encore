@@ -36,6 +36,15 @@
 		<Button variant="secondary" size="tap" data-size="tap">{g.label}</Button>
 		<Button variant="add" size="icon" data-size="icon" aria-label={g.add}><Plus /></Button>
 	</div>
+	<!-- The 44 px row of small controls (Singing's Key and guide, a row's Try again): quiet and secondary are the pairs
+	  most screens use with mini, then ok, primary and danger. -->
+	<div class="row" data-row="mini">
+		<Button variant="quiet" size="mini" data-size="mini">{t.turn.singing.keyGuide}</Button>
+		<Button variant="secondary" size="mini" data-size="mini">{t.state.tryAgain}</Button>
+		<Button variant="ok" size="mini" data-size="mini">{t.turn.singing.keepGoing}</Button>
+		<Button variant="primary" size="mini" data-size="mini">{t.song.addAnyway}</Button>
+		<Button variant="danger" size="mini" data-size="mini">{t.turn.letOthers}</Button>
+	</div>
 	<div class="col" data-row="states">
 		<Button block data-state="block">{g.label}</Button>
 		<Button block loading loadingLabel={g.loading} data-state="loading">{g.add}</Button>

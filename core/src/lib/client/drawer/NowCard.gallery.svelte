@@ -109,7 +109,21 @@
 			id: 'offline',
 			props: { ...base, now: brightside, names: 'Theo', playback: offline, reactions: 'offline' as const }
 		},
+		// The room's reactions off (no cheer control), and a reaction from the room pulsing on Clap.
+		{
+			id: 'reactions-off',
+			props: { ...base, now: brightside, names: 'Theo', playback: yes, reactions: 'off' as const }
+		},
+		{
+			id: 'room-pulse',
+			props: { ...base, now: brightside, names: 'Theo', playback: yes, roomReaction: 'clap' as const }
+		},
 		{ id: 'nothing', props: { ...base, now: null, names: '', playback: yes } },
+		// Up next with Play: the host can start it.
+		{
+			id: 'up-next-play',
+			props: { ...base, now: null, names: '', upNext: { names: 'Priya', many: false }, playback: yes, onplay: noop }
+		},
 		{
 			id: 'nothing-up-next',
 			props: { ...base, now: null, names: '', upNext: { names: 'Priya', many: false }, playback: yes }
