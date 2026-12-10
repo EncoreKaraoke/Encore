@@ -6,7 +6,7 @@ import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 import type { Media } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
-import { toastSaying } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 
 const f = t.admin.songFix;
 const ids = async (page: Page) =>
@@ -51,7 +51,7 @@ test('A-12-AT-03, AT-04, AT-05: report banner, re-make on online workers only, r
 		await expect(using(ana)).toHaveText(['Default profile', 'Best available', /'s own settings$/]);
 		// Queued, behind the songs people picked or held for a worker.
 		await ana.getByRole('button', { name: new RegExp(f.remake.sound) }).click();
-		await expect(ana.getByText(/Re-make queued/)).toBeVisible();
+		await expect(toast(ana)).toContainText(f.remake.queued);
 
 		// Rename with Undo.
 		await ana.getByRole('button', { name: new RegExp(f.song.rename) }).click();
@@ -139,9 +139,11 @@ test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is s
 		ana.getByRole('button', { name: new RegExp(f.song.delete) }),
 		ana.getByRole('button', { name: f.save })
 	];
+	// Keep's own hint comes first in its description (#5010); every write ends on the reason.
+	const why = new RegExp(`${t.admin.conn.disabled.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 	for (const w of writes) {
 		await expect(w).toBeDisabled();
-		await expect(w).toHaveAccessibleDescription(t.admin.conn.disabled);
+		await expect(w).toHaveAccessibleDescription(why);
 	}
 	await shoot(ana, 'song-fix-offline');
 	for (const w of writes) await w.click({ force: true });

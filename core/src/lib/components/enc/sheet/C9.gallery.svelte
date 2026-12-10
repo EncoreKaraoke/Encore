@@ -21,6 +21,7 @@
 	import Confirm from './Confirm.svelte';
 	import EncToaster from '../toast/EncToaster.svelte';
 	import { setUndoSender, toast } from '../toast/toast';
+	import { party } from '$lib/party/store.svelte';
 
 	// Fixture data, not copy: a song, two people and a playlist from the demo night.
 	const SONG = 'Valerie';
@@ -103,6 +104,9 @@
 	};
 
 	onMount(() => {
+		// The gallery has no socket; its toasts' Undos are shown as they are online (S-05 §6 disables them otherwise).
+		const was = party.connection;
+		party.connection = 'online';
 		// The night's Undo is past its minute (too late); the crate's send fails (throws). The rest undo after a beat.
 		setUndoSender(async (op) => {
 			await done();
@@ -111,7 +115,7 @@
 		});
 		const want = page.url.searchParams.get('c9');
 		if (want && states[want]) states[want]();
-		return () => setUndoSender(null);
+		return () => (setUndoSender(null), (party.connection = was));
 	});
 </script>
 
