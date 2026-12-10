@@ -885,7 +885,7 @@ queue and playback state was actually lost.
     singer". A joined duet partner's song is theirs too.
   - **`locked`:** `pause`, `resume`, `restart` or `seek` on someone else's song when the host locked `playback`, or
     a skip when they locked `skip`.
-  - **`not_joined`:** no singer on the socket.
+  - **`not_joined`:** no singer on the socket, or one from before End the night's close (#4740).
   - **`room_ended`:** `resume` (a Start included) or `restart` while the night is ending (`stageHeld`, D-23): it would
     start nothing, so it is refused rather than acked with a notice (#4676). End the night's Undo plays the song on.
 
@@ -1024,7 +1024,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     tonight's singer here gets that same singer back; else `401 not_joined`. A singer cookie from before End the
     night's close (a phone online through it) is not handed its old seat: that singer leaves, as Leave does, and the
     phone gets a new singer of tonight under the same name and colour (#4740). Until then that seat is not joined
-    (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there; Leave and
+    (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there, and a socket
+    still holding it is refused `not_joined` on every `cmd`; Leave and
     `/ended` still read its session. `409 room_full` carries `detail.cap`;
     `404 not_found`, `410 code_expired`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and

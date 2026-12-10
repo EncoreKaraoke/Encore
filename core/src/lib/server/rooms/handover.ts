@@ -71,7 +71,8 @@ export function sendInvite(app: EncoreApp, fromId: string, to: unknown): Handove
 }
 
 /** `DELETE /api/room/host/handover/{id}`: whoever sent it takes it back, the host or anyone in a hostless room; the
- *  invitee's sheet closes. */
+ *  invitee's sheet closes. Still theirs once they are no longer host: its accept is `409 stale` by then, so taking it
+ *  back only closes that sheet. */
 export function cancelInvite(app: EncoreApp, singerId: string, id: string): HandoverResult<Record<string, never>> {
 	const row = app.rooms.inviteById(id);
 	if (!row || row.roomId !== app.activeRoomId) return fail(404, 'not_found');
