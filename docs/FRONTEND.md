@@ -3178,7 +3178,7 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   expired, waiting and full. **`qr/TvCorner`** is the corner QR plate: the "Join" / code label column beside the
   `tv-corner` plate, on a bordered booth plate (about 170 x 77), top-right in the safe frame, on T-02, T-03, T-05,
   T-09 and T-11 (#3721). T-03's and T-05's fit passes fold the word "Join" (`fitCorner`'s `keepCode`) where a
-  long duet's sign or a long hero runs under it at 1.3; the room code stays with the plate, since guests without a
+  long duet's or "Everyone's up!" sign, or a long hero, runs under it at 1.3; the room code stays with the plate, since guests without a
   camera join by it, and where it still meets the text the corner closes its gap and sets the code at
   the plate's top rather than drop it. The plate never folds, so on T-03 a sign line still under it moves the column's
   content down past it (`clearCorner`), or, where that no longer fits, steps the sign down to 80 % until it clears.

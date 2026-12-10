@@ -129,7 +129,10 @@
 	/** A sign line still under the corner once its label has folded (the plate stays). The column first moves its
 	 *  content down past the plate (`padding-block-start`, twice the overlap, as it centres), where it still fits; else
 	 *  the sign steps down 5% (`--sign-k`, to SIGN_MIN at most) and tries again. Each try runs the column's fit again
-	 *  (`refit`), which drops its rows for the room the move takes and gives them back to a smaller sign. */
+	 *  (`refit`), which drops its rows for the room the move takes and gives them back to a smaller sign. A long duet
+	 *  and "Everyone's up!" both reach the plate at 1.3.
+	 *  shortcut: at SIGN_MIN with a line still under the plate, the sign stays at 80 % and the plate covers it (the fit
+	 *  spec fails); a longer sign than the spec's cases needs the sign to wrap or the plate to move instead. */
 	function clearCorner(scene: HTMLElement, c: HTMLElement, s: HTMLElement, refit: () => void): void {
 		const corner = scene.querySelector('[data-corner-qr]');
 		if (!corner) return;
@@ -360,7 +363,8 @@
 		max-inline-size: 100%;
 		vertical-align: top;
 	}
-	/* Stepped down to clear the corner's plate (`clearCorner`); 1 unless a long duet runs under it at 1.3. */
+	/* Stepped down to clear the corner's plate (`clearCorner`); 1 unless a long duet or "Everyone's up!" runs under it
+	   at 1.3. */
 	.sign .line :global([data-size='sign']) {
 		font-size: calc(var(--enc-font-size-tv960-sign) * var(--sign-k, 1));
 	}
