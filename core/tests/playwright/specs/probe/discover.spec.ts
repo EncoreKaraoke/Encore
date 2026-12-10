@@ -82,8 +82,9 @@ test.describe('previewed', () => {
 		// AT-12: one tap, one line.add; the tick; after the ack the toast with Undo, which removes that turn.
 		const title = 'livin-on-a-prayer';
 		const addBtn = () => page.locator(SHELF).getByRole('button', { name: new RegExp(`^Add ${title}`) });
-		// Its name is the visible "Added" with C2's label: "Added, livin-on-a-prayer, is in your songs".
-		const mine = page.locator(SHELF).getByRole('button', { name: new RegExp(`${title}, .*is in your songs$`) });
+		// Its name is the visible "Added" with C2's label: "Added, livin-on-a-prayer is in your songs". The demo songs
+		// have no artist, so no ", artist" after the title since #4574's `byArtist`.
+		const mine = page.locator(SHELF).getByRole('button', { name: new RegExp(`${title}(, .+)? is in your songs$`) });
 		await addBtn().click();
 		await expect.poll(() => adds(cmds).length).toBe(1);
 		const sent = adds(cmds)[0]!;
