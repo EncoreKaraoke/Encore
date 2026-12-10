@@ -109,15 +109,16 @@ test('S-05-AT-07: Escape inside the toast closes it and gives focus back to wher
 test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % and drops at 130 %', async ({ page }) => {
 	await open(page);
 	await page.locator('[data-open="toast-undo"]').click();
-	await page.locator('[data-open="toast-tv"]').click();
+	// The open toast can sit over the next trigger, so it is pressed from the keyboard.
+	await page.locator('[data-open="toast-tv"]').press('Enter');
 	await expect(toastOf(page)).toHaveCount(1);
-	const tv = toastOf(page).getByText(en.toast.onTv(en.toast.endNight));
-	await expect(tv).toBeVisible();
+	const line = en.toast.onTv(en.notice.skip({ by: 'Sam' }));
+	await expect(toastOf(page).getByText(line)).toBeVisible();
 
 	await open(page, { text: 130 });
 	await page.locator('[data-open="toast-tv"]').click();
 	await expect(toastOf(page)).toBeVisible();
-	await expect(toastOf(page).getByText(en.toast.onTv(en.toast.endNight))).toBeHidden();
+	await expect(toastOf(page).getByText(line)).toBeHidden();
 });
 
 /** The live regions above the toast's text, nearest first. */
