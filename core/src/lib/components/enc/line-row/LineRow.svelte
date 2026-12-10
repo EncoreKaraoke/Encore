@@ -561,6 +561,14 @@
 		flex: none;
 		margin-left: auto;
 	}
+	/* #5061: at 130 % text on a phone under 360 px, ⋯ and the grip side by side left the singer's name about 70 px, so
+	   ordinary names read "Joseph…". Stacked, they give the text column a tap's width back; a row whose grip is only its
+	   slot stacks too, so every ⋯ keeps one column. */
+	@media (width < 22.5em) {
+		:global(html[data-text='130']) .ctl:has(> .more + :is(.grip, .slot)) {
+			flex-direction: column;
+		}
+	}
 	.ctl button {
 		appearance: none;
 		display: grid;

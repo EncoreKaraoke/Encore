@@ -1436,6 +1436,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
   G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17. The wide side
   panel is `drawer/SidePanel.svelte` (the pill is the strip: [The wide shell](#the-wide-shell-c1)).
+- **130 % text (#5063).** When line 1 is a sign ("You're next"), it takes one line, so at 130 % line 2 gets 3 lines
+  rather than 2. Beside Get ready, "After Maximiliana's song." then reads whole, and the pill is never taller than 2
+  lines each. The drawer's compact now card gives its title and byline 2 lines each at 130 %, wrapping between words.
+  Under 360 px its Clap and ▾ stack, so one ordinary name fits the column.
 
 ### The wide shell (C1)
 
@@ -1884,6 +1888,8 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
 - **After a removal** focus moves to the next row's ⋯, else the previous row's, else the line's heading (§6).
 - **The first-open peek** (R3-09) is C6's: once per device on a touch screen, 400 ms after your own row shows, it
   slides 44 px open, holds 520 ms and closes; never with reduced motion or while a swipe is under way.
+- **130 % under 360 px (#5061).** A row's ⋯ and grip (or its grip's slot) stack, so the text column gets a tap's width
+  back and an ordinary singer name reads whole, not as "Joseph…".
 - shortcut: the wide panel is phase 5.
 
 ### Room controls in the line (H-06)
@@ -2006,6 +2012,11 @@ over it, on the load's own entry (AR-32).
   layout is phase 5.
 - **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
   line, so Discover and Search add a song the same way.
+- **More crates' heading (#5062).** The title is sized from its longest word, so See all and ⋯ drop under it before
+  a name would break inside ("Alexandrin / a"). Only a word wider than the whole row (#3722's 63 characters) still
+  breaks.
+- **At every text size (#5073).** The rule isn't scoped to 130 %: at 100 % ordinary names keep See all and ⋯ in the
+  row, and only a word too wide to sit beside them (#3722's curator) takes the line, with See all and ⋯ under it.
 
 ### Search (G-06)
 
@@ -2343,6 +2354,10 @@ host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask so
   it never claims Take host and nothing under it moves (#2728).
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
   768 and 1280, 100 % and 130 %.
+- **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for
+  Maximiliana to accept." at 130 % on a 320 phone rather than squeezing the name until it is clipped.
+- **At every text size (#5073).** The rule isn't scoped to 130 %: at 100 % ordinary names keep Cancel beside the line,
+  and only a word too wide to sit beside it puts Cancel under the line, at the plate's end.
 - shortcut: AT-04's parity pairs skip until the parity harness's app side joins a phone and previews (every `(client)`
   pair does today).
 
@@ -2521,6 +2536,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - shortcut: offline taps don't queue (AR-23c's queue comes with the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
   panel is still there when Done closes the dialog.
+- **130 % on a phone (#5063).** In a sheet head with a subtitle and no ‹ or lead (this one, G-28's), the subtitle runs
+  under the title and the × at the head's full width, and an item still wider than that wraps between its words.
+  "Valerie (Live at BBC Maida Vale)" reads whole.
 
 ### Add all to the line (G-16)
 

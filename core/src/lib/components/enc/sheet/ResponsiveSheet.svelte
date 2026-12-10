@@ -342,6 +342,27 @@
 		text-overflow: ellipsis;
 		vertical-align: top;
 	}
+	/* #5063: at 130 % text on a phone, beside the × a song's title in the subtitle was cut to about 20 characters
+	   ("Valerie (Live at BBC M…"). There the subtitle runs under the title and the × at the head's full width, and an item
+	   still wider than that wraps between its words. Not a ‹ or lead sheet: their titles already take a row of their own. */
+	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)):has(:global(.enc-sheet-sub)) {
+		flex-wrap: wrap;
+		row-gap: 0;
+	}
+	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) .t:has(:global(.enc-sheet-sub)) {
+		display: contents;
+	}
+	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) :global(.title) {
+		flex: 1;
+		min-width: 0;
+	}
+	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) :global(.enc-sheet-sub) {
+		order: 1;
+		flex-basis: 100%;
+	}
+	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) :global(.enc-sheet-sub .it) {
+		white-space: normal;
+	}
 	.body {
 		flex: 1;
 		min-height: 0;

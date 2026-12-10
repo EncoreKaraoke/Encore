@@ -355,6 +355,12 @@
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 	}
+	/* #5063: line 1 as a sign ("You're next") takes one line, so line 2 has its third: beside Get ready, "After
+	   Maximiliana's song." reads whole, and the pill is never taller than two lines each. */
+	:global(html[data-text='130']) .l1.sign + .l2 {
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+	}
 	/* The name's joins: read, never seen, and inline so the browser adds no space before them. */
 	.join {
 		font-size: 0;
