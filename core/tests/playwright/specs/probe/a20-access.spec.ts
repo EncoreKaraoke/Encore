@@ -112,7 +112,7 @@ test.describe('a minted key', () => {
 		expect(res.headers()['cache-control']).toBe('no-store');
 		await page.clock.install();
 		await open(page);
-		await expect(linkCode(page)).toHaveText(/\/admin#k=•+$/);
+		await expect(linkCode(page)).toHaveText(/\/admin#k=ADMIN-KEY-•+$/);
 		await expect(linkCode(page)).not.toContainText(key);
 		// Copy, masked: the clipboard has the full link and the page still shows none of it.
 		await page.getByRole('button', { name: a.key.copy }).click();
