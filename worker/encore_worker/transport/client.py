@@ -147,6 +147,8 @@ class Client:
     _last_pct: dict[str, tuple[Stage, int]] = field(default_factory=dict, init=False)
     #: Jobs whose task has been created but has not taken its first step yet (#3848).
     _unstarted: set[str] = field(default_factory=set, init=False)
+    #: A device or threads change passed its idle check and the process will end: no new job (#4560).
+    _restarting: bool = field(default=False, init=False)
     #: Set once a claim round has been answered, so a publish can wait rather than guess. Replaced on
     #: every disconnect, the previous round's answer being stale.
     _confirmed: asyncio.Event = field(default_factory=asyncio.Event, init=False)
@@ -365,6 +367,8 @@ class Client:
                     self._cancel_running(job_id)
                 for job_id in frame.unknown:
                     self._note(f"DESYNC: the core has no row for job {job_id}, which we are running")
+                    # No row to publish into either: stop it and free the slot, as a revoked one (#4561).
+                    self._cancel_running(job_id)
             case f.Welcome() as welcome:
                 self._welcomed = True
                 # The one thing the handshake CARRIES that changes behaviour: core names the published stem
@@ -414,11 +418,17 @@ class Client:
             if value is not None and value != (str(now) if now is not None else None)
         }
         error = self._config_refusal(cfg, restart)
+        # Idle now, and the awaits below let assignments in: none may start under a process about to end.
+        held = error is None and bool(restart) and not self._restarting
+        if held:
+            self._restarting = True
         if error is None and self.load_model is not None:
             for kind, model in (("aligner", cfg.aligner), ("asr", cfg.asr_model)):
                 if model is not None and (error := await asyncio.to_thread(self.load_model, kind, model)):
                     break
         if error is not None:
+            if held:
+                self._restarting = False
             self._note(f"refused a settings change from the core: {error}")
             await self._send(f.ConfigAck(self.config.worker_id, cfg.config_id, ok=False, error=error))
             return
@@ -490,6 +500,8 @@ class Client:
             return False, f"this worker does not serve {action.value}"
         if assign.job_id in self._running:
             return False, "still finishing this job"
+        if self._restarting:
+            return False, "restarting to take a new device or threads setting"
         if self._lane_with_room(action) is None:
             return False, "no free slots"
         return True, ""

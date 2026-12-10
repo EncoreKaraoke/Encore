@@ -1308,6 +1308,23 @@ async def test_a_job_revoked_in_a_claim_answer_is_stopped() -> None:
     assert "job:complete" not in sock.types()
 
 
+async def test_a_job_the_core_has_no_row_for_is_stopped_too() -> None:
+    """#4561: `unknown` in a claim answer is as lost as `revoked`: its work stops, its slot comes back."""
+    gate, stopper = Gate(), Stopper()
+    stopper.release.set()
+    sock = LiveSocket([assign("j1")])
+    c = client(sock, run_job=gate)
+    c.stop_job = stopper
+    async with Session(c, sock):
+        await asyncio.wait_for(gate.entered.wait(), 5.0)
+        await sock.feed({"type": "job:claim-ack", "unknown": ["j1"]})
+        await c.drain(timeout_sec=5.0)
+        assert c.running_jobs() == frozenset()
+        await sock.later.put(None)
+    assert stopper.calls == ["j1"]
+    assert "job:complete" not in sock.types()
+
+
 async def test_a_job_still_ours_is_not_stopped_when_its_task_is_cancelled() -> None:
     """A shutdown cancels every task too. Its workflows must stay resumable, so nothing is stopped."""
     gate, stopper = Gate(), Stopper()

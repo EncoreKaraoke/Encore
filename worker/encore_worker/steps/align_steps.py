@@ -538,7 +538,10 @@ class AlignStepsImpl:
         if callable(prefetch):
             spoken = language.model_language(job.param_str("language") or "", on_mix=False)
             prefetch(audio.align_target(on_mix=False), spoken)
-        heard = await asyncio.to_thread(transcriber.transcribe, target, language=job.param_str("language"))
+        # `in_job`, as each in-process model call here: a stop holds the slot until it returns (WK-02, #4555).
+        heard = await asyncio.to_thread(
+            cli.in_job, transcriber.transcribe, target, language=job.param_str("language")
+        )
         segments = heard.segments
         if not segments:
             # NOTHING INTELLIGIBLE ENDS THE TIER, but whisper detects the language BEFORE it decodes a word
@@ -655,7 +658,9 @@ class AlignStepsImpl:
                 None,
             )
         try:
-            aligned = await asyncio.to_thread(self._a.aligner.align, spans, target, bundle_language)
+            aligned = await asyncio.to_thread(
+                cli.in_job, self._a.aligner.align, spans, target, bundle_language
+            )
         except InfraFault:
             raise  # the machinery, not this text: fails the job (XA-17)
         except Exception:  # noqa: BLE001 - an aligner that could not place this text is one attempt failing
@@ -862,7 +867,7 @@ class AlignStepsImpl:
         bundle_language = await self._bundle_language(req, on_mix=False)
         try:
             emissions = await asyncio.to_thread(
-                emitter, req.audio.align_target(on_mix=False), bundle_language
+                cli.in_job, emitter, req.audio.align_target(on_mix=False), bundle_language
             )
         except InfraFault:
             raise  # the machinery, not this text: fails the job (XA-17)
@@ -988,6 +993,7 @@ class AlignStepsImpl:
             return emissions
         try:
             heard = await asyncio.to_thread(
+                cli.in_job,
                 aligner.emissions,  # type: ignore[attr-defined]
                 mix_target,
                 await self._bundle_language(req, on_mix=True),
@@ -1266,7 +1272,7 @@ class AlignStepsImpl:
         # everything after it is work a refused text used to pay for first.
         bundle_language = await self._bundle_language(req, on_mix=on_target_mix)
         try:
-            emissions = await asyncio.to_thread(aligner.emissions, target, bundle_language)  # type: ignore[attr-defined]
+            emissions = await asyncio.to_thread(cli.in_job, aligner.emissions, target, bundle_language)  # type: ignore[attr-defined]
         except InfraFault:
             raise  # a model / kernel / device / audio fault fails the JOB, not this attempt (XA-17)
         except Exception as exc:  # noqa: BLE001 - the emission pass refused THIS file: one attempt failing
@@ -1789,6 +1795,7 @@ class AlignStepsImpl:
                     # is the whole song's speech mass: then the full matrix, as before.
                     needs_whole = any(line.index in spared for line in stem_invisible)
                     mix_emissions = await asyncio.to_thread(
+                        cli.in_job,
                         partial(
                             aligner.emissions,  # type: ignore[attr-defined]
                             windows=None if needs_whole else [window for _lines, window in runs],
@@ -2361,7 +2368,7 @@ class AlignStepsImpl:
         # The stem when there is one: diarization on a full mix attributes the band as a speaker.
         target = audio.vocals_path or audio.path
         try:
-            turns = await asyncio.to_thread(self._a.diarizer.diarize, target)
+            turns = await asyncio.to_thread(cli.in_job, self._a.diarizer.diarize, target)
         except Exception:  # noqa: BLE001 - a diarizer that cannot answer must not fail a job
             return doc
         heard = replace(doc, voices=attribute.speaker_count(turns), parts=0)

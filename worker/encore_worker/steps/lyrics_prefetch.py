@@ -21,8 +21,9 @@ from encore_worker.domain.document import Segment
 TTL_SEC = 1800.0
 #: A bound on what songs nobody aligned (a re-separation, a deleted song) can leave behind.
 MAX_ENTRIES = 64
-#: How long align waits on a started lookup before it asks the provider itself (#4525); a lookup is two
-#: 8 s attempts at most.
+#: How long align waits on a started lookup before it asks the provider itself (#4525). One lookup's own
+#: retries end within about 42 s (lrcmux: 3 paced 12 s attempts plus backoff; LRCLIB about 39 s over its two
+#: GETs), so this covers them; a queue behind other songs' lookups on the shared gate can still pass it.
 WAIT_SEC = 60.0
 
 Key = tuple[str, str, str, str, float]
