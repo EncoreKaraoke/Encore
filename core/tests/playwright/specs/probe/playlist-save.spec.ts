@@ -7,6 +7,7 @@ import { startFakeWorker } from '../../world/workers';
 
 const SHEET = '[data-screen="G-15"]';
 const TOAST = '[data-sonner-toast][data-removed="false"]';
+const RECONNECTING = 'Reconnecting… try again in a moment';
 const ROWS = `${SHEET} [data-region="lists"] button`;
 
 /** `name` has three lists, the demo track in "Shower songs"; returns the track. */
@@ -138,23 +139,33 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(new RegExp(`/save/${track.id}$`));
 	});
 
-	test('G-15-AT-10 (part): offline, the ticks and New playlist wait with their reason', async ({ world }) => {
+	test('G-15-AT-10 (part): offline, the ticks and New playlist are lean P3: a tap says Reconnecting', async ({
+		world
+	}) => {
 		const page = await world.openPhone('Di');
 		const track = await lists(world, page);
 		await page.goto(`/save/${track.id}`);
 		await expect(page.locator(ROWS)).toHaveCount(3);
+		// Under the service worker, so the tap's reason chunk loads with no network.
+		await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+		await page.reload();
+		await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker?.controller), { timeout: 10_000 }).toBe(true);
+		await expect(page.locator(ROWS)).toHaveCount(3);
 		await page.context().setOffline(true);
 		const road = row(page, 'Road trip');
-		await expect(road).toBeDisabled({ timeout: 6_000 });
+		await expect(road).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
 		const reason = await road.getAttribute('aria-describedby');
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText(RECONNECTING);
 		const add = page.getByRole('button', { name: 'New playlist' });
-		await expect(add).toBeDisabled();
+		await expect(add).toHaveAttribute('aria-disabled', 'true');
 		// One reason, said once, and New playlist points at it too (the #2674 review).
 		await expect(add).toHaveAttribute('aria-describedby', reason!);
-		await expect(page.locator(SHEET).getByText("Changes wait until you're back.")).toHaveCount(1);
+		// Focusable, and a tap toasts instead of ticking.
+		await road.click({ force: true });
+		await expect(page.locator(TOAST)).toContainText(RECONNECTING);
+		await expect(road).toHaveAttribute('aria-pressed', 'false');
 		await page.context().setOffline(false);
-		await expect(road).toBeEnabled({ timeout: 15_000 });
+		await expect(road).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
 	});
 
 	test('G-15-AT-03, AT-07 (song sheet): Save to playlist opens /save/…; Back is the song sheet; a new list from it lands back there', async ({

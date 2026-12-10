@@ -2515,8 +2515,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   (already in it from another phone) reads the lists again. Each toasts with Undo: "Saved to {name}" (Undo removes the
   new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A tap while that list's last one
   is on its way is ignored; another list still toggles, and a failure puts back only its own list (§11, #4959).
-- shortcut: offline, the ticks and New playlist wait with their reason rather than queueing (AR-23c's queue comes with
-  the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
+- **Offline**: the ticks and New playlist are lean P3, as C8's `offline`: dimmed but focusable, and a tap toasts
+  "Reconnecting… try again in a moment"; the rows point at New playlist's reason, so it is said once.
+- shortcut: offline taps don't queue (AR-23c's queue comes with the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
   panel is still there when Done closes the dialog.
 

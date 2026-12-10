@@ -1,8 +1,8 @@
 <!-- G-15 Add to playlist (D-08): at `/save/[mediaId]` over the song sheet. Tick the lists the song goes in, one or
   several, or make a new one (G-14 in song mode); Done closes it. Each tick is saved at once and toasts with Undo;
   saving never puts the song in the line. Never locked: the lists are yours.
-  shortcut: offline the ticks wait with their reason rather than queueing (AR-23c's queue comes with the shared
-  own-edit queue); G-21 Mine's ⋯ › Save to playlist opens it once that menu item is built; tablet and wide are phase 5. -->
+  Offline the ticks and New playlist are lean P3: dimmed, focusable, a tap says "Reconnecting… try again in a moment".
+  shortcut: no queueing (AR-23c's queue comes with the shared own-edit queue); G-21 Mine's ⋯ › Save to playlist opens it once that menu item is built; tablet and wide are phase 5. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
@@ -142,7 +142,7 @@
 							playlist={pl}
 							on={!!pl.containsItemId}
 							busy={busy.includes(pl.id)}
-							disabled={!online}
+							offline={!online}
 							describedby={reasonId}
 							ontoggle={() => void toggle(pl)}
 						/>
@@ -161,8 +161,7 @@
 			variant="secondary"
 			size="action"
 			block
-			disabled={!online}
-			disabledReason={online ? undefined : t.state.conn.wait}
+			offline={!online}
 			onclick={() => openPlaylistNameFor(songId, cold)}><Plus aria-hidden="true" />{t.playlist.list.new}</Button
 		>
 	</div>
