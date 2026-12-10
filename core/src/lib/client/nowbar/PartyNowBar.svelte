@@ -106,6 +106,7 @@
 		hintOf({
 			me,
 			tone,
+			tv,
 			hasPick: party.myTurns.length > 0,
 			path: page.url.pathname,
 			drawerOpen: !!page.state.drawer,

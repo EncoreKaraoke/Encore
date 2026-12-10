@@ -79,8 +79,9 @@
 	const leftSec = $derived(now && room.started ? Math.max(0, now.durationSec - elapsedSec) : null);
 	const showNext = $derived(!!nextName && room.started && p.tone !== 'next');
 	// G-18 §5, R4A-06: the first-time hint is line 2 for its 8 s, so it takes no room and covers nothing (#3215). Line 2
-	// stays in the name. Not while offline or "You're next", when line 2 is the news (as the prototype's `!next`).
-	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && p.tone !== 'next');
+	// stays in the name. Not while offline, "You're next" or TV reconnecting, when line 2 is the news (the prototype's
+	// `!next`).
+	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && p.tone !== 'next' && tv !== 'reconnecting');
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');

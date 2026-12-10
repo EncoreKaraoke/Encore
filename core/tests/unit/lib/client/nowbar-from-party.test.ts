@@ -160,6 +160,7 @@ test('G-18 §5 hint: after your first Add, on a browsing page, once per phone; a
 	const base = {
 		me: { kind: 'in-line', place: 3 } as const,
 		tone: null,
+		tv: 'ok' as const,
 		hasPick: true,
 		path: '/',
 		drawerOpen: false,
@@ -177,6 +178,8 @@ test('G-18 §5 hint: after your first Add, on a browsing page, once per phone; a
 	// Nor over a loud line 2 (R4A-06): it waits, unseen, and shows once the pill calms.
 	expect(hintOf({ ...base, me: { kind: 'next', place: 1 }, tone: 'next' })).toBeNull();
 	expect(hintOf({ ...base, tone: 'offline' })).toBeNull();
+	// TV reconnecting is line 2 too, with no tone of its own: the hint waits, so the two never join.
+	expect(hintOf({ ...base, me: { kind: 'next', place: 1 }, tv: 'reconnecting' })).toBeNull();
 	expect(hintOf({ ...base, me: { kind: 'next', place: 1 } })).toEqual({ kind: 'line', key: 'pill-hint' });
 	// Shown once (AT-17): then only the "again" one, 3 songs on and only while the drawer was never opened.
 	const once = { ...base, seen: new Set(['pill-hint']), hintSongsAt: 4 };

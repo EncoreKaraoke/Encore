@@ -94,14 +94,15 @@ export const HINT_AGAIN_AFTER = 3;
 /**
  * G-18 §5: the first-time hint, and which one. After your first Add, on a browsing page, once per phone ("Pull up for
  * the line" while you're in it, else "Pull up for what's playing"); again once if the drawer is still unopened 3 songs
- * later. Never while you sing, nor with the drawer open. Nor while the pill's tone is set (offline, "You're next"),
- * whose line 2 the hint would replace (R4A-06): it waits, unseen, until it can show. `key` is what the phone remembers
- * having shown.
+ * later. Never while you sing, nor with the drawer open. Nor while the pill's tone is set (offline, "You're next"), or
+ * the TV is reconnecting, whose line 2 the hint would replace (R4A-06): it waits, unseen, until it can show. `key` is
+ * what the phone remembers having shown.
  */
 export function hintOf(p: {
 	me: MyStatus;
 	/** The pill's `tone` (pill.ts). */
 	tone: 'offline' | 'next' | null;
+	tv: 'ok' | 'reconnecting';
 	hasPick: boolean;
 	path: string;
 	drawerOpen: boolean;
@@ -109,7 +110,8 @@ export function hintOf(p: {
 	songs: number;
 	hintSongsAt: number | null;
 }): { kind: 'line' | 'playing'; key: 'pill-hint' | 'pill-hint-again' } | null {
-	if (p.drawerOpen || p.me.kind === 'singing' || p.tone || !p.hasPick || !hintPage(p.path)) return null;
+	if (p.drawerOpen || p.me.kind === 'singing' || p.tone || p.tv === 'reconnecting') return null;
+	if (!p.hasPick || !hintPage(p.path)) return null;
 	const kind = p.me.kind === 'in-line' || p.me.kind === 'next' ? 'line' : 'playing';
 	if (!p.seen.has('pill-hint')) return { kind, key: 'pill-hint' };
 	const again =
