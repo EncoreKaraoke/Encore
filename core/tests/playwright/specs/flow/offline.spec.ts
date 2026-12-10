@@ -78,6 +78,8 @@ test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and 
 	await expect(page.getByText(en.state.conn.wait, { exact: true })).toHaveCount(0);
 	await add.click({ force: true });
 	await expect(toast(page).getByText(en.state.conn.tapToast)).toBeVisible();
+	// "Connected again" follows only a banner that showed, 3 s into the trouble (SHOW_AFTER_MS).
+	await expect(page.locator(`${BANNER} p`)).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
 	await page.context().setOffline(false);
 	await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 
