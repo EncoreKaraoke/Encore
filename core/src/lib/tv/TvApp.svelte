@@ -40,7 +40,7 @@
 	import { bandAt, holdFailed, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
-	import { flourish, sampleFrames } from './frame';
+	import { flourish, onFrame, sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
 	import { anyOn, blame, extraMounts, extraOn, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
@@ -206,6 +206,16 @@
 				})
 			: null
 	);
+	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
+	// band with the same sentence (a second skip by Sam) is read again.
+	let said = $state('');
+	const bandEvent = $derived(band ? `${band.kind}:${band.at ?? ''}:${band.by?.id ?? ''}` : '');
+	$effect(() => {
+		void bandEvent;
+		const text = untrack(() => (band ? bandText(band) : ''));
+		said = '';
+		if (text) return onFrame(() => (said = text), { once: true });
+	});
 	$effect(() => {
 		if (!tv) return;
 		const ends = [
@@ -452,7 +462,7 @@
 	>
 		<!-- T-06's words, mounted all along so only the text changes (#4756): a region mounted with its words isn't
 		  reliably read. First in the frame, so it paints under everything and no running layer promotes it (T-04 §8). -->
-		<p class="vh" role="status" data-region="band-status">{band ? bandText(band) : ''}</p>
+		<p class="vh" role="status" data-region="band-status">{said}</p>
 		<!-- D-44 `tvBehind: 'beat'`: the song's colours over the night's while it is on stage (`songWash`). -->
 		<div
 			class="backdrop"

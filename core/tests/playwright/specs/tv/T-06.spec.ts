@@ -121,6 +121,36 @@ test('#4756: the band is read from one status line, there before any band, whose
 	}
 });
 
+test('#4756: a new band with the same sentence is read again: the status line clears, then says it on the next frame', async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-06/skipped' });
+	try {
+		const status = tv.page.locator('[data-region="band-status"]');
+		await expect(status).toHaveText(/^\S.* skipped the song$/);
+		const sentence = (await status.textContent())!;
+		// Every text the line holds from here on, in order.
+		await status.evaluate((el) => {
+			const w = window as unknown as { said: string[] };
+			w.said = [];
+			new MutationObserver(() => w.said.push(el.textContent ?? '')).observe(el, {
+				childList: true,
+				characterData: true,
+				subtree: true
+			});
+		});
+		// A second skip by the same person: a new event (its own `at`), the same words.
+		await tv.load('jo', 'T-06/skipped');
+		await expect
+			.poll(() => tv.page.evaluate(() => (window as unknown as { said: string[] }).said))
+			.toEqual(['', sentence]);
+		await expect(status).toHaveText(sentence);
+	} finally {
+		await tv.close();
+	}
+});
+
 test('T-06-AT-03: a skipped band goes at its expiresAt (± 100 ms); Connected again shows after T-16 and goes after 2 s', async ({
 	world,
 	browser

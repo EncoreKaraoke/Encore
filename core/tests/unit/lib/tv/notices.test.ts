@@ -99,6 +99,7 @@ test("#2795: a couldn't-play that lands on T-05 waits, then shows its whole 5 s 
 	expect(h).toEqual({ window: { at: left, until: left + 5_000, by: sam }, done: ['f'] });
 	expect(bandAt({ screen: 'T-02', now: left + 4_900, notices: [fail], failed: h.window })).toEqual({
 		kind: 'failed',
+		at: left,
 		by: sam
 	});
 	expect(bandAt({ screen: 'T-02', now: left + 5_000, notices: [fail], failed: h.window })).toBeNull();
