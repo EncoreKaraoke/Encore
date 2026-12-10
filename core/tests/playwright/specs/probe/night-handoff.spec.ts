@@ -27,7 +27,7 @@ const recordToasts = (page: Page) =>
 const toastsOf = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
 const onStage = async (baseURL: string) => (await serverPlayback(baseURL)).state.currentEntryId;
 
-test('#5147, #5150: a skip and its Undo tell the host nothing more, and the duet guest’s turn is its own screen', async ({
+test('#5147, #5150, C-07-AT-12: a skip and its Undo tell the host nothing more, the duet guest’s turn is its own screen, and a pick mid-song says it waits', async ({
 	world
 }) => {
 	test.setTimeout(240_000);
@@ -98,7 +98,7 @@ test('#5147, #5150: a skip and its Undo tell the host nothing more, and the duet
 			.evaluate((h) => h === document.activeElement);
 		expect.soft(nextFocused, '"You\'re next" keeps focus with the side panel in').toBe(true);
 
-		// #5150 item 1 (C-07 §5 in EncoreUI-Assets #58): with Sam's song on, a pick waits for its end (D-22), and the toast says so, with no TV line.
+		// C-07-AT-12, #5150 item 1: with Sam's song on, a pick waits for its end (D-22), and the toast says so, with no TV line.
 		await alex.goto('/room/phases');
 		await alex
 			.locator('[data-screen="C-07"] [data-region="phase-pick"]')

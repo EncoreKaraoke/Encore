@@ -70,7 +70,7 @@ test.describe('previewed', () => {
 		await expect(mode(sam, 'On their own')).toHaveAttribute('aria-checked', 'true');
 	});
 
-	test('#5148: the Last call switch PUTs { lastCall }, toasts with Undo, and Discover says it; Undo turns it off', async ({
+	test('C-07-AT-11 (#5148): the Last call switch PUTs { lastCall }, toasts with Undo, and Discover says it; Undo turns it off', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
