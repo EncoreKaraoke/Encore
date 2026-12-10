@@ -108,6 +108,13 @@ function inverseOf(data: Signed, actor: string, deps: HubDeps): QueueOp {
 	return { op: 'line.move', id: data.turnId, toIdx: undoIndex(others, data.before) };
 }
 
+/** #4849: a removed turn comes back out of the line only while its singer is out now. Their other waiting turns say
+ *  so; with none, it is the one record of their step-out and keeps it, so their Step in still finds it. */
+function comeBack(e: QueueEntry, deps: HubDeps): QueueEntry {
+	const others = deps.state.entries.filter((o) => o.singerId === e.singerId && o.id !== e.id && isWaiting(o));
+	return { ...e, outAt: others.length ? (others.find((o) => o.outAt)?.outAt ?? null) : (e.outAt ?? null) };
+}
+
 export function createLineUndo(signer: Signer, now: () => number) {
 	// A removed turn's row, kept server-side for as long as its token lives, so the token itself carries only ids.
 	const removed = new Map<string, { entry: QueueEntry; until: number }>();
@@ -259,10 +266,21 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return { ok: true };
 			}
 
-			const back = data.kind === 'remove' ? removed.get(data.turnId)!.entry : null;
+			const back = data.kind === 'remove' ? comeBack(removed.get(data.turnId)!.entry, deps) : null;
 			removed.delete(data.turnId);
 			const swappedTo = data.kind === 'swap' ? deps.state.entries.find((e) => e.id === data.turnId)!.mediaId : null;
-			if (back) deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null });
+			if (back) {
+				deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null });
+				// A partner who left in the window: the turn goes as leave.ts's `duetsOnLeave` would have left it.
+				const p = back.duet?.state === 'joined' ? back.partnerId : back.duet?.state === 'invited' ? back.duet.to : null;
+				if (p && deps.inRoom?.(p) === false)
+					deps.state.applyQueueOp(
+						back.duet?.state === 'joined'
+							? { op: 'duet.leave', id: back.id, by: p }
+							: { op: 'duet.expire', id: back.id },
+						{ heldId: null }
+					);
+			}
 			const { entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
 			deps.seenOp?.(opId);
 			const songBack = back ? back.mediaId : data.kind === 'swap' ? data.prevSongId! : null;

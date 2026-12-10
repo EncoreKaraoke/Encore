@@ -240,7 +240,7 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 	if (!target) return unknownEntry(op.id);
 	if (op.op === 'line.move' && !Number.isInteger(op.toIdx)) return badRequest(`invalid toIdx: ${String(op.toIdx)}`);
 	// Refused rather than a silent no-op, so the D-01 `reject` can say `stale`: only the waiting line reorders.
-	if ((op.op === 'line.move' || op.op === 'line.play-next') && !isWaiting(target)) return NOT_WAITING;
+	if ((op.op === 'line.move' || op.op === 'line.play-next') && !inLine(target)) return NOT_WAITING;
 	if (op.op === 'line.swap') {
 		// A `picking` turn's swap puts it back in the line, so it is the singer's own pick, like their Try again
 		// (on-deck-ops.ts): nobody else may spend it or push the turn ahead of whoever is On deck (#1047 r2).

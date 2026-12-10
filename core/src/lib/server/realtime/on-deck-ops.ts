@@ -4,7 +4,7 @@
 // Values are REJECTED, never clamped: a server-side rewrite would desync the sender's optimistic copy.
 // "Once per entry" fences THIS op only; `deferred` itself is server-owned, and the hub strips it from a client add.
 
-import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, isWaiting, type QueueOp } from '../../contract';
+import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, inLine, isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
 import { turnRight, turnRole } from './duet-op';
 import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
@@ -56,8 +56,10 @@ export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): Refusal | null {
 		return canRetry(target) ? null : FAILED_TWICE;
 	}
 	if (target.deferred) return refuse('bad_request', 'not yet was already used for this song');
-	const queued = deps.state.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
+	// The line as the reducer reads `toIdx` in: a stepped-out turn has no place in it, nor a Not yet to spend (#4848).
+	const queued = deps.state.entries.filter(inLine).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const from = queued.findIndex((e) => e.id === op.id);
+	if (from === -1) return NOT_WAITING;
 	// Strictly BACK and strictly inside the list: with nobody behind there is nobody to let go first.
 	if (!Number.isInteger(op.toIdx) || op.toIdx <= from || op.toIdx >= queued.length)
 		return refuse(op.toIdx === NOBODY_BEHIND ? 'stale' : 'bad_request', `invalid toIdx: ${String(op.toIdx)}`);

@@ -426,6 +426,82 @@ describe('the token', () => {
 	});
 });
 
+describe('a stepped-out turn (#4848, #4849)', () => {
+	const step = (r: ReturnType<typeof room>, who: string, o: 'line.step-out' | 'line.step-in') =>
+		expect(r.run(`step-${who}-${o}`, { op: o }, r.as(who), { now: r.now() })).toEqual({ ok: true });
+	const inLineNow = (r: ReturnType<typeof room>) =>
+		r.state.entries
+			.filter((e) => isWaiting(e) && !e.outAt)
+			.sort((a, b) => a.rotationSeq - b.rotationSeq)
+			.map((e) => e.id);
+
+	test('#4848: Not yet with a stepped-out turn ahead of the one it lets through still lets someone else go first', () => {
+		const r = room();
+		expect(
+			r.run('add-theo2', { op: 'line.add', turnId: 'theo2', songId: 'm1' }, r.as('theo'), { now: r.now() })
+		).toEqual({
+			ok: true
+		});
+		step(r, 'ana', 'line.step-out');
+		r.act('theo', { op: 'line.move', turnId: 'theo2', toIndex: 1 });
+		expect(inLineNow(r)).toEqual(['theo', 'theo2', 'jo', 'bo']);
+		expect(r.run('not-yet', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: r.now() })).toEqual({
+			ok: true
+		});
+		expect(inLineNow(r)).toEqual(['jo', 'theo', 'theo2', 'bo']);
+	});
+
+	test('#4848: Move and Play next of a stepped-out turn are stale, with no notice', () => {
+		const r = room();
+		step(r, 'jo', 'line.step-out');
+		const before = r.published.length;
+		for (const o of [
+			{ op: 'line.move', turnId: 'jo', toIndex: 0 },
+			{ op: 'line.play-next', turnId: 'jo' }
+		] as const)
+			expect(r.run(`op-${o.op}`, o, r.as('theo'), { now: r.now() })).toMatchObject({ ok: false, code: 'stale' });
+		expect(r.published.length).toBe(before);
+		expect(inLineNow(r)).toEqual(['theo', 'ana', 'bo']);
+	});
+
+	test('#4849: a turn removed while its singer was out comes back in the line once they are in', () => {
+		const r = room();
+		expect(r.run('add-jo2', { op: 'line.add', turnId: 'jo2', songId: 'm1' }, r.as('jo'), { now: r.now() })).toEqual({
+			ok: true
+		});
+		step(r, 'jo', 'line.step-out');
+		const t = r.act('theo', { op: 'line.remove', turnId: 'jo' });
+		step(r, 'jo', 'line.step-in');
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(inLineNow(r)).toContain('jo');
+	});
+
+	test('#4849: a removed turn whose singer is still out comes back out', () => {
+		const r = room();
+		expect(r.run('add-jo2', { op: 'line.add', turnId: 'jo2', songId: 'm1' }, r.as('jo'), { now: r.now() })).toEqual({
+			ok: true
+		});
+		step(r, 'jo', 'line.step-out');
+		const t = r.act('theo', { op: 'line.remove', turnId: 'jo' });
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.state.entries.find((e) => e.id === 'jo')!.outAt).toBeTruthy();
+	});
+
+	test('#4849: a removed duet comes back solo when its partner has left the room', () => {
+		const r = room();
+		r.state.hydrate(
+			r.state.entries.map((e) => (e.id === 'ana' ? { ...e, partnerId: 'jo', duet: { state: 'joined' as const } } : e)),
+			r.state.playback
+		);
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		r.gate.left.add('jo');
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		const ana = r.state.entries.find((e) => e.id === 'ana')!;
+		expect(ana.partnerId ?? null).toBeNull();
+		expect(ana.duet?.state).not.toBe('joined');
+	});
+});
+
 test('undoIndex: after prev, else before next, else the end', () => {
 	expect(undoIndex(['a', 'b', 'c'], { prevId: 'b', nextId: 'a' })).toBe(2);
 	expect(undoIndex(['a', 'b', 'c'], { prevId: 'x', nextId: 'b' })).toBe(1);
