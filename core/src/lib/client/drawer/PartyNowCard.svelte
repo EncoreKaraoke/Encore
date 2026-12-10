@@ -186,17 +186,18 @@
 	$effect(() => {
 		target = observeShown(target, party.now?.turnId ?? null, performance.now());
 	});
+	const skipRule = () =>
+		toast.action(t.toast.skipRule, {
+			label: t.toast.skipRuleAction,
+			onaction: () => void leaveDrawer('/room/turns')
+		});
 	function skip() {
 		const n = party.now;
 		if (!n) return;
 		const turnId = transportTarget(target, performance.now()) ?? n.turnId;
 		const action = skipActionOf({ mine, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
 		if (action === 'end') void endSheet.load().then((s) => s && (endOpen = true));
-		else if (action === 'rule')
-			toast.action(t.toast.skipRule, {
-				label: t.toast.skipRuleAction,
-				onaction: () => void leaveDrawer('/room/turns')
-			});
+		else if (action === 'rule') skipRule();
 		// The Undo token comes with the ack (D-38); when your own turn starts next there is none, and no Undo.
 		else
 			ops()?.run(
@@ -209,12 +210,13 @@
 					),
 					tv: t.notice.skip({ by: myName }),
 					// A skip that named the last song, in the old dock's words (`staleNotice`): "Tap again to skip this
-					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest).
+					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest). A rule that
+					// changed under the tap is the rule's own toast, Turns and all (#5311).
 					refusalCopy: (code) =>
 						code === 'stale'
 							? staleNotice('skip', { ownTurn: mine, idle: !party.now })
 							: code === 'not_yours'
-								? t.toast.skipRule
+								? (skipRule(), null)
 								: undefined
 				}
 			);

@@ -161,7 +161,9 @@
 	}
 
 	async function ask(): Promise<void> {
-		if ((await askHost()) === 'failed') return fail();
+		const asked = await askHost();
+		if (asked === 'busy') return;
+		if (asked === 'failed') return fail();
 		toast.info(t.toast.host.asked(hostName, me, t.host.take.beingHost));
 	}
 

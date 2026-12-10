@@ -69,6 +69,16 @@ test('#4986: a line Undo for a song that left the line, or a step-out already ba
 	expect(h.sent).toHaveLength(3);
 });
 
+test('#5311 (H-06 §11): a remove the server finds too late, the stage unchanged, says the song has left the line', async () => {
+	const h = harness();
+	h.setReply({ ok: false, why: 'the song has changed' });
+	expect(await h.send({ kind: 'line', token: tok('remove', 'gone') })).toEqual({
+		ok: false,
+		why: 'that song has left the line'
+	});
+	expect(await h.send({ kind: 'line', token: tok('move', 't1') })).toEqual({ ok: false, why: 'the song has changed' });
+});
+
 test('#4985: an Undo the host locked opens C-24 for that control, and the toast just closes', async () => {
 	const line = harness();
 	line.setReply({ ok: false, locked: true });

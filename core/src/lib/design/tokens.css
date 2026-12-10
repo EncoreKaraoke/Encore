@@ -20,7 +20,7 @@
   /* color.paper */
   --enc-color-paper-rice: #f4efe4; /* Rice paper: main text. */
   --enc-color-paper-smoke: #b4bedf; /* Smoke: secondary text. */
-  --enc-color-paper-haze: #8390bd; /* Haze: dim lyric lines and hints, large text only. */
+  --enc-color-paper-haze: #8390bd; /* Haze: dim lyric lines and hints, large text only; also a dimmed settings card's secondary lines (4.9 : 1 on surface-base). */
 
   /* color.neon */
   --enc-color-neon-pink-tube: #ffe0ec; /* Sign pink, the pale lit glass core. */

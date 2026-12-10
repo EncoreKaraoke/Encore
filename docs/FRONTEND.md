@@ -1523,6 +1523,11 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   token, so when your own turn starts next there is none. Each toast carries the TV's line (`tv`, through the ops
   queue's sink).
 - **"Only the singer"** (`whoCanSkip`, D-31): anyone but the host gets the rule toast with Turns, and no op is sent.
+  A Skip that races the rule's change is refused `not_yours` (not H-05 §7's `forbidden`) and gets the same toast.
+- **Play with nothing on stage** stays open under the Playback lock: it takes over nobody's song, and a locked room
+  still has to start (#5311).
+- **Against the spec on purpose (#5311):** offline the row says "Reconnecting…" (H-05 §3 has no note); a `locked`
+  refusal opens C-24 with no toast (C-24 §5).
 - **Locked:** a locked button reads "Skip: locked by Alex. Ask Alex" and opens a sheet titled "Skip is locked".
 - **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall or at 130 % text, the card is one row
   until ▾, which focuses the first playback button; a fresh open is compact again.
@@ -1935,13 +1940,17 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
 On someone else's row in Everyone, ⋯ has H-07's **Play next** (`line.play-next`) beside Remove from the line, as `canFor`
 allows. Play next lands first among the waiting turns, or right behind someone else's On deck turn, which keeps its
 spot (proposal 14): the phone predicts the slot the server picks (#2675), and the toast then says "{title} plays after
-{name}." instead of "plays next".
+{name}." instead of "plays next". A row already there has Play next off (`min`, H-07 §11); the server answers such a
+move `moved: false` with no notice or Undo.
 
+- **A duet you joined** is its singer's to take out (OD-09): a locked line locks your Remove, and its toast carries
+  the TV's line. Its Undo after the singer took it out says "that song has left the line" (§11).
 - **What the TV says:** a move, removal or Play next of someone else's song carries the TV's sentence as the toast's
   second line ("On the TV: Sam moved Xi's song up", `notice.line`). Your own song tells no one (D-04), so its toast has
   none. The song's owner hears it on their own phone (`ownerToastOf`, D-38).
 - **A turn picking another song** (`status: 'picking'`) yields its place: "Picking another song" under its names, no
-  grip and no Play next; Remove still works (D-11).
+  grip and no Play next; Remove still works (D-11). The server refuses its move or Play next `failed_turn`.
+- **A lock landing mid-drag** puts the row back, says so, and sends nothing (#5310).
 - shortcut: the `?at=` / `?state=` matrix (H-06-AT-01, 02, 04, 05, 08) lands with the fixture-backed probes.
 
 ### Row menu (H-07)
@@ -2368,6 +2377,9 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   `/room/host` after the close, at once under reduced motion. Undo pushes `/room` (`goToPlace`), or stays when already
   there, so Back after it returns to `/room/host` rather than a second `/room`. Offline, Take host is disabled with
   "Reconnecting…" alone: nothing is queued.
+- **Ask** sends one POST however often it's tapped, here and on C-23 (#5311).
+- **A change of host** toasts on every other phone: "{name} is the host" ("… now" after a hand-over), or "Room
+  controls are open to everyone" when it ends (#5309).
 - **The Room sheet's host row** opens it through `ontakehost` when you're not the host; as the host it goes to
   `/room/host`.
 - **A sheet body that scrolls** (320 at 130 %) takes focus so the keyboard can scroll it; one that fits stays out of
@@ -3081,7 +3093,7 @@ The Room sheet's and the C-01 hub's End the night rows open S-06's confirm (no h
 
 - **End now** posts `/api/room/night/end` and replaces this entry with `/ended`, where the ender sees Night saved, which
   says who ended it, with the minute's Undo (S-07, below). No toast: it would cover the sign. Every other phone goes to
-  Party's over on `room.ended`.
+  Party's over on `room.ended`. While it sends, End now keeps its label, as every confirm does (DL-BLD-102).
 - **End after this song** (only with songs waiting) posts `{ when: 'after-next' }`: "Next song is the last." The
   page under the confirm stays.
 - shortcut: nothing offers cancelling a pending End after this song yet (`DELETE` does it, D-39).

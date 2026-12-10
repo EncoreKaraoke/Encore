@@ -158,17 +158,22 @@ test('who may invite: the host, or anyone while there is none; never yourself, n
 	expect((await invite(jar({}), ana.id)).status).toBe(401);
 });
 
-test('an invite whose inviter is no longer host is 409 stale; the host leaving voids every pending invite', async () => {
-	const { app } = installApp();
+test('a hostless invite ends when someone takes host (#5311); the host leaving voids every pending invite', async () => {
+	const { app, sent } = installApp();
 	const maya = joined(app, 'Maya');
 	const ana = joined(app, 'Ana');
 	const theo = joined(app, 'Theo');
-	// A hostless invite, then someone takes host before it is answered.
+	// A hostless invite, then someone takes host before it is answered: it ends, its invitee told, and it is not the
+	// new host's pending invite.
 	const open = (await body(await invite(ana.cookies, theo.id))).data!.invite as { id: string };
 	await take({ cookies: maya.cookies } as never);
-	const stale = await answer(accept, theo.cookies, open.id);
-	expect(stale.status).toBe(409);
-	expect((await body(stale)).code).toBe('stale');
+	expect(app.rooms.inviteById(open.id)?.status).toBe('cancelled');
+	expect(app.rooms.pendingInvite(app.activeRoomId, app.now())).toBeNull();
+	expect(sent.at(-1)).toEqual([
+		theo.id,
+		{ t: 'event', e: { kind: 'host.invite-cancelled', id: open.id, reason: 'stale', from: { singerId: ana.id } } }
+	]);
+	expect((await answer(accept, theo.cookies, open.id)).status).toBe(410);
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
 	// The host leaves: hosting ends, and their pending invite with it.
 	const inv = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };

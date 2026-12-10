@@ -183,7 +183,7 @@ export const en = keepDots({
 					: `${n.by} changed the order`,
 		host: (n: NoticeArgs) => `${n.by} is the host`,
 		hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
-		release: () => 'Room controls are open',
+		release: () => 'Room controls are open to everyone',
 		// No `what` or `all` is Lock everything; an id this build doesn't know still reads as a sentence.
 		lock: (n: NoticeArgs) =>
 			!n.what || n.what === 'all'
@@ -1641,8 +1641,6 @@ export const en = keepDots({
 			// R5-56: the waiting songs alone, and no body when none wait.
 			body: (waiting: number) => (waiting > 0 ? `${plural(waiting, 'song is', 'songs are')} still waiting.` : ''),
 			yes: 'End now',
-			// H-09 §8 `host.endNight.ending`: End now's words while it works.
-			ending: 'Ending…',
 			alt: 'End after this song'
 		},
 		delCrate: {

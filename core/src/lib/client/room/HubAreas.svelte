@@ -169,7 +169,6 @@
 						title: t.confirm.endNight.title,
 						body: t.confirm.endNight.body(waiting),
 						confirmLabel: t.confirm.endNight.yes,
-						loadingLabel: t.confirm.endNight.ending,
 						icon: Moon,
 						// H-09 §3: One more song, then end, only with songs waiting.
 						alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,

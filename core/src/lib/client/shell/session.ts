@@ -32,7 +32,7 @@ import { openSheet } from './history.svelte';
 import { noteBuild, opsSettled } from './build-reload';
 import { returnRedial } from './redial-on-return';
 import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
-import { askedToast, openToast } from '$lib/client/host/lock-toasts';
+import { askedToast, hostToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
 import { openLocked } from '$lib/client/host/locked.svelte';
 import { declinedToast } from '$lib/client/duet/duet-toasts.svelte';
@@ -129,7 +129,11 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			onReturn.dropped();
 			queue?.dropped();
 		},
-		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
+		onNotice: (n, mine) =>
+			openToast(n, party.me?.singerId, nameOf) ||
+			hostToast(n, party.me?.singerId, nameOf, page.url.pathname === resolve('/room/host')) ||
+			declinedToast(n, mine) ||
+			ownerToast(n, mine)
 	});
 	queue ??= new OpQueue({
 		client,

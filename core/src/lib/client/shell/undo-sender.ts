@@ -55,6 +55,8 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 			if (stale) return stale;
 			const res = await d.line(op.token);
 			if ('locked' in res) return lockedOut('line');
+			// The stage hasn't moved (checked above), so a remove too late to put back left with its singer (H-06 §11).
+			if (!res.ok && 'why' in res && op.token.kind === 'remove') return tooLate(t.toast.why.leftLine);
 			// G-21-AT-06 (#5138): your songs back in their order is read out, as the toast goes.
 			return res.ok && op.token.kind === 'move-mine' ? { ok: true, said: t.line.sr.orderBack } : res;
 		}

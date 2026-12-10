@@ -135,6 +135,18 @@ export class Reorder {
 		}
 	};
 
+	/** The gesture is taken away (H-06 §7, #5310): the row goes back where it was, and nothing is sent. */
+	cancel = (): void => {
+		if (!this.lifted) return;
+		const { held } = this;
+		this.#pointer = null;
+		this.held = null;
+		this.dragging = false;
+		this.dy = 0;
+		this.dx = 0;
+		this.said = sr.putBack(this.where().title, (held?.from ?? this.where().index) + 1);
+	};
+
 	/** Blur drops it where it is (C-ROW-02). */
 	blur = (): void => {
 		const held = this.held;

@@ -29,6 +29,12 @@ test('H-06 §4: an open line lets anyone reorder and remove; a locked one leaves
 	});
 });
 
+test('#5311: a duet you joined is yours to move but its singer’s to take out, so a locked line locks your Remove', () => {
+	expect(canFor(true, locked, true, false, false)).toMatchObject({ reorder: 'locked', remove: 'locked' });
+	expect(canFor(true, open, false, false, false).remove).toBe('offline');
+	expect(canFor(true, locked, true, false, true).remove).toBe('yes');
+});
+
 test('proposal 14: someone else’s On deck row has no grip; your own On deck row keeps it', () => {
 	expect(canFor(false, open, true, true)).toMatchObject({ reorder: 'none', remove: 'yes' });
 	expect(canFor(true, open, true, true).reorder).toBe('yes');

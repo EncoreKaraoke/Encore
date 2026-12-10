@@ -549,14 +549,18 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 
 	deps.publish(QUEUE_CHANGED);
 	const what = LINE_NOTICE[cmd.op.op as keyof typeof LINE_NOTICE];
-	if (what && target && target.singerId !== deps.actorSingerId)
+	if (what && target && target.singerId !== deps.actorSingerId) {
+		// Whose song it was: the TV's "Sam took Priya's song out" (#5308).
+		const owner = deps.listSingers?.().find((s) => s.id === target.singerId)?.displayName;
 		deps.notice?.({
 			key: 'notice.line',
 			by: { singerId: deps.actorSingerId! } satisfies PersonRef,
 			what,
+			...(owner && { name: owner.split(/\s+/)[0] ?? owner }),
 			turnId: target.id,
 			at: new Date().toISOString()
 		});
+	}
 	if (target) duetNotice(cmd.op, target, deps);
 	return { applied: true };
 }

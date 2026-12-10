@@ -124,8 +124,10 @@
 		display: grid;
 		gap: var(--enc-space-3xs);
 	}
-	/* admin.css `.setr .tx > b`: the name and its badge on one line. */
+	/* admin.css `.setr .tx > b`: the name and its badge on one line. Its colour names the token, so a dimmed card's
+	   step-down reaches it (#5174 review); inherited, it kept the page's rice. */
 	.tx > b {
+		color: var(--enc-color-text-primary);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

@@ -46,9 +46,13 @@ export async function takeHost(post: Post = api.post): Promise<TakeOutcome> {
 }
 
 /** Ask the host to hand over (D-40 `control: 'host'`). A second ask inside 2 min is `429 cooldown`, which the sheet
- *  shows as the same toast without resending. */
-export async function askHost(post: Post = api.post): Promise<'asked' | 'failed'> {
-	const res = await post('/api/room/host/ask', { control: 'host' });
+ *  shows as the same toast without resending. One ask at a time: a tap while one is out is `busy`, which sends and
+ *  shows nothing (#5127, #5311). */
+let asking = false;
+export async function askHost(post: Post = api.post): Promise<'asked' | 'failed' | 'busy'> {
+	if (asking) return 'busy';
+	asking = true;
+	const res = await post('/api/room/host/ask', { control: 'host' }).finally(() => (asking = false));
 	return res.ok || res.code === 'cooldown' ? 'asked' : 'failed';
 }
 

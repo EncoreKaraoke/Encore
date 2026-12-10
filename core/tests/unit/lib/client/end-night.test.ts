@@ -50,6 +50,6 @@ test('One more song: "Next song is the last", with no stop (H-09 §8)', async ()
 	expect(en.toast.lastSong).toBe('Next song is the last');
 });
 
-test('End now works under "Ending…" (H-09 §8 host.endNight.ending)', () => {
-	expect(en.confirm.endNight.ending).toBe('Ending…');
+test('DL-BLD-102 (#5311): End now keeps its label while it works; there is no "Ending…"', () => {
+	expect('ending' in en.confirm.endNight).toBe(false);
 });

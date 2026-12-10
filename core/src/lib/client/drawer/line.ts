@@ -16,12 +16,13 @@ type Caps = { line: 'yes' | 'locked'; people: 'yes' | 'locked' };
 
 /** H-06 §4: the server's `canRoom` per control, offline on top. Your own song can always come out; offline that is
  *  queued (AR-23). The Everyone order is the room's, so your own rows reorder only where the line is open. `held`:
- *  the On deck row (`heldEntryId`, proposal 14) is its singer's alone to move, so nobody else gets its grip. */
-export function canFor(mine: boolean, caps: Caps, online: boolean, held = false): RowCan {
+ *  the On deck row (`heldEntryId`, proposal 14) is its singer's alone to move, so nobody else gets its grip. `own`:
+ *  the turn is your own, not a duet you joined, which the server gates by `line` as anyone else's (OD-09, #5311). */
+export function canFor(mine: boolean, caps: Caps, online: boolean, held = false, own = mine): RowCan {
 	const off = !online;
 	return {
 		reorder: off ? 'offline' : held && !mine ? 'none' : caps.line,
-		remove: mine ? 'yes' : off ? 'offline' : caps.line,
+		remove: own ? 'yes' : off ? 'offline' : caps.line,
 		playNext: off ? 'offline' : caps.line,
 		removePerson: mine ? 'none' : off ? 'offline' : caps.people
 	};
