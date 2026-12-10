@@ -134,6 +134,12 @@ describe('the fail line', () => {
 		);
 	});
 
+	test('#4867: a singer who picked a ready song instead: ", picked {swap}" (A-06 AT-2)', () => {
+		expect(
+			failLine({ job: 'stems', worker: 'Stage GPU', reason: 'out-of-memory', singer: 'Kai', swap: 'Wonderwall' })
+		).toBe(`Split the voice on Stage GPU: out of memory${SEP}Kai kept their spot, picked Wonderwall`);
+	});
+
 	test('with nobody waiting it says so; a hung try reads as the log does, an unknown reason as itself', () => {
 		expect(failLine({ job: 'stems', worker: 'Kitchen laptop', reason: 'hung' })).toBe(
 			`Split the voice on Kitchen laptop: stopped: no progress for 10 min${SEP}nobody was waiting`

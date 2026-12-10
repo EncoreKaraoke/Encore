@@ -160,6 +160,9 @@ export interface EncoreApp {
 	mediaStoreConfig: MediaStoreConfig; // the resolved config sent to remote workers in worker:welcome
 	/** Library deletes waiting out their Undo window. */
 	pendingDeletes: PendingDeletes;
+	/** A song that failed tonight → the turn that swapped it and the song it picked (A-06's ", picked {swap}").
+	 *  shortcut: in memory, so a restart forgets the picks; persist it if admins miss them after one. */
+	failedSwaps?: Map<string, { turnId: string; mediaId: string }>;
 	/** Night phases (D-22, `realtime/phases.ts`); `ws/room.ts` ticks it and broadcasts what it changes. */
 	phases: Phases;
 	/** The IANA zone the latest phone reported on its socket (`?tz=`, server.ts); the phase clock's zone when `TZ` is
@@ -555,6 +558,7 @@ export function getApp(): EncoreApp {
 		popularity: createPopularityTracker(),
 		mediaStore,
 		mediaStoreConfig,
+		failedSwaps: new Map(),
 		pendingDeletes: new PendingDeletes((mediaId) =>
 			finishDelete(mediaId, {
 				remove: (id) => void deleteSongNow(app, id),
@@ -782,6 +786,9 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 				now: app.now,
 				dispatch: () => app.workerHub.dispatch()
 			}),
+		onSwapped: (turnId, from, to) => {
+			if (app.jobs.songFailed(from, app.now())) app.failedSwaps?.set(from, { turnId, mediaId: to });
+		},
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
 		onTurnEnded: (entry, end, endedWith) => {
 			recordTurn(app, entry, end, endedWith);

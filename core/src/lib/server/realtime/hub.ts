@@ -88,6 +88,8 @@ export interface HubDeps {
 	wasStaged?: (turnId: string) => boolean;
 	/** Mirror of onEntryRemoved: re-prioritizes any in-flight process for that media. */
 	onEntryAdded?: (mediaId: string, entries: QueueEntry[]) => void;
+	/** A turn's song was swapped `from` → `to` (A-06's ", picked {swap}" on a failed song's row). */
+	onSwapped?: (turnId: string, from: string, to: string) => void;
 	/** The playing song's singer changed its key, for that turn's row in their night. */
 	onKeyChanged?: (entryId: string) => void;
 	/** A turn on stage finished, was skipped or failed, with the key and guide it ended on. */
@@ -522,6 +524,7 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 	// move/remove/status never re-prioritize a process.
 	if (cmd.op.op === 'line.add') deps.onEntryAdded?.(cmd.op.entry.mediaId, entries);
 	if (cmd.op.op === 'line.swap') deps.onEntryAdded?.(cmd.op.mediaId, entries);
+	if (cmd.op.op === 'line.swap' && removedMediaId) deps.onSwapped?.(cmd.op.id, removedMediaId, cmd.op.mediaId);
 
 	deps.publish(QUEUE_CHANGED);
 	const what = LINE_NOTICE[cmd.op.op as keyof typeof LINE_NOTICE];

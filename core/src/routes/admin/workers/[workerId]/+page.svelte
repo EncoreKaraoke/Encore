@@ -18,7 +18,7 @@
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
-	import { whenText } from '$lib/admin/format';
+	import { dur, whenText } from '$lib/admin/format';
 	import {
 		ASR_STEPS,
 		clockOf,
@@ -596,7 +596,8 @@
 								{#if today && (i === 0 || !isToday(jobs[i - 1]!.enqueuedAt))}
 									<p class="item note">{w.jobs.today}</p>
 								{/if}
-								<div class="item">
+								<!-- A-08 §4: each row opens the song's log (A-24). -->
+								<a class="item" href={resolve('/admin/metrics/[mediaId]', { mediaId: a.mediaId })}>
 									<span class="tx">
 										<b>{a.title}</b>
 										<small
@@ -609,11 +610,11 @@
 										>
 									</span>
 									<span class="end">
-										{#if a.tookSec !== null}<span>{w.jobs.took(a.tookSec)}</span>{/if}
+										{#if a.tookSec !== null}<span>{dur(a.tookSec)}</span>{/if}
 										<!-- Ready is the tick alone; the exceptions keep their word. -->
 										<StatusChip kind={result[a.outcome]} text={w.result[a.outcome]} iconOnly={a.outcome === 'ready'} />
 									</span>
-								</div>
+								</a>
 							{/each}
 						{/if}
 					</div>
@@ -813,6 +814,11 @@
 		min-height: var(--enc-size-row);
 		margin: 0;
 		padding: var(--enc-space-sm) var(--enc-space-base);
+		color: var(--enc-color-text-primary);
+		text-decoration: none;
+	}
+	a.item:hover {
+		background: var(--enc-color-surface-raised);
 	}
 	.tx {
 		display: grid;

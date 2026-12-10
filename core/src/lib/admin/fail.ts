@@ -10,12 +10,14 @@ export interface FailFacts {
 	reason: string;
 	/** Who was waiting for it, when someone was. */
 	singer?: string;
+	/** The song they picked instead (A-06 §5), when they did. */
+	swap?: string;
 }
 
-/** "{Job} on {worker}: {reason} · {singer} kept their spot" (or "· nobody was waiting"). */
+/** "{Job} on {worker}: {reason} · {singer} kept their spot[, picked {swap}]" (or "· nobody was waiting"). */
 export function failLine(f: FailFacts): string {
 	const c = t.admin.home.needs.failed;
 	const job = t.admin.home.making.job[f.job as keyof typeof t.admin.home.making.job] ?? f.job;
 	const at = c.at(job, f.worker, c.reason[f.reason] ?? f.reason);
-	return f.singer ? c.kept(at, f.singer) : c.nobody(at);
+	return f.singer ? c.kept(at, f.singer) + (f.swap ? c.swap(f.swap) : '') : c.nobody(at);
 }

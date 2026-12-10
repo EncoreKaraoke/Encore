@@ -83,7 +83,8 @@ export const t = keepDots({
 		queue: {
 			finishing: (worker: string, pct: number) => `${worker} · ${pct}% · finishes, then stops`,
 			running: (worker: string, pct: number) => `${worker} · ${pct}%`,
-			onHold: (job: string) => `On hold: no worker ${job}`,
+			// Beside the "On hold" chip, so the line doesn't say it again (00-shell §5.4).
+			onHold: (job: string) => `No worker ${job}`,
 			jobs: { fetch: 'downloads songs', stems: 'splits the voice', align: 'times the lyrics' },
 			chip: { finishing: 'Finishing', running: 'Running', onHold: 'On hold', waiting: 'Waiting' },
 			forName: (name: string) => `For ${name}`,
@@ -148,7 +149,7 @@ export const t = keepDots({
 				running: (r: number, w: number) => `${r} running · ${w} waiting`,
 				onHold: (r: number, w: number) => `${r} running · ${w} on hold`,
 				failed: 'Failed today',
-				failedN: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
+				failedN: (n: number) => (n === 1 ? '1 attempt failed or retried' : `${n} attempts failed or retried`),
 				none: 'Nothing failed',
 				key: 'Admin key and link'
 			},
@@ -194,6 +195,7 @@ export const t = keepDots({
 					// The lean line (fail.ts `failLine`) on A-06, A-23 and A-24: "{Job} on {worker}: {reason}", then who waited.
 					at: (job: string, w: string, reason: string) => `${job} on ${w}: ${reason}`,
 					kept: (at: string, singer: string) => `${at} · ${singer} kept their spot`,
+					swap: (song: string) => `, picked ${song}`,
 					nobody: (at: string) => `${at} · nobody was waiting`,
 					fix: 'Open its log',
 					// admin.js:158; a hung try in the log's own words (R5-141).
@@ -1271,9 +1273,7 @@ export const t = keepDots({
 				today: 'Today',
 				// admin.js:691: the job's name, its model, its Whisper reader, when it was queued.
 				line: (job: string, model: string | null, asr: string | null, when: string) =>
-					[job, model, asr && `Whisper ${asr}`, when].filter(Boolean).join(' · '),
-				took: (sec: number) =>
-					sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`
+					[job, model, asr && `Whisper ${asr}`, when].filter(Boolean).join(' · ')
 			},
 			result: { ready: 'Ready', failed: 'Failed', retried: 'Retried' },
 			toast: {

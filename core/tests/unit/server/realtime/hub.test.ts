@@ -96,6 +96,16 @@ test('onEntryAdded does NOT fire on a remove (that side owns onEntryRemoved)', (
 	expect(added).toBe(0);
 });
 
+test('#4867: onSwapped names the turn, the song it left and the one it picked', () => {
+	const { deps } = harness();
+	deps.mediaById.set('m2', media('m2'));
+	handleQueueCommand(addCmd('q1', 'm1'), deps);
+	const fired: string[][] = [];
+	deps.onSwapped = (turnId, from, to) => fired.push([turnId, from, to]);
+	handleQueueCommand({ clientOpId: ulid(), op: { op: 'line.swap', id: 'q1', mediaId: 'm2', keyShift: 0 } }, deps);
+	expect(fired).toEqual([['q1', 'm1', 'm2']]);
+});
+
 // — server-stamped addedAt — a client-minted addedAt is NOT an ordering weapon —
 //
 // These pin the BEHAVIOUR (who ranks first), not the stamp value: a test that re-derived the

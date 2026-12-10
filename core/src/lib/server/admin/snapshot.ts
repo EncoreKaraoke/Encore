@@ -105,6 +105,8 @@ export interface FailedSong {
 	/** An `ErrorClass` A-06 has words for, else the worker's own error line. */
 	reason: string;
 	singer?: string;
+	/** The song the waiting turn picked instead (`line.swap`), while that turn still holds it. */
+	swap?: string;
 	at: string;
 }
 
@@ -118,6 +120,11 @@ export function failedSongs(app: EncoreApp, workerName: (id: string) => string |
 		if (!job || hidden.has(id) || !app.jobs.songFailed(id, now)) return [];
 		const cause = classifyError(job.error);
 		const singer = job.singerId ? app.singers.byId(job.singerId)?.displayName : undefined;
+		// An Undo or a later swap took the pick back while the turn waits; a turn already sung keeps it.
+		const picked = app.failedSwaps?.get(id);
+		const turn = picked && app.state.entries.find((e) => e.id === picked.turnId);
+		const swap =
+			picked && (!turn || turn.mediaId === picked.mediaId) ? app.media.byId(picked.mediaId)?.title : undefined;
 		return [
 			{
 				mediaId: id,
@@ -126,6 +133,7 @@ export function failedSongs(app: EncoreApp, workerName: (id: string) => string |
 				worker: (job.workerId && workerName(job.workerId)) || job.workerId || '',
 				reason: cause === 'other' && job.error ? job.error : cause,
 				...(singer ? { singer } : {}),
+				...(singer && swap ? { swap } : {}),
 				at: iso(job.updatedAt)
 			}
 		];
@@ -199,7 +207,8 @@ export function needsYouOf(
 				job: s.job,
 				worker: s.worker,
 				reason: s.reason,
-				...(s.singer ? { singer: s.singer } : {})
+				...(s.singer ? { singer: s.singer } : {}),
+				...(s.swap ? { swap: s.swap } : {})
 			},
 			at: s.at
 		});

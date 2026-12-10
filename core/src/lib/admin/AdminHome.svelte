@@ -37,7 +37,8 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 
 	const h = t.admin.home;
-	const UNDO_MS = 10_000;
+	// ADM-SH-23: Undo lives in a 5 s toast; the server keeps it 10 s, so a late tap still lands.
+	const UNDO_MS = 5_000;
 	type CheckId = 'make' | 'space' | 'join';
 	type Hidden = AdminSnapshot['hidden'][number];
 

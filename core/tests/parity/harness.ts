@@ -680,18 +680,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			]
 		]
 	},
-	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
-	// already says what failed; the prototype's adds "failed or retried".
 	// Copy: a model is named as the worker catalogue names it (separators.ts), in the one state that names it.
+	// Masked: the glance's Failed today count, which the prototype draws from its random attempts (admin-data.js).
 	// Masked: a hidden warning's line, which names the room as each side's seed does and the time by each side's clock
 	// (the app's fixture is hidden 9 min before now, the prototype's before its fixed 22:05).
 	'A-06': {
 		proto: ['.setr[href="#metrics/fails"] .status', '[aria-labelledby="hid"] .setr small', ...ADMIN_WHO],
 		app: ['.glance a[href*="#fails"] .tag', '.hid .item small', ...ADMIN_WHO],
-		// The failed song's swap: the box doesn't send which song the singer picked next.
 		protoCopy: [
 			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
-			['.ck .bd > p', ', picked Wonderwall', '', 'at=late'],
 			// The pill names the missing worker, where the prototype's counts it as one to check.
 			['.spill .tx > b', '1 to check', 'No worker connected', 'dev=first']
 		],
