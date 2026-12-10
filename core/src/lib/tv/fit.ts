@@ -189,7 +189,10 @@ export function foldRows(
 /** The corner plate's "Join" / code column (TvCorner) folds when any of `boxes` (elements, or line boxes already
  *  measured) runs under it, so a sign that fills the frame at 1.3 never overlaps it; the QR plate itself stays. With
  *  `keepCode` only the word "Join" folds: guests without a camera join by the code, so where it still overlaps the
- *  corner closes its gap (`data-corner-tight`) and the code stays (#4566). Returns whether the whole label shows. */
+ *  corner closes its gap and sets the code at the plate's top (`data-corner-tight`), and the code stays (#4566).
+ *  shortcut: nothing here moves the text, so the code stays clear of T-05's hero only because the hero is clamped to 2
+ *  lines and the spec's longest case is a 63-character name; a taller hero or a longer name needs the hero to move
+ *  down instead. Returns whether the whole label shows. */
 export function fitCorner(
 	scene: HTMLElement,
 	boxes: Iterable<Element | DOMRect>,

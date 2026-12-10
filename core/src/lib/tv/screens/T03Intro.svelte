@@ -137,12 +137,13 @@
 		const [c, k, s, n] = [col, kicker, sign, count];
 		const drop = [thenEl, dots].filter((e): e is HTMLElement => !!e);
 		const keep = [k, s, songEl, n].filter((e): e is HTMLElement => !!e);
-		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its label folds (#3721).
+		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its "Join" folds and the room
+		// code stays: guests without a camera join by it (#3721, as T-05's #4566).
 		colFit = watchFit(c, () => {
 			fitCol(c, { items: keep, dropOrder: drop });
 			// It reads the lines where the column's drops leave them, so after those writes.
 			afterReads(() => {
-				if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'));
+				if (c.parentElement) fitCorner(c.parentElement, s.querySelectorAll('.line'), { keepCode: true });
 			});
 		});
 		return () => colFit?.stop();

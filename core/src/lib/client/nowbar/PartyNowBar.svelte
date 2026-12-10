@@ -21,7 +21,7 @@
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
-	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
+	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf, tvOf } from './from-party';
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 
@@ -87,7 +87,14 @@
 	const room = $derived({ started: party.room?.started ?? true, toFix, onHub: page.url.pathname === '/room', onTurn });
 	const paused = $derived(party.now?.state === 'paused');
 	const connection = $derived(pillConnection(connectionBanner.showFor));
-	const tv = $derived<'ok' | 'reconnecting'>(party.tv === 'reconnecting' ? 'reconnecting' : 'ok');
+	// A TV that dropped stays "reconnecting" past the seat's grace, when `tv.status` reads `none` (tvOf). `tvLost` is plain,
+	// not state: it only carries the last answer to the next one.
+	let tvLost = false;
+	const tv = $derived.by(() => {
+		const r = tvOf(party.tv, tvLost);
+		tvLost = r.lost;
+		return r.tv;
+	});
 	// The pill the hint would sit in: over a loud line 2 it waits, unseen (R4A-06).
 	const tone = $derived(pillOf({ now, me, room, paused, connection, tv }).tone);
 	const hintDue = $derived(
