@@ -177,7 +177,8 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 							job: str(p.job),
 							worker: str(p.worker),
 							reason: str(p.reason),
-							...(p.singer ? { singer: str(p.singer) } : {})
+							...(p.singer ? { singer: str(p.singer) } : {}),
+							...(p.swap ? { swap: str(p.swap) } : {})
 						}),
 						fixes: [{ kind: 'link', label: f.fix, href: `/admin/metrics/${encodeURIComponent(str(p.mediaId))}` }]
 					}

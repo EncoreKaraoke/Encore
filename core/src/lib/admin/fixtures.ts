@@ -156,7 +156,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 	if (low) need({ id: 'storage-low', level: 'no', kind: 'storage-low', checkId: 'space', params: {} });
 	if (!https) need({ id: 'plain-http', level: 'warn', kind: 'plain-http', checkId: 'join', params: {} });
 	// party.js `failures`: after the duet, Livin' on a Prayer failed at stems on Stage GPU, then hung twice on Kitchen
-	// laptop (fixture-job-log.ts); the line names the last try, as the box's own (`failedSongs`) does. Kai kept their spot.
+	// laptop (fixture-job-log.ts); the line names the last try, as the box's own (`failedSongs`) does. Kai kept their spot
+	// and picked Wonderwall (party.js `swap`).
 	if (failed)
 		need({
 			id: 'failed-song-livin-prayer',
@@ -168,7 +169,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 				job: 'stems',
 				worker: 'Kitchen laptop',
 				reason: 'hung',
-				singer: 'Kai'
+				singer: 'Kai',
+				swap: 'Wonderwall'
 			}
 		});
 	if (on.has('asked'))

@@ -643,7 +643,9 @@ pages are gone, with no redirect.
 server's list, put into A-06's order and words by `src/lib/admin/home.ts`; a seen ask leaves the list, and a TV
 extra's row names the extra from its `label` copy key, never the key. **Hide on phones tonight**, **Show on phones
 again** and **Mark as seen** show at once over the store until the channel's next delta, and their Undo is D-46's:
-Show's Undo sends the server-signed `restore`, so the hider's name and time come back. On a fixture box (`?at=` /
+Show's Undo sends the server-signed `restore`, so the hider's name and time come back. Each Undo toast lasts 5 s
+inside the server's 10 s window (ADM-SH-23), so a late tap still lands. A failed song's row ends ", picked {song}"
+when the waiting turn swapped to another song (`failedSwaps`, kept in memory, so a restart forgets it). On a fixture box (`?at=` /
 `?state=`) those writes stay on the page, because the real core never saw the fixture's warnings. The box's two
 metrics numbers come from `GET /api/admin/metrics?days=7`, fetched on load and every 60 s
 while the page is visible. As the prototype draws it: section labels condensed and secondary, the fixes and Copy
@@ -1136,6 +1138,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 - **The head's sub:** the platform string alone. The prototype leads with the OS hostname, which is never sent or
   stored (DL-OWN-09), so the parity pairs mask the sub.
 - **Last 10 jobs:** each row says "{job name} · {model} · Whisper {reader} · {when}", newest finished first (D-46).
+  Its time is the shared `dur()` (A-23 §8), and the row opens the song's log (A-24).
 - **Fixtures:** in a fixture build, a fixture worker's settings (which the real core never saw) are
   `workerSettingsFixture`. The admin store's `fixture` flag says when. On a core with `ENCORE_FIXTURE_JOBS=1`, the
   fixture door answers a worker's `…/jobs` from the prototype's job log, as it does the metrics.

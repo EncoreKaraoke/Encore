@@ -35,12 +35,14 @@ test('A-06-AT-01: Kai’s Livin’ on a Prayer is being made at 20 % on Stage GP
 	expect(box([], 'duet').room).toMatchObject({ hostName: 'Alex', host: { by: { singerId: 'alex' } } });
 });
 
-test('A-06-AT-02: ?at=late: the failed-song row says where it failed and that Kai kept their spot, and links its log', () => {
+test('A-06-AT-02: ?at=late: the failed-song row says where it failed, that Kai kept their spot and what they picked, and links its log', () => {
 	const b = box([], 'late');
 	expect(b.queue.running).toEqual([]);
 	const row = rowsOf(b).find((r) => r.level === 'info')!;
 	expect(row.title).toBe("Livin' on a Prayer couldn't be made");
-	expect(row.line).toBe(`Split the voice on Kitchen laptop: stopped: no progress for 10 min${SEP}Kai kept their spot`);
+	expect(row.line).toBe(
+		`Split the voice on Kitchen laptop: stopped: no progress for 10 min${SEP}Kai kept their spot, picked Wonderwall`
+	);
 	expect(row.fixes).toEqual([{ kind: 'link', label: 'Open its log', href: '/admin/metrics/livin-prayer' }]);
 });
 
@@ -154,11 +156,13 @@ test('At a glance: Workers, Being made and Failed today chips', () => {
 	expect(glance(pulse(box()), [])).toEqual({
 		workers: { level: 'warn', text: '2 of 3 online' },
 		making: { level: 'info', text: `1 running${SEP}0 waiting` },
-		failed: { level: 'warn', text: '4 attempts' }
+		failed: { level: 'warn', text: '4 attempts failed or retried' }
 	});
 	expect(glance(pulse(box(['missing'])), []).workers.text).toBe(`2 of 3 online${SEP}1 model missing`);
 	// The prototype's attempts are the same on a first run (admin.js `fails`); none failed reads as ok.
-	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts' });
+	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts failed or retried' });
+	const one = { ...box(['first']), failedToday: { attempts: 1, newest: [] } };
+	expect(glance(pulse(one), []).failed.text).toBe('1 attempt failed or retried');
 	const none = { ...box(['first']), failedToday: { attempts: 0, newest: [] } };
 	expect(glance(pulse(none), []).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
 	// Songs can't be made and some wait: the chips say so in red.

@@ -99,7 +99,8 @@ test('§5.4 the queue line: running, finishing, on hold, waiting', () => {
 	expect(queueLine(job, off, []).chip.text).toBe('Finishing');
 	const waiting = { ...job, status: 'queued' as const, workerId: null, pct: null, whyText: 'Waiting for Stage GPU' };
 	expect(queueLine(waiting, b.workers, ['stems'])).toMatchObject({
-		sub: 'On hold: no worker splits the voice',
+		// #4867: beside the "On hold" chip, the line doesn't say it again.
+		sub: 'No worker splits the voice',
 		chip: { kind: 'no', text: 'On hold' }
 	});
 	expect(queueLine(waiting, b.workers, [])).toMatchObject({ sub: 'Waiting for Stage GPU', chip: { kind: 'off' } });
