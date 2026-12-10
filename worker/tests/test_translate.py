@@ -5,6 +5,8 @@ English is measured in docs/proposals/49.md, not here."""
 from __future__ import annotations
 
 import sys
+import threading
+import time
 import types
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -16,9 +18,9 @@ from encore_worker.adapters import translate
 
 @pytest.fixture(autouse=True)
 def fresh() -> Iterator[None]:
-    translate.build_translator.cache_clear()
+    translate._resident.cache_clear()
     yield
-    translate.build_translator.cache_clear()
+    translate._resident.cache_clear()
 
 
 def test_a_language_with_no_model_gets_no_translator() -> None:
@@ -40,6 +42,45 @@ def test_a_failed_fetch_or_load_answers_none_and_is_not_retried_per_document(
     assert translate.build_translator("zh", cache_dir="") is None
     assert translate.build_translator("zh", cache_dir="") is None
     assert calls == ["Helsinki-NLP/opus-mt-zh-en"], "a failure is cached for the language run"
+
+
+def test_an_english_song_between_two_chinese_ones_keeps_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4674: `en` has no model, yet its None took the cache's one slot, so zh, en, zh loaded zh twice."""
+    loads: list[str] = []
+
+    def load(repo: str, _rev: str, *, cache_dir: str) -> object:
+        loads.append(repo)
+        return object()
+
+    monkeypatch.setattr(translate, "_load", load)
+    for code in ("zh", "en", "zh"):
+        translate.build_translator(code, cache_dir="")
+    assert loads == ["Helsinki-NLP/opus-mt-zh-en"]
+
+
+def test_two_jobs_starting_together_load_the_model_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4674: `lru_cache` holds no lock while the function runs, so two first calls each loaded ~0.8 GB."""
+    loads: list[str] = []
+    started = threading.Barrier(2)
+
+    def slow(repo: str, _rev: str, *, cache_dir: str) -> object:
+        loads.append(repo)
+        time.sleep(0.2)  # a load takes seconds; the second caller arrives during it
+        return object()
+
+    monkeypatch.setattr(translate, "_load", slow)
+
+    def first_job() -> None:
+        started.wait(timeout=5)
+        translate.build_translator("ja", cache_dir="")
+
+    jobs = [threading.Thread(target=first_job) for _ in range(2)]
+    for job in jobs:
+        job.start()
+    for job in jobs:
+        job.join(timeout=10)
+    assert not any(job.is_alive() for job in jobs)
+    assert loads == ["Helsinki-NLP/opus-mt-ja-en"]
 
 
 @pytest.mark.parametrize(

@@ -586,7 +586,29 @@ def test_torch_demucs_names_the_j_and_threads_it_runs() -> None:
     assert (TorchDemucs(jobs=4, threads=32).jobs, TorchDemucs(jobs=4, threads=32).threads) == (4, 32)
 
 
-def test_a_song_alone_and_one_beside_a_job_share_the_warm_child(monkeypatch: pytest.MonkeyPatch) -> None:
+def wrote_stems(tmp: Path, song: str, *names: str) -> str:
+    """An out dir holding what demucs writes for `song` (both stems unless `names` says otherwise)."""
+    base = tmp / "htdemucs" / song
+    base.mkdir(parents=True)
+    for name in names or ("vocals", "no_vocals"):
+        (base / f"{name}.wav").write_bytes(b"RIFF")
+    return str(tmp)
+
+
+def test_demucs_that_exits_0_without_a_stem_is_a_failed_separation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A clean exit with a stem missing failed later, at the encode, as an opaque ffmpeg error."""
+    monkeypatch.setattr(sep, "run", lambda argv, **_: "")
+    with pytest.raises(sep.SeparationFailed, match=r"no vocals\.wav"):
+        TorchDemucs().separate("/w/i.wav", wrote_stems(tmp_path, "i", "no_vocals"))
+    stems = TorchDemucs().separate("/w/s.wav", wrote_stems(tmp_path, "s"))
+    assert (stems.vocals_path or "").endswith("htdemucs/s/vocals.wav")
+
+
+def test_a_song_alone_and_one_beside_a_job_share_the_warm_child(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The warm key is (model, threads), not `-j`: the child keeps a pool per `-j`, so the 1-song / 2-song
     switch (`-j 4` / `-j 2` at 16 threads on 32 cores) no longer respawns it (#1753). Threads still do."""
     from encore_worker.adapters import demucs_warm
@@ -598,9 +620,10 @@ def test_a_song_alone_and_one_beside_a_job_share_the_warm_child(monkeypatch: pyt
         return True
 
     monkeypatch.setattr(demucs_warm, "separate", warm)
+    out = wrote_stems(tmp_path, "i")
     for jobs in (4, 2):
-        TorchDemucs(jobs=jobs, threads=16, warm=True).separate("/w/i.wav", "/w/o")
-    TorchDemucs(jobs=2, threads=8, warm=True).separate("/w/i.wav", "/w/o")
+        TorchDemucs(jobs=jobs, threads=16, warm=True).separate("/w/i.wav", out)
+    TorchDemucs(jobs=2, threads=8, warm=True).separate("/w/i.wav", out)
     assert keys[0] == keys[1] == ("htdemucs", "16")
     assert keys[2] == ("htdemucs", "8")
 

@@ -14,6 +14,7 @@ import re
 import shlex
 import shutil
 import signal
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -192,6 +193,39 @@ def test_finds_the_caption_file_deterministically(tmp_path: Path) -> None:
     assert found.endswith(".vtt"), "vtt is preferred over srt"
 
 
+def test_the_exact_en_track_wins_and_a_machine_en_alone_is_a_translation(tmp_path: Path) -> None:
+    """#4673: `-` sorts before `.`, so the first file name was `en-GB` or a named track, not `en`."""
+    for name in ("captions.en-GB.vtt", "captions.en-nP7-2PuUl7o.vtt", "captions.en.vtt"):
+        (tmp_path / name).write_text("WEBVTT\n")
+    assert os.path.basename(find_caption_file(str(tmp_path)) or "") == "captions.en.vtt"
+    assert find_caption_file(str(tmp_path), automatic=True) is None, "no en-orig: machine en is a translation"
+    (tmp_path / "captions.en-orig.vtt").write_text("WEBVTT\n")
+    assert os.path.basename(find_caption_file(str(tmp_path), automatic=True) or "") == "captions.en-orig.vtt"
+
+
+def test_a_vtt_stamp_without_hours_is_read() -> None:
+    """WebVTT lets a stamp leave out its hours, and such a track used to parse as no cues at all."""
+    cues = parse_vtt("WEBVTT\n\n01:02.500 --> 01:04.000\nHello <01:03.000>there\n")
+    assert [(c["start"], c["end"], c["text"]) for c in cues] == [(62.5, 64.0, "Hello there")]
+    words: Any = cues[0]["words"]
+    assert [(w["word"], w["start"]) for w in words] == [("Hello", 62.5), ("there", 63.0)]
+
+
+def test_a_tag_quoting_a_duration_is_not_the_duration(tmp_path: Path) -> None:
+    """#4671: ffmpeg prints the file's tags before its own `Duration:` line."""
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("needs ffmpeg")
+    song = tmp_path / "t.wav"
+    tags = ["-metadata", "comment=Duration: 00:00:03.00", "-metadata", "title=max_volume: 0.0 dB"]
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=30", *tags, str(song)], check=True)
+    probe = cli.FfmpegProbe()
+    assert probe.duration_sec(str(song)) == pytest.approx(30.0, abs=0.1)
+    assert (
+        parse_max_volume("  title  : max_volume: 0.0 dB\n[Parsed_volumedetect_0 @ 0x1] max_volume: -6.0 dB")
+        == -6.0
+    )
+
+
 def _fake_ytdlp(tmp_path: Path, *, writes: bool, code: int = 1) -> str:
     """A yt-dlp that (optionally) writes the English track, then exits `code`: non-zero fails on a
     translated track with a 429."""
@@ -215,7 +249,7 @@ def test_a_caption_written_before_yt_dlp_fails_is_kept(
     away, so align lost its last-resort evidence."""
     out = tmp_path / "out"
     out.mkdir()
-    cues = cli.YtDlpCaptions(_fake_ytdlp(tmp_path, writes=True)).fetch("u", str(out), automatic=True)
+    cues = cli.YtDlpCaptions(_fake_ytdlp(tmp_path, writes=True)).fetch("u", str(out), automatic=False)
     assert [c["text"] for c in cues] == ["Hello there", "second line wrapped"]
     logged = capsys.readouterr().out
     assert "exited 1 after writing captions.en.vtt" in logged and "429" in logged, "the failure is logged"
@@ -241,7 +275,7 @@ def test_a_stopped_caption_run_is_not_logged_as_an_exit(
         raise cli.ToolFailed(argv, -1, "cancelled")
 
     monkeypatch.setattr(ytdlp, "run", cancelled)
-    assert cli.YtDlpCaptions("yt-dlp").fetch("u", str(tmp_path), automatic=True)
+    assert cli.YtDlpCaptions("yt-dlp").fetch("u", str(tmp_path), automatic=False)
     logged = capsys.readouterr().out
     assert "yt-dlp was stopped after writing captions.en.vtt" in logged and "exited" not in logged
 
@@ -758,12 +792,13 @@ def test_every_yt_dlp_call_carries_the_silence_allowance(
     assert [c.get("idle_sec") for c in calls] == [60.0, 60.0]
 
 
-def test_torch_demucs_carries_its_silence_allowance(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_torch_demucs_carries_its_silence_allowance(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Five minutes: demucs redraws its bar every chunk, but loading the model prints nothing."""
     from encore_worker.adapters import separate  # noqa: PLC0415
+    from tests.test_stems_and_separate import wrote_stems  # noqa: PLC0415
 
     calls = _record_run(monkeypatch, separate)
-    separate.TorchDemucs(model="htdemucs").separate("/in.wav", "/out")
+    separate.TorchDemucs(model="htdemucs").separate("/in.wav", wrote_stems(tmp_path, "in"))
     assert [c.get("idle_sec") for c in calls] == [300.0]
 
 
