@@ -6,7 +6,7 @@
 //   bun run ui:words [-- <playwright args>]     run it and print the JSON (Playwright's own output goes to stderr)
 //   bun scripts/ui-words.mjs --report <file>    summarize a report already written
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -45,6 +45,8 @@ export function summarize({ rows, failed }) {
 		phoneMedian: median(of('phone')),
 		tvMedian: median(of('tv')),
 		count: screens.length,
+		// Counted, but the count still moved after 9 s: read these screens' numbers with care.
+		unsettled: screens.filter((r) => r.settled === false).map((r) => r.screen),
 		screens,
 		failed
 	};
@@ -60,11 +62,15 @@ if (import.meta.main) {
 		const cmd = ['x', 'playwright', 'test', '--project=parity', 'pairs.spec.ts', '--grep', '@ui-words', ...args];
 		spawnSync('bun', cmd, { env, stdio: ['ignore', 2, 2], cwd: join(import.meta.dirname, '..') });
 	}
-	let out;
+	let out = null;
 	try {
-		out = summarize(collect(JSON.parse(readFileSync(file, 'utf8'))));
+		if (existsSync(file)) out = summarize(collect(JSON.parse(readFileSync(file, 'utf8'))));
 	} finally {
 		if (dir) rmSync(dir, { recursive: true, force: true });
+	}
+	if (!out) {
+		console.error('ui:words: Playwright wrote no report (did it start? a --reporter argument replaces the JSON one)');
+		process.exit(2);
 	}
 	console.log(JSON.stringify(out, null, '\t'));
 	if (!out.count) {

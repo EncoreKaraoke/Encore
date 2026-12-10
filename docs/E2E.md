@@ -518,7 +518,9 @@ JSON, with the median overall and per surface. It's information for the lean-UI 
 - It runs `pairs.spec.ts` with `ENCORE_UI_WORDS=1`: each phone and TV screen's first pair with no step, app side
   only. Phones load at 320 x 640; TVs at the app's TV viewport, where 320 px means nothing.
 - A word is a whitespace-separated token with a letter or digit, in a visible element larger than 1 px. Icon glyphs
-  and screen-reader-only labels don't count. The count is read once it holds for 1.2 s.
+  and screen-reader-only labels don't count, and neither does anything under `aria-hidden="true"`: LyricRow's and
+  TurnLyric's highlight layer draws each lyric line a second time. The count is read once it holds for 1.2 s; a screen
+  whose count never held within 9 s is listed under `unsettled`. `tests/parity/words.spec.ts` covers the exclusions.
 - A screen whose app side isn't built is skipped, so only live screens count. An app side that fails before it is
   measured is listed under `failed`.
 - It needs a fixtures build, as the parity harness does. Extra arguments go to Playwright: `bun run ui:words --

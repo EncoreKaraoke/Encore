@@ -1809,14 +1809,15 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			// An admin page draws its lists after its own reads: shot before they land, it is the skeleton (S-04).
 			if (signedInAdmin(pair.screen)) await expect(page.locator('[data-skeleton]')).toHaveCount(0);
 			if (UI_WORDS) {
-				const words = await settledWords(page);
+				const { words, settled } = await settledWords(page);
 				const viewport = page.viewportSize()!;
 				const row = {
 					screen,
 					state: name,
 					surface: tv ? 'tv' : 'phone',
 					viewport: `${viewport.width}x${viewport.height}`,
-					words
+					words,
+					settled
 				};
 				return void info.annotations.push({ type: WORDS_ANNOTATION, description: JSON.stringify(row) });
 			}
