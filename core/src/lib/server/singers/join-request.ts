@@ -58,7 +58,7 @@ const refused = (r: Room | JoinRefusal): r is JoinRefusal => 'status' in r;
 function cookieSinger(app: EncoreApp, cookies: Jar, roomId: string): StoredSinger | null {
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me || me.roomId !== roomId) return null;
-	const { here, away } = roomMembership(app, roomId);
+	const { here, away } = roomMembership(app, roomId, { lastNight: true });
 	return [...here, ...away].some((s) => s.id === me.id) ? me : null;
 }
 
@@ -137,7 +137,7 @@ export function joinPreview(
 		taken: takenSlots(members),
 		suggestedSlot: suggestSlot(members.map((s) => s.slot)),
 		...(you && { you }),
-		full: full && !mine,
+		full: full && !(mine && !nightEndedFor(app, mine)),
 		cap
 	};
 }
@@ -209,8 +209,8 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 		if (mine && !nightEndedFor(app, mine)) {
 			joined = { result: { me: meOfSinger(app, mine) }, token: cookies.get(SESSION_COOKIE)! };
 		} else if (mine) {
-			// #4740: last night's seat leaves the room, and the phone joins tonight under its name and colour. It leaves
-			// first, or its own name is taken. A refused join keeps nothing: that seat could do nothing tonight anyway.
+			// #4740: last night's seat leaves the room, and the phone joins tonight under its name and colour. That seat
+			// holds no name or spot tonight (#4811), and could do nothing tonight, so a refused join loses nothing.
 			leaveRoom(app, mine);
 			const r = tryJoin(app, { displayName: mine.displayName, slot: mine.slot, code: body.code });
 			if (!r.ok) return r;

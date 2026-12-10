@@ -539,11 +539,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** Driven by socket edges AND a timer, because "gone" is a function of elapsed time and no socket event
 	 *  announces it. Comparing against the last broadcast keeps a quiet room's sweep silent. */
 	function refreshMembership(): void {
-		const next = app.presence.evaluate({
+		const all = app.presence.evaluate({
 			now: app.now(),
 			graceMs: graceMsOf(app.settings.getRoom(app.activeRoomId).presenceGraceMinutes),
 			hasPendingSongs
 		});
+		// #4811: a phone online through End the night's close is not one of tonight's, as `roomMembership` reads it.
+		const closed = app.nights.closedAt(app.activeRoomId);
+		const tonight = (id: string) => closed === null || (app.singers.byId(id)?.joinedAt ?? closed) >= closed;
+		const next = { here: all.here.filter(tonight), away: all.away.filter(tonight) };
 		const same = next.here.join() === membership.here.join() && next.away.join() === membership.away.join();
 		membership = { here: next.here, away: next.away };
 		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);

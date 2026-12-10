@@ -246,6 +246,8 @@ function closeNight(app: EncoreApp, at: number): void {
 	app.rooms.clearStarted(app.activeRoomId);
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
 	app.presence.forgetOffline();
+	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.
+	app.refreshMembership?.();
 	rotateRoomCode(app, app.activeRoomId);
 	// The durable marker goes last: a crash before here leaves the end on disk, and boot closes it again (#3825).
 	app.rooms.setEndedAt(app.activeRoomId, null);

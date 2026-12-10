@@ -33,6 +33,7 @@ function installApp() {
 		activeRoomId: room.id,
 		singers,
 		presence,
+		nights: { closedAt: () => null },
 		settings,
 		people: new PeopleRepository(db),
 		state: new AuthoritativeState(),

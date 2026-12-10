@@ -66,6 +66,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Ma
 		rooms,
 		activeRoomId,
 		presence: new PresenceTracker(),
+		nights: { closedAt: () => null },
 		plays: new PlayTracker(() => {}),
 		jobs,
 		settings: new SettingsRepository(db),

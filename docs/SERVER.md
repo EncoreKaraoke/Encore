@@ -564,7 +564,8 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the
   next night.
 - **The party is full at the cap** (D-18, `phoneCap` in `singers/join.ts`). Everyone not gone holds a spot, so
-  one opens when someone leaves or passes the grace. At the cap `POST /api/join` answers `409 room_full` with
+  one opens when someone leaves or passes the grace. A phone online through End the night's close is last night's:
+  it holds no spot and no name tonight, and isn't in tonight's roster (`roomMembership`, #4811). At the cap `POST /api/join` answers `409 room_full` with
   `detail.cap`; a kept person coming back to a seat they still hold is never refused. The cap is `global_settings.max_phones` (default
   20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap); while it is set, `PUT /api/admin/rules`
   refuses `maxPhones` with `403 forbidden` and `detail.env`. `GET /api/join/{code}` carries `full` and `cap`, from

@@ -32,6 +32,7 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		presence: new PresenceTracker(),
+		nights: { closedAt: () => null },
 		settings: new SettingsRepository(db),
 		state: { entries: [] as unknown[] },
 		publish: () => {},

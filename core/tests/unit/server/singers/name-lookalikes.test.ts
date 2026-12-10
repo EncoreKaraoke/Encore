@@ -15,6 +15,7 @@ function roomWith(names: string[]): EncoreApp {
 		now: () => 0,
 		settings: { getRoom: () => ({ presenceGraceMinutes: 5 }) },
 		presence: { online: () => singers.map((s) => s.id), stateOf: () => 'here' },
+		nights: { closedAt: () => null },
 		singers: { listPublic: () => singers },
 		state: { entries: [] }
 	} as unknown as EncoreApp;
