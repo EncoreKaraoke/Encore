@@ -18,11 +18,12 @@ test('the default box: one song being made, one worker offline, so warn', () => 
 	);
 });
 
-test('#5154: the name holds the short line the Status tab and 130 % show, and line 1, never one line twice', () => {
+test('#5154: the name holds, unbroken, the short line the Status tab and 130 % show, and the 390 pill’s two lines', () => {
 	for (const states of [[], ['offline'], ['storagelow'], ['first'], ['first', 'storagelow']] as AdminState[][]) {
 		const p = pulse(box(...states));
 		expect(p.label).toContain(p.short);
-		if (p.all) expect(p.label).toContain(p.line1);
+		// axe's label-content-name-mismatch wants the shown words as one run: line 1 straight before line 2.
+		expect(p.label).toContain(`${p.line1}. ${p.line2}`);
 		expect(p.label.split(`${p.short}.`).length).toBe(2);
 	}
 });
