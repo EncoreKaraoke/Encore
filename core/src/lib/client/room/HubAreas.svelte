@@ -172,7 +172,10 @@
 						icon: Moon,
 						// H-09 §3: One more song, then end, only with songs waiting.
 						alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,
-						onconfirm: endNight
+						onconfirm: endNight,
+						// §5: offline both wait (AT-11); a `locked` answer opens C-24 (#4929).
+						offline: party.connection !== 'online',
+						onlocked: openNightLock(t.host.control.night.label)
 					}
 				}}
 			/>

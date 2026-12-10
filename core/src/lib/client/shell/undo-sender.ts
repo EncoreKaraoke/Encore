@@ -30,8 +30,9 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 			return d.line(op.token);
 		}
 		if (op.kind === 'phase') {
-			// As C-07's Undo: the phase it left, then Auto again, since a pick turns it off and the prompt was Auto's.
-			for (const body of [{ phase: op.phase }, { mode: 'auto' }]) {
+			// The phase it left, then Auto again (a pick turns it off and the prompt was Auto's), held as Not yet holds,
+			// or the clock asks again within seconds (#4929).
+			for (const body of [{ phase: op.phase }, { mode: 'auto', hold: true }]) {
 				const res = await api.put('/api/room/phase', body, fetchFn);
 				if (!res.ok) throw new Error(`phase ${res.code}`);
 			}

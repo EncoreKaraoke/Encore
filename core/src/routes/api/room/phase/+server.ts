@@ -18,14 +18,17 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	if (!gate.ok) return roomGateRefusal(gate);
 	const body = await readJsonBody(request);
 	if (!body) return apiError(400, 'bad_request');
-	const { phase, mode, lastCall } = body;
+	const { phase, mode, lastCall, hold } = body;
 	if (phase !== undefined && !PHASES.includes(phase as Phase)) return apiError(400, 'bad_request');
 	if (mode !== undefined && mode !== 'auto' && mode !== 'manual') return apiError(400, 'bad_request');
+	// H-08's Undo: Auto again, held as Not yet holds it (#4929).
+	if (hold !== undefined && (hold !== true || mode !== 'auto' || phase !== undefined))
+		return apiError(400, 'bad_request');
 	if (lastCall !== undefined && typeof lastCall !== 'boolean') return apiError(400, 'bad_request');
 	if (phase === undefined && mode === undefined && lastCall === undefined) return apiError(400, 'bad_request');
 	const by = { singerId: singerId! };
 	// A mode with a phase: the phase is a pick, so it is manual whatever `mode` says.
-	if (mode !== undefined && phase === undefined) app.phaseChanged?.(app.phases.setMode(mode, by), by);
+	if (mode !== undefined && phase === undefined) app.phaseChanged?.(app.phases.setMode(mode, by, hold === true), by);
 	if (lastCall !== undefined) app.phaseChanged?.(app.phases.setLastCall(lastCall), by);
 	if (phase !== undefined) app.phaseChanged?.(app.phases.pick(phase as Phase, by), by);
 	return json({ ok: true, data: phaseState(app.phases.view()) });

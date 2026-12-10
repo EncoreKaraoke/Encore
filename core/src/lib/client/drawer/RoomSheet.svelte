@@ -27,6 +27,8 @@
 		endLock?: LockView | null;
 		/** Songs still waiting, for the confirm's body and its "One more song" choice (H-09). */
 		waiting: number;
+		/** H-09 §5: End now and One more song wait, saying why. */
+		offline?: boolean;
 		onback: () => void;
 		/** The ‹'s label; "Back to the drawer" unless there is no drawer under the sheet. */
 		backLabel?: string;
@@ -48,6 +50,7 @@
 		warnCount,
 		endLock = null,
 		waiting,
+		offline = false,
 		onback,
 		backLabel = t.room.sheet.back,
 		onclose,
@@ -80,7 +83,10 @@
 		// R4B-15: the row is quiet with a red icon and no chevron; the confirm's button is the red one.
 		danger: true,
 		alt: waiting > 0 && onlastsong ? { label: t.confirm.endNight.alt, icon: Mic, onselect: onlastsong } : undefined,
-		onconfirm: onendnight
+		onconfirm: onendnight,
+		offline,
+		// A `locked` answer (the host locked it after the confirm opened) opens C-24 (H-09 §5).
+		onlocked
 	});
 </script>
 

@@ -608,10 +608,10 @@ export function handlePlayerCommand(
 	}
 	// The playing song's key and guide are its singer's (ARCHITECTURE.md §10): anyone else's change does nothing, and
 	// only the sender hears why. An entry that does not resolve falls through to the no-ops below.
-	// So is the skip under "Who can skip: the singer" (#1571); the room's host gets no bypass (D-02, D-31).
+	// So is the skip under "Who can skip: the singer" (#1571), except for the room's host (H-05 §5, #4930).
 	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 	const othersSong = !!cur && cur.singerId !== deps.actorSingerId;
-	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer';
+	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.();
 	if ((cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) && othersSong) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
 		return 'not_yours';

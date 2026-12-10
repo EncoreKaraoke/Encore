@@ -891,7 +891,7 @@ queue and playback state was actually lost.
   - **`stale`:** an op naming a turn (`skip`, `end-mine`, `seek`, `key`, `guide`) that is not the one on stage, so a
     late tap never takes the next song.
   - **`not_yours`:** `end-mine`, `key` and `guide` on someone else's song, and a skip of it under "Who can skip: the
-    singer". A joined duet partner's song is theirs too.
+    singer" by anyone but the room's host (#4930). A joined duet partner's song is theirs too.
   - **`locked`:** `pause`, `resume`, `restart` or `seek` on someone else's song when the host locked `playback`, or
     a skip when they locked `skip`.
   - **`not_joined`:** no singer on the socket, or one from before End the night's close (#4740).
@@ -1314,8 +1314,8 @@ room (API-07).
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
   a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings`. `night`: Show the night, End the night and its Undo. A singer's
-  own song and turn ask nothing: key and guide stay the singer's alone, and "Who can skip: The singer" still keeps a
-  skip with the singer whoever is host.
+  own song and turn ask nothing: key and guide stay the singer's alone, and "Who can skip: The singer" keeps a
+  skip with the singer and the room's host (#4930).
 - **Another phone of the host's own kept person is not the host** (DL-OWN-05): hosting is a singer, not a person, so
   that phone gets `locked` like any guest.
 - **`POST /api/room/host`** (Take host): `401 not_joined`, or `409 host_taken` with `detail.host` when someone else
@@ -1393,7 +1393,8 @@ every 10 s and whenever the stage changes.
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
   shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. Turning auto off drops
   auto's own prompt, whoever turns it off; a held pick stays (#4856).
-- **Who.** `PUT /api/room/phase { phase?, mode?, lastCall? }` is `canRoom('phases')`. The pending answers are the asked
+- **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` is `canRoom('phases')`. `hold: true` goes only
+  with `mode: 'auto'` and no phase (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929). The pending answers are the asked
   person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
   one sends none.
 - **Each night fresh.** End the night's close resets the phase to warm-up on auto with Last call off, and drops any
@@ -1791,7 +1792,8 @@ room on Settings → People, so their name is free and their turns stop waiting.
 - **`POST /api/room/people/{singerId}/remove`** (D-24) removes them at once and answers `ApiOk<{ undo }>`. Refused:
   `404 not_found` when the id is not a member of the asker's room, `409` for yourself, `403 locked` (or
   `401 not_joined`) from the room gate. The singer on stage is skipped first, under the skip rules (D-05): a skip
-  the room refuses refuses the removal (`403 not_yours` under "Who can skip: the singer", `403 locked`).
+  the room refuses refuses the removal (`403 not_yours` under "Who can skip: the singer", `403 locked`). The confirm
+  answers those as the skip would: the rule toast, or C-24 for `skip`.
 - **What a removal does, in order.** Their phones hear `room.removed-you {by}` in a frame of its own, sent at once
   and ahead of every delta of the removal. Then the night ends as a Leave does: `doLeave` takes their waiting turns
   off the queue, forgets their presence and ends the hosting if they hosted; `endSession` replaces the token, their

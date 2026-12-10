@@ -1935,9 +1935,11 @@ rebuilds it from `me.phasePrompt` (AR-04). No route and no history entry. Only i
 for the song's end is `pending` too, for its picker, and is not this prompt.
 
 - **Not yet** posts `/api/room/phase/pending/not-yet`: "Staying put". A `locked` refusal opens C-24 for
-  `phases`; offline it sends nothing and says so, and the server switches on time.
+  `phases`. Offline the toast stays with Not yet and reads "Reconnecting…"; nothing is sent, and the server switches
+  on time (§5; an `onaction` that returns `false` keeps a toast up).
 - **The switch** (`room.patch {phase}` to the asked phase, still Auto) gives the asked phone "It's late night now" with
-  Undo, a `phase` Undo that `PUT`s the phase it left and then Auto again, as C-07's Undo does. Everyone else only sees
+  Undo, a `phase` Undo that `PUT`s the phase it left and then `{ mode: 'auto', hold: true }`: Auto again, held 20 min
+  as Not yet holds it, so the clock doesn't ask again at once (#4929). Everyone else only sees
   the colours change (AR-40).
 - **Settled elsewhere** (another phone of yours, a new host, a phase picked on C-07): the prompt closes once the room's
   `phasePending` clears, its phase moves or it leaves Auto; `toast.action` returns its id for that.

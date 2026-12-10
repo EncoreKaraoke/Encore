@@ -3,7 +3,7 @@
   A-24 (Log); rename, keep and delete live on A-12. Lyrics reports is the sibling route.
   shortcut: no Same song? (it had no place in A-11's spec); its routes stay for when a screen gives it one. -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -114,14 +114,19 @@
 		[...new Set([...s.queue.running, ...s.queue.waiting].map((j) => j.mediaId))].sort().join('\n')
 	);
 	let seen: string | undefined;
+	// A batch queued at once is one read, not one per song (#4923 review).
+	let settling: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const now = making;
 		// The first snapshot is where the queue starts, not a change to it.
 		if (!s.ready) return;
 		const before = seen;
 		seen = now;
-		if (before !== undefined && before !== now) untrack(() => void load(false, true));
+		if (before === undefined || before === now) return;
+		clearTimeout(settling);
+		settling = setTimeout(() => void load(false, true), 500);
 	});
+	onMount(() => () => clearTimeout(settling));
 
 	let looking = $state(false);
 	async function rescan(): Promise<void> {

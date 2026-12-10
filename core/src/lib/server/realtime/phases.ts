@@ -123,10 +123,12 @@ export function createPhases(deps: PhaseDeps) {
 			return { changed: true };
 		},
 
-		setMode(mode: 'auto' | 'manual', by: PersonRef): PhaseStep {
+		/** `hold`: H-08's Undo of an automatic switch, which the clock would otherwise ask again at once (#4929). */
+		setMode(mode: 'auto' | 'manual', by: PersonRef, hold = false): PhaseStep {
 			if (mode === 'auto') autoBy = by;
+			if (hold) heldUntil = deps.now() + HOLD_MS;
 			const was = deps.load().mode;
-			if (was === mode) return { changed: false };
+			if (was === mode) return { changed: hold };
 			deps.save({ mode });
 			// Turning auto off drops a prompt it made, whoever turns it off (#4856); a held pick stays.
 			if (mode === 'manual' && pendingAuto) pending = null;

@@ -7,7 +7,7 @@ import type { Phase } from '$lib/contract/state';
 import { t } from '$lib/copy';
 import { party } from '$lib/party/store.svelte';
 import { api } from '$lib/party/api';
-import { dismiss, toast } from '$lib/components/enc/toast/toast';
+import { dismiss, replace, toast } from '$lib/components/enc/toast/toast';
 import { openLocked } from '$lib/client/host/locked.svelte';
 import Moon from '$lib/components/enc/icons/Moon.svelte';
 import Flame from '$lib/components/enc/icons/Flame.svelte';
@@ -43,9 +43,27 @@ export function usePhasePrompt(): void {
 		asked.ask = null;
 	};
 
+	/** §5: offline, the toast stays with Not yet, says Reconnecting…, and nothing is sent or queued. */
+	function tapNotYet(): boolean {
+		if (party.connection === 'online') {
+			void notYet();
+			return true;
+		}
+		const s = shown;
+		if (s) {
+			const content = {
+				kind: 'action' as const,
+				message: t.nowbar.reconnecting,
+				opts: { icon: iconOf(s.to), lead: true },
+				label: t.toast.phase.notYet,
+				onaction: tapNotYet
+			};
+			replace(s.id, content, Math.max(0, Date.parse(s.switchesAt) - Date.now()));
+		}
+		return false;
+	}
+
 	async function notYet(): Promise<void> {
-		// §5: offline, nothing is sent or queued; the server switches on time.
-		if (party.connection !== 'online') return void toast.info(t.state.offlineLine);
 		settle();
 		const res = await api.post('/api/room/phase/pending/not-yet');
 		if (res.ok) toast.info(t.toast.phase.held, { icon: Clock });
@@ -66,7 +84,7 @@ export function usePhasePrompt(): void {
 			lead: true,
 			label: t.toast.phase.notYet,
 			durationMs: ms,
-			onaction: () => void notYet()
+			onaction: tapNotYet
 		});
 		shown = { key, id, to: a.to, from: room.phase, switchesAt: a.switchesAt, seen: false };
 	});
