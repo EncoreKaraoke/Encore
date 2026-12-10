@@ -128,11 +128,23 @@ export class SearchRun {
 	}
 }
 
-/** The first row Search draws, in group order (ready, online, can't): what a settled query's banned-song popup asks
- *  about (G-06 §12). Undefined while that row isn't known yet; null when there are no rows. */
+/** The library part's playable rows split by group: `ready` heads Ready tonight, and `prep` (a song still being made)
+ *  heads Not ready yet, above the online rows. `state` is the song's state now (Search passes the store's). */
+export function splitLibrary<T extends Pick<Song, 'state'>>(
+	list: T[],
+	state: (s: T) => Song['state'] = (s) => s.state
+) {
+	return { ready: list.filter((s) => state(s) !== 'prep'), prep: list.filter((s) => state(s) === 'prep') };
+}
+
+/** The first row Search draws, in group order (ready, then Not ready yet's library and online rows, can't): what a
+ *  settled query's banned-song popup asks about (G-06 §12). Undefined while that row isn't known yet; null when there
+ *  are no rows. */
 export function topRow(s: Pick<SearchRun, 'library' | 'online'>): Song | null | undefined {
 	if (s.library.status !== 'ok') return undefined;
-	if (s.library.data.ready[0]) return s.library.data.ready[0];
+	const lib = splitLibrary(s.library.data.ready);
+	if (lib.ready[0]) return lib.ready[0];
+	if (lib.prep[0]) return lib.prep[0];
 	if (s.online.status === 'loading') return undefined;
 	if (s.online.status === 'ok' && s.online.data.online[0]) return s.online.data.online[0];
 	return s.library.data.cant[0] ?? null;

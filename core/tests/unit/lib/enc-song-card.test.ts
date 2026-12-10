@@ -69,7 +69,8 @@ describe('C-SONG-01: Add is its own button, named by state', () => {
 	test("mine is the prototype's ✓ Added pill (app.css `.add.mine`)", () => {
 		const mine = card({ mine: true });
 		expect(addOf(mine)).toContain('data-pill');
-		expect(mine).toMatch(/<\/svg>Added<\/button>/);
+		// The word is its own span, so a row too narrow for it keeps the ✓ circle in Add's slot.
+		expect(mine).toMatch(/<\/svg><span class="word[^"]*">Added<\/span><\/button>/);
 	});
 });
 

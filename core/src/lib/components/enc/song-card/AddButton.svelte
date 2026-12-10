@@ -69,7 +69,7 @@
 	disabled={kind === 'cant'}
 	onclick={tap}
 >
-	{#if kind === 'done' || kind === 'mine'}<Check />{#if pill}{a.done}{/if}{:else}<Plus />{/if}
+	{#if kind === 'done' || kind === 'mine'}<Check />{#if pill}<span class="word">{a.done}</span>{/if}{:else}<Plus />{/if}
 </button>
 
 <style>

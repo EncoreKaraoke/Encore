@@ -29,7 +29,7 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
-	import { Q_MAX, SearchRun, cleanQ, noMatch, topRow } from './query.svelte';
+	import { Q_MAX, SearchRun, cleanQ, noMatch, splitLibrary, topRow } from './query.svelte';
 
 	const s = t.search;
 	const online = () => party.connection === 'online';
@@ -151,8 +151,11 @@
 	// #4652: the group's head says "Can't make tonight" once, so its rows carry no Can't make tag.
 	const cantViews = (list: Song[]) =>
 		views(list).map((v): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.cant) }));
-	const onlineViews = (list: Song[]) =>
-		views(list).map((v): SongView => ({ ...v, online: true, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) }));
+	const unprepped = (v: SongView): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) });
+	const onlineViews = (list: Song[]) => views(list).map((v): SongView => ({ ...unprepped(v), online: true }));
+	// A library song still being made isn't ready tonight: it heads Not ready yet, above the online part's rows, and the
+	// group's head says its wait (live, so a song that finishes moves up).
+	const split = (list: Song[]) => splitLibrary(shown(list), (s) => live(s).state);
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -230,31 +233,37 @@
 						</EmptyCard>
 					</div>
 				{:else}
+					{@const { ready: libReady, prep: libPrep } = split(run.library.status === 'ok' ? run.library.data.ready : [])}
 					<div class="results" data-region="search-results">
-						{#if run.library.status === 'ok' && shown(run.library.data.ready).length}
+						{#if run.library.status === 'ok' && libReady.length}
 							{@const lib = run.library.data}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`): every match the limit may cut
-							  (`total`), less the can't-make ones in their own group below, less the banned row once hidden. -->
+							  (`total`), less the can't-make ones in their own group below, less the ones still being made (Not ready
+							  yet), less the banned row once hidden. shortcut: a still-being-made match the limit cut still counts here;
+							  the server ranks ready ones first, so that needs more matches than the limit. -->
 							{@const gonePart = lib.ready.some(gone) ? 1 : 0}
 							<section data-group="ready">
 								<h2 class="grp">
-									{s.group.ready} <small>{s.group.found(lib.total - lib.cant.length - gonePart)}</small>
+									{s.group.ready}
+									<small>{s.group.found(lib.total - lib.cant.length - libPrep.length - gonePart)}</small>
 								</h2>
-								{@render rows(views(shown(lib.ready)))}
+								{@render rows(views(libReady))}
 							</section>
 						{/if}
-						<!-- The group is there once it has looked past the grace, offline, on error, or with songs; a quick or empty
-						  answer leaves no head, so nothing below it moves (tenet 3). -->
-						{#if run.online.status === 'loading' ? looking : run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length)}
+						<!-- The group is there with library songs still being made, or once the online part has looked past the
+						  grace, offline, on error, or with songs; a quick or empty answer leaves no head, so nothing below it moves
+						  (tenet 3). -->
+						{#if libPrep.length || (run.online.status === 'loading' ? looking : run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length))}
 							<section data-group="online">
 								<h2 class="grp">
-									{run.online.status === 'offline' ? s.group.offline : s.group.online}
+									{run.online.status === 'offline' && !libPrep.length ? s.group.offline : s.group.online}
 									{#if run.online.status === 'loading'}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
-									{:else if run.online.status === 'ok' && shown(run.online.data.online).length}
+									{:else if libPrep.length || (run.online.status === 'ok' && shown(run.online.data.online).length)}
 										<small>{s.group.onlineEach}</small>
 									{/if}
 								</h2>
+								{#if libPrep.length}{@render rows(views(libPrep).map(unprepped))}{/if}
 								{#if run.online.status === 'offline'}
 									<p class="plate" role="status"><Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span></p>
 								{:else if run.online.status === 'error'}
@@ -401,6 +410,10 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* Not ready yet: the library's songs still being made, then the online part's. */
+	.rows + .rows {
+		margin-block-start: var(--enc-space-2xs);
+	}
 	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
 	@media (width > 37.5em) {
 		.rows {
@@ -427,8 +440,9 @@
 		color: var(--enc-color-accent-add);
 		text-underline-offset: 0.2em;
 	}
-	/* The crate links run on one line with a dot between them (G-06 §3). */
-	.try a + a::before {
+	/* The crate links run on one line with a dot between them (G-06 §3). The dot ends the link before it, so a line
+	   that wraps ends on one and none starts with it. */
+	.try a:not(:last-child)::after {
 		content: '·';
 		display: inline-block;
 		margin-inline: 0.3em;
