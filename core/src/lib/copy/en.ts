@@ -1197,7 +1197,6 @@ export const en = keepDots({
 		moreCratesNone: 'More crates',
 		playlists: 'Your playlists',
 		crateReady: (n: number) => `${n} ready`,
-		playlistCount: (n: number) => plural(n, 'song', 'songs'),
 		surprise: 'Surprise me',
 		surpriseLabel: 'No idea? Surprise me'
 	},

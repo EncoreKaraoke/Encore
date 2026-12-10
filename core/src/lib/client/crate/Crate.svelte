@@ -28,7 +28,7 @@
 	import { filterOf } from '$lib/client/discover/see-all';
 	import { songViewOf } from '$lib/party/song-view';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
-	import { editOf, type CrateLoad } from './crate';
+	import { editOf, emptyOf, type CrateLoad } from './crate';
 
 	let { crate }: { crate: Promise<CrateLoad> } = $props();
 
@@ -178,6 +178,15 @@
 						</li>
 					{/each}
 				</ul>
+			{:else if emptyOf(f, all.length) === 'empty'}
+				<div data-region="browse-empty">
+					<EmptyCard icon={Music} title={t.browse.empty.title}>
+						{#snippet actions()}
+							<Button variant="primary" size="tap" href={resolve('/search')}>{t.browse.empty.search}</Button>
+							<Button variant="quiet" size="tap" onclick={back}>{t.browse.empty.back}</Button>
+						{/snippet}
+					</EmptyCard>
+				</div>
 			{:else}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.noneReady.title}>

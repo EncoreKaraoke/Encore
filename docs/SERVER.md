@@ -2089,7 +2089,9 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
   is sent only from 3 songs (DL-BLD-54): one or two read as broken in a row.
   - **The lead crate** (`featured-crate`): the featured crate, else the first crate guests can browse that is linked
     to `phase` (`warmup`, `peak` or `late`; absent is the room's phase). It is titled with the crate's name, its
-    songs in the crate's order, and as a host crate it shows even with 1 song. Its See all is the crate's page.
+    songs in the crate's order. Only a crate guests can browse leads (D-09, 3 ready): a featured one that falls under
+    3 ready, or is hidden, gives way to the phase's, so the phone always finds it and draws its See all, the
+    crate's page (G-05 §11, #5294).
   - **The room loves:** songs sung here in the last 90 days, most sung, then most cheered, then latest.
   - **Sung tonight:** the room's night still going, newest first.
   - **`crates` and `your-playlists`** are order markers with no songs, filled by the client from

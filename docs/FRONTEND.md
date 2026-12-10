@@ -2050,9 +2050,13 @@ over it, on the load's own entry (AR-32).
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".
-- shortcut: See all and the
-  crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the wide
-  layout is phase 5.
+- **Your playlists** (§3.10, #5295) sit at the server's `your-playlists` marker, before You sang last time: your first
+  3 as G-12's lines (`PlaylistLine`) in a rail, with See all to G-12 and New playlist (G-14's sheet, online only).
+  shortcut: the card's "Add one from this" and "Add all" (§4) wait for a `PlaylistCard`; the line opens G-13, which
+  has both.
+- **The lead crate** is always one guests can browse (#5294), so it keeps its See all and ⋯: a featured crate under 3
+  ready gives way to the phase's.
+- shortcut: See all and the crate tiles link to G-07 and G-08's routes; the wide layout is phase 5.
 - **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
   line, so Discover and Search add a song the same way.
 - **More crates' heading (#5062).** The title is sized from its longest word, so See all and ⋯ drop under it before
@@ -2133,6 +2137,8 @@ over it, on the load's own entry (AR-32).
 - **The rest is G-07's:** the top row, the chips (counted over the crate, replacing the URL entry), the rows and their
   tags (`see-all.ts`), the live row state and Back. The page asks again when it is shown after a minute away (crate
   edits aren't pushed). Add is G-05's.
+- **An empty crate** (an editor may open one with no songs) shows See all's Nothing here yet; "None of these are ready
+  now" and its Show all are for Ready hiding songs only (`emptyOf`, #5299).
 - A row's body opens G-10.
 
 ### All crates (G-09)

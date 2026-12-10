@@ -29,17 +29,19 @@ export const songsLeft = (lineLength: number, nowPlaying: boolean): number => li
 const SHOWN: Partial<Record<Shelf['id'], number>> = { 'room-loves': 8 };
 export const shownSongs = (shelf: Shelf): Song[] => shelf.songs.slice(0, SHOWN[shelf.id] ?? shelf.songs.length);
 
-/** What the page draws, in the server's order (G-05 §7): each song shelf, and the crate tiles where the `crates`
- *  marker is. With no marker the tiles go after the song shelves. shortcut: the `your-playlists` marker draws nothing;
- *  the playlists rail stays after the shelves until G-12's cards. */
-export type DiscoverBlock = { kind: 'shelf'; shelf: Shelf } | { kind: 'crates' };
-export function discoverBlocks(shelves: Shelf[], hasCrates: boolean): DiscoverBlock[] {
+/** What the page draws, in the server's order (G-05 §7): each song shelf, the crate tiles where the `crates` marker
+ *  is and your playlists where `your-playlists` is (§3.10, before You sang last time). With no marker each goes after
+ *  the song shelves. */
+export type DiscoverBlock = { kind: 'shelf'; shelf: Shelf } | { kind: 'crates' } | { kind: 'playlists' };
+export function discoverBlocks(shelves: Shelf[], hasCrates: boolean, hasPlaylists = false): DiscoverBlock[] {
 	const out: DiscoverBlock[] = [];
 	for (const s of shelves) {
 		if (s.songs.length > 0) out.push({ kind: 'shelf', shelf: s });
 		else if (s.id === 'crates' && hasCrates) out.push({ kind: 'crates' });
+		else if (s.id === 'your-playlists' && hasPlaylists) out.push({ kind: 'playlists' });
 	}
 	if (hasCrates && !out.some((b) => b.kind === 'crates')) out.push({ kind: 'crates' });
+	if (hasPlaylists && !out.some((b) => b.kind === 'playlists')) out.push({ kind: 'playlists' });
 	return out;
 }
 

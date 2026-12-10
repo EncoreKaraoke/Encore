@@ -33,7 +33,16 @@ const shelf = (id: Shelf['id'], n: number): Shelf => ({
 	seeAll: true
 });
 
-const blockIds = (b: ReturnType<typeof discoverBlocks>) => b.map((x) => (x.kind === 'shelf' ? x.shelf.id : 'tiles'));
+const blockIds = (b: ReturnType<typeof discoverBlocks>) =>
+	b.map((x) => (x.kind === 'shelf' ? x.shelf.id : x.kind === 'crates' ? 'tiles' : 'lists'));
+
+test('#5295 (G-05 §3.10): your playlists at their marker, before You sang last time; with none, nothing', () => {
+	const shelves = [shelf('room-loves', 8), shelf('your-playlists', 0), shelf('you-sang-last-time', 3)];
+	expect(blockIds(discoverBlocks(shelves, false, true))).toEqual(['room-loves', 'lists', 'you-sang-last-time']);
+	expect(blockIds(discoverBlocks(shelves, false, false))).toEqual(['room-loves', 'you-sang-last-time']);
+	// No marker: after the song shelves.
+	expect(blockIds(discoverBlocks([shelf('room-loves', 8)], false, true))).toEqual(['room-loves', 'lists']);
+});
 
 test('G-05 §7: shelves in the server’s order, with the crate tiles at the crates marker', () => {
 	const shelves = [shelf('room-loves', 8), shelf('crates', 0), shelf('sung-tonight', 3), shelf('your-playlists', 0)];
@@ -55,7 +64,8 @@ test('G-05 §4: the lead shelf’s crate is the featured one, else the phase’s
 	];
 	expect(leadCrateOf(lead('Bangers'), crates, 'warmup')?.id).toBe('Bangers');
 	expect(leadCrateOf(lead('Warm up'), [crates[0]!], 'warmup')?.id).toBe('Warm up');
-	// The server's lead is not in the browse list (under 3 ready): no crate, so no "Picked by".
+	// The server's lead is not in the crates list (it did not load): no crate, so no "Picked by". The server leads
+	// only with a crate guests can browse (#5294), so the two otherwise agree.
 	expect(leadCrateOf(lead('Late ones'), crates, 'late')).toBeUndefined();
 });
 
