@@ -3,6 +3,7 @@
 // fixture-backed probes.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 
 const DIALOG = '[data-region="confirm"]';
 const TOAST = '[data-sonner-toast][data-removed="false"]';
@@ -113,7 +114,7 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('link', { name: 'Maybe one day, 0 songs' })).toHaveCount(0);
 	});
 
-	test('G-17-AT-08, AT-09: nothing moves at rest; offline, Delete playlist waits with its reason', async ({
+	test('G-17-AT-08, AT-09: nothing moves at rest; offline, a tap on Delete playlist toasts its reason', async ({
 		world
 	}) => {
 		const { page, maybe } = await three(world, 'Cy');
@@ -129,9 +130,11 @@ test.describe('previewed', () => {
 		await page.getByRole('button', { name: 'Cancel' }).click();
 		await page.context().setOffline(true);
 		const del = page.getByRole('button', { name: 'Delete playlist' });
-		await expect(del).toBeDisabled({ timeout: 6_000 });
-		const reason = await del.getAttribute('aria-describedby');
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		// Lean P3 (#4958, #5008): it dims, and a tap toasts the reason and opens no confirm.
+		await expect(del).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+		await del.click({ force: true });
+		await expect(toast(page)).toContainText('Reconnecting… try again in a moment');
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
 		await page.context().setOffline(false);
 	});
 
