@@ -519,7 +519,7 @@ export function isResumed(state: HubDeps['state']): boolean {
  *  `positionSec`, where it was skipped (#4638), and the turn that started after it back at the front of the waiting line
  *  with its singer and prefs. shortcut: the night log keeps the skip, and the successor keeps the `lastSungAt` stamp its
  *  start wrote. */
-export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null, positionSec = 0): void {
+export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null, positionSec: number): void {
 	const { state } = deps;
 	heldForNotice.delete(state);
 	fallbackDue.delete(state);
