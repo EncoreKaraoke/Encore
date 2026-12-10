@@ -191,7 +191,9 @@ def char_ids(
     spelled = units.chars if units is not None else None
     fold = units.fold if units is not None else None
     out: list[tuple[int, int]] = []
-    for index, ch in spelled(word) if spelled is not None else enumerate(word.lower()):
+    # Lowered per character, keeping `word`'s indices: "İ".lower() is two characters (#4621).
+    lowered = ((index, ch.lower()[:1]) for index, ch in enumerate(word))
+    for index, ch in spelled(word) if spelled is not None else lowered:
         token = dictionary.get(ch)
         if token is None:
             if not ch.isalpha():

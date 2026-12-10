@@ -34,7 +34,8 @@ _MOBY_DATA = "mhyph.xz"
 
 def _vowel_groups(word: str) -> list[str]:
     """Tier 4: split before each vowel group after the first. Always answers, wrong in known ways."""
-    lowered = word.lower()
+    # Lowered PER CHARACTER, so its indices are `word`'s: "İ".lower() is two characters (#4621).
+    lowered = "".join(ch.lower()[:1] for ch in word)
     pieces: list[str] = []
     current = ""
     previous_vowel = False

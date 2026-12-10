@@ -8,15 +8,26 @@ document of one text are two answers to one question — are each argued in docs
 
 from __future__ import annotations
 
-import re
-from collections.abc import Mapping, Sequence
+import unicodedata
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 
-#: A word for the purposes of comparing two texts: letters or digits, any script.
-_WORDS = re.compile(r"[^\W_]+", re.UNICODE)
+
+def _words(text: str) -> Iterator[str]:
+    """A word for the purposes of comparing two texts: letters or digits, any script, with the combining
+    marks after them. `\\w` has no marks, so a Hindi vowel sign or an NFD accent split the word (#4623)."""
+    word = ""
+    for ch in text:
+        if ch.isalnum() or (word and unicodedata.category(ch).startswith("M")):
+            word += ch
+        elif word:
+            yield word
+            word = ""
+    if word:
+        yield word
 
 
 class Tier(StrEnum):
@@ -307,7 +318,7 @@ def normalised_words(lines: Sequence[str]) -> str:
     PURELY FOR IDENTITY AND OVERLAP, never for display. Digits are kept, being sung, and `don't` and `dont`
     do NOT normalise together — merging them would call two different transcriptions one text.
     """
-    return " ".join(_WORDS.findall(" ".join(lines).lower()))
+    return " ".join(_words(unicodedata.normalize("NFC", " ".join(lines).lower())))
 
 
 #: What `witness_of` calls every provider sheet, because they are one witness: `fetch_provider_lyrics` asks
