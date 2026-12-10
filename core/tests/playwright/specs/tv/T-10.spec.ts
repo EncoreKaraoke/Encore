@@ -35,7 +35,8 @@ test('T-10 layout: the left column 616 wide, the QR plate 160, three ready rows 
 		await expect(rows).toHaveCount(3);
 		for (const r of await rows.all()) {
 			expect(Math.abs((await r.boundingBox())!.height - 56)).toBeLessThanOrEqual(1);
-			await expect(r.locator('[data-tag="ready"]')).toHaveText('Ready');
+			// Every row is ready (the server sends only ready songs), so none says so.
+			await expect(r.getByText('Ready')).toHaveCount(0);
 		}
 		const px = await tv.page.locator('.name [data-size]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 		expect(px).toBeCloseTo(96, 1);
@@ -265,7 +266,7 @@ test('T-10 long name: 2 lines, and the column drops the footer for it (§3 "Heig
 });
 
 for (const scale of TV_SCALES)
-	test(`T-10 (#4567) at ×${scale}: the kicker is one line, a long name cut with "…", never clipped`, async ({
+	test(`T-10 (#4567) at ×${scale}: the kicker is one whole line, a long name cut with "…", never clipped; the crate's name shows whole`, async ({
 		world,
 		browser
 	}) => {
@@ -282,11 +283,19 @@ for (const scale of TV_SCALES)
 					const k = await tv.page.locator('.featured .kicker').evaluate((el) => {
 						const cs = getComputedStyle(el);
 						const oneLine = el.clientHeight < 2 * parseFloat(cs.fontSize);
-						return { cut: el.scrollWidth > el.clientWidth + 1, dots: cs.textOverflow, oneLine };
+						// The column squeezed it to an 8 px strip at ×1 (T-10/long): its line is all there.
+						const whole = el.clientHeight >= parseFloat(cs.fontSize);
+						return { cut: el.scrollWidth > el.clientWidth + 1, dots: cs.textOverflow, oneLine, whole };
 					});
 					const where = `${state} ${names ?? 'fixture names'}`;
 					if (k.cut) expect.soft(k.dots, where).toBe('ellipsis');
 					expect.soft(k.oneLine, where).toBe(true);
+					expect.soft(k.whole, where).toBe(true);
+					// The 24-character name steps down at 1.3 rather than end "Songs for the whole…": no third line hidden.
+					const hidden = await tv.page
+						.locator('.featured .name .lines')
+						.evaluate((el) => el.scrollHeight > el.clientHeight + parseFloat(getComputedStyle(el).lineHeight) / 2);
+					expect.soft(hidden, where).toBe(false);
 				}
 		} finally {
 			await tv.close();

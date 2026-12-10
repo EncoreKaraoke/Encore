@@ -63,5 +63,7 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-body);
 		overflow-wrap: anywhere;
+		/* At 1.3 the 44ch line broke one word onto a line of its own; balanced, the lines come out even. */
+		text-wrap: balance;
 	}
 </style>

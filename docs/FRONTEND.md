@@ -3179,7 +3179,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
 - **`chips/TvBubbles`**: up to 8 newest, 40 px, overlapped 12 %; one image labelled with the count, each colour with
   its name beside it for the colour-name rule; a newcomer is Ringed and named.
 - **`qr/TvQr`** (C14): draws `snapshot.room.qrSvg` by reading its viewBox and path back (`tv-qr.ts`), on a cyan-Ringed
-  plate whose squares never glow (TV-18); the attract, mid and corner sizes are frame boxes; overlays for success,
+  plate whose squares never glow (TV-18); the attract, mid and corner sizes are frame boxes; the corner plate keeps 2
+  of the server's 4 quiet modules (`withQuiet`) on a 3 px paper pad, so a module is 2 px at 720p; overlays for success,
   expired, waiting and full. **`qr/TvCorner`** is the corner QR plate: the "Join" / code label column beside the
   `tv-corner` plate, on a bordered booth plate (about 170 x 77), top-right in the safe frame, on T-02, T-03, T-05,
   T-09 and T-11 (#3721). T-03's and T-05's fit passes fold the word "Join" (`fitCorner`'s `keepCode`) where a
@@ -3673,7 +3674,7 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
 `too-many` (D-28), whatever the room's scene. Hands off: the fix is on a phone, Room › Screens (R4C-18).
 
 - **Layout:** one centred column: the screen icon (secondary; the warn colour for too many), the hero and the body
-  (at most 44ch). No button, QR, corner, host chip or notice; nothing moves and nothing takes focus.
+  (at most 44ch, its lines balanced so no word sits alone). No button, QR, corner, host chip or notice; nothing moves and nothing takes focus.
 - **Removed:** "{a} took this screen out of the party…", `{a}` the first name of `screen.removedBy`, never "the host"
   (R4C-15), isolated in a `<bdi>`. The TV snapshot names that person whatever else it shows (`tv-snapshot.ts`), so the
   name is always there. Let back in (`status: 'ok'`), the page shows its role's screen.
@@ -3698,7 +3699,9 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 - **Footer:** "About 2 minutes" from `usuallyMin`, then ". If longer, {who} goes first" for the
   next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
-- **Fit (TVS-14):** at 1.3 `fitCol` drops the footer, then the song line; the chip, the hero and the steps stay.
+- **Fit (TVS-14):** the column's gaps and the steps' padding are frame boxes, so at 1.3 the words grow and the air
+  doesn't, and the footer (the wait line) stays. Where a column is still too tall, `fitCol` drops the footer, then the
+  song line; the chip, the hero and the steps stay.
   Where the shown lines of the hero still run under the corner, "Join" folds and the room code stays with the plate
   (`fitCorner`'s `keepCode`, #4566): guests without a camera join by the code.
 - **Motion:** the Working pill's spinner is the only loop, a CSS `rotate`, still under reduced motion. Nothing
@@ -3714,10 +3717,12 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
   the maker, else none; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
-  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
+  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row"` rows (56 tall, the flame in the song's colour; no Ready tag, as every row is ready) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
-- **Fit:** once per change on `frame.ts`, the column drops the footer first, then songs from the end, one always kept.
+- **Fit:** once per change on `frame.ts`, a name its 2 lines can't hold (the 24-character cap at 1.3) steps down 5% at
+  a time, to 80 % at most, then the column drops the footer first, then songs from the end, one always kept. The
+  kicker never shrinks (#4749), so its line is never squeezed under the name.
   While a live room notice holds the footer's place, songs go first and the notice last (TVS-17). The first fit runs
   in the mount's own task, so a long name's column is already folded in the first frame (#3084: fitted a frame later,
   or from a ResizeObserver's first report, the centred column painted overflowing and then re-centred). A song row

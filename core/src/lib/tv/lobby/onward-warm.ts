@@ -51,7 +51,7 @@ function warmSteps(tv: TvSnapshot) {
 	const last = { ...tv, now: null, room: { ...tv.room, lastCall: true }, line: { turns: [], more: 0 } };
 	const eager = [
 		// T-10's song rows mount a task after its first frame (`afterFirstPaint`), so not in the screen's own mount.
-		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row', ready: true })
+		() => mountOff(IdeaCard, { song, sign: 'pink', variant: 'row' })
 	];
 	// T-05 for the turn's singers, a step of each running kind, so a pick that isn't ready yet lands warm.
 	const making: TvMaking = {

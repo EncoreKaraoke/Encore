@@ -104,13 +104,14 @@
 		grid-template-rows: minmax(0, 1fr) auto;
 		block-size: 100%;
 	}
-	/* T-05 §3: one centred column, 12.8 apart. */
+	/* T-05 §3: one centred column, 12.8 apart. The gaps and the steps' padding are frame boxes (their 1.0 value at 540
+	   tall, 1rem being 2.963vh), so 1.3 grows the words, not the air between them, and the wait line keeps its room. */
 	.col {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 0.8rem;
+		gap: min(0.8rem, 2.37vh);
 		block-size: 100%;
 		min-block-size: 0;
 		/* The frame's width, so a long song line ends in "…" rather than widening the column. */
@@ -147,7 +148,7 @@
 	/* A step changing state repaints only its row (TVS-25c). */
 	.steps {
 		display: grid;
-		gap: 0.5rem;
+		gap: min(0.5rem, 1.48vh);
 		inline-size: min(30rem, 100%);
 		margin: 0;
 		padding: 0;
@@ -158,7 +159,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-md);
-		padding: 0.6rem 1rem;
+		padding: min(0.6rem, 1.78vh) 1rem;
 		border-radius: var(--enc-radius-tv-sm);
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-tv-hairline) solid var(--enc-color-border-subtle);
