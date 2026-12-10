@@ -161,7 +161,8 @@ test('flow 03, a song the box can’t make: it is listed apart, Can’t make ton
 		await field(sam).pressSequentially('believin', { delay: 200 });
 		await expect(cant.locator('li', { hasText: bad.title })).toBeVisible({ timeout: 3_000 });
 	}).toPass({ timeout: 60_000 });
-	await expect(cant.locator('h2')).toContainText(s.group.cant);
-	await expect(cant.locator('h2')).toContainText(s.group.cantNote);
+	// #4652: the head says it once; its rows carry no Can't make tag.
+	await expect(cant.locator('h2')).toHaveText(s.group.cant);
+	await expect(cant.locator('li', { hasText: bad.title })).not.toContainText(en.song.tag.cant);
 	await failing.stop();
 });

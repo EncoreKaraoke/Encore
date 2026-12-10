@@ -92,8 +92,8 @@ test('C-22-AT-01: at 320 and 130 % text, Take host is in the viewport with the s
 test('C-22 §3, §5: each view says what C-22 says', async ({ page }) => {
 	await openC22(page, { state: 'none' });
 	await expect(sheet(page).getByRole('heading', { name: k.title })).toBeVisible();
-	await expect(sheet(page)).toContainText(k.body);
-	await expect(sheet(page)).toContainText(k.quietLift(5));
+	// #4654: one sentence, the quiet-phone rule.
+	await expect(sheet(page).locator('[data-region="take-host-body"]')).toHaveText(k.quietLift(5));
 	await openC22(page, { state: 'other' });
 	await expect(sheet(page).getByRole('heading', { name: k.otherTitle('Alex') })).toBeVisible();
 	await expect(sheet(page)).toContainText(k.locked('Alex', 1));

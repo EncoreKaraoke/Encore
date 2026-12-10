@@ -46,7 +46,7 @@ test('G-22-AT-06: theo shows Your song, 3rd, the coach mark and Before you: Theo
 		await expect(rows.nth(0)).toContainText('Mr Brightside');
 		await expect(rows.nth(1)).toHaveText(/^1\s*Dancing Queen.*Jo/);
 		await expect(rows.nth(2)).toHaveText(/^2\s*Shallow.*Priya.*\+.*Mina/);
-		await expect(screen.getByRole('link', { name: 'See the whole line' })).toHaveAttribute('href', '/line');
+		await expect(screen.getByRole('link', { name: 'See the line' })).toHaveAttribute('href', '/line');
 	});
 	await whileWaiting(room, page, 'jo', undefined, async () => {
 		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('2nd');
@@ -217,16 +217,16 @@ test('G-22-AT-08: focus starts on the place; Tab reaches the link, then the two 
 		await page.keyboard.press('Tab');
 		await expect(screen.getByRole('button', { name: 'Got it' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(screen.getByRole('link', { name: 'See the whole line' })).toBeFocused();
+		await expect(screen.getByRole('link', { name: 'See the line' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(screen.getByRole('button', { name: 'Add another song' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		const later = screen.getByRole('button', { name: 'Let someone go first' });
+		const later = screen.getByRole('button', { name: 'Wait a turn' });
 		await expect(later).toBeFocused();
 	});
 	await whileWaiting(room, page, 'theo', undefined, async () => {
 		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
-		await screen.getByRole('button', { name: 'Let someone go first' }).click();
+		await screen.getByRole('button', { name: 'Wait a turn' }).click();
 		await expect
 			.poll(() => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops))
 			.toContain('line.let-others-first');

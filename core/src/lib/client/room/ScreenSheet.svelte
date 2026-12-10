@@ -11,7 +11,6 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { SCREEN_NAME_MAX, type ScreenShows } from '$lib/contract/screens';
-	import { showsLabel } from './screens';
 
 	interface Props {
 		/** null: the screen is gone. */
@@ -38,13 +37,12 @@
 			typed = screen?.name ?? '';
 		}
 	});
-	const helpFor = (v: ScreenShows) => (v === 'board' ? k.boardHelp : v === 'words' ? k.wordsHelp : k.allHelp);
 </script>
 
+<!-- #4655: no subtitle and no helper under What it shows: the selected segment says what the screen shows. -->
 <ResponsiveSheet
 	open={true}
 	title={screen ? name : k.goneTitle}
-	subtitle={screen ? showsLabel(screen.shows) : undefined}
 	size="auto"
 	data-region="screen-sheet"
 	onclose={onclose}
@@ -75,11 +73,10 @@
 			<div class="card">
 				{#if screen.main}
 					<!-- D-41: the seat's screen shows everything (`409 stale` otherwise), so the TV's row only says so. -->
-					<SettingsRow label={k.shows} helper={k.allHelp} control={{ kind: 'info', value: k.all }} />
+					<SettingsRow label={k.shows} control={{ kind: 'info', value: k.all }} />
 				{:else}
 					<SettingsRow
 						label={k.shows}
-						helper={helpFor(screen.shows)}
 						disabledReason={disabledReason}
 						control={{
 							kind: 'segmented',

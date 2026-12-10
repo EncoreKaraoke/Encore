@@ -24,7 +24,7 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 	const path = () => new URL(page.url()).pathname;
 	// The turn moment holds the phone (G-24's after-song screen): its own way on goes to Discover.
 	if (path() === '/turn') {
-		const next = page.locator('a, button').filter({ hasText: 'Pick your next song' }).first();
+		const next = page.locator('a, button').filter({ hasText: 'Find a song' }).first();
 		// Mid-song, Singing's own Search (#2966).
 		const find = page.locator('[data-turn-screen="singing"] [data-region="turn-search"]');
 		if (await next.isVisible()) {

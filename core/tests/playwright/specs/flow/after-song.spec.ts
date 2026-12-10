@@ -45,7 +45,7 @@ test('G-24 §7.4: the song leaving the stage shows the after-song, focus on its 
 		await expect(after.getByRole('button', { name: 'See the line' })).toHaveCount(0);
 	});
 	const length = await page.evaluate(() => history.length);
-	await after.getByRole('button', { name: 'Pick your next song' }).click();
+	await after.getByRole('button', { name: 'Find a song' }).click();
 	await page.waitForURL((u) => u.pathname === '/');
 	expect(await page.evaluate(() => history.length)).toBe(length);
 });
@@ -60,7 +60,7 @@ test('G-24 §3.4: with a turn still in the line, the next song card and See the 
 		await expect(after.getByRole('heading', { level: 1, name: 'Nice one, Sam' })).toBeVisible();
 		await expect(after.getByText('5 people cheered Valerie')).toBeVisible();
 		await expect(after.getByText("Your next song · you're 3rd")).toBeVisible();
-		await expect(after.getByRole('button', { name: 'Find another song' })).toBeVisible();
+		await expect(after.getByRole('button', { name: 'Find a song' })).toBeVisible();
 	});
 	await after.getByRole('button', { name: 'See the line' }).click();
 	await page.waitForURL((u) => u.pathname === '/line');
@@ -143,7 +143,7 @@ test('G-24-AT-08: the cold loads open the after-song: cheered at finale, nobody 
 	await room.load('finale', 'after-song');
 	await expect(after.getByRole('heading', { level: 1, name: 'Nice one, Sam' })).toBeVisible();
 	await expect(after.getByText('7 people cheered Valerie')).toBeVisible();
-	await expect(after.getByRole('button', { name: 'Pick your next song' })).toBeVisible();
+	await expect(after.getByRole('button', { name: 'Find a song' })).toBeVisible();
 	await page.goto('/turn?at=theo&state=after-song-none');
 	await room.load('theo', 'after-song-none');
 	await expect(after.getByRole('heading', { level: 1, name: 'Thanks for singing, Sam' })).toBeVisible();

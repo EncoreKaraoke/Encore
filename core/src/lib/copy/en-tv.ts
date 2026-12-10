@@ -108,7 +108,8 @@ export const t = {
 
 		// -- T-07 tap for sound (T-07 section 9; OD-18 keeps this body, R8 keeps the app's name out) --
 		t07: {
-			hero: 'Tap for sound',
+			// #4657: the button says what to do, so the hero says why.
+			hero: 'Sound is off',
 			body: 'Press OK on the remote.',
 			button: 'Turn on sound'
 		},

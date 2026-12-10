@@ -103,17 +103,18 @@ export const en = keepDots({
 		cantMake: {
 			title: "Can't make songs right now",
 			back: 'Back',
-			// Lean (#3548): the plate is its bold line alone; once made again, the page title says it (R5-91).
-			offTitle: "New songs can't be made right now",
+			// Lean (#3548): the plate is its bold line alone; once made again, the page title says it (R5-91). While
+			// off, the title already says it, so there's no plate (#4653).
 			onTitle: 'Songs can be made again',
 			heldHeading: "Held until it's back",
 			makingHeading: 'Being made',
 			yours: 'Your song',
 			theirs: (name: string) => `${name}'s song`,
-			heldTag: 'Held: keeps its place',
-			adminTold: (name: string) => `${name}, the box's admin, was told. They can start it again.`,
-			adminToldNone: "The box's admin was told. They can start it again.",
-			seeReady: 'See songs that are ready'
+			// #4653: under "Held until it's back", so the tag doesn't say Held again.
+			heldTag: 'Keeps its place',
+			adminTold: (name: string) => `${name}, the box's admin, was told.`,
+			adminToldNone: "The box's admin was told.",
+			seeReady: 'Ready songs'
 		}
 	},
 
@@ -208,8 +209,8 @@ export const en = keepDots({
 		name: {
 			joining: "You're joining",
 			here: (n: number, singer?: string) => people(n) + ' here' + (singer ? ` · ${singer} is singing` : ''),
+			// #4651: the field has no placeholder; its label says it.
 			label: 'Your name',
-			placeholder: 'Your name',
 			changeColour: 'Change colour',
 			cta: "I'm in",
 			needName: 'Type a name first',
@@ -418,9 +419,10 @@ export const en = keepDots({
 		tooLate: 'Too late to undo: the song has changed.',
 		menuMoveUp: 'Move up',
 		menuMoveDown: 'Move down',
-		menuSwap: 'Swap for another song',
+		menuSwap: 'Swap song',
 		menuSave: 'Save to playlist',
-		menuLater: 'Let others go first',
+		// #4656: one name for moving your turn back one, as On deck and Waiting say.
+		menuLater: 'Wait a turn',
 		/** #1463, a conductor ruling at G-05's switch: hide your pick until it starts; the second word takes it back. */
 		menuSurprise: 'Surprise song',
 		menuSurpriseOff: 'Not a surprise',
@@ -633,7 +635,8 @@ export const en = keepDots({
 			since: (time: string) => `Since ${time}`,
 			nextPeak: (time: string) => `next: Peak around ${time}`,
 			nextLate: (time: string) => `next: Late night around ${time}`,
-			lastOne: 'next: Late night is the last one',
+			// #4655: the card's name is Late night already.
+			lastOne: 'last one',
 			stays: 'stays until you pick another',
 			mode: 'Switch phases',
 			auto: 'On their own',
@@ -950,9 +953,6 @@ export const en = keepDots({
 			all: 'Everything',
 			board: 'Up next',
 			words: 'Words only',
-			allHelp: "Lyrics, who's singing and the join QR",
-			boardHelp: "The line and who's next, big",
-			wordsHelp: 'Only the lyrics, for a second room',
 			mainNote: "The main TV can't be removed.",
 			remove: 'Remove this screen',
 			save: 'Save name',
@@ -989,12 +989,9 @@ export const en = keepDots({
 		// C-22 Take host. The rows' leads are bold, so each row is its lead and the rest.
 		take: {
 			title: 'Take host?',
-			// Lean (#3548, R5-63): the paragraph says nothing is locked, so its one row is Hand it over.
-			body: 'Nothing is locked until you lock it.',
-			handOver: { lead: 'Hand it over', text: ' or stop being host any time.' },
-			// R5-133
-			quietLift: (n: number) =>
-				`If your phone goes quiet for ${n} min, your locks turn off and anyone can change things.`,
+			// #4654: one sentence, the quiet-phone rule (R5-133), which no other screen shows; Host controls shows
+			// the locks and Hand it over.
+			quietLift: (n: number) => `Locks lift if your phone is quiet for ${n} min.`,
 			yes: 'Take host',
 			otherTitle: (host: string) => `${host} is the host`,
 			locked: (host: string, n: number) => `${host} locked ${plural(n, 'room control', 'room controls')}`,
@@ -1026,7 +1023,6 @@ export const en = keepDots({
 			locksNote: (me: string) =>
 				`Guests still see a locked control, with a lock and “Ask ${me}”. It's a friendly “please don't touch”, not a password.`,
 			groupLine: 'The line',
-			lineLabel: 'The line',
 			waiting: (n: number) => `${n} waiting`,
 			announceLocked: (label: string) => `Locked ${label}`,
 			announceUnlocked: (label: string) => `Unlocked ${label}`,
@@ -1136,7 +1132,7 @@ export const en = keepDots({
 		more: (title: string) => `More for ${title}`,
 		// ── G-10 Report a lyrics problem (§8) ──
 		report: {
-			open: 'Report a lyrics problem',
+			open: 'Report lyrics',
 			title: 'Report a lyrics problem',
 			sub: (title: string, artist: string) => [title, artist].filter(Boolean).join(' · '),
 			intro: "Say what's off.",
@@ -1283,8 +1279,8 @@ export const en = keepDots({
 			online: 'Not ready yet',
 			offline: 'From online',
 			onlineEach: 'about 2 min each',
-			cant: "Can't make tonight",
-			cantNote: "The box can't make these right now"
+			// #4652: said once; the group's cards carry no Can't make tag under it.
+			cant: "Can't make tonight"
 		},
 		looking: 'Looking…',
 		offlineOnline: 'Paused',
@@ -1341,8 +1337,8 @@ export const en = keepDots({
 			]
 		},
 		guide: { off: 'Off', low: 'Low', full: 'Full' },
-		// E4 · Turns (G-22 to G-28)
-		letOthers: 'Let someone go first',
+		// E4 · Turns (G-22 to G-28). #4656: moving your turn back one is Wait a turn everywhere.
+		letOthers: 'Wait a turn',
 		singSolo: 'Sing it solo',
 		leave: 'Leave the line',
 		getBackIn: 'Get back in line',
@@ -1405,11 +1401,10 @@ export const en = keepDots({
 			done: (title: string) => `${title} is done`,
 			endedEarly: (title: string) => `${title} ended early`,
 			nextSong: (place: string) => `Your next song · you're ${place}`,
-			findAnother: 'Find another song',
-			pickNext: 'Pick your next song',
+			findSong: 'Find a song',
 			seeLine: 'See the line'
 		},
-		// G-22 Waiting (Let someone go first, out of the line and Get back in line are turn.* above)
+		// G-22 Waiting (Wait a turn, out of the line and Get back in line are turn.* above)
 		waiting: {
 			label: 'Your turn',
 			// The title is its own bold node, so the line comes back in parts around it.
@@ -1420,7 +1415,7 @@ export const en = keepDots({
 			beforeYou: 'Before you',
 			// DL-BLD-81: a packed list's last row, for the rows that don't fit above the actions; opens The line.
 			more: (n: number) => `+${n} more before you`,
-			seeLine: 'See the whole line',
+			seeLine: 'See the line',
 			nowSinging: 'Now singing',
 			you: 'YOU',
 			pickAnother: 'Add another song',
@@ -1431,7 +1426,7 @@ export const en = keepDots({
 			findSong: 'Find a song',
 			backAria: 'Back to Discover'
 		},
-		// G-23 On deck (I'm ready, Sing it solo, Leave the line and Let someone go first are turn.* above; Key and Guide
+		// G-23 On deck (I'm ready, Sing it solo, Leave the line and Wait a turn are turn.* above; Key and Guide
 		// voice are turn.sound's)
 		deck: {
 			label: 'On deck',
@@ -1444,10 +1439,8 @@ export const en = keepDots({
 			noPartner: 'No partner yet.',
 			readyTag: (name: string) => `Ready. Waiting for ${name}`,
 			readyTagTv: 'Ready. Waiting for the TV',
-			waitTurn: 'Wait a turn',
 			prepTitle: 'Still getting your song ready',
-			prepSingOther: 'Sing another of mine',
-			prepGoAfter: 'Go after the next singer'
+			prepSingOther: 'Sing another'
 		},
 		// G-25 Song didn't play (R5-33: no admin line, the admin hears on A-06)
 		fail: {

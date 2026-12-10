@@ -1,6 +1,6 @@
 <!-- G-24 §3.4 After-song: a short thank-you once your song leaves the stage. Your chip, the cheer-orange sign ("Nice one,
   Sam" when anyone cheered, else "Thanks for singing, Sam"), one line on how it went, your next song when you have one,
-  then Find another song (or Pick your next song) and See the line. The sign hums, and not with reduced motion. -->
+  then Find a song (#4656) and See the line. The sign hums, and not with reduced motion. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy';
@@ -48,7 +48,7 @@
 		{#if next}<TurnSong song={next.song} over={t.turn.after.nextSong(ord(next.place))} />{/if}
 		<div class="go" data-region="turn-actions">
 			<Button variant="primary" size="action" block onclick={onfind}
-				><Browse aria-hidden="true" />{next ? t.turn.after.findAnother : t.turn.after.pickNext}</Button
+				><Browse aria-hidden="true" />{t.turn.after.findSong}</Button
 			>
 			{#if next}<Button variant="quiet" size="action" block onclick={onseeline}>{t.turn.after.seeLine}</Button>{/if}
 		</div>

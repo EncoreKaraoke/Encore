@@ -713,9 +713,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-05 Host locked Skip (crates open)': {
 		p320: "the prototype's You're next pill is 36 px taller at 320 (G-18's pairs)"
 	},
-	// The lean rows are shorter (no year, no prep tag under Not ready yet), so at 390 the can't row's tag reaches
-	// under the Now bar, whose handle inset (#3295) starts it 18 px above the prototype's.
-	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
 	"G-10 Can't make tonight": { w1024: G10_ALT_ROW, w1280: G10_ALT_ROW, w1440: G10_ALT_ROW },
 	...Object.fromEntries(
 		[
@@ -726,7 +723,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			'G-10 Wide (centred dialog)'
 		].map((k) => [k, { p320: G10_TWIN_STACK }])
 	),
-	'C-07 Auto, late': { p320: DOTS_WHOLE },
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },
@@ -880,10 +876,11 @@ async function openFirstMineMenu(page: Page): Promise<void> {
 	await page.getByRole('menu').first().waitFor();
 }
 
-/** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap for another song, then Discover with its swap plate. */
+/** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap song (the prototype's Swap for another song, #4656),
+ *  then Discover with its swap plate. */
 async function startSwap(page: Page): Promise<void> {
 	await openFirstMineMenu(page);
-	await page.getByRole('menuitem', { name: 'Swap for another song' }).click();
+	await page.getByRole('menuitem', { name: /^Swap (song|for another song)$/ }).click();
 	await page
 		.getByText(/^Swapping\b/)
 		.first()

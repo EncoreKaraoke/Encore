@@ -119,7 +119,7 @@ test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back clo
 	const sheet = page.getByRole('dialog', { name: 'Report a lyrics problem' });
 	await whileSinging(room, page, async () => {
 		if (await sheet.count()) await page.goBack();
-		await page.locator(SINGING).getByRole('button', { name: 'Report a lyrics problem' }).click();
+		await page.locator(SINGING).getByRole('button', { name: 'Report lyrics' }).click();
 		await expect(sheet).toBeVisible();
 		expect(new URL(page.url()).pathname).toBe('/turn');
 	});

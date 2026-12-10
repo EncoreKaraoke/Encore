@@ -365,7 +365,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// G-23, G-26: #3216's fixed slot sets the key's value at its start, so a step changes only the glyphs; the
 	// prototype centres it. Under G-26's sheet, Singing's tag moves along the row for its search icon (G-24's).
-	'G-23': { proto: ['.deck .stepper .v'], app: ['[data-turn-screen="deck"] [role="group"] > p[aria-live]'] },
+	// Copy (#4656): moving your turn back one is Wait a turn everywhere, as the prototype's open duet already says.
+	'G-23': {
+		proto: ['.deck .stepper .v'],
+		app: ['[data-turn-screen="deck"] [role="group"] > p[aria-live]'],
+		protoCopy: [['body:not(:has(.warnplate)) .textrow .lnk[data-act="later"]', 'Let someone go first', 'Wait a turn']]
+	},
+	// Copy (#4657): at the doors the warm-up card says to pick one, so the mic-free hero has no line under it.
+	'T-02': {
+		proto: [],
+		app: [],
+		protoDrop: ['html[data-phase="warmup"] .lb .l:has(> .t-sign [data-t="The mic is free"]) > p.t-name.t-sec']
+	},
 	'G-26': {
 		proto: ['.sheet .stepper .v', '.top > .tag'],
 		app: [
@@ -441,7 +452,25 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		appDrop: ['[data-screen="G-04"] .lnk', '[data-screen="G-04"] [data-region="sheet-foot"] > span[id]']
 	},
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
-	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
+	// Copy (#4653): the title says the box can't make songs, so no plate says it again; the tag, the admin line and the
+	// primary are shorter.
+	'S-10': {
+		proto: ['.librow'],
+		app: ['[data-region="cantmake-held"] li'],
+		protoDrop: ['.warnplate:has(+ .grp[aria-labelledby="hld"])'],
+		protoCopy: [
+			['.librow .tag.warn', 'Held: keeps its place', 'Keeps its place'],
+			['.grp[aria-labelledby="hld"] + p.small', ' They can start it again.', ''],
+			['[data-act="seeReady"]', 'See songs that are ready', 'Ready songs']
+		]
+	},
+	// Copy (#4652): the Can't make tonight group says it once: no note in its head, no Can't make tag on its rows.
+	'G-06': {
+		proto: [],
+		app: [],
+		// The tag goes and its row keeps the empty `.tags`, as the prototype's ready rows have.
+		protoDrop: ['.srow.cant .tags > *', '.grp:has(.srow.cant) > .grp-h small']
+	},
 	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.
 	// The sung words and the progress bar take the live singer's colour.
 	// C-04's lyric lines: the TV's default is one line behind and two ahead (T-04's owner decision, #2558, D-44
@@ -457,7 +486,19 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'C-11': ROOM_AREAS,
 	'C-13': ROOM_AREAS,
 	'C-14': ROOM_AREAS,
-	'C-22': ROOM_AREAS,
+	// Copy (#4654): Take host is the quiet-phone rule alone; the prototype's lead line and Hand it over row go, as Host
+	// controls shows the locks and Hand it over.
+	'C-22': {
+		...ROOM_AREAS,
+		protoDrop: ['[data-scroll="sb-th"] > p.muted:not(.small)', '[data-scroll="sb-th"] > .sumrows'],
+		protoCopy: [
+			[
+				'[data-scroll="sb-th"] > p.small',
+				'If your phone goes quiet for 5 min, your locks turn off and anyone can change things.',
+				'Locks lift if your phone is quiet for 5 min.'
+			]
+		]
+	},
 	'C-23': ROOM_AREAS,
 	'C-06': {
 		proto: [...ROOM_AREAS.proto, '.tvwho', '.tvnext', '.tvcheer', '.tvprog', '.tvstick .sg'],
@@ -473,12 +514,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'C-02': { ...ROOM_AREAS, appDrop: ['[data-region="turns-between"]'] },
 	'C-12': ROOM_AREAS,
 	'C-05': ROOM_AREAS,
-	'C-07': ROOM_AREAS,
+	// Copy (#4655): the card's name is Late night, so its line ends "last one", not "next: Late night is the last one".
+	'C-07': {
+		...ROOM_AREAS,
+		protoCopy: [['.phnow:has(b[data-t="Late night"]) small', 'next: Late night is the last one', 'last one']]
+	},
 	// A screen's sheet (C-08) and Add a screen (C-09) are the sheet alone, as H-10's: the page under them is C-08's own
 	// Default pair's to compare (the prototype opens Add a screen over the hub, the app over Screens).
+	// Copy (#4655): the sheet has no subtitle and What it shows no helper, as its selected segment says what it shows.
 	'C-08': {
 		proto: [...ROOM_AREAS.proto, 'body:has(.sheet) .scr > *'],
-		app: [...ROOM_AREAS.app, 'body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]']
+		app: [...ROOM_AREAS.app, 'body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]'],
+		protoDrop: ['.sheet:has([data-scroll="sb-scr1"]) .sh p.sub', '#sr-scr-shows-h']
 	},
 	// The QR is the live invite's URL, the prototype's a fixed sample, so the codes differ; the plate keeps its box.
 	'C-09': {
@@ -495,9 +542,14 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoDrop: ['.setr:has(#sr-cr-intro)']
 	},
 	// G-21: Mine's ⋯ has Surprise song (#1463) and Everyone sings (D-12 `forRoom`), which the prototype predates: out of
-	// the layout.
+	// the layout. Copy (#4656): Swap song, and Wait a turn as everywhere else.
 	'G-21': {
 		...MINE_AND_DISCOVER,
+		protoCopy: [
+			...MINE_AND_DISCOVER.protoCopy!,
+			['[role="menuitem"][data-act="pswap"]', 'Swap for another song', 'Swap song'],
+			['[role="menuitem"][data-act="later"]', 'Let others go first', 'Wait a turn']
+		],
 		appDrop: [
 			...MINE_AND_DISCOVER.appDrop!,
 			'[role="menu"] > [role="menuitem"]:is([data-act="surprise"], [data-act="for-room"])'

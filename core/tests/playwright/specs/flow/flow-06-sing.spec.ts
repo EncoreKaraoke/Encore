@@ -195,15 +195,15 @@ test('Flow 06 · song ends → Nice one, Sam, with your next song; nothing left 
 		await room.load('theo');
 		await expectScreen(page, 'G-24');
 		await expect(after.getByRole('heading', { level: 1 })).toHaveText(en.turn.after.niceOne('Sam'), QUICK);
-		await expect(after.getByRole('button', { name: en.turn.after.findAnother })).toBeVisible(QUICK);
+		await expect(after.getByRole('button', { name: en.turn.after.findSong })).toBeVisible(QUICK);
 	});
-	// With no song left in the line: Pick your next song, flow 02.
+	// With no song left in the line: the same Find a song, flow 02 (#4656).
 	await at(room, 'theo', 'singing', async () => {
 		await expect(page.locator(SINGING)).toBeVisible(QUICK);
 		await room.load('theo', 'after-song-none');
-		await expect(after.getByRole('button', { name: en.turn.after.pickNext })).toBeVisible(QUICK);
+		await expect(after.getByRole('button', { name: en.turn.after.findSong })).toBeVisible(QUICK);
 	});
-	await after.getByRole('button', { name: en.turn.after.pickNext }).click();
+	await after.getByRole('button', { name: en.turn.after.findSong }).click();
 	// Discover, flow 02's start.
 	await page.waitForURL((u) => u.pathname === '/');
 });

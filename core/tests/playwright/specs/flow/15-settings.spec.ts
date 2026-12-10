@@ -391,7 +391,7 @@ for (const size of SIZES)
 			await expectScreen(page, 'G-10');
 			const sheet = page.locator('[data-region="song-sheet"]');
 			await sheet.getByRole('button', { name: /^More for / }).click();
-			await sheet.getByRole('menuitem', { name: 'Report a lyrics problem' }).click();
+			await sheet.getByRole('menuitem', { name: 'Report lyrics' }).click();
 			const report = page.locator('[data-region="report-sheet"]');
 			await expect(report).toBeVisible();
 			await report

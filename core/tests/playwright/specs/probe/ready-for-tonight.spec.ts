@@ -67,7 +67,7 @@ test('the host checks the room: each problem says what to do, and fixing it make
 		const tvMain = tv.locator('main.scene');
 		expect((await host.request.post('/api/room/checks/sound/test')).ok()).toBe(true);
 		await expect(tvMain).toHaveAttribute('data-screen', 'T-07');
-		await expect(tvMain).toContainText('Tap for sound');
+		await expect(tvMain).toContainText('Sound is off');
 		await expect.poll(() => stateOf(host, 'sound'), { timeout: 5_000 }).toBe('needs-you');
 		expect((await checksOf(host)).find((c) => c.id === 'sound')!.line).toBe('Did you hear it?');
 
