@@ -9,13 +9,14 @@
 	let { store = adminStore }: { store?: AdminStore } = $props();
 </script>
 
+<!-- No live region here: the plate mounts with its words, so the admin layout's StatusLine reads them (#5253). -->
 {#if store.banner === 'offline'}
-	<div class="plate warn" role="status" data-region="admin-conn-banner" data-connection={store.connection}>
+	<div class="plate warn" data-region="admin-conn-banner" data-connection={store.connection}>
 		<Wifi aria-hidden="true" />
 		<p><b>{t.admin.conn.title}</b> {t.admin.conn.line}</p>
 	</div>
 {:else if store.banner === 'back'}
-	<div class="plate ok" role="status" data-region="admin-conn-banner">
+	<div class="plate ok" data-region="admin-conn-banner">
 		<Check aria-hidden="true" />
 		<p><b>{t.admin.conn.back}</b></p>
 	</div>

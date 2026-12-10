@@ -262,7 +262,9 @@ test('A-26-AT-10: offline, every control is off with the reason and nothing is s
 	await expect(page.getByRole('button', { name: b.add })).toBeEnabled();
 	await page.context().setOffline(true);
 	// The banner's title in its status region: lean, each control's reason is the same word.
-	await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+	await expect(
+		page.locator('[data-region="admin-conn-banner"]').getByText(t.admin.conn.title, { exact: true })
+	).toBeVisible({
 		timeout: 10_000
 	});
 	await expect(page.getByRole('button', { name: b.add })).toBeDisabled();

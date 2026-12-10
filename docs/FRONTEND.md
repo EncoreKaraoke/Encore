@@ -1362,8 +1362,13 @@ its timer, its action or a newer one.
 
 ### The connection banner (S-01)
 
-The `(client)` and `(moment)` shell shows one `ConnectionBanner` (`data-region="conn-banner"`, `role="status"`) in
-flow above the page, the same words everywhere (ENC-PROB-201).
+The `(client)` and `(moment)` shell shows one `ConnectionBanner` (`data-region="conn-banner"`) in flow above the
+page, the same words everywhere (ENC-PROB-201).
+
+- **Read aloud (#5253):** the plate is no live region, as it mounts with its words. EncShell's `StatusLine`
+  (`data-region="conn-status"`, `role="status"`, visually hidden) is in the page from boot and says "Reconnecting…"
+  and "Connected again" as the plate comes and goes. Admin's ADM-SH-21 banner does the same through the admin
+  layout's `admin-conn-status` line, and Search's offline "Paused" note is no live region either: the line says why.
 
 - **When:** after 3 s of `connecting`, `reconnecting` or `offline`; a shorter blip shows nothing. Back online it says
   "Connected again" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
@@ -2826,7 +2831,8 @@ Disclosure section shows them all.
   Plain `disabled` is unchanged. SettingsRow's `offline` does the same for a button row (its helper stays); a
   link, stepper or segmented row shows that reason as its helper.
 - `CountdownChip` ticks an invite's `expiresAt` as m:ss and only calls `onexpire` at 0:00, since core expires
-  invites. `ConnChip` is a header's "Reconnecting…" while offline; `role="status"` stays on the banner.
+  invites. `ConnChip` is a header's "Reconnecting…" while offline; the shell's `conn-status` line reads it
+  (#5253).
 
 ### The error page (S-02, S-03)
 

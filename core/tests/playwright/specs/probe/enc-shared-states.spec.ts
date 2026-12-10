@@ -118,14 +118,18 @@ test('C-SKE-01: every skeleton group is hidden from AT beside a status label, an
 	await expect(page.locator('[data-state="not-slow-yet"] .slow')).toHaveCount(0);
 });
 
-test('C-MOM-02: the banner is in flow with role=status; Try again is a 44 px button the keyboard reaches', async ({
+test('C-MOM-02: the banner is in flow and no live region (#5253); Try again is a 44 px button the keyboard reaches', async ({
 	page
 }) => {
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
-	const inLine = page.locator('[data-state="offline"] [role="status"]');
+	const inLine = page.locator('[data-state="offline"] [data-region="conn-banner"]');
 	await expect(inLine).toHaveText(/^\s*Reconnecting…\s*Try again\s*$/);
-	await expect(page.locator('[data-state="back"] [role="status"]')).toHaveText('Connected again');
-	await expect(page.locator('[data-state="none"] [role="status"]')).toHaveCount(0);
+	await expect(page.locator('[data-state="back"] [data-region="conn-banner"]')).toHaveText('Connected again');
+	await expect(page.locator('[data-state="none"] [data-region="conn-banner"]')).toHaveCount(0);
+	// The shell's StatusLine reads the words; the plate mounts with them, so it is none itself.
+	await expect(
+		page.locator('section#ConnectionBanner [data-region="conn-banner"]:is([role], [aria-live])')
+	).toHaveCount(0);
 	expect(await inLine.evaluate((el) => getComputedStyle(el).position)).toBe('static');
 	const retry = page.locator('[data-state="offline"]').getByRole('button', { name: 'Try again' });
 	await retry.focus();
@@ -159,7 +163,7 @@ test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'EmptyCard' });
 	for (const r of await contrasts(page, 'section#EmptyCard :is(h3, p)')) expect(r).toBeGreaterThanOrEqual(4.5);
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
-	for (const r of await contrasts(page, 'section#ConnectionBanner [role="status"] p'))
+	for (const r of await contrasts(page, 'section#ConnectionBanner [data-region="conn-banner"] p'))
 		expect(r).toBeGreaterThanOrEqual(4.5);
 });
 

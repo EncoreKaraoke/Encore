@@ -10,6 +10,8 @@
 	import { adminStore } from '$lib/admin/store.svelte';
 	import { setSaidElsewhere } from '$lib/components/enc/said-elsewhere';
 	import ConnectionBanner from '$lib/admin/parts/ConnectionBanner.svelte';
+	import StatusLine from '$lib/components/enc/StatusLine.svelte';
+	import { t } from '$lib/copy/en-admin';
 	import AdminShell from '$lib/admin/shell/AdminShell.svelte';
 	import { isAdminDoor } from '$lib/admin/next';
 
@@ -52,3 +54,14 @@
 	{#if live}<ConnectionBanner />{/if}
 	{@render children()}
 </AdminShell>
+<!-- ADM-SH-21's words, read from a region in the page from boot (#5253); the plate above shows them. -->
+<StatusLine
+	region="admin-conn-status"
+	text={!live
+		? ''
+		: adminStore.banner === 'offline'
+			? `${t.admin.conn.title} ${t.admin.conn.line}`
+			: adminStore.banner === 'back'
+				? t.admin.conn.back
+				: ''}
+/>

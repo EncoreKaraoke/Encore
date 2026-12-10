@@ -198,7 +198,9 @@ test('#4893: the server seed draws the box with no socket hello, and keeps it un
 		const sub = page.locator('header.phead p.sub');
 		await expect(sub).toHaveText(/^1 worker\b/);
 		await expect(page.locator('section[aria-labelledby="a06-first"]')).toHaveCount(0);
-		await expect(page.getByRole('status').getByText(t.admin.conn.title, { exact: true })).toBeVisible({
+		await expect(
+			page.locator('[data-region="admin-conn-banner"]').getByText(t.admin.conn.title, { exact: true })
+		).toBeVisible({
 			timeout: 10_000
 		});
 		await expect(sub).toHaveText(/^1 worker\b/);
