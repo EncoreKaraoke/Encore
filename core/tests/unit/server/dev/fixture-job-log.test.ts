@@ -146,6 +146,17 @@ describe('the answer', () => {
 		expect((await at('days=7&worker=gone')).n).toBe(0);
 	});
 
+	test("A-23's card counts songs in all three: Made today, This week and In this range agree, as does the spark", async () => {
+		const admin = boot();
+		const at = async (q: string) => data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics?${q}`), admin, NOW));
+		const day = await at('days=1');
+		const week = await at('days=7');
+		expect(day.overview.madeToday).toBe(day.overview.made);
+		expect(week.overview.madeWeek).toBe(week.overview.made);
+		// The song two runs made, both today, is one on its day as in the range.
+		expect(day.daily.reduce((n, d) => n + d.made, 0)).toBe(day.overview.made);
+	});
+
 	test("A-24: Bohemian's log ends on the out-of-memory try, then two hung ones; Kai's at late names Kai", async () => {
 		const admin = boot();
 		const bo = await data<SongLog>(answerMetrics('theo', url('/api/admin/metrics/songs/bohemian'), admin, NOW));
