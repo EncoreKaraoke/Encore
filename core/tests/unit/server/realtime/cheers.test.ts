@@ -126,4 +126,7 @@ describe('who may react (D-06 Auth)', () => {
 		expect(reactRefusal('t0', { actorSingerId: 'fan', onStage: stage, enabled: true })).toBe('stale');
 		expect(reactRefusal('t1', { actorSingerId: 'singer', onStage: stage, enabled: true })).toBe('forbidden');
 	});
+	test('#5133 (G-27 §4): nobody cheers a song still waiting for its Start', () => {
+		expect(reactRefusal('t1', { actorSingerId: 'fan', onStage: stage, intro: true, enabled: true })).toBe('forbidden');
+	});
 });

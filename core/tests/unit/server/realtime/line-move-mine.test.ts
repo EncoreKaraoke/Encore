@@ -200,11 +200,12 @@ describe('Undo swap (G-21, D-11)', () => {
 		expect(r.act('ana', { op: 'line.swap', turnId: 'theo1', songId: 'm2' })).toBeUndefined();
 	});
 
-	test('the old song failed tonight, or left the library, or the turn has played: undo_expired', () => {
+	test('the old song failed tonight: no token at all (G-25 §6, #5139), so the toast has no Undo', () => {
 		const failed = room([entry('theo4', 'theo', { status: 'picking', mediaId: 'm3' })]);
-		const fromFailed = failed.act('theo', { op: 'line.swap', turnId: 'theo4', songId: 'm2' })!;
-		expect(failed.back('theo', fromFailed)).toEqual({ ok: false, code: 'undo_expired' });
+		expect(failed.act('theo', { op: 'line.swap', turnId: 'theo4', songId: 'm2' })).toBeUndefined();
+	});
 
+	test('the old song left the library, or the turn has played: undo_expired', () => {
 		const gone = room();
 		const fromGone = gone.act('theo', { op: 'line.swap', turnId: 'theo1', songId: 'm2' })!;
 		gone.deleting.add('m1');

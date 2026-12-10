@@ -3,7 +3,7 @@
   that ask in one `line.add` (D-04, D-07), then the sheet closes and the toast follows the ack. Offline both wait
   disabled with the reason (not queued, AR-23). Loaded only when it opens (AR-08). -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { songName } from '$lib/client/song/detail';
@@ -38,12 +38,14 @@
 	const keys = $derived<Exclude<DuetPick, null>[]>(['open', ...views.map((v) => v.id)]);
 
 	let pick = $state<DuetPick>(null);
-	// Someone who leaves is no longer a pick.
-	$effect(() => {
-		if (pick && !keys.includes(pick)) pick = null;
-	});
 	/** The row the group's one tab stop is on; arrows move it, Space picks (§6). */
 	let cursor = $state(0);
+	// Someone who leaves is no longer a pick, and the tab stop stays on a row (#5139): past the end, the last one.
+	$effect(() => {
+		if (pick && !keys.includes(pick)) pick = null;
+		const last = keys.length - 1;
+		untrack(() => cursor > last && (cursor = last));
+	});
 	let group = $state<HTMLElement | null>(null);
 	const picked = $derived(pick === 'open' ? null : (views.find((v) => v.id === pick) ?? null));
 

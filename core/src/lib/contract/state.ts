@@ -98,6 +98,8 @@ export interface Now {
 	songId: string;
 	state: 'intro' | 'playing' | 'paused' | 'instrumental' | 'failed';
 	startedAt: string | null;
+	/** In its intro (D-37): when the server starts the song by itself, on its clock. G-24's count reads it (#5139). */
+	introUntil?: string;
 	positionSec: number;
 	/** Server time anchor for `positionSec`. */
 	positionAt: string;

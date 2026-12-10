@@ -13,6 +13,19 @@ export interface Waiting {
 	before: { id: string; place: number }[];
 }
 
+/** A turn's place in the line: the server's, else (round 2 on, D-25 sends none) its index among the turns in line.
+ *  Null when it isn't in the line. #5134: G-28's invite and its yes toast. */
+export function lineSpotOf(
+	lineOrder: readonly string[],
+	turns: ReadonlyMap<string, Pick<Turn, 'place' | 'out'>>,
+	id: string
+): number | null {
+	const place = turns.get(id)?.place;
+	if (place != null) return place;
+	const i = lineOrder.filter((x) => turns.has(x) && !turns.get(x)!.out).indexOf(id);
+	return i < 0 ? null : i + 1;
+}
+
 export function waitingOf(lineOrder: readonly string[], turns: ReadonlyMap<string, Row>): Waiting | null {
 	const waiting = everyoneIdsOf(lineOrder, turns);
 	const i = waiting.findIndex((id) => turns.get(id)?.mine);

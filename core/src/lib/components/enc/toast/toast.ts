@@ -42,8 +42,20 @@ const setLive = (next: Live | null) => {
 	live = next;
 	for (const update of changed) update();
 };
+// A line said for screen readers only once a toast's Undo worked and the toast has gone (G-21-AT-06, #5138). An object,
+// so the same line twice in a row is read twice.
+let said: { text: string } | null = null;
+/** The toast's Undo worked: the toaster reads `text` out (polite), as the toast closes. */
+export function sayUndone(text: string): void {
+	said = { text };
+	for (const update of changed) update();
+}
 /** The toast showing now, null when none; reactive in components and effects. */
 export const liveToast = {
+	get said(): { text: string } | null {
+		subscribe();
+		return said;
+	},
 	get id(): string | null {
 		subscribe();
 		return live?.id ?? null;

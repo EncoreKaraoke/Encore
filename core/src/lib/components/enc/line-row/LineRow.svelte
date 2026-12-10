@@ -178,6 +178,15 @@
 
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement>();
+	// G-21 §11 (#5139): a row that goes with its menu open (the turn went on stage) leaves focus on the line's heading,
+	// not the page.
+	onMount(() => () => {
+		if (!menuOpen) return;
+		void tick().then(() => {
+			const a = document.activeElement;
+			if (!a || a === document.body) document.getElementById('ds-line')?.focus();
+		});
+	});
 	// ⋯'s Move up and Move down hand focus to the row's grip, where the row now is (G-13 §6), not back to ⋯. Found again
 	// by `data-grip` after the redraw, since a captured element may be detached by the move (as queue-drag's focusGrip).
 	let backToGrip = false;

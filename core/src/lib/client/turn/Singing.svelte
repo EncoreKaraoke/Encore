@@ -1,6 +1,6 @@
 <!-- G-24 §3.3 Singing: the phone is a simple remote while your song plays. Your chip and "You're singing" (or who
   paused it), the song, End song, Key and guide (G-26's sheet) and Restart (Restart asks in place first), the lyric card following the TV, the
-  progress and time, who's cheering, and Report a lyrics problem. Nothing here is optimistic: the screen moves on the
+  progress and time, who's cheering, and Report lyrics (DL-BLD-97). Nothing here is optimistic: the screen moves on the
   server's `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
@@ -100,6 +100,8 @@
 	// §7.5: the count in people, and the two most recent names; "No cheers yet" until someone cheers.
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
 	const cheered = $derived(cheers.people ? t.cheer.ripple(cheers.people, names) : t.cheer.none);
+	// G-27 §3 (#5139): the line's first item, "4 people cheered", with its count bold.
+	const lead = $derived(t.cheer.rippleParts(cheers.people, ''));
 
 	// §6: Restart asks in place; focus goes to its Restart, and Keep going brings it back to the row's.
 	let asking = $state(false);
@@ -203,7 +205,10 @@
 			<p class="time"><span data-mask="time">{mmss(sec)}</span><span>{mmss(now.durationSec)}</span></p>
 		</div>
 
-		<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" /><span><DotLine text={cheered} /></span></p>
+		{#snippet countFirst()}<b class="count">{lead[0]}</b>{lead[1]}{/snippet}
+		<p class="cheers" data-region="turn-cheers">
+			<Clap aria-hidden="true" /><span><DotLine text={cheered} first={cheers.people ? countFirst : undefined} /></span>
+		</p>
 
 		<div data-region="turn-report">
 			<Button
@@ -385,6 +390,10 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.count {
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-primary);
 	}
 	.cheers :global(svg) {
 		width: var(--enc-size-icon-sm);

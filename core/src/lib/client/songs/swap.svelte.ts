@@ -58,7 +58,7 @@ export function swapIn(song: { id: string; title: string }): void {
 				current = null;
 				return () => (current = at);
 			},
-			message: t.toast.mineSwapped(song.title),
+			message: at.fromTurn ? t.toast.swapped(song.title) : t.toast.mineSwapped(song.title),
 			// G-25: once it lands, back to the turn's own entry, which re-resolves (the #4980 ruling on AT-03: Back then
 			// reaches the page before the turn, with no second `/turn`). Past the song sheet too when the pick came from
 			// it. A refusal keeps you on Discover, still picking.

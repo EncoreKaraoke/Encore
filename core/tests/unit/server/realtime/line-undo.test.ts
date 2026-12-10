@@ -295,6 +295,17 @@ describe('the turn back files its song again, as an add does (#4706)', () => {
 		expect(r.hooks).toEqual(['prepare m2 ana']);
 	});
 
+	test('#5139 (G-25 §6): a failed turn swapped to another song signs no token, so its toast has no Undo', () => {
+		const r = room();
+		const was = {
+			entries: r.state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'picking' as const } : e)),
+			nowTurnId: r.state.playback.currentEntryId,
+			stage: r.state.stageTurns
+		};
+		expect(r.undo.tokenFor('line.swap', 'theo', was, 'theo')).toBeUndefined();
+		expect(r.undo.tokenFor('line.swap', 'theo', { ...was, entries: r.state.entries }, 'theo')).toBeDefined();
+	});
+
 	test('swap: the song swapped to is released, and the song back is made again', () => {
 		const r = room();
 		const t = r.act('theo', { op: 'line.swap', turnId: 'theo', songId: 'm2' });

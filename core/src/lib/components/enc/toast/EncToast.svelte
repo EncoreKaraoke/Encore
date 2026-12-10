@@ -8,7 +8,7 @@
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { durations } from '$lib/design/tokens';
 	import { t } from '$lib/copy';
-	import { dismiss, hold, replace, sayFailed, type ToastContent } from './toast';
+	import { dismiss, hold, replace, sayFailed, sayUndone, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
 	import { party } from '$lib/party/store.svelte';
 
@@ -91,6 +91,7 @@
 		failed = result === null;
 		if (result === null) return;
 		// Locked: C-24's sheet already says why (S-05 §11).
+		if (result.ok && result.said) sayUndone(result.said);
 		if (result.ok || 'locked' in result) return close();
 		if (!('line' in result)) return expire(result.why);
 		replace(id, { kind: 'info', message: result.line, opts: { icon: Info } }, durations['toast-expired']);

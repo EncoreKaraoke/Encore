@@ -95,7 +95,14 @@
 	let starting = $state(false);
 	/** Bumped when the count resets on reconnect: the tick starts its second over (AR-25), `starting` is kept. */
 	let second = $state(0);
+	// #5139 (§1.3): the count is the server's, from its `introUntil`: back on the page after Back or a hidden tab, it
+	// shows what the server has left, not where the phone stopped. Not while the partner plate holds it.
+	const catchUp = (c: NonNullable<typeof count>) => {
+		const until = now?.introUntil;
+		if (until && screen !== 'partner') c.catchUp(Math.ceil((Date.parse(until) - party.serverNow()) / 1000));
+	};
 	$effect(() => {
+		if (count) untrack(() => catchUp(count));
 		left = count?.left ?? null;
 		starting = false;
 	});
@@ -105,6 +112,7 @@
 		if (!c) return;
 		const id = setInterval(() => {
 			const due = c.step({ offline, other: screen === 'partner' || document.hidden });
+			catchUp(c);
 			left = c.left;
 			if (due) start();
 		}, 1_000);
@@ -411,8 +419,12 @@
 		);
 		if (!sent) failPending = false;
 	}
+	// G-25 §4 (#5139): one retry in flight, as the swap; a double tap would send a second `turn.retry` that goes stale.
 	function failRetry(): void {
-		if (failId) ops()?.run({ op: 'turn.retry', turnId: failId });
+		if (!failId || failPending) return;
+		failPending = true;
+		const sent = ops()?.run({ op: 'turn.retry', turnId: failId }, { onSettled: () => void (failPending = false) });
+		if (!sent) failPending = false;
 	}
 
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));

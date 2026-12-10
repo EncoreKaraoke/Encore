@@ -132,6 +132,18 @@ test('§7.2, AR-25: back from a drop the count is 3 at once, not the held one un
 	expect(c.left).toBe(2);
 });
 
+test('#5139 (§1.3): a held count catches up to what the server has left, never back up', () => {
+	const c = new TurnCountdown(5);
+	c.step({ offline: false, other: true });
+	expect(c.left).toBe(5);
+	c.catchUp(2);
+	expect(c.left).toBe(2);
+	c.catchUp(4);
+	expect(c.left).toBe(2);
+	c.catchUp(-1);
+	expect(c.left).toBe(0);
+});
+
 test('§7.2: one count per turn, kept across visits; a room with 0 starts nothing by itself', () => {
 	const a = countdownFor('turn-a', 5)!;
 	a.step({ offline: false, other: false });

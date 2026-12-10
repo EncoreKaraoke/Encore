@@ -27,6 +27,12 @@ export class TurnCountdown {
 		return false;
 	}
 
+	/** #5139 (G-24 §1.3): the server starts the song at its `introUntil` whatever this phone saw, so a count that was
+	 *  held (hidden, Back) never shows more than the server has left. */
+	catchUp(serverLeftSec: number): void {
+		if (serverLeftSec < this.left) this.left = Math.max(0, serverLeftSec);
+	}
+
 	/** One second has passed. True the one time it reaches 0 (the caller sends Start). */
 	step(held: { offline: boolean; other: boolean }): boolean {
 		if (held.offline) {
