@@ -282,3 +282,28 @@ test('A-04: Sign in tapped before the page hydrates is held, never a POST that a
 	}
 	await context.close();
 });
+
+test('#5287: no seed and no snapshot for 10 s says so; Try again dials again and keeps the page', async ({
+	world,
+	browser
+}) => {
+	const page = await freshPage(browser, world.baseURL);
+	expect((await page.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } })).status()).toBe(200);
+	// The socket opens and says nothing (the admin channel has no liveness watchdog), and the page's seed is cut.
+	let silent = true;
+	await page.routeWebSocket(/\/ws\?role=admin/, (ws) => void (silent || ws.connectToServer()));
+	await page.route('**/admin/network', async (route) => {
+		const res = await route.fetch();
+		await route.fulfill({ response: res, body: (await res.text()).replace('seed:{', 'seed:null,cut:{') });
+	});
+	await page.goto('/admin/network');
+	const stalled = page.getByRole('alert').filter({ hasText: t.admin.common.loadFailed });
+	await expect(stalled).toBeVisible({ timeout: 15_000 });
+	silent = false;
+	// A full reload would drop this; the refetch keeps the page.
+	await page.evaluate(() => ((window as { kept?: boolean }).kept = true));
+	await stalled.getByRole('button', { name: t.admin.common.retry }).click();
+	await expect(stalled).toHaveCount(0);
+	await expect(page.locator('[data-region="admin-pill"]')).toBeVisible();
+	expect(await page.evaluate(() => (window as { kept?: boolean }).kept)).toBe(true);
+});

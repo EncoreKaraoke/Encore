@@ -217,6 +217,27 @@ test('A-18-AT-07:Merge picks the other account, confirms, lands on A-17 without 
 	await expect(accountRow(admin, 'Theo')).toHaveText(before ?? '');
 });
 
+test('#5286: a failed read in the Merge picker says so, and Try again reads the accounts again', async ({
+	world,
+	browser
+}) => {
+	await withLogin(world, 'Theo');
+	await withLogin(world, 'Jo');
+	const admin = await browserAs(browser, world, withKey);
+	const id = await idOf(admin, 'Theo');
+	let fail = true;
+	await admin.route('**/api/admin/accounts', (r) => (fail ? r.fulfill({ status: 500, body: 'nope' }) : r.continue()));
+	await open(admin, id);
+	await row(admin, a.tidy.merge).click();
+	const failed = admin.getByRole('alert').filter({ hasText: t.admin.accounts.loadError });
+	await expect(failed).toBeVisible();
+	fail = false;
+	await failed.getByRole('button', { name: t.admin.accounts.retry }).click();
+	await expect(
+		admin.getByRole('dialog', { name: a.merge.pick('Theo') }).getByRole('radio', { name: 'Jo' })
+	).toBeVisible();
+});
+
 test('A-18-AT-08: Delete confirms and lands on A-17; Undo puts the account back', async ({ world, browser }) => {
 	await withLogin(world, 'Theo');
 	const admin = await browserAs(browser, world, withKey);
