@@ -13,7 +13,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openLine, queueReady, readySong, transportTap } from '../../world/actors';
 
-/** A row of the drawer's line (H-02). */
+/** A row of the drawer's line (G-20). */
 const LINE_ROW = '[data-region="line"] [data-line-row]';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import { en } from '$lib/copy/en';
@@ -90,7 +90,7 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 
 		// THEO: the add, then his pick's ⋯ → Surprise song.
 		await queueReady(theo, 'believin');
-		// MAYA, the host, on the line (H-02): the stand-in arrives with the tap; every frame after it is what she gets.
+		// MAYA, the host, on the line (G-20): the stand-in arrives with the tap; every frame after it is what she gets.
 		await openLine(maya);
 		const mayaRow = maya.locator(LINE_ROW, { hasText: 'Surprise song' });
 		await makeSurprise(theo);
@@ -138,7 +138,7 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		const started = Date.now();
 		await expect(tv.locator(SEL.tvNowSong)).toContainText(/believin/i, { timeout: 15_000 });
 		const tvAt = Date.now() - started;
-		// Her phone names it on the Now bar's line (H-01).
+		// Her phone names it on the Now bar's line (G-18).
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 15_000 });
 		const phoneAt = Date.now() - started;
 		expect(Math.abs(phoneAt - tvAt)).toBeLessThan(1000);

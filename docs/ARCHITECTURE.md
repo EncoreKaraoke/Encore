@@ -128,7 +128,7 @@ deliberate:
 
 ### The phone's surfaces
 
-The `(client)` layout docks the **Now bar** at the bottom (`core/src/lib/client/nowbar/`, H-01) with the tab bar
+The `(client)` layout docks the **Now bar** at the bottom (`core/src/lib/client/nowbar/`, G-18) with the tab bar
 under it: Discover `/`, Playlists `/playlists`, You `/you`. The bar's pill says what is on stage and where you are
 in the line, and a tap opens the **drawer**, the layout's own, at `/now` (the song card: transport, key, guide
 level, cheers) or `/line` (the line, with reorder). The live controls sit on the song card because they act on the

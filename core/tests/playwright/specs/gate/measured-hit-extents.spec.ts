@@ -113,7 +113,7 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		// AFTER THE SEARCHED ARM, not between it and `/`: that arm reaches the field through `openBrowse`, which waits
 		// on the find box rather than navigating, so it has to START on `/`. Putting a route change in front of it
 		// times the box out.
-		// THE LINE, where /queue's rows and grips went with the old dock (H-02 at `/line`). This drive has no song on,
+		// THE LINE, where /queue's rows and grips went with the old dock (G-20 at `/line`). This drive has no song on,
 		// so what it sweeps on an idle room is the drawer's own chrome and its empty line; the key and guide are
 		// /turn's now (G-23), swept by the enc-* probes' 44 px checks. `surface()` skips a label that yields no
 		// readings, so it cannot go vacuously green either way. Only the drawer is swept: the page under its scrim is `/`'s.

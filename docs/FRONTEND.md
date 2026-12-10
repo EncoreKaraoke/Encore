@@ -259,9 +259,9 @@ are authored. The rules below are the ones an innocent edit breaks.
 
 **Both are gone.** The old dock (`NowPlayingStrip.svelte`, its Queue sheet and `/queue`) went after the room
 switch (#2821, #3096), with what only they used: the keyboard-up progress line (`keyboard.ts`), the swipe, the
-cheer tray, the On deck cue and the card-to-you scroll. What is playing is the Now bar's (H-01,
+cheer tray, the On deck cue and the card-to-you scroll. What is playing is the Now bar's (G-18,
 `src/lib/client/nowbar/`), the transport is the drawer song card's (H-05), the cheers are its reactions (G-27) and the
-line is H-02's at `/line`. The rest of this section is the account of the sheet the strip itself replaced, kept for
+line is G-20's at `/line`. The rest of this section is the account of the sheet the strip itself replaced, kept for
 the shapes it records.
 
 **What was deleted, and why the account is kept.** `NowPlayingDrawer.svelte` (618 lines), `NowPlayingBand.svelte`
@@ -485,10 +485,10 @@ part went:
 
 | The old part                                                   | Now                                                                                                                                  |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `.dock` and `NowPlayingStrip`: the now-line and its idle Play  | H-01's Now bar (`src/lib/client/nowbar/`, `now-bar.spec.ts`); the idle Play is the drawer song card's (`now-card-idle-play.spec.ts`) |
+| `.dock` and `NowPlayingStrip`: the now-line and its idle Play  | G-18's Now bar (`src/lib/client/nowbar/`, `now-bar.spec.ts`); the idle Play is the drawer song card's (`now-card-idle-play.spec.ts`) |
 | The Queue sheet's transport, its seek bar, Who can skip        | H-05, the drawer song card's Playback group (`room-controls.spec.ts`)                                                                |
 | The Cheer key, tray and sheet (`ReactionRow`, `ReactionSheet`) | G-27, the drawer card's reactions (`cheer.spec.ts`)                                                                                  |
-| `/queue`'s list and its reorder                                | H-02's line at `/line` (`line.spec.ts`, `room-controls-line.spec.ts`)                                                                |
+| `/queue`'s list and its reorder                                | G-20's line at `/line` (`line.spec.ts`, `room-controls-line.spec.ts`)                                                                |
 | `OnDeckCard`, the stalled and failed cards and their Retry     | `/turn` (G-22 to G-26) and the line's own rows                                                                                       |
 | `PhoneHeader`, `GuideMore`, `keyboard.ts`, `swipe.ts`          | nothing: only the dock and `/queue` used them                                                                                        |
 

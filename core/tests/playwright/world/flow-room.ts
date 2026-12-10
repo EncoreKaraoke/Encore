@@ -144,8 +144,6 @@ const STAND_INS: Record<string, string> = {
 	'H-06': '[data-region="line"]',
 	// A row's ⋯ menu.
 	'G-21': '[role="menu"]',
-	// The flows name the Now bar H-01 too.
-	'H-01': '[data-region="nowbar"]',
 	// The drawer's song card holds G-27: the reactions for a guest, the ripple for the singer.
 	'G-27': '[data-region="song-card"]',
 	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]',

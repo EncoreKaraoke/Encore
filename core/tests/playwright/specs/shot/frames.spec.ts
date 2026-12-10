@@ -135,7 +135,7 @@ const FRAMES: Frame[] = [
 		setup: async (page) => {
 			// The library tracks are raw, so the card's Add queues the song and starts making it.
 			await queueReady(page, 'believin');
-			// The rotation is the drawer's line (H-02 at /line). With no maker attached, the row's "Held" is what proves
+			// The rotation is the drawer's line (G-20 at /line). With no maker attached, the row's "Held" is what proves
 			// the slot is held.
 			await openLine(page);
 			await expect(page.locator('[data-region="line"] [data-line-row]').getByText(en.line.mineHeld)).toBeVisible();

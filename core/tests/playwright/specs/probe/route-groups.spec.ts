@@ -227,7 +227,7 @@ test('unpreviewed, a cold /duet?invite= and /save open their sheets over Discove
 });
 
 // The old dock's removal (#3194): `/queue` went with the dock and its Queue sheet, and its redirect to the line went
-// with #3276, so an old URL is a plain 404 (01 §2.5). The line is the drawer's (`/line`, H-02).
+// with #3276, so an old URL is a plain 404 (01 §2.5). The line is the drawer's (`/line`, G-20).
 test('unpreviewed, the old /queue answers a plain 404, joined or not', async ({ world, browser }) => {
 	const page = await world.openPhone('Cy');
 	expect((await page.request.get('/queue', { maxRedirects: 0 })).status()).toBe(404);

@@ -1,5 +1,5 @@
 // ENC-QA-012: flow 07, cheer and react (flows/07-cheer.md), step by step on phone viewports. Zed sings and Fay, who
-// isn't singing, cheers from the Now bar (H-01) and the drawer's song card (G-18, G-27); the TV (T-04) shows Fay's name
+// isn't singing, cheers from the Now bar (G-18) and the drawer's song card (G-27); the TV (T-04) shows Fay's name
 // and Zed's own card gets the ripple. A real room, so every op runs on the server; the empty step (nothing playing)
 // is the `late` fixture moment.
 // Where the flow and the screen specs differ, the screen spec wins (G-27): the toggle is "+4" (› in the flow); offline
@@ -69,7 +69,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 	const tv = await world.openTv();
 
 	await test.step('A song is playing → Now bar pill: Zed is singing, with Clap', async () => {
-		await expectScreen(fay, 'H-01');
+		await expectScreen(fay, 'G-18');
 		await expect(fay.locator(BAR)).toContainText(`Zed · ${title}`, { timeout: 15_000 });
 		await expect(pillClap(fay)).toBeVisible();
 	});
@@ -125,7 +125,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 	await test.step('Esc → back to the Now bar', async () => {
 		await fay.keyboard.press('Escape');
 		await expect(fay).not.toHaveURL(/\/now$/);
-		await expectScreen(fay, 'H-01');
+		await expectScreen(fay, 'G-18');
 		await expect(pillClap(fay)).toBeVisible();
 		// The drawer's one entry, gone back over: Esc pushes nothing.
 		expect(await fay.evaluate(() => history.length)).toBe(entries + 1);
@@ -198,7 +198,7 @@ test('flow 07: no song playing → Cheer is hidden from the Now bar', async ({ r
 	const { guest } = await room.open('late', { guest: '/', host: '/search', tv: '/tv?ui=next' });
 	await guest.page.setViewportSize(PHONE);
 	await whileLate(room, guest.page, async () => {
-		await expectScreen(guest.page, 'H-01');
+		await expectScreen(guest.page, 'G-18');
 		await expect(guest.page.locator(BAR).getByRole('button', { name: /^Clap/ })).toHaveCount(0, QUICK);
 		await expect(guest.page.getByRole('group', { name: /^Reactions/ })).toHaveCount(0, QUICK);
 	});

@@ -48,7 +48,7 @@ test('Theo returns on another phone and his two queued songs come with him', asy
 		const me = (await again.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
-		// His turns are this phone's now: the drawer's line (H-02) draws both as his own rows, believin next. Mine,
+		// His turns are this phone's now: the drawer's line (G-20) draws both as his own rows, believin next. Mine,
 		// because Everyone lists only round-placed turns (G-20 §4) and prayer is his next round's.
 		await openLine(again);
 		const line = again.locator('[data-region="line"]');

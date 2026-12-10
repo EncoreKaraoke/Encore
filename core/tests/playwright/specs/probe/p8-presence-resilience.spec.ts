@@ -119,7 +119,7 @@ const syncCount = (page: Page): Promise<number> =>
 	page.evaluate(() => (window as unknown as ProbedWindow).__p8.syncCount);
 const dropSocket = (page: Page): Promise<boolean> =>
 	page.evaluate(() => (window as unknown as ProbedWindow).__p8.dropLast());
-/** The line's rows (H-02), once the line has loaded: its rows, or its empty state. */
+/** The line's rows (G-20), once the line has loaded: its rows, or its empty state. */
 const LINE_ROW = '[data-region="line"] [data-line-row]';
 const LINE_LOADED = '[data-region="line"] :is(ol.rows, .empty)';
 
@@ -176,7 +176,7 @@ const holdMaker = (world: World) => startFakeWorker(world, { claim: 'none' });
  * that count is 0 on any phone showing results, whatever landed. Its helper could therefore only ever report
  * "clicked but no local row", which is why p8's later steps all degrade to ENV findings. The MEASUREMENT is
  * unchanged — the phone's own `.qrow` count, before and after — and the way to the queue is the real one.
- * (3) THAT WAY IS NOW A ROUTE. The rotation is the drawer's line at `/line` (H-02; the old Queue tab's `.qrow` went
+ * (3) THAT WAY IS NOW A ROUTE. The rotation is the drawer's line at `/line` (G-20; the old Queue tab's `.qrow` went
  * with `/queue`); search renders no line rows at all, so a count taken there read 0 whatever landed — the same false
  * reading repair (2) was written to remove, arriving by a different door. `toLine` and `toSingTab` below move between
  * them by URL, which needs the network: `/line` has a server load, so even a client-side change to it fetches. The
@@ -186,7 +186,7 @@ const holdMaker = (world: World) => startFakeWorker(world, { claim: 'none' });
  * is a detached boot pass that finishes after /health answers, so a phone that types too early gets an answer
  * from an empty index and nothing re-runs the query. A locator would wait for a row that is never coming.
  */
-/** To the line (H-02 at `/line`) — see repair (3) above. Leaving `/search` drops its query. */
+/** To the line (G-20 at `/line`) — see repair (3) above. Leaving `/search` drops its query. */
 async function toLine(page: Page): Promise<void> {
 	await openLine(page);
 }

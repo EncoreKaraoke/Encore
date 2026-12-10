@@ -45,7 +45,7 @@
  *
  * THREE DRIVER RULES — none touches an invariant, a weight or a draw.
  *
- * ONE: every input RETURNS to the line (H-02 at `/line`), where this phone's line rows apply. Left in the SEARCH
+ * ONE: every input RETURNS to the line (G-20 at `/line`), where this phone's line rows apply. Left in the SEARCH
  * view or on the drawer's song card, the phone shows no rows while the server's waiting set grows — a FALSE I5,
  * manufactured by the driver. The transport is the song card's Playback group (H-05) at `/now`, so a tap goes
  * there and comes back. `restOnLine`, `openSearch` and `openCard` below are the route helpers that implement it,

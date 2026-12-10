@@ -219,7 +219,7 @@ async function mayaThenTheo(phones: { maya: Page; theo: Page; ana: Page }): Prom
 	await ana.waitForTimeout(3_000);
 }
 
-/** The drawer's line (H-02 at /line), where /queue's rows went. */
+/** The drawer's line (G-20 at /line), where /queue's rows went. */
 const LINE = '[data-region="line"]';
 /** A line row's ⋯ › Remove: "Remove" on a failed row, "Remove from the line" in Everyone (LineRow's menu). */
 const REMOVE_ITEM = new RegExp(`^(${en.line.menuRemove}|${en.line.menuRemoveFromLine})$`);

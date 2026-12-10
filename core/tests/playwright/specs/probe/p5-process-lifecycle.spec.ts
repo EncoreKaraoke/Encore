@@ -400,7 +400,7 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 				})
 				.toBe(true);
 
-			// Removed through the REAL affordance — the line's row (H-02): its ⋯, whose name names the song, then Remove.
+			// Removed through the REAL affordance — the line's row (G-20): its ⋯, whose name names the song, then Remove.
 			await openLine(phone);
 			await phone
 				.locator('[data-region="line"] [data-line-row]', { hasText: /caroline/i })
