@@ -25,6 +25,8 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-min);
 		font-weight: var(--enc-font-weight-black);
+		/* The initial's own line box, not the body's: at 130 % text the inherited one ran out of the 20 px circle. */
+		line-height: 1;
 	}
 	.sm {
 		width: var(--enc-size-avatar-sm);
