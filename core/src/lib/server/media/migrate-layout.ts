@@ -255,7 +255,7 @@ const realpathOr = (dir: string) => {
  */
 export function ensureLayout(): void {
 	const shared = [
-		// Worker-written.
+		// Shared with the worker. Nothing writes `pitch`, and `thumbs` only holds covers cached before #3838.
 		audioDir(),
 		join(derivedDir(), 'stems'),
 		join(derivedDir(), 'pitch'),
