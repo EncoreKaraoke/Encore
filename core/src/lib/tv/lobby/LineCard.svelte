@@ -105,7 +105,8 @@
 	/* #3853: the chip never shrinks (`flex: none`, TvChip's own), as even a sub-pixel share of the squeeze cuts a short
 	   name ("J.."); the song gives way instead. Only a chip too long for the row is capped, its names cut inside it. */
 	.who > :global(.chip) {
-		max-width: 100%;
+		/* Less the gap to the song, which stays when the song is cut to nothing. */
+		max-width: calc(100% - var(--enc-space-md));
 	}
 	.n {
 		flex: none;

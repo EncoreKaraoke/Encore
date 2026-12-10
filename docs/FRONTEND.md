@@ -3136,9 +3136,8 @@ open duet.
 - **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box that 1.3 doesn't grow), beside
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
-  DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the chip and song share what it leaves, #4533),
-  `IdeaCard`,
-  `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
+  DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
+  chip and song share what it leaves, #4533), `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
   `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
   the join flourish; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
@@ -3507,8 +3506,9 @@ the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
 - **Layout:** two columns, .7fr / 1.6fr, from y 120 under the corner QR. Left, the sound ring (120, a 3 px
   `accent.add` ring, no glow), the title and the ask; right, a dashed box with the kicker, a current lyric sample at
   48 px with its first words sung (`LyricRow`, static), a dim one at 32 and the smallest sentence at 24. The samples
-  are `tv.t08.sample`, party.js's first two lines. At 1.3 the box is held to its own width (`minmax(max-content, 16fr)`), never narrower than its lines (the kicker on
-  one line, the rows inside its 19 px padding); the left column takes what is left and wraps (#4444).
+  are `tv.t08.sample`, party.js's first two lines. At 1.3 the box is held to its own width
+  (`minmax(max-content, 16fr)`), never narrower than its lines (the kicker on one line, the rows inside its 19 px
+  padding); the left column takes what is left and wraps (#4444).
 - **The tone (TV-35):** TvApp plays it on entering T-08, and again for a `tv:chime` while T-08 shows (a second test).
   `tone.ts` renders the chime's two bells once on an `OfflineAudioContext` and plays the buffer through `audioClock`'s
   context with one `AudioBufferSourceNode`; no `<audio>`. A context that won't resume reports `tv:audio` blocked, so

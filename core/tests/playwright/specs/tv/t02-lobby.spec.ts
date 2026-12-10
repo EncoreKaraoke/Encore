@@ -241,6 +241,15 @@ for (const scale of TV_SCALES)
 				r: el.closest('[data-line-row]')!.getBoundingClientRect().right
 			}));
 			expect(t).toBeLessThanOrEqual(r + 0.5);
+			// Every row's chip ends inside its row, with the tag (when there is one) still clear of it.
+			const rows = await page.locator('[data-line-row]').evaluateAll((els) =>
+				els.map((row) => {
+					const chip = row.querySelector('.chip')!.getBoundingClientRect();
+					const held = row.querySelector('[data-held]')?.getBoundingClientRect();
+					return { chip: chip.right, end: held ? held.left : row.getBoundingClientRect().right };
+				})
+			);
+			for (const [i, x] of rows.entries()) expect(x.chip, `row ${i + 1}`).toBeLessThanOrEqual(x.end + 0.5);
 		} finally {
 			await ctx.close();
 		}
