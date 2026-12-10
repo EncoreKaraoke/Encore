@@ -128,12 +128,10 @@
 					<Alert aria-hidden="true" />
 					<div class="prep">
 						<p><b>{t.turn.deck.prepTitle}</b></p>
+						<!-- #4656: Wait a turn is the actions' own link below, so the plate offers only another song. -->
 						<div class="textrow">
 							<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onswap}
 								>{t.turn.deck.prepSingOther}</button
-							>
-							<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onlater}
-								>{t.turn.deck.prepGoAfter}</button
 							>
 						</div>
 					</div>
@@ -203,7 +201,7 @@
 				{/if}
 				<div class="textrow">
 					<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onlater}
-						>{open ? t.turn.deck.waitTurn : t.turn.letOthers}</button
+						>{t.turn.letOthers}</button
 					>
 					<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onleave}
 						>{t.turn.leave}</button

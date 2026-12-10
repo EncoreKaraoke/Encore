@@ -413,7 +413,6 @@
 							autocomplete="nickname"
 							autocapitalize="words"
 							enterkeyhint="go"
-							placeholder={t.join.name.placeholder}
 							readonly={joining}
 						/>
 					</div>

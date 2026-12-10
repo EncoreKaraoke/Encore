@@ -148,6 +148,9 @@
 	};
 	const views = (list: Song[]) => list.map(live).map(songViewOf);
 	// R5-14: the group's head says "about 2 min each" once, so its rows carry no prep tag.
+	// #4652: the group's head says "Can't make tonight" once, so its rows carry no Can't make tag.
+	const cantViews = (list: Song[]) =>
+		views(list).map((v): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.cant) }));
 	const onlineViews = (list: Song[]) =>
 		views(list).map((v): SongView => ({ ...v, online: true, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) }));
 	const card = (song: SongView) => ({
@@ -263,8 +266,8 @@
 						{/if}
 						{#if run.library.status === 'ok' && shown(run.library.data.cant).length}
 							<section data-group="cant">
-								<h2 class="grp">{s.group.cant} <small>{s.group.cantNote}</small></h2>
-								{@render rows(views(shown(run.library.data.cant)))}
+								<h2 class="grp">{s.group.cant}</h2>
+								{@render rows(cantViews(shown(run.library.data.cant)))}
 							</section>
 						{/if}
 					</div>

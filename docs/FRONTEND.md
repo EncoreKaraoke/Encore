@@ -1627,8 +1627,8 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 control, from the hub's "Night phases" row. The time rules are in `client/room/phases.ts`, unit-tested.
 
 - **Right now:** the phase as a neon word in the phase's accent, "Since {time}", and what's next: Peak around its time
-  from warm-up, late night around its time from peak, "Late night is the last one", or, with auto off, "stays until
-  you pick another".
+  from warm-up, late night around its time from peak, "last one" (the card already says Late night, #4655), or,
+  with auto off, "stays until you pick another".
 - **Lean** (#3548): no group header or helper over Switch phases, no note under the picker, Times says "Used when auto
   is on" only with auto off, and the time rows have no "About" helper (the stepper shows the time).
 - **Switch phases:** On their own / When I choose (`PUT /api/room/phase { mode }`), each with its 3 s toast ("Auto
@@ -1856,12 +1856,12 @@ item (the line locked, people open) has none above it.
 Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move down and Remove (`onmenu`, plain
 `RowMenuItem`s, so they close the menu and give focus back like the rest). Escape closes only the menu.
 
-- **Swap for another song** (and the failed row's Swap) calls `startSwap` (`src/lib/client/songs/swap.svelte.ts`).
+- **Swap song** (and the failed row's Swap) calls `startSwap` (`src/lib/client/songs/swap.svelte.ts`).
   The drawer's entry gives way to Discover, which is in swap mode: a client state, not a route. Discover shows the
   plate with Cancel. While it lasts, `AddSong`'s Add and the song sheet's Swap it in ("Takes the place of …") send
   `line.swap` and open the drawer at The line. The ack's token is the toast's Undo. A refusal keeps swap mode, and
   leaving Discover or opening the drawer ends it with no op.
-- **Let others go first** is on your next song in the line only: `line.let-others-first`, and the toast says your new
+- **Wait a turn** (#4656) is on your next song in the line only: `line.let-others-first`, and the toast says your new
   place. With nobody else behind you (`someoneBehind`, `line.ts`) it says so and sends nothing.
 - **Save to playlist** opens G-15's sheet for that song (`openSaveSheet`, a shallow `/save/{mediaId}` entry over the
   line), so Back reopens the drawer at Mine.
@@ -1869,7 +1869,7 @@ Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move dow
   gift key): `turn.surprise`, hiding the song from the room and the TV until it starts. The turn carries `surprise`
   on its singer's own view only, so the label says which way the tap goes. Set on a turn, so the room sees the song
   between the Add and the tap.
-- **Offline**, Move, Swap, Surprise song and Let others go first stay in the menu, disabled. Remove and Save to playlist still work,
+- **Offline**, Move, Swap, Surprise song and Wait a turn stay in the menu, disabled. Remove and Save to playlist still work,
   kept on the phone (your playlist edits queue). The menu has no offline note of its own: the song card or the line
   already says "Reconnecting…".
 - shortcut: Everyone shows only C6's own items on your row (H-07).
@@ -2202,8 +2202,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05 to AT-09
   too (AT-07 waits for core's own expiry of a 20 s invite, `ENCORE_HOST_INVITE_MS` in a fixtures build, with the
   phone's clock 30 s ahead of core's and 30 s behind).
-- **Lean copy (#3548):** "Nothing is locked until you lock it." and the quiet-lift line; the other view's lock plate
-  has no body.
+- **Lean copy (#3548):** the quiet-lift line alone, "Locks lift if your phone is quiet for 5 min." (#4654); the
+  other view's lock plate has no body.
 - shortcut: AT-04's parity pairs wait for the parity harness's app side to join a phone and preview.
 
 ### C-23 Host controls
@@ -2931,7 +2931,7 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   Sam" in cheer orange (or "Thanks for singing, Sam" with no cheers), "7 people cheered Valerie" (or "Valerie is
   done" / "ended early" after End my song), and the names. The title and count come from `me.tonight` once the
   server has the song. With a turn still in the line, the next song card ("Your next song · you're 3rd") and See
-  the line; then Find another song, or Pick your next song. Both replace the entry (AR-30).
+  the line; then Find a song (#4656). It replaces the entry (AR-30).
   - The memo is page memory only, so Back, Forward or a reload never reopens it (AR-31). Your next turn on stage
     closes it. The sign hums, steady with reduced motion.
 - **Dev fixtures:** `?state=youre-up`, `youre-up-duet` and `partner-missing` put the phone's next turn on stage in
@@ -2965,13 +2965,13 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   Discover's dashed hint box. Got it, Escape or leaving the screen puts it away for good (device hint `wait-coach`).
   The prototype's bell isn't in its icon sprite, so the box has no icon (DS-20).
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
-  with its place, title and singer or "A + B". See the whole line goes to `/line`. Only whole rows show above
+  with its place, title and singer or "A + B". See the line goes to `/line`. Only whole rows show above
   the actions, then "+{n} more before you" (DL-BLD-81, `fitRows`). No row is ever cut under the actions (#4427).
   At any text size only the rows that fit stay, and when none does, just the more line. DL-BLD-81's two-row floor
   gives way where two don't fit, as at 320 × 640 or under the S-01 banner. The fit keeps room for the more line's
   own height only (a line of text, not a tap-min), and the actions never move off their pinned place.
 - **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Add another song (`/`) and
-  Let someone go first. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
+  Wait a turn. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
   `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its token.
   Offline it is disabled with "Changes wait until you're back." (AR-23).
 - **Empty states, in place:** out of the line (every song of yours stepped out, kept) offers Get back in line
@@ -2979,7 +2979,7 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   server's guard (AR-31).
 - **Dev fixtures:** `?at=theo` (3rd), `?at=jo` (2nd), `?state=waiting-duet` (Priya joined) and `out-of-line`.
   `tests/playwright/specs/flow/waiting.spec.ts` runs them on a fixture build.
-- shortcut: no Now bar or tab bar on `/turn` yet (the `(moment)` layout has neither), so See the whole line navigates
+- shortcut: no Now bar or tab bar on `/turn` yet (the `(moment)` layout has neither), so See the line navigates
   to `/line` rather than opening the drawer over the page.
 
 ### The turn: On deck (G-23)
@@ -2993,11 +2993,11 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Key and guide** are set here (C8's `KeyStepper` and `GuideSwitch`): each change sends `turn.prefs` with both,
   shows at once and rolls back on a refusal (AR-22).
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
-  lead on stage, or the TV) and I'm not ready after all. Under it: Let someone go first (G-22's rule) and Leave the
+  lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card, so I'm ready stays in view at
   320 × 130 %.
 - **An open duet nobody claimed:** a warn plate, Sing it solo (`duet.leave`) and Wait a turn. A song still being
-  made: a plate with Sing another of mine (Swap) and Go after the next singer.
+  made: a plate with Sing another (Swap); Wait a turn is the actions' own link under it (#4656).
 - Offline, every control is disabled with "Changes wait until you're back." (AR-23).
 - **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet` and `deck-open`.
   `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
@@ -3062,7 +3062,7 @@ the page beneath `inert` while it shows. The Now bar stays above it.
   again" with no plate (R5-91), "Being made" heads the turns now being prepared with no tag on each (R5-92), and no
   admin note.
 - **The admin note** names `room.boxAdmin` when the box has an admin account, else "The box's admin was told."
-- **See songs that are ready** goes to `/browse/room?f=ready` (G-07 with Ready now).
+- **Ready songs** goes to `/browse/room?f=ready` (G-07 with Ready now).
 - **`?state=cantmake`** (D-32, a fixture build only) opens it on a page's first load, on that same entry; its close then replaces the page
   with Discover, as a cold drawer does.
 - **Look:** the prototype's `page()`: the room's ground and glow, the body's `lg` gap, the plate one paragraph with
@@ -3810,7 +3810,7 @@ scene is, on the main screen only (copies are muted). The TV reports it as `tv:a
 again on each connect, so the server's scene becomes `tap-for-sound` (a mirror, D-47) and Ready for tonight's `sound`
 check says so.
 
-- **The screen** (`screens/T07TapForSound.svelte`): icon, "Tap for sound", one line, and the TV's one control, Turn on
+- **The screen** (`screens/T07TapForSound.svelte`): icon, "Sound is off" (#4657), one line, and the TV's one control, Turn on
   sound, 480 × 56, focused on mount so OK works with no arrow first. No hover, no shadow, no transition; the ring is
   the scene's `:focus-visible` rule.
 - **The press:** the button, OK, or a click anywhere on the page runs `unlock`: it resumes the context inside the

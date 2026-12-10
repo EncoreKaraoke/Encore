@@ -176,12 +176,16 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
 /** Both snapshots as they must agree, the 960 rules applied (TVS-39):
  *  - each side's fit folds line rows and chips into "+ n more" by its own size, so the shown ones are compared as far
  *    as both show them (at least the first, which a fit always keeps, TVS-14), and the totals must agree;
- *  - T-02's left column drops "Nice one" first when it can't fit (TVS-14), so an app with no lead matches one. */
+ *  - T-02's left column drops "Nice one" first when it can't fit (TVS-14), so an app with no lead matches one;
+ *  - at the doors (the warm-up's Open sign) the warm card says to pick one, so the app's mic-free hero has no "Pick a
+ *    song on your phone" under it (#4657). */
 export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemantic] {
 	const both = (p: readonly string[], a: readonly string[]) => Math.max(1, Math.min(p.length, a.length));
 	const nLine = both(proto.line, app.line);
 	const nChips = both(proto.hereChips, app.hereChips);
-	const lead = app.lead === null && proto.lead?.startsWith('Nice one') ? null : proto.lead;
+	const dropped =
+		proto.lead?.startsWith('Nice one') || (proto.sign === 'open' && proto.lead === 'Pick a song on your phone');
+	const lead = app.lead === null && dropped ? null : proto.lead;
 	return [
 		{ ...proto, lead, line: proto.line.slice(0, nLine), hereChips: proto.hereChips.slice(0, nChips) },
 		{ ...app, line: app.line.slice(0, nLine), hereChips: app.hereChips.slice(0, nChips) }

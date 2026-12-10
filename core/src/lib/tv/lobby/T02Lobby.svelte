@@ -166,7 +166,8 @@
 		<!-- Always a hero (T-02 section 5, #3859): with nobody ready (the line all held or picking) the mic is free. -->
 		{#if !next}
 			<NeonWord text={t.tv.t02.micFree} size="lyric" glow="phase" halo="pill" hum />
-			<p class="name sub">{t.tv.t02.micFreeSub}</p>
+			<!-- #4657: the warm-up card says to pick one, so the hero's line doesn't say it too. -->
+			{#if look !== 'warmup'}<p class="name sub">{t.tv.t02.micFreeSub}</p>{/if}
 		{:else}
 			{#if niceOne}<p class="name dim" data-drop data-nice-one>{niceOne}</p>{/if}
 			<!-- R5-94: only with no lit UP NEXT sign (late, last call), which would say it too. Dropped after "Nice one"

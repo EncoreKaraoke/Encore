@@ -9,11 +9,9 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Alert } from '$lib/components/ui/alert';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
-	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { cantMakeRows, makerOff } from './cantmake';
 
@@ -51,15 +49,6 @@
 		<!-- Mounted in both states so "Made again" is announced when the plate's own status unmounts. -->
 		<p class="vh" role="status">{off ? '' : s.onTitle}</p>
 	</div>
-
-	{#if off}
-		<div data-region="cantmake-plate">
-			<Alert variant="warn" role="status">
-				<Info aria-hidden="true" />
-				<span><b>{s.offTitle}</b></span>
-			</Alert>
-		</div>
-	{/if}
 
 	{#if rows.length}
 		<section data-region="cantmake-held">

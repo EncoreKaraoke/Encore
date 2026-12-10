@@ -107,10 +107,11 @@ export const TV_SCREEN_MAPS: Record<string, ScreenMap> = {
 		proto: { band: { sel: '.band', chips: PROTO_CHIP } },
 		app: { band: { sel: '[data-region="band"] .say', chips: APP_CHIP } }
 	},
-	// T-07 Tap for sound: the hero and the button. The body is the app's own (OD-18 keeps "Press OK on the remote").
+	// T-07 Tap for sound: the button. The body is the app's own (OD-18 keeps "Press OK on the remote"), and so is the
+	// hero: "Sound is off", where the prototype's "Tap for sound" says what the button says (#4657).
 	'T-07': {
-		proto: { hero: { sel: '.cen.state h1.t-hero' }, button: { sel: '.cen.state .btns button' } },
-		app: { hero: { sel: '.t07 h1.hero' }, button: { sel: '.t07 button.action' } }
+		proto: { button: { sel: '.cen.state .btns button' } },
+		app: { button: { sel: '.t07 button.action' } }
 	},
 	// T-10 Featured crate: who picked it, its name, its songs' titles, the footer, and the join panel's code.
 	'T-10': {

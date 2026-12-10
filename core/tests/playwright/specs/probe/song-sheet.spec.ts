@@ -39,7 +39,7 @@ async function discover(world: World, name: string) {
 const more = (page: Page) => page.locator(SHEET).getByRole('button', { name: /^More for / });
 async function openReport(page: Page) {
 	await more(page).click();
-	await page.locator(SHEET).getByRole('menuitem', { name: 'Report a lyrics problem' }).click();
+	await page.locator(SHEET).getByRole('menuitem', { name: 'Report lyrics' }).click();
 }
 const firstOpen = (page: Page) => page.locator(`${SHELF} [data-song-card="tile"] .open`).first();
 /** A shelf card other than the one Zed sings (`zedSings`). */

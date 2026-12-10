@@ -188,9 +188,9 @@ test('G-23-AT-11: offline, every control is disabled and the reason shows once, 
 		try {
 			await expect(reason).toHaveCount(1, { timeout: 10_000 });
 			const id = await reason.getAttribute('id');
-			for (const name of ["I'm ready", 'Key down', 'Let someone go first', 'Leave the line'])
+			for (const name of ["I'm ready", 'Key down', 'Wait a turn', 'Leave the line'])
 				await expect(deck.getByRole('button', { name })).toBeDisabled();
-			for (const name of ["I'm ready", 'Let someone go first', 'Leave the line'])
+			for (const name of ["I'm ready", 'Wait a turn', 'Leave the line'])
 				await expect(deck.getByRole('button', { name })).toHaveAttribute('aria-describedby', id!);
 			await expect(deck.getByRole('group', { name: 'Key' })).toHaveAttribute('aria-describedby', id!);
 		} finally {
@@ -207,7 +207,7 @@ test('G-23-AT-12: at late (nobody behind) Let someone go first says so and sends
 	await whileOnDeck(room, page, 'late', undefined, async () => {
 		await expect(deck.getByText('As soon as the TV is ready')).toBeVisible();
 		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
-		await deck.getByRole('button', { name: 'Let someone go first' }).click();
+		await deck.getByRole('button', { name: 'Wait a turn' }).click();
 		await expect(page.getByText('Nobody is behind you yet.')).toBeVisible();
 		expect(await ops(page)).not.toContain('line.let-others-first');
 	});

@@ -13,7 +13,6 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
-	import SumRows from './SumRows.svelte';
 	import LockPlate from './LockPlate.svelte';
 	import { askHost, lockCount, sinceTime, takeHost, takeHostView, undoTakeHost, type TakeOutcome } from './take-host';
 
@@ -60,7 +59,6 @@
 	const locks = $derived(host ? lockCount(host) : 0);
 
 	const title = $derived(view === 'none' ? k.title : view === 'other' ? k.otherTitle(hostName) : k.youTitle);
-	const rows = [{ icon: People, ...k.handOver }];
 
 	// After the sheet's close, then the next page (C-22 §9); at once under reduced motion.
 	const afterClose = (fn: () => void) => {
@@ -108,8 +106,6 @@
 <ResponsiveSheet bind:open={open} title={title} size="auto" onclose={close} data-region="take-host" data-view={view}>
 	<div class="body" data-region="take-host-body">
 		{#if view === 'none'}
-			<p>{k.body}</p>
-			<SumRows rows={rows} />
 			<p class="small">{k.quietLift(graceMinutes)}</p>
 		{:else if view === 'other'}
 			<LockPlate lock={null} title={locks ? k.locked(hostName, locks) : k.nothingLocked} body="" />

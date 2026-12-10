@@ -248,13 +248,13 @@
 
 		<section data-region="host-line">
 			<SettingsGroup title={k.groupLine}>
+				<!-- #4654: under "The line", the row is its count, not a second "The line". -->
 				<SettingsRow
-					label={k.lineLabel}
+					label={k.waiting(party.lineOrder.length)}
 					icon={Queue}
 					control={{
 						kind: 'navigate',
 						href: '/line',
-						value: k.waiting(party.lineOrder.length),
 						onnavigate: (e) => {
 							e.preventDefault();
 							openDrawer('line');

@@ -36,8 +36,9 @@ test.describe('previewed', () => {
 		test.setTimeout(180_000);
 		const page = await heldRoom(world);
 		await expect(page.locator(`${S10} h2`)).toHaveText(s.title);
-		await expect(plate(page)).toContainText(s.offTitle, { timeout: 30_000 });
-		await expect(page.locator('[data-region="cantmake-held"] h3')).toHaveText(s.heldHeading);
+		await expect(page.locator('[data-region="cantmake-held"] h3')).toHaveText(s.heldHeading, { timeout: 30_000 });
+		// #4653: the title says the box can't make songs, so no plate says it again.
+		await expect(plate(page)).toHaveCount(0);
 		await expect(heldRow(page)).toContainText(s.yours);
 		await expect(heldRow(page)).toContainText(s.heldTag);
 		// The test box has no admin account, so the note names nobody (§5 "No admin known").

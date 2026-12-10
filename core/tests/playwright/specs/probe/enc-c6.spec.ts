@@ -183,9 +183,9 @@ test('C6: ⋯ opens the menu inline under its row; each context offers its own i
 	await expect(state('mine').getByRole('menuitem')).toHaveText([
 		'Move up',
 		'Move down',
-		'Swap for another song',
+		'Swap song',
 		'Save to playlist',
-		'Let others go first',
+		'Wait a turn',
 		'Remove'
 	]);
 	await expect(state('mine').getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
