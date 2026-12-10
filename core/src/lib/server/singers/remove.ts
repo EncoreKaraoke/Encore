@@ -13,8 +13,9 @@ import { neighboursOf, undoIndex } from '../realtime/line-undo';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isWaiting } from '../../contract';
 import { roomGate } from '../rooms/room-gate';
-import { assertNameFree, NameTakenError, roomMembership } from './join';
+import { assertNameFree, endLostSeats, NameTakenError, roomMembership } from './join';
 import { doLeave, removableOnLeave } from './leave';
+import { hashToken } from './repository';
 
 export const RESTORE_USE = 'person-restore';
 // A little past the phone's toast, so an Undo tapped as it closes still lands.
@@ -27,6 +28,8 @@ interface Removed {
 	/** The kept person behind the singer, if any: their phone can rejoin as a new singer inside the window. */
 	personId: string | null;
 	session: string | null;
+	/** The phone joined again in the window, under the session its removal ended (#5301). */
+	rejoined?: boolean;
 	turns: { entry: QueueEntry; before: { prevId: string | null; nextId: string | null } }[];
 	until: number;
 }
@@ -111,7 +114,7 @@ export function removePerson(
 
 /** Why a restore is refused: `expired` a forged, spent or late token; `not_found` an asker outside the removed person's
  *  room; `forbidden` the `people` control; `duplicate` their name, held again by someone who joined in the window, or
- *  their kept phone, joined again. */
+ *  their phone, joined again. */
 export type RestoreRefusal = 'expired' | 'not_found' | 'forbidden' | 'duplicate';
 
 /** A singer of this kept person in the room now (here or away). */
@@ -119,6 +122,14 @@ function rejoined(app: EncoreApp, roomId: string, personId: string): boolean {
 	const { here, away } = roomMembership(app, roomId);
 	const ids = new Set(app.singers.byPerson(personId).map((s) => s.id));
 	return [...here, ...away].some((s) => ids.has(s.id));
+}
+
+/** A join from a phone still carrying the `encore_singer` cookie a removal ended (#5301): that phone is in again, as a
+ *  new singer, so the removal's Undo would put a second of it back. Read by the join, which has the cookie. */
+export function noteRejoin(app: EncoreApp, sessionCookie: string | undefined): void {
+	if (!sessionCookie) return;
+	const hashed = hashToken(sessionCookie);
+	for (const r of removedOf(app).values()) if (r.session === hashed) r.rejoined = true;
 }
 
 /** Undo of a removal inside its window, from inside their room: whoever removed them, or anyone the `people` control
@@ -147,8 +158,8 @@ export function restorePerson(
 			return false;
 		}
 		// The name was free at once (D-24): one rejoined under it, so putting this person back would make two of them.
-		// So would a kept person whose phone has joined again since, under any name.
-		if (r.personId && rejoined(app, r.roomId, r.personId)) {
+		// So would a phone that has joined again since, under any name: a kept person's, or a guest's (#5301).
+		if (r.rejoined || (r.personId && rejoined(app, r.roomId, r.personId))) {
 			refused = 'duplicate';
 			return false;
 		}
@@ -168,6 +179,7 @@ export function restorePerson(
 	// In the room again, as away until their phone, closed by the removal, reconnects.
 	app.presence.connect(data.singerId, app.now());
 	app.presence.disconnect(data.singerId, app.now());
+	endLostSeats(app, r.roomId, r.displayName);
 	const hub = serverHub(app, actor.singerId);
 	for (const { entry, before } of r.turns) {
 		// A song deleted from the library since is not booked again.

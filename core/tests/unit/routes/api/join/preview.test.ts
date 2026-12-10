@@ -155,6 +155,15 @@ test('400 for a malformed code, 404 for no room, 410 code_expired for a rotated-
 	expect(await expired.json()).toEqual({ ok: false, code: 'code_expired', retryable: false });
 });
 
+test('#5302: while End the night waits out its Undo, the preview is 410 room_ended, so G-02 shows before Join', async () => {
+	const { room, app } = installApp();
+	// Ended 10 s ago, inside the Undo window (read once, on the first call).
+	app.rooms.setEndedAt(room.id, NOW - 10_000);
+	const ended = await call(room.code);
+	expect(ended.status).toBe(410);
+	expect(await ended.json()).toEqual({ ok: false, code: 'room_ended', retryable: false });
+});
+
 test(`30 previews a minute per address: the ${PREVIEW_PER_MINUTE + 1}th is 429 rate_limited; another address is unaffected`, async () => {
 	const { room } = installApp();
 	for (let i = 0; i < PREVIEW_PER_MINUTE; i++) expect((await call(room.code, {}, '10.9.9.9')).status).toBe(200);

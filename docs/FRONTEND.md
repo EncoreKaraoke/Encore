@@ -2878,8 +2878,8 @@ has no server load of its own. The gallery's Skeletons section times the wait wi
 is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen).
 
 - **Find** is `GET /api/join/{code}` (D-33), read for its status only (`src/lib/client/join/find.ts`):
-  - **An answer** opens `/join/{code}` (push). The same goes for a night in its Undo window or a full party: G-01's
-    ended view and S-11 live there (G-01 is #1989).
+  - **An answer** opens `/join/{code}` (push). The same goes for a full party (S-11) and for a night in its Undo
+    window, which the preview answers `410 room_ended` (#5302): G-01's ended view and S-11 live there (G-01 is #1989).
   - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
     **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
 - **Find waits** until all 6 characters are in. "Type the whole code" isn't drawn under it (the six "ABCD 12" boxes
@@ -2911,7 +2911,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   arrival), the preview chip (blank until a name is typed, with no name read either: the field's label says it, #5195) and
   Change colour. With no name, I'm in dims and a tap
   says "Type a name first" (lean P3, R5-02); offline, a tap says "Reconnecting… try again in a moment".
-- **A clash** (the name matches one here tonight, ignoring case and spaces) shows "Is that you, …?" and holds I'm in;
+- **A clash** (the name matches one here tonight under the server's own `guestNameKey`: case and runs of spaces
+  folded, so "Al Ex" is not "Alex", #5304) shows "Is that you, …?" and holds I'm in;
   the plate is the reason. That's me joins as returning (offline, a tap says "Reconnecting…"); I'm someone else adds
   " B", focused and selected, with the toast.
 - **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
@@ -2920,11 +2921,13 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 - shortcut: the preview chip truncates a long name (#4598) where §11 says it wraps, until the spec says which.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
   (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
+  The name it sends is cut to 16 units on a code-point boundary (`cutName`), so an emoji is never split.
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
-  answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "{cap}
-  phones are in {party}…" with the server's cap; Try again re-reads the preview, or re-sends a sent form with its
-  `opId`, and a spot opening shows the form with the typed name kept; Back to the start replaces the entry with
-  `/join`. Offline, Try again waits with its reason.
+  answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "It's full
+  at {n} phones. Try again in a minute." with the server's cap; Try again re-reads the preview, or re-sends a sent
+  form with its `opId`, and a spot opening shows the form with the typed name kept; Back to the start replaces the
+  entry with `/join`. Offline, Try again waits with its reason. A sent form's S-11 gives way when its name is taken
+  meanwhile (the name view's clash plate asks, #5303), or when a refresh finds the code changed or wrong (§11).
 - **That's me refused** (401) opens G-04's log in with the typed name.
 - **A join refused as taken** (409 `duplicate`, #4996) counts the server's `detail.name` at once, so the clash plate
   asks with no second error plate, and the names are read again. That's me refused that way opens G-04 too; refused

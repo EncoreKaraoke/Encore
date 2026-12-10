@@ -1080,8 +1080,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     phone gets a new singer of tonight under the same name and colour (#4740). Until then that seat is not joined
     (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there, and a socket
     still holding it is refused `not_joined` on every `cmd`; Leave and
-    `/ended` still read its session. `409 room_full` carries `detail.cap`;
-    `404 not_found`, `410 code_expired`.
+    `/ended` still read its session. A `gone` seat gave its name and place back: when a join, a rename or a restore
+    takes that name, or the room's last place, the seat's session ends (`endLostSeats`, #5300), so its phone is no
+    one here and joins again, where both are checked. A seat gone only to a restart keeps its session until then.
+    `409 room_full` carries `detail.cap`; `404 not_found`, `410 code_expired`, `410 room_ended`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A
     kept phone's replay also re-reads its device cookie, so a retry after a lost response
@@ -1102,8 +1104,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     phones, so it is limited. A release build limits loopback like any address, so a proxy on the same box that
     drops those headers opens no door. The same build flag gates every local door: search's, below, and Surprise's
     `seed`.
-  - shortcut: a join's `410 room_ended` waits for the night to have an end (D-39, `join-request.ts`). The TV's QR
-    opens `/join/{code}` (`tv-snapshot.ts`), G-01's join screen (#5241).
+  - **While End the night waits out its Undo** (`endedView`, D-23), the active room's code previews and joins as
+    `410 room_ended` (D-39, #5302): G-02 opens G-01, whose load shows the ended view. The TV's QR opens
+    `/join/{code}` (`tv-snapshot.ts`), G-01's join screen (#5241).
 - **A TV carries no singer, and its one cookie names a screen, not a room.** A `/tv` in a browser that also
   joined as a guest still has no viewer: the upgrade drops the session's singer for `role=tv`, so the TV's
   snapshot, deltas and old-UI events are the room's, and it never counts that guest as here (#2320). It binds its room from the
@@ -1866,8 +1869,9 @@ room on Settings → People, so their name is free and their turns stop waiting.
   single use; a forged, spent or late one is `410 undo_expired`. From inside the removed person's room only
   (`404 not_found` otherwise), by whoever removed them, or anyone the `people` control lets in (the room gate's
   refusal otherwise). Their name was free at once, so while someone who joined in the window holds it, the restore
-  is `409 duplicate`, as a join under that name is: never two people of one name. So is a kept person whose phone
-  joined again in the window, under any name. A refused restore does not spend
+  is `409 duplicate`, as a join under that name is: never two people of one name. So is a phone that joined again
+  in the window, under any name: a kept person's, or a guest's still sending the `encore_singer` cookie the removal
+  ended (`noteRejoin`, #5301). A refused restore does not spend
   the token, so it lands once the name is free again inside the window. A turn whose song was deleted since is not
   booked again.
   shortcut: a host the removal cleared stays cleared, and a skipped song stays skipped.

@@ -4,7 +4,8 @@ import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { assertNameFree, doJoin } from '$lib/server/singers/join';
 import { listPeople, removePerson, restorePerson } from '$lib/server/singers/remove';
-import { SingerRepository } from '$lib/server/singers/repository';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { join as joinRequest } from '$lib/server/singers/join-request';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -262,4 +263,18 @@ test('#4740 review: restore is refused while the removed kept person is in the r
 	app.presence.connect(again.id);
 	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('duplicate');
 	expect(app.singers.bySessionToken(theo.sessionToken)).toBeNull();
+});
+
+test('#5301: restore is refused once the removed guest has joined again from the same phone, under any name', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya');
+	const sam = join('Sam');
+	const r = removePerson(app, room, { singerId: maya.id }, sam.id) as { undo: string };
+	// Sam's phone still sends the `encore_singer` cookie the removal ended, and joins again as Samuel.
+	const jar = { get: (n: string) => (n === SESSION_COOKIE ? sam.sessionToken : undefined), set: () => {} };
+	const url = new URL('http://x/api/join');
+	const body = { opId: 'op-1', code: app.rooms.byId(room)!.code, name: 'Samuel', slot: 2 } as const;
+	expect(joinRequest(app, body as never, jar, { request: new Request(url), url }, '10.0.0.1').ok).toBe(true);
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, sam.id)).toBe('duplicate');
+	expect(app.singers.bySessionToken(sam.sessionToken)).toBeNull();
 });

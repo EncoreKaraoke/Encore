@@ -154,6 +154,23 @@ export function assertNameFree(
 	if (clash) throw new NameTakenError(name);
 }
 
+/** #5300: a `gone` seat gave its name back to the pool and its place back to the cap. Once someone takes that name
+ *  (a join, a rename, a restore), or the room's last place, the seat's session ends, so its phone is no one here and
+ *  joins again (G-01/G-03), where both are checked. Run after the taking. A seat from before End the night's close
+ *  is left to Join again (#4740); a seat gone only to a restart keeps its session while nobody takes its name. */
+export function endLostSeats(app: EncoreApp, roomId: string, name: string): void {
+	const { here, away } = roomMembership(app, roomId);
+	const members = new Set([...here, ...away].map((s) => s.id));
+	const cap = phoneCap(app);
+	const filled = cap > 0 && members.size >= cap;
+	const key = nameKey(name);
+	const closed = app.nights.closedAt(roomId);
+	for (const s of app.singers.listPublic(roomId)) {
+		if (members.has(s.id) || (closed !== null && s.joinedAt < closed)) continue;
+		if (filled || nameKey(s.displayName) === key) app.singers.endSession(s.id);
+	}
+}
+
 /**
  * The person's earlier nights in this room whose queued turns a proven return takes over (docs/SERVER.md#kept-people).
  * Empty while one of them is singing: the room is watching that turn, so the join waits for it as before. Only the
@@ -265,6 +282,7 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 	// `connect` promotes them, an explicit `leave` frees the name, and the sweep expires them otherwise.
 	app.presence.connect(singer.id);
 	app.presence.disconnect(singer.id, app.now());
+	endLostSeats(app, room.id, name);
 
 	// This broadcast reaches EVERY socket in the room, including a cookie-less spectator, and `singer`
 	// carries the session token — the whole auth axis — so it MUST be stripped before the wire.
