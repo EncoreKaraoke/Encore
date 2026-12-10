@@ -157,6 +157,7 @@ const STAND_INS: Record<string, string> = {
 	// Shared states that are parts over another screen's page (#4471): the banner, the skeletons, the confirm.
 	'S-01': '[data-region="conn-banner"]',
 	'S-04': '[data-skeleton]',
+	'S-05': '[data-region="toast"][data-kind="undo"]',
 	'S-06': '[data-region="confirm"]',
 	'H-04': '[data-screen="C-01"] [data-region="checks"]',
 	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
