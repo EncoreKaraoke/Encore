@@ -175,9 +175,18 @@ def restart_with(updates: dict[str, str]) -> None:
 
 def saved_device_checked(config: Config, report: hardware.Report, env: Mapping[str, str]) -> Config:
     """`config` without a device the admin saved from core that this box does not have, dropped from the
-    file so it is not reloaded on every boot; the box's own pick then stands. One set by hand stays."""
+    file so it is not reloaded on every boot; the box's own pick then stands. One set by hand that this box
+    does not have stops the boot (#4745), as docs/deploy promises: every job would fail at its model load."""
+    if config.device is not None and env.get("ENCORE_DEVICE", "").strip():
+        if hardware.has_device(config.device, report):
+            return config
+        found = report.accelerator + (f", {report.device_count} of them" if report.device_count else "")
+        raise ConfigError(
+            f"ENCORE_DEVICE={config.device!r} is not on this box: the probe found {found}. "
+            "Fix the GPU passthrough, or unset ENCORE_DEVICE to use what the box has."
+        )
     saved = overrides.read(env).get("ENCORE_DEVICE")
-    if config.device is None or env.get("ENCORE_DEVICE", "").strip() or config.device != saved:
+    if config.device is None or config.device != saved:
         return config
     if hardware.has_device(config.device, report):
         return config
@@ -340,6 +349,7 @@ async def main() -> None:
     config = saved_device_checked(config, report, os.environ)
     backend = hardware.resolve_backend(config.backend, report=report, mlx_bin=config.mlx_bin)
     device = hardware.device_for(config.device, report)
+    report = hardware.card_report(device, report)
     ram_gb, free_ram_gb = hardware.memory_gb()
     profile = hardware.resolve_profile(
         concurrency=None if config.auto_concurrency else config.concurrency,
@@ -357,6 +367,7 @@ async def main() -> None:
         asr_threads=config.asr_threads,
         asr_batch=config.asr_batch,
         vram_bytes=report.vram_bytes,
+        backend=backend.name,
     )
     warm = bool(profile.warm_separator.count)
     # BEFORE any model loads, so torch and every demucs child run the picked thread count.

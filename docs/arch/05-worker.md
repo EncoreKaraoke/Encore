@@ -1320,7 +1320,8 @@ cost 7.8-8.1 s); after 5 minutes with no song it keeps only the largest, the lon
 (`demucs_pool.TRIM_IDLE_SEC`). It is let go after 20 songs (the warm-up clip is not one), 10 idle minutes, any
 failure, a stop or stall, a different model or thread count, or under 4 GB of free RAM
 (`WARMUP_MIN_FREE_RAM_GB`). Auto is on for CPU when 4 GB plus about 1 GB per `-j`
-worker is free (`hardware.resolve_warm_separator`); `ENCORE_WARM_SEPARATOR` overrides. hello sends the pick as
+worker is free (`hardware.resolve_warm_separator`); `ENCORE_WARM_SEPARATOR` overrides, but a `1` reads off
+where nothing is kept: on an accelerator, with mlx, or under the 4 GB floor at boot (#4746). hello sends the pick as
 `warmSeparator` (in `handSet` when set by hand), and core stamps it on each attempt. An idle child used
 0.00 cores over 90 s, and whisper on the same vocals took 120.5 s and 84.7 s beside one against 126.3 s
 and 195.3 s without, so it costs RAM and nothing else.

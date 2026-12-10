@@ -62,6 +62,7 @@ def probe_version(binary: str) -> str | None:
             [binary, "-hide_banner", "-version"],
             capture_output=True,
             text=True,
+            errors="replace",  # a build string in another encoding must not crash the boot
             timeout=15,
             check=False,
         )

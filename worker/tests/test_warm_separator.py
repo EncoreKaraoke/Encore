@@ -350,10 +350,46 @@ def test_the_warm_separator_picks_itself_and_can_be_set_by_hand() -> None:
     tight = hardware.resolve_warm_separator(None, device="cpu", free_ram_gb=6.0, workers=4)
     assert tight.count == 0 and "under 8" in tight.why
     assert hardware.resolve_warm_separator(None, device="cuda", free_ram_gb=60.0, workers=4).count == 0
-    assert hardware.resolve_warm_separator(True, device="cuda", free_ram_gb=1.0, workers=4).count == 1
+    forced = hardware.resolve_warm_separator(True, device="cpu", free_ram_gb=6.0, workers=4)
+    assert forced.count == 1 and "explicitly on" in forced.why, "1 keeps it past auto's own RAM bar"
     assert hardware.resolve_warm_separator(False, device="cpu", free_ram_gb=60.0, workers=4).count == 0
     assert Config.from_env({"ENCORE_WARM_SEPARATOR": "0"}).warm_separator is False
     assert Config.from_env({}).warm_separator is None
+    # 1706's nit 1: `auto` is the automatic pick, as unset is, not "on".
+    assert Config.from_env({"ENCORE_WARM_SEPARATOR": "auto"}).warm_separator is None
+    assert Config.from_env({"ENCORE_WARMUP": "AUTO"}).warmup is None
+
+
+@pytest.mark.parametrize(
+    ("device", "backend", "free", "where"),
+    [
+        ("cuda", "torch", 60.0, "cuda"),
+        ("mps", "torch", 60.0, "mps"),
+        ("cpu", "mlx", 60.0, "mlx"),
+        ("cpu", "torch", 3.0, "3.0 GiB RAM free, under 4"),
+    ],
+)
+def test_set_by_hand_it_reads_off_where_nothing_stays_loaded(
+    device: str, backend: str, free: float, where: str
+) -> None:
+    """#4746: only CPU torch keeps a separator (`TorchDemucs`), and one gives its RAM back under the warm-up's
+    floor (`demucs_warm._tight`), so the reported profile must not say it is kept there."""
+    kept = hardware.resolve_warm_separator(True, device=device, free_ram_gb=free, workers=4, backend=backend)
+    assert kept.count == 0 and kept.why.startswith("explicitly on, but") and where in kept.why
+    profile = hardware.resolve_profile(
+        concurrency=None,
+        threads=None,
+        demucs_jobs=None,
+        asr_compute=None,
+        warmup=None,
+        device=device,
+        cores=32,
+        ram_gb=124.0,
+        free_ram_gb=free,
+        warm_separator=True,
+        backend=backend,
+    )
+    assert profile.warm_separator.count == 0
 
 
 def test_the_startup_lines_say_whether_it_is_kept() -> None:
