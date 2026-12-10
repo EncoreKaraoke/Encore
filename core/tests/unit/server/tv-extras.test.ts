@@ -150,7 +150,7 @@ test("#4904: a reload puts an auto-off row back to On, or passes it to a screen 
 	expect(extras.rev).toBeGreaterThan(rev);
 	expect([extras.nameOf('tv-1'), extras.nameOf('tv-2')]).toEqual([undefined, 'Kitchen']);
 	expect(extras.forgetScreen('tv-2')).toBe(true);
-	expect(row()).toEqual({ key: 'hype-meter', enabled: true, status: 'on' });
+	expect(row()).toEqual({ key: 'hype-meter', enabled: true, status: 'on', onSince: expect.any(String) });
 	expect(extras.nameOf('tv-2')).toBeUndefined();
 	// A screen that named nothing changes nothing; an Off by hand is the stored switch, and a reload leaves it.
 	expect(extras.forgetScreen('tv-3')).toBe(false);
