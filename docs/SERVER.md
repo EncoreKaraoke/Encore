@@ -1397,7 +1397,8 @@ every 10 s and whenever the stage changes.
   person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
   one sends none.
 - **Each night fresh.** End the night's close resets the phase to warm-up on auto with Last call off, and drops any
-  prompt, held pick or Not-yet hold (#4876).
+  prompt, held pick or Not-yet hold (#4876). The clock moves nothing while the party hasn't started (`started`), so
+  a night closed at 01:00 stays in warm-up until the next Start the party, and only then reads the time (#4944).
 
 ### The host key
 
