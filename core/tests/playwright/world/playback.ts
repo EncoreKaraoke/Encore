@@ -1,6 +1,6 @@
 // The room's playback, read from the server, and transport commands sent from a phone's page. In world/ because
 // actors.ts uses them as well as the audio probes, and CI's component filter (#4039) runs on world/ but not on specs/.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { HELLO } from './frames';
 import type { Now } from '$lib/contract';
 
@@ -100,6 +100,19 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 		},
 		{ op, current: CURRENT }
 	);
+}
+
+/**
+ * Once the room's song is playing, pause it from this phone and wait for the room to say so. With no TV to report,
+ * a playing song ends on the room's own clock 2 s past its length (#4597): a spec that needs the song kept on stage
+ * for longer than the demo track runs, and opens no TV, holds it here.
+ */
+export async function holdStage(phone: Page): Promise<void> {
+	const origin = new URL(phone.url()).origin;
+	const playing = async () => (await serverPlayback(origin)).state.isPlaying;
+	await expect.poll(playing, { timeout: 15_000, message: 'the song never started' }).toBe(true);
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await expect.poll(playing, { timeout: 10_000, message: 'the song never paused' }).toBe(false);
 }
 
 /** Stands for the song on now, filled in on the page from what the probe socket last heard. */

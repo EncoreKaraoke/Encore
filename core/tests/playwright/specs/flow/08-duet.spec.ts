@@ -11,6 +11,7 @@ import type { World } from '../../world/fixtures';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { holdStage } from '../../world/playback';
 import { toast, toastSaying } from '../../world/toast';
 import { ops, recordCmds, type Cmd } from './line-edit-room';
 
@@ -151,7 +152,10 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 	world
 }) => {
 	test.setTimeout(240_000);
-	const { worker, priya, sam, mine, sent } = await room(world);
+	const { worker, jo, priya, sam, mine, sent } = await room(world);
+	// Jo's song held on stage: no TV here, so the demo track would end on the room's clock and Priya's turn come up
+	// (her phone to the after-song screen) before Ask someone else.
+	await holdStage(jo);
 	const { turnId, songId } = await askSam(priya, sam, mine, sent.priya);
 
 	await test.step('No thanks → Sam said not this time, with Ask someone else', async () => {

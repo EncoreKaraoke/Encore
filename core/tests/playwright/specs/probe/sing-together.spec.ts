@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { holdStage } from '../../world/playback';
 import { toast, toastSaying } from '../../world/toast';
 import { quality, watchQuality } from '../../../parity/quality';
 
@@ -34,7 +35,8 @@ function recordOps(page: Page): { op: string; [k: string]: unknown }[] {
 
 const card = (page: Page, title: string) => page.locator(`${SHELF} [data-song-card="tile"]`).filter({ hasText: title });
 
-/** Jo, Sam and Priya in one room with three ready songs; Jo's is on stage, so Sam's duet waits in the line. */
+/** Jo, Sam and Priya in one room with three ready songs; Jo's is on stage, paused (`holdStage`: no TV here, so
+ *  a playing demo track ends mid-test and Sam's turn comes up), so Sam's duet waits in the line. */
 async function room(world: World) {
 	const worker = await startFakeWorker(world);
 	const jo = await world.openPhone('Jo');
@@ -46,6 +48,7 @@ async function room(world: World) {
 	await card(jo, onStage).getByRole('button', { name: /^Add / }).click();
 	// An Add in an empty room goes straight on stage, and Jo's phone to /turn (#3256).
 	await expect(jo).toHaveURL(/\/turn$/, { timeout: 10_000 });
+	await holdStage(jo);
 	const sam = await world.openPhone('Sam');
 	const samOps = recordOps(sam);
 	await watchQuality(sam);
@@ -230,10 +233,14 @@ test.describe('previewed', () => {
 		await expect(priyaRow).toHaveAttribute('aria-checked', 'true');
 		await sam.keyboard.press('Tab');
 		await expect(who.getByRole('button', { name: 'Send invite to Priya' })).toBeFocused();
-		// AT-10: offline, Send waits with the reason.
+		// AT-10: offline, Send stays focusable but aria-disabled with the reason, and a tap toasts it (#5008, C8 `offline`).
 		await sam.context().setOffline(true);
-		await expect(who.getByRole('button', { name: 'Send invite to Priya' })).toBeDisabled({ timeout: 15_000 });
-		await expect(who).toContainText("Changes wait until you're back.");
+		const send = who.getByRole('button', { name: 'Send invite to Priya' });
+		await expect(send).toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
+		await expect(who).toContainText('Reconnecting… try again in a moment');
+		await send.click({ force: true });
+		await expect(toastSaying(sam, 'Reconnecting… try again in a moment')).toBeVisible();
+		await expect(who).toBeVisible();
 		await sam.context().setOffline(false);
 		// Escape closes, focus back on the song's card (the opener under the replaced song sheet).
 		await sam.keyboard.press('Escape');
