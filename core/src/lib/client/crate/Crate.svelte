@@ -1,8 +1,7 @@
 <!-- G-08 Crate: one hand-made collection as a list with Add on every song. G-07's page with a by line in place of its
   sub line: the top row (Back, the crate's name, Search), "Alex's crate" and Edit crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
-  Back with no in-app entry goes to Discover. shortcut: a banned song's popup is G-06's; the tablet and wide layouts
-  are phase 5. -->
+  Back with no in-app entry goes to Discover. shortcut: a banned song's popup is G-06's. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { firstChip, focusOnArrival, focusPageHeading, keepRowFocus } from '$lib/client/shell/focus';

@@ -9,7 +9,8 @@
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
   shelf is one row and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
-	import { goto, invalidate, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
+	import { focusOnArrival } from '$lib/client/shell/focus';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onDestroy, tick, untrack } from 'svelte';
@@ -118,6 +119,10 @@
 			returnTo = null;
 		});
 	});
+	// G-05 §6: a guest who just joined lands on the heading. Other arrivals keep theirs (Back above, the tab bar's own).
+	afterNavigate((nav) => {
+		if (nav.from?.url.pathname.startsWith(resolve('/join'))) void focusOnArrival(nav);
+	});
 	function noteLink(e: MouseEvent | KeyboardEvent) {
 		const a = (e.target as Element | null)?.closest?.('a[href]');
 		if (a) lastLink = a.getAttribute('href');
@@ -207,7 +212,7 @@
 {#snippet crateTiles(crates: CrateSummary[])}
 	<section class="crates" data-region="crate-tiles">
 		<div class="lbl">
-			<h3>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h3>
+			<h2>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h2>
 			<span class="acts">
 				<a href={resolve('/crates')}>{d.seeAll}</a>
 				{@render moreButton(
@@ -272,7 +277,8 @@
 			</div>
 			<p class="status">
 				<span class="sign" data-phase={phase}>{d.sign[phase]}</span>
-				<span class="live"><i aria-hidden="true"></i>{status}</span>
+				<!-- #4918: the headcount comes with the socket's snapshot, so it waits for it rather than read "0 here". -->
+				{#if party.room}<span class="live"><i aria-hidden="true"></i>{status}</span>{/if}
 			</p>
 		</div>
 
@@ -347,7 +353,7 @@
 
 					{#if loaded.playlists?.length}
 						<section class="playlists" data-region="playlists">
-							<h3>{d.playlists}</h3>
+							<h2>{d.playlists}</h2>
 							<ul>
 								{#each loaded.playlists.slice(0, 3) as pl (pl.id)}
 									<li>
@@ -590,8 +596,8 @@
 		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
-	/* A 63-character curator name wraps here, so See all and ⋯ stay in the row (#3722). */
-	h3 {
+	/* A 63-character curator name wraps here, so See all and ⋯ stay in the row (#3722). h2s, as the shelves' (#4918). */
+	h2 {
 		min-width: 0;
 		margin: 0 0 var(--enc-space-sm);
 		font-size: var(--enc-font-size-phone-title);

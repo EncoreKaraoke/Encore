@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/environment';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -54,6 +54,11 @@
 		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
 		root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
 		return () => run.stop();
+	});
+
+	// G-06 §7: a session gone mid-search (`not_joined`) re-runs the layout, whose guard sends this phone to Join.
+	$effect(() => {
+		if (run.library.status === 'error' && run.library.code === 'not_joined') void invalidateAll();
 	});
 
 	// Back to the entry before only when it is the app's own; else Discover in this entry's place.

@@ -10,10 +10,19 @@
 		describedBy?: string;
 		/** The dim hint over empty boxes; none when the screen's own text already says it (G-02). */
 		placeholder?: string;
+		/** G-02 §5: no edits while Find checks the code; the boxes keep focus. */
+		readonly?: boolean;
 		oncomplete: (code: string) => void;
 	}
 
-	let { value = $bindable(''), invalid, describedBy, placeholder, oncomplete }: CodeInputProps = $props();
+	let {
+		value = $bindable(''),
+		invalid,
+		describedBy,
+		placeholder,
+		readonly = false,
+		oncomplete
+	}: CodeInputProps = $props();
 
 	// R5-04: the boxes show "ABCD 12", one dim character in each empty box; a screen reader hears the format in words.
 	const formatId = $props.id();
@@ -25,6 +34,8 @@
 	const pattern = new RegExp(CODE_PATTERN);
 	function guard(e: InputEvent) {
 		const el = e.currentTarget as HTMLInputElement;
+		// A type, a delete and a paste alike.
+		if (readonly) return e.preventDefault();
 		if (!e.data) return;
 		const start = el.selectionStart ?? el.value.length;
 		const next = (el.value.slice(0, start) + e.data + el.value.slice(el.selectionEnd ?? start)).slice(0, CODE_LENGTH);
@@ -32,7 +43,13 @@
 	}
 </script>
 
-<div class="code" role="group" aria-label={t.join.code.label}>
+<!-- G-02 §6: focused, the boxes scroll clear of a phone's keyboard. -->
+<div
+	class="code"
+	role="group"
+	aria-label={t.join.code.label}
+	onfocusin={(e) => e.currentTarget.scrollIntoView({ block: 'nearest' })}
+>
 	<InputOTP.Root
 		bind:value={() => value, (v) => (value = v.toUpperCase())}
 		maxlength={CODE_LENGTH}
@@ -42,6 +59,7 @@
 		aria-label={t.join.code.label}
 		aria-invalid={invalid || undefined}
 		aria-describedby={describedBy ? `${describedBy} ${formatId}` : formatId}
+		aria-readonly={readonly || undefined}
 		inputmode="text"
 		autocapitalize="characters"
 		autocomplete="off"
