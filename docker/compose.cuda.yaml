@@ -5,7 +5,7 @@
 # or, spelled out (the wrapper exists so this does not have to be):
 #
 #   docker compose -f docker/compose.yaml -f docker/compose.cuda.yaml \
-#     --stems up -d
+#     --profile stems up -d
 #
 # Run from the repo root either way. The base file sets `name: encore`, so the project name does not
 # depend on which directory you invoke from.
