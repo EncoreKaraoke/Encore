@@ -74,9 +74,9 @@ export function audioKey(mediaId: string, ext = 'wav'): string {
 }
 
 /**
- * Newest-served first. Nothing records the original's real name, so consumers must enumerate: a superset
- * is free, but one too few permanently orphans the only unrecoverable class. `wav` is a LEGACY
- * mislabelled name still holding real m4a/webm bytes.
+ * Newest-served first. A kept download's name is recorded (`setMediaOriginal`, `artifacts.audio`), but an
+ * older song's is not, so a delete still enumerates: a superset is free, but one too few permanently orphans
+ * the only unrecoverable class. `wav` is a LEGACY mislabelled name still holding real m4a/webm bytes.
  */
 const KNOWN_AUDIO_EXTS = ['webm', 'opus', 'm4a', 'mp4', 'mp3', 'wav'] as const;
 

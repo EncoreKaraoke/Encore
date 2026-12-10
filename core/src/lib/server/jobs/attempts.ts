@@ -166,6 +166,18 @@ export class AttemptLedger {
 		);
 	}
 
+	/** Whether the log holds any sealed attempt at all: one row read, whatever the window (A-23's fresh box). */
+	anySealed(): boolean {
+		return this.#db
+			.select({ id: jobAttempts.id })
+			.from(jobAttempts)
+			.where(isNotNull(jobAttempts.outcome))
+			.limit(1)
+			.get()
+			? true
+			: false;
+	}
+
 	/** Sealed attempts finished in `[fromMs, toMs)`, narrowed to one worker, one model (stems, speech or aligner) and
 	 *  one job type (D-16), newest first. */
 	finishedIn(

@@ -34,7 +34,9 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			filter,
 			{
 				today: madeSince(new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()),
-				week: madeSince(now - 7 * DAY_MS)
+				week: madeSince(now - 7 * DAY_MS),
+				// A quiet range on a box that has made songs is "No jobs match", not the fresh box's "No songs made yet".
+				fresh: rows.length === 0 && !app.attempts.anySealed()
 			},
 			metricsContext(app)
 		)

@@ -179,7 +179,11 @@ export class WorkerTests {
 	get(workerId: string, testId: string): WorkerTest | null {
 		const run = [this.#byWorker.get(workerId), this.#done.get(testId)].find((r) => r?.testId === testId);
 		if (!run || run.workerId !== workerId) return null;
-		return { testId, running: run.current?.job ?? null, result: { steps: [...run.result.steps] } };
+		// Before the sample is in the store no step runs yet, but the test is not over: its first step is the one
+		// running, or a read then would say "Passed" with nothing run.
+		const live = this.#byWorker.get(workerId) === run;
+		const running = run.current?.job ?? (live ? (run.todo[0] ?? null) : null);
+		return { testId, running, result: { steps: [...run.result.steps] } };
 	}
 
 	/** Takes a worker frame that belongs to a test, so the hub never sees it. False for every other frame. */
