@@ -97,7 +97,10 @@
 		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-attract" state={QR_STATE[mode]} />
 	</div>
 	<div class="copy" bind:this={col}>
-		<div bind:this={sign}><SignPlate word={mode === 'full' ? 'full' : 'open'} lit={open} /></div>
+		<!-- Full has no sign: the hero says it (#4830). -->
+		<div bind:this={sign}>
+			{#if mode !== 'full'}<SignPlate word="open" lit={open} />{/if}
+		</div>
 		<h1 class="hero" bind:this={hero}>
 			<NeonWord text={copy.hero} size="sign" glow="cyan" halo="plate" hum={open} dim={!open} />
 		</h1>

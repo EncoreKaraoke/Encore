@@ -67,7 +67,6 @@
 		<SignPlate word="open" lit />
 		<SignPlate word="up-next" lit={false} />
 		<SignPlate word="last-call" lit />
-		<SignPlate word="full" lit={false} />
 	</div>
 	<div class="row" data-part="neon">
 		<span data-neon="heading"><NeonWord text="Peak" size="heading" glow="phase" /></span>

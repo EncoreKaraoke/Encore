@@ -67,13 +67,13 @@ test('T-06: one band; Paused holds over everything; a newer timed band replaces 
 	expect(bandAt({ screen: 'T-04', now: T0, notices: [skip], pausedBy: sam })).toEqual({ kind: 'paused', by: sam });
 	// Fail, then a skip within 1 s: the skip shows (T-06 §10.4).
 	expect(bandAt({ screen: 'T-02', now: T0, notices: [skip, fail] })?.kind).toBe('skipped');
-	// Both at once: Couldn't play > Skipped > Last call > Connected again.
+	// Both at once: Couldn't play > Skipped > Connected again.
 	const same = (key: string) => n(key, 5_000, key, 1_000);
 	expect(bandAt({ screen: 'T-02', now: T0, notices: [same('notice.skip'), same('fail.tv')] })?.kind).toBe('failed');
 	const at = T0 - 1_000;
-	const both = { lastCall: { at, until: T0 + 4_000 }, back: { at, until: T0 + 1_000 } };
-	expect(bandAt({ screen: 'T-03', now: T0, notices: [], ...both })?.kind).toBe('lastCall');
-	expect(bandAt({ screen: 'T-03', now: T0 + 4_000, notices: [], ...both })).toBeNull();
+	const back = { at, until: T0 + 1_000 };
+	expect(bandAt({ screen: 'T-03', now: T0, notices: [], back })?.kind).toBe('back');
+	expect(bandAt({ screen: 'T-03', now: T0 + 1_000, notices: [], back })).toBeNull();
 	// An expired skip is no band, and no band shows on the setup, error and second screens.
 	expect(bandAt({ screen: 'T-02', now: T0 + 5_000, notices: [skip] })).toBeNull();
 	for (const s of ['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16'] as const)

@@ -2,7 +2,7 @@
 // under it, the text fit over its kinds at every crowd and scale, a timed band ending at its own `expiresAt`, Connected
 // again after T-16, one chip and no "Next up" on a skip, no blur, focus never moved, and its own cost. Which band wins
 // (precedence, R4C-12) is notices.test.ts's; the fixture states are band-fixtures.test.ts's.
-// shortcut: Last call shows on T-03's last song (#2735) and Paused over T-04 (#2111), which mount with those screens;
+// shortcut: Paused over T-04 (#2111) mounts with that screen (Last call has no band: T-03's plate says it, #4830);
 // AT-03's 60 s pause and its resume, AT-08/09's T-04 layer samples and AT-11's parity wait on T-04, the host's load
 // and the T-06 parity pair. AT-10's throttled trace is tv-perf/T-06.perf.ts.
 import type { Page } from '@playwright/test';

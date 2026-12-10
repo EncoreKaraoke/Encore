@@ -14,7 +14,7 @@ test('T-05: the song on stage is still being made, then it is ready and the stag
 	await room.load('theo', 'T-05');
 	await expectScreen(tv.page, 'T-05');
 	const making = screenOf(tv.page, 'T-05');
-	await expect(making).toContainText(tvScreens.tv.t05.hero('Kai'), QUICK);
+	await expect(making).toContainText(tvScreens.tv.t05.hero, QUICK);
 	await expect(making).toContainText(tvScreens.tv.t05.step.stems, QUICK);
 	await expect(making).toContainText(tvScreens.tv.t05.pill.working, QUICK);
 	// Made: the moment as it is, its song on stage.

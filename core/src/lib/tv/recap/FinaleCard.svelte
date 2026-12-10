@@ -68,7 +68,7 @@
 	{:else}
 		<p class="thanks"><NeonWord text={t.tv.t12.thanks} size="lyric" glow="pink" /></p>
 		<p class="title">{t.tv.t12.onPhone}</p>
-		<p class="sub" data-tv-text="body">{t.tv.t12.private}</p>
+		{#if card.private}<p class="sub" data-tv-text="body">{t.tv.t12.private}</p>{/if}
 	{/if}
 </article>
 

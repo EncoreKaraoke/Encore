@@ -112,7 +112,7 @@ async function screens(tv: Page, maya: Page) {
 // The new TV says a making failed on T-05 for its 3 s hold (checked as the frame lands), then the lobby drops the turn:
 // what lasts is that it never promises the song.
 const FAILED = {
-	tv: expect.not.stringContaining(t.tv.t05.hero('Maya')),
+	tv: expect.not.stringContaining(t.tv.t05.hero),
 	mayaBar: expect.stringContaining(en.nowbar.cantMake),
 	mayaRow: expect.stringContaining(en.line.mineFailed)
 };
@@ -140,7 +140,7 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 				await watch.wait;
 				if (scenario === 'failing stems')
 					await expect(tv.locator('[data-screen="T-05"] .making[data-state="error"]')).toContainText(
-						t.tv.t05.errorHero('Maya')
+						t.tv.t05.errorHero
 					);
 				if (scenario === 'no worker') {
 					// The search row the guest just tapped claims no work nobody is doing (it reads Added, her pick), and

@@ -34,7 +34,7 @@ describe('makingView', () => {
 	test('getting ready: the hero, the song line, the steps in job order, and who sings first', () => {
 		const v = makingView(tv('jo'), m());
 		expect(v.failed).toBe(false);
-		expect(v.hero).toBe("Getting Kai's song ready");
+		expect(v.hero).toBe('Getting the song ready');
 		expect(v.song).toBe("Livin' on a Prayer - Bon Jovi");
 		expect(v.steps.map((s) => s.job)).toEqual(['fetch', 'stems', 'align']);
 		expect(v.footer).toBe('About 2 minutes. If longer, Jo goes first');
@@ -69,17 +69,17 @@ describe('makingView', () => {
 			})
 		);
 		expect(v.failed).toBe(true);
-		expect(v.hero).toBe("Kai's song can't be made");
+		expect(v.hero).toBe("This song can't be made");
 		expect(v.steps.map((s) => `${s.job}:${s.state}`)).toEqual(['fetch:done', 'stems:failed']);
-		expect(v.footer).toBe('Kai keeps their spot and picks another.');
+		expect(v.footer).toBe('They keep their spot and pick another.');
 		expect(v.footer).not.toContain('the host');
 	});
-	test('a duet turn names both singers, and its failed footer agrees with them', () => {
-		expect(makingView(tv(), m({ partner: { singerId: 'mina' } })).hero).toBe("Getting Kai & Mina's song ready");
+	test("#4830: the lines under the chip name nobody, a duet's included", () => {
+		expect(makingView(tv(), m({ partner: { singerId: 'mina' } })).hero).toBe('Getting the song ready');
 		const failed = makingView(
 			tv(),
 			m({ partner: { singerId: 'mina' }, steps: [{ job: 'stems', name: '', state: 'failed' }] })
 		);
-		expect(failed.footer).toBe('Kai & Mina keep their spot and pick another.');
+		expect(failed.footer).toBe('They keep their spot and pick another.');
 	});
 });

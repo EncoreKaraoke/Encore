@@ -24,11 +24,12 @@
 	// The corner plate is 86 px at 720p: with the server's 4 quiet modules and rem padding its squares came to about a
 	// pixel each. It keeps 2, and its paper padding is the rest of the quiet zone.
 	const shape = $derived(read && size === 'tv-corner' ? withQuiet(read, 2) : read);
-	const OVERLAY: Partial<Record<NonNullable<TvQrProps['state']>, { word: string; icon: typeof Check }>> = {
+	const OVERLAY: Partial<Record<NonNullable<TvQrProps['state']>, { word?: string; icon: typeof Check }>> = {
 		success: { word: t.tv.qr.joined, icon: Check },
 		expired: { word: t.tv.qr.expired, icon: Clock },
 		waiting: { word: t.tv.qr.waiting, icon: Clock },
-		full: { word: t.tv.qr.full, icon: People }
+		// Full is the hero's word beside it (T-01, #4830): the plate shows the icon alone.
+		full: { icon: People }
 	};
 	const overlay = $derived(OVERLAY[state] ?? null);
 </script>
@@ -46,7 +47,9 @@
 		{/if}
 		{#if overlay}
 			{@const Icon = overlay.icon}
-			<span class="ovl" aria-hidden="true"><Icon class="ovl-icon" /><span>{overlay.word}</span></span>
+			<span class="ovl" aria-hidden="true"
+				><Icon class="ovl-icon" />{#if overlay.word}<span>{overlay.word}</span>{/if}</span
+			>
 		{/if}
 	</div>
 {:else if show === 'code'}

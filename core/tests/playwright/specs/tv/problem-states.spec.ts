@@ -106,7 +106,7 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 	test('Room full: T-01 full, the server cap, until a spot opens', async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'doors', 'T-01/full');
 		try {
-			await shows(room, 'T-01', [tv.t01.full.hero, tv.sign.full, tv.t01.full.live(20)]);
+			await shows(room, 'T-01', [tv.t01.full.hero, tv.t01.full.live(20)]);
 			await room.load('doors');
 			await expect(room.page.locator('[data-tv-root]')).not.toContainText(tv.t01.full.hero);
 		} finally {

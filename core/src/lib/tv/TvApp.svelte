@@ -172,17 +172,6 @@
 		back = { at, until: at + BACK_MS };
 		clock = at;
 	});
-	// Last call: on the last song's intro (lastCall on, nobody after it), once per turn, for the band's 5 s.
-	let lastCall = $state<{ at: number; until: number }>();
-	let lastCallTurn: string | undefined;
-	$effect(() => {
-		const turn = tv?.now?.turnId;
-		if (screen !== 'T-03' || !tv?.room.lastCall || tv.line.turns.length || !turn || turn === lastCallTurn) return;
-		lastCallTurn = turn;
-		const at = Date.now();
-		lastCall = { at, until: at + tv.timings.bandMs };
-		clock = at;
-	});
 	// #2795: a couldn't-play band that lands while T-05 is up (R4C-12) shows its whole 5 s once T-05 goes.
 	let failHold = $state<FailHold>({ done: [] });
 	$effect(() => {
@@ -200,7 +189,6 @@
 					now: clock,
 					notices: views.notices,
 					pausedBy: tv.now?.state === 'paused' ? views.person(tv.now.pausedBy?.singerId) : null,
-					lastCall,
 					back,
 					failed: failHold.window
 				})
@@ -218,12 +206,7 @@
 	});
 	$effect(() => {
 		if (!tv) return;
-		const ends = [
-			...tv.notices.map((n) => Date.parse(n.expiresAt)),
-			lastCall?.until ?? 0,
-			back?.until ?? 0,
-			failHold.window?.until ?? 0
-		];
+		const ends = [...tv.notices.map((n) => Date.parse(n.expiresAt)), back?.until ?? 0, failHold.window?.until ?? 0];
 		const next = Math.min(...ends.filter((e) => e > clock));
 		if (Number.isFinite(next)) return tvClock.holdUntil(next, () => (clock = Date.now()));
 	});

@@ -5,7 +5,7 @@
 	import { t } from '$lib/copy/en-tv';
 
 	interface SignPlateProps {
-		word: 'open' | 'up-next' | 'last-call' | 'full' | 'last-song';
+		word: 'open' | 'up-next' | 'last-call' | 'last-song';
 		lit: boolean;
 		catching?: boolean;
 	}
@@ -16,7 +16,6 @@
 		open: { text: t.tv.sign.open, colour: 'orange' },
 		'up-next': { text: t.tv.sign.upNext, colour: 'cyan' },
 		'last-call': { text: t.tv.sign.lastCall, colour: 'lilac' },
-		full: { text: t.tv.sign.full, colour: 'pink' },
 		'last-song': { text: t.tv.t03.lastSong, colour: 'lilac' }
 	} as const;
 	const sign = $derived(SIGN[word]);

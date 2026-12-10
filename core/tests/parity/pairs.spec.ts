@@ -383,7 +383,7 @@ const TV_SEMANTIC: Record<string, { proto: TvSelectors; app: TvSelectors }> = {
 /** Field-map pairs whose prototype state draws none of the mapped words, with the issue that owns it: skipped, since a
  *  known pair counts only once its prototype side has read something. */
 const TV_PROTO_BLANK: Record<string, string> = {
-	'T-06 Last call': 'EncoreUI-Assets#12 #T-03/last sets no band'
+	'T-06 Last call': 'EncoreUI-Assets#12 #T-03/last sets no band; the app has none either, as its plate says it (#4830)'
 };
 
 const ERROR_LEAD = 'no lead crate above the error line: it comes with the shelves that failed';
@@ -865,7 +865,12 @@ const TV_KNOWN: Record<string, string> = {
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
 	'T-05 Crowd': 'EncoreUI-Assets#20 the prototype\'s "Priya & Mina sings first"',
 	'T-05 It failed': 'EncoreUI-Assets#22 a failed making reads "can\'t be made" (D-11, #3001)',
-	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
+	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie",
+	// #4830, "say each thing once" over the prototype: the hero alone says full; the chip names T-05's singer; the
+	// private line shows only on a night with a private guest.
+	'T-01 Room full': '#4830: no FULL sign and no "Full" on the plate; the hero says it',
+	'T-05 Getting ready': '#4830: "Getting the song ready", the chip above naming who',
+	'T-12 Thanks for singing': '#4830: "Private guests aren\'t named." only on a night that had one'
 };
 
 /** H-07's inline menu, from the ⋯ both sides label "More for <title>, <names>" (LineRow, app.js `rmore`). */

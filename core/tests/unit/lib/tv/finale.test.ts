@@ -44,6 +44,13 @@ test("T-12-AT-03: at the finale the totals are the phone's: 10 songs, 7 singers,
 	expect(firsts.kind === 'firsts' && firsts.who.map((p) => p.firstName)).toEqual(['Sam', 'Ruth']);
 });
 
+test("#4830: the thanks card says private guests aren't named only on a night that had one", () => {
+	const tv = tvAt('finale');
+	expect(cardOf('thanks', tv.recap, tv)).toEqual({ kind: 'thanks', private: false });
+	const hidden = tvAt('finale', 'T-12/private');
+	expect(cardOf('thanks', hidden.recap, hidden)).toEqual({ kind: 'thanks', private: true });
+});
+
 test('T-12-AT-04: no duet card at a moment with no duet; the reel keeps only cards with something true to say', () => {
 	for (const at of ['crowd3', 'crowd8', 'crowd13', 'crowd20'] as const) {
 		expect(cards(tvAt(at)), at).not.toContain('duet');

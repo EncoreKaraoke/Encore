@@ -21,7 +21,8 @@ export type RecapCardView =
 	| { kind: 'duet'; song: string; who: PersonView[] }
 	| { kind: 'firsts'; who: PersonView[]; total: number }
 	| { kind: 'cheers'; stat: number }
-	| { kind: 'thanks' };
+	/** `private`: someone tonight opted out, so the card says they aren't named (only then, #4830). */
+	| { kind: 'thanks'; private: boolean };
 
 /** What a card says. Only people the TV may name are drawn (OPEN-Q10): an opted-out singer is counted, never shown,
  *  so their chip is simply absent; a duet both of whose singers opted out shows its song only. */
@@ -54,6 +55,6 @@ export function cardOf(kind: TvRecapCardKind, recap: RecapTotals | undefined, tv
 		case 'cheers':
 			return { kind, stat: r?.cheers ?? 0 };
 		case 'thanks':
-			return { kind };
+			return { kind, private: (r?.privateCount ?? 0) > 0 };
 	}
 }
