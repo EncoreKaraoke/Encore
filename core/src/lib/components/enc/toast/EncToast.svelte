@@ -8,7 +8,7 @@
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { durations } from '$lib/design/tokens';
 	import { t } from '$lib/copy';
-	import { dismiss, replace, type ToastContent } from './toast';
+	import { dismiss, replace, sayFailed, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
 	import { party } from '$lib/party/store.svelte';
 
@@ -45,10 +45,9 @@
 	let pending = $state(false);
 	// The Undo didn't go through (no sender, or it threw): the toast stays, says so, and Undo works again.
 	let failed = $state(false);
-	// The toast's one live region is sonner's item (a failure's `important` makes it assertive): an Undo that fails in
-	// place turns it assertive before "Couldn't save" is drawn, as a failure toast is.
-	$effect.pre(() => {
-		if (failed) root?.closest('[data-sonner-toast]')?.setAttribute('aria-live', 'assertive');
+	// The toaster reads the toast out from its own regions: an Undo that fails in place is read as a failure is.
+	$effect(() => {
+		if (failed) sayFailed(id, t.state.couldntSave);
 	});
 	const Icon = $derived(failed ? Alert : (content.opts.icon ?? (content.kind === 'fail' ? Alert : undefined)));
 	const button = $derived(
@@ -79,7 +78,7 @@
 	}
 </script>
 
-<!-- No role: sonner's item is the toast's one live region (#4704 review). Escape here only closes it from its Undo. -->
+<!-- No role: the toaster's own regions read the toast out (#4704 review). Escape here only closes it from its Undo. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={root}

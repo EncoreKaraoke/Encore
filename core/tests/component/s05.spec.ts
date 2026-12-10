@@ -130,23 +130,36 @@ const liveAbove = (toast: Locator) =>
 		return out;
 	});
 
-test('#4686, #4704 review: a live region is in the page from boot; each toast has exactly one, sonner’s item', async ({
+test('#4686, #4704 review: the two live regions are in the page before any toast, and only their text changes', async ({
 	page
 }) => {
 	await open(page);
-	// Before sonner's chunk: the boot region is there, empty, for a toast drawn bare.
-	const boot = page.locator('[data-region="toast-live"]');
-	await expect(boot).toHaveAttribute('aria-live', 'polite');
-	expect(await boot.evaluate((el) => el.children.length)).toBe(0);
+	// Before any toast: both regions are there and empty, each marked so a remount would show.
+	const polite = page.locator('[data-region="toast-live"]');
+	const assertive = page.locator('[data-region="toast-alert"]');
+	await expect(polite).toHaveAttribute('aria-live', 'polite');
+	await expect(assertive).toHaveAttribute('aria-live', 'assertive');
+	for (const r of [polite, assertive]) {
+		await expect(r).toHaveText('');
+		await r.evaluate((el) => void ((el as HTMLElement).dataset.since = 'boot'));
+	}
 	await page.locator('[data-open="toast-undo"]').click();
 	await expect(toastOf(page)).toBeVisible();
-	expect(await liveAbove(toastOf(page))).toEqual(['li:polite']);
-	await expect(boot).not.toHaveAttribute('aria-live');
-	// A failure is the same one region, assertive (the toast it replaces may still be leaving).
+	// Its sentence as written; the toast draws a "·" line's dots in CSS, so both are compared without them.
+	const flat = async (l: Locator) => (await l.textContent())!.replace(/[·\s]/g, '');
+	await expect.poll(() => flat(polite)).toBe(await flat(toastOf(page).locator('.text')));
+	await expect(assertive).toHaveText('');
+	// The toast on screen is no live region: sonner's list and item are quietened.
+	expect(await liveAbove(toastOf(page))).toEqual([]);
+	// A failure is read from the assertive one (the toast it replaces may still be leaving).
 	await page.locator('[data-open="toast-fail"]').click();
 	const fail = page.locator('[data-region="toast"][data-kind="fail"]');
 	await expect(fail).toBeVisible();
-	expect(await liveAbove(fail)).toEqual(['li:assertive']);
+	await expect.poll(() => flat(assertive)).toBe(await flat(fail.locator('.text')));
+	await expect(polite).toHaveText('');
+	expect(await liveAbove(fail)).toEqual([]);
+	// The same two elements throughout: never remounted with their text.
+	for (const r of [polite, assertive]) await expect(r).toHaveAttribute('data-since', 'boot');
 });
 
 test('#4704 review: a toast is no Tab stop; its Undo is', async ({ page }) => {
