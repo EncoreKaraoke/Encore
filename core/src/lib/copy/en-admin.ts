@@ -226,7 +226,7 @@ export const t = keepDots({
 				row: (name: string, role: string, time: string) => `By ${name} (${role}) at ${time}`,
 				again: 'Show it again'
 			},
-			check: { make: 'Making new songs', space: 'Room for new songs', join: 'Phones can join' },
+			check: { make: 'Making new songs', space: 'Room for new songs', join: 'Phones joining' },
 			toast: {
 				hidden: 'Hidden on phones tonight',
 				shown: 'Showing on phones again',
@@ -601,7 +601,7 @@ export const t = keepDots({
 			back: 'Processing metrics',
 			// The h1 until the song lands, so focus never meets an empty heading.
 			loading: 'Song making log',
-			sub: (artist: string, len: string, n: number) => `${artist} · ${len} long · sung ${n} times`,
+			sub: (artist: string, len: string, n: number) => [artist, `${len} long`, `sung ${n} times`].filter(Boolean).join(' · '),
 			fix: 'Fix this song',
 			cant: { title: "Couldn't be made" },
 			now: (job: string, line: string) => (line ? `Now: ${job} · ${line}` : `Now: ${job}`),

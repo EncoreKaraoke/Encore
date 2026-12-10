@@ -162,7 +162,7 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	// Its name holds what it shows (axe label-content-name-mismatch): the tag, the check, then ", details".
 	await expect(row('box-guest').locator('details summary')).toHaveAccessibleName('Not ready Making new songs, details');
 	await expect(row('details').locator('details summary')).toHaveAccessibleName(
-		'Not ready The TV is connected, details'
+		'Not ready TV, details'
 	);
 	// Offline: both server actions wait with their reason; Skip for tonight is the room's, a server write (#2684).
 	const offline = row('offline');
@@ -202,7 +202,7 @@ test('C12 keyboard path: each row top to bottom, its head (Details) first, then 
 	expect(order.slice(0, 6)).toEqual([
 		'not-ready:Play a test song',
 		'not-ready:Skip for tonight',
-		'details:Not ready The TV is connected, details',
+		'details:Not ready TV, details',
 		'details:Pair the TV',
 		'details:Open Screens',
 		'needs-you:Yes, I heard it'

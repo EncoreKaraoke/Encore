@@ -45,7 +45,7 @@ test('H-04 §3: the phone lists six checks in its order and never screens', () =
 test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipped tonight, TV down', () => {
 	expect(hhmm(AT)).toBe('21:40');
 	// The wire's `name` is a copy key; the row reads the phone's own words.
-	expect(toView(check('join', { name: 'room.check.join.name' }), ctx()).name).toBe('Phones can join');
+	expect(toView(check('join', { name: 'room.check.join.name' }), ctx()).name).toBe('Phones joining');
 	const asked = toView(
 		check('make', { state: 'not-ready', askedAdmin: { by: { singerId: 'sam' }, at: AT, admin: 'Ruth' } }),
 		ctx()

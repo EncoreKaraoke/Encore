@@ -49,7 +49,9 @@
 		e.preventDefault();
 		const all = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
 		const at = all.indexOf(document.activeElement as HTMLButtonElement);
-		all[(at + step + all.length) % all.length]?.focus();
+		// From the menu itself (no item has focus yet), Down takes the first item and Up the last.
+		const next = at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length;
+		all[next]?.focus();
 	}
 </script>
 
