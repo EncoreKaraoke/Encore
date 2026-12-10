@@ -103,7 +103,6 @@ const EXPECTED = [
 	'MAX_PRESENCE_GRACE_MINUTES',
 	'MAX_PROCESSES_PER_SINGER_CEILING',
 	'MAX_RETRIES',
-	'MAX_SONG_INTRO_MS',
 	'MEDIA_STAGES',
 	'METADATA_ONLY_SOURCES',
 	'MIN_KEY_CONFIDENCE',
@@ -111,7 +110,6 @@ const EXPECTED = [
 	'MIN_LYRICS_SCALE_PCT',
 	'MIN_MEASURABLE_LUFS',
 	'MIN_PRESENCE_GRACE_MINUTES',
-	'MIN_SONG_INTRO_MS',
 	'MIN_TOKENS_TO_COMPARE',
 	// D-34 account and me: the name, password and username limits (contract/me.ts).
 	'NAME_MAX',
@@ -169,7 +167,6 @@ const EXPECTED = [
 	'clampKeyShift',
 	'clampLyricsOffsetMs',
 	'effectiveGuideLevel',
-	'effectiveSongIntroMs',
 	'fetcherFor',
 	// D-46: a name as stored (screen names, song titles), one fold for both.
 	'foldText',
