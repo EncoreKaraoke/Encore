@@ -2,7 +2,7 @@
 	import '../../screens.css';
 	import { setContext, untrack } from 'svelte';
 	import { browser } from '$app/environment';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { LINK_KEY, oneShot, takeLinkKey } from '$lib/admin/link-key';
 	import { sessionLost } from '$lib/admin/api';
@@ -32,8 +32,11 @@
 	// signed out; signed in, A-05 is a page of the shell under More (A-05 §3).
 	const door = $derived(isAdminDoor(page.url.pathname) && !(data.admin.signedIn && page.url.pathname === '/admin/key'));
 	const live = $derived(data.admin.signedIn && !door);
+	// The stall's Try again bumps it: the channel dials again with a fresh seed, and the page keeps what was typed.
+	let dial = $state(0);
 	$effect(() => {
 		if (!live) return;
+		void dial;
 		const here = () => `${page.url.pathname}${page.url.search}`;
 		// Untracked: openAdmin reads and writes the store's `connection` before its first await, which would make each
 		// connection change rerun this effect, close the socket and dial again.
@@ -55,10 +58,15 @@
 	let stalled = $state(false);
 	$effect(() => {
 		stalled = false;
+		void dial;
 		if (!live || adminStore.ready) return;
 		const timer = setTimeout(() => (stalled = true), STALL_MS);
 		return () => clearTimeout(timer);
 	});
+	const retry = async () => {
+		await invalidateAll();
+		dial++;
+	};
 </script>
 
 <!-- 00-shell §2: the two shells around every signed-in admin page, full width; the doors get the top bar only. -->
@@ -66,8 +74,7 @@
 	{#if live}<ConnectionBanner />{/if}
 	{#if live && stalled && !adminStore.ready && !adminStore.offReason}
 		<p role="alert">
-			{t.admin.common.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => location.reload()}
-				>{t.admin.common.retry}</Button
+			{t.admin.common.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={retry}>{t.admin.common.retry}</Button
 			>
 		</p>
 	{/if}

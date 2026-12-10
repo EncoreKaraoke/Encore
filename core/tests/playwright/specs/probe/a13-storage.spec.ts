@@ -145,3 +145,28 @@ test('#4895: Clear space stays off until the server’s figures are read, and wh
 	await expect(page.getByRole('alert')).toBeVisible();
 	await expect(clearRow(page)).toBeDisabled();
 });
+
+test('#5283: a failed read keeps the low banner from the live check, and Clear space says why it is off', async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser);
+	// A real core, not `?state=`: a fixture box brings its own figures, so its page never reads them. The channel's
+	// snapshot says the space check is low (a real disk that full can't be made here); the page's own read fails.
+	await page.routeWebSocket(/\/ws\?role=admin/, (ws) => {
+		const server = ws.connectToServer();
+		ws.onMessage((m) => server.send(m));
+		server.onMessage((m) => {
+			const f = JSON.parse(String(m)) as { t: string; room?: { storage?: object } };
+			if (f.t === 'snapshot' && f.room?.storage) f.room.storage = { ...f.room.storage, low: true, stopGb: 1 };
+			ws.send(JSON.stringify(f));
+		});
+	});
+	await page.route('**/api/admin/storage', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ status: 500, body: 'nope' }) : route.continue()
+	);
+	await page.goto('/admin/storage');
+	await expect(page.getByText(st.low.title(1))).toBeVisible();
+	await expect(clearRow(page)).toBeDisabled();
+	await expect(clearRow(page)).toHaveAccessibleDescription(new RegExp(st.loadFailed));
+});

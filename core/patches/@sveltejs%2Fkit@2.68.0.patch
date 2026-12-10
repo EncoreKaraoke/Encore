@@ -1,0 +1,28 @@
+diff --git a/src/exports/vite/build/utils.js b/src/exports/vite/build/utils.js
+index fc4079b80d90ae6941e29c3ce7794400a02d5016..521505e200783401c35fdedd40662fa880762e01 100644
+--- a/src/exports/vite/build/utils.js
++++ b/src/exports/vite/build/utils.js
+@@ -13,6 +13,10 @@ export function find_deps(manifest, entry, add_dynamic_css) {
+ 	/** @type {Set<string>} */
+ 	const seen = new Set();
+ 
++	/** The chunks reached through static imports only (Encore #5312). */
++	/** @type {Set<string>} */
++	const seen_static = new Set();
++
+ 	/** @type {Set<string>} */
+ 	const imports = new Set();
+ 
+@@ -32,8 +36,11 @@ export function find_deps(manifest, entry, add_dynamic_css) {
+ 	 * @param {number} dynamic_import_depth
+ 	 */
+ 	function traverse(current, add_js, initial_importer, dynamic_import_depth) {
+-		if (seen.has(current)) return;
++		// A chunk first met behind a dynamic import() may also be a static import further on: walk it again then, so its
++		// JS and CSS are the page's, not only the lazy chunk's (Encore #5312).
++		if (add_js ? seen_static.has(current) : seen.has(current)) return;
+ 		seen.add(current);
++		if (add_js) seen_static.add(current);
+ 
+ 		const { chunk } = resolve_symlinks(manifest, current);
+ 

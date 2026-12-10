@@ -50,6 +50,7 @@
     },
   },
   "patchedDependencies": {
+    "@sveltejs/kit@2.68.0": "patches/@sveltejs%2Fkit@2.68.0.patch",
     "svelte-adapter-bun@1.0.1": "patches/svelte-adapter-bun@1.0.1.patch",
   },
   "packages": {

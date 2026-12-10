@@ -177,6 +177,17 @@ test('A-23 #4902: a filter whose read fails keeps the last numbers dimmed under 
 	await expect(attempts(page)).toHaveText(mt.filter.attempts(76));
 });
 
+test('#5282: a failed first read keeps the filter, Queue right now and Failures', async ({ world, browser }) => {
+	const page = await admin(world, browser);
+	// Only the numbers' own read fails: Queue reads the live store and Failures has its own route.
+	await page.route(/\/api\/admin\/metrics\?/, (r) => r.fulfill({ status: 500, json: { error: 'boom' } }));
+	await page.goto('/admin/metrics?days=7');
+	await expect(page.getByRole('alert').filter({ hasText: mt.loadFailed })).toBeVisible();
+	await expect(page.locator('[data-filter-bar]')).toBeVisible();
+	await expect(page.getByRole('heading', { name: mt.queue.title })).toBeVisible();
+	await expect(page.getByRole('heading', { name: mt.fails.title })).toBeVisible();
+});
+
 test('A-23-AT-07: the filters are in the address, so a reload keeps them', async ({ world, browser }) => {
 	const page = await admin(world, browser, LAPTOP);
 	await page.goto('/admin/metrics');
