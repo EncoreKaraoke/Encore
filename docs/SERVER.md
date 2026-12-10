@@ -549,8 +549,8 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   is no longer waiting in the line, is acked with nothing applied, rather than booked again or refused as an id
   taken. A turn removed before it was sung leaves no such record.
 - **A late Remove of a turn already gone is re-acked** (#4603): after a restart the ledger has forgotten it, and the
-  turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`. A turn still in the
-  line keeps every check.
+  turn is no longer in the line, so the line is as the phone asked. It gets `ok`, not `stale`, and nothing else:
+  nothing moved, so the room is not re-synced. A turn still in the line keeps every check.
 - **A replay from an ended night is refused** (#4027): a phone's queued `cmd` goes back with the `nightId` it was
   made on, and one that is not `nightOf` the room now gets `reject room_ended`, applied nowhere. The phone replays on
   the socket's open, before the server has said which night it is, so this is what keeps an offline Add out of the

@@ -105,10 +105,11 @@ test('Finding 1: a resent already-applied REMOVE is re-acked, not rejected (its 
 	const sent: ServerEvent[] = [];
 	const patch = handleQueueCommand(rm, deps, (e) => sent.push(e));
 
-	// Re-acked, NOT rejected: no op:reject to the originator, one line change.
+	// Re-acked, NOT rejected: no op:reject to the originator. Nothing moved, so the room isn't re-synced: the
+	// reconnected phone has the line from its hello (#4632 review).
 	expect(sent.some((e) => e.type === 'op:reject')).toBe(false);
 	expect(patch).toBe(true);
-	expect(published.slice(before)).toEqual([{ type: 'changed', kind: 'queue' }]);
+	expect(published.slice(before)).toEqual([]);
 	// State unchanged by the resend — still just q2.
 	expect(state.entries.map((e) => e.id)).toEqual(['q2']);
 });

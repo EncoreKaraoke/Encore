@@ -411,7 +411,9 @@ function goneRemove(cmd: ClientCommand, deps: HubDeps): boolean {
 /** `handleQueueCommand` without the old wire: whether it applied (false for a re-ack), or the refusal for the caller
  *  to send. */
 export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: boolean } | { refused: Refusal } {
-	if (resentSungAdd(cmd, deps) || goneRemove(cmd, deps)) {
+	// Nothing moved for a gone remove, so only its sender hears, in the ack: no room-wide re-sync.
+	if (goneRemove(cmd, deps)) return { applied: false };
+	if (resentSungAdd(cmd, deps)) {
 		deps.publish(QUEUE_CHANGED);
 		return { applied: false };
 	}
