@@ -73,7 +73,7 @@ test('QA-08: every C7 and SlotPicker state, at 390 and 1280, 100 and 130 %, thre
 						expect(s.over, `${sel} ${at}`).toBe(false);
 						expect(s.right, `${sel} ${at}`).toBeLessThanOrEqual(width);
 					}
-					const swatches = await page.locator(`${PICKER} button`).evaluateAll((els) =>
+					const swatches = await page.locator(`${PLAIN} button`).evaluateAll((els) =>
 						els.map((el) => {
 							const r = el.getBoundingClientRect();
 							return { w: r.width, h: r.height, duration: getComputedStyle(el).transitionDuration };

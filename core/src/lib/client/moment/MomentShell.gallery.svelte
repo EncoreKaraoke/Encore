@@ -32,7 +32,7 @@
 {/snippet}
 {#snippet ended()}
 	<Button variant="primary" size="action" block><Heart />{t.state.ended.keep}</Button>
-	<Button variant="quiet" size="action" block>{t.state.ended.seeNight}</Button>
+	<a class="endlnk" href="#night">{t.state.ended.seeNight}</a>
 {/snippet}
 {#snippet removed()}
 	<Button variant="primary" size="action" block><Back />{t.state.removed.start}</Button>
@@ -92,5 +92,17 @@
 	}
 	.shelves {
 		display: grid;
+	}
+	/* S-07's See your night, as /ended draws it: a centred underlined link with a 44 px target. */
+	.endlnk {
+		justify-self: center;
+		display: inline-block;
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-accent-add);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 </style>
