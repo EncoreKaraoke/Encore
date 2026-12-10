@@ -2,9 +2,25 @@
   <bdi>, `{w}` the thing. A sentence that doesn't start with the actor (`release`, `open`) leads with the host icon
   and names them on a second line. The words are en-tv's; the chip and the name are nodes, so the sentence is split
   where they go. No Undo on the TV (R2-23). -->
-<script lang="ts">
+<script module lang="ts">
 	import { t, renderTvNotice } from '$lib/copy/en-tv';
 	import type { TvNoticeView } from '$lib/party/types';
+
+	const sub = (key: string) => {
+		const k = key.replace(/^notice\./, '');
+		return k === 'release' || k === 'open' ? t.tv.noticeSub[k] : null;
+	};
+
+	/** The sentence as plain text, the chip as its first name, the second line after it: what TvApp's notice status line says (#4835). */
+	export function noticeText(notice: TvNoticeView): string {
+		const args = { by: notice.by?.firstName ?? '', what: notice.what, name: notice.name ?? '' };
+		const line = renderTvNotice(notice.key, args) ?? '';
+		const then = sub(notice.key)?.(args);
+		return then ? `${line}. ${then}` : line;
+	}
+</script>
+
+<script lang="ts">
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 
@@ -22,9 +38,8 @@
 			.map((p) => (p === A ? { actor: true } : p === B ? { name: notice.name ?? '' } : { text: p }));
 	}
 	const args = $derived({ by: A, what: notice.what, name: B });
-	const key = $derived(notice.key.replace(/^notice\./, ''));
 	const line = $derived(parts(renderTvNotice(notice.key, args)));
-	const sub = $derived(key === 'release' || key === 'open' ? parts(t.tv.noticeSub[key](args)) : []);
+	const second = $derived(parts(sub(notice.key)?.(args) ?? null));
 </script>
 
 {#snippet sentence(ps: Part[])}
@@ -40,10 +55,10 @@
 {/snippet}
 
 <span class="notice-sentence" data-notice={notice.id} data-size={size}>
-	{#if sub.length}<Host class="lead" aria-hidden="true" />{/if}
+	{#if second.length}<Host class="lead" aria-hidden="true" />{/if}
 	<span class="words">
 		<span class="line">{@render sentence(line)}</span>
-		{#if sub.length}<span class="sub">{@render sentence(sub)}</span>{/if}
+		{#if second.length}<span class="sub">{@render sentence(second)}</span>{/if}
 	</span>
 </span>
 

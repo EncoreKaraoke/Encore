@@ -10,12 +10,12 @@ export const t = keepDots({
 		// screens/admin/00-shell.md ADM-SH-21, ADM-SH-22
 		conn: {
 			title: 'Reconnecting…',
-			line: "Can't reach the box. Changes are off until it's back. Ready songs keep playing in the room.",
+			line: "Can't reach the box",
 			back: 'Connected',
-			disabled: 'Reconnecting… Changes are off until the box is back.'
+			disabled: 'Reconnecting…'
 		},
-		// `selected`: no clipboard (plain http), so the text is selected for a copy by hand.
-		copy: { label: 'Copy', done: 'Copied', selected: 'Selected' },
+		// With no clipboard (plain http) the text is selected for a copy by hand, and the label still says `done`.
+		copy: { label: 'Copy', done: 'Copied' },
 		// screens/admin/00-shell.md §2 and §5: the two shells, the pill, the box drawer and the More hub (ENC-ADMA-003).
 		shell: {
 			brand: 'Encore',
@@ -102,7 +102,6 @@ export const t = keepDots({
 			nothingFailed: 'Nothing failed today',
 			key: 'Admin key',
 			access: 'Admin access',
-			accessLine: 'Sign out, sign out everywhere, a new key',
 			device: { gpu: 'GPU', cpu: 'CPU' },
 			pct: (n: number) => `${n}%`,
 			status: { offline: 'Offline', problem: 'Model missing' }
@@ -110,23 +109,13 @@ export const t = keepDots({
 		// §5.5
 		more: {
 			title: 'Settings',
-			sub: "Everything about the box that isn't a worker or a song.",
 			groups: { making: 'Making songs', box: 'The box', people: 'People', access: 'Access', later: 'Later' },
-			profile: 'Default models every worker uses',
-			rules: 'Limits, better copies, bulk re-make',
-			sources: 'YouTube and lyrics providers',
-			storage: (gb: string) => `${gb} GB left for songs`,
-			network: 'The join address and https',
-			tvExtras: 'Heavier TV effects, off by default',
+			// The only helper lines (lean: a row carries one only when it is data).
+			storage: (gb: string) => `${gb} GB left`,
 			about: 'About this box',
-			aboutLine: 'Version and env-only settings',
-			accounts: 'Saved accounts',
-			rooms: (host: string) => `${host} is host · release a stuck host`,
-			noHost: 'No host tonight yet',
-			access: 'The admin link, sign out, a new key',
-			key: "Where's my admin key?",
-			keyLine: 'The log line, a fixed key',
-			tagsLine: 'Moods and genres, for browsing'
+			rooms: (host: string) => `${host} is host`,
+			noHost: 'No host',
+			key: "Where's my admin key?"
 		},
 		// A-22 Tag songs (a P2 stub): the songs' tags, read only; tagging by hand is the Later part.
 		tags: {
@@ -299,7 +288,7 @@ export const t = keepDots({
 		// A-18 §8 `admin.account.power.*`, the switch A-17 carries too (#2096), and its confirm (R4B-01).
 		account: {
 			power: {
-				needsKey: 'Giving admin power needs the admin key. Sign in with the key to change this.',
+				needsKey: 'Needs the admin key',
 				title: (n: string) => `Let ${n} open Admin without the key?`,
 				body: (n: string) => `${n}'s login gets the whole box, like the admin key:`,
 				// A-18 §6 / A-20 §6: what the login gets.
@@ -309,7 +298,7 @@ export const t = keepDots({
 					'Sign phones out, reset passwords, merge and delete accounts',
 					'Release a stuck host, change the join address'
 				],
-				signsOut: 'Their other phones are signed out, so only phones they log in on again get it.',
+				signsOut: 'Their other phones are signed out.',
 				// Your own login, off (A-18 §6, A-20 §6).
 				stopTitle: 'Stop your login opening Admin?',
 				stopBody: 'Your phones will need the admin key to open Admin.',
@@ -388,7 +377,8 @@ export const t = keepDots({
 			selfDelete: 'This browser stays signed in with the key.',
 			changed: 'This account changed. Here it is now.',
 			gone: 'Account deleted',
-			busy: 'This account is being merged or deleted. Try again in a few seconds.'
+			backTo: 'Back to Accounts',
+			busy: 'Being merged or deleted · Try again soon'
 		},
 		// A-20 §8.
 		access: {
@@ -417,7 +407,7 @@ export const t = keepDots({
 				hide: 'Hide',
 				copy: 'Copy',
 				copied: 'Copied',
-				fixed: "This box uses a fixed key (ENCORE_ADMIN_TOKEN), so there's no link to show. Use the key you set.",
+				fixed: 'Fixed key (ENCORE_ADMIN_TOKEN): no link to show',
 				newKey: 'Make a new admin key',
 				newKeyFixed: 'Change ENCORE_ADMIN_TOKEN and restart to get a new key.',
 				keyOnly: 'Sign in with the admin key to see or change it.'
@@ -425,7 +415,13 @@ export const t = keepDots({
 			help: { title: 'Help', row: "Where's my admin key?" },
 			everywhere: {
 				title: 'Sign out everywhere?',
-				body: (n: number) => `All ${n} admin sessions end, including this one.`,
+				// The count is null until it arrives; 1 is this session alone.
+				body: (n: number | null) =>
+					n === null
+						? 'Every admin session ends, including this one.'
+						: n === 1
+							? 'This admin session ends.'
+							: `All ${n} admin sessions end, including this one.`,
 				bodyLogin: 'Your login is signed out on every phone and laptop, including this one. Admin key sessions stay.',
 				yes: 'Sign out everywhere',
 				done: 'Signed out everywhere'
@@ -590,7 +586,7 @@ export const t = keepDots({
 				open: 'Open the chart'
 			},
 			noMatch: 'No jobs match these filters',
-			noData: 'No songs have been made yet. Numbers show up after the first song is ready.',
+			noData: 'No songs made yet. Numbers show up after the first song is ready.',
 			csvToast: (f: string, n: number) => `Downloaded ${f} · ${n} attempts`,
 			csvFailed: "Couldn't download the CSV · Try again",
 			loadFailed: "Couldn't load this",
@@ -602,7 +598,7 @@ export const t = keepDots({
 			// The h1 until the song lands, so focus never meets an empty heading.
 			loading: 'Song making log',
 			sub: (artist: string, len: string, n: number) =>
-				[artist, `${len} long`, `sung ${n} times`].filter(Boolean).join(' · '),
+				[artist, `${len} long`, n === 1 ? 'sung once' : `sung ${n} times`].filter(Boolean).join(' · '),
 			fix: 'Fix this song',
 			cant: { title: "Couldn't be made" },
 			now: (job: string, line: string) => (line ? `Now: ${job} · ${line}` : `Now: ${job}`),
@@ -708,7 +704,7 @@ export const t = keepDots({
 				yes: 'Leave'
 			},
 			saved: 'Lyrics saved',
-			noLyrics: 'No lyrics yet. Pick a source above, or re-make the lyrics.',
+			noLyrics: 'No lyrics yet.',
 			/** Timing's reason when there is no source to pick: the paste is the way in. */
 			noLyricsNoSource: 'Paste them below, or re-make the lyrics.',
 			loadError: "This song didn't load.",
@@ -739,7 +735,7 @@ export const t = keepDots({
 				lyrics: 'Re-make the lyrics',
 				queued: 'Re-make queued',
 				queuedHeld: 'Re-make queued · waits for a worker',
-				noWorker: 'No worker is online. Re-makes wait until one is.'
+				noWorker: 'No worker online. Re-makes wait until one is.'
 			},
 			song: {
 				title: 'This song',
@@ -776,7 +772,7 @@ export const t = keepDots({
 			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
-			empty: 'Nothing else banned. Brave.',
+			empty: 'Nothing banned. Brave.',
 			add: 'Add a song',
 			ban: 'Ban',
 			banLabel: (title: string, artist: string) => `Ban ${byArtist(title, artist)}`,
@@ -785,7 +781,7 @@ export const t = keepDots({
 			remove: (title: string, artist: string) => `Remove ${byArtist(title, artist)} from banned songs`,
 			search: {
 				placeholder: 'Song or artist',
-				noMatch: (q: string) => `No song in the library matches “${q}”.`
+				noMatch: (q: string) => `No song in the library matches "${q}".`
 			},
 			toast: {
 				banned: (title: string) => `${title} is banned`,
@@ -809,7 +805,7 @@ export const t = keepDots({
 				toast: { added: 'Line added', removed: 'Line removed', reset: 'Back to the 8 default lines' }
 			},
 			lineBad: 'Lines can be 1 to 60 characters.',
-			loadFailed: 'Couldn’t load this',
+			loadFailed: "Couldn't load this",
 			retry: 'Try again',
 			failed: "Couldn't save · Try again"
 		},
@@ -945,8 +941,7 @@ export const t = keepDots({
 				ok: 'Phones can reach the box',
 				okLine: (t: string) => `Checked at ${t}`,
 				no: "Phones can't reach the box",
-				noLine: (a: string) =>
-					`This browser couldn't open ${a}. Check the address and that phones are on the same Wi-Fi.`,
+				noLine: (a: string) => `This browser couldn't open ${a}.`,
 				split: "The box reached itself; this browser couldn't."
 			},
 			check: 'Check again',
@@ -962,7 +957,7 @@ export const t = keepDots({
 				proxy: 'Through your https proxy',
 				lan: 'This machine on the Wi-Fi',
 				env: 'From ENCORE_PUBLIC_ORIGIN',
-				saved: 'The TV shows the new QR'
+				saved: 'Saved · the TV shows the new QR'
 			},
 			join: {
 				title: 'How guests join',
@@ -978,7 +973,7 @@ export const t = keepDots({
 			},
 			hiddenBy: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
 			failed: "Couldn't save · Try again",
-			loadFailed: 'Couldn’t load this',
+			loadFailed: "Couldn't load this",
 			retry: 'Try again'
 		},
 		// A-13 §8: Storage.
@@ -1020,7 +1015,7 @@ export const t = keepDots({
 			nothing: 'Nothing to clear right now',
 			partial: (gb: string) => `Cleared ${gb} GB · Some couldn't be cleared`,
 			failed: 'Couldn’t clear space · Try again',
-			loadFailed: 'Couldn’t load this',
+			loadFailed: "Couldn't load this",
 			retry: 'Try again'
 		},
 		// A-25 §8: TV extras. `{extra}` is always a key's `label`, never the raw key. The sub says once what an extra is
@@ -1038,7 +1033,7 @@ export const t = keepDots({
 			someExtra: 'an effect',
 			backOn: 'Turn it back on',
 			// C-SET-01's words, for Turn it back on (a button, not a row, so it has no row to roll back).
-			saveFailed: 'Couldn’t save · Try again',
+			saveFailed: "Couldn't save · Try again",
 			noScreen: 'No screen connected',
 			confirm: {
 				title: (extra: string) => `Turn on ${extra}?`,
@@ -1099,14 +1094,13 @@ export const t = keepDots({
 				okLine: (workers: string) => `Checked at start by ${workers}`,
 				refusal: (ago: string) => ` · last "Too Many Requests" ${ago}, retried`,
 				fail: 'YouTube check failed',
-				failLine: (w: string) => `${w} reported:`,
-				failTail: "Downloads may fail until it's fixed. Ready songs still play."
+				failLine: (w: string) => `${w} reported:`
 			},
 			lyrics: {
 				ok: 'Lyrics providers reachable',
 				okLine: 'Captions, LRCmux, LRCLIB · Whisper if none answer',
 				down: "Lyrics providers didn't answer",
-				downLine: 'Whisper listens to the voice instead, which is slower.'
+				downLine: 'Whisper fills in (slower)'
 			},
 			env: {
 				title: 'Set on each worker',
@@ -1129,7 +1123,7 @@ export const t = keepDots({
 						: (shown[0] ?? ''),
 			checking: 'Checking…',
 			noWorker: 'No worker has checked yet',
-			loadFailed: 'Couldn’t load this',
+			loadFailed: "Couldn't load this",
 			retry: 'Try again'
 		},
 		// A-10 §8: Test this worker (a sheet over A-08).
@@ -1148,7 +1142,7 @@ export const t = keepDots({
 			changeModel: 'Change the model',
 			passed: 'Passed',
 			failedAt: (step: string) => `Failed at ${step}`,
-			nothingOn: 'This worker has every job turned off. Turn one on to test it.',
+			nothingOn: 'Every job is off. Turn one on to test it.',
 			cantStart: {
 				offline: (w: string) => `Couldn't start the test: ${w} is offline.`,
 				busy: (w: string) => `A test is already running on ${w}.`,
@@ -1188,7 +1182,7 @@ export const t = keepDots({
 				done: (n: number) => `${n} re-makes queued`
 			},
 			bulkNone: "Every song uses today's profile",
-			bulkHeld: 'No worker can take them right now; they wait until one can.',
+			bulkHeld: 'No worker can take them now.',
 			overCap: 'Full: new phones wait for a spot',
 			toast: {
 				cap: (n: number) => `Saved · rooms take up to ${n} people`,
@@ -1196,8 +1190,8 @@ export const t = keepDots({
 			},
 			fewer: 'Fewer',
 			more: 'More',
-			failed: 'Couldn’t save · Try again',
-			loadFailed: 'Couldn’t load this',
+			failed: "Couldn't save · Try again",
+			loadFailed: "Couldn't load this",
 			retry: 'Try again'
 		},
 		// A-09 §8: the model profile every worker inherits.
@@ -1229,7 +1223,7 @@ export const t = keepDots({
 				min: (n: number) => `${n} min`
 			},
 			banner: { title: 'Songs already made keep their model', link: 'Re-make old songs in bulk' },
-			noneHave: 'No online worker has this model.',
+			noneHave: 'No online worker has this model',
 			toast: { model: 'Saved · new jobs use it' }
 		},
 		// A-08 §8: one worker's page.

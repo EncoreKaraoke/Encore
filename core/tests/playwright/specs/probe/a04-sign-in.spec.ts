@@ -55,7 +55,7 @@ test('A-04-AT-01, AT-09: a wrong key, then the right one; A-06 replaces sign-in 
 	await field(page).fill(TEST_HOST_KEY);
 	await signInButton(page).click();
 	await page.waitForURL((u) => u.pathname === '/admin');
-	// The phone's top bar hides its "Signed in until", so the toast says it.
+	// A-04 §6.1: the toast says it, at every width.
 	await expect(page.locator('[data-region="toast"]').getByText(/^Signed in until /)).toBeVisible();
 	await expect(page.locator('[data-region="admin-dock"]')).toBeVisible();
 	// Back leaves Admin: sign-in isn't behind A-06.
@@ -63,7 +63,7 @@ test('A-04-AT-01, AT-09: a wrong key, then the right one; A-06 replaces sign-in 
 	await expect(page).not.toHaveURL(/\/admin\/sign-in/);
 });
 
-test('A-04: at 1280 the top bar’s lock says Signed in until (R5-96, #3875), and no toast repeats it', async ({
+test('A-04: at 1280 the sign-in toasts Signed in until, and the top bar’s lock says it too (R5-96, ADM-SH-04)', async ({
 	world,
 	browser
 }) => {
@@ -72,16 +72,19 @@ test('A-04: at 1280 the top bar’s lock says Signed in until (R5-96, #3875), an
 	await field(page).fill(TEST_HOST_KEY);
 	await signInButton(page).click();
 	await page.waitForURL((u) => u.pathname === '/admin');
-	// The lock's words are its description; focus shows them, Esc hides them.
+	await expect(page.locator('[data-region="toast"]').getByText(/^Signed in until /)).toBeVisible();
+	// The lock's words are its description; a click opens them (aria-expanded), Esc hides them.
 	const lock = page.getByRole('banner').getByRole('button', { name: t.admin.shell.rows.access });
 	await expect(lock).toHaveAccessibleDescription(/^Signed in until /);
+	await expect(lock).toHaveAttribute('aria-expanded', 'false');
 	const tip = page.getByRole('banner').getByRole('tooltip');
 	await expect(tip).toBeHidden();
-	await lock.focus();
+	await lock.click();
 	await expect(tip).toBeVisible();
+	await expect(lock).toHaveAttribute('aria-expanded', 'true');
 	await page.keyboard.press('Escape');
 	await expect(tip).toBeHidden();
-	await expect(page.locator('[data-region="toast"]')).toHaveCount(0);
+	await expect(lock).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('A-04-AT-04, AT-05: the gate keeps `next`, and a `next` off the box lands on /admin', async ({

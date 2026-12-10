@@ -3,6 +3,8 @@
 import { t as boot } from './en-tv';
 import { plural } from './format';
 
+// The phone's path, one unbreakable unit: at text 130% a wrap before ">" reads as two things (T-15, T-16).
+const ROOM_SCREENS = 'Room\u{a0}>\u{a0}Screens';
 export const t = {
 	tv: {
 		...boot.tv,
@@ -38,18 +40,18 @@ export const t = {
 			hero: "Can't reach the box",
 			retryIn: (n: number) => `Trying again in ${n} s`,
 			retryNow: 'Trying again now...',
-			stuck: 'Still stuck? Reload from a phone: Room > Screens.'
+			stuck: `Still stuck? Reload from a phone: ${ROOM_SCREENS}.`
 		},
 
 		// -- T-15 copy: shut out (T-15 section 9) --
 		t15: {
 			removed: {
 				hero: 'This screen was taken out',
-				body: (a: string) => `${a} took it out. Let it back in from a phone: Room > Screens.`
+				body: (a: string) => `${a} took it out. Let it back in from a phone: ${ROOM_SCREENS}.`
 			},
 			tooMany: {
 				hero: 'Too many screens are open',
-				body: (n: number) => `Limit: ${n}. Close one from a phone: Room > Screens. This one then opens by itself.`
+				body: (n: number) => `Limit: ${n}. Close one from a phone: ${ROOM_SCREENS}. This one then opens by itself.`
 			}
 		},
 

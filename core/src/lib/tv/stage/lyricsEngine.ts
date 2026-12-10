@@ -105,12 +105,13 @@ export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { t
 
 const PARTS = new Set(['a', 'b', 'both']);
 
-/** TV-24: each line's part, as `parts()` reads it: the document's own when every line has one, else party.js's
- *  pattern. A solo has no duet lines. */
+/** TV-24: each line's part, as `parts()` reads it: the document's own when it carries any (a line without one
+ *  is unattributed, #4878), else party.js's pattern. A solo has no duet lines. */
 function partsOf(doc: LyricsDoc, duet: boolean): LinePart[] {
 	if (!duet) return doc.lines.map(() => null);
-	const own = doc.lines.every((l) => PARTS.has(l.part ?? ''));
-	return doc.lines.map((l, i) => (own ? (l.part as LinePart) : DEFAULT_PARTS[i % DEFAULT_PARTS.length]!));
+	const mine = (l: LyricsDoc['lines'][number]) => PARTS.has(l.part ?? '');
+	if (!doc.lines.some(mine)) return doc.lines.map((_, i) => DEFAULT_PARTS[i % DEFAULT_PARTS.length]!);
+	return doc.lines.map((l) => (mine(l) ? (l.part as LinePart) : null));
 }
 
 /** The built lines of a song: timed lines only (a line with no timed words can't be sung along), in order. Rows split

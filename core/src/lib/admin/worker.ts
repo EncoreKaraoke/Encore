@@ -9,12 +9,13 @@ import {
 } from '$lib/contract';
 import type { JobType, Worker } from '$lib/contract/state';
 
-/** True when `id` is online and does `job`, and no other online worker does: turning it off blocks new songs. */
+/** True when `id` is online and does `job`, and no other worker takes it: turning it off blocks new songs. A worker
+ *  with a problem (its model missing) is online but takes nothing, as the prototype's `takes()` reads it. */
 export function lastOnlineFor(workers: readonly Worker[], id: string, job: JobType): boolean {
-	const online = (w: Worker) => w.status !== 'offline';
 	const me = workers.find((w) => w.id === id);
-	if (!me || !online(me) || !me.does[job]) return false;
-	return !workers.some((w) => w.id !== id && online(w) && w.does[job]);
+	if (!me || me.status === 'offline' || !me.does[job]) return false;
+	const takes = (w: Worker) => (w.status === 'working' || w.status === 'idle') && w.does[job];
+	return !workers.some((w) => w.id !== id && takes(w));
 }
 
 /** "22:05" for the banner's "Offline since …", in the admin's own clock. */

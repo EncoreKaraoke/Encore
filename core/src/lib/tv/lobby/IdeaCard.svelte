@@ -29,8 +29,13 @@
 	>
 	<span class="text">
 		{#if why}<span class="why">{why}</span>{/if}
-		<!-- One line then "...": the artist is the title's `::after`, in the secondary colour. -->
-		<bdi class="song" data-artist={t.tv.t03.byArtist(song.artist)}>{song.title}</bdi>
+		<!-- One line: the title, then the artist (an `::after`, in the secondary colour) in what the title leaves, each
+		  with its own "...". -->
+		<span class="song"
+			><bdi class="title">{song.title}</bdi><span class="by"
+				><span class="artist" data-artist={t.tv.t03.byArtist(song.artist)}></span></span
+			></span
+		>
 		{#if add}<span class="add"><Plus class="icon" aria-hidden="true" />{t.tv.idea.add}</span>{/if}
 	</span>
 </div>
@@ -65,8 +70,11 @@
 		height: 1.25rem;
 		color: var(--sign);
 	}
+	/* The rest of the card: the artist's box has no width of its own (a size container), so the text can't be sized
+	   by its content. */
 	.text {
 		display: flex;
+		flex: 1 1 auto;
 		flex-direction: column;
 		min-width: 0;
 	}
@@ -77,17 +85,41 @@
 	}
 	/* The why is one line over the song, as the song is (#4302). */
 	.why,
-	.song {
+	.title,
+	.artist {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.song {
+		display: flex;
+		min-width: 0;
 		font-size: var(--enc-font-size-tv960-name);
 	}
-	.song::after {
-		content: attr(data-artist);
+	/* The title shrinks only past the line; the artist takes what it leaves (a 0 basis), so a long title leaves none. */
+	.title {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	.by {
+		container: by / inline-size;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	/* `pre`: the leading space of " - {artist}" is kept beside the title. */
+	.artist {
+		display: block;
+		white-space: pre;
 		color: var(--enc-color-text-secondary);
+	}
+	.artist::after {
+		content: attr(data-artist);
+	}
+	/* An artist left room for a letter or two (" - …") says nothing, so it goes (#4218's rule for the line card). */
+	@container by (width < 3em) {
+		.artist {
+			display: none;
+		}
 	}
 	.add {
 		display: flex;

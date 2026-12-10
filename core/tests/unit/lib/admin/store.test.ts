@@ -214,7 +214,7 @@ test('ADM-SH-07: the banner shows only after 3 s offline; mutating controls are 
 	expect(store.offReason).toBe(t.admin.conn.disabled);
 	expect(store.mutating()).toEqual({
 		disabled: true,
-		disabledReason: 'Reconnecting… Changes are off until the box is back.'
+		disabledReason: 'Reconnecting…'
 	});
 	// Offline is the reason shown, whatever the control's own.
 	expect(store.mutating(own)).toEqual({ disabled: true, disabledReason: t.admin.conn.disabled });

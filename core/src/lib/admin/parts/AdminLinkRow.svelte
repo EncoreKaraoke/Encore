@@ -77,7 +77,8 @@
 			link = null;
 		};
 	});
-	const copyLabel = $derived(done === 'copied' ? k.copied : done === 'selected' ? t.admin.copy.selected : k.copy);
+	// A selection still reads "Copied" (ADM-SH-22): the text is ready to copy by hand.
+	const copyLabel = $derived(done ? k.copied : k.copy);
 </script>
 
 <div class="link" data-region="admin-link">
@@ -171,6 +172,7 @@
 		color: var(--enc-color-status-warn-fg);
 	}
 	.lnk {
+		min-block-size: var(--enc-size-tap-min);
 		padding: 0;
 		border: 0;
 		background: none;

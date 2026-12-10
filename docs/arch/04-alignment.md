@@ -1351,7 +1351,8 @@ screen.
 "the first speaker": guessing colours a line confidently wrong, which is worse than leaving it neutral. And
 a song is attributed only when four song-level checks call it a **confident duet** — the TV's contract is
 that `part` is written only where the worker's diarization is confident. On a duet turn, a line without one
-falls back to the fixed duet pattern (`DEFAULT_PARTS` in `core/src/lib/party/derive.ts`). Those checks are what stands between a solo and a rainbow: the worker this replaced recorded
+stays neutral when the worker attributed the song, and the TV never guesses it. Only a song with no `A`
+or `B` line at all falls back to the fixed duet pattern (`DEFAULT_PARTS` in `core/src/lib/party/derive.ts`). Those checks are what stands between a solo and a rainbow: the worker this replaced recorded
 that pyannote on sung vocals routinely over-segments into 3–5 phantom speakers. **Not re-measured here** —
 the gated pyannote weights are not on this box, so no song in the bench corpus was diarized.
 

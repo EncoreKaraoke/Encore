@@ -81,7 +81,7 @@
 	<SettingsGroup title={so.audio.title} radiogroup={so.audio.title}>
 		<SettingsRow
 			label={so.audio.yt}
-			control={{ kind: 'radio', checked: true, group: 'audio', onchange: async () => {} }}
+			control={{ kind: 'radio', checked: true, group: 'audio', only: true, onchange: async () => {} }}
 		/>
 	</SettingsGroup>
 
@@ -102,7 +102,6 @@
 					<NeedsYouRow level="no" title={so.yt.fail} line={so.yt.failLine(w.worker)}>
 						{#snippet detail()}
 							<ErrorLine id="yt-warning" text={w.line} />
-							<p class="tail">{so.yt.failTail}</p>
 						{/snippet}
 					</NeedsYouRow>
 				{:else}
@@ -203,11 +202,6 @@
 	}
 	:global(html[data-motion='reduce']) .drow :global(.chev) {
 		transition: none;
-	}
-	.tail {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	.envr {
 		display: flex;

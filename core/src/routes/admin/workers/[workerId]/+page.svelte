@@ -276,6 +276,7 @@
 	const resetIn = (job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) =>
 		isOverride(job, field) ? { label: j.resetDefault, onreset: () => void resetField(job, field, shown) } : undefined;
 	const asrLabel = (id: string) => catalogue?.asr.find((m) => m.id === id)?.label ?? id;
+	const alignerLabel = (id: string) => catalogue?.aligners.find((m) => m.id === id)?.label ?? id;
 
 	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
 	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
@@ -495,7 +496,8 @@
 									options={modelChoices(catalogue?.aligners, eff.align.aligner)}
 									disabledReason={off}
 									reset={resetIn('align', 'aligner', (x) => x.effective.align.aligner)}
-									onchange={(v) => saveField('align', { aligner: v }, w.toast.saved(name, v), v)}
+									onchange={(v) =>
+										saveField('align', { aligner: v }, w.toast.saved(name, alignerLabel(v)), alignerLabel(v))}
 								>
 									{#snippet children(inRow)}{@render line(
 											'align',
@@ -527,7 +529,7 @@
 									options={modelChoices(catalogue?.asr, eff.align.asrModel)}
 									disabledReason={off}
 									reset={resetIn('align', 'asrModel', (x) => x.effective.align.asrModel)}
-									onchange={(v) => saveField('align', { asrModel: v }, w.toast.saved(name, v), v)}
+									onchange={(v) => saveField('align', { asrModel: v }, w.toast.saved(name, asrLabel(v)), asrLabel(v))}
 								>
 									{#snippet children(inRow)}{@render line(
 											'align',

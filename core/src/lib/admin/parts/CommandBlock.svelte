@@ -1,6 +1,6 @@
 <!-- 00-shell §6 CommandBlock: a mono command that wraps anywhere, with its own Copy (ADM-SH-22). Copy writes with the
   clipboard API on a secure page and reads "Copied"; with no clipboard (plain http, or a refused write) it selects the
-  text for a copy by hand and reads "Selected". Either lasts 2 s. -->
+  text for a copy by hand and still reads "Copied". Either lasts 2 s. -->
 <script lang="ts" module>
 	/** Writes `text` to the clipboard when the page may, else selects `el`'s text. Which one happened. */
 	export async function copyOrSelect(text: string, el: HTMLElement | null): Promise<'copied' | 'selected'> {
@@ -39,9 +39,7 @@
 		clearTimeout(timer);
 		timer = setTimeout(() => (done = null), durations.done);
 	}
-	const label = $derived(
-		done === 'copied' ? t.admin.copy.done : done === 'selected' ? t.admin.copy.selected : t.admin.copy.label
-	);
+	const label = $derived(done ? t.admin.copy.done : t.admin.copy.label);
 </script>
 
 <div class="cmd" data-command={id}>

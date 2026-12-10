@@ -10,6 +10,7 @@
 	import { nextExpiryIn } from '../stage/notices';
 	import { noticeAt } from './queue';
 	import NoticeSentence from './NoticeSentence.svelte';
+	import { tellShown } from './said.svelte';
 
 	let { notices, children }: { notices: readonly TvNoticeView[]; children?: Snippet } = $props();
 
@@ -24,10 +25,12 @@
 		void clock;
 		return noticeAt(notices, Date.now());
 	});
+	// Said by TvApp's notice status line, which is mounted all along (#4835); the row itself isn't a live region.
+	$effect(() => tellShown(shown?.notice ?? null));
 </script>
 
 {#if shown}
-	<p class="row" data-region="notice" aria-live="polite">
+	<p class="row" data-region="notice">
 		<NoticeSentence notice={shown.notice} size="md" />
 		{#if shown.more}<span class="more">{t.tv.t02.more(shown.more)}</span>{/if}
 	</p>

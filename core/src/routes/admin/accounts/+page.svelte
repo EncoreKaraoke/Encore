@@ -34,13 +34,15 @@
 	const byLastSeen = (r: AccountRow[]) => r.toSorted((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen));
 	let next = $state<string | undefined>(undefined);
 	let failed = $state(false);
+	// The page that failed, so Try again asks for it again: Show more's cursor, or the first page.
+	let failedAt = $state<string | undefined>(undefined);
 	let now = $state(Date.now());
 
 	async function load(cursor?: string): Promise<void> {
 		failed = false;
 		const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
 		const res = await adminRequest<{ items: AccountRow[]; next?: string }>(`/api/admin/accounts${q}`, {}, lost, HERE);
-		if (!res.ok) return void (failed = true);
+		if (!res.ok) return void ((failed = true), (failedAt = cursor));
 		now = Date.now();
 		// A fixture build's box (the parity pairs, as A-18's): the real core never saw the prototype's accounts, so its
 		// list is theirs.
@@ -108,7 +110,13 @@
 				</li>
 			{/each}
 		</ul>
-		{#if next}<Button variant="secondary" onclick={() => void load(next)}>{k.more}</Button>{/if}
+		<!-- A failed Show more or refetch keeps the rows it has and says so under them. -->
+		{#if failed}
+			<p role="alert">
+				{k.loadError}
+				<Button variant="quiet" size="mini" onclick={() => void load(failedAt)}>{k.retry}</Button>
+			</p>
+		{:else if next}<Button variant="secondary" onclick={() => void load(next)}>{k.more}</Button>{/if}
 	{/if}
 </AdminPage>
 
