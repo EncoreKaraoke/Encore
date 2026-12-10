@@ -182,8 +182,8 @@ stand until a PR re-measures them on `/line` and the Now bar.
 
 | Moment                                              | Target                                    | Today (1×)       | Today (4×)    | Notes                                                                      |
 | --------------------------------------------------- | ----------------------------------------- | ---------------- | ------------- | -------------------------------------------------------------------------- |
-| Open the QR's URL (`/join/CODE`) → name field ready | ≤ 1000 ms at 4×                           | 205 (170–245)    | 673 (646–797) | CLS 0. **Gated** at 1× to 500 ms; 4× reported                              |
-| Open `/join` cold → code box ready                  | ≤ 1000 ms at 4×                           | 176 (160–448)    | 684 (608–708) | **Gated** at 1× to 500 ms; 4× reported                                     |
+| Open the QR's URL (`/join/CODE`) → name field ready | ≤ 1000 ms at 4×                           | 205 (170–245)    | 673 (646–797) | CLS 0. **Gated** at 1× to 1000 ms; 4× reported                              |
+| Open `/join` cold → code box ready                  | ≤ 1000 ms at 4×                           | 176 (160–448)    | 684 (608–708) | **Gated** at 1× to 1000 ms; 4× reported                                     |
 | A joined phone opens `/` → Sing door ready          | ≤ 500 ms                                  | 127 (84–154)     | –             | **Gated**                                                                  |
 | TV `/tv` cold → room code and QR                    | ≤ 1000 ms                                 | 112 (100–160)    | –             | **Gated**. LCP 784 ms is the attract phrase's ruled 600 ms fade            |
 | Join: tap Start singing → Sing box ready            | ≤ 300 ms                                  | 136 (105–149)    | –             | dock at 162 ms                                                             |

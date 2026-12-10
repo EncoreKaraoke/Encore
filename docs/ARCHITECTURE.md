@@ -154,14 +154,14 @@ deleted](FRONTEND.md#the-old-dock-and-queue-deleted) says where each part went.
 
 ### Rotation
 
-`rotate` / `assignSeqs` / `applyAndReseq` own fairness. Terminal entries (`done`/`canceled`) are
-pruned on apply and hydrate. A not-ready file entry is skipped by `isEntryReady` but keeps its
+`insertEntry` / `assignSeqs` / `applyAndReseq` own the order (the policy runs in `insertEntry`). Only `done`
+entries are terminal, pruned on apply and hydrate. A not-ready file entry is skipped by `isEntryReady` but keeps its
 `rotationSeq`, so processing never burns a singer's turn.
 
 WHICH ordering is a room setting (`RoomSettings.queueOrder`), and the registry is
 `core/src/lib/contract/queue/queue-order.ts` (built with `makeRegistry`, like every other flat registry): fair
 rotation (the default and the pre-setting behaviour),
-first-come-first-served, a stable shuffle, and whoever-sang-longest-ago. Adding one is a registry
+first-come-first-served, a stable shuffle, whoever-sang-longest-ago, and manual. Adding one is a registry
 entry plus one pure function — as long as it needs nothing but the queued entries and `Ordering`.
 
 Three things make this work, and all three are load-bearing:
@@ -171,10 +171,8 @@ Three things make this work, and all three are load-bearing:
   before the setting existed. The server assembles it in ONE place — `orderingOf(deps)` in
   `realtime/hub.ts` — because a second source is how the server comes to pick a different "next" than
   the queue every client is looking at.
-- **The client must know it.** `applyAndReseq` runs on the phone too; predicting with fair rotation in
-  a first-come-first-served room puts every add in the wrong place for a frame and then snaps. The
-  phone holds `EffectiveSettings` (seeded from `queue:sync`, kept live by `settings:changed`) and hands
-  the store a _getter_, so a mid-party change needs no re-wiring.
+- **Only the server orders.** `applyAndReseq` runs on the server alone; phones send ops (`party/ops.ts`)
+  and take the order from the room's deltas, so no phone predicts with a policy the room isn't using.
 - **No page changes it.** Since D-43 (OD-07) the order is read-only on the wire: `PUT /api/room/settings`
   refuses `queueOrder` with `400 bad_request`, so a room stays on fair rotation unless its row is set by
   hand. `rotationSeq` is stored per entry, so such a change shows at the next `state.reorder()`;
@@ -281,8 +279,8 @@ with the original vocals", which is why it was renamed rather than reworded.
 ### Search sources
 
 A query with no `?source=` asks the **default set** — `ytmusic` + `local` + `spotify` — and `?source=`
-narrows. The phone has no picker for it: the `All` chip sends `?source=all`, and the Sing tab passes
-its own `/?source=` through for testing one source:
+narrows. The phone has no picker for it: it searches `/api/songs/search`, which always asks the default set;
+`?source=` (including `all`) is only on `/api/search`, which the Playwright fixtures use:
 
 | Source    | What it searches                                    | In the default set?                                            |
 | --------- | --------------------------------------------------- | -------------------------------------------------------------- |
@@ -303,9 +301,8 @@ with "A Million Laughing Emoji's". It measured "did rows come back", not "did th
 Against a SPECIFIC upload the catalog substitutes a catalog entity — `bohemian rhapsody live aid 1985 full`
 leads with a 148 s studio-soundtrack cut where `ytsearch` finds the actual performance.
 
-**That is why the phone's widen affordance is not gated on an empty result.** A narrowed default whose
-escape hatch only appears when nothing matched has no escape hatch at all, because nothing-matched is a
-state this default cannot reach. `?source=all` adds `ytsearch` back.
+A narrowed default whose escape hatch only appears when nothing matched has no escape hatch at all, because
+nothing-matched is a state this default cannot reach. `?source=all` on `/api/search` adds `ytsearch` back.
 
 The default is a SET rather than simply `?source=ytmusic` because of `local`: those are the user's own
 files, they live in a disk-scan index rather than the catalog, and narrowing to a single source would
@@ -622,7 +619,7 @@ neither — they override the room's choice for the **current song only**, with 
   (`realtime/player.ts`, `state.setPlayback({ background: cmd.style })`). The style is whitelisted
   (`isTvBackgroundStyle`), with `null` accepted explicitly as "hand the song back to the room default"
   and any other value ignored rather than rejected, because it is a cosmetic control and a malformed
-  frame must not tear down the socket. The TV resolves `playback.background ?? legacyBackdrop(room.tvBehind).style`.
+  frame must not tear down the socket. The TV paints `room.tvBehind`; `playback.background` is stored and persisted, but nothing on the TV reads it yet.
   Covered by the dedicated `background.test.ts` suite.
 - **`guideLevel`** — the per-song guiding-track (retained-vocals) level, written by the `guide` command
   handler, gated on `hasGuidingTrack` (a song with no vocals stem has nothing to turn up) and clamped,
@@ -630,12 +627,11 @@ neither — they override the room's choice for the **current song only**, with 
 
 Each field rides `playback:state`, and each is cleared per song. **That clearing is the trap.**
 `PlaybackState` is a long-lived singleton — nothing rebuilds it per song — so every ephemeral field is
-cleared by being _named_ at each of three `setPlayback` sites in `realtime/player.ts` (song advance,
-play-from-idle, `reconcileOnReady`). A field missed at any one of them silently leaks the previous
-singer's choice into the next turn, and the type checker cannot catch it. All three fields are named at
-all three sites; the two nullable ones reset to `null` (INHERIT, the room default) rather than to a
+cleared through `EPHEMERAL_RESET` in `realtime/player.ts`, which every reset site spreads (a song start
+through `songStart()`). A field left out of it silently leaks the previous singer's choice into the next
+turn, and the type checker cannot catch it. The two nullable ones reset to `null` (INHERIT, the room default) rather than to a
 concrete value, so a room that wants a permanent faint guide does not lose it at every song boundary.
-Adding a new ephemeral field means editing all three sites.
+Adding a new ephemeral field is one line in `EPHEMERAL_RESET`.
 
 ### Quality ladder and upgrades
 

@@ -9,15 +9,14 @@ Two rungs, and the split is about what each can honestly decide. Paths below are
 
 The gate is `bun run test`, which is `bun test --parallel=8`: eight worker processes, each file in a fresh global
 scope. It takes about 25 s, against 160 s for the serial run. The floor is the longest file, so keep a file's
-real-time waits under about 15 s, and split a file whose tests wait out real timers (as `room-connect-*.test.ts`
-does around one shared harness). `bunfig.toml` sets `[test] root = "tests/unit"`, so bun never opens the
+real-time waits under about 15 s, and split a file whose tests wait out real timers. `bunfig.toml` sets `[test] root = "tests/unit"`, so bun never opens the
 Playwright `*.spec.ts` files.
 
 ## What lives where
 
 - `tests/unit/` — run with `bun run test` (no browser, no DOM by default).
-- `tests/playwright/` — the Playwright suite: four projects (`gate`, `flow`, `probe`, `shot`) over one
-  `world` fixture. See [`E2E.md`](E2E.md).
+- `tests/playwright/` — the Playwright suite: the projects in `playwright.config.ts` (`gate`, `gate-speed`, `flow`, `probe`,
+  `component`, `shot`, `tv`, `tv-perf`, `parity`) over one `world` fixture. See [`E2E.md`](E2E.md).
 - `tests/helpers.ts` — the shared path anchors and source-text helpers, reached as `$test`.
 - `tests/tsconfig.json` — the tests tree's resolution context (`$test`, `$lib`, `$routes`). Gated by
   `bun run typecheck:tests`.
