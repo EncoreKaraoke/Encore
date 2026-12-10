@@ -32,6 +32,8 @@ function screen(tvId?: string, show?: TvShow) {
 		send: () => {},
 		publish: () => {},
 		close: (code: number) => void closed.push(code),
+		ping: () => {},
+		terminate: () => {},
 		subscribe: () => {},
 		isSubscribed: () => false
 	} as unknown as Ws;

@@ -113,6 +113,8 @@ test("the room's TV back mid-song waits, and the room's broadcast at the next so
 			send: () => {},
 			publish: () => {},
 			close: () => {},
+			ping: () => {},
+			terminate: () => {},
 			subscribe: () => {},
 			isSubscribed: () => false
 		}) as unknown as Ws;

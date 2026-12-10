@@ -16,6 +16,7 @@
 	import T07TapForSound from './screens/T07TapForSound.svelte';
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
+	import { isReloadOrder } from './reload-order';
 	import { tvEnv, type TvShell } from './env';
 	import { markReady, probe, tvDebug, tvHints, watchSocket } from './debug';
 	import { pauseWhileHidden } from './lifecycle';
@@ -405,6 +406,8 @@
 				if (unsent) send(unsent);
 			},
 			onFrame: (f) => {
+				// #4610: the host's Reload, sent to this screen alone and at most once, so it can't loop.
+				if (isReloadOrder(f)) return location.reload();
 				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
 				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
 				if (e.type === 'tv:chime' && screen === 'T-08') void ring();
