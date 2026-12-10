@@ -122,7 +122,7 @@ export const en = keepDots({
 		locked: (host: string) => `Only ${host} can change this right now.`,
 		pick_limit: "That's all you can have in the line for now. One of yours has to play first.",
 		/** Not a code: a `bad_request` whose `detail.reason` is the singer's cap (#4743). */
-		overLimit: 'Wait for one of your songs to be ready first.',
+		overLimit: 'Wait for one of your songs first.',
 		cant_make: "The box can't make that one right now. Pick a ready song.",
 		rate_limited: 'Too many tries. Wait a minute.',
 		stale: 'That song has moved on. Nothing changed.',
