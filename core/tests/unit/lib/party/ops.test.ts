@@ -223,6 +223,29 @@ test('G-05 §6: an op with an inverse and no token gets Undo that sends the inve
 	expect(h.sent.at(-1)).toEqual({ t: 'cmd', opId: 'x-2', op: { op: 'line.remove', turnId: 't-new' } });
 });
 
+test('S-05 §6 (#5019): the inverse says whether the queue holds it offline; Take a break’s step-in it does not', () => {
+	const h = harness();
+	const queues: [string, boolean | undefined][] = [];
+	let n = 0;
+	const q = new OpQueue({
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		store: h.store,
+		sink: { undo: () => {}, fail: () => {}, saved: () => {}, inverse: (m, _r, _o, qs) => queues.push([m, qs]) },
+		newId: () => `x-${++n}`
+	});
+	const re = q.run(
+		{ op: 'line.remove', turnId: 't-a' },
+		{ message: 'Removed', inverse: { op: 'line.add', turnId: 't-a', songId: 'm1' } }
+	);
+	q.onFrame(ack(re!));
+	const brk = q.run({ op: 'line.step-out' }, { message: 'You left the line', inverse: { op: 'line.step-in' } });
+	q.onFrame(ack(brk!));
+	expect(queues).toEqual([
+		['Removed', true],
+		['You left the line', false]
+	]);
+});
+
 test('H-05 §6-§7: a playback toast carries the TV line, and its inverse Undo sends nothing once the song changed', () => {
 	const h = harness();
 	const inverses: { message: string; run: () => void; tv?: string }[] = [];

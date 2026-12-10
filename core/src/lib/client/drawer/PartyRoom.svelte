@@ -13,6 +13,7 @@
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { device } from '$lib/client/device.svelte';
 	import { hostStateOf } from './controls';
+	import { liveHost } from '$lib/client/room/host-now.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import RoomRow from './RoomRow.svelte';
 
@@ -25,9 +26,11 @@
 	const meId = $derived(party.me?.singerId);
 	const host = $derived(party.room?.host ?? null);
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
-	const who = $derived(hostStateOf(host, meId, () => hostName));
+	// The host row reads the host as it stands now: a quiet host's locks lift at `opensAt` (#5018).
+	const hostLive = liveHost();
+	const who = $derived(hostStateOf(hostLive.current, meId, () => hostName));
 	const warnCount = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
-	const locks = $derived(host ? host.locks.length : 0);
+	const locks = $derived(hostLive.current?.locks.length ?? 0);
 	const endLock = $derived.by(() => {
 		if (party.me?.capabilities.night !== 'locked' || !host) return null;
 		const by = party.personView(host.by.singerId);

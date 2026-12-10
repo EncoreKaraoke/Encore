@@ -74,15 +74,16 @@
 	let settleTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => () => clearTimeout(settleTimer));
 
-	async function settle(at: string | null) {
+	async function settle(at: string | null, tries = 0) {
 		const res = await api.get<EndedView>('/api/room/ended');
 		const as = settledAs(res, at);
 		if (as === 'closed' && res.ok) {
 			record = res.data;
 			return;
 		}
+		// A failure asks again, backing off from 2 s to at most 30 s, so a long outage doesn't keep polling hard.
 		if (as === 'retry') {
-			settleTimer = setTimeout(() => void settle(at), 2000);
+			settleTimer = setTimeout(() => void settle(at, tries + 1), Math.min(2000 * 2 ** tries, 30_000));
 			return;
 		}
 		toast.info(t.toast.partyBack);

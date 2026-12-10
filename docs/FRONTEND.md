@@ -2090,7 +2090,8 @@ One crate at a time leads every phone's Discover and feeds the TV. `featureCrate
 sets `room.featuredCrateId` at once (AR-22), `PUT`s `/api/room/featured-crate`, and rolls back on a refusal: `locked`
 opens C-24 for `crates`, `not_found` says "That crate is gone.", `bad_request` "Needs 3 ready songs", the rest
 Couldn't save. Its toast ("Featured Belters" or "Stopped featuring.") has the TV's
-line (`notice.crate`) and an Undo that puts the crate before back.
+line (`notice.crate`) and an Undo that puts the crate before back, a restore (`restore: true`) that skips the 3-ready
+check (#5020).
 
 - **The sheet** (`FeatureCrateSheet`, from C-01's Tonight's moments › Feature a crate, a shallow entry on `/room`,
   loaded when it opens) reads `GET /api/room/crates?for=feature` on each open: tiles in the room's order, the featured

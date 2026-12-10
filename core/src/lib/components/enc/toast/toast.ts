@@ -53,8 +53,12 @@ export const liveToast = {
 		return live;
 	}
 };
-// Only the toast that is live clears it: the one `show` dismisses ends after its successor began.
-const ended = (t: { id: string | number }) => void (t.id === live?.id && setLive(null));
+// Only the toast that is live clears it: the one `show` dismisses ends after its successor began. Its hold goes with it.
+function ended(t: { id: string | number }): void {
+	if (t.id !== live?.id) return;
+	setLive(null);
+	held = null;
+}
 
 function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): string {
 	// One at a time (C-TST-01): the old one leaves the DOM, not just the view.

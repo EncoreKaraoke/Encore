@@ -26,6 +26,7 @@
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import AdminDoor from './AdminDoor.svelte';
@@ -51,7 +52,7 @@
 		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
 	});
 	function back(): void {
-		if (fromYou) history.back();
+		if (fromYou && hasAppEntryBefore()) history.back();
 		else void goto(resolve(YOU), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());

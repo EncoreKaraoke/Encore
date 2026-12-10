@@ -8,12 +8,12 @@ import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
 import type { CrateItemRow, CrateRow } from './repository';
 // featured.ts reads this module's lists too; both sides only call each other's functions, never at load.
-import { unfeatureIf } from './featured';
+import { setFeaturedSlot, unfeatureIf } from './featured';
 
 /** D-09: a guest's Discover shows a crate only with this many songs it can play. */
 const MIN_READY = 3;
 /** D-42: Delete crate, then Undo while the toast is up; the item ops' tokens live as long. */
-const UNDO_MS = 10_000;
+export const UNDO_MS = 10_000;
 const RESTORE_USE = 'crate.restore';
 const ITEMS_UNDO_USE = 'crate.items.undo';
 
@@ -164,8 +164,7 @@ export function restoreCrate(app: EncoreApp, id: string, token: unknown): CrateR
 	if (!data) return null;
 	const row = app.crates.restore(app.activeRoomId, id, app.now());
 	const f = data.featured;
-	if (row && f && app.rooms.featured(app.activeRoomId).crateId === f.next)
-		app.rooms.setFeatured(app.activeRoomId, id, f.by, app.now());
+	if (row && f && app.rooms.featured(app.activeRoomId).crateId === f.next) setFeaturedSlot(app, id, f.by);
 	return row;
 }
 

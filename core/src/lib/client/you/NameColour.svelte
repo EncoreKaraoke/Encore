@@ -21,6 +21,7 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SlotPicker from '$lib/components/enc/singer/SlotPicker.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	const k = t.you.name;
@@ -54,7 +55,7 @@
 		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
 	});
 	function back(): void {
-		if (fromYou) history.back();
+		if (fromYou && hasAppEntryBefore()) history.back();
 		else void goto(resolve(YOU), { replaceState: true });
 	}
 
