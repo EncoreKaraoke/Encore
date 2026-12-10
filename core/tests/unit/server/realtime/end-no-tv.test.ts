@@ -66,6 +66,27 @@ test('a pause stops the clock: the paused time is not counted', () => {
 	expect(state.playback.currentEntryId).toBe('lisa');
 });
 
+test('a Restart with no TV runs the clock from 0 again: the whole song and its grace, from the Restart', () => {
+	const { state, deps } = room({ on: false });
+	jest.advanceTimersByTime(6000);
+	// The playhead is still the start's 0 with no TV report, and a Restart writes 0 again: it must still count.
+	handlePlayerCommand({ cmd: 'restart', entryId: 'bart' }, deps);
+	jest.advanceTimersByTime(SONG_SEC * 1000 + END_GRACE_NO_TV_MS - 1000);
+	expect(state.playback.currentEntryId).toBe('bart');
+	jest.advanceTimersByTime(1000);
+	expect(state.playback.currentEntryId).toBe('lisa');
+});
+
+test('a seek with no TV runs the clock from where it lands', () => {
+	const { state, deps } = room({ on: false });
+	jest.advanceTimersByTime(2000);
+	handlePlayerCommand({ cmd: 'seek', entryId: 'bart', positionSec: 5 }, deps);
+	jest.advanceTimersByTime((SONG_SEC - 5) * 1000 + END_GRACE_NO_TV_MS - 1000);
+	expect(state.playback.currentEntryId).toBe('bart');
+	jest.advanceTimersByTime(1000);
+	expect(state.playback.currentEntryId).toBe('lisa');
+});
+
 test('a TV that drops partway through: the room runs on from its last report and ends the turn', () => {
 	const tv = { on: true };
 	const { state, deps } = room(tv);

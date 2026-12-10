@@ -157,6 +157,15 @@ function heardTv(deps: HubDeps, entryId: string): void {
 	if (w?.id === entryId) Object.assign(w, { pos: deps.state.playback.positionSec, runMs: 0, quietMs: 0 });
 }
 
+/** A Restart or a seek moved the playhead: the room's clock runs from there, even to the place it already held (a
+ *  Restart at 0 with no TV report). Not a TV signal, so the quiet time stands. Not on `headRev`, which a pause and a
+ *  play move too, and the time played before a pause would go. */
+function movedPlayhead(deps: HubDeps): void {
+	const w = endWatch.get(deps.state);
+	if (w?.id === deps.state.playback.currentEntryId)
+		Object.assign(w, { pos: deps.state.playback.positionSec, runMs: 0 });
+}
+
 /** How long a playing song waits for the TV's first frame before phones are told anyway: past the intro card and the
  *  TV's own stall verdict on a dead file, so only a TV that went silent reaches it. */
 export const START_CONFIRM_MS = 20_000;
@@ -590,11 +599,15 @@ export function handlePlayerCommand(
 			dropIntro(deps);
 			if (state.playback.currentEntryId) state.setPlayback({ positionSec: 0, ...playing(deps) });
 			else state.setPlayback({ positionSec: 0, isPlaying: false });
+			movedPlayhead(deps);
 			break;
 		case 'seek':
 			// Math.max(0, NaN) is NaN, and a NaN reaching the NOT NULL position_sec column throws out of the
 			// debounced write-behind timer.
-			if (Number.isFinite(cmd.positionSec)) state.setPlayback({ positionSec: Math.max(0, cmd.positionSec) });
+			if (Number.isFinite(cmd.positionSec)) {
+				state.setPlayback({ positionSec: Math.max(0, cmd.positionSec) });
+				movedPlayhead(deps);
+			}
 			break;
 		case 'skip':
 			advance(deps, 'skipped');
