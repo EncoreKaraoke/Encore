@@ -1,6 +1,6 @@
 // D-33: the join preview and the join write, behind `GET /api/join/{code}` and `POST /api/join`. The routes are thin;
 // this is where who you are is read (from cookies only), and where a repeated `opId` gets its first answer back.
-// See docs/SERVER.md#joining. shortcut: `410 room_ended` waits for the night to have an end (D-39, ENC-API-139).
+// See docs/SERVER.md#joining.
 
 import { createHash } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
@@ -15,8 +15,9 @@ import { meViewOf } from '../realtime/room-snapshot';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { Room } from '../rooms/repository';
-import { settleNightEnd } from '../nights/night-end';
+import { endedView, settleNightEnd } from '../nights/night-end';
 import { leaveRoom, nightEndedFor } from './leave';
+import { noteRejoin } from './remove';
 import { SESSION_COOKIE, type StoredSinger } from './repository';
 import {
 	CodeExpiredError,
@@ -41,11 +42,13 @@ export interface JoinRefusal {
 	retryAfter?: number;
 }
 
-/** The room a code names, or the refusal: `404 not_found`, or `410 code_expired` for a rotated-away code (D-19). */
+/** The room a code names, or the refusal: `404 not_found`, `410 code_expired` for a rotated-away code (D-19), or
+ *  `410 room_ended` while the active room's End the night waits out its Undo (D-39, #5302). */
 function roomOf(app: EncoreApp, code: string): Room | JoinRefusal {
 	// An End the night whose Undo ran out expires its code now, even if its timer never fired (D-23).
 	settleNightEnd(app);
 	const room = app.rooms.byCode(code);
+	if (room?.id === app.activeRoomId && endedView(app)) return { status: 410, code: 'room_ended' };
 	if (room) return room;
 	if (app.rooms.byPreviousCode(code)) return { status: 410, code: 'code_expired' };
 	return { status: 404, code: 'not_found' };
@@ -240,6 +243,7 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 		if (!r.ok) return r;
 		joined = { result: { me: meOfSinger(app, r.singer) }, token: r.singer.sessionToken };
 	}
+	if (joined.token !== cookies.get(SESSION_COOKIE)) noteRejoin(app, cookies.get(SESSION_COOKIE));
 	if (!seen) answered(app).set(body.opId, { at: app.now(), caller, ...joined });
 	return { ok: true, ...joined };
 }

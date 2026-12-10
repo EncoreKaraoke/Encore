@@ -2877,8 +2877,8 @@ has no server load of its own. The gallery's Skeletons section times the wait wi
 is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen).
 
 - **Find** is `GET /api/join/{code}` (D-33), read for its status only (`src/lib/client/join/find.ts`):
-  - **An answer** opens `/join/{code}` (push). The same goes for a night in its Undo window or a full party: G-01's
-    ended view and S-11 live there (G-01 is #1989).
+  - **An answer** opens `/join/{code}` (push). The same goes for a full party (S-11) and for a night in its Undo
+    window, which the preview answers `410 room_ended` (#5302): G-01's ended view and S-11 live there (G-01 is #1989).
   - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
     **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
 - **Find waits** until all 6 characters are in. "Type the whole code" isn't drawn under it (the six "ABCD 12" boxes
