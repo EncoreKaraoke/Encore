@@ -399,7 +399,7 @@ test('#3970: a dial that closes first is one drop, not a second one from its wat
 	expect([drops, sockets.length]).toEqual([1, 2]);
 });
 
-test('#3970 (#3985 review): each stuck dial waits longer, 10 s, 20 s, then 30 s at most, and an open resets it', () => {
+test('#3970 (#3985 review): each stuck dial waits longer, 10 s, 20 s, then 30 s at most, and an answered open resets it', () => {
 	let drops = 0;
 	const { client, last, c, sockets } = setup({ onDrop: () => drops++ });
 	client.open();
@@ -411,8 +411,10 @@ test('#3970 (#3985 review): each stuck dial waits longer, 10 s, 20 s, then 30 s 
 		expect(drops, `dial ${i + 1} dropped at ${wait} ms`).toBe(i + 1);
 		c.advance(c.nextIn()); // the backoff, then the next dial
 	}
-	// A dial that opens starts the count again: its drop is the one failure, so the next stuck dial waits 20 s, not 30.
+	// A dial that opens and is answered starts the count again (#4840: the answer, not the open): its drop is the one
+	// failure, so the next stuck dial waits 20 s, not 30.
 	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
 	last().drop();
 	c.advance(c.nextIn());
 	const before = drops;
@@ -470,6 +472,36 @@ test('AR-26: hb every 15 s while visible; an unanswered hb drops the socket into
 	expect(hbs()).toBe(2);
 	c.advance(LIVENESS_MS);
 	expect(store.connection).toBe('reconnecting');
+});
+
+test('#4840: a box still starting is asked on a growing backoff, and its first snapshot starts the backoff over', () => {
+	const { client, last, c } = setup();
+	client.open();
+	const waits: number[] = [];
+	for (let i = 0; i < 6; i++) {
+		last().open();
+		last().frame({ t: 'error', code: 'starting' });
+		waits.push(c.nextIn());
+		c.advance(c.nextIn());
+	}
+	expect(waits).toEqual([...BACKOFF_MS, BACKOFF_MS.at(-1)!]);
+	// Up at last: the room comes, and the next drop waits the first step again.
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	last().drop();
+	expect(c.nextIn()).toBe(BACKOFF_MS[0]);
+});
+
+test('#4840: a socket that opens and drops before a word keeps backing off', () => {
+	const { client, last, c } = setup();
+	client.open();
+	last().open();
+	last().drop();
+	expect(c.nextIn()).toBe(BACKOFF_MS[0]);
+	c.advance(c.nextIn());
+	last().open();
+	last().drop();
+	expect(c.nextIn()).toBe(BACKOFF_MS[1]);
 });
 
 test('S-09-AT-11 (#2539): a starting answer on hello marks the box starting and asks again on the backoff; a snapshot ends it', () => {

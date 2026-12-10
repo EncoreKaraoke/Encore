@@ -295,7 +295,8 @@ export class PartyClient {
 		sock.onopen = () => {
 			this.#disarm('dial');
 			this.#fresh = false;
-			this.#attempt = 0;
+			// The backoff is not reset here: a socket that opens and is dropped before it says anything (a box still
+			// `starting`) would be asked every 0.5 s forever (#4840). Its first frame resets it (#onMessage).
 			this.#resyncing = false;
 			// A refused screen asks plainly, so once let in it is always sent the room whole, never "nothing new" against
 			// the refusal's rev (#2778).
@@ -341,6 +342,8 @@ export class PartyClient {
 		} catch {
 			return;
 		}
+		// The server answered on this socket, so the next drop starts AR-25's backoff over; a `starting` answer doesn't.
+		if (!(f.t === 'error' && f.code === 'starting')) this.#attempt = 0;
 		switch (f.t) {
 			case 'snapshot':
 				return this.#snapshot(f);

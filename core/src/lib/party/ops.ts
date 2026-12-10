@@ -289,7 +289,7 @@ export class OpQueue {
 				else this.#sink.saved(message, line);
 			};
 			// A sentence read from the store waits one coalescing window, so the deltas that came with the ack are in.
-			if (typeof p.message === 'function' && this.#settleMs > 0) setTimeout(show, this.#settleMs);
+			if (typeof p.message === 'function' && this.#settleMs > 0) this.#setTimeout(show, this.#settleMs);
 			else show();
 			return true;
 		}
