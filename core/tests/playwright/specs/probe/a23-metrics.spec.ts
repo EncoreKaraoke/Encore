@@ -118,7 +118,8 @@ test('A-23 #4862: on a phone, a filter that matches nothing keeps focus on the c
 		.locator('summary')
 		.filter({ hasText: mt.filter.more(0) })
 		.click();
-	// The fixture log never ran BS-RoFormer.
+	// The fixture log never ran BS-RoFormer. `selectOption` alone moves no focus; a person's pick starts on the select.
+	await select(page, 'model').focus();
 	await select(page, 'model').selectOption('bs-roformer-1297');
 	await expect(page.getByText(mt.noMatch)).toBeVisible();
 	await expect(select(page, 'model')).toBeFocused();

@@ -2560,13 +2560,13 @@ contract, versioned by the reply's `v`.
 
   ```json
   {
-  	"service": "encore",
-  	"v": 1,
-  	"id": "<instance id>",
-  	"name": "<server name>",
-  	"port": 3000,
-  	"version": "v0.4.0-12-g1a2b3c4",
-  	"tv": "/tv"
+    "service": "encore",
+    "v": 1,
+    "id": "<instance id>",
+    "name": "<server name>",
+    "port": 3000,
+    "version": "v0.4.0-12-g1a2b3c4",
+    "tv": "/tv"
   }
   ```
 
@@ -3463,7 +3463,7 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
 - **`POST /api/admin/workers/{id}/test`** answers `{ testId }`, `404 not_found` for a worker not connected, and
   `409 stale` while a test of it runs, or (retryable, `detail.reason: 'busy'`) while it has a job for the room
   assigned or running. **`GET /api/admin/workers/{id}/test/{testId}`** answers `WorkerTest`
-  (`running`: the step under way, null once it is over; `result`: a `TestResult`, one `{ job, ms, ok, error? }` per
+  (`running`: the step under way, the first one while the sample is still being written, null once it is over; `result`: a `TestResult`, one `{ job, ms, ok, error? }` per
   finished step). The last finished test per worker can be read back until core restarts.
 - **What runs:** every job type the worker does (`workerDoes`: it said so and it is not turned off), in the order
   fetch, stems, align, one at a time, sent straight to that worker as `job:assign` with a `local` source. Each step
