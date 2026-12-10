@@ -16,20 +16,23 @@
 
 <nav class="nav" aria-label={s.navLabel} data-region="admin-nav">
 	{#each GROUPS as g (g.id)}
-		<!-- A label, not a heading: the nav comes before the page's h1, so six h2s here put the outline out of order. -->
-		<p class="gl">{s.groups[g.id]}</p>
-		{#each g.rows as row (row.id)}
-			{@const badge = badges[row.id]}
-			<a
-				href={row.href === '/admin' ? resolve('/admin') : resolve('/admin/[...rest]', { rest: row.href.slice(7) })}
-				aria-current={current === row.id ? 'page' : undefined}
-				class:badged={!!badge}
-			>
-				<row.icon aria-hidden="true" />
-				<span class="tx">{s.rows[row.id]}</span>
-				{#if badge}<Tag variant={badge.level} label={badge.text} />{/if}
-			</a>
-		{/each}
+		<!-- A label, not a heading: the nav comes before the page's h1, so six h2s here put the outline out of order. The
+		  group gives a screen reader the grouping back. -->
+		<div class="g" role="group" aria-labelledby="nav-g-{g.id}">
+			<p class="gl" id="nav-g-{g.id}">{s.groups[g.id]}</p>
+			{#each g.rows as row (row.id)}
+				{@const badge = badges[row.id]}
+				<a
+					href={row.href === '/admin' ? resolve('/admin') : resolve('/admin/[...rest]', { rest: row.href.slice(7) })}
+					aria-current={current === row.id ? 'page' : undefined}
+					class:badged={!!badge}
+				>
+					<row.icon aria-hidden="true" />
+					<span class="tx">{s.rows[row.id]}</span>
+					{#if badge}<Tag variant={badge.level} label={badge.text} />{/if}
+				</a>
+			{/each}
+		</div>
 	{/each}
 </nav>
 
@@ -58,7 +61,7 @@
 		letter-spacing: var(--enc-font-tracking-caps);
 		text-transform: uppercase;
 	}
-	.gl:first-child {
+	.g:first-child .gl {
 		padding-top: 0;
 	}
 	a {
