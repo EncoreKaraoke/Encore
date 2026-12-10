@@ -218,8 +218,8 @@
 		font-size: var(--enc-font-size-phone-small);
 	}
 	/* §3's 320 row and AT-08: at 320 the card fills the page's own width from its top, padded space.base, so Sign in is
-	   in view without scrolling at 130 % text. */
-	@media (width <= 22.5em) {
+	   in view without scrolling at 130 % text. Below 22.5em, so 360 keeps the centred card. */
+	@media (width < 22.5em) {
 		.door {
 			place-items: start stretch;
 			padding: 0;

@@ -211,7 +211,8 @@
 		}
 	}
 	/* 320 × 130 %: tighter gaps, and Tonight's value kept on its label's line (narrower insets, the label at its own
-	   width, the value a size down) at body text's 17 px (#2867), so the Remove row is clear of the Now bar (AT-01). */
+	   width, the value a size down) at body text's 17 px (#2867), so the Remove row is clear of the Now bar (AT-01).
+	   360 at 130 % needs the same fold, so this stays at 22.5em and under. */
 	@media (width <= 22.5em) {
 		:global(html[data-text='130']) .person {
 			gap: var(--enc-space-xs);

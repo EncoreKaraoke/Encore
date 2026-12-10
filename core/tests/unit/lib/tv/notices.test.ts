@@ -5,6 +5,7 @@ import { nextExpiryIn } from '$lib/tv/stage/notices';
 import { bandAt, holdFailed, noticeAt, noticeSlot, noticeViews, type FailHold } from '$lib/tv/notices/queue';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import type { TvNotice } from '$lib/contract';
+import { t } from '$lib/copy/en-tv';
 
 const T0 = Date.parse('2026-12-05T22:00:00Z');
 const n = (id: string, endsIn: number, key = 'notice.join', atAgo = 1_000): TvNoticeView => ({
@@ -106,4 +107,14 @@ test("#2795: a couldn't-play that lands on T-05 waits, then shows its whole 5 s 
 	// Off T-05, nothing held: the hold is left as it was (a fail.tv on any other screen shows by its own `expiresAt`).
 	const idle: FailHold = { done: [] };
 	expect(holdFailed(idle, 'T-02', [fail], T0, 5_000)).toBe(idle);
+});
+
+test('a band with no one to name says its sentence whole, with no gap where the chip would be', () => {
+	const say = t.tv.band;
+	expect(say.skipped('Sam').join('')).toBe('Sam skipped the song');
+	expect(say.skipped().join('')).toBe('Song skipped');
+	expect(say.paused('Sam').join('')).toBe('Paused by Sam');
+	expect(say.paused().join('')).toBe('Paused');
+	expect(say.failed('Kai')).toBe("Kai's song couldn't play");
+	expect(say.failed()).toBe("The song couldn't play");
 });
