@@ -17,6 +17,8 @@ export function returnRedial(o: {
 	recheck: () => void;
 	redial: () => void;
 }): ReturnRedial {
+	// shortcut: a held redial waits on the server answering every op (ack or reject); an op it never answers on a live
+	// socket holds it until the socket drops. Add a cap on the hold if that ever shows up.
 	let held = false;
 	return {
 		cameBack() {

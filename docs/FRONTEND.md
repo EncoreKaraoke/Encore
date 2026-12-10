@@ -2877,7 +2877,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
   (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage. That redirect is the only
   one, once per start: mid-song the singer may go to Search and stay there (#2966). A phone that redials during its
-  intro is told again as a `turn.you-up` event (#4628); the page acts on each turn's first telling only.
+  intro is told again as a `turn.you-up` event (#4628); a page acts on each turn's first telling only,
+  so a reload during the intro is told, and opens `/turn`, again.
 - **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song, and
   what's set ("Key 0 (original) · guide low"). Start sends `play.resume` and shows as loading until the `playback`
   delta changes the screen. Focus starts on the sign.
