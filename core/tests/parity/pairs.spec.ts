@@ -1333,6 +1333,10 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'C-01 Offline t130 @p320': { why: C01_WRAP },
 	// At 130 % the (i)'s move (#5128) takes Offline past its tolerance at 1440 too.
 	'C-01 Offline t130 @w1440': { why: C01_SPLIT },
+	// The conductor's #5235 ruling: the problem card's actions stack at 130 %, the same wrap as #5063.
+	'C-01 No host, 1 box problem t130 @w1440': {
+		why: `${C01_SPLIT}; #5063 and the #5235 ruling: at 130 % Ask Ruth and Hide stack in the problem card`
+	},
 	// The line's page with the panel open: its now card at 130 % (#5063), the same for H-06 and H-07's row menu.
 	...Object.fromEntries(
 		['H-06 Alex host, line open (only Skip locked)', 'H-07 Menu, own row, line locked'].flatMap((n) =>
