@@ -17,3 +17,9 @@ export function bulkRow(groups: RemakeGroup[] | null): {
 		return { label: b.row(count, groups[0]!.oldModel.label), count, stemsModel: groups[0]!.oldModel.id };
 	return { label: count ? b.rowMany(count) : b.rowNone, count, stemsModel: null };
 }
+
+/** A-16 §5: whether a worker can take the re-makes now, so the confirm says nothing. A worker online is not enough:
+ *  `blocked` names the job types none of the online workers can take, and a re-make is a separation. */
+export function canTakeRemakes(workers: readonly { status: string }[], blocked: readonly string[]): boolean {
+	return workers.some((w) => w.status !== 'offline' && w.status !== 'problem') && !blocked.includes('stems');
+}

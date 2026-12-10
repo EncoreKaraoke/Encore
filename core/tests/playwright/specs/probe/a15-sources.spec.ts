@@ -67,7 +67,8 @@ test('A-15-AT-02: a worker’s YouTube warning is the `no` row, with its line', 
 	await expect(row).toHaveAttribute('data-level', 'no');
 	await expect(row).toContainText(so.yt.failLine('Stage GPU'));
 	await expect(row).toContainText('ERROR: [youtube] Sign in to confirm');
-	await expect(row).toContainText(so.yt.failTail);
+	// Lean: the line ends at the worker's own words, with no tail after it (A-15 §5).
+	await expect(row.locator('.tail')).toHaveCount(0);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a15-sources-ytfail-p390.png'), fullPage: true });
 });
 

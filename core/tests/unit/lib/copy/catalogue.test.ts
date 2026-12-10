@@ -205,7 +205,8 @@ test('AR-37a / GAP-A05: no guest or TV module reaches the admin catalogue, so th
 	expect(reaches('src/lib/copy/index.ts', 'src/lib/copy/format.ts')).toBe(true);
 	// And no admin-only sentence was copied into the guest catalogue under another key.
 	const guest = JSON.stringify(t);
-	const adminOnly = [admin.admin.conn.line, admin.admin.conn.disabled];
+	// Sentences only the admin says: the lean banner ("Can't reach the box", "Reconnecting…") is shared words now.
+	const adminOnly = [admin.admin.more.key, admin.admin.sources.yt.fail, admin.admin.sources.lyrics.downLine];
 	for (const s of adminOnly) expect(guest).not.toContain(s);
 });
 

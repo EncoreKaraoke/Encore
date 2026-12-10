@@ -65,7 +65,7 @@ test('A-05-AT-02: each Copy puts its exact command on the clipboard and reads "C
 	}
 });
 
-test('ADM-SH-22: with no clipboard (as on plain http) Copy selects the command and says "Selected", not "Copied"', async ({
+test('ADM-SH-22: with no clipboard (as on plain http) Copy selects the command and still says "Copied"', async ({
 	world,
 	browser
 }) => {
@@ -76,7 +76,7 @@ test('ADM-SH-22: with no clipboard (as on plain http) Copy selects the command a
 	await page.goto('/admin/key', { waitUntil: 'networkidle' });
 	const first = pageOf(page).locator('[data-command="key-c1"]');
 	await first.getByRole('button').click();
-	await expect(first.getByRole('button')).toHaveText(t.admin.copy.selected);
+	await expect(first.getByRole('button')).toHaveText(t.admin.copy.done);
 	expect(await page.evaluate(() => getSelection()?.toString())).toBe(k.s1.cmd);
 });
 

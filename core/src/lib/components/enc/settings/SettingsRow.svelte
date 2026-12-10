@@ -50,7 +50,14 @@
 				/** A footer button in the sheet (A-08's "Reset to the default"), shown only when given. */
 				reset?: { label: string; onreset: () => void };
 		  }
-		| { kind: 'radio'; checked: boolean; group: string; onchange: () => Promise<void> }
+		| {
+				kind: 'radio';
+				checked: boolean;
+				group: string;
+				onchange: () => Promise<void>;
+				/** The only option there is (A-15's audio source): shown chosen, announced as not operable. */
+				only?: boolean;
+		  }
 		| {
 				kind: 'destructive';
 				confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'>;
@@ -414,9 +421,9 @@
 		aria-labelledby="{id}-l"
 		tabindex={on ? 0 : -1}
 		aria-describedby={described}
-		aria-disabled={soft || undefined}
+		aria-disabled={soft || c.only || undefined}
 		disabled={disabled}
-		onclick={soft ? softTap : () => !on && save(true, () => c.onchange())}
+		onclick={soft ? softTap : () => !on && !c.only && save(true, () => c.onchange())}
 	>
 		{@render lead()}{@render text(true)}
 		<Check class="tick" aria-hidden="true" />
