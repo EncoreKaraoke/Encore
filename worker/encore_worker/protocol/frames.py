@@ -471,7 +471,7 @@ MIN_HEARTBEAT_SEC = 1.0
 @dataclass(frozen=True, slots=True)
 class Welcome:
     TYPE: ClassVar[str] = WELCOME
-    #: Echoed back so a worker can detect the core disagreeing about who it is.
+    #: Read if a core echoes it back; today's `worker:welcome` carries no `workerId`, so it is `None`.
     worker_id: str | None = None
     #: The container the core wants PUBLISHED stems in, `None` from an older core that does not announce
     #: one. CORE'S DECISION, not this box's (docs/arch/05-worker.md §2.5).

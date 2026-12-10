@@ -24,8 +24,8 @@ export const socketRole = (raw: string | null): (typeof SOCKET_ROLES)[number] | 
 			? (raw as (typeof SOCKET_ROLES)[number])
 			: null;
 
-/** D-37: a song waits in its intro only while one of its singers holds a phone that shows Start, and the room has a TV
- *  that shows the intro (T-03), so an old /tv room starts songs at once.
+/** D-37: a song waits in its intro only while one of its singers holds a phone that shows Start, and some TV socket
+ *  shows the intro (T-03; any one counts, a copy or a removed screen too), so an old /tv room starts songs at once.
  *  shortcut: the TV half goes with the TV switch (#2154), when every TV is the new one. */
 export function showsStartIn(
 	sockets: Iterable<{ data: Pick<SocketData, 'role' | 'singerId' | 'showsStart'> }>,

@@ -1259,7 +1259,7 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   it had closed. The socket stays open (D-47): it hears no room deltas from then on, only its own `tv.status`, and
   nothing it sends is read. Reconnecting, it is shut out again, until **restore** lets it back in, with or without the
   `undo`, any time tonight (`notice.screen { what: 'restore' }`); the night's close lets it back in too (#4875). The old page closes itself on that snapshot and
-  says "This screen was removed" with **Open again**. `TV_REMOVED_CLOSE_CODE` (4002) is no longer sent.
+  says "This screen was removed" with **Open again**. No close code ends a TV socket (4002 is retired, #5053).
   The [room's TV](#the-tv-seat) cannot be removed (`409 stale`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
   next screen stands in.

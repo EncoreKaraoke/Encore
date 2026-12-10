@@ -28,7 +28,7 @@ type TvStatus = PhoneRoom['tv']['status'];
 
 /** `left`, `removed`, `full` and `expired` are terminal: the server closed the socket on purpose and nothing redials
  *  (#2265). `expired` is the admin channel's 4401 (D-45). */
-export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline' | 'left' | 'removed' | 'full' | 'expired';
+export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline' | 'left' | 'full' | 'expired';
 
 export class PartyStore {
 	// Written by PartyClient (ST-004), not by snapshots or deltas.

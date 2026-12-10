@@ -60,7 +60,7 @@ describe('S-01 banner timing (AR-25)', () => {
 
 	test('connecting, reconnecting and offline are trouble; online and the terminal closes are not (#2265)', () => {
 		expect((['connecting', 'reconnecting', 'offline'] as const).every(isTrouble)).toBe(true);
-		expect((['online', 'left', 'removed', 'full'] as const).some(isTrouble)).toBe(false);
+		expect((['online', 'left', 'full', 'expired'] as const).some(isTrouble)).toBe(false);
 	});
 
 	test('02 C1: the pill follows the banner: Reconnecting… while it shows, Connected while it holds', () => {
