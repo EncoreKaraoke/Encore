@@ -55,7 +55,14 @@ function seed(secret: Media) {
 		media,
 		jobs,
 		state,
-		singers: { bySessionToken: (t?: string) => (t ? { id: t } : undefined) },
+		// `theo@before` is Theo's session from an earlier room (#4663).
+		singers: {
+			bySessionToken: (t?: string) => {
+				const [id, before] = (t ?? '').split('@');
+				return id ? { id, roomId: before ? 'room-before' : 'room-now' } : undefined;
+			}
+		},
+		activeRoomId: 'room-now',
 		workerHub: { isUnservable: () => false, noMakerMedia: () => [] },
 		pendingDeletes: { has: () => false },
 		popularity: { recent: () => recent, popular: () => recent },
@@ -92,6 +99,13 @@ test('its singer gets their own song as it is', async () => {
 	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
 	const body = await get(library, '/api/library', 'theo');
 	expect((body.library as Media[]).map((m) => m.id).sort()).toEqual(['m-open', 'm-secret']);
+});
+
+test('#4663: a session from another room is no viewer, so even its singer id is shown no surprise', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
+	const body = await get(library, '/api/library', 'theo@before');
+	expect((body.library as Media[]).map((m) => m.id)).toEqual(['m-open']);
+	expect(JSON.stringify(body)).not.toContain('Bohemian');
 });
 
 test('/api/search with no words: a surprise is not among the just-added or popular songs', async () => {

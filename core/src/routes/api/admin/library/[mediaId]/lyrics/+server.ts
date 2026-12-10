@@ -5,12 +5,11 @@
 // See docs/SERVER.md#lyrics-fixes.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminVia, requireAdmin } from '$lib/server/host-gate';
+import { adminVia, joinedSingerId, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { readJsonRef, settleLyrics } from '$lib/server/media/admin-library-app';
 import { LYRICS_UNDO_MS, LYRICS_UNDO_USE, applySave, lineCountOf, parseSave } from '$lib/server/media/admin-lyrics';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import type { LyricsSaveAnswer } from '$lib/contract';
 
 export const PUT: RequestHandler = async ({ request, cookies, params }) => {
@@ -23,8 +22,8 @@ export const PUT: RequestHandler = async ({ request, cookies, params }) => {
 	if (!m || app.pendingDeletes.has(m.id)) return apiFail(404, 'not_found');
 
 	const read = readJsonRef(app);
-	// The admin need not have joined; when they have, the re-time is theirs in the job ledger.
-	const singerId = app.singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id;
+	// The admin need not have joined; when they have, in this room, the re-time is theirs in the job ledger (#4663).
+	const singerId = joinedSingerId(cookies);
 	const done = await applySave(m, save, app, read, singerId);
 	if ('status' in done)
 		return done.status === 409
