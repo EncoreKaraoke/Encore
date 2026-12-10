@@ -276,6 +276,7 @@
 		align-items: center;
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
+		container-type: inline-size;
 	}
 	h1 {
 		margin: 0;
@@ -364,8 +365,9 @@
 		color: var(--enc-color-text-secondary);
 	}
 	/* A gone list's heading is the plain "Playlist", a page heading's size down (the prototype's h2). */
+	/* One word beside Back: it steps down to fit the row rather than break ("Playlis / t" at 320 × 200 %). */
 	h1.gone {
-		font-size: var(--enc-font-size-phone-heading);
+		font-size: min(var(--enc-font-size-phone-heading), 25cqi);
 	}
 	.plate h3,
 	.plate p,

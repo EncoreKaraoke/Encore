@@ -829,9 +829,13 @@
 	}
 	.end :global(.seg [data-slot='toggle-group-item']) {
 		/* Each option takes its label's width plus a share of the rest, as the prototype's do; one never shrinks below
-		   its label (a long one wraps the bar, t130) or below a tap (C-02-AT-02). */
+		   its label (a long one wraps the bar, t130) or below a tap (C-02-AT-02). A label wider than the whole bar (C-04's
+		   "One before, two after" at 320 × 200 %) wraps between its words inside the bar, not off the screen. */
 		flex: 1 0 auto;
 		min-width: var(--enc-size-tap);
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: break-word;
 		min-height: var(--enc-size-tap);
 		padding: 0 var(--enc-space-2xs);
 		border: 0;

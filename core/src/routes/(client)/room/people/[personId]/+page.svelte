@@ -194,8 +194,10 @@
 </RoomShell>
 
 <style>
+	/* One column no wider than the page: an auto column grew to the rows' min-content at 200 % (C-11's Take host). */
 	.person {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
