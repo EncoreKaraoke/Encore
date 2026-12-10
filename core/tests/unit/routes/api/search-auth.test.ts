@@ -28,6 +28,7 @@ function installApp() {
 	});
 	const app = {
 		activeRoomId: 'room',
+		nights: { closedAt: () => null },
 		mediaById: new Map(),
 		pendingDeletes: new Set(),
 		youtube: resolver('youtube'),

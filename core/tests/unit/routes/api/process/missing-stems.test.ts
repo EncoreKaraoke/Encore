@@ -44,6 +44,7 @@ function installApp(over: Partial<Media> = {}, mediaStore: Pick<MediaStore, 'exi
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		now: () => 1_700_000_000_000,
+		nights: { closedAt: () => null },
 		mediaById: new Map([['m1', m]]),
 		state: new AuthoritativeState(),
 		jobs: new JobRepository(db),

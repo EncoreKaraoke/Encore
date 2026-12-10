@@ -5,6 +5,7 @@
 import type { HostInvite, HostState, MyHostInvite } from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
 import type { EncoreApp } from '../app';
+import { roomMembership } from '../singers/join';
 import type { InviteRow } from './repository';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -52,7 +53,9 @@ export function sendInvite(app: EncoreApp, fromId: string, to: unknown): Handove
 	if (to === fromId) return fail(400, 'bad_request');
 	const host = app.rooms.host(app.activeRoomId);
 	if (host && host.by.singerId !== fromId) return fail(403, 'forbidden');
-	if (app.singers.byId(to)?.roomId !== app.activeRoomId) return fail(404, 'not_found');
+	// Only someone in the room now (here or away): not a singer who left, was removed or went home.
+	const { here, away } = roomMembership(app, app.activeRoomId);
+	if (![...here, ...away].some((s) => s.id === to)) return fail(404, 'not_found');
 	const replaced = app.rooms.pendingInvite(app.activeRoomId, app.now());
 	const row = app.rooms.invite(app.activeRoomId, host ? fromId : null, fromId, to, app.now());
 	if (replaced)
@@ -67,12 +70,12 @@ export function sendInvite(app: EncoreApp, fromId: string, to: unknown): Handove
 	return { ok: true, data: { invite: { id: row.id, to: { singerId: to }, expiresAt: iso(row.expiresAt) } } };
 }
 
-/** `DELETE /api/room/host/handover/{id}`: the host who sent it takes it back; the invitee's sheet closes. */
+/** `DELETE /api/room/host/handover/{id}`: whoever sent it takes it back, the host or anyone in a hostless room; the
+ *  invitee's sheet closes. */
 export function cancelInvite(app: EncoreApp, singerId: string, id: string): HandoverResult<Record<string, never>> {
 	const row = app.rooms.inviteById(id);
 	if (!row || row.roomId !== app.activeRoomId) return fail(404, 'not_found');
-	if (row.fromSingerId !== singerId || app.rooms.host(app.activeRoomId)?.by.singerId !== singerId)
-		return fail(403, 'forbidden');
+	if (row.askedBy !== singerId) return fail(403, 'forbidden');
 	if (row.status !== 'pending' || app.now() >= row.expiresAt) {
 		expireInvite(app, id);
 		return fail(410, 'invite_expired');

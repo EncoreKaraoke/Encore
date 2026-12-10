@@ -120,6 +120,9 @@ test('a host who reconnects after their hand-over invite was declined no longer 
 	phone.send(JSON.stringify({ t: 'hello' }));
 	await until('the snapshot', () => first.some((f) => f.t === 'snapshot'));
 
+	// Ben is in the room, as a join leaves him (an invite goes only to someone here or away).
+	app.presence.connect(ben.id, app.now());
+	app.presence.disconnect(ben.id, app.now());
 	const sent = sendInvite(app, ana.id, ben.id);
 	expect(sent.ok).toBe(true);
 	await until('the invite on the host phone', () => !!hostAfter(null, first)?.invite);
@@ -134,6 +137,8 @@ test('a host who reconnects after their hand-over invite was declined no longer 
 	await until('the server to see the close', () => app.presence.sockets(ana.id) === 0);
 	const inviteId = (sent as { ok: true; data: { invite: { id: string } } }).data.invite.id;
 	expect(answerInvite(app, ben.id, inviteId, 'decline').ok).toBe(true);
+	// Out again, so the next test's Ben opening his phone is news to the room's roster.
+	app.presence.forget(ben.id);
 
 	// Back: the phone asks for what it missed from the rev it had, naming whose room it holds (#3901), as PartyClient does.
 	const second: Frame[] = [];

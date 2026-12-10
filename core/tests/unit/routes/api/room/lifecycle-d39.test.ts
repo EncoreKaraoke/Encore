@@ -25,7 +25,7 @@ import {
 	stageHeld
 } from '$lib/server/nights/night-end';
 import { ENDED_FOR_MS } from '$lib/server/nights/ended-view';
-import { routeFacts } from '$lib/server/route-guard';
+import { guardRoute, routeFacts } from '$lib/server/route-guard';
 import { POST as start } from '$routes/api/room/start/+server';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { GET as ended } from '$routes/api/room/ended/+server';
@@ -442,4 +442,20 @@ test('AR-31 (S-07): /ended renders after the close for a night you were in; the 
 	expect(routeFacts(jar(late.sessionToken), '/ended').ended, 'joined after it closed').toBe(false);
 	const fixture = { fixtureEnded: { ended: null, meName: null } };
 	expect(routeFacts(jar(), '/ended', fixture).ended, "a fixture's ended room").toBe(true);
+});
+
+test('#4740: after the close, last night’s seat is not joined, so the guard opens Join again instead of the room', async () => {
+	const { app, room, clock } = installApp();
+	const maya = joined(app, 'Maya', 1);
+	const theo = joined(app, 'Theo', 2);
+	clock.now = T0 + 60_000;
+	await ok(await end(event(maya.cookies, 'POST', ending)));
+	const go = (path: string) => guardRoute(path, routeFacts(theo.cookies, path));
+	expect(go('/join'), 'inside the Undo window Theo is still in').toBe('/');
+	clock.now += END_UNDO_MS + 1;
+	expect(go('/join'), 'Join again renders').toBeNull();
+	expect(go('/search'), 'the room sends him to Join').toBe('/join');
+	expect(go('/ended'), 'his night still shows').toBeNull();
+	const jo = app.singers.create('Jo', 4, clock.now, room.id);
+	expect(guardRoute('/search', routeFacts(jar(jo.sessionToken), '/search')), 'a singer of tonight').toBeNull();
 });

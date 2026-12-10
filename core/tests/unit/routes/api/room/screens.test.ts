@@ -86,6 +86,7 @@ function installApp() {
 		singers: new SingerRepository(db),
 		rooms,
 		activeRoomId: rooms.create(T0).id,
+		nights: { closedAt: () => null },
 		screens,
 		signer: createSigner(undefined, () => T0),
 		roomChanged: (...n: RoomNotice[]) => notices.push(...n),

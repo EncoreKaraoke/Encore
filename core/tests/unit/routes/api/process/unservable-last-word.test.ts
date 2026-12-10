@@ -29,6 +29,7 @@ function installApp() {
 	const seen = new Set<string>();
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		now: () => 1_700_000_000_000,
+		nights: { closedAt: () => null },
 		mediaById: new Map<string, Media>([
 			[
 				'yt1',

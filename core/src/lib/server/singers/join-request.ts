@@ -16,6 +16,7 @@ import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { Room } from '../rooms/repository';
 import { settleNightEnd } from '../nights/night-end';
+import { leaveRoom, nightEndedFor } from './leave';
 import { SESSION_COOKIE, type StoredSinger } from './repository';
 import {
 	CodeExpiredError,
@@ -51,8 +52,9 @@ function roomOf(app: EncoreApp, code: string): Room | JoinRefusal {
 }
 const refused = (r: Room | JoinRefusal): r is JoinRefusal => 'status' in r;
 
-/** This phone's own singer of tonight in this room (still here or away, not gone), from its `encore_singer` cookie
- *  alone, or null. A cookie naming last night's singer is not tonight's. */
+/** This phone's own singer in this room (still here or away, not gone), from its `encore_singer` cookie alone, or
+ *  null. One from before End the night's close (a phone online through it) is not tonight's: Join again gives the
+ *  phone a new singer (#4740). */
 function cookieSinger(app: EncoreApp, cookies: Jar, roomId: string): StoredSinger | null {
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me || me.roomId !== roomId) return null;
@@ -184,7 +186,9 @@ function meOfSinger(app: EncoreApp, singer: { id: string; displayName: string; s
 /** `POST /api/join`. A first-time join mints a singer; a returning one is proved by this phone's cookies only (R1). */
 export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, address: string): Joined {
 	const caller = callerOf(body, cookies, address);
-	const seen = answered(app).get(body.opId);
+	const memo = answered(app).get(body.opId);
+	// An answer whose session has ended since (Leave, Remove) is no answer to replay: the join runs again.
+	const seen = memo && app.singers.bySessionToken(memo.token) ? memo : undefined;
 	// A different caller with the same opId is a fresh request; the first answer stays the first caller's. A phone
 	// already holding the answer's token (its Set-Cookie landed, its body was lost) is that caller: nothing leaks.
 	if (seen && (seen.caller === caller || cookies.get(SESSION_COOKIE) === seen.token)) {
@@ -202,8 +206,14 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 		// device, but already one of tonight's singers here, keeps its seat as it is.
 		const device = readDevice(app, cookies, req);
 		const mine = device ? null : cookieSinger(app, cookies, room.id);
-		if (mine) {
+		if (mine && !nightEndedFor(app, mine)) {
 			joined = { result: { me: meOfSinger(app, mine) }, token: cookies.get(SESSION_COOKIE)! };
+		} else if (mine) {
+			// #4740: last night's seat leaves the room, and the phone joins tonight under its name and colour.
+			leaveRoom(app, mine);
+			const r = tryJoin(app, { displayName: mine.displayName, slot: mine.slot, code: body.code });
+			if (!r.ok) return r;
+			joined = { result: { me: meOfSinger(app, r.singer) }, token: r.singer.sessionToken };
 		} else if (device) {
 			const r = tryJoin(app, {
 				displayName: device.person.displayName,

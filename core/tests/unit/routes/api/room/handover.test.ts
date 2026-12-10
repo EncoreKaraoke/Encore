@@ -6,6 +6,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { RoomRepository, HOST_INVITE_MS } from '$lib/server/rooms/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { PresenceTracker } from '$lib/server/realtime/presence';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { doLeave } from '$lib/server/singers/leave';
 import { POST as take } from '$routes/api/room/host/+server';
@@ -29,9 +30,11 @@ function installApp() {
 		db,
 		rooms,
 		activeRoomId: rooms.create(T0).id,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-handover'),
 		presence: new PresenceTracker(),
+		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		publish: () => {},
 		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
@@ -50,6 +53,8 @@ afterEach(() => {
 const jar = (values: Record<string, string>) => ({ get: (n: string) => values[n], set: () => {}, delete: () => {} });
 function joined(app: App, name: string) {
 	const s = app.singers.create(name, 1, T0, app.activeRoomId);
+	// In the room, as a join leaves them (an invite goes only to someone here or away).
+	app.presence.connect(s.id, T0);
 	return { id: s.id, cookies: jar({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 const req = (body?: unknown) =>
@@ -210,4 +215,15 @@ test('admin release clears the host, its locks and invites, and emits notice.rel
 	// Releasing frees the room: anyone may take host again, with nothing locked.
 	await take({ cookies: ana.cookies } as never);
 	expect(app.rooms.host(roomId)).toMatchObject({ by: { singerId: ana.id }, locks: [] });
+});
+
+test('#4740 review: an invite goes only to someone in the room now, never to a singer who left', async () => {
+	const { app } = installApp();
+	const maya = joined(app, 'Maya');
+	const ana = joined(app, 'Ana');
+	await take({ cookies: maya.cookies } as never);
+	doLeave(app as unknown as EncoreApp, ana.id);
+	app.singers.endSession(ana.id);
+	expect((await invite(maya.cookies, ana.id)).status).toBe(404);
+	expect(app.rooms.pendingInvite(app.activeRoomId, app.now())).toBeNull();
 });

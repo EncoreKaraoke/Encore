@@ -27,6 +27,7 @@ function installApp() {
 	const app = {
 		db,
 		activeRoomId: room.id,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
 		people: { byDevice: () => null },

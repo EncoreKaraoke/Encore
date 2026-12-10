@@ -17,6 +17,7 @@ function installApp() {
 		now: () => 0,
 		settings: new SettingsRepository(migratedDb()),
 		activeRoomId: ROOM,
+		nights: { closedAt: () => null },
 		publish: (e: unknown) => published.push(e),
 		checks: { soundUntested: () => {}, refresh: async () => [] }
 	};

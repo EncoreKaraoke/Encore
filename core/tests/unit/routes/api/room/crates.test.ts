@@ -46,6 +46,7 @@ function installApp() {
 		db,
 		rooms,
 		activeRoomId: room.id,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		crates: new Crates(db),
 		playLog: new PlayLog(db),

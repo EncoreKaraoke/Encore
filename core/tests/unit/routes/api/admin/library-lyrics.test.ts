@@ -96,6 +96,7 @@ async function boot(clock = { now: T0 }) {
 				t === 'guest' ? { id: 'g1', roomId: 'room-now' } : t === 'old' ? { id: 'g0', roomId: 'room-before' } : undefined
 		},
 		activeRoomId: 'room-now',
+		nights: { closedAt: () => null },
 		state: new AuthoritativeState(),
 		rooms: { host: () => null },
 		publish: () => {},

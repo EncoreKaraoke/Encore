@@ -22,6 +22,7 @@ function installApp() {
 		db,
 		rooms,
 		activeRoomId,
+		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		phases: createPhases({
 			now: () => clock.now,
