@@ -206,14 +206,19 @@ test.describe('a big library', () => {
 	}) => {
 		const ana = await world.openPhone('Ana');
 		await world.becomeHost(ana);
-		const id = (await world.awaitDemoTrack('caroline')).id;
 		await ana.goto('/admin/library');
 		await ana.getByRole('button', { name: c.more }).click();
 		await expect(rows(ana)).toHaveCount(100);
-		// The queue's change reads the list again: its count says 121 once that read is drawn.
-		expect((await ana.request.post('/api/process', { data: { mediaId: id } })).ok()).toBe(true);
-		await expect(ana.getByText(c.sub(121))).toBeVisible({ timeout: 15_000 });
-		await expect(rows(ana)).toHaveCount(100);
+		// The first row's Re-make waits in the queue (no worker), so the list is read again from page one.
+		const id = (await ana.locator('[data-song]').first().getAttribute('data-song'))!;
+		const pageOne = ana.waitForResponse((r) => /\/api\/admin\/library(\?(?!.*cursor=)[^/]*)?$/.test(r.url()));
+		const remade = await ana.request.post(`/api/admin/library/${id}/remake`, { data: { what: 'sound' } });
+		expect(remade.ok()).toBe(true);
+		await (await pageOne).finished();
+		// A frame or two for that answer to be drawn; a retrying assertion would pass before it.
+		await ana.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+		expect(await rows(ana).count()).toBe(100);
+		await expect(ana.getByRole('button', { name: c.more })).toBeVisible();
 	});
 });
 
