@@ -267,7 +267,9 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		now?.partner,
 		// T-04's band "Paused by {name}".
 		now?.pausedBy,
-		r.host?.by
+		r.host?.by,
+		// T-10's kicker "Picked by {name}" (#4951): whoever featured the crate, else its maker.
+		facts.featuredCrate?.by
 	];
 	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));
 	const people: TvSnapshot['people'] = {};

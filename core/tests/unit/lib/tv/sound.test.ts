@@ -99,6 +99,21 @@ test('#2779: shown again, a context still suspended a second later is blocked; n
 	expect(said).toEqual(['ok', 'blocked']);
 });
 
+test('T-07 §12: a running context suspended mid-night with the page shown is blocked a second later', async () => {
+	const { ctx, listeners } = fakeCtx('suspended', 'running');
+	const said: string[] = [];
+	const clock = timers();
+	watchSound(ctx, (a) => said.push(a), clock, fakeDoc().doc);
+	await Promise.resolve();
+	clock.due[0]!.fn();
+	expect(said).toEqual(['ok']);
+	ctx.state = 'suspended';
+	for (const l of [...listeners]) l();
+	expect(clock.due.map((d) => d.ms)).toEqual([BLOCKED_AFTER_MS, BLOCKED_AFTER_MS]);
+	clock.due[1]!.fn();
+	expect(said).toEqual(['ok', 'blocked']);
+});
+
 test('hidden before the first check, it waits for the page to be shown', async () => {
 	const { ctx } = fakeCtx('suspended');
 	const said: string[] = [];

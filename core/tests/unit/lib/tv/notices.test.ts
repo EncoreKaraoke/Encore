@@ -65,6 +65,10 @@ test('T-06: one band; Paused holds over everything; a newer timed band replaces 
 	const fail = n('f', 5_000, 'fail.tv', 1_000);
 	expect(bandAt({ screen: 'T-02', now: T0, notices: [] })).toBeNull();
 	expect(bandAt({ screen: 'T-04', now: T0, notices: [skip], pausedBy: sam })).toEqual({ kind: 'paused', by: sam });
+	// #4949: a pause no person sent (or by someone gone) is "Paused", whole, and still holds over the skip.
+	expect(bandAt({ screen: 'T-04', now: T0, notices: [skip], paused: true, pausedBy: null })).toEqual({
+		kind: 'paused'
+	});
 	// Fail, then a skip within 1 s: the skip shows (T-06 §10.4).
 	expect(bandAt({ screen: 'T-02', now: T0, notices: [skip, fail] })?.kind).toBe('skipped');
 	// Both at once: Couldn't play > Skipped > Connected again.

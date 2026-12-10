@@ -116,6 +116,16 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(tv.here.newest.length).toBeLessThanOrEqual(8);
 	});
 
+	test("#4951: T-10's kicker names whoever featured the crate, even when they're not among the newest here", () => {
+		const r = room('crowd20');
+		const tv0 = buildTvSnapshot(r, facts());
+		const away = r.people.find((p) => !tv0.people[p.singerId]);
+		expect(away).toBeDefined();
+		const featuredCrate = { id: 'c1', name: 'Belters', songs: [], by: { singerId: away!.singerId } };
+		const tv = buildTvSnapshot(r, facts({ featuredCrate }));
+		expect(tv.people[away!.singerId]?.firstName).toBe(away!.firstName);
+	});
+
 	test('the stage carries what the TV plays: the stems, the guide mix when there is one, the lyrics', () => {
 		const tv = buildTvSnapshot(room('theo'), facts());
 		expect(tv.now?.audio.stemsUrl).toBe('/media/mr-brightside.flac');

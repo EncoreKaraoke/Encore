@@ -12,6 +12,8 @@ export interface TvLocal {
 	offlineMs: number;
 	/** The page's own sound: blocked until a tap (T-07), or not known yet. */
 	audio: 'ok' | 'blocked' | 'unknown';
+	/** This page's player has ended (or failed) the song on stage: the snapshot may still say `playing` (#4952). */
+	ended?: boolean;
 }
 
 /** T-16 waits this long offline (AR-25). */
@@ -47,8 +49,10 @@ export function quietToReload(tv: TvSnapshot, screen: TvScreenId, shell: TvShell
 }
 
 export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
-	// Mid-song the stage stays up (its own "Reconnecting..." tag), and T-16 waits for the song to end.
-	if (local.offlineMs > OFFLINE_SCREEN_MS && tv.now?.state !== 'playing') return 'T-16';
+	// Mid-song the room's TV keeps its stage up (its own "Reconnecting..." tag), and T-16 waits for its song to end
+	// there (#4952). A copy plays no sound of its own, so it shows T-16 after the 3 s (#4954 ruling 1).
+	const singing = tv.now?.state === 'playing' && !local.ended && tv.screen.role === 'main' && !tv.screen.copy;
+	if (local.offlineMs > OFFLINE_SCREEN_MS && !singing) return 'T-16';
 	if (tv.screen.status !== 'ok') return 'T-15';
 	if (local.audio === 'blocked' && tv.screen.role === 'main' && !tv.screen.copy) return 'T-07';
 	if (tv.screen.role === 'board') return 'T-13';

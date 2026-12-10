@@ -21,10 +21,10 @@ export function watchSound(
 	doc: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'> = document
 ): () => void {
 	const check = () => onChange(ctx.state === 'running' ? 'ok' : 'blocked');
-	const onState = () => {
-		if (ctx.state === 'running') onChange('ok');
-	};
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	// T-07 §12: a context the WebView suspends mid-night with the page shown is checked again a second later, so T-07
+	// returns. clock.ts suspends it only while hidden, where `arm` sets no check.
+	const onState = () => (ctx.state === 'running' ? onChange('ok') : arm());
 	const arm = () => {
 		timers.clearTimeout(timer);
 		timer = doc.hidden ? undefined : timers.setTimeout(check, BLOCKED_AFTER_MS);

@@ -3549,12 +3549,15 @@ Which band shows is `bandAt` (above).
   scaleY) with the snapshot and band it had (its views, Next up and people too, and T-04 its own playhead, #4149),
   then the new one flickers on (`flicker-tv`, 1.2 s). Reduced motion, and
   any change to or from T-07 (which flickers itself), swap at once.
-- **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (`now.pausedBy`, until the pause ends), Couldn't
-  play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
+- **Kinds:** Skipped (`notice.skip`, one chip, no "Up next"), Paused (while `now.state` is `paused`, naming
+  `now.pausedBy` when known, else "Paused" whole, #4949), Couldn't play (`fail.tv`, plain first names in a `<bdi>`,
+  capped as a chip's, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
   2 s). Last call has no band: T-03's last-song plate says it on the same intro (#4830).
 - **Lifetimes:** one `tvClock` deadline at the next band's end (the server's `expiresAt`, or a local window's), so a
   band leaves on time with no frame; nothing schedules frames.
-- **Motion:** one 320 ms opacity fade in (`ui`), none under reduced motion; it unmounts with no exit.
+- **Motion:** one 320 ms opacity fade in (`ui`), none under reduced motion; it unmounts with no exit. The fade takes
+  the screen's one flourish (TVS-28b, #4953), so a cheer in flight gives way and T-04 stays at 4 layers. Each new
+  band event fades in again, a second skip by the same person included.
 - **Fixtures:** `T-06/skipped` and `T-06/failed` (E2E.md); Paused is `paused`.
 - shortcut: at ×1.3 T-02's line card can't keep its one row under a band (#2761).
 
@@ -3696,7 +3699,8 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
 ### T-11 So far (ENC-TVR-611)
 
 `src/lib/tv/screens/T11SoFar.svelte` on `/tv` for scene `so-far`, the server's 10 s card between songs after
-Show the night or the server's peak moment (D-17, D-21). Every number is the snapshot's `recap` (`RecapTotals`, the
+Show the night (D-17, D-21); the server has no peak trigger (kept against the spec's "or the server's own peak
+moment", #4954 ruling). Every number is the snapshot's `recap` (`RecapTotals`, the
 one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts`, pure.
 
 - **Layout:** "The night so far" (48 px, the phase accent, the screen's one hum) from the safe frame's top; three
@@ -3717,7 +3721,11 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 ### T-16 The TV can't reach the box (ENC-TVC-616)
 
 `src/lib/tv/screens/T16Offline.svelte` on `/tv` once the socket has been off for over 3 s between songs, on
-any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`). Mid-song the stage stays up.
+any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`, timed from the first down state so a
+flip between connecting and offline doesn't restart the 3 s). Mid-song the room's main TV keeps its stage up until its
+own player ends or fails the song (`TvLocal.ended`, set from the player's report, #4952), as the stale snapshot still
+says `playing`; a copy (T-13, T-14, or a second main) has no sound of its own and shows T-16 after the 3 s mid-song
+too (#4954 ruling 1).
 
 - **Layout:** the state on the left (616 at 960 × 540): the wifi icon, "Can't reach the box", the body, the retry line
   and "Still stuck?…"; the last known join QR on the right (a 160 plate as a frame box, "Join at …" and the code),
@@ -3729,7 +3737,8 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
   was on entry, then "Trying again now..." once per attempt, so the seconds are never read. The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
-- The "Connected again" band on return is T-06's (`TvApp.svelte`). shortcut: TVS-42's 10-minute
+- The "Connected again" band on return is T-06's (`TvApp.svelte`), shown only when T-16 was up (#4954 ruling 2): a
+  mid-song outage the stage rode out gets none. shortcut: TVS-42's 10-minute
   heap hold waits for the heap harness.
 - Testing note: `tvBudget`'s CDP session, once detached, clears Chromium's offline emulation, so a spec samples the
   budget after its other offline checks.
@@ -3780,7 +3789,9 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 ### T-10 Featured crate (ENC-TVL-610)
 
 `src/lib/tv/screens/T10Featured.svelte` on `/tv` for scene `featured`, the server's 10 s card between songs
-when a crate becomes featured (D-09). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
+when a crate becomes featured (D-09), by hand or by its phase starting; a phase crate that takes over from an
+unfeatured or deleted hand pick gets no card (#4954). A second crate featured while the card is up restarts it for the
+new one (`server/tv/holds.ts`). The snapshot's `people` always carries the kicker's one name (#4951). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
@@ -3812,8 +3823,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 
 - **Layout:** the copy chip ("Kitchen", or "Board" for an unnamed screen: the Up next card says what it is), then two 421 px
   columns: the now card over the join row (the `tv-mid` QR, "Join at", the code), and the Up next card: T-02's
-  `LineCard` at 5 rows (each turn's `song`, On hold, "Picking another song"), "Nobody yet." for an empty line,
-  and T-02's box line under it.
+  `LineCard` with the first 5 turns and md chips (each turn's `song`, On hold, "Picking another song"), "Nobody
+  yet." for an empty line, and T-02's box line under it. Rows are `contain: layout paint`.
 - **Now card:** "Now singing", the lit chip (both for a duet), the title in 2 lines then "...", the artist, and the
   progress fill. Nobody on stage, or a song the snapshot doesn't carry, is the mic-free card instead.
 - **Progress fill:** one WAAPI `scaleX` from the copy clock's place to the end: T-14's `followClock`, so the main
@@ -3821,7 +3832,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   seek, a new song) or the clock jumps past 100 ms, which one `onFrame({ fps: 1 })` check reads (§12.1a's one rAF
   user); paused while not playing or once the clock holds. No per-frame writes (TVS-25b).
 - **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
-  and the code stay. The right column folds rows from the bottom into "+ n more", one row kept.
+  and the code stay. The right column folds rows from the bottom into "+ n more", one row kept; "+ n more" shows only when rows fold,
+  never for turns past the 5 (#4954 ruling 3).
 - **Never shown here:** notices, the band, the host chip; nothing takes focus.
 - **Fixtures:** `role=board` makes the fixture's screen the board, named "Kitchen" (`fixture-tv.ts`); `drift=` as T-14.
 
@@ -3852,7 +3864,8 @@ variant="words"`, LyricStage's own variant): three centred lines, prev, current 
 ### T-12 Finale (ENC-TVR-612)
 
 `src/lib/tv/screens/T12Finale.svelte` on `/tv` for scene `finale`, from End the night (D-23). Its cards are
-the server's `scenePayload.cards` (only cards with something true to say, R4C-14), each drawn from the recap's own
+the server's `scenePayload.cards` (only cards with something true to say, R4C-14: the cards drop 0 counts, so no Songs sung or
+Cheers tonight card at 0, kept against the spec's "always" by #4954's ruling), each drawn from the recap's own
 `RecapSong` and names (`screens/finale.ts`, pure, and `recap/FinaleCard.svelte`: T-11's `RecapCard` is the three-card
 grid's, and the reel's card is centred, wider and has three more kinds).
 
@@ -3862,7 +3875,9 @@ grid's, and the reel's card is centred, wider and has three more kinds).
   people cheered"), Best duet (the most cheered; both chips), First time on the mic (the chips that fit, then "+ n
   more"), Cheers tonight, Thanks for singing. Pink ring on the songs and thanks cards, the cheer colour on the loudest,
   the late colour on the duet. Someone who opted out is counted and never named: the server leaves them out of the
-  recap, and a card draws only the people the snapshot names. Thanks for singing says "Private guests aren't named."
+  recap, and a card draws only the people the snapshot names. `recapOf()` drops opted-out duets (a duet with an
+  opted-out singer) altogether, so Best duet never shows a song without its names (kept against the spec, #4954).
+  Thanks for singing says "Private guests aren't named."
   only on a night that had one (`privateCount`, #4830).
 - **Timing (TV-44):** card k shows from `reelStartedAt + k × reelCardMs` (5 s), held on the last; `reelStartedAt` is
   the night's `ended.at`, read on core's clock (`serverClock`), so a reload or a second TV shows the same card. One
@@ -3880,7 +3895,9 @@ The TV's browser needs one press before it can play sound. `TvApp` resumes the p
 never makes one); `watchSound` (`src/lib/tv/sound.ts`) calls the page's sound `blocked` when the
 context is still suspended a second later, and `ok` the moment it runs. The same check runs again each time the
 page is shown (TV-43 resumes the context then), so a resume refused after a hide brings T-07 back; none runs while the
-page is hidden, since a hide between songs suspends the context on purpose. `screenOf` then puts T-07 over whatever the
+page is hidden, since a hide between songs suspends the context on purpose. A context suspended while the page stays
+shown is checked again the same way (§12). A test tone that couldn't start (T-08) marks the page's sound blocked too,
+so the press that clears T-07 says `blocked: false` (#4950). `screenOf` then puts T-07 over whatever the
 scene is, on the main screen only (copies are muted). The TV reports it as `tv:audio { blocked }` on each change and
 again on each connect, so the server's scene becomes `tap-for-sound` (a mirror, D-47) and Ready for tonight's `sound`
 check says so.
