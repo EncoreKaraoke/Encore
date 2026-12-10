@@ -195,14 +195,19 @@
 			: null
 	);
 	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
-	// band with the same sentence (a second skip by Sam) is read again.
+	// band with the same sentence (a second skip by Sam) is read again. A rename while one is up changes its words
+	// in place, as the plate's chip does.
 	let said = $state('');
+	const bandSays = $derived(band ? bandText(band) : '');
 	const bandEvent = $derived(band ? `${band.kind}:${band.at ?? ''}:${band.by?.id ?? ''}` : '');
 	$effect(() => {
 		void bandEvent;
-		const text = untrack(() => (band ? bandText(band) : ''));
 		said = '';
-		if (text) return onFrame(() => (said = text), { once: true });
+		if (untrack(() => bandSays)) return onFrame(() => (said = untrack(() => bandSays)), { once: true });
+	});
+	$effect(() => {
+		const text = bandSays;
+		if (text && untrack(() => said)) said = text;
 	});
 	$effect(() => {
 		if (!tv) return;
