@@ -130,7 +130,8 @@ test('A-12 §5 Offline (#4864): every write is off with the reason, nothing is s
 		if (r.method() !== 'GET' && r.url().includes('/api/admin/')) sent.push(`${r.method()} ${r.url()}`);
 	});
 	await ana.context().setOffline(true);
-	await expect(ana.getByText(t.admin.conn.title, { exact: true })).toBeVisible({ timeout: 10_000 });
+	// The banner's title is also each control's reason ("Reconnecting…", #4882), so wait on a control, not the text.
+	await expect(ana.getByRole('button', { name: new RegExp(f.song.rename) })).toBeDisabled({ timeout: 10_000 });
 	const writes = [
 		ana.getByRole('button', { name: new RegExp(f.remake.sound) }),
 		ana.getByRole('button', { name: new RegExp(f.remake.lyrics) }),
