@@ -133,6 +133,25 @@ test('#4686: the first toast lands in a live region that was in the page before 
 	expect(await live.evaluate((el, was) => el === was, before)).toBe(true);
 });
 
+test('#4704 review: a toast is no Tab stop; its Undo is', async ({ page }) => {
+	await open(page);
+	await page.locator('[data-open="toast-info"]').click();
+	await expect(toastOf(page)).toBeVisible();
+	await expect(page.locator('[data-sonner-toast]').first()).toHaveAttribute('tabindex', '-1');
+	await page.locator('[data-open="toast-undo"]').click();
+	const undo = toastOf(page).getByRole('button').first();
+	await expect(undo).toBeVisible();
+	for (const li of await page.locator('[data-sonner-toast]').all()) await expect(li).toHaveAttribute('tabindex', '-1');
+	// From the page's last stop, Tab reaches the Undo and never the toast around it.
+	const seen: string[] = [];
+	for (let i = 0; i < 40 && !(await undo.evaluate((b) => b === document.activeElement)); i++) {
+		await page.keyboard.press('Tab');
+		seen.push(await page.evaluate(() => (document.activeElement?.hasAttribute('data-sonner-toast') ? 'toast' : '')));
+	}
+	await expect(undo).toBeFocused();
+	expect(seen).not.toContain('toast');
+});
+
 test('S-05-AT-08: with reduced motion the toast appears with no animation', async ({ page }) => {
 	await open(page, { reduceMotion: true });
 	await page.locator('[data-open="toast-undo"]').click();

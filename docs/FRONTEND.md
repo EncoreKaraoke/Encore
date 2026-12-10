@@ -1917,7 +1917,7 @@ over it, on the load's own entry (AR-32).
   Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
   which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's 404 hides it), and opens
+- **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's `song: null` hides it), and opens
   G-11's sheet.
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
@@ -2038,7 +2038,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **Opening:** Discover's Surprise me loads the sheet's module and pushes `/surprise` (`lazySheet`, AR-08, AR-32); Back,
   ×, the scrim or Escape close it. A cold load of `/surprise` renders Discover (its own load) and opens the sheet in
   place (`openSheetCold`), so closing it replaces the entry with Discover.
-- **The pick** is D-36's (`GET /api/room/surprise?not=`); its 404 is the empty line, anything else the error line with
+- **The pick** is D-36's (`GET /api/room/surprise?not=`); its `song: null` is the empty line, anything else the error line with
   Try again. Another asks again, never for the song showing, and a newer ask aborts an older one. Offline, Another
   picks from Discover's cached Ready tonight shelf under the same rules (`pickOffline`).
 - **Add** stays in the sheet (`AddSong`, `songs/add.svelte.ts`); once the song is yours (or on stage as yours)

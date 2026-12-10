@@ -2324,7 +2324,7 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
   `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
-  sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `404 not_found`. `seed` makes the pick repeatable for the
+  sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `200` with `song: null`, an answer rather than a fault. `seed` makes the pick repeatable for the
   parity suite, and is `400` unless the build is a fixture build, `ENCORE_FIXTURES=1` is set and the caller is on loopback
   (`localFixtureCaller`, as the fixture route).
 - **The surprise op is `turn.surprise`** (DL-BLD-33): the old queue op `surprise` is renamed in place in the one

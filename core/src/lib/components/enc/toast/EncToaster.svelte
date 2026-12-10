@@ -68,13 +68,31 @@
 			window.removeEventListener('online', online);
 		};
 	});
+
+	/** sonner makes every toast a Tab stop (`tabindex=0` on its item); a toast is read, not focused, so it is taken
+	 *  out of the Tab order as it mounts. An Undo inside stays its own stop. */
+	function untab(node: HTMLElement) {
+		const off = () =>
+			node.querySelectorAll('[data-sonner-toast][tabindex="0"]').forEach((li) => li.setAttribute('tabindex', '-1'));
+		const mo = new MutationObserver(off);
+		mo.observe(node, { childList: true, subtree: true });
+		off();
+		return { destroy: () => mo.disconnect() };
+	}
 </script>
 
 <!-- In the page from boot, so the first toast lands in a live region already there: sonner's own one mounts with that
-  toast, and a region inserted with its text isn't read (#4686). Later toasts are read once, by sonner's. -->
+  toast (#4686). The regions nest (this, sonner's list and item, the toast's status), and Chromium raises one live
+  event per change, on the nearest: the toast's own, so a toast is read once (#4704 review, read off the AX tree). -->
 <div data-region="toast-live" aria-live="polite">
 	{#if Toaster}
-		<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width} style:--enc-toast-room={place.room}>
+		<div
+			class="enc-toaster"
+			data-at={at}
+			style:--enc-toast-w={place.width}
+			style:--enc-toast-room={place.room}
+			use:untab
+		>
 			<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
 			<Toaster
 				theme="dark"

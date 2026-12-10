@@ -269,13 +269,13 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		const seed = q.get('seed');
 		if (seed !== null && !/^\d{1,10}$/.test(seed)) return no(400, 'bad_request');
 		const song = fixtureSurprise(room.at, room.snapshot, room.sungTonight, q.get('not'));
-		return song ? ok({ song }) : no(404, 'not_found');
+		return ok({ song });
 	}
 	return null;
 }
 
 /** G-11 (app.js `pickSurprise`): a ready song not on stage, in the line or sung tonight, and not `not`; the first of
- *  them, so the pick holds still (the prototype's is random). Null when fewer than 3 qualify (D-36's 404). */
+ *  them, so the pick holds still (the prototype's is random). Null when fewer than 3 qualify (D-36's `song: null`). */
 export function fixtureSurprise(
 	at: Moment,
 	snapshot: Pick<FixtureSnapshot, 'now' | 'turns'>,

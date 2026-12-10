@@ -395,10 +395,15 @@
 				</div>
 			{:else}
 				<div class="head" data-region="moment-head">
-					<p class="lead">{t.join.name.joining}</p>
-					<div data-motion-exception="flicker-on">
-						<h1 class="sign neon-text" class:lit={lit} data-t={preview.party}>{preview.party}</h1>
-					</div>
+					<!-- #4726: a room with no name yet draws no empty sign, and its lead names the screen. -->
+					{#if preview.party}
+						<p class="lead">{t.join.name.joining}</p>
+						<div data-motion-exception="flicker-on">
+							<h1 class="sign neon-text" class:lit={lit} data-t={preview.party}>{preview.party}</h1>
+						</div>
+					{:else}
+						<h1 class="lead">{t.join.name.joining}</h1>
+					{/if}
 					<p class="live"><i aria-hidden="true"></i>{t.join.name.here(preview.here, preview.now?.firstName)}</p>
 				</div>
 
@@ -515,6 +520,8 @@
 	}
 	.lead {
 		margin: 0;
+		/* The h1 form (#4726) keeps the lead's look, not the page heading's. */
+		font: inherit;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-body);
 		text-wrap: pretty;
