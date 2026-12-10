@@ -854,7 +854,8 @@ queue and playback state was actually lost.
   for it (`songEnded`: a pick, a due switch, a prompt whose minute ran out) before it picks the next turn, so T-09 and
   any T-10 it brings are asked inside the hand-off. A card shows, and gets its end, on core's clock as the gap starts
   (`TvHolds.at`, run on every broadcast and as a turn would start), so a room with no TV ends it too. One card per gap
-  while a turn waits: T-09 first, and a T-10 behind it waits for the next gap. While the gap's card is on show
+  while a turn would start (`nextToStart`'s test: not while the stage is held, as before Start the party, where the
+  cards run back to back): T-09 first, and a T-10 behind it waits for the next gap. While the gap's card is on show
   (`TvHolds.due`), no turn starts (`nextToStart`, as End the night's Undo holds it); its timer reconciles, and the next
   intro begins. A person's Play in that gap ends the card on show (`endCards`) and starts the turn now; any card
   behind it keeps waiting. A song that failed with a card due gets no T-06 hold of its own: the card is the wait.

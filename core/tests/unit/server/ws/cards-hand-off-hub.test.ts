@@ -27,9 +27,10 @@ const app = getApp();
 // Past H-03's Start the party: the hold before it is always on (CLN-001).
 app.rooms.start(app.activeRoomId, app.now());
 // Short cards, so the gap is measured in ms; the hub's TvHolds reads these as each card shows.
-const timings = { phaseMs: TV_TIMINGS.phaseMs, featuredMs: TV_TIMINGS.featuredMs };
+const timings = { phaseMs: TV_TIMINGS.phaseMs, featuredMs: TV_TIMINGS.featuredMs, soFarMs: TV_TIMINGS.soFarMs };
 TV_TIMINGS.phaseMs = 400;
 TV_TIMINGS.featuredMs = 600;
+TV_TIMINGS.soFarMs = 600;
 let server: Server<SocketData>;
 let room: ReturnType<typeof createRoomChannel>;
 let phoneSide: Ws | undefined;
@@ -214,4 +215,25 @@ test('one card per gap: a phase that features its crate shows T-09 only, and son
 	expect(await until(() => scenes().includes('featured'))).toBe(true);
 	expect(deps.state.playback.currentEntryId).toBeNull();
 	expect(await until(() => deps.state.playback.currentEntryId === ids[2])).toBe(true);
+});
+
+test('the #5305 review nit: with the stage held before Start the party, two cards run back to back', async () => {
+	await connect('as=ana');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { ids } = songOneWithAPick();
+	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
+	// T-09 on show for the gap, turns in line; then the party is held (as before Start) and T-11 is asked.
+	expect(app.tvCardsDue!()).toBe(true);
+	app.rooms.clearStarted(app.activeRoomId);
+	try {
+		app.tvHold!({ kind: 'so-far' });
+		room.broadcast(null);
+		// T-09's end: no turn would start, so T-11 shows next rather than waiting for a song.
+		await Bun.sleep(TV_TIMINGS.phaseMs + 100);
+		expect(deps.state.playback.currentEntryId).toBeNull();
+		expect(app.tvCardsDue!()).toBe(true);
+	} finally {
+		app.rooms.start(app.activeRoomId, app.now());
+	}
 });
