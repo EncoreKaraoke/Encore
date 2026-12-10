@@ -3143,7 +3143,8 @@ open duet.
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
   `boxWarnings` is always a list.
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
-  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song.
+  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song; `T-02/surprise` makes
+  the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
 - **The ideas** are the room's Up for grabs (SERVER.md, `tvIdeasOf`): the same pick the phones are offered, three at
   most. With none (the host's switch off, or nothing made) the section, heading and all, is not drawn: owner ruling,
   less text, so no "Ideas empty" row. A fixture room offers its own ready songs nobody has (`fixtureIdeasOf`, #3855).
@@ -3682,6 +3683,7 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** at 1.3 `fitCol` drops the footer, then the song line; the chip, the hero and the steps stay.
+  Where the hero's text still runs under the corner, the corner's label folds and the plate stays (`fitCorner`, #4566).
 - **Motion:** the Working pill's spinner is the only loop, a CSS `rotate`, still under reduced motion. Nothing
   schedules frames and nothing is focusable.
 - **Fixtures:** `?state=T-05` makes the song on stage at any moment still being made (stems working), and
@@ -3694,7 +3696,7 @@ when a crate becomes featured (D-09). It shows `featuredCrate` as the server sen
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
 - **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
-  the maker, else none), the crate's name (96 px, orange, `NeonWord lines={2}` so it clamps at 2 lines inside its
+  the maker, else none; one line, a long name cut with "…", #4567), the crate's name (96 px, orange, `NeonWord lines={2}` so it clamps at 2 lines inside its
   halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.

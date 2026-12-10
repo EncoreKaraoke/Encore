@@ -128,6 +128,12 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-name);
 	}
+	/* #4567: one line, a long name cut with "…" rather than clipped by the column. */
+	.kicker {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	/* Painted over its neighbours, so the hum's one layer has nothing above it to promote (TV-71). */
 	.name {
 		position: relative;

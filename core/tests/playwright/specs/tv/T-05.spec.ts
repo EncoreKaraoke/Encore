@@ -130,6 +130,37 @@ test('T-05-AT-06, AT-07: nothing focusable; the spinner the only loop, on transf
 	}
 });
 
+for (const scale of TV_SCALES)
+	test(`T-05 (#4566) at ×${scale}: the hero's text never runs under the corner QR, at fixture and long names`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', state: 'T-05', scale });
+		try {
+			for (const state of ['T-05', 'T-05/error'])
+				for (const names of [undefined, 'long63']) {
+					await tv.load('crowd8', state, names ? { names } : {});
+					await expect(making(tv.page)).toHaveAttribute('data-state', state === 'T-05' ? 'ready' : 'error');
+					await tv.page.waitForTimeout(300);
+					const SHOT_DIR = process.env.SHOT_DIR;
+					const file = `t05-${state.replace('/', '-')}-${names ?? 'fixture'}-x${scale}.png`;
+					if (SHOT_DIR) await tv.page.screenshot({ path: `${SHOT_DIR}/${file}` });
+					const hits = await tv.page.evaluate(() => {
+						const range = document.createRange();
+						range.selectNodeContents(document.querySelector('.making .hero')!);
+						const h = range.getBoundingClientRect();
+						return [...document.querySelectorAll<HTMLElement>('.making [data-corner-qr] > *')]
+							.filter((el) => !el.hidden && el.getBoundingClientRect().width > 0)
+							.map((el) => el.getBoundingClientRect())
+							.filter((c) => h.left < c.right && h.right > c.left && h.top < c.bottom && h.bottom > c.top).length;
+					});
+					expect.soft(hits, `${state} ${names ?? 'fixture names'}`).toBe(0);
+				}
+		} finally {
+			await tv.close();
+		}
+	});
+
 // The PR's frames: T05_SHOTS=<dir> writes them; any other run skips this.
 test('frames: both states at ×1 and ×1.3, with a host', async ({ world, browser }) => {
 	const dir = process.env.T05_SHOTS;

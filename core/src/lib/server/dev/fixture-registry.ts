@@ -234,6 +234,8 @@ export const STATES = {
 	/** T-02 (#4447): `/notice`, then a song taken out and a newcomer, so a notice and "+ 1 more" share the row. */
 	'T-02/notices': 'T-02/notices',
 	'T-02/nospace': 'T-02/nospace',
+	/** T-02 (#1463): the next turn is a surprise, so the TV, like every viewer but its singer, gets the stand-in. */
+	'T-02/surprise': 'T-02/surprise',
 	/** T-06 (#2115): T-02 with its band up: the song on stage was just skipped by someone here, or couldn't play. */
 	'T-06/skipped': 'T-06/skipped',
 	'T-06/failed': 'T-06/failed',

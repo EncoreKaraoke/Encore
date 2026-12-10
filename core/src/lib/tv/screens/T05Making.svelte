@@ -14,7 +14,7 @@
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { tvViews } from '../views';
-	import { fitCol, watchFit } from '../fit';
+	import { afterReads, fitCol, fitCorner, watchFit } from '../fit';
 	import { makingView } from './making';
 
 	let { tv }: { tv: TvSnapshot } = $props();
@@ -43,7 +43,17 @@
 		if (!col || !chip || !hero || !steps) return;
 		const [c, k, h, s] = [col, chip, hero, steps];
 		const drop = [foot, song].filter((e): e is HTMLElement => !!e);
-		fit = watchFit(c, () => fitCol(c, { items: [k, h, s], dropOrder: drop }));
+		// Then, where the hero's text still runs under the corner at 1.3, the corner's label folds (#4566, T-03's #3721).
+		fit = watchFit(c, () => {
+			fitCol(c, { items: [k, h, s], dropOrder: drop });
+			afterReads(() => {
+				if (c.parentElement)
+					fitCorner(
+						c.parentElement,
+						[h.querySelector('bdi'), k.firstElementChild].filter((e) => !!e)
+					);
+			});
+		});
 		return () => fit?.stop();
 	});
 	$effect(() => {

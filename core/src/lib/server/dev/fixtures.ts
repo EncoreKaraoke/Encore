@@ -14,7 +14,10 @@ import {
 	type RecapSong,
 	type RoomSnapshot,
 	type Screen,
-	type Turn
+	type Turn,
+	signColourOf,
+	SURPRISE_TITLE,
+	surpriseStubId
 } from '$lib/contract';
 import { etaOf, myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
 import { toRoomSettings, type RoomSettings } from '$lib/contract/settings';
@@ -1092,6 +1095,7 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 	// An open call has nobody yet (#3856): Priya asks alone, as the prototype's "Priya needs a partner".
 	if (name === 'T-02/open' && waiting[1]) Object.assign(waiting[1], { partner: null, duet: { state: 'open' } });
 	if (name === 'T-02/held' && waiting[0]) waiting[0].status = 'held';
+	if (name === 'T-02/surprise' && waiting[0]) surpriseFor(s, waiting[0]);
 	if (name === 'T-02/empty') s.turns = [];
 	if (name === 'T-02/nospace') addWarning(s, { id: 'space', key: 'storage' });
 	if (name === 'T-02/notice') {
@@ -1299,6 +1303,24 @@ function addWarning(s: FixtureSnapshot, w: { id: string; key: string }): void {
 function holdMaker(s: FixtureSnapshot): void {
 	addWarning(s, { id: 'make', key: 'maker' });
 	for (const t of s.turns) if (t.status === 'preparing') t.status = 'held';
+}
+
+/** `T-02/surprise`: what `surpriseStub` gives every viewer but the singer, the song's readiness under the stand-in's
+ *  id and title, nothing that names it. */
+function surpriseFor(s: FixtureSnapshot, turn: Turn): void {
+	const song = s.songs.find((x) => x.id === turn.songId);
+	const id = surpriseStubId(turn.id);
+	s.songs.push({
+		id,
+		title: SURPRISE_TITLE,
+		artist: '',
+		durationSec: 0,
+		state: song?.state ?? 'prep',
+		duet: false,
+		hasGuide: false,
+		signColour: signColourOf(id)
+	});
+	turn.songId = id;
 }
 
 const KINDS: ReactionBurst['kind'][] = ['clap', 'love', 'fire', 'star', 'again'];
