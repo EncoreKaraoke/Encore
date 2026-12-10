@@ -864,7 +864,8 @@ queue and playback state was actually lost.
   own turn (theirs, or a duet they joined) carries none: that start isn't taken back (#4639). The server keeps one
   `lastSkip` per room, the skipped turn's row, where its song was, and the turn that started after it, for 10 min.
   `line.undo` of that token puts the skipped turn back on stage, playing from where it was skipped (#4638), and the
-  next turn back at the front of the line (R3-01). It is `undo_expired` once the song on stage is no longer that next
+  next turn back at the front of the line (R3-01). Its singer was told "You're up" when it first started, so the TV's
+  confirm of the song it was given back sends no second `turn.you-up` (`isResumed`). It is `undo_expired` once the song on stage is no longer that next
   turn, and it is its maker's, or anyone's who may skip.
 
   A pause also records who sent it (`playback.pausedBy`, never persisted), and `now.pausedBy` carries it while the

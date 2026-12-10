@@ -36,7 +36,7 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 	'line.swap'
 ]);
 import { createPlayback } from '../realtime/playback-cmd';
-import { reconcileOnReady, resumeWait } from '../realtime/player';
+import { isResumed, reconcileOnReady, resumeWait } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
@@ -576,6 +576,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
 		// (`partnerId` is set only by an accept), never anyone else or the TV.
 		const started = (state.playback.introUntil ? state.playback.currentEntryId : state.playback.startedId) ?? null;
+		// A song a skip's Undo put back was told when it first started; the TV's confirm of it is not a new start.
+		if (started && isResumed(state)) youUpSent = started;
 		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
 		const quick = cheered && tvView !== null && !upTurn && removing.size === 0;
 		const sync = quick ? null : syncNow();
