@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { AddAllReport } from '$lib/contract';
-import { fitsOf, nothingWhyOf, rowsOf, toastOf } from '$lib/client/playlists/addall';
+import { fitsOf, nothingWhyOf, rowsOf, stillWaiting, toastOf } from '$lib/client/playlists/addall';
 import { SEP } from '$lib/copy/sep';
 
 // ENC-PL-116 (G-16 §3, §5, §6): what fits, the summary's rows, and the toast.
@@ -52,4 +52,12 @@ test('G-16 §6: the toast names the count, what can’t be made and your place; 
 	expect(toastOf(r({ needPrep: 2, dontFit: 2, added: [] }), 'Road trip', null)).toBe(
 		"That's all you can have in the line for now. One of yours has to play first."
 	);
+	// #5299: the list's name never came: the toast still reads.
+	expect(toastOf(r({ ready: 2, added: ['t1', 't2'] }), '', null)).toBe('2 added from your playlist');
+});
+
+test('#5298: the Undo leaves a new turn that went on stage, and one no longer in the line', () => {
+	const line = new Set(['t1', 't2']);
+	expect(stillWaiting(['t1', 't2', 't3'], (id) => line.has(id), 't1')).toEqual(['t2']);
+	expect(stillWaiting(['t1', 't2'], (id) => line.has(id), null)).toEqual(['t1', 't2']);
 });

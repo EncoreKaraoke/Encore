@@ -51,10 +51,14 @@ test('a refused edit rolled back after a later one landed keeps the later one', 
 
 test('#5026: the toast Undo is never queued offline; it is sent, and an expired token reads as too late', async () => {
 	const sent: string[] = [];
+	const list = () => new Response(JSON.stringify({ ok: true, data: { id: 'road', name: 'Road', items: [] } }));
 	const answers = [
 		new Response(JSON.stringify({ ok: true, data: { items: [] } })),
 		new Response(JSON.stringify({ ok: false, code: 'undo_expired', retryable: false }), { status: 410 }),
-		new Response(JSON.stringify({ ok: false, code: 'internal', retryable: true }), { status: 500 })
+		// A refused Undo reads the list again (§11, #5299).
+		list(),
+		new Response(JSON.stringify({ ok: false, code: 'internal', retryable: true }), { status: 500 }),
+		list()
 	];
 	const f = ((url: RequestInfo | URL) => (sent.push(String(url)), Promise.resolve(answers.shift()!))) as typeof fetch;
 	const was = party.connection;
@@ -64,7 +68,9 @@ test('#5026: the toast Undo is never queued offline; it is sent, and an expired 
 	expect(localStorage.getItem('enc.playlist.pending.v1')).toBeNull();
 	expect(await one.undo('u2')).toBe('tooLate');
 	expect(await one.undo('u3')).toBe('failed');
-	expect(sent).toHaveLength(3);
+	await Bun.sleep(0);
+	expect(sent.filter((u) => u.endsWith('/items'))).toHaveLength(3);
+	expect(sent).toHaveLength(5);
 	party.connection = was;
 });
 

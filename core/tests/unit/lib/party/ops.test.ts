@@ -64,7 +64,7 @@ function harness(connection: 'online' | 'reconnecting' = 'online') {
 	let n = 0;
 	const q = new OpQueue({ client, store, sink, storage, newId: () => `op-${++n}` });
 	const queued = () => JSON.parse(kept.get(QUEUE_KEY) ?? '[]') as QueuedOp[];
-	return { store, q, sent, toasts, undos, queued, close: () => (open = false) };
+	return { store, q, sent, toasts, undos, queued, sink, storage, close: () => (open = false) };
 }
 
 /** `fetch` answered by `answer` for each call, recording the calls; returns a restore. */
@@ -589,6 +589,20 @@ test('your own live Add waits behind a replay the flood guard holds, and still t
 	expect(h.queued()).toEqual([]);
 });
 
+test("#5292: `waiting` reads a path's own kept edits in order, for the page to show them", async () => {
+	const h = harness('reconnecting');
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });
+	await h.q.write('PUT', '/api/me/playlists/p2/items', { op: 'remove', itemId: 'i9' });
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'move', itemId: 'i2', toIndex: 0 });
+	expect(h.q.waiting('/api/me/playlists/p1/items')).toEqual([
+		{ op: 'remove', itemId: 'i1' },
+		{ op: 'move', itemId: 'i2', toIndex: 0 }
+	]);
+	// Someone else on the phone now: not theirs.
+	h.store.me = { singerId: 's-next' } as never;
+	expect(h.q.waiting('/api/me/playlists/p1/items')).toEqual([]);
+});
+
 test('AR-23c: a playlist edit offline is kept with its opId and replayed with Idempotency-Key', async () => {
 	const h = harness('reconnecting');
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });
@@ -596,11 +610,12 @@ test('AR-23c: a playlist edit offline is kept with its opId and replayed with Id
 		{
 			kind: 'http',
 			opId: 'op-1',
-			nightId: 'n1',
-			singerId: 's-me',
+			nightId: '',
+			singerId: '',
 			method: 'PUT',
 			path: '/api/me/playlists/p1/items',
-			body: { op: 'add', songId: 'm1' }
+			body: { op: 'add', songId: 'm1' },
+			owner: 's-me'
 		}
 	]);
 	const f = fakeFetch(async () => Response.json({ ok: true, data: {} }));
@@ -612,6 +627,96 @@ test('AR-23c: a playlist edit offline is kept with its opId and replayed with Id
 	}
 	expect(f.seen).toEqual([{ url: '/api/me/playlists/p1/items', key: 'op-1' }]);
 	expect(h.queued()).toEqual([]);
+});
+
+test('#5315: a playlist edit outlives the night and still replays; a line op of that night does not', async () => {
+	const h = harness('reconnecting');
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });
+	h.q.run({ op: 'line.add', turnId: 't-a', songId: 'm1' });
+	expect(h.queued().map((q) => q.kind)).toEqual(['http', 'cmd']);
+	// The night ends and a new one starts before the phone is back.
+	h.store.room = { id: 'r1', nightId: 'n2', host: null } as never;
+	h.store.connection = 'online';
+	const f = fakeFetch(async () => Response.json({ ok: true, data: { items: [] } }));
+	try {
+		await h.q.replay();
+	} finally {
+		f.restore();
+	}
+	expect(f.seen.map((s) => s.key)).toEqual(['op-1']);
+	// The last night's Add is dropped, never sent into the new one.
+	expect(h.sent).toEqual([]);
+	expect(h.queued()).toEqual([]);
+});
+
+test('#5315: offline before any snapshot, a playlist edit is kept for its owner and sent on the first pass', async () => {
+	const h = harness('reconnecting');
+	h.store.room = null as never;
+	h.store.me = null as never;
+	// Who this phone last was, as `phoneOwner` reads it offline.
+	let owner: string | null = 'p-sam';
+	const q = new OpQueue({
+		client: { send: () => true },
+		store: h.store,
+		sink: h.sink,
+		storage: h.storage,
+		owner: () => owner
+	});
+	expect(await q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' })).toBe(true);
+	expect(q.waiting('/api/me/playlists/p1/items')).toEqual([{ op: 'remove', itemId: 'i1' }]);
+	// Someone else on the phone: neither shown nor sent, and dropped once they are known.
+	owner = 'p-bo';
+	expect(q.waiting('/api/me/playlists/p1/items')).toEqual([]);
+	owner = 'p-sam';
+	h.store.connection = 'online';
+	const f = fakeFetch(async () => Response.json({ ok: true, data: { items: [] } }));
+	try {
+		await q.replay();
+	} finally {
+		f.restore();
+	}
+	expect(f.seen.map((s) => s.url)).toEqual(['/api/me/playlists/p1/items']);
+	// No owner at all: nothing to keep it for.
+	owner = null;
+	h.store.connection = 'reconnecting';
+	expect(await q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i2' })).toBe(false);
+});
+
+test("#5315: another owner's kept playlist edit is never sent, and goes once this phone's owner is known", async () => {
+	const h = harness('reconnecting');
+	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });
+	h.store.me = { singerId: 's-next' } as never;
+	h.store.connection = 'online';
+	const f = fakeFetch(async () => Response.json({ ok: true, data: { items: [] } }));
+	try {
+		await h.q.replay();
+	} finally {
+		f.restore();
+	}
+	expect(f.seen).toEqual([]);
+	expect(h.queued()).toEqual([]);
+});
+
+test('#5315: `adopt` carries kept playlist writes over once, each with its own opId', async () => {
+	const h = harness('reconnecting');
+	const w = {
+		opId: 'old-1',
+		owner: 's-me',
+		method: 'PUT' as const,
+		path: '/api/me/playlists/p1/items',
+		body: { op: 'remove', itemId: 'i1' }
+	};
+	h.q.adopt([w]);
+	h.q.adopt([w]);
+	expect(h.queued().map((q) => q.opId)).toEqual(['old-1']);
+	h.store.connection = 'online';
+	const f = fakeFetch(async () => Response.json({ ok: true, data: { items: [] } }));
+	try {
+		await h.q.replay();
+	} finally {
+		f.restore();
+	}
+	expect(f.seen).toEqual([{ url: '/api/me/playlists/p1/items', key: 'old-1' }]);
 });
 
 test('AR-23c: a network failure on replay keeps the edit for the next snapshot; a real refusal drops it', async () => {
@@ -685,7 +790,7 @@ test('AR-23c: two queued edits and two snapshots go out once each, one at a time
 	expect(h.queued()).toEqual([]);
 });
 
-test('the queue is the night’s: an op queued on night A is dropped unsent after a snapshot of night B, same room', async () => {
+test('the queue is the night’s: a line op queued on night A is dropped unsent after a snapshot of night B; a playlist edit is not', async () => {
 	const h = harness('reconnecting');
 	h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' });
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });
@@ -700,15 +805,16 @@ test('the queue is the night’s: an op queued on night A is dropped unsent afte
 		f.restore();
 	}
 	expect(h.sent).toEqual([]);
-	expect(f.seen).toEqual([]);
+	// The person's own list outlives the night (#5315).
+	expect(f.seen.map((s) => s.url)).toEqual(['/api/me/playlists/p1/items']);
 	expect(h.queued()).toEqual([]);
 	expect(h.toasts).toEqual([]);
-	// With no night known yet, nothing is kept offline.
+	// With no night known yet, no line op is kept offline; a playlist edit is, for its owner (#5315).
 	h.store.room = null;
 	h.store.connection = 'reconnecting';
 	expect(h.q.run({ op: 'line.add', turnId: 't-2', songId: 'm2' })).toBeNull();
-	expect(await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm2' })).toBe(false);
-	expect(h.queued()).toEqual([]);
+	expect(await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm2' })).toBe(true);
+	expect(h.queued().map((q) => q.kind)).toEqual(['http']);
 });
 
 test('D-49, G-06 §12: a song_banned reject rolls back and opens the popup, never a toast, a replayed Add too', async () => {

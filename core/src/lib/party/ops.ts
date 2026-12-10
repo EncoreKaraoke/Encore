@@ -47,9 +47,12 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
  *  it was made in (`RoomView.nightId`, D-20): it replays only then, so an Add left from an earlier night never lands in
  *  the next one, though a box keeps one room for good. A command's `title` is its song's, so a replayed Add refused
  *  `song_banned` can still name it after a reload (D-49). `singerId` is who made it: it replays only for them, so the
- *  next singer on a handed-over phone never sends it (#4601). */
+ *  next singer on a handed-over phone never sends it (#4601). A playlist write is the person's own data, not the
+ *  room's: it is bound to its `owner` (the person, else the singer) instead, so it outlives the night and is kept
+ *  even before the first snapshot names one (#5315). */
 export type QueuedOp = { opId: OpId; nightId: string; singerId: string } & (
-	{ kind: 'cmd'; op: RoomOp; title?: string } | { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown }
+	| { kind: 'cmd'; op: RoomOp; title?: string }
+	| { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown; owner?: string }
 );
 type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
 
@@ -143,8 +146,11 @@ export class OpQueue {
 	#retryMs = 0;
 	#retrying = false;
 	#retryOpId: OpId | null = null;
+	#owner: () => string | null;
 
-	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack.
+	/** `owner`: whose playlist writes this phone sends, the person else the singer; on a cold load offline, the one
+	 *  this phone last was (`phoneOwner`). Without it, the store's `me`.
+	 *  `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack.
 	 *  `onStuck`: a replayed command went unanswered twice (#4827); drop the socket, as PartyClient's `reconnectNow`,
 	 *  so the redial's open replays the queue from the top. Without it (a test, a tool) the command stays pending after
 	 *  the second wait, and the queue waits until the socket drops on its own. */
@@ -157,7 +163,9 @@ export class OpQueue {
 		newId?: () => OpId;
 		settleMs?: number;
 		setTimeoutFn?: (fn: () => void, ms: number) => unknown;
+		owner?: () => string | null;
 	}) {
+		this.#owner = o.owner ?? (() => this.#store.me?.personId ?? this.#store.me?.singerId ?? null);
 		this.#onStuck = o.onStuck ?? (() => {});
 		this.#client = o.client;
 		this.#store = o.store;
@@ -260,30 +268,47 @@ export class OpQueue {
 		return true;
 	}
 
+	/** Ours to send now: a command of this night and singer; a playlist write of this owner, whatever the night. */
 	#ours(q: QueuedOp): boolean {
+		if (q.kind === 'http' && q.owner !== undefined) return q.owner === this.#owner();
 		return q.nightId === this.#nightId() && q.singerId === this.#singerId();
 	}
 
-	/** A playlist write (AR-23c): sent with `Idempotency-Key: <opId>`, or queued offline. Resolves true once it landed
-	 *  or was queued. */
+	/** A playlist write (AR-23c): sent with `Idempotency-Key: <opId>`, or queued offline for its owner. Resolves true
+	 *  once it landed or was queued. */
 	async write(method: 'PUT' | 'PATCH', path: string, body: unknown, o: RunOptions = {}): Promise<boolean> {
 		const opId = this.#newId();
-		const nightId = this.#nightId();
-		const singerId = this.#singerId();
-		// Offline with no night or singer known yet: nothing to scope it to, so it isn't kept (its control is disabled then).
-		if (!this.online && (!nightId || !singerId)) return false;
+		const owner = this.#owner();
+		// Offline with no owner known at all: nothing to keep it for (its control is disabled then).
+		if (!this.online && !owner) return false;
 		const rollback = o.apply?.() ?? (() => {});
+		const q = { kind: 'http', opId, nightId: '', singerId: '', method, path, body, owner: owner ?? '' } as const;
 		if (!this.online) {
-			this.#enqueue({ kind: 'http', opId, nightId: nightId!, singerId: singerId!, method, path, body });
+			this.#enqueue(q);
 			this.#sink.saved(en.line.offlineMine);
 			return true;
 		}
-		const q = { kind: 'http', opId, nightId: nightId ?? '', singerId: singerId ?? '', method, path, body } as const;
 		const res = await this.#http(q);
 		if (res.ok) return true;
 		rollback();
 		this.#sink.fail(this.#copy(res.code));
 		return false;
+	}
+
+	/** Playlist writes kept elsewhere before this queue held them (G-13's retired store, #5315), each with its own
+	 *  `opId`, so a resend of one the server already took is answered from its replay. Added once: an `opId` already
+	 *  queued is skipped. */
+	adopt(writes: { opId: OpId; owner: string; method: 'PUT' | 'PATCH'; path: string; body: unknown }[]): void {
+		const have = new Set(this.#queued().map((q) => q.opId));
+		for (const w of writes) if (!have.has(w.opId)) this.#enqueue({ kind: 'http', nightId: '', singerId: '', ...w });
+	}
+
+	/** The bodies of your playlist writes to `path` still waiting on this phone, in order, so a page can show them
+	 *  over the server's answer until the next pass sends them. */
+	waiting(path: string): unknown[] {
+		return this.#queued()
+			.filter((q): q is HttpOp => q.kind === 'http' && q.path === path && this.#ours(q))
+			.map((q) => q.body);
 	}
 
 	/** AR-24: Undo is an op against the current line, for C9's UndoSender. `undo_expired` resolves with the reason
@@ -430,13 +455,15 @@ export class OpQueue {
 	}
 
 	async #pass(): Promise<void> {
-		const nightId = this.#nightId();
-		const singerId = this.#singerId();
-		if (!nightId || !singerId) return;
+		const room = !!this.#nightId() && !!this.#singerId();
+		const owner = this.#owner();
 		const all = this.#queued();
-		const ours = (q: QueuedOp) => q.nightId === nightId && q.singerId === singerId;
-		const here = all.filter(ours);
-		this.#unqueue(...all.filter((q) => !ours(q)).map((q) => q.opId));
+		const owned = (q: QueuedOp) => q.kind === 'http' && q.owner !== undefined;
+		// What can't be sent any more goes: a command of another night or singer, once both are known; a playlist write
+		// of another owner, once this phone's is known (forgetPlaylists drops their lists the same way).
+		this.#unqueue(...all.filter((q) => !this.#ours(q) && (owned(q) ? !!owner : room)).map((q) => q.opId));
+		// Playlist writes go even with no night or singer yet; commands wait for both.
+		const here = all.filter((q) => this.#ours(q) && (owned(q) || room));
 		for (const q of here) {
 			if (q.kind === 'cmd') {
 				// Already sent on this socket (the open's pass, then its snapshot's): its answer goes on.

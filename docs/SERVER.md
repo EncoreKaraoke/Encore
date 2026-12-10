@@ -2342,8 +2342,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   (see Held songs). `POST …/{id}/add-all { confirm: true }` counts again
   and adds what fits, in list order, each through the line's own gate (`handleQueueCommand`), so the line's deltas go
   out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, and `added` lists the
-  new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). shortcut: "failed
-  tonight" counts as `cantMake` once ENC-API-035 marks it.
+  new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). A song not ready whose
+  making failed tonight (`songFailed`, D-11) counts as `cantMake` and is never added, as the list tags it (#5296).
 - **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s (a kept phone also charges its
   person's bucket, as `/api/me`'s writes do, #4000); past it, `429 rate_limited`
   with `Retry-After`. A failure inside is `500 internal` with no detail; the log names only the error's kind.

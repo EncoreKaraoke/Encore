@@ -2,11 +2,10 @@ import '../party/svelte-module';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import type { MeView, Playlist } from '$lib/contract';
 
-// #3979: one playlist through the typed client. A body that isn't an API answer is decided by its status, and an
-// edit the box never took (no network, or core still starting) stays waiting on the phone.
+// #3979: one playlist through the typed client. A body that isn't an API answer is decided by its status; an edit
+// made offline waits on the own-edit queue (#5292).
 
 const { OnePlaylist } = await import('$lib/client/playlists/playlist.svelte');
-const { readPending, writePending } = await import('$lib/client/playlists/playlist');
 const { party } = await import('$lib/party/store.svelte');
 
 const list = (): Playlist => ({ id: 'road', name: 'Road trip', count: 0, items: [], songs: [] }) as unknown as Playlist;
@@ -49,19 +48,50 @@ test('a load answered by a proxy’s 404 page is the gone state; one with no net
 	expect(await loaded(answer(() => ok(list())))).toBe('ready');
 });
 
-test('an edit the box never took stays waiting: no network, a 503 page, or 503 starting; a refusal is dropped', async () => {
-	const op = { opId: 'a', owner: 'p-sam', playlistId: 'road', op: { op: 'remove' as const, itemId: 'i-1' } };
-	const waiting = () => readPending(localStorage, 'p-sam').map((p) => p.opId);
-	for (const f of [offline, answer(() => html(503)), answer(() => fail(503, 'starting'))]) {
-		writePending(localStorage, [op]);
-		expect(await new OnePlaylist('road', f).flush()).toBe(true);
-		expect(waiting()).toEqual(['a']);
-	}
-	writePending(localStorage, [op]);
-	let calls = 0;
-	const refused = (async () => (++calls === 1 ? fail(409, 'stale') : ok(list()))) as unknown as typeof fetch;
-	expect(await new OnePlaylist('road', refused).flush()).toBe(false);
-	expect(waiting()).toEqual([]);
+test('#5292: offline, an edit goes on the own-edit queue, and shows over the server list until it is sent', async () => {
+	const two = { ...list(), count: 2, items: [{ id: 'i-1' }, { id: 'i-2' }] } as Playlist;
+	const queued: { method: string; path: string; body: unknown }[] = [];
+	const queue = {
+		write: async (method: 'PUT' | 'PATCH', path: string, body: unknown) => {
+			queued.push({ method, path, body });
+			return true;
+		},
+		waiting: (path: string) => queued.filter((q) => q.path === path).map((q) => q.body)
+	};
+	const one = new OnePlaylist(
+		'road',
+		answer(() => ok(two)),
+		() => queue
+	);
+	await one.load();
+	expect(await one.run({ op: 'remove', itemId: 'i-1' }, false)).toEqual({ ok: 'queued' });
+	expect(queued).toEqual([
+		{ method: 'PUT', path: '/api/me/playlists/road/items', body: { op: 'remove', itemId: 'i-1' } }
+	]);
+	// A read before the queue sends it still shows it.
+	await one.load();
+	expect(one.pl!.items.map((i) => i.id)).toEqual(['i-2']);
+	// With no owner known at all (the queue's `write` keeps nothing) the edit comes back out.
+	const cold = new OnePlaylist(
+		'road',
+		answer(() => ok(two)),
+		() => ({ write: async () => false, waiting: () => [] })
+	);
+	await cold.load();
+	expect(await cold.run({ op: 'remove', itemId: 'i-1' }, false)).toEqual({ ok: false, code: 'offline' });
+	expect(cold.pl!.items.map((i) => i.id)).toEqual(['i-1', 'i-2']);
+});
+
+test('#5293: an edit on a list deleted on another phone reads it again into the gone state', async () => {
+	const one = new OnePlaylist(
+		'road',
+		answer(() => fail(404, 'not_found'))
+	);
+	one.pl = { ...list(), count: 1, items: [{ id: 'i-1' }] } as Playlist;
+	one.status = 'ready';
+	expect(await one.run({ op: 'remove', itemId: 'i-1' }, true)).toEqual({ ok: false, code: 'not_found' });
+	await Bun.sleep(0);
+	expect(one.status as string).toBe('gone');
 });
 
 test('a move with no network rolls back and says offline; a refusal rolls back with its code', async () => {

@@ -15,7 +15,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
 	import AddAllSummary from './AddAllSummary.svelte';
-	import { fitsOf, nothingWhyOf, toastOf } from './addall';
+	import { fitsOf, nothingWhyOf, stillWaiting, toastOf } from './addall';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 	const a = t.playlist.addAll;
@@ -66,10 +66,14 @@
 		const first = party.myTurns.map((tid) => party.turns.get(tid)?.place).find((p) => p != null) ?? null;
 		const message = toastOf(done, name, added.length ? first : null);
 		if (!added.length) return void toast.info(message);
-		// Undo takes each new turn out again (own picks, D-04); one already on stage stays.
+		// Undo takes each new turn out again (own picks, D-04); one already on stage stays (#5298).
+		const inLine = (turnId: string) => party.turns.has(turnId);
 		toast.undo(message, {
 			kind: 'local',
-			run: () => added.forEach((turnId) => ops()?.run({ op: 'line.remove', turnId })),
+			run: () =>
+				stillWaiting(added, inLine, party.now?.turnId ?? null).forEach((turnId) =>
+					ops()?.run({ op: 'line.remove', turnId })
+				),
 			// Line ops, which the queue holds offline (S-05 §6).
 			offline: true
 		});

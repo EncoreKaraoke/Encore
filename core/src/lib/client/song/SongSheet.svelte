@@ -42,6 +42,7 @@
 	import { playheadSec } from '$lib/playhead';
 	import { placeLine, previewOf, primaryOf } from './song';
 	import { songDetail } from './detail';
+	import { SAVED_CHANGED } from '$lib/client/playlists/save';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -56,6 +57,12 @@
 		const res = await songDetail(asked);
 		if (asked === id) detail = res.ok ? res.data : null;
 	}
+	// G-15's Undo tapped after Done changes which lists hold the song: "Saved" reads again (G-15 §7).
+	$effect(() => {
+		const again = (e: Event) => (e as CustomEvent<string>).detail === id && void load(id);
+		addEventListener(SAVED_CHANGED, again);
+		return () => removeEventListener(SAVED_CHANGED, again);
+	});
 
 	// S-04: the sheet rises once its detail is in, or after 300 ms with its loading row, so a quick detail opens it at its
 	// loaded height and it never grows under the finger (#2666). Once up it stays up, an alternative's detail included.

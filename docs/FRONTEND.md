@@ -2528,8 +2528,14 @@ and the countdown and answers are `become-host.ts`.
 - **Edits:** move and remove show at once (AR-22), then go as `PUT …/items` with an `Idempotency-Key`; the reply's
   order wins, a failure rolls back with Couldn't save. A grip drop and a remove toast with Undo (`op: 'undo'` with the
   reply's token); ⋯'s Move up and Move down only announce. After a remove, focus goes to the next row's open button.
-- **Offline** (AR-23c) the edits wait on the phone in order (`enc.playlist.pending.v1`), each with its own `opId`, and
-  go once after the reconnect; Add all and Delete playlist dim, and a tap says why (C8's `offline`, lean P3, #4958).
+- **Offline** (AR-23c) the edits go on the own-edit queue (`OpQueue.write`), each with its own `opId`, and are sent
+  after the next snapshot wherever the guest is; a refused one says Couldn't save. Until then the page shows them
+  over the server's list (`waiting`). They are the person's, not the night's: bound to their owner (the person, else
+  the singer), they outlive the night and are kept even before a cold load's first snapshot, for the owner this phone
+  last was. The old page-only store's rows (`enc.playlist.pending.v1`) go onto the queue once, each with its `opId`
+  (#5292, #5315). A list
+  deleted on another phone answers an edit `not_found`, which reads it again into the gone state. Add all and Delete
+  playlist dim, and a tap says why (C8's `offline`, lean P3, #4958).
 - **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title
   wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
   Can't add tonight. A song gone from the library is struck through, with only Remove.
@@ -2564,8 +2570,9 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
   `replaceState` goto over the shallow entry left SvelteKit showing the list when Back popped it.
 - **Rename:** `PATCH /api/me/playlists/{id}`, starting from the current name, "Renamed to {name}", then close. A list
   deleted elsewhere closes the sheet into G-13's gone state.
-- **Failures:** the sheet stays open with the name, and the toast is Couldn't save, or the rate-limit line. Offline,
-  the footer waits with "Changes wait until you're back."
+- **Failures:** the sheet stays open with the name, and the toast is Couldn't save, or the rate-limit line.
+- **Offline:** Save name goes on the own-edit queue, which says "Saved on this phone" and sends it (G-14 §5, #5292);
+  Create is dimmed, and a tap says "Reconnecting… try again in a moment".
 - The draft of a new one is kept for the session.
 - **Parity** (D-32): `?state=new-list` opens it on load over the page, Rename with `&list=<id>`, song mode with
   `&song=<mediaId>`; its pairs load it over Discover, as the prototype's cold `#newlist` draws it.
@@ -2573,8 +2580,6 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
   and the title; the store's song, else the detail's). Create
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
   to G-15 when a cold load opened it (`saveCold`), then toasts "Saved {title} to {name}".
-- shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue).
 - **Tablet and wide** (ENC-WIDE-011; G-15, G-16 and G-17's sheets the same): over 37.5em it is a bottom sheet 1.6
   phones wide, centred. From 64em it is the centred 546 px dialog with no grab zone (C-SHT-03), over the side panel
   when that is open, and the panel stays mounted under it.
@@ -2598,7 +2603,10 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   is on its way is ignored; another list still toggles, and a failure puts back only its own list (§11, #4959).
 - **Offline**: the ticks and New playlist are lean P3, as C8's `offline`: dimmed but focusable, and a tap toasts
   "Reconnecting… try again in a moment"; the rows point at New playlist's reason, so it is said once.
-- shortcut: offline taps don't queue (AR-23c's queue comes with the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
+- **Refusals and Undo:** a refused tick says Couldn't save, or the rate-limit line. A failed Undo says why (Couldn't
+  save, the rate-limit line, or "Too late to undo" for a spent token) and reads the lists again (#5297). An Undo
+  tapped after Done also makes the song sheet read "Saved" again (`savedChanged`).
+- shortcut: offline taps don't queue yet (#4964 rules whether they use the own-edit queue, `OpQueue.write`); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
   panel is still there when Done closes the dialog.
 - **130 % on a phone (#5063).** In a sheet head with a subtitle and no ‹ or lead (this one, G-28's), the subtitle runs
@@ -2617,8 +2625,9 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   songs, and "Only N fit your picks right now" when the pick limit cuts some (only while something still fits).
   `fitsOf` and `rowsOf` in `addall.ts` are unit-tested.
 - **Add {N} songs** posts `…/add-all { confirm: true }`, closes the sheet, then toasts "{n} added from {name} · {cant}
-  can't be made tonight. You're {ord}." once the new turns are in the store (`toastOf`). Undo removes each new turn
-  with `line.remove`.
+  can't be made tonight. You're {ord}." once the new turns are in the store (`toastOf`; "your playlist" when the list's
+  name never came). Undo removes each new turn still waiting with `line.remove`; one already on stage stays
+  (`stillWaiting`, §7, #5298).
 - **With nothing that fits:** a disabled Nothing to add. Its reason is the pick-limit sentence when the picks are
   full, else "Every song is already in your songs or can't be made tonight."
 - **Picks filled since the preview:** the add re-plans, so it answers with none added and `dontFit`, and the toast is

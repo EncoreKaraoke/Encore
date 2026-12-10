@@ -3,6 +3,7 @@ import type { PlaylistSummary } from '$lib/contract';
 import {
 	CACHE_KEY,
 	OWNER_KEY,
+	carryPending,
 	dropFromCache,
 	forgetPlaylists,
 	offlineNow,
@@ -78,6 +79,7 @@ test("G-12 §7: I'm someone else, Sign out phones, Delete me or a removal: anyon
 	expect(s.getItem('enc.playlist.v1.road')).toBeNull();
 	expect(s.getItem('enc.playlist.v1.broken')).toBeNull();
 	expect(s.getItem('enc.playlist.v1.mine')).not.toBeNull();
+	// G-13's retired store of waiting edits keeps only Bo's, for the queue to carry over (#5315).
 	expect(JSON.parse(s.getItem('enc.playlist.pending.v1')!)).toEqual([{ owner: 'p-bo', opId: 'b' }]);
 	// And the phone now remembers it is Bo.
 	expect(phoneOwner(null, s, true)).toBe('p-bo');
@@ -86,6 +88,29 @@ test("G-12 §7: I'm someone else, Sign out phones, Delete me or a removal: anyon
 	expect([...m.keys()]).toEqual(['enc.other']);
 	expect(phoneOwner(null, s, true)).toBeNull();
 	forgetPlaylists(undefined, null);
+});
+
+test("#5315: G-13's retired store of waiting edits is read once as queue writes, opIds and owners kept, then removed", () => {
+	const m = new Map<string, string>();
+	const s = {
+		getItem: (k: string) => m.get(k) ?? null,
+		setItem: (k: string, v: string) => void m.set(k, v),
+		removeItem: (k: string) => void m.delete(k)
+	};
+	const row = { opId: 'o1', owner: 'p-sam', playlistId: 'pl road', op: { op: 'remove', itemId: 'i1' } };
+	m.set('enc.playlist.pending.v1', JSON.stringify([row, { opId: 'broken' }]));
+	expect(carryPending(s)).toEqual([
+		{
+			opId: 'o1',
+			owner: 'p-sam',
+			method: 'PUT',
+			path: '/api/me/playlists/pl%20road/items',
+			body: { op: 'remove', itemId: 'i1' }
+		}
+	]);
+	expect(m.has('enc.playlist.pending.v1')).toBe(false);
+	// Once: nothing is left to carry.
+	expect(carryPending(s)).toEqual([]);
 });
 
 test('G-12 §7: the owner is the person when known, else the singer', () => {

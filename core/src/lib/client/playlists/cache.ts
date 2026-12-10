@@ -17,6 +17,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
 /** Who this phone last was, so a cold load offline, before the first snapshot names `me`, still reads its own lists.
  *  An `enc.playlist…` key with an `owner` like the rest, so forgetPlaylists clears it for anyone else. */
 export const OWNER_KEY = 'enc.playlist.owner.v1';
+const RETIRED_PENDING_KEY = 'enc.playlist.pending.v1';
 
 /** Offline, so no snapshot can name `me` yet: the browser says so, or the socket is down (#2645 review). */
 export const offlineNow = (connection: string): boolean =>
@@ -76,9 +77,36 @@ export function dropFromCache(storage: Store, owner: string | null, id: string):
 		);
 }
 
-/** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists and waiting edits) that isn't
- *  `owner`'s goes, at the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal
- *  (`owner` null: all of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.
+/** G-13's own store of waiting edits, retired for the own-edit queue (#5292): its rows, read once as the queue's
+ *  playlist writes (each keeps its `opId`, so a resend the server already took is answered from its replay), and the
+ *  key removed. A broken row is left out. */
+export function carryPending(
+	storage: Store
+): { opId: string; owner: string; method: 'PUT'; path: string; body: unknown }[] {
+	try {
+		const raw = storage?.getItem(RETIRED_PENDING_KEY);
+		if (!raw) return [];
+		storage?.removeItem(RETIRED_PENDING_KEY);
+		const rows: unknown = JSON.parse(raw);
+		if (!Array.isArray(rows)) return [];
+		const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+		return rows
+			.filter((r) => str(r?.opId) && str(r?.owner) && str(r?.playlistId) && r?.op && typeof r.op === 'object')
+			.map((r) => ({
+				opId: r.opId,
+				owner: r.owner,
+				method: 'PUT' as const,
+				path: `/api/me/playlists/${encodeURIComponent(r.playlistId)}/items`,
+				body: r.op
+			}));
+	} catch {
+		return [];
+	}
+}
+
+/** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists) that isn't `owner`'s goes, at
+ *  the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal (`owner` null: all
+ *  of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.
  *  Then it remembers `owner` as who this phone is (OWNER_KEY). */
 export function forgetPlaylists(storage: Storage | undefined, owner: string | null): void {
 	if (!storage) return;

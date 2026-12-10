@@ -1,12 +1,17 @@
 // G-13 (D-08, AR-22, AR-23c): one playlist, read from `GET /api/me/playlists/{id}` and kept on the phone for its
 // owner. Move and remove show at once, then go as `PUT …/items` with an `Idempotency-Key`; the reply's order wins,
-// and a failure rolls back. Offline they wait on the phone, in order, and are sent once after the reconnect.
+// and a failure rolls back. Offline they go on the phone's own-edit queue (`OpQueue.write`), which sends them after
+// the next snapshot wherever the guest is (#5292); until then the page shows them over the server's list.
 import type { Playlist, PlaylistItem, PlaylistItemOp } from '$lib/contract';
 import { api, request } from '$lib/party/api';
+import type { OpQueue } from '$lib/party/ops';
 import { party } from '$lib/party/store.svelte';
 import { offlineNow, phoneOwner } from './cache';
-import { applyOp, readList, readPending, writeList, writePending } from './playlist';
+import { applyOp, readList, writeList } from './playlist';
 import { uuid } from '$lib/uuid';
+
+/** The part of the own-edit queue a list uses. */
+export type EditQueue = Pick<OpQueue, 'write' | 'waiting'>;
 
 export type PlaylistStatus = 'loading' | 'ready' | 'gone' | 'failed';
 type ItemsReply = { items: PlaylistItem[]; undo?: string };
@@ -22,14 +27,20 @@ export class OnePlaylist {
 	pl = $state<Playlist | null>(null);
 	status = $state<PlaylistStatus>('loading');
 	#fetch: typeof fetch;
+	#queue: () => EditQueue | null;
 	#owner: string | null = null;
 	/** The server's items as last read or answered, and the edits sent and not yet answered (#4028). */
 	#server: PlaylistItem[] | null = null;
 	#sending = new Map<string, PlaylistItemOp>(); // eslint-disable-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
 
-	constructor(id: string, fetcher: typeof fetch = fetch) {
+	constructor(id: string, fetcher: typeof fetch = fetch, queue: () => EditQueue | null = () => null) {
 		this.id = id;
 		this.#fetch = fetcher;
+		this.#queue = queue;
+	}
+
+	get #path(): string {
+		return `/api/me/playlists/${encodeURIComponent(this.id)}/items`;
 	}
 
 	async load(): Promise<void> {
@@ -60,23 +71,24 @@ export class OnePlaylist {
 
 	/** `items` with this list's edits still waiting on the phone, then those on their way, applied in order. */
 	#over(items: PlaylistItem[]): PlaylistItem[] {
-		const waiting = readPending(storage(), this.#owner).filter((p) => p.playlistId === this.id);
-		return [...waiting.map((p) => p.op), ...this.#sending.values()].reduce(applyOp, items);
+		const waiting = (this.#queue()?.waiting(this.#path) ?? []) as PlaylistItemOp[];
+		return [...waiting, ...this.#sending.values()].reduce(applyOp, items);
 	}
 
-	/** Apply at once, then send. Offline (`online` false) it waits on the phone. */
+	/** Apply at once, then send. Offline (`online` false) it goes on the own-edit queue. */
 	async run(op: PlaylistItemOp, online: boolean): Promise<OpResult> {
 		const before = this.pl;
 		if (before) {
 			this.#server ??= before.items;
 			this.#items(applyOp(before.items, op));
 		}
-		const opId = uuid();
-		const who = owner();
-		if (!online && who) {
-			writePending(storage(), [...readPending(storage(), who), { opId, owner: who, playlistId: this.id, op }]);
-			return { ok: 'queued' };
+		if (!online) {
+			if (await this.#queue()?.write('PUT', this.#path, op)) return { ok: 'queued' };
+			// No owner known at all (this phone was never anyone): nothing to keep it for, so it comes back out.
+			if (this.#server) this.#items(this.#over(this.#server));
+			return { ok: false, code: 'offline' };
 		}
+		const opId = uuid();
 		this.#sending.set(opId, op);
 		const r = await this.#send(op, opId);
 		this.#sending.delete(opId);
@@ -84,7 +96,8 @@ export class OnePlaylist {
 			// Only this edit comes back out: the server's last answer, with the other edits still on their way on top,
 			// so a later edit the server already took stays.
 			if (this.#server) this.#items(this.#over(this.#server));
-			if (r.code === 'stale') void this.load();
+			// A list deleted on another phone (`not_found`) reads again into the gone state, as `stale` does (§7).
+			if (r.code === 'stale' || r.code === 'not_found') void this.load();
 		}
 		return r;
 	}
@@ -94,26 +107,9 @@ export class OnePlaylist {
 	async undo(token: string): Promise<'done' | 'tooLate' | 'failed'> {
 		const r = await this.run({ op: 'undo', undo: token }, true);
 		if (r.ok || r.code === 'stale') return 'done';
+		// The list is not what the token knew (its item gone or back already): read it again (§11).
+		if (r.code !== 'not_found') void this.load();
 		return r.code === 'undo_expired' ? 'tooLate' : 'failed';
-	}
-
-	/** After a reconnect: the waiting edits, in order, each once with its own key. A refused one is dropped. */
-	async flush(): Promise<boolean> {
-		const who = owner();
-		const mine = readPending(storage(), who).filter((p) => p.playlistId === this.id);
-		if (!mine.length) return true;
-		let clean = true;
-		for (const p of mine) {
-			const r = await this.#send(p.op, p.opId);
-			if (r.ok === false && r.code === 'offline') return true;
-			if (!r.ok) clean = false;
-			writePending(
-				storage(),
-				readPending(storage(), who).filter((q) => q.opId !== p.opId)
-			);
-		}
-		await this.load();
-		return clean;
 	}
 
 	async #send(op: PlaylistItemOp, opId: string): Promise<OpResult> {
@@ -122,7 +118,7 @@ export class OnePlaylist {
 			{ method: 'PUT', headers: { 'idempotency-key': opId }, body: JSON.stringify(op) },
 			this.#fetch
 		);
-		// The box never took it (no network, or core still starting): it waits on the phone, as offline (#3979).
+		// The box never took it (no network, or core still starting): it comes back out, as any failed write (§5).
 		if (!body.ok && (body.code === 'network' || body.code === 'starting')) return { ok: false, code: 'offline' };
 		if (!body.ok) return { ok: false, code: body.code };
 		// The server's order wins.
