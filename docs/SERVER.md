@@ -2178,7 +2178,9 @@ and serves nothing, so the worst case is a byte count in the admin library total
   "Did you hear it?" need only a joined singer. Nothing here asks `canRoom()`.
 - **Who may hide one for the room.** A box check (`join`, `make`, `space`, `BOX_CHECKS`) needs the room's host or an
   admin, whatever the locks. This holds with no host too: then only an admin may (DL-BLD-55). A room check (`sound`,
-  `test`) is anyone joined's. A check in `HARD_CHECKS` (`tv`, `join`) is `403 forbidden` for everyone. Hiding a box
+  `test`) is anyone joined's. A check in `HARD_CHECKS` (`tv`, `join`) is `403 forbidden` for everyone on the room's
+  route. Admin may still hide `join` from its own list (`PUT /api/admin/box-warnings/join/hidden`, A-home's Hide on
+  the plain-http row), but it keeps blocking: the gate reads the check's `state`, never `hiddenForRoom` (#5036). Hiding a box
   check sends `notice.box-hidden { by, what: checkId }`. Hide on my phone sends nothing; it is the phone's own.
 - **A skip lasts until the problem clears.** `room_check_state` keeps who hid each check and when, plus D-14's ask.
   There is no `skip` state: a hidden check stays `not-ready`, with `hiddenForRoom`. When a check reports ready, its
