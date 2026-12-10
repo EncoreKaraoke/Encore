@@ -6,6 +6,7 @@ import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
+import { toast } from '../../world/toast';
 import { jump } from '../../world/clock';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
@@ -76,7 +77,7 @@ test.describe('a minted key', () => {
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a20-access-p390.png'), fullPage: true });
 		await page.getByRole('button', { name: signOutHere }).click();
 		await expect(page).toHaveURL(/\/admin\/sign-in/);
-		await expect(page.getByText(a.signedOut)).toBeVisible();
+		await expect(toast(page).getByText(a.signedOut)).toBeVisible();
 		await page.goBack();
 		await expect(page).not.toHaveURL(/\/admin\/access/);
 		expect(await signedIn(page)).toBe(false);

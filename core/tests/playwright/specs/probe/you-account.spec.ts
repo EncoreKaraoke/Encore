@@ -5,6 +5,7 @@
 // cases are reached through the real routes. G-32's sheet is probed in you-password.spec.ts.
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { splitDots } from '$lib/copy/sep';
 import { quality, watchQuality } from '../../../parity/quality';
@@ -125,7 +126,7 @@ test.describe('previewed', () => {
 		const confirm = page.getByRole('alertdialog', { name: a.signOutConfirm.title });
 		await expect(confirm).toBeVisible();
 		await confirm.getByRole('button', { name: a.signOutConfirm.yes }).click();
-		await expect(page.getByText(a.signedOut)).toBeVisible();
+		await expect(toast(page).getByText(a.signedOut)).toBeVisible();
 		expect(await page.evaluate(() => history.length)).toBe(before);
 		// AT-11: Keep off asks first; Cancel leaves it on and sends nothing.
 		await keep(page).click();
