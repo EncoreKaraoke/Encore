@@ -388,10 +388,14 @@ def faster_setup(
             )
         return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
     if linux_x86 and cpu_wheels and arc_seen():
-        # No dev.sh fix: there is no xpu extra yet (docs/deploy/README.md, compose.intel.yaml).
-        return (
-            "an Intel Arc GPU, but torch has no xpu support, so this box runs on CPU (docs/deploy/README.md)"
-        )
+        # The xpu extra (#3900). In a container the fix is the Intel override, which pins it (#4551).
+        if report.container_engine:
+            return (
+                "an Intel Arc GPU, but this image's torch has no xpu support. "
+                "Fix: docker compose -f docker/compose.yaml -f docker/compose.intel.yaml "
+                "--profile stems up -d --build worker"
+            )
+        return "an Intel Arc GPU, but torch has no xpu support. Fix: ENCORE_TORCH_EXTRA=xpu bash dev.sh"
     return None
 
 
@@ -775,6 +779,12 @@ class Profile:
 VAD_THREADS_CAP = 16
 
 
+def vad_on_cpu(device: str) -> bool:
+    """Whether whisperx's VAD runs on the CPU: everywhere but CUDA, as `ml.transcriber_device` loads whisper
+    on the CPU for mps and xpu (#4661)."""
+    return device_kind(device) != "cuda"
+
+
 def resolve_vad_threads(vad_threads: int | None, *, threads: int | None, device: str, cores: int) -> Jobs:
     """torch threads for the pyannote models. On CPU their VAD pass is 5-12x slower at all 32 cores than at
     16, while alignment is fastest at all of them, so they get their own count (docs/arch/05-worker.md
@@ -783,7 +793,7 @@ def resolve_vad_threads(vad_threads: int | None, *, threads: int | None, device:
         return Jobs(vad_threads, f"explicitly configured {vad_threads} (ENCORE_VAD_THREADS)")
     if threads:
         return Jobs(threads, f"explicitly configured {threads} (ENCORE_THREADS)")
-    if device != "cpu":
+    if not vad_on_cpu(device):
         return Jobs(0, f"auto ({device}: the work is on the accelerator)")
     # The fallback when the warm-up is off; with it on, `measured_vad_threads` replaces this at boot.
     picked = max(1, min(VAD_THREADS_CAP, cores // 2))
@@ -882,7 +892,9 @@ def resolve_profile(
     vad = resolve_vad_threads(vad_threads, threads=threads, device=device, cores=n)
     # One candidate left (64+ cores, or 1) is the fallback pick already: nothing to time.
     one = len(vad_thread_candidates(n)) == 1
-    measure = not vad_threads and not threads and device == "cpu" and bool(profile.warmup.count) and not one
+    measure = (
+        not vad_threads and not threads and vad_on_cpu(device) and bool(profile.warmup.count) and not one
+    )
     return replace(
         profile,
         warm_separator=kept,

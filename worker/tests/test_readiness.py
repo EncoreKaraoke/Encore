@@ -134,11 +134,14 @@ def faster(
     )
 
 
-ARC_NOTE = "an Intel Arc GPU, but torch has no xpu support, so this box runs on CPU (docs/deploy/README.md)"
+ARC_NOTE = "an Intel Arc GPU, but torch has no xpu support. Fix: ENCORE_TORCH_EXTRA=xpu bash dev.sh"
 
 
 def test_an_intel_arc_card_beside_stock_torch_says_why_it_runs_on_cpu() -> None:
     assert faster(LINUX, arc=True) == ARC_NOTE
+    # In a container the wheels are the image's: the Intel override builds the xpu extra (#3900).
+    boxed = faster(replace(LINUX, container_engine="docker"), arc=True)
+    assert boxed is not None and "compose.intel.yaml" in boxed and "dev.sh" not in boxed
     assert faster(LINUX, gpu=True, arc=True) == CUDA_FIX  # the NVIDIA card has a fix; name that one
     assert faster(LINUX, arc=True, set_device=True) is None  # ENCORE_DEVICE=cpu on purpose
     assert faster(replace(LINUX, torch_cuda=None), arc=True) is None  # no torch at all

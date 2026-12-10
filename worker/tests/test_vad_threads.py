@@ -67,6 +67,10 @@ def test_encore_vad_threads_wins_then_encore_threads_sets_every_model() -> None:
     by_all = hardware.resolve_vad_threads(None, threads=12, device="cpu", cores=32)
     assert by_all.count == 12 and "ENCORE_THREADS" in by_all.why
     assert hardware.resolve_vad_threads(None, threads=None, device="cuda", cores=32).count == 0
+    # #4661: whisper's VAD runs on the CPU on a Mac or an Intel GPU, so it gets the CPU pick there.
+    for device in ("mps", "xpu", "xpu:0"):
+        assert hardware.resolve_vad_threads(None, threads=None, device=device, cores=32).count == 16
+        assert hardware.resolve_vad_threads(4, threads=None, device=device, cores=32).count == 4
 
 
 def test_the_profile_carries_the_pick_and_the_boot_line_names_it() -> None:

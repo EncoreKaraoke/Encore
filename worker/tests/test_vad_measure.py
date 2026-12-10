@@ -88,6 +88,33 @@ def test_a_count_set_by_hand_or_an_accelerator_skips_the_measurement(overrides: 
         assert profile_for(**overrides).vad_threads.count == 6
 
 
+@pytest.mark.parametrize("device", ["mps", "xpu"])
+def test_a_mac_or_intel_gpu_sizes_the_vad_as_a_cpu_box_does(device: str) -> None:
+    """#4661: whisper and its VAD run on the CPU there (`ml.transcriber_device`), so the VAD gets the CPU
+    fallback pick and the boot measurement, while torch's process threads stay the accelerator's."""
+    profile = profile_for(device=device)
+    assert ml.transcriber_device(device) == "cpu"
+    assert profile.measure_vad and profile.vad_threads.count == 16
+    assert profile.threads.count == 0
+    assert not profile_for(device=device, warmup=False).measure_vad
+    assert profile_for(device=device, vad_threads=6).vad_threads.count == 6
+
+
+def test_on_an_accelerator_the_measurement_times_the_cores_not_torchs_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Timed(ml.WhisperTranscriber):
+        def time_vad(self, counts: Any, *, seconds: float = 10.0, stop: Any = None) -> dict[int, float]:
+            assert tuple(counts) == (3, 6, 12)
+            return {3: 2.0, 6: 1.0, 12: 1.5}
+
+    monkeypatch.setattr(hardware, "cpu_count", lambda **_: 12)
+    transcriber = Timed(device="mps", vad_threads=6)
+    adapters = SimpleNamespace(transcriber=transcriber, diarizer=None)
+    entry._measure_vad(adapters, profile_for(device="mps", cores=12))  # type: ignore[arg-type]
+    assert transcriber.vad_threads == 6
+
+
 @pytest.mark.parametrize("cores", [64, 128, 1])
 def test_a_single_candidate_skips_the_measurement_and_keeps_the_same_pick(cores: int) -> None:
     profile = profile_for(cores=cores)
