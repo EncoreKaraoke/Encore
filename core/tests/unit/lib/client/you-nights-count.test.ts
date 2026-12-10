@@ -3,7 +3,10 @@
 import { afterEach, expect, test } from 'bun:test';
 import { get } from 'svelte/store';
 import {
+	NIGHT_ROUTE,
+	cameFromYou,
 	forgetNights,
+	lastNights,
 	loadNights,
 	nightsCount,
 	nightsCountLabel,
@@ -64,6 +67,30 @@ test('#4017: Delete my history leaves a 0 for that singer, and a failed read kee
 	expect(nightsCountLabel(get(nightsCount), 'maya')).toBe('0');
 	expect(await loadNights('maya', answer({ ok: false, code: 'internal', retryable: true }, 500))).toBeNull();
 	expect(nightsCountLabel(get(nightsCount), 'maya')).toBe('0');
+});
+
+test('#4975 (G-33 §5): the last list is kept for that singer, so a failed read (offline) can still show it', async () => {
+	expect(lastNights('maya')).toBeNull();
+	await loadNights('maya', answer(MAYA));
+	expect(await loadNights('maya', answer({ ok: false, code: 'internal', retryable: true }, 500))).toBeNull();
+	expect(lastNights('maya')).toEqual(MAYA.data as never);
+	expect(lastNights('theo')).toBeNull();
+	expect(lastNights(undefined)).toBeNull();
+	nightsDeleted('maya');
+	expect(lastNights('maya')).toEqual({ keep: true, count: 0, nights: [] });
+	forgetNights();
+	expect(lastNights('maya')).toBeNull();
+});
+
+test("#4974 (G-33 AT-03): Back's from-You is set on arrival from /you and kept across a round trip to a night", () => {
+	const from = (pathname: string, id: string | null = null) => ({ url: { pathname }, route: { id } });
+	expect(cameFromYou(false, { type: 'link', from: from('/you', '/(client)/you') })).toBe(true);
+	// Back from a night keeps it, either way it was.
+	expect(cameFromYou(true, { type: 'popstate', from: from('/you/nights/n1', NIGHT_ROUTE) })).toBe(true);
+	expect(cameFromYou(false, { type: 'popstate', from: from('/you/nights/n1', NIGHT_ROUTE) })).toBe(false);
+	// From anywhere else, or a cold load, it is not.
+	expect(cameFromYou(true, { type: 'link', from: from('/search', '/(client)/search') })).toBe(false);
+	expect(cameFromYou(true, { type: 'enter', from: null })).toBe(false);
 });
 
 test('an answer that lands after a later load for someone else is not kept', async () => {

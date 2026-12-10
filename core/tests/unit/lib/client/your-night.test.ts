@@ -37,7 +37,8 @@ test('a past night: who and where, what you sang, the cheers, the duet, the top 
 	expect(pastCards(past(), nameOf).map((c) => [c.label, c.big, c.sub, c.colour])).toEqual([
 		['Your night', 'Sat 14 Nov', "Priya's flat", 'primary'],
 		['You sang', '2 songs', `Valerie${SEP}Jolene`, 'add'],
-		['The room cheered', '21 times', 'Most for Jolene', 'cheer'],
+		// A saved night counts people (D-06): "21 people", the #4980 ruling on G-34.
+		['The room cheered', '21 people', 'Most for Jolene', 'cheer'],
 		['You sang with', 'Mina', 'A duet', 'late'],
 		["The room's top song", 'Mr. Brightside', '7 singers', 'primary']
 	]);

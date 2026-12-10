@@ -81,7 +81,8 @@
 		}
 		party.applyDelta({ type: 'me.patch', patch: res.data });
 		await onclose();
-		toast.info(hasLogin ? p.doneChange : p.doneSet(name), { icon: Check });
+		// Set names the username just made, which is what logs in, not the display name (the #4980 ruling on G-32).
+		toast.info(hasLogin ? p.doneChange : p.doneSet(res.data.username ?? login ?? name), { icon: Check });
 	}
 </script>
 

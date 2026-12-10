@@ -1,6 +1,12 @@
 <!-- G-33 Your nights (/you/nights): Keep my nights, then the nights this person kept, newest first, each opening its
   recap (G-34). One fetch (D-35 `GET /api/me/nights`, which also refreshes You's count); the switch saves through C13 with
   `PUT /api/me/nights/keep`, optimistic and never queued offline. Switched off, the list hides behind the empty block. -->
+<script lang="ts" module>
+	// Back (AR-42): the entry before when it is /you, else /you in this one's place. Kept here, not on the page, so a
+	// round trip to a night (which mounts this page again) keeps it (#4974).
+	let fromYou = false;
+</script>
+
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -17,7 +23,7 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
-	import { keepIntent, loadNights, saveKeep } from './nights';
+	import { NIGHT_ROUTE, cameFromYou, keepIntent, lastNights, loadNights, saveKeep } from './nights';
 	import NightRow from './NightRow.svelte';
 
 	const n = t.you.nights;
@@ -27,7 +33,9 @@
 	let data = $state<MeNights | null | undefined>(undefined);
 	async function load(): Promise<void> {
 		data = undefined;
-		data = await loadNights(party.me?.singerId);
+		const singer = party.me?.singerId;
+		// Offline (or any failure) the last list answered still shows, its rows still opening (§5, #4975).
+		data = (await loadNights(singer)) ?? lastNights(singer);
 	}
 	// Once the phone knows who it is (a cold load waits for the snapshot); refetched on each arrival (§7).
 	$effect(() => {
@@ -58,13 +66,11 @@
 		}
 	}
 
-	// Back (AR-42): the entry before when it is /you, else /you in this one's place.
-	let fromYou = false;
 	/** §6: back from a night (G-34), focus goes to the row that opened it, once the rows are in. */
 	let returnTo = $state<string | null>(null);
 	afterNavigate((nav) => {
-		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
-		returnTo = nav.from?.route.id === '/(client)/you/nights/[id]' ? (nav.from.params?.id ?? null) : null;
+		fromYou = cameFromYou(fromYou, nav);
+		returnTo = nav.from?.route.id === NIGHT_ROUTE ? (nav.from.params?.id ?? null) : null;
 	});
 	$effect(() => {
 		if (!returnTo || !data) return;

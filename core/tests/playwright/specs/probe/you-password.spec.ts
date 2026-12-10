@@ -125,7 +125,8 @@ test.describe('previewed', () => {
 		// AT-06 with AT-08's Enter: valid twice, Enter in Type it again saves.
 		await fill(page, { [p.pw1]: PW, [p.pw2]: PW });
 		await sheet(page).getByLabel(p.pw2, { exact: true }).press('Enter');
-		await expect(toastSaying(page, p.doneSet('Sam'))).toBeVisible();
+		// The username just set, not the display name (the #4980 ruling on G-32).
+		await expect(toastSaying(page, p.doneSet(name))).toBeVisible();
 		await expect(sheet(page)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/you\/account$/);
 		const change = page.locator('[data-screen="G-31"]').getByRole('link', { name: new RegExp(a.changePw) });
