@@ -55,6 +55,9 @@
 	const guideId = `${keyId}-guide`;
 </script>
 
+<!-- The partner's sheet is titled Guide voice (#5337): its (i) follows the title, the one place the feature is told (R5-36). -->
+{#snippet guideInfo()}<InfoPop bare label={s.guide} about={t.state.aboutIt} text={s.guideHint} />{/snippet}
+
 <ResponsiveSheet
 	open={open}
 	title={showKey ? s.title : s.guide}
@@ -62,6 +65,7 @@
 	onclose={onclose}
 	aria-description={s.label}
 	data-region="sound-sheet"
+	tag={showKey ? undefined : guideInfo}
 >
 	<div class="body">
 		<TurnSong song={song} />

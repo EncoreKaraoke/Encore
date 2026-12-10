@@ -23,8 +23,10 @@
 		about?: string;
 		/** Makes the label this heading, with the (i) after it rather than inside it, so the heading's name is the label. */
 		heading?: 'h2' | 'h3';
+		/** Only the (i), for a label its container draws (a sheet's title, #5374); `label` still names the (i). */
+		bare?: boolean;
 	}
-	let { label, text, hover = false, labelId, about, heading }: Props = $props();
+	let { label, text, hover = false, labelId, about, heading, bare = false }: Props = $props();
 
 	const uid = $props.id();
 	const popId = `${uid}-pop`;
@@ -65,9 +67,12 @@
 <svelte:document onpointerdown={outside} onkeydown={onkey} />
 
 <svelte:element this={heading ? 'div' : 'span'} class="dp-lab"
-	><svelte:element this={heading ?? 'span'} id={labId} aria-describedby={popId} tabindex={heading ? -1 : undefined}
-		>{label}</svelte:element
-	><button
+	>{#if !bare}<svelte:element
+			this={heading ?? 'span'}
+			id={labId}
+			aria-describedby={popId}
+			tabindex={heading ? -1 : undefined}>{label}</svelte:element
+		>{/if}<button
 		bind:this={btn}
 		class="dp-i"
 		type="button"
