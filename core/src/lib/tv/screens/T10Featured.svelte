@@ -30,6 +30,11 @@
 	const notices = $derived(views.notices);
 
 	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
+	/** The smallest the name steps down to, of its own size, to show whole in its 2 lines (as T-03's sign). */
+	const SIGN_MIN = 0.8;
+	/** The clamp hides a third line: the text runs a line past the box (half a line, so the glyphs' overhang never counts). */
+	const clamped = (lines: HTMLElement) =>
+		lines.scrollHeight > lines.clientHeight + parseFloat(getComputedStyle(lines).lineHeight) / 2;
 	let left = $state<HTMLElement>();
 	let refit: (() => void) | undefined;
 	/** How many song rows the fit keeps, so a row that takes a folded held box's place mounts folded too. */
@@ -42,6 +47,14 @@
 			const songs = [...col.querySelectorAll<HTMLElement>('[data-song-row], .hold')];
 			if (footer) footer.hidden = false;
 			for (const s of songs) s.hidden = false;
+			// A 24-character name cut to "Songs for the whole…" at 1.3: the name steps down 5% at a time until its 2 lines
+			// hold it. shortcut: at SIGN_MIN a name that still needs a third line keeps its "…".
+			const name = col.querySelector<HTMLElement>('.name');
+			const lines = name?.querySelector<HTMLElement>('.lines');
+			name?.style.removeProperty('--sign-k');
+			if (name && lines)
+				for (let k = 95; k >= SIGN_MIN * 100 && clamped(lines); k -= 5)
+					name.style.setProperty('--sign-k', String(k / 100));
 			// A live notice in the footer's place outlasts the songs (TVS-17): songs fold first, the notice last.
 			const notice = !!footer?.querySelector('[data-region="notice"]');
 			if (footer && !notice && overflows(col)) footer.hidden = true;
@@ -144,6 +157,9 @@
 		z-index: 1;
 		margin: 0;
 		font: inherit;
+	}
+	.name :global([data-size='sign']) {
+		font-size: calc(var(--enc-font-size-tv960-sign) * var(--sign-k, 1));
 	}
 	.songs {
 		display: flex;

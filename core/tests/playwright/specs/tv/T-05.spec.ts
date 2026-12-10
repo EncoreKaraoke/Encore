@@ -91,6 +91,9 @@ for (const scale of TV_SCALES)
 				await expect(making(tv.page)).toHaveAttribute('data-state', state.name === 'it failed' ? 'error' : 'ready');
 				const where = `${state.name} at ${caseName(c)}`;
 				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+				// The wait line ("About 2 minutes. If longer, …") folded at 1.3 while the steps kept their rem air: the gaps
+				// and padding are frame boxes now, so it stays.
+				if (!(await tv.page.locator('.making .foot').isVisible())) failures.push(`${where}: the footer folded`);
 				// AT-05 (R4C-15).
 				if (c.host === 'none' && /the host/i.test(await making(tv.page).innerText()))
 					failures.push(`${where}: says "the host" with no host`);

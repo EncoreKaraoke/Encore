@@ -6,7 +6,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
-	import { qrOfSvg } from './tv-qr';
+	import { qrOfSvg, withQuiet } from './tv-qr';
 	import type { JoinShow } from '../on-screen';
 
 	interface TvQrProps {
@@ -20,7 +20,10 @@
 	}
 
 	let { svg, code, size, state = 'default', show = 'qr' }: TvQrProps = $props();
-	const shape = $derived(state === 'loading' ? null : qrOfSvg(svg));
+	const read = $derived(state === 'loading' ? null : qrOfSvg(svg));
+	// The corner plate is 86 px at 720p: with the server's 4 quiet modules and rem padding its squares came to about a
+	// pixel each. It keeps 2, and its paper padding is the rest of the quiet zone.
+	const shape = $derived(read && size === 'tv-corner' ? withQuiet(read, 2) : read);
 	const OVERLAY: Partial<Record<NonNullable<TvQrProps['state']>, { word: string; icon: typeof Check }>> = {
 		success: { word: t.tv.qr.joined, icon: Check },
 		expired: { word: t.tv.qr.expired, icon: Clock },
@@ -76,8 +79,10 @@
 	[data-size='tv-mid'] {
 		inline-size: min(10rem, 19vh);
 	}
+	/* The padding is a frame box too (3 px at 540 tall), so 1.3 doesn't take the code's room. */
 	[data-size='tv-corner'] {
 		inline-size: min(3.875rem, 12vh);
+		padding: min(0.1875rem, 0.556vh);
 	}
 	[data-state='success'] {
 		border-color: var(--enc-color-status-ok-fg);

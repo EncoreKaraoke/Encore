@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { qrSvg } from '$lib/server/tv/tv-snapshot';
-import { qrOfSvg } from '$lib/tv/qr/tv-qr';
+import { qrOfSvg, withQuiet } from '$lib/tv/qr/tv-qr';
 
 const CORE = join(import.meta.dir, '../../../..');
 const PARTS = [
@@ -61,4 +61,8 @@ test('TV-18: TvQr reads the server’s QR back into its viewBox and module path;
 	expect(svg).toContain(`d="${shape.d}"`);
 	for (const bad of ['', '<svg/>', '<svg viewBox="0 0 1 1"><path d="M0 0L9 9"/></svg>', '<script>x</script>'])
 		expect(qrOfSvg(bad), bad).toBeNull();
+	// The corner plate keeps 2 of the 4 quiet modules; asking for more than the server drew changes nothing.
+	const side = Number(shape.viewBox.split(' ')[2]);
+	expect(withQuiet(shape, 2)).toEqual({ d: shape.d, viewBox: `-2 -2 ${side - 4} ${side - 4}` });
+	expect(withQuiet(shape, 6)).toEqual(shape);
 });

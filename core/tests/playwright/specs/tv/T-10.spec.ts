@@ -265,7 +265,7 @@ test('T-10 long name: 2 lines, and the column drops the footer for it (§3 "Heig
 });
 
 for (const scale of TV_SCALES)
-	test(`T-10 (#4567) at ×${scale}: the kicker is one line, a long name cut with "…", never clipped`, async ({
+	test(`T-10 (#4567) at ×${scale}: the kicker is one whole line, a long name cut with "…", never clipped; the crate's name shows whole`, async ({
 		world,
 		browser
 	}) => {
@@ -282,11 +282,19 @@ for (const scale of TV_SCALES)
 					const k = await tv.page.locator('.featured .kicker').evaluate((el) => {
 						const cs = getComputedStyle(el);
 						const oneLine = el.clientHeight < 2 * parseFloat(cs.fontSize);
-						return { cut: el.scrollWidth > el.clientWidth + 1, dots: cs.textOverflow, oneLine };
+						// The column squeezed it to an 8 px strip at ×1 (T-10/long): its line is all there.
+						const whole = el.clientHeight >= parseFloat(cs.fontSize);
+						return { cut: el.scrollWidth > el.clientWidth + 1, dots: cs.textOverflow, oneLine, whole };
 					});
 					const where = `${state} ${names ?? 'fixture names'}`;
 					if (k.cut) expect.soft(k.dots, where).toBe('ellipsis');
 					expect.soft(k.oneLine, where).toBe(true);
+					expect.soft(k.whole, where).toBe(true);
+					// The 24-character name steps down at 1.3 rather than end "Songs for the whole…": no third line hidden.
+					const hidden = await tv.page
+						.locator('.featured .name .lines')
+						.evaluate((el) => el.scrollHeight > el.clientHeight + parseFloat(getComputedStyle(el).lineHeight) / 2);
+					expect.soft(hidden, where).toBe(false);
 				}
 		} finally {
 			await tv.close();
