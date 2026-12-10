@@ -75,6 +75,53 @@ test('Flow 04 · tap the Now bar pill → the drawer at The line, Everyone, your
 	});
 });
 
+test('Flow 04 · #5157: Escape closes the drawer; focus goes back to the pill, or opened cold, to home’s heading', async ({
+	room
+}) => {
+	const page = await samLooks(room);
+	const drawer = page.locator('[data-drawer]');
+	await at(room, 'theo', undefined, async () => {
+		const pill = page.locator('[data-region="nowbar"] .open');
+		await pill.focus(QUICK);
+		await page.keyboard.press('Enter');
+		await expect(drawer).toBeVisible(QUICK);
+		await page.keyboard.press('Escape');
+		await expect(drawer).toBeHidden(QUICK);
+		await expect(pill).toBeFocused(QUICK);
+	});
+	await page.goto('/now');
+	await at(room, 'theo', undefined, async () => {
+		if (!(await drawer.isVisible())) await page.goto('/now');
+		await expect(drawer).toBeVisible({ timeout: 10_000 });
+		await page.keyboard.press('Escape');
+		await expect(page).toHaveURL(/\/(\?|$)/, QUICK);
+		await expect(page.locator('main h1, h1').first()).toBeFocused(QUICK);
+	});
+});
+
+test('Flow 04 · #5158: packed, a row ⋯ that takes focus scrolls clear of the sticky head (SC 2.4.11)', async ({
+	room
+}) => {
+	const page = await samLooks(room);
+	await at(room, 'packed', undefined, async () => {
+		await openLine(page);
+		const head = page.locator(`${LINE} .head`);
+		// Every ⋯ from the bottom up, as Shift+Tab reaches them: each one shows whole, under the head.
+		const mores = everyone(page).locator('button.more');
+		const n = await mores.count();
+		expect(n).toBeGreaterThan(4);
+		for (let i = n - 1; i >= 0; i--) {
+			await mores.nth(i).focus(QUICK);
+			// The drawer may scroll smoothly: wait for it to settle.
+			const clear = async () => {
+				const [h, m] = await Promise.all([head.boundingBox(), mores.nth(i).boundingBox()]);
+				return m!.y - (h!.y + h!.height);
+			};
+			await expect.poll(clear, { message: `row ${i + 1}'s ⋯ under the head`, ...QUICK }).toBeGreaterThanOrEqual(-1);
+		}
+	});
+});
+
 test('Flow 04 · Mine → Mine (n): your songs and when each goes; Everyone → back to the whole line', async ({
 	room
 }) => {

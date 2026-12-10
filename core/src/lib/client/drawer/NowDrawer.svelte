@@ -7,6 +7,7 @@
 	import { SNAPS, snapFor } from './snaps';
 	import { followYourRow } from './line';
 	import BottomSheet from '$lib/components/enc/sheet/BottomSheet.svelte';
+	import { noteOpener, returnFocus, type Opener } from '$lib/components/enc/sheet/sheet-focus';
 	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -28,14 +29,23 @@
 	let heading = $state<HTMLElement | null>(null);
 	let linePart = $state<HTMLElement | null>(null);
 	let body = $state<HTMLElement | null>(null);
+	let content = $state<HTMLElement | null>(null);
 	const pulling = $derived(!open && (pull?.active ?? false));
 
 	$effect.pre(() => {
 		if (open) snap = snapFor(at);
 	});
 
+	// #5157: closing gives focus back to the pill that opened it; opened cold, to the page's heading.
+	let opener: Opener = { el: null, list: null };
+	function onCloseAutoFocus(e: Event): void {
+		const noted = opener;
+		opener = { el: null, list: null };
+		if (returnFocus(noted, content)) e.preventDefault();
+	}
 	async function onOpenAutoFocus(e: Event): Promise<void> {
 		e.preventDefault();
+		opener = noteOpener();
 		if (at !== 'line') return heading?.focus();
 		await tick();
 		// G-18 §6: opened at the line, focus lands on the line's own heading (`#ds-line`), else the drawer's.
@@ -61,6 +71,7 @@
 
 <BottomSheet
 	open={open}
+	bind:ref={content}
 	size="auto"
 	snaps={SNAPS}
 	bind:snap={snap}
@@ -69,6 +80,7 @@
 	grabLabel={t.drawer.closeHandle}
 	busy={false}
 	onOpenAutoFocus={onOpenAutoFocus}
+	onCloseAutoFocus={onCloseAutoFocus}
 	onclose={close}
 	aria-label={t.drawer.label}
 	data-drawer={at}

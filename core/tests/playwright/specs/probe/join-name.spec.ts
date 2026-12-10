@@ -42,6 +42,8 @@ test.describe('previewed', () => {
 		await page.keyboard.type('Sam');
 		await expect(page.locator('[data-region="join-form"] .preview')).toContainText('Sam');
 		await expect(cta).toBeEnabled();
+		// #5158: the name settles the reason, so its toast goes and isn't read out again on landing.
+		await expect(toastSaying(page, 'Type a name first')).toBeHidden({ timeout: 1_000 });
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Enter');
 		// Home, G-05's Discover at `/`, as Sam.

@@ -93,7 +93,10 @@
 	.setcard > :global(* + *) {
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
+	/* Its text a shade down each, never under 4.5 : 1 on the card (#5155: opacity left the rows at 3.5 : 1), as the rows
+	   stay live: rice to smoke (8.3 : 1), smoke to haze (4.9 : 1). */
 	.dimmed > :global(:not(:first-child)) {
-		opacity: 0.55;
+		--enc-color-text-primary: var(--enc-color-paper-smoke);
+		--enc-color-text-secondary: var(--enc-color-paper-haze);
 	}
 </style>

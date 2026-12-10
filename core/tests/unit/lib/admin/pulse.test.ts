@@ -14,8 +14,17 @@ test('the default box: one song being made, one worker offline, so warn', () => 
 	expect(p.line2).toBe(`0 waiting${SEP}4 failed today${SEP}2 of 3 workers up`);
 	expect(p.short).toBe('1 to check');
 	expect(p.label).toBe(
-		`The box right now: 1 song being made${SEP}1 worker offline. 0 waiting${SEP}4 failed today${SEP}2 of 3 workers up. Open details`
+		`The box right now: 1 to check. 1 song being made${SEP}1 worker offline. 0 waiting${SEP}4 failed today${SEP}2 of 3 workers up. Open details`
 	);
+});
+
+test('#5154: the name holds the short line the Status tab and 130 % show, and line 1, never one line twice', () => {
+	for (const states of [[], ['offline'], ['storagelow'], ['first'], ['first', 'storagelow']] as AdminState[][]) {
+		const p = pulse(box(...states));
+		expect(p.label).toContain(p.short);
+		if (p.all) expect(p.label).toContain(p.line1);
+		expect(p.label.split(`${p.short}.`).length).toBe(2);
+	}
 });
 
 test('?state=first: no worker connected, red; nothing is "blocked" with no worker (admin.js:145)', () => {
