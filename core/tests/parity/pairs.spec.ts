@@ -461,6 +461,11 @@ const NOWBAR_ROW = 'the Now bar, inset for its handle (#3295), covers a row';
 // At 390 the prototype's Times rows put the stepper under its label (`.setr .tx` grows from 1.3 rails), where the app
 // keeps it beside; with no captions on the phase cards (#4655) more of the Times card is above the Now bar.
 const C07_TIMES = "the prototype's Times stepper wraps under its label at 390; the app's stays beside it";
+// A-12 §5 / A-18: the not-found pane's way out (S-03), which the prototype's head-alone pane doesn't draw.
+const A12_BACK =
+	"#4864: an unknown song's pane has Back to the Library under its head; the prototype's has the head alone";
+const A18_BACK =
+	"#4868: an unknown account's pane has Back to Accounts under its head; the prototype's has the head alone";
 // #4802 (#4778's batch, FRONTEND "Only ready songs are Ready tonight"): the prototype keeps Under Pressure, still being
 // made, under Ready tonight with its "2 min to get ready" tag; the app moves it to the head of Not ready yet.
 const G06_MAKING = '#4802: a song still being made heads Not ready yet; the prototype lists it under Ready tonight';
@@ -559,6 +564,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-23 Laptop, 7 days': { w1280: A23_RANGE_TRACK },
+	'A-12 Unknown / deleted': { p390: A12_BACK, t768: A12_BACK, w1024: A12_BACK, w1280: A12_BACK },
+	'A-18 Deleted / unknown': { p390: A18_BACK, t768: A18_BACK, w1024: A18_BACK, w1280: A18_BACK },
 	'A-07 default': { p390: A07_ROWS, t768: A07_ROWS, w1024: A07_ROWS, w1280: A07_ROWS },
 	'A-07 first run': { p390: ADMIN_PILL },
 	'A-08 GPU worker with 2 overrides': { p320: ADMIN_PILL },
@@ -1332,6 +1339,15 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			'H-05 Your own song (End song)'
 		].map((k) => [`${k} t130 @t768`, { why: G27_SNAP }])
 	),
+	// #4843: at 130 % a ‹ sheet's title takes its own row under the ‹ and the × (ResponsiveSheet), where the
+	// prototype's sits beside them, so the rows below move down.
+	'H-05 Room sheet: no host / host / other host t130 @t768': {
+		why: "#4843: at 130 % the Room sheet's title takes its own row under ‹ and ×; the prototype keeps it beside"
+	},
+	// The pane's way out (S-03) under the not-found head: #4864's Back to the Library and #4868's Back to Accounts,
+	// which the prototype's head-alone pane doesn't draw. The same as their PHONE_KNOWN marks, at 130 %.
+	'A-12 Unknown / deleted t130 @p320': { why: A12_BACK },
+	'A-18 Deleted / unknown t130 @p320': { why: A18_BACK },
 	...Object.fromEntries(
 		["G-27 Singer's ripple", 'H-05 Your own song (End song)'].flatMap((k) => {
 			const rail = k.startsWith('G-27') ? RIPPLE_RAIL : END_RAIL;
