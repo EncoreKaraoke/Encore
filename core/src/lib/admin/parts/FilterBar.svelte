@@ -99,6 +99,15 @@
 			grid-column: 1 / -1;
 		}
 	}
+	/* #4730: from 70em the primary shares the row, so its track is at least its own min-width; an auto-fit track
+	  alone was narrower and the primary ran under the next field. */
+	@media (width >= 70em) {
+		.row {
+			grid-template-columns:
+				minmax(calc(var(--enc-size-tile) * 1.45), max-content)
+				repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 1.05)), 1fr));
+		}
+	}
 	/* The prototype's `.mfmore`: the fold sits a little apart from the primary filter. */
 	details {
 		margin-block-start: var(--enc-space-xs);

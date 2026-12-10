@@ -311,7 +311,8 @@
 {:else if worker}
 	<AdminPage title={name} sub={machine} back={{ href: resolve('/admin/workers'), label: w.back }}>
 		{#snippet headExtra()}
-			<span class="mono"><Tag label={worker.id} /></span>
+			<!-- #4731: an unnamed worker's title is its id already. -->
+			{#if name !== worker.id}<span class="mono"><Tag label={worker.id} /></span>{/if}
 			<!-- Offline, the banner under the head says so, so the head has no status chip. -->
 			{#if status && !offline}<StatusChip {...status} />{/if}
 		{/snippet}

@@ -140,6 +140,13 @@ test('A-23-AT-08, AT-09: the filter row reads at 1024, Download CSV is in view a
 
 	await page.setViewportSize(LAPTOP);
 	await expect(csvButton(page)).toBeInViewport();
+	// #4730: from 70em the range shares the row, and it ran 13 px under Worker.
+	const primary = (await page.locator('[data-filter-bar="mf"] .row > .primary').boundingBox())!;
+	const worker = (await page
+		.locator('[data-filter-bar="mf"] .field')
+		.filter({ has: select(page, 'worker') })
+		.boundingBox())!;
+	expect(primary.x + primary.width, 'the date range runs under Worker').toBeLessThanOrEqual(worker.x);
 
 	await page.setViewportSize({ width: 320, height: 640 });
 	await setBigText(page, true);

@@ -1178,7 +1178,7 @@ export const t = keepDots({
 				which: 'Which model for better copies'
 			},
 			bulk: {
-				title: 'Re-make old songs',
+				title: 'Old songs',
 				row: (n: number, m: string) => `Re-make ${n} songs made with ${m}`,
 				rowMany: (n: number) => `Re-make ${n} songs made with older models`,
 				rowNone: 'Re-make old songs',

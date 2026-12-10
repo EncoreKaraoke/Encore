@@ -2369,7 +2369,9 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
   - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty title (an empty artist is
     a song with none, matched as that), `not_found` for an unknown song, `duplicate` for a ban already there
     (`detail.builtin` for Sweet Caroline), `bad_request` (`detail.max`) past 200. Sweet Caroline while allowed is
-    banned again: the switch goes off and the built-in row comes back.
+    banned again: the switch goes off and the built-in row comes back. Both sides are stored as a library rename
+    keeps a title (`foldText`: no control characters, one space between words). There is no length cap: Undo
+    re-sends a removed ban's title, which may be a long library one.
   - `PUT …/builtin` `{ allowed: boolean }` (#3583): `{ allowed }`; anything but a boolean is `bad_request`.
   - `DELETE …/{key}`: the removed row, so Undo can post it again; `403 forbidden` for the built-in key, `404` for a
     key that isn't banned.

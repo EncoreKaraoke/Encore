@@ -1127,7 +1127,7 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
   helper (C-SET-04 cuts a value past 20 characters); the core refuses a write with 403.
 - **Better copies:** the toggle is the model profile's `stems.autoUpgrade`, the same field as A-09's "Make a better
   copy later"; "Which model" opens A-09.
-- **Re-make old songs:** the row reads `…/remake-bulk/preview` (`bulkRow`, `src/lib/admin/rules.ts`). One old model is
+- **Old songs** (titled apart from its row's "Re-make old songs", #4731): the row reads `…/remake-bulk/preview` (`bulkRow`, `src/lib/admin/rules.ts`). One old model is
   named and sent; several read "older models" and send `null`. A confirm with the server's count, then "{n} re-makes
   queued"; the POST is always what that confirm counted. Until the count is known (a preview that didn't answer) the
   row is off, and with nothing to re-make it says why; with no worker online the confirm adds that they wait.

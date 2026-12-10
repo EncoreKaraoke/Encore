@@ -254,7 +254,6 @@
 						<SettingsRow
 							icon={Settings}
 							label={f.song.rename}
-							helper={title}
 							control={{ kind: 'action', onselect: async () => void ((draft = title), (renaming = true)) }}
 						/>
 						<SettingsRow

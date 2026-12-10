@@ -12,7 +12,8 @@ import {
 	type BannedSongsAdmin,
 	type BanShame,
 	type Media,
-	banKey
+	banKey,
+	foldText
 } from '../contract';
 import type { SettingsRepository } from './state/settings-repository';
 
@@ -101,7 +102,9 @@ export class BanList {
 		};
 	}
 
-	add(title: string, artist: string, now: number): BanWrite<BannedSong> {
+	add(rawTitle: string, rawArtist: string, now: number): BanWrite<BannedSong> {
+		// As a library rename: no control characters, one space between words (#4748).
+		const [title, artist] = [foldText(rawTitle), foldText(rawArtist)];
 		const key = banKey(title, artist);
 		if (!hasTitle(key)) return { ok: false, code: 'bad_request' };
 		if (key === BUILTIN_BAN.key) {
@@ -116,8 +119,8 @@ export class BanList {
 			return { ok: false, code: 'bad_request', detail: { max: String(BANNED_SONGS_MAX) } };
 		const song: BannedSong = {
 			key,
-			title: title.trim(),
-			artist: artist.trim(),
+			title,
+			artist,
 			builtin: false,
 			addedAt: new Date(now).toISOString()
 		};

@@ -6,7 +6,7 @@
 	import { TABS } from './nav';
 
 	interface Props {
-		current: Tab;
+		current: Tab | null;
 		dots: Partial<Record<Exclude<Tab, 'status'>, string>>;
 	}
 	let { current, dots }: Props = $props();

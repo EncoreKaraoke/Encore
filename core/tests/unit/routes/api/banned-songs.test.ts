@@ -202,6 +202,28 @@ test('a library song with no artist bans by mediaId (it said "Couldn\'t save"); 
 	});
 });
 
+test('a ban is cleaned as a library rename is: no control characters, one space; no length cap, so Undo works (#4748)', async () => {
+	const app = installApp();
+	const a = admin(app);
+	const post = async (body: unknown) => {
+		const r = await addBan(event(a, BANS, 'POST', body));
+		return { status: r.status, ...(await json(r)) };
+	};
+	expect(await post({ title: 'Mr.\u0000 Bright\u001bside\n', artist: ' The \u007fKillers  ' })).toMatchObject({
+		status: 200,
+		data: { song: { title: 'Mr. Brightside', artist: 'The Killers' } }
+	});
+	expect(app.bans.admin().songs[0]).toMatchObject({ title: 'Mr. Brightside', artist: 'The Killers' });
+	// A long library title bans by mediaId, and Undo after removing it re-sends the title and artist, which still work.
+	const long = installApp([...LIBRARY, media('long', 'z'.repeat(150), 'Band')]);
+	const la = admin(long);
+	expect((await addBan(event(la, BANS, 'POST', { mediaId: 'long' }))).status).toBe(200);
+	const [banned] = long.bans.admin().songs;
+	expect(long.bans.remove(banned!.key).ok).toBe(true);
+	const undo = await addBan(event(la, BANS, 'POST', { title: banned!.title, artist: banned!.artist }));
+	expect(undo.status).toBe(200);
+});
+
 test('admin errors: bad_request, not_found, duplicate (detail.builtin), forbidden for the built-in one', async () => {
 	const app = installApp();
 	const a = admin(app);

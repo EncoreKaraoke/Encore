@@ -121,6 +121,9 @@ test.describe('the rules page', () => {
 		await page.goto('/admin/rules');
 		await expect(page.getByRole('button', { name: r.bulk.rowNone })).toBeDisabled();
 		await expect(page.getByText(r.bulkNone)).toBeVisible();
+		// #4731: the group's title isn't its row's words again.
+		await expect(page.getByRole('heading', { name: r.bulk.title, exact: true })).toBeVisible();
+		expect(r.bulk.title).not.toBe(r.bulk.rowNone);
 	});
 
 	test('A-16 §5: a preview that didn’t answer leaves the row off until the count is known, and posts nothing', async ({
