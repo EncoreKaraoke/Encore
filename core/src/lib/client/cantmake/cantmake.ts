@@ -15,19 +15,20 @@ export interface CantMakeRow {
 	owner: string;
 }
 
-/** §7: the held turns in line order while the maker is off; once it is back, the ones being made from them. */
+/** §7: the held turns in line order while the maker is off; once it is back, every turn still being made, held or
+ *  preparing, so one still held as the maker returns stays listed (#5323). */
 export function cantMakeRows(p: {
 	off: boolean;
 	lineOrder: readonly string[];
 	turns: ReadonlyMap<string, Pick<Turn, 'id' | 'status' | 'mine' | 'songId' | 'singer' | 'partner'>>;
 	nameOf: (singerId: string) => string;
 }): CantMakeRow[] {
-	const want = p.off ? 'held' : 'preparing';
+	const want: readonly string[] = p.off ? ['held'] : ['held', 'preparing'];
 	const s = t.state.cantMake;
 	const rows: CantMakeRow[] = [];
 	for (const id of p.lineOrder) {
 		const turn = p.turns.get(id);
-		if (!turn || turn.status !== want) continue;
+		if (!turn || !want.includes(turn.status)) continue;
 		const names = [turn.singer, turn.partner].filter((x) => !!x).map((x) => p.nameOf(x.singerId));
 		rows.push({ turnId: turn.id, songId: turn.songId, owner: turn.mine ? s.yours : s.theirs(names.join(' and ')) });
 	}

@@ -55,6 +55,9 @@ export function clashOf(typed: string, names: readonly string[]): string | null 
  *  device no longer proves the person (401), or someone else took the name tonight (409, the clash plate asks). */
 export const returnFallsToName = (code: string | undefined): boolean => code === 'not_joined' || code === 'duplicate';
 
+/** The name a `409 duplicate` says is taken (`detail.name`), else the one sent (#4996, #5322). */
+export const takenName = (said: unknown, sent: string): string => (typeof said === 'string' && said ? said : sent);
+
 /** "That's me" joined as `me` (the server's answer, from this phone's cookies): its name when that isn't the one on
  *  the plate, so the toast can say who you're in as; null when they match (case and spaces aside) or nothing came. */
 export function joinedAs(me: string | undefined, plate: string | null): string | null {
