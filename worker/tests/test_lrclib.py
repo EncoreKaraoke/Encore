@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import time
 import urllib.error
 
 import pytest
@@ -221,6 +222,10 @@ class FakeResponse:
 
     def read(self) -> bytes:
         return self._body
+
+    def read1(self, _size: int = -1) -> bytes:
+        body, self._body = self._body, b""
+        return body
 
     def __enter__(self) -> FakeResponse:
         return self
@@ -524,3 +529,55 @@ def test_the_retry_does_not_swallow_a_provider_failure() -> None:
     api, _opener = scripted(missing(), failed, failed, failed, failed)
     with pytest.raises(ProviderUnreachable):
         api.fetch(artist="a", track="b", duration_sec=225.0)
+
+
+def test_an_offset_of_zero_resets_an_earlier_one() -> None:
+    """`0.0 or offset_sec` read a real `[offset:0]` as "unparseable" and kept the earlier offset."""
+    cues = parse_lrc("[offset:+500]\n[offset:0]\n[00:10.00] a\n[00:20.00] b\n")
+    assert cues[0]["start"] == 10.0
+    assert parse_lrc("[offset:+500]\n[offset:soon]\n[00:10.00] a\n")[0]["start"] == 9.5, "garbage keeps it"
+
+
+class Trickle:
+    """An answer that arrives a byte at a time: each read is quick, the whole answer is not."""
+
+    def __init__(self, chunks: int = 100, every_sec: float = 0.02) -> None:
+        self._left, self._every = chunks, every_sec
+
+    def read1(self, _size: int = -1) -> bytes:
+        if self._left == 0:
+            return b""
+        time.sleep(self._every)
+        self._left -= 1
+        return b" "
+
+    def read(self) -> bytes:
+        out = b""
+        while chunk := self.read1():
+            out += chunk
+        return out
+
+    def __enter__(self) -> Trickle:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+class TrickleOpener:
+    def open(self, request: object, timeout: float | None = None) -> Trickle:
+        return Trickle()
+
+
+def test_a_dripping_answer_is_cut_off_at_the_lookups_deadline() -> None:
+    """A socket timeout bounds each read, so a server dripping bytes held the shared gate for as long as it
+    liked. The whole answer now has the lookup's own deadline."""
+    slow = LrclibClient(
+        opener=TrickleOpener(),  # type: ignore[arg-type]
+        gate=RateLimiter(now=lambda: 0.0, sleep=lambda _s: None),
+        timeout_sec=0.1,
+    )
+    began = time.monotonic()
+    with pytest.raises(ProviderUnreachable, match="deadline"):
+        slow.fetch(artist="a-ha", track="Take On Me", duration_sec=None)
+    assert time.monotonic() - began < 1.0

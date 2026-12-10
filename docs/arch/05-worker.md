@@ -854,10 +854,12 @@ A stamp's **fraction scales by its digit count**: `[00:01.5]`, `[00:01.50]` and 
 a half seconds, and treating the digits as hundredths regardless would make a thousandths sheet run 10× fast.
 
 **Provider manners, and what each one cost when it was absent** (both clients): a descriptive User-Agent,
-because LRCLIB asks for one and rate-limits anonymous traffic harder; a short timeout, because the align flow
-has a fallback ladder behind it and waiting is strictly worse than moving on to ASR; **one rate gate per
-service, shared by every client in the process**, since the budget is per source IP and a per-client gate would
-let two clients each pace themselves and still burst together, which is what gets an IP blocked; and each
+because LRCLIB asks for one and rate-limits anonymous traffic harder; a short timeout over the WHOLE answer,
+not each socket read (a server dripping bytes would otherwise hold the shared gate as long as it liked),
+because the align flow has a fallback ladder behind it and waiting is strictly worse than moving on to ASR;
+**one rate gate per service, shared by every client in the process**, since the budget is per source IP and a
+per-client gate would let two clients each pace themselves and still burst together, which is what gets an IP
+blocked; and each
 client builds its **own** opener, constructing the proxy handler explicitly — the default opener drops it when
 no proxy is configured at build time, so a process that outlives a configuration change would never see the new
 one. An HTTP error is **returned** to the gate rather than raised, so the gate can decide whether 429/503

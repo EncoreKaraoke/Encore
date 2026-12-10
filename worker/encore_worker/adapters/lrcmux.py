@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import http.client
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from encore_worker.adapters.ratelimit import RateLimiter
+from encore_worker.adapters.ratelimit import RateLimiter, read_by
 from encore_worker.domain.document import TIMING_LINE, TIMING_WORD, Segment
 from encore_worker.domain.lyrics.clean import clean_segments
 
@@ -128,9 +129,10 @@ class LrcmuxClient:
         """One HTTP attempt as `(status, body)`, so the gate can see a retryable status; a transport failure
         still raises (docs/arch/05-worker.md §6.2)."""
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 - https
+        ends = time.monotonic() + self._timeout
         try:
             with self._opener.open(request, timeout=self._timeout) as response:
-                raw: bytes = response.read()
+                raw = read_by(response, ends)
         except urllib.error.HTTPError as failed:
             return failed.code, _detail(failed)
         # `HTTPException`: a reply cut off mid-body (`IncompleteRead`), as in musicbrainz.py (#4672).
@@ -258,7 +260,8 @@ def _words_of(line: dict[str, object]) -> tuple[Segment, ...]:
         if not text or start is None:
             continue
         end = _sec(word.get("end"))
-        out.append({"word": text, "start": start, "end": end if end is not None else start})
+        # Clamped, as the LRC and caption parsers clamp theirs: an end before the start is no span at all.
+        out.append({"word": text, "start": start, "end": start if end is None else max(start, end)})
     return tuple(out)
 
 

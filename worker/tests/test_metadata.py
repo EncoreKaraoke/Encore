@@ -341,3 +341,10 @@ def test_a_match_returns_no_reason() -> None:
     found, why = annotate_or_reason(Good(), "TheFatRat", "Fly Away", 195.0)
     assert found is not None and why is None
     assert found.confidence == md.CONFIDENCE_HIGH
+
+
+def test_an_unknown_length_reported_as_zero_is_unknown_not_a_mismatch() -> None:
+    """#4759: the probe reports an unknown length as 0.0, and that rejected every candidate."""
+    found = md.pick_best([recording()], "TheFatRat", "Fly Away", 0.0)
+    assert found is not None and found.confidence == md.CONFIDENCE_MEDIUM
+    assert md.confidence_for(195.0, 0.0) == md.CONFIDENCE_MEDIUM

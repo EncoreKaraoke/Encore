@@ -11,12 +11,13 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
 
-from encore_worker.adapters.ratelimit import RateLimiter
+from encore_worker.adapters.ratelimit import RateLimiter, read_by
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics.clean import clean_line, clean_segments
 
@@ -105,9 +106,10 @@ class LrclibClient:
         """One HTTP attempt as `(status, body)`, so the gate can see a retryable status; a transport failure
         still raises (docs/arch/05-worker.md §6.2)."""
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 - https
+        ends = time.monotonic() + self._timeout
         try:
             with self._opener.open(request, timeout=self._timeout) as response:
-                raw: bytes = response.read()
+                raw = read_by(response, ends)
         except urllib.error.HTTPError as failed:
             return failed.code, ""
         # `HTTPException`: a reply cut off mid-body (`IncompleteRead`), as in musicbrainz.py (#4672).
@@ -179,7 +181,8 @@ def parse_lrc(text: str) -> tuple[Segment, ...]:
         tag = _LRC_TAG.match(line)
         if tag is not None:
             if tag.group(1).lower() == "offset":
-                offset_sec = _offset_seconds(tag.group(2)) or offset_sec
+                parsed = _offset_seconds(tag.group(2))
+                offset_sec = offset_sec if parsed is None else parsed
             continue
         stamps: list[float] = []
         at = 0
@@ -307,12 +310,13 @@ def _apportioned(tokens: Sequence[str], low: float, high: float | None) -> list[
     return out
 
 
-def _offset_seconds(value: str) -> float:
-    """`[offset:+500]` in milliseconds as seconds, or 0.0 for anything unparseable."""
+def _offset_seconds(value: str) -> float | None:
+    """`[offset:+500]` in milliseconds as seconds, or None for anything unparseable, which keeps the offset
+    already read: a 0 is a real offset that resets it."""
     try:
         return int(value.strip().lstrip("+")) / 1000.0
     except ValueError:
-        return 0.0
+        return None
 
 
 def _seconds(minutes: str, seconds: str, fraction: str | None) -> float:

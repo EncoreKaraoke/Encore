@@ -408,6 +408,10 @@ class _Answer:
     def read(self) -> bytes:
         return self._body
 
+    def read1(self, _size: int = -1) -> bytes:
+        body, self._body = self._body, b""
+        return body
+
     def __enter__(self) -> _Answer:
         return self
 
