@@ -38,6 +38,7 @@ import { shelfSourceFor } from '$lib/server/shelves/service';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
 import type { EndedView } from '$lib/contract/night';
 import type { Slot } from '$lib/contract/state';
+import type { RoomNotice } from '$lib/contract/socket';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -66,6 +67,7 @@ function installApp(db = migratedDb(), started = true) {
 	const room = rooms.ensureActive(T0);
 	if (started) rooms.start(room.id, T0);
 	const clock = { now: T0 };
+	const notices: RoomNotice[] = [];
 	const app = {
 		db,
 		rooms,
@@ -80,11 +82,11 @@ function installApp(db = migratedDb(), started = true) {
 		plays: { onNowPlaying: () => {} },
 		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
 		publish: () => {},
-		roomChanged: () => {},
+		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	return { app, room, clock };
+	return { app, room, clock, notices };
 }
 type App = ReturnType<typeof installApp>['app'];
 
@@ -205,10 +207,11 @@ test('One more song: endAfter is the first waiting turn, never the one on stage;
 });
 
 test('One more song: when its turn finishes the night ends by itself, named for who asked, and nothing else starts', async () => {
-	const { app, room } = installApp();
+	const { app, room, notices } = installApp();
 	const [maya, theo] = line(app);
 	handlePlayerCommand({ cmd: 'play' }, hub(app));
 	await ok(await end(event(theo!.cookies, 'POST', ending, { when: 'after-next' })));
+	expect(notices.map((n) => n.key)).not.toContain('notice.endNight');
 	// Maya's song ends: Theo's (the last song) starts.
 	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
 	expect(app.state.playback.currentEntryId).toBe('e-1');
@@ -221,6 +224,10 @@ test('One more song: when its turn finishes the night ends by itself, named for 
 		undoUntil: iso(T0 + END_UNDO_MS),
 		by: { singerId: theo!.id }
 	});
+	// The TV's "Theo ended the night" (T-12), once (#5311).
+	expect(notices.filter((n) => n.key === 'notice.endNight')).toEqual([
+		{ key: 'notice.endNight', by: { singerId: theo!.id }, at: iso(T0) }
+	]);
 	expect(app.rooms.endAfter(room.id)).toBeNull();
 	expect(app.state.entries.find((e) => e.id === 'e-2')?.status).toBe('queued');
 	// Theo asked, so Maya (not the asker, no lock) may still take it back.
@@ -258,6 +265,33 @@ test('One more song: its turn removed moves it to the next; the line emptied end
 	settleEndAfter(app as never);
 	expect(app.rooms.endAfter(room.id)).toBeNull();
 	expect(endedView(app as never)?.by).toEqual({ singerId: maya!.id });
+});
+
+test('One more song (#5307): a stepped-out or picking turn is passed over, as the player passes it', async () => {
+	const { app, room } = installApp();
+	const [maya] = line(app);
+	// Theo stepped out (D-37): his turn keeps its song but no place, so Ana's is the next song.
+	app.state.hydrate(
+		app.state.entries.map((e) => (e.id === 'e-1' ? { ...e, outAt: T0 } : e)),
+		null
+	);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	await ok(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })));
+	expect(app.rooms.endAfter(room.id)?.turnId).toBe('e-2');
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBe('e-2');
+	handleTelemetry({ entryId: 'e-2', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBeNull();
+	expect(endedView(app as never)?.by).toEqual({ singerId: maya!.id });
+
+	// A target that goes to picking (its song failed) moves on to the next turn that can play.
+	const { app: later, room: laterRoom } = installApp();
+	const [jo] = line(later);
+	handlePlayerCommand({ cmd: 'play' }, hub(later));
+	await ok(await end(event(jo!.cookies, 'POST', ending, { when: 'after-next' })));
+	later.state.applyQueueOp({ op: 'status', id: 'e-1', status: 'picking' });
+	settleEndAfter(later as never);
+	expect(later.rooms.endAfter(laterRoom.id)?.turnId).toBe('e-2');
 });
 
 test('One more song (#5229): its turn moved behind another before it starts moves it to the new first turn', async () => {

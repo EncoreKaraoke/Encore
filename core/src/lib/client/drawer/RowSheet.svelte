@@ -16,6 +16,8 @@
 		turn: TurnView | null;
 		/** Its place among the waiting turns, 1 first. */
 		place: number;
+		/** The first place Play next can reach: one behind an On deck row that keeps its place (#5311). */
+		first?: number;
 		can: RowCan;
 		meId?: string;
 		onplaynext: () => void;
@@ -29,6 +31,7 @@
 		open = $bindable(),
 		turn,
 		place,
+		first = 1,
 		can,
 		meId,
 		onplaynext,
@@ -60,7 +63,7 @@
 						variant="secondary"
 						size="action"
 						block
-						disabled={place === 1}
+						disabled={place <= first}
 						disabledReason={t.line.sheetFirst}
 						onclick={onplaynext}>{t.line.sheetPlayNext}</Button
 					>

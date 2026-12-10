@@ -65,6 +65,8 @@ export function takeHost(app: EncoreApp, singerId: string, restore: unknown): Ho
 		if (taken) return fail(409, 'host_taken', { host: host.by.singerId });
 	}
 	const host = app.rooms.host(room)!;
+	// An invite sent while the room had no host is not the new host's to answer for (#5311): it ends, its invitee told.
+	voidInvites(app);
 	app.roomChanged?.({ key: 'notice.host', by: host.by, at: iso(now) });
 	return { ok: true, data: { host } };
 }

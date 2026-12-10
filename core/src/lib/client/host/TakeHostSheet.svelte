@@ -31,7 +31,7 @@
 		onundone: () => void;
 		/** The writes, swappable so the gallery shows the flow without a box. */
 		take?: () => Promise<TakeOutcome>;
-		ask?: () => Promise<'asked' | 'failed'>;
+		ask?: () => Promise<'asked' | 'failed' | 'busy'>;
 		undo?: () => Promise<boolean>;
 	}
 	let {
@@ -95,7 +95,9 @@
 	}
 
 	async function onAsk() {
-		if ((await ask()) === 'failed') return fail();
+		const asked = await ask();
+		if (asked === 'busy') return;
+		if (asked === 'failed') return fail();
 		toast.info(t.toast.host.asked(hostName, nameOf(meId ?? ''), k.beingHost));
 		close();
 	}

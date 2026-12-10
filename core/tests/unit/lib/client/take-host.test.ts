@@ -56,3 +56,16 @@ test('D-40: Ask sends control host; a cooldown reads as asked; Undo is the DELET
 	expect(await undoTakeHost(ok)).toBe(true);
 	expect(seen.at(-1)).toEqual(['/api/room/host', {}]);
 });
+
+test('#5311: a second Ask while one is out sends nothing and is busy; once it answers, Ask sends again', async () => {
+	let sent = 0;
+	let answer: () => void = () => {};
+	const slow = (() => (sent++, new Promise((r) => (answer = () => r({ ok: true, data: {} }))))) as never;
+	const first = askHost(slow);
+	expect(await askHost(slow)).toBe('busy');
+	answer();
+	expect(await first).toBe('asked');
+	expect(sent).toBe(1);
+	expect(await askHost(async () => (sent++, { ok: true, data: {} }) as never)).toBe('asked');
+	expect(sent).toBe(2);
+});

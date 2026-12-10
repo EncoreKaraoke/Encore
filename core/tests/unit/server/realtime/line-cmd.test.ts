@@ -12,7 +12,16 @@ import type { RoomGate } from '$lib/server/rooms/room-gate';
 import type { RoomNotice } from '$lib/contract/socket';
 import { buildHubDeps } from '$lib/server/app';
 import { parseRoomOp } from '$lib/contract/ops';
-import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry, type QueueOp } from '$lib/contract';
+import {
+	EMPTY_SONG_PROFILE,
+	isWaiting,
+	type Media,
+	type PublicSinger,
+	type QueueEntry,
+	type QueueOp
+} from '$lib/contract';
+import { createTvNotices } from '$lib/server/tv/tv-notices';
+import { renderTvNotice } from '$lib/copy/en-tv';
 
 const media = (id: string, ready = true): Media => ({
 	id,
@@ -123,13 +132,23 @@ test('line.play-next puts the turn first after the turn on stage; the turn on st
 });
 
 test("proposal 14, H-07 §6: anyone else's Play next lands right behind the On deck turn, which keeps its spot", () => {
-	const { state, as } = room();
+	const { state, as, notices } = room();
 	// Theo is On deck (first waiting, ready). Ana plays Bo next: Bo goes second, not in front of Theo.
 	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true });
 	expect(waiting(state)).toEqual(['theo', 'bo', 'ana', 'theo2']);
-	// Already right behind it: acked, nothing moves.
-	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true });
+	// Already right behind it: acked, nothing moves, and the room hears nothing (#5311).
+	const [rev, said] = [state.rev, notices.length];
+	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true, moved: false });
 	expect(waiting(state)).toEqual(['theo', 'bo', 'ana', 'theo2']);
+	expect([state.rev, notices.length]).toEqual([rev, said]);
+});
+
+test('#5311: a picking turn can be neither moved nor played next by anyone (failed_turn)', () => {
+	const { state, deps } = room();
+	state.applyQueueOp({ op: 'status', id: 'ana', status: 'picking' });
+	const failed = { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } } as const;
+	expect(run({ op: 'line.move', turnId: 'ana', toIndex: 0 }, deps)).toEqual(failed);
+	expect(run({ op: 'line.play-next', turnId: 'ana' }, deps)).toEqual(failed);
 });
 
 test('proposal 14: Play next on a turn ahead of the On deck turn lands right behind it, not two back', () => {
@@ -335,6 +354,21 @@ test('notice.line names who moved, removed or played next someone else’s turn;
 	const locked = room({ lineLocked: true });
 	run({ op: 'line.move', turnId: 'ana', toIndex: 0 }, locked.deps);
 	expect(locked.notices).toEqual([]);
+});
+
+test("#5308: the TV reads whose song it was from the server's own notice, through its held notices", () => {
+	const { notices, deps } = room();
+	const singers = [
+		{ id: 'ana', displayName: 'Ana Lima' },
+		{ id: 'bo', displayName: 'Bo' }
+	] as PublicSinger[];
+	const named = { ...deps, listSingers: () => singers };
+	run({ op: 'line.remove', turnId: 'ana' }, named);
+	run({ op: 'line.play-next', turnId: 'bo' }, named);
+	const tv = createTvNotices(() => 0);
+	for (const n of notices) tv.add(n);
+	const said = tv.live().map((n) => renderTvNotice(n.key, { by: 'Theo', what: n.what, name: n.name ?? '' }));
+	expect(said).toEqual(["Theo moved Bo's song up", "Theo took Ana's song out"]);
 });
 
 test('buildHubDeps wires `notice` to the room’s notices, stamped by the room’s clock, with the actor’s person', () => {

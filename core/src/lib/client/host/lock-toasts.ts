@@ -11,6 +11,23 @@ export function askedToast(f: ServerFrame, nameOf: (singerId: string) => string)
 	return true;
 }
 
+/** C-23 §8, C-24 §11, C-25 §8 (#5309): the room hears the host change; whoever made it already knows. `onHostPage`:
+ *  Host controls says an accepted hand-over itself (`toast.host.accepted`), so `notice.hostNow` stays quiet there. */
+export function hostToast(
+	n: RoomNotice,
+	me: string | undefined,
+	nameOf: (singerId: string) => string,
+	onHostPage = false
+): boolean {
+	if (n.key !== 'notice.release' && n.key !== 'notice.host' && n.key !== 'notice.hostNow') return false;
+	if (n.by.singerId === me || (onHostPage && n.key === 'notice.hostNow')) return true;
+	const by = nameOf(n.by.singerId);
+	toast.info(
+		n.key === 'notice.release' ? t.notice.release() : t.notice[n.key === 'notice.host' ? 'host' : 'hostNow']({ by })
+	);
+	return true;
+}
+
 /** True when it was the lift; the host, whose own locks they are, gets no toast. */
 export function openToast(n: RoomNotice, me: string | undefined, nameOf: (singerId: string) => string): boolean {
 	if (n.key !== 'notice.open') return false;

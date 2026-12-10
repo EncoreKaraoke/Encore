@@ -1,7 +1,7 @@
 <!-- C6 LineRow (02 C6, G-20, G-21, H-06, H-07): place · who · title, then ⋯ and the ≡ grip at the right edge. Only the
   grip drags (pointer or Space), a touch swipe left reveals Remove, and ⋯ opens RowMenu inline under the row. -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { Capability, ListItemView, LockView, TurnView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import Alert from '../icons/Alert.svelte';
@@ -33,7 +33,8 @@
 		laterLabel?: string;
 		index: number;
 		count: number;
-		/** The highest place the grip may drop it: one below an On deck row that keeps its place (proposal 14). */
+		/** The highest place the grip may drop it: one below an On deck row that keeps its place (proposal 14). A row
+		 *  already there has no Play next either (#5311). */
 		min?: number;
 		/** The list's other rows have grips: a row without one (On deck, picking) keeps the grip's space, so its ⋯ lines
 		 *  up with theirs (app.js `.ctl`). */
@@ -132,7 +133,7 @@
 		if (context === 'everyone') {
 			// A failed or picking turn yields its place, so it has no Play next (D-11), as in the row sheet.
 			if (yes(can.playNext) && onplaynext && !picking && !failed)
-				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index === 0, onselect: () => onplaynext(id) });
+				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index <= min, onselect: () => onplaynext(id) });
 			if (yes(can.remove))
 				out.push({ label: t.line.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });
 			if (extrasOn && tv && onmenu) out.push(...onmenu(tv));
@@ -199,6 +200,11 @@
 			if (kept) void tick().then(() => focusGrip(turn.id));
 		}
 	);
+	// H-06 §7 (#5310): the right to move the row went mid-gesture (a lock landed): it goes back and nothing is sent.
+	// `pre`, so it runs before the grip unmounts and its blur would drop the row where it was.
+	$effect.pre(() => {
+		if (!gripOn) untrack(() => reorder.cancel());
+	});
 	const tag = $derived(songOnly ? turn.song.tags[0] : undefined);
 	const swipe = new Swipe(() => onremove(turn.id));
 

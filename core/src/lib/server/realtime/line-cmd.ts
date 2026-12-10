@@ -59,6 +59,14 @@ export function mineIds(entries: readonly QueueEntry[], singerId: string | undef
 		.map((e) => e.id);
 }
 
+/** 03 D-38: a turn whose song failed, or that is picking another, has no place to move to (G-20: no grip on it). The
+ *  phone hides the controls; the server refuses the op too (H-06 §7, #5311). */
+const FAILED_TURN: Refused = { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
+const failedTurn = (deps: HubDeps, id: string) => {
+	const status = deps.state.entries.find((e) => e.id === id)?.status;
+	return status === 'picking' || status === 'failed';
+};
+
 /** The QueueOp a line RoomOp means, or the code it is refused with before it reaches the hub. */
 export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Translated {
 	const actor = deps.actorSingerId;
@@ -90,6 +98,7 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			};
 		}
 		case 'line.move':
+			if (failedTurn(deps, op.turnId)) return FAILED_TURN;
 			return { ok: true, op: { op: 'line.move', id: op.turnId, toIdx: op.toIndex } };
 		case 'line.move-mine': {
 			if (!actor) return { ok: false, code: 'not_joined' };
@@ -98,7 +107,7 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			// index is read.
 			if (!turn || turn.singerId !== actor || !inLine(turn))
 				return { ok: true, op: { op: 'line.move-mine', id: op.turnId, toSeq: 0 } };
-			if (turn.status === 'picking') return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
+			if (turn.status === 'picking') return FAILED_TURN;
 			const mine = mineIds(deps.state.entries, actor);
 			if (!Number.isInteger(op.toMineIndex) || op.toMineIndex < 0 || op.toMineIndex >= mine.length)
 				return { ok: false, code: 'bad_request' };
@@ -113,10 +122,14 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			const entries = deps.state.entries as QueueEntry[];
 			const held = heldOnDeck(entries, deps.mediaById, orderingOf(deps), deps.listAway?.() ?? []);
 			const behind = held && held.id !== op.turnId && held.singerId !== actor;
+			if (failedTurn(deps, op.turnId)) return FAILED_TURN;
 			// `moveToIndex` indexes the line in stored order after taking the turn out, so one ahead of it lands at `at`.
-			const line = behind ? storedOrder(entries).filter(inLine) : [];
-			const at = line.findIndex((e) => e.id === held?.id);
+			const line = storedOrder(entries).filter(inLine);
+			const at = behind ? line.findIndex((e) => e.id === held?.id) : -1;
 			const from = line.findIndex((e) => e.id === op.turnId);
+			// Already next (first, or right behind someone's On deck turn): acked with nothing to apply, so no notice and no
+			// Undo for a move that moved nothing (#5311).
+			if (from >= 0 && from === at + 1) return { ok: true, op: null };
 			const toIdx = at >= 0 ? { toIdx: from >= 0 && from < at ? at : at + 1 } : {};
 			return { ok: true, op: { op: 'line.play-next', id: op.turnId, ...toIdx } };
 		}

@@ -682,10 +682,12 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   control for EVERY turn, your own included: reordering the line is the line's to lock. `line.remove` and
   `line.swap` of your own turn ask nothing; of someone else's they ask `line`, and removing the one playing is
   `skip`. `line.move-mine` (your own picks among your own slots, D-38) is yours alone (`not_yours` for anyone else),
-  asks no room control, and can never cross singers by construction. A failed (`picking`) turn has no grip:
-  `bad_request` with `detail.reason: 'failed_turn'`. Its own current index is an ack with nothing applied and no token.
-  When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn, the hub emits one
-  `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`); your own turns emit nothing.
+  asks no room control, and can never cross singers by construction. A failed (`picking`) turn has no grip: its
+  `line.move-mine`, `line.move` or `line.play-next` is `bad_request` with `detail.reason: 'failed_turn'`. Its own
+  current index, or a Play next of the turn already right behind someone else's On deck turn, is an ack with nothing
+  applied and no token or notice. When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn,
+  the hub emits one `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`) naming that turn's singer (`name`);
+  your own turns emit nothing.
 - **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.move-mine`, `line.remove`, `line.play-next`,
   `line.let-others-first`, `line.swap`, `line.step-out`, `line.step-in`, `turn.prefs`, `turn.retry`, `turn.ready`,
   `turn.for-room`, `turn.surprise`, and the five `duet.*` ops) are
@@ -1400,8 +1402,9 @@ room (API-07).
   `cancelled`), and sends `event { kind: 'host.invite', id, from, expiresAt }` to the invitee's phones only
   (`app.toSinger`). **`POST …/handover/{id}/accept`** (→ `ApiOk<{ host }>`) and **`/decline`** (→ `ApiOk<{}>`):
   the invitee only (`403 forbidden`);
-  past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent (or someone
-  took a hostless room), `409 stale`. Accepting makes the invitee host with `since` restarted and the room's locks
+  past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent, `409 stale`.
+  Take host cancels a hostless room's pending invite, as Stop being host does (`host.invite-cancelled`
+  `reason: 'stale'` to the invitee), so its accept is `410`. Accepting makes the invitee host with `since` restarted and the room's locks
   unchanged, and the room hears `notice.hostNow`. The server's clock decides expiry; no client timer moves host
   state. **`DELETE …/handover/{id}`** (Cancel): whoever sent it (`asked_by`), the host or anyone in a hostless room
   (`403 forbidden` otherwise, `404` for no such
@@ -2055,7 +2058,8 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
 - **End now.** `POST /api/room/night/end { when?: 'now' | 'after-next' }` (absent is `now`) →
   `ApiOk<EndNightResult>`, under the `night` room control (`401 not_joined`, `403 locked`). End now answers
   `{ when: 'now', at, undoUntil, by }`. It writes `rooms.ended_at` with `rooms.ended_by_*`, so a restart inside the
-  window still names the ender. The room hears `room.ended { at, undoUntil, by }` at once (`by` is required);
+  window still names the ender. The room hears `room.ended { at, undoUntil, by }` at once (`by` is required), and
+  the TV `notice.endNight { by }`;
   `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }` clears it. A second
   end while one is open is `410 room_ended` (the first won). A song on stage with under 30 s left finishes; any
   other is paused where it is (`rooms.ended_paused`, so an Undo after a restart still plays it on, #4085). Nothing
@@ -2064,7 +2068,8 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   (#5229). The close removes every waiting turn but cancels none of their songs' jobs: a made song is the
   library's, as on a leave. The TV shows the finale and the phone's room routes go to `/ended`.
 - **One more song, then end.** `when: 'after-next'` answers `{ when: 'after-next', endAfter }` and stores
-  `rooms.end_after_*`: the first waiting turn in line order, never the one on stage. It is `RoomView.endAfter`, and
+  `rooms.end_after_*`: the first waiting turn in line order that can play (queued, not stepped out or picking,
+  #5307), never the one on stage. It is `RoomView.endAfter`, and
   the TV marks that turn `lastSong`. When that turn ends, nothing else starts and End now runs with `by` = who asked.
   The turn removed before it played moves One more song to the next waiting turn; nothing waiting ends the night at
   once. One more song is the next song, not that turn: moved behind another before it reaches the stage (a Wait a

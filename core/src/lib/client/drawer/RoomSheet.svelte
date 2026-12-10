@@ -79,7 +79,6 @@
 		title: t.confirm.endNight.title,
 		body: t.confirm.endNight.body(waiting),
 		confirmLabel: t.confirm.endNight.yes,
-		loadingLabel: t.confirm.endNight.ending,
 		icon: Moon,
 		// R4B-15: the row is quiet with a red icon and no chevron; the confirm's button is the red one.
 		danger: true,

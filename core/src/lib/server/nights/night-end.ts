@@ -4,7 +4,7 @@
 // after, are on the room's row, so a restart keeps them. See docs/SERVER.md#party-lifecycle. Relative imports only:
 // ws/room.ts reaches this.
 
-import { isWaiting, type ServerEvent } from '../../contract';
+import { inLine, isWaiting, type ServerEvent } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 import type { EndAfterState, EndedState, EndNightResult, EndWhen } from '../../contract/night';
 import type { ErrorCode } from '../../contract/errors';
@@ -107,11 +107,12 @@ function onLine(app: EncoreApp, turnId: string): boolean {
 	return !!entry && (isWaiting(entry) || app.state.playback.currentEntryId === turnId);
 }
 
-/** The first waiting turn in line order, never the one on stage ("one more song" means the next one). */
+/** The first turn the player could start next, never the one on stage ("one more song" means the next one): a turn
+ *  stepped out (D-37) or picking a new song is passed over, as `nextPlayable` passes it (#5307). */
 const firstWaiting = (app: EncoreApp) =>
 	app.state.entries
 		.sort((a, b) => a.rotationSeq - b.rotationSeq)
-		.find((e) => isWaiting(e) && e.id !== app.state.playback.currentEntryId) ?? null;
+		.find((e) => inLine(e) && e.status === 'queued' && e.id !== app.state.playback.currentEntryId) ?? null;
 
 export type EndRefusal = { ok: false; code: Extract<ErrorCode, 'stale' | 'room_ended'> };
 
@@ -152,7 +153,8 @@ export function endNight(
 		}
 	}
 	arm(app, setTimer);
-	app.roomChanged?.();
+	// T-12's "Sam ended the night" (TV SHARED §6.1, #5311).
+	app.roomChanged?.({ key: 'notice.endNight', by, at: iso(now) });
 	return { ok: true, when: 'now', at: iso(now), undoUntil: iso(now + END_UNDO_MS), by };
 }
 

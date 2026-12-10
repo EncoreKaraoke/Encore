@@ -115,7 +115,8 @@
 		turn.partner ? t.cheer.names(turn.singer.firstName, turn.partner.firstName) : turn.singer.firstName;
 	const tvLine = (id: TurnId, what: 'move' | 'remove' | 'play-next') => {
 		const turn = party.turnView(id);
-		return turn && !turn.mine ? { tv: t.notice.line({ by: myName, what, name: whoOf(turn) }) } : {};
+		// A duet you joined is still its singer's: the server tells the room, so your toast does too (#5311).
+		return turn && turn.singer.id !== meId ? { tv: t.notice.line({ by: myName, what, name: whoOf(turn) }) } : {};
 	};
 
 	function move(id: TurnId, to: number): void {
@@ -400,7 +401,7 @@
 								turn={turn}
 								me={party.me?.singerId}
 								context="everyone"
-								can={canFor(turn.mine, caps, online, turn.id === held)}
+								can={canFor(turn.mine, caps, online, turn.id === held, turn.singer.id === meId)}
 								lock={lock}
 								index={i}
 								count={everyone.length}
@@ -502,7 +503,10 @@
 		open={true}
 		turn={rowTurn}
 		place={rowPlace}
-		can={rowTurn ? canFor(rowTurn.mine, caps, online, rowTurn.id === held) : canMine(online)}
+		first={heldAt >= 0 && rowAt > heldAt ? heldAt + 2 : 1}
+		can={rowTurn
+			? canFor(rowTurn.mine, caps, online, rowTurn.id === held, rowTurn.singer.id === meId)
+			: canMine(online)}
 		meId={meId}
 		onplaynext={fromSheet(() => rowTurn && playNext(rowTurn.id))}
 		onremove={fromSheet(() => rowTurn && remove(rowTurn.id, 'everyone'))}

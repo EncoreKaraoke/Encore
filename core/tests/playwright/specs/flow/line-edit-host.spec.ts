@@ -67,6 +67,16 @@ test('LINE-EDIT-60 (H-06-AT-09, host, a song playing): the host gets no bypass; 
 		await expect(live).toHaveText(en.line.sr.at(title, 2, 4) + en.line.sr.held);
 		await sam.keyboard.press('Space');
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
+		// #5311: Wu is as near the front as Yan's On deck row allows, so Wu's Play next is off; You's is on.
+		for (const [name, off] of [
+			['Wu', true],
+			['You', false]
+		] as const) {
+			await rowOf(sam, name).locator('button.more').click();
+			const item = sam.getByRole('menuitem', { name: en.line.menuPlayNext });
+			await (off ? expect(item).toBeDisabled() : expect(item).toBeEnabled());
+			await sam.keyboard.press('Escape');
+		}
 	} finally {
 		await worker.stop();
 	}
@@ -140,6 +150,43 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 		await expect(lockedSheet(sam)).toBeVisible(TOAST);
 		// LINE-EDIT-43
 		await expect.poll(() => singers(sam), TOAST).toEqual(START);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('#5310 (H-06 §7, §11): a lock landing mid-drag puts the row back and sends nothing, by pointer and by keyboard', async ({
+	world
+}) => {
+	const { worker, sam, cmds } = await lineRoom(world);
+	const alex = await world.openPhone('Alex');
+	try {
+		await takeHost(alex);
+		await openLine(sam);
+		const wu = rowOf(sam, 'Wu');
+		const title = await titleOf(sam, 'Wu');
+		// By pointer: Wu's row follows the finger up, and the lock lands before it is let go.
+		const grip = await wu.locator('button.grip').boundingBox();
+		await sam.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
+		await sam.mouse.down();
+		await sam.mouse.move(grip!.x + grip!.width / 2, grip!.y - 60, { steps: 4 });
+		await expect(wu).toHaveClass(/\bdrag\b/);
+		await setLocks(alex, ['line']);
+		await expect(wu.locator('button.grip')).toHaveCount(0, TOAST);
+		await expect(wu).not.toHaveClass(/\bdrag\b/);
+		expect(await wu.evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+		await expect(wu.locator('[aria-live="polite"]')).toHaveText(en.line.sr.putBack(title, 4));
+		await sam.mouse.up();
+		// By keyboard: picked up and moved, then the lock lands; the row is not dropped where it was.
+		await setLocks(alex, []);
+		await rowOf(sam, 'Wu').locator('button.grip').focus();
+		for (const key of ['Space', 'ArrowUp']) await sam.keyboard.press(key);
+		await setLocks(alex, ['line']);
+		await expect(wu.locator('button.grip')).toHaveCount(0, TOAST);
+		await expect(wu).not.toHaveClass(/\bdrag\b/);
+		await expect(lockedSheet(sam)).toBeHidden();
+		expect(ops(cmds, 'line.move')).toEqual([]);
+		expect(await singers(sam)).toEqual(START);
 	} finally {
 		await worker.stop();
 	}
