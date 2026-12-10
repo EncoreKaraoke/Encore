@@ -280,21 +280,31 @@ test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at
 		await expect(dialog(page).locator(sel)).toBeInViewport({ ratio: 1 });
 });
 
-test('S-06 §5, S-01 §6 (#5130): offline, confirm and alt are aria-disabled and a tap toasts; Cancel still closes', async ({
-	page
-}) => {
-	await openC9(page, { state: 'confirm-offline' });
-	const d = dialog(page);
-	await expectOfflineTap(page, d.locator('[data-confirm]'));
-	await expect(d.locator('[data-alt]')).toHaveAttribute('aria-disabled', 'true');
-	// The banner says why: no "Changes wait" line on the sheet (#5153).
-	await expect(d.getByText(en.state.conn.wait)).toHaveCount(0);
-	await d.locator('[data-alt]').click({ force: true });
-	await expect(page.locator('[data-ops]')).toHaveText('0');
-	// The toast sits over the footer, so Cancel is pressed from the keyboard.
-	await d.locator('[data-cancel]').press('Enter');
-	await expect(d).toHaveCount(0);
-});
+for (const [width, height] of [
+	[390, 844],
+	[320, 640]
+] as const)
+	for (const text of [100, 130] as const)
+		test(`S-06 §5, S-01 §6 (#5130, #5225): offline, a tap toasts above the sheet and Cancel still closes, ${width}, text ${text}`, async ({
+			page
+		}) => {
+			await openC9(page, { text, reduceMotion: true, state: 'confirm-offline' });
+			await page.setViewportSize({ width, height });
+			const d = dialog(page);
+			await expectOfflineTap(page, d.locator('[data-confirm]'));
+			await expect(d.locator('[data-alt]')).toHaveAttribute('aria-disabled', 'true');
+			// The banner says why: no "Changes wait" line on the sheet (#5153).
+			await expect(d.getByText(en.state.conn.wait)).toHaveCount(0);
+			await d.locator('[data-alt]').click({ force: true });
+			await expect(page.locator('[data-ops]')).toHaveText('0');
+			// #5225: the tap toast sits above the sheet's top edge, clear of its footer, so Cancel takes a pointer tap.
+			const shown = page.locator('[data-sonner-toast][data-front="true"]');
+			await expect(shown).toBeVisible();
+			const [toastBox, sheetBox] = await Promise.all([shown.boundingBox(), d.boundingBox()]);
+			expect(toastBox!.y + toastBox!.height, 'the toast ends above the sheet').toBeLessThanOrEqual(sheetBox!.y);
+			await d.locator('[data-cancel]').click();
+			await expect(d).toHaveCount(0);
+		});
 
 test('S-06-AT-05: a locked reject closes the confirm and opens C-24', async ({ page }) => {
 	await openC9(page, { state: 'confirm-locked' });
