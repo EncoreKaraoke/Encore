@@ -1464,7 +1464,7 @@ rail, tab bar and strip to the prototype at 768, 1024, 1280 and 1440.
   already the current one, and widening shows it as the panel.
 - **The keyboard rule** (C-NOW-03): wide with touch, only the strip hides; the rail stays.
 - shortcut: rooms have no name yet (`RoomView.name` is ''), so the brand line and the strip's party name are empty
-  until one does; centred dialogs (the Room sheet included) and the content column are their own phase 5 items.
+  until one does.
 
 ### Cheering (G-27)
 
