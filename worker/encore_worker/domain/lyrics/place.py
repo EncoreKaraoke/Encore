@@ -122,22 +122,21 @@ def residual_against(doc: Mapping[str, object], segments: Sequence[Segment]) -> 
     """
     if not timed_words(doc):
         return None
-    # Paired by LINE INDEX, either side's untimed line skipped on both: dropping it from one list only
-    # compared every later line with its neighbour (#4620). The aligned document has one line per segment.
-    diffs = [
-        aligned - own
-        for own, aligned in zip(_own_line_starts(segments), _aligned_line_starts(doc), strict=False)
-        if own is not None and aligned is not None
-    ]
+    diffs = [aligned - own for own, aligned in paired_by_line(segments, aligned_line_starts(doc))]
     return median(diffs) if len(diffs) >= MIN_PAIRS else None
 
 
-def _own_line_starts(segments: Sequence[Segment]) -> list[float | None]:
-    """Each segment's own start, or None where it has none, keeping its index."""
-    return [spans[0][0] if (spans := line_spans([segment])) else None for segment in segments]
+def paired_by_line(segments: Sequence[Segment], starts: Sequence[float | None]) -> list[tuple[float, float]]:
+    """(own start, `starts`' start) per LINE INDEX, a line untimed on either side skipped on both: dropping
+    it from one list only compared every later line with its neighbour (#4620). One line per segment."""
+    return [
+        (spans[0][0], start)
+        for segment, start in zip(segments, starts, strict=False)
+        if start is not None and (spans := line_spans([segment]))
+    ]
 
 
-def _aligned_line_starts(doc: Mapping[str, object]) -> list[float | None]:
+def aligned_line_starts(doc: Mapping[str, object]) -> list[float | None]:
     """The start of each line in the aligned document, from its FIRST TIMED WORD: some aligners copy the
     input's start through unchanged, which would make the residual read zero for the very misplacement
     this detects. None for a line with no timed word, keeping its index."""
