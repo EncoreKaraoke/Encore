@@ -20,7 +20,8 @@
 	let line = $state<HTMLElement>();
 	// #4838: the countdown is shown, not read (it changes every second). TvApp's screen status line says the hero
 	// and the line as it was on entry, then "Trying again now..." once per attempt; the seconds are never an event.
-	let opening = '';
+	// `$state`, so the entry line waits for the first write whichever effect runs first (set once, by `||=`).
+	let opening = $state('');
 	let trying: boolean | null = null;
 	let tries = $state(0);
 	$effect(() => {

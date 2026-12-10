@@ -49,11 +49,22 @@
 			fitCol(c, { items: [k, h, s], dropOrder: drop });
 			afterReads(() => {
 				if (!c.parentElement) return;
+				const pill = k.firstElementChild instanceof HTMLElement ? k.firstElementChild : null;
+				if (pill) pill.style.maxInlineSize = '';
 				const shown = h.getBoundingClientRect().bottom;
 				const lines = [...(h.querySelector('bdi')?.getClientRects() ?? [])].filter((r) => r.top < shown);
-				fitCorner(c.parentElement, [...lines, ...(k.firstElementChild ? [k.firstElementChild] : [])], {
-					keepCode: true
-				});
+				fitCorner(c.parentElement, [...lines, ...(pill ? [pill] : [])], { keepCode: true });
+				// #4898: a duet's chip still under the plate is capped, centred, to the room the plate leaves; its names
+				// then cut evenly with "…" (#4445).
+				const plate = c.parentElement.querySelector('[data-corner-qr]');
+				if (!pill || !plate) return;
+				const p = plate.getBoundingClientRect();
+				const r = pill.getBoundingClientRect();
+				if (r.left >= p.right || r.right <= p.left || r.top >= p.bottom || r.bottom <= p.top) return;
+				const box = c.getBoundingClientRect();
+				const mid = box.left + box.width / 2;
+				const room = Math.max(p.left - mid, mid - p.right) - parseFloat(getComputedStyle(c).rowGap || '0');
+				pill.style.maxInlineSize = `${Math.max(0, 2 * room)}px`;
 			});
 		});
 		return () => fit?.stop();

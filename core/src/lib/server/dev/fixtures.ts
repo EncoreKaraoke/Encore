@@ -507,7 +507,9 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	let at = req.at;
 	let snapshot = read(at);
 	// T-04/duet (tv.js `show`): a moment on a solo, but no crowd, is the duet moment's night (`useMoment('duet')`).
-	if (req.states.includes('T-04/duet') && !snapshot.now?.partner && !CROWD.test(at)) snapshot = read((at = 'duet'));
+	// T-05/duet the same way: the duet on stage is still being made.
+	const duetStage = req.states.includes('T-04/duet') || req.states.includes('T-05/duet');
+	if (duetStage && !snapshot.now?.partner && !CROWD.test(at)) snapshot = read((at = 'duet'));
 	const room: FixtureRoom = {
 		at,
 		sungTonight: readSung(at).map((s) => s.songId),
@@ -901,14 +903,16 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		if (!s.people.some((p) => p.here)) setPeople(s, 1);
 		room.tv.hold = { kind: 'phase', endsAt: nowMs + TV_TIMINGS.phaseMs, from, to: phase };
 	}
-	if ((name === 'T-05' || name === 'T-05/error') && s.now) {
-		// The song on stage is still being made: found, its vocals coming out (or failed), its lyrics next.
-		s.now = { ...s.now, ...failingTurn(s), partner: null };
+	if ((name === 'T-05' || name === 'T-05/error' || name === 'T-05/duet') && s.now) {
+		// The song on stage is still being made: found, its vocals coming out (or failed), its lyrics next. `/duet`
+		// keeps the duet on stage (a crowd's is Bartholomew and Anne-Marie's, as T-04/duet's).
+		if (name !== 'T-05/duet') s.now = { ...s.now, ...failingTurn(s), partner: null };
+		else if (!s.now.partner) crowdDuet(s);
 		const id = s.now.songId;
 		s.songs = s.songs.map((x) => (x.id === id ? { ...x, state: 'prep' } : x));
 		room.tv.making = {
 			steps:
-				name === 'T-05'
+				name !== 'T-05/error'
 					? [
 							{ job: 'fetch', name: 'Found the song', state: 'done' },
 							{ job: 'stems', name: 'Taking out the vocals', state: 'working' },

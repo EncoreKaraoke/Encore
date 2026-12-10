@@ -95,13 +95,14 @@ export const TV_SCREENS: TvScreen[] = [
 		budget: screenBudget('T-03')
 	},
 	// T-05 Song being made (#2113): `T-05` makes the song on stage at any moment still being made, so both states run
-	// at every crowd.
+	// at every crowd; `duet` makes a duet's song (two chips, #4887's lane).
 	{
 		id: 'T-05',
 		path: '/tv?ui=next',
 		states: [
 			{ name: 'getting ready', state: 'T-05' },
-			{ name: 'it failed', state: 'T-05/error' }
+			{ name: 'it failed', state: 'T-05/error' },
+			{ name: 'duet', state: 'T-05/duet' }
 		],
 		budget: screenBudget('T-05')
 	},

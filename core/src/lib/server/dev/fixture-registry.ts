@@ -267,9 +267,10 @@ export const STATES = {
 	'T-09/peak': 'T-09/peak',
 	'T-09/late': 'T-09/late',
 	/** T-05 at any moment with a song on stage: that song is still being made (stems working); `/error`, its vocals
-	 *  step failed. */
+	 *  step failed; `/duet`, the song on stage is a duet's (the duet moment's, or a crowd's as T-04/duet's). */
 	'T-05': 'T-05',
 	'T-05/error': 'T-05/error',
+	'T-05/duet': 'T-05/duet',
 	/** T-10 (#2120): a crate was just featured, between songs, so the TV shows its 10 s card (D-09); `long` names it
 	 *  at the 24-character cap. */
 	'T-10': 'T-10',
