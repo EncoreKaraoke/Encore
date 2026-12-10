@@ -211,7 +211,9 @@ class Client:
         # otherwise leave the name unset and turn a connection error into a NameError that hides it.
         catalogue_task: asyncio.Task[None] | None = None
         try:
-            await self._send(self._hello())
+            # Unsent, core has not registered this worker: redial rather than claim and flush into nothing.
+            if not await self._send(self._hello()):
+                raise ConnectionError("could not send worker:hello")
             # Re-claim BEFORE serving anything. A job held across the drop may have been reassigned,
             # and until the core answers, `may_publish` refuses — so a workflow that finishes in this
             # window waits rather than racing another worker to the same artifact.
@@ -236,6 +238,10 @@ class Client:
             if self._beat is not None:
                 self._beat.cancel()
                 self._beat = None
+            # A settings change belongs to the session it came on: its answer would reach the next socket,
+            # and core sends the saved settings again after every hello anyway.
+            for task in self._configuring:
+                task.cancel()
             self._socket = None
             with contextlib.suppress(Exception):
                 await socket.close()
@@ -424,23 +430,31 @@ class Client:
         held = error is None and bool(restart) and not self._restarting
         if held:
             self._restarting = True
-        if error is None and self.load_model is not None:
-            for kind, model in (("aligner", cfg.aligner), ("asr", cfg.asr_model)):
-                if model is not None and (error := await asyncio.to_thread(self.load_model, kind, model)):
-                    break
-        if error is not None:
+        try:
+            if error is None and self.load_model is not None:
+                for kind, model in (("aligner", cfg.aligner), ("asr", cfg.asr_model)):
+                    if model is not None and (error := await asyncio.to_thread(self.load_model, kind, model)):
+                        break
+            if error is not None:
+                if held:
+                    self._restarting = False
+                self._note(f"refused a settings change from the core: {error}")
+                await self._send(f.ConfigAck(self.config.worker_id, cfg.config_id, ok=False, error=error))
+                return
+            if cfg.concurrency is not None:
+                self.live_concurrency = cfg.concurrency or None
+                self._note(f"compute slots now {self._compute_slots()}")
+            await self._send(
+                f.ConfigAck(
+                    self.config.worker_id, cfg.config_id, ok=True, restarting=True if restart else None
+                )
+            )
+            await self.heartbeat()  # the slots core may offer changed
+        except asyncio.CancelledError:
+            # The session ended first (`_session`): no restart is coming, so jobs may start again.
             if held:
                 self._restarting = False
-            self._note(f"refused a settings change from the core: {error}")
-            await self._send(f.ConfigAck(self.config.worker_id, cfg.config_id, ok=False, error=error))
-            return
-        if cfg.concurrency is not None:
-            self.live_concurrency = cfg.concurrency or None
-            self._note(f"compute slots now {self._compute_slots()}")
-        await self._send(
-            f.ConfigAck(self.config.worker_id, cfg.config_id, ok=True, restarting=True if restart else None)
-        )
-        await self.heartbeat()  # the slots core may offer changed
+            raise
         if restart and self.restart_with is not None:
             self._note(f"restarting to take {', '.join(sorted(restart))}")
             try:
@@ -633,6 +647,10 @@ class Client:
             self._leases.pop(job_id, None)
 
     async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
+        if job_id not in self._running:
+            # A port's thread can report after the job's result went out (`progress_sink`): core has
+            # nothing left to show it on, and a figure kept now would never be cleared.
+            return
         last = self._last_pct.get(job_id)
         if last is not None and last[0] == stage:
             pct = max(pct, last[1])  # never backwards within a stage: the bar would jump back
