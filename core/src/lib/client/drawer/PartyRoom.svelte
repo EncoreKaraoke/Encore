@@ -60,6 +60,7 @@
 		warnCount={warnCount}
 		endLock={endLock}
 		waiting={party.lineOrder.length}
+		offline={party.connection !== 'online'}
 		onback={closeRoomSheet}
 		backLabel={row ? t.room.sheet.back : t.state.close}
 		onclose={closeRoomSheet}

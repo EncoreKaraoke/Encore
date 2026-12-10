@@ -6,6 +6,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { toast, toastSaying } from '../../world/toast';
+import { goOffline } from '../../world/actors';
 import { en } from '$lib/copy/en';
 
 const SOON = en.toast.phase.soon('Late night');
@@ -66,8 +67,26 @@ test.describe('previewed', () => {
 		await expect(toast(bo).getByText(switched)).toHaveCount(0);
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => phaseNow(ana), { timeout: 10_000 }).toBe('warmup');
-		// Still Auto, so the clock asks again at its next tick.
-		await expect(soon(ana)).toBeVisible({ timeout: 20_000 });
+		// Still Auto, held as Not yet holds it: the clock's next ticks (every 10 s) don't ask again (#4929).
+		await ana.waitForTimeout(15_000);
+		await expect(soon(ana)).toHaveCount(0);
+	});
+
+	test('H-08 §5: offline, Not yet keeps the prompt up, says Reconnecting…, and sends nothing (#4929)', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		const sent: string[] = [];
+		ana.on('request', (r) => r.url().endsWith('/api/room/phase/pending/not-yet') && sent.push(r.method()));
+		await goOffline(ana);
+		// The banner says so first, so the tap lands offline.
+		await expect(ana.getByText(en.nowbar.reconnecting).first()).toBeVisible({ timeout: 15_000 });
+		const notYet = ana.getByRole('button', { name: en.toast.phase.notYet });
+		await notYet.click();
+		await expect(toastSaying(ana, en.nowbar.reconnecting)).toBeVisible();
+		await expect(notYet).toBeEnabled();
+		expect(sent).toEqual([]);
 	});
 
 	test('§11: a phase picked by hand while the prompt is up closes it, with no Undo', async ({ world }) => {

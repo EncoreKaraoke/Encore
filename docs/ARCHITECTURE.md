@@ -759,7 +759,7 @@ Known and accepted, not an oversight:
   told why (`player:stale` with `singerOnly`). On someone else's song the transport (play, pause,
   restart, seek) is the `playback` room control and a skip is the `skip` one (D-02), each open to everyone unless the
   room's host locked it, and a refusal is `player:locked` to the sender alone; your own song is always yours. When the
-  room's `whoCanSkip` is `singer` (#1571), a skip is the singer's alone, the host included, refused like a key change.
+  room's `whoCanSkip` is `singer` (#1571), a skip is the singer's and the room host's (#4930); anyone else's is refused like a key change.
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is

@@ -68,7 +68,7 @@
 
 	async function press(): Promise<void> {
 		if (pending || waits) return;
-		if (content.kind === 'action') return void (content.onaction?.(), close());
+		if (content.kind === 'action') return void (content.onaction?.() !== false && close());
 		if (content.kind === 'fail') return void (content.onretry?.(), close());
 		pending = true;
 		// Cleared for the retry, so an Undo that fails again is read out again (#4760 review).

@@ -44,7 +44,7 @@ test("H-08-AT-07: a phase switch's Undo puts the phase it left back, then Auto a
 	expect(await h.send({ kind: 'phase', phase: 'peak' })).toEqual({ ok: true });
 	expect(h.calls).toEqual([
 		{ url: '/api/room/phase', method: 'PUT', body: { phase: 'peak' } },
-		{ url: '/api/room/phase', method: 'PUT', body: { mode: 'auto' } }
+		{ url: '/api/room/phase', method: 'PUT', body: { mode: 'auto', hold: true } }
 	]);
 	const refused = harness(403);
 	await expect(refused.send({ kind: 'phase', phase: 'peak' })).rejects.toThrow();

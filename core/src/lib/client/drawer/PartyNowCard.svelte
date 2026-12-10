@@ -206,7 +206,11 @@
 					// A skip that named the last song, in the old dock's words (`staleNotice`): "Tap again to skip this
 					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest).
 					refusalCopy: (code) =>
-						code === 'stale' ? staleNotice('skip', { ownTurn: mine, idle: !party.now }) : undefined
+						code === 'stale'
+							? staleNotice('skip', { ownTurn: mine, idle: !party.now })
+							: code === 'not_yours'
+								? t.toast.skipRule
+								: undefined
 				}
 			);
 	}

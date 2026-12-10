@@ -21,7 +21,8 @@ export interface ToastContent {
 	opts: ToastOpts;
 	op?: UndoOp;
 	label?: string;
-	onaction?: () => void;
+	/** `false` keeps the toast up (H-08's Not yet offline). */
+	onaction?: () => unknown;
 	onretry?: () => void;
 }
 
@@ -103,7 +104,7 @@ export const toast = {
 		show({ kind: 'info', message, opts: o });
 	},
 	/** Its id, for `dismiss` when what it asks is settled elsewhere (H-08's prompt). */
-	action(message: string, o: ToastOpts & { label: string; onaction: () => void }): string {
+	action(message: string, o: ToastOpts & { label: string; onaction: () => unknown }): string {
 		const { label, onaction, ...opts } = o;
 		return show({ kind: 'action', message, opts, label, onaction });
 	},

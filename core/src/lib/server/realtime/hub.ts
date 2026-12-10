@@ -267,8 +267,8 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 	// Removing the playing entry ends the song, so it is a skip and obeys Who can skip (#1571). Nothing else a client
 	// sends reaches the playing entry: reorders index waiting rows only, and a swap needs a waiting turn.
 	const ends = others && op.op === 'line.remove' && op.id === deps.state.playback.currentEntryId;
-	// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host gets no bypass.
-	if (ends && deps.getSettings?.().room.whoCanSkip === 'singer')
+	// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host may skip (#4930).
+	if (ends && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.())
 		return refuse('not_yours', 'only the singer can skip this song');
 	const control = ends ? 'skip' : 'all' in gate ? gate.all : others ? gate.others : null;
 	const refused = control ? roomRefusal(deps, control) : null;

@@ -158,6 +158,20 @@ describe('the prompt', () => {
 		expect(phases.tick().switched).toBe('late');
 	});
 
+	test('#4929: Undo of the automatic switch (the old phase, then Auto held) is not asked again for 20 min', () => {
+		const { w, phases } = world();
+		phases.tick();
+		w.now += PROMPT_MS;
+		expect(phases.tick().switched).toBe('peak');
+		phases.pick('warmup', HOST);
+		expect(phases.setMode('auto', HOST, true)).toEqual({ changed: true });
+		expect(phases.view()).toMatchObject({ phase: 'warmup', mode: 'auto', heldUntil: w.now + HOLD_MS });
+		w.now += HOLD_MS - 1;
+		expect(phases.tick()).toEqual({ changed: false });
+		w.now += 1;
+		expect(phases.tick().prompt?.to).toBe('peak');
+	});
+
 	test('`switch` switches now when no song is on', () => {
 		const { w, phases } = world();
 		phases.tick();

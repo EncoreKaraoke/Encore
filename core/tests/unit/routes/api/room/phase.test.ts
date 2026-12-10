@@ -100,7 +100,13 @@ test('PUT mode and lastCall; a wrong value or an empty body is bad_request; not 
 		mode: 'manual',
 		lastCall: true
 	});
-	for (const bad of [{ phase: 'party' }, { mode: 'on' }, { lastCall: 'yes' }, {}])
+	const holds = [
+		{ hold: true },
+		{ mode: 'manual', hold: true },
+		{ mode: 'auto', hold: 1 },
+		{ phase: 'late', hold: true }
+	];
+	for (const bad of [{ phase: 'party' }, { mode: 'on' }, { lastCall: 'yes' }, {}, ...holds])
 		expect((await put(maya.cookies, bad)).status).toBe(400);
 	expect((await put(jar({}), { phase: 'late' })).status).toBe(401);
 });

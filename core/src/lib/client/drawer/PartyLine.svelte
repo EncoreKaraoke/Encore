@@ -262,6 +262,7 @@
 	const confirm = lazySheet('remove-person', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 	let rmPerson = $state<{ id: string; name: string } | null>(null);
 	let rmOpen = $state(false);
+	let rmLocked = $state<'people' | 'skip'>('people');
 	function askRemovePerson(turn: TurnView): void {
 		rmPerson = { id: turn.singer.id, name: turn.singer.firstName };
 		void confirm.load().then((c) => c && (rmOpen = true));
@@ -318,9 +319,13 @@
 			party.lineOrder.filter((id) => !theirs.includes(id)),
 			theirs
 		)();
+		const singing = party.now?.singer.singerId === who.id;
 		const res = await api.post<{ undo: string }>(`/api/room/people/${encodeURIComponent(who.id)}/remove`);
 		if (!res.ok) {
 			rollback();
+			// Removing the person singing skips their song first (D-24), so that skip's own refusals are the answer.
+			if (res.code === 'not_yours') return void toast.info(t.toast.skipRule);
+			rmLocked = singing && caps.people === 'yes' ? 'skip' : 'people';
 			throw { code: res.code };
 		}
 		toast.undo(
@@ -507,7 +512,7 @@
 		offline={!online}
 		onconfirm={removePerson}
 		oncancel={() => (rmOpen = false)}
-		onlocked={() => openLocked('people')}
+		onlocked={() => openLocked(rmLocked)}
 	/>
 {/if}
 

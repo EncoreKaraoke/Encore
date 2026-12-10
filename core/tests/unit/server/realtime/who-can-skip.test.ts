@@ -1,6 +1,6 @@
 // "Who can skip" (#1571) and the `skip` room control (D-02): someone else's skip needs Who can skip: everyone AND an
-// unlocked `skip`, and the room's host gets no bypass. A refusal does nothing, and only the sender hears why. Removing
-// the playing entry is held to the same rule.
+// unlocked `skip`; the room's host may skip under either (#4930). A refusal does nothing, and only the sender hears
+// why. Removing the playing entry is held to the same rule.
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -52,7 +52,8 @@ function singing(whoCanSkip: WhoCanSkip, actor: string | undefined, locked = fal
 		mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
 		getSettings: () => settings,
 		actorSingerId: actor,
-		roomGate: gate(locked, actor)
+		roomGate: gate(locked, actor),
+		isHost: () => actor === 'ana'
 	};
 	state.applyQueueOp({ op: 'line.add', entry: entry('maya-song', 'm1', 'maya') });
 	state.applyQueueOp({ op: 'line.add', entry: entry('theo-song', 'm2', 'theo') });
@@ -79,13 +80,13 @@ test('by default anyone in the room skips the song', () => {
 	expect(skip('everyone', 'theo').current).toBe('theo-song');
 });
 
-test('with "the singer", someone else’s skip does nothing and only they hear why; the host gets no bypass', () => {
-	for (const actor of ['theo', 'ana']) {
-		const { current, toOrigin } = skip('singer', actor);
-		expect(current).toBe('maya-song');
-		expect(toOrigin).toEqual([{ type: 'player:stale', cmd: 'skip', singerOnly: true }]);
-	}
+test('with "the singer", a guest’s skip of someone else’s song does nothing and only they hear why', () => {
+	const { current, toOrigin } = skip('singer', 'theo');
+	expect(current).toBe('maya-song');
+	expect(toOrigin).toEqual([{ type: 'player:stale', cmd: 'skip', singerOnly: true }]);
 	expect(skip('singer', 'maya').current).toBe('theo-song');
+	// The room's host still skips (H-05 §5).
+	expect(skip('singer', 'ana').current).toBe('theo-song');
 });
 
 test('D-02: with `skip` locked, a guest’s skip over WS does nothing and they hear it is locked', () => {
@@ -107,6 +108,7 @@ test('someone else cannot end the song by removing it, under "the singer" or a l
 	expect(locked.kept).toBe(true);
 	expect(locked.toOrigin).toEqual([{ type: 'op:reject', clientOpId: 'op-1', reason: LOCKED_REFUSAL }]);
 	expect(removePlaying('singer', 'maya').kept).toBe(false);
+	expect(removePlaying('singer', 'ana').kept).toBe(false);
 	expect(removePlaying('everyone', 'theo').kept).toBe(false);
 	expect(removePlaying('everyone', 'ana', true).kept).toBe(false);
 });
