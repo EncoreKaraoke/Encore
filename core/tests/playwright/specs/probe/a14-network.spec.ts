@@ -8,6 +8,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { NO_LAN } from '../../world/core';
+import { toast } from '../../world/toast';
 
 // The address here is the one this browser opened, or the one a test sets; the world's stand-in LAN would add one
 // nothing answers at.
@@ -104,7 +105,8 @@ test('A-14-AT-04: a new room code asks first, then the code changes', async ({ w
 	const confirm = page.getByRole('alertdialog', { name: n.newCode.title });
 	await expect(confirm).toContainText(n.newCode.body);
 	await confirm.getByRole('button', { name: n.newCode.yes }).click();
-	await expect(page.getByText(/^New code /)).toBeVisible();
+	// The toast on screen: its live region repeats the text (#4704).
+	await expect(toast(page).getByText(/^New code /)).toBeVisible();
 	await expect(caption).not.toHaveText(before ?? '');
 });
 
