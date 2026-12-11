@@ -10,15 +10,15 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { depsOf, isRefusal, putWorkerSettings, refusalDetail, workerSettings } from '$lib/server/jobs/model-settings';
 
-export const GET: RequestHandler = async ({ cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const view = workerSettings(depsOf(getApp()), params.id ?? '');
 	return view ? apiOk(view) : apiFail(404, 'not_found');
 };
 
-export const PUT: RequestHandler = async ({ request, cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const body = await readJsonPatch(request);
 	if (!body) return apiFail(400, 'bad_request');

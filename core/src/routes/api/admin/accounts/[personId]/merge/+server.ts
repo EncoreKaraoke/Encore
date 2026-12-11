@@ -22,8 +22,8 @@ const REFUSED = {
 	pending: [409, 'stale']
 } as const;
 
-export const POST: RequestHandler = async ({ request, cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const body = await readJsonBody(request);
 	if (!body) return apiError(400, 'bad_request');

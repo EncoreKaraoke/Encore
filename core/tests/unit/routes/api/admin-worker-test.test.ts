@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { POST as start } from '$routes/api/admin/workers/[id]/test/+server';
 import { GET as read } from '$routes/api/admin/workers/[id]/test/[testId]/+server';
 import type { ApiOk, Media, WorkerCommand, WorkerMessage, WorkerTest } from '$lib/contract';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-test';
@@ -80,7 +81,7 @@ function jar(initial: Record<string, string> = {}) {
 	return { get: (n: string) => values.get(n), set: (n: string, v: string) => void values.set(n, v) };
 }
 const event = (cookies: ReturnType<typeof jar>, params: Record<string, string>) =>
-	({ request: new Request('http://192.168.1.20:3000/x', { method: 'POST' }), cookies, params }) as never;
+	routeEvent({ request: new Request('http://192.168.1.20:3000/x', { method: 'POST' }), cookies, params }) as never;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 async function run(h: ReturnType<typeof boot>, workerId = 'w1') {

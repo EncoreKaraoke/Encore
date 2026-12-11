@@ -9,6 +9,7 @@ import { GET as csvRoute } from '$routes/api/admin/metrics.csv/+server';
 import { GET as failuresRoute } from '$routes/api/admin/metrics/failures/+server';
 import { GET as queueRoute } from '$routes/api/admin/metrics/queue/+server';
 import { GET as songRoute } from '$routes/api/admin/metrics/songs/[mediaId]/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const DAY = 86_400_000;
@@ -62,7 +63,7 @@ afterEach(() => void delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY
 
 const cookies = (admin: boolean) => ({ get: (k: string) => (admin && k === 'encore_admin' ? KEY : undefined) });
 const event = (path: string, admin = true, params: Record<string, string> = {}) =>
-	({ url: new URL(`http://127.0.0.1${path}`), cookies: cookies(admin), params }) as never;
+	routeEvent({ url: new URL(`http://127.0.0.1${path}`), cookies: cookies(admin), params }) as never;
 
 test('ENC-API-091 AC1, AC2: the CSV has one row per filtered attempt, the metrics’ `n`, and a cell starting with = is escaped', async () => {
 	const { finish } = install();

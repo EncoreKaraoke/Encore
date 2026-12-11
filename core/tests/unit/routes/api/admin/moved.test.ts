@@ -11,6 +11,7 @@ import * as settingsRoute from '$routes/api/settings/+server';
 import { PUT as putNetwork } from '$routes/api/admin/network/+server';
 import { PUT as putRules } from '$routes/api/admin/rules/+server';
 import { POST as merge } from '$routes/api/admin/library/merge/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -47,7 +48,7 @@ function event(path: string, jar: ReturnType<typeof cookies>, body: unknown) {
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return { request, url, cookies: jar, params: {}, route: { id: path } } as never;
+	return routeEvent({ request, url, cookies: jar, params: {}, route: { id: path } }) as never;
 }
 
 test('D-03 the old admin paths are deleted, with no alias left behind', () => {

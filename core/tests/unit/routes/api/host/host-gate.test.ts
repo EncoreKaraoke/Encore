@@ -35,6 +35,7 @@ import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { MediaRepository } from '$lib/server/media/repository';
 import { PlayLog } from '$lib/server/media/play-log';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple';
@@ -101,14 +102,14 @@ function event(
 		},
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return {
+	return routeEvent({
 		request,
 		url,
 		route: { id: routeId },
 		locals: {},
 		getClientAddress: () => '192.168.1.50',
 		cookies: { get: cookies.get, set: cookies.set_.bind(cookies), delete: cookies.delete }
-	} as never;
+	}) as never;
 }
 
 async function unlock(): Promise<ReturnType<typeof jar>> {

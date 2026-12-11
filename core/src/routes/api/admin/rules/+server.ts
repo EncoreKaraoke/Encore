@@ -12,14 +12,14 @@ import { maxPhonesFromEnv } from '$lib/server/singers/join';
 import { depsOf, isRefusal, putRules, refusalDetail } from '$lib/server/jobs/model-settings';
 import { errorLine } from '$lib/error-report';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	return apiOk(rulesOf(getApp()));
 };
 
-export const PUT: RequestHandler = async ({ request, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ request, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const patch = parseRulesPatch(await readJsonPatch(request));
 	if (!patch) return apiFail(400, 'bad_request');

@@ -1037,7 +1037,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   (`src/lib/server/http/caller.ts`) on every request: the session's singer, tonight's singer, the kept device and
   person, and whether this browser is an admin. Each field is looked up on first read only, with the same cookies
   and rows as `joinedSinger`, `keptCaller` and `isHost`, so an asset request reads nothing. The hook's admin prefix
-  rule reads it, and so does the `withCaller` family: `hostWrite` and `asJoined` take `caller.singer`, the playlists'
+  rule and every handler's `requireAdmin({ cookies, locals })` read `caller.isAdmin`, and so does the `withCaller` family: `hostWrite` and `asJoined` take `caller.singer`, the playlists'
   and nights' wrappers take `historyOwnerOf(caller)` (the singer, and the person only when this phone's device names
   them), and songs and Tonight take `roomCallerOf(caller)`, that owner only while they are tonight's singer. Other
   routes still look the caller up themselves until #5427's later slices move them.

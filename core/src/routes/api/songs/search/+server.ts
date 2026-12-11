@@ -3,7 +3,6 @@
 // `part=online` never scans the library (R15). See docs/SERVER.md#song-search.
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { requireAdmin } from '$lib/server/host-gate';
 import { asCaller, fail, ok, takeSearch } from '$lib/server/songs/http';
 import { LIMIT_MAX, ONLINE_MIN, Q_MAX, searchLibrary, searchOnlineSongs, suggestions } from '$lib/server/songs/catalog';
 
@@ -53,5 +52,5 @@ export const GET: RequestHandler = async (event) => {
 		return online ? ok(online) : fail(503, 'offline_worker');
 	});
 	// Not joined: an admin still gets the library (asCaller ran nothing for a 401).
-	return res.status === 401 && !requireAdmin(event.cookies) ? adminLibrary(event) : res;
+	return res.status === 401 && event.locals.caller.isAdmin ? adminLibrary(event) : res;
 };

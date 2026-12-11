@@ -7,8 +7,8 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { storageOf } from '$lib/server/admin/storage';
 import { errorLine } from '$lib/error-report';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	try {
 		return apiOk(await storageOf(getApp()));

@@ -27,6 +27,7 @@ import { GET as sameSong } from '$routes/api/admin/library/same-song/+server';
 import { POST as different } from '$routes/api/admin/library/different/+server';
 import { GET as getSizes } from '$routes/api/admin/library/sizes/+server';
 import type { Job, JobAttempt, LibraryDeleteAnswer, LibraryPage, Media } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -236,7 +237,7 @@ function call<H extends (e: never) => unknown>(
 		...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) })
 	});
 	const routeId = path.replace(/\/m\d(?=\/|$)/, '/[mediaId]').split('?')[0];
-	return handler({ request, url, cookies, params, route: { id: routeId } } as never) as Promise<Response>;
+	return handler(routeEvent({ request, url, cookies, params, route: { id: routeId } }) as never) as Promise<Response>;
 }
 
 async function data<T>(res: Response): Promise<T> {

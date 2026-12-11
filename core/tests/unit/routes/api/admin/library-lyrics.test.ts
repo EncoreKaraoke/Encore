@@ -20,6 +20,7 @@ import { GET as detail } from '$routes/api/admin/library/[mediaId]/+server';
 import { PUT as save } from '$routes/api/admin/library/[mediaId]/lyrics/+server';
 import { POST as undo } from '$routes/api/admin/library/[mediaId]/lyrics/undo/+server';
 import type { JobAttempt, LibraryDetail, LyricsSaveAnswer, Media } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -125,7 +126,7 @@ function call(
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
 	const mediaId = url.pathname.split('/')[4] ?? '';
-	return handler({ request, url, cookies, params: { mediaId } } as never) as Promise<Response>;
+	return handler(routeEvent({ request, url, cookies, params: { mediaId } }) as never) as Promise<Response>;
 }
 
 async function data<T>(res: Response): Promise<T> {

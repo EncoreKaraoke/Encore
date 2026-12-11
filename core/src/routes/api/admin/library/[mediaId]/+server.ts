@@ -16,8 +16,8 @@ import { readinessOf } from '$lib/server/media/readiness';
 import { renameSong, requestDelete } from '$lib/server/media/library-manage';
 import { DELETE_UNDO_MS, foldText, songDisplay, type LibraryDeleteAnswer } from '$lib/contract';
 
-export const GET: RequestHandler = async ({ cookies, params, url }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, params, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	// A waiting surprise is no admin's to see either (D-16's metrics never name one).
@@ -26,8 +26,8 @@ export const GET: RequestHandler = async ({ cookies, params, url }) => {
 	return apiOk(await libraryDetailOf(app, m, url.searchParams.get('lines') === 'all'));
 };
 
-export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const PATCH: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
@@ -48,8 +48,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	return apiOk({ title, was });
 };
 
-export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const mediaId = params.mediaId ?? '';

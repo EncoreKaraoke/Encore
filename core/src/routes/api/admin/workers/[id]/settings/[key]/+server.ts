@@ -7,8 +7,8 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { depsOf, isRefusal, refusalDetail, resetWorkerField } from '$lib/server/jobs/model-settings';
 
-export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const result = await resetWorkerField(depsOf(getApp()), params.id ?? '', params.key ?? '');
 	if (isRefusal(result)) return apiFail(result.status, result.code, false, undefined, refusalDetail(result));

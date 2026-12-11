@@ -9,14 +9,14 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { depsOf, isRefusal, profileView, putProfile, refusalDetail } from '$lib/server/jobs/model-settings';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const notAdmin = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	return apiOk(profileView(depsOf(getApp())));
 };
 
-export const PUT: RequestHandler = async ({ request, cookies }) => {
-	const notAdmin = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ request, cookies, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const body = await readJsonPatch(request);
 	if (!body) return apiFail(400, 'bad_request');

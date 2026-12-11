@@ -40,8 +40,8 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	return json({ ok: true, data: { until: new Date(now + ADMIN_SESSION_MS).toISOString(), via: 'key' } });
 };
 
-export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
-	const refused = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	// A login session has no row to revoke for this browser (D-30).
 	if (adminVia(cookies) === 'login') return fail(409, 'stale', { via: 'login' });

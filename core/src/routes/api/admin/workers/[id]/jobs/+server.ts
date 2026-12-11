@@ -11,8 +11,8 @@ import { attemptRow } from '$lib/server/jobs/admin-metrics';
 const LIMIT = 10;
 const LIMIT_MAX = 50;
 
-export const GET: RequestHandler = async ({ cookies, params, url }) => {
-	const notAdmin = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, params, url, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const raw = url.searchParams.get('limit');
 	const limit = raw === null ? LIMIT : Number(raw);

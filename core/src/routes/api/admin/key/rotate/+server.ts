@@ -8,8 +8,8 @@ import { ADMIN_COOKIE, adminLinkLine } from '$lib/server/host-key';
 import { adminVia, apiError, requireAdmin } from '$lib/server/host-gate';
 import { joinOrigin } from '$lib/server/public-origin';
 
-export const POST: RequestHandler = async ({ cookies, request, url }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ cookies, request, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	if (adminVia(cookies) !== 'key') return apiError(403, 'forbidden', { need: 'key' });
 	const key = getApp().hostKey.rotate(cookies.get(ADMIN_COOKIE));

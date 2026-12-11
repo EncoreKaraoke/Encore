@@ -7,8 +7,8 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 
-export const POST: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	await app.rescanLibrary();

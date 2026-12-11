@@ -9,8 +9,8 @@ import { apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { isListed } from '$lib/server/people/admin';
 
-export const PUT: RequestHandler = async ({ request, cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const body = await readJsonBody(request);
 	if (!body) return apiError(400, 'bad_request');

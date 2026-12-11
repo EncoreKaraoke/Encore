@@ -6,8 +6,8 @@ import { adminVia, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 
-export const POST: RequestHandler = async ({ request, cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');

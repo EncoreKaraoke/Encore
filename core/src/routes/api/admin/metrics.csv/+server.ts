@@ -7,8 +7,8 @@ import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { csvFileName, metricsContext, metricsFilter } from '$lib/server/jobs/admin-metrics-request';
 
-export const GET: RequestHandler = async ({ url, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ url, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const filter = metricsFilter(url, app.now());

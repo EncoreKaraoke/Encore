@@ -8,8 +8,8 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { librarySong } from '$lib/server/media/library-manage';
 import { markDifferent } from '$lib/server/media/same-song';
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const body = await readJsonBody(request);
 	if (!body) return adminError(400, 'send a JSON object');

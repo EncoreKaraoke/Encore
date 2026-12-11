@@ -7,6 +7,7 @@ import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, PeopleRepository } from '$lib/serv
 import { SingerRepository } from '$lib/server/singers/repository';
 import { isHost } from '$lib/server/host-gate';
 import { PUT as putAdmin } from '$routes/api/admin/session/login/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -45,15 +46,17 @@ function loggedIn(app: App, name: string, key = false) {
 }
 
 const put = (cookies: ReturnType<typeof jar>, use: unknown) =>
-	putAdmin({
-		cookies,
-		request: new Request('http://192.168.1.20:3000/api/admin/session/login', {
-			method: 'PUT',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ use })
-		}),
-		url: new URL('http://192.168.1.20:3000/api/admin/session/login')
-	} as never);
+	putAdmin(
+		routeEvent({
+			cookies,
+			request: new Request('http://192.168.1.20:3000/api/admin/session/login', {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ use })
+			}),
+			url: new URL('http://192.168.1.20:3000/api/admin/session/login')
+		}) as never
+	);
 
 test('a new login is not an admin, and its phone is not the host', () => {
 	const app = installApp();

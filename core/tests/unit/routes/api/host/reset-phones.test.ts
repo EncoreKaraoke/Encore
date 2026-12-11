@@ -20,6 +20,7 @@ import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { POST as reset } from '$routes/api/admin/accounts/[personId]/sign-out-phones/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
 import { joinBody } from '$test';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-reset';
@@ -79,7 +80,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, body?: unknown, he
 	});
 	// D-03: the person is the path's `[personId]` now; the tests still name it in the body they pass here.
 	const params = { personId: (body as { personId?: string } | undefined)?.personId ?? '' };
-	return {
+	return routeEvent({
 		request,
 		url,
 		cookies,
@@ -87,7 +88,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, body?: unknown, he
 		route: { id: path },
 		locals: {},
 		getClientAddress: () => '192.168.1.50'
-	} as never;
+	}) as never;
 }
 
 async function hostJar() {

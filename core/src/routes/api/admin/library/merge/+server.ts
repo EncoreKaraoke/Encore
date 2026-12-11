@@ -7,8 +7,8 @@ import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const body = await readJsonBody(request);
 	if (!body) return adminError(400, 'send a JSON object');

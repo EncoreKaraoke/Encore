@@ -13,6 +13,7 @@ import { handle } from '$routes/../hooks.server';
 import { GET as list } from '$routes/api/admin/tv-extras/+server';
 import { PUT as put } from '$routes/api/admin/tv-extras/[key]/+server';
 import type { AdminSnapshot } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -53,7 +54,7 @@ function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route
 		headers,
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return {
+	return routeEvent({
 		request,
 		url,
 		cookies,
@@ -61,7 +62,7 @@ function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route
 		getClientAddress: () => '10.1.0.9',
 		route: { id: route },
 		locals: {}
-	} as never;
+	}) as never;
 }
 const putKey = (cookies: Jar, key: string, body: unknown) =>
 	put(event(cookies, `${PATH}/${key}`, 'PUT', body, `${PATH}/[key]`, { key }));

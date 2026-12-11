@@ -6,8 +6,8 @@ import { apiOk } from '$lib/server/http/api';
 import { inTonightsQueue, librarySizes } from '$lib/server/media/library-manage';
 import { retentionCapBytes } from '$lib/server/media/retention';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));

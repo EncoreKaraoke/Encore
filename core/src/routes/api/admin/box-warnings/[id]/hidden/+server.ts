@@ -22,8 +22,8 @@ interface Restore {
 const isRef = (v: unknown): v is PersonRef =>
 	!!v && typeof v === 'object' && typeof (v as PersonRef).singerId === 'string';
 
-export const PUT: RequestHandler = async ({ cookies, params, request }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ cookies, params, request, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const id = params.id;

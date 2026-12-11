@@ -35,6 +35,7 @@ import { POST as signOutPhones } from '$routes/api/admin/accounts/[personId]/sig
 import { GET as sessionsCount } from '$routes/api/admin/sessions/count/+server';
 import { DEVICE_COOKIE } from '$lib/server/people/repository';
 import type { AccountDetail, AccountRow } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin';
@@ -93,7 +94,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, params: Record<str
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, route: { id: path } } as never;
+	return routeEvent({ request, url, cookies, params, route: { id: path } }) as never;
 }
 
 /** A kept person with a phone, a night, a saved song and (optionally) a login. */

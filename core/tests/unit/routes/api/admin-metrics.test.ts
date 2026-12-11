@@ -8,6 +8,7 @@ import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
 import { GET as failuresGET } from '$routes/api/admin/metrics/failures/+server';
 import type { ApiOk, FailurePage, Metrics } from '$lib/contract';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-metrics';
@@ -68,7 +69,7 @@ const guest = { get: () => undefined, set() {} };
 
 function call(handler: typeof metricsGET, cookies: unknown, path: string) {
 	const url = new URL(path, ORIGIN);
-	return handler({ url, cookies, request: new Request(url) } as never) as Promise<Response>;
+	return handler(routeEvent({ url, cookies, request: new Request(url) }) as never) as Promise<Response>;
 }
 async function data<T>(res: Response): Promise<T> {
 	expect(res.status).toBe(200);
