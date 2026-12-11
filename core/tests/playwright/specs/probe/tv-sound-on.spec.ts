@@ -1,7 +1,7 @@
 // `soundOn` must resume a REALLY suspended context, not make it read `running`: the new TV's clock resumes only a
 // context it sees suspended, so a faked state froze the song at 0:00 with no T-07 (#3164). This forces the suspended
-// context Chromium sometimes builds and asserts the default `openTv()` song moves and plays out, which takes soundOn's
-// retry (with it disabled, the clock stays at 0:00).
+// context Chromium sometimes builds and asserts the default `openTv()` song's context runs and the song plays out, which
+// takes soundOn's retry (with it disabled, the context's time stays at 0).
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
@@ -41,6 +41,8 @@ function forceSuspended() {
 		refusedUntil = 0;
 		constructor(o?: AudioContextOptions) {
 			super(o);
+			const w = window as unknown as { __contexts?: AudioContext[] };
+			(w.__contexts ??= []).push(this);
 			const once = () => {
 				if (this.state !== 'running') return;
 				this.removeEventListener('statechange', once);
@@ -71,10 +73,22 @@ test('a suspended context still plays the song out under the default openTv()', 
 				message: 'the forced suspend was not the native one'
 			})
 			.toBe(true);
-		// The song clock on screen is the context's time, so it reads past 0:01 only if the real context runs.
-		await expect(tv.locator('main.scene'), 'the song clock never moved off 0:00').toContainText(/0:0[2-9] \/ 0:08/, {
-			timeout: 20_000
-		});
+		// The song clock is the context's time, and a suspended context's time stands still: past 2 s only if one really
+		// runs. Read off the contexts themselves, as T-04 prints no time (DL-OWN-24).
+		await expect
+			.poll(
+				() =>
+					tv.evaluate(() =>
+						Math.max(
+							0,
+							...((window as unknown as { __contexts?: AudioContext[] }).__contexts ?? []).map((c) =>
+								c.state === 'running' ? c.currentTime : 0
+							)
+						)
+					),
+				{ timeout: 20_000, message: 'the song clock never moved off 0:00' }
+			)
+			.toBeGreaterThan(2);
 		await expect.poll(() => current(world), { timeout: 30_000, message: 'the song never played out' }).toBeNull();
 	} finally {
 		await worker.stop();
