@@ -195,7 +195,10 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 	await expectScreen(sam, 'G-08');
 	await expect(row(sam, title)).toContainText(en.song.tag.prep);
 	await row(sam, title).getByRole('button', { name: /^Add / }).click();
-	await expect(toast(sam).getByText(en.toast.add.prep(title))).toBeVisible({ timeout: 10_000 });
+	// #5160: with or without the box's figure, whichever its history gives.
+	await expect(toast(sam).getByText(`Added. Getting ${title} ready`, { exact: false })).toBeVisible({
+		timeout: 10_000
+	});
 	await worker.stop();
 });
 

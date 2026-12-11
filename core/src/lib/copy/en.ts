@@ -413,7 +413,8 @@ export const en = keepDots({
 		mineRounds: (k: number, min: number) => `In ${k} rounds · about ${min} min`,
 		mineOpen: ' · open to anyone',
 		mineOut: "Waiting: you're out of the line",
-		minePrep: 'Getting ready… about 2 min',
+		// #5160: the box's own figure (`turn.readyMin`), or no number at all.
+		minePrep: (min?: number) => (min ? `Getting ready · about ${min} min` : 'Getting ready'),
 		// A making step past its estimate: T-05's words.
 		mineSlow: 'Taking longer than usual',
 		// Any held row, yours or not: the Now bar's words (D-12).
@@ -1579,7 +1580,8 @@ export const en = keepDots({
 		crateStopped: 'Stopped featuring.',
 		add: {
 			placed: (title: string, n: number, min: number) => `Added ${title}. You're ${ord(n)}, about ${min} min.`,
-			prep: (title: string) => `Added. Getting ${title} ready, about 2 min.`,
+			prep: (title: string, min?: number) =>
+				min ? `Added. Getting ${title} ready · about ${min} min` : `Added. Getting ${title} ready.`,
 			held: (title: string) => `Added ${title} · held for now`,
 			later: (title: string) => `Added ${title} to your songs.`,
 			dup: 'Already in your songs'

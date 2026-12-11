@@ -87,7 +87,11 @@ test('G-20 §5: only the next song is numbered; later ones say the round and whe
 	expect(mineSubOf(sub({ place: 1 }), 1, null)).toBe(en.line.mineNext);
 	expect(mineSubOf(sub({ place: null, round: 2, etaMin: 25 }), 1, null)).toBe(en.line.mineNextRound(25));
 	expect(mineSubOf(sub({ place: null, round: 3, etaMin: 41 }), 1, null)).toBe(en.line.mineRounds(2, 41));
-	expect(mineSubOf(sub({ status: 'preparing' }), 1, null)).toBe(en.line.minePrep);
+	// #5160: the box's own figure, or no number at all; never a fixed one.
+	expect(mineSubOf(sub({ status: 'preparing' }), 1, null)).toBe('Getting ready');
+	expect(mineSubOf(sub({ status: 'preparing', readyMin: 7 }), 1, null)).toBe(en.line.minePrep(7));
+	expect(en.line.minePrep(7)).toContain('about 7 min');
+	expect(mineSubOf(sub({ status: 'preparing', readyMin: 7, overdue: true }), 1, null)).toBe(en.line.mineSlow);
 	expect(mineSubOf(sub({ status: 'preparing', overdue: true }), 1, null)).toBe(en.line.mineSlow);
 	expect(mineSubOf(sub({ status: 'held' }), 1, null)).toBe(en.line.mineHeld);
 	expect(mineSubOf(sub({ status: 'failed' }), 1, null)).toBeUndefined();
