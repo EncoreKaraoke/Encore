@@ -61,13 +61,18 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 			return res.ok && op.token.kind === 'move-mine' ? { ok: true, said: t.line.sr.orderBack } : res;
 		}
 		if (op.kind === 'phase') {
-			// The phase it left, then Auto again (a pick turns it off and the prompt was Auto's), held as Not yet holds,
-			// or the clock asks again within seconds (#4929).
-			for (const body of [{ phase: op.phase }, { mode: 'auto', hold: true }]) {
-				const res = await api.put('/api/room/phase', body, fetchFn);
-				if (!res.ok && res.code === 'locked') return lockedOut('phases');
-				if (!res.ok) throw new Error(`phase ${res.code}`);
-			}
+			// The phase it left and Auto again, held as Not yet holds, or the clock asks again within seconds (#4929); one
+			// request, so a drop can't leave it on manual (#5455).
+			const res = await api.put('/api/room/phase', { phase: op.phase, mode: 'auto', hold: true }, fetchFn);
+			if (!res.ok && res.code === 'locked') return lockedOut('phases');
+			if (!res.ok) throw new Error(`phase ${res.code}`);
+			return { ok: true };
+		}
+		if (op.kind === 'add-all') {
+			// Your own picks, so never locked; one that went on stage stays, which the server checks (#5298).
+			const url = `/api/me/playlists/${encodeURIComponent(op.id)}/add-all/undo`;
+			const res = await api.post(url, { turnIds: op.turnIds }, fetchFn);
+			if (!res.ok) throw new Error(`add-all undo ${res.code}`);
 			return { ok: true };
 		}
 		if (!('id' in op)) throw new Error(`no ${op.kind} undo`);

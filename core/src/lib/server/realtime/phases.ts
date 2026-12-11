@@ -110,7 +110,7 @@ export function createPhases(deps: PhaseDeps) {
 		return { changed: true, switched: to };
 	}
 
-	return {
+	const phases = {
 		view(): PhaseView {
 			restore();
 			return { ...deps.load(), pending, heldUntil: heldUntil !== null && heldUntil > deps.now() ? heldUntil : null };
@@ -149,6 +149,13 @@ export function createPhases(deps: PhaseDeps) {
 			// Turning auto off drops a prompt it made, whoever turns it off (#4856); a held pick stays.
 			if (mode === 'manual' && pendingAuto) pending = null;
 			return { changed: true };
+		},
+
+		/** H-08's Undo of an automatic switch as one step (#5455): the phase it left, then Auto again, held. */
+		putBack(to: Phase, by: PersonRef): PhaseStep {
+			const picked = phases.pick(to, by);
+			phases.setMode('auto', by, true);
+			return { ...picked, changed: true };
 		},
 
 		setLastCall(on: boolean): PhaseStep {
@@ -242,6 +249,7 @@ export function createPhases(deps: PhaseDeps) {
 			return { changed: true, prompt: pending };
 		}
 	};
+	return phases;
 }
 
 export type Phases = ReturnType<typeof createPhases>;

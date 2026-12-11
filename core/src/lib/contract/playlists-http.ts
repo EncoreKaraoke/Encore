@@ -44,4 +44,6 @@ export interface AddAllReport {
 	dontFit: number;
 	/** The turns `POST …/add-all` added. */
 	added?: string[];
+	/** `POST …/add-all`: your place in the line after it (D-25), null with none; the toast names it (#5456). */
+	place?: number | null;
 }

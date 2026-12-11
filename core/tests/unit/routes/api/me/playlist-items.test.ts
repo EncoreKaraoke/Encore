@@ -24,6 +24,7 @@ import { POST as createRoute } from '$routes/api/me/playlists/+server';
 import { PUT as itemsRoute } from '$routes/api/me/playlists/[id]/items/+server';
 import { POST as previewRoute } from '$routes/api/me/playlists/[id]/add-all/preview/+server';
 import { POST as addAllRoute } from '$routes/api/me/playlists/[id]/add-all/+server';
+import { POST as undoRoute } from '$routes/api/me/playlists/[id]/add-all/undo/+server';
 import { EMPTY_SONG_PROFILE, type Media, type MediaSource } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
 import { routeEvent } from '../../../server/http/route-event';
@@ -457,6 +458,34 @@ test('AC4: Add all, preview and add, is the owner’s only; anyone else gets 404
 	const othersAdd = await add(maya.sessionToken, { confirm: true });
 	expect([othersAdd.status, (await json(othersAdd)).code]).toEqual([404, 'not_found']);
 	expect((await add(theo.sessionToken, {})).status).toBe(400);
+});
+
+test('#5456: the add names your place; its Undo takes the batch out in one step, or leaves the line unchanged', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	const maya = guest(app, 'Maya');
+	app.state.applyQueueOp({
+		op: 'line.add',
+		entry: { id: 't-maya', mediaId: 'ready1', singerId: maya.id, status: 'queued', addedAt: T0, rotationSeq: 0 }
+	});
+	const r = await previewThenAdd(app, theo.sessionToken, id);
+	const added: string[] = r.added.added;
+	expect(added).toHaveLength(3);
+	expect(r.added.place).toBe(1);
+	const undo = (turnIds: unknown) =>
+		undoRoute(event(`/api/me/playlists/${id}/add-all/undo`, 'POST', theo.sessionToken, { id }, { turnIds }));
+	const ids = () => app.state.entries.map((e) => e.id).sort();
+	const before = ids();
+	// One turn that isn't Theo's: the whole batch is refused, and nothing is taken out.
+	const refused = await undo([...added, 't-maya']);
+	expect([refused.status, (await json(refused)).code]).toEqual([403, 'not_yours']);
+	expect(ids()).toEqual(before);
+	expect((await undo('t-1')).status).toBe(400);
+	// The one on stage stays (#5298); a turn already gone is no failure.
+	app.state.setPlayback({ currentEntryId: added[0] });
+	app.clock.at += 60_000; // past the write cap the fixture spent
+	expect((await undo([...added, 'gone-turn'])).status).toBe(200);
+	expect(ids()).toEqual(['t-maya', 't-mine', added[0]!].sort());
 });
 
 test('#5377: a gone seat in a full room cannot Add all its way back in past the phone cap', async () => {

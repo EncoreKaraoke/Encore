@@ -1,6 +1,14 @@
 // Add all (03 D-08, G-16): a playlist's songs into the caller's picks, up to the pick limit; fair order still decides
 // when each plays. The preview counts beforehand; the add counts again when it runs. See docs/SERVER.md#playlists.
-import { PROCESSES_UNCAPPED, isWaiting, ulid, type AddAllReport, type Media, type ServerEvent } from '../../contract';
+import {
+	PROCESSES_UNCAPPED,
+	inLine,
+	isWaiting,
+	ulid,
+	type AddAllReport,
+	type Media,
+	type ServerEvent
+} from '../../contract';
 import { serverHub, type EncoreApp } from '../app';
 import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
 import { handleQueueCommand } from '../realtime/hub';
@@ -103,5 +111,30 @@ export function addAll(
 		if (turnId) added.push(turnId);
 		else report.dontFit++;
 	}
-	return { ...report, added };
+	return { ...report, added, place: placeOf(app, singerId) };
+}
+
+/** D-25's place of the singer's first turn in the line, as the room's snapshot numbers it (room-snapshot.ts), so the
+ *  toast can name it without waiting for the line's deltas (#5456). shortcut: a duet partner's turn isn't counted. */
+function placeOf(app: EncoreApp, singerId: string): number | null {
+	const line = app.state.entries.filter((e) => isWaiting(e) && inLine(e)).sort((a, b) => a.rotationSeq - b.rotationSeq);
+	const i = line.findIndex((e) => e.singerId === singerId);
+	return i < 0 ? null : i + 1;
+}
+
+/** G-16's Undo (#5456): the batch out of the line in one step, all or nothing. A turn gone, on stage or sung stays as it
+ *  is (#5298); a turn that isn't the singer's refuses the whole batch, so nothing is taken out. */
+export function undoAddAll(app: EncoreApp, singerId: string, turnIds: string[]): boolean {
+	const onStage = app.state.playback.currentEntryId;
+	const take: string[] = [];
+	for (const id of turnIds) {
+		const e = app.state.entries.find((x) => x.id === id);
+		if (!e || id === onStage || !isWaiting(e)) continue;
+		if (e.singerId !== singerId) return false;
+		take.push(id);
+	}
+	// Each is the singer's own waiting turn, which no lock or hold refuses (hub.ts `entryOpRefusal`).
+	const hub = serverHub(app, singerId);
+	for (const id of take) handleQueueCommand({ clientOpId: ulid(app.now()), op: { op: 'line.remove', id } }, hub);
+	return true;
 }
