@@ -306,5 +306,11 @@ test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % 
 		await shot('deck-320-130-end', 320, 640, '130', true);
 		await shot('deck-320-200-top', 320, 640, '200');
 		await shot('deck-390', 390, 844, null);
+		// The stepper's wrapped row (#5419): the value above − and + at 320 × 130 %.
+		await shot('deck-320-130-top', 320, 640, '130');
+		const up = page.locator('[data-region="turn-deck"]').getByRole('button', { name: 'Key up' });
+		await up.evaluate((b) => b.scrollIntoView({ block: 'center' }));
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/deck-320-130-stepper.png` });
 	});
 });
