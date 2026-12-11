@@ -329,7 +329,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),
 		ticker: tvTickerOf(
 			room.recap?.loud ?? null,
-			// #5279: "Newest here" invites someone in, so never one who has sung tonight; nobody like that, no item.
+			// #5279: "Newest here" invites someone in, so never one who has sung tonight; none such among the
+			// `TV_NEWEST` newest arrivals, no item, even if an earlier arrival hasn't sung.
 			newest.find((p) => p.sungTonight === 0),
 			here.length,
 			payload.scene === 'lobby' ? payload.last : undefined,

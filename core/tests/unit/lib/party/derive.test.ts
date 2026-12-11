@@ -173,6 +173,9 @@ describe('recapOf', () => {
 		expect(recapOf(quiet, 3, firstsOf).loud).toBeNull();
 		const one = quiet.map((e, i) => (i === 2 ? { ...e, cheers: 1 } : e));
 		expect(recapOf(one, 3, firstsOf).loud).toMatchObject({ turnId: sung[2]!.turnId, cheers: 1 });
+		// A tie goes to the first song.
+		const tie = quiet.map((e, i) => (i > 0 ? { ...e, cheers: 4 } : e));
+		expect(recapOf(tie, 3, firstsOf).loud).toMatchObject({ turnId: sung[1]!.turnId, cheers: 4 });
 	});
 
 	test('a hidden person is never a first; with nobody else to name, loud is null', () => {

@@ -67,7 +67,7 @@ test.describe('previewed', () => {
 			'Locked Turns, TV look and sound'
 		);
 		await expect(sam.locator('[data-region="host-status"]')).toContainText('1 of 9 locked');
-		const write = () => jo.request.put('/api/room/settings', { data: { patch: { handoffMs: 2500 } } });
+		const write = () => jo.request.put('/api/room/settings', { data: { patch: { lyricsRomanization: true } } });
 		await expect.poll(async () => (await write()).status()).toBe(403);
 		expect(((await (await write()).json()) as { code: string }).code).toBe('locked');
 		await settings.click();

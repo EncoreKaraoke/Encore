@@ -45,7 +45,7 @@ are the ones that carry the room, and each of those is ruled: a deliberate, name
 - **TV:** audio starts under the "Now singing" card within 300 ms, so there is no dead air. The lyrics reel holds
   60 fps during a song on the TV the room actually uses.
 - **We choose** fewer bytes and fewer round trips **over** richer payloads (`queue:sync` went from 810 KB to 28 KB
-  for this). We also choose a deliberate pause (the 2.5 s handoff card) **over** a faster cut that leaves the room
+  for this). We also choose a deliberate moment (the next turn's Now singing intro) **over** a faster cut that leaves the room
   unsure whose turn it is.
 - **Checks:**
   - Each moment the PR touches stays inside its row of the speed budget. A regression is the branch's median
@@ -78,7 +78,7 @@ delays the content.
     fails, bar loops and the two named exceptions (DS-21). **No content is held invisible for longer than
     `--enc-motion-duration-ui` (320 ms),** with one exception: the Room list (#3518, `RoomAreas`) holds its groups'
     place from the first paint and keeps them hidden until the first room update arrives, so nothing seen moves.
-    The handoff hold is the one ruled wait on a control's path.
+    The next turn's intro is the one ruled wait on a control's path.
   - Only `transform` and `opacity` animate, and reduced motion cuts (checklist items 4 to 6).
 
 ## 4. One glance, one next step
@@ -152,7 +152,7 @@ It never costs a frame, a word or a wait.
 **What fun means here.** Karaoke is fun when the room is loud for the singer and the singer feels the moment is
 theirs. The software is fun when it disappears into that: the TV shows the room's energy and the phone gets out of
 the way. Fun is not badges, confetti or scores (scoring is a non-goal). It must never cost speed (no delight adds a
-wait on a control's path; the handoff hold is the one ruled exception), clarity (nothing covers a lyric or adds
+wait on a control's path; the next turn's intro is the one ruled exception), clarity (nothing covers a lyric or adds
 words to a guest screen, and loud things can be switched off) or stillness (delight moves on the TV stage, never
 under a guest's thumb).
 
@@ -198,7 +198,7 @@ stand until a PR re-measures them on `/line` and the Now bar.
 | Skip → TV "Now singing" card visible                | ≤ 300 ms                                  | 137              | –             | fully opaque at 454 ms, the card's ruled 400 ms fade                       |
 | TV starts the song → "You're up" on its phone       | ≤ 300 ms, and within 1.5 s of the TV card | 43 (26–82)       | –             | from the TV's start since #1078: timed from the skip, the phone ran ahead  |
 | Skip → new song's audio running                     | ≤ 300 ms                                  | 43 (26–83)       | –             | `<audio>` element state only; WebAudio audibility is not proven            |
-| Skip → lyrics back                                  | the ruled 2.5 s hold                      | 2608 (2551–2681) | –             | ceremony, not lag                                                          |
+| Skip → lyrics back                                  | the next turn's intro (#5260)             | **unmeasured**   | –             | the 2.5 s hold went with #5305; ceremony, not lag                          |
 | Natural song end → next card                        | ≤ 300 ms after the last line              | **unmeasured**   |               | only skips were measured                                                   |
 | Link lost → S-01's "Reconnecting…"                  | 3 s (ruled)                               | **unmeasured**   |               | `SHOW_AFTER_MS` in `core/src/lib/party/connection-banner.svelte.ts`        |
 | Lyrics reel frame rate on a real TV                 | 60 fps, 0 dropped in a 10 s window        | **unmeasured**   |               | headless with no GPU drops 0–81 frames per 2.6 s, so it cannot answer this |

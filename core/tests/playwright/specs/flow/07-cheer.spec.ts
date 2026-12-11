@@ -9,7 +9,6 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
-import { putRoom } from '../../world/reactions';
 import { startFakeWorker } from '../../world/workers';
 import { ops, recordCmds } from './line-edit-room';
 
@@ -22,12 +21,11 @@ const QUICK = { timeout: 3_000 };
 const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { name });
 const pillClap = (page: Page) => page.locator(BAR).getByRole('button', { name: /^Clap for Zed/ });
 
-/** Zed's song ready and queued (`seconds` long, no intro), Fay browsing; both phones at 390 on Discover, the TV
+/** Zed's song ready and queued (`seconds` long), Fay browsing; both phones at 390 on Discover, the TV
  *  not open yet. Fay's `react` ops are read as they leave Fay's socket. */
 async function room(world: World, seconds?: number) {
 	const worker = await startFakeWorker(world, seconds ? { seconds } : {});
 	const zed = await world.openPhone('Zed');
-	if (seconds) await putRoom(zed, { handoffMs: 0 });
 	const title = await readySong(world, zed, 'caroline');
 	await queueReady(zed, 'caroline');
 	const fay = await world.openPhone('Fay');

@@ -19,7 +19,7 @@ index fc4079b80d90ae6941e29c3ce7794400a02d5016..521505e200783401c35fdedd40662fa8
  	function traverse(current, add_js, initial_importer, dynamic_import_depth) {
 -		if (seen.has(current)) return;
 +		// A chunk first met behind a dynamic import() may also be a static import further on: walk it again then, so its
-+		// JS and CSS are the page's, not only the lazy chunk's (Encore #5312).
++		// JS and CSS are the page's (Encore #5312). shortcut: its own dynamic imports stay `seen`, so their CSS stays lazy.
 +		if (add_js ? seen_static.has(current) : seen.has(current)) return;
  		seen.add(current);
 +		if (add_js) seen_static.add(current);

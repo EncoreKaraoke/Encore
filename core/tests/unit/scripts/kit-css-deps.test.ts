@@ -26,3 +26,11 @@ test('#5312: a static import first met behind a dynamic one is still the page JS
 	// The lazy chunk itself stays lazy.
 	expect(deps.imports).not.toContain('toaster.js');
 });
+
+test('#5312: the other order, the static import first, gives the same page JS and eager CSS', () => {
+	const first = { ...manifest, 'nodes/2.js': { file: 'nodes/2.js', imports: ['_dotline.js', '_shell.js'] } };
+	const deps = find_deps(first, 'nodes/2.js', true);
+	expect(deps.imports).toContain('dotline.js');
+	expect([...(deps.stylesheet_map.get('nodes/2.js')?.css ?? [])]).toContain('DotLine.css');
+	expect(deps.imports).not.toContain('toaster.js');
+});
