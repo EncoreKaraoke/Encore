@@ -6,14 +6,15 @@ import {
 	boxLineOf,
 	groupsOf,
 	ideaWhyOf,
-	lineTitle,
 	lineTotal,
 	lookOf,
 	namesOf,
 	niceOneOf,
 	openDuetOf,
 	phaseCardOf,
-	signOf
+	rotationOf,
+	signOf,
+	thenTotal
 } from '$lib/tv/lobby/lobby';
 
 const people: TvSnapshot['people'] = {
@@ -47,11 +48,21 @@ test('signs (section 5, test 6): UP NEXT with someone next, else OPEN; late none
 	expect(signOf('last-call', turn('a'))).toBe('last-call');
 });
 
-test('the line card title counts down the end of the night', () => {
-	expect(lineTitle('peak', 4)).toBe('The line');
-	expect(lineTitle('late', 4)).toBe('Songs left');
-	expect(lineTitle('last-call', 1)).toBe('The last song');
-	expect(lineTotal({ turns: [turn('a'), turn('b')], more: 197 })).toBe(199);
+test('the "Then" card counts the turns after the hero (DL-BLD-168)', () => {
+	const line = { turns: [turn('a'), turn('b')], more: 197 };
+	expect(lineTotal(line)).toBe(199);
+	expect(thenTotal(line, 'a')).toBe(198);
+	// Nobody ready: no hero, so every turn is "Then"'s; a hero not in the line takes nothing off.
+	expect(thenTotal(line, undefined)).toBe(199);
+	expect(thenTotal(line, 'z')).toBe(199);
+	expect(thenTotal({ turns: [turn('a')], more: 0 }, 'a')).toBe(0);
+});
+
+test('one Rotator: ideas and facts take turns, then the rest of the longer list (DL-OWN-23)', () => {
+	const fact = (title: string) => ({ key: 'last' as const, songId: title, title });
+	expect(rotationOf([1, 2, 3], [fact('x')])).toEqual([{ idea: 1 }, { fact: fact('x') }, { idea: 2 }, { idea: 3 }]);
+	expect(rotationOf([], [fact('x'), fact('y')])).toEqual([{ fact: fact('x') }, { fact: fact('y') }]);
+	expect(rotationOf([], [])).toEqual([]);
 });
 
 test('the hero names both of a duet; an unknown person reads as nothing', () => {

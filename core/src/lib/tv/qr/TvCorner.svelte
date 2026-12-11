@@ -10,9 +10,9 @@
 
 	let { room }: { room: TvSnapshot['room'] } = $props();
 
-	// #5273: with no QR (a loopback-only box) the label column is the corner, the code shown once.
+	// With no QR yet (a loopback-only box, #5273) the plate keeps its place with the loading icon (TVS-52).
 	const show = $derived(joinShow(room.settings.tvOnScreen, false));
-	const plate = $derived(show === 'qr' && !!room.qrSvg);
+	const plate = $derived(show === 'qr');
 </script>
 
 {#if show !== 'none'}

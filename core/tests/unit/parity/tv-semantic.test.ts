@@ -38,6 +38,14 @@ describe('at960', () => {
 		expect(a.line).not.toEqual(p.line);
 	});
 
+	test('DL-BLD-168: the app line starts after the hero, so the prototype drops its hero row and counts one less', () => {
+		const [p, a] = at960(snap(), snap({ line: ['Priya & Mina: Shallow', 'Sam: Valerie'], lineTotal: 3 }));
+		expect(a).toEqual(p);
+		// Any other first row still differs.
+		const [p2, a2] = at960(snap(), snap({ line: ['Sam: Valerie'], lineTotal: 3 }));
+		expect(a2).not.toEqual(p2);
+	});
+
 	test('the app may drop "Nice one" to fit; any other lead must match', () => {
 		const [p, a] = at960(snap(), snap({ lead: null }));
 		expect(a).toEqual(p);

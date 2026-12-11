@@ -7,8 +7,7 @@
  * in it), and the address arm is taken once, on the first sweep. Each size is a soft arm, so a failure at 10 still
  * reports 12 and 13.
  *
- * On the new TV: Who's here is as many chips as fit before "+ n more" to 8 people, then bubbles and a count (T-02
- * section 7). It has no fullscreen control, so "covered" is any other element over a chip's centre. The address is
+ * On the new TV: Who's here is up to 8 bubbles and "n here" at every headcount (DL-OWN-23). It has no fullscreen control, so "covered" is any other element over a chip's centre. The address is
  * the warmup join card's (a fresh room's look).
  */
 import { test, expect } from '../../world/fixtures';
@@ -38,12 +37,8 @@ const NAMES = [
 async function readLobby(page: Page) {
 	return page.evaluate((whosHere) => {
 		const here = document.querySelector(whosHere);
-		// The faces the row shows: 5-8 people get as many chips as fit before "+ n more" (T-02 section 7).
-		const faces = [...(here?.querySelectorAll('[data-here-chip], .bubbles > *') ?? [])].filter((el) =>
-			el.checkVisibility()
-		);
-		const more = here?.querySelector<HTMLElement>('[data-here-chip] ~ .count');
-		const moreN = more?.checkVisibility() ? Number(more.textContent?.match(/\d+/)?.[0] ?? 0) : 0;
+		// The faces the row shows: the bubbles that fit (DL-OWN-23).
+		const faces = [...(here?.querySelectorAll('[data-bubble]') ?? [])].filter((el) => el.checkVisibility());
 		const W = window.innerWidth;
 		const H = window.innerHeight;
 		const hits: string[] = [];
@@ -56,13 +51,11 @@ async function readLobby(page: Page) {
 			if (cut || !top || !(f === top || f.contains(top) || top.contains(f)))
 				hits.push(`${(f.textContent ?? '').trim() || f.nodeName} ${cut ? 'cut' : `under ${top?.nodeName}`}`);
 		}
-		const said = (here?.textContent ?? '').match(/Who's here - (\d+)|(\d+) here/);
+		const said = (here?.textContent ?? '').match(/(\d+) here/);
 		const addr = document.querySelector('[data-join-card] .name');
 		return {
-			count: said ? Number(said[1] ?? said[2]) : 0,
+			count: said ? Number(said[1]) : 0,
 			faces: faces.length,
-			chips: faces.filter((f) => f.matches('[data-here-chip]')).length,
-			moreN,
 			hits,
 			docOverflow: document.documentElement.scrollWidth - window.innerWidth,
 			addr: addr
@@ -125,12 +118,6 @@ test("CLAIM 6 the lobby shows everyone in Who's here uncovered, and its join add
 						`faces=${r.faces} hits=${JSON.stringify(r.hits)} docOverflow=${r.docOverflow}`
 				)
 				.toBe(true);
-			// Chips that don't fit are counted, never dropped: the chips shown and "+ n more" are everyone. Against the
-			// row's own count, since the guest counts are floors.
-			if (r.chips)
-				expect
-					.soft(r.chips + r.moreN, `CLAIM 6 at >=${count} guests: chips plus "+ n more" miss someone`)
-					.toBe(r.count);
 			if (!addrChecked && r.addr) {
 				addrChecked = true;
 				expect

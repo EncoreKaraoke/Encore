@@ -1,8 +1,9 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
   moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
-  (DL-BLD-74) and left out when only a letter or two would show; "Picking another song" for a picking turn (none for the one T-02 already names under Next up) and the quiet On hold tag for a held one. The column
+  (DL-BLD-74) and left out when only a letter or two would show; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
   fit (T-02's right column) folds rows from the bottom into "+ n more". `empty` is the card's own line with no turns
-  (T-13's "Nobody yet.", #3861), inside the card, never under it. -->
+  (T-13's "Nobody yet.", #3861), inside the card, never under it. `skip` leaves out the turn the screen already names
+  (T-02's hero, DL-BLD-168); every row keeps its real place in line as its number. -->
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -17,7 +18,7 @@
 		maxRows,
 		people,
 		empty,
-		nextId,
+		skip,
 		chip = 'sm'
 	}: {
 		turns: readonly TvTurn[];
@@ -26,38 +27,36 @@
 		maxRows: number;
 		people: TvSnapshot['people'];
 		empty?: string;
-		/** The turn the column beside already names as Next up: picking, its row says nothing more (#4657). */
-		nextId?: string;
+		/** The turn not to list (T-02's hero): the rows after it keep their place numbers (2, 3, 4). */
+		skip?: string;
 		/** The rows' chip: T-02's `sm` (G-26), T-13's `md` (T-13 §3). */
 		chip?: 'sm' | 'md';
 	} = $props();
 
-	const rows = $derived(turns.slice(0, maxRows));
-	const rest = $derived(turns.length - rows.length + more);
+	const listed = $derived(turns.map((turn, i) => ({ turn, n: i + 1 })).filter((x) => x.turn.id !== skip));
+	const rows = $derived(listed.slice(0, maxRows));
+	const rest = $derived(listed.length - rows.length + more);
 </script>
 
 <section class="card" data-line-card>
 	<h2 class="title">{title}</h2>
 	<ol class="rows">
-		{#each rows as turn, i (turn.id)}
+		{#each rows as { turn, n } (turn.id)}
 			{@const singer = personOf(people, turn.singer.singerId)}
 			{@const partner = (turn.partner && personOf(people, turn.partner.singerId)) || undefined}
 			<li class="row" data-line-row data-status={turn.status}>
-				<span class="n" aria-hidden="true">{i + 1}</span>
+				<span class="n" aria-hidden="true">{n}</span>
 				<span class="who">
 					{#if singer}<TvChip person={singer} partner={partner} size={chip} />{/if}
-					<!-- The picking turn already under Next up is its name alone: no dot, no second "Picking another song". -->
-					{#if !(turn.status === 'picking' && turn.id === nextId)}
-						<span class="song">
-							<span class="st">
-								{#if turn.status === 'picking'}
-									<em>{t.tv.line.picking}</em>
-								{:else}
-									<bdi>{turn.song?.title ?? ''}</bdi>
-								{/if}
-							</span>
+					<span class="song">
+						<span class="st">
+							{#if turn.status === 'picking'}
+								<em>{t.tv.line.picking}</em>
+							{:else}
+								<bdi>{turn.song?.title ?? ''}</bdi>
+							{/if}
 						</span>
-					{/if}
+					</span>
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
 				{#if turn.status === 'held'}<span class="held" data-held

@@ -20,7 +20,7 @@
 	}
 
 	let { svg, code, size, state = 'default', show = 'qr' }: TvQrProps = $props();
-	const read = $derived(state === 'loading' ? null : qrOfSvg(svg));
+	const read = $derived(state === 'loading' ? null : svg ? qrOfSvg(svg) : null);
 	// The corner plate is 86 px at 720p: with the server's 4 quiet modules and rem padding its squares came to about a
 	// pixel each. It keeps 2, and its paper padding is the rest of the quiet zone.
 	const shape = $derived(read && size === 'tv-corner' ? withQuiet(read, 2) : read);
@@ -34,11 +34,7 @@
 	const overlay = $derived(OVERLAY[state] ?? null);
 </script>
 
-{#if show === 'qr' && !read && state !== 'loading'}
-	<!-- #5273: no QR for an address no phone opens (the server sends none): the plate's place says why there is no code
-	  to scan. The corner draws no plate then (TvCorner). -->
-	<p class="code-only" data-size={size} data-join="none">{t.tv.join.none}</p>
-{:else if show === 'qr'}
+{#if show === 'qr'}
 	<div
 		class="plate"
 		data-size={size}
@@ -48,6 +44,12 @@
 	>
 		{#if shape}
 			<svg class="qr" viewBox={shape.viewBox} shape-rendering="crispEdges" aria-hidden="true"><path d={shape.d} /></svg>
+		{:else}
+			<!-- TVS-52 (DL-BLD-170, #5420): no QR yet (no join address, #5273): the plate keeps its box and shows the
+			  loading icon alone, no word; the screen draws the code in its own place. A still arc: no layer. -->
+			<span class="qr wait" data-join="none" aria-hidden="true"
+				><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 1 9 9" /></svg></span
+			>
 		{/if}
 		{#if overlay}
 			{@const Icon = overlay.icon}
@@ -125,6 +127,19 @@
 		block-size: auto;
 		fill: var(--enc-color-text-on-paper);
 		border-radius: var(--enc-radius-tv-xs);
+	}
+	/* The QR's square, so the plate is the same size with or without one. */
+	.wait {
+		display: grid;
+		place-items: center;
+		aspect-ratio: 1;
+	}
+	.wait svg {
+		inline-size: 40%;
+		fill: none;
+		stroke: var(--enc-color-text-on-paper);
+		stroke-width: 3;
+		stroke-linecap: round;
 	}
 	/* The plate is a frame box, so the overlay is too: each size stops at its 1.0 value at 540 tall (1rem is 2.963vh),
 	   and at font scale 1.3 the icon and words keep their 1.0 sizes (20 px words, the TV floor) inside it. */

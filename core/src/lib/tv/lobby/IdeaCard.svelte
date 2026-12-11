@@ -32,7 +32,7 @@
 		<!-- One line: the title, then the artist (an `::after`, in the secondary colour) in what the title leaves, each
 		  with its own "...". -->
 		<span class="song"
-			><bdi class="title">{song.title}</bdi><span class="by"
+			><bdi class="title" data-tv-role="title">{song.title}</bdi><span class="by"
 				><span class="artist" data-artist={t.tv.t03.byArtist(song.artist)}></span></span
 			></span
 		>
@@ -83,6 +83,10 @@
 		font-size: var(--enc-font-size-tv960-secondary);
 		color: var(--enc-color-text-secondary);
 	}
+	/* A sentence, so 24 px (TV-06, DL-BLD-169). */
+	.add {
+		font-size: var(--enc-font-size-tv960-body);
+	}
 	/* The why is one line over the song, as the song is (#4302). */
 	.why,
 	.title,
@@ -127,8 +131,8 @@
 		gap: var(--enc-space-2xs);
 	}
 	.add :global(.icon) {
-		width: 1.25rem;
-		height: 1.25rem;
+		width: 1.5rem;
+		height: 1.5rem;
 		color: var(--enc-color-accent-add);
 	}
 </style>

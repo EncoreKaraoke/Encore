@@ -1,7 +1,6 @@
-<!-- C11 TopBand (T-04 §3): who's singing and the song. A room notice takes the title's place. No cheer pill since
-  DL-BLD-51: cheers live in CheerLayer's lane. -->
+<!-- C11 TopBand (T-04 §3): who's singing and the song's title. A room notice takes the title's place. No cheer pill
+  since DL-BLD-51: cheers live in CheerLayer's lane. -->
 <script lang="ts">
-	import { t } from '$lib/copy/en-tv';
 	import type { PersonView, SongView, TvNoticeView } from '$lib/party/types';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
@@ -61,9 +60,8 @@
 	{#if notice}
 		<p class="notice"><NoticeSentence notice={notice} size="sm" /></p>
 	{:else}
-		<p class="title">
-			<span class="song">{song.title}</span><span class="artist">{t.tv.t04.titleArtist('', song.artist)}</span>
-		</p>
+		<!-- The title alone, no artist (DL-OWN-24). -->
+		<p class="title" data-tv-role="title">{song.title}</p>
 	{/if}
 </header>
 
@@ -92,27 +90,9 @@
 		font-size: var(--enc-font-size-tv960-name);
 		font-weight: var(--enc-font-weight-semibold);
 	}
-	/* One line: each part ellipsizes in its own box, the artist giving way first, so no part runs past the band. */
 	.title {
-		display: flex;
-	}
-	.title > span {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	/* The song never shrinks (a fraction of a px would ellipsize it beside a long artist), only caps at the line. */
-	.song {
-		flex: 0 0 auto;
-		max-width: 100%;
 		color: var(--enc-color-text-primary);
 	}
-	/* `pre`: a flex item strips its leading space, so " - The Killers" would butt onto the title (#3720). */
-	.title > .artist {
-		flex: 0 1 auto;
-		white-space: pre;
-	}
-	.artist,
 	.notice {
 		color: var(--enc-color-text-secondary);
 	}

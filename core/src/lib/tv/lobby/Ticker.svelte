@@ -1,6 +1,5 @@
-<!-- T-02's ticker (R4C-06 "never static", T-02 AT-7, #3855): the night's facts the server sends (`tvTickerOf`), one
-  card at a time on the rotation clock's slot `b`, so it never changes in the same tick as the ideas. With no facts
-  there is no card at all. -->
+<!-- T-02's ticker fact (R4C-06, T-02 AT-7, #3855): one of the night's facts the server sends (`tvTickerOf`), shown as
+  an item of T-02's one Rotator, between the ideas (DL-OWN-23). -->
 <script lang="ts">
 	import type { TvSnapshot, TvTicker } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -9,34 +8,28 @@
 	import People from '$lib/components/enc/icons/People.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import { personOf } from '../person';
-	import Rotator from './Rotator.svelte';
 
-	let { facts, people, onturn }: { facts: readonly TvTicker[]; people: TvSnapshot['people']; onturn?: () => void } =
-		$props();
+	let { fact: f, people }: { fact: TvTicker; people: TvSnapshot['people'] } = $props();
 </script>
 
-<Rotator items={facts} slot="b" onturn={onturn}>
-	{#snippet child(f)}
-		<div class="card" data-ticker={f.key} class:hot={f.key === 'loudest'}>
-			{#if f.key === 'loudest'}
-				{@const [b, song, dash, count] = t.tv.t02.ticker.loudest(f.title, f.cheers)}
-				<Clap class="big-icon" aria-hidden="true" />
-				<p class="loud">
-					<span class="lead"><strong>{b}</strong>{song}</span><span class="count">{dash}<strong>{count}</strong></span>
-				</p>
-			{:else if f.key === 'newest'}
-				{@const who = personOf(people, f.by.singerId)}
-				<People class="big-icon" aria-hidden="true" />
-				<p class="dim">{t.tv.t02.ticker.newest}</p>
-				{#if who}<TvChip person={who} size="sm" />{/if}
-			{:else}
-				{@const [b, rest] = t.tv.t02.ticker.last(f.title)}
-				<Music class="big-icon" aria-hidden="true" />
-				<p><span class="dim">{b}</span>{rest}</p>
-			{/if}
-		</div>
-	{/snippet}
-</Rotator>
+<div class="card" data-ticker={f.key} class:hot={f.key === 'loudest'}>
+	{#if f.key === 'loudest'}
+		{@const [b, song, dash, count] = t.tv.t02.ticker.loudest(f.title, f.cheers)}
+		<Clap class="big-icon" aria-hidden="true" />
+		<p class="loud">
+			<span class="lead"><strong>{b}</strong>{song}</span><span class="count">{dash}<strong>{count}</strong></span>
+		</p>
+	{:else if f.key === 'newest'}
+		{@const who = personOf(people, f.by.singerId)}
+		<People class="big-icon" aria-hidden="true" />
+		<p class="dim">{t.tv.t02.ticker.newest}</p>
+		{#if who}<TvChip person={who} size="sm" />{/if}
+	{:else}
+		{@const [b, rest] = t.tv.t02.ticker.last(f.title)}
+		<Music class="big-icon" aria-hidden="true" />
+		<p><span class="dim">{b}</span>{rest}</p>
+	{/if}
+</div>
 
 <style>
 	.card {

@@ -206,14 +206,14 @@ interface TvReading {
 	colours: Record<string, ColourReading>;
 }
 
-/** T-04's text: the top band's singer and song, the lyric line, and the bottom band's time and join words. */
+/** T-04's text: the top band's singer and song, the lyric line and the one after it (TV-77's 4.5 floor), and the
+ *  bottom band's join code (DL-OWN-24). */
 const TV_COLOUR_TARGETS: [string, string][] = [
 	`${STAGE} header.band .chip .name`,
-	`${STAGE} header.band .title .song`,
-	`${STAGE} header.band .title .artist`,
+	`${STAGE} header.band .title`,
 	`${STAGE} .ly[data-role="cur"] .ly-base`,
-	`${STAGE} footer.band .time`,
-	`${STAGE} footer.band .join .words`
+	`${STAGE} .ly[data-role="next"] .ly-base`,
+	`${STAGE} footer.band .join .code`
 ].map((s): [string, string] => [s, s]);
 /** T-04's parts, each of which must sit inside the panel. */
 const TV_PARTS = [

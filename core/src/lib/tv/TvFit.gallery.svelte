@@ -1,6 +1,6 @@
-<!-- The measured fit (ENC-TVF-005, SHARED §5, 04 §3) as T-02's Who's here draws it, TV frame only (DL-BLD-08): 5–8
-  people are chips fit once per change by `watchFit`, "+ n more" for the rest; 9 and up are bubbles and "n here". The
-  host chip sits beside the row, never in it, and is never shrunk (#5115). -->
+<!-- The measured fit (ENC-TVF-005, SHARED §5, 04 §3) as T-02's Who's here draws it, TV frame only (DL-BLD-08): at
+  every headcount the bubbles and "n here" (DL-OWN-23), the bubbles fit once per change by `watchFit`. The host chip
+  sits beside the row, never in it, and is never shrunk (#5115). -->
 <script module lang="ts">
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
@@ -12,7 +12,7 @@
 	import type { RoomControl } from '$lib/contract/roles';
 	import WhosHere from './lobby/WhosHere.svelte';
 
-	// Newest first; Alex is the host. The 8 newest fill the row at 100 %, so at font scale 1.3 some no longer fit.
+	// Newest first; Alex is the host, whose chip lists its locks, so the row has less room at font scale 1.3.
 	const NAMES = ['Priya', 'Mateo', 'Hannah', 'Jonas', 'Amara', 'Felix', 'Sofia', 'Ravi', 'Ana', 'Lee'].concat([
 		'Kim',
 		'Raj',

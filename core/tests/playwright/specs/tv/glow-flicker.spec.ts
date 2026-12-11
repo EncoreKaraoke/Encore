@@ -1,5 +1,5 @@
 // ENC-TVX-102 (D-48 `glow-flicker`, 04 §12.1, TVS-10b, TVS-28c): the tube flicker on T-01's Joined plate and chip,
-// T-02's newcomer chip, T-03's singer dot ring, T-04's lit ring and T-10/T-11's halo, on a fixture build with
+// T-02's newcomer bubble, T-03's singer dot ring, T-04's lit ring and T-10/T-11's halo, on a fixture build with
 // `?extras=glow-flicker`. The traces are tests/playwright/specs/tv-perf/extras/glow-flicker.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,7 +47,7 @@ const flickers = (page: Page) =>
 							? 'chip'
 							: el.closest('.mount')
 								? 'plate'
-								: el.closest('[data-here-chip]')
+								: el.closest('[data-bubble]')
 									? 'newcomer'
 									: el.closest('[data-band-chip]')
 										? 'ring'
@@ -104,7 +104,7 @@ test('T-01 joined, on: the Joined plate and the chip flicker once each; ≤ 4 la
 	}
 });
 
-test('T-02 newcomer, on: the newcomer chip flickers once, in the flourish slot; ≤ 4 layers while it does', async ({
+test('T-02 newcomer, on: the newcomer bubble flickers once, in the flourish slot; ≤ 4 layers while it does', async ({
 	browser,
 	world
 }) => {

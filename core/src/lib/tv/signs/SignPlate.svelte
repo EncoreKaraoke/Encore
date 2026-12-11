@@ -23,6 +23,7 @@
 
 <span
 	class="sign"
+	data-tv-role="plate"
 	data-word={word}
 	data-lit={lit ? '' : undefined}
 	data-catching={catching && lit ? '' : undefined}

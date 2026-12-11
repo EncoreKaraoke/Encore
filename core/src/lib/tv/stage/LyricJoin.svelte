@@ -1,4 +1,5 @@
-<!-- C11 LyricJoin (T-04 §3): the small QR and "Join / PINE 42" at the bottom band's end. One <svg>, one <path>. -->
+<!-- C11 LyricJoin (T-04 §3): the room code at the bottom band's end, no "Join" (DL-OWN-24); the small QR beside it only
+  with D-44's `qr: always`. One <svg>, one <path>. -->
 <script lang="ts">
 	import { t } from '$lib/copy/en-tv';
 	import type { JoinShow } from '../on-screen';
@@ -21,10 +22,7 @@
 				<path d={room.qrPath} />
 			</svg>
 		{/if}
-		<p class="words">
-			<span>{t.tv.join.label}</span>
-			<span class="code">{t.tv.code(room.code)}</span>
-		</p>
+		<p class="code">{t.tv.code(room.code)}</p>
 	</div>
 {/if}
 
@@ -43,17 +41,13 @@
 		background: var(--enc-color-text-primary);
 		fill: var(--enc-color-ink-2);
 	}
-	.words {
-		display: grid;
+	.code {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.1;
-		color: var(--enc-color-text-primary);
-	}
-	.code {
 		font-variant-numeric: tabular-nums;
 		text-transform: uppercase;
+		color: var(--enc-color-text-primary);
 	}
 </style>

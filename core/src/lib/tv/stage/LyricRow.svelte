@@ -99,6 +99,10 @@
 		text-transform: var(--ly-case, none);
 		color: var(--enc-color-text-dim);
 	}
+	/* TV-77 (DL-BLD-171): text.dim measured 4.43 : 1 on a duet's upcoming lines, under the 4.5 floor. */
+	.ly[data-part]:is([data-role='next'], [data-role='far']) {
+		color: var(--enc-color-text-secondary);
+	}
 	.ly[data-role='cur'] {
 		font-size: calc(var(--enc-font-size-tv960-lyric) * var(--ly-scale, 1));
 		color: var(--enc-color-text-primary);

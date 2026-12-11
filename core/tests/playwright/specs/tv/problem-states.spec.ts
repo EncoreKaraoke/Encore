@@ -114,13 +114,11 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test('No worker: T-02 box line and On hold, no alarm colour; it clears when the maker is back', async ({
-		browser,
-		world
-	}) => {
+	test('No worker: T-02 box line, no alarm colour; it clears when the maker is back', async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'packed', 'T-02', { maker: 'off' });
 		try {
-			await shows(room, 'T-02', [tv.box.maker, tv.line.onHold], { box: '[data-box-line]' });
+			// The held turn here is the hero's, which the Then card leaves out (DL-BLD-168), so no row says On hold.
+			await shows(room, 'T-02', [tv.box.maker], { box: '[data-box-line]' });
 			await expect(room.page.locator('[data-box-line="maker"]')).toHaveText(tv.box.maker);
 			await room.load('packed', 'T-02');
 			await expect(room.page.locator('[data-box-line]')).toHaveCount(0);

@@ -372,9 +372,3 @@ function remProbe(): HTMLElement {
 	document.body.append(probe);
 	return probe;
 }
-
-// -- 04 §3: Who's here tiers ------------------------------------------------------------------------------------
-
-/** 04 §3 at 960 × 540: 1–4 full chips, 5–8 the measured fit with "+ n more", 9 and up 8 bubbles and "n here". */
-export const hereTier = (count: number): 'full' | 'fit' | 'bubbles' =>
-	count <= 4 ? 'full' : count <= 8 ? 'fit' : 'bubbles';

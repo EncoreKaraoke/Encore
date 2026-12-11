@@ -1,5 +1,5 @@
 // #2154 (the TV switch): a seek moves the new TV's song. Paused, the room's TV goes to the new place at once (its
-// audio, its elapsed time and its progress), not only once the song plays again. Playing, a seek right at the song's
+// audio and its progress), not only once the song plays again. Playing, a seek right at the song's
 // start lands too.
 import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -27,12 +27,15 @@ async function openRoomTv(ctx: BrowserContext, cookie: Parameters<BrowserContext
 }
 
 const songAt = async (tv: Page) => (await playedMedia(tv))[0]?.currentTime ?? -1;
-const shownAt = async (tv: Page) => {
-	const [m, s] = ((await tv.locator(`${STAGE} .time span`).textContent()) ?? '').split(':').map(Number);
-	return m * 60 + s;
-};
+/** Where the progress bar stands, in seconds of the 60 s song: stopped, its fill is a still scaleX (DL-OWN-24: no time). */
+const shownAt = (tv: Page) =>
+	tv
+		.locator(`${STAGE} footer.band .track .fill`)
+		.evaluate((el) =>
+			Math.round(Number(/scaleX\(([\d.]+)\)/.exec((el as HTMLElement).style.transform)?.[1] ?? -1) * 60)
+		);
 
-test('a seek while paused moves the TV at once: its audio and its elapsed time', async ({ browser, world }) => {
+test('a seek while paused moves the TV at once: its audio and its progress', async ({ browser, world }) => {
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });

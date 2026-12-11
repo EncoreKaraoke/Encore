@@ -2,8 +2,8 @@
 // Who's here, at any roster size the real path can produce.
 //
 // 1280x720 and 1366x768 are the old bug's own sizes; 1920x1080 is a non-regression floor, there so a "fix" that
-// simply hid the row would fail too. The new TV shows 5-8 people as as many chips as fit before "+ n more", and
-// bubbles and a count past that (T-02 section 7), so 9 is past the step.
+// simply hid the row would fail too. The new TV shows up to 8 bubbles and "n here" at every headcount (DL-OWN-23),
+// so 9 is past the bubbles it names.
 //
 // Four properties are asserted together on purpose: the address clear of Who's here, the address painted at its
 // own centre, no one in the row cut off the screen, and no one covered. Showing the whole room must not be bought by
@@ -32,12 +32,8 @@ async function readOverlap(page: import('@playwright/test').Page) {
 			const ub = url.getBoundingClientRect();
 			const hb = here?.getBoundingClientRect() ?? null;
 			const hit = document.elementFromPoint(ub.left + ub.width / 2, ub.top + ub.height / 2);
-			// The faces the row shows: 5-8 people get as many chips as fit before "+ n more" (T-02 section 7).
-			const faces = [...(here?.querySelectorAll('[data-here-chip], .bubbles > *') ?? [])].filter((el) =>
-				el.checkVisibility()
-			);
-			const more = here?.querySelector<HTMLElement>('[data-here-chip] ~ .count');
-			const moreN = more?.checkVisibility() ? Number(more.textContent?.match(/\d+/)?.[0] ?? 0) : 0;
+			// The faces the row shows: the bubbles that fit (DL-OWN-23).
+			const faces = [...(here?.querySelectorAll('[data-bubble]') ?? [])].filter((el) => el.checkVisibility());
 			const W = window.innerWidth;
 			const H = window.innerHeight;
 			const crosses = (a: DOMRect, b: DOMRect) =>
@@ -48,8 +44,6 @@ async function readOverlap(page: import('@playwright/test').Page) {
 				painted: hit ? `${hit.tagName}.${String(hit.getAttribute('class') ?? '').split(' ')[0]}` : null,
 				inRow: !!hit && !!here?.contains(hit),
 				faces: faces.length,
-				chips: faces.filter((f) => f.matches('[data-here-chip]')).length,
-				moreN,
 				cut: faces.filter((f) => {
 					const r = f.getBoundingClientRect();
 					return r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5;
@@ -67,8 +61,8 @@ async function readOverlap(page: import('@playwright/test').Page) {
 
 const CASES = [
 	{ label: 'n=3', names: longNames('A', 3) },
-	{ label: 'n=8, the most chips', names: longNames('B', 8) },
-	{ label: 'n=9, past the chips into bubbles', names: longNames('C', 9) }
+	{ label: 'n=8, the most bubbles', names: longNames('B', 8) },
+	{ label: 'n=9, past the bubbles', names: longNames('C', 9) }
 ];
 
 for (const { label, names } of CASES) {
@@ -85,10 +79,7 @@ for (const { label, names } of CASES) {
 				await tv.setViewportSize(viewport);
 				// Wait for the room to have SYNCED rather than sleeping: the row is what the address must clear.
 				await expect(tv.locator(SEL.tvLobby)).toBeVisible({ timeout: 15_000 });
-				await expect(tv.locator(SEL.tvWhosHere)).toContainText(
-					names.length <= 8 ? `Who's here - ${names.length}` : `${names.length} here`,
-					{ timeout: 15_000 }
-				);
+				await expect(tv.locator(SEL.tvWhosHere)).toContainText(`${names.length} here`, { timeout: 15_000 });
 				await expect(tv.locator(ADDRESS)).toBeVisible();
 				// The row refits after a resize, a frame or two later.
 				await tv.waitForTimeout(300);
@@ -99,8 +90,6 @@ for (const { label, names } of CASES) {
 				expect(m.paintedOwn, `${where}: ${m.painted} is painted over the address centre`).toBe(true);
 				expect(m.inRow, `${where}: the address centre hit-tests INTO Who's here`).toBe(false);
 				expect(m.faces, `${where}: Who's here shows no one`).toBeGreaterThan(0);
-				// Chips that don't fit are counted, never dropped: the chips shown and "+ n more" are everyone.
-				if (m.chips) expect(m.chips + m.moreN, `${where}: chips plus "+ n more" miss someone`).toBe(names.length);
 				expect(m.cut, `${where}: people in Who's here fall off the screen`).toBe(0);
 				expect(m.covered, `${where}: people in Who's here sit under something else`).toBe(0);
 			}

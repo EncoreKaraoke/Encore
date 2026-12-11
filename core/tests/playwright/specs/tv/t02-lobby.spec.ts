@@ -326,6 +326,11 @@ test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the p
 				await expect(page.getByText('The mic is free')).toBeVisible();
 				continue;
 			}
+			// DL-BLD-168: the late room's one turn is the hero, so there is no Then card.
+			if (q === 'at=late') {
+				await expect(page.locator('[data-line-card]')).toHaveCount(0);
+				continue;
+			}
 			const shown = await page.locator('[data-line-row]:not([hidden])').count();
 			const more = (await page.locator('[data-line-more]').textContent()) ?? '';
 			const rest = Number(/\+ (\d+) more/.exec(more)?.[1] ?? 0);
@@ -336,27 +341,33 @@ test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the p
 			expect(shown).toBeGreaterThanOrEqual(1);
 			expect(shown).toBeLessThanOrEqual(3);
 			expect(shown + rest).toBeGreaterThanOrEqual(total);
+			// DL-BLD-168: the card starts after the hero, titled "Then"; its first row keeps its place in line, 2.
+			const card = page.locator('[data-line-card]');
+			await expect(card.locator('.title')).toHaveText('Then');
+			await expect(card.locator('[data-line-row] .n').first()).toHaveText('2');
 		} finally {
 			await ctx.close();
 		}
 	}
 });
 
-test("T-02 test 3: Who's here tiers: 1-4 every chip, 9+ eight bubbles and the count, the host chip last", async ({
+test("T-02 test 3 (DL-OWN-23): Who's here is bubbles and the count at every headcount, the host chip last", async ({
 	world,
 	browser
 }) => {
 	const three = await open(browser, world.baseURL, 'at=crowd3');
 	try {
-		await expect(three.page.locator('[data-whos-here]')).toHaveAttribute('data-tier', 'full');
-		await expect(three.page.locator('[data-here-chip]:not([hidden])')).toHaveCount(3);
+		const here = three.page.locator('[data-whos-here]');
+		await expect(here.locator('.label')).toHaveText("Who's here");
+		await expect(here.locator('.bubbles .b')).toHaveCount(3);
+		await expect(here).toContainText('3 here');
 	} finally {
 		await three.ctx.close();
 	}
 	const twenty = await open(browser, world.baseURL, 'at=crowd20&host=alex');
 	try {
 		const here = twenty.page.locator('[data-whos-here]');
-		await expect(here).toHaveAttribute('data-tier', 'bubbles');
+		await expect(here.locator('.label')).toHaveText("Who's here");
 		await expect(here.locator('.bubbles .b')).toHaveCount(8);
 		await expect(here).toContainText('20 here');
 		const last = await here.evaluate(
@@ -441,21 +452,24 @@ for (const scale of TV_SCALES)
 		}
 	});
 
-test('T-02 AT-7 (#3855): never static: the ticker turns over, and a fixture room has ideas', async ({
+test('T-02 AT-7 (#3855, DL-OWN-23): never static: one slot, the ideas and the facts take turns in it', async ({
 	world,
 	browser
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=jo');
 	try {
-		await expect(page.locator('[data-rotator="a"] [data-idea]')).toHaveCount(1);
+		// One rotating slot on the screen, in the right column.
+		await expect(page.locator('[data-rotator]')).toHaveCount(1);
+		const slot = page.locator('[data-col="right"] [data-rotator="a"]');
+		await expect(slot.locator('[data-idea]')).toHaveCount(1);
 		// #4302: every idea here has the same reason, so none says it (the line would only repeat itself).
 		await expect(page.locator('[data-idea] .why')).toHaveCount(0);
-		const fact = page.locator('[data-col="left"] [data-rotator="b"] [data-ticker]');
-		await expect(fact).toHaveAttribute('data-ticker', 'loudest');
+		// The idea's turn ends on the 6 s clock, and the fact after it takes the slot.
+		const fact = slot.locator('[data-ticker]');
+		await expect(fact).toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });
 		await expect(fact).toContainText(/Loudest: .+ - \d+ (person|people)\b/);
 		expect(await countWhole(fact)).toBe('');
-		// Slot b's tick comes every other 6 s turn of the rotation clock.
-		await expect(fact).not.toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });
+		await expect(slot.locator('[data-idea]')).toHaveCount(0);
 	} finally {
 		await ctx.close();
 	}
@@ -515,32 +529,27 @@ for (const [state, who] of [
 			}
 		});
 
-// #5141: a notice up, the host chip listing its lock, and long names: the one chip kept gives way, "+ n more" is whole.
+// #5141: a notice up, the host chip listing its lock, and long names: the bubbles give way, "n here" is whole.
 for (const scale of TV_SCALES)
-	test(`T-02 notice, long names (#5141) x${scale}: "+ n more" is whole inside Who's here's row`, async ({
+	test(`T-02 notice, long names (#5141) x${scale}: "n here" is whole inside Who's here's row`, async ({
 		world,
 		browser
 	}) => {
 		const { ctx, page } = await open(browser, world.baseURL, `at=jo&state=T-02/notice&names=max`, scale);
 		try {
 			const row = page.locator('[data-whos-here] .row');
-			const more = row.locator('.count');
-			await expect(more).toHaveText(/^\+ \d+ more$/);
+			await expect(row.locator('.count')).toHaveText(/^\d+ here$/);
 			const m = await row.evaluate((el) => {
 				const box = (e: Element) => e.getBoundingClientRect();
-				const chips = [...el.querySelectorAll<HTMLElement>('[data-here-chip]')].filter((c) => !c.hidden);
-				const name = chips.at(-1)!.querySelector('.name')!;
+				const shown = [...el.querySelectorAll<HTMLElement>('[data-bubble]')].filter((c) => !c.hidden);
 				return {
 					row: box(el).right,
-					more: box(el.querySelector('.count')!).toJSON(),
-					chip: box(chips.at(-1)!).right,
-					nameCut: name.scrollWidth > name.clientWidth
+					count: box(el.querySelector('.count')!).toJSON(),
+					bubble: shown.length ? box(shown.at(-1)!).right : 0
 				};
 			});
-			expect(m.more.right, '"+ n more" past the row').toBeLessThanOrEqual(m.row + 0.5);
-			expect(m.chip, 'the chip runs into "+ n more"').toBeLessThanOrEqual(m.more.left + 0.5);
-			// At 1.3 the name gives way to "…" (TV-09), never the count; at 1 "Maximiliana" fits whole.
-			expect(m.nameCut).toBe(scale > 1);
+			expect(m.count.right, '"n here" past the row').toBeLessThanOrEqual(m.row + 0.5);
+			expect(m.bubble, 'a bubble runs into "n here"').toBeLessThanOrEqual(m.count.left + 0.5);
 		} finally {
 			await ctx.close();
 		}

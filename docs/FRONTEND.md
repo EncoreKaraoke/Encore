@@ -3435,11 +3435,12 @@ open duet.
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
-  chip and song share what it leaves, #4533; on T-02 the picking turn already under Next up has no title, #4657),
+  chip and song share what it leaves, #4533; on T-02 it is "Then" and starts after the hero, `skip`, each row keeping
+  its place number and "+ n more" counting the rest, DL-BLD-168),
   `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion;
   while it rotates, new items show at the next tick, never swapping the card on show, #5271 nit 6) and `WhosHere`
-  (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; the newest arrival, as T-01
-  reads it, lit for the join flourish, #5259; a live notice takes the row, TVS-17).
+  (the bubbles and "n here" at every headcount, DL-OWN-23; the host chip last; the newest arrival, as T-01 reads it,
+  lit for the join flourish, #5259; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
   `boxWarnings` is always a list. A turn whose song can't be made is `picking` (T-05 §1, #5005).
 - **The open duet card:** "Open: anyone?" and "{a} needs a partner for {song}. Say yes on your phone.", the owner's
@@ -3449,14 +3450,14 @@ open duet.
   the instruction is never cut and the border never runs past the column (#5040; `?state=T-02/open-long` is
   "Maximiliana" and "Bohemian Rhapsody (Remastered 2011)", `T-02/open-wide` the same with 16 wide letters).
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
-  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song; `T-02/surprise` makes
+  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held song after the hero's; `T-02/surprise` makes
   the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
 - **The ideas** are the room's Up for grabs (SERVER.md, `tvIdeasOf`): the same pick the phones are offered, three at
   most. With none (the host's switch off, or nothing made) the section, heading and all, is not drawn: owner ruling,
   less text, so no "Ideas empty" row. A fixture room offers its own ready songs nobody has (`fixtureIdeasOf`, #3855).
-- **The ticker** (Rotator b, R4C-06, #3855) is the server's `tvTickerOf`: the loudest song so far (D-17's recap), the
-  newest person in (with more than one here) and the last song unless skipped; a fact with no data is not sent. It
-  sits in the left column at peak and with nobody next, and takes the ideas' place at last call.
+- **The ticker** (R4C-06, #3855) is the server's `tvTickerOf`: the loudest song so far (D-17's recap), the
+  newest person in (with more than one here) and the last song unless skipped; a fact with no data is not sent. The
+  ideas and the facts take turns in the one rotating slot, the right column's (`rotationOf`, DL-OWN-23).
 - **Room notices** take the Who's here row, except the host's own notices the host chip already says (that they are
   host, a lock it lists; #4447). `T-02/notice` holds two such notices, so its row stays Who's here; `T-02/notices`
   adds a song taken out and a newcomer, so one holds the row with "+ 1 more", which wraps under it when it doesn't fit.
@@ -3659,9 +3660,11 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   the page, T-07 shows (#4505). Refused with the context already running (a gesture per element), it stays a stall.
 - **Bottom band, live:** with a `clock`, the progress is one linear WAAPI `scaleX` per segment (re-made only on a
   resume or seek; no transition, no style write, TV-69). Paused, it has no animation, so no layer: one inline `scaleX`
-  holds it where it stopped until the resume removes it (#3800). The elapsed time and Get ready come from one 1 Hz
-  `frame.ts` callback that writes a text node and one attribute, each only when it changes. So T-04 has 2 frame
-  users: the engine's 10 fps check and this (and a quiet stage a third, its 10 fps clock check).
+  holds it where it stopped until the resume removes it (#3800). Get ready comes from one 1 Hz `frame.ts` callback
+  that writes one attribute, only when it changes. So T-04 has 2 frame users: the engine's 10 fps check and this (and
+  a quiet stage a third, its 10 fps clock check).
+- **T-04 shows only the song (DL-OWN-24):** the top band is the singer and the title, no artist; the bottom band has
+  no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
   foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
   keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
@@ -3746,7 +3749,8 @@ T-06's bands and the room notices (`RoomNotice`, `TopBand`) expire on it too, as
 - **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
   widths. `clearMeasured()` (faces, font scale) also marks element sizes stale, so the next pass shows and measures
   the hidden items again: one layout then, never on an ordinary pass.
-- **Tiers (04 §3):** `hereTier(count)`: 1–4 full chips, 5–8 the fit, 9 and up the bubbles.
+- **Who's here (DL-OWN-23):** the bubbles and "n here" at every headcount; `fitBubbles` drops the last bubbles when
+  the host chip leaves less room.
 - A fitted row's CSS needs `> :global([hidden]) { display: none }`, since an item's own `display` beats the browser's
   `[hidden]` rule.
 - `fitLys` (the lyric stack's fold) is in `stage/LyricStage.svelte`.
@@ -4369,8 +4373,9 @@ far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The
 **An unroutable join address is the host's to fix** (redesign T6, P09). The host is told by D-13's "Phones can join",
 which reads not ready for a loopback, unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in
 `server/loopback.ts`), and A-14's reach checks tell the admin. The one exception is a box whose only address is
-loopback (#5273): a QR there goes nowhere, so `TvSnapshot.room` carries no `qrSvg` and no `address`. Where a plate
-was, `TvQr` says "Can't show a join code" (the TV corner keeps the room code); T-01 drops its "go to" line and its hero
+loopback (#5273): a QR there goes nowhere, so `TvSnapshot.room` carries no `qrSvg` and no `address`. The plate keeps
+its frame with the loading icon alone, no word (TVS-52, DL-BLD-170), and the room code shows once, beside it; T-01 drops
+its "go to" line and its hero
 reads "Almost ready"; the stage's lyric join keeps its code with no QR. `tv-stage-words` holds that no TV screen
 otherwise talks about the address; `probe/loopback-tv.spec.ts` holds the exception.
 
