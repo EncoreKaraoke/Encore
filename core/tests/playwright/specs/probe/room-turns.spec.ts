@@ -283,10 +283,10 @@ test.describe('previewed', () => {
 	test('C-02-AT-10: Tab reaches each group; the arrow moves between options and Space saves', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await openTurns(sam);
-		// From the title (focused on arrival), Tab reaches the four groups in order (the Now singing card's is #3561's).
-		// The lean page (#3695) keeps the quiet phone in the first card, and Now singing card in its own card after it.
+		// From the title (focused on arrival), Tab reaches the three groups in order; the lean page (#3695) keeps the
+		// quiet phone in the first card. The Now singing card setting went in #5305.
 		const reached: string[] = [];
-		for (let i = 0; i < 40 && reached.length < 4; i++) {
+		for (let i = 0; i < 40; i++) {
 			await sam.keyboard.press('Tab');
 			const name = await sam.evaluate(() => {
 				const g = document.activeElement?.closest('[role="group"]');
@@ -294,7 +294,7 @@ test.describe('previewed', () => {
 			});
 			if (name && !reached.includes(name)) reached.push(name);
 		}
-		expect(reached).toEqual(['Who can skip a song', 'Songs per guest', 'Skip a quiet phone after', 'Now singing card']);
+		expect(reached).toEqual(['Who can skip a song', 'Songs per guest', 'Skip a quiet phone after']);
 		await option(sam, 'Who can skip a song', 'Anyone').focus();
 		await sam.keyboard.press('ArrowRight');
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toBeFocused();
