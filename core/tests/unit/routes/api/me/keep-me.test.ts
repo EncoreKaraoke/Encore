@@ -102,7 +102,14 @@ function event(path: string, method: string, p: Phone, body?: unknown, headers: 
 		},
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies: p.cookies, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
+	return {
+		request,
+		url,
+		cookies: p.cookies,
+		route: { id: path },
+		locals: {},
+		getClientAddress: () => '192.168.1.50'
+	} as never;
 }
 
 /** `GET /api/join/{code}` as this phone sees it (D-33); `you` is who its cookies say it is. */

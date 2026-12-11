@@ -98,7 +98,15 @@ function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route
 	const headers: Record<string, string> = { host: url.host };
 	if (body !== undefined) headers['content-type'] = 'application/json';
 	const request = new Request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-	return { request, url, cookies, params, getClientAddress: () => '10.1.0.9', route: { id: route } } as never;
+	return {
+		request,
+		url,
+		cookies,
+		params,
+		getClientAddress: () => '10.1.0.9',
+		route: { id: route },
+		locals: {}
+	} as never;
 }
 const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; detail?: object; data?: any };
 const find = (who: Jar, q: string) => search(event(who, `/api/songs/search?q=${encodeURIComponent(q)}&part=library`));

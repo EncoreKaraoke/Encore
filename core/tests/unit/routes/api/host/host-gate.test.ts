@@ -105,6 +105,7 @@ function event(
 		request,
 		url,
 		route: { id: routeId },
+		locals: {},
 		getClientAddress: () => '192.168.1.50',
 		cookies: { get: cookies.get, set: cookies.set_.bind(cookies), delete: cookies.delete }
 	} as never;

@@ -1032,6 +1032,12 @@ not_joined` without a session, `403 admin_only` for a joined guest, `500 interna
 
 A singer's cookie runs the party; the host's runs the machine ([The host key](#the-host-key)).
 
+- **Who is asking: `event.locals.caller` (#5427).** `hooks.server.ts` puts `resolveCaller`
+  (`src/lib/server/http/caller.ts`) on every request: the session's singer, tonight's singer, the kept device and
+  person, and whether this browser is an admin. Each field is looked up on first read only, with the same cookies
+  and rows as `joinedSinger`, `keptCaller` and `isHost`, so an asset request reads nothing. The hook's admin prefix
+  rule reads it; the routes still look the caller up themselves until #5427's later slices move them.
+
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
   in `src/routes/api/room/leave/+server.ts` with a MATCHING `path` and `secure`, or the delete does not apply.
@@ -2942,12 +2948,12 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   skips it serves any file the process can read.
 - **Core's own state is never media (#1213).** Where `DATA_DIR` sits decides what `/media` hides:
 
-  | `DATA_DIR`                      | Example                           | Refused                                            | Songs  |
-  | ------------------------------- | --------------------------------- | -------------------------------------------------- | ------ |
-  | inside `MEDIA_DIR` (one-folder) | `MEDIA_DIR=X`, `DATA_DIR=X/data`  | all of `DATA_DIR` and the token's `auth/` dir      | served |
-  | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `encore.sqlite` and its `-wal`, `-shm`, `-journal` | served |
+  | `DATA_DIR`                      | Example                           | Refused                                                             | Songs  |
+  | ------------------------------- | --------------------------------- | ------------------------------------------------------------------- | ------ |
+  | inside `MEDIA_DIR` (one-folder) | `MEDIA_DIR=X`, `DATA_DIR=X/data`  | all of `DATA_DIR` and the token's `auth/` dir                       | served |
+  | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `encore.sqlite` and its `-wal`, `-shm`, `-journal`                  | served |
   | equal to `MEDIA_DIR`            | `MEDIA_DIR=X`, `DATA_DIR=X`       | `op-ledger.sqlite` and its `-wal`, `-shm`, `-journal`, `.corrupt-*` | served |
-  | above `MEDIA_DIR`               | `DATA_DIR=X`, `MEDIA_DIR=X/media` | nothing extra: the database is outside media       | served |
+  | above `MEDIA_DIR`               | `DATA_DIR=X`, `MEDIA_DIR=X/media` | nothing extra: the database is outside media                        | served |
   - The database and token files are refused by name in every layout. A whole directory is hidden only when it is
     strictly inside the ref's root, because hiding `DATA_DIR` at or above the root would hide every song.
   - Each comparison uses the plain and the real path, case-folded, as do `meta/` and the thumbnail caches. A

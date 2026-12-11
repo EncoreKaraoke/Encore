@@ -219,6 +219,7 @@ test('ADM-SH-01 / ADM-SH-11: every /api/admin/* GET is 401 not_joined signed out
 			request: new Request(url, { method: 'GET', headers: { host: url.host } }),
 			url,
 			route: { id },
+			locals: {},
 			params: { id: 'x', personId: 'x', testId: 'x', key: 'x', mediaId: 'x', roomId: 'x' },
 			cookies: cookiesOf(),
 			getClientAddress: () => '192.168.1.50'

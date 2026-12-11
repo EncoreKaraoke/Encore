@@ -63,6 +63,7 @@ function eventFor(id: string, method: Method, cookies: Record<string, string>) {
 		request: new Request(url, { method, headers, body: write ? '{}' : undefined }),
 		url,
 		route: { id },
+		locals: {},
 		params: new Proxy({}, { get: () => 'x' }),
 		cookies: { get: (n: string) => cookies[n] },
 		getClientAddress: () => '192.168.1.50'

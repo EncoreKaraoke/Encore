@@ -1,0 +1,100 @@
+// Who is asking, resolved once per request from its cookies, never from the URL or body (#5427). The hook puts it on
+// `event.locals.caller`. Each field reads the same cookies and rows as the helper it replaces, and only when first
+// read: a static or asset request reads none, and a field the route never asks for runs no lookup (a device lookup
+// can end a rotated token's grace, so it must not run where it ran before only on demand).
+import type { Cookies } from '@sveltejs/kit';
+import type { EncoreApp } from '../app';
+import { hostByTokens } from '../host-check';
+import { ADMIN_COOKIE } from '../host-key';
+import { readDevice } from '../people/keep';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '../people/repository';
+import { nightEndedFor } from '../singers/leave';
+import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
+
+export interface Caller {
+	/** The singer the session cookie names, in any room and any night (Leave, /ended and history read this one). */
+	readonly session: StoredSinger | undefined;
+	/** {@link session}, only when joined to the room on now and from after its last End the night (#4740): what
+	 *  `joinedSinger` returns. */
+	readonly singer: StoredSinger | undefined;
+	/** The session's seat is from before its room's last End the night. */
+	readonly nightEnded: boolean;
+	/** This phone's kept device, from the device cookie the origin's scheme names (`readDevice`). */
+	readonly device: KeptDevice | undefined;
+	/** The kept person, only when the device names the session singer's own person (#1232): a copied session cookie
+	 *  without the device is not the person. What `keptCaller` proves. */
+	readonly person: Person | undefined;
+	/** An admin: the admin key's live session, or a device kept by a login with the admin flag (`isHost`). */
+	readonly isAdmin: boolean;
+	/** How this browser is an admin (D-03 `via`); the key's own session wins. */
+	readonly adminVia: 'key' | 'login' | null;
+}
+
+type Req = { cookies: Pick<Cookies, 'get' | 'set'>; request: Request; url: URL };
+
+/** One request's caller. Each field is looked up on first read and kept for the rest of the request, so it is who was
+ *  asking as the request arrived: a route that signs someone in reads its own result, not this. */
+class RequestCaller implements Caller {
+	readonly #app: EncoreApp;
+	readonly #req: Req;
+	readonly #memo = new Map<keyof Caller, unknown>();
+
+	constructor(app: EncoreApp, req: Req) {
+		this.#app = app;
+		this.#req = req;
+	}
+
+	#once<K extends keyof Caller>(key: K, read: () => Caller[K]): Caller[K] {
+		if (!this.#memo.has(key)) this.#memo.set(key, read());
+		return this.#memo.get(key) as Caller[K];
+	}
+
+	get session() {
+		return this.#once(
+			'session',
+			() => this.#app.singers.bySessionToken(this.#req.cookies.get(SESSION_COOKIE)) ?? undefined
+		);
+	}
+
+	get nightEnded() {
+		return this.#once('nightEnded', () => !!this.session && nightEndedFor(this.#app, this.session));
+	}
+
+	get singer() {
+		return this.#once('singer', () => {
+			const me = this.session;
+			return me && me.roomId === this.#app.activeRoomId && !this.nightEnded ? me : undefined;
+		});
+	}
+
+	get device() {
+		return this.#once('device', () => readDevice(this.#app, this.#req.cookies, this.#req) ?? undefined);
+	}
+
+	get person() {
+		// Both read, as `keptCaller` reads them, so the device's grace is ended or re-sent just as it is there.
+		return this.#once('person', () => {
+			const me = this.session;
+			const device = this.device;
+			return me && device && me.personId === device.person.id ? device.person : undefined;
+		});
+	}
+
+	get isAdmin() {
+		// Either device cookie, whatever the scheme, as `isHost` reads it: this only ever adds a check.
+		const { cookies } = this.#req;
+		const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
+		return this.#once('isAdmin', () => hostByTokens(this.#app, cookies.get(ADMIN_COOKIE), device));
+	}
+
+	get adminVia() {
+		return this.#once('adminVia', () => {
+			if (this.#app.hostKey.isHost(this.#req.cookies.get(ADMIN_COOKIE), this.#app.now())) return 'key';
+			return this.isAdmin ? 'login' : null;
+		});
+	}
+}
+
+export function resolveCaller(app: EncoreApp, req: Req): Caller {
+	return new RequestCaller(app, req);
+}

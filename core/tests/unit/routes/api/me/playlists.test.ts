@@ -106,7 +106,7 @@ function event(path: string, method: string, p: Phone, params: Record<string, st
 		headers: { host: '192.168.1.20:3000', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return { request, url, cookies: p.cookies, route: { id: path }, params } as never;
+	return { request, url, cookies: p.cookies, route: { id: path }, locals: {}, params } as never;
 }
 
 function guest(app: App, name: string) {
@@ -422,7 +422,7 @@ test('writes from another site are refused before the route runs', async () => {
 		const url = new URL(path, ORIGIN);
 		const request = new Request(url, { method, headers: { host: '192.168.1.20:3000', origin: 'http://evil.example' } });
 		const res = await handle({
-			event: { request, url, cookies: p.cookies, route: { id: path } } as never,
+			event: { request, url, cookies: p.cookies, route: { id: path }, locals: {} } as never,
 			resolve: () => new Response('reached the route')
 		});
 		expect(res.status).toBe(403);

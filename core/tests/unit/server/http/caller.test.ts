@@ -1,0 +1,168 @@
+// #5427 slice 1: resolveCaller reads the same cookies and rows as the helpers it will replace, field by field and only
+// when a field is read, and a stolen or copied cookie fares no better through it than through them.
+import { test, expect, beforeEach, afterEach } from 'bun:test';
+import { resolveCaller } from '$lib/server/http/caller';
+import { adminVia, isHost, joinedSinger } from '$lib/server/host-gate';
+import { keptCaller } from '$lib/server/people/keep';
+import type { EncoreApp } from '$lib/server/app';
+import { ADMIN_COOKIE } from '$lib/server/host-key';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '$lib/server/people/repository';
+import { SESSION_COOKIE, type StoredSinger } from '$lib/server/singers/repository';
+
+const APP_KEY = Symbol.for('encore.app');
+const T0 = 1_700_000_000_000;
+const ROOM = 'room-now';
+
+const ana: Person = { id: 'p-ana', displayName: 'Ana', slot: 1 };
+const bo: Person = { id: 'p-bo', displayName: 'Bo', slot: 2 };
+const singer = (id: string, over: Partial<StoredSinger> = {}) =>
+	({ id, roomId: ROOM, personId: null, joinedAt: T0, ...over }) as StoredSinger;
+
+let reads: string[];
+let closedAt: Map<string, number>;
+const sessions = new Map<string, StoredSinger>([
+	['s-ana', singer('ana', { personId: ana.id })],
+	['s-cy', singer('cy')],
+	['s-old-room', singer('dee', { roomId: 'room-before' })]
+]);
+const device = (person: Person, token: string, viaGrace = false): KeptDevice => ({
+	person,
+	deviceId: `d-${token}`,
+	token: viaGrace ? `${token}-next` : token,
+	viaGrace
+});
+const devices = new Map<string, KeptDevice>([
+	['d-ana', device(ana, 'd-ana')],
+	['d-bo', device(bo, 'd-bo')],
+	['d-ana-old', device(ana, 'd-ana-old', true)]
+]);
+/** Bo's login carries the admin flag (proposal 30 v2). */
+const admins = new Set([bo.id]);
+
+const app = {
+	activeRoomId: ROOM,
+	now: () => T0,
+	singers: {
+		bySessionToken: (t?: string | null) => (reads.push('session'), (t && sessions.get(t)) || null)
+	},
+	people: {
+		byDevice: (t?: string | null) => (reads.push(`device:${t}`), (t && devices.get(t)) || null),
+		loginOf: (id: string) => ({ admin: admins.has(id) })
+	},
+	hostKey: { isHost: (t?: string | null) => (reads.push('key'), t === 'live-key') },
+	nights: { closedAt: (roomId: string) => closedAt.get(roomId) ?? null }
+} as unknown as EncoreApp;
+
+beforeEach(() => {
+	reads = [];
+	closedAt = new Map();
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+});
+afterEach(() => delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY]);
+
+/** A plain-http phone (so its device cookie is `encore_device`), with these cookies, recording what is set. */
+function requestWith(jar: Record<string, string>) {
+	const url = new URL('http://192.168.1.20:3000/api/me');
+	const set: string[] = [];
+	const cookies = { get: (n: string) => jar[n], set: (n: string, v: string) => void set.push(`${n}=${v}`) };
+	return { req: { cookies: cookies as never, request: new Request(url), url }, set };
+}
+
+test('nothing is looked up until a field is read, and each field once', () => {
+	const { req } = requestWith({ [SESSION_COOKIE]: 's-ana', [DEVICE_COOKIE]: 'd-ana' });
+	const caller = resolveCaller(app, req);
+	expect(reads).toEqual([]);
+	expect(caller.isAdmin).toBe(false);
+	// The admin check reads the key and the device, never the session.
+	expect(reads).toEqual(['key', 'device:d-ana']);
+	reads = [];
+	expect(caller.singer?.id).toBe('ana');
+	expect(caller.session?.id).toBe('ana');
+	expect(caller.isAdmin).toBe(false);
+	expect(reads).toEqual(['session']);
+});
+
+test('no cookies is no one', () => {
+	const { req } = requestWith({});
+	const c = resolveCaller(app, req);
+	expect([c.session, c.singer, c.device, c.person]).toEqual([undefined, undefined, undefined, undefined]);
+	expect([c.nightEnded, c.isAdmin, c.adminVia]).toEqual([false, false, null]);
+});
+
+test('a session from another room is a session but not a singer here', () => {
+	const c = resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-old-room' }).req);
+	expect(c.session?.id).toBe('dee');
+	expect(c.singer).toBeUndefined();
+});
+
+test('a seat from before the room’s last End the night is nightEnded and not a singer (#4740)', () => {
+	closedAt.set(ROOM, T0 + 1);
+	const c = resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-ana' }).req);
+	expect(c.session?.id).toBe('ana');
+	expect(c.nightEnded).toBe(true);
+	expect(c.singer).toBeUndefined();
+	// Joined after the close: tonight's singer again.
+	closedAt.set(ROOM, T0 - 1);
+	expect(resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-ana' }).req).singer?.id).toBe('ana');
+});
+
+test('the person needs the session AND this phone’s device naming that same person (#1232)', () => {
+	const kept = resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-ana', [DEVICE_COOKIE]: 'd-ana' }).req);
+	expect(kept.person).toEqual(ana);
+	// A copied session cookie without the device is not the person.
+	expect(resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-ana' }).req).person).toBeUndefined();
+	// Nor with someone else's device.
+	expect(
+		resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-ana', [DEVICE_COOKIE]: 'd-bo' }).req).person
+	).toBeUndefined();
+	// Nor a device alone, nor a singer never kept.
+	expect(resolveCaller(app, requestWith({ [DEVICE_COOKIE]: 'd-ana' }).req).person).toBeUndefined();
+	expect(
+		resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-cy', [DEVICE_COOKIE]: 'd-ana' }).req).person
+	).toBeUndefined();
+});
+
+test('on plain http the device is read from encore_device only, and a grace use is sent the current token', () => {
+	expect(resolveCaller(app, requestWith({ [DEVICE_COOKIE_SECURE]: 'd-ana' }).req).device).toBeUndefined();
+	const { req, set } = requestWith({ [DEVICE_COOKIE]: 'd-ana-old' });
+	expect(resolveCaller(app, req).device?.token).toBe('d-ana-old-next');
+	expect(set).toEqual([`${DEVICE_COOKIE}=d-ana-old-next`]);
+});
+
+test('an admin is the live key or a device kept by an admin login; anyone else is not', () => {
+	const key = resolveCaller(app, requestWith({ [ADMIN_COOKIE]: 'live-key' }).req);
+	expect([key.isAdmin, key.adminVia]).toEqual([true, 'key']);
+	// Either device cookie name counts, as isHost reads it.
+	const login = resolveCaller(app, requestWith({ [DEVICE_COOKIE_SECURE]: 'd-bo' }).req);
+	expect([login.isAdmin, login.adminVia]).toEqual([true, 'login']);
+	const others: Record<string, string>[] = [
+		{ [ADMIN_COOKIE]: 'stale-key' },
+		{ [DEVICE_COOKIE]: 'd-ana' },
+		{ [SESSION_COOKIE]: 's-ana' }
+	];
+	for (const jar of others) {
+		const c = resolveCaller(app, requestWith(jar).req);
+		expect([c.isAdmin, c.adminVia]).toEqual([false, null]);
+	}
+});
+
+test('every field agrees with the helper it replaces, for every mix of these cookies', () => {
+	const values = {
+		[SESSION_COOKIE]: [undefined, 's-ana', 's-cy', 's-old-room', 's-planted'],
+		[DEVICE_COOKIE]: [undefined, 'd-ana', 'd-bo', 'd-planted'],
+		[DEVICE_COOKIE_SECURE]: [undefined, 'd-bo'],
+		[ADMIN_COOKIE]: [undefined, 'live-key', 'stale-key']
+	};
+	let jars: Record<string, string>[] = [{}];
+	for (const [name, options] of Object.entries(values))
+		jars = jars.flatMap((jar) => options.map((v) => (v === undefined ? jar : { ...jar, [name]: v })));
+	expect(jars.length).toBe(120);
+	for (const jar of jars) {
+		const { req } = requestWith(jar);
+		const c = resolveCaller(app, requestWith(jar).req);
+		expect(c.singer).toEqual(joinedSinger(req.cookies));
+		expect(c.person).toEqual(keptCaller(app, req.cookies, req)?.device.person);
+		expect(c.isAdmin).toBe(isHost(req.cookies));
+		expect(c.adminVia).toBe(adminVia(req.cookies));
+	}
+});

@@ -1,7 +1,9 @@
 // Every request passes here before its route. See docs/SERVER.md#requests-from-other-sites.
 import { json, type Handle, type HandleServerError } from '@sveltejs/kit';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
-import { adminRefused, isHost, needsAdmin } from '$lib/server/host-gate';
+import { adminRefused, needsAdmin } from '$lib/server/host-gate';
+import { getApp } from '$lib/server/app';
+import { resolveCaller, type Caller } from '$lib/server/http/caller';
 import { reportError } from '$lib/error-report';
 import { FONT_PRELOAD_HEADER } from '$lib/design/fonts';
 // Server-only, so the string never reaches a client bundle.
@@ -19,6 +21,12 @@ const fixtures =
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { request, url } = event;
+	// Lazy, so a request that never asks who is calling (an asset, a static page) does not even start the app.
+	let caller: Caller | undefined;
+	Object.defineProperty(event.locals, 'caller', {
+		get: () => (caller ??= resolveCaller(getApp(), event)),
+		enumerable: true
+	});
 	// Every unsafe method on every path, matched route or not, so no spelling of a path skips it.
 	if (!SAFE_METHODS.has(request.method)) {
 		if (!fromOurOrigin(request, url)) return json({ error: 'request from another site refused' }, { status: 403 });
@@ -28,7 +36,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (fixture) return fixture;
 	// D-03's prefix rule, keyed on the MATCHED route id, never the raw path, which a client can percent-encode past a
 	// prefix test. Each handler runs requireAdmin() too.
-	if (needsAdmin(event.route.id, request.method) && !isHost(event.cookies)) return adminRefused(event.cookies);
+	if (needsAdmin(event.route.id, request.method) && !event.locals.caller.isAdmin) return adminRefused(event.cookies);
 	const response = await resolve(event, { transformPageChunk: withErrorPageStyles });
 	// The faces are `optional`, so a cold load must fetch them before the ~80 files Kit's own `Link` header names, or
 	// they queue behind them on HTTP/1.1's six connections and miss the first paint.

@@ -5,7 +5,7 @@ import { FONT_PRELOAD_HEADER } from '$lib/design/fonts';
 
 async function linkOf(id: string, type: string, kit?: string): Promise<string | null> {
 	const url = new URL('/x', 'http://127.0.0.1');
-	const event = { request: new Request(url), url, route: { id }, cookies: { get: () => undefined } };
+	const event = { request: new Request(url), url, route: { id }, locals: {}, cookies: { get: () => undefined } };
 	const page = new Response('<!doctype html>', { headers: { 'content-type': type, ...(kit ? { link: kit } : {}) } });
 	const res = await handle({ event, resolve: async () => page } as never);
 	return res.headers.get('link');
