@@ -1,0 +1,460 @@
+{
+  "what": "Bar tap: the sheet rises over the tabs. ✕: it goes back down into the bar. Swipe: it follows the finger, and from where it is let go it goes down; the tabs are under it as it falls.",
+  "token": "ui",
+  "durationsMs": {
+    "open": 320,
+    "closeX": 320,
+    "closeSwipe": 320
+  },
+  "seeked": {
+    "open (bar tap)": [
+      {
+        "ms": 0,
+        "down": 1
+      },
+      {
+        "ms": 16,
+        "down": 0.719
+      },
+      {
+        "ms": 32,
+        "down": 0.506
+      },
+      {
+        "ms": 48,
+        "down": 0.354
+      },
+      {
+        "ms": 64,
+        "down": 0.248
+      },
+      {
+        "ms": 80,
+        "down": 0.174
+      },
+      {
+        "ms": 96,
+        "down": 0.123
+      },
+      {
+        "ms": 112,
+        "down": 0.086
+      },
+      {
+        "ms": 128,
+        "down": 0.06
+      },
+      {
+        "ms": 144,
+        "down": 0.042
+      },
+      {
+        "ms": 160,
+        "down": 0.028
+      },
+      {
+        "ms": 176,
+        "down": 0.019
+      },
+      {
+        "ms": 192,
+        "down": 0.012
+      },
+      {
+        "ms": 208,
+        "down": 0.007
+      },
+      {
+        "ms": 224,
+        "down": 0.004
+      },
+      {
+        "ms": 240,
+        "down": 0.002
+      },
+      {
+        "ms": 256,
+        "down": 0.001
+      },
+      {
+        "ms": 272,
+        "down": 0
+      },
+      {
+        "ms": 288,
+        "down": 0
+      },
+      {
+        "ms": 304,
+        "down": 0
+      },
+      {
+        "ms": 320,
+        "down": 0
+      },
+      {
+        "ms": 320,
+        "down": 0
+      }
+    ],
+    "close (✕)": [
+      {
+        "ms": 0,
+        "down": 0
+      },
+      {
+        "ms": 16,
+        "down": 0.281
+      },
+      {
+        "ms": 32,
+        "down": 0.494
+      },
+      {
+        "ms": 48,
+        "down": 0.646
+      },
+      {
+        "ms": 64,
+        "down": 0.752
+      },
+      {
+        "ms": 80,
+        "down": 0.826
+      },
+      {
+        "ms": 96,
+        "down": 0.877
+      },
+      {
+        "ms": 112,
+        "down": 0.914
+      },
+      {
+        "ms": 128,
+        "down": 0.94
+      },
+      {
+        "ms": 144,
+        "down": 0.958
+      },
+      {
+        "ms": 160,
+        "down": 0.972
+      },
+      {
+        "ms": 176,
+        "down": 0.981
+      },
+      {
+        "ms": 192,
+        "down": 0.988
+      },
+      {
+        "ms": 208,
+        "down": 0.993
+      },
+      {
+        "ms": 224,
+        "down": 0.996
+      },
+      {
+        "ms": 240,
+        "down": 0.998
+      },
+      {
+        "ms": 256,
+        "down": 0.999
+      },
+      {
+        "ms": 272,
+        "down": 1
+      },
+      {
+        "ms": 288,
+        "down": 1
+      },
+      {
+        "ms": 304,
+        "down": 1
+      },
+      {
+        "ms": 320,
+        "down": 1
+      },
+      {
+        "ms": 320,
+        "down": 1
+      }
+    ],
+    "open again": [
+      {
+        "ms": 0,
+        "down": 1
+      },
+      {
+        "ms": 16,
+        "down": 0.719
+      },
+      {
+        "ms": 32,
+        "down": 0.506
+      },
+      {
+        "ms": 48,
+        "down": 0.354
+      },
+      {
+        "ms": 64,
+        "down": 0.248
+      },
+      {
+        "ms": 80,
+        "down": 0.174
+      },
+      {
+        "ms": 96,
+        "down": 0.123
+      },
+      {
+        "ms": 112,
+        "down": 0.086
+      },
+      {
+        "ms": 128,
+        "down": 0.06
+      },
+      {
+        "ms": 144,
+        "down": 0.042
+      },
+      {
+        "ms": 160,
+        "down": 0.028
+      },
+      {
+        "ms": 176,
+        "down": 0.019
+      },
+      {
+        "ms": 192,
+        "down": 0.012
+      },
+      {
+        "ms": 208,
+        "down": 0.007
+      },
+      {
+        "ms": 224,
+        "down": 0.004
+      },
+      {
+        "ms": 240,
+        "down": 0.002
+      },
+      {
+        "ms": 256,
+        "down": 0.001
+      },
+      {
+        "ms": 272,
+        "down": 0
+      },
+      {
+        "ms": 288,
+        "down": 0
+      },
+      {
+        "ms": 304,
+        "down": 0
+      },
+      {
+        "ms": 320,
+        "down": 0
+      },
+      {
+        "ms": 320,
+        "down": 0
+      }
+    ],
+    "close (swipe, let go at 240 px)": [
+      {
+        "ms": 0,
+        "down": 0
+      },
+      {
+        "ms": 16,
+        "down": 0.281
+      },
+      {
+        "ms": 32,
+        "down": 0.494
+      },
+      {
+        "ms": 48,
+        "down": 0.646
+      },
+      {
+        "ms": 64,
+        "down": 0.752
+      },
+      {
+        "ms": 80,
+        "down": 0.826
+      },
+      {
+        "ms": 96,
+        "down": 0.877
+      },
+      {
+        "ms": 112,
+        "down": 0.914
+      },
+      {
+        "ms": 128,
+        "down": 0.94
+      },
+      {
+        "ms": 144,
+        "down": 0.958
+      },
+      {
+        "ms": 160,
+        "down": 0.972
+      },
+      {
+        "ms": 176,
+        "down": 0.981
+      },
+      {
+        "ms": 192,
+        "down": 0.988
+      },
+      {
+        "ms": 208,
+        "down": 0.993
+      },
+      {
+        "ms": 224,
+        "down": 0.996
+      },
+      {
+        "ms": 240,
+        "down": 0.998
+      },
+      {
+        "ms": 256,
+        "down": 0.999
+      },
+      {
+        "ms": 272,
+        "down": 1
+      },
+      {
+        "ms": 288,
+        "down": 1
+      },
+      {
+        "ms": 304,
+        "down": 1
+      },
+      {
+        "ms": 320,
+        "down": 1
+      },
+      {
+        "ms": 320,
+        "down": 1
+      }
+    ]
+  },
+  "live": {
+    "open": [
+      {
+        "wholeMs": 433,
+        "frames": 20,
+        "spanMs": 317,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 1,
+        "to": 0
+      },
+      {
+        "wholeMs": 450,
+        "frames": 20,
+        "spanMs": 317,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 1,
+        "to": 0
+      },
+      {
+        "wholeMs": 450,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 1,
+        "to": 0
+      }
+    ],
+    "closeX": [
+      {
+        "wholeMs": 433,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 0,
+        "to": 1
+      },
+      {
+        "wholeMs": 433,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 0,
+        "to": 1
+      },
+      {
+        "wholeMs": 433,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 0,
+        "to": 1
+      }
+    ],
+    "closeSwipe": [
+      {
+        "wholeMs": 433,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 0,
+        "to": 1
+      },
+      {
+        "wholeMs": 433,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 0,
+        "to": 1
+      },
+      {
+        "wholeMs": 433,
+        "frames": 21,
+        "spanMs": 333,
+        "medianFrameMs": 16.7,
+        "longFrames": 0,
+        "from": 0,
+        "to": 1
+      }
+    ]
+  }
+}
