@@ -1,6 +1,6 @@
-// The host's reset code on real phones (proposal 30 v2, PR 5): Theo saves a login and forgets the password; the
+// The admin's reset code on real phones (proposal 30 v2, PR 5): Theo saves a login and forgets the password; the
 // admin reads out a one-time code from his A-18; a new phone uses it to set a new password and joins as Theo. The code
-// works once. Frames at 390 and 320.
+// works once. G-04-AT-09 on the phone's side. Frames at 390 and 320.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong, singOnce } from '../../world/actors';
@@ -9,6 +9,7 @@ import { stageClear } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { t } from '$lib/copy/en-admin';
+import { PASSWORD_MIN } from '$lib/contract/me';
 
 const a = t.admin.account;
 
@@ -21,7 +22,7 @@ async function frames(page: Page, name: string, shot: (file: string) => string):
 	await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test('the host gives Theo a reset code, and a new phone uses it once', async ({ world, browser }, info) => {
+test('the admin gives Theo a reset code, and a new phone uses it once', async ({ world, browser }, info) => {
 	test.setTimeout(240_000);
 	const shot = (f: string) => info.outputPath(f);
 	const worker = await startFakeWorker(world);
@@ -66,18 +67,38 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		const other = await ctx.newPage();
 		await other.goto(`/join/${encodeURIComponent(world.code)}/login`);
 		const sheet = other.getByRole('dialog', { name: l.title });
+		// G-04-AT-09: the step is no new history entry, and its new password is `new-password`.
+		const depth = () => other.evaluate(() => history.length);
+		const before = await depth();
 		await sheet.getByRole('button', { name: l.reset }).click();
 		const reset = other.getByRole('dialog', { name: l.reset });
+		await expect(reset.getByLabel(l.newPassword)).toHaveAttribute('autocomplete', 'new-password');
+		expect(await depth()).toBe(before);
 		await reset.getByLabel(l.name).fill('theo');
 		await reset.getByLabel(l.code).fill('WRONG234');
+		// A 7-character password is the server's 400, checked before the code.
+		await reset.getByLabel(l.newPassword).fill('song 77');
+		await reset.getByRole('button', { name: l.resetCta }).click();
+		await expect(reset.getByRole('alert')).toContainText(l.pwShort(PASSWORD_MIN));
 		await reset.getByLabel(l.newPassword).fill('new song 2026');
 		await reset.getByRole('button', { name: l.resetCta }).click();
 		await expect(reset.getByRole('alert')).toContainText(l.wrongCode);
+		await expect(reset.getByRole('alert')).toContainText(l.wrongCodeBody);
+		// Only the box's admin makes codes (A-18): nothing in the step sends people to the host.
+		await expect(reset).not.toContainText(/\bhost\b/i);
+		// Log in with a password goes back, and the code and password go with it.
+		await reset.getByRole('button', { name: l.backToLogin }).click();
+		await expect(sheet.getByLabel(l.password)).toHaveValue('');
+		await sheet.getByRole('button', { name: l.reset }).click();
+		await expect(reset.getByLabel(l.code)).toHaveValue('');
+		await expect(reset.getByLabel(l.newPassword)).toHaveValue('');
 		await reset.getByLabel(l.code).fill(code.toLowerCase());
+		await reset.getByLabel(l.newPassword).fill('new song 2026');
 		await frames(other, 'reset-sheet', shot);
 		await reset.getByRole('button', { name: l.resetCta }).click();
-		// Home, to Discover.
+		// Home, to Discover, as a login lands.
 		await other.locator(SEL.discover).waitFor({ timeout: 15_000 });
+		await expect(other.locator('[data-sonner-toast]')).toContainText(l.done('Theo'));
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 

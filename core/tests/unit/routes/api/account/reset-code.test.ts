@@ -169,16 +169,19 @@ test('a new code replaces the old one', async () => {
 	expect(row(app).resetCodeHash).toBeNull();
 });
 
-test('no enumeration: an unknown username, no code, and a wrong code read the same', async () => {
+test('no enumeration (G-04-AT-09): an unknown username, no code, and a wrong code are byte-identical', async () => {
 	const { person, host } = await installApp();
 	const none = await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.1');
 	await issue(host, person.id);
 	const wrong = await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.2');
 	const unknown = await redeem({ username: 'ghost', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.3');
+	const bodies: string[] = [];
 	for (const res of [none, wrong, unknown]) {
 		expect(res.status).toBe(401);
-		expect(await res.json()).toEqual(REFUSED);
+		bodies.push(await res.text());
 	}
+	expect(JSON.parse(bodies[0])).toEqual(REFUSED);
+	expect(new Set(bodies).size).toBe(1);
 });
 
 test('wrong codes strike the same lock as a login, and a new code lifts it', async () => {

@@ -1,5 +1,5 @@
 // POST /api/account/reset — { username, code, password } -> ApiOk<{ person: LoginPerson }> + `encore_device`: the
-// host's one-time code sets a new password, signs out every phone of the person, and keeps THIS one, as a login does.
+// admin's one-time code sets a new password, signs out every phone of the person, and keeps THIS one, as a login does.
 // It answers as the login does (#3999): every wrong name or code is one 401 `bad_login`, so none tells whether the
 // name exists (R1). See docs/SERVER.md#saved-accounts.
 import type { RequestHandler } from '@sveltejs/kit';

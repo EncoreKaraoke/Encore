@@ -735,8 +735,14 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'invite') addInvite(s, nowMs);
-	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away). C-10's alone: the turns are untouched.
-	if (name === 'people-empty') s.people = s.people.filter((p) => p.singerId === s.me?.singerId);
+	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away): a real empty room, so nobody is on
+	// stage and only my turns wait; the Now bar reads Nobody's singing (DL-BLD-156, #5413).
+	if (name === 'people-empty') {
+		const me = s.me?.singerId;
+		s.people = s.people.filter((p) => p.singerId === me);
+		s.now = null;
+		s.turns = s.turns.filter((x) => x.singer.singerId === me);
+	}
 	if (name === 'mine-seed') seedMine(s, at);
 	if (name === 'out-some') {
 		seedMine(s, at);
