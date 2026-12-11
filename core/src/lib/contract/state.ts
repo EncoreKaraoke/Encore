@@ -37,7 +37,7 @@ export interface Song {
 	/** In search results, See all pages, SongDetail (and its alternatives) and Surprise only: how many times it has played on this box,
 	 *  every night (C2's "Sung 6× here" from 3, app.js `tagsFor`). Absent is none. */
 	sung?: number;
-	/** In the same places as `sung`: the song's cover, an https URL (#5484). Absent draws the groove. */
+	/** In the same places as `sung`: the box's own path to the song's cover (#5484). Absent draws the groove. */
 	art?: string;
 }
 

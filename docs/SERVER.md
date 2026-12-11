@@ -1186,8 +1186,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   `DELETE /api/me/history` need the singer cookie AND this phone's device cookie, naming the same person
   ([Kept people](#kept-people)). `/api/me/nights*`, `POST /api/room/leave`, `/api/me/playlists`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night),
-  [Playlists](#playlists)). No route fetches a URL the caller names: the old cover proxy, `/api/thumb`, had no
-  caller left and went (#3838). Two route walks pin this from the route files themselves: `tests/unit/routes/admin/route-walk.test.ts`
+  [Playlists](#playlists)). No route fetches a URL the caller names: the old cover proxy, `/api/thumb`, went
+  (#3838), and `GET /api/songs/{mediaId}/cover` fetches only a song's stored cover from an allowlisted host (#5484). Two route walks pin this from the route files themselves: `tests/unit/routes/admin/route-walk.test.ts`
   for `/api/admin/*`, and `tests/unit/routes/api/route-walk.test.ts` for the rest, where every method either answers a
   caller with no session `401 not_joined` before it does any work or is listed as open or as a named exception. The
   same walk, as a plain joined guest, holds that no gated route answers it `401`, and that the routes needing more
@@ -2527,10 +2527,18 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
   logged once and read as no bans; the built-in one still holds.
 - **Search marks, never filters.** `part=library` and `part=online` (and song detail) give a banned `Song`
   `banned: true` and `shame: 'builtin' | 'custom'`, where it would be anyway: order and `total` don't change.
-- **Covers (#5484).** Every `Song` these endpoints build carries `art`, the media's stored `thumbnail` (the YouTube
-  Music cover, the video still, or Spotify's image), only when it is an https URL. The phone loads it straight
-  from that host with no referrer (there is no proxy since #3838); `SongArt` keeps the groove under it, so no cover,
-  a refused scheme or a failed load all draw the groove. Room snapshot songs carry no `art`.
+- **Covers (#5484).** The box serves every cover, so a phone never reaches an image host (G-36's Privacy line).
+  Every `Song` these endpoints build carries `art` = `/api/songs/{mediaId}/cover?v=<key>` when the media's stored
+  `thumbnail` (the YouTube Music cover, the video still, or Spotify's image) is on the allowlist in
+  `media/thumbs.ts`: https on the default port, to exact YouTube, YouTube Music and Spotify image hosts. The route
+  is joined and keyed by song id. It takes no URL from the caller, so "no route fetches a URL the caller names"
+  holds. A song the caller may not see (unknown, being deleted, another singer's Surprise) is `404`, and so is one
+  with no allowed cover. The box fetches the cover once, with a 5 s timeout covering the body, a 2 MB cap,
+  `image/jpeg|png|webp` only, and redirects followed only onto the allowlist. It caches the cover under
+  `derived/thumbs/<thumbKey>`, which retention counts and a song's delete removes, and a hit makes no network
+  call. The `v` key changes with the cover, so the answer is `private, immutable`. A refused or failed fetch is a
+  bodiless `400`/`502`, and `SongArt` keeps the groove under the image, so no cover or a failed load draws the
+  groove. Room snapshot songs carry no `art`.
 - **Queueing is refused everywhere** by one guard in the hub, `assertNotBanned`: a NEW `line.add` (search, shelves,
   crates, the song sheet, playlists, an offline replay) and a `line.swap` TO a banned song reject `song_banned` with
   `detail.shame`. A swap away from one, or a Try again of the same song, is allowed, and a turn already in the line

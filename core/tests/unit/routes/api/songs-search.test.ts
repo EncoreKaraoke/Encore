@@ -1,6 +1,10 @@
 // ENC-API-136 (03 D-36): song search (library and online, one endpoint split by `part`), song detail and Surprise,
 // through the real handlers against real repositories. Each refusal D-36 lists has a case here.
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { thumbKey } from '$lib/server/media/thumbs';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -19,6 +23,7 @@ import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resol
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
+import { GET as coverRoute } from '$routes/api/songs/[mediaId]/cover/+server';
 import { GET as surprise } from '$routes/api/room/surprise/+server';
 import { routeEvent } from '../../server/http/route-event';
 import {
@@ -293,7 +298,9 @@ test('D-36: part=online materialises new hits as prep, leaves library matches ou
 	expect(await json(await find(joined(app, 'Ana'), 'halo', '&part=online'))).toMatchObject({ code: 'offline_worker' });
 });
 
-test('#5484: search songs carry their https cover as `art`; another scheme or none carries no art', async () => {
+const coverPath = (id: string, url: string) => `/api/songs/${id}/cover?v=${thumbKey(url).slice(0, 12)}`;
+
+test('#5484: search songs carry the box’s cover path as `art`; a cover off the allowlist or none carries no art', async () => {
 	const cover = 'https://lh3.googleusercontent.com/moon=w120-h120';
 	const shelf = 'https://i.ytimg.com/vi/ref-m0/mqdefault.jpg';
 	const app = installApp([
@@ -307,12 +314,52 @@ test('#5484: search songs carry their https cover as `art`; another scheme or no
 		durationSec: 200,
 		...(thumbnail ? { thumbnail } : {})
 	});
-	app.ytmusic = source('youtube', [hit('v1', cover), hit('v2', 'javascript:alert(1)'), hit('v3')]);
+	app.ytmusic = source('youtube', [
+		hit('v1', cover),
+		hit('v2', 'javascript:alert(1)'),
+		hit('v3'),
+		hit('v4', 'https://evil.example/moon.jpg')
+	]);
 	const r = (await json(await find(joined(app), 'moon', '&part=online'))).data as SearchOnlineResult;
-	expect(r.online.map((s) => s.art)).toEqual([cover, undefined, undefined]);
+	expect(r.online.map((s) => s.art)).toEqual([coverPath(r.online[0]!.id, cover), undefined, undefined, undefined]);
 	const lib = (await json(await find(joined(app, 'Bo'), 'moon song', '&part=library'))).data as SearchLibraryResult;
 	// Ready tonight: a library song keeps its stored cover; an http one draws the groove.
-	expect(Object.fromEntries(lib.ready.map((s) => [s.id, s.art]))).toEqual({ m0: shelf, m1: undefined });
+	expect(Object.fromEntries(lib.ready.map((s) => [s.id, s.art]))).toEqual({
+		m0: coverPath('m0', shelf),
+		m1: undefined
+	});
+});
+
+test('#5484: the cover route needs a session, 404s an unknown song or one off the allowlist, and serves from the cache', async () => {
+	const shelf = 'https://i.ytimg.com/vi/ref-m0/mqdefault.jpg';
+	const app = installApp([
+		{ ...media('m0', 'Moon'), thumbnail: shelf },
+		{ ...media('m1', 'Off'), thumbnail: 'https://evil.example/m1.jpg' }
+	]);
+	const dir = mkdtempSync(join(tmpdir(), 'encore-covers-'));
+	const before = process.env.ENCORE_DERIVED_DIR;
+	process.env.ENCORE_DERIVED_DIR = dir;
+	const net = spyOn(globalThis, 'fetch');
+	try {
+		const ask = (who: Who, id: string) => coverRoute(event(who, `/api/songs/${id}/cover`, { mediaId: id }));
+		expect(await json(await ask({ cookies: jar() }, 'm0'))).toMatchObject({ code: 'not_joined' });
+		const me = joined(app);
+		expect((await ask(me, 'no-such-song')).status).toBe(404);
+		// A stored cover off the allowlist is never fetched.
+		expect((await ask(me, 'm1')).status).toBe(404);
+		mkdirSync(join(dir, 'thumbs'));
+		writeFileSync(join(dir, 'thumbs', thumbKey(shelf)), 'jpeg-bytes');
+		const hit = await ask(me, 'm0');
+		expect(hit.status).toBe(200);
+		expect(hit.headers.get('content-type')).toBe('image/jpeg');
+		expect(await hit.text()).toBe('jpeg-bytes');
+		expect(net).not.toHaveBeenCalled();
+	} finally {
+		net.mockRestore();
+		if (before === undefined) delete process.env.ENCORE_DERIVED_DIR;
+		else process.env.ENCORE_DERIVED_DIR = before;
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("#4084: part=online leaves out another singer's hidden Surprise song; its singer still gets it", async () => {

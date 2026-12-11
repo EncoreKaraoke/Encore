@@ -409,8 +409,8 @@ not titles, name files. `safeMediaPath` performs containment per root.
 - Stereo is the source ceiling; a 5.1.2 receiver upmixes it.
 - `ENCORE_MEDIA_MAX_GB` is an optional soft cap; eviction is derived-only, true-LRU. A fetched song's kept
   original counts as derived, since its watch URL re-acquires it; an upload's original never does. So does a
-  song's cover in `derived/thumbs/`, left by the old cover proxy: nothing writes that folder now (#3838), and
-  retention and a song's delete still clear what an upgraded box has there.
+  song's cover in `derived/thumbs/`, which the cover route caches there (#5484); retention and a song's delete
+  clear it with the song.
 
 Measured migration: old per-song storage ~108 MB → ~14–21 MB depending on FLAC complexity; live
 `derived/` fell from 911 MB to 136 MB without dropping library songs. The guide mix adds roughly the two
