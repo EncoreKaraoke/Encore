@@ -295,7 +295,11 @@ test('D-36: part=online materialises new hits as prep, leaves library matches ou
 
 test('#5484: search songs carry their https cover as `art`; another scheme or none carries no art', async () => {
 	const cover = 'https://lh3.googleusercontent.com/moon=w120-h120';
-	const app = installApp([{ ...media('m1', 'Moon Song'), thumbnail: 'http://example.test/m1.jpg' }]);
+	const shelf = 'https://i.ytimg.com/vi/ref-m0/mqdefault.jpg';
+	const app = installApp([
+		{ ...media('m0', 'Moon Song One'), thumbnail: shelf },
+		{ ...media('m1', 'Moon Song Two'), thumbnail: 'http://example.test/m1.jpg' }
+	]);
 	const hit = (ref: string, thumbnail?: string): Hit => ({
 		source: 'youtube',
 		sourceRef: ref,
@@ -307,8 +311,8 @@ test('#5484: search songs carry their https cover as `art`; another scheme or no
 	const r = (await json(await find(joined(app), 'moon', '&part=online'))).data as SearchOnlineResult;
 	expect(r.online.map((s) => s.art)).toEqual([cover, undefined, undefined]);
 	const lib = (await json(await find(joined(app, 'Bo'), 'moon song', '&part=library'))).data as SearchLibraryResult;
-	expect(lib.ready.map((s) => s.title)).toEqual(['Moon Song']);
-	expect(lib.ready[0]!.art).toBeUndefined();
+	// Ready tonight: a library song keeps its stored cover; an http one draws the groove.
+	expect(Object.fromEntries(lib.ready.map((s) => [s.id, s.art]))).toEqual({ m0: shelf, m1: undefined });
 });
 
 test("#4084: part=online leaves out another singer's hidden Surprise song; its singer still gets it", async () => {
