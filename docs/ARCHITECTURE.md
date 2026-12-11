@@ -793,3 +793,63 @@ Known and accepted, not an oversight:
   `/api/me/*`, which takes the owner from the cookies and never from the URL or body, so another owner's row is
   404 and no frame carries it to the room. Delete me removes all of it, a guest's goes after 90 days unused,
   and `/api/me/export` hands it back as one file with no token or hash (`docs/SERVER.md#playlists`).
+
+## 11. Code shape: functional core, imperative shell
+
+> **Status:** approved (#5417). Rows marked *target* are not true of all the code yet; see the last paragraph.
+
+Rules are plain data and pure functions; the edges do the I/O and decide nothing. Core today, for example:
+`server/rotation.ts`, `jobs/transitions.ts`, `tv/scene.ts`, `party/derive.ts`, `tv/notices/queue.ts`,
+`contract/state.ts`, and the worker's `domain/` and `protocol/`.
+
+| Layer | What we use | Paradigm | Banned |
+| --- | --- | --- | --- |
+| TypeScript | TS strict + `noUncheckedIndexedAccess` | Discriminated unions for states and messages, `readonly` data, parse `unknown` at the edge | `any`, `as` casts on frames, boolean flag params |
+| Server routes | SvelteKit 2 under a custom `Bun.serve` (`server.ts`); API-first, no form actions | `load` reads; `+server.ts` JSON endpoints write; a handler parses, calls one service, answers. The caller comes from `withCaller` (`http/with-caller.ts`); *target*: resolved once in `hooks.server.ts` into `event.locals` | Rules in a handler, a new `cookies.get` session lookup, a new self-fetch of `/api` from `load` |
+| Realtime | Bun's native WebSockets + `lib/contract` (`RoomOp`, `parseRoomOp`) | One typed contract; one tap = one op or one HTTP call = one atomic server change; the server is the truth | Several sends for one tap, polling for your own result |
+| Data | Drizzle on `bun:sqlite`; `schema.ts` + `0000_baseline.sql`, applied by `db/migrate.ts`, no migrations | Schema first; one repository per domain area (*target*: the only importer of `db/schema`); a transaction for every multi-row write | SQL or `app.db` in routes, per-row writes in a loop |
+| Svelte | Svelte 5 runes | `$state` / `$derived`; derivations pure; `$effect` only for real side effects; props down, callbacks up (`bind:` for `open`/`ref` is fine) | An `$effect` that copies one state into another, `svelte/store` |
+| Primitives | shadcn-svelte copied into `lib/components/ui`, over bits-ui | We own that copy; local changes go in its README. Screens use it through `ui/` and `enc/` wrappers; variants via `tailwind-variants` | New bits-ui imports in screens, hand-rolled dialogs, focus traps or Esc handling |
+| Styling | Tailwind 4, `--enc-*` tokens from `design/tokens`, scoped `<style>` | Tokens only; an exception carries a one-line why | Raw colours, arbitrary sizes such as `leading-[1.2]` |
+| Icons | `enc/icons` (DS-20 sprite); `ui/icons.ts`, `ui/tv-icons.ts` until their switch PRs; `@lucide/svelte/icons/<name>` | One component per icon ([FRONTEND](FRONTEND.md)) | Inline SVG in a screen, the `@lucide/svelte` barrel |
+| Copy | `lib/copy` (`en.ts`, `en-tv`, `en-tv-screens`, `en-admin`, `en-error`) | Every visible string a key; short; one key per meaning | Literal strings in markup, one text under several keys |
+| Worker | Python 3, mypy strict, `.pyi` stubs for demucs, DBOS | `domain/` pure (frozen dataclasses, numpy); `workflows/` deterministic, retries in their `dbos_*` wrappers; `steps/` the thin `@DBOS.step` shell (adapter → `domain` → JSON-safe record); `adapters/` do I/O; `host/` holds the frozen `Config` | Module state in `domain/`, a broad `except` that drops the reason |
+| Tests | `bun test` (`tests/unit`), Playwright (`gate`, `flow`, `probe`, `parity`, …), pytest `-m "not ml"` | Core tested with plain data; Playwright for flows, parity and probes; a failing test first | A sleep where a wait on state works |
+
+**Rules**
+
+- **Core arguments are data plus `now: number`.** Never `app`, `db`, `deps`, `locals` or a callback that does
+  I/O; a pure callback such as a comparator is fine. No module-level `let` memo. "Pure" in a comment is a claim
+  this rule checks. The worker's `domain/` may import `host/` and `protocol/` only, with the backends
+  `tests/test_layers.py` lists.
+- **Shell** reads, calls the core, writes. A branch on product meaning (who may sing, what the TV shows, which
+  stem to keep) moves to the core.
+- **State** is one instance the app or page creates: a class or a factory, whichever reads better. Its body holds
+  wiring, not rules. No inheritance except `Error` and platform bases.
+- **Singletons.** Server process state hangs off the one `EncoreApp` (`getApp()`, on `globalThis` because
+  `server.ts` and the SvelteKit bundle load separate copies); per-app state is a field on it, or a `perApp(key,
+  init)` slot. No other server module-level mutable value: it is shared by every request. On the phone and TV a
+  per-page store or client singleton is fine (`party`, `adminStore`, AR-09). The worker may keep a process-lifetime
+  cache of loaded models or clients in `adapters/` or `host/`: one owner module, a typed key, one function clears
+  it.
+- **Components** render state and emit intents (`ops()?.run(...)`). A timer lives in an `$effect` that returns its
+  cleanup and counts to a deadline from state; no product timing decided by a timer.
+
+| Anti-pattern | Bad | Good |
+| --- | --- | --- |
+| A name that hides a side effect | `seatFits(app, s)` returns false and ends the seat | a plain check; the caller ends the seat |
+| Several ops for one tap | Sing instead sends `line.swap`, then `line.remove` | one `line.sing-instead` op |
+| A replay changes state twice | an op with no `opId` dedupe, or its ledger row written after the change | op and ledger row in one transaction; a resend gets the stored ack |
+| Optimistic UI that claims too much | a "Saved" toast or an Undo before the ack | claim on ack; an optimistic order rolls back to the next snapshot |
+| Boolean mode flag | `refusalOf(code, true)` | `undoRefusalOf(code)`, or an enum |
+| Rules in a handler or component | the "who counts tonight" filter in `ws/room.ts` | a pure function of presence and singers, called by the socket |
+| Server module state | `const awayMemo = new WeakMap()` in `room-gate.ts` | a field on the app's presence tracker |
+| God module | `ws/room.ts` (1,041 lines); `_time_text_global` (~1,000 lines) | see the size rule below |
+| Copy-paste | 22 hand-rolled per-app `WeakMap`s | one `perApp(key, init)` |
+| "Pure" that isn't | `endedView(app)` reads `app.now()` and the DB | `endedView(now, pending, endedBy)` |
+| Swallowed error | `except Exception: return None` in `align_steps.py` | catch the named error; keep the reason |
+
+**Enforcement.** A new instance of a row above, in lines a PR adds, is a must-fix. A PR adding more than ~50 lines to
+a file over ~600 lines puts the new logic in a new file. Existing violations are not grandfathered: they are tracked
+debt under #5417, ranked by risk and reach, and fixed on purpose by re-architecture PRs, without waiting for a PR to
+touch them.
