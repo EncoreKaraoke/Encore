@@ -156,7 +156,8 @@ test.describe('previewed', () => {
 		await expect(road).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
 		const reason = await road.getAttribute('aria-describedby');
 		await expect(page.locator(`[id="${reason}"]`)).toHaveText(RECONNECTING);
-		const add = page.getByRole('button', { name: 'New playlist' });
+		// The sheet's own New playlist: the page behind it has one too.
+		const add = page.getByLabel('Save to playlist').getByRole('button', { name: 'New playlist' });
 		await expect(add).toHaveAttribute('aria-disabled', 'true');
 		// One reason, said once, and New playlist points at it too (the #2674 review).
 		await expect(add).toHaveAttribute('aria-describedby', reason!);
