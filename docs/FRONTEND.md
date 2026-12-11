@@ -3641,7 +3641,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   `TvApp` stops the player itself (`stopStageAudio`) whenever the room's song is no longer the one it plays. The graph
   is built once: element source,
   instrumental and guide gains, the pitch worklet (TV-34, the key at the same tempo), an analyser tap, the output.
-  The room's `now` drives it: the file (the guide mix when the guide level is up, else the stems), play, pause, a
+  The room's `now` drives it: the file (the song's guide mix whenever it has one, so a guide toggle moves only its gain, #5483; else the stems), play, pause, a
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old
   TV's player is untouched.
 - **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. A new song's

@@ -87,8 +87,7 @@ test('#3587: a key change on On deck keeps a turn on the room`s default, so Guid
 	handleQueueCommand(cmd({ op: 'turn.prefs', id: 'a', ...sent }), deps);
 	expect(state.entries[0]).toMatchObject({ keyShift: 2, guideLevel: null });
 	handlePlayerCommand({ cmd: 'play' }, deps);
-	// The room has turned the guide off: the TV's level is 0, at which its player loads the stems, not the guide mix
-	// (stageAudio `srcOf`).
+	// The room has turned the guide off: the TV's level is 0, so its guide gain is 0 (stageAudio `apply`).
 	expect(effectiveGuideLevel(state.playback, 0)).toBe(0);
 });
 
