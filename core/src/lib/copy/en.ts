@@ -1364,6 +1364,10 @@ export const en = keepDots({
 			]
 		},
 		guide: { off: 'Off', low: 'Low', full: 'Full' },
+		// #5489: the fine level behind Off / Low / Full (owner ruling: power options in a submenu).
+		guideMore: 'More guide levels',
+		guideLevel: 'Guide level',
+		guidePct: (n: number) => `${n}%`,
 		// E4 · Turns (G-22 to G-28). #4656: moving your turn back one is Wait a turn everywhere.
 		letOthers: 'Wait a turn',
 		singSolo: 'Sing it solo',

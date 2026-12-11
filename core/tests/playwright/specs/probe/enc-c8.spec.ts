@@ -175,3 +175,33 @@ test('GuideSwitch: one option is always pressed, in the late lilac; the keyboard
 	const off = page.locator('[data-state="disabled"]');
 	for (const name of ['Off', 'Low', 'Full']) await expect(off.getByRole('radio', { name })).toBeDisabled();
 });
+
+test('#5489: ⋯ opens a fine guide level; a step sends it, and Off / Low / Full stay the quick choices', async ({
+	page
+}) => {
+	await page.goto(`${gallery.baseURL}/components/enc/frame?section=GuideSwitch`, { waitUntil: 'networkidle' });
+	const fine = page.locator('[data-state="fine"]');
+	const more = fine.getByRole('button', { name: 'More guide levels' });
+	const slider = fine.getByRole('slider', { name: 'Guide level' });
+	await expect(more).toHaveAttribute('aria-expanded', 'false');
+	await expect(slider).toHaveCount(0);
+	await more.click();
+	await expect(more).toHaveAttribute('aria-expanded', 'true');
+	await expect(slider).toHaveAttribute('aria-valuenow', '35');
+	await expect(slider).toHaveAttribute('aria-valuetext', '35%');
+	await slider.focus();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	// FieldSlider sends once the guest settles (200 ms), as one level.
+	await expect(fine).toHaveAttribute('data-level', '0.37');
+	await expect(slider).toHaveAttribute('aria-valuetext', '37%');
+	await expect(fine.locator('[data-state="on"]')).toHaveText('Low');
+	// A quick choice still sets the whole level, and the slider follows it.
+	await fine.getByRole('radio', { name: 'Full', exact: true }).click();
+	await expect(fine).toHaveAttribute('data-level', '1');
+	await expect(slider).toHaveAttribute('aria-valuenow', '100');
+	await more.click();
+	await expect(slider).toHaveCount(0);
+	// No ⋯ where the screen sends no fine level.
+	await expect(page.locator('[data-state="live"]').getByRole('button', { name: 'More guide levels' })).toHaveCount(0);
+});

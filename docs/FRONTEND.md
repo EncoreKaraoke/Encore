@@ -3215,6 +3215,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   (its title, no subtitle, R5-35) as a shallow state of `/turn` (`openSheet('', 'sound')`), loaded on open. It holds
   the song, the key stepper (±4) and the guide switch, "We'll use these next time you sing Valerie." (R5-37), then
   Done. Key has no hint beside it (R5-31); Guide voice's sentence is the kit's (i) popover, `InfoPop` (R5-36).
+  - Off / Low / Full are the quick choices; the ⋯ beside them ("More guide levels") opens a Guide level slider,
+    0–100 %, that sends the exact level once the guest settles (#5489, an owner ruling past the kit's three steps).
   - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
     change toasts "Key +1 on the TV now" for 2 s.
   - Key waits while the TV can't change it (`now.canKey`) and the guide while the song has none, each saying why.
@@ -3268,7 +3270,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   about 4 min" (the song alone: its singers are on the Now bar, R5-30; nobody on stage, "As soon as the TV is ready"),
   your song, and a joined duet's chips ("sing it together").
 - **Key and guide** are set here (C8's `KeyStepper` and `GuideSwitch`): each change sends `turn.prefs` with both,
-  shows at once and rolls back on a refusal (AR-22).
+  shows at once and rolls back on a refusal (AR-22). The guide's ⋯ opens the same fine level slider as G-26 (#5489).
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card, so I'm ready stays in view at
