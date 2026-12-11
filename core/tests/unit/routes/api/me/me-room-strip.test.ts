@@ -20,6 +20,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import type { PublicSinger, ServerEvent } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 
@@ -81,7 +82,7 @@ test('F2 GET /api/me returns the wire shape — no roomId, no sessionToken', asy
 	const { room, singers } = installApp(db);
 	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
 
-	const res = await GET({ cookies: jarFor(created.sessionToken) } as never);
+	const res = await GET(routeEvent({ cookies: jarFor(created.sessionToken) }) as never);
 	expect(res.status).toBe(200);
 	const { singer } = (await res.json()) as { singer: Record<string, unknown> };
 	expect(Object.keys(singer).sort()).toEqual([...PUBLIC_SINGER_KEYS]);

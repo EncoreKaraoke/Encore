@@ -4,7 +4,7 @@
 // See docs/SERVER.md#settings-scopes.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp, roomSyncOf } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { AddressBucket } from '$lib/server/people/accounts';
 import { readJsonBody } from '$lib/server/http/json-body';
@@ -23,15 +23,15 @@ function writesOf(app: object): AddressBucket {
 	return b;
 }
 
-export const GET: RequestHandler = async ({ cookies }) => {
+export const GET: RequestHandler = async ({ locals }) => {
 	const app = getApp();
-	if (!joinedSingerId(cookies)) return apiError(401, 'not_joined');
+	if (!locals.caller.singer) return apiError(401, 'not_joined');
 	return apiOk(toRoomSettings(app.settings.getRoom(app.activeRoomId)));
 };
 
-export const PUT: RequestHandler = async ({ request, cookies }) => {
+export const PUT: RequestHandler = async ({ request, locals }) => {
 	const app = getApp();
-	const singerId = joinedSingerId(cookies);
+	const singerId = locals.caller.singer?.id;
 	if (!singerId) return apiError(401, 'not_joined');
 	const writes = writesOf(app);
 	if (!writes.take(singerId, app.now()))

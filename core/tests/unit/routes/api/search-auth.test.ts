@@ -5,6 +5,7 @@ import { GET as search } from '$routes/api/search/+server';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { ADMIN_COOKIE } from '$lib/server/host-key';
 import type { SearchResult } from '$lib/server/media/resolver';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const fixtures = process.env.ENCORE_FIXTURES;
@@ -50,13 +51,13 @@ function installApp() {
 function get(q: string, { host = '192.168.1.20:3000', from = '192.168.1.50', session = '', admin = '' } = {}) {
 	const url = new URL(`http://${host}/api/search?q=${encodeURIComponent(q)}&source=all`);
 	const jar: Record<string, string> = { [SESSION_COOKIE]: session, [ADMIN_COOKIE]: admin };
-	return {
+	return routeEvent({
 		url,
 		request: new Request(url, { headers: { host } }),
 		cookies: { get: (n: string) => jar[n] || undefined },
 		getClientAddress: () => from,
 		route: { id: '/api/search' }
-	} as never;
+	}) as never;
 }
 
 test('no session: 401 before any online source is asked or any row is written', async () => {

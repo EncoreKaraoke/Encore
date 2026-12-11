@@ -13,6 +13,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
 import type { Media, ServerEvent } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 
@@ -58,14 +59,16 @@ function installApp() {
 }
 
 const post = () =>
-	POST({
-		request: new Request('http://x/api/process', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ mediaId: 'yt1' })
-		}),
-		cookies: { get: () => 'tok' }
-	} as never);
+	POST(
+		routeEvent({
+			request: new Request('http://x/api/process', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ mediaId: 'yt1' })
+			}),
+			cookies: { get: () => 'tok' }
+		}) as never
+	);
 
 const lastStatus = (heard: ServerEvent[]) => heard.filter((e) => e.type === 'media:status').at(-1);
 

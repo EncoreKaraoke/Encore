@@ -2,12 +2,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { historyOwner } from '$lib/server/nights/service';
+import { historyOwnerOf } from '$lib/server/http/caller';
 import { exportFor } from '$lib/server/songs/service';
 
-export const GET: RequestHandler = async ({ cookies, request, url }) => {
+export const GET: RequestHandler = async ({ locals }) => {
 	const app = getApp();
-	const caller = historyOwner(app, cookies, { request, url });
+	const caller = historyOwnerOf(locals.caller);
 	if (!caller) return json({ error: 'join first' }, { status: 401 });
 	return json(exportFor(app, caller.owner, caller.me), {
 		headers: {

@@ -5,7 +5,7 @@
 // See docs/SERVER.md#lyrics-fixes.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminVia, joinedSingerId, requireAdmin } from '$lib/server/host-gate';
+import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { adminSong, readJsonRef, settleLyrics } from '$lib/server/media/admin-library-app';
@@ -25,7 +25,7 @@ export const PUT: RequestHandler = async ({ request, cookies, params, locals }) 
 
 	const read = readJsonRef(app);
 	// The admin need not have joined; when they have, in this room, the re-time is theirs in the job ledger (#4663).
-	const singerId = joinedSingerId(cookies);
+	const singerId = locals.caller.singer?.id;
 	const done = await applySave(m, save, app, read, singerId);
 	if ('status' in done)
 		return done.status === 409
@@ -40,7 +40,7 @@ export const PUT: RequestHandler = async ({ request, cookies, params, locals }) 
 
 	// The words, or only their timing, moved: either is the fix the song's reports asked for.
 	const fixed = !!done.words || done.inverse.offsetMs !== undefined;
-	await settleLyrics(app, m, done.words, `admin:${adminVia(cookies)}`, fixed);
+	await settleLyrics(app, m, done.words, `admin:${locals.caller.adminVia}`, fixed);
 	const answer: LyricsSaveAnswer = {
 		undo: app.signer.sign(LYRICS_UNDO_USE, { mediaId: m.id, ...done.inverse }, LYRICS_UNDO_MS),
 		lineCount: await lineCountOf(m, read),

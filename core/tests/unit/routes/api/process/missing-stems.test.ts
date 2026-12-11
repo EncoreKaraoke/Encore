@@ -12,6 +12,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore, type MediaStore } from '$lib/server/media/store';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import type { Media } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 let root: string;
@@ -59,14 +60,16 @@ function installApp(over: Partial<Media> = {}, mediaStore: Pick<MediaStore, 'exi
 }
 
 const call = () =>
-	POST({
-		request: new Request('http://x/api/process', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ mediaId: 'm1' })
-		}),
-		cookies: { get: () => 'tok' }
-	} as never);
+	POST(
+		routeEvent({
+			request: new Request('http://x/api/process', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ mediaId: 'm1' })
+			}),
+			cookies: { get: () => 'tok' }
+		}) as never
+	);
 
 type Body = { alreadyReady?: boolean; job?: { status: string } };
 

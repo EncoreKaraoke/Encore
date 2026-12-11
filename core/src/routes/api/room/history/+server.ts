@@ -3,11 +3,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { roomCaller } from '$lib/server/nights/service';
+import { roomCallerOf } from '$lib/server/http/caller';
 import { roomHistory } from '$lib/server/media/room-history';
 
-export const GET: RequestHandler = async ({ cookies, request, url }) => {
+export const GET: RequestHandler = async ({ locals }) => {
 	const app = getApp();
-	if (!roomCaller(app, cookies, { request, url })) return apiFail(401, 'not_joined');
+	if (!roomCallerOf(locals.caller)) return apiFail(401, 'not_joined');
 	return apiOk(roomHistory(app));
 };

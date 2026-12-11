@@ -6,10 +6,9 @@ import { hydrateMediaCatalog } from '$lib/server/media/repository';
 import { readinessOf } from '$lib/server/media/readiness';
 import { mediaStatusFor } from '$lib/server/jobs/media-status';
 import type { MediaStatus } from '$lib/contract';
-import { joinedSingerId } from '$lib/server/host-gate';
 import { hiddenFrom, maskLibrary } from '$lib/server/realtime/surprise';
 
-export const GET: RequestHandler = async ({ url, request, cookies }) => {
+export const GET: RequestHandler = async ({ url, request, locals }) => {
 	const app = getApp();
 
 	// Browse: an optional facet filter, one at a time (artist or tag, never both — matching the mutual-exclusion the chip row already imposes; artist wins if both are somehow present). Only READY songs are browsable — the catalog holds every search result ever materialised, far more than what's singable. `?tag=` reuses the media_tags byKindValue index via byTag rather than filtering the whole payload client-side, which doesn't scale past a few hundred songs.
@@ -59,7 +58,7 @@ export const GET: RequestHandler = async ({ url, request, cookies }) => {
 	// singer: a song turning ready under its own id would name it. shortcut: the facets still count it, so a brand-new
 	// artist shows in the filter; drop it there too if a host reports guessing from it.
 	const anyHidden = hiddenFrom(app.state.entries, undefined).length > 0;
-	const viewer = anyHidden ? joinedSingerId(cookies) : undefined;
+	const viewer = anyHidden ? locals.caller.singer?.id : undefined;
 	const live = maskLibrary(library, processing, noMakerFailed, app.state.entries, viewer, app.mediaById);
 
 	// Gzipped: every phone refetches this on connect and on each song turning ready (~800 KB at 500 songs, ~100 KB gzipped).

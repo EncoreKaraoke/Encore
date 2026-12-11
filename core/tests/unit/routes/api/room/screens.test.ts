@@ -9,13 +9,16 @@ import { createSigner } from '$lib/server/signed-token';
 import type { ScreensControl } from '$lib/server/rooms/tv-screens';
 import type { Screen } from '$lib/contract/screens';
 import type { RoomNotice } from '$lib/contract/socket';
-import { GET } from '$routes/api/room/screens/+server';
+import { GET as listRoute } from '$routes/api/room/screens/+server';
 import { DELETE, PATCH } from '$routes/api/room/screens/[id]/+server';
 import { POST as restore } from '$routes/api/room/screens/[id]/restore/+server';
 import { POST as resync } from '$routes/api/room/screens/[id]/resync/+server';
 import { POST as invite } from '$routes/api/room/screens/invite/+server';
 import { POST as makeTv } from '$routes/api/room/screens/[id]/make-tv/+server';
 import { POST as reload } from '$routes/api/room/screens/[id]/reload/+server';
+import { hooked, routeEvent } from '../../../server/http/route-event';
+
+const GET = hooked(listRoute);
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -114,16 +117,18 @@ afterEach(() => {
 
 type Handler = typeof PATCH;
 const call = (handler: Handler, cookies: unknown, id: string, body?: unknown) =>
-	handler({
-		request: new Request(`http://192.168.1.20:3000/api/room/screens/${id}`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body ?? {})
-		}),
-		url: new URL(`http://192.168.1.20:3000/api/room/screens/${id}`),
-		cookies,
-		params: { id }
-	} as never) as Promise<Response>;
+	handler(
+		routeEvent({
+			request: new Request(`http://192.168.1.20:3000/api/room/screens/${id}`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(body ?? {})
+			}),
+			url: new URL(`http://192.168.1.20:3000/api/room/screens/${id}`),
+			cookies,
+			params: { id }
+		}) as never
+	) as Promise<Response>;
 const json = async (res: Response) => (await res.json()) as { ok: boolean; data?: unknown; code?: string };
 
 test('GET is the D-41 rows, for anyone joined', async () => {

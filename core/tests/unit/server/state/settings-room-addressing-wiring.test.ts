@@ -118,6 +118,7 @@ test('assertNameFree reads presence grace from the ACTIVE room, not \u0027main\u
 });
 
 import { PUT as putRoomHandler } from '$routes/api/room/settings/+server';
+import { routeEvent } from '../http/route-event';
 
 test('writer->reader seam: a room settings PUT lands where buildHubDeps().getSettings() reads', async () => {
 	// The writer and the readers must agree on the room: PUT /api/room/settings writes the ACTIVE room, which is
@@ -138,7 +139,7 @@ test('writer->reader seam: a room settings PUT lands where buildHubDeps().getSet
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ patch: { autoStartSec: 19 } })
 	});
-	const res = await putRoomHandler({ request, cookies: { get: () => 'tok' }, url } as never);
+	const res = await putRoomHandler(routeEvent({ request, cookies: { get: () => 'tok' }, url }) as never);
 	expect(res.status).toBe(200);
 
 	// the reader path sees the written value — writer and readers agree on the live room
