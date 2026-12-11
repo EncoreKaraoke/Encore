@@ -4,6 +4,7 @@ import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { toast } from '../../world/toast';
 import { t } from '$lib/copy/en-admin';
+import { showCode } from '$lib/components/enc/qr/qr';
 
 const r = t.admin.rooms;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -27,7 +28,7 @@ test('A-19: the room, its host and locks; Release host asks first, then the room
 	const page = await admin(world, browser);
 	await page.goto('/admin/rooms');
 	await expect(page.getByRole('heading', { level: 1, name: r.title })).toBeVisible();
-	await expect(page.getByText(world.code, { exact: true })).toBeVisible();
+	await expect(page.getByText(showCode(world.code), { exact: true })).toBeVisible();
 	await expect(page.getByText('Alex', { exact: true })).toBeVisible();
 	// The room's own control order, not the order they were locked in.
 	await expect(page.getByText('Skip, Settings locked')).toBeVisible();
@@ -36,7 +37,7 @@ test('A-19: the room, its host and locks; Release host asks first, then the room
 	await page.getByRole('button', { name: r.release }).click();
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toContainText(r.confirmTitle('Alex'));
-	await expect(dialog).toContainText(r.confirmBody(world.code));
+	await expect(dialog).toContainText(r.confirmBody(showCode(world.code)));
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/a19-confirm-390.png` });
 	await dialog.getByRole('button', { name: r.release }).click();
 

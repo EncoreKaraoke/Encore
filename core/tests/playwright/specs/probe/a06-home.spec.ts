@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
+import { NO_LAN } from '../../world/core';
 import { toast } from '../../world/toast';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
@@ -89,24 +90,28 @@ test('A-06-AT-03: ?state=storagelow: Hide on phones tonight tags it as Ruth’s 
 	await expect(hiddenSect(page)).toHaveCount(0);
 });
 
-test('A-06-AT-03 on the real box: hiding plain http reaches a guest’s phone at once, and Undo shows it again', async ({
-	world,
-	browser
-}) => {
-	const page = await admin(world, browser);
-	const guest = await world.openPhone('Sam');
-	await page.goto('/admin');
-	const http = row(page, h.needs.http.title);
-	await http.getByRole('button', { name: h.hide }).click();
-	await expect(http).toContainText(/Hidden on phones by .+ \((host|admin)\)/);
-	await guest.goto('/room');
-	// The lean H-04 row (#3689): the join check wears the Skipped tag instead of a line.
-	const skipped = guest.locator('[data-check="join"][data-look="skipped"]');
-	await expect(skipped).toBeVisible();
-	await expect(skipped).toContainText('Skipped');
-	await undo(page).click();
-	await expect(http.getByRole('button', { name: h.hide })).toBeVisible();
-	await expect(skipped).toHaveCount(0);
+test.describe('with no join address', () => {
+	// The stand-in LAN's http address makes Phones can join ready, and a ready check has nothing to hide (#5333).
+	test.use({ coreEnv: NO_LAN });
+	test('A-06-AT-03 on the real box: hiding plain http reaches a guest’s phone at once, and Undo shows it again', async ({
+		world,
+		browser
+	}) => {
+		const page = await admin(world, browser);
+		const guest = await world.openPhone('Sam');
+		await page.goto('/admin');
+		const http = row(page, h.needs.http.title);
+		await http.getByRole('button', { name: h.hide }).click();
+		await expect(http).toContainText(/Hidden on phones by .+ \((host|admin)\)/);
+		await guest.goto('/room');
+		// The lean H-04 row (#3689): the join check wears the Skipped tag instead of a line.
+		const skipped = guest.locator('[data-check="join"][data-look="skipped"]');
+		await expect(skipped).toBeVisible();
+		await expect(skipped).toContainText('Skipped');
+		await undo(page).click();
+		await expect(http.getByRole('button', { name: h.hide })).toBeVisible();
+		await expect(skipped).toHaveCount(0);
+	});
 });
 
 test('A-06-AT-04: ?state=hidden at the duet: the tag names the host; Show it again, then Undo', async ({

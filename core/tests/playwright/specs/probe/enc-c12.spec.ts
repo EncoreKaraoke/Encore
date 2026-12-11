@@ -19,7 +19,9 @@ const CASES = [
 	'skipped',
 	'offline',
 	'tv-dropped',
-	'needs-you-offline'
+	'needs-you-offline',
+	'asked-anon',
+	'list'
 ];
 const SECTIONS = ['C12', 'AlertPlates'];
 

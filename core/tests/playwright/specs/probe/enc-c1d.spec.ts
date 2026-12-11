@@ -76,7 +76,8 @@ test('QA-08: every C1d state renders with no overflow, readable contrast, 44 px 
 					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
 					await page.locator('section#C1d').waitFor();
 					const m = await measure(page);
-					expect(m.count, where).toBe(21);
+					// 21, and the two skip-locked states' buttons since #5182.
+					expect(m.count, where).toBe(27);
 					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
 				}
 	}

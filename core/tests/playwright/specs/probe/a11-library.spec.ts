@@ -53,10 +53,11 @@ test('A-11-AT-01, AT-02, AT-03, AT-05, AT-07: find and filter in the URL, Needs 
 			200
 		);
 
-		// The library is the songs the box has made (the folder's other files are made when picked).
+		// The library is every indexed file (#5200): the folder's fourth reads Made when picked.
 		await ana.goto('/admin/library');
-		await expect(ana.getByText(c.sub(3))).toBeVisible();
-		await expect(rows(ana)).toHaveCount(3);
+		await expect(ana.getByText(c.sub(4))).toBeVisible();
+		await expect(rows(ana)).toHaveCount(4);
+		await expect(rows(ana).filter({ hasText: t.admin.songFix.state.prep })).toHaveCount(1);
 		await expect(rows(ana).filter({ hasText: c.reports(1) })).toHaveCount(1);
 		await shoot(ana, 'library');
 
@@ -72,7 +73,7 @@ test('A-11-AT-01, AT-02, AT-03, AT-05, AT-07: find and filter in the URL, Needs 
 		await find.fill('zzz');
 		await expect(ana.getByText(c.noMatch('zzz'))).toBeVisible();
 		await find.fill('');
-		await expect(rows(ana)).toHaveCount(3);
+		await expect(rows(ana)).toHaveCount(4);
 
 		// AT-03, Needs a fix: the song that couldn't be made and the one with an open report, not the fine one.
 		await ana.getByRole('radio', { name: c.filter.problem }).click();
@@ -186,7 +187,8 @@ test('A-11-AT-04: Lyrics reports: newest first with who sent it; Not a problem, 
 });
 
 test.describe('a big library', () => {
-	test.use({ madeSongs: [120, { scope: 'test' }] });
+	// No demo folder: its files are listed too (#5200), and these count the 120 made songs.
+	test.use({ madeSongs: [120, { scope: 'test' }], demoLibrary: [[], { scope: 'test' }] });
 
 	test('A-11-AT-09: pages 50 at a time: Show more to 100, then 120 and no Show more', async ({ world }) => {
 		const ana = await world.openPhone('Ana');

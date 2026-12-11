@@ -41,7 +41,8 @@ test('02 C5: the door is a link to /search that looks like the field', async ({ 
 
 test('02 C5: typing shows the 44 px clear, which empties the field and keeps focus there', async ({ page }) => {
 	await open(page);
-	const field = row(page, 'empty').getByRole('textbox', { name: 'Song or artist' });
+	// G-06's field is type="search" (#5071), which the gallery draws since #5182.
+	const field = row(page, 'empty').getByRole('searchbox', { name: 'Song or artist' });
 	await expect(row(page, 'empty').getByRole('button', { name: 'Clear' })).toHaveCount(0);
 	await field.click();
 	await page.keyboard.type('valer');
