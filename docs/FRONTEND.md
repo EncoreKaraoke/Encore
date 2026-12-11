@@ -3628,8 +3628,11 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   fixtures' song on stage has 120 bpm, so the parity frames keep them (`?state=T-04/no-tempo` has none). The phone's ring keeps its token's 500 ms.
 - **Nobody next:** the band shows no pill (#4304; kept against the spec's "Next up: nobody yet", #5006 ruling 2).
 - **Reading and English (proposals 46, 49):** off `room.settings.lyricsRomanization` and `lyricsTranslation` and the
-  `LyricDoc` line's `romanization` and `translation`. Each row but the far one shows its reading under the words,
-  static (one wipe layer per line, §8); with Translation on, the sung line's English is a bar under the lyrics, and
+  `LyricDoc` line's `romanization` and `translation`. Each row but the far one shows its reading under the words.
+  The sung line's reading fills with its words (#5492, DL-BLD-200): a second wipe pair on the engine's clock
+  (`READING`), from each word's slice of the reading (the worker's `readings`, or `guessReadings` for a document
+  without them). It stays still with no slices, when it would wrap, and while any extra is live (§8's budget);
+  `tests/component/c11-reading.spec.ts`. With Translation on, the sung line's English is a bar under the lyrics, and
   with no readings it takes the reading's place. No labels. The fold (§3), on a line change, a pause or either
   switch: hide far, then prev, then the next line's reading; dim the current line; then hide the next line, and
   last the current line's reading, so the sung words never clip. Test: `tests/playwright/specs/tv/t04-reading.spec.ts`.

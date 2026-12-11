@@ -36,6 +36,7 @@ export function lyricDocFor(
 			words: l.words.map((w) => ({ startMs: ms(w.start), endMs: ms(w.end), text: w.word })),
 			part,
 			...(l.romanization && { romanization: l.romanization }),
+			...(l.readings && { readings: l.readings }),
 			...(l.translation && { translation: l.translation })
 		};
 	});

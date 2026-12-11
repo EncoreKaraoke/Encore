@@ -140,6 +140,38 @@ function readingSlices(raw: unknown, words: number, length: number): [number, nu
 	return raw as [number, number][];
 }
 
+// A word's pieces of reading, for a document the worker gave no `readings` (#5492): one per Han character, one per run
+// of other letters or digits (a Latin word, a Korean eojeol). Kana have no rule (MeCab splits them), so none.
+const KANA = /[\p{scx=Hiragana}\p{scx=Katakana}]/u;
+const UNIT = /\p{scx=Han}|(?:(?!\p{scx=Han})[\p{L}\p{N}'\p{Pf}])+/gu;
+const LETTER = /[\p{L}\p{N}]/u;
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** A Han or Hangul piece reads as any token; a Latin one (or digits) only as itself. */
+const reads = (unit: string, token: string) => /\p{scx=Han}|\p{scx=Hangul}/u.test(unit) || bare(unit) === bare(token);
+
+/** Each word's `[start, end)` slice of `reading` when its pieces line up one to one with the reading's tokens, a
+ *  Latin piece only with itself; punctuation tokens go to no word. Else undefined, and the reading stays still. */
+export function guessReadings(
+	words: readonly Pick<LyricWord, 'word'>[],
+	reading: string
+): [number, number][] | undefined {
+	if (!words.length || words.some((w) => KANA.test(w.word))) return undefined;
+	const tokens = [...reading.matchAll(/\S+/g)].filter((m) => LETTER.test(m[0]));
+	let k = 0;
+	let at = 0;
+	const out: [number, number][] = [];
+	for (const w of words) {
+		const units = (w.word.match(UNIT) ?? []).filter((u) => LETTER.test(u));
+		const mine = tokens.slice(k, k + units.length);
+		if (mine.length < units.length || units.some((u, i) => !reads(u, mine[i]![0]))) return undefined;
+		k += units.length;
+		const from = mine[0]?.index ?? at;
+		at = mine.length ? mine.at(-1)!.index! + mine.at(-1)![0].length : at;
+		out.push([from, at]);
+	}
+	return k === tokens.length ? out : undefined;
+}
+
 /** Parse an untrusted payload, dropping malformed lines/words. null when there is nothing to show. */
 export function parseLyricsDoc(raw: unknown): LyricsDoc | null {
 	if (!raw || typeof raw !== 'object') return null;
@@ -180,7 +212,11 @@ export function parseLyricsDoc(raw: unknown): LyricsDoc | null {
 		if (!text.trim() && words.length === 0) continue;
 		const line: LyricLine = { start: num(l.start), end: num(l.end), text, words };
 		if (typeof l.romanization === 'string' && l.romanization.trim()) line.romanization = l.romanization;
-		const readings = readingSlices(l.readings, words.length, line.romanization?.length ?? 0);
+		// The worker's slices; only a document with none (one written before them) gets the TV's own (#5492).
+		const readings =
+			l.readings === undefined
+				? line.romanization && guessReadings(words, line.romanization)
+				: readingSlices(l.readings, words.length, line.romanization?.length ?? 0);
 		if (readings) line.readings = readings;
 		if (typeof l.translation === 'string' && l.translation.trim()) line.translation = l.translation;
 		if (typeof l.part === 'string' && l.part.trim()) line.part = l.part;
@@ -302,13 +338,31 @@ export function resegmentLine(
 	// colour. The whole line's `romanization` stays on its first row (#1555): a per-row reading needs per-word ones.
 	const split = out.length ? coalesceOrphans(out) : [line];
 	if (line.part !== undefined) for (const l of split) l.part = line.part;
-	if (line.romanization) split[0]!.romanization = line.romanization;
-	// The English too; `readings` index the whole line's words, so a split row reads unfilled.
+	if (line.romanization && !readingsPerRow(line, split)) split[0]!.romanization = line.romanization;
+	// The English too.
 	if (line.translation) split[0]!.translation = line.translation;
 	// Same carry for the v2 per-line verdict: the grading judged the SOURCE line, and each row it split
 	// into inherits that judgement — syllables need no carry, they ride on the words.
 	if (line.confidence !== undefined) for (const l of split) l.confidence = line.confidence;
 	return split;
+}
+
+/** With per-word `readings`, each split row takes its own words' part of the reading, re-based to it, so every row's
+ *  reading fills with its words (#5492); the first row keeps any lead and the last any tail. False, writing nothing,
+ *  when a row's words are not a run of the line's own. */
+function readingsPerRow(line: LyricLine, rows: LyricLine[]): boolean {
+	const { romanization: text, readings } = line;
+	if (!text || !readings) return false;
+	const first = rows.map((r) => line.words.indexOf(r.words[0]!));
+	if (rows.some((r, k) => r.words.some((w, j) => line.words[first[k]! + j] !== w))) return false;
+	rows.forEach((r, k) => {
+		const own = readings.slice(first[k], first[k]! + r.words.length);
+		const a = k === 0 ? 0 : own[0]![0];
+		const b = k === rows.length - 1 ? text.length : own.at(-1)![1];
+		r.romanization = text.slice(a, b);
+		r.readings = own.map(([x, y]) => [x - a, y - a]);
+	});
+	return true;
 }
 
 /**

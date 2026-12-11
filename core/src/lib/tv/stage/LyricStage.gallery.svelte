@@ -7,10 +7,11 @@
 
 <script lang="ts">
 	import { onMount, type ComponentProps } from 'svelte';
-	import type { LyricLine, LyricsDoc } from '../lyrics';
+	import { parseLyricsDoc, type LyricLine, type LyricsDoc } from '../lyrics';
 	import { buildLines, createLyricsEngine, type LyricsEngine } from './lyricsEngine';
 	import { page } from '$app/state';
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
+	import { READING_DOC } from '$lib/gallery/enc/reading-doc';
 	import type { ReactionBurst, Slot } from '$lib/contract';
 	import type { NowView, PersonView, SongView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import LyricStage from './LyricStage.svelte';
@@ -149,7 +150,9 @@
 	let liveAt = $state(0);
 	let liveCount = $state<number | null>(null);
 	let engine = $state.raw<LyricsEngine | null>(null);
-	onMount(() => {
+	/** A live case's engine on a clock the page's tests drive as `window[name]`. */
+	type Live = Pick<Parameters<typeof createLyricsEngine>[0], 'lines' | 'onLine' | 'onCount'>;
+	const drive = (name: string, o: Live) => {
 		let at = 0;
 		let since = performance.now();
 		let playing = true;
@@ -161,15 +164,38 @@
 			}
 		};
 		const set = (sec: number) => ((at = sec), (since = performance.now()));
-		const e = createLyricsEngine({ clock, lines: live, onLine: (i) => (liveAt = i), onCount: (s) => (liveCount = s) });
-		engine = e;
-		(window as unknown as { encLyricClock: object }).encLyricClock = {
+		const e = createLyricsEngine({ clock, ...o });
+		(window as unknown as Record<string, object>)[name] = {
 			now: songSec,
 			seek: (sec: number) => (set(sec), e.resync()),
 			drift: (ms: number) => set(songSec() + ms / 1000),
 			pause: () => (set(songSec()), (playing = false)),
 			play: () => (set(at), (playing = true))
 		};
+		return e;
+	};
+	onMount(() => {
+		const e = (engine = drive('encLyricClock', {
+			lines: live,
+			onLine: (i) => (liveAt = i),
+			onCount: (s) => (liveCount = s)
+		}));
+		return () => e.destroy();
+	});
+
+	// #5492's live case (`?case=live-reading` only): readings that fill with the words (`READING_DOC`), driven as
+	// `window.encReadingClock`.
+	const reading = buildLines(parseLyricsDoc(READING_DOC)!, false);
+	const readingCase = page.url.searchParams.get('case') === 'live-reading';
+	let readingAt = $state(0);
+	let readingEngine = $state.raw<LyricsEngine | null>(null);
+	onMount(() => {
+		if (!readingCase) return;
+		const e = (readingEngine = drive('encReadingClock', {
+			lines: reading,
+			onLine: (i) => (readingAt = i),
+			onCount: () => {}
+		}));
 		return () => e.destroy();
 	});
 
@@ -286,20 +312,35 @@
 
 <div class="states">
 	<!-- ENC-TVF-010: the engine on a song clock the page's tests drive (`window.encLyricClock`). -->
-	<figure class="screen" data-case="live">
-		<LyricStage
-			{...base}
-			lines={live}
-			current={liveAt}
-			sung={0}
-			instrumentalSec={liveCount ?? 0}
-			now={now({ state: liveCount === null ? 'playing' : 'instrumental' })}
-			engine={engine}
-			phase={phase}
-		/>
-	</figure>
+	{#if !readingCase}
+		<figure class="screen" data-case="live">
+			<LyricStage
+				{...base}
+				lines={live}
+				current={liveAt}
+				sung={0}
+				instrumentalSec={liveCount ?? 0}
+				now={now({ state: liveCount === null ? 'playing' : 'instrumental' })}
+				engine={engine}
+				phase={phase}
+			/>
+		</figure>
+	{/if}
+	{#if readingCase}
+		<figure class="screen" data-case="live-reading">
+			<LyricStage
+				{...base}
+				lines={reading}
+				current={readingAt}
+				sung={0}
+				now={now()}
+				engine={readingEngine}
+				phase={phase}
+			/>
+		</figure>
+	{/if}
 	<!-- `?case=live` shows the live case alone, so the perf pass traces one stage. -->
-	{#if page.url.searchParams.get('case') !== 'live'}
+	{#if page.url.searchParams.get('case') !== 'live' && !readingCase}
 		{#each states as s (s.name)}
 			<figure class="screen" data-case={s.name}>
 				<LyricStage {...s.props} phase={phase} />

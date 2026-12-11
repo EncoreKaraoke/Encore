@@ -6,7 +6,7 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import TvChip from '../chips/TvChip.svelte';
-	import type { LyricsEngine } from './lyricsEngine';
+	import { READING, type LyricsEngine } from './lyricsEngine';
 	import type { BuiltLine, LineRole } from './types';
 
 	let {
@@ -16,7 +16,8 @@
 		partner = null,
 		sung = 0,
 		engine = null,
-		sub = undefined
+		sub = undefined,
+		fillSub = false
 	}: {
 		line: BuiltLine;
 		role: LineRole;
@@ -29,6 +30,8 @@
 		engine?: LyricsEngine | null;
 		/** The small line under the words: the reading (proposal 46), or the English in its place (proposal 49). */
 		sub?: string;
+		/** `sub` is the reading and may fill with the words (#5492): only with the engine and the line's slices. */
+		fillSub?: boolean;
 	} = $props();
 
 	// Mounted once with the line (one line ahead); its pair goes with it. Read as deriveds, so a new stage entry for the
@@ -44,6 +47,7 @@
 			if (!live || !(text instanceof Text) || !wipe || !fill) return;
 			return live.row(own, i, { text, wipe, fill });
 		};
+	const subWipe = $derived(!!engine && fillSub && !!line.readingTiming && sub === line.reading);
 
 	const by = $derived(line.part === 'a' ? singer : line.part === 'b' ? partner : null);
 	const colour = $derived(by ? `var(--enc-color-singer-${by.slot})` : 'var(--enc-color-accent-primary)');
@@ -80,7 +84,15 @@
 			</span>
 		{/each}
 	</span>
-	{#if sub}<span class="sub">{sub}</span>{/if}
+	{#if sub && subWipe}
+		<span class="sub"
+			><span class="sub-row" {@attach drive(READING)}
+				><span class="ly-base">{sub}</span><span class="ly-wipe" aria-hidden="true" data-clip-ok
+					><span class="ly-fill">{sub}</span></span
+				></span
+			></span
+		>
+	{:else if sub}<span class="sub">{sub}</span>{/if}
 </p>
 
 <style>
@@ -125,8 +137,9 @@
 	.ly:not([data-label]) .sub {
 		grid-column: 1 / -1;
 	}
-	/* The reading or the English: static (no second wipe, T-04 §8's one wipe layer per line), grown with the room's
-	   lyric size but never under the TV's type floor, and never in the lyric case (a reading keeps its own letters). */
+	/* The reading or the English, grown with the room's lyric size but never under the TV's type floor, and never in the
+	   lyric case (a reading keeps its own letters). A reading with slices fills with the words (#5492, T-04 §8's
+	   DL-BLD-200: the lit line's second wipe pair); the English stays still. */
 	.sub {
 		grid-column: 2;
 		font-family: var(--enc-font-family-body);
@@ -141,6 +154,27 @@
 	.ly[data-role='cur'] .sub {
 		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
 		color: var(--enc-color-text-primary);
+	}
+	/* As a row: as wide as its text, on one line, clipping its own wipe, and resting unsung. One the column can't hold
+	   on one line wraps, and its fill hides (LyricStage's fit sets `data-wrap`): a wrapped fill would run out of step. */
+	.sub-row {
+		position: relative;
+		display: inline-block;
+		max-inline-size: 100%;
+		white-space: nowrap;
+		contain: paint;
+	}
+	.sub-row .ly-wipe {
+		transform: translateX(-100%);
+	}
+	.sub-row .ly-fill {
+		transform: translateX(100%);
+	}
+	.sub-row:global([data-wrap]) {
+		white-space: normal;
+	}
+	.sub-row:global([data-wrap]) .ly-wipe {
+		visibility: hidden;
 	}
 	/* As wide as its words, not the column (#3678): the wipe and its keyframes are in % of the row, so the row's box is
 	   the text's. A row the column can't hold stays the column's width, so the fit still sees it overflow (TV-08). */

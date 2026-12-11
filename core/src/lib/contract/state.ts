@@ -489,6 +489,8 @@ export interface LyricLine {
 	part: 'a' | 'b' | 'both' | null;
 	/** The line's reading in Latin letters (proposal 46), when the lyrics carry one. Display-only. */
 	romanization?: string;
+	/** Each word's `[start, end)` slice of `romanization`, so the reading fills with the words (#5492). Display-only. */
+	readings?: [number, number][];
 	/** The line's English (proposal 49), when the lyrics carry one. Display-only. */
 	translation?: string;
 }

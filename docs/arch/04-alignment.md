@@ -1438,8 +1438,8 @@ Stage 0 writes `romanization` on **every** published document, line or word (#15
 the one funnel every engine publishes through, adds it to each line that has a non-Latin letter and none
 yet (`align_lines._with_readings`). Word documents are the usual case for CJK now that lrcmux runs before
 LRCLIB, and the speech-recognition fallback publishes words too. When the TV re-segments a long word line
-(`resegmentLine`), the whole line's reading stays on its first row; a per-row reading would need per-word
-ones. Measurements: `docs/benchmarks/forced-alignment/LOG.md`, "W8 stage 0: romanisation and the CJK
+(`resegmentLine`), each row takes its own words' part of the reading when the line has per-word `readings`
+(§11.3), and otherwise the whole line's reading stays on its first row. Measurements: `docs/benchmarks/forced-alignment/LOG.md`, "W8 stage 0: romanisation and the CJK
 line".
 
 ### 11.3 Backing vocals, labelled for display
@@ -1467,7 +1467,9 @@ pinyin syllable per hanzi from pypinyin's items for the whole line (so 着 reads
 one cutlet token per MeCab token, one RR word per eojeol. A word that owns whole pieces gets them exactly; a
 piece several words share (a three-character token timed per character) splits its letters by characters,
 exact at each piece's edge. Absent whenever the pieces do not rebuild the published reading or a word is not
-in the line, and on line documents. 80 of 80 word lines in four real songs (zh, ja, ko) got slices.
+in the line, and on line documents. 80 of 80 word lines in four real songs (zh, ja, ko) got slices. A word
+document written before them gets the TV's own (`guessReadings`, #5492): one token per Han character or Latin or
+Hangul word, only when every token lines up; never for kana, whose pieces only MeCab knows.
 
 ### 11.4 English, for a mixed room
 
