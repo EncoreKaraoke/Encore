@@ -249,7 +249,7 @@ test.describe("C-25-AT-07, core's clock", () => {
 		}) => {
 			test.setTimeout(60_000);
 			const { sam, endsAt } = await invited(world, skew);
-			await become(sam).getByRole('button', { name: 'Close' }).click();
+			await become(sam).getByRole('button', { name: 'Close', exact: true }).click();
 			await expect(become(sam)).toHaveCount(0);
 			const toast = sam.locator(TOAST).filter({ hasText: en.toast.host.inviteExpired('Alex') });
 			// Ahead, nothing before core's end.

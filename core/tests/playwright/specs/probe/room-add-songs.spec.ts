@@ -120,7 +120,7 @@ test.describe('previewed', () => {
 		const locked = bo.locator('[data-region="locked"]');
 		await expect(locked).toBeVisible();
 		await expect(bo.locator(SHEET)).toHaveCount(0);
-		await locked.getByRole('button', { name: 'Close' }).click();
+		await locked.getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(bo).toHaveURL(new RegExp(`/room/crates/${id}$`));
 	});
 

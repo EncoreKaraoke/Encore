@@ -105,7 +105,7 @@ test.describe('previewed', () => {
 		await page.goto('/surprise');
 		await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator('[data-region="discover"]')).toBeVisible();
-		await page.locator(SHEET).getByRole('button', { name: 'Close' }).click();
+		await page.locator(SHEET).getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();

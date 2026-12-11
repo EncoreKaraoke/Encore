@@ -235,7 +235,7 @@ test('S-06 §5: a working confirm blocks Cancel, × and Escape; a failure shows 
 	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-disabled', 'false');
 	await d.locator('[data-confirm]').click();
 	await expect(d).toBeVisible();
-	await expect(d.getByRole('button', { name: en.state.close })).toBeDisabled();
+	await expect(d.getByRole('button', { name: en.state.close, exact: true })).toBeDisabled();
 	// Playwright waits on aria-disabled; force the tap to show it does nothing.
 	await d.locator('[data-cancel]').click({ force: true });
 	await page.keyboard.press('Escape');

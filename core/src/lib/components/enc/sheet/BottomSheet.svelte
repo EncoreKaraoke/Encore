@@ -99,9 +99,11 @@
 			{...rest}
 		>
 			{#if grabLabel}
+				<!-- No Tab stop (S-06 focus order): × already closes from the keyboard; a reader finds it by name. -->
 				<button
 					type="button"
 					class="grab"
+					tabindex="-1"
 					aria-label={grabLabel}
 					onclick={() => !drag.consumeDrag() && !busy && onclose()}
 					onpointerdown={drag.down}

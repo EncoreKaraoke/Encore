@@ -134,7 +134,7 @@ test('H-05 §6, R3-18: the ‹ back to the drawer shows on phone only, and the f
 	await page.keyboard.press('Tab');
 	await expect(d.getByRole('button', { name: s.back })).toBeFocused();
 	await page.keyboard.press('Tab');
-	await expect(d.getByRole('button', { name: en.state.close })).toBeFocused();
+	await expect(d.getByRole('button', { name: en.state.close, exact: true })).toBeFocused();
 	await d.getByRole('button', { name: s.back }).click();
 	await expect(d).toHaveCount(0);
 

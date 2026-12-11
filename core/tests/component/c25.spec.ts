@@ -140,7 +140,7 @@ test('C-25-AT-10: focus on the title; Tab goes ×, Accept, No thanks; Esc closes
 	await page.keyboard.press('Enter');
 	await expect(sheet(page).getByRole('heading', { name: k.title })).toBeFocused();
 	await page.keyboard.press('Tab');
-	await expect(sheet(page).getByRole('button', { name: en.state.close })).toBeFocused();
+	await expect(sheet(page).getByRole('button', { name: en.state.close, exact: true })).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(sheet(page).getByRole('button', { name: k.accept })).toBeFocused();
 	await page.keyboard.press('Tab');

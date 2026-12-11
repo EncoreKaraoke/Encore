@@ -166,7 +166,7 @@ test('C-09-AT-09: Tab goes title, ×, Copy link, Done inside the sheet; Esc clos
 	await page.keyboard.press('Enter');
 	await expect(sheet(page).getByRole('heading', { name: a.title })).toBeFocused();
 	await page.keyboard.press('Tab');
-	await expect(sheet(page).getByRole('button', { name: en.state.close })).toBeFocused();
+	await expect(sheet(page).getByRole('button', { name: en.state.close, exact: true })).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(sheet(page).getByRole('button', { name: en.qr.copy })).toBeFocused();
 	await page.keyboard.press('Tab');

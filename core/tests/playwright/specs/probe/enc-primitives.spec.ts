@@ -29,7 +29,7 @@ test('a closed Dialog leaves no node in the DOM, before opening and after closin
 	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);
 
 	await page.getByTestId('dialog-open').click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first().click();
 	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);
 });
 
