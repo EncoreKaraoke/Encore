@@ -78,8 +78,12 @@ export interface Turn {
 	surprise?: true;
 	/** A room song ("Everyone's up", D-12 `forRoom`), as `Now.forRoom`. */
 	forRoom?: true;
-	/** Its song is still being made and a step is past its estimate (`makingOverdue`, T-05's figure). */
+	/** Its song is still being made and is past its estimate: a running step (`makingOverdue`, T-05's figure), or a
+	 *  queued song past the time it was given (#5160). */
 	overdue?: true;
+	/** #5160: whole minutes (at least 1) until its song is made, the wait behind the box's other jobs included. Absent
+	 *  when any part is unknown, or once `overdue`. */
+	readyMin?: number;
 }
 
 export interface BeatData {

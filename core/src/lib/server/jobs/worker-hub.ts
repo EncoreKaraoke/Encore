@@ -79,9 +79,13 @@ import {
 	laterSteps,
 	makeRate,
 	overrunAfterSec,
+	promiseOf,
+	readyInSec,
 	sameEngine,
 	workPerAudioSec,
-	type FinishedRun
+	type BoxSong,
+	type FinishedRun,
+	type ReadyPromise
 } from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
@@ -764,6 +768,84 @@ export class WorkerHub {
 		const sep = separatorFor('stems', this.#processSettings());
 		const runs = this.#d.attempts?.recentReady('stems', ETA_WINDOW) ?? [];
 		return sameEngine(runs, sep?.engine ?? null, sep?.model ?? null);
+	}
+
+	/** In line order as it stands now (D-12): a job's priority is its turn's place when it was filed, and turns held
+	 *  while no maker was here may have moved since. One scale for every job (#4684): a song's readiness steps by
+	 *  its place, then those of songs with no waiting turn, then background work (an upgrade, a lyrics remake) in
+	 *  the same order, which no turn waits on. */
+	#inLineOrder(jobs: readonly Job[], entries = this.#d.queueEntries()): Job[] {
+		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
+		// Background or not, in line or not, then the place, else the priority it was filed with, then age.
+		const key = (j: Job) => {
+			const at = place(j.mediaId);
+			return [OUTSTANDING_CHAIN.includes(j.jobType) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
+		};
+		const byKey = (a: number[], b: number[]) => a.reduce((d, x, i) => d || x - b[i]!, 0);
+		return jobs
+			.map((j) => ({ j, k: key(j) }))
+			.sort((a, b) => byKey(a.k, b.k))
+			.map(({ j }) => j);
+	}
+
+	/** #5160's promise per queued song (`promiseOf`). In memory: a restart requeues everything and promises afresh. */
+	#promised = new Map<string, ReadyPromise>();
+
+	/** #5160: per song with a live job, seconds until it is ready, waiting included (`readyInSec`), and whether it is
+	 *  past that. */
+	readyIn(): Map<string, { sec: number | null; overdue: boolean }> {
+		const now = this.#d.now();
+		const ledger = this.#d.attempts;
+		// Read once per step per call: every song asks the same three questions.
+		const rates = new Map<string, number | null>();
+		const rateOf = (type: Job['jobType']) => {
+			const step: Job['jobType'] = type.startsWith('stems') ? 'stems' : type === 'align-remake' ? 'align' : type;
+			if (!rates.has(step))
+				rates.set(
+					step,
+					step === 'stems'
+						? workPerAudioSec(this.#roomStemsRuns().slice(0, ETA_SAMPLE))
+						: ledger
+							? workPerAudioSec(ledger.recentReady(step, ETA_SAMPLE))
+							: null
+				);
+			return rates.get(step)!;
+		};
+		const makeSec = (j: Job) => {
+			const audioSec = this.#d.mediaById.get(j.mediaId)?.durationSec;
+			if (audioSec == null || !(audioSec > 0)) return null;
+			const steps = [j.jobType, ...laterSteps(j.jobType)].map(rateOf);
+			return steps.some((r) => r == null) ? null : steps.reduce<number>((s, r) => s + r! * audioSec, 0);
+		};
+		// One row per song: its first live job, running ones first (a song runs one step at a time).
+		const songs: BoxSong[] = [];
+		const seen = new Set<string>();
+		for (const j of this.#d.jobs.listByStatus('assigned', 'running')) {
+			if (seen.has(j.mediaId)) continue;
+			seen.add(j.mediaId);
+			const leftSec = j.status === 'running' ? (j.etaSec ?? this.#etaFor(j)) : makeSec(j);
+			songs.push({ songId: j.mediaId, leftSec });
+		}
+		for (const j of this.#inLineOrder(this.#d.jobs.listByStatus('queued'))) {
+			if (seen.has(j.mediaId)) continue;
+			seen.add(j.mediaId);
+			songs.push({ songId: j.mediaId, makeSec: makeSec(j) });
+		}
+		const slots = this.#d.registry.list().reduce((n, w) => n + (w.lanes?.compute ?? w.concurrency), 0);
+		const secs = readyInSec(songs, slots);
+		const out = new Map<string, { sec: number | null; overdue: boolean }>();
+		const waiting = new Set<string>();
+		songs.forEach((s, i) => {
+			const sec = secs.get(s.songId) ?? null;
+			if ('leftSec' in s) return void out.set(s.songId, { sec, overdue: s.leftSec != null && s.leftSec < 0 });
+			waiting.add(s.songId);
+			const { promise, overdue } = promiseOf(this.#promised.get(s.songId), { sec, ahead: i }, now);
+			if (promise) this.#promised.set(s.songId, promise);
+			else this.#promised.delete(s.songId);
+			out.set(s.songId, { sec: overdue ? null : sec, overdue });
+		});
+		for (const id of this.#promised.keys()) if (!waiting.has(id)) this.#promised.delete(id);
+		return out;
 	}
 
 	/** `noMakerMedia` against this hub's workers and settings: what /api/library reports to a client that loads now. */
@@ -1679,22 +1761,10 @@ export class WorkerHub {
 
 		const entries = this.#d.queueEntries();
 		const current = this.#d.currentEntryId?.() ?? null;
-		// In line order as it stands now (D-12): a job's priority is its turn's place when it was filed, and turns held
-		// while no maker was here may have moved since. One scale for every job (#4684): a song's readiness steps by
-		// its place, then those of songs with no waiting turn, then background work (an upgrade, a lyrics remake) in
-		// the same order, which no turn waits on.
-		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
-		// Background or not, in line or not, then the place, else the priority it was filed with, then age.
-		const key = (j: Job) => {
-			const at = place(j.mediaId);
-			return [OUTSTANDING_CHAIN.includes(j.jobType) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
-		};
-		const byKey = (a: number[], b: number[]) => a.reduce((d, x, i) => d || x - b[i]!, 0);
-		const runnable = queued
-			.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current) && !this.#retryAt.has(j.id))
-			.map((j) => ({ j, k: key(j) }))
-			.sort((a, b) => byKey(a.k, b.k))
-			.map(({ j }, i) => ({ ...j, priority: i }));
+		const runnable = this.#inLineOrder(
+			queued.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current) && !this.#retryAt.has(j.id)),
+			entries
+		).map((j, i) => ({ ...j, priority: i }));
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
 		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {
 			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event

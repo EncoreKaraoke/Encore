@@ -110,8 +110,10 @@ export interface RoomFacts {
 	endAfter?: EndAfterState | null;
 	/** Did making this song fail, with no step queued again (`jobs.songFailed`)? Absent is no. */
 	songFailed?: (songId: string) => boolean;
-	/** Is a step making this song past its estimate (`makingOverdue`)? Absent is no. */
+	/** Is making this song past its estimate (`makingOverdue`, or a queued song's, #5160)? Absent is no. */
 	songOverdue?: (songId: string) => boolean;
+	/** #5160: seconds until this song is made, waiting included (`WorkerHub.readyIn`); null or absent is unknown. */
+	songReadySec?: (songId: string) => number | null;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -259,9 +261,12 @@ function turnOf(
 	viewer: string | undefined,
 	song: Song | undefined,
 	guide: number,
-	overdue: (songId: string) => boolean
+	overdue: (songId: string) => boolean,
+	readySec: (songId: string) => number | null
 ): Turn {
 	const making = song?.state === 'prep';
+	const late = making && overdue(e.mediaId);
+	const sec = making && !late ? readySec(e.mediaId) : null;
 	return {
 		id: e.id,
 		singer: { singerId: e.singerId },
@@ -292,7 +297,9 @@ function turnOf(
 		round: 1,
 		...(e.surprise && viewer && e.singerId === viewer ? { surprise: true as const } : {}),
 		...(e.forRoom && { forRoom: true as const }),
-		...(making && overdue(e.mediaId) && { overdue: true as const })
+		...(late && { overdue: true as const }),
+		// Whole minutes, so a turn's delta goes out only when its minute changes.
+		...(sec != null && { readyMin: Math.max(1, Math.round(sec / 60)) })
 	};
 }
 
@@ -374,8 +381,9 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const now = nowOf(sync, playback, songs, facts, settings.guideLevelDefault);
 	const overdue = (id: string) => facts.songOverdue?.(id) ?? false;
+	const readySec = (id: string) => facts.songReadySec?.(id) ?? null;
 	const turnFor = (e: QueueEntry, place: number) =>
-		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault, overdue);
+		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault, overdue, readySec);
 	const turns = [
 		...placed(
 			queued.filter(inLine).map((e, i) => turnFor(e, i + 1)),
