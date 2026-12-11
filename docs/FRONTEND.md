@@ -3284,6 +3284,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   your song, and a joined duet's chips ("sing it together").
 - **Key and guide** are set here (C8's `KeyStepper` and `GuideSwitch`): each change sends `turn.prefs` with both,
   shows at once and rolls back on a refusal (AR-22). The guide's ⋯ opens the same fine level slider as G-26 (#5489).
+  Once the box has made the song in that key (`Turn.madeKey`, #4514), an ok tag "+2 ready" shows under the stepper;
+  it hides as soon as the key shown differs, before the server answers.
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)
@@ -3296,7 +3298,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - Offline, every control is aria-disabled and still focusable (C8's `offline`, S-01 §6, #5130): a tap toasts
   "Reconnecting… try again in a moment", nothing is sent, and there is no reason line. When I'm ready or Not ready
   had focus, it stays on the footer's button as it changes (#5136).
-- **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet` and `deck-open`.
+- **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet`, `deck-open` and `deck-key-ready`.
   `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
 
 ### The turn: Song didn't play (G-25)
@@ -4313,6 +4315,11 @@ change `SHIFT_SETTLE_MS` (100 ms) later, key 0 at once. With a worklet in the pa
 Per-channel state holds content only — the history ring and the output accumulator — because sharing those
 is cross-talk. The analysis hop EQUALS the synthesis hop; the pitch change lives entirely in the intra-grain
 stride, and scaling the hop too makes the read pointer diverge without bound.
+
+A song may arrive already in its key (#4514, docs/SERVER.md "Keys made ahead"): `now.audio.bakedKey` names the key
+its files were made in, and the player posts only `keyShift - bakedKey` (`liveShiftOf`). A turn kept at its preset
+key plays through the bypass, so the audio thread does no shifting at all (#2546); a change on stage shifts from the
+made key, by no more than the shifter's ±7.
 
 #### Output latency on TV boxes
 

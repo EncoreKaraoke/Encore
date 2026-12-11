@@ -550,7 +550,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
 			stage: fixture
 				? () => ({ stemsUrl: FIXTURE_STAGE_AUDIO, lyricsUrl: fixture.lyrics === false ? '' : 'fixture' })
-				: (songId) => stageMediaOf(app.mediaById.get(songId)),
+				: (songId) => stageMediaOf(app.mediaById.get(songId), state.playback.bakedKey ?? 0),
 			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`), and without them no T-05.
 			...(fixture ? fixture.making && { making: () => fixture.making! } : { making: makingFacts })
 		});

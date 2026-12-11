@@ -3353,6 +3353,12 @@ instead of shifting it live on its audio thread (#2546). The worker side is docs
   stems. A re-separation that replaces the instrumental drops `madeKeys` and retires their files after the turn.
   Eviction and delete name them (`derivedRefsOf`), `forgetProcess` clears them, and the boot sweep keeps the live
   ones and those a live `shift` job is writing (`staleStemsOnDisk`).
+- **Played.** A song start (`songStart`, player.ts) pins `playback.bakedKey`: the preset key, if `playableMadeKey`
+  finds it made from the stems the song plays now, with a guide mix too when the song has one; else 0. The TV
+  snapshot's `stageMediaOf` then serves that key's files and `audio.bakedKey`, and the TV shifts only the difference.
+  Pinned at the start, so a key made mid-song never swaps the file under the room; never persisted, so after a
+  restart the song plays its original files and the TV shifts all of it. On deck reads `Turn.madeKey`, the turn's
+  key once it is made.
 
 ### When a song counts as made
 

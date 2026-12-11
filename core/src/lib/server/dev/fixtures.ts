@@ -768,6 +768,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if ((name === 'waiting-duet' || name === 'deck-duet') && mine[0])
 		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
 	if (name === 'deck-ready' && mine[0]) mine[0].ready = true;
+	if (name === 'deck-key-ready' && mine[0]) Object.assign(mine[0], { keyShift: 2, madeKey: 2 });
 	// app.js `#next/open`: the open duet is Islands in the Stream, which nobody has claimed yet.
 	if (name === 'deck-open' && mine[0]) {
 		addIslands(s);

@@ -609,6 +609,7 @@
 			song={deckView.song}
 			when={deckWhenLine}
 			keyShift={deckPrefs.keyShift}
+			keyReady={deckTurn.madeKey !== undefined && deckTurn.madeKey === deckPrefs.keyShift}
 			guideLevel={deckPrefs.guideLevel}
 			ready={deckTurn.ready}
 			waitingFor={stage?.singer ?? null}

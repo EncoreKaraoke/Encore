@@ -7,7 +7,7 @@
 // failed at 8 s; a play() refused for want of a gesture is no stall (#4505). Timeouts only, nothing per frame.
 // It builds its own graph; from pitch-shift.ts it takes the worklet's source, its load bound, the key's settle and
 // the shifter's delay.
-import type { TvSnapshot } from '$lib/contract';
+import { clampKeyShift, type TvSnapshot } from '$lib/contract';
 import type { createClock } from '../clock';
 import {
 	PITCH_WORKLET_SOURCE,
@@ -33,6 +33,13 @@ export const SLOW_CLEAR_MS = 1000;
  *  guide gain and never swaps the file mid-song (#5483); else the instrumental stem. */
 export function srcOf(now: Pick<TvNow, 'audio'>): string {
 	return now.audio.guideUrl || now.audio.stemsUrl;
+}
+
+/** #4514: what the shifter adds to the files, which may already be in a key a worker made: nothing while the room
+ *  keeps the made key, so the shifter idles. Clamped to the shifter's ±7, which only a jump from one end to the
+ *  other passes. */
+export function liveShiftOf(now: Pick<TvNow, 'keyShift' | 'audio'>): number {
+	return clampKeyShift(now.keyShift - (now.audio.bakedKey ?? 0));
 }
 
 /** Where the room's playhead is now (`playheadSec`, the phone's rule too). `wall` is core's time (the page's
@@ -185,7 +192,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	function apply(): void {
 		if (!graph || !now) return;
 		graph.guide.gain.value = now.guideLevel ?? 0;
-		keys.key(semitonesToRatio(now.keyShift));
+		keys.key(semitonesToRatio(liveShiftOf(now)));
 	}
 	const keys = keySender((ratio) => graph?.shifter?.port.postMessage({ ratio }));
 

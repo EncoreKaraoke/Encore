@@ -198,6 +198,8 @@ export const STATES = {
 	'deck-ready': 'deck-ready',
 	'deck-duet': 'deck-duet',
 	'deck-open': 'deck-open',
+	/** #4514: G-23 with the turn set two up, a key the box has made. */
+	'deck-key-ready': 'deck-key-ready',
 	/** #5337-#5339: a duet from its joined partner's phone, Priya leading: on deck, waiting, singing, and You're up
 	 *  with Priya's phone away; `-locked`, singing with Alex hosting and Playback locked. */
 	'deck-duet-mate': 'deck-duet-mate',

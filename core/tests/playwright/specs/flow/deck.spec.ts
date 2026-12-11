@@ -75,6 +75,17 @@ test('G-23 §5: ready shows the tag and I’m not ready after all; a joined duet
 	});
 });
 
+test('#4514: a key the box has made says so under the stepper', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await whileOnDeck(room, page, 'duet', 'deck-key-ready', async () => {
+		await expect(deck.locator('[data-region="turn-key-ready"]')).toHaveText('+2 ready');
+	});
+	await whileOnDeck(room, page, 'duet', 'deck-ready', async () => {
+		await expect(deck.locator('[data-region="turn-key-ready"]')).toHaveCount(0);
+	});
+});
+
 test("#5339: on deck as the duet's partner, I drop out and no Wait a turn", async ({ room }) => {
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);

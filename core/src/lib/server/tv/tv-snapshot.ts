@@ -34,6 +34,7 @@ import { isUnreachableJoinOrigin } from '../loopback';
 import { firstNameOf, lyricsUrlOf, songOf } from '../realtime/room-snapshot';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
+import { playableMadeKey } from '../media/made-keys';
 import { TV_NOTICE_MS } from './tv-notices';
 
 /** D-47: the holds the TV shows, as server constants in the snapshot (OD-19 changes two numbers here). */
@@ -57,6 +58,8 @@ export const TV_IDEAS = 3;
 export interface StageMedia {
 	stemsUrl: string;
 	guideUrl?: string;
+	/** #4514: the key both files were made in; absent for the original files. */
+	bakedKey?: number;
 	/** Empty when the song has no lyrics. */
 	lyricsUrl: string;
 	/** The words' version (`lyricsVersionOf`): it moves with a lyrics fix, and with it the turn's lyrics URL. */
@@ -109,13 +112,17 @@ export function lyricsVersionOf(m: Pick<Media, 'lyricsRef' | 'lyricsEditRev' | '
 	return h;
 }
 
-/** The URLs the stage plays, as today's TV builds them: the instrumental, the guide mix when there is one, the lyrics. */
-export function stageMediaOf(m: Media | undefined): StageMedia {
-	const stems = m ? playbackRef(m) : '';
+/** The URLs the stage plays: the instrumental, the guide mix when there is one, the lyrics. At `bakedKey` (the
+ *  song's start key, `PlaybackState.bakedKey`) the files a worker made in that key, while they are still the song's. */
+export function stageMediaOf(m: Media | undefined, bakedKey = 0): StageMedia {
+	const made = playableMadeKey(m, bakedKey);
+	const stems = made?.instrumental ?? (m ? playbackRef(m) : '');
 	const guide = m ? guidePath(m) : { kind: 'none' as const };
+	const mix = made?.guideMix ?? (guide.kind === 'mix' ? guide.ref : undefined);
 	return {
 		stemsUrl: stems ? `/media/${stems}` : '',
-		...(guide.kind === 'mix' ? { guideUrl: `/media/${guide.ref}` } : {}),
+		...(mix && { guideUrl: `/media/${mix}` }),
+		...(made && { bakedKey: made.key }),
 		lyricsUrl: lyricsUrlOf(m) ?? '',
 		...(m?.lyricsRef && { lyricsVersion: lyricsVersionOf(m) })
 	};
@@ -350,7 +357,11 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 						guideLevel: effectiveGuideLevel(now, (r.settings ?? DEFAULT_ROOM_SETTINGS).guideLevelDefault),
 						// D-47: per turn, so each line carries its duet part for this turn.
 						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId, media.lyricsVersion) : '',
-						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) },
+						audio: {
+							stemsUrl: media.stemsUrl,
+							...(media.guideUrl ? { guideUrl: media.guideUrl } : {}),
+							...(media.bakedKey ? { bakedKey: media.bakedKey } : {})
+						},
 						...(songOnStage && { song: { title: songOnStage.title, artist: songOnStage.artist } })
 					}
 				: null,
