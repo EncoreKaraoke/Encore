@@ -10,16 +10,17 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import { songViewOf } from '$lib/party/song-view';
 	import { party } from '$lib/party/store.svelte';
-	import { tapOffline } from '$lib/components/enc/disclosure/reason';
+	import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
 
 	let { night }: { night: NightSummary } = $props();
 	const art = $derived(songViewOf(night.bestSong));
 	const href = $derived(resolve('/(client)/you/nights/[id]', { id: night.id }));
-	// Offline, G-34 can't load (its route and recap come from the network), so the tap says why and stays (#5365).
+	// Offline, G-34 can't load (its route and recap come from the network), so the tap says why and stays (#5365). A
+	// modifier-click (a new tab) is the browser's own, so it goes through.
 	function open(e: MouseEvent): void {
-		if (party.connection === 'online') return;
+		if (party.connection === 'online' || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
-		tapOffline();
+		tapOfflineSoon();
 	}
 </script>
 

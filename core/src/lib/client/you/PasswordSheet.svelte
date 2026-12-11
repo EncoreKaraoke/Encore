@@ -27,7 +27,6 @@
 		fromUsername = false
 	}: { onclose: () => Promise<void>; onusername: () => void; fromUsername?: boolean } = $props();
 	let userRow = $state<HTMLElement | null>(null);
-	// Back from the Username sheet, focus returns to the row that opened it, as every sheet's opener does.
 	const initialFocus = () => (fromUsername ? userRow?.querySelector<HTMLElement>('a, button') : null);
 	const p = t.you.password;
 	const u = t.you.username;

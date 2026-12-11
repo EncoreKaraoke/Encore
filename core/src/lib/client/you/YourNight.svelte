@@ -103,7 +103,15 @@
 	}
 	onMount(() => focusPageHeading());
 	// Try again goes with the alert it sits in, so focus goes back to the heading (as G-33's, #5367).
-	const retry = () => void onretry?.().then(() => tick().then(focusPageHeading));
+	// A failed retry draws the alert anew, so a screen reader announces it again.
+	let failures = $state(0);
+	const retry = () =>
+		void onretry?.()
+			.then(tick)
+			.then(() => {
+				if (!night) failures++;
+				focusPageHeading();
+			});
 </script>
 
 <main data-screen="G-34" class="g34">
@@ -115,10 +123,12 @@
 
 	<div class="body" data-region="page-body">
 		{#if !night}
-			<div class="error" role="alert">
-				<p>{t.state.someDidntLoad}</p>
-				<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
-			</div>
+			{#key failures}
+				<div class="error" role="alert">
+					<p>{t.state.someDidntLoad}</p>
+					<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
+				</div>
+			{/key}
 		{:else}
 			<!-- A scroll region the keyboard moves through with ← / → (§6). -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

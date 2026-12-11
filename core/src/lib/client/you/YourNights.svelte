@@ -31,11 +31,14 @@
 
 	/** `undefined` while on the way, `null` when it failed. */
 	let data = $state<MeNights | null | undefined>(undefined);
+	// Each failure draws the alert anew, so a screen reader announces a repeat one too.
+	let failures = $state(0);
 	async function load(): Promise<void> {
 		data = undefined;
 		const singer = party.me?.singerId;
 		// Offline (or any failure) the last list answered still shows, its rows still opening (§5, #4975).
 		data = (await loadNights(singer)) ?? lastNights(singer);
+		if (data === null) failures++;
 	}
 	// Try again goes with the alert it sits in, so focus goes to the heading once the list is in, not to the body (#5367).
 	const retry = () => void load().then(() => tick().then(focusPageHeading));
@@ -97,10 +100,12 @@
 	<div class="body" data-region="page-body">
 		<Loading pending={data === undefined} label={t.state.loading.nights} shape="rows" count={3} sub={false}>
 			{#if data === null}
-				<div class="error" role="alert">
-					<p>{t.state.someDidntLoad}</p>
-					<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
-				</div>
+				{#key failures}
+					<div class="error" role="alert">
+						<p>{t.state.someDidntLoad}</p>
+						<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
+					</div>
+				{/key}
 			{:else if data}
 				<SettingsGroup title={n.groupHistory} level={2}>
 					<SettingsRow

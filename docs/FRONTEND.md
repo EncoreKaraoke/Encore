@@ -2715,8 +2715,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **Sign out other phones** confirms, then `DELETE /api/me/sessions/others` and "Other phones signed out."; no history
   entry. A refusal keeps the confirm open with its plate: "Too many tries. Wait a minute." for `rate_limited` (S-06's
   plate for any confirm), else Couldn't save.
-- **Offline:** nothing is sent or queued; flipping Keep shows the row's error and the toast "Reconnecting… Changes wait
-  until you're back.", and Sign out waits disabled.
+- **Offline:** nothing is sent or queued. Turning Keep on shows the row's error and the toast "Reconnecting… try again
+  in a moment"; turning it off opens the Forget-me confirm waiting, as S-06's do; Sign out waits disabled.
 - **C13's toggle `confirmOff`** (SettingsRow): asks first before turning off, the switch on until yes; any toggle that
   can't be undone can use it.
 - shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
@@ -2770,11 +2770,12 @@ summary reads as a C13 row).
 
 - **The page:** Back and "Help and about" (focused on arrival). **Help:** How it works (three steps), Privacy and
   Credits (what ships from the repo's `CREDITS.md`, a unit test keeps them matched) as disclosure rows with no helper
-  lines (R5-48), opening in place. **About:** Version (package.json's, through Vite's `define` as `__APP_VERSION__`), Room code (the room's,
+  lines (R5-48), opening in place. **About:** Version (the release, `release-version.ts`'s `ENCORE_VERSION` or `git describe`, such as `v0.2.0-148-gef83168`,
+  through Vite's `define` as `__APP_VERSION__`), Room code (the room's,
   live, spaced for reading) and one quiet "The box's admin" row (AR-38 keeps "server" out of guest copy), whose value is
   `room.boxAdmin`'s first name (R5-49), with no helper line.
-- **The admin door:** the row opens a sheet on a shallow entry with no URL (AR-32): who it's for, what it runs, and
-  "Where's my admin link?". Open the admin area is a full load of `/admin` (`data-sveltekit-reload`, AR-03), and Back
+- **The admin door:** the row opens a sheet on a shallow entry with no URL (AR-32): "For {name}" when the box knows
+  its admin's name (none otherwise), and "Where's my admin link?". Open the admin area is a full load of `/admin` (`data-sveltekit-reload`, AR-03), and Back
   to the party, ×, the scrim, Esc or Back close it, focus back on the row. The row's `href` is `/admin`, so a
   middle-click still works.
 - **Guest text** names the box, never the app or its workers (R8, AR-38). Static: no fetch, so it all works offline.
