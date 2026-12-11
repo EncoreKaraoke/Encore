@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { adminGet, startCore, TEST_HOST_KEY, type Core } from './core';
-import { activeRoomCode } from './join';
+import { activeRoomCode, PIN_PHASE } from './join';
 import { trackMedia } from './media';
 import { DEMO_LIBRARY, seedDemoLibrary, seedMadeLibrary, seedYoutubeSongs, type DemoTrack as SeedTrack } from './seed';
 import { SEL } from './selectors';
@@ -202,6 +202,10 @@ export const test = base.extend<{
 			if (startParty) {
 				const res = await page.request.post('/api/room/start');
 				expect([200, 409], `POST /api/room/start after ${name} joined\n\n${core.log()}`).toContain(res.status());
+				if (res.ok()) {
+					const pin = await page.request.put('/api/room/phase', { data: PIN_PHASE });
+					expect(pin.ok(), `PUT /api/room/phase ${JSON.stringify(PIN_PHASE)}: ${pin.status()}`).toBe(true);
+				}
 			}
 		};
 

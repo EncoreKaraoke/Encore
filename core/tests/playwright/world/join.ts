@@ -34,11 +34,24 @@ export async function joinOverHttp(
 	return { id: body.data.me.singerId, cookie };
 }
 
-/** `POST /api/room/start` as this singer. Once a night: after the first, the answer is `409 stale`, which is fine. */
+/** `POST /api/room/start` as this singer. Once a night: after the first, the answer is `409 stale`, which is fine.
+ *  The first Start also turns the night-phase clock off (PIN_PHASE). */
 export async function startParty(baseURL: string, cookie: string): Promise<void> {
 	const r = await fetch(`${baseURL}/api/room/start`, { method: 'POST', headers: { cookie } });
 	if (!r.ok && r.status !== 409) throw new Error(`Start the party failed: ${r.status} ${await r.text()}`);
+	if (!r.ok) return;
+	const p = await fetch(`${baseURL}/api/room/phase`, {
+		method: 'PUT',
+		headers: { cookie, 'content-type': 'application/json' },
+		body: JSON.stringify(PIN_PHASE)
+	});
+	if (!p.ok) throw new Error(`Pinning the phase clock failed: ${p.status} ${await p.text()}`);
 }
+
+/** The phase clock off, as flow/01-join does. On auto, a core's clock reads the wall time (UTC on CI), so from 22:00
+ *  the first song end switches the phase and holds the room on T-09's card before the next turn: every probe that
+ *  skips or ends a song then fails for the night. A spec about the clock sets `mode: 'auto'` itself. */
+export const PIN_PHASE = { mode: 'manual' } as const;
 
 /** The active room's join code. First as the TV serves it, which signs nobody in: the new TV's first paint (a
  *  previewed core), else the old TV's QR address (`…/join/CODE`, D-33), where `?ui=next` redirects. When neither
