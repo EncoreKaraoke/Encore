@@ -496,12 +496,13 @@ for (const size of SIZES)
 				['/admin/rooms', ad.rooms.title]
 			] as const)
 				await test.step(`Admin home → ${title}`, async () => {
-					// The laptop's side nav has every area; the phone's tabs have a few, and More the rest.
-					await page.goto('/admin');
-					let link = page.locator(`a[href="${href}"]`).filter({ visible: true }).first();
-					if (!(await link.count())) {
-						await page.goto('/admin/more');
-						link = page.locator(`a[href="${href}"]`).filter({ visible: true }).first();
+					// The laptop's side nav has every area; the phone's tabs have a few, More most of the rest, and Library's
+					// songs switch Processing metrics (A-11 §3).
+					const link = page.locator(`a[href="${href}"]`).filter({ visible: true }).first();
+					for (const from of ['/admin', '/admin/more', '/admin/library']) {
+						await page.goto(from);
+						await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+						if (await link.count()) break;
 					}
 					await link.click();
 					await expect(page).toHaveURL(new RegExp(`${href}$`));

@@ -15,17 +15,20 @@ export const fixtureState = (name: string): boolean =>
 export function pressOnLoad(name: string, selector: string, ready: () => unknown): void {
 	if (!fixtureState(name)) return;
 	let pending = $state(true);
-	// The control can render a frame or two after `ready` (a Loading block), so look again each frame, for up to ~5 s.
+	// The control can render a frame or two after `ready` (a Loading block), or be dimmed until the socket is up (a
+	// tap there only toasts, #5431), so look again each frame until it can be pressed, for up to 30 s of wall time.
 	$effect(() => {
 		if (!pending || !ready()) return;
 		let frame = 0;
-		let tries = 0;
+		const until = performance.now() + 30_000;
 		const press = () => {
-			const button = document.querySelector<HTMLButtonElement>(`${selector}:not(:disabled)`);
+			const button = document.querySelector<HTMLButtonElement>(
+				`${selector}:not(:disabled):not([aria-disabled="true"])`
+			);
 			if (button) {
 				pending = false;
 				button.click();
-			} else if (++tries < 300) frame = requestAnimationFrame(press);
+			} else if (performance.now() < until) frame = requestAnimationFrame(press);
 		};
 		press();
 		return () => cancelAnimationFrame(frame);

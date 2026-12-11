@@ -141,7 +141,7 @@ test('G-28 invite offline (#3706, lean P3): a tap on either answer says why, and
 });
 
 // Real time on purpose: the close must wait for core's own 2 minutes, which no page clock can move on.
-test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still starts at 2:00, ticks down as m:ss, and the sheet closes as Not this time only once core's 2 minutes are up", async ({
+test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still starts at 2:00, ticks down as m:ss, and the sheet closes, with no toast, only once core's 2 minutes are up", async ({
 	room
 }) => {
 	const { guest } = await room.open('theo', {
@@ -178,7 +178,8 @@ test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still 
 	await expect(invite).toHaveCount(1);
 	await expect(invite).toHaveCount(0, { timeout: 15_000 });
 	expect(Date.now() - madeAt, 'closed before core ended the invite').toBeGreaterThanOrEqual(119_000);
-	await expect(toastSaying(page, 'Told Priya: not this time.')).toBeVisible();
+	// Run out with no answer, it says nothing: there is no "Told Priya" toast (#5332).
+	await expect(toastSaying(page, 'Told Priya: not this time.')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 });
 
