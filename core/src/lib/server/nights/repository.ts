@@ -30,7 +30,9 @@ export const NIGHT_SWEEP_EVERY_MS = 86_400_000;
 /** DL-BLD-59: a skipped turn counts as sung after this much playback; under it, it was a wrong pick or false start. */
 export const SUNG_MIN_PLAY_MS = 30_000;
 
-export type TurnEnd = 'finished' | 'skipped' | 'failed';
+/** `cut`: still on stage when End the night closed it (#5357). It never counts as sung, as the finale's totals, read
+ *  in the Undo window before it was written, never counted it; it is ended at End now, not at the close. */
+export type TurnEnd = 'finished' | 'skipped' | 'failed' | 'cut';
 
 export interface Turn {
 	roomId: string;

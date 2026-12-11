@@ -23,6 +23,7 @@ import { Crates } from '$lib/server/crates/repository';
 import { removePerson, restorePerson } from '$lib/server/singers/remove';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { countsAsSung } from '$lib/server/nights/recap';
 import {
 	END_UNDO_MS,
 	endNight,
@@ -35,7 +36,7 @@ import {
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { POST as joinRoom } from '$routes/api/join/+server';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
-import type { RoomSnapshot, Slot } from '$lib/contract/state';
+import type { RoomSnapshot, Slot, TvLastSong } from '$lib/contract/state';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -86,6 +87,8 @@ function installApp(db = migratedDb()) {
 		signer: createSigner(undefined, () => clock.now),
 		publish: () => {},
 		roomChanged: () => void changes++,
+		// T-02's last song (#5354), set by the hub's turn end.
+		lastSong: undefined as TvLastSong | null | undefined,
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
@@ -584,6 +587,45 @@ test('#3825 a crash after the night was closed: the boot finishes the close with
 	expect(rows()).toBe(closed);
 	expect(after.rooms.endedAt(room.id)).toBeNull();
 	expect(after.rooms.byId(room.id)!.code).not.toBe(room.code);
+});
+
+const written = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test('#5357: a song cut by End now is never sung, and ended at End now: the close counts what the finale did', async () => {
+	const { app, room, clock } = installApp();
+	const { maya } = onStage(app, 10);
+	app.playLog.record('m1', 'e-0', T0);
+	clock.now = T0 + 10_000;
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false });
+	clock.now = T0 + 10_000 + END_UNDO_MS + 1;
+	settleNightEnd(app as never);
+	await written();
+	const [turn] = app.nights.recapTurns(room.id, 0);
+	expect(turn).toMatchObject({ entryId: 'e-0', end: 'cut', startedAt: T0, endedAt: T0 + 10_000 });
+	expect(countsAsSung(turn!)).toBe(false);
+});
+
+test('#5354: the turn that leaves the stage is T-02`s last song, "Nice one" only when sung to its end; the close clears it', async () => {
+	const { app, clock } = installApp();
+	const { maya, theo } = onStage(app, 190);
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.lastSong).toEqual({
+		turnId: 'e-0',
+		songId: 'm1',
+		singer: { singerId: maya.id },
+		skipped: false,
+		endedAt: iso(T0)
+	});
+	// Theo's song is skipped: still the last song, with no "Nice one".
+	expect(app.state.playback.currentEntryId).toBe('e-1');
+	expect(handlePlayerCommand({ cmd: 'skip', entryId: 'e-1' }, serverHub(app as never, theo.id))).toBeNull();
+	expect(app.lastSong).toMatchObject({ turnId: 'e-1', singer: { singerId: theo.id }, skipped: true });
+	endNight(app as never, { singerId: maya.id }, 'now', () => {});
+	clock.now = T0 + END_UNDO_MS + 1;
+	settleNightEnd(app as never);
+	await written();
+	expect(app.lastSong).toBeNull();
 });
 
 test('room.ended goes out at once with at, undoUntil and by; its clearing is room.patch { ended: null }', () => {

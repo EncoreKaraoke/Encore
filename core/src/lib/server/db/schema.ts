@@ -637,7 +637,7 @@ export const performances = sqliteTable(
 		entryId: text('entry_id').notNull(),
 		startedAt: integer('started_at').notNull(),
 		endedAt: integer('ended_at').notNull(),
-		end: text('end', { enum: ['finished', 'skipped', 'failed'] }).notNull(),
+		end: text('end', { enum: ['finished', 'skipped', 'failed', 'cut'] }).notNull(),
 		keyShift: integer('key_shift').notNull().default(0),
 		keyChanges: integer('key_changes').notNull().default(0),
 		guideLevel: real('guide_level'),

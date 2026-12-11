@@ -20,7 +20,8 @@ export function recordTurn(
 	defer: (write: () => void) => unknown = setImmediate
 ): void {
 	const counts = app.nights.take(entry.id);
-	const endedAt = app.now();
+	// Cut at the close (#5357): it stopped at End now, a minute before, so that is when it ended.
+	const endedAt = (end === 'cut' && app.rooms.endedAt(app.activeRoomId)) || app.now();
 	const personAtEnd = app.singers.byId(entry.singerId)?.personId ?? null;
 	// A joined duet's partner, read at the end like the singer (D-07); an ask nobody took is a solo.
 	const partnerId = entry.duet?.state === 'joined' ? (entry.partnerId ?? null) : null;

@@ -9,7 +9,8 @@ import type { EncoreApp } from '../app';
 import { SUNG_MIN_PLAY_MS, UNKEPT_HOLD_MS, type HistoryOwner, type RecapTurn } from './repository';
 import { tonightPlays } from './tonight';
 
-/** DL-BLD-59, as the `#sung` SQL reads it: finished, or skipped / ended early after SUNG_MIN_PLAY_MS. Never failed. */
+/** DL-BLD-59, as the `#sung` SQL reads it: finished, or skipped / ended early after SUNG_MIN_PLAY_MS. Never failed, and never
+ *  cut by End the night (#5357). */
 export function countsAsSung(t: Pick<RecapTurn, 'end' | 'startedAt' | 'endedAt'>): boolean {
 	return t.end === 'finished' || (t.end === 'skipped' && t.endedAt - t.startedAt >= SUNG_MIN_PLAY_MS);
 }

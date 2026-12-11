@@ -264,8 +264,12 @@ function closeNight(app: EncoreApp, at: number): void {
 	} catch {
 		/* retried by the store */
 	}
-	endStage(serverHub(app));
+	// A song still on stage was cut by End now: never sung, ended at End now (`recordTurn`), as the finale counted it
+	// (#5357). A song with under 30 s left finished inside the window.
+	endStage(serverHub(app), 'cut');
 	app.state.closeStage();
+	// T-02's "Nice one" was tonight's (#5354).
+	app.lastSong = null;
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
 	app.rooms.clearStarted(app.activeRoomId);
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.

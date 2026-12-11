@@ -3420,7 +3420,8 @@ and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvAp
 `src/lib/tv/lobby/`: who's here, who's next, a song idea and the night's facts, between songs. `T02Lobby.svelte` lays
 it out at 960 × 540 in rem; every rule it shows by is a pure function of the `TvSnapshot` in `lobby.ts` (unit-tested):
 the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone next, else OPEN; late none; LAST CALL),
-"Nice one" only after a song that ended normally (R4C-11), the line card's title, the phase card, the box line and the
+"Nice one" only after a song that ended normally (R4C-11; `scenePayload.last`, the hub's last turn off the stage,
+#5354), the line card's title, the phase card, the box line and the
 open duet.
 
 - **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
@@ -4146,13 +4147,17 @@ grid's, and the reel's card is centred, wider and has three more kinds).
   people cheered"), Best duet (the most cheered; both chips), First time on the mic (the chips that fit, then "+ n
   more"), Cheers tonight, Thanks for singing. Pink ring on the songs and thanks cards, the cheer colour on the loudest,
   the late colour on the duet. Someone who opted out is counted and never named: the server leaves them out of the
-  recap, and a card draws only the people the snapshot names. `recapOf()` drops opted-out duets (a duet with an
+  recap, and a card draws only the people the snapshot names. Leaving is not opting out: the snapshot names
+  tonight's singers whose phone has gone too (`TvFacts.named`, #5356), and First time on the mic with nobody it can
+  name is dropped from `cards`, never drawn empty. `recapOf()` drops opted-out duets (a duet with an
   opted-out singer) altogether, so Best duet never shows a song without its names (kept against the spec, #4954).
   Thanks for singing says "Private guests aren't named."
   only on a night that had one (`privateCount`, #4830).
 - **Timing (TV-44):** card k shows from `reelStartedAt + k × reelCardMs` (5 s), held on the last; `reelStartedAt` is
-  the night's `ended.at`, read on core's clock (`serverClock`), so a reload or a second TV shows the same card. One
-  timeout per card, no rAF.
+  the night's `ended.at`, read on core's clock (`serverClock`), so a reload or a second TV shows the same card. A song
+  with under 30 s left plays out after End now (D-23): the stage (T-04) stays up until it ends, and the reel starts
+  then, the later of `ended.at` and that song's end (#5355). One timeout per card, no rAF.
+- **Sound:** the finale plays none, so a browser TV whose sound is blocked shows the reel, never T-07 (#5361).
 - **Motion:** the incoming card fades in over 420 ms (`sheet`) over the outgoing one, which goes after; reduced motion
   swaps. Nothing runs between changes.
 - **Fixtures:** `T-12`, `T-12/end`, `T-12/private`, and `card=k` (E2E.md "Fixture moments").

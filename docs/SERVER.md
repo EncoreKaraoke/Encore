@@ -1321,7 +1321,7 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   drift, with `behindSec` to a tenth, else `ok`; `syncing` for the 2 s after a resync. `name` is null until named,
   trimmed, NFC, at most 24. `id` is the screen's own id, also for the main TV.
 - **Remove** keeps the row (D-41) with `removedBy`, so C-08's "Taken out tonight" lists it, and answers an `undo` the
-  5 s toast spends on `…/restore`. The room hears `notice.screen { by, what: 'remove', name }`. Every socket of the
+  Undo toast spends on `…/restore` within `DELETE_UNDO_MS` (10 s; DL-H-11). The room hears `notice.screen { by, what: 'remove', name }`. Every socket of the
   screen gets one snapshot with `screen.status: 'removed'` and `removedBy` (T-15 names who) and leaves the seat as if
   it had closed. The socket stays open (D-47): it hears no room deltas from then on, only its own `tv.status`, and
   nothing it sends is read. Reconnecting, it is shut out again, until **restore** lets it back in, with or without the
@@ -2026,8 +2026,8 @@ TV never compute it.
   reads "tonight" the same way (#4880).
 - **What counts as sung (DL-BLD-59).** A finished turn, or one skipped or ended with End song after
   `SUNG_MIN_PLAY_MS` (30 s) of playback (`countsAsSung`, the same rule as the shelves' SQL). A skip under 30 s
-  never counts, and neither does a failed turn. The songs, singers, cheers, the loudest song, duets, firsts and
-  `me.tonight` all use it.
+  never counts, and neither does a failed turn, or a song cut by End now (`end: 'cut'`, DL-BLD-116, #5357). The
+  songs, singers, cheers, the loudest song, duets, firsts and `me.tonight` all use it.
 - **Totals.** `songs`, `singers` (singers and joined duet partners), `cheers` (people, summed per song) and `people`
   (everyone in the room, here and away, so going away moves no recap). `duets` lists the joined duets. `firsts` are
   those with no song before tonight: by person once kept, otherwise by singer.
@@ -2084,7 +2084,10 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   new starts while the window is open: a song that finishes leaves the stage idle. A new turn (`line.add`) is
   refused `room_ended` then, since the close would clear it; a re-add of a turn already in the line is re-acked
   (#5229). The close removes every waiting turn but cancels none of their songs' jobs: a made song is the
-  library's, as on a leave. The TV shows the finale and the phone's room routes go to `/ended`.
+  library's, as on a leave. A song still on stage at the close is ended `cut`, at End now's time (`ended_at`), not
+  the close's: it is never sung, as the finale, which reads only the turns written before, never counted it
+  (DL-BLD-116, #5357). The TV shows the finale, after a song left playing has ended (#5355), and the phone's room
+  routes go to `/ended`.
 - **One more song, then end.** `when: 'after-next'` answers `{ when: 'after-next', endAfter }` and stores
   `rooms.end_after_*`: the first waiting turn in line order that can play (queued, not stepped out or picking,
   #5307), never the one on stage. It is `RoomView.endAfter`, and
@@ -2155,7 +2158,8 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
   the singer-free `plays`, so it names no one. The page draws the head only from 3 plays (`HISTORY_MIN`).
 - **What counts as sung** (DL-BLD-59, `SUNG_MIN_PLAY_MS`). A turn that finished counts, and so does one skipped
   or ended early (End song) after 30 s of playback. A skip under 30 s, a wrong pick or a false start, does not
-  count, and a failed turn never does. Playback is the turn's end minus its start, so a pause counts as played.
+  count, and a failed turn or a song cut by End now never does. Playback is the turn's end minus its start, so a
+  pause counts as played.
 - **Privacy.** The lists read `performances`, so a singer who doesn't keep their nights adds nothing. Shelves
   carry songs only: no names and no counts.
 - Titles are copy keys, `shelf.<id>.title` and `shelf.<id>.caption`. `performances_room_ended_idx`
