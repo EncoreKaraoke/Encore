@@ -42,8 +42,12 @@
 	const reasonId = $props.id();
 	const fineId = `${reasonId}-fine`;
 	let fineOpen = $state(false);
-	// The thumb follows a drag at once; the room's level takes over again once the move is sent.
-	let draft = $state<number | null>(null);
+	// The thumb follows a drag at once. Any level from outside (a chip, another phone, a rollback) resets it, so the
+	// room's level wins over a drag left unsent (#5489).
+	let draft = $derived.by<number | null>(() => {
+		void level;
+		return null;
+	});
 	const pct = $derived(draft ?? Math.round((level ?? 0) * 100));
 	function commitLevel(v: number) {
 		draft = null;
@@ -99,9 +103,10 @@
 			<button
 				type="button"
 				class="grid size-tap shrink-0 cursor-pointer place-items-center rounded-pill bg-surface-base p-[0] text-text-secondary [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)] aria-expanded:text-text-primary disabled:cursor-not-allowed disabled:text-text-dim [&_svg]:size-icon-sm"
+				data-act="guide-more"
 				aria-label={t.turn.guideMore}
 				aria-expanded={fineOpen}
-				aria-controls={fineId}
+				aria-controls={fineOpen ? fineId : undefined}
 				disabled={disabled}
 				onclick={() => (fineOpen = !fineOpen)}
 			>
@@ -112,8 +117,9 @@
 	{#if onlevel && fineOpen && !disabled}
 		<div id={fineId} class="fine flex items-center gap-xs" {@attach valueText}>
 			<!-- Seen, beside the thumb FieldSlider names with the same words. -->
-			<span class="shrink-0 text-phone-small text-text-secondary" aria-hidden="true">{t.turn.guideLevel}</span>
+			<span class="lab shrink-0 text-phone-small text-text-secondary" aria-hidden="true">{t.turn.guideLevel}</span>
 			<FieldSlider
+				class="w-auto min-w-[0] flex-1"
 				label={t.turn.guideLevel}
 				type="single"
 				min={0}
@@ -142,6 +148,15 @@
 		.guide :global([data-slot='toggle-group']) {
 			grid-template-columns: minmax(0, 1fr);
 			border-radius: var(--enc-radius-md);
+		}
+	}
+	/* The fine level's label goes above the slider and readout when one line can't hold all three (320 at 200 %). */
+	@container guide (width < 12em) {
+		.fine {
+			flex-wrap: wrap;
+		}
+		.fine .lab {
+			flex-basis: 100%;
 		}
 	}
 </style>

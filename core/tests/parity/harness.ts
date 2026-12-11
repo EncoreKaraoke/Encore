@@ -366,9 +366,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// G-23, G-26: #3216's fixed slot sets the key's value at its start, so a step changes only the glyphs; the
 	// prototype centres it. Under G-26's sheet, Singing's tag moves along the row for its search icon (G-24's).
 	// Copy (#4656): moving your turn back one is Wait a turn everywhere, as the prototype's open duet already says.
+	// Both: the guide's ⋯ fine level (#5489, DL-BLD-201) is newer than the prototype; the three chips fill the row without it.
 	'G-23': {
 		proto: ['.deck .stepper .v'],
 		app: ['[data-turn-screen="deck"] [role="group"] > p[aria-live]'],
+		appDrop: ['[data-act="guide-more"]'],
 		protoCopy: [['body:not(:has(.warnplate)) .textrow .lnk[data-act="later"]', 'Let someone go first', 'Wait a turn']]
 	},
 	// Copy (#4657): at the doors the warm-up card says to pick one, so the mic-free hero has no line under it.
@@ -383,7 +385,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-region="sound-sheet"] [role="group"] > p[aria-live]',
 			'[data-region="turn-top"] .tag',
 			'[data-region="turn-search"]'
-		]
+		],
+		appDrop: ['[data-act="guide-more"]']
 	},
 	'G-05': MINE_AND_DISCOVER,
 	'G-09': CRATE_TILE_COUNT,

@@ -200,6 +200,13 @@ test('#5489: ⋯ opens a fine guide level; a step sends it, and Off / Low / Full
 	await fine.getByRole('radio', { name: 'Full', exact: true }).click();
 	await expect(fine).toHaveAttribute('data-level', '1');
 	await expect(slider).toHaveAttribute('aria-valuenow', '100');
+	await expect(slider).toHaveAttribute('aria-valuetext', '100%');
+	// Back to the level the slider last sent: after a level set elsewhere, that is a new write, not a repeat.
+	await slider.focus();
+	for (let i = 0; i < 63; i++) await page.keyboard.press('ArrowLeft');
+	await expect(fine).toHaveAttribute('data-level', '0.37');
+	await expect(fine.locator('[data-state="on"]')).toHaveText('Low');
+	await expect(slider).toHaveAttribute('aria-valuetext', '37%');
 	await more.click();
 	await expect(slider).toHaveCount(0);
 	// No ⋯ where the screen sends no fine level.
