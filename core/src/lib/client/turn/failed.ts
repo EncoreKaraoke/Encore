@@ -1,5 +1,5 @@
-// G-25 §7: which turn failed, and the ready song of yours to sing instead. Pure, so it is unit-tested. The failed
-// song is `cant` for the rest of the night (D-11), so it is never offered.
+// G-25 §7: which turn failed, the ready song of yours to sing instead, and the one op that sings it. The failed song
+// is `cant` for the rest of the night (D-11), so it is never offered.
 import type { Turn } from '$lib/contract/state';
 import type { ErrorCode, RoomOp } from '$lib/contract';
 import type { RunOptions } from '$lib/party/ops';
@@ -34,8 +34,9 @@ export function nextReadyOf(
 
 type Run = (op: RoomOp, o: RunOptions) => unknown;
 
-/** "Sing {title} instead": swap the later turn's song into the failed one and, once that lands, take the later turn
- *  out (#5327). A stale refusal says nothing (the turn moved on). False when nothing was sent. */
+/** "Sing {title} instead": one `line.swap` that swaps the later turn's song into the failed one and takes the later
+ *  turn out with it, so a refusal leaves both as they were (#5327, #5439). A stale refusal says nothing (the turn moved
+ *  on). False when nothing was sent. */
 export function singInstead(
 	run: Run,
 	failedTurnId: string,
@@ -44,14 +45,8 @@ export function singInstead(
 ): boolean {
 	const quiet = (code: ErrorCode) => (code === 'stale' ? null : undefined);
 	const sent = run(
-		{ op: 'line.swap', turnId: failedTurnId, songId: next.songId },
-		{
-			refusalCopy: quiet,
-			onSettled: (ok) => {
-				done();
-				if (ok) run({ op: 'line.remove', turnId: next.turnId }, { refusalCopy: quiet });
-			}
-		}
+		{ op: 'line.swap', turnId: failedTurnId, songId: next.songId, dropTurnId: next.turnId },
+		{ refusalCopy: quiet, onSettled: done }
 	);
 	return !!sent;
 }

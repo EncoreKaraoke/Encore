@@ -47,7 +47,8 @@ export type RoomOp =
 	| { op: 'line.remove'; turnId: string }
 	| { op: 'line.play-next'; turnId: string }
 	| { op: 'line.let-others-first'; turnId: string }
-	| { op: 'line.swap'; turnId: string; songId: string }
+	// `dropTurnId`: G-25's "Sing {title} instead" takes the later turn that held the song out in the same op (#5439).
+	| { op: 'line.swap'; turnId: string; songId: string; dropTurnId?: string }
 	| { op: 'line.undo'; undo: UndoToken }
 	| { op: 'turn.prefs'; turnId: string; keyShift: number; guideLevel: number | null }
 	| { op: 'turn.retry'; turnId: string }
@@ -142,7 +143,7 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	'line.remove': turn,
 	'line.play-next': turn,
 	'line.let-others-first': turn,
-	'line.swap': { ...turn, songId: { parse: id } },
+	'line.swap': { ...turn, songId: { parse: id }, dropTurnId: { parse: id, optional: true } },
 	'line.undo': { undo: { parse: undoToken } },
 	'turn.prefs': { ...turn, keyShift: { parse: int }, guideLevel: { parse: level } },
 	'turn.retry': turn,

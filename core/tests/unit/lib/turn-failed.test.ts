@@ -26,7 +26,7 @@ test('the song to sing instead is your next ready one: never the failed song, ne
 	expect(nextReadyOf({ turnId: 'sam', songId: 'valerie' }, ['jo', 'sam'], turns, ready)).toBeNull();
 });
 
-test('#5327: Sing Jolene instead swaps it in, then takes the later Jolene turn out, only once the swap lands', async () => {
+test('#5439: Sing Jolene instead is one swap that drops the later Jolene turn, whether it lands or not', async () => {
 	const { singInstead } = await import('$lib/client/turn/failed');
 	for (const ok of [true, false]) {
 		const sent: unknown[] = [];
@@ -38,9 +38,8 @@ test('#5327: Sing Jolene instead swaps it in, then takes the later Jolene turn o
 			return 'op';
 		};
 		expect(singInstead(run as never, 'sam', { turnId: 'sam3', songId: 'jolene' }, () => done++)).toBe(true);
-		expect(sent).toEqual([{ op: 'line.swap', turnId: 'sam', songId: 'jolene' }]);
 		settle!(ok);
 		expect(done).toBe(1);
-		expect(sent.slice(1)).toEqual(ok ? [{ op: 'line.remove', turnId: 'sam3' }] : []);
+		expect(sent).toEqual([{ op: 'line.swap', turnId: 'sam', songId: 'jolene', dropTurnId: 'sam3' }]);
 	}
 });

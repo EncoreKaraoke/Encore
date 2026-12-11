@@ -1,6 +1,6 @@
 // The playback engine (`handlePlayerCommand`, under D-05's ops) mutates playback state + broadcasts playback:state.
 import { test, expect } from 'bun:test';
-import { handlePlayerCommand } from '$lib/server/realtime/player';
+import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { type HubDeps } from '$lib/server/realtime/hub';
 import { type ServerEvent, type Media, type QueueEntry, EMPTY_SONG_PROFILE } from '$lib/contract';
@@ -67,6 +67,22 @@ test('seek sets clamped position', () => {
 	expect(state.playback.positionSec).toBe(42);
 	handlePlayerCommand({ cmd: 'seek', positionSec: -5, entryId: 'q1' }, deps);
 	expect(state.playback.positionSec).toBe(0);
+});
+
+test('#4538: a seek past the end parks the song at its end, paused, and the TV’s ended moves nothing', () => {
+	const { state, deps } = harness();
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	const guest: HubDeps = { ...deps, actorSingerId: 'ana', roomGate: () => ({ ok: true }) };
+	handlePlayerCommand({ cmd: 'seek', positionSec: 9999, entryId: 'q1' }, guest);
+	expect(state.playback).toMatchObject({ currentEntryId: 'q1', positionSec: 100, isPlaying: false, pausedBy: 'ana' });
+	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true, headRev: state.headRev }, deps);
+	expect(state.playback.currentEntryId).toBe('q1');
+	// A Play from there plays it out: the TV's ended then ends the song as any other.
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true, headRev: state.headRev }, deps);
+	expect(state.playback.currentEntryId).toBe('q2');
 });
 
 // D-02: on someone else's song the transport is the `playback` room control, open unless the room's host locked it.

@@ -73,6 +73,8 @@ function room(
 	]);
 	/** The night is ending (D-23) while `on`. */
 	const held = { on: false };
+	/** The room's TV is connected while `on`. */
+	const tv = { on: true };
 	let now = 1_000_000;
 	const as = (actorSingerId: string): HubDeps => ({
 		state,
@@ -80,6 +82,7 @@ function room(
 		mediaById,
 		actorSingerId,
 		now: () => now,
+		tvConnected: () => tv.on,
 		showsStart: (ids) => ids.some((id) => (opts.start ?? []).includes(id)),
 		...(opts.online && { listOnline: () => [...opts.online!] }),
 		partyStarted: () => opts.partyStarted ?? true,
@@ -113,7 +116,7 @@ function room(
 		now += ms;
 		jest.advanceTimersByTime(ms);
 	};
-	return { state, as, playback, snap, tick, held };
+	return { state, as, playback, snap, tick, held, tv };
 }
 
 /** Run `body` on a fake clock, restoring the real one whatever happens. */
@@ -489,6 +492,29 @@ test('while the night is ending, the intro countdown starts nothing', () =>
 		r.held.on = false;
 		r.tick(1_000);
 		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
+	}));
+
+test('#4683: with the TV gone, the countdown starts nothing; back, it counts down again; a skip ends the wait', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tv.on = false;
+		r.tick(60_000);
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false });
+		expect(r.snap().now?.state).toBe('intro');
+		// The TV is back: a fresh countdown, then the song.
+		r.tv.on = true;
+		r.tick(1_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_066_000 });
+		r.tick(5_000);
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, introUntil: null });
+
+		const skipped = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, skipped.as('jo'));
+		skipped.tv.on = false;
+		skipped.tick(10_000);
+		expect(skipped.playback.run({ op: 'play.skip', turnId: 'theo' }, skipped.as('jo'))).toMatchObject({ ok: true });
+		expect(skipped.state.playback.currentEntryId).toBe('jo');
 	}));
 
 test('Pick another and the Undo of a skip stamp now.startedAt for the song they start', () =>

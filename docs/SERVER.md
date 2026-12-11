@@ -208,7 +208,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   `line.swap` is owner-only too: its `line` gate on someone else's turn applies only to a `queued` one. Its optional
   `guideLevel` (the new song's, from Your songs; absent is the room default) is a preset, so it is checked like one
   and only the singer may send it. Those two ops are the only client ops that leave `picking`. Both `status` and
-  `retries` are server-owned: a re-sent `line.add` keeps the server's values.
+  `retries` are server-owned: a re-sent `line.add` keeps the server's values. G-25's Sing instead adds `dropTurnId`:
+  the same singer's later waiting turn holding the new song leaves the line in the same op, so a refusal changes
+  neither turn (#5439). Only a `picking` turn's swap may drop one.
 - **Pick another plays in the same turn (D-11).** While the room is still held for a failure's notice, the failed turn
   is the one on stage: a `line.swap` of it to a ready song (either wire) runs `playSwapped`, which plays the new song
   at once and sets the held song, never started, back to `queued` in its own place. Once the held song has started,
@@ -243,7 +245,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   Sing it solo (allowed over a joined partner only here; DL-BLD-62 holds for a partner who is present), runs the
   countdown again from the start. After one more `TAP_ONLY_START_SEC` the song starts anyway, so a phone left awake
   still never stalls the room. That fallback is the conductor's default while the design rules on
-  it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
+  it (D-37 has only the phone send Start). With no TV connected when the countdown ends, nothing would be heard, so the
+  turn holds in its intro, looking again each second, and a TV's return runs the countdown again from the start; a
+  skip, or the singer's own Start, ends the wait (#4683). Every other song starts at once, as before, so the old TV and phones see no
   change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
   guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
   countdown, so its singer still starts it (#4641); that resume plays nothing, so it sends no notice. Another
@@ -802,8 +806,9 @@ queue and playback state was actually lost.
 
 - **A `cmd`'s bounds (#4664).** Its `opId` and `nightId`, and every id its op carries (`turnId`, `songId`, `to`, an
   Undo's turn ids), are at most 64 characters, else `bad_request`. A refused `opId` that is too long is never echoed
-  back. An Undo's `id` is a signed token, bounded at the signer's 4096. A `play.seek` past the song's end lands on
-  its end; a song of no known length takes the position as sent. Each singer has a burst of 100 `cmd` frames, then
+  back. An Undo's `id` is a signed token, bounded at the signer's 4096. A `play.seek` to the song's end or past it
+  lands on its end, paused, and the TV's `ended` from there moves nothing: only a Play plays it out, so a seek is no
+  skip (#4538). A song of no known length takes the position as sent. Each singer has a burst of 100 `cmd` frames, then
   10 a second (`ws/room.ts`); past that, `reject rate_limited`. A phone keeps a replayed op so refused, unannounced,
   and sends it again with its opId 200 ms later, doubling to 3.2 s until that op is answered otherwise (`party/ops.ts`,
   #4732). Another op's ack doesn't reset the wait. A `?role=` other than `phone`, `tv`, `admin` or
