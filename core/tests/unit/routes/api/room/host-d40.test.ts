@@ -20,6 +20,7 @@ import { DELETE as cancel } from '$routes/api/room/host/handover/[id]/+server';
 import { POST as decline } from '$routes/api/room/host/handover/[id]/decline/+server';
 import type { PlaybackState } from '$lib/contract';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -65,7 +66,7 @@ const req = (method: string, body?: unknown) =>
 	});
 type Who = { cookies: unknown };
 const call = (fn: (e: never) => Response | Promise<Response>, who: Who, method: string, body?: unknown, id?: string) =>
-	fn({ cookies: who.cookies, request: req(method, body), params: { id: id ?? '' } } as never);
+	fn(routeEvent({ cookies: who.cookies, request: req(method, body), params: { id: id ?? '' } }) as never);
 const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; data?: any };
 const eventsTo = (sent: [string, ServerFrame][], id: string) =>
 	sent.filter(([to, f]) => to === id && f.t === 'event').map(([, f]) => (f as Extract<ServerFrame, { t: 'event' }>).e);

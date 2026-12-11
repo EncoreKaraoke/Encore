@@ -10,6 +10,7 @@ import { roomGate } from '$lib/server/rooms/room-gate';
 import { POST as take, DELETE as stop } from '$routes/api/room/host/+server';
 import { PUT as putLocks } from '$routes/api/room/host/locks/+server';
 import type { RoomNotice } from '$lib/contract/socket';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -56,7 +57,8 @@ const req = (method: string, body?: unknown) =>
 		headers: body === undefined ? {} : { 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-const ev = (cookies: unknown, method: string, body?: unknown) => ({ cookies, request: req(method, body) }) as never;
+const ev = (cookies: unknown, method: string, body?: unknown) =>
+	routeEvent({ cookies, request: req(method, body) }) as never;
 // D-40 requires `all`; these D-02 cases are about the single locks, so they send `all: false` unless they set it.
 const locks = (cookies: unknown, body: unknown) =>
 	putLocks(ev(cookies, 'PUT', body && typeof body === 'object' && 'locks' in body ? { all: false, ...body } : body));

@@ -13,6 +13,8 @@ export interface CallerEvent {
 	cookies: Cookies;
 	request: Request;
 	url: URL;
+	/** `caller`: who is asking, which the hook resolved from the cookies (#5427). */
+	locals: App.Locals;
 }
 
 /** 03's usual write cap: 10, one back every 6 s, per writer. One per process, shared by every phone and route. */

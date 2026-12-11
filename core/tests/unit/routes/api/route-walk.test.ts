@@ -13,6 +13,7 @@ import { HostKey } from '$lib/server/host-key';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SESSION_COOKIE, SingerRepository } from '$lib/server/singers/repository';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -124,7 +125,7 @@ function eventFor(id: string, method: Method, session?: string) {
 		host: url.host,
 		...(write && { origin: ORIGIN, 'content-type': 'application/json' })
 	};
-	return {
+	return routeEvent({
 		request: new Request(url, { method, headers, body: write ? '{}' : undefined }),
 		url,
 		route: { id },
@@ -138,7 +139,7 @@ function eventFor(id: string, method: Method, session?: string) {
 		getClientAddress: () => '192.168.1.50',
 		setHeaders: () => {},
 		locals: {}
-	};
+	});
 }
 
 test('every route and method outside /api/admin is declared, and every declaration is a real route', () => {

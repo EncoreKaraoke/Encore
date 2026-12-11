@@ -6,6 +6,7 @@ import { NIGHT_GAP_MS, NightLog } from '$lib/server/nights/repository';
 import { zoneOrServer } from '$lib/server/nights/year';
 import { PlayLog } from '$lib/server/media/play-log';
 import { GET as listNights } from '$routes/api/me/nights/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -60,12 +61,12 @@ test('a night near midnight on Dec 31 is listed on the date of the zone `?tz=` n
 	const date = async (tz: string) => {
 		const url = new URL(`/api/me/nights?tz=${encodeURIComponent(tz)}`, ORIGIN);
 		const jar = new Map([[SESSION_COOKIE, theo.sessionToken]]);
-		const event = {
+		const event = routeEvent({
 			request: new Request(url, { headers: { host: '192.168.1.20:3000' } }),
 			url,
 			params: {},
 			cookies: { get: (n: string) => jar.get(n), set: () => {}, delete: () => {} }
-		} as never;
+		}) as never;
 		return (await (await listNights(event)).json()).data.nights[0].date;
 	};
 	expect(await date('America/New_York')).toBe('Thu 31 Dec');

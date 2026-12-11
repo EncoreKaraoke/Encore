@@ -33,6 +33,7 @@ import type { JoinPreview } from '$lib/contract/join';
 import type { ApiError, ApiOk, MeView, ServerEvent } from '$lib/contract';
 import { PUT as passwordPut } from '$routes/api/me/password/+server';
 import { accountOf, accountsOf } from '$lib/server/singers/me';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -101,7 +102,13 @@ function event(path: string, method: string, p: Phone, body?: unknown, address =
 		headers: { host: '192.168.1.20:3000', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies: p.cookies, route: { id: path }, getClientAddress: () => address } as never;
+	return routeEvent({
+		request,
+		url,
+		cookies: p.cookies,
+		route: { id: path },
+		getClientAddress: () => address
+	}) as never;
 }
 
 /** `GET /api/join/{code}` as this phone sees it (D-33). */

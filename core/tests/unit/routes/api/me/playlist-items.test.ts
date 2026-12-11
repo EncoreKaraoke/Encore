@@ -26,6 +26,7 @@ import { POST as previewRoute } from '$routes/api/me/playlists/[id]/add-all/prev
 import { POST as addAllRoute } from '$routes/api/me/playlists/[id]/add-all/+server';
 import { EMPTY_SONG_PROFILE, type Media, type MediaSource } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -105,7 +106,7 @@ function event(
 	if (body !== undefined) headers['content-type'] = 'application/json';
 	if (opId) headers['idempotency-key'] = opId;
 	const request = new Request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-	return { request, url, cookies: jar(token), route: { id: path }, params } as never;
+	return routeEvent({ request, url, cookies: jar(token), route: { id: path }, params }) as never;
 }
 const guest = (app: App, name: string) => app.singers.create(name, 1, app.now(), app.activeRoomId);
 type Json = { ok: boolean; code?: string; data?: any };

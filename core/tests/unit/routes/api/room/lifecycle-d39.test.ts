@@ -38,6 +38,7 @@ import { shelfSourceFor } from '$lib/server/shelves/service';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
 import type { EndedView } from '$lib/contract/night';
 import type { Slot } from '$lib/contract/state';
+import { routeEvent } from '../../../server/http/route-event';
 import type { RoomNotice } from '$lib/contract/socket';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -105,7 +106,14 @@ function event(cookies: ReturnType<typeof jar>, method: string, path: string, bo
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return { request, url, params: {}, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies } as never;
+	return routeEvent({
+		request,
+		url,
+		params: {},
+		route: { id: null },
+		getClientAddress: () => '192.168.1.50',
+		cookies
+	}) as never;
 }
 function joined(app: App, name: string, slot: Slot = 1) {
 	const s = app.singers.create(name, slot, T0, app.activeRoomId);
@@ -531,8 +539,7 @@ test('#5033: after the close, last night’s seat is no one to songs/*, the shel
 		return {
 			me: (await me(event(cookies, 'GET', '/api/me'))).status,
 			history: (await history(event(cookies, 'GET', '/api/room/history'))).status,
-			tonight: (await tonight({ ...(event(cookies, 'GET', '/api/me/nights/tonight') as object), locals: {} } as never))
-				.status,
+			tonight: (await tonight(routeEvent(event(cookies, 'GET', '/api/me/nights/tonight') as object) as never)).status,
 			songs: songsCaller(app as never, cookies, req) !== null,
 			shelves: shelfSourceFor(app as never, cookies, req) !== null
 		};

@@ -14,6 +14,7 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { maskLibrary } from '$lib/server/realtime/surprise';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
+import { routeEvent } from '../../server/http/route-event';
 import { EMPTY_SONG_PROFILE, type Media, type SearchLibraryResult } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -66,14 +67,14 @@ const jar = (token?: string) => ({ get: (n: string) => (n === SESSION_COOKIE ? t
 function event(token: string, path: string, params: Record<string, string> = {}) {
 	const url = new URL(path, 'http://192.168.1.20:3000');
 	const request = new Request(url, { headers: { host: url.host } });
-	return {
+	return routeEvent({
 		request,
 		url,
 		cookies: jar(token),
 		params,
 		getClientAddress: () => '10.1.0.9',
 		route: { id: path }
-	} as never;
+	}) as never;
 }
 
 for (const ready of [true, false]) {

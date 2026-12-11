@@ -4,7 +4,8 @@ import { json } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
 import { apiFail } from '../http/api';
 import { withCaller, type CallerEvent } from '../http/with-caller';
-import { callerOf, type Caller } from './catalog';
+import { roomCallerOf } from '../http/caller';
+import type { Caller } from './catalog';
 import type { ErrorCode } from '../../contract';
 
 /** D-36: more than this many searches in 10 s from one singer is `429 rate_limited`. */
@@ -44,6 +45,9 @@ export function asCaller(
 	event: CallerEvent,
 	fn: (app: EncoreApp, caller: Caller) => Response | Promise<Response>
 ): Promise<Response> {
-	const who = (app: EncoreApp, e: CallerEvent) => callerOf(app, e.cookies, e);
+	const who = (_: EncoreApp, e: CallerEvent): Caller | null => {
+		const c = roomCallerOf(e.locals.caller);
+		return c ? { singerId: c.me.id, owner: c.owner } : null;
+	};
 	return withCaller(event, { tag: 'songs', who, headers: NO_STORE }, fn);
 }

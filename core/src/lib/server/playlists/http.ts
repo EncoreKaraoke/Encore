@@ -2,7 +2,7 @@
 // 03's write cap on the one shared bucket; and a 500 that names no detail (withCaller, #3839).
 import type { EncoreApp } from '../app';
 import { withCaller, type CallerEvent } from '../http/with-caller';
-import { historyOwner } from '../nights/service';
+import { historyOwnerOf } from '../http/caller';
 import type { HistoryOwner } from '../nights/repository';
 
 export function asCaller(
@@ -14,7 +14,7 @@ export function asCaller(
 		event,
 		{
 			tag: 'playlists',
-			who: (app, e) => historyOwner(app, e.cookies, e),
+			who: (_, e) => historyOwnerOf(e.locals.caller),
 			cap: kind === 'write' ? 'write' : undefined,
 			writer: (c) => c.me
 		},

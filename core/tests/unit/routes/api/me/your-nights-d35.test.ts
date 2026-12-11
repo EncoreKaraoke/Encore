@@ -36,6 +36,7 @@ import { DELETE as deleteHistory } from '$routes/api/me/history/+server';
 import { POST as leave } from '$routes/api/room/leave/+server';
 import { EMPTY_SONG_PROFILE, type ApiOk, type Media } from '$lib/contract';
 import { en } from '$lib/copy/en';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -114,7 +115,7 @@ function event(path: string, method: string, p: Phone, body?: unknown, params: R
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return { request, url, cookies: p.cookies, route: { id: path }, params } as never;
+	return routeEvent({ request, url, cookies: p.cookies, route: { id: path }, params }) as never;
 }
 
 function guest(app: App, name: string) {

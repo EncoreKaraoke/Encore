@@ -20,6 +20,7 @@ import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
 import { GET as surprise } from '$routes/api/room/surprise/+server';
+import { routeEvent } from '../../server/http/route-event';
 import {
 	EMPTY_SONG_PROFILE,
 	type Media,
@@ -107,7 +108,14 @@ type Who = { cookies: ReturnType<typeof jar> };
 function event(who: Who, path: string, params: Record<string, string> = {}, address = '10.1.0.9') {
 	const url = new URL(path, 'http://192.168.1.20:3000');
 	const request = new Request(url, { headers: { host: url.host } });
-	return { request, url, cookies: who.cookies, params, getClientAddress: () => address, route: { id: path } } as never;
+	return routeEvent({
+		request,
+		url,
+		cookies: who.cookies,
+		params,
+		getClientAddress: () => address,
+		route: { id: path }
+	}) as never;
 }
 const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; data?: any };
 const find = (who: Who, q: string, extra = '') =>
@@ -435,7 +443,9 @@ test('D-36: Surprise takes a seed only in a fixture build with ENCORE_FIXTURES=1
 	const seeded = (address: string) => {
 		const url = new URL('http://127.0.0.1:3000/api/room/surprise?seed=42');
 		const request = new Request(url);
-		return surprise({ request, url, cookies: me.cookies, params: {}, getClientAddress: () => address } as never);
+		return surprise(
+			routeEvent({ request, url, cookies: me.cookies, params: {}, getClientAddress: () => address }) as never
+		);
 	};
 	expect(await json(await seeded('127.0.0.1'))).toMatchObject({ code: 'bad_request' });
 	process.env.ENCORE_FIXTURES = '1';

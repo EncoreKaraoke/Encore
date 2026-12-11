@@ -18,6 +18,7 @@ import { createSigner } from '$lib/server/signed-token';
 import { MediaRepository } from '$lib/server/media/repository';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -115,7 +116,7 @@ function inPath(): { id: string; file: string; methods: Method[] }[] {
 function eventFor(id: string, method: Method, cookies: Record<string, string>, body?: unknown) {
 	const url = new URL(id.replace('[mediaId]', UNKNOWN), ORIGIN);
 	const write = method !== 'GET' && method !== 'HEAD';
-	return {
+	return routeEvent({
 		request: new Request(url, {
 			method,
 			headers: { host: url.host, ...(write && { origin: ORIGIN, 'content-type': 'application/json' }) },
@@ -128,7 +129,7 @@ function eventFor(id: string, method: Method, cookies: Record<string, string>, b
 		getClientAddress: () => '192.168.1.50',
 		setHeaders: () => {},
 		locals: {}
-	};
+	});
 }
 
 async function answer(call: () => Promise<Response>): Promise<{ status: number | string; code?: unknown }> {

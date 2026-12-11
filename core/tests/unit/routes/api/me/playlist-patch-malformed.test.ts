@@ -4,6 +4,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { Playlists } from '$lib/server/playlists/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { PATCH as patchPlaylist } from '$routes/api/me/playlists/[id]/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -32,7 +33,9 @@ afterEach(() => {
 function patch(id: string, raw: string) {
 	const url = new URL(`http://x/api/me/playlists/${id}`);
 	const request = new Request(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: raw });
-	return patchPlaylist({ request, url, params: { id }, cookies: { get: () => 'tok', set: () => {} } } as never);
+	return patchPlaylist(
+		routeEvent({ request, url, params: { id }, cookies: { get: () => 'tok', set: () => {} } }) as never
+	);
 }
 
 test('a well-formed rename saves, and `{}` is a 200 no-op', async () => {

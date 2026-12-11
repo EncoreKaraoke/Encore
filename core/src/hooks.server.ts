@@ -2,8 +2,7 @@
 import { json, type Handle, type HandleServerError } from '@sveltejs/kit';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
 import { adminRefused, needsAdmin } from '$lib/server/host-gate';
-import { getApp } from '$lib/server/app';
-import { resolveCaller, type Caller } from '$lib/server/http/caller';
+import { attachCaller } from '$lib/server/http/caller';
 import { reportError } from '$lib/error-report';
 import { FONT_PRELOAD_HEADER } from '$lib/design/fonts';
 // Server-only, so the string never reaches a client bundle.
@@ -21,12 +20,7 @@ const fixtures =
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { request, url } = event;
-	// Lazy, so a request that never asks who is calling (an asset, a static page) does not even start the app.
-	let caller: Caller | undefined;
-	Object.defineProperty(event.locals, 'caller', {
-		get: () => (caller ??= resolveCaller(getApp(), event)),
-		enumerable: true
-	});
+	attachCaller(event);
 	// Every unsafe method on every path, matched route or not, so no spelling of a path skips it.
 	if (!SAFE_METHODS.has(request.method)) {
 		if (!fromOurOrigin(request, url)) return json({ error: 'request from another site refused' }, { status: 403 });

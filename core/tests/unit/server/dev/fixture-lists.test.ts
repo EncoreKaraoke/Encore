@@ -12,6 +12,7 @@ import { getApp } from '$lib/server/app';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { GET as playlistsRoute } from '../../../../src/routes/api/me/playlists/+server';
 import { GET as cratesRoute } from '../../../../src/routes/api/room/crates/+server';
+import { routeEvent } from '../http/route-event';
 
 const dataDirBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-lists-'));
@@ -37,14 +38,14 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 		...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) })
 	});
 	const jar = new Map<string, string>(opts.token ? [[SESSION_COOKIE, opts.token]] : []);
-	return {
+	return routeEvent({
 		url,
 		request,
 		params: {},
 		getClientAddress: () => opts.from ?? '127.0.0.1',
 		cookies: { get: (n: string) => jar.get(n), set: (n: string, v: string) => void jar.set(n, v) },
 		locals: {}
-	} as unknown as RequestEvent;
+	}) as unknown as RequestEvent;
 }
 
 const serve = async (body: { at: string; state?: string }) =>
