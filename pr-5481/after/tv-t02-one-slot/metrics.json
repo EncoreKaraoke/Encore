@@ -1,0 +1,8 @@
+{
+  "row": "tv-t02-one-slot",
+  "what": "T-02's one rotating slot (DL-OWN-23): idea, then the Loudest fact, then the next idea, on the rotation clock",
+  "sampled": "1 fps strip of a 16 s real-playback film at 960x540 (at=jo)",
+  "turns_s": [6, 12],
+  "fade_ms": 420,
+  "property": "opacity only (Rotator's existing fade)"
+}

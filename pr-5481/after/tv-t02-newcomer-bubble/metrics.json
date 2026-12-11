@@ -1,0 +1,7 @@
+{
+  "row": "tv-t02-newcomer-bubble",
+  "what": "Who's here at 7 then 8 people with glow-flicker on: Sam's bubble arrives first, flickers once and is named for the 2 s join flourish",
+  "sampled": "1 fps strip of a 6 s real-playback film at 960x540 (at=theo, T-02/open)",
+  "named_s": 2,
+  "flicker": "one opacity run in the flourish slot (glow-flicker spec asserts props ['opacity'], iterations 1)"
+}
