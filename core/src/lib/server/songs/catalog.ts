@@ -19,6 +19,7 @@ import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
 import { failedTonight } from './failed-tonight';
+import { isCoverUrl, thumbKey } from '../media/thumbs';
 
 export const Q_MAX = 100;
 export const LIMIT_MAX = 50;
@@ -68,7 +69,21 @@ function songIn(app: EncoreApp, m: Media): Song {
 	const s = songOf(m, () => failedTonight(app, m.id));
 	const song = heldWithoutMaker(s, app.workerHub.canMake());
 	const shame = app.bans?.shameOf(m);
-	return shame ? { ...song, banned: true, shame } : song;
+	// The box serves the cover (#5484): the phone never reaches the image host. `v` changes with the cover.
+	const cover = coverUrlOf(m);
+	const art = cover && `/api/songs/${encodeURIComponent(m.id)}/cover?v=${thumbKey(cover).slice(0, 12)}`;
+	const drawn = art ? { ...song, art } : song;
+	return shame ? { ...drawn, banned: true, shame } : drawn;
+}
+
+const coverUrlOf = (m: Media): string | undefined => (m.thumbnail && isCoverUrl(m.thumbnail) ? m.thumbnail : undefined);
+
+/** `GET /api/songs/{mediaId}/cover`: the stored cover URL of a song this caller may see. Null for no such song (as
+ *  song detail, #4084), undefined for a song with no cover the box will fetch. */
+export function coverOf(app: EncoreApp, caller: Caller, mediaId: string): string | undefined | null {
+	const m = app.mediaById.get(mediaId);
+	if (!m || app.pendingDeletes.has(m.id) || secretsFor(app, caller.singerId).has(m.id)) return null;
+	return coverUrlOf(m);
 }
 
 /** `part=library`: every word of `q` in the title or artist (`matchesQuery`), `ready` first by plays.

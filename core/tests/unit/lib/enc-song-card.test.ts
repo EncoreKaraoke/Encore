@@ -106,4 +106,14 @@ describe('tags, marks and hooks', () => {
 		expect(art({ song: null })).not.toContain('--c:');
 		expect(art({ song: { id: 'x', signColour: 'cyan' }, lit: false })).not.toContain('--c:');
 	});
+
+	test('#5484: a song with a cover draws it, without a referrer; none draws the groove alone', () => {
+		const cover = '/api/songs/valerie/cover?v=0123456789ab';
+		const online = card({ song: { ...base, online: true, art: cover } });
+		expect(online).toMatch(/<img[^>]*src="\/api\/songs\/valerie\/cover\?v=0123456789ab"/);
+		expect(online).toMatch(/<img[^>]*alt=""/);
+		expect(online).toMatch(/<img[^>]*referrerpolicy="no-referrer"/);
+		expect(card({ layout: 'tile', song: { ...base, art: cover } })).toContain(`src="${cover}"`);
+		expect(card({})).not.toContain('<img');
+	});
 });

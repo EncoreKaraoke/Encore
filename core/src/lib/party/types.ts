@@ -101,6 +101,8 @@ export interface SongView {
 	tags: TagView[];
 	/** An online hit, not on the box yet (G-06's Not ready yet): its art is unlit with a cloud (app.js `art`). */
 	online?: true;
+	/** The cover URL where the wire carries one (`Song.art`); absent draws the groove. */
+	art?: string;
 }
 
 /** A row with no singer: playlist and crate items (C-13, G-13). */
