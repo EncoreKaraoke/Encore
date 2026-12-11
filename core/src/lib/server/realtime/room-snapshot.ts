@@ -7,8 +7,8 @@ import {
 	DEFAULT_ROOM_SETTINGS,
 	effectiveGuideLevel,
 	inLine,
-	isPlayable,
 	isWaiting,
+	readyToSing,
 	signColourOf,
 	type Media,
 	type PlaybackState,
@@ -124,7 +124,8 @@ export function songOf(m: Media, failed: () => boolean = () => false): Song {
 		title: m.title,
 		artist: m.artist ?? '',
 		durationSec: m.durationSec,
-		state: isPlayable(m) ? 'ready' : failed() ? 'cant' : 'prep',
+		// Rotation's own gate (#5494): stems alone is not ready, the lyrics step must settle too, or Play shows early.
+		state: readyToSing(m) ? 'ready' : failed() ? 'cant' : 'prep',
 		// shortcut: a duet SONG is one whose lyrics carry diarized parts, which Media does not hold yet; turns carry
 		// their duet (D-07) regardless.
 		duet: false,

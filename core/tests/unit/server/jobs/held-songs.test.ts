@@ -19,7 +19,7 @@ const media = (id: string, ready = false): Media => ({
 	title: id,
 	durationSec: 200,
 	stemStatus: ready ? 'ready' : 'none',
-	...(ready ? { instrumentalRef: `${id}/instrumental.m4a` } : {})
+	...(ready ? { instrumentalRef: `${id}/instrumental.m4a`, lyricsStatus: 'ready' as const } : {})
 });
 const entry = (id: string, mediaId: string, rotationSeq: number): QueueEntry => ({
 	id,

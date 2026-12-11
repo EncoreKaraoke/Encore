@@ -633,7 +633,9 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
 - **Two questions, two names, and they must not merge.** `playbackRef` / `hasInstrumental` answers "what
   file do I load" (the TV player, the re-process check); `readyToSing` answers "is this song finished"
   (rotation, the library, the Ready group). Adding a step to the first makes a finished song re-process
-  from scratch.
+  from scratch. The room snapshot's `Song.state` is the second question: a song whose stems are written
+  while its lyrics step still runs reads `prep`, so no phone offers Play for a song rotation won't start
+  (#5494). A Play on an idle stage that starts nothing answers `stale`, never a silent ack.
 - **`isPlayable` requires the status AND the artifact key.** They are written by separate steps, and a
   status running ahead of its ref hands the player an empty source.
 - **Readiness is gate-driven, never a single status.** One status only ever sees the first step, so a song
