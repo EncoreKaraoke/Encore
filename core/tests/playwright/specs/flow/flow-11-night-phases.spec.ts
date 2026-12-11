@@ -105,6 +105,8 @@ async function night(world: World, times: { phasePeakAt: number; phaseLateAt: nu
 	expect((await alex.request.post('/api/room/host')).status()).toBe(200);
 	const tv = await world.openTv();
 	await put(alex, '/api/room/settings', { patch: times });
+	// The clock back on: the world turns it off at Start (PIN_PHASE), and these follow the clock.
+	await put(alex, '/api/room/phase', { mode: 'auto' });
 	for (const page of [alex, sam]) await page.goto('/');
 	return { alex, sam, tv };
 }

@@ -31,6 +31,8 @@ test.describe('previewed', () => {
 	test('#3024: a fresh room with no phase picked reads a clock time, never NaN', async ({ world }) => {
 		// The room's own start is its phase's start here; a room with none sends no "Since" (take-host.test.ts).
 		const sam = await world.openPhone('Sam');
+		// The clock back on: the world turns it off at Start (PIN_PHASE), and a fresh room's own default is auto.
+		expect((await sam.request.put('/api/room/phase', { data: { mode: 'auto' } })).ok()).toBe(true);
 		await openPhases(sam);
 		const now = sam.locator(`${PAGE} [data-region="phase-now"]`);
 		// A DotLine: the dot is CSS, so the items are read one by one.
